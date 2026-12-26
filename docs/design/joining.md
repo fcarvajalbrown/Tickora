@@ -206,11 +206,11 @@ The last row is a sum. No GTX 1080 has run it, and there is one bulb in this gal
 
 Next step: draw the ladder of light with a map of 512 for the nearest bulb, and give the bulb's glass a lower number, both in `all_together` first.
 
-## The third join: bounced light, stains by rules, the first fright, a man
+## The third join: bounced light, stains by rules, the first fright, a man, the monsters in detail
 
-First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took four branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
+First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took five branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
 
-None of the four branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of the first three came in: 4, 6 and 13.
+None of the first four branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of the first three came in: 4, 6 and 13.
 
 | Order | Piece | Text conflicts | What two pieces broke together |
 | --- | --- | --- | --- |
@@ -219,8 +219,9 @@ None of the four branches stood on the clean history. Each went through `tools/c
 | 3 | The first fright, `mine-scares` | `game.rs`, stored pictures | The look of the mine draws what crosses the crossing by itself (`creature::passing::join` in `staged_supplied`), so the tool server no longer adds it. The game takes it out and puts it back between two ticks, as it does with the other creatures |
 | 0 | `origin/main` | `ci.yml`, `CHANGELOG.md`, `window.rs` | Test meshes without the colour of corners |
 | 4 | The miner, `miner-body` | None | Nothing: he is in no level |
+| 5 | The three monsters in detail, `new-monsters` | `CHANGELOG.md`, a test | Their stored pictures, see below |
 
-**Left out:** `new-monsters`. No run of it on GitHub was found, so it waits for its owner.
+The mouth of the detailed Hide read as a dull ring. Its wet parts now shine about twice as much (`hide_wet` in `look/real.rs` and `creature/hide.rs`): gums and the roots of the teeth glisten. The points of the teeth share the material of the gums; light of their own needs a material of their own in `tools/creatures/hide.py` and a new build.
 
 A fault found on the way: two plays begun in the editor in the same second could ask for the same folder, and one failed. The second now takes the next number.
 
