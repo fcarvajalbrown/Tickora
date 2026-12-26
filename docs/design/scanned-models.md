@@ -1,6 +1,6 @@
 # Scanned models in the mine
 
-A plan for replacing the mine's simple shapes with free scans. Nothing here is in the game yet. The scripts for larger pictures and for the first pieces are written and their tests pass. The five pieces that are not walls were made once, into a scratch folder, and only measured: nobody has looked at them. The walls were built in memory at half picture size. The 24 larger surfaces have not been made.
+A plan for replacing the mine's simple shapes with free scans. Nothing here is in the game yet. The scripts for larger pictures and for the first pieces are written and their tests pass. The five pieces that are not walls were made once, into a scratch folder, and only measured: nobody has looked at them. The walls were built in memory from the real height pictures and only measured; their colour pictures have not been made, and nobody has seen them. The 24 larger surfaces have not been made.
 
 Decided by Felipe: pictures of 2048 pixels for walls and floor, 1024 for the rest; scans first for rock, wood, metal, floors and props; our own models only for special things (creatures, lantern, lift). The detail in view rises to about a million triangles.
 
@@ -79,9 +79,9 @@ Twelve searches, and three pages opened: static objects, level design and the Pl
 
 | Found | Source | What it means here |
 | --- | --- | --- |
-| Static pieces that stand near each other, such as walls of one type, "should all share the same material". Pieces with the same material are joined into one mesh when the level loads. A shared picture may be up to 4096 pixels | [HPL3, static objects](https://oldwiki.frictionalgames.com/hpl3/engine/static_objects) | **The wall method is corrected.** The first plan baked one set of pictures for each of the five walls. Now all walls share one |
+| Static pieces that stand near each other, such as walls of one type, "should all share the same material". Pieces with the same material are joined into one mesh when the level loads. A shared picture may be up to 4096 pixels | [HPL3, static objects](https://oldwiki.frictionalgames.com/hpl3/engine/static_objects) | All walls share two rocks and four materials. One material for all would need one picture with the layers in it, and then another picture for every kind of wall |
 | Walls come in fixed sizes that snap together; 4 by 4 is the most common in The Dark Descent | [HPL2, tutorial 5](https://oldwiki.frictionalgames.com/hpl2/tutorials/level_editor/tutorial_5), read through a search | The same idea as our 3 m tiles |
-| Repeated pieces are turned and scaled, and faint dirt decals break up a repeating picture | [HPL2, level design](https://wiki.frictionalgames.com/page/HPL2/Tutorials/Level_Design) | Decals over the shared wall, once 0.17.0 has them |
+| Repeated pieces are turned and scaled, and faint dirt decals break up a repeating picture | [HPL2, level design](https://wiki.frictionalgames.com/page/HPL2/Tutorials/Level_Design) | The rock inside our walls is turned and mirrored too. Decals over the shared wall, once 0.17.0 has them |
 | Height pictures give depth without triangles | [HPL3, materials](https://oldwiki.frictionalgames.com/hpl3/engine/materials), read through a search | We make real shape instead, as Felipe asked for more triangles |
 | SOMA's terrain was to use tessellation with height, but there was no time to make the pictures for it | [DSOGaming, interview](https://www.dsogaming.com/interviews/frictional-games-tech-interview-cpu-multi-threading-chromatic-aberration-hpl-engine-tech-details/), read through a search | Height pressed into shape is a way Frictional had planned too |
 | The caves of Rebirth have their own pieces: "Most of the assets for the caves really only work within those caves" | [PlayStation Blog](https://blog.playstation.com/2020/10/09/creating-the-world-of-amnesia-rebirth/) | A set made only for the mine is normal |
@@ -94,19 +94,71 @@ What must stay true comes from the tests in `crates/tickora-mine/src/look/galler
 - No wall comes further into the tunnel than 10.1 cm, and all walls have the same edge, so any wall can stand beside any other.
 - Posts stay outside 115 cm from the middle, or above 192.9 cm. The sagging roof stays above 194.9 cm.
 
-`tools/scan_import/walls.py` does this, from the list in `specs/mine/scans.json`:
+### How others join and vary such pieces
 
-1. **One picture for all walls.** `dark_rock` and `dark_rock_02` are laid on 3 m, so they repeat exactly once per tile. Measured on the 2k files, the step across the border is no larger than between neighbouring pixels inside for the colour of `dark_rock`, `dark_rock_02` and `rocky_trail` (0.88 to 1.06 times), and 0.7 to 1.2 times for the height. The colour runs on from tile to tile without a seam. Today's walls cannot do that: their picture repeats every 2 m on a 3 m tile.
-2. **The layers are in the picture.** Coal below, the pale and ochre bands, shale above. The borders wander by 5 cm and follow the relief. Each layer keeps the average light of today's small picture, so the mine does not become darker or brighter.
-3. **Height becomes shape,** from 6 cm behind the wall's plane to 8 cm in front of it. Towards both sides it runs out to the plane, so all walls keep one straight edge and corners stay closed. It is not pressed behind the plane at the floor and the roof, where a gap would open.
-4. **Five walls, one rock.** Each adds its own broad swelling of up to 2 cm. The small stones are the same in all five; timber sets, banks, planks and later decals hide part of that. In shape the walls are close to each other: compared at the same places, their depths correlate at 0.61 to 0.95. Turning the second and fourth wall left to right, shape and picture together, brings those two to about zero against the other three and leaves no seam, because both sides of the picture are the same column of rock. Proposed, not built.
-5. **Three levels on even grids.** The edge is straight at each level, so no gap opens between near and far. No reducing program is needed for walls.
-6. **What became shape leaves the bump picture,** or the light would count it twice.
-7. **Break the repetition** with `rock_face_01` and `rock_face_02`, let into the rock behind the wall, in alcoves and dead ends only.
+Read for this: the guides below and about ten searches. No official Unreal guide on rock kits was found, only its page on snapping, and no source from Frictional on seams between rock walls.
 
-To look at first when it runs: whether the smooth run to the side edges shows as an upright line every 3 m, and whether five walls with the same stones are recognised. The line is likely. The slopes in the outer 10 cm of a wall are about half as steep as in its middle, the bump picture no longer holds the larger bumps there, and the timber sets stand 50 cm to either side of the border, so nothing covers it.
+| Found | Source | What it means here |
+| --- | --- | --- |
+| Terrain tiles that snap in any order have "identical edge vertex position and normals" | [A pack of 42 cliff tiles](https://assetsale.herokuapp.com/cn/contents/157580) | **Taken.** All our walls share position, normal and picture at the border |
+| Unreal users see shading seams between modular pieces and hide them with a trim or a pipe, called a last resort | [Unreal forum](https://forums.unrealengine.com/t/seams-and-weird-shadows-in-modular-meshes/377963), read through a search | Our posts stand 50 cm away, so the joint must hold without cover |
+| Skyrim turns kit pieces freely and covers the gaps with an arch. It asks for variants of one footprint, and for kits to be mixed. "Art fatigue sets in where this repetition becomes obvious" | [Burgess and Purkeypile](https://gamedeveloper.com/design/skyrim-s-modular-approach-to-level-design) | Many variants of one footprint. An arch at each joint would fight with the timber sets |
+| In one mine the built parts are modules and the coal is "organic and not modular at all", its rocks scaled and moved by hand | [80 Level, Rutkovsky](https://80.lv/articles/environment-design-from-small-to-big/) | By hand only for landmarks; we have about 300 wall faces |
+| Several surfaces mixed by a mask, decals, props, flipped UVs | [80 Level](https://80.lv/articles/breaking-down-repetition-in-epic-3d-spaces/) | Flipping is taken; decals and props are later passes |
+| Two pieces of one picture are joined along the crooked path where they differ least | [Efros and Freeman, image quilting](https://people.csail.mit.edu/billf/papers/efrosFreeman.pdf) | **Taken** for the change from the shared border to a wall's own rock |
 
-The mine moves the picture of each wall sideways when it loads (`WALL_TEXTURE_STEP` in `look/gallery.rs`). For these walls it must not: the picture would slide off the stones it belongs to, and the seam would come back.
+| Way to unlike walls | For | Against |
+| --- | --- | --- |
+| Mirror the second and fourth of five walls | One line of code | The same stones still come back every few metres; two mirrored halves meet like a butterfly at the joint; the slope must be flat there, which draws the line again |
+| A picture set for each wall or kind of wall | Free choice | 67 MB plain on the card for each set |
+| **Two rocks as pictures, a different part of each on every wall** | Twelve unlike walls of every kind from the same two sets | Up to four materials to draw for a wall instead of one, as today's walls have; the borders between layers follow triangle edges and are not soft |
+
+### The walls
+
+`tools/scan_import/walls.py` makes them, from the list in `specs/mine/scans.json`:
+
+1. **Two pictures for all walls,** `wall_coal` from `dark_rock` and `wall_shale` from `dark_rock_02`, each laid on 3 m. The pale and ochre bands are the shale picture with a tint. The roof can use `wall_shale` too, so the list still has 40 sets.
+2. **The kinds are numbers.** How high the coal, the pale and the ochre band reach makes `coal_two_sides`, `coal_under_shale`, `coal_glitter` and `shale_low` of the look plan. Only the 124 cm of the first come from today's walls; the others are proposals.
+3. **Twelve walls of each kind.** Each takes one of three strips of each rock, upright or upside down, mirrored or not. No two take the same strip the same way round, and coal and shale are paired differently each time. Each adds its own broad swelling of up to 2 cm.
+4. **Every border is the same.** From the border to a crooked cut 9 to 22 cm away (18 and 38 cm on the two coarser levels), all walls show the same piece of rock, which simply runs on from one wall into the next. The tool looks for the place in each picture that is most level from floor to roof and still steep to both sides. What is left of its unevenness is taken off over 40 cm, so the border itself lies on the wall's plane: corners close, and walls of any kind and any level of detail meet without a gap.
+5. **The cut** follows the path where both rocks have nearly the same height, preferably low, and is pressed in by 0.6 cm like a crack. The colour changes there from one triangle to the next.
+6. **Height becomes shape,** from about 7 cm behind the wall's plane to 8 cm in front of it, never more than 10. It is not pressed behind the plane at the floor and the roof, where a gap would open. What became shape leaves the bump picture, or the light would count it twice.
+7. **Three levels on even grids.** No reducing program is needed for walls.
+8. **Break the repetition further** with `rock_face_01` and `rock_face_02`, let into the rock behind the wall, in alcoves and dead ends only.
+
+### Measured
+
+`tools/scan_import/wall_check.py` measures the real height pictures and writes nothing. Near level, 8,120 triangles, `coal_two_sides`:
+
+| | Five walls before | Twelve now |
+| --- | ---: | ---: |
+| Step in height, and in the normal, between any two at the joint | 0 and 0 | 0 and 0 |
+| Slope in the outer 10 cm, against the middle | 0.09 against 0.17 | 0.23 against 0.19 |
+| Change of slope at the joint, against that between neighbouring columns inside | 0.08 against 0.16 | 0.19 against 0.19 |
+| Likeness in depth at the same places: usual pair, most alike pair | 0.75, 0.95 | 0.09, 0.33 |
+| Pieces of 86 cm whose shape is found again in another wall, the same way up | 92% | 3% |
+
+- Two unrelated rocks give 5 percent in the last row, so 3 percent is chance. The other kinds have 3 to 7 percent, `shale_low` 19: its shale is 210 cm high, and the picture holds only 300.
+- The coarser levels change slope less at the joint than inside, 0.04 to 0.09 against 0.08 to 0.15.
+- No wall that was tried has an open edge inside its outline or a triangle that faces the rock.
+
+**What it does not do.** One picture is 9 square metres, and 30 m of gallery show 150. Every stone is therefore seen again; what is gone is the same stone the same way up in the same company. The order in the wall set brings a piece back after 36 m on the same side, which is the end of sight, and after 18 m on the opposite wall. The strip of 9 to 22 cm on each side of every joint is the same everywhere. More would need another picture, decals or things in front.
+
+### The wall set
+
+The build writes `walls/<kind>.json` beside the meshes: the names of the pieces at each level, the order they are placed in, and `texture_step`, which is 0. The mine moves the picture of each wall sideways when it loads (`WALL_TEXTURE_STEP`, 0.37, in `look/gallery.rs`). For these walls it must take the number from the set, or the picture slides off its stones. **Nothing the game loads today changes, and it does not read this file yet.** The piece for a face is `(row + 5 x column + 3 x side) mod 12`; today's rule has other numbers and five pieces.
+
+### What each kind in the look plan still needs
+
+| Kind | State |
+| --- | --- |
+| `coal_two_sides`, `coal_under_shale`, `coal_glitter`, `shale_low` | Made by the tool. Missing: hollows of half a metre, cubes in the glittering coal, shale that leans in at the top |
+| `limewash` | Needs a white tint and worn places: a mask or decals |
+| `fault_stone` | A wall with no coal is not written; nor is the slanting crack |
+| `coal_pillars`, `coal_low_slot` | Need their own large shape |
+| `boards_and_rock`, and those of boards and brick | Belong to `tools/meshkit`. They fit beside these walls if their side borders lie on the plane |
+
+In the look plan's map, no two of the four kinds made here meet along a straight wall, so no joining piece between them is needed. In corners their layers end at different heights.
 
 `wood_trunk_wall` has a visible step in height at its side border (4 times the step inside). It needs a blend, or a post in front of the seam.
 
@@ -116,7 +168,7 @@ The mine moves the picture of each wall sideways when it loads (`WALL_TEXTURE_ST
 
 | Piece | From | Triangles, near / middle / far |
 | --- | --- | --- |
-| `scan_wall_a` to `scan_wall_e` | `dark_rock`, `dark_rock_02` | 8,120 / 1,972 / 416 |
+| `look_wall_<kind>_a` to `_l`, four kinds | `dark_rock`, `dark_rock_02` | 8,120 / 1,972 / 416 |
 | `scan_post_a`, `scan_post_b` | two poles of the pier, 205 cm cut from each | 440 / 192 / 42 and 400 / 196 / 42 |
 | `scan_cap` | the third pole, 304 cm of it, laid down | 514 / 186 / 40 |
 | `scan_lantern` | `Lantern_01` without its glass | 3,000 / 800 / 500; it does not go below about 460 |
@@ -143,9 +195,23 @@ python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.js
 - The eleven sources at 2k are not downloaded yet: about 110 MB, judged from their 1k files.
 - It writes to `work/surfaces-out/2048`, or to the folder given with `--out`, and goes on where it stopped. `--largest 1024` makes a smaller set beside it.
 - `work` is in the main folder, not in a worktree. From a worktree, add `--root` or `--sources` and `--out`.
-- `culm`, the coal on the banks, has no entry. It would keep its 128 pixel picture.
+- `culm`, the loose coal on the banks, uses the pictures of `gravel` with a dark tint that gives it the average light of today's coal, and no shine. Small stones suit a heap better than the rock face it shows today. The source is `rocks_ground_02`, already on the list, so nothing more is fetched. Bank and floor then show the same stones, one black and one grey.
+- Tinted copies (`culm`, `wall_pale`, `wall_ochre`) cost no memory only if the engine keeps one picture for one file. The asset loader on `overnight/surfaces` does so for bumps, not for colour and surface (`AssetSet::image` in `crates/tickora-assets/src/set.rs`). Until it does, the three cost 134 MB plain.
 - The yard's brick with soot and moss, its boards, steps and painted signs are made by `tools/signs/paint.py` and are not covered. Only earth and cut wood are.
 - Brass and steel are metal; iron and rust are not, because they are covered in rust.
+
+## To run
+
+Not run, because the computer was in use. In this order:
+
+1. `python -I tools/scan_import/scan_import.py --spec specs/mine/scans.json --root <folder with assets> --sources <main folder>/work/models-in --out <main folder>/work/scans-out --only walls --largest 1024`. It makes the two picture sets and 144 meshes; a run that is stopped goes on.
+2. **Look at one straight gallery of ten walls with a lamp held to the side,** without timber: the crooked cuts beside each joint, the strip that is the same at every joint, the borders between the layers, and stones that stand on their head.
+3. The same with timber sets, and one corner of each sort.
+4. The frame time of a gallery with four materials for each wall against one.
+5. `surface_bake.py --only gravel culm`, once the 2k sources are there, and a look at a bank beside the floor.
+6. The same walls at 2048 pixels.
+
+`python -m unittest tests/tools/test_scan_import.py tests/tools/test_surface_bake.py` takes about four seconds and passes. The test that needs pymeshlab was skipped, as it is not in the Python that ran it.
 
 ## Triangles near and far
 
@@ -168,11 +234,11 @@ The distances are the ones the mine already uses where it has them: 8 m between 
 
 ## Memory on the graphics card
 
-From `surface_bake.py --budget`. The list holds the 24 surfaces above and 16 sets for scans, each with colour, surface and bumps and all smaller levels. Eleven are 2048 pixels wide (the eight surfaces above, the new wall, the new floor and the mossy brick), 27 are 1024 and two are 512. The roof, timber, boards, boulders and the cliffs of the dream are among the 1024.
+From `surface_bake.py --budget`. The list holds the 24 surfaces above and 16 sets for scans, each with colour, surface and bumps and all smaller levels. Twelve are 2048 pixels wide (the eight surfaces above, the two rocks of the walls, the new floor and the mossy brick), 26 are 1024 and two are 512. The roof shares the shale of the walls. The timber, boards, boulders and the cliffs of the dream are among the 1024.
 
 | Largest picture allowed | Plain RGBA, as today | BC7 for colour and surface, BC5 for bumps |
 | ---: | ---: | ---: |
-| 2048, as decided | 1,200 MB | 300 MB |
+| 2048, as decided | 1,250 MB | 312 MB |
 | 1024 | 646 MB | 161 MB |
 | 512 | 168 MB | 42 MB |
 
@@ -209,7 +275,7 @@ The importer is `crates/tickora-render/src/import.rs`. It was read against these
 | Glass is drawn solid | the same | The lantern comes without its glass until 0.17.0 |
 | All parts of a file become one mesh | `Reader::scene` | The pier and the pipes are kits. `tools/scan_import` takes one part by name |
 | No levels of detail | the mine swaps two sets by hand at 8 m | Three levels per piece need a common way to choose |
-| No compressed pictures on the card | `renderer.rs` uploads plain RGBA with its levels | 1.2 GB instead of 300 MB |
+| No compressed pictures on the card | `renderer.rs` uploads plain RGBA with its levels | 1.25 GB instead of 312 MB |
 | Smaller picture levels are made on the processor at start | `texture.rs` | Forty sets will lengthen the start. Better made in the bake |
 
 Our own checks must change with it: the limit of 25,000 triangles in `look/mod.rs`, the wall and roof tests that look for backs at a fixed depth, and `tests/tools/test_mine_assets.py`, which rebuilds the meshes byte for byte.
