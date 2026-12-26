@@ -6,7 +6,7 @@ use tickora_app::canvas::Canvas;
 use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
-use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
+use tickora_audio::{Block, Mixer, Mood, MusicCue, Occluder, SoundId, Surroundings, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -387,6 +387,31 @@ impl Cellar {
 
     pub fn outcome(&self) -> Outcome {
         self.player::<Player>().outcome
+    }
+
+    pub fn mood(&self) -> Mood {
+        if let Some(things) = &self.things {
+            return things.objects().mood(&self.world);
+        }
+        match self.creature::<Stalker>().map(|it| it.mode) {
+            Some(Mode::Hunt) => Mood::Hunted,
+            Some(Mode::Investigate | Mode::Search) => Mood::Searched,
+            _ => Mood::Calm,
+        }
+    }
+
+    fn surroundings<'a>(&self, occluder: &'a dyn Occluder) -> Surroundings<'a> {
+        let is_playing = self.outcome() == Outcome::Playing;
+        let score = self.plan.music().filter(|_| is_playing);
+        let things = self.things.as_ref();
+        Surroundings {
+            occluder: Some(occluder),
+            echo: things.and_then(|it| it.objects().echo_at(&self.world, self.eye())),
+            music: score.map(|score| MusicCue {
+                score,
+                mood: self.mood(),
+            }),
+        }
     }
 
     pub fn lamp_shines(&self) -> bool {
@@ -1205,10 +1230,10 @@ impl Playable for Cellar {
                 tuning::person(),
                 tuning::WALLS_MUFFLE,
             );
-            return mixer.render_occluded(&cellar.world, &muffling);
+            return mixer.render_in(&cellar.world, &cellar.surroundings(&muffling));
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
-        mixer.render_occluded(&cellar.world, &walls)
+        mixer.render_in(&cellar.world, &cellar.surroundings(&walls))
     }
 }
 

@@ -4,6 +4,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_app::Place;
 use tickora_assets::Folder;
+use tickora_audio::Score;
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -267,6 +268,14 @@ impl Plan {
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
+        }
+    }
+
+    pub fn music(&self) -> Option<&'static Arc<Score>> {
+        let kind = self.project.kinds().world();
+        match self.level().world().get(kind, "music")? {
+            Value::Text(file) => sounds::music(file),
+            _ => None,
         }
     }
 
