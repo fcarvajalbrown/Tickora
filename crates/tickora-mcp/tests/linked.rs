@@ -126,6 +126,11 @@ impl Stand {
         assert!(stage.run(Author::Person, name, commands).unwrap());
     }
 
+    fn person_saves(&self) {
+        let written = self.stage.lock().unwrap().save().unwrap();
+        assert_eq!(written.len(), 1);
+    }
+
     fn person_undoes(&self) {
         assert!(self.stage.lock().unwrap().undo());
     }
@@ -265,6 +270,37 @@ fn unsaved_changes_of_the_agent_go_to_an_editor_that_opens_later() {
     assert_eq!(steps.len(), 1);
     assert_eq!(steps[0].0, Author::Agent);
     assert!(steps[0].1.contains("before the editor opened"));
+}
+
+#[test]
+fn an_editor_opened_again_between_two_calls_is_joined() {
+    let folder = Folder::new("again");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let mut stand = Stand::open(&folder.path());
+    let (first, _) = agent.places_a_lamp();
+    stand.close();
+    let next = Stand::open(&folder.path());
+    let (second, placed) = agent.places_a_lamp();
+    assert_eq!(placed["editor"]["linked"], true, "{placed}");
+    assert!(news(&placed).contains("The editor was closed"), "{placed}");
+    assert!(next.has(&second));
+    assert!(!next.has(&first));
+}
+
+#[test]
+fn what_a_person_saved_before_a_crash_is_not_written_over_by_the_agent() {
+    let folder = Folder::new("saved");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    let name = Field::Name("By the stairs".to_string());
+    let edit = Edit::Change(ObjectId::new(&lamp).unwrap(), name);
+    stand.person("Name it", edit);
+    stand.person_saves();
+    stand.crash();
+    let why = agent.refused("tickora_save_project", json!({}));
+    assert!(why.contains("another program changed"), "{why}");
+    assert!(on_disk(&folder).contains("By the stairs"));
 }
 
 #[test]

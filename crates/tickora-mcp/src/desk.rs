@@ -1,13 +1,15 @@
 use std::collections::BTreeSet;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_level::{NOTHING_ADDED, ProjectAssets, Source};
-use tickora_link::{Client, Content, Failed, Found, LinkFile, State};
+use tickora_link::{Client, Content, Failed, LinkFile, State};
 use tickora_project::{
     Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
+    project_kinds,
 };
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
@@ -16,6 +18,11 @@ const JOINED: &str = "An editor has this project open: changes show there at onc
 const CLOSED: &str = "The editor was closed. This is the project as its files on disk have it; what was not saved went with the person's answer at closing";
 const CRASHED: &str = "The editor stopped without closing. Its levels as of the last call are kept here as unsaved changes, and tickora_save_project writes them";
 const MAYBE: &str = "the editor went away before it answered, so the step may or may not have been made; look with tickora_list_objects";
+const JOINED_AGAIN: &str = "The link to the editor broke and was made again";
+const NOT_HANDED_OVER: &str =
+    "The editor did not take your unsaved changes, so they stay here and go to it later";
+const NOTHING_SEEN: u64 = u64::MAX;
+const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 #[derive(Default)]
@@ -23,6 +30,7 @@ pub struct Desk(Option<OpenProject>);
 
 struct Linked {
     client: Client,
+    file: LinkFile,
     state: State,
 }
 
@@ -33,7 +41,7 @@ pub struct OpenProject {
     pub rng: Rng,
     assets: ProjectAssets,
     link: Option<Linked>,
-    dead: Option<LinkFile>,
+    dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
 }
 
@@ -52,9 +60,10 @@ impl Desk {
         create: Option<&str>,
         discard: bool,
     ) -> Result<&mut OpenProject, String> {
-        if let Some(open) = &self.0 {
+        if let Some(open) = self.0.as_mut().filter(|_| !discard) {
+            open.sync();
             let unsaved = open.unsaved();
-            if !unsaved.is_empty() && !discard {
+            if !unsaved.is_empty() && !open.is_linked() {
                 return Err(format!(
                     "the open project {:?} has unsaved changes in {}; save them, or open with discard true to drop them",
                     open.shown,
@@ -115,6 +124,12 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
         .map_err(|refusal| refusal.to_string())
 }
 
+fn reason(failed: Failed) -> String {
+    match failed {
+        Failed::Refused(why) | Failed::Busy(why) | Failed::Lost(why) => why,
+    }
+}
+
 fn again_of(step: &Step) -> Again {
     let files = step.changes().iter().map(|change| &change.done().file);
     let files: Vec<String> = files.map(ToString::to_string).collect();
@@ -136,120 +151,170 @@ impl OpenProject {
     }
 
     pub fn sync(&mut self) {
-        if let Some(linked) = &mut self.link {
-            match linked.client.state(Some(linked.state.revision)) {
-                Ok(state) => self.take(state),
-                Err(Failed::Refused(why)) => self.news.push(why),
-                Err(Failed::Lost(_)) => self.lost(),
-            }
+        if self.refresh() || self.refresh() {
             return;
         }
-        let root = self.folder.root().to_path_buf();
-        let file = LinkFile::read(&root).ok().flatten();
-        if file.is_none() || file == self.dead {
-            return;
-        }
-        match Client::find(&root) {
-            Found::Linked(client) => self.join(client),
-            Found::Dead(_) => self.dead = file,
-            Found::Nothing => {}
+        if self.link.is_none() {
+            self.meet();
         }
     }
 
-    fn join(&mut self, mut client: Client) {
+    fn refresh(&mut self) -> bool {
+        let Some(linked) = &mut self.link else {
+            return false;
+        };
+        match linked.client.state(Some(linked.state.revision)) {
+            Ok(state) => self.take(state),
+            Err(Failed::Refused(why) | Failed::Busy(why)) => self.news.push(why),
+            Err(Failed::Lost(_)) => {
+                self.lost();
+                return false;
+            }
+        }
+        true
+    }
+
+    fn meet(&mut self) {
+        let Some(file) = LinkFile::read(self.folder.root()).ok().flatten() else {
+            return;
+        };
+        let is_dead = |(dead, at): &(LinkFile, Instant)| {
+            *dead == file && at.elapsed() < TRIES_A_DEAD_LINK_AFTER
+        };
+        if self.dead.as_ref().is_some_and(is_dead) {
+            return;
+        }
+        match Client::connect(&file) {
+            Ok(client) => self.join(client, file),
+            Err(_) => self.dead = Some((file, Instant::now())),
+        }
+    }
+
+    fn kinds_now(&self) -> Kinds {
+        project_kinds(self.folder.root(), Kinds::engine()).0
+    }
+
+    fn can_read(&self, client: &mut Client) -> Result<(), String> {
+        let state = client.state(None).map_err(reason)?;
+        let content = state.content.ok_or("it sent no levels")?;
+        mirror(&self.kinds_now(), &content).map(|_| ())
+    }
+
+    fn join(&mut self, mut client: Client, file: LinkFile) {
+        if let Err(why) = self.can_read(&mut client) {
+            self.news
+                .push(format!("The editor's levels cannot be read here: {why}"));
+            self.dead = Some((file, Instant::now()));
+            return;
+        }
         let mine = self.folder.changes(&self.project);
+        if !mine.is_empty() && !self.hand_over(&mut client, mine) {
+            self.dead = Some((file, Instant::now()));
+            return;
+        }
         self.news.push(JOINED.to_string());
-        if !mine.is_empty() {
-            self.hand_over(&mut client, mine);
-        }
-        match client.state(None) {
-            Ok(state) => {
-                self.dead = None;
-                self.link = Some(Linked {
-                    client,
-                    state: State::default(),
-                });
-                self.take(state);
-            }
-            Err(Failed::Refused(why) | Failed::Lost(why)) => {
-                self.news
-                    .push(format!("The editor did not give its levels: {why}"));
-            }
-        }
+        self.dead = None;
+        self.link = Some(Linked {
+            client,
+            file,
+            state: State {
+                revision: NOTHING_SEEN,
+                ..State::default()
+            },
+        });
+        self.refresh();
     }
 
-    fn hand_over(&mut self, client: &mut Client, mine: Vec<Command>) {
+    fn hand_over(&mut self, client: &mut Client, mine: Vec<Command>) -> bool {
         let count = mine.len();
         match client.run(HANDED_OVER, &mine) {
-            Ok(_) => self.news.push(format!(
-                "Your {count} unsaved changes went to the editor as one step, {HANDED_OVER:?}"
-            )),
-            Err(Failed::Lost(why)) => self.news.push(format!("The editor went away: {why}")),
-            Err(Failed::Refused(_)) => {
-                let mut refused = Vec::new();
-                for command in mine {
-                    let one = std::slice::from_ref(&command);
-                    if let Err(Failed::Refused(why) | Failed::Lost(why)) =
-                        client.run(HANDED_OVER, one)
-                    {
-                        refused.push(why);
-                    }
-                }
+            Ok(_) => {
                 self.news.push(format!(
-                    "Of your {count} unsaved changes, {} went to the editor and {} no longer fit: {}",
-                    count - refused.len(),
-                    refused.len(),
-                    refused.join("; ")
+                    "Your {count} unsaved changes went to the editor as one step, {HANDED_OVER:?}"
                 ));
+                return true;
+            }
+            Err(Failed::Lost(why) | Failed::Busy(why)) => {
+                self.news.push(format!("{NOT_HANDED_OVER}: {why}"));
+                return false;
+            }
+            Err(Failed::Refused(_)) => {}
+        }
+        let mut refused = Vec::new();
+        for command in &mine {
+            match client.run(HANDED_OVER, std::slice::from_ref(command)) {
+                Ok(_) => {}
+                Err(Failed::Refused(why)) => refused.push(why),
+                Err(Failed::Lost(why) | Failed::Busy(why)) => {
+                    self.news.push(format!("{NOT_HANDED_OVER}: {why}"));
+                    return false;
+                }
             }
         }
+        self.news.push(format!(
+            "Of your {count} unsaved changes, {} went to the editor and {} no longer fit: {}",
+            count - refused.len(),
+            refused.len(),
+            refused.join("; ")
+        ));
+        true
     }
 
     fn take(&mut self, state: State) {
         let Some(linked) = &mut self.link else {
             return;
         };
+        let files_may_differ = state.content.is_some() || state.unsaved != linked.state.unsaved;
         let content = state.content.clone();
         linked.state = State {
             content: None,
             ..state
         };
-        if let Some(content) = content {
-            match mirror(self.project.kinds(), &content) {
-                Ok(project) => self.project = project,
-                Err(reason) => {
-                    self.news
-                        .push(format!("The editor's levels cannot be read here: {reason}"));
-                    self.lost();
-                }
+        if files_may_differ {
+            let root = self.folder.root().to_path_buf();
+            if let Ok((folder, _)) = ProjectFolder::open(&root, Kinds::engine()) {
+                self.folder = folder;
+            }
+        }
+        let Some(content) = content else {
+            return;
+        };
+        match mirror(&self.kinds_now(), &content) {
+            Ok(project) => self.project = project,
+            Err(why) => {
+                self.news
+                    .push(format!("The editor's levels cannot be read here: {why}"));
+                let unreadable = self.link.take();
+                self.dead = unreadable.map(|linked| (linked.file, Instant::now()));
             }
         }
     }
 
     fn lost(&mut self) {
-        self.link = None;
+        let Some(was) = self.link.take() else {
+            return;
+        };
         let root = self.folder.root().to_path_buf();
         let left = LinkFile::read(&root).ok().flatten();
-        let fresh = ProjectFolder::open(&root, Kinds::engine());
-        match (left, fresh) {
-            (Some(file), Ok((folder, _))) => {
-                self.dead = Some(file);
-                self.folder = folder;
+        if left.as_ref() == Some(&was.file) {
+            if let Ok(client) = Client::connect(&was.file) {
+                self.link = Some(Linked { client, ..was });
+                self.news.push(JOINED_AGAIN.to_string());
+            } else {
+                self.dead = Some((was.file, Instant::now()));
                 self.news.push(CRASHED.to_string());
             }
-            (Some(file), Err(_)) => {
-                self.dead = Some(file);
-                self.news.push(CRASHED.to_string());
-            }
-            (None, Ok((folder, project))) => {
+            return;
+        }
+        match ProjectFolder::open(&root, Kinds::engine()) {
+            Ok((folder, project)) => {
                 self.folder = folder;
                 self.project = project;
                 self.news.push(CLOSED.to_string());
             }
-            (None, Err(reason)) => {
-                self.news
-                    .push(format!("{CLOSED}. They cannot be read: {reason}"));
-            }
+            Err(why) => self
+                .news
+                .push(format!("{CLOSED}. They cannot be read: {why}")),
         }
     }
 
@@ -294,7 +359,7 @@ impl OpenProject {
 
     fn failed(&mut self, failed: Failed) -> String {
         match failed {
-            Failed::Refused(why) => why,
+            Failed::Refused(why) | Failed::Busy(why) => why,
             Failed::Lost(_) => {
                 self.lost();
                 MAYBE.to_string()
