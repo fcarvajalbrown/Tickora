@@ -4,15 +4,16 @@
   "seed": 1,
   "start": "hanging_room",
   "inputs": [
-    {"at": 0, "inputs": [{"type": "look", "yaw": 800, "pitch": 1200}]},
+    {"at": 0, "inputs": [{"type": "look", "yaw": -1400, "pitch": 1200}]},
+    {"at": 29, "inputs": [{"type": "look", "yaw": 1400, "pitch": 0}]},
     {"at": 30, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
     {"at": 62, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
-    {"at": 63, "inputs": [{"type": "look", "yaw": -800, "pitch": 1800}]}
+    {"at": 63, "inputs": [{"type": "look", "yaw": 0, "pitch": 1800}]}
   ],
   "run_to": 201,
   "expect": [
     {"at": 10, "screenshot": "../work/look/hanging", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 29, "screenshot": "../work/look/hanging_later", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 28, "screenshot": "../work/look/hanging_later", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 72, "screenshot": "../work/look/it_begins", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 90, "screenshot": "../work/look/it_shrinks", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 200, "screenshot": "../work/look/it_hangs_again", "width": 960, "height": 540, "tolerance": "low"}
