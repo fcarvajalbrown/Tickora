@@ -62,7 +62,8 @@ Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
 
 - `src/cellar.rs` decides the game. It uses `Fx` and integers, never floats, and the random numbers it is handed, never the clock. That is why a recorded game replays.
 - `src/look.rs` and `src/game.rs` only read the state. They may use floats.
-- `src/things.rs` plays the objects of a level without letters: doors, keys, notes, creatures, triggers and the functions beside the level. `scenarios/small_room_win.json` and `small_room_lose.json` show it. `src/look.rs` draws them, `src/page.rs` draws an open note.
+- `src/things.rs` plays the objects of a level without letters: doors, keys, notes, creatures, triggers and the functions beside the level. `scenarios/small_room_win.json` and `small_room_lose.json` show it. `src/look.rs` draws them, `tickora-app` draws the note, pack, journal, title and settings; `src/screens.rs` has their colours.
+- What is open on the screen is state, so it is recorded: the inputs `pack`, `journal`, `page`, `close`, `use_item`, `combine` and `drop`. They count rows from 0. Which row is chosen, the title, the pause and the settings belong to the window and never reach the simulation. `tests/screens.rs` goes through all of them.
 - A game of several levels is one recording. `Cellar::go_to_another_level` puts the level away and takes the other out; `tests/store_room.rs` goes there and back, `tests/follower.rs` is followed. What the player carries is a component of the player, never of a level.
 - `src/solid.rs` holds the walls and placed things of a level. It never reads the floats of a model: they are rounded once, when the `.tkc` file is made. Commit that file with its level, so that every machine plays the same.
 - All state of the game belongs in a component in `src/parts.rs`, with every field in both `hash_into` and `fields`. A field left out of `hash_into` can differ between two runs without anyone noticing.

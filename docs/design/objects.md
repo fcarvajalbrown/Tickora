@@ -590,6 +590,8 @@ A script file holds functions and nothing else. A function that an object runs t
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
+| `has("fuse")`, `count_of("fuse")` | Whether, and how many, the player carries |
+| `give("fuse", 1)`, `take_away("fuse", 1)` | Answers how many it could. A name that is no item is a mistake, told when the function runs |
 | `dice(6)` | 1 to 6, from the game's seed |
 | `round(x)`, `floor(x)`, `min`, `max`, `abs` | |
 
@@ -619,7 +621,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
-| `item` | `taken`, `not_taken` | `take` | `is_taken` |
+| `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
 | the level | `started`, `entered`, `left` | `win`, `lose` | none |

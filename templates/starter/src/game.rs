@@ -4,27 +4,33 @@ use std::time::Duration;
 use tickora_app::bindings::{Act, FILE, Layout, Press};
 use tickora_app::canvas::Canvas;
 use tickora_app::controls_page::Said;
+use tickora_app::front::{BY_HAND, CHECKPOINT, Front, Pick, SAVES, Situation};
 use tickora_app::game::menu_key;
 use tickora_app::input::{Held, MouseLook};
+use tickora_app::journal_page::{JournalPage, Turned};
+use tickora_app::nav::{Nav, nav};
+use tickora_app::pack_page::{Asked, PackPage};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
 use tickora_app::report::note;
 use tickora_app::saves::{Kept, Written};
+use tickora_app::settings::Chosen;
+use tickora_app::sheet::{Letter, Reader, wrapped};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
-    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font,
-    store,
+    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences, Saves, Sound,
+    Stage, font, store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
+use tickora_objects::OnScreen;
 use tickora_play::Mover;
 use tickora_project::Saving;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
 use crate::layout::EXIT;
-use crate::page;
 use crate::parts::{Outcome, Player};
-use crate::pause::{BY_HAND, CHECKPOINT, Pause, Pick, SAVES};
+use crate::screens::{LOOK, SETTINGS, VIEW_WIDTHS};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
 use crate::{level, look};
 
@@ -49,6 +55,8 @@ pub enum Key {
     Lamp,
     Use,
     Restart,
+    Pack,
+    Journal,
 }
 
 impl Act for Key {
@@ -61,6 +69,8 @@ impl Act for Key {
         Key::Lamp,
         Key::Use,
         Key::Restart,
+        Key::Pack,
+        Key::Journal,
     ];
     const KEYS: &'static [(Key, Press)] = &[
         (Key::Forward, Press::Key(KeyCode::KeyW)),
@@ -71,6 +81,8 @@ impl Act for Key {
         (Key::Lamp, Press::Key(KeyCode::KeyF)),
         (Key::Use, Press::Key(KeyCode::KeyE)),
         (Key::Restart, Press::Key(KeyCode::KeyR)),
+        (Key::Pack, Press::Key(KeyCode::Tab)),
+        (Key::Journal, Press::Key(KeyCode::KeyJ)),
     ];
     const LAYOUTS: &'static [Layout<Key>] = &[
         (
@@ -79,7 +91,8 @@ impl Act for Key {
                 (Key::Run, PadButton::LeftStick),
                 (Key::Lamp, PadButton::West),
                 (Key::Use, PadButton::South),
-                (Key::Restart, PadButton::Select),
+                (Key::Pack, PadButton::Select),
+                (Key::Journal, PadButton::North),
             ],
         ),
         (
@@ -88,7 +101,8 @@ impl Act for Key {
                 (Key::Run, PadButton::LeftTrigger),
                 (Key::Lamp, PadButton::LeftShoulder),
                 (Key::Use, PadButton::RightTrigger),
-                (Key::Restart, PadButton::Select),
+                (Key::Pack, PadButton::Select),
+                (Key::Journal, PadButton::North),
             ],
         ),
     ];
@@ -103,6 +117,8 @@ impl Act for Key {
             Key::Lamp => "lamp",
             Key::Use => "use",
             Key::Restart => "restart",
+            Key::Pack => "pack",
+            Key::Journal => "journal",
         }
     }
 
@@ -116,6 +132,8 @@ impl Act for Key {
             Key::Lamp => "Lamp",
             Key::Use => "Use",
             Key::Restart => "Start again",
+            Key::Pack => "Pack",
+            Key::Journal => "Journal",
         }
     }
 }
@@ -124,7 +142,9 @@ pub struct Hints {
     pub act: String,
     pub again: String,
     pub menu: String,
-    pub scrolled: usize,
+    pub reader: Reader,
+    pub pack: PackPage,
+    pub journal: JournalPage,
 }
 
 impl Hints {
@@ -133,11 +153,20 @@ impl Hints {
             Device::Keys => "Esc",
             Device::Pad(names) => PadButton::Start.shown(names),
         };
+        let is_on_a_pad = matches!(device, Device::Pad(_));
+        let mut restarts = controls.of(Key::Restart);
+        let again = if restarts.any(|press| press.is_pad() == is_on_a_pad) {
+            Key::Restart
+        } else {
+            Key::Pack
+        };
         Hints {
             act: controls.shown(Key::Use, device),
-            again: controls.shown(Key::Restart, device),
+            again: controls.shown(again, device),
             menu: menu.to_string(),
-            scrolled: 0,
+            reader: Reader::default(),
+            pack: PackPage::default(),
+            journal: JournalPage::default(),
         }
     }
 }
@@ -168,10 +197,14 @@ pub struct Window {
     arrived: Option<u64>,
     saves: Option<Saves>,
     uses_unsaved: Vec<(u64, u16)>,
-    pause: Pause,
-    pointer: f64,
+    front: Front,
+    title: String,
+    pack: PackPage,
+    journal: JournalPage,
+    reader: Reader,
+    seen: (Option<OnScreen>, Option<String>),
+    pointer: (f64, f64),
     notice: Option<(String, u64)>,
-    scrolled: usize,
     loaded: bool,
 }
 
@@ -180,8 +213,9 @@ impl Game for Window {
 
     const NAME: &'static str = "starter-game";
     const TITLE: &'static str = "Starter Game";
+    const HAS_MENU: bool = true;
     const HAS_PROJECT: bool = true;
-    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
+    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
@@ -233,13 +267,18 @@ impl Game for Window {
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
             uses_unsaved: Vec::new(),
-            pause: Pause::default(),
-            pointer: 0.0,
+            front: Front::new(Chosen::open(options, VIEW_WIDTHS), SETTINGS),
+            title: level::name_of_the_game(options.project.as_deref())
+                .unwrap_or_else(|| Self::TITLE.to_string()),
+            pack: PackPage::default(),
+            journal: JournalPage::default(),
+            reader: Reader::default(),
+            seen: (None, None),
+            pointer: (-1.0, -1.0),
             notice: None,
-            scrolled: 0,
             loaded: false,
         }
-        .with_saves()
+        .opened(options.opens_menu())
     }
 
     fn change(&mut self, place: Place) -> Result<(), String> {
@@ -266,26 +305,27 @@ impl Game for Window {
             return Action::Stay;
         }
         if input.code == KeyCode::Escape && self.stage.paused() {
-            if input.pressed && input.is_fresh() && !self.pause.back() {
+            if fresh && !self.front.back() {
                 return self.go_on();
             }
             return Action::Stay;
         }
+        if self.is_on_screen() && input.pressed {
+            if fresh {
+                self.on_the_screen(press);
+            }
+            return Action::Stay;
+        }
         if let Some(action) = self.stage.escape(input) {
-            self.pause.open(self.kept());
+            self.front.open(self.kept());
             return action;
         }
         if self.stage.paused() && input.pressed {
-            let (saving, playing) = self.menu();
-            let pick = self.pause.key(input.code, saving, playing);
+            let pick = self.front.hear(press, self.situation());
             return pick.map_or(Action::Stay, |pick| self.picked(pick));
         }
         if input.pressed && self.page_is_open() {
-            match input.code {
-                KeyCode::ArrowDown => self.scroll(1),
-                KeyCode::ArrowUp => self.scroll(-1),
-                _ => {}
-            }
+            self.turn_the_note(press);
         }
         self.pressed(press, input.pressed, fresh);
         Action::Stay
@@ -296,8 +336,14 @@ impl Game for Window {
             MouseScrollDelta::LineDelta(_, y) => -f64::from(y),
             MouseScrollDelta::PixelDelta(at) => -at.y,
         };
-        if self.running() && self.page_is_open() && down != 0.0 {
-            self.scroll(if down > 0.0 { 1 } else { -1 });
+        if !self.running() || down == 0.0 {
+            return;
+        }
+        let nav = if down > 0.0 { Nav::Down } else { Nav::Up };
+        if self.page_is_open() {
+            self.read_on(nav);
+        } else if self.is_on_screen() {
+            self.moved_on_the_screen(nav);
         }
     }
 
@@ -327,6 +373,13 @@ impl Game for Window {
             }
             return Action::Stay;
         }
+        if input.pressed && self.running() && self.is_on_screen() {
+            self.on_the_screen(press);
+            return Action::Stay;
+        }
+        if input.pressed && self.running() && self.page_is_open() {
+            self.turn_the_note(press);
+        }
         if let Some(code) = menu_key(input.button, self.running()) {
             return self.key(KeyInput {
                 code,
@@ -344,32 +397,42 @@ impl Game for Window {
     fn unplugged(&mut self) {
         if !self.stage.never_pauses() {
             self.stage.pause();
-            self.pause.open(self.kept());
+            self.front.open(self.kept());
         }
     }
 
-    fn pointer(&mut self, _x: f64, y: f64) {
-        self.pointer = y;
+    fn pointer(&mut self, x: f64, y: f64) {
+        self.pointer = (x, y);
+        let (at, size) = (self.pointer, self.stage.size());
         if let Some(page) = &mut self.page {
-            page.point::<Key>(y, self.stage.size());
+            page.point::<Key>(y, size);
         } else if self.stage.paused() {
-            let (saving, playing) = self.menu();
-            self.pause.point(y, self.stage.size(), saving, playing);
+            self.front.point(at, size, self.situation());
+        } else {
+            let cellar = self.stage.sim();
+            match cellar.on_screen() {
+                Some(OnScreen::Pack) => self.pack.point(at, size, &cellar.contents()),
+                Some(OnScreen::Journal) => self.journal.point(at, size, &titles(cellar)),
+                Some(OnScreen::Page(_)) | None => {}
+            }
         }
     }
 
     fn click(&mut self) -> Action {
-        if !self.stage.paused() {
-            return Action::TakeMouse;
-        }
         let size = self.stage.size();
+        if !self.stage.paused() {
+            if !self.is_on_screen() {
+                return Action::TakeMouse;
+            }
+            self.clicked_on_the_screen(size);
+            return Action::Stay;
+        }
         if let Some(page) = &mut self.page {
-            let said = page.click(self.pointer, size, &mut self.controls);
+            let said = page.click(self.pointer.1, size, &mut self.controls);
             self.after_the_page(said);
             return Action::Stay;
         }
-        let (saving, playing) = self.menu();
-        let pick = self.pause.click(self.pointer, size, saving, playing);
+        let pick = self.front.click(self.pointer, size, self.situation());
         pick.map_or(Action::Stay, |pick| self.picked(pick))
     }
 
@@ -380,13 +443,28 @@ impl Game for Window {
     fn focus(&mut self, focused: bool) -> bool {
         self.held.release_all();
         if !focused && !self.stage.paused() {
-            self.pause.open(self.kept());
+            self.front.open(self.kept());
         }
-        self.stage.focus(focused)
+        let is_first = self.stage.focus(focused);
+        if is_first && self.front.is_title() {
+            self.stage.pause();
+            return false;
+        }
+        is_first
+    }
+
+    fn wants_mouse(&self) -> bool {
+        !self.stage.paused() && !self.is_on_screen()
+    }
+
+    fn preferences(&self) -> Preferences {
+        self.front.settings.preferences()
     }
 
     fn elapsed(&mut self, elapsed: Duration) {
-        if self.running() {
+        let chosen = self.front.settings.now();
+        self.look.configure(chosen.sensitivity, chosen.invert_y);
+        if self.running() && !self.is_on_screen() {
             let stick = self.stage.sticks().look.past(self.dead_zone());
             let speed = f64::from(self.controls.look_speed);
             self.look.turned(stick, speed, elapsed);
@@ -447,9 +525,7 @@ impl Game for Window {
         if restarted {
             self.before = places(self.stage.sim());
         }
-        if !self.page_is_open() {
-            self.scrolled = 0;
-        }
+        self.follow_the_screen();
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
     }
@@ -474,7 +550,12 @@ impl Game for Window {
         }
         let mut canvas = Canvas::new(width, height);
         self.write(&mut canvas);
-        Picture::new(look::scene(cellar, self.stage.ticks(), eye), canvas.rects)
+        let mut scene = look::scene(cellar, self.stage.ticks(), eye);
+        scene.camera.fov = self.front.settings.view_width().into();
+        Picture {
+            display: self.front.settings.display(),
+            ..Picture::new(scene, canvas.rects)
+        }
     }
 
     fn sound() -> Option<Sound<Cellar>> {
@@ -486,9 +567,127 @@ impl Game for Window {
 }
 
 impl Window {
-    fn with_saves(mut self) -> Self {
-        self.pause.open(self.kept());
+    fn opened(mut self, at_the_title: bool) -> Self {
+        if at_the_title {
+            self.open_the_title();
+        } else {
+            self.front.open(self.kept());
+        }
         self
+    }
+
+    fn open_the_title(&mut self) {
+        let saves = self.saves.as_ref();
+        let newest = saves.and_then(|saves| saves.newest(&SAVES));
+        self.front.open_title(self.kept(), newest);
+    }
+
+    fn is_on_screen(&self) -> bool {
+        self.stage.sim().on_screen().is_some()
+    }
+
+    fn on_the_screen(&mut self, press: Press) {
+        match self.controls.act(press) {
+            Some(Key::Pack) => self.pressed.push(Command::Pack),
+            Some(Key::Journal) => self.pressed.push(Command::Journal),
+            _ => {
+                if let Some(nav) = nav(press) {
+                    self.moved_on_the_screen(nav);
+                }
+            }
+        }
+    }
+
+    fn moved_on_the_screen(&mut self, nav: Nav) {
+        let cellar = self.stage.sim();
+        match cellar.on_screen() {
+            Some(OnScreen::Pack) => {
+                let asked = self.pack.hear(nav, &cellar.contents());
+                self.asked(asked);
+            }
+            Some(OnScreen::Journal) => {
+                let turned = self.journal.hear(nav, &titles(cellar));
+                self.turned(turned);
+            }
+            Some(OnScreen::Page(_)) => self.read_on(nav),
+            None => {}
+        }
+    }
+
+    fn clicked_on_the_screen(&mut self, size: (u32, u32)) {
+        let cellar = self.stage.sim();
+        match cellar.on_screen() {
+            Some(OnScreen::Pack) => {
+                let asked = self.pack.click(self.pointer, size, &cellar.contents());
+                self.asked(asked);
+            }
+            Some(OnScreen::Journal) => {
+                let turned = self.journal.click(self.pointer, size, &titles(cellar));
+                self.turned(turned);
+            }
+            Some(OnScreen::Page(_)) => {
+                let is_read = with_the_letter(cellar, |letter| self.reader.click(letter));
+                if is_read == Some(true) {
+                    self.pressed.push(Command::Journal);
+                }
+            }
+            None => {}
+        }
+    }
+
+    fn asked(&mut self, asked: Option<Asked>) {
+        let row = |row: usize| u16::try_from(row).unwrap_or(u16::MAX);
+        self.pressed.extend(asked.map(|asked| match asked {
+            Asked::Close => Command::Close,
+            Asked::Use(one) => Command::UseItem(row(one)),
+            Asked::Combine(one, with) => Command::Combine {
+                row: row(one),
+                with: row(with),
+            },
+            Asked::Drop(one) => Command::Drop(row(one)),
+        }));
+    }
+
+    fn turned(&mut self, turned: Option<Turned>) {
+        self.pressed.extend(turned.map(|turned| match turned {
+            Turned::Close => Command::Close,
+            Turned::Read(page) => Command::Page(u16::try_from(page).unwrap_or(u16::MAX)),
+        }));
+    }
+
+    fn read_on(&mut self, nav: Nav) {
+        let size = self.stage.size();
+        let cellar = self.stage.sim();
+        let is_read = with_the_letter(cellar, |letter| self.reader.hear(nav, letter, size));
+        if is_read == Some(true) && self.is_on_screen() {
+            self.pressed.push(Command::Journal);
+        }
+    }
+
+    fn turn_the_note(&mut self, press: Press) {
+        let nav = nav(press).filter(|nav| !matches!(nav, Nav::Pick | Nav::Back));
+        if let Some(nav) = nav {
+            self.read_on(nav);
+        }
+    }
+
+    fn follow_the_screen(&mut self) {
+        let cellar = self.stage.sim();
+        let note = cellar.page().map(|page| page.id.to_string());
+        let now = (cellar.on_screen(), note);
+        if now == self.seen {
+            return;
+        }
+        self.reader = Reader::default();
+        let was_reading = matches!(self.seen.0, Some(OnScreen::Page(_)));
+        match now.0 {
+            Some(OnScreen::Pack) => self.pack = PackPage::default(),
+            Some(OnScreen::Journal) if !was_reading => {
+                self.journal = JournalPage::at_the_newest(cellar.pages().len());
+            }
+            _ => {}
+        }
+        self.seen = now;
     }
 
     fn kept(&self) -> Vec<Kept> {
@@ -496,31 +695,30 @@ impl Window {
         saves.map_or(Vec::new(), |saves| saves.kept(&SAVES))
     }
 
-    fn menu(&self) -> (Saving, bool) {
+    fn situation(&self) -> Situation {
         let cellar = self.stage.sim();
-        let playing = cellar.outcome() == Outcome::Playing;
-        (cellar.plan().saving, playing)
+        Situation {
+            save_is_offered: cellar.plan().saving == Saving::Menu,
+            is_playing: cellar.outcome() == Outcome::Playing,
+        }
     }
 
     fn page_is_open(&self) -> bool {
         self.stage.sim().page().is_some()
     }
 
-    fn scroll(&mut self, lines: isize) {
-        let page = self.stage.sim().page();
-        let farthest = page.map_or(0, |page| page::farthest(&page, self.stage.size()));
-        self.scrolled = self.scrolled.saturating_add_signed(lines).min(farthest);
-    }
-
     pub fn said(&self) -> Option<&str> {
         let playing = self.notice.as_ref().map(|(said, _)| said.as_str());
-        let paused = self.pause.notice.as_deref();
+        let paused = self.front.notice.as_deref();
         if self.stage.paused() { paused } else { playing }
     }
 
     pub fn offers(&self) -> Vec<Pick> {
-        let (saving, playing) = self.menu();
-        self.pause.offers(saving, playing)
+        self.front.offers(self.situation())
+    }
+
+    pub fn front(&self) -> &Front {
+        &self.front
     }
 
     fn dead_zone(&self) -> f32 {
@@ -532,11 +730,15 @@ impl Window {
         let Some(key) = self.controls.act(press).filter(|_| fresh) else {
             return;
         };
+        let has_ended = self.stage.sim().outcome() != Outcome::Playing;
         self.sprinting |= key == Key::Run && press == Press::Pad(PadButton::LeftStick);
         self.pressed.extend(match key {
             Key::Lamp => Some(Command::Lamp),
             Key::Use => Some(Command::Use),
             Key::Restart => Some(Command::Restart),
+            Key::Pack if has_ended => Some(Command::Restart),
+            Key::Pack => Some(Command::Pack),
+            Key::Journal => Some(Command::Journal),
             _ => None,
         });
     }
@@ -564,7 +766,16 @@ impl Window {
         &self.controls
     }
 
+    fn begin_anew(&mut self) -> Action {
+        self.pressed.clear();
+        if self.stage.ticks() > 0 {
+            self.pressed.push(Command::Restart);
+        }
+        self.go_on()
+    }
+
     fn go_on(&mut self) -> Action {
+        self.front.close();
         self.stage.resume();
         Action::TakeMouse
     }
@@ -573,19 +784,18 @@ impl Window {
         match pick {
             Pick::Continue => return self.go_on(),
             Pick::Quit => return Action::Quit,
-            Pick::Load => self.pause.show_saves(),
+            Pick::NewGame | Pick::Restart => return self.begin_anew(),
+            Pick::MainMenu => self.open_the_title(),
             Pick::Controls => self.page = Some(ControlsPage::default()),
-            Pick::Back => {
-                self.pause.back();
-            }
             Pick::Save => {
                 let said = self.save(BY_HAND).err();
-                self.pause.notice = Some(said.unwrap_or(SAVING.to_string()));
+                self.front.notice = Some(said.unwrap_or(SAVING.to_string()));
             }
             Pick::Open(name) => match self.load(&name) {
                 Ok(()) => return self.go_on(),
-                Err(reason) => self.pause.notice = Some(reason),
+                Err(reason) => self.front.notice = Some(reason),
             },
+            Pick::Load | Pick::Settings | Pick::Back | Pick::No | Pick::Yes => {}
         }
         Action::Stay
     }
@@ -644,8 +854,8 @@ impl Window {
             Err(reason) => format!("Not saved: {reason}"),
         };
         if self.stage.paused() {
-            self.pause.keep(self.kept());
-            self.pause.notice = Some(said);
+            self.front.keep(self.kept());
+            self.front.notice = Some(said);
         } else {
             self.notice = Some((said, self.stage.ticks()));
         }
@@ -693,8 +903,8 @@ impl Window {
             return;
         }
         if !self.running() {
-            let (saving, playing) = self.menu();
-            self.pause.draw(canvas, saving, playing);
+            self.front
+                .draw(canvas, &LOOK, &self.title, self.situation());
             return;
         }
         if self.is_loading() {
@@ -709,7 +919,9 @@ impl Window {
             canvas.veil(faded([0, 0, 0, 255], left));
         }
         let hints = Hints {
-            scrolled: self.scrolled,
+            reader: self.reader,
+            pack: self.pack.clone(),
+            journal: self.journal.clone(),
             ..Hints::new(&self.controls, self.stage.device())
         };
         words(canvas, cellar, self.stage.ticks(), self.began, &hints);
@@ -743,7 +955,7 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
     if let Some(ending) = ending {
         let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
         canvas.veil(faded([0, 0, 0, 215], shown));
-        let lines = page::wrapped(heading, ending, room);
+        let lines = wrapped(heading, ending, room);
         let above = heading.line as i32 * (lines.len() as i32 - 1);
         for (row, text) in (0..).zip(&lines) {
             let y = height * 2 / 5 - above + row * heading.line as i32;
@@ -762,13 +974,27 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         );
         return;
     }
-    if let Some(page) = cellar.page() {
-        page::draw(canvas, &page, hints.scrolled, &hints.act);
+    let message = cellar.message().map(|(message, _)| message);
+    match cellar.on_screen() {
+        Some(OnScreen::Pack) => {
+            hints.pack.draw(canvas, &LOOK, &cellar.contents(), message);
+            return;
+        }
+        Some(OnScreen::Journal) => {
+            hints.journal.draw(canvas, &LOOK, &titles(cellar));
+            return;
+        }
+        Some(OnScreen::Page(_)) | None => {}
+    }
+    let is_drawn = with_the_letter(cellar, |letter| {
+        hints.reader.draw(canvas, letter, &hints.act);
+    });
+    if is_drawn.is_some() {
         return;
     }
     if let Some((message, ticks_left)) = cellar.message() {
         let left = ticks_left as f64 / f64::from(TICKS_PER_SECOND);
-        for (row, text) in (0..).zip(page::wrapped(body, message, room)) {
+        for (row, text) in (0..).zip(wrapped(body, message, room)) {
             let y = height * 27 / 40 + row * line;
             centred(canvas, body, &text, y, 0, faded(TEXT, left));
         }
@@ -791,6 +1017,27 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
             centred(canvas, body, text, y, 0, faded(TEXT, left));
         }
     }
+}
+
+fn titles(cellar: &Cellar) -> Vec<String> {
+    let pages = cellar.pages().into_iter();
+    pages.map(|page| page.title).collect()
+}
+
+fn with_the_letter<T>(cellar: &Cellar, then: impl FnOnce(&Letter) -> T) -> Option<T> {
+    if let Some(OnScreen::Page(number)) = cellar.on_screen() {
+        let pages = cellar.pages();
+        let page = pages.get(number as usize)?;
+        return Some(then(&Letter {
+            title: &page.title,
+            text: &page.text,
+        }));
+    }
+    let page = cellar.page()?;
+    Some(then(&Letter {
+        title: page.title,
+        text: page.text,
+    }))
 }
 
 fn places(cellar: &Cellar) -> Positions {

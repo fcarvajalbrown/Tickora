@@ -12,10 +12,12 @@ use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
+use crate::carry::OnScreen;
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::crossing::{self, Arrival, Crossing};
 use crate::door::{DoorState, Standing};
 use crate::drawn::{self, Drawn};
+use crate::dropped::{self, Dropped};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
 use crate::key::KeyState;
@@ -40,6 +42,8 @@ const ENTERED: &str = "entered";
 const LEFT: &str = "left";
 const OPEN_NOTE: &str = "open_note";
 const CROSSING: &str = "crossing";
+const ON_SCREEN: &str = "on_screen";
+const DROPPED: &str = "dropped";
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -110,6 +114,8 @@ struct State {
     noises: Vec<Noise>,
     crossing: Option<Crossing>,
     saves_on_arrival: bool,
+    on_screen: Option<OnScreen>,
+    dropped: Vec<Dropped>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -189,6 +195,9 @@ impl Objects {
 
     pub fn use_object(&mut self, world: &mut World, id: &str) {
         if note::close(self, world, Some(Thing::Player)) {
+            return;
+        }
+        if !self.has_ended() && self.take_dropped(world, id) {
             return;
         }
         let plan = Rc::clone(&self.plan);
@@ -391,7 +400,7 @@ impl Objects {
     }
 
     pub fn is_reading(&self) -> bool {
-        self.state.open_note.is_some()
+        self.state.open_note.is_some() || self.state.on_screen.is_some()
     }
 
     pub fn stands_still(&self) -> bool {
@@ -427,7 +436,7 @@ impl Objects {
     }
 
     pub fn drawn<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Drawn> + 'a {
-        drawn::all(world, &self.plan.rows, self.tick)
+        drawn::all(world, &self.plan.rows, self.tick).chain(self.drawn_dropped())
     }
 
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
@@ -529,6 +538,10 @@ impl Objects {
         if state.saves_on_arrival {
             hash_text(hasher, SAVES_ON_ARRIVAL);
         }
+        if let Some(on_screen) = state.on_screen {
+            on_screen.hash_into(hasher);
+        }
+        dropped::hash_into(&state.dropped, hasher);
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -546,6 +559,12 @@ impl Objects {
         if state.saves_on_arrival {
             parts.put(SAVES_ON_ARRIVAL, &true)?;
         }
+        if let Some(on_screen) = &state.on_screen {
+            parts.put(ON_SCREEN, on_screen)?;
+        }
+        if !state.dropped.is_empty() {
+            parts.put(DROPPED, &state.dropped)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -562,7 +581,13 @@ impl Objects {
             noises: parts.take("noises")?,
             crossing: parts.take_if_there(CROSSING)?,
             saves_on_arrival: parts.take_if_there(SAVES_ON_ARRIVAL)?.unwrap_or(false),
+            on_screen: parts.take_if_there(ON_SCREEN)?,
+            dropped: parts.take_if_there(DROPPED)?.unwrap_or_default(),
         };
+        for one in &self.state.dropped {
+            self.known_item(&one.item)
+                .map_err(|reason| SaveError::misfit(DROPPED, reason))?;
+        }
         if let Some(id) = &self.state.open_note
             && self.page().is_none()
         {
@@ -612,6 +637,26 @@ impl Objects {
             event: event.to_string(),
             who,
         });
+    }
+
+    pub(crate) fn about_an_item(&mut self, item: &str, what: &str) {
+        self.enter(item.to_string(), None, None, what.to_string());
+    }
+
+    pub(crate) fn shown(&self) -> Option<OnScreen> {
+        self.state.on_screen
+    }
+
+    pub(crate) fn show(&mut self, wanted: Option<OnScreen>) {
+        self.state.on_screen = wanted;
+    }
+
+    pub fn dropped(&self) -> &[Dropped] {
+        &self.state.dropped
+    }
+
+    pub(crate) fn dropped_mut(&mut self) -> &mut Vec<Dropped> {
+        &mut self.state.dropped
     }
 
     pub(crate) fn mistake(&mut self, row: &Row, what: &str) {
@@ -664,6 +709,7 @@ impl Objects {
     }
 
     pub fn close_the_note(&mut self, world: &World) {
+        self.state.on_screen = None;
         note::close(self, world, Some(Thing::Player));
     }
 
@@ -757,6 +803,7 @@ impl Objects {
     }
 
     pub(crate) fn open_note(&mut self, id: &str) {
+        self.state.on_screen = None;
         self.state.open_note = Some(id.to_string());
     }
 
@@ -775,6 +822,7 @@ impl Objects {
             return;
         }
         self.close_note();
+        self.state.on_screen = None;
         self.state.crossing = None;
         self.told.wanted.clear();
         self.state.ending = Some(Ending {
@@ -831,6 +879,14 @@ impl Objects {
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
+            }
+            Body::Item(plan) if action == "give" => {
+                let given = self.give_carried(world, &plan.item, 1)?;
+                self.note_action(row, action, given > 0);
+            }
+            Body::Item(plan) if action == "take_away" => {
+                let gone = self.take_away_carried(world, &plan.item, 1);
+                self.note_action(row, action, gone > 0);
             }
             Body::Item(plan) => {
                 let changed = item::take(self, world, row, plan, who);
@@ -1112,6 +1168,19 @@ impl Hands for Room {
 
     fn say(&mut self, text: &str) {
         self.objects.say(text);
+    }
+
+    fn count_of(&self, item: &str) -> Result<u32, String> {
+        self.objects.count_carried(&self.world, item)
+    }
+
+    fn give(&mut self, item: &str, count: u32) -> Result<u32, String> {
+        self.objects.give_carried(&mut self.world, item, count)
+    }
+
+    fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String> {
+        self.objects.known_item(item)?;
+        Ok(self.objects.take_away_carried(&mut self.world, item, count))
     }
 
     fn dice(&mut self, sides: u32) -> u32 {

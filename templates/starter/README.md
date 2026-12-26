@@ -12,8 +12,12 @@ cargo run --release
 | Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
 | E | A | Open or shut the door, take the lamp oil, save, climb out |
 | F | X | Lamp on or off |
-| R | View | Start again |
-| Esc | Menu | Menu: go on, load, controls, quit. Arrows and Enter, the controller, or the mouse |
+| Tab | View | Pack: look at what you carry, use, combine or drop it |
+| J | Y | Journal: every note you found, to be read again |
+| R | View, at the end | Start again |
+| Esc | Menu | Pause: go on, load, settings, controls, start again, main menu, quit. Arrows and Enter, the controller, or the mouse |
+
+A game begins at its title. Given `--start`, `--seed` or `--skip-menu`, it begins at once. Settings are kept in `settings.txt` of the folder below. `src/screens.rs` holds the colours of all screens and which settings are offered. The store room behind the small room has two things to carry.
 
 The menu's "Controls" page changes every key and button, except Esc and the controller's Menu button, and has two ready layouts for a controller. The words on the screen name the keys or the buttons of what you touched last. Changes are kept in `controls.txt` of the folder below. To add an action, add it to `Key` in `src/game.rs`.
 
@@ -119,9 +123,10 @@ The functions are in a file beside the level with the same name, such as `levels
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
-| `src/page.rs` | The sheet of paper of a note |
+| `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |
+| `items/` | What can be carried, one file each |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
-| `src/game.rs` | Keys, text on the screen, pause |
+| `src/game.rs` | Keys, text on the screen, and which screen is open |
 | `src/added.rs` | What the editor shows of a level beside its objects |
 | `src/bin/starter-game-editor.rs` | The editor with this game in it |
 | `src/bin/starter-game-mcp.rs` | The tool server and the scenario runner |

@@ -19,7 +19,7 @@ use crate::things::Things;
 use crate::tuning;
 
 const HEAD_CM: f64 = 172.0;
-const FIELD_OF_VIEW: f64 = 78.0;
+pub const FIELD_OF_VIEW: f64 = 78.0;
 const BACKGROUND: [u8; 4] = [1, 1, 2, 255];
 const DARKEST_AMBIENT: f32 = 1e-6;
 

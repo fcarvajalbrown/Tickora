@@ -102,6 +102,15 @@ impl Saves {
         }
     }
 
+    pub fn newest(&self, names: &[&str]) -> Option<String> {
+        let readable = names.iter().filter(|name| self.read(name).is_ok());
+        let written = readable.filter_map(|name| {
+            let about = std::fs::metadata(self.path(name)).ok()?;
+            Some((about.modified().ok()?, name.to_string()))
+        });
+        written.max().map(|(_, name)| name)
+    }
+
     pub fn kept(&self, names: &[&str]) -> Vec<Kept> {
         let there = names.iter().filter(|name| self.path(name).exists());
         there

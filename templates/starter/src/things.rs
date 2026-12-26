@@ -9,8 +9,8 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_objects::{
-    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OpenLevel, Prey, Prompt,
-    Scripts, Seen, Shelf, Standing, Wanted,
+    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OnScreen, OpenLevel, Prey,
+    Prompt, Scripts, Seen, Shelf, Standing, Wanted,
 };
 use tickora_physics::{Channel, PhysicsWorld, QueryParams};
 use tickora_play::mover::distance;
@@ -138,6 +138,18 @@ impl Things {
     pub fn change(&mut self, plan: &Plan) {
         self.objects.change(&plan.setup());
         self.scripts = Scripts::read(plan.project(), plan.file());
+    }
+
+    pub fn objects_mut(&mut self) -> &mut Objects {
+        &mut self.objects
+    }
+
+    pub fn put_on_screen(&mut self, world: &World, wanted: OnScreen) {
+        self.objects.put_on_screen(world, wanted);
+    }
+
+    pub fn close_the_screen(&mut self) {
+        self.objects.close_the_screen();
     }
 
     pub fn begin_tick(&mut self, tick: u64) {

@@ -7,8 +7,8 @@ use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::{self, Plan};
-use starter_game::pause::{BY_HAND, CHECKPOINT, Pick};
 use starter_game::tuning::SAVE_REACH_CM;
+use tickora_app::front::{BY_HAND, CHECKPOINT, Pick};
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Place, Saves, advance};
 use tickora_audio::component::audio_rng;
 use tickora_core::input::InputLog;
@@ -283,6 +283,7 @@ fn run(game: &mut Window, frames: u32) -> usize {
 fn window(data: &Path) -> Window {
     let options = Options {
         data: Some(data.to_path_buf()),
+        skip_menu: true,
         ..Options::default()
     };
     let mut game = Window::new(3, &options);
@@ -304,7 +305,15 @@ fn the_menu_loads_a_save_and_the_game_goes_on_from_there() {
     assert_eq!(key(&mut game, KeyCode::Escape), Action::ReleaseMouse);
     assert_eq!(
         game.offers(),
-        [Pick::Continue, Pick::Load, Pick::Controls, Pick::Quit]
+        [
+            Pick::Continue,
+            Pick::Load,
+            Pick::Settings,
+            Pick::Controls,
+            Pick::Restart,
+            Pick::MainMenu,
+            Pick::Quit
+        ]
     );
     key(&mut game, KeyCode::ArrowDown);
     key(&mut game, KeyCode::Enter);
@@ -331,11 +340,11 @@ fn a_damaged_save_is_refused_by_name_and_the_game_is_untouched() {
     run(&mut game, 50);
     let before = game.stage().state_hash();
     key(&mut game, KeyCode::Escape);
-    let quiet = game.draw(640, 360).overlay.len();
+    assert_eq!(game.said(), None);
     for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
         assert_eq!(key(&mut game, code), Action::Stay);
     }
-    assert!(game.draw(640, 360).overlay.len() > quiet);
+    assert!(game.said().is_some_and(|said| said.contains("damaged")));
     assert_eq!(game.stage().state_hash(), before);
     assert!(game.stage().paused());
     assert_eq!(std::fs::read(saves.path(BY_HAND)).unwrap(), bytes);
@@ -347,6 +356,9 @@ fn the_menu_quits() {
     run(&mut game, 5);
     key(&mut game, KeyCode::Escape);
     key(&mut game, KeyCode::ArrowUp);
+    assert_eq!(key(&mut game, KeyCode::Enter), Action::Stay);
+    assert_eq!(game.offers(), [Pick::No, Pick::Yes]);
+    key(&mut game, KeyCode::ArrowDown);
     assert_eq!(key(&mut game, KeyCode::Enter), Action::Quit);
 }
 
@@ -486,6 +498,7 @@ fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
     let options = Options {
         data: Some(data.clone()),
         project: Some(project.clone()),
+        skip_menu: true,
         ..Options::default()
     };
     let mut game = Window::new(3, &options);

@@ -1,0 +1,432 @@
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use starter_game::cellar::Cellar;
+use starter_game::game::Window;
+use tickora_app::front::Pick;
+use tickora_app::input::HUNDREDTHS_PER_COUNT;
+use tickora_app::pictures::{hold, tap};
+use tickora_app::settings::{FILE, Field};
+use tickora_app::{
+    Action, ButtonInput, Game, KeyCode, MouseButton, MouseScrollDelta, Names, Options, PadButton,
+    PadEvent, Place, Running,
+};
+use tickora_core::noise::Location;
+use tickora_core::sim::Runner;
+use tickora_objects::{Journal, MeterStates, OnScreen, Pack};
+use tickora_play::Mover;
+use tickora_project::{Gives, Hundredths, Item, Meter, Pair};
+use tickora_render::{AdapterChoice, Renderer};
+
+const SEED: u64 = 7;
+const PICTURES: &str = "STARTER_SCREENS";
+const SIZE: (u32, u32) = (960, 540);
+const NOTE: [f64; 3] = [20.0, 480.0, 130.0];
+const TO_THE_STORE: [f64; 3] = [100.0, 5.0, 105.0];
+const OIL_FLASK: [f64; 3] = [380.0, 110.0, 5.0];
+const EMPTY_FLASK: [f64; 3] = [220.0, 110.0, 5.0];
+const HASH_ON_EVERY_SYSTEM: u64 = 5_715_936_178_407_372_286;
+
+struct Bot {
+    running: Running<Window>,
+    renderer: Option<(Renderer, PathBuf)>,
+    pictures: usize,
+}
+
+fn renderer() -> Option<(Renderer, PathBuf)> {
+    let folder = PathBuf::from(std::env::var_os(PICTURES)?);
+    std::fs::create_dir_all(&folder).unwrap();
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    Some((renderer, folder))
+}
+
+impl Bot {
+    fn new(options: &Options) -> Bot {
+        let mut running = Running::<Window>::start(SEED, options).unwrap();
+        let action = running.focus(true);
+        running.hold_mouse(action == Action::TakeMouse);
+        running.draw(SIZE.0, SIZE.1);
+        Bot {
+            running,
+            renderer: renderer(),
+            pictures: 0,
+        }
+    }
+
+    fn game(&self) -> &Window {
+        self.running.game()
+    }
+
+    fn cellar(&self) -> &Cellar {
+        self.game().stage().sim()
+    }
+
+    fn settle(&mut self, action: Action) {
+        match action {
+            Action::TakeMouse => self.running.hold_mouse(true),
+            Action::ReleaseMouse => self.running.hold_mouse(false),
+            Action::Stay | Action::Quit => {}
+        }
+    }
+
+    fn wait(&mut self, ticks: u64) {
+        let until = self.game().stage().ticks() + ticks;
+        for _ in 0..ticks * 4 + 200 {
+            if self.game().stage().ticks() >= until {
+                return;
+            }
+            let action = self.running.frame(Duration::from_millis(10));
+            self.settle(action);
+        }
+        panic!("the game stands still");
+    }
+
+    fn presses(&mut self, codes: &[KeyCode]) {
+        for code in codes {
+            let action = tap(&mut self.running, *code);
+            self.settle(action);
+            if self.game().running() {
+                self.wait(2);
+            }
+        }
+    }
+
+    fn pushes(&mut self, buttons: &[PadButton]) {
+        for button in buttons {
+            for pressed in [true, false] {
+                let event = PadEvent::Button(*button, pressed);
+                let action = self.running.pad(0, event);
+                self.settle(action);
+            }
+            self.wait(2);
+        }
+    }
+
+    fn clicks(&mut self, x: f64, y: f64) {
+        let at = |share: f64, size: u32| share * f64::from(size);
+        self.running.pointer(at(x, SIZE.0), at(y, SIZE.1));
+        for pressed in [true, false] {
+            let button = MouseButton::Left;
+            let action = self.running.button(ButtonInput { button, pressed });
+            self.settle(action);
+        }
+        self.wait(2);
+    }
+
+    fn away(&self, to: [f64; 3]) -> [f64; 3] {
+        let eye = self.cellar().eye();
+        let eye = [eye.x, eye.y, eye.z].map(|part| part.to_f64());
+        [to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]]
+    }
+
+    fn looks_at(&mut self, to: [f64; 3]) {
+        let [x, y, z] = self.away(to);
+        let mover: &Mover = self.cellar().player();
+        let yaw = y.atan2(x).to_degrees() * 100.0 - f64::from(mover.yaw);
+        let yaw = (yaw + 18_000.0).rem_euclid(36_000.0) - 18_000.0;
+        let pitch = z.atan2(x.hypot(y)).to_degrees() * 100.0 - f64::from(mover.pitch);
+        let counts = [yaw, -pitch].map(|turn| (turn / HUNDREDTHS_PER_COUNT).round());
+        assert!(self.game().stage().grabbed(), "nobody holds the mouse");
+        self.running.mouse(counts[0], counts[1]);
+        self.wait(2);
+    }
+
+    fn walks_to(&mut self, to: [f64; 3], until: f64) {
+        self.looks_at([to[0], to[1], 165.0]);
+        hold(&mut self.running, KeyCode::KeyW, true);
+        for _ in 0..400 {
+            let [x, y, _] = self.away(to);
+            if x.hypot(y) < until {
+                break;
+            }
+            self.wait(1);
+        }
+        hold(&mut self.running, KeyCode::KeyW, false);
+        self.looks_at(to);
+    }
+
+    fn uses(&mut self, prompt: &str) {
+        let offered = self.cellar().prompt().map(|it| it.text.to_string());
+        assert_eq!(offered.as_deref(), Some(prompt));
+        self.presses(&[KeyCode::KeyE]);
+    }
+
+    fn pack(&self) -> Vec<(String, u32)> {
+        let rows = self.cellar().player::<Pack>().rows().iter();
+        rows.map(|row| (row.item.clone(), row.count)).collect()
+    }
+
+    fn on_screen(&self) -> Option<OnScreen> {
+        self.cellar().on_screen()
+    }
+
+    fn picture(&mut self, name: &str) {
+        let picture = self.running.draw(SIZE.0, SIZE.1);
+        self.pictures += 1;
+        if let Some((renderer, folder)) = &self.renderer {
+            let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
+            let (scene, camera) = (&picture.scene, &picture.scene.camera);
+            let (view, display) = (picture.view, &picture.display);
+            renderer
+                .draw3(&mut target, scene, camera, view, display, &picture.overlay)
+                .unwrap();
+            let image = renderer.read_offscreen(&target).unwrap();
+            let file = folder.join(format!("{:02}_{name}.png", self.pictures));
+            std::fs::write(file, image.to_png().unwrap()).unwrap();
+        }
+    }
+
+    fn replays(&self, options: &Options) -> u64 {
+        let stage = self.game().stage();
+        let place = Place {
+            project: options.project.as_deref(),
+            start: options.start.as_deref(),
+        };
+        let mut again = Runner::new(Cellar::at(SEED, place).unwrap(), SEED);
+        again.run(stage.log(), stage.ticks());
+        assert_eq!(again.state_hash(), stage.state_hash());
+        stage.state_hash()
+    }
+}
+
+fn folder(name: &str) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    for inside in ["levels", "items", "meters", "data"] {
+        std::fs::create_dir_all(root.join(inside)).unwrap();
+    }
+    root
+}
+
+fn copy_of_the_starter(name: &str) -> PathBuf {
+    let root = folder(name);
+    let from = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for inside in ["levels", "items"] {
+        for file in std::fs::read_dir(from.join(inside)).unwrap() {
+            let file = file.unwrap();
+            std::fs::copy(file.path(), root.join(inside).join(file.file_name())).unwrap();
+        }
+    }
+    let about = r#"{"format": "tickora-project 0", "name": "The Store Room",
+        "first_level": "levels/small_room.level.json", "saving": "menu"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    root
+}
+
+fn options(root: &Path) -> Options {
+    Options {
+        project: Some(root.to_path_buf()),
+        data: Some(root.join("data")),
+        ..Options::default()
+    }
+}
+
+#[test]
+fn a_bot_goes_through_every_screen_and_finds_its_setting_after_a_restart() {
+    use KeyCode::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Enter, Escape, KeyJ, Tab};
+    let root = copy_of_the_starter("every_screen");
+    let options = options(&root);
+    let mut bot = Bot::new(&options);
+    assert!(bot.game().front().is_title() && !bot.game().stage().grabbed());
+    assert_eq!(bot.game().offers()[0], Pick::NewGame);
+    bot.picture("title");
+    bot.presses(&[
+        ArrowDown, ArrowDown, Enter, ArrowLeft, ArrowDown, ArrowRight,
+    ]);
+    bot.picture("settings");
+    bot.presses(&[Escape, ArrowDown, Enter]);
+    bot.picture("controls");
+    bot.presses(&[Escape, ArrowUp, ArrowUp, ArrowUp, Enter]);
+    assert_eq!(bot.game().front().settings.shown(Field::Volume), "9");
+    assert!(bot.game().stage().grabbed());
+
+    bot.presses(&[KeyJ]);
+    assert_eq!(bot.on_screen(), Some(OnScreen::Journal));
+    bot.presses(&[KeyJ]);
+    bot.walks_to(NOTE, 110.0);
+    bot.uses("read the letter");
+    bot.picture("note");
+    bot.presses(&[KeyCode::KeyE]);
+    bot.walks_to([140.0, 300.0, 100.0], 60.0);
+    bot.walks_to(TO_THE_STORE, 80.0);
+    bot.uses("go into the store room");
+    bot.wait(2);
+    bot.walks_to(OIL_FLASK, 100.0);
+    bot.uses("take the flask of oil");
+    bot.walks_to(EMPTY_FLASK, 100.0);
+    bot.uses("take the empty flask");
+    let both = [("oil_flask".to_string(), 1), ("empty_flask".to_string(), 1)];
+    assert_eq!(bot.pack(), both);
+
+    bot.presses(&[Tab]);
+    assert_eq!(bot.on_screen(), Some(OnScreen::Pack));
+    assert!(!bot.game().stage().grabbed());
+    let at: Location = *bot.cellar().player();
+    hold(&mut bot.running, KeyCode::KeyW, true);
+    bot.wait(20);
+    hold(&mut bot.running, KeyCode::KeyW, false);
+    assert_eq!(*bot.cellar().player::<Location>(), at);
+    bot.presses(&[ArrowDown]);
+    bot.picture("pack");
+    bot.presses(&[Enter]);
+    assert_eq!(bot.on_screen(), None);
+    assert_eq!(
+        bot.cellar().message().map(|(text, _)| text),
+        Some("The lamp here burns already.")
+    );
+    bot.presses(&[Tab, ArrowDown, ArrowRight, ArrowRight, Enter]);
+    assert_eq!(bot.pack(), both[..1]);
+    bot.picture("dropped_from_the_pack");
+    bot.presses(&[Escape]);
+    assert!(bot.game().stage().grabbed() && !bot.game().stage().paused());
+    let lies = bot.cellar().things().unwrap().objects().dropped()[0].at;
+    bot.looks_at([lies.x, lies.y, lies.z].map(|part| part.to_f64()));
+    bot.picture("it_lies_on_the_floor");
+    bot.uses("take the empty flask");
+    assert_eq!(bot.pack(), both);
+
+    bot.presses(&[KeyJ]);
+    bot.picture("journal");
+    bot.presses(&[Enter]);
+    assert_eq!(bot.on_screen(), Some(OnScreen::Page(0)));
+    bot.picture("page_read_again");
+    bot.presses(&[Escape, Escape]);
+    assert_eq!(bot.on_screen(), None);
+    assert_eq!(bot.cellar().player::<Journal>().pages().len(), 1);
+
+    bot.presses(&[Escape]);
+    bot.picture("pause");
+    bot.presses(&[ArrowDown, Enter]);
+    let until = std::time::Instant::now() + Duration::from_secs(20);
+    while bot.game().said() != Some("Saved.") {
+        assert!(std::time::Instant::now() < until, "{:?}", bot.game().said());
+        std::thread::sleep(Duration::from_millis(2));
+        bot.running.frame(Duration::ZERO);
+    }
+    bot.presses(&[ArrowUp, ArrowUp, ArrowUp, Enter]);
+    assert_eq!(bot.game().offers(), [Pick::No, Pick::Yes]);
+    bot.picture("asked_once");
+    let hash = bot.replays(&options);
+    let saved = bot.game().stage().ticks();
+    drop(bot);
+
+    let mut bot = Bot::new(&options);
+    let front = bot.game().front();
+    assert_eq!(front.settings.shown(Field::Volume), "9");
+    assert_eq!(front.settings.shown(Field::Brightness), "+1");
+    assert_eq!(bot.game().offers()[0], Pick::Continue);
+    bot.picture("title_with_a_save");
+    let action = tap(&mut bot.running, Enter);
+    assert_eq!(action, Action::TakeMouse);
+    assert_eq!(bot.game().stage().ticks(), saved);
+    assert_eq!(bot.pack(), both);
+    assert!(root.join("data").join(FILE).exists());
+    assert_eq!(hash, HASH_ON_EVERY_SYSTEM, "{hash}");
+}
+
+fn first_aid(name: &str) -> PathBuf {
+    let root = folder(name);
+    let floors = [100, 300].map(|x| {
+        format!(
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+        )
+    });
+    let level = format!(
+        r#"{{"format": "tickora-level 0", "on": [{{"when": "started", "run": "started"}}], "objects": [{},
+        {{"id": "item-a", "kind": "item", "at": [200, 100, 0], "set": {{"item": "cloth", "count": 5}}}},
+        {{"id": "note-a", "kind": "note", "name": "Long letter", "at": [200, 100, 60],
+          "set": {{"model": "meshes/flask.glb", "stays": true, "text": ["One.", "[new_page]", "Two.", "[new_page]", "Three."]}}}},
+        {{"id": "start-a", "kind": "start", "at": [100, 100, 0]}}]}}"#,
+        floors.join(",")
+    );
+    let script = r#"fn started(me, who) {
+    set("had_none", !has("cloth"));
+    give("bandage", 9);
+    set("bandages", count_of("bandage"));
+    take_away("bandage", 9);
+    set("left", count_of("bandage"));
+    object("item-a").give();
+    if has("cloth") { object("item-a").take_away(); }
+}"#;
+    let mut cloth = Item::new("piece of cloth", "meshes/flask.glb");
+    cloth.at_most = 6;
+    let mut bandage = Item::new("bandage", "meshes/flask.glb");
+    bandage.at_most = 3;
+    bandage.made_from = vec![Pair::new(["cloth", "cloth"], &[]).unwrap()];
+    bandage.gives = vec![Gives {
+        meter: "health".to_string(),
+        by: Hundredths::whole(35),
+    }];
+    let mut health = Meter::new("Health");
+    health.starts_at = Hundredths::whole(50);
+    let about = r#"{"format": "tickora-project 0", "name": "First aid"}"#;
+    for (file, text) in [
+        ("tickora.json", about.to_string()),
+        ("levels/hall.level.json", level),
+        ("levels/hall.rhai", script.to_string()),
+        ("items/cloth.item.json", cloth.write()),
+        ("items/bandage.item.json", bandage.write()),
+        ("meters/health.meter.json", health.write()),
+    ] {
+        std::fs::write(root.join(file), text).unwrap();
+    }
+    root
+}
+
+#[test]
+fn a_controller_and_the_mouse_combine_and_use_and_turn_the_sheets_of_a_letter() {
+    let root = first_aid("first_aid");
+    let options = Options {
+        skip_menu: true,
+        ..options(&root)
+    };
+    let mut bot = Bot::new(&options);
+    bot.wait(3);
+    assert_eq!(bot.pack(), []);
+    bot.looks_at([200.0, 100.0, 5.0]);
+    bot.uses("take the piece of cloth");
+    bot.running.pad(0, PadEvent::PluggedIn(Names::Xbox));
+    bot.pushes(&[PadButton::Select, PadButton::Right, PadButton::South]);
+    bot.picture("combine");
+    bot.pushes(&[PadButton::South]);
+    assert_eq!(
+        bot.pack(),
+        [("cloth".to_string(), 3), ("bandage".to_string(), 1)]
+    );
+    bot.pushes(&[PadButton::East]);
+    assert_eq!(bot.on_screen(), None);
+
+    bot.presses(&[KeyCode::Tab]);
+    bot.clicks(0.12, 0.36);
+    bot.clicks(0.10, 0.82);
+    assert_eq!(bot.pack(), [("cloth".to_string(), 3)]);
+    let health = |bot: &Bot| {
+        let meters = bot.cellar().player::<MeterStates>();
+        meters.get("health").unwrap().value()
+    };
+    assert_eq!(health(&bot), Hundredths::whole(85));
+    bot.presses(&[KeyCode::Tab]);
+
+    bot.looks_at([200.0, 100.0, 60.0]);
+    bot.uses("read the letter");
+    bot.picture("first_sheet");
+    let first = bot.running.draw(SIZE.0, SIZE.1).overlay;
+    bot.running.wheel(MouseScrollDelta::LineDelta(0.0, -1.0));
+    bot.picture("second_sheet");
+    let second = bot.running.draw(SIZE.0, SIZE.1).overlay;
+    assert_ne!(first, second);
+    bot.pushes(&[PadButton::Right, PadButton::South]);
+    bot.pushes(&[PadButton::North, PadButton::South]);
+    assert_eq!(bot.on_screen(), Some(OnScreen::Page(0)));
+    for _ in 0..3 {
+        bot.clicks(0.5, 0.5);
+    }
+    assert_eq!(bot.on_screen(), Some(OnScreen::Journal));
+    let trace = bot.cellar().things().unwrap().objects().trace();
+    let mistakes: Vec<&str> = trace
+        .filter(|it| it.is_mistake)
+        .map(|it| it.what.as_str())
+        .collect();
+    assert_eq!(mistakes, [""; 0]);
+    bot.replays(&options);
+}

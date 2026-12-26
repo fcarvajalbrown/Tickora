@@ -10,7 +10,7 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{NOTHING_ADDED, Parts, Source};
-use tickora_objects::{Objects, Setup, check, taken_while_playing};
+use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
 use tickora_project::folder::PROJECT_FILE;
@@ -268,6 +268,15 @@ impl Plan {
             file: self.file.as_str(),
             items: &self.items,
         }
+    }
+
+    pub fn has_notes(&self) -> bool {
+        let kinds = self.project.kinds();
+        !self.has_letters && of_base(self.level(), kinds, "note").next().is_some()
+    }
+
+    pub fn words_of(&self, note: &str) -> Option<Words> {
+        words_of_a_note(self.level(), self.project.kinds(), note)
     }
 
     pub fn parts(&self) -> &Parts {
@@ -529,6 +538,11 @@ fn folder(project: Option<&Path>) -> PathBuf {
 fn about(project: Option<&Path>) -> Result<ProjectFile, String> {
     let about = ProjectFile::read(&read(project, PROJECT_FILE)?);
     about.map_err(|error| format!("{PROJECT_FILE}: {error}"))
+}
+
+pub fn name_of_the_game(project: Option<&Path>) -> Option<String> {
+    let about = about(project).ok()?;
+    Some(about.name).filter(|name| !name.is_empty())
 }
 
 fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {

@@ -167,11 +167,15 @@ impl<G: Game> Running<G> {
 
     pub fn frame(&mut self, elapsed: Duration) -> Action {
         self.game.stage_mut().frame_time(elapsed);
+        let had_a_screen = self.game.running() && !self.game.wants_mouse();
         let audio = &mut self.audio;
         advance(&mut self.game, elapsed, |sim, restarted| {
             audio.tick(sim, restarted);
         });
         self.game.stage_mut().save_if_due(Instant::now());
+        if had_a_screen && self.game.running() && self.game.wants_mouse() {
+            return self.settle(Action::TakeMouse);
+        }
         self.let_go(Action::Stay)
     }
 

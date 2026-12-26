@@ -13,8 +13,8 @@ use crate::plan::Row;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
-const SIDE_CM: i16 = 15;
-const NO_ROOM: &str = "You cannot carry more.";
+pub(crate) const SIDE_CM: i16 = 15;
+pub(crate) const NO_ROOM: &str = "You cannot carry more.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ItemState {

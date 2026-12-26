@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
+use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener, SoundEmitter};
 use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
@@ -18,7 +19,8 @@ use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
 use tickora_objects::way::{Around, Muffling};
 use tickora_objects::{
-    Arrival, Arriving, Crossing, Journal, MeterStates, Pack, Page, Placed, Shelf,
+    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, Placed, Shelf, Words,
+    place_to_drop,
 };
 use tickora_physics::{
     Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
@@ -133,7 +135,7 @@ impl Cellar {
             ),
         );
         put(&mut world, player, Listener::default());
-        if !plan.items.is_empty() {
+        if !plan.items.is_empty() && !plan.has_letters {
             world.register::<Pack>();
             put(&mut world, player, Pack::default());
         }
@@ -141,7 +143,7 @@ impl Cellar {
             world.register::<MeterStates>();
             put(&mut world, player, MeterStates::at_start(&plan.meters));
         }
-        if levels.are_several() {
+        if levels.are_several() || plan.has_notes() {
             world.register::<Journal>();
             put(&mut world, player, Journal::default());
         }
@@ -251,6 +253,59 @@ impl Cellar {
 
     pub fn page(&self) -> Option<Page<'_>> {
         self.things.as_ref()?.objects().page()
+    }
+
+    pub fn on_screen(&self) -> Option<OnScreen> {
+        self.things.as_ref()?.objects().on_screen()
+    }
+
+    pub fn contents(&self) -> Contents {
+        let items = &self.plan.items;
+        let pack = self.world.get::<Pack>(self.player);
+        let held = pack.map_or(&[][..], Pack::rows);
+        let row = |held: &tickora_objects::Held| {
+            let item = items.get(&held.item)?;
+            let goes_with = |other: &str, is_the_same_row: bool| {
+                items.made_of(&held.item, other).is_some() && (!is_the_same_row || held.count > 1)
+            };
+            Some(Carried {
+                label: item.label.clone(),
+                count: held.count,
+                about: item.text.clone(),
+                can_use: !item.gives.is_empty() || !item.run.is_empty(),
+                can_drop: item.can_drop,
+                goes_with: pack
+                    .map_or(&[][..], Pack::rows)
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, other)| goes_with(&other.item, std::ptr::eq(*other, held)))
+                    .map(|(row, _)| row)
+                    .collect(),
+            })
+        };
+        let things = self.things.as_ref();
+        let keys = things.map(|things| things.objects().keys_in_hand(&self.world));
+        Contents {
+            rows: held
+                .iter()
+                .map(|held| row(held).unwrap_or_default())
+                .collect(),
+            keys: keys.unwrap_or_default(),
+        }
+    }
+
+    pub fn pages(&self) -> Vec<Words> {
+        let journal = self.world.get::<Journal>(self.player);
+        let pages = journal.map_or(&[][..], Journal::pages).iter();
+        let words = pages.map(|page| {
+            let plan = self.levels.get(&page.level);
+            let words = plan.and_then(|plan| plan.words_of(&page.note));
+            words.unwrap_or_else(|| Words {
+                title: page.note.clone(),
+                text: Vec::new(),
+            })
+        });
+        words.collect()
     }
 
     pub fn message(&self) -> Option<(&str, u64)> {
@@ -479,6 +534,52 @@ impl Cellar {
                 }
             }
             Command::Restart => {}
+            Command::Pack => self.put_on_screen(OnScreen::Pack),
+            Command::Journal => self.put_on_screen(OnScreen::Journal),
+            Command::Page(number) => self.put_on_screen(OnScreen::Page(number.into())),
+            Command::Close => {
+                if let Some(things) = &mut self.things {
+                    things.close_the_screen();
+                }
+            }
+            Command::UseItem(_) | Command::Combine { .. } | Command::Drop(_) => {
+                self.handle(command);
+            }
+        }
+    }
+
+    fn put_on_screen(&mut self, wanted: OnScreen) {
+        let is_open = self.on_screen() == Some(wanted);
+        let Some(things) = &mut self.things else {
+            return;
+        };
+        if is_open {
+            things.close_the_screen();
+        } else {
+            things.put_on_screen(&self.world, wanted);
+        }
+    }
+
+    fn handle(&mut self, command: Command) {
+        let at: Location = *self.player();
+        let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
+        let forward = Axes::from_degrees(Fx::ZERO, yaw, Fx::ZERO).forward;
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) else {
+            return;
+        };
+        let (objects, world) = (things.objects_mut(), &mut self.world);
+        match command {
+            Command::UseItem(row) => {
+                objects.use_carried(world, &self.plan.meters, row.into(), at);
+            }
+            Command::Combine { row, with } => {
+                objects.combine_carried(world, (row.into(), with.into()), at);
+            }
+            Command::Drop(row) => {
+                let place = place_to_drop(physics, at, forward);
+                objects.drop_carried(world, row.into(), place);
+            }
+            _ => {}
         }
     }
 
