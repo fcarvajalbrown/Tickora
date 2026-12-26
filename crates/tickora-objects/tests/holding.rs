@@ -1,11 +1,16 @@
 mod support;
 
+use std::collections::BTreeSet;
+
 use support::{Closures, Game, at, read, solids};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::save::Parts;
-use tickora_objects::{DoorState, HungState, Prompt, Seen, Standing, Walk};
+use tickora_objects::{
+    DoorState, HungState, Prompt, Seen, Setup, Standing, Walk, taken_while_playing,
+};
 use tickora_physics::{Axes, Body, CharacterTuning, Eye};
+use tickora_project::{Items, Kinds, Saving, WhileReading};
 
 const CRATE: &str = r#"{"id": "crate-a", "kind": "loose_thing", "name": "Crate", "at": [100, 0, 1],
     "set": {"model": "crate.glb", "weight": 8, "physical_material": "wood", "hit_sound": "knock.wav", "hard_hit_sound": "crash.wav"}}"#;
@@ -322,4 +327,99 @@ fn saved_while_something_is_held_it_loads_the_same() {
             }
         }
     }
+}
+
+fn changed(hand: &mut Hand, was: &str, wanted: &str) -> Vec<String> {
+    let kinds = Kinds::engine();
+    let (level, waits) = taken_while_playing(&read(&[was]), &read(&[wanted]), &kinds);
+    hand.game.objects.change(&Setup {
+        level: &level,
+        kinds: &kinds,
+        reading: WhileReading::default(),
+        saving: Saving::default(),
+        sound_ticks: &|_| None,
+        nowhere: &BTreeSet::new(),
+        file: "",
+        items: &Items::default(),
+    });
+    waits.into_iter().flat_map(|it| it.what).collect()
+}
+
+fn with(object: &str, setting: &str) -> String {
+    object.replacen("\"set\": {", &format!("\"set\": {{{setting}, "), 1)
+}
+
+#[test]
+fn a_thing_in_the_hand_is_let_go_when_a_change_forbids_holding_it() {
+    let mut hand = among(&[CRATE]);
+    hand.stay(10);
+    hand.pitch = -55;
+    assert!(hand.grab());
+    hand.stay(5);
+    let before = hand.hash();
+    let quieter = with(CRATE, "\"loudness\": 10");
+    assert!(changed(&mut hand, CRATE, &quieter).is_empty());
+    assert_eq!(hand.hash(), before);
+    hand.stay(1);
+    assert_eq!(hand.game.objects.in_his_hand(), Some("crate-a"));
+    let fixed = with(CRATE, "\"can_be_held\": false");
+    assert!(changed(&mut hand, CRATE, &fixed).is_empty());
+    hand.stay(1);
+    assert_eq!(hand.game.objects.in_his_hand(), None);
+    assert_eq!(hand.prompt(), None);
+    hand.stay(120);
+    assert!(hand.place().z < Fx::from_int(20), "{:?}", hand.place());
+}
+
+#[test]
+fn what_makes_the_body_of_a_thing_waits_and_the_game_goes_on_unharmed() {
+    for (thing, setting, name) in [
+        (HEAVY, "\"shape\": \"ball\"", "shape"),
+        (DRAWER, "\"weight\": 9", "weight"),
+        (DRAWER, "\"opens_to\": 20", "opens_to"),
+        (LID, "\"starts_open\": true", "starts_open"),
+        (DOOR, "\"opens_to\": 40", "opens_to"),
+    ] {
+        let mut hand = among(&[thing]);
+        let mut unchanged = among(&[thing]);
+        hand.stay(5);
+        unchanged.stay(5);
+        let wanted = with(thing, setting);
+        assert_eq!(changed(&mut hand, thing, &wanted), [name], "{thing}");
+        hand.stay(30);
+        unchanged.stay(30);
+        assert_eq!(hand.hash(), unchanged.hash(), "{thing}");
+    }
+}
+
+#[test]
+fn a_door_becomes_one_to_drag_or_stops_being_one_at_the_next_play_only() {
+    let pressed = DOOR.replace("\"opens_by\": \"drag\"", "\"opens_by\": \"hand\"");
+    let by_events = DOOR.replace("\"opens_by\": \"drag\"", "\"opens_by\": \"events\"");
+    for (was, wanted, waits) in [
+        (DOOR, pressed.as_str(), true),
+        (pressed.as_str(), DOOR, true),
+        (pressed.as_str(), by_events.as_str(), false),
+    ] {
+        let mut hand = among(&[was]);
+        hand.stay(5);
+        let found = changed(&mut hand, was, wanted);
+        assert_eq!(found, vec!["opens_by"; usize::from(waits)]);
+        hand.stay(30);
+        assert_eq!(hand.prompt().is_some(), waits);
+    }
+}
+
+#[test]
+fn a_door_that_is_pulled_takes_changes_and_stays_in_the_hand() {
+    let mut hand = among(&[DOOR]);
+    hand.stay(5);
+    assert!(hand.grab());
+    hand.pull(120, 20);
+    let at = hand.hung().at;
+    let quieter = with(DOOR, "\"loudness\": 5, \"locked_text\": \"Stuck.\"");
+    assert!(changed(&mut hand, DOOR, &quieter).is_empty());
+    assert_eq!(hand.hung().at, at);
+    hand.pull(120, 20);
+    assert!(hand.game.objects.is_handling() && hand.hung().at >= at);
 }

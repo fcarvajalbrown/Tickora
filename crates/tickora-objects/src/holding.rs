@@ -348,7 +348,8 @@ impl Objects {
             return;
         };
         let row = &plan.rows[place];
-        let is_there = row.is_on(world) && !self.has_ended();
+        let may_be_held = !matches!(&row.body, Body::Loose(loose) if !loose.can_be_held);
+        let is_there = may_be_held && row.is_on(world) && !self.has_ended();
         let tuning = GrabTuning::default();
         let steps = Steps {
             feet: walk.feet,
