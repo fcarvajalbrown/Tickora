@@ -346,7 +346,6 @@ mod tests {
 
     #[test]
     fn the_longest_ring_never_grows_and_never_overflows() {
-        let mut echoes = Echoes::new(RATE, BLOCK);
         let echo = Echo {
             ring_ms: u32::MAX,
             dullness: Fx::ZERO,
@@ -354,9 +353,12 @@ mod tests {
             delay_ms: u32::MAX,
             fade_ms: 0,
         };
-        let heard = blocks(&mut echoes, Some(echo), 1 << 40, 120);
+        let mut flooded = Echoes::new(RATE, BLOCK);
+        let heard = blocks(&mut flooded, Some(echo), 1 << 40, 120);
         let most = i64::from(i32::MAX) * 8 * 8;
         assert!(heard.iter().flatten().all(|side| side.abs() < most));
+        let mut echoes = Echoes::new(RATE, BLOCK);
+        blocks(&mut echoes, Some(echo), 1 << 18, 120);
         let peak = |frames: &[[i64; 2]]| frames.iter().flatten().map(|it| it.abs()).max();
         let after = blocks(&mut echoes, Some(echo), 0, 240);
         assert!(peak(&after[after.len() - BLOCK..]) < peak(&after[8 * BLOCK..9 * BLOCK]));

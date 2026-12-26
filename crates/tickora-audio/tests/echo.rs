@@ -6,7 +6,7 @@ use tickora_audio::listen::decay::ring_seconds;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 
-const PINNED: u64 = 0;
+const PINNED: u64 = 11_607_901_913_602_319_555;
 
 fn room(ring_ms: u32) -> Echo {
     Echo {
