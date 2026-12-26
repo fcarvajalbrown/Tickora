@@ -391,4 +391,67 @@ mod tests {
             }
         }
     }
+
+    const GALLERY_MIDDLE_CM: f64 = 1_950.0;
+    const GALLERY_HALF_CM: f64 = 150.0;
+    const GALLERY_FROM_CM: f64 = 300.0;
+    const GALLERY_TO_CM: f64 = 4_800.0;
+
+    fn sunk_in_the_wall(body: &Body) -> f64 {
+        let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
+        let (sine, cosine) = body.heading.to_radians().sin_cos();
+        parts()
+            .skin
+            .posed(&body.layers())
+            .primitives
+            .iter()
+            .flat_map(|part| &part.positions)
+            .map(|point| {
+                let [ahead, aside] = [0, 1].map(|axis| f64::from(point[axis]) * SCALE);
+                let ahead = ahead - back;
+                let x = body.at[0] + ahead * cosine - aside * sine;
+                let y = body.at[1] + ahead * sine + aside * cosine;
+                if (GALLERY_FROM_CM..GALLERY_TO_CM).contains(&x) {
+                    (y - GALLERY_MIDDLE_CM).abs() - GALLERY_HALF_CM
+                } else {
+                    0.0
+                }
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    #[ignore = "measures a known fault: she turns across a gallery narrower than she is long"]
+    fn she_keeps_out_of_the_walls_of_the_stable() {
+        let (his, from) = (Tile::new(38, 6), Tile::new(58, 12));
+        let (mut deepest, mut ticks, mut sunk) = ((0.0, 0, 0, 0.0), 0, 0);
+        for seed in 0..12 {
+            for facing in [Tile::new(59, 12), Tile::new(57, 12), Tile::new(58, 13)] {
+                let mine = Mine::starting(seed, Start::Dream)
+                    .dreaming(Dream::already_in_the_stable)
+                    .dreaming(|dream| {
+                        dream
+                            .standing_at(his, 9_000, 0)
+                            .with_the_mare_at(from, facing, Act::Prowl)
+                    });
+                let mut runner = tickora_core::sim::Runner::new(mine, seed);
+                let log = tickora_core::input::InputLog::new();
+                let eye = [0.0, 0.0, 170.0];
+                let mut gait = Gait::new(runner.sim().dream(), 0, eye);
+                for tick in 0..900 {
+                    runner.step(&log);
+                    gait.step(runner.sim().dream(), runner.tick(), eye);
+                    let body = gait.sample(1.0).unwrap();
+                    let depth = sunk_in_the_wall(&body);
+                    ticks += 1;
+                    sunk += u32::from(depth > 1.0);
+                    if depth > deepest.0 {
+                        deepest = (depth, seed, tick, body.heading);
+                    }
+                }
+            }
+        }
+        println!("{sunk} of {ticks} ticks in the wall, deepest {deepest:?}");
+        assert!(deepest.0 < 1.0, "{sunk} of {ticks} ticks, deepest {deepest:?}");
+    }
 }
