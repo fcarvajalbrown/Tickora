@@ -1,12 +1,15 @@
 import numpy as np
 
 from rig import Skeleton
-from sdf import Noise, outward, smoothstep, taper, to_path, unit, vertex_normals
+from detail import hollows, threads
+from sdf import Noise, outward, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "hide"
 STEP = 0.006
-TRIANGLES = 1600
-MAP = 1024
+TRIANGLES = 15000
+FAR = 2400
+MAP = 2048
+PORES = ((0.014, 0.0007), (0.006, 0.0003))
 CAGE = 0.03
 SHADE = 0.8
 BUMP = 0.0012
@@ -19,7 +22,8 @@ CLAY_VIEWS = [
     ("top", (0, 0, 0), 5.2, 30),
     ("under", (0, 0, 0), 5.2, 30),
 ]
-COLUMNS = 20
+COLUMNS = 61
+FINE_COLUMNS = 680
 CHAINS = {"f": 0, "fl": 47, "l": 90, "bl": 134, "b": 180, "br": -134, "r": -90, "fr": -47}
 SPLITS = (0.10, 0.40, 0.70, 1.0)
 PETALS = 5
@@ -128,16 +132,20 @@ def shape(radius, turn, side, fine):
         if fine:
             z = z + 0.006 * np.cos(26 * around) * np.exp(-(((gap - 0.115) / 0.055) ** 2))
     points = np.stack([x, y, z], 1)
-    if fine:
-        points = points + detail(points, radius, turn, side)
+    points = points + detail(points, radius, turn, side, fine)
     return points
 
 
-def detail(points, radius, turn, side):
+def detail(points, radius, turn, side, fine):
     way = np.stack([np.cos(turn) * radius * 6, np.sin(turn) * radius * 6, radius * 0.7], 1)
     seed = 40 if side > 0 else 60
     fold = Noise(seed).layers(way, (0.10, 0.10, 0.5), 3) * 0.007 * smoothstep(0.10, 0.45, radius)
-    vein = np.clip(1 - np.abs(Noise(seed + 1).layers(points * (1, 1, 0), 0.17, 3)) * 9, 0, 1) * 0.0045
+    if not fine:
+        return np.stack([np.zeros(len(points))] * 2 + [side * fold * smoothstep(1.0, 0.93, radius)], 1)
+    flat = points * (1, 1, 0)
+    vein = threads(flat, seed + 1, 0.17, 0.06) * 0.0045 + threads(flat, seed + 5, 0.07, 0.08) * 0.0018
+    vein = vein + (1 - np.abs(Noise(seed + 7).layers(way, (0.035, 0.035, 0.4), 2)) * 2) * 0.0016 * smoothstep(0.10, 0.45, radius)
+    vein = vein + Noise(seed + 9).layers(flat, 0.022, 2) * 0.0012
     lump = Noise(seed + 2).layers(points * (1, 1, 0), 0.07, 3) * 0.003
     return np.stack([np.zeros(len(points))] * 2 + [side * (fold + vein + lump) * smoothstep(1.0, 0.93, radius)], 1)
 
@@ -172,7 +180,7 @@ SKELETON = Skeleton(J, build_bones())
 
 
 def sculpt(step):
-    return sheet(300, True)
+    return sheet(FINE_COLUMNS, True)
 
 
 def low():
@@ -261,7 +269,10 @@ def paint(points, faces):
     low_side = low_side * (1 - sore) + blood * sore
     throat = (1 - smoothstep(0.045, 0.092, gap))[:, None]
     low_side = low_side * (1 - throat) + np.array((0.018, 0.003, 0.003)) * throat
-    return np.clip(top * (1 - under[:, None]) + low_side * under[:, None], 0.003, 1)
+    cavity = hollows(points, faces, 6, 0.0014)
+    tone = top * (1 - under[:, None]) + low_side * under[:, None]
+    tone = tone * (1 - 0.55 * np.clip(cavity, 0, 1)[:, None]) * (1 + 0.40 * np.clip(-cavity, 0, 1)[:, None])
+    return np.clip(tone, 0.003, 1)
 
 
 def extras():
@@ -279,7 +290,7 @@ def extras():
             forward = np.array((np.cos(aim), np.sin(aim), 0))
             start = np.array((np.cos(way) * far, np.sin(way) * far, z)) - forward * 0.035
             path = [start, start + forward * 0.065 + (0, 0, 0.012), start + forward * 0.125 + (0, 0, -0.012), start + forward * 0.150 + (0, 0, -0.070)]
-            verts, faces = taper(path, [0.018, 0.0165, 0.011], 4)
+            verts, faces = taper(spline(path, 13), np.interp(np.linspace(0, 1, 12), [0, 0.35, 0.7, 1], [0.018, 0.0168, 0.0115, 0.0022]), 12)
             out.append({"verts": verts, "faces": faces, "colour": horn, "bones": {f"{name}_3": 1.0}, "material": "wet"})
     order = {name: i for i, name in enumerate(SKELETON.names)}
     for i in range(24):
@@ -293,7 +304,7 @@ def extras():
         start = np.array((*(forward[:2] * far), z)) - forward * 0.025
         size = rng.uniform(0.7, 1.15)
         path = [start, start + forward * 0.045 * size, start + forward * 0.075 * size + (0, 0, -0.040 * size)]
-        verts, faces = taper(path, [0.0125, 0.0095], 4)
+        verts, faces = taper(spline(path, 9), np.linspace(0.0125, 0.0022, 8), 10)
         share = weigh(np.array([forward * far * 0.985]), None, order)[0]
         bones = {name: float(share[k]) for name, k in order.items() if share[k] > 0.01}
         out.append({"verts": verts, "faces": faces, "colour": horn, "bones": bones, "material": "wet"})
@@ -303,7 +314,7 @@ def extras():
         start = np.array((*MOUTH, -0.082)) + out_way * 0.092
         long = 0.066 if i % 3 == 1 else 0.044
         path = [start + (0, 0, 0.014), start - out_way * long * 0.45 + (0, 0, -0.012), start - out_way * long + (0, 0, -0.002)]
-        verts, faces = taper(path, [0.0095, 0.0070], 4)
+        verts, faces = taper(spline(path, 9), np.linspace(0.0095, 0.0018, 8), 10)
         bone = int((way / (2 * np.pi) * PETALS)) % PETALS
         out.append({"verts": verts, "faces": faces, "colour": (0.42, 0.33, 0.18), "bones": {f"petal{bone}": 1.0}, "material": "wet"})
     return out

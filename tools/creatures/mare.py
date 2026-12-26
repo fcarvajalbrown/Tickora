@@ -1,15 +1,19 @@
 import numpy as np
 
+from detail import folds, hollows, pucker, threads
 from rig import Skeleton
 from sdf import Field, Noise, orb, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "mare"
-STEP = 0.008
-TRIANGLES = 4750
-MAP = 1024
+STEP = 0.004
+ROUNDS = 1
+TRIANGLES = 33000
+FAR = 6000
+MAP = 2048
+PORES = ((0.0060, 0.00028), (0.0026, 0.00012))
 CAGE = 0.03
 SHADE = 0.75
-BUMP = 0.004
+BUMP = 0.0028
 TEXTURE = "leather_white"
 TEXTURE_SIZE = 0.7
 TEXTURE_MIX = 0.8
@@ -123,6 +127,9 @@ def build_bones():
 
 J = {name: np.array(at, float) for name, at in build_joints().items()}
 SKELETON = Skeleton(J, build_bones())
+CLOSER = [{"centre": on_head(0.5, 0), "path": [POLL, NOSE], "inner": 0.18, "outer": 0.38, "scale": 1.6}]
+EYES = [on_head(0.34, 0.026, 0.07 * y) for y in (1, -1)]
+CREASED = (("elbow", "fore", 0.11, 0.011), ("knee", "cannon", 0.075, 0.008), ("fet", "pastern", 0.055, 0.007), ("stifle", "gaskin", 0.12, 0.012), ("hock", "hcannon", 0.085, 0.009), ("hfet", "hpastern", 0.055, 0.007))
 WARPS = [{"centre": on_head(0.4, 0), "path": [POLL, NOSE], "inner": 0.16, "outer": 0.34, "scale": 1.5}]
 for _s in SIDES:
     for _name in ("fet", "hfet"):
@@ -221,8 +228,37 @@ def sculpt(step):
     normals = vertex_normals(points, faces)
     crease = Noise(4).layers(points, (0.018, 0.06, 0.06), 3) * 0.0018
     lump = Noise(2).layers(points, 0.14, 2) * 0.006 * smoothstep(0.55, 0.9, points[:, 2]) * (1 - on_face(points))
-    vein = np.clip(1 - np.abs(Noise(9).layers(points, 0.13, 2)) * 10, 0, 1) * 0.002
-    return points + normals * (crease + lump + vein)[:, None], faces
+    return points + normals * (crease + lump)[:, None], faces
+
+
+def relief(points):
+    face = on_face(points)
+    legs = 1 - smoothstep(0.55, 0.80, points[:, 2])
+    trunk = (1 - face) * (1 - legs)
+    heads = {name: (a, b) for name, _, a, b in SKELETON.bones}
+    out = np.zeros(len(points))
+    for s in SIDES:
+        for joint, bone, reach, spacing in CREASED:
+            at = J[f"{joint}_{s}"]
+            start, end = (J[name] for name in heads[f"{bone}_{s}"])
+            near = 1 - smoothstep(reach * 0.35, reach, np.linalg.norm(points - at, axis=1))
+            out += np.clip(folds(points, (points - at) @ unit(end - start), 61, spacing, 0.06), -0.4, 1) * near * 0.0018
+    neck = (1 - smoothstep(0.14, 0.22, to_path(points, neck_path()))) * (1 - face)
+    out += np.clip(folds(points, points @ unit((0.7, 0, 0.7)), 81, 0.022, 0.10), -0.5, 1) * neck * 0.0026
+    flank = trunk * (1 - neck) * (1 - smoothstep(0.85, 1.05, points[:, 2]))
+    out += np.clip(folds(points, points[:, 0] * 0.8 + points[:, 2] * 0.4, 85, 0.024, 0.13), -0.5, 1) * flank * 0.0024
+    shown = smoothstep(-0.1, 0.35, Noise(29).layers(points, 0.16, 2))
+    out += threads(points, 9, 0.12, 0.05) * shown * (0.0020 * trunk + 0.0016 * legs + 0.0012 * face)
+    out += threads(points, 19, 0.050, 0.075) * (0.0006 * legs + 0.0009 * face)
+    for eye in EYES:
+        out += pucker(points, eye, (0.2, np.sign(eye[1]), 0), 101, 15, 0.026, 0.075) * 0.0024
+    muzzle = face * smoothstep(0.74, 0.90, head_axes(points)[0]) * ~inside_mouth(points)
+    out += np.clip(folds(points, points @ FACE, 111, 0.010, 0.05), -0.5, 1) * muzzle * 0.0018
+    return out + Noise(121).layers(points, 0.020, 3) * 0.0009
+
+
+def grain_of(points):
+    return np.where(inside_mouth(points), 0.0, 1.0)
 
 
 def shank(f, knee, fetlock, hoof):
@@ -280,14 +316,27 @@ def paint(points, faces):
     lips = lips[:, None] * 0.92
     tone = tone * (1 - lips) + raw * lips
     tone[inside_mouth(points)] = (0.045, 0.006, 0.005)
+    cavity = hollows(points, faces, 6, 0.0009)
+    settled = np.clip(cavity, 0, 1)[:, None] * 0.60
+    tone = tone * (1 - settled) + dust * settled
+    tone = tone * (1 + 0.40 * np.clip(-cavity, 0, 1)[:, None])
     legs = (1 - smoothstep(0.18, 0.75, points[:, 2] + 0.2 * Noise(6).layers(points, 0.12, 3)))[:, None] * 0.75
     tone = tone * (1 - legs) + dust * legs
     return np.clip(tone, 0.004, 1)
 
 
+def locks(rng, strand, spread, count):
+    strand = np.asarray(strand, float)
+    for _ in range(count):
+        shift = rng.uniform(-1, 1, (len(strand), 3)) * spread * np.linspace(0.25, 0.9, len(strand))[:, None]
+        path = spline(strand + shift, 13)
+        path = path[: rng.integers(10, 14)]
+        yield taper(path, np.interp(np.linspace(0, 1, len(path) - 1), [0, 0.35, 1], [0.0065, 0.0060, 0.0018]), 5, 0.2)
+
+
 def extras():
     out = []
-    rng = np.random.default_rng(5)
+    rng, hair = np.random.default_rng(5), np.random.default_rng(77)
     for row, bone, count in (("up", "head", 6), ("down", "jaw", 6)):
         for i in range(count):
             turn = (i - (count - 1) / 2) / (count - 1) * 1.9
@@ -300,10 +349,10 @@ def extras():
                 a, way = on_head(along - 0.01, -0.084, across), unit(BROW + FACE * 0.38 + np.array((0, lean, 0)))
                 size = 0.031
             size *= rng.uniform(0.85, 1.15)
-            verts, faces = taper([a - way * 0.010, a + way * size * 0.72, a + way * size], [0.0082, 0.0072], 5)
+            verts, faces = taper(spline([a - way * 0.010, a + way * size * 0.72, a + way * size], 8), np.linspace(0.0084, 0.0052, 7), 12)
             out.append({"verts": verts, "faces": faces, "colour": (0.34, 0.25, 0.12), "bones": {bone: 1.0}, "material": "wet"})
     for y in (1, -1):
-        verts, faces = orb(on_head(0.34, 0.026, 0.054 * y), 0.0265, 8, 6)
+        verts, faces = orb(on_head(0.34, 0.026, 0.054 * y), 0.0265, 28, 18)
         out.append({"verts": verts, "faces": faces, "colour": (0.62, 0.60, 0.50), "bones": {"head": 1.0}, "material": "eye"})
     for s, y in SIDES.items():
         for name, bone in (("hoof", "pastern"), ("hhoof", "hpastern")):
@@ -313,18 +362,18 @@ def extras():
                 way = unit((1, spread * 0.22, -0.10))
                 length = (0.115 if name == "hoof" else 0.075) * (1.0 if spread == 0 else 0.88)
                 path = [start, start + way * length * 0.45 + (0, 0, 0.002), start + way * length + (0, 0, -0.026)]
-                verts, faces = taper(path, [0.0235, 0.0165], 5)
+                verts, faces = taper(spline(path, 10), np.linspace(0.0235, 0.0060, 9), 14)
                 out.append({"verts": verts, "faces": faces, "colour": (0.055, 0.042, 0.028), "bones": {f"{bone}_{s}": 1.0}, "material": "wet"})
     for i, strand in enumerate(MANE):
-        verts, faces = taper(strand, [0.012, 0.018, 0.013], 4, 0.3)
-        out.append({"verts": verts, "faces": faces, "colour": (0.012, 0.010, 0.009), "bones": {f"mane{i}": 1.0}, "material": "skin"})
+        for verts, faces in locks(hair, strand, 0.018, 5):
+            out.append({"verts": verts, "faces": faces, "colour": (0.012, 0.010, 0.009), "bones": {f"mane{i}": 1.0}, "material": "skin"})
     for i in range(5):
         turn = 2 * np.pi * i / 5
         off = np.array((np.cos(turn), np.sin(turn), 0)) * 0.018
         strand = [J["t1"] + off * 0.4 + (0.02, 0, 0.03), J["t1"] * 0.5 + J["t2"] * 0.5 + off * 1.6, J["t2"] + off * 2, J["t3"] + off * 2.2 + (0, 0, rng.uniform(-0.12, 0.08))]
-        verts, faces = taper(strand, [0.013, 0.020, 0.016], 4, 0.25)
-        lower = smoothstep(0.55, 1.0, verts[:, 2])
-        out.append({"verts": verts, "faces": faces, "colour": (0.012, 0.010, 0.009), "bones": {"tail2": lower, "tail3": 1 - lower}, "material": "skin"})
+        for verts, faces in locks(hair, strand, 0.020, 5):
+            lower = smoothstep(0.55, 1.0, verts[:, 2])
+            out.append({"verts": verts, "faces": faces, "colour": (0.012, 0.010, 0.009), "bones": {"tail2": lower, "tail3": 1 - lower}, "material": "skin"})
     return out
 
 

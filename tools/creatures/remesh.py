@@ -8,7 +8,7 @@ import pymeshlab
 def even(points, faces, triangles):
     meshes = pymeshlab.MeshSet(verbose=False)
     meshes.add_mesh(pymeshlab.Mesh(points, faces))
-    for count in (max(40000, triangles), triangles):
+    for count in (max(40000, triangles * 3), triangles):
         meshes.meshing_decimation_quadric_edge_collapse(
             targetfacenum=count, qualitythr=1.0, preservenormal=True, preservetopology=True, planarquadric=True, planarweight=0.02
         )

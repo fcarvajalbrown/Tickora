@@ -68,8 +68,8 @@ def main():
     scene.render.fps = FRAMES_PER_SECOND
     scene.render.fps_base = 1.0
     rig = next(item for item in bpy.data.objects if item.type == "ARMATURE")
-    body = next(item for item in bpy.data.objects if item.type == "MESH" and any(m.type == "ARMATURE" for m in item.modifiers))
-    for item in (rig, body):
+    bodies = [item for item in bpy.data.objects if item.type == "MESH" and any(m.type == "ARMATURE" for m in item.modifiers)]
+    for item in (rig, *bodies):
         item.hide_set(False)
         item.hide_viewport = False
     rest_pose(rig)
@@ -80,11 +80,16 @@ def main():
         record(rig, name, seconds, poses)
     rig.animation_data.action = None
     rest_pose(rig)
+    for body in bodies:
+        name = f"{creature.NAME}_far" if body.name == "far" else creature.NAME
+        write(rig, body, args.out / f"{name}.glb")
+
+
+def write(rig, body, path):
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
     body.select_set(True)
     bpy.context.view_layer.objects.active = rig
-    path = args.out / f"{creature.NAME}.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(path),
         use_selection=True,
