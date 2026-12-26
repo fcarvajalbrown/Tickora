@@ -205,9 +205,16 @@ What the first round of drawings shows, view by view:
 - 9, pillars: an orange band of dust runs along the wall at one height.
 - 10, cage: brick too red; the crib's logs have six flat sides and float.
 
+Rounds two to four, each on a sheet in `work/kit-drawn/r2` to `r4`; today's views beside the fourth are `work/kit-drawn/mine_kit_before_after.jpg`:
+
+- Round two: the wood came out in patches of orange and pale grey with hard edges, because grey and brown were mixed by a blotch inside each log. Now a log is grey or brown as a whole and only its shade varies.
+- Round three: wood even but brighter than the tile; the machine room could be seen for the first time: plain brick, a pale band of dust far too bright on the coal beside it.
+- Round four, what is still wrong: the wood is cleaner and paler than the tile's and has no soot under the roof; posts are all of one thickness; coal walls are grey, not black; the brick picture is red however its colour is set; roofs are flat slabs; the crib over the cage has six-sided logs; the pillars show an orange band at one height; the floor is one grey gravel everywhere. The machine, the cage's gate and the marks on the caps are today's objects and are not in these drawings.
+- What the rounds do show: the boarded road, the horse road with its lagging, the brick rooms and the crossing can be told apart at a glance, which today's views cannot.
+
 Not done:
 
-1. Rounds of the drawings up to six at least, each beside today's (`work/mine-look/step-6/final/after`) and beside the tile.
+1. Rounds five and six of the drawings, and a look beside the tile in the same light. The tests ran clean before the colours of rounds two to four and the thinner packing; run them again.
 2. Views 1 and 2 are above ground, which the kit does not lay.
-3. The game does not read `laid.json`. Make `overnight/mine-new` from `overnight/joined-2` once that is green, bring these files with `git checkout overnight/mine-kit -- <file>`, never a merge, and read the table in `crates/tickora-mine/src/look/gallery.rs` behind a setting, today's look as the default.
+3. The game does not read `laid.json`. Make `overnight/mine-new` from `overnight/joined-2` once that is green, bring these files with `git checkout overnight/mine-kit -- <file>`, never a merge, and read the table in `crates/tickora-mine/src/look/gallery.rs` behind a setting, today's look as the default. The disk had 7.3 GB free, under the 10 GB that must stay, so no build was started.
 4. Frame time, loading and memory before and after are not measured.
