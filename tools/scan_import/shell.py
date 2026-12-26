@@ -4,7 +4,7 @@ from scipy.ndimage import gaussian_filter1d
 import glb
 import walls
 
-LEVEL_FADE_CM = 70.0
+LEVEL_FADE_CM = 40.0
 STEEP = 0.55
 CALM_COLUMNS = 0.8
 OPEN_WANDER_CM = 10.0
