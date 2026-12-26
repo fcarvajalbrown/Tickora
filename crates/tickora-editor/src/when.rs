@@ -21,6 +21,7 @@ const FIRST_WAIT: Hundredths = Hundredths::whole(1);
 const LONGEST_WAIT: Hundredths = Hundredths::whole(3_600);
 const FIRST_WORDS: &str = "...";
 const OBJECT_SHARE: f32 = 0.55;
+const SHARE_OF_A_NAME: f32 = 0.62;
 const COMMON: [&str; 2] = ["switch_on", "switch_off"];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -552,7 +553,7 @@ impl Details {
                         self.step(ui, chosen, wired, (place, at), (row, known), &when);
                     });
                     if let Some(trouble) = told.troubles.get(at).and_then(Option::as_ref) {
-                        indented(ui, |ui| ui.colored_label(warn, trouble));
+                        told_wrong(ui, trouble);
                     }
                 }
                 indented(ui, |ui| {
@@ -578,9 +579,9 @@ impl Details {
                 self.choose_others(ui, chosen, wired, place, run);
             }
             Steps::Missing => {
+                let words = format!("The steps {run:?} are in no script, so nothing is done.");
+                told_wrong(ui, &words);
                 indented(ui, |ui| {
-                    let words = format!("The steps {run:?} are in no script, so nothing is done.");
-                    ui.colored_label(warn, words);
                     if ui.small_button("Start them here").clicked() {
                         let name = format!("Start {when} of");
                         self.ask(chosen, Deal::Event(Change::Start { place }), name);
@@ -589,7 +590,7 @@ impl Details {
                 self.choose_others(ui, chosen, wired, place, run);
             }
             Steps::Unreadable(reason) => {
-                indented(ui, |ui| ui.colored_label(warn, reason));
+                told_wrong(ui, reason);
             }
         }
         ui.add_space(sizes.between_high);
@@ -731,7 +732,7 @@ impl Details {
                 } else {
                     "Wait"
                 };
-                let narrow = left.with_max_x(left.left() + left.width().min(sizes.least_label));
+                let narrow = left.with_max_x(left.left() + left.width() * SHARE_OF_A_NAME);
                 words(ui, narrow, what, look.colors.text);
                 let mut place_of_value = inner.with_min_x(narrow.right() + sizes.between_high);
                 if let Row::After { run, .. } = row {
@@ -835,6 +836,15 @@ fn indented<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         add(ui)
     })
     .inner
+}
+
+fn told_wrong(ui: &mut Ui, words: &str) {
+    let warn = ui.visuals().warn_fg_color;
+    let wide = 2.0 * look::of(ui.ctx()).sizes.between_wide;
+    ui.horizontal(|ui| {
+        ui.add_space(wide);
+        ui.vertical(|ui| ui.colored_label(warn, words));
+    });
 }
 
 fn scrolled(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {

@@ -76,10 +76,7 @@ impl Desk {
             .build_eframe(|creation| {
                 EditorApp::new(&creation.egui_ctx, LayoutFile::none()).with_project(Some(project))
             });
-        let mut desk = Desk {
-            window,
-            folder,
-        };
+        let mut desk = Desk { window, folder };
         desk.select(TRIGGER);
         desk
     }
