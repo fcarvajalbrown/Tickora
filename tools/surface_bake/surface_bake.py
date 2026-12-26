@@ -129,6 +129,17 @@ def bake(root, spec, name, most, out):
     return size
 
 
+def share(out, name, source, like, rough):
+    path = out / "materials" / f"{source}.material.json"
+    if not path.exists():
+        raise SystemExit(f"{name} uses the pictures of {source}, which are not made yet")
+    known = json.loads(path.read_text(encoding="utf-8"))
+    members = {member: known[member] for member in known if member not in ("format", "version")}
+    wanted, there = (mean_light(picture).mean(axis=(0, 1)) for picture in (like, out / members["color_picture"]))
+    members |= {"color": [round(float(part), 4) for part in wanted / np.maximum(there, 1e-6)], "rough": float(rough)}
+    return material_file.write(out, name, members)
+
+
 def fetched(root, spec):
     folder = root / spec["source_root"]
     looks = json.loads((root / spec["looks"]).read_text(encoding="utf-8"))["materials"]
@@ -155,7 +166,7 @@ def budget(spec, most):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Remake a game's repeating surfaces from their CC0 sources at 1k or 2k: colour, a surface picture (roughness in green, metal in blue), normal map, height, and a material file for each. The looks (tint, contrast, patches) come from the psx_bake spec, and the average light of each colour picture stays that of today's small one.")
+    parser = argparse.ArgumentParser(description="Remake a game's repeating surfaces from their CC0 sources at 1k or 2k: colour, a surface picture (roughness in green, metal in blue), normal map, height, and a material file for each. The looks (tint, contrast, patches) come from the psx_bake spec, and the average light of each colour picture stays that of today's small one. A material on the shared list gets no pictures of its own, only a file that tints those of another.")
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--out", type=Path, help="defaults to the folder in the spec")
@@ -174,9 +185,15 @@ def main(argv=None):
         print(f"wanted: {' '.join(wanted)}\nmissing: {' '.join(missing) or 'none'}")
         return 0
     out = args.out or args.root / spec["out"] / str(args.largest)
-    for name in args.only or sorted(spec["materials"]):
+    shared = spec.get("shared", {})
+    asked = args.only or [*sorted(spec["materials"]), *sorted(shared)]
+    for name in sorted(asked, key=lambda name: name in shared):
         if not args.again and (out / "materials" / f"{name}.material.json").exists():
             print(f"{name}: already there", flush=True)
+            continue
+        if name in shared:
+            share(out, name, shared[name]["pictures_of"], args.root / shared[name]["like"], shared[name]["rough"])
+            print(f"{name}: the pictures of {shared[name]['pictures_of']}", flush=True)
             continue
         print(f"{name}: {bake(args.root, spec, name, args.largest, out)} pixels", flush=True)
     return 0

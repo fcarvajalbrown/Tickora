@@ -65,7 +65,7 @@ class SurfaceBakeTest(unittest.TestCase):
         spec = json.loads((ROOT / "specs/mine/large_surfaces.json").read_text(encoding="utf-8"))
         entries = {**spec["materials"], **spec["scans"]}
         large = {name for name, entry in entries.items() if entry["size"] > 1024}
-        self.assertEqual(large, {"brick", "coal", "earth", "gravel", "ochre", "olive", "pale", "rock", "wall", "floor_rock", "moss_brick"})
+        self.assertEqual(large, {"brick", "coal", "earth", "gravel", "ochre", "olive", "pale", "rock", "wall_coal", "wall_shale", "floor_rock", "moss_brick"})
         self.assertEqual({entries[name]["size"] for name in large}, {2048})
 
     def test_the_largest_size_holds_and_a_small_source_is_refused(self):
@@ -80,6 +80,28 @@ class SurfaceBakeTest(unittest.TestCase):
         picture.write_bytes(b"kept")
         surface_bake.main(order)
         self.assertEqual(picture.read_bytes(), b"kept")
+
+    def test_a_shared_material_has_no_pictures_of_its_own_and_the_light_asked_for(self):
+        self.spec["shared"] = {"dust": {"pictures_of": "stone", "like": "small/dust.png", "rough": 0.9}}
+        Image.new("RGB", (8, 8), (30, 28, 26)).save(self.root / "small" / "dust.png")
+        (self.root / "spec.json").write_text(json.dumps(self.spec), encoding="utf-8")
+        order = ["--spec", str(self.root / "spec.json"), "--root", str(self.root), "--out", str(self.root / "made")]
+        with self.assertRaises(SystemExit):
+            surface_bake.main([*order, "--only", "dust"])
+        surface_bake.main([*order, "--only", "dust", "stone"])
+        dust, stone = (json.loads((self.root / "made" / "materials" / f"{name}.material.json").read_text(encoding="utf-8")) for name in ("dust", "stone"))
+        for picture in ("color_picture", "surface_picture", "bumps_picture"):
+            self.assertEqual(dust[picture], stone[picture])
+        self.assertEqual(dust["rough"], 0.9)
+        light = surface_bake.mean_light(self.root / "made" / dust["color_picture"]).mean(axis=(0, 1)) * dust["color"]
+        np.testing.assert_allclose(light, surface_bake.mean_light(self.root / "small" / "dust.png").mean(axis=(0, 1)), rtol=0.01)
+
+    def test_every_shared_material_of_the_mine_uses_pictures_that_are_made(self):
+        spec = json.loads((ROOT / "specs/mine/large_surfaces.json").read_text(encoding="utf-8"))
+        for name, entry in spec["shared"].items():
+            self.assertIn(entry["pictures_of"], spec["materials"], name)
+            self.assertNotIn(name, spec["materials"])
+            self.assertTrue((ROOT / entry["like"]).exists(), name)
 
     def test_memory_counts_the_smaller_levels(self):
         self.assertAlmostEqual(surface_bake.card_memory([1024], "plain"), 1024 * 1024 * 12 * 4 / 3 / 1e6)

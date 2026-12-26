@@ -29,9 +29,12 @@
   "wrap": {"size": 1024},
   "yellow": {"size": 1024}
  },
+ "shared": {
+  "culm": {"pictures_of": "gravel", "like": "assets/gen/mine/textures/coal.png", "rough": 1.0}
+ },
  "scans": {
-  "wall": {"size": 2048},
-  "roof_rock": {"size": 1024},
+  "wall_coal": {"size": 2048},
+  "wall_shale": {"size": 2048},
   "floor_rock": {"size": 2048},
   "pole": {"size": 1024},
   "plank": {"size": 1024},
