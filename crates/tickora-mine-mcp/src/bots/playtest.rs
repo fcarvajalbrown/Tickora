@@ -17,7 +17,7 @@ const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
 const SAMPLE_THREADS: usize = 6;
-const MEASURES: &str = "signs-and-chases";
+const MEASURES: &str = "signs-chases-and-the-fright";
 
 pub fn kit_of(variant: &str) -> Result<Kit, String> {
     let mut kit = Kit::default();

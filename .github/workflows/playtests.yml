@@ -78,6 +78,33 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-play -p tickora-mine -p tickora-mine-mcp -p coal-mine --no-fail-fast
 
+  recorded:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    name: pictures of the recorded games (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: games
+      - name: Draw them
+        shell: bash
+        run: |
+          mkdir -p target/shots
+          cp -r scenarios target/shots/
+          rm -rf target/shots/scenarios/goldens
+          for name in mine-look mine-look-monster mine-hide mine-dream; do
+            cargo run -q --release -p tickora-mine-mcp -- scenario --record "target/shots/scenarios/$name.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recorded-pictures-${{ runner.os }}
+          path: target/shots/scenarios/goldens
+
   play:
     needs: build
     strategy:

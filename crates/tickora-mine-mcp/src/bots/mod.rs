@@ -1,5 +1,6 @@
 pub mod dreamer;
 mod fair;
+mod fright;
 mod navigate;
 mod plan;
 mod playtest;
@@ -102,6 +103,7 @@ pub struct Bot {
     prop_trips: u32,
     senses: Option<Senses>,
     tally: Tally,
+    fright: fright::Fright,
     diary: Option<Vec<String>>,
     trial: Option<Trial>,
 }
@@ -132,6 +134,7 @@ impl Bot {
             prop_trips: 0,
             senses: None,
             tally: Tally::default(),
+            fright: fright::Fright::default(),
             diary: None,
             trial: None,
         }
@@ -179,6 +182,7 @@ impl Bot {
             self.closest_cm = self.closest_cm.min(apart);
             self.tally.note(tick, mine, &self.forbidden);
             self.tally.follow_the_watches(tick, mine, apart);
+            self.fright.note(tick, mine, &mut self.tally);
             if let Some(senses) = &mut self.senses {
                 senses.perceive(tick, mine);
             }

@@ -289,6 +289,7 @@ pub fn staged_supplied(
     if let Some(body) = hanging {
         creature::hide::appear(&mut scene, &body);
     }
+    creature::passing::join(&mut scene, creature::passing::body_of(mine, tick));
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
 }
