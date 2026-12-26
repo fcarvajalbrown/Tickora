@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
-use tickora_project::{Command, Edit, Hundredths, Type, script_of};
+use tickora_project::{Command, Edit, Hundredths, Type, missing_item, project_items, script_of};
 use tickora_script::check;
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{Change, Owner, Steps, Wiring, called};
@@ -18,7 +18,7 @@ pub fn definitions() -> Vec<Value> {
     );
     let step = json!({
         "type": "object",
-        "description": "One of: {\"object\": \"door-n7qe\", \"action\": \"shut\"}, where object is an id, a name, \"me\" for the object itself or \"level\" with the action win or lose; {\"say\": \"It is locked.\"}; {\"wait\": 1.5}, in seconds, for all that stands below it; {\"only_if\": {\"object\": \"Lamp\", \"reads\": \"is_lit\"}, \"otherwise\": [{\"say\": \"Too dark.\"}]}, which ends here, after the steps in otherwise, when it is not so, and with \"not\": true when it is so; {\"remember\": \"the bang\"}, which a later {\"only_if\": {\"remembered\": \"the bang\"}} asks about. Steps in otherwise are actions, say and remember.",
+        "description": "One of: {\"object\": \"door-n7qe\", \"action\": \"shut\"}, where object is an id, a name, \"me\" for the object itself or \"level\" with the action win or lose; {\"say\": \"It is locked.\"}; {\"wait\": 1.5}, in seconds, for all that stands below it; {\"only_if\": {\"object\": \"Lamp\", \"reads\": \"is_lit\"}, \"otherwise\": [{\"say\": \"Too dark.\"}]}, which ends here, after the steps in otherwise, when it is not so, and with \"not\": true when it is so; {\"remember\": \"the bang\"}, which a later {\"only_if\": {\"remembered\": \"the bang\"}} asks about; {\"only_if\": {\"has\": \"fuse\", \"least\": 2}} asks for items in the player's pack. Steps in otherwise are actions, say and remember.",
         "properties": {
             "object": { "type": "string" },
             "action": { "type": "string" },
@@ -31,6 +31,8 @@ pub fn definitions() -> Vec<Value> {
                     "object": { "type": "string" },
                     "reads": { "type": "string", "description": "A reading of its kind that answers yes or no, such as is_lit; tickora_describe_kind lists them." },
                     "remembered": { "type": "string" },
+                    "has": { "type": "string", "description": "An item in the player's pack, by the name of its file in items/." },
+                    "least": { "type": "integer", "minimum": 1, "default": 1, "description": "How many of it, with has." },
                     "not": { "type": "boolean", "default": false },
                 },
             },
@@ -147,6 +149,15 @@ fn test_from(open: &OpenProject, file: &AssetPath, test: &Args) -> Result<Test, 
     let fact = if test.contains_key("remembered") {
         only(test, &["remembered", "not"])?;
         Fact::Remembered(required(test, "remembered")?)
+    } else if test.contains_key("has") {
+        only(test, &["has", "least", "not"])?;
+        let item: String = required(test, "has")?;
+        let (items, warnings) = project_items(open.folder.root());
+        if let Some(reason) = missing_item(&items, &warnings, &item) {
+            return Err(reason);
+        }
+        let least = typed(test, "least")?.unwrap_or(1).max(1);
+        Fact::Carries { item, least }
     } else {
         only(test, &["object", "reads", "not"])?;
         Fact::Reads {
@@ -174,6 +185,8 @@ fn step_json(row: &Row) -> Value {
         Row::OnlyIf { test, otherwise } => {
             let mut asked = match &test.fact {
                 Fact::Remembered(name) => json!({ "remembered": name }),
+                Fact::Carries { item, least: 0..=1 } => json!({ "has": item }),
+                Fact::Carries { item, least } => json!({ "has": item, "least": least }),
                 Fact::Reads { whom, reading } => {
                     json!({ "object": whom_json(whom), "reads": reading })
                 }

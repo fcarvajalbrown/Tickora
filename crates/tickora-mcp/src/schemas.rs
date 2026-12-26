@@ -613,8 +613,8 @@ fn event_step() -> Value {
         })
     };
     let asked = object(
-        json!({ "object": text(), "reads": text(), "remembered": text(), "not": flag() }),
-        &["object", "reads", "remembered", "not"],
+        json!({ "object": text(), "reads": text(), "remembered": text(), "has": text(), "least": count(), "not": flag() }),
+        &["object", "reads", "remembered", "has", "least", "not"],
     );
     let can_be_left_out = ["object", "action", "say", "wait", "then", "remember"];
     let inside = object(plain(), &can_be_left_out);
