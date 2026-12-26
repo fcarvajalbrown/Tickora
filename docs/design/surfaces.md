@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.17.0: PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers row 0.17.0 of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.17.0: PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; none of it has been compiled. It answers row 0.17.0 of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 
@@ -40,13 +40,13 @@ Changes to the plan below, each with its reason. Where the two disagree, this li
 | MSAA 4x | Real extra samples on edges of triangles, nothing for cut-outs or highlights. Every pass that reads depth (contact shadows, fog, haze) would need a resolved copy, and the light buffer is 16-bit float | No. Most of the renderer would change for edges only |
 | TAA | The best against sparkle | No. It reads earlier frames, so a screenshot would depend on the frames before it (the same reason `bunker-look.md` gives against the temporal part of SSAO), and it needs motion vectors |
 
-The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](https://github.com/kosua20/Rendu/blob/master/resources/common/shaders/screens/fxaa.frag), which Fyrox and Bevy also carry): 12 steps along an edge, the "high" thresholds 0.0312 and 0.125, sub-pixel blur 0.75. It runs after the tone curve, where the picture is already in the eye's scale, and before the debug grid. Film grain is drawn before it and is softened slightly. `Post::smooth_edges` switches it; its time is the effect `smooth_edges`.
+The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](https://github.com/kosua20/Rendu/blob/master/resources/common/shaders/screens/fxaa.frag), which Fyrox and Bevy also carry): 12 steps along an edge, the "high" thresholds 0.0312 and 0.125, sub-pixel blur 0.75. It runs after the tone curve, where the picture is already in the eye's scale, and before the debug grid. Film grain is drawn after it, in the same pass, so it is not softened. `Post::smooth_edges` switches it; its time is the effect `smooth_edges`.
 
 ## What this needs from other work
 
 | Needed | State | Why |
 | --- | --- | --- |
-| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, order 8) | Not started, and no design found | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
+| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, order 8) | Written in `overnight/detail`, not compiled. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
 | Picture tests that see in the dark (order 7) | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
 | Time for each effect on the card, with a limit that fails (step 8.2) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
 | Objects steps 8 to 12 (`docs/design/objects.md`) | In work | Step 7a waits for its step 12 and step 13 too, and what builds on them |
@@ -135,13 +135,13 @@ Our own code, about 60 lines of shader and the same in f64 for tests. No library
 
 - Lights keep their strength. Our lights have no division by pi, so the highlight is multiplied by pi instead. A matte wall looks as now.
 - **How a surface shares the light.** The matte part is multiplied by `(1 - metal) * (1 - E)`. `E` is the share the highlight sends to the eye, from the short curve named below, worked out once for each pixel. Plain Lambert plus a highlight gives back more than it gets. glTF's own mix does too, and [its specification says so](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc) ("Coupling Diffuse and Specular Reflection"). In a small calculation for this plan, base colour 1, glTF's mix gave back up to 1.74 at a flat angle and ours up to 1.11, because the curve is only close. `(1 - F(light)) * (1 - F(eye))` stayed under 1, but at `rough` 0.8, seen at 11 degrees from the surface, it left 0.65, and walls along a gallery are often seen like that.
-- With reflectance 0 and metal 0 the matte path of today is taken, without this factor.
+- As built, this factor is always there in the new formula. Only a material of the old kind takes the matte path of today.
 - `shine` maps to reflectance as Filament does, `0.16 * shine * shine`; 0.5 gives 0.04, the value glTF fixes.
 - Metal has no colour of its own without something to reflect. HPL3 has a "specular irradiance" option (`docs/research/bunker-look.md`, finding 6). We read our probes in the mirrored direction and weigh them with the short curve that [three.js used](https://github.com/mrdoob/three.js/blob/r150/src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js) (`DFGApprox`), from [Karis for phones](https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile). No lookup picture.
 
 ### Cut-out
 
-HPL3 decides visible or not for each pixel ([wiki](https://wiki.frictionalgames.com/page/Hpl3:Engine:materials)). We do the same, with `discard`, in the lit pass, in the contact shadow pass and in shadow maps. Far away, thin wires vanish when their picture is shrunk; [Castaño](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) scales the alpha of each level so that the same share stays, and we port that. Not taken: dithering, which crawls without temporal anti-aliasing.
+HPL3 decides visible or not for each pixel ([wiki](https://wiki.frictionalgames.com/page/Hpl3:Engine:materials)). We do the same, with `discard`, in the lit pass. Holes in the contact shadow pass and in shadow maps are planned, not built. Far away, thin wires vanish when their picture is shrunk; [Castaño](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) scales the alpha of each level so that the same share stays, and we port that. Not taken: dithering, which crawls without temporal anti-aliasing.
 
 ### Glow
 
@@ -247,7 +247,7 @@ Rules:
 - The writer puts members in the order of the table, two spaces in, one member a line, so the same content gives the same bytes. `tickora_render::MaterialFile` reads and writes it (`parse`, `text`, `of`).
 - Without a file, pictures can also be named alone: `textures/<name>#surface.png` and `textures/<name>#glow.png` are found by their names.
 
-**What a model gives without a file (GLB or glTF).** Metal and roughness numbers, the metal and roughness picture, the picture of shaded corners with its strength, the glow colour and picture, and `MASK` with its cut-off are read. The corners picture and the metal picture are joined into one surface picture. A model whose material says nothing about metal or roughness stays matte. Still not drawn and reported: `BLEND` (glass), and the picture of the older specular and glossiness extension.
+**What a model gives without a file (GLB or glTF).** Metal and roughness numbers, the metal and roughness picture, the picture of shaded corners with its strength, the glow colour and picture, and `MASK` with its cut-off are read. The corners picture and the metal picture are joined into one surface picture. A model whose material says nothing about metal or roughness stays matte; glow and holes alone do not change that. Models made by our own `tools/meshkit` stay matte too: it writes metal 0 and roughness 0.9 into every material as a filler, and reading those would change every stored picture. A glow picture that cannot be used gives no glow, not a glow over the whole surface. Still not drawn and reported: `BLEND` (glass), and the picture of the older specular and glossiness extension.
 
 **For model makers.** Export glTF 2.0 metal and roughness (not specular and glossiness). Pack corners, roughness and metal into one picture, or two of the same size. Keep all pictures of one material on the same UV set as its colour picture; a picture on another set is dropped with a note. Write a material file only to change what the model says.
 
