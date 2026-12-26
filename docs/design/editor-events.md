@@ -29,3 +29,7 @@ Each was built the way that comes first.
 - Choosing an object for a step with a click in the 3D view. It is chosen by name; past 12 objects the list has a search field.
 - The glow of a lamp's model, the arc of a door and script files in the content browser.
 - A change to steps shows at the next Play, not in the running game (step 19).
+
+## Next step
+
+Step 19: a change to steps acts in the running game (`crates/tickora-app/src/session.rs`, `play.rs` of the editor). After it, a list of files for the settings that take a sound or a model: their paths are still typed in Details, though *Add* lists them. Step 24, the limits measured, and step 25, models of a key and a note, are untouched.

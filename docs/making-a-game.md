@@ -51,9 +51,11 @@ What you add lands where the middle of the 3D view looks, or under the mouse wit
 
 **It worked when** the door swings shut, the room goes dark and the sound plays as you walk in. In the 3D view, a dashed line goes from the selected trigger to each thing it changes, with what it does written on it.
 
+![The trigger Trap in the editor, with its steps in Details and a line to each thing it changes](design/editor-events.png)
+
 The steps run from top to bottom. *Wait* puts off all that stands below it, *Show words* shows the player a line for 4 seconds, and *The player* ends the game. Both lists of a step can be changed, the small arrow moves it up and the cross removes it. Select the door, and *Changed By* says who moves it; a click there goes to it. Ctrl+Z takes back one change at a time.
 
-**If a step is red**, what it names is no longer in the level, and the words under it say so. Choose another in its list. A new name for an object is followed by itself.
+**If a step is yellow**, what it names is no longer in the level, and the words under it say so. Choose another in its list. A new name for an object is followed by itself.
 
 ## 3. A door with a key, a way out, a creature and a trigger
 
