@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
@@ -7,7 +6,9 @@ use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
 use super::dreamer::Dreamer;
-use super::fair::{HIDES, MET_ALL_THREE, MET_THE_HIDE, MET_THE_MARE, MET_THE_STOOPER};
+use super::fair::{
+    CHASED, HIDES, MET_ALL_THREE, MET_THE_HIDE, MET_THE_MARE, MET_THE_STOOPER, WARNED,
+};
 use super::trial::{self, Futures};
 use super::{Bot, Kit, Persona, ROSTER, Tool, mode};
 
@@ -16,7 +17,7 @@ const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
 const SAMPLE_THREADS: usize = 6;
-const MEASURES: &str = "signs";
+const MEASURES: &str = "signs-and-chases";
 
 pub fn kit_of(variant: &str) -> Result<Kit, String> {
     let mut kit = Kit::default();
@@ -154,7 +155,14 @@ fn record(job: &Job, mut bot: Bot) -> Record {
             .iter()
             .map(|(name, count)| (name.to_string(), *count))
             .collect(),
-        spans: BTreeMap::from([(HIDES.to_string(), fair.hides)]),
+        spans: [
+            (HIDES, fair.hides),
+            (WARNED, fair.warned),
+            (CHASED, fair.chased),
+        ]
+        .into_iter()
+        .map(|(name, lengths)| (name.to_string(), lengths))
+        .collect(),
     }
 }
 

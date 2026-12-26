@@ -69,6 +69,8 @@ No lamp is a sign today: lamps flicker when the fuel runs low, never because it 
 | --- | --- |
 | Without a sign | Of the times the hunter caught him, how many came with no sign between 3 s and 0.75 s before. A later one is too late to answer |
 | Without a sign but its breath | The same, with the breathing left out. The breathing is nearly always there close by, so this is the harder test |
+| Warned before the catch | How long before a catch its steps, voice or sight had already been reaching him, with no gap over 3 s. Its breathing is left out |
+| Chased before the catch | How long the last hunt had lasted when it caught him: his time to get away. Under 0.75 s nobody can answer |
 | Hides | He has stood still for 1 s without light, winding or cranking, while it hunts, comes to look or searches within 15 m and is not sure of him. The hide lasts from then until one of the next three |
 | Found | It became sure of him, or caught him |
 | Passed by | It gave up and went back to its rounds |

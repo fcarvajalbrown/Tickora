@@ -33,6 +33,8 @@ const HIDING_PLACE_CM: i32 = 300;
 const TICKS_PER_SECOND: u64 = 60;
 
 pub(super) const HIDES: &str = "hides in ticks";
+pub(super) const WARNED: &str = "warned before the catch in ticks";
+pub(super) const CHASED: &str = "chased before the catch in ticks";
 pub(super) const MET_THE_STOOPER: &str = "met the stooper";
 pub(super) const MET_THE_HIDE: &str = "met the hide";
 pub(super) const MET_THE_MARE: &str = "met the mare";
@@ -50,6 +52,7 @@ pub(super) struct Situation {
     sound: bool,
     sight: bool,
     sought: bool,
+    hunts: bool,
     sure: bool,
     near: bool,
     lies_low: bool,
@@ -83,6 +86,7 @@ impl Situation {
             sound,
             sight: sees_the_monster_lit(mine),
             sought: monster.mode != Mode::Patrol,
+            hunts: monster.mode == Mode::Hunt,
             sure: monster.sees_player,
             near: distance(at, hunter) <= Fx::from_int(monster::SIGHT_LIT_CM),
             lies_low: !has_light && !player.winding && !mine.crank().turning,
@@ -143,12 +147,18 @@ pub(super) struct Fair {
     found: i64,
     passed_by: i64,
     came_out: i64,
+    warned_from: Option<u64>,
+    warned_at: Option<u64>,
+    hunted_from: Option<u64>,
     pub hides: Vec<u64>,
+    pub warned: Vec<u64>,
+    pub chased: Vec<u64>,
 }
 
 impl Fair {
     pub(super) fn note(&mut self, tick: u64, now: Situation) {
         self.follow_the_signs(tick, now);
+        self.follow_the_warnings(tick, now);
         self.follow_the_hiding(tick, now);
     }
 
@@ -164,6 +174,26 @@ impl Fair {
         self.recent.push_back((tick, now));
         if self.recent.len() as u64 > WARNS_FROM_TICKS {
             self.recent.pop_front();
+        }
+    }
+
+    fn follow_the_warnings(&mut self, tick: u64, now: Situation) {
+        let lately = |at: u64| tick - at <= WARNS_FROM_TICKS;
+        if !self.warned_at.is_some_and(lately) {
+            self.warned_from = None;
+        }
+        if now.is_more_than_breath() {
+            self.warned_from.get_or_insert(tick);
+            self.warned_at = Some(tick);
+        }
+        if now.hunts {
+            self.hunted_from.get_or_insert(tick);
+        } else if now.outcome == Outcome::Playing {
+            self.hunted_from = None;
+        }
+        if now.outcome == Outcome::Caught {
+            self.warned.push(tick - self.warned_from.unwrap_or(tick));
+            self.chased.push(tick - self.hunted_from.unwrap_or(tick));
         }
     }
 
@@ -243,16 +273,25 @@ pub fn fairness(records: &[Record]) -> String {
             part(total(runs, NO_SIGN_BUT_BREATH), deaths)
         );
     }
+    out += "\n| Bot | Tools | Warned before the catch, median | 1 in 10 under | Chased before the catch, median | 1 in 10 under | Caught within 0.75 s of the chase |\n";
+    out += "| --- | --- | --- | --- | --- | --- | --- |\n";
+    for ((bot, variant), runs) in &groups {
+        let (warned, chased) = (lengths(runs, WARNED), lengths(runs, CHASED));
+        let at_once = chased.partition_point(|ticks| *ticks < WARNS_UNTIL_TICKS);
+        let _ = writeln!(
+            out,
+            "| {bot} | {variant} | {} | {} | {} | {} | {} |",
+            seconds(&warned, 50),
+            seconds(&warned, 10),
+            seconds(&chased, 50),
+            seconds(&chased, 10),
+            part(at_once as u64, chased.len() as u64)
+        );
+    }
     out += "\n| Bot | Tools | Hides | Found | Passed by | He left | A hide lasts, median | Middle half |\n";
     out += "| --- | --- | --- | --- | --- | --- | --- | --- |\n";
     for ((bot, variant), runs) in &groups {
-        let mut lengths: Vec<u64> = runs
-            .iter()
-            .filter_map(|run| run.spans.get(HIDES))
-            .flatten()
-            .copied()
-            .collect();
-        lengths.sort_unstable();
+        let lengths = lengths(runs, HIDES);
         let hides = lengths.len() as u64;
         let _ = writeln!(
             out,
@@ -292,6 +331,17 @@ pub fn fairness(records: &[Record]) -> String {
         );
     }
     out
+}
+
+fn lengths(runs: &[&Record], name: &str) -> Vec<u64> {
+    let mut lengths: Vec<u64> = runs
+        .iter()
+        .filter_map(|run| run.spans.get(name))
+        .flatten()
+        .copied()
+        .collect();
+    lengths.sort_unstable();
+    lengths
 }
 
 fn total(runs: &[&Record], name: &str) -> u64 {
@@ -392,6 +442,19 @@ mod tests {
     fn a_death_with_only_its_breath_before_is_told_apart() {
         let fair = caught_after(&[(300, breath())]);
         assert!(!fair.no_sign && fair.no_sign_but_breath);
+    }
+
+    #[test]
+    fn the_warning_and_the_chase_are_counted_back_from_the_catch() {
+        let chase = Situation {
+            hunts: true,
+            ..step()
+        };
+        let fair = caught_after(&[(9, step()), (200, quiet()), (30, step()), (50, chase)]);
+        assert_eq!((fair.warned, fair.chased), (vec![80], vec![50]));
+        let fair = caught_after(&[(300, breath())]);
+        assert_eq!((fair.warned, fair.chased), (vec![0], vec![0]));
+        assert!(made_up(&[(300, chase)]).chased.is_empty());
     }
 
     #[test]

@@ -104,5 +104,8 @@ fn only_a_catch_can_lack_a_sign_and_only_a_winner_meets_the_mare() {
         ];
         let hides: i64 = ends.into_iter().map(|end| run.count(end)).sum();
         assert_eq!(hides, run.spans["hides in ticks"].len() as i64);
+        let caught = usize::from(run.result == "caught");
+        assert_eq!(run.spans["chased before the catch in ticks"].len(), caught);
+        assert_eq!(run.spans["warned before the catch in ticks"].len(), caught);
     }
 }
