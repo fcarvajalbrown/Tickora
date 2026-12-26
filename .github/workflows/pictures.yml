@@ -67,3 +67,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: cargo clippy -p tickora-mine --all-targets --no-deps -- -D warnings
         if: ${{ !cancelled() }}
+      - name: Check that every graphics switch of the game still changes the picture
+        if: ${{ !cancelled() }}
+        env:
+          TICKORA_ADAPTER: software
+        run: cargo test --release -p coal-mine --test graphics
