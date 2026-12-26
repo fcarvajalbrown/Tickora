@@ -139,6 +139,7 @@ fn the_same_stains_are_cut_only_once() {
 #[test]
 fn what_is_wrong_with_a_stain_is_said() {
     let expected = BTreeMap::from([
+        (r#""order": 1"#, "is not drawn: it has no material yet"),
         (
             r#""material": "marks/sot""#,
             r#"is not drawn: no material is called "marks/sot""#,

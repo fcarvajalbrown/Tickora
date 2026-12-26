@@ -20,6 +20,7 @@ const TILE: f64 = 300.0;
 const EYE: f64 = 160.0;
 const WARM: [f32; 3] = [1.0, 0.73, 0.43];
 const BULB: [f32; 3] = [1.0, 0.92, 0.72];
+const WET: f32 = 0.75;
 const WARM_UP: usize = 30;
 const ROUNDS: usize = 150;
 const WOOD: [f32; 4] = [0.34, 0.31, 0.27, 1.0];
@@ -337,7 +338,9 @@ fn trial(shelf: &Shelf) -> Result<Scene3, String> {
         layer.order = order;
         stains.push(layer);
     }
-    stains.push(wall("marks/damp", 1, -20.0, 110.0, [60.0, 120.0, 30.0]));
+    let mut damp = wall("marks/damp", 1, -20.0, 110.0, [60.0, 120.0, 30.0]);
+    damp.opacity = WET;
+    stains.push(damp);
     stains.push(wall("marks/plaster", 1, -80.0, 120.0, [50.0, 50.0, 30.0]));
     let side = scatter::facing([0.0, 1.0, 0.0], 0.0);
     stains.push(one(
@@ -422,7 +425,13 @@ fn look(shelf: &Shelf, rules: &Path, out: &Path) -> Result<(), String> {
     }
     println!("trial drawn after {:.0} s", begun.elapsed().as_secs_f64());
     let bare = shelf.corner()?;
-    let stains = scatter::stains(&bare, rules, &shelf.sheets)?;
+    let mut stains = scatter::stains(&bare, rules, &shelf.sheets)?;
+    for damp in stains
+        .iter_mut()
+        .filter(|one| *one.material == *"marks/damp")
+    {
+        damp.opacity = WET;
+    }
     let mut marked = bare.clone();
     let start = Instant::now();
     let reached = stick(&mut marked, &stains);

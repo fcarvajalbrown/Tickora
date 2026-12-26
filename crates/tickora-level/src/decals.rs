@@ -25,6 +25,9 @@ pub(crate) struct Decal {
 impl Decal {
     fn stain(&self, assets: &AssetSet) -> Result<Stain, String> {
         let name = &self.material;
+        if name.is_empty() {
+            return Err("is not drawn: it has no material yet".to_string());
+        }
         let Some(look) = assets.decals.get(name) else {
             return Err(match assets.materials.contains_key(name) {
                 true => format!(

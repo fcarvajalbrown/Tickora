@@ -898,10 +898,11 @@ fn checkpoint() -> Result<Kind, String> {
 
 fn decal() -> Result<Kind, String> {
     Kind::new("decal", "A stain on whatever its box touches")
-        .needs(
+        .has(
             "material",
             Type::Text,
             Unit::None,
+            Value::Text(String::new()),
             "The stain, as the name of a material that is drawn as a decal, such as marks/soot",
         )?
         .has(
