@@ -773,7 +773,7 @@ As built, `tickora_script::check(project, level, saving)` gives all of this toge
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
 - `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
 - It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
-- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
+- "This level cannot be won" is never said of a level with `tiles`, whose letters may hold a way out. It and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
 
 While running:
 

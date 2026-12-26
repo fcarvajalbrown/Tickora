@@ -328,6 +328,10 @@ fn a_level_nobody_can_win_and_a_door_nobody_can_open_are_told() {
         {"id": "spot_light-a2b3", "kind": "spot_light", "at": [0, 0, 0]},
         {"id": "save_place-a2b3", "kind": "save_place", "at": [0, 0, 0]}]}"#;
     assert_eq!(checked(lamps, &[]).found, []);
+    let letters = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "tiles-a2b3", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["SX"]}},
+        {"id": "key-a2b3", "kind": "key", "at": [0, 0, 0], "set": {"model": "meshes/key.glb"}}]}"#;
+    assert_eq!(checked(letters, &[]).found, []);
 }
 
 #[test]
