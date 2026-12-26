@@ -6,7 +6,7 @@ use crate::dream::place::{GALLERY_COLUMNS, GALLERY_ROWS, ROCK_CELL};
 pub const BENDS_DEGREES: f64 = 50.0;
 pub const NECK_JOINTS: usize = 5;
 const BEHIND_CM: f64 = 179.0;
-const AHEAD_CM: f64 = 131.0;
+pub const AHEAD_CM: f64 = 131.0;
 const HALF_BODY_CM: f64 = 33.0;
 const HALF_HEAD_CM: f64 = 14.0;
 const NECK_FROM_CM: f64 = 17.0;
@@ -71,7 +71,7 @@ pub fn neck_share(joint: usize, rest_ahead_cm: f64) -> f64 {
     smooth((rest_ahead_cm - from) / over)
 }
 
-fn outline(bend: f64) -> Vec<([f64; 2], f64)> {
+fn outline(bend: f64, ahead: f64) -> Vec<([f64; 2], f64)> {
     let rump = HALF_BODY_CM - BEHIND_CM;
     let mut discs: Vec<([f64; 2], f64)> = (0..4)
         .map(|part| {
@@ -79,7 +79,7 @@ fn outline(bend: f64) -> Vec<([f64; 2], f64)> {
             ([rump + (NECK_FROM_CM - rump) * along, 0.0], HALF_BODY_CM)
         })
         .collect();
-    let step = (AHEAD_CM - HALF_HEAD_CM - NECK_FROM_CM) / NECK_JOINTS as f64;
+    let step = (ahead - HALF_HEAD_CM - NECK_FROM_CM) / NECK_JOINTS as f64;
     let mut at = [NECK_FROM_CM, 0.0];
     for joint in 1..=NECK_JOINTS {
         let (sine, cosine) = (bend * joint as f64 / NECK_JOINTS as f64)
@@ -152,13 +152,20 @@ pub fn tile_under(grid: &Grid, at: [f64; 2]) -> Tile {
     grid.tile_at(x, y)
 }
 
-pub fn aside(grid: &Grid, tile: Tile, at: [f64; 2], heading: f64, bend: f64) -> [f64; 2] {
+pub fn aside(
+    grid: &Grid,
+    tile: Tile,
+    at: [f64; 2],
+    heading: f64,
+    bend: f64,
+    reach: f64,
+) -> [f64; 2] {
     let walls = Walls {
         grid,
         keeps_to_the_gallery: in_the_gallery(tile),
     };
     let (sine, cosine) = heading.to_radians().sin_cos();
-    let discs = outline(bend);
+    let discs = outline(bend, reach);
     let mut moved = [0.0; 2];
     for _ in 0..SETTLES {
         let mut both = [[0.0f64; 2]; 2];
