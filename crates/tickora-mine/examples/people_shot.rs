@@ -6,6 +6,7 @@ use tickora_mine::component::Generator;
 use tickora_mine::look::Eye;
 use tickora_mine::{Grid, Mine, Start, look};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
+use tickora_render::skin::SkinnedMesh;
 use tickora_render::surface::surface_picture_name;
 use tickora_render::{
     AdapterChoice, Display, Image, Material, Mesh, MeshInstance, PointLight, Renderer, Rotator,
@@ -86,8 +87,7 @@ fn surface_of(part: &str) -> Material {
 }
 
 impl Figure {
-    fn add(&mut self, mesh: &Path, stem: &Path, shared: Option<&str>) -> Result<(), String> {
-        let whole = Mesh::from_glb(&mesh.display().to_string(), &read(mesh)?)?;
+    fn add(&mut self, whole: &Mesh, stem: &Path, shared: Option<&str>) -> Result<(), String> {
         for primitive in &whole.primitives {
             let mut primitive = primitive.clone();
             let part = shared.unwrap_or(&primitive.material).to_string();
@@ -149,12 +149,14 @@ fn person(made: &Path, name: &str, look: &str, level: &str) -> Result<Figure, St
         face: [face[0], face[1], face[2]].map(|metres| metres * 100.0),
     };
     let stem = made.join(format!("{name}_{look}"));
-    figure.add(&made.join(format!("{name}_{look}_head{level}.glb")), &stem, None)?;
-    figure.add(&made.join(format!("{name}_body{level}.glb")), &made.join(name), None)?;
+    let head = Mesh::load(&made.join(format!("{name}_{look}_head{level}.glb")))?;
+    let body = Mesh::load(&made.join(format!("{name}_body{level}.glb")))?;
+    figure.add(&head, &stem, None)?;
+    figure.add(&body, &made.join(name), None)?;
     Ok(figure)
 }
 
-fn other(name: &str, mesh: &Path, stem: &Path, face_cm: [f64; 3]) -> Result<Figure, String> {
+fn other(name: &str, mesh: &Mesh, stem: &Path, face_cm: [f64; 3]) -> Result<Figure, String> {
     let mut figure = Figure {
         name: name.to_string(),
         parts: Vec::new(),
@@ -169,8 +171,8 @@ fn other(name: &str, mesh: &Path, stem: &Path, face_cm: [f64; 3]) -> Result<Figu
 fn light(scene: &mut Scene3, flame: &Flame, at: [f64; 3], aim: [f64; 3]) {
     let eye = scene.camera.location;
     let [ahead, right, up] = Rotator::new(0.0, scene.camera.rotation.yaw, 0.0).axes();
-    let hand =
-        [0, 1, 2].map(|axis| eye[axis] + ahead[axis] * at[0] + right[axis] * at[1] + up[axis] * at[2]);
+    let hand = [0, 1, 2]
+        .map(|axis| eye[axis] + ahead[axis] * at[0] + right[axis] * at[1] + up[axis] * at[2]);
     let away = [0, 1, 2].map(|axis| aim[axis] - hand[axis]);
     let yaw = away[1].atan2(away[0]).to_degrees();
     let pitch = away[2].atan2(away[0].hypot(away[1])).to_degrees();
@@ -191,7 +193,7 @@ fn light(scene: &mut Scene3, flame: &Flame, at: [f64; 3], aim: [f64; 3]) {
         attenuation_radius: SPILL_CM,
         falloff_pow: 2.0,
         specular_color: None,
-        cast_specular: true,
+        cast_specular: false,
         affected_by_ssao: false,
     });
 }
@@ -287,13 +289,13 @@ fn main() -> Result<(), String> {
         let aim = [feet[0], feet[1], feet[2] + face[2]];
         let probe = look::eye_at(mine.grid(), (row + 1.0, column), 0.0, 0.0).location;
         let toward = (probe[0] - feet[0]).signum();
-        let at = [
-            feet[0] - face[0],
-            feet[1] - face[1],
-            feet[2],
-        ];
+        let at = [feet[0] - face[0], feet[1] - face[1], feet[2]];
         let height_cm = look::EYE_HEIGHT_CM.min(face[2] + 12.0);
-        let from = [feet[0] + toward * view.apart_cm, feet[1], feet[2] + height_cm];
+        let from = [
+            feet[0] + toward * view.apart_cm,
+            feet[1],
+            feet[2] + height_cm,
+        ];
         let pitch = (aim[2] - from[2]).atan2(view.apart_cm).to_degrees();
         let eye = Eye {
             location: from,
@@ -325,7 +327,8 @@ fn main() -> Result<(), String> {
         println!("{}", path.display());
         Ok(())
     };
-    let wanted = |name: &str| args.is_empty() || args.iter().any(|word| name.contains(word.as_str()));
+    let wanted =
+        |name: &str| args.is_empty() || args.iter().any(|word| name.contains(word.as_str()));
     for name in &names {
         for look in LOOKS {
             if !made.join(format!("{name}_{look}_head.glb")).exists() {
@@ -345,8 +348,16 @@ fn main() -> Result<(), String> {
         }
     }
     let beside = [
-        ("miner", miner.join("miner_listen.glb"), miner.join("miner_listen")),
-        ("stooper", creatures.join("stooper.glb"), creatures.join("stooper")),
+        (
+            "miner",
+            miner.join("miner_listen.glb"),
+            miner.join("miner_listen"),
+        ),
+        (
+            "stooper",
+            creatures.join("stooper.glb"),
+            creatures.join("stooper"),
+        ),
     ];
     for (name, mesh, stem) in beside {
         let chosen: Vec<View> = views(name)
@@ -356,14 +367,18 @@ fn main() -> Result<(), String> {
         if chosen.is_empty() {
             continue;
         }
-        let bounds = Mesh::from_glb(name, &read(&mesh)?)?;
-        let top = bounds
+        let bytes = read(&mesh)?;
+        let whole = match Mesh::from_glb(name, &bytes) {
+            Ok(still) => still,
+            Err(_) => SkinnedMesh::from_glb(name, &bytes)?.posed(&[]),
+        };
+        let top = whole
             .primitives
             .iter()
             .flat_map(|primitive| &primitive.positions)
             .map(|point| f64::from(point[2]))
             .fold(f64::MIN, f64::max);
-        let figure = other(name, &mesh, &stem, [0.0, 0.0, top - 12.0])?;
+        let figure = other(name, &whole, &stem, [0.0, 0.0, top - 12.0])?;
         for view in &chosen {
             shoot(&figure, view)?;
         }

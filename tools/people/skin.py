@@ -154,7 +154,7 @@ def head(person, look, args, base):
     brow_z = eyes[0][2] + 0.022
 
     level = colour.mean(axis=1, keepdims=True)
-    colour = level + (colour - level) * 1.12
+    colour = level + (colour - level) * 0.86
     colour = (colour / 0.42) ** 1.25 * 0.42 * np.array(skin["tint"]) * args.skin_level
     broad = cloudy(points, (28, 28, 28), seed)
     middle = cloudy(points, (95, 95, 95), seed + 4, 3)
@@ -325,13 +325,13 @@ def paint_eye(person, shade, stem, side, seed):
     iris_edge = 24.0
     inside = angle / iris_edge
     fibres = cloudy(ring * (6, 6, 0.8), (1, 1, 1), seed + 80 + (side == "l"), 3).reshape(size, size)
-    iris = np.array(person["eyes"]["iris"])[None, None] * (0.4 + 1.3 * fibres[..., None])
+    iris = np.array(person["eyes"]["iris"])[None, None] * (0.2 + 0.75 * fibres[..., None])
     iris = iris * (1.35 - 0.75 * np.clip(-up * -9, -0.6, 0.8))[..., None]
     collar = smooth(0.36, 0.42, inside) * (1 - smooth(0.46, 0.66, inside))
-    iris = iris * (1 + 0.8 * collar[..., None] * np.array((1.0, 0.8, 0.5)))
+    iris = iris * (1 + 0.45 * collar[..., None] * np.array((1.0, 0.8, 0.5)))
     iris *= (1 - 0.82 * smooth(0.74, 1.0, inside))[..., None]
     iris = iris * smooth(0.33, 0.4, inside)[..., None] + 0.0012
-    white = np.array((0.36, 0.3, 0.245))[None, None] * (0.8 + 0.3 * cloudy(ring, (2, 2, 2), seed + 90).reshape(size, size))[..., None]
+    white = np.array((0.25, 0.2, 0.16))[None, None] * (0.8 + 0.3 * cloudy(ring, (2, 2, 2), seed + 90).reshape(size, size))[..., None]
     sideways = smooth(0.1, 0.42, np.abs(across))
     red = person["eyes"]["red"]
     veins = np.abs(cloudy(np.stack([up * 60, angle * 0.09, across * 14], axis=-1).reshape(-1, 3) + 40, (1, 1, 1), seed + 95, 3).reshape(size, size) - 0.5)
@@ -342,7 +342,7 @@ def paint_eye(person, shade, stem, side, seed):
     blend = smooth(0.94, 1.09, inside)[..., None]
     colour = iris * (1 - blend) + white * blend
     lidded = np.clip(zoom(shade.astype(np.float32), size / shade.shape[0], order=1), 0, 1)
-    colour *= (0.12 + 0.88 * smooth(0.05, 0.75, lidded))[..., None]
+    colour *= (0.06 + 0.94 * smooth(0.12, 0.85, lidded))[..., None]
     rough = 0.1 + 0.16 * blend[..., 0]
     save(f"{stem}_eye_{side}.png", encoded(colour))
     save(f"{stem}_eye_{side}_surface.png", np.dstack([lidded, rough, np.zeros_like(rough)]))

@@ -12,14 +12,14 @@
   "cheek/cheek-bones": 0.6, "cheek/cheek-volume": -0.5, "cheek/cheek-trans-down": 0.5, "cheek/r-cheek-volume-decr": 0.15,
   "ears/ear-lobe": 0.7, "neck/neck-double": 0.3
  },
- "skin": {"from": "old_asian_female", "tint": [0.76, 0.66, 0.58], "wrinkles": 1.0, "blotch": 0.9},
+ "skin": {"from": "old_asian_female", "tint": [0.68, 0.61, 0.55], "wrinkles": 1.0, "blotch": 0.9},
  "brows": {"from": "eyebrow007", "colour": [0.09, 0.085, 0.08]},
  "lashes": "",
  "eyes": {"iris": [0.022, 0.015, 0.011], "red": 0.7, "gaze": [1.0, 3.0]},
  "hair": {"from": "ponytail01", "tint": [0.11, 0.108, 0.11], "crop": 0.4, "grey": 1.0},
  "wears": ["scarf", "shawl", "skirt"],
  "clothes": {"shirt": [0.05, 0.046, 0.05], "trousers": [0.022, 0.02, 0.022], "sash": [0.03, 0.027, 0.026], "neck": [0.02, 0.018, 0.02], "cap": [0.026, 0.022, 0.024]},
- "dirt": {"coal": 0.3, "sweat": 0.1, "stubble": 0.0, "tired": 0.8, "lips": 0.9},
+ "dirt": {"coal": 0.42, "sweat": 0.1, "stubble": 0.0, "tired": 0.8, "lips": 0.9},
  "stance": {"tilt": 4.0, "turn": 5.0, "bow": 6.0},
  "looks": {"calm": {"eye-left-opened-up": 0.25, "eye-right-opened-up": 0.2, "mouth-compression": 0.3, "eyebrows-left-inner-up": 0.35, "eyebrows-right-inner-up": 0.2}}
 }

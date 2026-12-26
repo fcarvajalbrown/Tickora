@@ -25,6 +25,6 @@
  "stance": {"tilt": 3.0, "turn": -4.0, "bow": 3.0},
  "looks": {
   "calm": {"eye-left-slit": 0.18, "eye-right-slit": 0.1, "mouth-depression": 0.12, "eyebrows-left-inner-up": 0.15, "eyebrows-right-inner-up": 0.08},
-  "afraid": {"eyebrows-left-inner-up": 0.95, "eyebrows-right-inner-up": 0.8, "eyebrows-left-up": 0.35, "eyebrows-right-up": 0.25, "eye-left-opened-up": 0.8, "eye-right-opened-up": 0.7, "mouth-retraction": 0.45, "mouth-depression-retraction": 0.45, "nose-left-dilatation": 0.5, "nose-right-dilatation": 0.5, "neck-platysma": 0.6}
+  "afraid": {"eyebrows-left-inner-up": 1.3, "eyebrows-right-inner-up": 1.1, "eyebrows-left-up": 0.5, "eyebrows-right-up": 0.35, "eye-left-opened-up": 1.0, "eye-right-opened-up": 0.9, "mouth-retraction": 0.3, "mouth-depression": 0.35, "mouth-compression": 0.35, "nose-left-dilatation": 0.5, "nose-right-dilatation": 0.5, "neck-platysma": 0.6}
  }
 }
