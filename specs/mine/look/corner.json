@@ -1,0 +1,116 @@
+{
+ "out": "work/corner-out",
+ "levels": ["", "_mid", "_far"],
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35},
+ "pictures": {
+  "floor_rock": {"rock": "rocky_trail", "like": "assets/gen/mine/textures/gravel.png", "size": 2048, "state": "made by this kit; on the list of scanned-models.md already"},
+  "roof_shale": {"rock": "dark_rock_02", "like": "assets/gen/mine/textures/rock.png", "size": 1024, "state": "made by this kit; the only new set, until the roof may use wall_shale"},
+  "wall_shale": {"size": 2048, "state": "shared with the walls, made by scan_import.py"},
+  "pole": {"size": 1024, "state": "shared with the poles, made by scan_import.py"},
+  "cutwood": {"size": 1024, "state": "shared, made by surface_bake.py"},
+  "iron": {"size": 1024, "state": "shared, made by surface_bake.py"},
+  "steel": {"size": 1024, "state": "shared, made by surface_bake.py"}
+ },
+ "floor": {
+  "picture": "floor_rock",
+  "seed": 71,
+  "columns": [64, 32, 12],
+  "bands": {"knots_cm": [105, 125, 150, 160], "rows": [[4, 5, 1], [2, 3, 1], [1, 1, 1]], "middle": [42, 18, 6]},
+  "rise_cm": [0, 5, 10, 10],
+  "out_cm": 5.0,
+  "in_cm": 2.5,
+  "form_cm": 1.0,
+  "trodden": 0.45,
+  "trodden_to_cm": 55,
+  "most_in_middle_cm": 2.8,
+  "origin": "middle of the tile, on the walked floor",
+  "fits_cm": [300, 22, 320],
+  "triangles": [8000, 2000, 300],
+  "pieces": {
+   "look_floor_rock_a": {"index": 0, "raised": [1, 1]},
+   "look_floor_rock_b": {"index": 1, "raised": [1, 1]},
+   "look_floor_rock_c": {"index": 2, "raised": [1, 1]},
+   "look_floor_rock_d": {"index": 3, "raised": [1, 1]},
+   "look_floor_rock_end_a": {"index": 4, "raised": [0, 1]},
+   "look_floor_rock_end_b": {"index": 5, "raised": [1, 0]}
+  },
+  "differ_by": "another strip of the scan, turned or mirrored; the two ends run out level on one side, for the first tile of a crossing"
+ },
+ "roof": {
+  "picture": "roof_shale",
+  "seed": 83,
+  "columns": [56, 28, 12],
+  "bands": {"knots_cm": [150, 160], "rows": [[1], [1], [1]], "middle": [51, 24, 10]},
+  "level_cm": 220,
+  "lowest_cm": 200,
+  "highest_cm": 233,
+  "steps_cm": [-9, -5, 0, 3, 7, 12, 17],
+  "plates": [6, 5],
+  "caps_cm": [-100, 0, 100],
+  "cap_half_cm": [11, 23],
+  "over_caps_cm": [214, 216],
+  "out_cm": 3.0,
+  "in_cm": 2.5,
+  "form_cm": 1.0,
+  "origin": "middle of the tile, on the walked floor",
+  "fits_cm": [300, 34, 320],
+  "triangles": [6000, 1500, 300],
+  "pieces": {
+   "look_roof_shale_a": {"index": 0},
+   "look_roof_shale_b": {"index": 1},
+   "look_roof_shale_lamp": {"index": 2, "level_within_cm": 22},
+   "look_roof_shale_break": {"index": 3, "open_within_cm": 34}
+  },
+  "differ_by": "where the plates break and how deep they hang; one is level at 220 for the lamp, one is open to 230 over the broken cap"
+ },
+ "shale": {
+  "picture": "wall_shale",
+  "seed": 97,
+  "grid": [[10, 2], [5, 1], [2, 1]],
+  "relief_cm": 1.6,
+  "groups": {
+   "leaning": {"origin": "on the plane of the wall, on the floor, in the middle between two sets", "fits_cm": [40, 45, 80], "triangles": [1800, 420, 96], "pieces": {"look_shale_lean_a": {"plates": 3}, "look_shale_lean_b": {"plates": 3}, "look_shale_lean_c": {"plates": 3}}, "differ_by": "outline, lean and depth of three plates; each can be mirrored"},
+   "fallen": {"origin": "on the plane of the wall, on the floor", "fits_cm": [40, 40, 95], "triangles": [2400, 560, 128], "pieces": {"look_shale_fallen_a": {"plates": 4}, "look_shale_fallen_b": {"plates": 4}}, "differ_by": "outline and heap of four plates; each can be mirrored"}
+  }
+ },
+ "timber": {
+  "picture": "pole",
+  "seed": 109,
+  "source": "modular_wooden_pier/modular_wooden_pier.gltf",
+  "part": "modular_wooden_pier_poles",
+  "origin": "middle of the gallery, on the walked floor",
+  "fits_cm": [90, 236, 312],
+  "pieces": {
+   "look_set_sound_a": {"kind": "sound", "index": 0, "triangles": [1400, 500, 100]},
+   "look_set_sound_b": {"kind": "sound", "index": 1, "triangles": [1400, 500, 100]},
+   "look_set_sound_c": {"kind": "sound", "index": 2, "triangles": [1400, 500, 100]},
+   "look_set_leaning_a": {"kind": "leaning", "index": 0, "lean_deg": 5.0, "triangles": [1400, 500, 100]},
+   "look_set_leaning_b": {"kind": "leaning", "index": 1, "lean_deg": 7.5, "triangles": [1400, 500, 100]},
+   "look_set_leaning_c": {"kind": "leaning", "index": 2, "lean_deg": -6.0, "triangles": [1400, 500, 100]},
+   "look_set_bent_cap_a": {"kind": "bent_cap", "index": 0, "bow_cm": 9.0, "triangles": [2200, 700, 140]},
+   "look_set_bent_cap_b": {"kind": "bent_cap", "index": 1, "bow_cm": 6.5, "triangles": [2200, 700, 140]},
+   "look_set_split_post_a": {"kind": "split_post", "index": 0, "split_from_cm": 105, "triangles": [2000, 700, 140]},
+   "look_set_split_post_b": {"kind": "split_post", "index": 1, "split_from_cm": 80, "triangles": [2000, 700, 140]},
+   "look_broken_cap": {"kind": "broken_cap", "index": 2, "sink_cm": 15.0, "triangles": [5000, 1500, 250]}
+  },
+  "differ_by": "which of three scanned poles stands where, how it is turned, how thick it is, how far the cap sticks out, and the fault itself"
+ },
+ "jack": {
+  "seed": 127,
+  "origin": "under the middle of its foot, on the floor",
+  "fits_cm": [40, 46, 40],
+  "pieces": {"look_screw_jack": {"triangles": [2600, 700, 120]}},
+  "differ_by": "one is enough: it is a thing to find, and it stands at one place"
+ },
+ "asked": {
+  "look_boot": {
+   "what": "One worn ankle boot of leather with nailed sole, half under fallen plates",
+   "fits_cm": [31, 24, 12],
+   "origin": "under the middle of the sole, on the floor",
+   "triangles": [3000, 800, 120],
+   "picture": {"name": "boot", "size": 1024},
+   "first": {"page": "https://polyhaven.com/a/rubber_boots", "id": "rubber_boots", "terms": "CC0", "triangles": 35004, "pair_cm": [89.1, 26.9, 37.3], "against": "a green rubber knee boot with a printed name, not leather; good only with its leg under the plates and the green taken out"},
+   "or": "a person or a generator makes it: closed mesh, laces and tongue as shape, the top crushed to one side, heel worn on the outer edge, no name on it"
+  }
+ }
+}
