@@ -54,7 +54,7 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 
 ## How they are made
 
-`tools/creatures/build.sh NAME` runs Blender without a window. Each creature is one Python file: a skeleton, a sculpture built from distance fields (the hide is a folded sheet), its colours and its poses. The script then lowers the sculpture to even triangles (`remesh.py`), bakes colour and relief at 1024, binds it to the skeleton and writes one GLB for each pose to `assets/gen/creatures`. The Blender file with the rig goes to `work/creatures/NAME/NAME.blend`, which is not in git and comes back by running the script.
+`tools/creatures/build.sh NAME` runs Blender without a window. Each creature is one Python file: a skeleton, a sculpture built from distance fields (the hide is a folded sheet), its colours and its poses. The script then lowers the sculpture to even triangles (`remesh.py`), bakes colour and relief at 1024, binds it to the skeleton and writes pictures and GLBs to `work/creatures/NAME/made`, never over what the game loads; they are copied to `assets/gen/creatures` once judged. The Blender file with the rig goes to `work/creatures/NAME/NAME.blend`, which is not in git and comes back by running the script.
 
 - The skin texture and relief start from Poly Haven's `leather_white`, CC0, <https://polyhaven.com/a/leather_white>. Colour, wear and all other relief are generated.
 - `check.py` reads the GLBs and fails on an open edge, a crowded edge, a flipped triangle or more than 6,000 triangles.
