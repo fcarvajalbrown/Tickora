@@ -34,7 +34,8 @@ pub use folder::{
 };
 pub use id::ObjectId;
 pub use item_file::{
-    Gives, ITEM_ENDING, ITEM_FOLDER, Item, Items, MOST_IN_A_PLACE, Pair, item_file, project_items,
+    Gives, ITEM_ENDING, ITEM_FOLDER, Item, Items, MOST_IN_A_PLACE, Pair, item_file, missing_item,
+    project_items,
 };
 pub use json::Json;
 pub use kind::{

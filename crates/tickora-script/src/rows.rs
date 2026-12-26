@@ -31,6 +31,7 @@ pub enum Row {
 pub enum Fact {
     Reads { whom: Whom, reading: String },
     Remembered(String),
+    Carries { item: String, least: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -185,8 +186,36 @@ impl<'a> Reader<'a> {
         })
     }
 
+    fn carried(&mut self) -> Option<Test> {
+        self.eat("(")?;
+        let item = self.text()?;
+        self.eat(")")?;
+        let is = self.eat_if_there("<");
+        if !is {
+            self.eat(">=")?;
+        }
+        let least = self.word()?.parse::<u32>().ok()?;
+        let fact = Fact::Carries { item, least };
+        (least > 1).then_some(Test { fact, is })
+    }
+
+    fn test(&mut self) -> Option<Test> {
+        if self.eats_the_word("count_of") {
+            return self.carried();
+        }
+        let is = self.eat_if_there("!");
+        let fact = self.fact()?;
+        Some(Test { fact, is })
+    }
+
     fn fact(&mut self) -> Option<Fact> {
         let word = self.word()?;
+        if word == "has" {
+            self.eat("(")?;
+            let item = self.text()?;
+            self.eat(")")?;
+            return Some(Fact::Carries { item, least: 1 });
+        }
         if word == "get" {
             self.eat("(")?;
             let name = self.text()?;
@@ -202,8 +231,7 @@ impl<'a> Reader<'a> {
     }
 
     fn only_if(&mut self) -> Option<Row> {
-        let is = self.eat_if_there("!");
-        let fact = self.fact()?;
+        let test = self.test()?;
         self.eat("{")?;
         let mut otherwise = Vec::new();
         while !self.eats_the_word("return") {
@@ -213,7 +241,6 @@ impl<'a> Reader<'a> {
             }
         }
         self.all(&[";", "}"])?;
-        let test = Test { fact, is };
         Some(Row::OnlyIf { test, otherwise })
     }
 
@@ -315,6 +342,11 @@ fn condition(test: &Test) -> String {
     let fact = match &test.fact {
         Fact::Reads { whom, reading } => format!("{}.{reading}", subject(whom)),
         Fact::Remembered(name) => format!("get({}, false)", quoted(name)),
+        Fact::Carries { item, least: 0..=1 } => format!("has({})", quoted(item)),
+        Fact::Carries { item, least } => {
+            let stops_when = if test.is { "<" } else { ">=" };
+            return format!("if count_of({}) {stops_when} {least}", quoted(item));
+        }
     };
     let stops_when = if test.is { "!" } else { "" };
     format!("if {stops_when}{fact}")
@@ -526,6 +558,10 @@ mod tests {
     #[test]
     fn what_rows_cannot_say_is_left_alone() {
         for body in [
+            "if count_of(\"fuse\") < 1 { return; }",
+            "if count_of(\"fuse\") <= 2 { return; }",
+            "if !count_of(\"fuse\") < 2 { return; }",
+            "if !has(\"fuse\", 2) { return; }",
             "if true { say(\"a\"); }",
             "if me.is_lit { say(\"a\"); }",
             "if me.is_lit { return; } else { say(\"a\"); }",
@@ -648,8 +684,12 @@ mod tests {
                         6 | 7 => Row::OnlyIf {
                             test: Test {
                                 is: rng.below(2) == 0,
-                                fact: match rng.below(2) {
+                                fact: match rng.below(3) {
                                     0 => Fact::Remembered(name),
+                                    1 => Fact::Carries {
+                                        item: name,
+                                        least: 1 + rng.below(4),
+                                    },
                                     _ => Fact::Reads {
                                         whom: Whom::Object(name),
                                         reading: "is_lit".to_string(),

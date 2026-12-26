@@ -351,6 +351,7 @@ impl<'a> Wiring<'a> {
     ) -> Option<String> {
         let (whom, reading) = match &test.fact {
             Fact::Reads { whom, reading } => (whom, reading),
+            Fact::Carries { .. } => return None,
             Fact::Remembered(name) => {
                 let is_there = remembered.contains(name);
                 return (!is_there).then(|| {
