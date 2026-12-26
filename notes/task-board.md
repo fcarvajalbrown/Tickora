@@ -14,7 +14,7 @@ How it works: the `supervised-agents` skill. States: ready, working, to check, t
 | 4 | Real surfaces, `surfaces` | merges detail first | its design page | pictures, frame time, merge |
 | 5 | Creatures, `monsters` | 916ce28 | "To run, in this order" in `docs/design/detailed-creatures.md`: Rust, then bakes one at a time | `judge.py`, pictures for Felipe, merge |
 | 6 | Textures and scans, `models` | 7fd47cf | tests, 2k sources, `rock` | picture for Felipe, merge |
-| 7 | Editor views, `views` | 264983f | "To build and check" in `docs/design/editor.md` | conflicts with detail and live, merge |
+| 7 | Editor views, `views` (alone) or `views-detail` 3819c99 (with culling, after detail) | 8f02337 | "To build and check" in `docs/design/editor.md` | conflicts with detail and live, merge |
 | 8 | Levels, items, meters, `levels` | 4d1ad83 | `cargo test -p tickora-core -p tickora-project -p tickora-objects` | plan step 4 |
 | 9 | Live editing, `live` | 57b5307 | its design page | merge |
 
@@ -26,7 +26,6 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | Real surfaces | Before and after pictures, frame time, tests | builds, detail | `surfaces` 4bc489f | to build |
 | Live editing with an agent (ADR 0021) | An agent's object appears in the open editor, tests | builds | `live` | to build |
 | Polish the story version of El Chiflón: brackets are out | Builds, its tests and hashes pass, new pictures, then he plays it with headphones | builds | `pitch-mine`, list in its `docs/pitch-mine-polish.md` | to build |
-| Check of editor views | Report, plain faults mended | | Opus checker, `views` | working |
 | Both game ideas, side by side | `docs/games/` holds a plan Felipe can choose from | | Opus, `games` | working |
 | Mine: stunned by a falling roof, slider for the view with its number | Tests and bot runs | final code published | | ready |
 | New games: plain letters, effects on, lamp settings for bulb and flicker | Starter tests and picture | objects | | ready |

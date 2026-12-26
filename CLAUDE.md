@@ -15,6 +15,7 @@ Read `PRD.md` first.
 
 - Hard rule (Felipe): the target is Amnesia: The Bunker, not Amnesia: The Dark Descent. No download goes out before the mine looks close to The Bunker: real surfaces, varied shapes, stains and clutter, dust, depth in walls, bounced light, colour grading.
 - Hard rule (Felipe): every game is made in the steps of the `game-production-steps` skill, which is mandatory. Read it before any work on the mine or a game. The mine is improved as a whole, one pass after another.
+- A hook (`~/.claude/hooks/game_steps_lock.py`) refuses changes to the game's files, and briefs about the game, until that skill is open; a compaction locks it again. `git config --get-all game.path` lists the files: add the folder of every new game.
 - No text on screen describes a sound or a thing, in brackets or otherwise. Every slider shows its number.
 
 ## What makes 1.0.0
