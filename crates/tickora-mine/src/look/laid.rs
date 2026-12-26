@@ -4,14 +4,19 @@ use std::sync::{Arc, OnceLock};
 
 use serde_json::Value;
 use tickora_assets::{AssetSet, Folder};
+use tickora_render::decal::Marks;
+use tickora_render::surface::bumps_picture_name;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Scene3};
 
-use crate::grid::Tile;
+use super::gallery::{Rail, rail_on};
+use super::marks::{self, Spot, Standing};
+use crate::grid::{Grid, Tile};
 
 pub const SWITCH: &str = "TICKORA_MINE_KIT";
 const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
 const FORMAT: &str = "tickora-mine-laid";
 const RAIL: &str = "look_rail";
+const SET: &str = "look_set_";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
 const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
 const ON_THE_EDGE_CM: f64 = 1.0;
@@ -21,7 +26,9 @@ type Levels = Vec<Arc<Mesh>>;
 type Place = (i32, i32);
 
 pub(super) struct Piece {
+    name: String,
     levels: Levels,
+    marks: Option<Arc<Marks>>,
     pub(super) at: [f64; 3],
     pub(super) yaw: f64,
     pub(super) wall_on: Option<usize>,
@@ -31,6 +38,16 @@ pub(super) struct Piece {
 impl Piece {
     pub(super) fn mesh(&self, level: usize) -> &Arc<Mesh> {
         &self.levels[level.min(self.levels.len() - 1)]
+    }
+
+    pub(super) fn is_set(&self) -> bool {
+        self.name.starts_with(SET)
+    }
+
+    pub(super) fn marks(&self, level: usize) -> Option<&Arc<Marks>> {
+        self.marks
+            .as_ref()
+            .filter(|_| level < marks::STAINED_LEVELS)
     }
 }
 
@@ -125,7 +142,9 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
                 continue;
             };
             found.push(Piece {
+                name: name.to_string(),
                 levels,
+                marks: None,
                 at,
                 yaw: number(4)?,
                 wall_on: wall_side(name, at),
@@ -159,7 +178,8 @@ fn load(folder: &Path) -> Result<Kit, String> {
     for warning in set.warnings() {
         eprintln!("{SWITCH}: {warning}");
     }
-    let table = read(TABLE, |name| set.meshes.get(name).cloned())?;
+    let mut table = read(TABLE, |name| set.meshes.get(name).cloned())?;
+    stain(&mut table, &set);
     if table.tiles.is_empty() {
         return Err(format!("{} holds no tile of the kit", folder.display()));
     }
@@ -173,13 +193,76 @@ fn load(folder: &Path) -> Result<Kit, String> {
         );
     }
     let textures = set.textures.iter();
+    let mut textures: BTreeMap<String, Arc<Image>> = textures
+        .map(|(name, texture)| (name.clone(), texture.image.clone()))
+        .collect();
+    for name in set.decals.keys() {
+        if let Some(image) = set.normal_maps.get(name) {
+            textures.insert(bumps_picture_name(name), image.clone());
+        }
+    }
     Ok(Kit {
         table,
-        textures: textures
-            .map(|(name, texture)| (name.clone(), texture.image.clone()))
-            .collect(),
+        textures,
         materials: set.materials,
     })
+}
+
+fn stain(table: &mut Table, set: &AssetSet) {
+    if set.decals.is_empty() {
+        return;
+    }
+    let grid = Grid::mine();
+    let spots: Vec<Spot<'_>> = (table.tiles.iter())
+        .map(|(&(row, column), pieces)| {
+            let tile = Tile::new(row, column);
+            let open = tile.neighbours().map(|next| !grid.is_rock(next));
+            let rail_yaw = match rail_on(tile) {
+                Some(Rail::Straight(yaw)) => Some(yaw),
+                _ => None,
+            };
+            Spot {
+                seed: (row as u64) << 16 | column as u64,
+                middle: super::centre(&grid, tile),
+                open,
+                lamp_cm: table.lamps_cm.get(&(row, column)).copied(),
+                rail_yaw,
+                pieces: (pieces.iter())
+                    .map(|piece| Standing {
+                        name: &piece.name,
+                        levels: &piece.levels,
+                        at: piece.at,
+                        yaw: piece.yaw,
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+    let known = |name: &str| set.materials.contains_key(name);
+    let start = std::time::Instant::now();
+    let stained = match marks::laid(&spots, &SIDES, &set.decals, &known) {
+        Ok(stained) => stained,
+        Err(why) => {
+            eprintln!("{SWITCH}: {why}; the kit is drawn without stains");
+            return;
+        }
+    };
+    for said in &stained.said {
+        eprintln!("{SWITCH}: {said}");
+    }
+    eprintln!(
+        "{SWITCH}: {} stains on {} tiles, laid and cut in {:.0} ms",
+        stained.stains,
+        stained.marks.len(),
+        start.elapsed().as_secs_f64() * 1e3
+    );
+    let found = stained.marks;
+    drop(spots);
+    for (pieces, marks) in table.tiles.values_mut().zip(found) {
+        for (piece, marks) in pieces.iter_mut().zip(marks) {
+            piece.marks = marks;
+        }
+    }
 }
 
 pub(super) fn kit() -> Option<&'static Kit> {

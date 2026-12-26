@@ -456,13 +456,13 @@ fn side_towards(from: Tile, to: (i32, i32)) -> Option<f64> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Rail {
+pub(super) enum Rail {
     Straight(f64),
     Swerve(f64),
     Curve(f64),
 }
 
-fn rail_on(tile: Tile) -> Option<Rail> {
+pub(super) fn rail_on(tile: Tile) -> Option<Rail> {
     let index = HAULAGE
         .iter()
         .position(|&at| at == (tile.row, tile.column))?;
@@ -519,7 +519,9 @@ impl Frame<'_> {
                 let [ahead, right, up] = piece.at;
                 let at = [x + ahead, y + right, up];
                 let casting = piece.casts.then(|| piece.mesh(kit.far()));
+                let seen = self.instances.len();
                 self.place_with_shadow(piece.mesh(level), casting, at, piece.yaw);
+                self.instances[seen].marks = piece.marks(level).cloned();
             }
         } else {
             self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);

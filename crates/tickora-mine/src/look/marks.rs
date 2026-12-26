@@ -1,0 +1,204 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use tickora_render::decal::{DecalBox, DecalLook, Marks};
+use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
+use tickora_render::{Mesh, MeshInstance, Rotator};
+
+const RULES: &str = include_str!("../../../../specs/mine/look/marks/mine.marks.json");
+const FILE: &str = "mine.marks.json";
+const TILE_CM: f64 = 300.0;
+const HIGH_CM: f64 = 400.0;
+const WAY_STEP_CM: f64 = 25.0;
+const HIP_CM: f64 = 95.0;
+const RAIL_CM: f64 = 30.0;
+const SLEEPER_CM: f64 = 75.0;
+const LAMP_DROP_CM: f64 = 12.0;
+const AMOUNTS: [(&str, f64); 3] = [
+    ("look_floor_wet_", 1.6),
+    ("look_floor_damp_", 1.0),
+    ("look_floor_dry_", 0.55),
+];
+pub(super) const STAINED_LEVELS: usize = 2;
+
+pub(super) struct Standing<'a> {
+    pub name: &'a str,
+    pub levels: &'a [Arc<Mesh>],
+    pub at: [f64; 3],
+    pub yaw: f64,
+}
+
+pub(super) struct Spot<'a> {
+    pub seed: u64,
+    pub middle: [f64; 2],
+    pub open: [bool; 4],
+    pub lamp_cm: Option<f64>,
+    pub rail_yaw: Option<f64>,
+    pub pieces: Vec<Standing<'a>>,
+}
+
+pub(super) struct Stained {
+    pub marks: Vec<Vec<Option<Arc<Marks>>>>,
+    pub said: Vec<String>,
+    pub stains: usize,
+}
+
+fn amount(pieces: &[Standing<'_>]) -> f64 {
+    let floor = |start: &str| pieces.iter().any(|piece| piece.name.starts_with(start));
+    let found = AMOUNTS.iter().find(|(start, _)| floor(start));
+    found.map_or(1.0, |(_, amount)| *amount)
+}
+
+fn things(spot: &Spot<'_>, sides: &[[f64; 2]; 4]) -> Vec<(String, &'static str, [f64; 3])> {
+    let [x, y] = spot.middle;
+    let mut found = vec![("way/middle".to_string(), "way", [x, y, HIP_CM])];
+    if let Some(top) = spot.lamp_cm {
+        found.push(("lamp".to_string(), "spot_light", [x, y, top - LAMP_DROP_CM]));
+    }
+    let steps = (TILE_CM / 2.0 / WAY_STEP_CM) as usize;
+    for (side, towards) in sides
+        .iter()
+        .enumerate()
+        .filter(|(side, _)| spot.open[*side])
+    {
+        for step in 1..=steps {
+            let part = step as f64 * WAY_STEP_CM / (TILE_CM / 2.0);
+            let at = [x + towards[0] * part, y + towards[1] * part, HIP_CM];
+            found.push((format!("way/{side}/{step:02}"), "way", at));
+        }
+    }
+    if let Some(yaw) = spot.rail_yaw {
+        let (sin, cos) = yaw.to_radians().sin_cos();
+        let sleepers = (TILE_CM / SLEEPER_CM) as usize;
+        for sleeper in 0..sleepers {
+            let along = (sleeper as f64 + 0.5) * SLEEPER_CM - TILE_CM / 2.0;
+            for (name, across) in [("left", -RAIL_CM), ("right", RAIL_CM)] {
+                let at = [
+                    x + cos * along - sin * across,
+                    y + sin * along + cos * across,
+                    4.0,
+                ];
+                found.push((format!("rail/{sleeper}/{name}"), "rail", at));
+            }
+        }
+    }
+    found
+}
+
+pub(super) fn laid(
+    spots: &[Spot<'_>],
+    sides: &[[f64; 2]; 4],
+    looks: &BTreeMap<String, DecalLook>,
+    known: &(dyn Fn(&str) -> bool + Sync),
+) -> Result<Stained, String> {
+    let rules = Rules::parse(FILE, RULES)?;
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let mut stained = Stained {
+        marks: Vec::with_capacity(spots.len()),
+        said: Vec::new(),
+        stains: 0,
+    };
+    for spot in spots {
+        let instances: Vec<MeshInstance> = (spot.pieces.iter())
+            .map(|piece| {
+                let [ahead, right, up] = piece.at;
+                let at = [spot.middle[0] + ahead, spot.middle[1] + right, up];
+                let mut instance = MeshInstance::new(piece.levels[0].clone(), at);
+                instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
+                instance
+            })
+            .collect();
+        let ids: Vec<String> = (spot.pieces.iter().enumerate())
+            .map(|(at, piece)| format!("{at:03}/{}", piece.name))
+            .collect();
+        let surfaces: Vec<Surface<'_>> = (ids.iter().zip(&instances))
+            .map(|(id, instance)| Surface { id, instance })
+            .collect();
+        let named = things(spot, sides);
+        let things: Vec<Thing<'_>> = (named.iter())
+            .map(|(id, kind, at)| Thing { id, kind, at: *at })
+            .collect();
+        let area = Area {
+            bounds: DecalBox {
+                centre: [spot.middle[0], spot.middle[1], HIGH_CM / 2.0],
+                rotation: Rotator::default(),
+                size: [TILE_CM, TILE_CM, HIGH_CM],
+            },
+            seed: spot.seed,
+            amount: amount(&spot.pieces),
+        };
+        let place = Place {
+            surfaces: &surfaces,
+            things: &things,
+            looks,
+            known,
+        };
+        let layout = marks::lay(&rules, &area, &place, threads);
+        for said in layout.said {
+            if !stained.said.contains(&said) && !said.contains("no surface fits") {
+                stained.said.push(said);
+            }
+        }
+        let stains = layout.laid.into_iter().map(|laid| laid.stain);
+        let stains: Vec<_> = stains.collect();
+        stained.stains += stains.len();
+        let placed: Vec<(&MeshInstance, Vec<Arc<Mesh>>)> = (instances.iter().zip(&spot.pieces))
+            .map(|(instance, piece)| {
+                let kept = piece.levels.len().min(STAINED_LEVELS);
+                (instance, piece.levels[..kept].to_vec())
+            })
+            .collect();
+        let (cut, _) = marks::stick(&placed, &stains, threads);
+        stained.marks.push(cut);
+    }
+    Ok(stained)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rules_of_the_mine_read_and_lay_on_the_kit_alone() {
+        let rules = Rules::parse(FILE, RULES).unwrap();
+        assert!(rules.rules.len() >= 12, "{}", rules.rules.len());
+        for rule in &rules.rules {
+            assert!(rule.material.starts_with("marks/"), "{}", rule.name);
+            assert!(!rule.on.is_empty(), "{}", rule.name);
+            assert!(rule.on.iter().all(|on| on.starts_with("look_")), "{}", rule.name);
+        }
+    }
+
+    #[test]
+    fn a_wet_floor_gets_more_stains_than_a_dry_one() {
+        let floor = |name| Standing {
+            name,
+            levels: &[],
+            at: [0.0; 3],
+            yaw: 0.0,
+        };
+        let wet = amount(&[floor("look_floor_wet_0101_0000_a")]);
+        let dry = amount(&[floor("look_floor_dry_0101_0000_a")]);
+        assert!(wet > 2.0 * dry, "{wet} {dry}");
+        assert_eq!(amount(&[floor("look_wall_brick_a")]), 1.0);
+    }
+
+    #[test]
+    fn hands_and_lamps_are_named_where_the_tile_is_open() {
+        let spot = Spot {
+            seed: 1,
+            middle: [300.0, 600.0],
+            open: [true, false, true, false],
+            lamp_cm: Some(222.0),
+            rail_yaw: Some(0.0),
+            pieces: Vec::new(),
+        };
+        let sides = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
+        let found = things(&spot, &sides);
+        let of = |kind: &str| found.iter().filter(|thing| thing.1 == kind).count();
+        assert_eq!(of("spot_light"), 1);
+        assert_eq!(of("way"), 13);
+        assert_eq!(of("rail"), 8);
+        assert!(found.iter().all(|thing| (thing.2[1] - 600.0).abs() <= RAIL_CM));
+    }
+}
