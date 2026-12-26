@@ -1,8 +1,8 @@
-use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeSet, VecDeque};
 
 use serde::{Deserialize, Serialize};
-use tickora_core::ecs::{Component, FieldValue, Fields, World};
+use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
@@ -22,7 +22,7 @@ use crate::points::{Points, Region, door_at, index_of_the_door};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
-use crate::way::{Around, Person};
+use crate::way::{Around, NODES_AHEAD, Person};
 
 const STRIDE_CM: i32 = 105;
 const TURN_PER_TICK: i32 = 500;
@@ -30,9 +30,11 @@ const TURN_TICKS: u32 = 50;
 const WAIT_TICKS: u32 = 90;
 const PROWL_PICKS: u32 = 2;
 const FACING_TILES: i32 = 8;
-const NODES_AHEAD: usize = 10;
 const FULL_TURN: i32 = 36_000;
-const TICKS_WITHOUT_THE_DOOR: u32 = 600;
+const TICKS_LEFT_ALONE: u32 = 600;
+const HEADWAY_CM: i32 = 60;
+const NODE_BY_NODE_CM: i32 = 400;
+const MOST_TILES_LEFT_ALONE: usize = 64;
 const PARTS_OF_ONE: u16 = 10_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,14 +45,35 @@ pub struct CreatureState {
     pub asleep: bool,
     pub ticks_held_up: u32,
     pub gave_up_on: Option<GaveUp>,
+    pub headway: Headway,
     pub stalker: Stalker,
     pub rng: Rng,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Headway {
+    pub since: Location,
+    pub walked: Fx,
+    pub node_by_node_for: Fx,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GaveUp {
-    pub door: String,
+    pub doors: BTreeSet<String>,
+    pub tiles: BTreeSet<Tile>,
     pub ticks_left: u32,
+}
+
+#[derive(Clone, Debug)]
+enum HeldUp {
+    AtDoor { door: usize, has_room: bool },
+    AtTile(Tile),
+}
+
+enum Aside {
+    To(Location),
+    NoRoom,
+    Unknown,
 }
 
 #[derive(Clone, Debug)]
@@ -89,7 +112,8 @@ struct Among<'a> {
     region: &'a Region,
     points: &'a Points,
     plan: &'a Plan,
-    held_up_by: Cell<Option<usize>>,
+    nodes_ahead: usize,
+    held_up_by: RefCell<Option<HeldUp>>,
 }
 
 impl Component for CreatureState {
@@ -103,9 +127,20 @@ impl Component for CreatureState {
         hasher.write_u32(self.ticks_held_up);
         hasher.write_bool(self.gave_up_on.is_some());
         if let Some(gave_up) = &self.gave_up_on {
-            hash_text(hasher, &gave_up.door);
+            hasher.write_u32(gave_up.doors.len() as u32);
+            for door in &gave_up.doors {
+                hash_text(hasher, door);
+            }
+            hasher.write_u32(gave_up.tiles.len() as u32);
+            for tile in &gave_up.tiles {
+                hasher.write_i32(tile.row);
+                hasher.write_i32(tile.column);
+            }
             hasher.write_u32(gave_up.ticks_left);
         }
+        Component::hash_into(&self.headway.since, hasher);
+        self.headway.walked.hash_into(hasher);
+        self.headway.node_by_node_for.hash_into(hasher);
         self.stalker.hash_into(hasher);
         let (state, stream) = self.rng.raw_parts();
         hasher.write_u64(state);
@@ -120,17 +155,43 @@ impl Component for CreatureState {
             ("asleep", FieldValue::Bool(self.asleep)),
             ("ticks_held_up", FieldValue::Int(self.ticks_held_up.into())),
         ]);
-        let door = self.gave_up_on.as_ref().map(|it| it.door.clone());
-        fields.push(("gave_up_on", FieldValue::Text(door.unwrap_or_default())));
+        let gave_up = self.gave_up_on.clone().unwrap_or_default();
+        let doors: Vec<String> = gave_up.doors.into_iter().collect();
+        fields.push(("gave_up_on", FieldValue::Text(doors.join(", "))));
+        let tiles = FieldValue::Int(gave_up.tiles.len() as i64);
+        fields.push(("tiles_left_alone", tiles));
         fields.extend(self.stalker.fields());
         fields
     }
 }
 
+impl Headway {
+    fn nodes_ahead(&self) -> usize {
+        if self.node_by_node_for > Fx::ZERO {
+            1
+        } else {
+            NODES_AHEAD
+        }
+    }
+
+    fn walks(&mut self, from: Location, to: Location) {
+        let step = distance(from, to);
+        self.walked = self.walked + step;
+        self.node_by_node_for = (self.node_by_node_for - step).max(Fx::ZERO);
+        if distance(self.since, to) > Fx::from_int(HEADWAY_CM) {
+            self.since = to;
+            self.walked = Fx::ZERO;
+        } else if self.walked > Fx::from_int(HEADWAY_CM * 3) {
+            self.walked = Fx::ZERO;
+            self.node_by_node_for = Fx::from_int(NODE_BY_NODE_CM);
+        }
+    }
+}
+
 impl GaveUp {
-    fn a_tick_later(self) -> Option<GaveUp> {
+    fn a_tick_later(self, has_arrived: bool) -> Option<GaveUp> {
         let ticks_left = self.ticks_left.saturating_sub(1);
-        (ticks_left > 0).then_some(GaveUp { ticks_left, ..self })
+        (ticks_left > 0 || !has_arrived).then_some(GaveUp { ticks_left, ..self })
     }
 }
 
@@ -202,6 +263,7 @@ impl CreaturePlan {
             asleep: row.flag("asleep"),
             ticks_held_up: 0,
             gave_up_on: None,
+            headway: Headway::default(),
             stalker: Stalker::at(Tile::new(0, 0)),
             rng: Rng::from_seed(0),
         }
@@ -226,8 +288,11 @@ impl Among<'_> {
     }
 
     fn has_to_be_clear(&self, door: usize, tile: Tile) -> bool {
-        let swings = self.points.passages[door] == Passage::Opens;
-        self.is_covered(door, tile) || swings && self.region.swept[door].contains(&tile)
+        self.is_covered(door, tile) || self.is_swept(door, tile)
+    }
+
+    fn is_swept(&self, door: usize, tile: Tile) -> bool {
+        self.points.passages[door] == Passage::Opens && self.region.swept[door].contains(&tile)
     }
 
     fn door_on(&self, tile: Tile) -> Option<usize> {
@@ -238,20 +303,77 @@ impl Among<'_> {
         in_the_way.find(|door| self.is_covered(*door, tile))
     }
 
-    fn step_aside(&self, door: usize, from: Location, here: Tile, speed: Fx) -> Option<Location> {
-        let side = self.around.nodes.without(self.region.gates.closes(door));
+    fn door_ahead(&self, here: Tile, target: Tile) -> Option<(usize, Vec<(Tile, Location)>)> {
+        let nodes = self.around.nodes;
+        let first_door = |route: &[(Tile, Location)]| {
+            let mut tiles = route.iter().map(|(tile, _)| *tile);
+            tiles.find_map(|tile| self.door_on(tile))
+        };
+        let near = nodes.steps(here, target, NODES_AHEAD);
+        if let Some(door) = first_door(&near) {
+            return Some((door, near));
+        }
+        let tiles: Vec<Tile> = [here]
+            .into_iter()
+            .chain(near.iter().map(|(tile, _)| *tile))
+            .collect();
+        let sweeps_over_it = |door: usize| tiles.iter().any(|tile| self.is_swept(door, *tile));
+        if !(0..self.points.passages.len()).any(sweeps_over_it) {
+            return None;
+        }
+        let whole = nodes.steps(here, target, usize::MAX);
+        let door = first_door(&whole).filter(|door| sweeps_over_it(*door))?;
+        Some((door, whole))
+    }
+
+    fn step_aside(&self, door: usize, from: Location, here: Tile, speed: Fx) -> Aside {
+        let closes = self.region.gates.closes(door);
+        if closes.contains(&here) {
+            let nodes = self.around.nodes;
+            let near = nodes.near(
+                from,
+                self.around.person.node_cm * 2,
+                self.around.person.arms_cm,
+            );
+            let beside = near
+                .filter(|(tile, point)| {
+                    !closes.contains(tile) && !self.goes_through_a_door(from, *point)
+                })
+                .min_by_key(|(tile, point)| (distance(from, *point), *tile));
+            return beside.map_or(Aside::Unknown, |(_, point)| {
+                Aside::To(approach(from, point, speed))
+            });
+        }
+        let side = self.around.nodes.without(closes);
         let distances = side.grid().walking_distances(here);
         let clear = side.tiles_where(|_| true).into_iter();
         let nearest = clear
             .filter(|tile| !self.has_to_be_clear(door, *tile))
             .filter_map(|tile| Some((side.grid().distance_in(&distances, tile)?, tile)))
-            .min()?
-            .1;
+            .min();
+        let Some((_, nearest)) = nearest else {
+            return Aside::NoRoom;
+        };
         let around = Around {
             nodes: &side,
             ..self.around
         };
-        Some(around.step_towards(from, nearest, speed))
+        let walk = around.walk(from, nearest, speed, self.nodes_ahead, |_| false);
+        Aside::To(walk.to)
+    }
+
+    fn walk(
+        &self,
+        from: Location,
+        target: Tile,
+        speed: Fx,
+        keeps_off: impl Fn(Tile) -> bool,
+    ) -> Location {
+        let walk = self
+            .around
+            .walk(from, target, speed, self.nodes_ahead, keeps_off);
+        self.held_up_by.replace(walk.blocked_at.map(HeldUp::AtTile));
+        walk.to
     }
 
     fn step_to_the_door(
@@ -266,28 +388,49 @@ impl Among<'_> {
         let clear = route
             .iter()
             .take_while(|(tile, _)| !self.has_to_be_clear(door, *tile));
+        let mut has_room = true;
         if self.has_to_be_clear(door, here) {
-            let aside = self.step_aside(door, from, here, speed);
-            if let Some(to) = aside.filter(|to| *to != from) {
-                return to;
+            match self.step_aside(door, from, here, speed) {
+                Aside::To(to) if to != from => return to,
+                Aside::NoRoom => has_room = false,
+                _ => {}
             }
         } else if let Some((last, _)) = clear.last() {
-            return self.around.step_towards(from, *last, speed);
+            return self.walk(from, *last, speed, |tile| self.has_to_be_clear(door, tile));
         } else if let Some(own) = own.filter(|own| distance(from, *own) > Fx::ZERO) {
             return approach(from, own, speed);
         }
-        self.held_up_by.set(Some(door));
+        self.held_up_by
+            .replace(Some(HeldUp::AtDoor { door, has_room }));
         from
     }
 
+    fn is_door(&self, entity: Entity) -> bool {
+        let mut rows = self.plan.rows.iter();
+        rows.any(|row| row.entity == Some(entity) && matches!(row.body, Body::Door(_)))
+    }
+
+    fn tiles_to_leave_alone(&self, first: Tile) -> BTreeSet<Tile> {
+        let mut found = BTreeSet::from([first]);
+        let mut reached = VecDeque::from([first]);
+        while let Some(tile) = reached.pop_front() {
+            for next in tile.neighbours() {
+                let point = self.around.nodes.point(next);
+                let is_blocked = point.is_some_and(|point| !self.around.fits(point));
+                if found.len() < MOST_TILES_LEFT_ALONE
+                    && is_blocked
+                    && self.door_on(next).is_none()
+                    && found.insert(next)
+                {
+                    reached.push_back(next);
+                }
+            }
+        }
+        found
+    }
+
     fn goes_through_a_door(&self, from: Location, to: Location) -> bool {
-        from != to
-            && self.around.crosses(from, to, |entity| {
-                self.plan
-                    .rows
-                    .iter()
-                    .any(|row| row.entity == Some(entity) && matches!(row.body, Body::Door(_)))
-            })
+        from != to && self.around.crosses(from, to, |entity| self.is_door(entity))
     }
 }
 
@@ -317,15 +460,25 @@ impl Place for Among<'_> {
     }
 
     fn step_towards(&self, from: Location, target: Tile, speed: Fx) -> Location {
+        let is_door = |entity: Entity| self.is_door(entity);
+        let stands_in = self.around.bodies_it_stands_in(from, is_door);
+        if !stands_in.is_empty() {
+            let all = Around {
+                nodes: self.region.gates.all(),
+                ..self.around
+            };
+            if let Some(out) = all.way_out(from, &stands_in, is_door) {
+                return approach(from, out, speed);
+            }
+        }
         let here = self.around.tile_of(from);
-        let route = self.around.nodes.steps(here, target, NODES_AHEAD);
-        let door = route.iter().find_map(|(tile, _)| self.door_on(*tile));
-        let to = match door {
-            Some(door) => self.step_to_the_door(door, from, &route, speed),
-            None => self.around.step_towards(from, target, speed),
+        let to = match self.door_ahead(here, target) {
+            Some((door, route)) => self.step_to_the_door(door, from, &route, speed),
+            None => self.walk(from, target, speed, |_| false),
         };
         if self.goes_through_a_door(from, to) {
-            from
+            let beside = self.around.way_out(from, &[], is_door);
+            beside.map_or(from, |beside| approach(from, beside, speed))
         } else {
             to
         }
@@ -447,15 +600,22 @@ pub(crate) fn step(
         return;
     }
     let from = state.at;
-    state.gave_up_on = state.gave_up_on.take().and_then(GaveUp::a_tick_later);
-    let avoided = state.gave_up_on.as_ref();
-    let avoided = avoided.and_then(|it| index_of_the_door(ground.plan, &it.door));
     let left = region.gates.left();
-    let without_one = avoided.map(|door| left.without(region.gates.closes(door)));
+    let has_arrived = left
+        .point(state.stalker.target)
+        .is_none_or(|target| distance(from, target) == Fx::ZERO);
+    let gave_up = state.gave_up_on.take();
+    state.gave_up_on = gave_up.and_then(|it| it.a_tick_later(has_arrived));
+    let without_some = state.gave_up_on.as_ref().map(|gave_up| {
+        let doors = gave_up.doors.iter();
+        let doors = doors.filter_map(|door| index_of_the_door(ground.plan, door));
+        let behind = doors.flat_map(|door| region.gates.closes(door));
+        left.without(&behind.chain(&gave_up.tiles).copied().collect())
+    });
     let among = Among {
         around: Around {
             physics: ground.physics,
-            nodes: without_one.as_ref().unwrap_or(left),
+            nodes: without_some.as_ref().unwrap_or(left),
             creature: from,
             player: prey.feet,
             person: ground.person,
@@ -463,7 +623,8 @@ pub(crate) fn step(
         region,
         points: ground.points,
         plan: ground.plan,
-        held_up_by: Cell::new(None),
+        nodes_ahead: state.headway.nodes_ahead(),
+        held_up_by: RefCell::new(None),
     };
     let of_nobody_like_it = objects.noises().iter().filter(|it| it.instigator.is_none());
     let noises = prey.noises.iter().chain(of_nobody_like_it);
@@ -479,31 +640,48 @@ pub(crate) fn step(
     let stalker = &mut state.stalker;
     let report = stalker.step(&creature.tuning, &among, from, senses, &mut state.rng);
     state.at = among.around.on_the_floor(report.to);
-    let door = among.held_up_by.get();
-    let door = door.and_then(|index| Some((index, door_at(ground.plan, index)?)));
-    if let Some((index, (door_row, door))) = door {
-        let who = Thing::Object(row.id.clone());
-        state.stalker.facing = among.ahead(state.at, door.middle());
-        match ground.points.passages[index] {
-            Passage::Breaks => door::strike(objects, world, door_row, door, who),
-            _ => door::open_for(objects, world, door_row, door, who),
+    state.headway.walks(from, state.at);
+    let patience = creature.tuning.bold.search_ticks.max(1);
+    let held_up = among.held_up_by.take();
+    let is_held_up = match &held_up {
+        Some(HeldUp::AtDoor { door, has_room }) => {
+            let door_at = door_at(ground.plan, *door);
+            door_at.is_some_and(|(door_row, door_plan)| {
+                let who = Thing::Object(row.id.clone());
+                state.stalker.facing = among.ahead(state.at, door_plan.middle());
+                if ground.points.passages[*door] == Passage::Breaks || !has_room {
+                    door::strike(objects, world, door_row, door_plan, who);
+                    return false;
+                }
+                door::open_for(objects, world, door_row, door_plan, who);
+                let door_state = door_row.entity.and_then(|it| world.get::<DoorState>(it));
+                door_state.is_some_and(|door| door.waits)
+            })
         }
-        let door_state = door_row.entity.and_then(|it| world.get::<DoorState>(it));
-        let is_stuck = door_state.is_some_and(|door| door.waits);
-        state.ticks_held_up = if is_stuck { state.ticks_held_up + 1 } else { 0 };
-        let patience = creature.tuning.bold.search_ticks.max(1);
-        if state.ticks_held_up > patience {
-            state.ticks_held_up = 0;
-            state.gave_up_on = Some(GaveUp {
-                door: door_row.id.clone(),
-                ticks_left: TICKS_WITHOUT_THE_DOOR,
-            });
-            state.stalker.mode = Mode::Search;
-            state.stalker.target = among.tile_of(state.at);
-            state.stalker.timer = patience;
-        }
+        Some(HeldUp::AtTile(_)) => true,
+        None => false,
+    };
+    state.ticks_held_up = if is_held_up {
+        state.ticks_held_up + 1
     } else {
+        0
+    };
+    if state.ticks_held_up > patience {
+        let mut gave_up = state.gave_up_on.take().unwrap_or_default();
+        match held_up {
+            Some(HeldUp::AtDoor { door, .. }) => {
+                let door = door_at(ground.plan, door);
+                gave_up.doors.extend(door.map(|(row, _)| row.id.clone()));
+            }
+            Some(HeldUp::AtTile(tile)) => gave_up.tiles.extend(among.tiles_to_leave_alone(tile)),
+            None => {}
+        }
+        gave_up.ticks_left = TICKS_LEFT_ALONE.max(patience * 2);
+        state.gave_up_on = Some(gave_up);
         state.ticks_held_up = 0;
+        state.stalker.mode = Mode::Search;
+        state.stalker.target = among.tile_of(state.at);
+        state.stalker.timer = patience;
     }
     let turn = among
         .around

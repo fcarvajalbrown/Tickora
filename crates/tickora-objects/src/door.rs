@@ -315,6 +315,10 @@ impl DoorPlan {
         self.leaves(degrees).any(|leaf| leaf.meets(&one))
     }
 
+    pub fn lets_creatures_open_it(&self) -> bool {
+        self.for_creatures != ForCreatures::Stops
+    }
+
     pub fn middle(&self) -> Location {
         self.at
     }

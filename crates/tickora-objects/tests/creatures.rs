@@ -8,7 +8,7 @@ use tickora_core::rng::Rng;
 use tickora_objects::{CreatureState, DoorState, Hands, Kept, Thing};
 use tickora_physics::{BodySetup, Channel, Placed, Placement, QueryParams, Shape};
 
-const SAME_EIGHT: u64 = 12_850_010_155_896_939_381;
+const SAME_EIGHT: u64 = 5_381_333_692_126_777_954;
 
 fn door(id: &str, x: i32, set: &str) -> String {
     format!(

@@ -3,8 +3,8 @@ use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    BodySetup, Channel, CharacterTuning, CollisionLevel, PhysicsWorld, Placement, QueryParams,
-    Struck, Walkable,
+    BodySetup, Channel, CharacterTuning, CollisionLevel, Mobility, PhysicsWorld, Placement,
+    QueryParams, Shape, Size, Struck, Walkable,
 };
 use tickora_play::mover::{approach, distance, heading};
 use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, Tile};
@@ -12,11 +12,13 @@ use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, T
 use crate::door::Standing;
 
 const START_DROP_CM: i32 = 50;
-const NODES_AHEAD: usize = 10;
+pub(crate) const NODES_AHEAD: usize = 10;
 const FAR_FROM_A_NODE_CM: i32 = 200;
 const STRAIGHT_AT_CM: i32 = 200;
 const FACING_TILES: i64 = 8;
 const LOWEST_SOUND_CM: i32 = 100;
+const SPECK: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
+const NODES_OUT: i32 = 4;
 const DEGREES_IN_A_RADIAN: i32 = 5_730;
 
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +47,11 @@ pub struct Around<'a> {
     pub person: Person,
 }
 
+pub(crate) struct Walk {
+    pub to: Location,
+    pub blocked_at: Option<Tile>,
+}
+
 pub struct Muffling<'a> {
     physics: &'a PhysicsWorld,
     ways: Option<(&'a Nodes, GridOccluder<'a>)>,
@@ -54,6 +61,15 @@ pub struct Muffling<'a> {
 
 fn on(channel: Channel) -> QueryParams<'static> {
     QueryParams::on(channel)
+}
+
+fn bodies(struck: Vec<Struck>) -> Vec<Entity> {
+    let struck = struck.into_iter();
+    let bodies = struck.filter_map(|it| match it {
+        Struck::Body(entity) => Some(entity),
+        Struck::Level => None,
+    });
+    bodies.collect()
 }
 
 fn above(at: Location, cm: i32) -> Location {
@@ -170,6 +186,127 @@ impl Around<'_> {
         })
     }
 
+    pub(crate) fn fits(&self, feet: Location) -> bool {
+        let characters = on(Channel::Characters);
+        let body = self.person.body;
+        body.fits(self.physics, feet, Size::Standing, &characters)
+    }
+
+    pub(crate) fn bodies_it_stands_in(
+        &self,
+        feet: Location,
+        is_door: impl Fn(Entity) -> bool,
+    ) -> Vec<Entity> {
+        let characters = on(Channel::Characters);
+        let body = self.person.body;
+        let touched = body.touches(self.physics, feet, Size::Standing, &characters);
+        let mut stands_in = bodies(touched.unwrap_or_default());
+        stands_in.retain(|entity| {
+            let setup = self.physics.setup(*entity);
+            let is_loose = setup.is_some_and(|it| it.mobility == Mobility::Dynamic);
+            is_loose || is_door(*entity)
+        });
+        stands_in
+    }
+
+    pub(crate) fn way_out(
+        &self,
+        from: Location,
+        stands_in: &[Entity],
+        is_door: impl Fn(Entity) -> bool,
+    ) -> Option<Location> {
+        let chest = Placement::at(above(from, self.person.chest_cm));
+        let speck = Shape::Sphere { radius: SPECK };
+        let characters = on(Channel::Characters);
+        let around_the_chest = self.physics.overlap(&speck, chest, &characters);
+        let around_the_chest = bodies(around_the_chest.unwrap_or_default());
+        let through = QueryParams {
+            channel: Channel::Characters,
+            ignore: stands_in,
+        };
+        let within = self.person.node_cm * NODES_OUT;
+        let near = self.nodes.near(from, within, self.person.arms_cm);
+        let mut near: Vec<(Fx, Tile, Location)> = near
+            .map(|(tile, point)| (distance(from, point), tile, point))
+            .collect();
+        near.sort_unstable_by_key(|(away, tile, _)| (*away, *tile));
+        let mut points = near.into_iter().map(|(_, _, point)| point);
+        points.find(|point| {
+            let body = self.person.body;
+            let shut_out = |entity: Entity| is_door(entity) && !around_the_chest.contains(&entity);
+            self.fits(*point)
+                && !self.crosses(from, *point, shut_out)
+                && body
+                    .walks_straight(self.physics, from, *point, &through)
+                    .is_some()
+        })
+    }
+
+    fn runs_over(&self, from: Location, to: Location, tiles: impl Fn(Tile) -> bool) -> bool {
+        let parts = (distance(from, to) / Fx::from_int(self.person.node_cm / 4)).floor_to_int() + 1;
+        (1..=parts).any(|part| {
+            let share = Fx::from_ratio(part, parts);
+            let x = from.x + (to.x - from.x) * share;
+            let y = from.y + (to.y - from.y) * share;
+            tiles(self.grid().tile_at(x, y))
+        })
+    }
+
+    pub(crate) fn walk(
+        &self,
+        from: Location,
+        target: Tile,
+        speed: Fx,
+        nodes_ahead: usize,
+        keeps_off: impl Fn(Tile) -> bool,
+    ) -> Walk {
+        let here = self.tile_of(from);
+        let steps = self.nodes.steps(here, target, nodes_ahead);
+        let next = steps.first().map_or(here, |(tile, _)| *tile);
+        let mut route: Vec<Location> = steps.into_iter().map(|(_, point)| point).collect();
+        let own = self.nodes.point(here);
+        if here == target {
+            route.extend(own);
+        }
+        if route.is_empty() {
+            return Walk {
+                to: from,
+                blocked_at: None,
+            };
+        }
+        let body = self.person.body;
+        let characters = on(Channel::Characters);
+        let mut ahead = route.len();
+        while ahead > 0 {
+            let to = route[ahead - 1];
+            let end = body.walks_straight(self.physics, from, to, &characters);
+            if end.is_some() && !self.runs_over(from, to, &keeps_off) {
+                return Walk {
+                    to: approach(from, to, speed),
+                    blocked_at: None,
+                };
+            }
+            ahead /= 2;
+        }
+        let left = self.grid().walking_distances(target);
+        let free = self
+            .nodes
+            .near(from, self.person.node_cm * 2, self.person.arms_cm)
+            .filter(|(tile, point)| {
+                let end = body.walks_straight(self.physics, from, *point, &characters);
+                end.is_some() && !keeps_off(*tile)
+            })
+            .min_by_key(|(tile, point)| {
+                let tiles = self.grid().distance_in(&left, *tile);
+                (tiles.unwrap_or(u32::MAX), distance(from, *point))
+            });
+        let to = free.map(|(_, point)| point).or(own);
+        Walk {
+            to: to.map_or(from, |to| approach(from, to, speed)),
+            blocked_at: Some(next),
+        }
+    }
+
     pub fn on_the_floor(&self, at: Location) -> Location {
         let body = self.person.body;
         body.stand(
@@ -235,41 +372,7 @@ impl Place for Around<'_> {
     }
 
     fn step_towards(&self, from: Location, target: Tile, speed: Fx) -> Location {
-        let here = self.tile_of(from);
-        let mut route = self.nodes.route(here, target, NODES_AHEAD);
-        let own = self.nodes.point(here);
-        if here == target {
-            route.extend(own);
-        }
-        if route.is_empty() {
-            return from;
-        }
-        let body = self.person.body;
-        let characters = on(Channel::Characters);
-        let mut ahead = route.len();
-        while ahead > 0 {
-            let to = route[ahead - 1];
-            let end = body.walks_straight(self.physics, from, to, &characters);
-            if end.is_some() {
-                return approach(from, to, speed);
-            }
-            ahead /= 2;
-        }
-        let left = self.grid().walking_distances(target);
-        let free = self
-            .nodes
-            .near(from, self.person.node_cm * 2, self.person.arms_cm)
-            .filter(|(_, point)| {
-                body.walks_straight(self.physics, from, *point, &characters)
-                    .is_some()
-            })
-            .min_by_key(|(tile, point)| {
-                let tiles = self.grid().distance_in(&left, *tile);
-                (tiles.unwrap_or(u32::MAX), distance(from, *point))
-            });
-        free.map(|(_, point)| point)
-            .or(own)
-            .map_or(from, |to| approach(from, to, speed))
+        self.walk(from, target, speed, NODES_AHEAD, |_| false).to
     }
 
     fn ahead(&self, from: Location, to: Location) -> Tile {
