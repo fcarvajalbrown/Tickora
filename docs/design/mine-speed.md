@@ -95,6 +95,19 @@ The same walk with the newer look of [mine-standard.md](mine-standard.md) (haze,
 - **The kit's 475 MB more in the program:** 183 MB are the program's own copies of the pictures, never read again once they are on the card, and about 130 MB are meshes and cut stains. The rest was not told apart.
 - **BC7 is not built.** It takes a quarter of the memory, on the card (357 to about 90 MB) and in the program if the copies are kept packed (288 to 72 MB), and pictures would load with their levels made. It changes pictures a little and needs a packer in the tools and a second path in the renderer.
 
+## Tests
+
+On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and Windows failed in one test, the size of the sheet of lime runs, mended since. All tests and stored pictures of `tickora-render` passed. With the newer look of the boarded road taken in, these fail and are the look's to mend:
+
+| Test | Why |
+| --- | --- |
+| `test_every_mesh_passes_the_gate_and_its_triangle_budget` | `hand_can.glb` has open edges |
+| `each_arm_keeps_to_its_triangle_budget` | `hand_can` has 1,846 triangles |
+| `every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap`, `a_mine_with_every_roof_down_and_the_cage_landed_is_as_cheap` | 25,758 and 25,960 triangles, where 25,000 is allowed |
+| `the_mine_folder_gives_every_mesh_the_mine_draws` | `dust_specks` is made in code and is in no folder |
+| `test_the_bulb_is_the_one_written_down`, `test_the_dark_is_the_one_written_down` | haze and the colour of the fog were changed in the code and not in the page of numbers the test reads |
+| `every_mine_scenario_has_its_expected_outcome` | the stored pictures of the mine are to be recorded again once the look stands still |
+
 ## Open choices
 
 | Question | Options | Taken | Undo |
