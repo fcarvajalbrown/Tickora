@@ -130,7 +130,11 @@ mod tests {
         assert_eq!(graph_of(&level).as_ref(), Some(&graph));
         assert_eq!(level_of(&graph), Some(level));
         assert_eq!(level_of(&path("graphs/doors.graph.json")), None);
-        for good in ["levels/a.graph.json", "graphs/a.graph.json", "graphs/b/a.graph.json"] {
+        for good in [
+            "levels/a.graph.json",
+            "graphs/a.graph.json",
+            "graphs/b/a.graph.json",
+        ] {
             assert_eq!(check_name(&path(good)), Ok(()));
             assert!(is_graph(good));
         }

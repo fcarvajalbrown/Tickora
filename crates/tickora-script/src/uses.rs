@@ -312,7 +312,7 @@ pub(crate) fn functions(
     language: &Language,
     file: &str,
     text: &str,
-) -> Result<Vec<Function>, Found> {
+) -> Result<Vec<Function>, Box<Found>> {
     if is_graph(file) {
         return graph_uses::functions(file, text, None).map(|read| read.functions);
     }
@@ -326,7 +326,9 @@ pub(crate) fn functions(
             mistake.reason
         ),
     };
-    let tree = language.parse(file, text).map_err(refused)?;
+    let tree = language
+        .parse(file, text)
+        .map_err(|mistake| Box::new(refused(mistake)))?;
     let places = places(language.engine(), text);
     let mut functions: Vec<Function> = Vec::new();
     for known in tree.iter_functions() {

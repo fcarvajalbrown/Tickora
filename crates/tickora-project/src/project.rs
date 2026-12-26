@@ -135,11 +135,13 @@ impl Project {
     }
 
     pub fn scripts(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
-        self.texts().filter(|(file, _)| !script::is_graph(file.as_str()))
+        self.texts()
+            .filter(|(file, _)| !script::is_graph(file.as_str()))
     }
 
     pub fn graphs(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
-        self.texts().filter(|(file, _)| script::is_graph(file.as_str()))
+        self.texts()
+            .filter(|(file, _)| script::is_graph(file.as_str()))
     }
 
     pub fn kinds(&self) -> &Kinds {

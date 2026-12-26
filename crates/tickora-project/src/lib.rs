@@ -53,6 +53,8 @@ pub use meter_file::{
 };
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
-pub use script::{SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of};
+pub use script::{
+    SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,
+};
 pub use settings::Settings;
 pub use warnings::{a, listed};

@@ -287,14 +287,14 @@ pub(crate) fn functions(
     file: &str,
     text: &str,
     level: Option<(&Level, &Kinds)>,
-) -> Result<Read, Found> {
+) -> Result<Read, Box<Found>> {
     let (graph, warnings) = GraphFile::read(text).map_err(|reason| {
         let reason = if reason.contains("is there twice") {
             reason
         } else {
             format!("{reason}. None of its functions run until this is mended")
         };
-        about_the_file(file, reason)
+        Box::new(about_the_file(file, reason))
     })?;
     let mut read = Read {
         functions: Vec::new(),

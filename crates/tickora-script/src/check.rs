@@ -834,7 +834,7 @@ pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
             Ok(functions) => check.functions.extend(functions),
             Err(found) => {
                 check.is_broken = true;
-                check.found.insert(found);
+                check.found.insert(*found);
             }
         }
     }

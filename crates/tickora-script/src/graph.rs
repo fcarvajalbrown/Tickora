@@ -278,7 +278,9 @@ impl Tour<'_> {
         match self.running.owner(name) {
             None => {
                 self.fail(stop);
-                Err(told(format!("runs {name:?}, which is in no script or graph")))
+                Err(told(format!(
+                    "runs {name:?}, which is in no script or graph"
+                )))
             }
             Some(Owner::Script(owner)) => {
                 let place = self.place.clone();
@@ -392,7 +394,10 @@ mod tests {
         assert_eq!(add(Kept::Hundredths(150), "0.5"), Ok(Kept::Hundredths(200)));
         assert_eq!(add(Kept::Whole(1), "0.5"), Ok(Kept::Hundredths(150)));
         assert_eq!(add(Kept::Hundredths(150), "2"), Ok(Kept::Hundredths(350)));
-        assert_eq!(add(Kept::Whole(10_000_000), "-1"), Ok(Kept::Whole(9_999_999)));
+        assert_eq!(
+            add(Kept::Whole(10_000_000), "-1"),
+            Ok(Kept::Whole(9_999_999))
+        );
         for (before, more) in [
             (Kept::Whole(10_000_000), "1"),
             (Kept::Hundredths(1_000_000_000), "0.01"),

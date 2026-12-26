@@ -378,7 +378,10 @@ fn read_step(kind: &str, members: &mut Vec<(String, Json)>) -> Result<Step, Stri
                     add: number(&add)?,
                 },
                 (None, Some(other)) => {
-                    return Err(format!("only a number can be added, found {}", other.what()));
+                    return Err(format!(
+                        "only a number can be added, found {}",
+                        other.what()
+                    ));
                 }
                 _ => return Err("a set box has either \"to\" or \"add\"".to_string()),
             }
@@ -391,7 +394,12 @@ fn read_step(kind: &str, members: &mut Vec<(String, Json)>) -> Result<Step, Stri
                 }
                 Step::Wait(seconds)
             }
-            other => return Err(format!("\"wait\" is {}, not a number of seconds", other.what())),
+            other => {
+                return Err(format!(
+                    "\"wait\" is {}, not a number of seconds",
+                    other.what()
+                ));
+            }
         },
         "say" => match need(members, "say")? {
             Json::Text(said) if said.len() <= LONGEST_SAID => Step::Say(said),
@@ -811,10 +819,16 @@ mod tests {
             .collect();
         assert_eq!(
             changed,
-            [("      \"do-m2pq\": [620, 0],", "      \"do-m2pq\": [640, -20],")]
+            [(
+                "      \"do-m2pq\": [620, 0],",
+                "      \"do-m2pq\": [640, -20],"
+            )]
         );
         let (before, _) = GraphFile::read(OF_THE_DESIGN).unwrap();
-        assert_eq!(graph.written_without_places(), before.written_without_places());
+        assert_eq!(
+            graph.written_without_places(),
+            before.written_without_places()
+        );
     }
 
     #[test]
@@ -862,16 +876,31 @@ mod tests {
         assert!(refused.starts_with("\"start\" is there twice"), "{refused}");
         let twice = OF_THE_DESIGN.replace("\"do-c8rt\": {", "\"do-k3f9\": {");
         let refused = GraphFile::read(&twice).unwrap_err();
-        assert!(refused.starts_with("\"do-k3f9\" is there twice"), "{refused}");
+        assert!(
+            refused.starts_with("\"do-k3f9\" is there twice"),
+            "{refused}"
+        );
     }
 
     #[test]
     fn a_whole_number_and_one_with_a_point_stay_as_they_were_written() {
         for (written, read, back) in [
             ("2", Number::Whole(2), "2"),
-            ("2.0", Number::Hundredths(Hundredths::new(200).unwrap()), "2.0"),
-            ("-0.05", Number::Hundredths(Hundredths::new(-5).unwrap()), "-0.05"),
-            ("1.50", Number::Hundredths(Hundredths::new(150).unwrap()), "1.5"),
+            (
+                "2.0",
+                Number::Hundredths(Hundredths::new(200).unwrap()),
+                "2.0",
+            ),
+            (
+                "-0.05",
+                Number::Hundredths(Hundredths::new(-5).unwrap()),
+                "-0.05",
+            ),
+            (
+                "1.50",
+                Number::Hundredths(Hundredths::new(150).unwrap()),
+                "1.5",
+            ),
             ("10000000", Number::Whole(10_000_000), "10000000"),
         ] {
             assert_eq!(Number::read(written), Some(read));
@@ -907,6 +936,9 @@ mod tests {
             assert!(refused.contains(wanted), "{refused}");
         }
         let broken = GraphFile::read("{\n  \"format\": oops\n}").unwrap_err();
-        assert!(broken.contains("not valid JSON") && broken.ends_with("(line 2)"), "{broken}");
+        assert!(
+            broken.contains("not valid JSON") && broken.ends_with("(line 2)"),
+            "{broken}"
+        );
     }
 }

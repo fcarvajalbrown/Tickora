@@ -227,7 +227,10 @@ fn what_goes_wrong_in_a_graph_names_its_box_and_what_goes_wrong_in_a_script_its_
     );
     let deep = r#""f": {"boxes": {"run-a": {"run": "f"}}, "wires": {"start": "run-a"}}"#;
     let too_deep = said(deep, "");
-    assert!(too_deep.ends_with("functions inside functions"), "{too_deep}");
+    assert!(
+        too_deep.ends_with("functions inside functions"),
+        "{too_deep}"
+    );
     let lost = r#""f": {
         "boxes": {"do-a": {"do": "shut", "object": "door-zzzz"}},
         "wires": {"start": "do-a"}
@@ -312,7 +315,10 @@ fn a_graph_and_a_script_share_one_list_of_names_and_a_shared_graph_names_no_obje
     game.step(away(), None);
     assert_eq!(game.mistakes(), ["\"f\" is in no script that it may use"]);
 
-    let broken = one.replace("\"wires\": {}", "\"wires\": {\"start\": \"a\", \"start\": \"b\"}");
+    let broken = one.replace(
+        "\"wires\": {}",
+        "\"wires\": {\"start\": \"a\", \"start\": \"b\"}",
+    );
     let refused = found(STARTED, &[(GRAPH, &broken)]);
     let wanted = "levels/cellar.graph.json: \"start\" is there twice (a wire or a box; the file is not used until it is mended)";
     assert!(refused.iter().any(|it| it == wanted), "{refused:#?}");
@@ -325,7 +331,10 @@ fn a_graph_and_a_script_share_one_list_of_names_and_a_shared_graph_names_no_obje
     assert!(told.iter().any(|it| it == wanted), "{told:#?}");
     assert!(told.iter().any(|it| it.contains("nobody can open it")));
     let own = found(STARTED, &[(GRAPH, &shared)]);
-    assert!(!own.iter().any(|it| it.contains("nobody can open it")), "{own:#?}");
+    assert!(
+        !own.iter().any(|it| it.contains("nobody can open it")),
+        "{own:#?}"
+    );
     assert!(!own.iter().any(|it| it.contains(".graph.json")), "{own:#?}");
 }
 

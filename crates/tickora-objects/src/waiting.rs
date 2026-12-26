@@ -135,7 +135,10 @@ mod tests {
         assert_eq!(hash(&call(None, None)), old(false));
         assert_eq!(hash(&call(Some(line), None)), old(true));
         assert_ne!(hash(&call(None, Some("wait-a2b3"))), old(false));
-        assert_ne!(hash(&call(None, Some("wait-a2b3"))), hash(&call(None, Some("wait-k3f9"))));
+        assert_ne!(
+            hash(&call(None, Some("wait-a2b3"))),
+            hash(&call(None, Some("wait-k3f9")))
+        );
     }
 
     #[test]
