@@ -11,15 +11,17 @@ use tickora_render::{PixelRect, Scene, Scene3, ViewMode, Viewport};
 use crate::demo::BACKGROUND;
 use crate::scenario::Batch;
 
+pub(crate) fn only_one_start(start: &str) -> String {
+    format!("start {start:?} is unknown: this host has only one start")
+}
+
 pub trait Host {
     fn input_schema(&self) -> Value;
 
     fn reset(&mut self, seed: u64);
 
     fn start_at(&mut self, start: &str) -> Result<(), String> {
-        Err(format!(
-            "start {start:?} is unknown: this host has only one start"
-        ))
+        Err(only_one_start(start))
     }
 
     fn start(&self) -> Option<&str> {
