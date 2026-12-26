@@ -2,6 +2,7 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use crate::character::{CharacterTuning, Size};
+use crate::error::PhysicsError;
 use crate::query::{Hit, QueryParams, Struck};
 use crate::shape::{Placement, Shape};
 use crate::turn::sin_cos;
@@ -124,13 +125,13 @@ impl CharacterTuning {
         world.line_trace(from, to, params).map(|hit| hit.normal)
     }
 
-    pub fn fits(
+    pub fn touches(
         &self,
         world: &PhysicsWorld,
         feet: Location,
         size: Size,
         params: &QueryParams,
-    ) -> bool {
+    ) -> Result<Vec<Struck>, PhysicsError> {
         let half_height = (self.height(size) - self.max_step_height - FIT_INSET)
             .saturating_mul(Fx::from_ratio(1, 2));
         let body = Shape::Capsule {
@@ -138,9 +139,18 @@ impl CharacterTuning {
             half_height: half_height.max(self.radius - FIT_INSET),
         };
         let middle = at_height(feet, feet.z + self.max_step_height + half_height);
-        world
-            .overlap(&body, Placement::at(middle), params)
-            .is_ok_and(|met| met.is_empty())
+        world.overlap(&body, Placement::at(middle), params)
+    }
+
+    pub fn fits(
+        &self,
+        world: &PhysicsWorld,
+        feet: Location,
+        size: Size,
+        params: &QueryParams,
+    ) -> bool {
+        let touched = self.touches(world, feet, size, params);
+        touched.is_ok_and(|touched| touched.is_empty())
     }
 
     pub(crate) fn place_that_fits(
