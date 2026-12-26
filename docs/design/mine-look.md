@@ -67,7 +67,7 @@ So we are **not** simply too bright, and colour strength underground is about th
 
 ### The light, in numbers
 
-**This is the one place for the mine's tone, lamp, ambient and fog numbers.** Other pages point here. The data is `specs/mine/look/light.json`; the order of work is [bunker-look-order.md](bunker-look-order.md). The game's values are from `docs/research/bunker-study.md`. All sums below were worked out by hand, because no program could be run while this was written: `tools/shot_luminance` and a short script must repeat them in step 1.
+**This is the one place for the mine's tone, lamp, ambient and fog numbers as they were planned.** Step 1 has been drawn since, and some did not hold: the numbers that stand are in `specs/mine/look/light.json`, and [bunker-look-order.md](bunker-look-order.md), "Step 1, as drawn", says which changed and why. Other pages point here. The data is `specs/mine/look/light.json`; the order of work is [bunker-look-order.md](bunker-look-order.md). The game's values are from `docs/research/bunker-study.md`. All sums below were worked out by hand, because no program could be run while this was written: `tools/shot_luminance` and a short script must repeat them in step 1.
 
 **Why ours reads as Amnesia 1, in numbers.**
 

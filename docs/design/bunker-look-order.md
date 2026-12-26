@@ -1,6 +1,6 @@
 # From Amnesia 1 to The Bunker: the order of work
 
-The entrance to the plans for the mine's look. Felipe: "it looks like amnesia 1 not amnesia the bunker". Until now the plans rested on guesses; `docs/research/bunker-study.md` has since read the game's own files, and several guesses were wrong. This page says what changed, in which order to build, and what is still a guess. **Nothing here is built, drawn or measured, and every sum was done by hand:** no program could be run while it was written.
+The entrance to the plans for the mine's look. Felipe: "it looks like amnesia 1 not amnesia the bunker". Until now the plans rested on guesses; `docs/research/bunker-study.md` has since read the game's own files, and several guesses were wrong. This page says what changed, in which order to build, and what is still a guess. **Step 1 is built and drawn; see "Step 1, as drawn". Nothing else here is built or measured, and every sum was done by hand:** no program could be run while it was written.
 
 The step is still step 4 of `game-production-steps`, the target picture: the crushed gallery, camera 4, beside The Bunker's store picture 1.
 
@@ -57,6 +57,45 @@ Each step is small, ends with camera 4 at 960 by 540 before and after, in grey t
 | 10 | **Relief,** D1 to D4, only if the time is there | Joints and chips that move as the eye moves, within 6 m | The mine's pictures | Step 4. First to be cut |
 
 After step 5 the corner can be judged against the store picture for the first time; after step 9 it is the target picture, and Felipe says yes or no. Then the passes of `mine-look.md` over the whole mine.
+
+## Step 1, as drawn
+
+Built on `overnight/look-1` and drawn four times on GitHub's computers with the software renderer, twelve fixed views at 960 by 540, before and after, in colour and in grey. `.github/workflows/pictures.yml` does it on every push to `overnight/pictures` and uploads `mine-before-after` (every picture, the sheets, `luminance.txt`) and `mine-sheets` (the sheets alone). The sheets of each round are in `work/mine-look/round-1-as-written`, `round-1-under-the-tone`, `round-1-switches-kept`, `round-2-bulb-6`, `round-2-bulb-9`, `round-3` and `round-4`. Nothing was drawn on a graphics card, and no frame time was measured: step 1 adds no light and no pass, but the cost of the changed bloom threshold is not known.
+
+**What the pictures show.** The grey veil is gone: the long haulage and the boarded road were lit haze from wall to wall, and are now a lit floor under a bulb, dark beyond it, and the next lit place far off. The lantern's flame is a flame and no longer a white ball. The dark is warm where it was blue-grey. What they do not show: an edge to the pool, shadows of posts, any difference between one metre of wall and the next. With the generator off the picture is still one lantern in a timbered corridor, as the page said it would be until steps 4 and 5.
+
+| Number | Planned | Stands now | Why |
+| --- | --- | --- | --- |
+| Exposure, white point | 0.75, 1.137 | **held** | The black and the middle sit where the sums put them |
+| Bulb falloff, radius, colour; its fill | 0.5, 500 cm, (1, 0.92, 0.72); 0.3, 400 cm, 1.5 | **held** | |
+| Lantern, shut and open | 2.5 and 0.8, falloff 0.5, (1, 0.73, 0.43) | **held** | The beam on the close wall reads as before, warmer |
+| Warm ambient | (0.003, 0.002, 0.001) | **held** | Too weak to see alone; the dark view is 39% black against 51% |
+| Bulb brightness | 6 | **10** | At 6 the brightest twentieth under a bulb read 75 of 255 in the long haulage and 93 in the boarded road, under the 100 this page asks for. At 10: 94 and 113. Shale and coal are darker than the game's concrete, as feared |
+| Bulb cone | power 0.8 at 165 degrees | 0.8, held | A trial at brightness 9 with power 1.6 gave no clearer edge and a duller floor. The edge needs the square shape of step 3 |
+| Bloom | threshold 1.5, strength left at 12 | threshold 1.5, **strength 2** | With 12 the flame in the hand was a ball a quarter of the picture high: everything that glows had been set for a threshold of 11.2 |
+| Bulb glass | not named | **four times as bright** (120, 96, 60) | The glass is lit by the fill, which fell from 3.6 to 0.3, so it had turned into a dull yellow box |
+| Light round the hand, lantern shut | 0.75 | **0.25** | In a gallery 220 cm high, 0.75 lit the cap over the head more than the beam lit the floor. Open, it stays 0.75 |
+| Fog colour | (0.006, 0.0038, 0.0014) | **(0.0024, 0.0015, 0.0006)** | The plan's value was worked out for the sRGB encode of step 3. Under today's 2.2 power it would read about 22 in red at the far end, not 14 |
+| Light at the eye | not named | **0.07**, was 0.16 | See below |
+| Saturation, vignette | 1.0, 0 | **0.8, 0.35** | Open choice, below |
+| Haze at a bulb | 0 | **0.0006** | Open choice, below |
+
+**What the sums missed: the new curve is a gain.** For dark and middle light the new tone shows 2.24 times the light of the old one (0.75 x 0.278 / 0.243 against 0.278 / 0.725). Every light the plan did not name became that much brighter: drawn as written, the lamp room's mean rose from 31 to 48 and the dark view lost its black, 51% to 9%. So the light at the eye, dusk and dawn, the stove, the porch, the rack lantern, the vault bulbs, the generator's panel and the lift's light are multiplied by 0.45. The lamp room, the mine mouth, the machine room and the dark view then read as before, within 2 of 255 in the mean. The dawn of the ending was changed by the same factor and has not been drawn. The dream keeps its old tone, bloom and lantern in `look/dream.rs`, so its pictures do not change; it waits for its own pass.
+
+**The 2.2 power is still there.** The sRGB encode is step 3. Until then a light value meant to read 3 of 255 reads about 11, so black is dark grey. Fog and the light at the eye are set for today's encode and must be raised again in step 3.
+
+**Three switches of the game's menu.** Vignette, colour grade and light haze each have a switch, and `coal-mine/tests/graphics.rs` asks that every switch change the picture. The plan's 0, 1.0 and 0 would have left three switches that do nothing. Kept: vignette 0.35; saturation 0.8, which that test still sees; haze 0.0006, a twelfth of the old 0.007. Drawn with the plan's numbers the lit galleries were warmer (colour strength 0.28 against 0.18 in the long haulage) and had more black (8% against 0%), so the plan's numbers look more like The Bunker; the kept ones keep the menu honest. The test passes with the kept numbers on GitHub's Linux computer.
+
+| View, after against before | Brightest 5% | Middle | Black |
+| --- | ---: | ---: | ---: |
+| 03 long haulage, bulbs on | 94, was 106 | 28, was 54 | 0%, was 0% |
+| 06 boarded road, bulbs on | 113, was 115 | 27, was 49 | 5%, was 4% |
+| 04 crushed gallery, open lantern | 70, was 89 | 33, was 42 | 1%, was 2% |
+| 09 pillars, no light | 17, was 17 | 8, was 7 | 39%, was 51% |
+
+- **The aim of at least 15% black with bulbs on is not met** in the two views that stand under a bulb. The camera is inside the cone, and what is not lit floor is lit timber. Black needs the edge of step 3 and the shadows of step 2.
+- **Stored pictures expected not to match any more** (their scenarios were not run), none recorded again: `scenarios/goldens/mine/walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, each for Windows and Linux. The six `dream-*` should still match. No renderer golden changes.
+- **Tests:** none of the mine's own tests had to change. New: `tests/tools/test_mine_light.py` holds `light.json` and the constants of `look/mod.rs` equal.
 
 ## Dropped or changed from the earlier plans
 
