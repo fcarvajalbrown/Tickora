@@ -11,6 +11,13 @@ Read `PRD.md` first.
 - Hard rule (Felipe): the coal mine demo exists to showcase the engine, and that comes first in every decision about it. Between two options, take the one that shows more of what Tickora really does, and let the player see and switch it.
 - Show only what works today: no option, label or claim for something the engine cannot do.
 
+## The look and the steps of a game
+
+- Hard rule (Felipe): the target is Amnesia: The Bunker, not Amnesia: The Dark Descent. No download goes out before the mine looks close to The Bunker: real surfaces, varied shapes, stains and clutter, dust, depth in walls, bounced light, colour grading.
+- Hard rule (Felipe): every game is made in the steps of the `game-production-steps` skill, which is mandatory. Read it before any work on the mine or a game. The mine is improved as a whole, one pass after another.
+- A hook (`~/.claude/hooks/game_steps_lock.py`) refuses changes to the game's files, and briefs about the game, until that skill is open; a compaction locks it again. `git config --get-all game.path` lists the files: add the folder of every new game.
+- No text on screen describes a sound or a thing, in brackets or otherwise. Every slider shows its number.
+
 ## What makes 1.0.0
 
 - Hard rule (Felipe): 1.0.0 is approved when every feature in `docs/research/engine-1.0-answers.md` passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. The El Chiflón del Diablo demo, grown into a full small game, meets this; see `docs/research/five-dollar-game.md`.
@@ -90,5 +97,6 @@ Read `PRD.md` first.
 - Nothing from closed binaries is copied into Tickora as-is: no assets, no identifiers or strings beyond what names a finding. A function that serves Tickora may be ported to Rust from its decompiled logic.
 - Stop and tell Felipe on copy protection or anti-tamper; never bypass it.
 - Analyze only the binaries Felipe names.
+- Hard rule (Felipe): Ghidra work is always done by the strongest model (Mythos where it is offered, otherwise Fable 5.2), never by another, and never on a game whose download is not complete.
 - Binary analysis uses pyghidra-mcp: start the server in the background with `GHIDRA_INSTALL_DIR` and `JAVA_HOME` from `.claude/settings.local.json` and `JAVA_TOOL_OPTIONS=-Xmx6g`: `uvx pyghidra-mcp --transport streamable-http --project-path research-private/<game>/pyghidra --project-name <game> --wait-for-analysis <binary>`. Query it with `uvx --with mcp==1.30.0 pyghidra-mcp-cli`; the client fails to connect with mcp 2.3.0. Stop the server and check `tasklist` for its `java.exe` when done.
 - Findings go to `research-private/<game>/NOTES.md`.

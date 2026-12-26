@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.17.0: PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers row 0.17.0 of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 
@@ -11,15 +11,15 @@ Fixed by Felipe and not reopened here: materials with metal and roughness, made 
 - Decals are thin meshes, cut from the walls when the level loads, as in Amnesia. They cost what a mesh costs.
 - Particles are worked out from a seed and a tick count, not moved step by step. The same seed gives the same picture, and a save needs only a few numbers.
 - One mirror is drawn at a time, at half size, as Amnesia does for water.
-- All new parts together get 11.5 ms of the 33.3 ms on a GTX 1080, and 6.5 ms in the mine, which has no mirror. No GTX 1080 has run any of this, so 0.17.0 is not done until one has.
+- All new parts together get 11.5 ms of the 33.3 ms on a GTX 1080, and 6.5 ms in the mine, which has no mirror. No GTX 1080 has run any of this, so 0.16.0 is not done until one has.
 
 ## What this needs from other work
 
 | Needed | State | Why |
 | --- | --- | --- |
-| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, order 8) | Not started, and no design found | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
-| Picture tests that see in the dark (order 7) | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
-| Time for each effect on the card, with a limit that fails (step 8.2) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
+| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Not started, and no design found | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
+| Picture tests that see in the dark | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
+| Time for each effect on the card, with a limit that fails (`ROADMAP.md`, 0.8.0) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
 | Objects steps 8 to 12 (`docs/design/objects.md`) | In work | Step 7a waits for its step 12 and step 13 too, and what builds on them |
 
 Only one step at a time changes `tickora-render`, as the ROADMAP says.
@@ -322,7 +322,7 @@ If a part is over: PBR drops to Filament's shorter visibility term, without squa
 | Triangles of a decal | 300, up to 2,000 by setting | The rest is missing, with a warning, as in HPL2 |
 | Decals in a level | 1,024 | A warning |
 
-What it will not do in 0.17.0:
+What it will not do in 0.16.0:
 
 - Glass casts no shadow and does not colour light.
 - Two panes that cut through each other, or smoke that drifts through a pane, are drawn in a wrong order somewhere.
@@ -331,7 +331,7 @@ What it will not do in 0.17.0:
 - Glow lights the room only through the bake. A lamp needs a light beside it.
 - Edges of cut-outs are jagged until anti-aliasing comes, which has no version yet.
 - No parallax, no detail pictures, no moving UVs. HPL3 has all three.
-- Water is 0.26.0 and will use the mirror view and the copied picture.
+- Water is 0.22.0 and will use the mirror view and the copied picture.
 
 ## What a mistake reports
 
@@ -347,7 +347,7 @@ What it will not do in 0.17.0:
 
 Each fits one agent sitting. "After" is what must be merged. Steps that touch `tickora-render` go one after another, in this order; 7a comes in when objects step 12 is merged, and nothing but 22 waits for it.
 
-Steps 3 to 5 leave the old formula as the default, so every step is merged with all tests passing. Tests of new parts ask for the new one. Step 6 turns the default over and deletes the old one. Steps 7 to 21 do not wait for Felipe's yes in step 6. `R` is `crates/tickora-render/src`. "The sample room" is a room of `crates/rooms` that is also a test, as the ROADMAP asks from 0.16.0 on; its goldens come from both systems.
+Steps 3 to 5 leave the old formula as the default, so every step is merged with all tests passing. Tests of new parts ask for the new one. Step 6 turns the default over and deletes the old one. Steps 7 to 21 do not wait for Felipe's yes in step 6. `R` is `crates/tickora-render/src`. "The sample room" is a room of `crates/rooms` that is also a test, as the ROADMAP asks from 0.11.0 on; its goldens come from both systems.
 
 | Step | After | What, and which files | The check that can fail |
 | --- | --- | --- | --- |
@@ -386,7 +386,7 @@ Side by side: 5 and 6 with nothing else in the renderer; 11 and 13 with any draw
 | Small bright points flicker on smooth metal, with no anti-aliasing | `rough` is held at 0.089 or more. If it still shows, the shrunk levels of rough pictures take the spread of the normal map into account |
 | Windows' software drawing loses its device on a larger mesh shader, as with contact shadows | Each drawing step runs its tests with `TICKORA_ADAPTER=software` |
 | More pipelines make the first use slow; ten took 1.6 to 1.9 s before | Built when a scene first needs them, and warmed up by the preload that games already have |
-| The mine picks its tiles by the view, so a mirror there would show gaps | The mine gets no mirror in 0.17.0, and no number for the mirror is taken there. First it must also send what the mirrored eye sees |
+| The mine picks its tiles by the view, so a mirror there would show gaps | The mine gets no mirror in 0.16.0, and no number for the mirror is taken there. First it must also send what the mirrored eye sees |
 | Renderer base changes the files named here | Its design is read before step 1, and this table is corrected |
 
 ## Smaller choices made here
@@ -415,11 +415,11 @@ None of these is decided. The recommended answer comes first.
 | --- | --- | --- | --- |
 | 1 | Where are materials kept? Needed before step 5 | **One small text file for each material (recommended).** A person and an agent can change two materials at once without a conflict, and one can be copied to another game. / **One table for the whole project,** as the old shine values now. Fewer files, more conflicts | One `.mat` text file for each |
 | 2 | What do metal, glass and bottles reflect? Needed before step 17 | **A picture taken once at a place you choose (recommended).** Cheap, and brass looks like brass. It does not show what moves. / **Only the baked light of the room, as a soft colour.** One step less; metal stays dull. The picture comes in 2.0.0 | A cube picture named in the material |
-| 3 | The player has no body yet. What does a mirror show? Needed before step 16 | **The room without the player (recommended until 0.22.0).** Good for a dirty or broken mirror, and in a horror game it can be meant. A game can place its own figure that only mirrors show. / **No mirrors until the player has a body.** Nobody asks where they are | Its code has flags for things seen only in reflections or never in them. What its games show in a mirror was not found |
+| 3 | The player has no body yet. What does a mirror show? Needed before step 16 | **The room without the player (recommended until 0.19.0).** Good for a dirty or broken mirror, and in a horror game it can be meant. A game can place its own figure that only mirrors show. / **No mirrors until the player has a body.** Nobody asks where they are | Its code has flags for things seen only in reflections or never in them. What its games show in a mirror was not found |
 | 4 | May sparks and drops bounce off the floor? Needed before step 13 | **No (recommended).** Smoke, sparks and drips look the same after a load and in every test, and cost nothing in the simulation. / **Yes, by moving them step by step.** More lively sparks; every particle becomes part of the save or is lost on loading | They can bounce, a set number of times, and are then gone |
 | 5 | How are stains put on walls? Needed before step 11 | **Cut from the wall once, when the level loads (recommended).** Cheap and exact, but only on things that do not move. / **Projected again in every frame.** Also on doors and creatures; costs time each frame and needs more of the renderer first | Cut once. HPL3 also has a small stock of stains made while playing |
 | 6 | How many mirrors are drawn at once? Needed before step 16 | **One, the largest in view (recommended).** Fits the time on a GTX 1080. / **As many as the maker allows, with a warning.** Two could cost 10 of the 33 ms, by our estimate | No fixed limit found; its guide says never more than one in view |
-| 7 | What if nobody with a GTX 1080 is found? Needed before step 23 | **0.17.0 waits for the card (recommended).** You asked for a real measurement, and this version brings the costly effects. / **It is finished on the estimate from our RTX 3060,** and the page says that the card is untried | Does not apply |
+| 7 | What if nobody with a GTX 1080 is found? Needed before step 23 | **0.16.0 waits for the card (recommended).** You asked for a real measurement, and this version brings the costly effects. / **It is finished on the estimate from our RTX 3060,** and the page says that the card is untried | Does not apply |
 | 8 | What does "at least 30 frames a second" mean? Needed before step 23 | **99 of 100 frames take under 33.3 ms (recommended).** No stutter in a chase. On paper the mine passes; a room with a mirror must be built lighter. / **Half of the frames do.** All parts fit together on paper, but the worst moments fall below 30 | Its maker aimed SOMA at [30 instead of 60 on the PlayStation 4](https://gamingbolt.com/soma-visual-analysis-how-does-the-ps4-version-stack-up-against-the-pc) for a steadier game; testers saw it drop to 27 in places. No percentile was found |
 
 ## What was not found

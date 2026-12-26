@@ -1,6 +1,6 @@
 # Graphs: functions drawn with boxes and wires
 
-Plan for 0.20.0. Nothing here is built. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.20.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
+Plan for 0.17.0. Nothing here is built. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.17.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
 
 ## Short answer
 
@@ -74,10 +74,10 @@ Plan for 0.20.0. Nothing here is built. It rests on ADR 0009 (a graph is a text 
 | Found | Here |
 | --- | --- |
 | Dragging from a pin to empty ground opens a list of only the boxes that fit, and wires the new one ([Graph Editor](https://dev.epicgames.com/documentation/en-us/unreal-engine/graph-editor-for-the-blueprints-visual-scripting-editor-in-unreal-engine)) | The same |
-| `Sequence` runs several exits in order ([Epic](https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/Utilities/FlowControl/Sequence)) | Not in 0.20.0. A row of boxes does it |
+| `Sequence` runs several exits in order ([Epic](https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/Utilities/FlowControl/Sequence)) | Not in 0.17.0. A row of boxes does it |
 | `Retriggerable Delay` starts its count again when it is run while counting ([Epic](https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/Utilities/FlowControl/RetriggerableDelay)). The plain Delay ignores the second run, says a search quote of the 4.26 page, which could not be opened | Question 4 |
 | A Delay is not allowed inside a function, only in an event graph ([forum](https://forums.unrealengine.com/t/why-cant-i-add-a-delay-node-to-a-function/284366)) | Allowed everywhere, because nothing is kept but the box |
-| Breakpoints, watched values and a list of boxes that ran ([Blueprint Debugger](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-debugger-in-unreal-engine)) | The box that ran in 0.20.0. The rest is 0.21.0 in the ROADMAP |
+| Breakpoints, watched values and a list of boxes that ran ([Blueprint Debugger](https://dev.epicgames.com/documentation/en-us/unreal-engine/blueprint-debugger-in-unreal-engine)) | The box that ran in 0.17.0. The rest is 0.18.0 in the ROADMAP |
 
 ### Something to run a graph
 
@@ -199,7 +199,7 @@ This form is what the plan assumes (question 8). `levels/cellar.graph.json`, for
 - **A file that cannot be read** stays on disk untouched, the project opens, and none of its functions run, as with a script.
 - **A box without a place** is put in a column by its distance from *Start*. So an agent need not think of places. They are written at the next save after the maker moved something.
 - Places are whole numbers from -100,000 to 100,000.
-- **Room for values on wires, 0.21.0:** a fourth list, `values`, from an entry of a box to what feeds it. An older file simply has none.
+- **Room for values on wires, 0.18.0:** a fourth list, `values`, from an entry of a box to what feeds it. An older file simply has none.
 
 ### Where graph files lie
 
@@ -231,7 +231,7 @@ That is question 2. All functions of a level, scripts and graphs, are one list o
 - *Ask* on `who` also offers `is_player` and `is_creature`, which are *no* when it is nobody. Any other question or action on nobody is a mistake while running, with the words the script gives.
 - An exit without a wire ends the function. So does a wire that leads to a box that is gone, with a message.
 - **Run** goes there and back: the called function runs, then the next box. If the called one has a wait, only its part before the wait has run by then.
-- **Not in 0.20.0:** `dice`, `setting`, sums, comments, functions with values of their own, boxes made from boxes. What needs them is written as a script function and called with *run*. That is what standing side by side is for.
+- **Not in 0.17.0:** `dice`, `setting`, sums, comments, functions with values of their own, boxes made from boxes. What needs them is written as a script function and called with *run*. That is what standing side by side is for.
 
 ## The runner
 
@@ -383,11 +383,11 @@ G1 mends that section when it is built.
 | Risk | What is done |
 | --- | --- |
 | egui-snarl falls behind egui, or stops | One file uses it. egui_graph and our own drawing are the ways out |
-| The boxes grow into a language | What is missing is a script function and a *run* box. New boxes only with 0.21.0 |
+| The boxes grow into a language | What is missing is a script function and a *run* box. New boxes only with 0.18.0 |
 | Objects 11 to 23 come late | Eleven of the steps do not need them |
 | Rhai's stored context changes in a new version | The version is pinned, and G4 is the test |
-| Large graphs become a tangle | Small functions and *run*. Comments and folded groups in 0.21.0 |
-| Values on wires do not fit the file later | `values` is a list of its own. Tried on paper only, until 0.21.0 |
+| Large graphs become a tangle | Small functions and *run*. Comments and folded groups in 0.18.0 |
+| Values on wires do not fit the file later | `values` is a list of its own. Tried on paper only, until 0.18.0 |
 
 ## Smaller choices, open
 
@@ -411,7 +411,7 @@ None of these is decided. The recommended answer comes first, and the plan assum
 | --- | --- | --- | --- |
 | 1 | What draws the boxes and wires in the editor? Needed before G8 | **The library egui-snarl (recommended).** It fits our egui today, and the panel can be tried soon. Its author has to follow each new egui. / **Our own drawing.** Looks and keys exactly as we want, and much more to build. / **Port egui_graph to our egui.** Leaves the graph with us, and 10,500 lines to keep up | No graphs of functions were found; it uses text |
 | 2 | Where does the graph file of a level lie? Needed before G2 | **Beside the level, as its script does: `levels/cellar.graph.json` (recommended).** One place for all that belongs to a level, and a shared graph can never turn into a level's own because a level got its name. / **In `graphs/`, as `objects.md` has it.** All graphs in one folder | The script lies beside the map with the same name |
-| 3 | Do wires carry values in 0.20.0, such as a number from one box into another? Needed before G1 | **No, only the order; values come in 0.21.0 (recommended).** Few boxes, quick to learn, and a script does the sums until then. / **Yes, now.** Closer to Unreal from the first day; the file, runner, checks and panel all grow | A function in text can calculate; there is no drawn form |
+| 3 | Do wires carry values in 0.17.0, such as a number from one box into another? Needed before G1 | **No, only the order; values come in 0.18.0 (recommended).** Few boxes, quick to learn, and a script does the sums until then. / **Yes, now.** Closer to Unreal from the first day; the file, runner, checks and panel all grow | A function in text can calculate; there is no drawn form |
 | 4 | The player walks in again while a wait is still counting. What happens? Needed before G6 | **It counts twice, and what follows happens twice (recommended).** As `after` does in our scripts. *Only once* on the line, or a *cancel* box first, prevents it. / **The second time is ignored.** Safer for beginners, and different from scripts. / **The count starts again** | A second timer is added beside the first |
 | 5 | When does a changed graph reach the running game? Needed before G13 | **At once, with each change (recommended).** As planned for scripts, and nothing to press. A half-finished change can also run. / **When you press Apply.** You finish first; and you can forget to press it | HPL3 has three ways: F5 reads the level again, switching back to the game reads the script again, or the game is left running and picks up script changes by itself. The last is the recommended answer |
 | 6 | What runs a graph? Needed before G5 | **Our own small runner (recommended).** Shares the limits, the save and the hash with scripts; a few hundred lines to keep up. / **Embed a C++ one, Breadboard or VisualScriptEngine.** Written already, but a second language in the build, and waits, saves and fixed-point numbers still to be added. / **A Rust one, gantz.** Brings a second script language and turns the graph into it; ADR 0009 says no translation to code | Uses a finished language, AngelScript, for its text. No runner of graphs was found |
