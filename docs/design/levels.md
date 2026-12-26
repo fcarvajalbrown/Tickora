@@ -448,4 +448,28 @@ What an unfriendly reader found in the first draft, and what became of it.
 
 ## What was never compiled
 
-No code is written yet.
+**All of this code was written while no build was allowed. It was read, not compiled, not formatted by `cargo fmt`, not run through clippy, and none of its tests has ever run.** Expect small mistakes of types and borrowing first. Until it compiles and passes, nothing is built on it.
+
+| Step | File | New or changed | Its tests |
+| --- | --- | --- | --- |
+| R1 | `crates/tickora-core/src/ecs/store.rs` | changed: `take_out`, `insert_at`, `save_one`, `lift`, `put_in` | in the file |
+| R1 | `crates/tickora-core/src/ecs/world.rs`, `mod.rs` | changed: `Seats`, `World::lift`, `World::put_in` | `crates/tickora-core/tests/lift.rs`, new |
+| R2 | `crates/tickora-project/src/item_file.rs` | new | `crates/tickora-project/tests/items.rs`, new |
+| R3 | `crates/tickora-project/src/meter_file.rs` | new | `crates/tickora-project/tests/meters.rs`, new |
+| R2, R3 | `crates/tickora-project/src/described.rs`; `folder.rs`, `lib.rs` | new; changed: `files_described`, the names given out | the two above |
+| R9, the rules | `crates/tickora-objects/src/pack.rs` | new | `crates/tickora-objects/tests/pack.rs`, new |
+| R11, the rules | `crates/tickora-objects/src/meter.rs` | new | in the file |
+| R17b, the rules | `crates/tickora-objects/src/following.rs` | new | in the file |
+| R5 | `crates/tickora-objects/src/away.rs` | new | `crates/tickora-objects/tests/away.rs`, new |
+| | `crates/tickora-objects/src/lib.rs` | changed: the four modules | |
+
+No game calls any of it. The starter, the mine and their hashes should be unchanged; that too is unproven until the tests run.
+
+**Missing in these steps, on purpose:**
+
+- R2 and R3: an open project does not hold items and meters yet, so there are no commands with undo. A copy of a project and a package leave `items/` and `meters/` behind, and the fingerprint of a recording does not know them.
+- R5: joints are not in the print, and what has to fit is found only when a level is taken out, not when a save is opened.
+- R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything.
+- Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word, so it waits for a session that can run that test.
+
+**Next step:** `cargo test -p tickora-core -p tickora-project -p tickora-objects`, mend what it finds, then `cargo fmt` and clippy, then R4.
