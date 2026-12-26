@@ -166,20 +166,23 @@ impl ControlsPage {
         }
     }
 
-    fn line(metrics: &Metrics) -> i32 {
-        font::face(metrics.small).line as i32 * 5 / 4
+    fn line<A: Act>(metrics: &Metrics) -> i32 {
+        let room = metrics.height as i32 * 70 / 100 / rows::<A>().len() as i32;
+        (font::face(metrics.small).line as i32 * 5 / 4).min(room)
     }
 
     fn top<A: Act>(metrics: &Metrics, row: usize) -> i32 {
-        let whole = rows::<A>().len() as i32 * ControlsPage::line(metrics);
-        (metrics.height as i32 - whole) / 2 + row as i32 * ControlsPage::line(metrics)
+        let whole = rows::<A>().len() as i32 * ControlsPage::line::<A>(metrics);
+        let height = metrics.height as i32;
+        let top = ((height - whole) / 2).max(height * 17 / 100);
+        top + row as i32 * ControlsPage::line::<A>(metrics)
     }
 
     fn row_at<A: Act>(y: f64, size: (u32, u32)) -> Option<usize> {
         let metrics = Metrics::new(size.0, size.1);
         (0..rows::<A>().len()).find(|row| {
             let from = f64::from(ControlsPage::top::<A>(&metrics, *row));
-            (from..from + f64::from(ControlsPage::line(&metrics))).contains(&y)
+            (from..from + f64::from(ControlsPage::line::<A>(&metrics))).contains(&y)
         })
     }
 
