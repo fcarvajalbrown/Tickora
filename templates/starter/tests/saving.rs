@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
@@ -350,7 +350,8 @@ fn the_menu_quits() {
 }
 
 fn until_it_says(game: &mut Window, wanted: &str) -> String {
-    for _ in 0..5_000 {
+    let asked = Instant::now();
+    while asked.elapsed() < Duration::from_secs(60) {
         run(game, 1);
         if let Some(said) = game.said().filter(|said| said.contains(wanted)) {
             return said.to_string();
