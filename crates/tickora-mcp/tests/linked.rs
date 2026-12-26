@@ -226,7 +226,7 @@ fn with_an_editor_open_the_agent_works_in_the_editor_s_list_of_steps() {
     assert!(on_disk(&folder).contains(&lamp));
     let (_, listed) = agent.ids();
     assert_eq!(listed["unsaved"], json!([]));
-    agent.done("tickora_level_picture", json!({ "width": 64, "height": 64 }));
+    agent.done("tickora_level_picture", json!({}));
 }
 
 #[test]

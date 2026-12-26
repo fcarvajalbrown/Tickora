@@ -169,6 +169,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | `crates/tickora-core`, `-audio`, `-render`, `-assets` | Simulation, sound, drawing, and loading a game's files |
 | `crates/tickora-app`, `-play` | Window and menus; grid movement, creature senses, doors and prompts |
 | `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene |
+| `crates/tickora-link` | The local link that lets an agent's tools work inside an open editor |
 | `crates/tickora-solver`, `-physics`, `-collision` | The physics solver, bodies and the walking player, and solid shapes from a level's models |
 | `crates/rooms` | A small game on physics |
 | `crates/tickora-playtest` | Bots that play a game many times and report how it went |

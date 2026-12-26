@@ -70,6 +70,21 @@ Caused by:
 
 A server registered from the copy in `work/mcp` leaves `target/` free, and builds and tests work while it runs. The copy itself is locked instead, so to update it: build, disconnect the server in the client, copy the new binary over the old one, connect again. The client keeps talking to the old build until then; `doctor` prints the version.
 
+## With the editor open
+
+The tools that build levels (`tickora_open_project` to `tickora_level_picture`) work in two ways, and the agent calls them the same way in both.
+
+- **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`.
+- **The Tickora editor has it open:** the server finds `work/editor/link.json` in the project and passes every change on to the editor. The person sees it at once, both share one list of steps, and `tickora_save_project` saves through the editor. `tickora_undo` takes back the last step only when the agent made it; after a step of the person it answers with that step's name and changes nothing.
+
+A result holds `editor` when there is something to say: `linked` is true while an editor holds the project, and `news` says in words when an editor joined, was closed, or stopped without closing.
+
+- Changes the agent made before an editor opened go to that editor as one step, "Changes from before the editor opened". A part that no longer fits is named in `news`.
+- After the editor was closed, the server opens the files on disk again.
+- After the editor stopped without closing, the server keeps the levels as it last saw them, as unsaved changes. `tickora_save_project` writes them.
+
+The link is on `127.0.0.1` only and needs the secret word from `link.json`, which is new each time the editor opens a project. `docs/design/live-editing.md` says how it works and what its limits are.
+
 ## Doctor
 
 `doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it loads the assets of the first scene and renders one test frame and one block of sound. It opens no window and plays nothing.
