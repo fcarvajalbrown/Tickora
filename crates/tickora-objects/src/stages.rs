@@ -20,6 +20,8 @@ use crate::drawn::{self, Drawn};
 use crate::dropped::{self, Dropped};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
+use crate::holding::Held;
+use crate::hung::HungState;
 use crate::key::KeyState;
 use crate::lamp::LampState;
 use crate::note::{NoteState, Page};
@@ -34,7 +36,7 @@ use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
-use crate::{creature, door, exit, item, key, lamp, note, oil, saving, sound, trigger};
+use crate::{creature, door, exit, hung, item, key, lamp, note, oil, saving, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
@@ -44,6 +46,8 @@ const OPEN_NOTE: &str = "open_note";
 const CROSSING: &str = "crossing";
 const ON_SCREEN: &str = "on_screen";
 const DROPPED: &str = "dropped";
+const HELD: &str = "held";
+const SOUNDS_GOING_ON: &str = "sounds_going_on";
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,6 +60,7 @@ pub struct Ending {
 pub struct Heard {
     pub file: String,
     pub at: Location,
+    pub strength: Fx,
 }
 
 pub struct Arriving<'a> {
@@ -116,6 +121,8 @@ struct State {
     saves_on_arrival: bool,
     on_screen: Option<OnScreen>,
     dropped: Vec<Dropped>,
+    held: Option<Held>,
+    sounds_going_on: Vec<u32>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -126,6 +133,7 @@ struct Told {
     oil_ticks: u32,
     wanted: Vec<Wanted>,
     used_places: Vec<u16>,
+    hand: [i32; 2],
 }
 
 #[derive(Clone, Debug, Default)]
@@ -222,7 +230,12 @@ impl Objects {
             Body::Item(plan) => item::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
-            Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => {
+            Body::Loose(_)
+            | Body::Hung(_)
+            | Body::Sound(_)
+            | Body::Creature(_)
+            | Body::Checkpoint(_)
+            | Body::Other => {
                 self.note(row, None, "cannot be used");
             }
         }
@@ -300,6 +313,16 @@ impl Objects {
         for row in &plan.rows {
             match &row.body {
                 Body::Lamp(plan) => lamp::step(world, row, plan),
+                Body::Door(plan) if plan.hung.is_some() => {
+                    door::step_hung(self, world, row, plan, physics, standing);
+                }
+                Body::Hung(plan) => {
+                    let moved = hung::Moved {
+                        speed: self.pulls(row),
+                        is_blocked: false,
+                    };
+                    hung::step(self, world, row, plan, physics, &moved);
+                }
                 _ if !row.is_on(world) => {}
                 Body::Door(plan) => door::step(self, world, row, plan, physics, standing)?,
                 Body::Sound(plan) => sound::step(self, world, row, plan),
@@ -315,8 +338,11 @@ impl Objects {
         physics: &mut PhysicsWorld,
     ) -> Result<(), PhysicsError> {
         for row in &self.plan.rows {
-            if let Body::Door(plan) = &row.body {
-                door::stand(world, row, plan, physics)?;
+            match &row.body {
+                Body::Door(plan) => door::stand(world, row, plan, physics)?,
+                Body::Hung(plan) => plan.stand(row, physics)?,
+                Body::Loose(plan) => plan.stand(row, physics)?,
+                _ => {}
             }
         }
         Ok(())
@@ -542,6 +568,13 @@ impl Objects {
             on_screen.hash_into(hasher);
         }
         dropped::hash_into(&state.dropped, hasher);
+        self.hash_held(hasher);
+        if !state.sounds_going_on.is_empty() {
+            hash_text(hasher, SOUNDS_GOING_ON);
+            for left in &state.sounds_going_on {
+                hasher.write_u32(*left);
+            }
+        }
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -565,6 +598,12 @@ impl Objects {
         if !state.dropped.is_empty() {
             parts.put(DROPPED, &state.dropped)?;
         }
+        if let Some(held) = &state.held {
+            parts.put(HELD, held)?;
+        }
+        if !state.sounds_going_on.is_empty() {
+            parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -583,6 +622,8 @@ impl Objects {
             saves_on_arrival: parts.take_if_there(SAVES_ON_ARRIVAL)?.unwrap_or(false),
             on_screen: parts.take_if_there(ON_SCREEN)?,
             dropped: parts.take_if_there(DROPPED)?.unwrap_or_default(),
+            held: parts.take_if_there(HELD)?,
+            sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
         };
         for one in &self.state.dropped {
             self.known_item(&one.item)
@@ -653,6 +694,22 @@ impl Objects {
 
     pub fn dropped(&self) -> &[Dropped] {
         &self.state.dropped
+    }
+
+    pub(crate) fn held(&self) -> Option<&Held> {
+        self.state.held.as_ref()
+    }
+
+    pub(crate) fn held_mut(&mut self) -> &mut Option<Held> {
+        &mut self.state.held
+    }
+
+    pub(crate) fn hand_mut(&mut self) -> &mut [i32; 2] {
+        &mut self.told.hand
+    }
+
+    pub(crate) fn sounds_going_on(&mut self) -> &mut Vec<u32> {
+        &mut self.state.sounds_going_on
     }
 
     pub(crate) fn dropped_mut(&mut self) -> &mut Vec<Dropped> {
@@ -763,9 +820,13 @@ impl Objects {
     }
 
     pub(crate) fn sound(&mut self, file: &str, at: Location) {
+        self.sound_of_strength(file, at, Fx::ONE);
+    }
+
+    pub(crate) fn sound_of_strength(&mut self, file: &str, at: Location, strength: Fx) {
         if !file.is_empty() {
             let file = file.to_string();
-            self.told.sounds.push(Heard { file, at });
+            self.told.sounds.push(Heard { file, at, strength });
         }
     }
 
@@ -876,6 +937,10 @@ impl Objects {
                     self.note(row, None, &what);
                 }
             },
+            Body::Hung(_) => {
+                let changed = hung::go_to(world, row, action == "open", who);
+                self.note_action(row, action, changed);
+            }
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
@@ -927,7 +992,7 @@ impl Objects {
                 let changed = saving::save_now(self, world, row);
                 self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Oil(_) | Body::SavePlace(_) | Body::Other => {
+            Body::Trigger(_) | Body::Oil(_) | Body::SavePlace(_) | Body::Loose(_) | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()
@@ -961,6 +1026,8 @@ impl Objects {
         }
         let answer = match (reading, &row.body) {
             ("is_on", _) => Some(row.is_on(world)),
+            ("is_held", _) => Some(self.in_his_hand() == Some(row.id.as_str())),
+            ("is_open", Body::Hung(_)) => world.get::<HungState>(entity).map(|it| it.open),
             ("is_occupied", _) => world
                 .get::<TriggerState>(entity)
                 .map(TriggerState::is_occupied),

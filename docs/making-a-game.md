@@ -175,6 +175,28 @@ A picture of your own goes into `assets/textures`; then choose it under *Color P
 
 `levels/small_room.level.json` and `levels/store_room.level.json` are joined in this way; play them with `--start small_room`.
 
+### Things to pick up, a drawer, a lid and a door to pull
+
+Play the example first: `cargo run --release -- --start workshop`. Hold the left mouse button or E to take hold of a thing and let go to drop it. The right button throws it, the wheel moves it nearer or farther, and Q with the mouse turns it.
+
+**A thing that can be picked up:**
+
+1. In the editor, choose *Add*, then `loose_thing`, and its model. The origin of the model is the middle of its underside.
+2. In Details, set `size` to the depth, width and height of the model, and `shape` to `box`, `barrel` or `ball`. This outline is what falls and rolls.
+3. Set `weight` in kilograms. Up to 35 the player carries it, slower from 10 on; above 35 he drags it. A light thing flies far, a heavy one falls at his feet.
+4. Set `physical_material`, and a sound under `hit_sound`. A second one under `hard_hit_sound` is played for hard blows. The harder, heavier and more ringing the blow, the louder it is, and the creature comes to look. `loudness` 0 makes it silent for the creature.
+5. Place it a little above the floor or on another thing. Nothing else is needed: no script, no code.
+
+```json
+{"id": "loose_thing-aaaa", "kind": "loose_thing", "name": "Crate", "at": [300, 300, 1], "set": {"model": "meshes/loose_crate.glb", "size": [40, 40, 40], "weight": 9, "physical_material": "wood", "hit_sound": "audio/thud_soft.wav", "hard_hit_sound": "audio/thud_hard.wav"}}
+```
+
+**A drawer** is the kind `drawer`. It slides out along its arrow by `opens_to`. The cabinet around it is an ordinary mesh. A loose thing placed inside the drawer moves along with it. **A lid** is the kind `lid`: its place is the edge with the hinge, and it falls shut when it is let go too early. **A door** follows the hand when `opens_by` is `drag`; it needs one leaf, so `leaves` is `left` or `right`.
+
+Under *When Something Happens* these can start something: `grabbed`, `let_go`, `thrown`, `hit_hard`, `opened`, `shut`.
+
+Leave room: a crate in a doorway keeps the player and the creature out, and nothing the player needs should lie where he can shut himself in.
+
 ### The pack, the journal and the title
 
 Your game has them already. Tab opens the pack, J the journal, Esc the pause, and a game begins at its title.
@@ -242,6 +264,20 @@ python -I tools/package/package.py ../drowned-chapel
 ```
 
 **It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
+
+It also prints how large the game is and what takes the room, and which files in `assets` it left out because the engine does not read them.
+
+**If it says "the game names files it does not have"**, a level or an item asks for a model or a sound that is gone. The line names both. Bring the file back or choose another in the editor.
+
+4. Try it as a player would. This unpacks the archive elsewhere and plays it without a window:
+
+```
+python -I tools/package/smoke.py ../drowned-chapel/target/package/<the archive>
+```
+
+**It worked when** the last line is `passed`. Then unpack it yourself on another computer and play it: only a person can say whether the window opens and the sound is heard.
+
+The archive is for the system you made it on. A Windows game is made on Windows, a Linux game on Linux.
 
 **If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 

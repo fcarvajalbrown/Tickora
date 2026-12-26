@@ -3,7 +3,10 @@
 pub mod body;
 pub mod character;
 mod error;
+pub mod grab;
 mod hashing;
+pub mod hung;
+pub mod impact;
 pub mod level;
 pub mod material;
 pub mod outline;
@@ -19,6 +22,9 @@ pub use character::{
     CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };
 pub use error::PhysicsError;
+pub use grab::{Eye, GrabTuning, Hold, Steps, Way};
+pub use hung::{Hang, Joint};
+pub use impact::Impact;
 pub use level::{Built, CollisionLevel, Form, LevelPart, Model, Triangle};
 pub use material::{CollisionProfile, PhysicalMaterial};
 pub use outline::Edge;

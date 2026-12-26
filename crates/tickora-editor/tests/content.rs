@@ -450,7 +450,7 @@ fn folders_open_and_a_search_finds_files_below() {
     let meshes = desk.find("meshes").center();
     desk.double_click(meshes);
     assert_eq!(desk.editor.app().browser().folder(), "assets/meshes");
-    let field = desk.find("19 files").left_top();
+    let field = desk.find("26 files").left_top();
     assert!(field.x > 0.0);
     let mut hints = desk.editor.texts().into_iter();
     let search = hints.rfind(|shown| shown.text == "Search").unwrap();

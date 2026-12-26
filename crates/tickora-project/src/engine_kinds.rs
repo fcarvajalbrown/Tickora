@@ -495,7 +495,7 @@ fn arrival() -> Result<Kind, String> {
 fn door() -> Result<Kind, String> {
     let opening = || between(20.0, 400.0);
     let leaves = Type::choice(&["left", "right", "both"]);
-    let opens_by = Type::choice(&["hand", "events"]);
+    let opens_by = Type::choice(&["hand", "drag", "events"]);
     let creature = Type::choice(&["opens", "breaks", "stops"]);
     let door = working("door", "A door that can be opened, shut, locked and broken")?
         .needs("model", Type::asset(&MODELS), Unit::None, "One leaf, its origin at the hinge on the floor")?
@@ -506,7 +506,7 @@ fn door() -> Result<Kind, String> {
         .has("opens_to", between(5.0, 170.0), Unit::Degrees, amount(96.0), "How far it swings")?
         .has("swing_time", between(0.05, 60.0), Unit::Seconds, amount(0.67), "Time from shut to open")?
         .has("starts_open", Type::Flag, Unit::None, Value::Flag(false), "Whether it is open at the start")?
-        .has("opens_by", opens_by, Unit::None, word("hand"), "hand: the player opens and shuts it. events: only a function or the creature moves it")?
+        .has("opens_by", opens_by, Unit::None, word("hand"), "hand: one press opens or shuts it. drag: the player takes hold of it and moves it; for a door of one leaf. events: only a function or the creature moves it")?
         .has("locked", Type::Flag, Unit::None, Value::Flag(false), "Whether it is locked at the start")?
         .has("key", Type::object_or_none(&["key"]), Unit::None, nothing(), "The key of this level that unlocks it; without one only a function can")?
         .has("opens_with", Type::Text, Unit::None, nothing(), "The item in the player's pack that unlocks it, by the name of its file; it works in every level")?
@@ -538,6 +538,163 @@ fn door() -> Result<Kind, String> {
         "How loud opening and shutting is to the creature",
     )
     .map(Kind::upright)
+}
+
+fn held(kind: Kind) -> Result<Kind, String> {
+    kind.event("grabbed", "The player took hold of it")?
+        .event(
+            "let_go",
+            "The player let go of it, or it was pulled out of his hand",
+        )?
+        .event("thrown", "The player threw it")?
+        .reading("is_held", Answers::YesOrNo, "Whether the player holds it")
+}
+
+fn loose_thing() -> Result<Kind, String> {
+    let thing = working(
+        "loose_thing",
+        "A thing that falls, tumbles, and can be picked up and thrown",
+    )?
+    .needs(
+        "model",
+        Type::asset(&MODELS),
+        Unit::None,
+        "How it looks, its origin in the middle of its underside",
+    )?
+    .has(
+        "shape",
+        Type::choice(&["box", "barrel", "ball"]),
+        Unit::None,
+        word("box"),
+        "Its simple outline, which is what falls and rolls",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(30, 30, 30),
+        "Full size of that outline: depth, width, height. A barrel and a ball stand in it",
+    )?
+    .has(
+        "weight",
+        between(0.05, 1000.0),
+        Unit::None,
+        amount(5.0),
+        "In kilograms. Up to 35 it is carried, above that it is dragged",
+    )?
+    .has(
+        "physical_material",
+        Type::choice(&PHYSICAL_MATERIALS),
+        Unit::None,
+        word(PHYSICAL_MATERIALS[0]),
+        "What it is made of, for grip, bounce and how loud it lands",
+    )?
+    .has(
+        "can_be_held",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(true),
+        "Whether the player can take hold of it",
+    )?
+    .has(
+        "hit_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played when it strikes something, louder the harder it does",
+    )?
+    .has(
+        "hard_hit_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played in its place for a hard blow; none uses the same",
+    )?;
+    let thing = held(thing)?.event("hit_hard", "It struck something hard")?;
+    loudness(
+        thing,
+        100.0,
+        "How loud its blows are to the creature, beside what weight, speed and material give",
+    )
+}
+
+fn moving_part(kind: Kind, weight: f64, open: &str) -> Result<Kind, String> {
+    let part = kind
+        .has(
+            "weight",
+            between(0.05, 1000.0),
+            Unit::None,
+            amount(weight),
+            "In kilograms",
+        )?
+        .has(
+            "starts_open",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it is open at the start",
+        )?
+        .has(
+            "open_sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played when it opens",
+        )?
+        .has(
+            "shut_sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played when it shuts",
+        )?;
+    let part = held(part)?
+        .event("opened", open)?
+        .event("shut", "It is fully shut")?
+        .action("open", "Opens it")?
+        .action("shut", "Shuts it")?
+        .reading("is_open", Answers::YesOrNo, "Whether it is not fully shut")?;
+    loudness(
+        part,
+        40.0,
+        "How loud it is to the creature when it opens or shuts hard; gently is a fifth of it",
+    )
+}
+
+fn drawer() -> Result<Kind, String> {
+    let drawer = working(
+        "drawer",
+        "A drawer the player pulls out by hand; what lies in it moves along",
+    )?
+    .needs(
+        "model",
+        Type::asset(&MODELS),
+        Unit::None,
+        "The drawer, its origin in the middle of its underside, its front along the forward arrow",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(50, 45, 16),
+        "Full size of the open box: depth, width, height",
+    )?
+    .has(
+        "opens_to",
+        between(1.0, 300.0),
+        Unit::Centimetres,
+        amount(35.0),
+        "How far it slides out",
+    )?;
+    moving_part(drawer, 4.0, "It slid out")
+}
+
+fn lid() -> Result<Kind, String> {
+    let lid = working("lid", "A lid the player lifts by hand; let go too early it falls shut")?
+        .needs("model", Type::asset(&MODELS), Unit::None, "The lid, its origin in the middle of the edge with the hinge, lying along the forward arrow")?
+        .has("size", box_size(), Unit::Centimetres, box_of(50, 80, 4), "Full size: depth from the hinge, width, thickness")?
+        .has("opens_to", between(5.0, 170.0), Unit::Degrees, amount(100.0), "How far it turns; past 90 it stays open")?;
+    moving_part(lid, 6.0, "It was lifted")
 }
 
 fn key() -> Result<Kind, String> {
@@ -1122,6 +1279,9 @@ pub(crate) fn all() -> Result<Kinds, String> {
         creature()?,
         lamp_oil()?,
         item()?,
+        loose_thing()?,
+        drawer()?,
+        lid()?,
         Kind::new(
             "tiles",
             "Rooms drawn with letters, one letter for each tile",

@@ -22,6 +22,10 @@
   "creature_alert": {"source": {"synth": "art/synth.json", "id": "creature_alert"}, "trim_db": -1},
   "caught": {"source": {"synth": "art/synth.json", "id": "caught"}, "trim_db": -1},
   "escaped": {"source": {"synth": "art/synth.json", "id": "escaped"}, "trim_db": -2},
+  "thud_soft": {"source": {"synth": "art/synth_hits.json", "id": "thud_soft"}, "trim_db": -8},
+  "thud_hard": {"source": {"synth": "art/synth_hits.json", "id": "thud_hard"}, "trim_db": -3},
+  "thud_stone": {"source": {"synth": "art/synth_hits.json", "id": "thud_stone"}, "trim_db": -5},
+  "wood_slide": {"source": {"synth": "art/synth_hits.json", "id": "wood_slide"}, "trim_db": -10},
   "cellar": {"source": {"synth": "art/synth.json", "id": "cellar"}, "trim_db": -19, "fade_in_s": 0.0, "fade_out_s": 0.0}
  }
 }

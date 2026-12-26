@@ -66,6 +66,19 @@
    "piece": "bulb",
    "triangles": 64
   },
+  "cabinet": {
+   "collision": "none",
+   "files": [
+    "meshes/cabinet.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "cabinet",
+   "piece": "cabinet",
+   "triangles": 72
+  },
   "ceiling": {
    "collision": "none",
    "files": [
@@ -78,6 +91,33 @@
    "name": "ceiling",
    "piece": "ceiling",
    "triangles": 36
+  },
+  "chest": {
+   "collision": "none",
+   "files": [
+    "meshes/chest.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "chest",
+   "piece": "chest",
+   "triangles": 60
+  },
+  "chest_lid": {
+   "collision": "none",
+   "files": [
+    "meshes/chest_lid.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "chest_lid",
+   "piece": "chest_lid",
+   "triangles": 24
   },
   "crates": {
    "collision": "none",
@@ -178,6 +218,20 @@
    "piece": "doorway",
    "triangles": 48
   },
+  "drawer": {
+   "collision": "none",
+   "files": [
+    "meshes/drawer.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "drawer",
+   "piece": "drawer",
+   "triangles": 72
+  },
   "flask": {
    "collision": "none",
    "files": [
@@ -245,6 +299,32 @@
    "piece": "ladder",
    "triangles": 192
   },
+  "loose_crate": {
+   "collision": "none",
+   "files": [
+    "meshes/loose_crate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "loose_crate",
+   "piece": "loose_crate",
+   "triangles": 156
+  },
+  "stone": {
+   "collision": "none",
+   "files": [
+    "meshes/stone.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "stone",
+   "piece": "stone",
+   "triangles": 12
+  },
   "wall_a": {
    "collision": "none",
    "files": [
@@ -284,6 +364,20 @@
    "name": "wall_c",
    "piece": "wall_c",
    "triangles": 140
+  },
+  "wide_door": {
+   "collision": "none",
+   "files": [
+    "meshes/wide_door.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "wide_door",
+   "piece": "wide_door",
+   "triangles": 132
   }
  },
  "pieces": {
@@ -294,8 +388,17 @@
    "bulb_glow",
    "bulb"
   ],
+  "cabinet": [
+   "cabinet"
+  ],
   "ceiling": [
    "ceiling"
+  ],
+  "chest": [
+   "chest"
+  ],
+  "chest_lid": [
+   "chest_lid"
   ],
   "crates": [
    "crates"
@@ -318,6 +421,9 @@
   "doorway": [
    "doorway"
   ],
+  "drawer": [
+   "drawer"
+  ],
   "flask": [
    "flask"
   ],
@@ -331,6 +437,12 @@
   "ladder": [
    "ladder"
   ],
+  "loose_crate": [
+   "loose_crate"
+  ],
+  "stone": [
+   "stone"
+  ],
   "wall_a": [
    "wall_a"
   ],
@@ -339,6 +451,9 @@
   ],
   "wall_c": [
    "wall_c"
+  ],
+  "wide_door": [
+   "wide_door"
   ]
  }
 }

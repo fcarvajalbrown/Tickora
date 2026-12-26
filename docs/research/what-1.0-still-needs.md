@@ -42,7 +42,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 23 | Water and swimming | None | |
 | 24 | Ropes and chains | None | The solver has joints; games cannot reach them |
 | 25 | The whole world saved in one call | Done | `crates/tickora-core/tests/save.rs`; the starter uses it |
-| 26 | Physics of `docs/design/physics.md`, breakables | Partly | Bodies and walking player; no grab, throw, hinge or impact noise |
+| 26 | Physics of `docs/design/physics.md`, breakables | Partly | Bodies, walking player, grab, throw, drag, hinges, slides and impact noise; no pushing by walking, lifts, climbing, levers, wheels or breakables |
 | 27 | Carts and trolleys | None | |
 | 28 | Simple shapes for rooms, with holes | None | |
 | 29 | A graph as a text file | None | Design only |
@@ -84,7 +84,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 60 | Any controller | Done | No real controller was tried |
 | 61 | Steam Input | None | |
 | 62 | Crash folder: log, PC details, session | Partly | Log and session; no folder, no PC details |
-| 63 | Game as `.exe` with pack files | Partly | Pack format and packaging exist apart; the GitHub workflow has never run |
+| 63 | Game as `.exe` with pack files | Partly | GitHub packages the starter and the mine and plays them on Windows and Linux computers without Rust; the files lie loose. A pack format exists and no game reads it, see `docs/design/packages.md` |
 | 64 | Optional encryption | None | |
 | 65 | Games and editor on Windows and Linux | Done | CI on both |
 | 66 | Games on Steam Deck | None | Requirements read; never tried |
