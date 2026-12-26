@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- *Creature Senses* in the editor shows how far each creature sees and hears.
 - A person in the editor and an agent work in one level at the same time. While the editor has a project open, the agent's tools change it inside the editor: each change shows at once in the 3D view, the Outliner and Details, the status bar says "Agent:" and offers Show, and both share one list of steps. The agent takes back the last step only when it made it. `docs/design/live-editing.md` has the plan and what is not built yet.
 - `tickora-link`: the local link between the editor and an agent's program, on `127.0.0.1` with a secret word in `work/editor/link.json`.
 - When the editor closes, the agent's program goes on with the files on disk; when the editor stops without closing, it keeps the levels it last saw as unsaved changes and gives them to the next editor as one step.
@@ -131,6 +132,11 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- The editor reads scripts, materials, models, pictures and sounds again when their files change. It read them only when it started.
+- Details in the editor shows what an object or a level runs when something happens, and names the file it is written in.
+- The *Add* menu of the editor lists doors, keys, exits, creatures, triggers, notes, lamp oil and sounds, which games play. It hid them.
+- *New Project* with "An empty room" opens that room and leaves the first level of the game alone. It changed `tickora.json`, and the tests of the new game failed.
+- A door copied together with its key in the editor opens with the new key. It kept the id of the old one, so the copy never opened.
 - The Blind Mare no longer stands across a narrow gallery with her head or rump in the wall. Her body keeps along the way, and only her neck turns.
 - Save Level As in the editor refuses a name whose script is already there. It wrote over that script without asking.
 - A kind file that no longer fits an object of a level is a warning, and the project and the game open. It stopped both.

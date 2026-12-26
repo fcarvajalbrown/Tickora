@@ -167,9 +167,11 @@ impl EditorApp {
             }
             Act::Duplicate => {
                 let objects = self.chosen();
-                let level = self.project.as_ref().and_then(OpenProject::level);
-                if let Some(level) = level {
-                    let (deed, copies) = deeds::copy(&objects, level, self.step_cm());
+                if let Some(project) = &self.project
+                    && let Some(level) = project.level()
+                {
+                    let kinds = project.project().kinds();
+                    let (deed, copies) = deeds::copy(&objects, level, kinds, self.step_cm());
                     return self.does(Ok(deed), Some(copies));
                 }
             }

@@ -92,7 +92,7 @@ In a level without letters you fall where there is no floor, and after a long fa
 
 The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and no function runs. A save place there works without its `times`, `sound` and `enabled`, a checkpoint saves once whatever `once` says, and a light is always lit. The game names every thing and every setting that does nothing there.
 
-A level without letters plays all of these, and its functions too. The *Add* menu of the editor does not list the first six rows yet: copy them from `small_room`, or paste them as text. A copied door has to be told the id of its copied key.
+A level without letters plays all of these, and its functions too. The *Add* menu of the editor lists them all; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
 
 | Object | In this game |
 | --- | --- |

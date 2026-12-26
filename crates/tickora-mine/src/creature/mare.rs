@@ -28,6 +28,14 @@ const STEPS_ASIDE_CM: f64 = 20.0;
 const COMES_BACK_CM: f64 = 8.0;
 const FAR_MESH_FROM_CM: f64 = 1_000.0;
 const NECK_BONES: [&str; NECK_JOINTS] = ["neck1", "neck2", "neck3", "neck4", "head"];
+const NECK_LINE_CM: [[f32; 3]; NECK_JOINTS + 1] = [
+    [50.0, 0.0, 118.0],
+    [72.0, 0.0, 133.0],
+    [92.0, 0.0, 150.0],
+    [109.0, 0.0, 163.0],
+    [124.0, 0.0, 172.0],
+    [160.0, 0.0, 136.0],
+];
 const MOVING_CM: f64 = 0.5;
 const CHANGES_A_TICK: f64 = 1.0 / 16.0;
 const STRIKES_FROM_CM: f64 = 330.0;
@@ -114,16 +122,11 @@ impl Body {
         let way = room::way_along(tile).filter(|_| !free);
         let heading = room::heading_along(way, wanted, wanted, true);
         let bend = room::bend_to(way, heading, wanted);
-        let aside = if free {
-            [0.0; 2]
-        } else {
-            room::aside(dream.grid(), tile, [at[0], at[1]], heading, bend)
-        };
-        Some(Body {
+        let body = Body {
             at,
             heading,
             bend,
-            aside,
+            aside: [0.0; 2],
             way,
             weights,
             gait: mare.gait.to_f64(),
@@ -131,7 +134,14 @@ impl Body {
             pitch,
             time: tick as f64,
             caught,
-        })
+        };
+        let aside = if free {
+            [0.0; 2]
+        } else {
+            let neck = body.neck_line();
+            room::aside(dream.grid(), tile, [at[0], at[1]], heading, &neck)
+        };
+        Some(Body { aside, ..body })
     }
 
     pub fn posed_as(mut self, clip: &str, along: f64) -> Body {
@@ -165,6 +175,34 @@ impl Body {
         })
     }
 
+    fn neck_line(&self) -> Vec<[f64; 2]> {
+        let parts = parts();
+        let last = NECK_JOINTS - 1;
+        let asked: Vec<(usize, [f32; 3])> = NECK_LINE_CM
+            .iter()
+            .enumerate()
+            .map(|(at, point)| (parts.neck[at.min(last)], *point))
+            .collect();
+        let line = parts.skin.near.carried(&self.layers(), &asked);
+        let flat = |at: &[f32; 3]| [at[0], at[1]].map(f64::from);
+        let line: Vec<[f64; 2]> = line.iter().map(flat).collect();
+        let (sine, cosine) = (self.bend / NECK_JOINTS as f64).to_radians().sin_cos();
+        let mut bent = line.clone();
+        for joint in (0..NECK_JOINTS).rev() {
+            let from = line[joint];
+            for at in &mut bent[joint + 1..] {
+                let [x, y] = [at[0] - from[0], at[1] - from[1]];
+                *at = [
+                    from[0] + x * cosine - y * sine,
+                    from[1] + x * sine + y * cosine,
+                ];
+            }
+        }
+        bent.iter()
+            .map(|[ahead, right]| [ahead * SCALE - STANDS_BACK_CM, right * SCALE])
+            .collect()
+    }
+
     fn after(self, truth: Body, grid: &Grid) -> Body {
         let moves = [truth.at[0] - self.at[0], truth.at[1] - self.at[1]];
         let moved = moves[0].hypot(moves[1]);
@@ -189,24 +227,28 @@ impl Body {
             room::bend_to(truth.way, heading, wanted),
             BENDS_A_TICK,
         );
-        let (aside, step) = if truth.caught || truth.weights[FALL] > 0.0 {
-            ([0.0; 2], COMES_BACK_CM)
-        } else {
-            let at = [truth.at[0], truth.at[1]];
-            let tile = room::tile_under(grid, at);
-            (room::aside(grid, tile, at, heading, bend), STEPS_ASIDE_CM)
-        };
         let stepped = (truth.gait - self.gait).rem_euclid(1.0);
-        Body {
+        let next = Body {
             heading,
             bend,
-            aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
             weights: std::array::from_fn(|clip| {
                 towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
             }),
             gait: self.gait + stepped,
             strike: towards(self.strike, truth.strike, 1.0 / STRIKES_TICKS),
             ..truth
+        };
+        let (aside, step) = if truth.caught || truth.weights[FALL] > 0.0 {
+            ([0.0; 2], COMES_BACK_CM)
+        } else {
+            let at = [truth.at[0], truth.at[1]];
+            let tile = room::tile_under(grid, at);
+            let aside = room::aside(grid, tile, at, heading, &next.neck_line());
+            (aside, STEPS_ASIDE_CM)
+        };
+        Body {
+            aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
+            ..next
         }
     }
 

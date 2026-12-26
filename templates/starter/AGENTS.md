@@ -14,7 +14,7 @@ It has its own target folder so that a running server does not lock your other b
 
 The game's tools play the first level, the one `tickora.json` names. To play another there, name it in `tickora.json`. A scenario names its own with `"start": "small_room"`.
 
-To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. While the editor has the game open, use only the tools for levels, and ask the person to start the editor again after you wrote a script or a material: it reads files when it starts. `README.md` lists what each object means in this game.
+To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. While the editor has the game open, use only the tools for levels, and write scripts and materials as files: the editor reads them again within about a second. Play in its 3D view keeps the materials it began with until the editor starts again; Play in Window has the new ones. `README.md` lists what each object means in this game.
 
 1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game.
 2. **Look.** `tickora_screenshot` draws what the player sees. Give it `location` and `rotation` to look from anywhere. Open the picture and judge it; a number about a picture is not a look.

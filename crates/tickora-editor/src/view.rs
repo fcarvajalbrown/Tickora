@@ -750,7 +750,7 @@ impl View {
             let before = desk.selection.clone();
             let copying = modifiers.alt;
             let objects = if copying {
-                deeds::copies(&objects, level)
+                deeds::copies(&objects, level, kinds)
             } else {
                 objects
             };

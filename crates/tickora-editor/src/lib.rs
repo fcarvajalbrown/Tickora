@@ -33,6 +33,7 @@ mod naming;
 pub mod open;
 pub mod orders;
 pub mod outliner;
+mod outside;
 mod overlay;
 pub mod panel;
 pub mod picture;

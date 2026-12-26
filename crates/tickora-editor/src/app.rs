@@ -103,6 +103,8 @@ pub struct EditorApp {
     leaving: Leaving,
     opening: Option<AssetPath>,
     switching: Option<PathBuf>,
+    pub(crate) opens_with: Option<AssetPath>,
+    pub(crate) files_seen_at: f64,
     title: String,
     pub(crate) settings: SettingsFile,
     pub(crate) facts: Facts,
@@ -154,6 +156,8 @@ impl EditorApp {
             leaving: Leaving::No,
             opening: None,
             switching: None,
+            opens_with: None,
+            files_seen_at: 0.0,
             title: String::new(),
             settings: SettingsFile::default(),
             facts: Facts::default(),
@@ -334,6 +338,7 @@ impl EditorApp {
 
     pub(crate) fn wish_project(&mut self, root: PathBuf) {
         self.switching = Some(root);
+        self.opens_with = None;
     }
 
     pub(crate) fn wish_level(&mut self, file: AssetPath) {
@@ -399,6 +404,7 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
+        self.read_files_again();
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
@@ -572,6 +578,7 @@ impl EditorApp {
 
     pub fn show(&mut self, ui: &mut Ui) {
         self.serve_link(ui.ctx());
+        self.watch_files(ui.ctx());
         self.run_game(ui.ctx());
         self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
@@ -837,10 +844,14 @@ impl EditorApp {
             return;
         }
         self.said = Some(match OpenProject::open(&root) {
-            Ok(project) => {
-                let said = format!("Opened {}", root.display());
+            Ok(mut project) => {
+                let wanted = self.opens_with.take();
+                let shown = wanted.map_or(Ok(()), |file| project.show_level(&file));
                 self.take_project(Some(project));
-                Said::Done(said)
+                match shown {
+                    Ok(()) => Said::Done(format!("Opened {}", root.display())),
+                    Err(reason) => Said::Failed(reason),
+                }
             }
             Err(reason) => Said::Failed(reason),
         });

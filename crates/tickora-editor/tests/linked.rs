@@ -48,7 +48,7 @@ impl Desk {
         let folder = Folder::new(name);
         cellar::write(folder.path()).unwrap();
         let project = OpenProject::open(folder.path()).unwrap();
-        let size = (1280, 720);
+        let size = (1280, 960);
         let mut editor = Screenless::new(&GRAPHICS, roomy::layout(), Some(project), size).unwrap();
         let turn = Rotator::new(-16.0, -39.0, 0.0);
         let camera = PerspectiveCamera::new([-420.0, 330.0, 230.0], turn, DEFAULT_FOV).unwrap();
@@ -282,6 +282,7 @@ fn the_agent_saves_through_the_editor_and_each_side_outlives_the_other() {
         desk.idle(1);
     }
     assert_eq!(desk.steps().len(), 2);
+    desk.idle(1);
     assert!(!desk.shows("Agent linked"));
 
     let mut client = desk.link();

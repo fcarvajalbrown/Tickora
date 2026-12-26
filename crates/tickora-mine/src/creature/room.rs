@@ -6,10 +6,10 @@ use crate::dream::place::{GALLERY_COLUMNS, GALLERY_ROWS, ROCK_CELL};
 pub const BENDS_DEGREES: f64 = 50.0;
 pub const NECK_JOINTS: usize = 5;
 const BEHIND_CM: f64 = 179.0;
-const AHEAD_CM: f64 = 131.0;
 const HALF_BODY_CM: f64 = 33.0;
 const HALF_HEAD_CM: f64 = 14.0;
 const NECK_FROM_CM: f64 = 17.0;
+const NECK_STEP_CM: f64 = 15.0;
 const GATE_WAY_ROWS: [i32; 2] = [1, 3];
 const CAGE_ENDS_ROW: i32 = GALLERY_ROWS[1] + 2;
 const STEPS_ACROSS: f64 = 0.5;
@@ -71,7 +71,7 @@ pub fn neck_share(joint: usize, rest_ahead_cm: f64) -> f64 {
     smooth((rest_ahead_cm - from) / over)
 }
 
-fn outline(bend: f64) -> Vec<([f64; 2], f64)> {
+fn outline(neck: &[[f64; 2]]) -> Vec<([f64; 2], f64)> {
     let rump = HALF_BODY_CM - BEHIND_CM;
     let mut discs: Vec<([f64; 2], f64)> = (0..4)
         .map(|part| {
@@ -79,14 +79,15 @@ fn outline(bend: f64) -> Vec<([f64; 2], f64)> {
             ([rump + (NECK_FROM_CM - rump) * along, 0.0], HALF_BODY_CM)
         })
         .collect();
-    let step = (AHEAD_CM - HALF_HEAD_CM - NECK_FROM_CM) / NECK_JOINTS as f64;
-    let mut at = [NECK_FROM_CM, 0.0];
-    for joint in 1..=NECK_JOINTS {
-        let (sine, cosine) = (bend * joint as f64 / NECK_JOINTS as f64)
-            .to_radians()
-            .sin_cos();
-        at = [at[0] + step * cosine, at[1] + step * sine];
-        discs.push((at, HALF_HEAD_CM));
+    for pair in neck.windows(2) {
+        let [from, to] = [pair[0], pair[1]];
+        let way = [to[0] - from[0], to[1] - from[1]];
+        let steps = (way[0].hypot(way[1]) / NECK_STEP_CM).ceil() as usize;
+        discs.extend((1..=steps).map(|step| {
+            let along = step as f64 / steps as f64;
+            let at = [from[0] + way[0] * along, from[1] + way[1] * along];
+            (at, HALF_HEAD_CM)
+        }));
     }
     discs
 }
@@ -152,13 +153,13 @@ pub fn tile_under(grid: &Grid, at: [f64; 2]) -> Tile {
     grid.tile_at(x, y)
 }
 
-pub fn aside(grid: &Grid, tile: Tile, at: [f64; 2], heading: f64, bend: f64) -> [f64; 2] {
+pub fn aside(grid: &Grid, tile: Tile, at: [f64; 2], heading: f64, neck: &[[f64; 2]]) -> [f64; 2] {
     let walls = Walls {
         grid,
         keeps_to_the_gallery: in_the_gallery(tile),
     };
     let (sine, cosine) = heading.to_radians().sin_cos();
-    let discs = outline(bend);
+    let discs = outline(neck);
     let mut moved = [0.0; 2];
     for _ in 0..SETTLES {
         let mut both = [[0.0f64; 2]; 2];

@@ -315,7 +315,7 @@ pub fn old_shine(specular: f64, specular_power: f64) -> OldShine {
     let alpha_squared = rough.powi(4);
     let wanted = specular * 4.0 * alpha_squared;
     let shine = (wanted / 0.16).sqrt();
-    let lost = (shine > 1.0).then(|| (specular, 0.16 / (4.0 * alpha_squared)));
+    let lost = (shine > 1.0).then_some((specular, 0.16 / (4.0 * alpha_squared)));
     OldShine {
         rough,
         shine: shine.min(1.0),
@@ -455,7 +455,7 @@ impl MaterialFile {
             return Err(format!("\"format\" should be {MATERIAL_FORMAT:?}"));
         }
         match members.get("version").and_then(Value::as_u64) {
-            Some(version) if version <= MATERIAL_VERSION => {}
+            Some(MATERIAL_VERSION) => {}
             Some(version) => {
                 return Err(format!(
                     "is version {version}; this engine reads up to version {MATERIAL_VERSION}"

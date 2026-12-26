@@ -21,13 +21,13 @@ The mouse in the 3D view works as in Unreal:
 
 *Edit > Mouse > Blender* gives the middle button to orbiting, with Shift to panning and with Ctrl to zooming. *Help > Keys and Mouse*, or F1, lists every key and every move of the mouse, from the tables the editor itself uses (`src/acts.rs`, `src/moves.rs`, `src/flight.rs`).
 
-A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
+A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. *Add* lists every kind; one that needs a model or a sound, such as a door, asks for the file first. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
 
 The view is drawn again only when the level, the camera or its size changed.
 
-The Outliner shows the objects in their folders; Search looks in names, kinds and ids. Its first line is the level itself, with fog, ambient light and exposure. Details is made from the kinds, so a setting that a kind adds appears by itself. Click a number to write a new one, or drag it sideways, slower with Shift. Enter, Tab or a click elsewhere makes the change, Escape drops it. The arrow at the end of a line puts the default back.
+The Outliner shows the objects in their folders; Search looks in names, kinds and ids. Its first line is the level itself, with fog, ambient light and exposure. Details is made from the kinds, so a setting that a kind adds appears by itself. Under the settings it shows what the object runs and when, and the file where that is written; it is changed in that file. Click a number to write a new one, or drag it sideways, slower with Shift. Enter, Tab or a click elsewhere makes the change, Escape drops it. The arrow at the end of a line puts the default back.
 
-Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes one away, Shift adds. W, E and R show the handles that move, turn and size it. With several objects selected, Details shows the settings they all have, and a change goes to all of them in one step. *Multiple Values* stands where they differ. Drag a handle, with Alt to move a copy; Escape drops the drag. The toolbar has the steps of each handle, and whether they follow the axes of the world or of the object. Ctrl+D copies, Delete deletes, End drops to the floor. Objects without a model have an icon; G hides the icons, and what has no icon is not selected by a click.
+Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes one away, Shift adds. W, E and R show the handles that move, turn and size it. With several objects selected, Details shows the settings they all have, and a change goes to all of them in one step. *Multiple Values* stands where they differ. Drag a handle, with Alt to move a copy; Escape drops the drag. The toolbar has the steps of each handle, and whether they follow the axes of the world or of the object. Ctrl+D copies, Delete deletes, End drops to the floor. An object that names another, as a door names its key, names the copy when both are copied together, and the same one as before when it is copied alone. Objects without a model have an icon; G hides the icons, and what has no icon is not selected by a click.
 
 The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
 
@@ -44,6 +44,8 @@ The small pictures are made by a thread of their own, only for files in sight, a
 ## An agent in the same level
 
 While a project is open, the editor listens for the `-mcp` program of an agent, such as the one a coding agent in the Terminal panel starts. It writes a port on `127.0.0.1` and a secret word to `work/editor/link.json` in the project, and removes the file when it closes; git ignores the folder.
+
+When another program changes a script or a file in `assets`, the editor reads it again within about a second of use, and before each Play. A changed script is one step, "From outside", that Undo takes back; a new script is no step. Not while a game plays in the view or something is dragged. Level files and `tickora.json` are read when the project opens. The game in the view keeps the assets it began with until the editor starts again; Play in Window reads them anew.
 
 What the agent places, changes or deletes shows at once in the 3D view, the Outliner and Details. The status bar says "Agent:" and the name of the step, and *Show* beside it selects what the step touched and goes to it. The agent's steps are in the same list as yours: Ctrl+Z takes back whichever step is last, and Undo in the menu says whose it is. The agent can take back the last step only when it made it. Saving by either of you writes the same files. "Agent linked" in the status bar says that an agent's program is connected.
 
@@ -98,7 +100,7 @@ A level opens as the game draws it, dark when the game is dark; Alt+3 shows it w
 | Culling | Red for what the engine left out of the picture where this view was chosen, green for the rest; fly around to see it. What is red can still throw a shadow |
 | Graphics Cost, Alt+8 | Brighter where the graphics card draws a pixel more often, and the milliseconds of each part of the lit picture |
 
-*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* is written and not offered yet.
+*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* shows how far each creature sees and hears from its start, as if there were no walls.
 
 How each level was left is kept in `work/editor/levels/views.json` in the project, which git ignores: the view, what is outlined, grid, icons, step sizes and the camera. The file can be deleted at any time.
 

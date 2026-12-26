@@ -142,7 +142,7 @@ The history is one line of steps with a place in it: undo moves the place back, 
 
 1. **Panels and mouse** build commands directly.
 2. **The agent's tools** build the same commands. When the editor is open, it listens on `127.0.0.1` with a random port and a secret word, both written to `work/editor/link.json`. The `-mcp` program the agent starts finds that file and passes its changes on. When no editor is open, it opens the project by itself, with no window. The agent sees the same tools either way, and stays on stdio. Plain local web servers are open to [attacks from web pages](https://cheatsheetseries.owasp.org/cheatsheets/MCP%5FSecurity%5FCheat%5FSheet.html); a secret word and no HTTP avoid that.
-3. **Files changed by another program.** The editor watches the project. When a file changes, it compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep.
+3. **Files changed by another program.** The editor watches the project. When a file changes, it compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep. Built for scripts and assets (`src/outside.rs`): the text on disk wins over an unsaved one, and Undo brings that back, so nothing is asked. Not built for level files.
 
 **What asks the person:** deleting a file and changing `tickora.json`. The editor shows a question, and the tool's answer is yes, no, or "still waiting" with a number to ask again. With no editor open, both are refused. Deleting an object inside a level is an ordinary step that can be undone, so it does not ask.
 
@@ -211,7 +211,7 @@ Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.co
 - **The pointer is held** from the first movement of a drag and put back where it was, so a drag never ends at the edge of the screen.
 - **Speeds follow the distance** to the surface under the mouse, or to the selection.
 - **The clipboard holds a level file** with the copied objects in it. The same reader checks it, so a broken paste changes nothing.
-- **New Project** uses `tickora-new` and offers the horror game and the empty room.
+- **New Project** uses `tickora-new` and offers the horror game and the empty room. The empty room is only the level that opens first in the editor: `first_level` in `tickora.json` stays the cellar, which the tests and `win.json` of the game play.
 - **Folders are chosen** in the system's own window, through [rfd](https://github.com/PolyMeilex/rfd).
 
 Nothing of this part is ported from HPL2.
@@ -248,7 +248,7 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 
 **Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
 
-- *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Then the help of `--mark` in `command.rs` gets the word `senses`.
+- Culling is offered only while the renderer leaves something out.
 
 **What is remembered** is in `work/editor/levels/views.json` in the project (`remembered.rs`), written half a second after the last change and on leaving. Pictures and tests write nothing unless they ask for it.
 

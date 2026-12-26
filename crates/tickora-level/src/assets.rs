@@ -48,13 +48,13 @@ fn read_inside(root: &Path, folder: &Path) -> Result<AssetSet, String> {
 }
 
 impl ProjectAssets {
-    pub fn refresh(&mut self, root: &Path) {
+    pub fn refresh(&mut self, root: &Path) -> bool {
         let folder = root.join(ASSET_FOLDER);
         let mut files = Vec::new();
         list_files(&folder, &mut files);
         files.sort();
         if files == self.files {
-            return;
+            return false;
         }
         let read = if files.is_empty() {
             Ok(AssetSet::default())
@@ -70,6 +70,7 @@ impl ProjectAssets {
             set,
             problem,
         };
+        true
     }
 
     pub fn files(&self) -> &[AssetFile] {

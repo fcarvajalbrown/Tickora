@@ -6,11 +6,15 @@ use tickora_level::{Added, ProjectAssets, Source};
 use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
-    SCRIPT_ENDING, Step, level_of,
+    Author, Command, Edit, Kinds, Level, LevelError, MODELS, ObjectId, Project, ProjectFolder,
+    Refusal, SCRIPT_ENDING, Step, level_of,
 };
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
+
+fn is_a_model(file: &AssetPath) -> bool {
+    MODELS.iter().any(|ending| file.as_str().ends_with(ending))
+}
 
 pub struct OpenProject {
     folder: ProjectFolder,
@@ -24,6 +28,7 @@ pub struct OpenProject {
     hidden: BTreeMap<AssetPath, BTreeSet<ObjectId>>,
     added: Added,
     added_at: Option<(u64, u64)>,
+    assets_read: u64,
 }
 
 impl OpenProject {
@@ -49,6 +54,7 @@ impl OpenProject {
             hidden: BTreeMap::new(),
             added: Added::default(),
             added_at: None,
+            assets_read: 0,
         })
     }
 
@@ -80,7 +86,29 @@ impl OpenProject {
         &self.assets
     }
 
-    pub fn files_to_add(&self, ending: &str) -> Vec<AssetPath> {
+    pub fn assets_read(&self) -> u64 {
+        self.assets_read
+    }
+
+    pub fn read_again(&mut self) -> Result<Option<String>, String> {
+        let mut read = Vec::new();
+        if self.assets.refresh(self.folder.root()) {
+            self.assets_read += 1;
+            read.push("the assets".to_string());
+        }
+        let scripts = self.folder.read_scripts_again(&mut self.project);
+        for file in scripts.iter().flatten() {
+            read.push(file.to_string());
+        }
+        if !read.is_empty() {
+            self.stop_preview();
+            self.changed();
+        }
+        scripts?;
+        Ok((!read.is_empty()).then(|| read.join(" and ")))
+    }
+
+    pub fn files_to_add(&self, endings: &[String]) -> Vec<AssetPath> {
         let root = self.folder.root().join(ASSET_FOLDER);
         let inside = |path: &Path| {
             let path = path.strip_prefix(&root).ok()?;
@@ -90,8 +118,12 @@ impl OpenProject {
         let files = self.assets.files().iter();
         let files = files.filter_map(|file| inside(&file.path));
         files
-            .filter(|file| file.as_str().ends_with(ending))
-            .filter(|file| ending != ".glb" || self.assets.set().mesh_in(file).is_ok())
+            .filter(|file| {
+                endings
+                    .iter()
+                    .any(|it| file.as_str().ends_with(it.as_str()))
+            })
+            .filter(|file| !is_a_model(file) || self.assets.set().mesh_in(file).is_ok())
             .collect()
     }
 

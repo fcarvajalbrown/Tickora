@@ -4,7 +4,7 @@ This page takes you from a copy of the engine to a small room that can be won an
 
 You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
 
-**One rule saves you most trouble:** the editor reads files when it starts. After you change a script, a material or a model outside it, save, close the editor and start it again.
+**The editor reads your files again** once you have saved a script, a material, a picture or a model in another program and are back in its window, and says so in the status bar. Two things still need the editor closed and started again: a level file or `tickora.json` you changed by hand, and Play in the 3D view, which keeps the materials, models and sounds it began with. *Play in Window*, Alt+Shift+P, always has the new ones.
 
 ## 1. Make the game and open it
 
@@ -20,7 +20,7 @@ The first command writes the folder `drowned-chapel` beside the engine's. The la
 
 **It worked when** a window shows a stone cellar in the 3D view, the list of its objects (the Outliner) and the settings of what is selected (Details).
 
-**If Play is grey** and says "Only the editor of a game can play it", you opened `tickora-editor`, which knows no game. A game made with its *New Project...* is a normal one: close the window and run `cargo editor` in the game's folder.
+**If Play is grey** and says "Only the editor of a game can play it", you opened `tickora-editor`, which knows no game. A game made with its *New Project...* is a normal one: close the window and run `cargo editor` in the game's folder. *An empty room* there opens that room once, and the game still begins in the cellar until you say otherwise ([step 9](#9-make-the-folder-to-share)).
 
 ## 2. Take the empty room as your own
 
@@ -38,7 +38,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 
 ## 3. A door with a key, a way out, a creature and a trigger
 
-*Add* in the right-click menu does not list these kinds, so paste them. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
+*Add* in the right-click menu lists all of these. A door, a key, a note, lamp oil and a sound ask for their file first, and the rest is set in Details. To save you some clicks, paste them this time. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
 
 1. Type `smc7` in the Outliner's search field. Select the one wall it finds and press Delete. Clear the search.
 2. Copy this whole block, click in the 3D view, and press Ctrl+V:
@@ -57,7 +57,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
     {"id": "mesh-aaah", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [900, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaaj", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaak", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1200, 300, 0], "turn": [0, 180, 0], "set": {"mesh": "meshes/wall_a.glb"}},
-    {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
+    {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "key": "key-aaaa", "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
     {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/flask.glb", "label": "door key"}},
     {"id": "exit-aaaa", "kind": "exit", "name": "Way out", "at": [1140, 300, 100]},
     {"id": "creature-aaaa", "kind": "creature", "name": "Sleeper", "at": [120, 680, 0], "turn": [0, -45, 0], "set": {"asleep": true, "alert_sound": "audio/creature_alert.wav", "breath_sound": "audio/creature_breath.wav", "step_sound": "audio/creature_step_1.wav", "step_sound_2": "audio/creature_step_2.wav", "step_sound_3": "audio/creature_step_3.wav"}},
@@ -66,12 +66,11 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 }
 ```
 
-3. Tell the door which key opens it. Select "Door key" in the Outliner: the top of Details says "Key" and its id, such as `key-x7mp`. Select "Door", write that id in its field *Key*, press Enter.
-4. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
+3. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
 
 **It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
 
-**If the door stays locked with the key in your hand**, the id in *Key* is wrong. Every paste gives each object a new id, so the door cannot know its key before you tell it.
+Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door holds the id of its key, and the top of the Details of a key says that id, such as `key-x7mp`.
 
 **If the passage stands a little beside the gap**, the old wall was still there. Ctrl+Z, delete the wall, paste again.
 
@@ -91,8 +90,8 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 
 The trigger already runs a function called `darkness` when the player enters. Now write it.
 
-1. Ctrl+S, then close the editor.
-2. Make the file `levels/flooded_room.rhai`, beside the level and with the same name:
+1. Press Ctrl+S.
+2. In a text program, make the file `levels/flooded_room.rhai`, beside the level and with the same name:
 
 ```rust
 fn darkness(me, who) {
@@ -107,17 +106,17 @@ fn it_wakes(me, who) {
 }
 ```
 
-3. `cargo editor`, open the level again with *File > Open Level*, press Play and go to the key.
+3. Save it and go back to the editor. The status bar says "Read levels/flooded_room.rhai again". Press Play and go to the key.
 
 **It worked when** both lamps go out, the line shows for 4 seconds, and then the creature wakes. F lights your own lamp, E on the door still gets you out, and if it catches you the end screen says "It found you."
 
-**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. The other is a script changed while the editor was open.
+**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs counts from the next Play.
 
-What an object runs is not shown in Details. It is the `on` of the trigger in the level file. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+The last lines in the Details of the trigger say what it runs: "Entered" and "runs darkness, once". You read it there and change it in the level file, under `on` of the trigger, with the editor closed. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. With the editor closed, make the folder `assets/materials` and in it `rock.material.json`:
+A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
 
 ```json
 {
@@ -128,7 +127,7 @@ A surface is one text file for each material. The walls use the material `rock`.
 }
 ```
 
-**It worked when** the walls are greenish and shine wet near a lamp after you start the editor again.
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
 **If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
 
@@ -165,7 +164,7 @@ cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 
 **If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The agent can also place the kinds that *Add* does not list, and set `on`. It writes script files itself, so those need the editor started again. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
+The agent can also set `on`. It writes script files itself, and the editor reads them by itself. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
 ## 9. Make the folder to share
 

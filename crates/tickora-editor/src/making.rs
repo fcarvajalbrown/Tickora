@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 use egui::{Context, Key, Label, TextEdit};
 use tickora_core::path::AssetPath;
 use tickora_new::{Engine, Order as NewGame};
-use tickora_project::folder::{PROJECT_FILE, ProjectFile};
 
 use crate::app::EditorApp;
 use crate::orders::FolderFor;
@@ -36,6 +35,13 @@ impl Start {
         }
     }
 
+    fn opens(self) -> Option<AssetPath> {
+        match self {
+            Start::Horror => None,
+            Start::EmptyRoom => AssetPath::new(EMPTY_ROOM).ok(),
+        }
+    }
+
     fn about(self) -> &'static str {
         match self {
             Start::Horror => "A cellar to escape from, with a creature that hears you",
@@ -57,15 +63,6 @@ fn plain(name: &str) -> String {
     let words = name.split(|letter: char| !letter.is_ascii_alphanumeric());
     let words = words.filter(|word| !word.is_empty());
     words.map(str::to_lowercase).collect::<Vec<_>>().join("-")
-}
-
-fn begin_in_the_empty_room(root: &Path) -> Result<(), String> {
-    let file = root.join(PROJECT_FILE);
-    let failed = |error: std::io::Error| format!("{} failed: {error}", file.display());
-    let bytes = std::fs::read(&file).map_err(failed)?;
-    let mut about = ProjectFile::read(&bytes).map_err(|error| error.to_string())?;
-    about.first_level = Some(AssetPath::new(EMPTY_ROOM)?);
-    std::fs::write(&file, about.write()).map_err(failed)
 }
 
 impl Making {
@@ -101,11 +98,7 @@ impl Making {
             path: Some(self.check()?),
             engine: Engine::Here,
         };
-        let root = tickora_new::create(&tickora_new::engine_folder(), &game)?;
-        if self.start == Start::EmptyRoom {
-            begin_in_the_empty_room(&root)?;
-        }
-        Ok(root)
+        tickora_new::create(&tickora_new::engine_folder(), &game)
     }
 }
 
@@ -178,6 +171,7 @@ impl EditorApp {
             match making.make() {
                 Ok(root) => {
                     self.wish_project(root);
+                    self.opens_with = making.start.opens();
                     return;
                 }
                 Err(reason) => making.refused = Some(reason),

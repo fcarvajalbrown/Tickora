@@ -160,6 +160,16 @@ impl SkinnedMesh {
         [x, z, y].map(|v| v * CENTIMETRES_PER_METRE)
     }
 
+    pub fn carried(&self, layers: &[Layer], points: &[(usize, [f32; 3])]) -> Vec<[f32; 3]> {
+        let places = self.bone_places(layers);
+        let carry = |&(bone, point): &(usize, [f32; 3])| {
+            let joint = self.joints.iter().find(|joint| joint.bone == bone)?;
+            let by = in_unreal(&multiply(&places[bone], &joint.unbind));
+            Some(transform_point(&by, point))
+        };
+        points.iter().filter_map(carry).collect()
+    }
+
     fn bone_places(&self, layers: &[Layer]) -> Vec<Matrix> {
         let mut places: Vec<Matrix> = Vec::with_capacity(self.bones.len());
         for (bone, local) in self.bones.iter().zip(self.blended(layers)) {

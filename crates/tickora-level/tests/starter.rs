@@ -22,7 +22,7 @@ fn draw(view: &LevelView) -> Image {
 }
 
 #[test]
-fn both_first_levels_are_written_the_way_the_editor_writes_them() {
+fn every_level_is_written_the_way_the_editor_writes_it() {
     let (folder, project) = ProjectFolder::open(&starter(), Kinds::engine()).unwrap();
     assert!(folder.warnings().is_empty(), "{:?}", folder.warnings());
     let first = folder.first_level(&project).unwrap();
@@ -40,7 +40,11 @@ fn both_first_levels_are_written_the_way_the_editor_writes_them() {
     }
     assert_eq!(
         files,
-        ["levels/cellar.level.json", "levels/empty_room.level.json"]
+        [
+            "levels/cellar.level.json",
+            "levels/empty_room.level.json",
+            "levels/small_room.level.json"
+        ]
     );
 }
 

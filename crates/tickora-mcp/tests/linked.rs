@@ -400,9 +400,15 @@ fn every_result_of_a_linked_tool_fits_the_schema_that_the_server_lists() {
         ("tickora_open_project", json!({})),
         ("tickora_describe_kind", json!({})),
         ("tickora_list_objects", json!({})),
-        ("tickora_set_object", json!({ "id": lamp, "name": "By the door" })),
+        (
+            "tickora_set_object",
+            json!({ "id": lamp, "name": "By the door" }),
+        ),
         ("tickora_set_level", json!({ "name": "Attic" })),
-        ("tickora_level_picture", json!({ "width": 64, "height": 64 })),
+        (
+            "tickora_level_picture",
+            json!({ "width": 64, "height": 64 }),
+        ),
         ("tickora_save_project", json!({})),
         ("tickora_delete_object", json!({ "id": lamp })),
         ("tickora_undo", json!({})),

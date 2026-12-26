@@ -9,6 +9,7 @@ use egui::{
     Layout as Flow, Margin, Popup, Rect, Response, Role, ScrollArea, Sense, StrokeKind, TextEdit,
     TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
+use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, Edit, Type, Unit, Value};
 
 use crate::fields::{
@@ -320,13 +321,13 @@ impl Details {
             .id_salt(target)
             .show(ui, |ui| {
                 for section in &sections {
-                    self.section(ui, target, section);
+                    self.section(ui, target, section, project.file());
                 }
             });
         true
     }
 
-    fn section(&mut self, ui: &mut Ui, target: &Target, section: &Section) {
+    fn section(&mut self, ui: &mut Ui, target: &Target, section: &Section, file: &AssetPath) {
         let look = look::of(ui.ctx());
         let (colors, sizes) = (&look.colors, &look.sizes);
         let open = !self.closed.contains(&section.title);
@@ -368,6 +369,14 @@ impl Details {
             let warn = ui.visuals().warn_fg_color;
             words(ui, row.label, name, colors.text);
             words(ui, row.value, value, warn).on_hover_text("Not known here. It is kept as it is.");
+        }
+        for (when, run) in &section.runs {
+            let row = row(ui, when, sizes.field, 1, 0.0);
+            words(ui, row.label, when, colors.text);
+            words(ui, row.value, run, colors.text).on_hover_text(run);
+        }
+        if !section.runs.is_empty() {
+            ui.weak(format!("Written under \"on\" in {file}"));
         }
         ui.add_space(sizes.between_high);
     }

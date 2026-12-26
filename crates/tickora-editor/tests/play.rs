@@ -483,7 +483,8 @@ fn a_click_beside_the_view_gives_the_keys_to_the_editor() {
     let mut desk = Desk::new("play-beside");
     desk.start();
     desk.click_the_view();
-    assert!(desk.play().has_the_keyboard());
+    desk.key(Key::M, true, Modifiers::NONE);
+    assert!(desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
     desk.click(pos2(SIZE.0 as f32 - 20.0, SIZE.1 as f32 / 2.0));
     assert!(!desk.play().has_the_keyboard());
 }
@@ -586,6 +587,16 @@ fn a_question_takes_the_keys_from_the_game() {
     desk.editor.app_mut().close(Panel::Viewport);
     drop(desk.editor);
     assert_eq!(done(&played), []);
+}
+
+#[test]
+fn a_script_changed_just_before_play_is_the_one_that_is_played() {
+    let mut desk = Desk::new("play-script");
+    let file = cellar::LEVEL.replace(".level.json", ".rhai");
+    let text = "fn f(me, who) {}";
+    std::fs::write(desk.folder.file(&file), text).unwrap();
+    let played = desk.start();
+    assert_eq!(std::fs::read_to_string(played.join(&file)).unwrap(), text);
 }
 
 #[test]

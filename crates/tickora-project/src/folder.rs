@@ -13,7 +13,7 @@ use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::level::Level;
-use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project};
+use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
 use crate::write;
@@ -606,6 +606,70 @@ impl ProjectFolder {
                 Err(reason) => self.warn(reason),
             }
         }
+    }
+
+    fn scripts_changed_outside(&self, project: &Project) -> Vec<(AssetPath, Option<String>)> {
+        let mut files = Vec::new();
+        for folder in [LEVEL_FOLDER, SCRIPT_FOLDER] {
+            match files_in(&self.root, folder, &[SCRIPT_ENDING], &mut Vec::new()) {
+                Ok(found) => files.extend(found),
+                Err(_) => return Vec::new(),
+            }
+        }
+        let has_a_level = |script: &AssetPath| {
+            level_of(script).is_some_and(|level| project.level(&level).is_some())
+        };
+        let (mut files, _) = script::readable(files, has_a_level);
+        let known = self.scripts.keys();
+        let gone: Vec<AssetPath> = known.filter(|it| !files.contains(it)).cloned().collect();
+        files.extend(gone);
+        let on_disk = files.into_iter().filter_map(|file| {
+            let text = script_text(&self.root, &file).ok()?;
+            Some((file, text))
+        });
+        on_disk
+            .filter(|(file, text)| {
+                let known = self.scripts.get(file).map(|saved| &saved.text);
+                known != text.as_ref()
+            })
+            .collect()
+    }
+
+    pub fn read_scripts_again(&mut self, project: &mut Project) -> Result<Vec<AssetPath>, String> {
+        let found = self.scripts_changed_outside(project);
+        let mut new = Vec::new();
+        let mut changed = Vec::new();
+        for (file, text) in found.iter().cloned() {
+            let was_there = self.scripts.contains_key(&file) || project.script(&file).is_some();
+            match text {
+                Some(text) if !was_there => new.push((file, text)),
+                text => changed.push(Command::new(&file, Edit::Script(text))),
+            }
+        }
+        if !new.is_empty() {
+            let with_new = project.clone().with_scripts(new);
+            *project = with_new.map_err(|refusal| refusal.to_string())?;
+        }
+        let files: Vec<AssetPath> = found.iter().map(|(file, _)| file.clone()).collect();
+        if !changed.is_empty() {
+            let names: Vec<&str> = changed.iter().map(|it| it.file.as_str()).collect();
+            let name = format!("Read {} again", names.join(" and "));
+            project
+                .run(Author::Outside, &name, changed)
+                .map_err(|refusal| refusal.to_string())?;
+        }
+        for (file, text) in found {
+            match text {
+                Some(text) => {
+                    let is_ours = false;
+                    self.scripts.insert(file, SavedScript { text, is_ours });
+                }
+                None => {
+                    self.scripts.remove(&file);
+                }
+            }
+        }
+        Ok(files)
     }
 
     pub fn root(&self) -> &Path {
