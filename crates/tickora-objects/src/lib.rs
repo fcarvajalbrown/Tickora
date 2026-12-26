@@ -3,6 +3,7 @@
 mod away;
 mod creature;
 mod door;
+mod drawn;
 pub mod events;
 mod exit;
 pub mod following;
@@ -29,6 +30,7 @@ pub mod way;
 pub use away::{Away, put_in_for_the_first_time};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use door::{DoorState, Standing};
+pub use drawn::Drawn;
 pub use exit::ExitState;
 pub use functions::Scripts;
 pub use key::KeyState;

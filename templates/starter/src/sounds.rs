@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SubmixId,
-    Variation,
+    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SoundId,
+    SubmixId, Variation,
 };
 use tickora_core::fx::Fx;
 use tickora_objects::ticks_of_samples;
@@ -23,6 +23,7 @@ const ONCE: [(&str, i32); 9] = [
     ("caught", EVERYWHERE),
     ("escaped", EVERYWHERE),
 ];
+const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
 const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
 
 pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
@@ -34,14 +35,57 @@ pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
     };
     let loops = LOOPS.map(|(name, reach)| (name, reach, fades));
     let mut bank = SoundBank::new();
-    for (name, reach, envelope) in once.into_iter().chain(loops) {
-        add(&mut bank, name, reach, envelope).unwrap_or_else(|error| panic!("{name}: {error}"));
+    let own = once.into_iter().chain(loops);
+    let mut sounds: Vec<(String, &str, i32, Envelope)> = own
+        .map(|(name, reach, envelope)| (name.to_string(), name, reach, envelope))
+        .collect();
+    for recording in ASSETS.sounds.keys() {
+        for reach in PLACED_REACHES {
+            for (is_loop, envelope) in [(false, Envelope::default()), (true, fades)] {
+                sounds.push((
+                    placed_name(recording, reach, is_loop),
+                    recording,
+                    reach,
+                    envelope,
+                ));
+            }
+        }
+    }
+    for (name, recording, reach, envelope) in sounds {
+        add(&mut bank, &name, recording, reach, envelope)
+            .unwrap_or_else(|error| panic!("{name}: {error}"));
     }
     Arc::new(bank)
 });
 
-fn add(bank: &mut SoundBank, name: &str, reach: i32, envelope: Envelope) -> Result<(), String> {
-    let source = ASSETS.sound_or_silence(name, Pick::NoRepeats(1));
+fn placed_name(recording: &str, reach: i32, is_loop: bool) -> String {
+    let way = if is_loop { "around" } else { "once" };
+    format!("{recording}, {way}, {reach} cm")
+}
+
+fn stem(file: &str) -> Option<&str> {
+    Path::new(file).file_stem()?.to_str()
+}
+
+pub fn placed(file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
+    let [.., farthest] = PLACED_REACHES;
+    let mut reaches = PLACED_REACHES.into_iter();
+    let reach = reaches.find(|it| Fx::from_int(*it) >= reach);
+    BANK.id(&placed_name(
+        stem(file)?,
+        reach.unwrap_or(farthest),
+        is_loop,
+    ))
+}
+
+fn add(
+    bank: &mut SoundBank,
+    name: &str,
+    recording: &str,
+    reach: i32,
+    envelope: Envelope,
+) -> Result<(), String> {
+    let source = ASSETS.sound_or_silence(recording, Pick::NoRepeats(1));
     let steps = name.contains("step");
     let variation = Variation {
         gain: if steps {
@@ -74,8 +118,7 @@ fn add(bank: &mut SoundBank, name: &str, reach: i32, envelope: Envelope) -> Resu
 }
 
 pub fn ticks_of(file: &str) -> Option<u32> {
-    let name = Path::new(file).file_stem()?.to_str()?;
-    let recording = ASSETS.recordings(name).ok()?.into_iter().next()?;
+    let recording = ASSETS.recordings(stem(file)?).ok()?.into_iter().next()?;
     ticks_of_samples(recording.samples.len(), recording.rate)
 }
 

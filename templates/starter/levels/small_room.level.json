@@ -13,7 +13,12 @@
       "at": [120, 680, 0],
       "turn": [0, -45, 0],
       "set": {
-        "asleep": true
+        "alert_sound": "audio/creature_alert.wav",
+        "asleep": true,
+        "breath_sound": "audio/creature_breath.wav",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
       }
     },
     {

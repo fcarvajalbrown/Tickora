@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use tickora_app::report::tell;
+use tickora_audio::SoundId;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -12,10 +13,13 @@ use tickora_physics::{Channel, PhysicsWorld, QueryParams};
 use tickora_play::mover::distance;
 
 use crate::level::Plan;
-use crate::tuning;
+use crate::{sounds, tuning};
 
 const AT_THE_THING_ITSELF_CM: i32 = 5;
 const MOST_MISTAKES_TOLD: usize = 100;
+pub const MESSAGE_TICKS: u64 = 4 * tuning::TICKS_PER_SECOND as u64;
+const THINGS_ARE_HEARD_TO_CM: i32 = 2_400;
+const BREATH_IS_HEARD_TO_CM: i32 = 1_400;
 
 pub struct Things {
     objects: Objects,
@@ -23,6 +27,14 @@ pub struct Things {
     level: String,
     tick: u64,
     mistakes: BTreeSet<String>,
+    message: Option<(String, u64)>,
+}
+
+pub struct Around {
+    pub id: String,
+    pub sound: SoundId,
+    pub volume: Fx,
+    pub at: Location,
 }
 
 fn in_words(mistake: &Entry) -> String {
@@ -94,6 +106,7 @@ impl Things {
             level: plan.level().name.clone(),
             tick: 0,
             mistakes: BTreeSet::new(),
+            message: None,
         };
         things.make_solid(world, physics);
         Some(things)
@@ -121,6 +134,46 @@ impl Things {
 
     pub fn mistakes(&self) -> impl Iterator<Item = &str> {
         self.mistakes.iter().map(String::as_str)
+    }
+
+    pub fn message(&self) -> Option<(&str, u64)> {
+        let (text, said_at) = self.message.as_ref()?;
+        let left = MESSAGE_TICKS.checked_sub(self.tick.saturating_sub(*said_at))?;
+        (left > 0).then_some((text.as_str(), left))
+    }
+
+    pub fn keep_what_is_said(&mut self) {
+        if let Some(said) = self.objects.said() {
+            self.message = Some((said.to_string(), self.tick));
+        }
+    }
+
+    pub fn begins_to_sound(&self) -> Vec<(SoundId, Location)> {
+        let heard = self.objects.sounds().iter();
+        let reach = Fx::from_int(THINGS_ARE_HEARD_TO_CM);
+        heard
+            .filter_map(|heard| Some((sounds::placed(&heard.file, reach, false)?, heard.at)))
+            .collect()
+    }
+
+    pub fn goes_on_sounding(&self, world: &World) -> Vec<Around> {
+        let placed = self.objects.playing(world).filter_map(|it| {
+            Some(Around {
+                id: it.id.to_string(),
+                sound: sounds::placed(it.file, it.reach, it.is_loop)?,
+                volume: it.volume,
+                at: it.at,
+            })
+        });
+        let breaths = self.objects.creatures(world).filter_map(|it| {
+            Some(Around {
+                id: it.id.to_string(),
+                sound: sounds::placed(it.breath, Fx::from_int(BREATH_IS_HEARD_TO_CM), true)?,
+                volume: Fx::ONE,
+                at: it.at,
+            })
+        });
+        placed.chain(breaths).collect()
     }
 
     fn tell_each_mistake_once(&mut self) {

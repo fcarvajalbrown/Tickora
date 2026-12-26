@@ -19,7 +19,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-There are three levels: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. The small room plays by its rules, but its door, key, note and sleeper are not drawn or heard yet.
+There are three levels: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. Its key is still drawn as a flask, because there is no model of a key yet.
 
 ```
 cargo run --release -- --start empty_room
@@ -99,9 +99,9 @@ A level without letters plays all of these, and its functions too:
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
 | `exit` | Wins the game |
 | `creature` | Hunts. Caught is lost. Up to 8 |
-| `note` | E reads it and closes it. `reading` in `tickora.json` says whether the world stops meanwhile |
+| `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile |
 | `lamp_oil` | Fills the lamp |
-| `trigger`, `sound` | Run the functions named under `on`. A sound calls the creature, though you do not hear it yet |
+| `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, a checkpoint may be turned, and it waits with saving while a creature hunts |
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
@@ -118,6 +118,7 @@ The functions are in a file beside the level with the same name, such as `levels
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
+| `src/page.rs` | The sheet of paper of a note |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, pause |
 | `src/added.rs` | What the editor shows of a level beside its objects |

@@ -11,7 +11,8 @@ use tickora_app::report::note;
 use tickora_app::saves::{Kept, Written};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
-    Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
+    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font,
+    store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
@@ -21,6 +22,7 @@ use tickora_project::Saving;
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
 use crate::layout::EXIT;
+use crate::page;
 use crate::parts::{Outcome, Player};
 use crate::pause::{BY_HAND, CHECKPOINT, Pause, Pick, SAVES};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
@@ -120,6 +122,7 @@ pub struct Hints {
     pub act: String,
     pub again: String,
     pub menu: String,
+    pub scrolled: usize,
 }
 
 impl Hints {
@@ -132,6 +135,7 @@ impl Hints {
             act: controls.shown(Key::Use, device),
             again: controls.shown(Key::Restart, device),
             menu: menu.to_string(),
+            scrolled: 0,
         }
     }
 }
@@ -164,6 +168,7 @@ pub struct Window {
     pause: Pause,
     pointer: f64,
     notice: Option<(String, u64)>,
+    scrolled: usize,
     loaded: bool,
 }
 
@@ -227,6 +232,7 @@ impl Game for Window {
             pause: Pause::default(),
             pointer: 0.0,
             notice: None,
+            scrolled: 0,
             loaded: false,
         }
         .with_saves()
@@ -264,8 +270,25 @@ impl Game for Window {
             let pick = self.pause.key(input.code, saving, playing);
             return pick.map_or(Action::Stay, |pick| self.picked(pick));
         }
+        if input.pressed && self.page_is_open() {
+            match input.code {
+                KeyCode::ArrowDown => self.scroll(1),
+                KeyCode::ArrowUp => self.scroll(-1),
+                _ => {}
+            }
+        }
         self.pressed(press, input.pressed, fresh);
         Action::Stay
+    }
+
+    fn wheel(&mut self, turn: MouseScrollDelta) {
+        let down = match turn {
+            MouseScrollDelta::LineDelta(_, y) => -f64::from(y),
+            MouseScrollDelta::PixelDelta(at) => -at.y,
+        };
+        if self.running() && self.page_is_open() && down != 0.0 {
+            self.scroll(if down > 0.0 { 1 } else { -1 });
+        }
     }
 
     fn button(&mut self, input: ButtonInput) -> Action {
@@ -408,6 +431,9 @@ impl Game for Window {
         if restarted {
             self.before = places(self.stage.sim());
         }
+        if !self.page_is_open() {
+            self.scrolled = 0;
+        }
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
     }
@@ -454,6 +480,16 @@ impl Window {
         let cellar = self.stage.sim();
         let playing = cellar.outcome() == Outcome::Playing;
         (cellar.plan().saving, playing)
+    }
+
+    fn page_is_open(&self) -> bool {
+        self.stage.sim().page().is_some()
+    }
+
+    fn scroll(&mut self, lines: isize) {
+        let page = self.stage.sim().page();
+        let farthest = page.map_or(0, |page| page::farthest(&page, self.stage.size()));
+        self.scrolled = self.scrolled.saturating_add_signed(lines).min(farthest);
     }
 
     pub fn said(&self) -> Option<&str> {
@@ -640,7 +676,10 @@ impl Window {
             self.pause.draw(canvas, saving, playing);
             return;
         }
-        let hints = Hints::new(&self.controls, self.stage.device());
+        let hints = Hints {
+            scrolled: self.scrolled,
+            ..Hints::new(&self.controls, self.stage.device())
+        };
         words(canvas, cellar, self.stage.ticks(), self.began, &hints);
         if cellar.outcome() != Outcome::Playing {
             return;
@@ -666,17 +705,18 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         Outcome::Escaped => Some("You are out."),
         Outcome::Caught => Some("It found you."),
     };
+    let of_the_level = cellar.ending_text();
+    let ending = ending.map(|usual| of_the_level.unwrap_or(usual));
+    let room = canvas.width * 4 / 5;
     if let Some(ending) = ending {
         let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
         canvas.veil(faded([0, 0, 0, 215], shown));
-        centred(
-            canvas,
-            heading,
-            ending,
-            height * 2 / 5,
-            0,
-            faded(TEXT, shown),
-        );
+        let lines = page::wrapped(heading, ending, room);
+        let above = heading.line as i32 * (lines.len() as i32 - 1);
+        for (row, text) in (0..).zip(&lines) {
+            let y = height * 2 / 5 - above + row * heading.line as i32;
+            centred(canvas, heading, text, y, 0, faded(TEXT, shown));
+        }
         let again = format!("{} to start again", hints.again);
         centred(canvas, body, &again, height * 3 / 5, 0, faded(DIM, shown));
         let menu = format!("{} for the menu", hints.menu);
@@ -689,6 +729,17 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
             faded(DIM, shown),
         );
         return;
+    }
+    if let Some(page) = cellar.page() {
+        page::draw(canvas, &page, hints.scrolled, &hints.act);
+        return;
+    }
+    if let Some((message, ticks_left)) = cellar.message() {
+        let left = ticks_left as f64 / f64::from(TICKS_PER_SECOND);
+        for (row, text) in (0..).zip(page::wrapped(body, message, room)) {
+            let y = height * 27 / 40 + row * line;
+            centred(canvas, body, &text, y, 0, faded(TEXT, left));
+        }
     }
     if let Some(prompt) = cellar.prompt() {
         let (text, color) = if prompt.usable {

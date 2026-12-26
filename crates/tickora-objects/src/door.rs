@@ -290,6 +290,23 @@ impl DoorPlan {
         })
     }
 
+    pub fn leaves_to_draw(&self, state: &DoorState) -> impl Iterator<Item = (Location, Fx)> {
+        let doorway = Axes::from_degrees(Fx::ZERO, self.yaw, Fx::ZERO).right;
+        let degrees = self.degrees(state.swing);
+        let sides = self.sides.iter().filter(|_| !state.broken);
+        sides.map(move |side| {
+            let to_hinge = -(Fx::from_int(*side) * self.half_width);
+            let hinge = Location::new(
+                self.at.x + doorway.x * to_hinge,
+                self.at.y + doorway.y * to_hinge,
+                self.at.z,
+            );
+            let half_a_turn = Fx::from_int(if *side > 0 { 180 } else { 0 });
+            let yaw = self.yaw + Fx::from_int(*side) * degrees + half_a_turn;
+            (hinge, yaw)
+        })
+    }
+
     fn is_free_between(
         &self,
         (from, to): (u32, u32),

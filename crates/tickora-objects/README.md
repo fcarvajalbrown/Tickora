@@ -26,6 +26,7 @@ What the rest of the game asks after the stages:
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
 | `sounds` | The files that begin to sound in this tick, each with its place |
+| `drawn` | Every model to draw with its place and turn: the frame and leaves of a door, what still lies about, a lamp and, while it is lit, its glow with how bright it is |
 | `playing` | The placed sounds that play, with place, volume and reach |
 | `wanted_saves` | The saves to write once this tick is over: `ByHand` at a save place, `Checkpoint` by itself. The crate writes no file. Ask after `look_around`, also while `stands_still` |
 | `used_places`, `give_back_a_use` | The save places used in this tick, by number. When the file cannot be written the game gives the use back, through a recorded input of its own, so that a replay never asks the disk |

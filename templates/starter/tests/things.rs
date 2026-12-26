@@ -5,8 +5,10 @@ use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::level::{self, Plan};
 use starter_game::parts::Outcome;
+use starter_game::sounds;
 use starter_game::things::Things;
 use tickora_app::Place;
+use tickora_audio::Attenuation;
 use tickora_audio::component::audio_rng;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
@@ -365,7 +367,13 @@ fn letters_say_that_other_things_do_nothing_among_them() {
 #[test]
 fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
     let checkpoint = r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]}"#;
-    let mut play = Play::new(project("only_a_checkpoint", NO_SHAPE, "", &[checkpoint], ""));
+    let mut play = Play::new(project(
+        "only_a_checkpoint",
+        NO_SHAPE,
+        "",
+        &[checkpoint],
+        "",
+    ));
     assert_eq!(play.cellar().plan().warnings, []);
     play.wait(1);
     assert_eq!(play.cellar().wanted_saves(), [Wanted::Checkpoint]);
@@ -381,7 +389,7 @@ fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
 #[test]
 fn a_noise_made_as_a_note_opens_is_heard_once_it_is_closed() {
     let mut play = Play::new(open_ground(&[
-        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"text": ["Hush."]}}"#,
+        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#,
     ]));
     let heard = |play: &Play| play.things().objects().noises().len();
     play.log.push(play.runner.tick(), Command::Lamp);
@@ -409,7 +417,10 @@ fn letters_say_which_settings_do_nothing_among_them() {
         let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
         plan.warnings.iter().map(ToString::to_string).collect()
     };
-    assert_eq!(told("", r#", "set": {"size": [100, 100, 100]}"#, ""), [""; 0]);
+    assert_eq!(
+        told("", r#", "set": {"size": [100, 100, 100]}"#, ""),
+        [""; 0]
+    );
     let told = told(
         r#", "set": {"times": 2, "enabled": false}, "on": [{"when": "saved", "run": "f"}]"#,
         r#", "set": {"once": false}, "on": [{"when": "reached", "run": "f"}]"#,
@@ -419,7 +430,7 @@ fn letters_say_which_settings_do_nothing_among_them() {
     assert_eq!(told.len(), 3, "{all}");
     for (id, names) in [
         ("save_place-a", &["\"enabled\"", "\"times\"", "\"on\""][..]),
-        ("checkpoint-a", &["\"once\"", "\"on\""]),
+        ("checkpoint-a", &["\"once\"", "\"on\""][..]),
     ] {
         let line = told.iter().find(|line| line.contains(id)).expect(&all);
         assert!(names.iter().all(|name| line.contains(name)), "{line}");
@@ -438,6 +449,7 @@ fn starting_again_runs_what_started_runs_and_can_be_saved() {
     assert_eq!(play.said(), Some("Again."));
     play.wait(30);
     play.says(Command::Restart);
+    play.wait(1);
     assert_eq!(play.said(), Some("Again."));
     play.wait(10);
     let save = play.runner.save(Origin::default(), &play.log).unwrap();
@@ -464,5 +476,23 @@ fn a_function_that_fails_while_playing_is_told_once() {
     assert!(told.len() <= 2, "{told:?}");
     for word in ["begin", "Nobody"] {
         assert!(mistake.contains(word), "{mistake}");
+    }
+}
+
+#[test]
+fn a_placed_sound_without_a_reach_is_heard_everywhere() {
+    let falls_off_by = |reach: i32| {
+        let id = sounds::placed("audio/lamp.wav", Fx::from_int(reach), true).unwrap();
+        match sounds::BANK.get(id).unwrap().attenuation {
+            Attenuation::Linear {
+                inner_radius,
+                falloff_distance,
+            } => Some(inner_radius + falloff_distance),
+            _ => None,
+        }
+    };
+    assert_eq!(falls_off_by(0), None);
+    for (reach, kept) in [(1, 600), (600, 600), (601, 1_200), (90_000, 4_800)] {
+        assert_eq!(falls_off_by(reach), Some(Fx::from_int(kept)));
     }
 }
