@@ -101,14 +101,6 @@ fn hable(x: vec3<f32>) -> vec3<f32> {
     return (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
 }
 
-fn noise(at: vec2<u32>, tick: u32) -> f32 {
-    var value = at.x * 1597334677u ^ at.y * 3812015801u ^ tick * 2798796415u;
-    value = value * 747796405u + 2891336453u;
-    value = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
-    value = (value >> 22u) ^ value;
-    return f32(value >> 8u) / 16777216.0;
-}
-
 @fragment
 fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let settings = grade.exposure_white_gamma_saturation;
@@ -133,7 +125,17 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
-const TICK_WRAP: u64 = 1 << 24;
+pub(super) const NOISE_FUNCTION: &str = "
+fn noise(at: vec2<u32>, tick: u32) -> f32 {
+    var value = at.x * 1597334677u ^ at.y * 3812015801u ^ tick * 2798796415u;
+    value = value * 747796405u + 2891336453u;
+    value = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
+    value = (value >> 22u) ^ value;
+    return f32(value >> 8u) / 16777216.0;
+}
+";
+
+pub(super) const TICK_WRAP: u64 = 1 << 24;
 
 pub(super) struct BloomPipelines {
     bright: wgpu::RenderPipeline,
@@ -216,7 +218,8 @@ pub(super) fn bloom_pipelines(device: &wgpu::Device) -> BloomPipelines {
 }
 
 pub(super) fn grade_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> GradePipeline {
-    let module = shader(device, "tickora grade", GRADE_SHADER);
+    let source = [GRADE_SHADER, NOISE_FUNCTION].concat();
+    let module = shader(device, "tickora grade", &source);
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora grade"),
         entries: &[
@@ -251,7 +254,7 @@ pub(super) struct Recording<'a> {
 }
 
 impl Recording<'_> {
-    fn uniform(&mut self, which: Uniform, values: &[f32]) -> wgpu::Buffer {
+    pub(super) fn uniform(&mut self, which: Uniform, values: &[f32]) -> wgpu::Buffer {
         self.uniforms
             .buffer(self.device, self.queue, which, &bytes_of(values), self.cost)
     }

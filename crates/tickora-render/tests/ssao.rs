@@ -271,6 +271,7 @@ fn a_light_is_dimmed_only_when_it_says_so() {
         Material {
             specular: [0.4; 3],
             specular_power: 0.5,
+            ..Material::MATTE
         },
     );
     dark.lights = vec![bulb(false)];

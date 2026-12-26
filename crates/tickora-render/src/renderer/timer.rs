@@ -10,17 +10,19 @@ pub enum Effect {
     Fog,
     Bloom,
     Grade,
+    SmoothEdges,
     Text,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 7] = [
+    pub const ALL: [Effect; 8] = [
         Effect::Shadows,
         Effect::ContactShadows,
         Effect::Surfaces,
         Effect::Fog,
         Effect::Bloom,
         Effect::Grade,
+        Effect::SmoothEdges,
         Effect::Text,
     ];
 
@@ -32,6 +34,7 @@ impl Effect {
             Effect::Fog => "fog",
             Effect::Bloom => "bloom",
             Effect::Grade => "grade",
+            Effect::SmoothEdges => "smooth_edges",
             Effect::Text => "text",
         }
     }

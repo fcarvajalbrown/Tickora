@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; none of it has been compiled. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 
@@ -13,11 +13,40 @@ Fixed by Felipe and not reopened here: materials with metal and roughness, made 
 - One mirror is drawn at a time, at half size, as Amnesia does for water.
 - All new parts together get 11.5 ms of the 33.3 ms on a GTX 1080, and 6.5 ms in the mine, which has no mirror. No GTX 1080 has run any of this, so 0.16.0 is not done until one has.
 
+## What is built, and where it left the plan
+
+Built: the light formula, the material file, the pictures of metal, roughness, corners and glow from models, cut-out in the lit pass, and smoothed edges. Glass, decals, particles, dust and mirrors are not started. The numbers measured so far are under "Measured so far" at the end.
+
+Changes to the plan below, each with its reason. Where the two disagree, this list is right.
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| One `shading` switch for the whole scene, `Old` or `New`, from step 3 to step 6 | Each material says which formula it takes (`Material::shading`). A material made with `Material::surface(metal, rough)`, read from a material file or from a model is new; one made from the old `specular` numbers is old | A scene can hold both, so one material can be moved at a time and every stored picture stays as it was until its material is changed. Step 6 still deletes the old one |
+| `Scene3` gains `surfaces` and `glows` | The surface picture and the glow picture of material `m` are in `Scene3::textures` under `m#surface` and `m#glow` | About ten places in other crates build a `Scene3` field by field, and every game already hands its textures on by name. Nothing outside the renderer had to learn two new tables. Turned round by adding the two tables and reading them in `record3` |
+| The material goes to the card as 48 bytes for each draw | 64 bytes inside the record of each placed mesh, which the detail work introduced (`renderer/packed.rs`, 144 bytes in all): old shine, the four new numbers, glow with the cut level, and `color` | `color` multiplies the colour in the vertex stage, so it costs nothing for each pixel |
+| A missing member of a material file takes the model's value | A file stands for the whole material | See "Material file" |
+| Roughness is held at 0.089, and the spread of normal maps is a later mend | Also, each pixel widens its highlight by how fast its normal turns across the screen (Filament's "geometric specular anti-aliasing", after Kaplanyan and Tokuyoshi), up to 0.18 | Without anti-aliasing in time, a bumpy wet rock under a lamp would sparkle from frame to frame. It is two derivatives a pixel |
+| Metal reflects the probes in the mirrored direction | As planned where a scene has probes. Without probes it reflects the flat light of the room. The direction leans to the normal as the surface gets rougher | The mine has no probes, so its metal is lit by the lamp's highlight and little else. See "What still looks false" |
+| Cut-outs have their holes in shadow maps and contact shadows | Holes in the lit pass only. A cut-out casts a whole shadow and takes no part in contact shadows | Shadow casters are still positions without UVs, as "What this needs from other work" says |
+| The share of holes is kept at each shrunk level of a cut-out's picture | Built for a cut level of 0.5, for every colour picture that has both holes and solid parts (`texture.rs`, after Castaño) | A material with another `cut_at` keeps its share only roughly |
+| Anti-aliasing has no version yet | Built as "smooth edges", off unless the scene asks | Felipe's "everything looks so lowpoly" is partly stair steps |
+
+### Smooth edges: what was compared
+
+| Way | What it costs and gives | For us |
+| --- | --- | --- |
+| FXAA 3.11 (Timothy Lottes, NVIDIA): one pass over the finished picture | NVIDIA gives [0.88 ms on a GTX 460 and 0.39 ms on a GTX 560 at 1920x1080](https://docs.nvidia.com/gameworks/content/gameworkslibrary/graphicssamples/d3d_samples/fxaa311sample.htm). Softens fine texture a little; does nothing for a wire thinner than a pixel | **Taken.** It is what HPL3 has (`docs/research/bunker-look.md`, finding 9), it needs nothing from the rest of the frame, and the same frame always gives the same picture |
+| SMAA 1x (Jimenez and others): three passes and two lookup pictures | Sharper than FXAA. [Its paper](https://www.iryoku.com/smaa/downloads/SMAA-Enhanced-Subpixel-Morphological-Antialiasing.pdf) gives 1.3 ms for its T2x mode at 1080p on a GTX 470; no number for 1x was found | Later, as a second level of the same setting |
+| MSAA 4x | Real extra samples on edges of triangles, nothing for cut-outs or highlights. Every pass that reads depth (contact shadows, fog, haze) would need a resolved copy, and the light buffer is 16-bit float | No. Most of the renderer would change for edges only |
+| TAA | The best against sparkle | No. It reads earlier frames, so a screenshot would depend on the frames before it (the same reason `bunker-look.md` gives against the temporal part of SSAO), and it needs motion vectors |
+
+The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](https://github.com/kosua20/Rendu/blob/master/resources/common/shaders/screens/fxaa.frag), which Fyrox and Bevy also carry): 12 steps along an edge, the "high" thresholds 0.0312 and 0.125, sub-pixel blur 0.75. It runs after the tone curve, where the picture is already in the eye's scale, and before the debug grid. Film grain is drawn after it, in the same pass, so it is not softened. `Post::smooth_edges` switches it; its time is the effect `smooth_edges`.
+
 ## What this needs from other work
 
 | Needed | State | Why |
 | --- | --- | --- |
-| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Not started, and no design found | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
+| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Written in `overnight/detail`, not compiled. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
 | Picture tests that see in the dark | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
 | Time for each effect on the card, with a limit that fails (`ROADMAP.md`, 0.8.0) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
 | Objects steps 8 to 12 (`docs/design/objects.md`) | In work | Step 7a waits for its step 12 and step 13 too, and what builds on them |
@@ -106,13 +135,13 @@ Our own code, about 60 lines of shader and the same in f64 for tests. No library
 
 - Lights keep their strength. Our lights have no division by pi, so the highlight is multiplied by pi instead. A matte wall looks as now.
 - **How a surface shares the light.** The matte part is multiplied by `(1 - metal) * (1 - E)`. `E` is the share the highlight sends to the eye, from the short curve named below, worked out once for each pixel. Plain Lambert plus a highlight gives back more than it gets. glTF's own mix does too, and [its specification says so](https://github.com/KhronosGroup/glTF/blob/main/specification/2.0/Specification.adoc) ("Coupling Diffuse and Specular Reflection"). In a small calculation for this plan, base colour 1, glTF's mix gave back up to 1.74 at a flat angle and ours up to 1.11, because the curve is only close. `(1 - F(light)) * (1 - F(eye))` stayed under 1, but at `rough` 0.8, seen at 11 degrees from the surface, it left 0.65, and walls along a gallery are often seen like that.
-- With reflectance 0 and metal 0 the matte path of today is taken, without this factor.
+- As built, this factor is always there in the new formula. Only a material of the old kind takes the matte path of today.
 - `shine` maps to reflectance as Filament does, `0.16 * shine * shine`; 0.5 gives 0.04, the value glTF fixes.
 - Metal has no colour of its own without something to reflect. HPL3 has a "specular irradiance" option (`docs/research/bunker-look.md`, finding 6). We read our probes in the mirrored direction and weigh them with the short curve that [three.js used](https://github.com/mrdoob/three.js/blob/r150/src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js) (`DFGApprox`), from [Karis for phones](https://www.unrealengine.com/en-US/blog/physically-based-shading-on-mobile). No lookup picture.
 
 ### Cut-out
 
-HPL3 decides visible or not for each pixel ([wiki](https://wiki.frictionalgames.com/page/Hpl3:Engine:materials)). We do the same, with `discard`, in the lit pass, in the contact shadow pass and in shadow maps. Far away, thin wires vanish when their picture is shrunk; [Castaño](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) scales the alpha of each level so that the same share stays, and we port that. Not taken: dithering, which crawls without temporal anti-aliasing.
+HPL3 decides visible or not for each pixel ([wiki](https://wiki.frictionalgames.com/page/Hpl3:Engine:materials)). We do the same, with `discard`, in the lit pass. Holes in the contact shadow pass and in shadow maps are planned, not built. Far away, thin wires vanish when their picture is shrunk; [Castaño](https://www.ludicon.com/castano/blog/articles/computing-alpha-mipmaps/) scales the alpha of each level so that the same share stays, and we port that. Not taken: dithering, which crawls without temporal anti-aliasing.
 
 ### Glow
 
@@ -167,25 +196,64 @@ Light: each particle is lit once, at its centre, in the vertex shader, with cone
 
 ### Material file
 
-One file each, `materials/<name>.material.json`, beside `levels`, `scripts` and `kinds` (question 1). The name is the name the mesh uses. For a model's own material it is the model's file and the material, so `lantern.glb/brass` is `materials/lantern.glb/brass.material.json`.
+Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text file for each material. This part is built, and it is the part that people and agents who make models follow.
+
+**Where.** `materials/<name>.material.json` in the assets folder, beside `meshes`, `textures` and `normals`. `<name>` is the name the mesh uses for its material, so a mesh part called `rusty_iron` reads `materials/rusty_iron.material.json`. A model that brings its own colour picture has its materials named after its file: the material `brass` of `meshes/lantern.glb` is `meshes/lantern.glb/brass`, and its file is `materials/meshes/lantern.glb/brass.material.json`.
 
 ```json
 {
   "format": "tickora-material",
   "version": 0,
-  "drawn": "solid",
+  "drawn": "cut_out",
+  "color": [1.0, 0.9, 0.8],
+  "color_picture": "textures/grate.png",
   "metal": 1.0,
-  "rough": 0.35,
-  "surface_picture": "textures/brass_surface.png",
-  "glow": [0.0, 0.0, 0.0]
+  "rough": 0.55,
+  "shine": 0.5,
+  "surface_picture": "textures/grate_surface.png",
+  "corners": 1.0,
+  "bumps_picture": "normals/grate.png",
+  "bumps": 1.0,
+  "glow": [1.0, 0.6, 0.2],
+  "glow_strength": 4.0,
+  "glow_picture": "textures/grate_glow.png",
+  "cut_at": 0.5
 }
 ```
 
-- Only what differs is written. A missing setting takes the model's value, then the old table's, then the default.
-- The file is read and written with the project's own ordered JSON, so the same content gives the same bytes. Unknown members are kept.
+| Member | Takes | When left out | Meaning |
+| --- | --- | --- | --- |
+| `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
+| `drawn` | `"solid"`, `"cut_out"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported |
+| `color` | three numbers from 0 | white | Multiplies the colour picture |
+| `color_picture` | path in the assets folder | the picture in `textures/` with the material's name, or the model's own | Colour, with alpha for `cut_out` |
+| `metal` | 0 to 1 | 0 | 1 is bare metal |
+| `rough` | 0 to 1 | 0.8 | 0 is polished, 1 is chalk. Never drawn below 0.089 |
+| `shine` | 0 to 1 | 0.5 | Highlight of what is not metal; 0.5 is the usual 4 percent |
+| `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
+| `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |
+| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is read and kept; the strength drawn is still 1 |
+| `glow`, `glow_strength` | colour, 0 to 100 | black, 1; white when there is a `glow_picture` | Light given off to the eye |
+| `glow_picture` | path | none | Multiplies `glow` |
+| `cut_at` | 0 to 1 | 0.5 | `cut_out`: where the colour picture's alpha is below this, there is a hole |
+| `specular`, `specular_power` | the old shine | none | Turned into `rough` and `shine` while reading, unless one of `metal`, `rough`, `shine` is there |
+
+Rules:
+
+- Only what differs from the table needs writing. A member the engine does not know is kept when the file is written again.
+- A file that names any of `metal`, `rough` or `shine` is drawn with the new light formula. A file with none of them, and no old shine, stays matte and is drawn as before.
+- A file stands for the whole material. Where a file exists, the numbers inside the model are not looked at. Changed from the first plan, which filled each missing member from the model: a file that says everything can be read without opening the model and copied to another game, which is what ADR 0016 wants from it.
+- Order of who decides: the material file, then the old table (`manifest.json` or `textures/materials.json`), then the model's own values, then matte.
+- The writer puts members in the order of the table, two spaces in, one member a line, so the same content gives the same bytes. `tickora_render::MaterialFile` reads and writes it (`parse`, `text`, `of`).
+- Without a file, pictures can also be named alone: `textures/<name>#surface.png` and `textures/<name>#glow.png` are found by their names.
+
+**What a model gives without a file (GLB or glTF).** Metal and roughness numbers, the metal and roughness picture, the picture of shaded corners with its strength, the glow colour and picture, and `MASK` with its cut-off are read. The corners picture and the metal picture are joined into one surface picture. A model whose material says nothing about metal or roughness stays matte; glow and holes alone do not change that. Models made by our own `tools/meshkit` stay matte too: it writes metal 0 and roughness 0.9 into every material as a filler, and reading those would change every stored picture. A glow picture that cannot be used gives no glow, not a glow over the whole surface. Still not drawn and reported: `BLEND` (glass), and the picture of the older specular and glossiness extension.
+
+**For model makers.** Export glTF 2.0 metal and roughness (not specular and glossiness). Pack corners, roughness and metal into one picture, or two of the same size. Keep all pictures of one material on the same UV set as its colour picture; a picture on another set is dropped with a note. Write a material file only to change what the model says.
+
 - **Old shine.** `specular` and `specular_power` are still read and turned into `rough` and `shine`. From equal peaks of the two curves: `n = 2^(10 * power) + 1`, `rough = (2 / (n + 2))^(1/4)`, `shine = sqrt(specular * 4 * rough^4 / 0.16)`, held to 1. A coloured shine takes its strongest channel and gives a note. Power 0.5 becomes 0.49 and 0.7 becomes 0.35.
-- **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with the material's name and both peaks. Of the shines we ship in tables and in code only the lighting room's `GLOSS_DULL` is over: its peak falls from 0.30 to 0.22. The mine, the starter and `rooms` have none. The ceiling is not raised, since nothing that is not metal reflects more than 16 percent in this model; who wants more takes `metal` or a lower `rough`.
-- A surface with neither a file nor old values stays matte, with `shine` 0, and takes the same path in the shader as now. The arena pictures must not change by a byte.
+- **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with both peaks.
+- The old tables themselves (`manifest.json`, `textures/materials.json`, and materials made in code with `specular`) keep the old formula until step 6, so no stored picture changes by itself.
 
 ### In the renderer
 
@@ -409,11 +477,11 @@ Each is easy to turn round before its step is built.
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first.
+Question 1 is answered. None of the others is decided. The recommended answer comes first.
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |
-| 1 | Where are materials kept? Needed before step 5 | **One small text file for each material (recommended).** A person and an agent can change two materials at once without a conflict, and one can be copied to another game. / **One table for the whole project,** as the old shine values now. Fewer files, more conflicts | One `.mat` text file for each |
+| 1 | Where are materials kept? | Answered: one small text file for each material ([ADR 0016](../adr/0016-one-text-file-per-material.md)) | One `.mat` text file for each |
 | 2 | What do metal, glass and bottles reflect? Needed before step 17 | **A picture taken once at a place you choose (recommended).** Cheap, and brass looks like brass. It does not show what moves. / **Only the baked light of the room, as a soft colour.** One step less; metal stays dull. The picture comes in 2.0.0 | A cube picture named in the material |
 | 3 | The player has no body yet. What does a mirror show? Needed before step 16 | **The room without the player (recommended until 0.19.0).** Good for a dirty or broken mirror, and in a horror game it can be meant. A game can place its own figure that only mirrors show. / **No mirrors until the player has a body.** Nobody asks where they are | Its code has flags for things seen only in reflections or never in them. What its games show in a mirror was not found |
 | 4 | May sparks and drops bounce off the floor? Needed before step 13 | **No (recommended).** Smoke, sparks and drips look the same after a load and in every test, and cost nothing in the simulation. / **Yes, by moving them step by step.** More lively sparks; every particle becomes part of the save or is lost on loading | They can bounce, a set number of times, and are then gone |
@@ -428,3 +496,25 @@ None of these is decided. The recommended answer comes first.
 - `research-private/` is lost, so nothing here rests on The Bunker's program beyond `docs/research/bunker-look.md`.
 - No source gives the cost of any of these parts on a GTX 1080.
 - Karis' page on phones refused the reader; its curve was read in three.js, which carries the same numbers.
+
+## Measured so far
+
+Nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
+
+## State and next step
+
+On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawing was not compiled either):
+
+- `crates/tickora-render/src/surface.rs`: `Material`, the formula in f64 with its tests, the material file.
+- `renderer/shade.rs` and `lit` in `renderer.rs`: the formula on the card, glow, cut-out. `renderer/smooth.rs`: FXAA.
+- `import.rs`, `crates/tickora-assets/src/set.rs`: model pictures and `materials/*.material.json`.
+- `crates/tickora-mine/src/look/real.rs` and two switches in `crates/coal-mine`: Real surfaces, Smooth edges.
+- `crates/tickora-render/tests/materials.rs`: the pictures compared with the f64 formula.
+
+Next step, in this order:
+
+1. `cargo check -p tickora-render --tests`, then `-p coal-mine --tests --examples`, and mend what the compiler says. Expect faults from both this work and the detail work.
+2. `cargo test -p tickora-render surface` and `--test materials`, then all of `tickora-render`, `tickora-assets`, `tickora-mine`, `coal-mine`. A stored picture that changes without its material having changed is a fault of the shader's old path, not a picture to replace.
+3. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
+4. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
+5. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).

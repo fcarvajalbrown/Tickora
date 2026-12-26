@@ -31,6 +31,8 @@ pub enum Field {
     ContactShadows,
     NormalMaps,
     Specular,
+    RealSurfaces,
+    SmoothEdges,
     Filtering,
     Fog,
     Haze,
@@ -53,13 +55,15 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 25] = [
+    pub const ALL: [Field; 27] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
         Field::ContactShadows,
         Field::NormalMaps,
         Field::Specular,
+        Field::RealSurfaces,
+        Field::SmoothEdges,
         Field::Filtering,
         Field::Fog,
         Field::Haze,
@@ -89,6 +93,8 @@ impl Field {
             Field::ContactShadows => Words::new("Contact shadows", "Sombras de contacto"),
             Field::NormalMaps => Words::new("Normal maps", "Mapas de normales"),
             Field::Specular => Words::new("Specular", "Reflejos"),
+            Field::RealSurfaces => Words::new("Real surfaces", "Superficies reales"),
+            Field::SmoothEdges => Words::new("Smooth edges", "Bordes suaves"),
             Field::Filtering => Words::new("Texture filtering", "Filtro de texturas"),
             Field::Fog => Words::new("Fog", "Niebla"),
             Field::Haze => Words::new("Light haze", "Bruma de luz"),
@@ -136,6 +142,14 @@ impl Field {
             Field::Specular => Words::new(
                 "Shine where light glances off a surface.",
                 "Brillo donde la luz roza una superficie.",
+            ),
+            Field::RealSurfaces => Words::new(
+                "Metal and roughness: wet rock, iron, brass and skin.",
+                "Metal y rugosidad: roca mojada, hierro, bronce y piel.",
+            ),
+            Field::SmoothEdges => Words::new(
+                "Takes the stair steps off slanted edges (FXAA).",
+                "Quita los escalones de los bordes inclinados (FXAA).",
             ),
             Field::Filtering => Words::new(
                 "How surfaces are sampled at a slant and far off.",
@@ -326,6 +340,8 @@ impl Settings {
             }
             Field::NormalMaps => self.graphics.normal_maps = !self.graphics.normal_maps,
             Field::Specular => self.graphics.specular = !self.graphics.specular,
+            Field::RealSurfaces => self.graphics.real_surfaces = !self.graphics.real_surfaces,
+            Field::SmoothEdges => self.graphics.smooth_edges = !self.graphics.smooth_edges,
             Field::Filtering => {
                 self.graphics.filtering = turned(&FILTERING, self.graphics.filtering, direction);
             }
@@ -371,6 +387,8 @@ impl Settings {
             Field::ContactShadows => switch(self.graphics.contact_shadows),
             Field::NormalMaps => switch(self.graphics.normal_maps),
             Field::Specular => switch(self.graphics.specular),
+            Field::RealSurfaces => switch(self.graphics.real_surfaces),
+            Field::SmoothEdges => switch(self.graphics.smooth_edges),
             Field::Filtering => graphics::filtering_name(self.graphics.filtering, self.language),
             Field::Fog => switch(self.graphics.fog),
             Field::Haze => switch(self.graphics.haze),
@@ -417,7 +435,7 @@ impl Stored for Settings {
         let graphics = self.graphics;
         let _ = write!(
             text,
-            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\nspecular={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
+            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\nspecular={}\nreal_surfaces={}\nsmooth_edges={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
             self.vsync,
             self.frame_limit,
             self.stats,
@@ -426,6 +444,8 @@ impl Stored for Settings {
             graphics.contact_shadows,
             graphics.normal_maps,
             graphics.specular,
+            graphics.real_surfaces,
+            graphics.smooth_edges,
             graphics.filtering,
             graphics.fog,
             graphics.haze,
@@ -460,6 +480,8 @@ impl Stored for Settings {
             "contact_shadows" => flag(value, &mut self.graphics.contact_shadows),
             "normal_maps" => flag(value, &mut self.graphics.normal_maps),
             "specular" => flag(value, &mut self.graphics.specular),
+            "real_surfaces" => flag(value, &mut self.graphics.real_surfaces),
+            "smooth_edges" => flag(value, &mut self.graphics.smooth_edges),
             "texture_filtering" => listed(value, &FILTERING, &mut self.graphics.filtering),
             "fog" => flag(value, &mut self.graphics.fog),
             "light_haze" => flag(value, &mut self.graphics.haze),

@@ -51,10 +51,12 @@ pub const SECOND_ROOM_RADIUS_CM: f64 = 600.0;
 pub const GLOSS_DULL: Material = Material {
     specular: [0.3, 0.3, 0.3],
     specular_power: 0.3,
+    ..Material::MATTE
 };
 pub const GLOSS_SHARP: Material = Material {
     specular: [0.6, 0.6, 0.6],
     specular_power: 0.7,
+    ..Material::MATTE
 };
 
 const ROOM_GLB: &[u8] = include_bytes!("../../../assets/gen/lighting/meshes/room.glb");

@@ -125,6 +125,7 @@ fn the_whole_set_loads_from_both_sources() {
     let stone = Material {
         specular: [0.035; 3],
         specular_power: 0.45,
+        ..Material::MATTE
     };
     assert_eq!(set.material("stone").unwrap(), &stone);
     assert_eq!(set.material("wet").unwrap().specular, [0.1, 0.2, 0.3]);
@@ -491,6 +492,35 @@ fn a_whole_folder_loads_the_same_whether_forgiving_or_strict() {
     );
     assert_eq!(strict.warnings().count(), 0);
     fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_material_file_decides_and_one_with_a_mistake_is_named_and_left_out() {
+    let mut files = whole();
+    let stone = files[&path("textures/stone.png")].clone();
+    files.insert(path("textures/stone#surface.png"), stone);
+    let polished = r#"{"format": "tickora-material", "version": 0, "metal": 1, "rough": 0.25,
+        "glow_picture": "textures/gone.png"}"#;
+    files.insert(path("materials/stone.material.json"), polished.into());
+    files.insert(path("materials/wet.material.json"), b"{".to_vec());
+    let root = on_disk("material-files", &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        set.material("stone").unwrap(),
+        &Material::surface(1.0, 0.25)
+    );
+    assert_eq!(set.material("wet").unwrap().specular, [0.1, 0.2, 0.3]);
+    assert!(set.texture("stone#surface").is_ok());
+    assert_eq!(set.faults.len(), 2, "{:?}", set.faults);
+    told(
+        &set.faults,
+        &["textures/gone.png", "materials/stone.material.json"],
+    );
+    told(
+        &set.faults,
+        &["materials/wet.material.json", "not readable JSON"],
+    );
 }
 
 #[test]

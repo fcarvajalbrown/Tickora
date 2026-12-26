@@ -4,6 +4,7 @@ use crate::tone;
 pub const MAX_ANISOTROPY: u16 = 16;
 
 const GAMMA: f64 = 2.2;
+const CUT_LEVEL: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Sampling {
@@ -29,6 +30,7 @@ impl Sampling {
 pub enum Content {
     Colour,
     Normal,
+    Data,
 }
 
 pub fn mip_level_count(width: u32, height: u32) -> u32 {
@@ -46,27 +48,61 @@ pub fn mip_chain(image: &Image, content: Content) -> Vec<Image> {
         .map(|pixel| decode(pixel, content))
         .collect();
     let mut levels = vec![image.clone()];
+    let solid = covered(&texels, 1.0);
+    let keeps_holes = content == Content::Colour && solid > 0.0 && solid < 1.0;
     let (mut width, mut height) = (image.width, image.height);
     for level in 1..mip_level_count(image.width, image.height) {
         let next = mip_size(image.width, image.height, level);
         texels = downsample(&texels, (width, height), next);
         (width, height) = next;
+        let scale = if keeps_holes {
+            scale_that_keeps(&texels, solid)
+        } else {
+            1.0
+        };
         levels.push(Image {
             width,
             height,
             pixels: texels
                 .iter()
-                .flat_map(|texel| encode(*texel, content))
+                .flat_map(|&[r, g, b, a]| encode([r, g, b, (a * scale).min(1.0)], content))
                 .collect(),
         });
     }
     levels
 }
 
+fn covered(texels: &[[f64; 4]], scale: f64) -> f64 {
+    let solid = texels
+        .iter()
+        .filter(|texel| texel[3] * scale >= CUT_LEVEL)
+        .count();
+    solid as f64 / texels.len().max(1) as f64
+}
+
+fn scale_that_keeps(texels: &[[f64; 4]], wanted: f64) -> f64 {
+    let (mut low, mut high) = (0.25, 4.0);
+    for _ in 0..12 {
+        let middle = 0.5 * (low + high);
+        if covered(texels, middle) < wanted {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    let missed = |scale: f64| (covered(texels, scale) - wanted).abs();
+    if missed(low) < missed(high) {
+        low
+    } else {
+        high
+    }
+}
+
 fn decode(pixel: &[u8], content: Content) -> [f64; 4] {
     let channel = |index: usize| match content {
         Content::Colour => tone::decode_byte(pixel[index]),
         Content::Normal => f64::from(pixel[index]) / 255.0 * 2.0 - 1.0,
+        Content::Data => f64::from(pixel[index]) / 255.0,
     };
     [
         channel(0),
@@ -94,6 +130,7 @@ fn encode(texel: [f64; 4], content: Content) -> [u8; 4] {
             let [r, g, b] = unit.map(|v| byte(v * 0.5 + 0.5));
             [r, g, b, byte(a)]
         }
+        Content::Data => [byte(r), byte(g), byte(b), byte(a)],
     }
 }
 
@@ -177,6 +214,34 @@ mod tests {
         for level in mip_chain(&flat, Content::Colour) {
             assert!(level.pixels.chunks(4).all(|p| p == [13, 101, 250, 40]));
         }
+    }
+
+    #[test]
+    fn the_share_of_holes_stays_at_every_shrunk_level() {
+        let mut state = 5u32;
+        let mut pixels = Vec::new();
+        for _ in 0..64 * 64 {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let hole = (state >> 8) % 100 < 30;
+            pixels.push([200, 200, 200, if hole { 0 } else { 255 }]);
+        }
+        let grate = image(64, 64, &pixels);
+        let solid = |level: &Image| {
+            let kept = level.pixels.chunks(4).filter(|p| p[3] >= 128).count();
+            kept as f64 / (level.width * level.height) as f64
+        };
+        let levels = mip_chain(&grate, Content::Colour);
+        let first = solid(&levels[0]);
+        for level in &levels[1..3] {
+            assert!((solid(level) - first).abs() < 0.06, "{}", solid(level));
+        }
+        let plain = mip_chain(&grate, Content::Data);
+        assert!(
+            (solid(&plain[2]) - first).abs() > 0.1,
+            "{}",
+            solid(&plain[2])
+        );
+        assert_eq!(levels[2].pixels.chunks(4).next().unwrap()[..3], [200; 3]);
     }
 
     #[test]

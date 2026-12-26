@@ -7,7 +7,7 @@ use crate::scene3::{self, Material, MeshInstance};
 pub(super) const POSITION_BYTES: u64 = 12;
 pub(super) const SHADING_BYTES: u64 = 20;
 pub(super) const INDEX_BYTES: u64 = 4;
-pub(super) const PLACED_BYTES: u64 = 96;
+pub(super) const PLACED_BYTES: u64 = 144;
 pub(super) const CASTER_BYTES: u64 = 112;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,7 +204,7 @@ mod tests {
         assert_eq!(values[4], -2.0);
         assert_eq!(values[12..16], [0.1, 0.2, 0.3, 1.0]);
         assert_eq!(values[16..19], [0.4, 0.5, 0.6]);
-        assert_eq!(values[20..22], [0.25, -1.0]);
+        assert_eq!(values[32..34], [0.25, -1.0]);
         instance.scale = 0.0;
         instance.color = Some([1.0; 4]);
         let mut flat = Vec::new();
@@ -216,7 +216,7 @@ mod tests {
             &material,
         );
         assert_eq!(floats(&flat)[12..16], [1.0; 4]);
-        assert_eq!(floats(&flat)[20..22], [0.0, 1.0]);
+        assert_eq!(floats(&flat)[32..34], [0.0, 1.0]);
         let mut caster = Vec::new();
         caster_bytes(&mut caster, &model, &Mat4::IDENTITY);
         assert_eq!(caster.len() as u64, CASTER_BYTES);
