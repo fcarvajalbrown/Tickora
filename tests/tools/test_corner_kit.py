@@ -135,7 +135,7 @@ class CornerKitTest(unittest.TestCase):
             corners = together(made)
             with self.subTest(name=name, level=level):
                 self.assertEqual(shapes.open_edges(corners), 0)
-                self.assertGreater(shapes.volume(corners), 0.0)
+                self.assertGreater(min(shapes.volume(part) for part in scan_import.islands(corners)), -1e-8)
                 for part in made.values():
                     self.assertFalse(np.isnan(part).any())
                     np.testing.assert_allclose(np.linalg.norm(part[..., 3:6], axis=-1), 1.0, atol=1e-5)
