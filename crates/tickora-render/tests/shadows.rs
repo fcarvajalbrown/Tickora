@@ -432,6 +432,56 @@ fn low_and_high_maps_beside_each_other_match_their_own_reference() {
 }
 
 #[test]
+fn a_shadow_fades_out_with_its_spots_shadow_fade_and_six_spots_cast_at_once() {
+    let plates = [floor(), occluder(0.0)];
+    let drawn = |fade: f32, cast: bool| {
+        let mut spot = caster(0.0, ShadowResolution::Low);
+        assert_eq!(spot.shadow_fade, 1.0);
+        spot.shadow_fade = fade;
+        spot.cast_shadows = cast;
+        render(
+            &scene(&plates, vec![spot], overhead(-150.0, 300.0)),
+            ShadowQuality::Medium,
+        )
+    };
+    let full = drawn(1.0, true);
+    let half = drawn(0.5, true);
+    let none = drawn(0.0, true);
+    assert_eq!(none, drawn(1.0, false));
+    let sum = |image: &Image| -> u64 { image.pixels.iter().map(|&byte| u64::from(byte)).sum() };
+    assert!(sum(&full) < sum(&half) && sum(&half) < sum(&none));
+    let mut spot = caster(0.0, ShadowResolution::Low);
+    spot.shadow_fade = 1.5;
+    let refused = scene(&plates, vec![spot], overhead(-150.0, 300.0));
+    assert!(
+        renderer()
+            .render3(
+                &refused,
+                &refused.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                WIDTH,
+                HEIGHT
+            )
+            .is_err()
+    );
+    let six: Vec<SpotLight> = (0..6)
+        .map(|at| {
+            let mut spot = caster(f64::from(at) * 40.0 - 100.0, ShadowResolution::Low);
+            spot.intensity = 0.5;
+            spot
+        })
+        .collect();
+    let many = scene(&plates, six, overhead(-150.0, 300.0));
+    let lit = render(&many, ShadowQuality::Low);
+    let mut unshadowed = many.clone();
+    for spot in &mut unshadowed.spots {
+        spot.cast_shadows = false;
+    }
+    assert!(sum(&lit) < sum(&render(&unshadowed, ShadowQuality::Low)));
+}
+
+#[test]
 fn without_cast_shadows_the_floor_is_the_frame_without_the_occluder() {
     let mut spot = caster(0.0, ShadowResolution::High);
     spot.cast_shadows = false;
@@ -697,7 +747,7 @@ fn bad_shadow_and_specular_inputs_are_errors() {
             .is_err()
     };
     let plates = [floor()];
-    let casters: Vec<SpotLight> = (0..5)
+    let casters: Vec<SpotLight> = (0..7)
         .map(|i| caster(f64::from(i) * 100.0, ShadowResolution::Low))
         .collect();
     assert!(fails(&scene(
@@ -707,7 +757,7 @@ fn bad_shadow_and_specular_inputs_are_errors() {
     )));
     assert!(!fails(&scene(
         &plates,
-        casters[..4].to_vec(),
+        casters[..6].to_vec(),
         overhead(-150.0, 300.0)
     )));
     let spoilers: [fn(&mut SpotLight); 4] = [

@@ -380,7 +380,12 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
             shape = spot_cone(spot, -direction);
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
-            shape = shape * spot_shadow(spot, input.world, geometric);
+            let shadow = spot_shadow(spot, input.world, geometric);
+            if spot.square_fade.y < 1.0 {
+                shape = shape * mix(1.0, shadow, spot.square_fade.y);
+            } else {
+                shape = shape * shadow;
+            }
         }
         OPEN_SPOT
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;

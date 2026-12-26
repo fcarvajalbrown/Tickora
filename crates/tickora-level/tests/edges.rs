@@ -5,7 +5,8 @@ use std::sync::LazyLock;
 use tickora_assets::AssetSet;
 use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source};
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Value};
-use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
+use tickora_level::view::SHADOWED_SPOTS;
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{
     AdapterChoice, Display, PerspectiveCamera, Renderer, Rotator, Scene3, SpotLight, ViewMode,
 };
@@ -215,7 +216,7 @@ fn a_crowd_of_lights_keeps_the_nearest_and_says_so() {
     );
     let casting = scene.spots.iter().filter(|spot| spot.cast_shadows);
     let casting = places(casting.map(|spot| spot.location).collect());
-    assert_eq!(casting, kept[kept.len() - MAX_SHADOW_SPOTS..]);
+    assert_eq!(casting, kept[kept.len() - SHADOWED_SPOTS..]);
     assert_eq!(view.warnings().len(), 3, "{:?}", view.warnings());
     draw(scene).unwrap();
 }

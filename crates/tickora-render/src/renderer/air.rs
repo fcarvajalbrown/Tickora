@@ -165,7 +165,12 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
             continue;
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
-            shape = shape * haze_shadow(spot, point);
+            let shadow = haze_shadow(spot, point);
+            if spot.square_fade.y < 1.0 {
+                shape = shape * mix(1.0, shadow, spot.square_fade.y);
+            } else {
+                shape = shape * shadow;
+            }
         }
         let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x);
         sum = sum + shape * falloff * length_inside;
