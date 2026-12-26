@@ -807,8 +807,7 @@ impl View {
                 && desk.selection.is_only(id)
             {
                 let level = self.level.as_ref();
-                self.surface_of =
-                    level.and_then(|level| level.material_under(sight.pixel(at), id));
+                self.surface_of = level.and_then(|level| level.material_under(sight.pixel(at), id));
             }
             match target {
                 Some(target) if modifiers.command => desk.selection.toggle(target),

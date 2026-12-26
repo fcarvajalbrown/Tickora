@@ -136,8 +136,9 @@ fn reason(failed: Failed) -> String {
 fn again_of(step: &Step) -> Again {
     let files = step.changes().iter().map(|change| &change.done().file);
     let files: Vec<String> = files.map(ToString::to_string).collect();
-    let (mut materials, files): (Vec<String>, Vec<String>) =
-        files.into_iter().partition(|file| file.ends_with(MATERIAL_ENDING));
+    let (mut materials, files): (Vec<String>, Vec<String>) = files
+        .into_iter()
+        .partition(|file| file.ends_with(MATERIAL_ENDING));
     let (mut scripts, mut levels): (Vec<String>, Vec<String>) = files
         .into_iter()
         .partition(|file| file.ends_with(SCRIPT_ENDING));

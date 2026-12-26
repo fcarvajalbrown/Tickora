@@ -4,8 +4,8 @@ use egui::{Rect, RichText, ScrollArea, TextEdit, TextStyle, TextureHandle, Ui, p
 use tickora_app::Preview;
 use tickora_audio::Pick;
 use tickora_core::path::AssetPath;
-use tickora_project::{MATERIAL_ENDING, Value};
 use tickora_project::folder::ASSET_FOLDER;
+use tickora_project::{MATERIAL_ENDING, Value};
 
 use crate::details::call;
 use crate::fields::Entry;

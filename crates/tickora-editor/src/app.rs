@@ -946,7 +946,10 @@ impl EditorApp {
             return;
         }
         let unsaved = match &mut self.project {
-            Some(project) => !finished(&mut self.details, &mut self.material, project) || project.has_unsaved_changes(),
+            Some(project) => {
+                !finished(&mut self.details, &mut self.material, project)
+                    || project.has_unsaved_changes()
+            }
             None => false,
         };
         let busy = self.project.is_some() && self.terminals.is_busy();
@@ -1039,7 +1042,8 @@ impl EditorApp {
             .is_some_and(OpenProject::has_unsaved_changes);
         if wants_to && self.leaving != Leaving::Yes {
             if let Some(project) = &mut self.project {
-                unsaved = !finished(&mut self.details, &mut self.material, project) || project.has_unsaved_changes();
+                unsaved = !finished(&mut self.details, &mut self.material, project)
+                    || project.has_unsaved_changes();
             }
             if !unsaved && !busy {
                 return;

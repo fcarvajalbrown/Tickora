@@ -185,9 +185,7 @@ impl ProjectAssets {
                 Ok(read_with(&nothing, &self.texts, &mut self.kept))
             }
             (true, false) => read_inside(root, &folder, &self.texts, &mut self.kept),
-            (true, true) if has_texts => {
-                read_inside(root, &folder, &self.texts, &mut self.kept)
-            }
+            (true, true) if has_texts => read_inside(root, &folder, &self.texts, &mut self.kept),
             _ => Ok(AssetSet::default()),
         };
         (self.set, self.problem) = match read {

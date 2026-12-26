@@ -2,9 +2,7 @@ use std::f32::consts::{PI, TAU};
 use std::sync::{Arc, LazyLock};
 
 use tickora_assets::AssetSet;
-use tickora_render::{
-    Drawn, Mesh, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
-};
+use tickora_render::{Drawn, Mesh, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3};
 
 const BEHIND: [u8; 4] = [62, 62, 66, 255];
 const HALF_SIDE_CM: f32 = 50.0;

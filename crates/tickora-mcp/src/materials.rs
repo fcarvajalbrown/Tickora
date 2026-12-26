@@ -72,7 +72,10 @@ fn values() -> Value {
             Takes::Picture => "the path of a picture in the assets folder".to_string(),
             Takes::Material => several("the name of a material"),
         };
-        known.insert(member.name.to_string(), json!(format!("{takes}. {}", member.help)));
+        known.insert(
+            member.name.to_string(),
+            json!(format!("{takes}. {}", member.help)),
+        );
     }
     Value::Object(known)
 }
@@ -87,7 +90,10 @@ fn read_material(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         return Ok(json!({ "materials": names, "values": values() }));
     };
     let text = text_of(open, &name)?.ok_or_else(|| {
-        format!("no material {name:?} has a file; there is {}", names.join(", "))
+        format!(
+            "no material {name:?} has a file; there is {}",
+            names.join(", ")
+        )
     })?;
     let (mistakes, notes) = told(text);
     Ok(json!({

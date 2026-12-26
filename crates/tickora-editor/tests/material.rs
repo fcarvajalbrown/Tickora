@@ -109,7 +109,10 @@ fn a_dragged_number_shows_in_the_level_at_once_and_is_one_step_that_undo_takes_b
     assert!(hands.steps().is_empty());
     assert_eq!(text(&hands, ROCK).as_deref(), Some(WRITTEN));
     assert!(before.level != during.level, "the level did not change");
-    assert!(before.small != during.small, "the small view did not change");
+    assert!(
+        before.small != during.small,
+        "the small view did not change"
+    );
     assert_eq!(hands.app().view().pictures_sent(), 0);
     hands.button(at + vec2(400.0, 0.0), PointerButton::Primary, false);
     hands.idle(4);
@@ -226,16 +229,17 @@ fn a_mistake_from_outside_is_shown_at_its_line_and_undo_takes_it_back() {
     assert_eq!(hands.steps(), [format!("Read {ROCK} again")]);
     let told = hands.all_texts();
     let told = told.iter().find(|text| text.starts_with("Line 5:"));
-    assert!(told.is_some_and(|text| text.contains("\"rough\"")), "{told:?}");
+    assert!(
+        told.is_some_and(|text| text.contains("\"rough\"")),
+        "{told:?}"
+    );
     hands.key(Modifiers::COMMAND, Key::Z);
     assert_eq!(text(&hands, ROCK).as_deref(), Some(WRITTEN));
     let wide = pos2(SIZE.0 as f32, SIZE.1 as f32);
     let all = Rect::from_min_max(Pos2::ZERO, wide);
     assert!(
-        !hands
-            .editor
-            .texts()
-            .iter()
-            .any(|shown| all.contains_rect(shown.place) && shown.text.starts_with("Line 5: \"rough"))
+        !hands.editor.texts().iter().any(
+            |shown| all.contains_rect(shown.place) && shown.text.starts_with("Line 5: \"rough")
+        )
     );
 }

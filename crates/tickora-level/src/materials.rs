@@ -49,7 +49,9 @@ fn usual(member: &Member) -> Json {
 
 fn fits(member: &Member, value: &Json) -> bool {
     let within = |value: &Json, least: f64, most: f64| {
-        value.number().is_some_and(|it| (least..=most).contains(&it))
+        value
+            .number()
+            .is_some_and(|it| (least..=most).contains(&it))
     };
     match member.takes {
         Takes::Number { least, most } => within(value, least, most),
@@ -130,7 +132,8 @@ impl Sheet {
             Ok(read) => {
                 let mut notes: Vec<Mistake> = read.notes().iter().map(|note| at(note)).collect();
                 let strangers = found.iter().filter(|it| {
-                    let known = is_known_member(&it.name) || KEPT_MEMBERS.contains(&it.name.as_str());
+                    let known =
+                        is_known_member(&it.name) || KEPT_MEMBERS.contains(&it.name.as_str());
                     !known && it.name != "specular_power"
                 });
                 notes.extend(strangers.map(|it| Mistake {
@@ -189,9 +192,8 @@ pub fn with_value(
         (None, Some(_)) if member.takes != Takes::Material => Some(usual(member)),
         (value, _) => value,
     };
-    let is_nothing = |value: &Json| {
-        member.takes == Takes::Picture && value.text().is_some_and(str::is_empty)
-    };
+    let is_nothing =
+        |value: &Json| member.takes == Takes::Picture && value.text().is_some_and(str::is_empty);
     let said = |mistake: Mistake| format!("line {}: {}", mistake.line, mistake.reason);
     let Some(value) = value.filter(|value| !is_nothing(value)) else {
         return checked(text, without_member(text, member.name).map_err(said)?);
@@ -265,8 +267,7 @@ pub fn free_name(project: &Project, wanted: &str) -> String {
         .map(|(file, _)| file.as_str().to_lowercase())
         .collect();
     let is_free = |name: &String| {
-        material_file(name)
-            .is_ok_and(|file| !taken.contains(&file.as_str().to_lowercase()))
+        material_file(name).is_ok_and(|file| !taken.contains(&file.as_str().to_lowercase()))
     };
     std::iter::once(wanted.to_string())
         .chain((2..).map(|number| format!("{wanted}_{number}")))
@@ -303,7 +304,10 @@ mod tests {
         assert!(Sheet::read(&start).mistakes.is_empty());
         for (key, value) in [
             ("metal", number(0.25)),
-            ("glow", Json::List(vec![number(1.0), number(0.5), number(0.0)])),
+            (
+                "glow",
+                Json::List(vec![number(1.0), number(0.5), number(0.0)]),
+            ),
             ("color_picture", text("textures/rock.png")),
         ] {
             let more = with_value(&start, key, Some(value.clone()), &others()).unwrap();

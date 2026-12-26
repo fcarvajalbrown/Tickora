@@ -66,10 +66,7 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
             return Err(format!("{file} has no triangles"));
         }
         Ok(mesh) => dressed(mesh, table, assets),
-        Err(error) => Err((
-            placeholder(),
-            format!("is drawn as a placeholder: {error}"),
-        )),
+        Err(error) => Err((placeholder(), format!("is drawn as a placeholder: {error}"))),
     };
     let scale = table.fixed("scale").ok_or("has no scale")?;
     let placed = |mesh| {

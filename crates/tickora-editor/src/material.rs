@@ -1,7 +1,7 @@
 use egui::style::ScrollStyle;
 use egui::{
-    Color32, ComboBox, Context, Key, Mesh, Rect, Role, ScrollArea, Sense,
-    Shape, TextEdit, Ui, WidgetInfo, vec2,
+    Color32, ComboBox, Context, Key, Mesh, Rect, Role, ScrollArea, Sense, Shape, TextEdit, Ui,
+    WidgetInfo, vec2,
 };
 use tickora_app::Picture;
 use tickora_core::path::AssetPath;

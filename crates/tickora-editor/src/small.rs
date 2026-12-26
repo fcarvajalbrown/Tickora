@@ -340,8 +340,7 @@ fn dressed(
             surface_picture_name(name),
             glow_picture_name(name),
         ];
-        own.into_iter()
-            .chain(made_of.into_iter().flatten())
+        own.into_iter().chain(made_of.into_iter().flatten())
     });
     for name in &names.collect::<Vec<String>>() {
         state.write_len_prefixed(name.as_bytes());

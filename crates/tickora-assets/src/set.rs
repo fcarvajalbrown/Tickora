@@ -817,12 +817,12 @@ impl Loader<'_> {
                 .map_err(|e| AssetError::malformed(file, e))?;
             let shrunk = picture.shrunk_from.map(|[width, height]| {
                 let (to_width, to_height) = (picture.image.width, picture.image.height);
-                format!(
-                    "is {width}x{height} pixels, which is made smaller, {to_width}x{to_height}"
-                )
+                format!("is {width}x{height} pixels, which is made smaller, {to_width}x{to_height}")
             });
             let image = self.share(Arc::new(picture.image));
-            self.kept.read.insert(key.clone(), Picture { image, shrunk });
+            self.kept
+                .read
+                .insert(key.clone(), Picture { image, shrunk });
         }
         let known = &self.kept.read[&key];
         let (image, shrunk) = (known.image.clone(), known.shrunk.clone());

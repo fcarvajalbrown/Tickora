@@ -115,9 +115,7 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
     let scripts = project
         .scripts()
         .map(|(file, script)| (file, script.to_string()));
-    let whole = project
-        .texts()
-        .map(|(file, text)| (file, text.to_string()));
+    let whole = project.texts().map(|(file, text)| (file, text.to_string()));
     ok(
         vec![
             ("levels", texts(levels)),

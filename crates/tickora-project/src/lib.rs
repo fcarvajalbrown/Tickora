@@ -55,7 +55,5 @@ pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
 pub use script::{SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
 pub use settings::Settings;
-pub use text_file::{
-    MATERIAL_ENDING, MATERIAL_FOLDER, is_text_file, material_file, material_name,
-};
+pub use text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, is_text_file, material_file, material_name};
 pub use warnings::{a, listed};
