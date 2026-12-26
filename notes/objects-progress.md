@@ -19,6 +19,8 @@ Branch `overnight/objects`, plan in `docs/design/objects.md`.
 | 13 | Done | `tests/notes.rs` and `tests/oil.rs`, each with `stops` and `goes_on`: 600 ticks of an open note change no hash with `stops`, and a waiting call keeps its ticks; pinned hashes for both ways |
 | 14 | Done | `crates/tickora-objects/tests/points.rs`: of three doors, locking one closes only its own points; points start from each placed creature; two floors above each other are told. The pinned hash of the letter cellar is unchanged |
 | 15 | Done | `crates/tickora-objects/tests/creatures.rs`: stops, opens and breaks from both sides; eight give one pinned hash, also with a load on every tick; one walks to a sound object; 8,000 ticks with doors moved at random, no leaf meets a creature and none goes through a shut door |
+| 16 | Done | `crates/tickora-objects/tests/saving.rs`, 13 tests: 1,000 saves, two saves also after a load, and saves with a call waiting, a door half open, a note read, a creature on its way, one that gave up on a door and one right after a door was locked, each with the same hashes afterwards |
+| 17 | Done | `templates/starter/tests/things.rs` and the two `small_room` scenarios: won with the key, lost to the creature, saved ten times on the way with the same hashes afterwards; the letter cellar keeps its pinned hash |
 
 What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Save places and checkpoints are placed and can be switched, and their other actions only leave a line in the trace.
 
@@ -71,6 +73,17 @@ Built in `crates/tickora-objects/src/saving.rs`, with its tests in `tests/saving
 - Finding the points of the creatures is done again at every restart (R), inside that tick. It was not measured.
 
 Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room name the flask as their model until step 25 makes theirs.
+
+## Checks of steps 16 and 17
+
+On Windows, on the code of step 17. `cargo fmt --check` and clippy with `-D warnings` on the six crates below pass. No pinned hash was changed.
+
+| Tests | Result |
+| --- | --- |
+| `tickora-objects`, debug and release | 116 pass, 1 ignored, in each |
+| `tickora-play`, `tickora-script`, `tickora-project`, `tickora-mcp`, debug | 70, 34, 87 and 132 pass |
+| `starter-game`, debug | 67 pass, and 5 of `editor` with `--features editor` |
+| `tickora-new`, `tickora-editor`, `tickora-mine-mcp`, and everything on Linux | Not run |
 
 ## Checks of the mended creatures
 
@@ -146,4 +159,4 @@ The two faults and their causes are in `notes/review-objects.md`. A door held fr
 
 `C:/Projects/Tickora/target/verify` is shared by several worktrees, and cargo may take a crate that another tree compiled there for this one's. It happened here: tests ran against an older `sound.rs`. Touch the `src/lib.rs` of the crates before a build there, or give each tree a target folder of its own.
 
-Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-play`, `tickora-physics`, `tickora-level`, `tickora-mcp` and `tickora-editor` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the seven pinned hashes of `tickora-objects` have to come out the same. Then step 16.
+Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-play`, `tickora-physics`, `tickora-level`, `tickora-mcp`, `tickora-editor` and `starter-game` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the pinned hashes of `tickora-objects` and the starter have to come out the same. Then step 18, the starter's `look.rs`, `game.rs` and `sounds.rs`, beginning with a failing headless picture of the locked door of `small_room`.
