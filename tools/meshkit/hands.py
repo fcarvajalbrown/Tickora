@@ -258,6 +258,10 @@ def cloth_tube(wrist, elbow, spans, around, radius):
         for index in range(around):
             after = (index + 1) % around
             triangles += [(here[index], there[after], there[index]), (here[index], here[after], there[after])]
+    first, last = np.mean(rings[0], axis=0), np.mean(rings[-1], axis=0)
+    for index in range(around):
+        after = (index + 1) % around
+        triangles += [(first, rings[0][after], rings[0][index]), (last, rings[-1][index], rings[-1][after])]
     triangles = np.array(triangles)
     centre = triangles.reshape(-1, 3).mean(axis=0)
     a, b, c = triangles[:, 0] - centre, triangles[:, 1] - centre, triangles[:, 2] - centre
@@ -289,7 +293,7 @@ def folded(t, angle):
 
 
 WRAP_SPAN = (0.04, 0.6)
-WRAP_TURNS = 3.7
+WRAP_TURNS = 2.2
 WRAP_STEP = 0.62
 WRAP_TUCKED = 2.3
 SLEEVE_SPAN = (0.52, 1.3)
@@ -312,10 +316,10 @@ SLEEVE_FOLDS = (
 def forearm(mesh, wrist, elbow, triangles):
     at = lambda t: lerp(wrist, elbow, t)
     skin(mesh, "flesh", [chain([at(-0.04), at(0.11)], [2.55, 2.3], 0.5)], 0.45, triangles // 10)
-    wrap_rings = [WRAP_SPAN[0] - 0.012] + [WRAP_SPAN[0] + (WRAP_SPAN[1] - WRAP_SPAN[0]) * index / 16.0 for index in range(17)]
-    mesh.add("wrap", cloth_tube(wrist, elbow, wrap_rings, 12, wound) * CM)
-    sleeve_rings = [SLEEVE_SPAN[0] - 0.01] + [SLEEVE_SPAN[0] + 0.004 + (SLEEVE_SPAN[1] - SLEEVE_SPAN[0]) * (index / 17.0) ** 1.25 for index in range(18)]
-    mesh.add("sleeve", cloth_tube(wrist, elbow, sleeve_rings, 16, folded) * CM)
+    wrap_rings = [WRAP_SPAN[0] - 0.012] + [WRAP_SPAN[0] + (WRAP_SPAN[1] - WRAP_SPAN[0]) * index / 7.0 for index in range(8)]
+    mesh.add("wrap", cloth_tube(wrist, elbow, wrap_rings, 10, wound) * CM)
+    sleeve_rings = [SLEEVE_SPAN[0] - 0.01] + [SLEEVE_SPAN[0] + 0.004 + (SLEEVE_SPAN[1] - SLEEVE_SPAN[0]) * (index / 11.0) ** 1.25 for index in range(12)]
+    mesh.add("sleeve", cloth_tube(wrist, elbow, sleeve_rings, 12, folded) * CM)
 
 
 def nail(mesh, at, along, out, length, width):
