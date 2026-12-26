@@ -2,7 +2,7 @@ name: mine-new
 
 on:
   push:
-    branches: [overnight/mine-new]
+    branches: [overnight/mine-new, overnight/mine-lamps]
 
 permissions:
   contents: read
