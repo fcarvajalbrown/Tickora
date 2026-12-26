@@ -31,7 +31,6 @@ const BENDS: f64 = 1.0 / 42.0;
 const DROPS_TO_A_CHASE: f64 = 1.0 / 76.0;
 const MOVING_CM: f64 = 0.5;
 const JUMP_CM: f64 = 60.0;
-const BOWS: f64 = 1.0 / 10.0;
 const HEAVES: f64 = 1.0 / 30.0;
 const BENT_STEP: f64 = 0.25;
 const TREMBLES: f64 = 0.004;
@@ -179,7 +178,7 @@ impl Gait {
         body.flare = truth.flare;
         body.hunt = towards(body.hunt, truth.hunt, DROPS_TO_A_CHASE);
         body.listen = towards(body.listen, truth.listen, 0.04);
-        body.burden = towards(body.burden, truth.burden, BOWS);
+        body.burden = towards(body.burden, truth.burden, BENDS);
         body.strain = towards(body.strain, truth.strain, HEAVES);
         body.lunge = towards(body.lunge, truth.lunge, 1.0 / LUNGE_TICKS);
         body.pace = towards(body.pace, flag(moved > MOVING_CM), SETS_OFF);
