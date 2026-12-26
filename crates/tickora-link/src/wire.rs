@@ -45,6 +45,15 @@ pub fn refused(why: &str) -> Json {
     object(vec![("ok", Json::Flag(false)), ("why", text(why))])
 }
 
+pub fn too_busy() -> Json {
+    let why = "the editor was busy and did not take the request; nothing was changed";
+    object(vec![
+        ("busy", Json::Flag(true)),
+        ("ok", Json::Flag(false)),
+        ("why", text(why)),
+    ])
+}
+
 pub fn is_same(one: &str, other: &str) -> bool {
     let (one, other) = (one.as_bytes(), other.as_bytes());
     let mut differs = u8::from(one.len() != other.len());

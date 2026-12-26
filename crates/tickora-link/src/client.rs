@@ -28,6 +28,7 @@ pub enum Found {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failed {
     Refused(String),
+    Busy(String),
     Lost(String),
 }
 
@@ -153,7 +154,12 @@ impl Client {
             Ok(answer)
         } else {
             let why = member(&answer, "why").and_then(Json::text);
-            Err(Failed::Refused(why.unwrap_or("refused").to_string()))
+            let why = why.unwrap_or("refused").to_string();
+            if member(&answer, "busy") == Some(&Json::Flag(true)) {
+                Err(Failed::Busy(why))
+            } else {
+                Err(Failed::Refused(why))
+            }
         }
     }
 

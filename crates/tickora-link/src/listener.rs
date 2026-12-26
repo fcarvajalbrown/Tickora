@@ -12,19 +12,19 @@ use crate::VERSION;
 use crate::client::Client;
 use crate::file::LinkFile;
 use crate::serve::Request;
-use crate::wire::{LONGEST_LINE, Line, is_same, member, number, object, refused};
+use crate::wire::{LONGEST_LINE, Line, is_same, member, number, object, refused, too_busy};
 
 pub const MOST_LINKS: usize = 8;
 pub const FIRST_LINE_WITHIN: Duration = Duration::from_secs(2);
 pub const TOO_LATE_AFTER: Duration = Duration::from_secs(8);
 const LOOKS_EVERY: Duration = Duration::from_millis(25);
-const BUSY: &str = "the editor was busy and did not take the request; nothing was changed";
 
 type Wake = Arc<dyn Fn() + Send + Sync>;
 
 pub struct Asked {
     pub request: Request,
     at: Instant,
+    settled: Arc<AtomicBool>,
     reply: SyncSender<Json>,
 }
 
@@ -94,8 +94,11 @@ impl Listener {
     pub fn take(&self) -> Option<Asked> {
         loop {
             let asked = self.asked.try_recv().ok()?;
+            if asked.settled.swap(true, Ordering::SeqCst) {
+                continue;
+            }
             if asked.is_late() {
-                asked.answer(refused(BUSY));
+                asked.answer(too_busy());
             } else {
                 return Some(asked);
             }
@@ -203,9 +206,11 @@ fn talk(line: &mut Line, common: &Common, tell: &Sender<Asked>) -> std::io::Resu
             }
         };
         let (reply, answered) = sync_channel(1);
+        let settled = Arc::new(AtomicBool::new(false));
         let asked = Asked {
             request,
             at: Instant::now(),
+            settled: settled.clone(),
             reply,
         };
         if tell.send(asked).is_err() {
@@ -213,8 +218,15 @@ fn talk(line: &mut Line, common: &Common, tell: &Sender<Asked>) -> std::io::Resu
         }
         (common.wake)();
         let waits = TOO_LATE_AFTER + Duration::from_secs(1);
-        let answer = answered.recv_timeout(waits);
-        line.write(&answer.unwrap_or_else(|_| refused(BUSY)))?;
+        let answer = match answered.recv_timeout(waits) {
+            Ok(answer) => answer,
+            Err(_) if !settled.swap(true, Ordering::SeqCst) => too_busy(),
+            Err(_) => match answered.recv() {
+                Ok(answer) => answer,
+                Err(_) => break,
+            },
+        };
+        line.write(&answer)?;
     }
     Ok(())
 }

@@ -339,6 +339,33 @@ fn a_command_that_no_longer_fits_changes_nothing_and_says_why() {
 }
 
 #[test]
+fn a_change_that_takes_long_is_never_called_unmade() {
+    let folder = Folder::new("long");
+    let (listener, _) = listen(&folder);
+    let mut desk = desk();
+    let mut client = link(&folder);
+    std::thread::scope(|scope| {
+        let asking = scope.spawn(|| client.run("Place lamp-a", &[lamp("lamp-a")]));
+        let began = Instant::now();
+        let asked = loop {
+            assert!(
+                began.elapsed() < Duration::from_secs(5),
+                "nothing was asked"
+            );
+            match listener.take() {
+                Some(asked) => break asked,
+                None => std::thread::sleep(Duration::from_millis(1)),
+            }
+        };
+        std::thread::sleep(Duration::from_millis(9_300));
+        let (reply, _) = answer(&mut desk, &asked.request);
+        asked.answer(reply);
+        assert!(asking.join().unwrap().unwrap().0);
+    });
+    assert_eq!(desk.project.done().len(), 1);
+}
+
+#[test]
 fn each_side_goes_on_when_the_other_goes_away() {
     let folder = Folder::new("away");
     let (listener, _) = listen(&folder);
