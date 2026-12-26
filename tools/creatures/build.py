@@ -574,6 +574,8 @@ def main():
     parser.add_argument("--textures", type=Path, required=True)
     parser.add_argument("--stage", choices=("clay", "low", "full"), default="full")
     parser.add_argument("--step", type=float)
+    parser.add_argument("--map", type=int, help="side of the baked pictures, for a small trial")
+    parser.add_argument("--triangles", type=int, help="triangles of the game mesh without teeth, claws and hair, for a small trial")
     parser.add_argument("--views", default="0,90")
     parser.add_argument("--poses")
     parser.add_argument("--no-preview", action="store_true")
@@ -582,6 +584,8 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creature = importlib.import_module(args.creature)
+    creature.MAP = args.map or creature.MAP
+    creature.TRIANGLES = args.triangles or creature.TRIANGLES
     views = [float(v) for v in args.views.split(",")]
     step = args.step or creature.STEP
     sources = [HERE / name for name in (f"{args.creature}.py", "sdf.py", "rig.py", "detail.py")]
