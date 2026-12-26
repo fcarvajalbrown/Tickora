@@ -126,3 +126,11 @@ Next step: the README in `work/trees/readme`.
 - Seen while Felipe was at the PC: 6.0 of 31.8 GB RAM free, 5.2 of 36.5 GB commit free, 18.9 GB disk free. WSL held 14.3 GB, and three cargo builds and one Blender render ran at once, with six agents at work.
 - All six agents were told to start no build, test, render or WSL command until the main Windows build and tests are done. Then lift it one agent at a time: at most two builds at once while he is at the PC.
 - He asked for build times by number of cores, for us and for people who build from source. To do: a script in `tools/build/` that times a clean build at several `-j` values with nothing else running, and a table in `docs/`. The build that started at 01:24:58 shared the computer, so its time is only an upper bound.
+
+## Stopped half way because of the memory, to go on with
+
+- Detail (`overnight/detail`, b4f80f3): instancing, culling and kept shadow maps are written and never compiled. Next: format, `cargo test -p tickora-render`, clippy, goldens, `detail_cost`. Before the change, 1,000,000 triangles took 65 ms on the RTX 3060 with other builds running. Agent af9bcb96657fa52a7 can be woken.
+- Creatures (`overnight/monsters`, 588d50b): scripts for all three, only the Stooper's clay views run. The order to run is in `docs/design/detailed-creatures.md`. Agent ab4677895ff23e621 can be woken.
+- The Mare's head can go into the wall in the game too, by reading the code: she is 310 cm long in a gallery 300 cm wide and makes quarter turns. The agent's advice: draw her body along the gallery and turn only the neck. A test is written, not compiled.
+- `tools/build/build_times.py`: its 7 tests pass. The program itself has not timed a build yet: the first try was stopped by hand because the computer was full. Several runs here and on Felipe's laptop.
+- When Hitman starts: stop b08sis0da and b9sd16xoc. The same cargo command goes on from the finished parts afterwards.
