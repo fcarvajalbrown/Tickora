@@ -11,7 +11,6 @@ use tickora_mine::passing::{CROSSES_TILES, HOOVES_AFTER_TICKS, HOOVES_LAST_TICKS
 use tickora_mine::{Command, Grid, Mine, Mode, Monster, Outcome, Player, Tile, sounds};
 
 const CROSSROADS: &str = "############\n#....####.L#\n#.##.####.##\n#S...G.....#\n#.##.####.##\n#....####..#\n##########.#\n##########M#\n############\n";
-const HALL: &str = "######################\n#S..................L#\n###################.##\n#M..................G#\n######################\n";
 const EAST: Command = Command::Look {
     yaw: 9_000,
     pitch: 0,
@@ -128,8 +127,7 @@ fn she_does_not_cross_while_he_looks_away_or_has_no_light() {
 
 #[test]
 fn the_fright_comes_first_then_hooves_in_the_dark_and_no_hunt_for_half_a_minute() {
-    let grid = Grid::parse(HALL).unwrap();
-    let mine = Mine::with_grid(grid, Rng::from_seed(9)).with_the_hide_at(Tile::new(1, 6));
+    let mine = whole_mine_at(8, 2).with_the_hide_at(Tile::new(8, 5));
     let mut game = Game::of(mine);
     game.press(&[Command::Lamp, EAST, AHEAD]);
     while game.mine().hide().stage != hide::Stage::Dropping {
@@ -165,12 +163,10 @@ fn the_fright_comes_first_then_hooves_in_the_dark_and_no_hunt_for_half_a_minute(
 
 #[test]
 fn the_hooves_walk_away_out_of_his_sight() {
-    let mut mine = whole_mine_at(8, 7).with_the_can_taken();
-    mine.silence_soundscape();
-    let mut game = Game::of(mine.without_the_hide().with_the_can_taken());
+    let mut game = Game::of(whole_mine_at(8, 2).with_the_hide_at(Tile::new(8, 2)));
     while game.mine().passing().stage != Stage::Heard {
         game.press(&[]);
-        assert!(game.runner.tick() < 4_000);
+        assert!(game.runner.tick() < 600);
         assert_eq!(game.mine().outcome(), Outcome::Playing);
     }
     let here = |game: &Game| {
