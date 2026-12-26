@@ -132,9 +132,9 @@ impl<'a> Branch<'a> {
 }
 
 #[derive(Clone, Copy)]
-struct Folded<'a> {
-    closed: &'a BTreeSet<String>,
-    spread: &'a BTreeSet<String>,
+pub struct Folded<'a> {
+    pub closed: &'a BTreeSet<String>,
+    pub spread: &'a BTreeSet<String>,
 }
 
 fn path_of_alike(object: &Object) -> String {
@@ -143,7 +143,7 @@ fn path_of_alike(object: &Object) -> String {
     format!("{}/{name}/{}", folder.join("/"), object.kind())
 }
 
-fn rows(level: &Level, kinds: &Kinds, search: &str, folded: Folded) -> Vec<Row> {
+pub fn rows(level: &Level, kinds: &Kinds, search: &str, folded: Folded) -> Vec<Row> {
     let wanted: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
     let mut root = Branch::default();
     for object in level.objects() {
