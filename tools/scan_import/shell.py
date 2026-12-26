@@ -14,7 +14,7 @@ FOOT_WANDER_CM = 11.0
 SPOT_FADE_CM = 24.0
 BREAK_CM = 7.0
 EDGE_FADE_CM = 5.0
-STRATA = 4.0
+STRATA = 2.0
 
 
 def stations(bands, level):
@@ -115,7 +115,7 @@ def roof(spec, piece, field, place, level):
             continue
         low, high = spec["cap_half_cm"]
         half = low + (high - low) * (walls.form(spec["seed"] + 400 + 10 * piece["index"] + int(cap // 100), made["across"] * 3.0, along) + 1.0) / 2.0
-        over = 1.0 - walls.eased(np.abs(along - cap), half, half + EDGE_FADE_CM)
+        over = 1.0 - walls.eased(np.abs(along - cap), half - EDGE_FADE_CM, half)
         height += (np.clip(plates, *spec["over_caps_cm"]) - made["relief"] - height) * over
     if "level_within_cm" in piece:
         away = walls.eased(np.hypot(along, made["across"]), piece["level_within_cm"], piece["level_within_cm"] + SPOT_FADE_CM)
