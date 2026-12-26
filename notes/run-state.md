@@ -86,3 +86,5 @@ The door and note mends are reviewed: they hold, with one new fault (a sound rep
 The replayed sound and the slow door are mended (`overnight/objects`, 62b7beb); I read the change and found no fault. Linux tests of it run now (`work/trees/base/work/checks/linux-sound-door.log`). Still at work: the agent on `overnight/creature-mends`.
 
 Build folders: worktrees that share one can test each other's older crates, because cargo goes by file times. From now on one folder serves one worktree: `merge` for merge, `verify` for base, `creatures` for mends. When a folder changes worktree, delete its build output first. The Linux copies are not affected in this way: `tickora-check` serves merge and `tickora-base` serves base.
+
+Linux debug on 62b7beb (sound and slow door): 339 passed, 0 failed, 1 ignored. Next step: join the creature mends when their agent reports, then objects step 16.
