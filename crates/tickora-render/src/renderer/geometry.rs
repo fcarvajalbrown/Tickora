@@ -250,7 +250,7 @@ impl Geometry {
                     );
                 }
                 let end = self.places.stream.bytes.len() as u64;
-                batches.push(self.batch(device, queue, run, start..end, cost)?);
+                batches.push(self.batch(device, run, start..end, cost)?);
             }
             groups.push(batches);
         }
@@ -367,7 +367,7 @@ impl Geometry {
         let mut start = 0;
         for run in seen.chunk_by(|one, next| one.order == next.order) {
             let end = start + run.len() as u64 * packed::CASTER_BYTES;
-            batches.push(self.batch(device, queue, run, start..end, cost)?);
+            batches.push(self.batch(device, run, start..end, cost)?);
             start = end;
         }
         let drawn = &mut self.drawn[layer];
@@ -383,13 +383,12 @@ impl Geometry {
     fn batch(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         run: &[Seen],
         places: Range<u64>,
         cost: &mut FrameCost,
     ) -> Result<Batch, String> {
         let first = &run[0];
-        let (home, start) = self.home(device, queue, first.key, cost)?;
+        let (home, start) = self.home(device, first.key, cost)?;
         let shape = self.entries[&first.key].shape;
         Ok(Batch {
             home,
@@ -403,7 +402,6 @@ impl Geometry {
     fn home(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         key: Key,
         cost: &mut FrameCost,
     ) -> Result<(Home, u64), String> {
