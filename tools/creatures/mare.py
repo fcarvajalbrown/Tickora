@@ -7,11 +7,12 @@ from sdf import Field, Noise, orb, smoothstep, spline, taper, to_path, unit, ver
 NAME = "mare"
 STEP = 0.004
 ROUNDS = 1
-TRIANGLES = 33000
+TRIANGLES = 27500
 FAR = 6000
 MAP = 2048
 PORES = ((0.0060, 0.00028), (0.0026, 0.00012))
-CAGE = 0.03
+CAGE = 0.016
+SHIPS_STILLS = True
 SHADE = 0.75
 BUMP = 0.0028
 TEXTURE = "leather_white"

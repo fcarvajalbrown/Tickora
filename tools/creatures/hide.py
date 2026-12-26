@@ -6,11 +6,11 @@ from sdf import Noise, outward, smoothstep, spline, taper, to_path, unit, vertex
 
 NAME = "hide"
 STEP = 0.006
-TRIANGLES = 15000
+TRIANGLES = 12500
 FAR = 2400
 MAP = 2048
 PORES = ((0.014, 0.0007), (0.006, 0.0003))
-CAGE = 0.03
+CAGE = 0.018
 SHADE = 0.8
 BUMP = 0.0012
 TEXTURE = "leather_white"
@@ -22,7 +22,7 @@ CLAY_VIEWS = [
     ("top", (0, 0, 0), 5.2, 30),
     ("under", (0, 0, 0), 5.2, 30),
 ]
-COLUMNS = 61
+COLUMNS = 56
 FINE_COLUMNS = 680
 CHAINS = {"f": 0, "fl": 47, "l": 90, "bl": 134, "b": 180, "br": -134, "r": -90, "fr": -47}
 SPLITS = (0.10, 0.40, 0.70, 1.0)
@@ -90,8 +90,9 @@ def sheet(columns, fine):
         above, below = polar_of(at), polar_of(gathered(at))
     rim = np.ones((columns + 1, columns + 1), bool)
     rim[1:-1, 1:-1] = False
+    inmost = 1 - 0.5 / columns if fine else 0.975
     for radius, _ in (above, below):
-        radius[~rim] = np.minimum(radius[~rim], 0.975)
+        radius[~rim] = np.minimum(radius[~rim], inmost)
         radius[rim] = 1
     rim = rim.ravel()
     index = np.arange(len(rim)).reshape(columns + 1, columns + 1)
@@ -290,7 +291,7 @@ def extras():
             forward = np.array((np.cos(aim), np.sin(aim), 0))
             start = np.array((np.cos(way) * far, np.sin(way) * far, z)) - forward * 0.035
             path = [start, start + forward * 0.065 + (0, 0, 0.012), start + forward * 0.125 + (0, 0, -0.012), start + forward * 0.150 + (0, 0, -0.070)]
-            verts, faces = taper(spline(path, 13), np.interp(np.linspace(0, 1, 12), [0, 0.35, 0.7, 1], [0.018, 0.0168, 0.0115, 0.0022]), 12)
+            verts, faces = taper(spline(path, 13), np.interp(np.linspace(0, 1, 12), [0, 0.35, 0.7, 1], [0.018, 0.0168, 0.0115, 0.0022]), 8)
             out.append({"verts": verts, "faces": faces, "colour": horn, "bones": {f"{name}_3": 1.0}, "material": "wet"})
     order = {name: i for i, name in enumerate(SKELETON.names)}
     for i in range(24):
@@ -304,7 +305,7 @@ def extras():
         start = np.array((*(forward[:2] * far), z)) - forward * 0.025
         size = rng.uniform(0.7, 1.15)
         path = [start, start + forward * 0.045 * size, start + forward * 0.075 * size + (0, 0, -0.040 * size)]
-        verts, faces = taper(spline(path, 9), np.linspace(0.0125, 0.0022, 8), 10)
+        verts, faces = taper(spline(path, 9), np.linspace(0.0125, 0.0022, 8), 6)
         share = weigh(np.array([forward * far * 0.985]), None, order)[0]
         bones = {name: float(share[k]) for name, k in order.items() if share[k] > 0.01}
         out.append({"verts": verts, "faces": faces, "colour": horn, "bones": bones, "material": "wet"})
@@ -314,7 +315,7 @@ def extras():
         start = np.array((*MOUTH, -0.082)) + out_way * 0.092
         long = 0.066 if i % 3 == 1 else 0.044
         path = [start + (0, 0, 0.014), start - out_way * long * 0.45 + (0, 0, -0.012), start - out_way * long + (0, 0, -0.002)]
-        verts, faces = taper(spline(path, 9), np.linspace(0.0095, 0.0018, 8), 10)
+        verts, faces = taper(spline(path, 9), np.linspace(0.0095, 0.0018, 8), 6)
         bone = int((way / (2 * np.pi) * PETALS)) % PETALS
         out.append({"verts": verts, "faces": faces, "colour": (0.42, 0.33, 0.18), "bones": {f"petal{bone}": 1.0}, "material": "wet"})
     return out
