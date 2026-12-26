@@ -8,6 +8,7 @@
  "sections": [
   {"title": "Tools", "entries": [{"name": "Keel", "lines": ["Felipe Carvajal Brown", "GNU AGPL-3.0"]}]},
   {"title": "Sound", "from": "synth_sources", "path": "specs/mine/synth.json"},
-  {"title": "Textures", "from": "textures", "path": "specs/mine/cc0_textures.json"}
+  {"title": "Textures", "from": "textures", "path": "specs/mine/cc0_textures.json"},
+  {"title": "Models", "from": "named_sources", "path": "specs/mine/cc0_models.json"}
  ]
 }

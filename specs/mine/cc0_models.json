@@ -1,0 +1,80 @@
+[
+ {
+  "name": "Lantern_01",
+  "author": "Rajil Jose Macatangay",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/Lantern_01",
+  "files": {
+   "Lantern_01.bin": "cb0c7eaaea361546201ba1c4324581ac7147c221851657b6e23d2f854beabe49",
+   "Lantern_01.gltf": "d3f8d7a7afec96d55d3b7f20c3e329c909d19d37047902a826bc157f77c27819",
+   "textures/Lantern_01_brass_arm_1k.jpg": "479e7105b170713373fdcca0c2f7dcce81913990f60cd4cfba1631f80f550191",
+   "textures/Lantern_01_brass_diff_1k.jpg": "d19d4c9417719a89ad824ce3a142f38f5e58c47b8640edca5eacca66918b608e",
+   "textures/Lantern_01_brass_nor_gl_1k.jpg": "95f89554c659712c7591a2a3d61178c9c0c0ef2c26e133005f24e2366a10f9b8"
+  }
+ },
+ {
+  "name": "can_rusted",
+  "author": "Rahul Chaudhary",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/can_rusted",
+  "files": {
+   "can_rusted.bin": "169b333e0cbbb987f2874fa4d4af1b0d9bc710a39156e0e9b11b3b2283b2ccae",
+   "can_rusted.gltf": "0014435958bacf2744a4a8e1d6aa180fbd4411533db59e5f80bc7c13bbd235c2",
+   "textures/can_rusted_arm_1k.jpg": "d1eb839ad1f4c3eca3032de0298176ce5ef7ae49e10cd0c13dd789945ce36849",
+   "textures/can_rusted_diff_1k.jpg": "ed838bd8c1f0bd73d5a2914cebb68b394d97b18e191785f214b919a233b4b246",
+   "textures/can_rusted_nor_gl_1k.jpg": "f4f049846ec80e39d65b29dee588ea643643e0e3ca12b56d6f6374acffefd366"
+  }
+ },
+ {
+  "name": "picke_dirty_01",
+  "author": "Dennis Halbeck",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/picke_dirty_01",
+  "files": {
+   "picke_dirty_01.bin": "9a35640529b0e50bf78895894fd8d494743070cd07a03f128c24a145ce8a849f",
+   "picke_dirty_01.gltf": "f607c472fd2e4e7b7fba90a03a4c4878302c52c54bacaf35b4e933d7ef3f6a89",
+   "textures/picke_dirty_01_arm_1k.jpg": "808cad4e4276773cc0ca0d6833027ffb5f8ac54219a21fe7d3713ec01d71ca49",
+   "textures/picke_dirty_01_diff_1k.jpg": "85ef0eab75c5943cf83a4f75a1edc152ecc8872586eb1feb9364d32c8e1a596a",
+   "textures/picke_dirty_01_nor_gl_1k.jpg": "a8a18c899c89a452917e5b428e16f8e74ea04dd06378329acd5ffaa32536f6ee"
+  }
+ },
+ {
+  "name": "rusted_spade_01",
+  "author": "Blemonade",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/rusted_spade_01",
+  "files": {
+   "rusted_spade_01.bin": "43b162f092edc382e6f10fc9df1ae0fd1101cfc0f7d7d545773b37114c94310f",
+   "rusted_spade_01.gltf": "8cfb0ad8fc67f1eaa973373a52a28223359b3260660a7b85e859d88d4387d979",
+   "textures/rusted_spade_01_arm_2k.jpg": "b8d45d3805111468d3308edb98b2c7b428cf96fc2e005094c119243f7530269d",
+   "textures/rusted_spade_01_diff_2k.jpg": "e9b1c2895dbfa8b77796a7dad8e0cd513342c39b7727486df44a856a98f57648",
+   "textures/rusted_spade_01_nor_gl_2k.jpg": "e24d7be8baeffc9ebcf8abfe4bcfaa66213510df0b85361d46c2abd6c13b4b36"
+  }
+ },
+ {
+  "name": "sledgehammer_01",
+  "author": "Dylan Guzman",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/sledgehammer_01",
+  "files": {
+   "sledgehammer_01.bin": "9194d3f758bdb9ad93742345a7cc67742f8a1711ceefcae53a4934cbefcd5d3e",
+   "sledgehammer_01.gltf": "ff0a88b9e5d9a708e582e646d86d35654254a2fc73b9af4fe5d25393a7268e2a",
+   "textures/sledgehammer_01_arm_1k.jpg": "4b232405acdf35d8b2fa9a498d10df8f159c4f88f4c0ec8931b045a39ceea385",
+   "textures/sledgehammer_01_diff_1k.jpg": "7da22edba16c2bc18d4ff82b475adf016714e5780c119fa79245bb64aa728c52",
+   "textures/sledgehammer_01_nor_gl_1k.jpg": "876cb4773511179ce459e73ea85fbdaf2639c7edab0bb56220650c50156ecfb9"
+  }
+ },
+ {
+  "name": "wooden_bucket_01",
+  "author": "James Ray Cock",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/wooden_bucket_01",
+  "files": {
+   "textures/wooden_bucket_01_arm_1k.jpg": "3f093ca45792584632bbcc94fcc6a6521e5338a19202545f143303de6f6e8f17",
+   "textures/wooden_bucket_01_diff_1k.jpg": "d9a8ec311099bc94510abdc4b246b67c893df5e829ada4a1014021dbc7c84561",
+   "textures/wooden_bucket_01_nor_gl_1k.jpg": "ae12106f8dd1e69813d42d714e9c99b70af3b5fcce6953cfbf8d8a741b4da40f",
+   "wooden_bucket_01.bin": "7dbce867270cbb1efe7b0970ebeb9b0d40dd53bcb62f57bfa541c04726ed4b7e",
+   "wooden_bucket_01.gltf": "f5338d760391b1f6183f09cbb3dfcb0d6b5d954d9a1d388e7debabce46fd999d"
+  }
+ }
+]
