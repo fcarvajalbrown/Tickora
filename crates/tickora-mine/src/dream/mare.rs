@@ -5,8 +5,8 @@ use tickora_core::noise::{self, Hearing, Location};
 use tickora_core::rng::Rng;
 use tickora_play::mover::distance;
 use tickora_play::{
-    Act, Brief, Heard, Hunter, HunterTuning, Mode, Quarry, Senses, StalkerTuning, Temper, Tile,
-    Tricks,
+    Act, Brief, Burden, Heard, Hunter, HunterTuning, Mode, Quarry, Senses, StalkerTuning, Temper,
+    Tile, Tricks,
 };
 
 use super::component::Sleep;
@@ -68,6 +68,7 @@ pub const TUNING: HunterTuning = HunterTuning {
     stay_ticks: 1_200,
     leave_tiles: 12,
     clear_tiles: 0,
+    burden: Burden::NONE,
 };
 const TEMPER: Temper = Temper {
     patrol_cm_per_tick: PROWL_CM_PER_TICK,

@@ -6,8 +6,9 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_play::{
-    Act, Area, Brief, Cell, Director, DirectorTuning, Grid, Heard, Hunter, HunterTuning, Legend,
-    Lesson, Mode, Order, Pace, Quarry, Scene, Senses, StalkerTuning, Temper, Tile, Trick, Tricks,
+    Act, Area, Brief, Burden, Cell, Director, DirectorTuning, Grid, Heard, Hunter, HunterTuning,
+    Legend, Lesson, Mode, Order, Pace, Quarry, Scene, Senses, StalkerTuning, Temper, Tile, Trick,
+    Tricks,
 };
 
 const CELLS: [Cell; 2] = [Cell::wall(b'#'), Cell::open(b'.')];
@@ -61,6 +62,11 @@ const TUNING: HunterTuning = HunterTuning {
     stay_ticks: 600,
     leave_tiles: 6,
     clear_tiles: 2,
+    burden: Burden {
+        pinned_ticks: 120,
+        reach_cm: 40,
+        backs_cm_per_tick: Fx::from_int(4),
+    },
 };
 const PACE: Pace = Pace {
     quiet_ticks: 300,
@@ -199,6 +205,53 @@ fn the_same_seed_gives_the_same_hunt() {
             .collect::<Vec<_>>()
     };
     assert_eq!(play(), play());
+}
+
+#[test]
+fn a_pinned_hunter_takes_only_who_touches_it_then_backs_out_away_from_him() {
+    let under = Tile::new(1, 8);
+    let mut halls = Halls::new(under, Tile::new(1, 9));
+    halls.lit = true;
+    halls.hunter.act = Act::Chase;
+    let lesson = halls.hunter.pin(&TUNING, under);
+    assert_eq!(lesson.shaken_at, Some(under));
+    assert_eq!(halls.hunter.pin(&TUNING, under), Lesson::default());
+    for tick in 0..TUNING.burden.pinned_ticks {
+        assert_eq!(halls.hunter.act, Act::Pinned, "{tick}");
+        halls.noise = noise_at(&halls.grid, FAR, 9);
+        assert!(!halls.step());
+        assert_eq!(halls.tile(), under);
+    }
+    let mut touched = halls.hunter;
+    let near = Location::new(
+        halls.at.x + Fx::from_int(TUNING.burden.reach_cm - 1),
+        halls.at.y,
+        halls.at.z,
+    );
+    let far = std::mem::replace(&mut halls.quarry, near);
+    assert!(halls.step());
+    std::mem::swap(&mut halls.hunter, &mut touched);
+    halls.at = halls.grid.centre(under);
+    halls.quarry = far;
+    while halls.hunter.act == Act::BackOut {
+        assert!(!halls.step());
+    }
+    assert_eq!(halls.tile(), Tile::new(1, 7));
+    assert_eq!(halls.hunter.act, Act::Comb);
+}
+
+#[test]
+fn a_calm_hunter_learns_nothing_from_a_roof_and_one_without_the_rule_is_never_pinned() {
+    let mut calm = Hunter::at(LOFT);
+    assert_eq!(calm.pin(&TUNING, LOFT), Lesson::default());
+    assert!(calm.is_burdened());
+    let without = HunterTuning {
+        burden: Burden::NONE,
+        ..TUNING
+    };
+    let mut free = Hunter::at(LOFT);
+    free.pin(&without, LOFT);
+    assert_eq!(free, Hunter::at(LOFT));
 }
 
 #[test]

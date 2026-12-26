@@ -31,6 +31,11 @@ const BENDS: f64 = 1.0 / 42.0;
 const DROPS_TO_A_CHASE: f64 = 1.0 / 76.0;
 const MOVING_CM: f64 = 0.5;
 const JUMP_CM: f64 = 60.0;
+const BOWS: f64 = 1.0 / 10.0;
+const HEAVES: f64 = 1.0 / 30.0;
+const BENT_STEP: f64 = 0.25;
+const TREMBLES: f64 = 0.004;
+const STRAINS: f64 = 0.03;
 const TURN_DEGREES: f64 = 8.0;
 const SNAP_DEGREES: f64 = 24.0;
 const LUNGE_FROM_CM: f64 = 270.0;
@@ -58,6 +63,8 @@ pub struct Body {
     pub low: f64,
     pub hunt: f64,
     pub listen: f64,
+    pub burden: f64,
+    pub strain: f64,
     pub lunge: f64,
     pub flare: f64,
     pub time: f64,
@@ -83,9 +90,11 @@ impl Body {
             heading: heading.to_degrees(),
             walked: monster.stride.to_f64(),
             pace: 0.0,
-            low: flag(under_a_low_roof(mine.grid(), at, heading)),
+            low: flag(monster.hunter.is_burdened() || under_a_low_roof(mine.grid(), at, heading)),
             hunt: flag(monster.mode == Mode::Hunt),
             listen: flag(monster.listens()),
+            burden: flag(monster.hunter.is_burdened()),
+            strain: flag(monster.stirs()),
             lunge: lunge_goal(mine, tick, at, eye),
             flare: flare_at(mine, tick),
             time: tick as f64,
@@ -97,17 +106,25 @@ impl Body {
         self.pace = 1.0;
     }
 
-    pub fn layers(&self) -> [Layer; 6] {
+    fn bent_step(&self) -> f64 {
+        let shakes = mix(TREMBLES, STRAINS, self.strain);
+        BENT_STEP + shakes * (self.time * 0.9).sin() * (self.time * 0.23).cos()
+    }
+
+    pub fn layers(&self) -> [Layer; 7] {
         let body = body_parts();
         let step = (self.walked / CYCLE_CM).rem_euclid(1.0);
         let [pace, low, hunt, listen] = [self.pace, self.low, self.hunt, self.listen].map(smooth);
+        let bowed = smooth(self.burden);
         let (still, calm, free) = (1.0 - pace, 1.0 - hunt, 1.0 - self.lunge);
+        let upright = still * (1.0 - bowed);
         [
             body.stepping(body.walk, step, free * pace * calm * (1.0 - low)),
             body.stepping(body.low, step, free * pace * calm * low),
             body.stepping(body.hunt, step, free * pace * hunt),
-            body.breathing(body.stand, self.time, free * still * (1.0 - listen)),
-            body.breathing(body.listen, self.time, free * still * listen),
+            body.breathing(body.stand, self.time, free * upright * (1.0 - listen)),
+            body.breathing(body.listen, self.time, free * upright * listen),
+            body.stepping(body.low, self.bent_step(), free * still * bowed),
             body.stepping(body.attack, self.lunge, self.lunge),
         ]
     }
@@ -149,7 +166,8 @@ impl Gait {
         }
         self.previous = self.current;
         let body = &mut self.current;
-        let wanted = if moved > MOVING_CM && !watching && !caught {
+        let burdened = truth.burden > 0.0;
+        let wanted = if moved > MOVING_CM && !watching && !caught && !burdened {
             delta[1].atan2(delta[0]).to_degrees()
         } else {
             truth.heading
@@ -161,10 +179,14 @@ impl Gait {
         body.flare = truth.flare;
         body.hunt = towards(body.hunt, truth.hunt, DROPS_TO_A_CHASE);
         body.listen = towards(body.listen, truth.listen, 0.04);
+        body.burden = towards(body.burden, truth.burden, BOWS);
+        body.strain = towards(body.strain, truth.strain, HEAVES);
         body.lunge = towards(body.lunge, truth.lunge, 1.0 / LUNGE_TICKS);
         body.pace = towards(body.pace, flag(moved > MOVING_CM), SETS_OFF);
         body.low = towards(body.low, truth.low, BENDS);
-        body.walked += moved;
+        let (sin, cos) = body.heading.to_radians().sin_cos();
+        let backwards = burdened && delta[0] * cos + delta[1] * sin < 0.0;
+        body.walked += if backwards { -moved } else { moved };
     }
 
     pub fn sample(&self, alpha: f64) -> Body {
@@ -178,6 +200,8 @@ impl Gait {
             low: value(from.low, to.low),
             hunt: value(from.hunt, to.hunt),
             listen: value(from.listen, to.listen),
+            burden: value(from.burden, to.burden),
+            strain: value(from.strain, to.strain),
             lunge: value(from.lunge, to.lunge),
             flare: value(from.flare, to.flare),
             time: value(from.time, to.time),
@@ -668,7 +692,9 @@ mod tests {
             truth.listen = flag((100..200).contains(&tick));
             truth.hunt = flag(tick > 260);
             truth.low = flag((40..80).contains(&tick));
-            if !(100..200).contains(&tick) {
+            truth.burden = flag((210..250).contains(&tick));
+            truth.strain = flag((225..250).contains(&tick));
+            if !(100..200).contains(&tick) && !(210..240).contains(&tick) {
                 truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
             }
             gait.follow(truth, false, false);
@@ -686,6 +712,27 @@ mod tests {
             before = after;
         }
         assert!(quickest.0 < 16.0, "{quickest:?}");
+    }
+
+    #[test]
+    fn a_roof_bows_it_and_it_backs_out_without_turning_round() {
+        let mut gait = standing(0.0);
+        let mut truth = gait.current;
+        (truth.burden, truth.low) = (1.0, 1.0);
+        let tall = top(&body_parts().skin.near.posed(&gait.current.layers()));
+        for _ in 0..60 {
+            truth.time += 1.0;
+            gait.follow(truth, false, false);
+        }
+        let bowed = top(&body_parts().skin.near.posed(&gait.current.layers()));
+        assert!(bowed < tall - 5.0, "{bowed} under {tall}");
+        let walked = gait.current.walked;
+        for _ in 0..40 {
+            truth.at[0] -= 4.0;
+            gait.follow(truth, false, false);
+        }
+        assert_eq!(gait.current.heading, 0.0);
+        assert!((gait.current.walked - (walked - 160.0)).abs() < 1e-6);
     }
 
     #[test]
