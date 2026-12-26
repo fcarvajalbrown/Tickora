@@ -1,8 +1,12 @@
 import contextlib
+import ctypes
 import importlib.util
 import io
 import json
+import os
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -75,7 +79,8 @@ class FakeComputer:
             return HEAD if self.known else None
         return self.changed if arguments[0] == "diff" else ""
 
-    def start(self, command, folder, environment, log, free_threads):
+    def start(self, command, folder, environment, log, free_threads, memory_gb):
+        self.most = memory_gb
         name = command[-1]
         self.started.append((name, self.clock))
         if self.work.get(name) == "absent":
@@ -177,6 +182,42 @@ class NightBuilds(unittest.TestCase):
         self.assertEqual(outcome["one"]["state"], "not run")
         self.assertEqual(len(self.computer.ended), 1)
         self.assertIsNone(night.latest(night.plan["steps"][0]))
+
+    def test_a_step_that_fills_its_share_of_memory_is_not_a_failure_of_the_code(self):
+        self.computer.memory, self.computer.work["one"] = 5.2, (60, 101, "error: could not compile")
+        outcome = self.run_night(step("one", memory_gb=3))
+        self.assertAlmostEqual(self.computer.most, 3.2)
+        self.assertEqual(outcome["one"]["state"], "not run")
+        self.computer.memory = 20
+        self.assertEqual(self.run_night(step("one"))["one"]["state"], "failed")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows calls")
+    def test_the_structures_have_the_sizes_windows_expects(self):
+        kinds = (night_builds.LastInput, night_builds.Memory, night_builds.Program, night_builds.Accounting, night_builds.Limits)
+        self.assertEqual([ctypes.sizeof(kind) for kind in kinds], [8, 64, 568, 48, 144])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows calls")
+    def test_ending_a_step_ends_the_programs_it_started(self):
+        inner = "import time; print('up', flush=True); time.sleep(120)"
+        outer = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {inner!r}])"
+        log = self.root / "real.log"
+        running = night_builds.Running([sys.executable, "-c", outer], self.root, dict(os.environ), log, 4, 1)
+
+        def active():
+            return running.job.told(night_builds.ACCOUNTING, night_builds.Accounting()).active
+
+        try:
+            until = time.monotonic() + 30
+            while "up" not in log.read_text(encoding="utf-8") and time.monotonic() < until:
+                time.sleep(0.1)
+            self.assertGreaterEqual(active(), 2)
+            running.end()
+            until = time.monotonic() + 5
+            while active() and time.monotonic() < until:
+                time.sleep(0.1)
+            self.assertEqual(active(), 0)
+        finally:
+            running.close()
 
     def test_a_step_over_its_time_fails(self):
         self.computer.work["one"] = (HOUR, 0, "")

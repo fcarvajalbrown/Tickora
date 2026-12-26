@@ -26,7 +26,7 @@ PLAIN = re.compile(r"[\w./:=-]+")
 SUSPENDED = 0x4
 BELOW_NORMAL = 0x4000
 NO_WINDOW = 0x08000000
-JOB_AFFINITY, JOB_PRIORITY, JOB_ENDS_WITH_US = 0x10, 0x20, 0x2000
+JOB_AFFINITY, JOB_PRIORITY, JOB_MEMORY, JOB_ENDS_WITH_US = 0x10, 0x20, 0x200, 0x2000
 ACCOUNTING, EXTENDED_LIMITS = 1, 9
 STAY_AWAKE, AS_BEFORE = 0x80000001, 0x80000000
 
@@ -102,11 +102,16 @@ def checked(answer):
 
 
 class Job:
-    def __init__(self, free_threads):
+    def __init__(self, free_threads, memory_gb):
         self.kernel = windows()
         self.handle = ctypes.c_void_p(checked(self.kernel.CreateJobObjectW(None, None)))
         threads = max(1, os.cpu_count() - free_threads)
-        limits = Limits(flags=JOB_AFFINITY | JOB_PRIORITY | JOB_ENDS_WITH_US, affinity=(1 << threads) - 1, priority=BELOW_NORMAL)
+        limits = Limits(
+            flags=JOB_AFFINITY | JOB_PRIORITY | JOB_MEMORY | JOB_ENDS_WITH_US,
+            affinity=(1 << threads) - 1,
+            priority=BELOW_NORMAL,
+            job_memory=int(memory_gb * GB),
+        )
         checked(self.kernel.SetInformationJobObject(self.handle, EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits)))
 
     def take(self, process):
@@ -131,8 +136,8 @@ class Job:
 
 
 class Running:
-    def __init__(self, command, folder, environment, log, free_threads):
-        self.job = Job(free_threads)
+    def __init__(self, command, folder, environment, log, free_threads, memory_gb):
+        self.job = Job(free_threads, memory_gb)
         self.out = log.open("xb")
         try:
             program = shutil.which(command[0], path=environment["PATH"]) or command[0]
@@ -222,8 +227,8 @@ class Computer:
         done = subprocess.run(["git", "--no-optional-locks", "-C", str(folder), *arguments], capture_output=True, text=True, encoding="utf-8", errors="replace")
         return done.stdout.strip() if done.returncode == 0 else None
 
-    def start(self, command, folder, environment, log, free_threads):
-        return Running(command, folder, environment, log, free_threads)
+    def start(self, *what):
+        return Running(*what)
 
     def stay_awake(self, on):
         ctypes.WinDLL("kernel32").SetThreadExecutionState(ctypes.c_uint32(STAY_AWAKE if on else AS_BEFORE))
@@ -395,10 +400,11 @@ class Night:
     def once(self, step):
         log, start = self.new_log(step), self.computer.now()
         disk = self.computer.free_disk(step["tree"]["target"])
+        most = max(1, self.computer.free_memory() - self.plan["floor_memory_gb"])
         record = {"step": step["name"], "head": step["tree"]["head"], "command": step["command"], "at": stamp(), "log": str(log)}
         self.say(f"{stamp()} {step['name']}: started, at most {step['limit_minutes']} minutes")
         try:
-            running = self.computer.start(step["command"], step["tree"]["folder"], self.environment(step), log, self.plan["free_threads"])
+            running = self.computer.start(step["command"], step["tree"]["folder"], self.environment(step), log, self.plan["free_threads"], most)
         except OSError as problem:
             return dict(record, state="failed", why=f"could not start: {problem}", errors=[], seconds=0)
         worked, peak = 0, 0
@@ -408,6 +414,8 @@ class Night:
             worked, peak = running.close()
         seconds = max(self.computer.now() - start, 0.001)
         text = log.read_text(encoding="utf-8", errors="replace")
+        if state == "failed" and peak > 0.9 * most:
+            state, why = "not run", f"{why}, after it filled the {most:.1f} GB of memory it may take"
         if state in ("passed", "failed") and (moved := self.tree_problem(step["tree"])):
             state, why = "not run", f"does not count, during it {moved}"
         return dict(
