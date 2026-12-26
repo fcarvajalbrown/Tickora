@@ -13,7 +13,8 @@ use crate::surface::{
 use crate::texture::{Content, Sampling};
 
 const NUMBERS: usize = LAYERS * 8 + 4;
-const FIRST_PICTURE: u32 = 6;
+const PICTURES_OF_LAYERS: [u32; 3 * LAYERS] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
+const PICTURES_UNDER_A_STAIN: [u32; 3 + 2 * LAYERS] = [0, 3, 4, 9, 10, 11, 12, 13, 14];
 
 pub(super) const PAINT_FUNCTIONS: &str = "
 const WHOLE_SHINE: f32 = 0.998;
@@ -215,7 +216,7 @@ pub(super) struct Layered<'a> {
 }
 
 impl<'a> Layered<'a> {
-    fn of(scene: &'a Scene3, name: &str, material: &Material) -> Layered<'a> {
+    pub(super) fn of(scene: &'a Scene3, name: &str, material: &Material) -> Layered<'a> {
         let names: [String; LAYERS] = std::array::from_fn(|at| layer_name(name, at));
         let named = |name: &dyn Fn(&str) -> String| {
             std::array::from_fn(|at| scene.textures.get(&name(&names[at])))
@@ -244,27 +245,42 @@ impl<'a> Layered<'a> {
             .zip(self.pictures)
             .flat_map(|(content, pictures)| pictures.map(|picture| (picture, content)))
     }
+
+    pub(super) fn without_colours(
+        &self,
+    ) -> impl Iterator<Item = (Option<&'a Arc<Image>>, Content)> {
+        self.with_contents().skip(LAYERS)
+    }
 }
 
-pub(super) fn has_layers(scene: &Scene3, group: &Group<'_>) -> bool {
-    scene.material(group.material).drawn == Drawn::Layers
+pub(super) fn has_layers(scene: &Scene3, name: &str) -> bool {
+    scene.material(name).drawn == Drawn::Layers
+}
+
+pub(super) fn lit_material(scene: &Scene3, name: &str, bumped: bool) -> Material {
+    if has_layers(scene, name) && !bumped {
+        return Material {
+            drawn: Drawn::Layers,
+            ..scene.material(&layer_name(name, 0))
+        };
+    }
+    scene.material(name)
 }
 
 pub(super) fn material(scene: &Scene3, group: &Group<'_>, view_mode: ViewMode) -> Material {
-    let layered = has_layers(scene, group);
-    let lit = view_mode == ViewMode::Lit;
-    let mut material = match (lit, layered && group.normal_map.is_none()) {
-        (false, _) => Material {
-            paint: scene.material(group.material).paint,
-            ..Material::default()
-        },
-        (true, false) => scene.material(group.material),
-        (true, true) => scene.material(&layer_name(group.material, 0)),
-    };
-    if layered {
-        material.drawn = Drawn::Layers;
+    let name = group.material;
+    if view_mode == ViewMode::Lit {
+        return lit_material(scene, name, group.normal_map.is_some());
     }
-    material
+    let Material { paint, drawn, .. } = scene.material(name);
+    Material {
+        paint,
+        drawn: match drawn {
+            Drawn::Layers => Drawn::Layers,
+            Drawn::Solid | Drawn::CutOut => Drawn::default(),
+        },
+        ..Material::default()
+    }
 }
 
 pub(super) fn pictures<'a>(
@@ -297,32 +313,38 @@ pub(super) fn pictures<'a>(
         glow: more(surface::glow_picture_name),
         cut_out: lit && material.drawn == Drawn::CutOut,
         layered: None,
+        stain: false,
     }
 }
 
 pub(super) struct LayeredPipelines {
     texture_layout: wgpu::BindGroupLayout,
+    pub stain_layout: wgpu::BindGroupLayout,
     modules: [OnceLock<wgpu::ShaderModule>; 2],
     pipelines: [OnceLock<wgpu::RenderPipeline>; 4],
 }
 
 impl LayeredPipelines {
     pub(super) fn new(device: &wgpu::Device) -> LayeredPipelines {
-        let mut entries = vec![
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            super::uniform_entry(5, (NUMBERS * size_of::<f32>()) as u64),
-        ];
-        entries.extend((0..LAYERS as u32 * 3).map(|at| super::texture_entry(FIRST_PICTURE + at)));
-        LayeredPipelines {
-            texture_layout: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        let layout = |pictures: &[u32]| {
+            let mut entries = vec![
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                    count: None,
+                },
+                super::uniform_entry(5, (NUMBERS * size_of::<f32>()) as u64),
+            ];
+            entries.extend(pictures.iter().map(|at| super::texture_entry(*at)));
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("tickora layers"),
                 entries: &entries,
-            }),
+            })
+        };
+        LayeredPipelines {
+            texture_layout: layout(&PICTURES_OF_LAYERS),
+            stain_layout: layout(&PICTURES_UNDER_A_STAIN),
             modules: Default::default(),
             pipelines: Default::default(),
         }
@@ -402,7 +424,17 @@ impl Renderer {
                 resource: buffer.as_entire_binding(),
             },
         ];
-        entries.extend((FIRST_PICTURE..).zip(&held).map(|(binding, picture)| {
+        let (bindings, layout) = match pictures.stain {
+            true => (
+                PICTURES_UNDER_A_STAIN.as_slice(),
+                &self.mesh.layered.stain_layout,
+            ),
+            false => (
+                PICTURES_OF_LAYERS.as_slice(),
+                &self.mesh.layered.texture_layout,
+            ),
+        };
+        entries.extend(bindings.iter().zip(&held).map(|(&binding, picture)| {
             let view = picture.as_ref().map_or(&white, |picture| &picture.view);
             wgpu::BindGroupEntry {
                 binding,
@@ -411,7 +443,7 @@ impl Renderer {
         }));
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora layers"),
-            layout: &self.mesh.layered.texture_layout,
+            layout,
             entries: &entries,
         });
         Surfaced { group, held }

@@ -12,6 +12,7 @@ pub(super) struct Pictures<'a> {
     pub glow: Option<&'a Arc<Image>>,
     pub cut_out: bool,
     pub layered: Option<Layered<'a>>,
+    pub stain: bool,
 }
 
 pub(super) type Places = (Vec<usize>, Option<Numbers>);
@@ -19,17 +20,29 @@ pub(super) type Places = (Vec<usize>, Option<Numbers>);
 impl<'a> Pictures<'a> {
     pub(super) fn with_contents(&self) -> Vec<(Option<&'a Arc<Image>>, Content)> {
         if let Some(layered) = &self.layered {
-            return layered.with_contents().collect();
+            let own = [
+                (self.albedo, Content::Colour),
+                (self.surface, Content::Data),
+                (self.glow, Content::Normal),
+            ];
+            return match self.stain {
+                true => own.into_iter().chain(layered.without_colours()).collect(),
+                false => layered.with_contents().collect(),
+            };
         }
         let colour = match self.cut_out {
             true => Content::CutOut,
+            false => Content::Colour,
+        };
+        let last = match self.stain {
+            true => Content::Normal,
             false => Content::Colour,
         };
         vec![
             (self.albedo, colour),
             (self.normal, Content::Normal),
             (self.surface, Content::Data),
-            (self.glow, Content::Colour),
+            (self.glow, last),
         ]
     }
 

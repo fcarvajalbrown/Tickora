@@ -14,7 +14,7 @@ use tickora_render::surface::{
     layer_name, surface_picture_name,
 };
 use tickora_render::texture::Content;
-use tickora_render::{Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator};
+use tickora_render::{DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator};
 
 use crate::error::{AssetError, Problem};
 use crate::image;
@@ -64,6 +64,7 @@ pub struct AssetSet {
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
     pub sounds: BTreeMap<String, Recording>,
+    pub decals: BTreeMap<String, DecalLook>,
     pub sound_files: BTreeSet<AssetPath>,
     pub layout: Option<Layout>,
     pub faults: Vec<AssetError>,
@@ -567,6 +568,9 @@ impl Loader<'_> {
             .unwrap_or(file.stem())
             .to_string();
         let mut material = read.material();
+        if let Ok(Some(look)) = read.decal() {
+            self.set.decals.insert(name.clone(), look);
+        }
         for note in read.notes() {
             self.drop_part(file, note);
         }

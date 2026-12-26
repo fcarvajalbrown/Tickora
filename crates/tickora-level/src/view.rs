@@ -5,6 +5,7 @@ use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
 use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
 
+use crate::decals::Decal;
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
@@ -34,6 +35,7 @@ pub(crate) enum Part {
     StandIn(MeshInstance, String),
     Point(PointLight),
     Spot(SpotLight),
+    Decal(Decal),
     Nothing,
 }
 
@@ -78,6 +80,9 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
             .ok_or_else(|| unfit.to_string()),
         "spot_light" => objects::spot_light(object, table)
             .map(Part::Spot)
+            .ok_or_else(|| unfit.to_string()),
+        "decal" => objects::decal(object, table)
+            .map(Part::Decal)
             .ok_or_else(|| unfit.to_string()),
         "tiles" | "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
