@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use starter_game::cellar::{Cellar, Wanted};
@@ -52,6 +53,39 @@ fn open_ground(more: &[&str]) -> Cellar {
     );
     let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
     Cellar::new(Arc::new(plan), audio_rng(SEED))
+}
+
+const NO_SHAPE: &str = r#", "collision": "none""#;
+
+fn project(name: &str, floor: &str, on: &str, more: &[&str], script: &str) -> Cellar {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let floors = [100, 300, 500].map(|x| {
+        format!(
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"{floor}}}}}"#
+        )
+    });
+    let start = r#"{"id": "start-a", "kind": "start", "at": [100, 100, 0]}"#;
+    let objects: Vec<&str> = floors
+        .iter()
+        .map(String::as_str)
+        .chain([start])
+        .chain(more.iter().copied())
+        .collect();
+    let level = format!(
+        r#"{{"format": "tickora-level 0"{on}, "objects": [{}]}}"#,
+        objects.join(",")
+    );
+    let about = r#"{"format": "tickora-project 0", "name": "Test"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    std::fs::write(root.join("levels/hall.level.json"), level).unwrap();
+    std::fs::write(root.join("levels/hall.rhai"), script).unwrap();
+    let place = Place {
+        project: Some(&root),
+        start: None,
+    };
+    Cellar::at(SEED, place).unwrap_or_else(|error| panic!("{error}"))
 }
 
 impl Play {
@@ -326,4 +360,20 @@ fn letters_say_that_other_things_do_nothing_among_them() {
             .things()
             .is_none()
     );
+}
+
+#[test]
+fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
+    let checkpoint = r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]}"#;
+    let mut play = Play::new(project("only_a_checkpoint", NO_SHAPE, "", &[checkpoint], ""));
+    assert_eq!(play.cellar().plan().warnings, []);
+    play.wait(1);
+    assert_eq!(play.cellar().wanted_saves(), [Wanted::Checkpoint]);
+
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { say("It is dark."); }"#;
+    let mut play = Play::new(project("only_a_light", NO_SHAPE, on, &[light], script));
+    play.wait(1);
+    assert_eq!(play.said(), Some("It is dark."));
 }

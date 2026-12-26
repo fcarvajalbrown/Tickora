@@ -13,7 +13,6 @@ use tickora_level::{NOTHING_ADDED, Parts, Source};
 use tickora_objects::{Objects, Setup, check};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
-use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{
@@ -26,7 +25,7 @@ use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
 use crate::solid::Solids;
 use crate::sounds;
-use crate::tuning::{START_YAW, TILE_CM, WALKER};
+use crate::tuning::{START_YAW, TILE_CM};
 
 const FLOOR: &str = "meshes/floor.glb";
 const A_STEP_CM: i64 = 10;
@@ -106,24 +105,16 @@ impl Plan {
             (None, None) => return Err("the level has no start".to_string()),
         };
         let has_letters = only(&level, "tiles")?.is_some();
-        let has_things = level
-            .objects()
-            .any(|it| plays_only_without_letters(it, &kinds));
         let has_shapes = solid.is_some();
         let is_drawn = has_letters || solid.is_none();
-        let solid = solid.or_else(|| (has_things && !has_letters).then(CollisionLevel::default));
+        let solid = solid.or_else(|| (!has_letters).then(CollisionLevel::default));
         let (start, solids) = match solid {
             Some(solid) => {
                 let (solids, start) =
                     Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
                 (start, Some(solids))
             }
-            None if is_free(&grid, WALKER.half_width_cm, start.x, start.y) => {
-                (Location::new(start.x, start.y, Fx::ZERO), None)
-            }
-            None => {
-                return Err("the player starts inside a wall or beside the floor".to_string());
-            }
+            None => (Location::new(start.x, start.y, Fx::ZERO), None),
         };
         let lights = level
             .objects()
