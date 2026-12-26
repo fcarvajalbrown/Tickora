@@ -449,9 +449,9 @@ What an unfriendly reader found in the first draft, and what became of it.
 | Follower on its way, save and load on every tick | Another hash |
 | A recording made in Spanish, replayed in English | Another hash |
 
-## What was never compiled
+## What is written ahead
 
-**All of this code was written while no build was allowed. It was read twice, the second time by somebody else, and formatted file by file. It was not compiled, not run through clippy, and none of its tests has ever run.** Expect small mistakes of types and borrowing first. Until it compiles and passes, nothing is built on it.
+This code is built, and its tests pass on Windows and Linux. No game uses it yet.
 
 | Step | File | New or changed | Its tests |
 | --- | --- | --- | --- |
@@ -466,8 +466,6 @@ What an unfriendly reader found in the first draft, and what became of it.
 | R5 | `crates/tickora-objects/src/away.rs` | new | `crates/tickora-objects/tests/away.rs`, new |
 | | `crates/tickora-objects/src/lib.rs` | changed: the four modules | |
 
-No game calls any of it. The starter, the mine and their hashes should be unchanged; that too is unproven until the tests run.
-
 **Missing in these steps, on purpose:**
 
 - R2 and R3: an open project does not hold items and meters yet, so there are no commands with undo. A copy of a project and a package leave `items/` and `meters/` behind, and the fingerprint of a recording does not know them.
@@ -475,6 +473,6 @@ No game calls any of it. The starter, the mine and their hashes should be unchan
 - R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything. `WayOut` refuses every way over 60 seconds, also that of a calm creature, which this page lets take as long as it needs. With `comes_after` and a way of 1 second or less the door is not heard.
 - R6: `CharacterMovement` of the player names the body he stands on and the one that blocks him (`floor`, `blocked_by`), by their number in the level he leaves. `World::lift` takes them along as they are. The crossing has to clear them before he is put in, and nothing checks it yet.
 - R6: `World::put_in` does not know whether it is given the player. The crossing has to give it the first entity, in every world.
-- Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word, so it waits for a session that can run that test.
+- Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word.
 
-**Next step:** `cargo check` and then `cargo test` of `tickora-core`, `tickora-project` and `tickora-objects`, one after the other in this order, mend what they find, then `cargo fmt --check` and clippy, then R4.
+**Next step:** R4.

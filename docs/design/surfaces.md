@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; none of it has been compiled. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; its tests pass on Windows and Linux. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 
@@ -57,7 +57,7 @@ The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](h
 
 | Needed | State | Why |
 | --- | --- | --- |
-| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Written in `overnight/detail`, not compiled. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
+| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Built. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
 | Picture tests that see in the dark | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
 | Time for each effect on the card, with a limit that fails (`ROADMAP.md`, 0.8.0) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
 | Objects steps 8 to 12 (`docs/design/objects.md`) | In work | Step 7a waits for its step 12 and step 13 too, and what builds on them |
@@ -556,11 +556,11 @@ Question 1 is answered. None of the others is decided. The recommended answer co
 - `cargo run --release -p tickora-assets --example two_walls` says what it needs. Its walls are painted by a rule in the example; the tool that makes the walls does not paint layers yet.
 - **Beside the Blender preview:** shapes, dark wood, dirt at the foot and smoke at the head agree. The preview leaves out the `color` of a material file, so the pale and ochre bands of the dense wall, which the files ask for, show only in the engine. The engine has no stains yet, and no bounced light in this scene.
 
-**Everything else:** nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
+**Everything else:** nothing; the budget table above still holds only estimates. Measured times of the renderer are in [frame-time.md](frame-time.md).
 
 ## State and next step
 
-On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawing was not compiled either):
+Built, on `main`:
 
 - `crates/tickora-render/src/surface.rs`: `Material`, the formula in f64 with its tests, the material file.
 - `renderer/shelf.rs`: each picture once on the card.
@@ -571,8 +571,6 @@ On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawin
 
 Next step, in this order:
 
-1. `cargo check -p tickora-render --tests`, then `-p coal-mine --tests --examples`, and mend what the compiler says. Expect faults from both this work and the detail work.
-2. `cargo test -p tickora-render surface` and `--test materials`, then all of `tickora-render`, `tickora-assets`, `tickora-mine`, `coal-mine`. A stored picture that changes without its material having changed is a fault of the shader's old path, not a picture to replace.
-3. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
-4. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
-5. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).
+1. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
+2. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
+3. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).

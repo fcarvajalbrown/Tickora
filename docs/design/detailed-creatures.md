@@ -104,7 +104,7 @@ Three mends, for Felipe:
 | The rules never face her across a narrow gallery | The rules and the picture agree | Changes the hash and the bots' results, and the engine's hunter for every game |
 | Make her smaller, 1.0 in place of 1.25 | One number | She loses the size he likes, and at 248 cm she still does not fit across from the middle of a tile |
 
-The first is written, in `creature/room.rs` and `creature/mare.rs`, and **has never been compiled**:
+The first is built, in `creature/room.rs` and `creature/mare.rs`:
 
 - In the stable, the cage and the gate's passage her body keeps along the way; in a stall it keeps into the stall. While she stands or steps across, only the neck turns, by at most 50 degrees over its five joints.
 - Her outline, nine discs, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
@@ -146,7 +146,7 @@ What Amnesia does: HPL2 poses on the processor, in `cSubMeshEntity::UpdateGraphi
 | HPL2's way: a mesh the renderer knows as posed, with a kept buffer, indices sent once, posed only when in view of the camera or a lamp | the copies, the indices and all of it while unseen; not the arithmetic | a new kind of entry in `geometry.rs` and a way to pose in place in `skin.rs` | design, first choice |
 | Pose on the card: two more vertex attributes (bones and weights, 15 of the 16 allowed), bone matrices in a uniform (16 KiB holds 256) | nearly all of it | variants of the mesh, shadow and surface shaders; a box that holds every pose; the Mare's neck as bones | design, second choice, if the first still measures over 1 ms |
 
-Nothing is built now: no remedy is both small and safe on code that was never compiled. At the estimate, one near creature takes about a tenth of the 33 ms of a picture at 30 a second, so it does not block the first build.
+Nothing is built now: no remedy is both small and safe. At the estimate, one near creature takes about a tenth of the 33 ms of a picture at 30 a second, so it does not block the first build.
 
 ## Checking without eyes
 
@@ -210,7 +210,7 @@ What it found in the clips of today's models, not mended because the clips stay 
 
 ## State
 
-All three pass the judge, near and far, and are in the game in place of the simple ones on `overnight/new-monsters`.
+All three pass the judge, near and far, and are in the game in place of the simple ones.
 
 | | Seen from near | Left |
 | --- | --- | --- |
@@ -225,7 +225,7 @@ All three were built on GitHub's computers. `tools/creatures/build.sh NAME`, the
 - The game reads the same files as before, `NAME.glb`, `NAME_far.glb` and two pictures in `assets/gen/creatures`. No line of the game changed: bones, clips, times, sizes and reach are the same, so rules, sounds and hashes are too.
 - The far mesh takes over at 8 m for the Stooper, 10 m for the Mare and 4 m for the Hide.
 - The game loads all three before the first picture. `a_monster_seen_for_the_first_time_finds_everything_it_needs_on_the_card` draws each for the first time and finds no picture, pipeline or buffer left to make.
-- Three stored pictures no longer match and make the test of the mine's scenarios fail until they are recorded: `hide-bursts`, `dream-mare` and `dream-mare-falls`. `monster`, `hide-hangs` and `walk-3` change too, within what the test allows. They were not recorded. Every other check of the scenarios passes, with the same hashes on Windows and Linux.
+- The stored pictures that show them were recorded again when they were joined; see [joining.md](joining.md). Every other check of the scenarios passes, with the same hashes on Windows and Linux.
 
 ## What it costs
 
@@ -238,10 +238,5 @@ All three were built on GitHub's computers. `tools/creatures/build.sh NAME`, the
 | Mare | 0.7 | 2.5 | 0.36 | 0.61 | 1.4 | 4.1 |
 
 The middle of three runs or more. The card's numbers hardly move between runs. The processor's do, because other builds ran during most of them: from 1.9 to 2.8 for the Stooper, 1.0 to 1.4 for the Hide and 2.2 to 3.0 for the Mare. A quiet computer should give the lower ends. The most one monster may take is about 3 ms of processor, so no triangles were cut and no work of the frame was saved.
-
-## Next step
-
-1. Felipe looks at the three in the mine's light.
-2. Then the stored pictures are recorded for Windows and Linux.
 
 To go back to the simple ones: `git checkout origin/main -- assets/gen/creatures`.

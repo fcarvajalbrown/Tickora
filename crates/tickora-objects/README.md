@@ -43,6 +43,6 @@ What the rest of the game asks after the stages:
 
 ## Many levels
 
-Written, not used by any game yet, and never compiled: see the end of `docs/design/levels.md`.
+Built and tested, not used by any game yet: see the end of `docs/design/levels.md`.
 
 `Away::put_away` lifts the player out and turns the rest of a level into bytes with a print, its hash. `Away::take_out` puts it back into a level just built from its files and refuses when the print differs; then `World::put_in` returns the player to his seat. Call `place_solids` after it. `Pack` is what the player carries, `MeterStates` his meters, both components of the player. `following::Beings` knows in which level each creature with a name is, and which are on their way through a door.

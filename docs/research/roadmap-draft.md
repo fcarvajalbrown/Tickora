@@ -179,7 +179,7 @@ A bold row starts a version and says what you will see.
 | G1 | Ten-minute test of the main idea (the pitch demos) | running |  | A bot finishes it; Felipe picks one |
 | G2 | First part, in levels and physics (includes P40 if it is the mine) | G1, 0.19.0 |  | Bots finish it; a check finds no way to get stuck |
 | G3 | The part with the hunter | G2, 0.23.0, 0.24.0 |  | Escape rate within the written range |
-| G4 | The part with water, or the lighthouse's own set piece | G3, 0.26.0 |  | As G2 |
+| G4 | The game's own set piece | G3, 0.26.0 |  | As G2 |
 | G5 | Beginning, end, notes, voices, captions, two languages | G4, 0.25.0, 0.29.0 |  | Whole game by bot, saved and loaded at every checkpoint |
 | G6 | Trial with people, store page | G5, 31.2 |  | The six checks in `five-dollar-game.md` |
 
