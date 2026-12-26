@@ -23,6 +23,8 @@ fn trap_entered(me, who) {
 }
 ```
 
+![The trigger Trap asks for the key and for having been entered before; the same steps as text beside it](editor-only-if.png)
+
 - **The lists offer what the objects have:** the yes or no readings of each kind, both ways round: *is lit*, *is not lit*. Of a key it says *the player has it*.
 - **Something happened before** lists the events of the level. Choosing one puts *Remember* at the head of the steps of that event, `set("Bang: finished", true)`, and asks for it here, `get("Bang: finished", false)`, in one step of undo. *This itself, so not the first time* remembers itself after asking.
 - Several *Only if* one below the other must all be so. *Or*, a comparison of numbers, and a condition inside *If not* are text. So is *Wait* inside *If not*.
