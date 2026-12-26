@@ -112,7 +112,7 @@ fn it_wakes(me, who) {
 
 **If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. The other is a script changed while the editor was open.
 
-What an object runs is not shown in Details. It is the `on` of the trigger in the level file. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+The last lines in the Details of the trigger say what it runs: "Entered" and "runs darkness, once". You read it there and change it in the level file, under `on` of the trigger, with the editor closed. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
 ## 6. A surface for the walls
 

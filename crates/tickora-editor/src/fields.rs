@@ -1,7 +1,7 @@
 use tickora_project::json::Json;
 use tickora_project::settings::Settings;
 use tickora_project::{
-    Edit, Field, Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Unit, Value,
+    Edit, Field, Hundredths, Kind, Kinds, Level, Line, Object, ObjectId, Type, Unit, Value,
 };
 
 const DRAGGED_DECIMALS: f64 = 10_000.0;
@@ -64,6 +64,7 @@ pub struct Section {
     pub help: String,
     pub entries: Vec<Entry>,
     pub unknown: Vec<(String, String)>,
+    pub runs: Vec<(String, String)>,
 }
 
 pub fn title(name: &str) -> String {
@@ -97,20 +98,42 @@ pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Sec
     match target {
         Target::World => Some(vec![
             general("The level", vec![name(&level.name)]),
-            settings(Some(kinds.world()), "world", level.world()),
+            Section {
+                runs: runs(level.on().iter(), &[]),
+                ..settings(Some(kinds.world()), "world", level.world())
+            },
         ]),
         Target::Object(id) => {
             let object = level.object(id)?;
+            let kind = kinds.get(object.kind());
+            let of_the_kind = kind.map_or(&[][..], |kind| kind.on());
             Some(vec![
                 general(
                     "What people and the list of objects call it",
                     vec![name(&object.name), folder(&object.folder)],
                 ),
                 transform(object),
-                settings(kinds.get(object.kind()), object.kind(), object.settings()),
+                Section {
+                    runs: runs(object.lines(kinds), of_the_kind),
+                    ..settings(kind, object.kind(), object.settings())
+                },
             ])
         }
     }
+}
+
+fn runs<'a>(lines: impl Iterator<Item = &'a Line>, of_the_kind: &[Line]) -> Vec<(String, String)> {
+    let words = |line: &Line| {
+        let once = if line.once() { ", once" } else { "" };
+        let from = if of_the_kind.contains(line) {
+            ", from its kind"
+        } else {
+            ""
+        };
+        let run = format!("runs {}{once}{from}", line.run());
+        (title(line.when()), run)
+    };
+    lines.map(words).collect()
 }
 
 fn general(help: &str, entries: Vec<Entry>) -> Section {
@@ -119,6 +142,7 @@ fn general(help: &str, entries: Vec<Entry>) -> Section {
         help: help.to_string(),
         entries,
         unknown: Vec::new(),
+        runs: Vec::new(),
     }
 }
 
@@ -179,6 +203,7 @@ fn transform(object: &Object) -> Section {
             ),
         ],
         unknown: Vec::new(),
+        runs: Vec::new(),
     }
 }
 
@@ -210,6 +235,7 @@ fn settings(kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
             .to_string(),
         entries: entries.collect(),
         unknown,
+        runs: Vec::new(),
     }
 }
 
@@ -510,6 +536,33 @@ mod tests {
                 assert_eq!(back.as_ref(), Ok(&entry.value), "{}", entry.label);
             }
         }
+    }
+
+    #[test]
+    fn what_an_object_and_a_level_run_is_shown() {
+        let kinds = Kinds::engine();
+        let id = ObjectId::new("trigger-aaaa").unwrap();
+        let mut trigger = Object::new(id.clone(), "trigger", [Hundredths::ZERO; 3]);
+        let entered = Line::new("entered", "darkness", true).unwrap();
+        let left = Line::new("left", "it_wakes", false).unwrap();
+        trigger.set_on(vec![entered, left]).unwrap();
+        let mut level = Level::new("Room");
+        level.insert(&kinds, trigger).unwrap();
+        let started = Line::new("started", "begin", false).unwrap();
+        level.set_on(vec![started]).unwrap();
+        let shown = |target: Target| {
+            let sections = sections(&level, &kinds, &target).unwrap();
+            sections.last().unwrap().runs.clone()
+        };
+        let pair = |when: &str, run: &str| (when.to_string(), run.to_string());
+        assert_eq!(
+            shown(Target::Object(id)),
+            [
+                pair("Entered", "runs darkness, once"),
+                pair("Left", "runs it_wakes"),
+            ]
+        );
+        assert_eq!(shown(Target::World), [pair("Started", "runs begin")]);
     }
 
     #[test]

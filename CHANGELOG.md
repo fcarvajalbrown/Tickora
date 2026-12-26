@@ -132,6 +132,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- Details in the editor shows what an object or a level runs when something happens, and names the file it is written in.
 - The *Add* menu of the editor lists doors, keys, exits, creatures, triggers, notes, lamp oil and sounds, which games play. It hid them.
 - *New Project* with "An empty room" opens that room and leaves the first level of the game alone. It changed `tickora.json`, and the tests of the new game failed.
 - A door copied together with its key in the editor opens with the new key. It kept the id of the old one, so the copy never opened.

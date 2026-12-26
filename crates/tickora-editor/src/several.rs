@@ -66,6 +66,7 @@ impl Shared {
         }
         for section in &mut shared.sections {
             section.unknown.clear();
+            section.runs.clear();
             section.entries.retain(|entry| entry.slot != Slot::Name);
         }
         for other in others {
