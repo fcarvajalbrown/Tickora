@@ -91,7 +91,7 @@ class MineLightTest(unittest.TestCase):
 
     def test_the_dark_is_the_one_written_down(self):
         eye = self.light["eye"]
-        self.assertEqual(self.constant("AMBIENT"), self.light["ambient_until_baked"])
+        self.assertEqual(self.constant("AMBIENT"), self.light["ambient_after_bake"])
         self.assertEqual(self.field("FOG", "color"), self.light["fog"]["color"])
         self.assertEqual(self.constant("EYE_INTENSITY"), eye["intensity"])
         self.assertEqual(self.constant("EYE_RADIUS_CM"), eye["radius"])
