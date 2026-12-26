@@ -1116,6 +1116,8 @@ fn main() -> Result<(), String> {
         if bare {
             scene.ssao = Default::default();
         }
+        look::real_surfaces(&mut scene.materials);
+        scene.post.smooth_edges = true;
         let (image, _) = renderer.render3(
             &scene,
             &scene.camera,
