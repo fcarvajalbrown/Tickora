@@ -2,6 +2,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d
 
 import glb
+import shapes
 import walls
 
 LEVEL_FADE_CM = 40.0
@@ -15,6 +16,7 @@ SPOT_FADE_CM = 24.0
 BREAK_CM = 7.0
 EDGE_FADE_CM = 5.0
 STRATA = 2.0
+BREAK_CREASE = 48.0
 
 
 def stations(bands, level):
@@ -126,6 +128,7 @@ def roof(spec, piece, field, place, level):
 
 def broken_edges(corners):
     corners = corners.copy()
+    rounded = shapes.smooth_normals(corners[..., :3], BREAK_CREASE)
     flat = glb.unit(np.cross(corners[:, 1, :3] - corners[:, 0, :3], corners[:, 2, :3] - corners[:, 0, :3]))
     steep = np.abs(flat[:, 1]) < STEEP
     sideways = np.abs(flat[:, 0]) >= np.abs(flat[:, 2])
@@ -133,5 +136,5 @@ def broken_edges(corners):
     for chosen, axis in ((steep & sideways, 2), (steep & ~sideways, 0)):
         corners[chosen, :, 6] = corners[chosen][:, :, axis] / tile
         corners[chosen, :, 7] = 1.0 - corners[chosen][:, :, 1] * STRATA / tile
-        corners[chosen, :, 3:6] = flat[chosen][:, None, :]
+        corners[chosen, :, 3:6] = rounded[chosen]
     return corners

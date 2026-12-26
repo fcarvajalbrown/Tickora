@@ -127,6 +127,38 @@ def scrape(shape, rng, grooves=6):
     return {"alpha": np.clip(torn + 0.3 * soft(cut, shape[0] / 50.0), 0.0, 1.0), "height": -torn}
 
 
+def axe(shape, rng, cuts=3):
+    x, y = places(shape)
+    lean = rng.uniform(-0.35, 0.35)
+    middle, side = rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2)
+    alpha, height = np.zeros(shape), np.zeros(shape)
+    for cut in range(cuts):
+        turn = lean + rng.normal(0.0, 0.12)
+        across, down = x - side - rng.normal(0.0, 0.16), y - middle - (cut - (cuts - 1) / 2.0) * 0.26 - rng.normal(0.0, 0.06)
+        along, over = across * math.cos(turn) + down * math.sin(turn), down * math.cos(turn) - across * math.sin(turn)
+        long, thick = rng.uniform(0.28, 0.55), rng.uniform(0.07, 0.15)
+        inside = 1.0 - (along / long) ** 2 - np.abs(over) / thick + 0.35 * (noise(shape, rng, 9, 4) - 0.5)
+        bite = ramp(0.0, 0.3, inside)
+        alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0))
+        height = np.minimum(height, -bite * np.clip(0.55 + 0.45 * over / thick, 0.0, 1.0))
+    return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height}
+
+
+def split(shape, rng, forks=2):
+    board = Board(shape)
+    for line in range(forks + 1):
+        long = rng.uniform(0.62, 0.86) if line == 0 else rng.uniform(0.15, 0.4)
+        start = rng.uniform(0.06, 0.92 - long)
+        across = np.clip(0.5 + (0.0 if line == 0 else rng.normal(0.0, 0.16)), 0.2, 0.8)
+        path = wobbly((across, start), (across + rng.uniform(-0.12, 0.12), start + long), rng, 0.012, 32)
+        wide = rng.uniform(0.05, 0.11) if line == 0 else rng.uniform(0.02, 0.05)
+        for at, (here, there) in enumerate(zip(path, path[1:])):
+            open_ = math.sin(math.pi * (at + 0.6) / 32.0) ** 0.8
+            board.stroke([here, there], wide * open_ * rng.uniform(0.6, 1.3), min(1.0, 0.45 + 0.7 * open_))
+    gap = board.values()
+    return {"alpha": np.clip(gap + 0.35 * soft(gap, shape[1] / 24.0), 0.0, 1.0)}
+
+
 def grain_of(shape, rng):
     return 0.45 * noise(shape, rng, 140, 2) + 0.3 * noise(shape, rng, 28, 3) + 0.45 * noise(shape, rng, 5, 3)
 
@@ -276,4 +308,4 @@ def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
-KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "chalk": chalk, "hand": hand, "boot": boot}
+KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "split": split, "chalk": chalk, "hand": hand, "boot": boot}

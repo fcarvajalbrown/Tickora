@@ -206,7 +206,7 @@
    ]
   },
   "scratch": {
-   "sheet": [2048, 1024],
+   "sheet": [1024, 512],
    "cells": [2, 4],
    "width_cm": [60, 110],
    "ratio": 0.25,
@@ -226,6 +226,50 @@
     {"draw": "scrape", "options": {"grooves": 9}},
     {"draw": "scrape", "options": {"grooves": 12}},
     {"draw": "scrape", "options": {"grooves": 2}}
+   ]
+  },
+  "axe": {
+   "sheet": [1024, 512],
+   "cells": [4, 2],
+   "width_cm": [12, 22],
+   "ratio": 1.0,
+   "paints": "covers",
+   "opacity": 0.8,
+   "rough": 0.95,
+   "color": [74, 58, 42],
+   "bumps_cm": 0.6,
+   "rule": "posts and caps, any height, across the grain within 25 degrees",
+   "hand": "beside a notch or a wedge",
+   "pieces": [
+    {"draw": "axe", "options": {"cuts": 1}},
+    {"draw": "axe", "options": {"cuts": 2}},
+    {"draw": "axe", "options": {"cuts": 2}},
+    {"draw": "axe", "options": {"cuts": 3}},
+    {"draw": "axe", "options": {"cuts": 3}},
+    {"draw": "axe", "options": {"cuts": 4}},
+    {"draw": "axe", "options": {"cuts": 5}},
+    {"draw": "axe", "options": {"cuts": 6}}
+   ]
+  },
+  "split": {
+   "sheet": [1024, 1024],
+   "cells": [8, 1],
+   "width_cm": [5, 9],
+   "ratio": 8.0,
+   "paints": "darkens",
+   "opacity": 1.0,
+   "color": [5, 4, 3],
+   "rule": "posts and caps, along the grain within 4 degrees",
+   "hand": "the post that has split, below its opening",
+   "pieces": [
+    {"draw": "split", "options": {"forks": 0}},
+    {"draw": "split", "options": {"forks": 1}},
+    {"draw": "split", "options": {"forks": 1}},
+    {"draw": "split", "options": {"forks": 2}},
+    {"draw": "split", "options": {"forks": 2}},
+    {"draw": "split", "options": {"forks": 3}},
+    {"draw": "split", "options": {"forks": 3}},
+    {"draw": "split", "options": {"forks": 4}}
    ]
   },
   "chalk": {
@@ -344,7 +388,7 @@
   "b": {"rule": {"dirt": 0.45, "dust": 0.2, "scratch": 0.12, "soot": "lamp", "chalk": 0.04}, "hand": {"rust": 6, "scratch": 4}},
   "c": {"rule": {"dirt": 0.25, "dust": 0.2, "plaster": 0.12, "crack": 0.1, "soot": "lamp", "damp": 0.06}, "hand": {"hand": 14, "water_edge": 1, "boot": 8}},
   "d": {"rule": {"dirt": 0.3, "dust": 0.2, "hand": 0.08}, "hand": {"chalk": 5}},
-  "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
+  "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05, "axe": 0.3, "split": 0.6}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
   "f": {"rule": {"dirt": 0.3, "dust": 0.2, "damp": 0.15, "soot": "lamp"}, "hand": {"water_edge": 1, "drip": 7, "scratch": 4, "boot": 6}},
   "g": {"rule": {"dirt": 0.5, "dust": 0.2, "scratch": 0.1, "soot": "lamp"}, "hand": {"scratch": 6, "water_edge": 1}},
   "h": {"rule": {"dirt": 0.3, "dust": 0.2, "rust": 0.1, "soot": "lamp", "damp": 0.03}, "hand": {"scratch": 3, "hand": 3}},

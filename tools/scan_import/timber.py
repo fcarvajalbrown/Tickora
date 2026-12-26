@@ -3,8 +3,10 @@ import math
 import numpy as np
 
 import glb
+import grime
 import scan_import
 import shapes
+import walls
 
 REACH_CM = 115.0
 FREE_CM = 193.2
@@ -18,6 +20,7 @@ PROP_HEAD_CM = (9.0, 123.0)
 FAR_SIDES = 6
 FAR_LEVEL = 2
 FAR_BENDS = 4
+FAR_ROWS = 2
 CLEAN_STRIP = (0.03, 0.62, 0.24, 0.42)
 FRESH = "cutwood"
 IRON = "iron"
@@ -29,6 +32,22 @@ PACKING_SEED = 31
 TORN_CM = 17.0
 TORN_SEED = 37
 TORN_LIDS = (60, 30, 0)
+NAILS = (4, 0, 0)
+NAIL_TRIANGLES = 24
+NAIL_SEED = 41
+NAIL_CM = (1.8, 4.0)
+NAIL_FROM_CM = 121.5
+NAIL_UP_CM = (50.0, 186.0)
+POST_THICK_CM = (18.0, 23.0)
+PROP_THICK_CM = (10.5, 13.0)
+UPRIGHT_DEG = 2.2
+NATURAL_BOW_CM = (-2.5, 2.5)
+HOLLOW_BOW_CM = (0.0, 2.5)
+POLES = 3
+POLES_A_PIECE = 5
+PIECES_A_KIND = 3
+STRIP_LONG_CM = 330.0
+STRIP_ROUND_CM = 33.0
 
 
 def split_long(corners, longest):
@@ -82,15 +101,16 @@ class Store:
     def __init__(self, poles, picture, shrink=scan_import.reduced):
         self.poles, self.picture, self.shrink = poles, picture, shrink
 
-    def pole(self, index, long_cm, thick_cm, level, twist=0.0, bends=False):
+    def pole(self, index, long_cm, thick_cm, level, twist=0.0, bends=False, rows=1):
         if level == FAR_LEVEL:
-            return simple_pole(long_cm, thick_cm, FAR_BENDS if bends else 1)
+            return simple_pole(long_cm, thick_cm, FAR_BENDS if bends else rows)
         whole = self.poles[index % len(self.poles)]
         low, high = scan_import.box(whole)
         spare = (high[1] - low[1]) * shapes.METRE - long_cm
         if spare < 0.0:
             raise ValueError(f"pole {index} is {-spare:.0f} cm too short")
-        start = spare * (0.35 + 0.3 * (index % 2))
+        whole = shapes.moved(whole, shapes.turn("x", 180.0)) if index // POLES % 2 else whole
+        start = spare * (0.25 + 0.5 * (index * walls.GOLDEN % 1.0))
         made = scan_import.placed(whole, {"stand": True, "keep_cm": [start, start + long_cm], "thick_cm": thick_cm})
         return subdivided(shapes.moved(made, shapes.turn("y", twist)))
 
@@ -109,9 +129,13 @@ def simple_pole(long_cm, thick_cm, rows):
     around = (np.arctan2(made[..., 0], made[..., 2]) / (2.0 * math.pi)) % 1.0
     around = np.where(np.ptp(around, axis=1, keepdims=True) > 0.5, np.where(around < 0.5, around + 1.0, around), around)
     left, right, top, bottom = CLEAN_STRIP
-    made[..., 6] = left + (right - left) * made[..., 1] / max(tall, 1e-6) * min(1.0, long_cm / 330.0)
+    made[..., 6] = left + (right - left) * made[..., 1] / max(tall, 1e-6) * min(1.0, long_cm / STRIP_LONG_CM)
     made[..., 7] = top + (bottom - top) * around / 2.0
     return made
+
+
+def first_pole(piece):
+    return POLES_A_PIECE * (PIECES_A_KIND * list(KINDS).index(piece["kind"]) + piece["index"])
 
 
 def joined(*parts):
@@ -164,12 +188,14 @@ def highest_near(part, out_cm):
     return kept[..., :3].reshape(-1, 3)[at] * shapes.METRE
 
 
-def old_wood(corners):
-    along, side = corners[..., 7], corners[..., 6]
+def old_wood(corners, part):
     left, right, top, bottom = CLEAN_STRIP
     corners = corners.copy()
-    corners[..., 6] = left + (right - left) * (along - along.min()) / max(float(np.ptp(along)), 1e-6) * 0.3
-    corners[..., 7] = top + (bottom - top) * (side - side.min()) / max(float(np.ptp(side)), 1e-6)
+    for axis, low, high, whole_cm in ((7, left, right, STRIP_LONG_CM), (6, top, bottom, STRIP_ROUND_CM)):
+        away = (corners[..., axis] - corners[..., axis].min()) * shapes.WOOD_TILE * shapes.METRE
+        share = away * min(1.0 / whole_cm, 1.0 / max(float(away.max()), 1e-6))
+        corners[..., axis] = low + (high - low) * (share + part * (1.0 - share.max()))
+    corners[..., 6:8] = corners[..., [7, 6]]
     return corners
 
 
@@ -180,7 +206,7 @@ def packing(seed, over, level, picture):
     for place in range(count):
         out = (place + 0.5 + rng.uniform(-0.3, 0.3)) / count * 230.0 - 115.0
         size = (rng.uniform(22.0, 36.0), rng.uniform(5.0, 7.0), rng.uniform(8.0, 20.0))
-        one = shapes.moved(old_wood(shapes.wedge(size, 0.55)), shapes.turn("y", rng.choice((0.0, 180.0)) + rng.uniform(-14.0, 14.0)))
+        one = shapes.moved(old_wood(shapes.wedge(size, 0.55), (seed * walls.GOLDEN + place * 0.27) % 1.0), shapes.turn("y", rng.choice((0.0, 180.0)) + rng.uniform(-14.0, 14.0)))
         middle, top, _ = highest_near(over, out)
         made.append(shapes.moved(one, None, np.array([middle, top + size[1] / 2.0 - 1.2, out]) / shapes.METRE))
     return {picture: np.concatenate(made)} if made else {}
@@ -188,7 +214,7 @@ def packing(seed, over, level, picture):
 
 def standing(store, rng, pole, side, head_cm, thick, count, level, lean_cm=0.0, bow_cm=(0.0, 0.0), out_cm=FOOT_OUT_CM, head_out_cm=HEAD_OUT_CM):
     long = head_cm + SINK_CM - FOOT_CM
-    made = store.pole(pole, long, thick, level, rng.uniform(0.0, 360.0), any(bow_cm))
+    made = store.pole(pole, long, thick, level, rng.uniform(0.0, 360.0), any(bow_cm), FAR_ROWS)
 
     def shift(up):
         part = np.clip(up / long, 0.0, 1.0)
@@ -217,17 +243,20 @@ def shares(count, *weights):
 
 
 def frame(store, rng, piece, count, level, tilt=0.0, bow=0.0, lean_deg=None, spare=0):
-    index = piece["index"]
+    index = first_pole(piece)
     left, right, over = shares(count - spare, 1.0, 1.0, 1.15)
     made = cap(store, rng, index + 2, over, level, bow, tilt)
-    lean = (lean_deg, lean_deg * rng.uniform(0.85, 1.1)) if lean_deg is not None else rng.uniform(-1.6, 1.6, 2)
+    lean = (lean_deg, lean_deg * rng.uniform(0.85, 1.1)) if lean_deg is not None else rng.uniform(-UPRIGHT_DEG, UPRIGHT_DEG, 2)
     parts = []
     tops = [math.tan(math.radians(value)) * FREE_CM for value in lean]
     middle = float(np.mean(tops))
     made = carried(made, shapes.turn("y", math.degrees(math.atan2(tops[1] - tops[0], 2.0 * HEAD_OUT_CM))), (middle, 0.0, 0.0))
     for side, pole, part, top in ((-1.0, index, left, tops[0]), (1.0, index + 1, right, tops[1])):
         foot = FOOT_OUT_CM + (rng.uniform(1.5, 3.0) if lean_deg is not None else rng.uniform(-0.5, 1.0))
-        parts.append((standing, (store, rng, pole, side, underside(made, side * HEAD_OUT_CM), rng.uniform(20.5, 22.0), part, level), {"lean_cm": top, "out_cm": foot}))
+        thick = rng.uniform(*POST_THICK_CM)
+        bow = (rng.uniform(*NATURAL_BOW_CM), rng.uniform(*HOLLOW_BOW_CM))
+        named = {"lean_cm": top, "out_cm": foot, "bow_cm": (0.0, 0.0) if level == FAR_LEVEL else bow}
+        parts.append((standing, (store, rng, pole, side, underside(made, side * HEAD_OUT_CM), thick, part, level), named))
     return made, parts
 
 
@@ -266,7 +295,7 @@ def bent_cap(store, rng, piece, count, level):
     if thin:
         for side, (_, _, post) in zip((-1.0, 1.0), parts):
             head = underside(made, side * PROP_HEAD_CM[1])
-            prop = standing(store, rng, piece["index"], side, head, 12.0, thin, level, post["lean_cm"] - side * (PROP_FOOT_CM - PROP_HEAD_CM[0]), out_cm=FOOT_OUT_CM + 1.0, head_out_cm=PROP_HEAD_CM[1])
+            prop = standing(store, rng, first_pole(piece) + (3 if side < 0.0 else 4), side, head, rng.uniform(*PROP_THICK_CM), thin, level, post["lean_cm"] - side * (PROP_FOOT_CM - PROP_HEAD_CM[0]), out_cm=FOOT_OUT_CM + 1.0, head_out_cm=PROP_HEAD_CM[1])
             extra.append(carried(prop, None, (side * PROP_FOOT_CM, 0.0, 0.0)))
     if shards:
         for way in (-1.0, 1.0):
@@ -355,7 +384,7 @@ def broken_cap(store, rng, piece, count, level):
     halves = []
     for side, part, short in ((-1.0, first, 2.5), (1.0, second, 3.5)):
         long = half_long - short
-        made = store.pole(piece["index"], long, thick, level, 0.0 if side < 0 else 140.0)
+        made = store.pole(first_pole(piece) + 2, long, thick, level, 0.0 if side < 0 else 140.0)
         made = made if level == FAR_LEVEL else torn_end(made, int(side > 0))
         lying = carried(store.shut(made, part, level), shapes.turn("x", 90.0) if side > 0 else shapes.turn("x", -90.0), (0.0, 0.0, side * short))
         torn = splinters(rng, shards // 2, (0.0, 0.0, side * (short + 9.0)), (5.5, 5.5, 3.0), (0.0, 0.06, -side), (12.0, 32.0), (0.8, 2.4))
@@ -363,14 +392,36 @@ def broken_cap(store, rng, piece, count, level):
         halves.append(carried(whole, shapes.turn("x", -side * angle)))
     made = lifted(joined(*halves, *hung))
     ends = {side: underside(joined(made), side * HEAD_OUT_CM) for side in (-1.0, 1.0)}
-    straight = standing(store, rng, 0, -1.0, ends[-1.0], 21.0, left, level, lean_cm=3.0)
-    bowed = standing(store, rng, 1, 1.0, ends[1.0], 21.0, right, level, bow_cm=(7.0, 8.0), out_cm=FOOT_OUT_CM + 1.0)
+    straight = standing(store, rng, first_pole(piece), -1.0, ends[-1.0], 21.0, left, level, lean_cm=3.0)
+    bowed = standing(store, rng, first_pole(piece) + 1, 1.0, ends[1.0], 21.0, right, level, bow_cm=(7.0, 8.0), out_cm=FOOT_OUT_CM + 1.0)
     return joined(made, straight, bowed)
 
 
 KINDS = {"sound": sound, "leaning": leaning, "bent_cap": bent_cap, "split_post": split_post, "broken_cap": broken_cap}
 
 
+def nails(made, key):
+    rng = np.random.default_rng([NAIL_SEED, *key])
+    middle, facing = made[..., :3].mean(axis=1) * shapes.METRE, shapes.flat_normals(made[..., :3])
+    side = np.sign(middle[:, 2])
+    low, high = NAIL_UP_CM
+    fit = (np.abs(middle[:, 2]) > NAIL_FROM_CM) & (middle[:, 1] > low) & (middle[:, 1] < high) & (-side * facing[:, 2] > 0.5) & (np.abs(facing[:, 1]) < 0.35)
+    size = np.linalg.norm(np.cross(made[:, 1, :3] - made[:, 0, :3], made[:, 2, :3] - made[:, 0, :3]), axis=1) * fit
+    if not size.any():
+        return {}
+    found = []
+    for at in rng.choice(len(made), min(NAILS[0], int(rng.integers(2, NAILS[0] + 1)), int(fit.sum())), replace=False, p=size / size.sum()):
+        out = glb.unit(facing[at] + rng.uniform(-0.3, 0.3, 3))
+        across = glb.unit(np.cross(out, [1.0, 0.0, 0.0]))
+        long = rng.uniform(*NAIL_CM) / shapes.METRE
+        one = shapes.lathe([(0.003, -0.01), (0.003, long), (0.0085, long), (0.005, long + 0.003)], 3, shapes.METAL_TILE)
+        found.append(shapes.moved(one, np.stack([across, out, np.cross(across, out)], axis=1), middle[at] / shapes.METRE))
+    return {IRON: np.concatenate(found)}
+
+
 def build(spec, piece, store, level):
-    rng = np.random.default_rng([spec["seed"], list(KINDS).index(piece["kind"]), piece["index"]])
-    return KINDS[piece["kind"]](store, rng, piece, piece["triangles"][level], level)
+    key = [spec["seed"], list(KINDS).index(piece["kind"]), piece["index"]]
+    made = KINDS[piece["kind"]](store, np.random.default_rng(key), piece, piece["triangles"][level] - NAILS[level] * NAIL_TRIANGLES, level)
+    if NAILS[level]:
+        made = joined(made, nails(made[store.picture], key))
+    return grime.painted(made, key, FRESH, IRON, piece["kind"] == "bent_cap")

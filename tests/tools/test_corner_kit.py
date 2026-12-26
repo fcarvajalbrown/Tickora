@@ -145,10 +145,12 @@ class CornerKitTest(unittest.TestCase):
             if piece["kind"] != "split_post":
                 continue
             foot = piece["split_from_cm"] + timber.FOOT_CM - 6.0
-            halves = [part for part in scan_import.islands(together(self.made[name, 0])) if abs(centimetres(part)[:, 1].min() - foot) < 3.0 and np.ptp(centimetres(part)[:, 1]) > 50.0]
+            parts = scan_import.islands(together(self.made[name, 0])[..., :8])
+            halves = [part for part in parts if abs(centimetres(part)[:, 1].min() - foot) < 3.0 and np.ptp(centimetres(part)[:, 1]) > 50.0]
             self.assertEqual(len(halves), 2, name)
-            log = np.pi * 0.1025 ** 2 * np.ptp(centimetres(halves[0])[:, 1]) / 100.0
-            self.assertGreater(sum(shapes.volume(half) for half in halves), 0.68 * log, name)
+            lower = next(part for part in parts if abs(centimetres(part)[:, 1].min() - timber.FOOT_CM) < 3.0 and 50.0 < np.ptp(centimetres(part)[:, 1]) < 130.0)
+            log = shapes.volume(lower) * np.ptp(centimetres(halves[0])[:, 1]) / np.ptp(centimetres(lower)[:, 1])
+            self.assertGreater(sum(shapes.volume(half) for half in halves), 0.75 * log, name)
 
     def test_the_props_beside_a_bowed_cap_stand_under_it(self):
         for name, piece in SPEC["timber"]["pieces"].items():

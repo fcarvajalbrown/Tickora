@@ -2,10 +2,14 @@ name: art
 
 on:
   push:
-    branches: [overnight/art]
+    branches: [overnight/art, overnight/art-wood]
 
 permissions:
   contents: read
+
+concurrency:
+  group: art-${{ github.ref_name == 'overnight/art-wood' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 env:
   PYTHONUNBUFFERED: "1"
@@ -22,7 +26,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: done-corner
-          key: done-corner-${{ hashFiles('.github/actions/blender/**', 'tools/scan_import/**', 'tools/surface_bake/**', 'specs/mine/look/corner.json', 'specs/mine/scans.json', 'specs/mine/large_surfaces.json', 'tests/tools/test_corner_kit.py', 'tests/tools/test_scan_import.py') }}
+          key: done-corner-${{ hashFiles('.github/actions/blender/**', 'tools/scan_import/**', 'tools/surface_bake/**', 'specs/mine/look/corner.json', 'specs/mine/look/marks/**', 'specs/mine/look/stains.json', 'tools/stain_sheets/**', 'specs/mine/scans.json', 'specs/mine/large_surfaces.json', 'tests/tools/test_corner_kit.py', 'tests/tools/test_old_wood.py', 'tests/tools/test_scan_import.py') }}
       - uses: actions/setup-python@v5
         if: steps.done.outputs.cache-hit != 'true'
         with:
@@ -34,11 +38,11 @@ jobs:
         run: python -m pip install -q -r tools/requirements.txt pymeshlab==2025.7.post1
       - uses: ./.github/actions/blender
         if: steps.done.outputs.cache-hit != 'true'
-      - name: Run the four tests
+      - name: Run the tests
         if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
         run: |
           failed=0
-          for name in corner_kit scan_import surface_bake mine_look_plan; do
+          for name in corner_kit old_wood scan_import surface_bake mine_look_plan; do
             python -I -m unittest discover -s tests/tools -p "test_$name.py" || failed=1
           done
           exit $failed
@@ -65,6 +69,27 @@ jobs:
             work/models-in
             work/cc0-2k
           key: corner-sources-1
+      - name: Bring back the photographs of stains
+        id: stain_photographs
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: work/cc0/texture_ninja
+          key: corner-stain-photographs-1
+      - name: Make the stain sheets
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
+        run: |
+          set -eo pipefail
+          mkdir -p work/small
+          kinds="soot dirt dust rust crack scratch axe split hand"
+          python -I tools/stain_sheets/stain_sheets.py --fetch --only $kinds
+          time python -I tools/stain_sheets/stain_sheets.py --look --largest 1024 --only $kinds
+          python -I tools/stain_sheets/stain_sheets.py --budget > work/small/stain_budget.txt
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' && steps.stain_photographs.outputs.cache-hit != 'true' }}
+        with:
+          path: work/cc0/texture_ninja
+          key: corner-stain-photographs-1
       - name: Measure
         if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
         run: |
@@ -81,18 +106,21 @@ jobs:
       - name: Draw them
         if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
         run: |
-          time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/scan_import/draw_corner.py -- --made work/corner-out --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
+          time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/scan_import/draw_corner.py -- --made work/corner-out --stains work/stains/made --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
       - name: Lay the sheets out
         if: ${{ !cancelled() && steps.done.outputs.cache-hit != 'true' }}
         run: |
           sheet() { python -I tools/contact_sheet/contact_sheet.py "work/drawn/$1" --match "$2" --out "work/small/$3.jpg" --columns "$4" --width "$5"; }
           sheet corner '[1-3]_*.png' corner_views 1 1280
           sheet corner '[4-9]_*.png' corner_close 2 960
+          sheet corner 'w*_*.png' corner_wood 2 960
           sheet pieces 'look_floor*' pieces_floor 4 480
           sheet pieces 'look_roof*' pieces_roof 4 480
           sheet pieces 'look_s[eh]*' pieces_sets_and_shale 6 400
           sheet pieces 'look_[bs][rc]*' pieces_cap_and_jack 2 800
           sheet levels '*.png' levels 3 560
+          python -I tools/contact_sheet/contact_sheet.py work/stains/made/look --match '[as][xp]*.png' --out work/small/stains_of_wood.jpg --columns 1 --width 1500
+          grep -i "stains" work/draw.log | tee work/small/stains.txt
           du -sh work/corner-out/* | tee work/small/sizes.txt
           ls -l work/corner-out/meshes work/corner-out/textures work/corner-out/normals >> work/small/sizes.txt
       - uses: actions/upload-artifact@v4
@@ -196,7 +224,7 @@ jobs:
       - run: touch done-stains
 
   creature:
-    if: ${{ !contains(github.event.head_commit.message, 'without-creature') }}
+    if: ${{ github.ref_name != 'overnight/art-wood' && !contains(github.event.head_commit.message, 'without-creature') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:

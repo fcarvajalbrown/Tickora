@@ -10,6 +10,7 @@ WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 JSON_CHUNK, BINARY_CHUNK = 0x4E4F534A, 0x004E4942
 DECIMALS = 6
 MOST_SHORT = 65535
+PLAIN = 8
 
 
 def inside(folder, uri):
@@ -114,7 +115,7 @@ def unit(vectors):
 
 
 def shared(corners):
-    rows = np.round(corners.reshape(-1, 8), DECIMALS) + 0.0
+    rows = np.round(corners.reshape(-1, corners.shape[-1]), DECIMALS) + 0.0
     _, first, inverse = np.unique(rows, axis=0, return_index=True, return_inverse=True)
     order = np.argsort(first)
     rank = np.empty(len(order), dtype=np.int64)
@@ -122,17 +123,24 @@ def shared(corners):
     return rows[first[order]], rank[inverse.reshape(-1)]
 
 
+def painted(colors):
+    levels = np.round(np.clip(colors, 0.0, 1.0) * 255.0).astype(np.uint8)
+    return np.concatenate([levels, np.full((len(levels), 1), 255, dtype=np.uint8)], axis=1)
+
+
 def written(name, surfaces):
     binary = bytearray()
     views, accessors, primitives, materials = [], [], [], []
 
-    def push(values, target, component, kind, bounds=False):
+    def push(values, target, component, kind, bounds=False, normalized=False):
         binary.extend(b"\0" * (-len(binary) % 4))
         views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": values.nbytes, "target": target})
         binary.extend(values.tobytes())
         accessor = {"bufferView": len(views) - 1, "componentType": component, "count": len(values), "type": kind}
         if bounds:
             accessor |= {"min": values.min(axis=0).tolist(), "max": values.max(axis=0).tolist()}
+        if normalized:
+            accessor["normalized"] = True
         accessors.append(accessor)
         return len(accessors) - 1
 
@@ -141,6 +149,8 @@ def written(name, surfaces):
         columns = [np.ascontiguousarray(rows[:, part]).astype("<f4") for part in (slice(0, 3), slice(3, 6), slice(6, 8))]
         short = len(rows) <= MOST_SHORT
         attributes = {meaning: push(values, 34962, 5126, kind, meaning == "POSITION") for meaning, values, kind in zip(("POSITION", "NORMAL", "TEXCOORD_0"), columns, ("VEC3", "VEC3", "VEC2"))}
+        if rows.shape[1] > PLAIN:
+            attributes["COLOR_0"] = push(painted(rows[:, PLAIN:]), 34962, 5121, "VEC4", normalized=True)
         indices = push(order.astype("<u2" if short else "<u4"), 34963, 5123 if short else 5125, "SCALAR")
         materials.append({"name": material, "pbrMetallicRoughness": {"metallicFactor": 0.0, "roughnessFactor": 1.0}})
         primitives.append({"attributes": attributes, "indices": indices, "material": index})

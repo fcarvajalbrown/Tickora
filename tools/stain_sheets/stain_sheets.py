@@ -230,6 +230,10 @@ def sources(spec):
     return sorted({entry["from"] for kind in spec["kinds"].values() for entry in kind["pieces"] if "from" in entry})
 
 
+def chosen(spec, only):
+    return {**spec, "kinds": {name: kind for name, kind in spec["kinds"].items() if not only or name in only}}
+
+
 def missing(root, spec):
     return [name for name in sources(spec) if not (root / spec["source_root"] / name).exists()]
 
@@ -296,7 +300,7 @@ def main(argv=None):
         print(f"{len(sources(spec))} photographs, {len(absent)} missing: {' '.join(absent) or 'none'}")
         return 0
     if args.fetch:
-        fetch(args.root, spec)
+        fetch(args.root, chosen(spec, args.only))
         return 0
     out = args.out or args.root / spec["out"]
     for name in args.only or spec["kinds"]:

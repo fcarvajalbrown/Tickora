@@ -30,12 +30,16 @@ def points_of(corners):
     return points, order.reshape(-1, 3)
 
 
-def islands(corners):
+def labelled(corners):
     points, faces = points_of(corners)
     pairs = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]])
     links = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(points), len(points)))
     _, labels = connected_components(links, directed=False)
-    of_face = labels[faces[:, 0]]
+    return labels[faces[:, 0]]
+
+
+def islands(corners):
+    of_face = labelled(corners)
     found = [corners[of_face == label] for label in np.unique(of_face)]
     return sorted(found, key=lambda island: tuple(np.round(island[..., :3].reshape(-1, 3).min(axis=0), SAME_POINT)))
 
@@ -52,7 +56,7 @@ def clipped(corners, axis, level, above):
                 ring.append(here)
             if (a >= 0.0) != (b >= 0.0):
                 ring.append(here + (there - here) * (a / (a - b)))
-        kept.append(np.array([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]).reshape(-1, 3, 8))
+        kept.append(np.array([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]).reshape(-1, 3, corners.shape[-1]))
     cut = np.concatenate(kept)
     cut[..., 3:6] = glb.unit(cut[..., 3:6])
     return cut
