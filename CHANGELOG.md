@@ -6,6 +6,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **When Something Happens** in the editor's Details panel: a trigger, door, lamp or any other working object is told with clicks what to do to others, with undo and without a script. **Changed By** says who tells an object to do something, a dashed line shows it in the 3D view, and what is missing is told in plain words (`docs/making-a-game.md`).
+- `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
+- The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
+- A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.
 - `docs/build-times.md` shows how long clean builds of the mine and the editor take on 2, 4 and 6 cores. `tools/build/build_times.py --shapes 2x2,4x2` times builds on smaller processors, imitated by hiding cores from the build.
 - `tickora_app::pictures::play_in_pictures` plays a game with a bot while its pictures are drawn. It fails when a picture is refused, holds a value that is not a number, or stays one flat colour for too long. The mine is played with it from the lamp room to both endings, through every death, and through every menu page and setting in both languages; the starter and the rooms use it too.
 - `Scene3::check` says whether the renderer would accept a scene, without drawing it, and `Renderer::unusable_light` counts the pixels whose light is not a number.

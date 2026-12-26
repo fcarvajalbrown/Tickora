@@ -85,6 +85,16 @@ A result holds `editor` when there is something to say: `linked` is true while a
 
 The link is on `127.0.0.1` only and needs the secret word from `link.json`, which is new each time the editor opens a project. `docs/design/live-editing.md` says how it works and what its limits are.
 
+## What happens in a level
+
+| Tool | What it does |
+| --- | --- |
+| `tickora_set_event` | Says what is done when something happens to an object or the level: `{"id": "trigger-m4kd", "when": "entered", "once": true, "do": [{"object": "door-n7qe", "action": "shut"}, {"wait": 1.5}, {"object": "Lamp", "action": "put_out"}]}`. It writes the function and the line under `on` as one step. The Details panel of the editor makes the same change through the same code, so both refuse the same things |
+| `tickora_read_script`, `tickora_write_script` | The script of a level as text, or one function of it, for what is more than a list of steps |
+| `tickora_check` | Every mistake in a level with file, line and object, and who runs each function |
+
+A function that is more than a list of steps is told without `do`, and `tickora_set_event` refuses to replace it. A new name for an object, by either tool or person, is followed in the script of its level in the same step.
+
 ## Doctor
 
 `doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it loads the assets of the first scene and renders one test frame and one block of sound. It opens no window and plays nothing.
