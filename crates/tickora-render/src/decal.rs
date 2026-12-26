@@ -703,7 +703,7 @@ mod tests {
 
     #[test]
     fn too_many_triangles_are_left_out_and_counted() {
-        let mesh = crate_of(100.0, 40);
+        let mesh = crate_of(100.0, 60);
         let there = placed([300.0, 0.0, 0.0]);
         let one = stain([200.0, 0.0, 0.0], [180.0, 180.0, 30.0]);
         let (cuts, reached) = cut(&mesh, &there, &[one]);

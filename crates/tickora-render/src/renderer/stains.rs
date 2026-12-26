@@ -11,7 +11,7 @@ use crate::decal::{Corner, Cut, Marks, Paints, bumps_picture_name};
 use crate::image::Image;
 use crate::math::{Mat4, Vec3};
 use crate::scene3::{MATERIAL_BYTES_SIZE, Material, MeshInstance, Scene3};
-use crate::surface::surface_picture_name;
+use crate::surface::{Shading, surface_picture_name};
 
 const CORNER_BYTES: u64 = 72;
 const INDEX_BYTES: u64 = 4;
@@ -32,7 +32,7 @@ struct Stained {
     @location(8) wall_bitangent: vec3<f32>,
     @location(9) stain_tangent: vec3<f32>,
     @location(10) stain_bitangent: vec3<f32>,
-    @location(11) @interpolate(flat) bumps: f32,
+    @location(11) @interpolate(flat) bumps_wall_rough: vec2<f32>,
 }
 
 @vertex
@@ -50,12 +50,12 @@ fn vs_stain(
     @location(10) specular_power: vec4<f32>,
     @location(11) surface: vec4<f32>,
     @location(12) tint: vec4<f32>,
-    @location(13) bump_hand_bumps: vec4<f32>,
+    @location(13) bump_hand_bumps_rough: vec4<f32>,
 ) -> Stained {
     let place = Place(row_x, row_y, row_z);
     let world = placed(place, position);
-    let raised_tangent = turned(place, wall_tangent.xyz) * bump_hand_bumps.x;
-    let along = straightened(place, stain_tangent) * bump_hand_bumps.y;
+    let raised_tangent = turned(place, wall_tangent.xyz) * bump_hand_bumps_rough.x;
+    let along = straightened(place, stain_tangent) * bump_hand_bumps_rough.y;
     var out: Stained;
     out.position = frame.view_projection * vec4<f32>(world, 1.0);
     out.world = world;
@@ -66,10 +66,10 @@ fn vs_stain(
     out.specular_power = specular_power;
     out.surface = surface;
     out.wall_tangent = raised_tangent;
-    out.wall_bitangent = cross(out.normal, raised_tangent) * wall_tangent.w * bump_hand_bumps.y;
+    out.wall_bitangent = cross(out.normal, raised_tangent) * wall_tangent.w * bump_hand_bumps_rough.y;
     out.stain_tangent = along;
     out.stain_bitangent = -cross(out.normal, along);
-    out.bumps = bump_hand_bumps.z;
+    out.bumps_wall_rough = bump_hand_bumps_rough.zw;
     return out;
 }
 
@@ -84,7 +84,7 @@ fn fs_stain_darkens(input: Stained) -> @location(0) vec4<f32> {
 fn stained_normal(input: Stained, geometric: vec3<f32>, covered: f32) -> vec3<f32> {
     let wall = textureSample(normal_map, albedo_sampler, input.wall_uv).xyz * 2.0 - 1.0;
     let own = textureSample(glow_map, albedo_sampler, input.stain_uv).xyz * 2.0 - 1.0;
-    let strength = covered * input.bumps;
+    let strength = covered * input.bumps_wall_rough.x;
     let bent = input.wall_tangent * wall.x + input.wall_bitangent * wall.y + geometric * wall.z
         + (input.stain_tangent * own.x + input.stain_bitangent * own.y) * strength;
     if dot(bent, bent) > 0.000001 {
@@ -103,6 +103,10 @@ struct Covering {
 fn covering(input: Stained) -> Covering {
     let covered = saturate(textureSample(albedo, albedo_sampler, input.stain_uv).a * input.color.a);
     let geometric = normalize(input.normal);
+    var surface = input.surface;
+    if input.bumps_wall_rough.y > 0.0 {
+        surface.y = mix(input.bumps_wall_rough.y, surface.y, covered);
+    }
     let plain = Out(
         input.position,
         input.world,
@@ -110,7 +114,7 @@ fn covering(input: Stained) -> Covering {
         input.stain_uv,
         vec4<f32>(input.color.rgb, 1.0),
         input.specular_power,
-        input.surface,
+        surface,
         vec4<f32>(0.0),
     );
     return Covering(plain, stained_normal(input, geometric, covered), geometric, covered);
@@ -269,7 +273,13 @@ fn corner_bytes(bytes: &mut Vec<u8>, corner: &Corner) {
     bytes.extend_from_slice(&shares);
 }
 
-fn place_bytes(bytes: &mut Vec<u8>, wanted: &Wanted<'_>, material: &Material, own_bumps: bool) {
+fn place_bytes(
+    bytes: &mut Vec<u8>,
+    wanted: &Wanted<'_>,
+    material: &Material,
+    wall: &Material,
+    own_bumps: bool,
+) {
     let instance = wanted.instance;
     let primitive = &instance.mesh.primitives[wanted.cut.primitive];
     let size = instance.scale.abs();
@@ -287,7 +297,9 @@ fn place_bytes(bytes: &mut Vec<u8>, wanted: &Wanted<'_>, material: &Material, ow
         [x, y, z].into_iter().flatten().map(|value| value as f32),
     );
     bytes.extend_from_slice(&material.bytes());
-    put(bytes, [bump, hand, own, 0.0]);
+    let both_new = material.shading == Shading::New && wall.shading == Shading::New;
+    let wall_rough = if both_new { wall.rough } else { 0.0 };
+    put(bytes, [bump, hand, own, wall_rough]);
 }
 
 impl Kept {
@@ -366,6 +378,7 @@ impl Stains {
         kept.retain(|_, kept| kept.marks.strong_count() > 0);
         let mut wall_maps: Vec<Option<&Arc<Image>>> = Vec::new();
         let mut wanted: Vec<Wanted<'_>> = Vec::new();
+        let mut looks: Vec<(Arc<str>, usize)> = Vec::new();
         for instance in &scene.instances {
             let Some(marks) = &instance.marks else {
                 continue;
@@ -382,9 +395,6 @@ impl Stains {
                 let Some(placed) = &known.cuts[number] else {
                     continue;
                 };
-                if !view.reaches(&placed.solid.placed(&model)) {
-                    continue;
-                }
                 let map = instance.mesh.primitives[cut.primitive]
                     .normal_map
                     .as_ref()
@@ -398,6 +408,13 @@ impl Stains {
                     wall_maps.push(map);
                     wall_maps.len() - 1
                 });
+                let look = (cut.material.clone(), wall_map);
+                if !looks.contains(&look) {
+                    looks.push(look);
+                }
+                if !view.reaches(&placed.solid.placed(&model)) {
+                    continue;
+                }
                 wanted.push(Wanted {
                     instance,
                     model,
@@ -408,6 +425,23 @@ impl Stains {
                 });
             }
         }
+        let started = Instant::now();
+        let textures: HashMap<(Arc<str>, usize), wgpu::BindGroup> = looks
+            .into_iter()
+            .map(|(name, wall_map)| {
+                let bumps = scene.textures.get(&bumps_picture_name(&name));
+                let group = texture_of(shade::Pictures {
+                    albedo: scene.textures.get(name.as_ref()),
+                    normal: Some(wall_maps[wall_map].unwrap_or(&self.flat)),
+                    surface: scene.textures.get(&surface_picture_name(&name)),
+                    glow: Some(bumps.unwrap_or(&self.flat)),
+                    cut_out: false,
+                    stain: true,
+                });
+                ((name, wall_map), group)
+            })
+            .collect();
+        cost.textures_ms += cost::milliseconds(started);
         if wanted.is_empty() {
             return Ok(None);
         }
@@ -427,21 +461,14 @@ impl Stains {
         for run in wanted.chunk_by(|one, next| layer(one) == layer(next)) {
             let name = run[0].cut.material.as_ref();
             let material = scene.material(name);
-            let bumps = scene.textures.get(&bumps_picture_name(name));
-            let started = Instant::now();
-            let textures = texture_of(shade::Pictures {
-                albedo: scene.textures.get(name),
-                normal: Some(wall_maps[run[0].wall_map].unwrap_or(&self.flat)),
-                surface: scene.textures.get(&surface_picture_name(name)),
-                glow: Some(bumps.unwrap_or(&self.flat)),
-                cut_out: false,
-                stain: true,
-            });
-            cost.textures_ms += cost::milliseconds(started);
+            let bumped = scene.textures.contains_key(&bumps_picture_name(name));
+            let textures = &textures[&(run[0].cut.material.clone(), run[0].wall_map)];
             let mut ones = Vec::with_capacity(run.len());
             for one in run {
                 let start = places.bytes.len() as u64;
-                place_bytes(&mut places.bytes, one, &material, bumps.is_some());
+                let primitive = &one.instance.mesh.primitives[one.cut.primitive];
+                let wall = scene.material(&primitive.material);
+                place_bytes(&mut places.bytes, one, &material, &wall, bumped);
                 let end = places.bytes.len() as u64;
                 let known = &kept[&one.kept];
                 let (Some(buffer), Some(placed)) = (&known.buffer, &known.cuts[one.number]) else {
@@ -462,7 +489,7 @@ impl Stains {
             };
             runs.push(Run {
                 pipeline: pipeline.clone(),
-                textures,
+                textures: textures.clone(),
                 ones,
             });
         }
