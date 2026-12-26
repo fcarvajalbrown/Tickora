@@ -49,6 +49,18 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - What the review of steps 10 to 13 found is mended, see the table in `notes/review-objects.md`. `using_the_save_place_writes_a_file_that_loads_back` was a fault of the test alone: "Saved." is said only after the file is whole, but the test counted all text on the screen, and the opening words, 6 seconds long, were gone when a loaded computer wrote slowly. It now looks only where the words about a save are written.
 - Eight creatures cost 0.14 ms a tick in release on the Ryzen 5 5500, in four rooms of 1,000 squares in all, while other work ran (`what_eight_creatures_cost_in_a_tick`). The cost grows with the points of a level, because each creature looks over all of them.
 
+## Checks of the mended creatures
+
+Faults 1, 2, 3, 4 and 6 of `notes/review-creatures.md`; causes, mends and the cost are there. On Windows, at the last code of branch `overnight/creature-mends`.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`, clippy with `-D warnings` on `tickora-physics`, `-play`, `-objects`, `-mine` and `starter-game` | Pass |
+| Debug tests of the same five, `tickora-script` and `tickora-project` | 564 pass, 0 fail, 1 ignored |
+| `tickora-objects` in release | 96 pass, 0 fail, 1 ignored |
+| Pinned hashes | `SAME_EIGHT` is new, because the saved state of a creature holds more. No hash of the mine or the starter changed |
+| Linux | Not run |
+
 ## Checks of steps 14 and 15
 
 On Windows, at the code of ae4e945; only notes changed after it.
