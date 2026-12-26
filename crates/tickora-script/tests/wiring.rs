@@ -432,3 +432,31 @@ fn what_happened_before_is_remembered_where_it_happens_in_the_same_step() {
     let otherwise = vec![Row::Remember(name.to_string())];
     assert_eq!(room.rows(TRIGGER)[0], asks(name, otherwise));
 }
+
+#[test]
+fn an_exit_and_an_item_are_asked_told_and_wired_like_every_other_object() {
+    let mut room = Room::new("");
+    let mut way = object("exit-aaaa", "Way down");
+    let kinds = Kinds::engine();
+    let locked = Value::Flag(true);
+    way.set(&kinds, "locked", locked).unwrap();
+    let things = [way, object("item-aaaa", "Fuse")];
+    let edits = things.map(|it| Command::new(&room.file, Edit::Create(it)));
+    room.project
+        .run(Author::Person, "Place", edits.to_vec())
+        .unwrap();
+    let test = Test {
+        fact: Fact::Reads {
+            whom: Whom::Object("Fuse".to_string()),
+            reading: "is_taken".to_string(),
+        },
+        is: true,
+    };
+    let otherwise = vec![Row::Say("It needs a fuse.".to_string())];
+    let rows = vec![Row::OnlyIf { test, otherwise }, told("Way down", "unlock")];
+    room.change(TRIGGER, whole("entered", rows.clone()));
+    assert_eq!(room.rows(TRIGGER), rows);
+    room.change("exit-aaaa", whole("used", vec![told("Lamp", "put_out")]));
+    assert_eq!(room.rows("exit-aaaa"), [told("Lamp", "put_out")]);
+    assert_eq!(room.mistakes(), Vec::<String>::new());
+}
