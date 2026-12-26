@@ -9,11 +9,13 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "scan_import"))
 import glb
 import scan_import
+import wall_check
 import walls
 
 SPEC = json.loads((ROOT / "specs/mine/scans.json").read_text(encoding="utf-8"))
@@ -136,46 +138,145 @@ class ScanImportTest(unittest.TestCase):
             self.assertIn(piece["picture"], SPEC["pictures"], name)
 
 
+def rocks():
+    rng = np.random.default_rng(7)
+    return {rock: walls.relief(gaussian_filter(rng.normal(size=(256, 256)), 6.0, mode="wrap")) for rock in walls.ROCKS}
+
+
 class WallTest(unittest.TestCase):
-    def setUp(self):
-        self.entry = SPEC["walls"]
-        turns = np.arange(256) / 256 * 2.0 * np.pi
-        self.height = (0.5 + 0.25 * np.sin(3 * turns)[None, :] + 0.25 * np.cos(4 * turns)[:, None]).astype(np.float32)
+    @classmethod
+    def setUpClass(cls):
+        cls.entry = SPEC["walls"]
+        cls.fields = walls.depth_fields(cls.entry, rocks())
+        cls.places = walls.borders(cls.entry, cls.fields[0])
+        cls.near = {kind: wall_check.pieces(cls.entry, kind, cls.fields, cls.places, 0) for kind in cls.entry["kinds"]}
 
-    def made(self, seed, level):
-        return walls.wall(self.entry, self.height, seed, *self.entry["grid"][level])
+    def made(self, kind, index, level):
+        return walls.wall(self.entry, self.entry["kinds"][kind], self.fields[level], self.places, index, *self.entry["grid"][level])
 
-    def edge(self, wall):
-        points = wall[..., :3].reshape(-1, 3)
-        return {tuple(point) for point in np.round(points[np.abs(np.abs(points[:, 2]) - 1.5) < 1e-6], 5) + 0.0}
+    def test_height_and_slope_run_on_across_every_joint(self):
+        for kind in self.entry["kinds"]:
+            for level in range(3):
+                pieces = self.near[kind] if level == 0 else wall_check.pieces(self.entry, kind, self.fields, self.places, level)
+                found = wall_check.joints(pieces)
+                with self.subTest(kind=kind, level=level):
+                    self.assertLess(found["height_step_cm"], 1e-9)
+                    self.assertLess(found["normal_step"], 1e-9)
+                    self.assertLess(found["turn_at_joint"], 1.5 * found["turn_inside"])
+                    self.assertGreater(found["steepness_near_joint"], 0.8 * found["steepness_in_middle"])
 
-    def test_all_walls_of_a_level_share_one_straight_edge(self):
-        for level in range(3):
-            first = self.edge(self.made(1, level))
-            self.assertEqual(first, self.edge(self.made(2, level)))
-            self.assertEqual({point[0] for point in first}, {0.0})
+    def test_the_border_lies_on_the_plane_so_corners_close_and_kinds_and_levels_meet(self):
+        for kind in self.entry["kinds"]:
+            for level in range(3):
+                points = np.concatenate(list(self.made(kind, 3, level).values()))[..., :3].reshape(-1, 3)
+                border = points[np.abs(np.abs(points[:, 2]) - 1.5) < 1e-6]
+                self.assertLess(np.abs(border[:, 0]).max(), 1e-9)
+                self.assertEqual((border[:, 1].min(), border[:, 1].max()), (0.0, 2.5))
+
+    def test_no_two_walls_of_a_kind_look_alike(self):
+        for kind, pieces in self.near.items():
+            found = wall_check.likeness([wall_check.depth_map(piece) for piece in pieces])
+            with self.subTest(kind=kind):
+                self.assertLess(found["most_alike"], 0.5)
+                self.assertLess(found["usual"], 0.2)
+                self.assertLess(found["stones_seen_in_another"], 0.3)
+
+    def test_the_likeness_check_knows_the_same_wall_again(self):
+        depth = wall_check.depth_map(self.near["coal_two_sides"][0])
+        found = wall_check.likeness([depth, np.roll(depth, 9, axis=1)])
+        self.assertGreater(found["stones_seen_in_another"], 0.5)
+
+    def test_every_wall_is_whole_faces_the_tunnel_and_keeps_its_count(self):
+        for kind in self.entry["kinds"]:
+            for index, level in ((0, 0), (5, 1), (7, 2), (11, 2)):
+                layers = self.made(kind, index, level)
+                wall = np.concatenate(list(layers.values()))
+                columns, rows = self.entry["grid"][level]
+                with self.subTest(kind=kind, index=index, level=level):
+                    self.assertEqual(set(layers), set(walls.LAYERS))
+                    self.assertEqual(len(wall), 2 * columns * rows)
+                    self.assertEqual(self.loose_inside(wall), 0)
+                    flat = np.cross(wall[:, 1, :3] - wall[:, 0, :3], wall[:, 2, :3] - wall[:, 0, :3])
+                    self.assertTrue((flat[:, 0] > 0.0).all())
+                    self.assertTrue(((wall[..., 3:6] * flat[:, None]).sum(axis=-1) > 0.0).all())
+
+    def loose_inside(self, wall):
+        points, faces = scan_import.points_of(wall)
+        edges = {(face[side], face[(side + 1) % 3]) for face in faces.tolist() for side in range(3)}
+        rim = points[sorted({end for edge in edges if edge[::-1] not in edges for end in edge})]
+        outline = np.stack([np.abs(np.abs(rim[:, 2]) - 1.5), np.abs(rim[:, 1]), np.abs(rim[:, 1] - 2.5)])
+        return int((outline.min(axis=0) > 1e-4).sum())
 
     def test_no_wall_reaches_the_player_or_opens_a_gap_at_floor_and_roof(self):
-        for seed in range(5):
-            points = self.made(seed, 0)[..., :3].reshape(-1, 3)
-            self.assertLessEqual(points[:, 0].max(), 0.1)
-            self.assertGreaterEqual(points[:, 0].min(), -0.08)
-            shut = (points[:, 1] < 1e-6) | (points[:, 1] > 2.14)
-            self.assertGreaterEqual(points[shut, 0].min(), -1e-9)
+        for kind, pieces in self.near.items():
+            for piece in pieces:
+                depth, up = piece["points"][..., 0], piece["points"][..., 1]
+                self.assertLessEqual(depth.max(), 10.0, kind)
+                self.assertGreaterEqual(depth[(up < 1e-6) | (up > 214.0)].min(), -1e-9, kind)
 
-    def test_walls_differ_and_face_the_tunnel(self):
-        one, other = self.made(1, 0), self.made(2, 0)
-        self.assertGreater(np.abs(one[..., 0] - other[..., 0]).max() if one.shape == other.shape else 1.0, 0.005)
-        flat = np.cross(one[:, 1, :3] - one[:, 0, :3], one[:, 2, :3] - one[:, 0, :3])
-        self.assertTrue((flat[:, 0] > 0.0).all())
-        self.assertTrue(((one[..., 3:6] * flat[:, None]).sum(axis=-1) > 0.0).all())
+    def test_the_picture_lies_as_large_as_the_rock_it_was_pressed_from(self):
+        wall = np.concatenate(list(self.made("coal_two_sides", 4, 0).values()))
+        flat = [np.abs(np.linalg.det(side[:, 1:] - side[:, :1])) for side in (wall[..., [2, 1]], wall[..., 6:8])]
+        np.testing.assert_allclose(flat[1] * 9.0, flat[0], rtol=1e-6)
 
-    def test_the_layers_cover_the_wall_once_with_coal_below_and_shale_above(self):
-        level = np.full((250, 250), 0.5, dtype=np.float32)
-        share = walls.shares(self.entry, level, level)
-        np.testing.assert_allclose(share.sum(axis=-1), 1.0, atol=1e-6)
-        self.assertTrue((share[-10:, :, 0] == 1.0).all())
-        self.assertTrue((share[:10, :, 3] == 1.0).all())
+    def test_all_walls_show_the_same_picture_at_the_border(self):
+        def border(index):
+            wall = np.concatenate(list(self.made("coal_two_sides", index, 0).values())).reshape(-1, 8)
+            return {tuple(corner) for corner in np.round(np.column_stack([wall[:, 1], np.modf(wall[:, 6:8] + 9.0)[0]])[np.abs(np.abs(wall[:, 2]) - 1.5) < 1e-6], 5)}
+
+        self.assertEqual(border(0), border(7))
+
+    def test_a_cut_keeps_away_from_what_differs(self):
+        shared, own = np.zeros((20, 8)), np.ones((20, 8))
+        own[:, 4] = 0.0
+        self.assertEqual(set(walls.least_seen_cut(shared, own, 2, 6)), {4})
+
+    def test_every_piece_has_its_own_part_of_each_rock(self):
+        kind = self.entry["kinds"]["coal_two_sides"]
+        self.assertLessEqual(self.entry["pieces"], walls.POSES)
+        for rock in walls.ROCKS:
+            laid = {(place["y"], place["turned"], place["mirrored"]) for place in (walls.poses(kind, index)[rock] for index in range(self.entry["pieces"]))}
+            self.assertEqual(len(laid), self.entry["pieces"], rock)
+
+    def test_no_piece_comes_back_on_the_same_side_within_33_m_or_across_within_15(self):
+        order, count = self.entry["order"], self.entry["pieces"]
+        for down, right in ((1, 0), (0, 1)):
+            here = walls.piece_at(order, count, 0, 0, 0)
+            for tiles in range(1, 12):
+                self.assertNotEqual(walls.piece_at(order, count, down * tiles, right * tiles, 0), here)
+            for tiles in range(-5, 6):
+                self.assertNotEqual(walls.piece_at(order, count, down * tiles, right * tiles, 2), here)
+        for side in (1, 3):
+            self.assertNotEqual(walls.piece_at(order, count, 0, 0, side), walls.piece_at(order, count, 0, 0, 0))
+
+    def test_a_wall_set_says_where_its_picture_lies(self):
+        for kind in self.entry["kinds"]:
+            told = scan_import.wall_set(SPEC, kind)
+            self.assertEqual(told["texture_step"], 0.0)
+            self.assertEqual(len(told["pieces"]), self.entry["pieces"])
+            self.assertEqual({len(levels) for levels in told["pieces"]}, {3})
+
+    def test_a_build_makes_two_sets_of_pictures_and_goes_on_where_it_stopped(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            root, out = Path(folder), Path(folder) / "made"
+            for rock, height in rocks().items():
+                (root / rock).mkdir()
+                grey = Image.fromarray((height * 255.0).astype(np.uint8)).resize((walls.FIELD_SIZE, walls.FIELD_SIZE))
+                for role in ("Color", "Roughness", "Displacement", "NormalGL"):
+                    grey.convert("RGB").save(root / rock / f"{rock}_{role}.png")
+            entry = {**self.entry, "coal": "coal", "shale": "shale", "grid": [[16, 13]], "pieces": 2, "kinds": {"plain": self.entry["kinds"]["coal_two_sides"]}}
+            spec = {"levels": [""], "walls": entry}
+            scan_import.build_walls(spec, ROOT, root, out, 64, False)
+            self.assertEqual(len(list((out / "textures").iterdir())), 4)
+            self.assertEqual({path.name.split(".")[0] for path in (out / "materials").iterdir()}, set(walls.LAYERS))
+            told = json.loads((out / "walls" / "plain.json").read_text(encoding="utf-8"))
+            first, second = (out / "meshes" / f"{levels[0]}.glb" for levels in told["pieces"])
+            self.assertEqual(len(glb.Source(second).corners()), 416)
+            first.write_bytes(b"kept")
+            second.unlink()
+            scan_import.build_walls(spec, ROOT, root, out, 64, False)
+            self.assertEqual(first.read_bytes(), b"kept")
+            self.assertTrue(second.exists())
 
     def test_bumps_that_became_shape_leave_the_bump_picture(self):
         turns = np.arange(256) / 256 * 2.0 * np.pi

@@ -14,5 +14,28 @@
   "scan_lantern": {"file": "Lantern_01/Lantern_01.gltf", "part": "Lantern_01", "picture": "lantern", "triangles": [3000, 800, 500]},
   "scan_jerrycan": {"file": "metal_jerrycan/metal_jerrycan.gltf", "part": "metal_jerrycan", "picture": "jerrycan", "triangles": [6000, 1500, 200]}
  },
- "walls": {"names": ["scan_wall_a", "scan_wall_b", "scan_wall_c", "scan_wall_d", "scan_wall_e"], "picture": "wall", "size": 2048, "coal": "dark_rock", "shale": "dark_rock_02", "coal_like": "assets/gen/mine/textures/coal.png", "shale_like": "assets/gen/mine/textures/rock.png", "pale_like": "assets/gen/mine/textures/pale.png", "ochre_like": "assets/gen/mine/textures/ochre.png", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "grid": [[70, 58], [34, 29], [16, 13]], "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "seed": 41}
+ "walls": {
+  "size": 2048,
+  "coal": "dark_rock",
+  "shale": "dark_rock_02",
+  "coal_like": "assets/gen/mine/textures/coal.png",
+  "shale_like": "assets/gen/mine/textures/rock.png",
+  "pale_like": "assets/gen/mine/textures/pale.png",
+  "ochre_like": "assets/gen/mine/textures/ochre.png",
+  "kinds": {
+   "coal_two_sides": {"coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8},
+   "coal_under_shale": {"coal_top_cm": 88, "pale_cm": 20, "ochre_cm": 7},
+   "coal_glitter": {"coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7},
+   "shale_low": {"coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7}
+  },
+  "pieces": 12,
+  "order": {"row": 1, "column": 5, "side": 3},
+  "texture_step": 0.0,
+  "grid": [[70, 58], [34, 29], [16, 13]],
+  "out_cm": 8.0,
+  "in_cm": 6.0,
+  "form_cm": 2.0,
+  "most_cm": 10.0,
+  "seed": 41
+ }
 }

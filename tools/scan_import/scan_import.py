@@ -217,21 +217,44 @@ def import_pieces(spec, sources, out, only, largest, again):
         put_pictures(out, name, glb.Source(sources / entry["file"]), entry["material"], min(entry["size"], largest))
 
 
-def build_walls(spec, root, sources, out, largest, again):
-    entry = spec["walls"]
-    if not again and material_there(out, entry["picture"]):
-        print("walls: already there", flush=True)
-        return
-    size = min(entry["size"], largest)
-    made = walls.blended(entry, root, sources, size)
-    name = entry["picture"]
+def put_rock(entry, root, sources, out, rock, size):
+    name = f"wall_{rock}"
+    made = walls.skin(entry, root, sources, rock, size)
     surface_bake.saved(made["color"], out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
     surface_bake.saved(made["surface"], out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
     surface_bake.saved(made["bumps"], out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
-    for index, wall in enumerate(entry["names"]):
-        for ending, (columns, rows) in zip(spec["levels"], entry["grid"]):
-            put_mesh(out, wall + ending, {name: walls.wall(entry, made["height"], entry["seed"] + 1 + index, columns, rows)})
     material_file.write(out, name, {"color_picture": f"textures/{name}.jpg", "rough": 1.0, "surface_picture": f"textures/{name}_surface.jpg", "bumps_picture": f"normals/{name}.jpg"})
+
+
+def wall_set(spec, kind):
+    entry = spec["walls"]
+    pieces = [[walls.piece_name(kind, index, ending) for ending in spec["levels"]] for index in range(entry["pieces"])]
+    return {"format": "tickora-wall-set", "version": 0, "pieces": pieces, "order": entry["order"], "texture_step": entry["texture_step"]}
+
+
+def put_wall_set(spec, kind, out):
+    path = out / "walls" / f"{kind}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(wall_set(spec, kind), indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+def build_walls(spec, root, sources, out, largest, again):
+    entry = spec["walls"]
+    for rock in walls.ROCKS:
+        if again or not material_there(out, f"wall_{rock}"):
+            put_rock(entry, root, sources, out, rock, min(entry["size"], largest))
+    for band in ("pale", "ochre"):
+        surface_bake.share(out, f"wall_{band}", "wall_shale", root / entry[f"{band}_like"], 1.0)
+    wanted = [(kind, index, level) for kind in entry["kinds"] for index in range(entry["pieces"]) for level in range(len(entry["grid"]))]
+    if not again:
+        wanted = [(kind, index, level) for kind, index, level in wanted if not (out / "meshes" / f"{walls.piece_name(kind, index, spec['levels'][level])}.glb").exists()]
+    if wanted:
+        fields = walls.depth_fields(entry, walls.heights(entry, sources))
+        places = walls.borders(entry, fields[0])
+        for kind, index, level in wanted:
+            put_mesh(out, walls.piece_name(kind, index, spec["levels"][level]), walls.wall(entry, entry["kinds"][kind], fields[level], places, index, *entry["grid"][level]))
+    for kind in entry["kinds"]:
+        put_wall_set(spec, kind, out)
 
 
 def main(argv=None):
