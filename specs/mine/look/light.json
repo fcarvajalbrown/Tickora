@@ -29,7 +29,7 @@
  "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
- "fog": {"color": [0.006, 0.0038, 0.0014], "kind": "the game's hue at our own strength, worked out for the sRGB encode"},
+ "fog": {"color": [0.0, 0.0, 0.0], "kind": "ours: distance takes light away and gives none, so the end of a gallery is black. The game's warm hue, (0.006, 0.0038, 0.0014) at our strength, showed the end as a brown square where no lamp burns; it belongs in lamp_fog_box, at lit lamps"},
  "lamp_fog_box": {"size": [1000, 300, 220], "color": [0.03, 0.02, 0.008], "end": 1000, "kind": "guess"},
  "dark_plug": {"color": [0, 0, 0], "opaque_after": [50, 75]},
  "lamp_dust": {"specks": 80, "speck_size": [2, 3], "box": 240, "life_s": 4, "drift_cm_s": 1, "clouds": 5, "cloud_size": [200, 250], "cloud_alpha": 0.2, "cloud_life_s": 10, "kind": "the game's"},
