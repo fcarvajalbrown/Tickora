@@ -280,6 +280,8 @@ fn smooth_edges_change_only_the_pixels_along_an_edge() {
     let plain = render(&scene);
     scene.post.smooth_edges = true;
     let smooth = render(&scene);
+    let reds = || plain.pixels.chunks(4).map(|pixel| pixel[0]);
+    let (low, high) = (reds().min().unwrap(), reds().max().unwrap());
     let mut changed = 0;
     let mut between = 0;
     for y in 1..HEIGHT - 1 {
@@ -289,7 +291,7 @@ fn smooth_edges_change_only_the_pixels_along_an_edge() {
                 continue;
             }
             changed += 1;
-            between += usize::from(after > 0 && after < 255);
+            between += usize::from(after > low && after < high);
             let near_an_edge = (-1i32..=1).any(|dy| {
                 (-1i32..=1).any(|dx| {
                     let other = plain.pixel((x as i32 + dx) as u32, (y as i32 + dy) as u32);
@@ -301,4 +303,22 @@ fn smooth_edges_change_only_the_pixels_along_an_edge() {
     }
     assert!(changed > 50, "{changed} pixels changed");
     assert!(between * 2 > changed, "{between} of {changed} are between");
+}
+
+#[test]
+fn film_grain_is_drawn_over_smoothed_edges_and_not_smoothed_away() {
+    let camera =
+        PerspectiveCamera::new([0.0, 0.0, 400.0], Rotator::new(-90.0, 0.0, 0.0), 60.0).unwrap();
+    let mut scene = Scene3::new(camera);
+    scene.ambient = [AMBIENT as f32; 3];
+    scene.instances = vec![MeshInstance::new(plate(2000.0, 0.0, "floor"), [0.0; 3])];
+    let still = render(&scene);
+    scene.post.grain = 0.5;
+    let grained = render(&scene);
+    assert!(grained != still);
+    scene.post.smooth_edges = true;
+    let both = render(&scene);
+    for (one, other) in grained.pixels.iter().zip(&both.pixels) {
+        assert!(one.abs_diff(*other) <= 2, "{one} {other}");
+    }
 }

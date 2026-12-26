@@ -6,7 +6,7 @@ use std::time::Instant;
 use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
-use crate::atmosphere::check_fog_areas;
+use crate::atmosphere::{Post, check_fog_areas};
 use crate::camera::{NEAR_PLANE, OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
@@ -1396,7 +1396,11 @@ impl Renderer {
         let smoothing = (lit && scene.post.smooth_edges).then(|| {
             let pipeline = tone.smooth.get_or_init(|| {
                 let _building = device::lock_building();
-                smooth::pipeline(&self.device, tone.format)
+                let start = Instant::now();
+                let built = smooth::pipeline(&self.device, tone.format);
+                cost.pipelines_created += 1;
+                cost.pipelines_ms += cost::milliseconds(start);
+                built
             });
             let slot = scratch::Slot::Shown(tone.format);
             (
@@ -1404,6 +1408,14 @@ impl Renderer {
                 self.scratch.view(&self.device, slot, (width, height)),
             )
         });
+        let graded = Post {
+            grain: if smoothing.is_some() {
+                0.0
+            } else {
+                scene.post.grain
+            },
+            ..scene.post
+        };
         let shown = output;
         let output = smoothing.as_ref().map_or(shown, |(_, toned)| toned);
         if lit && scene.post.active() {
@@ -1441,7 +1453,7 @@ impl Renderer {
                     light: shown_view,
                     bloom: bloom.as_ref(),
                     output,
-                    post: scene.post,
+                    post: graded,
                     exposure: scene.exposure,
                     white_point: scene.white_point,
                     gamma: display.gamma,
@@ -1462,7 +1474,22 @@ impl Renderer {
         }
         if let Some((pipeline, toned)) = &smoothing {
             let timed = timer.begin(encoder, Effect::SmoothEdges);
-            pipeline.record(&self.device, encoder, toned, shown);
+            pipeline.record(
+                &mut post::Recording {
+                    device: &self.device,
+                    queue: &self.queue,
+                    uniforms: kept_uniforms,
+                    cost,
+                },
+                encoder,
+                smooth::SmoothFrame {
+                    source: toned,
+                    output: shown,
+                    grain: scene.post.grain,
+                    gamma: display.gamma,
+                    tick: scene.tick,
+                },
+            );
             timer.end(encoder, timed);
         }
         let output = shown;

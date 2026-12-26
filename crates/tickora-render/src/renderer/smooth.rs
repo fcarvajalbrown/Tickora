@@ -1,4 +1,8 @@
-use super::{fullscreen_pass, fullscreen_pipeline};
+use super::post::{NOISE_FUNCTION, Recording, TICK_WRAP};
+use super::uniforms::Uniform;
+use super::{fullscreen_pass, fullscreen_pipeline, uniform_entry};
+
+const SETTINGS_SIZE: u64 = 16;
 
 const SMOOTH_SHADER: &str = "
 const LEAST_CONTRAST: f32 = 0.0312;
@@ -8,6 +12,7 @@ const BLUR_OF_POINTS: f32 = 0.75;
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
 @group(0) @binding(1) var smooth_sampler: sampler;
+@group(0) @binding(2) var<uniform> grain_gamma_tick: vec4<f32>;
 
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -32,6 +37,16 @@ fn stride(step: i32) -> f32 {
     return 8.0;
 }
 
+fn grained(colour: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
+    let settings = grain_gamma_tick;
+    if settings.x <= 0.0 {
+        return colour;
+    }
+    let grain = noise(vec2<u32>(at), u32(settings.z)) - 0.5;
+    let strength = max(1.0 + 2.0 * settings.x * grain, 0.0);
+    return saturate(colour * pow(strength, 1.0 / settings.y));
+}
+
 fn luma_of(colour: vec3<f32>) -> f32 {
     return dot(colour, vec3<f32>(0.299, 0.587, 0.114));
 }
@@ -54,7 +69,7 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let brightest = max(luma, max(max(down, up), max(left, right)));
     let contrast = brightest - darkest;
     if contrast < max(LEAST_CONTRAST, brightest * LEAST_SHARE) {
-        return centre;
+        return vec4<f32>(grained(centre.rgb, position.xy), centre.a);
     }
     let down_left = luma_at(uv + vec2<f32>(-1.0, -1.0) * texel);
     let up_right = luma_at(uv + vec2<f32>(1.0, 1.0) * texel);
@@ -147,7 +162,8 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     } else {
         moved.x = moved.x + shift * step_length;
     }
-    return vec4<f32>(textureSampleLevel(picture, smooth_sampler, moved, 0.0).rgb, centre.a);
+    let smoothed = textureSampleLevel(picture, smooth_sampler, moved, 0.0).rgb;
+    return vec4<f32>(grained(smoothed, position.xy), centre.a);
 }
 ";
 
@@ -160,7 +176,7 @@ pub(super) struct SmoothPipeline {
 pub(super) fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> SmoothPipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora smooth edges"),
-        source: wgpu::ShaderSource::Wgsl(SMOOTH_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl([SMOOTH_SHADER, NOISE_FUNCTION].concat().into()),
     });
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora smooth edges"),
@@ -181,6 +197,7 @@ pub(super) fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> Sm
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
+            uniform_entry(2, SETTINGS_SIZE),
         ],
     });
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -196,32 +213,48 @@ pub(super) fn pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> Sm
     }
 }
 
+pub(super) struct SmoothFrame<'a> {
+    pub source: &'a wgpu::TextureView,
+    pub output: &'a wgpu::TextureView,
+    pub grain: f32,
+    pub gamma: f32,
+    pub tick: u64,
+}
+
 impl SmoothPipeline {
     pub(super) fn record(
         &self,
-        device: &wgpu::Device,
+        recording: &mut Recording<'_>,
         encoder: &mut wgpu::CommandEncoder,
-        source: &wgpu::TextureView,
-        output: &wgpu::TextureView,
+        frame: SmoothFrame<'_>,
     ) {
-        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("tickora smooth edges"),
-            layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(source),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-            ],
-        });
+        let tick = (frame.tick % TICK_WRAP) as f32;
+        let settings =
+            recording.uniform(Uniform::SmoothEdges, &[frame.grain, frame.gamma, tick, 0.0]);
+        let group = recording
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("tickora smooth edges"),
+                layout: &self.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(frame.source),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: settings.as_entire_binding(),
+                    },
+                ],
+            });
         fullscreen_pass(
             encoder,
             "tickora smooth edges",
-            output,
+            frame.output,
             &self.pipeline,
             &[&group],
         );

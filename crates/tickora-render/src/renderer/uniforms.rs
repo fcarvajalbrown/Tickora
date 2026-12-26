@@ -11,6 +11,7 @@ pub(super) enum Uniform {
     Ssao,
     Grade,
     Ground,
+    SmoothEdges,
     Bloom(usize),
 }
 
