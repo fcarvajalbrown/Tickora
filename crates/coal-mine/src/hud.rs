@@ -3,7 +3,7 @@ use tickora_app::font;
 use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
 use tickora_app::{Device, Names, PadButton};
 use tickora_mine::component::Player;
-use tickora_mine::{Language, Mine, Words};
+use tickora_mine::{Language, Mine, Outcome, Words};
 
 use crate::screens::AMBER;
 
@@ -72,13 +72,16 @@ fn sentence(text: &str) -> String {
 }
 
 fn working(mine: &Mine) -> Option<(u32, u32)> {
-    if mine.cage_is_coming() && mine.by_the_lift() {
-        Some(mine.cage_fraction())
-    } else if mine.get::<Player>(mine.player()).winding {
-        Some(mine.lamp_charge())
-    } else {
-        None
+    let (charge, full) = mine.lamp_charge();
+    if let Some(dream) = mine.dream() {
+        let winding = dream.get::<Player>(dream.player()).winding;
+        return winding.then(|| (dream.lamp().charge, full));
     }
+    if mine.cage_is_coming() && mine.by_the_lift() {
+        return Some(mine.cage_fraction());
+    }
+    let winding = mine.get::<Player>(mine.player()).winding;
+    (winding && mine.outcome() == Outcome::Playing).then_some((charge, full))
 }
 
 fn said(mine: &Mine, language: Language) -> Option<&'static str> {
@@ -148,10 +151,18 @@ impl Hud {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, run_ticks: u64) {
-        self.draw_below(canvas, run_ticks, 0);
+        self.draw_goal(canvas, run_ticks, 0);
+        self.draw_help(canvas, run_ticks);
     }
 
-    pub fn draw_below(&self, canvas: &mut Canvas, run_ticks: u64, taken: i32) {
+    pub fn draw_in(&self, canvas: &mut Canvas, mine: &Mine, run_ticks: u64, taken: i32) {
+        if mine.dream().is_none() {
+            self.draw_goal(canvas, run_ticks, taken);
+        }
+        self.draw_help(canvas, run_ticks);
+    }
+
+    fn draw_goal(&self, canvas: &mut Canvas, run_ticks: u64, taken: i32) {
         let metrics = Metrics::new(canvas.width, canvas.height);
         let (width, height) = (canvas.width as i32, canvas.height as i32);
         let card = remaining(run_ticks, CARD_TICKS, CARD_FADE);
@@ -166,6 +177,11 @@ impl Hud {
                 shadowed(canvas, face, line, (x, y), 0, faded(color, card));
             }
         }
+    }
+
+    fn draw_help(&self, canvas: &mut Canvas, run_ticks: u64) {
+        let metrics = Metrics::new(canvas.width, canvas.height);
+        let (width, height) = (canvas.width as i32, canvas.height as i32);
         for (line, age) in [Some(run_ticks), self.since_lamp].into_iter().enumerate() {
             let left = age.map_or(0.0, |age| remaining(age, HINT_TICKS, CARD_FADE));
             if left > 0.0 {
@@ -259,12 +275,19 @@ fn draw_bar(canvas: &mut Canvas, metrics: &Metrics, done: u32, total: u32) {
     canvas.fill((x, y), (x + filled, y + thick), faded(AMBER, 0.9));
 }
 
-fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, (shown, prompt): (&str, &str), alpha: f64) {
-    let (key, action) = match prompt.split_once("  ") {
-        Some((PROMPT_KEY, action)) => (Some(shown), sentence(action)),
-        Some((key, action)) => (Some(key), sentence(action)),
-        None => (None, sentence(prompt)),
+fn key_and_action(shown: &str, prompt: &str) -> (Option<String>, String) {
+    let Some((key, action)) = prompt.split_once("  ") else {
+        return (None, sentence(prompt));
     };
+    let key = key
+        .strip_suffix(PROMPT_KEY)
+        .map_or_else(|| key.to_string(), |before| format!("{before}{shown}"));
+    (Some(key), sentence(action))
+}
+
+fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, (shown, prompt): (&str, &str), alpha: f64) {
+    let (key, action) = key_and_action(shown, prompt);
+    let key = key.as_deref();
     let face = font::fitted(metrics.body, &action, 0, canvas.width * 3 / 4);
     let pad = face.cap as i32 * 3 / 5;
     let key_width = key.map_or(0, |key| face.width(key, 0) as i32 + 2 * pad);
@@ -308,7 +331,20 @@ fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, (shown, prompt): (&str, &
 
 #[cfg(test)]
 mod tests {
+    use tickora_core::input::InputEvent;
+    use tickora_core::rng::Rng;
+    use tickora_core::sim::Sim;
+    use tickora_mine::dream::words::Line;
+    use tickora_mine::sim::DREAM_AFTER_TICKS;
+    use tickora_mine::{Command, Start};
+
     use super::*;
+
+    const DEVICES: [Device; 3] = [
+        Device::Keys,
+        Device::Pad(Names::Xbox),
+        Device::Pad(Names::PlayStation),
+    ];
 
     fn drawn(hud: &Hud, ticks: u64) -> usize {
         let mut canvas = Canvas::new(1280, 720);
@@ -402,16 +438,60 @@ mod tests {
                 "E  TAKE THE PROP",
                 "E  PROP THE ROOF",
                 "E  KNOCK THE PROP OUT, THE ROOF FALLS",
+                Line::TurnTheCrank.words().english,
+                Line::TurnTheCrank.words().spanish,
             ] {
-                let mut hud = Hud::default();
-                for _ in 0..PROMPT_FADE {
-                    hud.tick(Some(prompt), 4);
+                for device in DEVICES {
+                    let mut hud = Hud::default();
+                    hud.held(device);
+                    for _ in 0..PROMPT_FADE {
+                        hud.tick(Some(prompt), 4);
+                    }
+                    let mut canvas = Canvas::new(width, height);
+                    hud.draw(&mut canvas, 0);
+                    assert_eq!(canvas.spilled, 0, "{prompt} {width}x{height}");
                 }
-                let mut canvas = Canvas::new(width, height);
-                hud.draw(&mut canvas, 0);
-                assert_eq!(canvas.spilled, 0, "{prompt} {width}x{height}");
             }
         }
+    }
+
+    #[test]
+    fn a_crank_prompt_names_the_button_of_the_controller() {
+        let key = |shown, language| {
+            let prompt = Line::TurnTheCrank.words().within(language);
+            key_and_action(shown, prompt).0.unwrap()
+        };
+        assert_eq!(key("E", Language::English), "HOLD E");
+        assert_eq!(key("RB", Language::English), "HOLD RB");
+        assert_eq!(key("R1", Language::Spanish), "MANT\u{c9}N R1");
+        let (key, action) = key_and_action("RB", "E  POUR FUEL");
+        assert_eq!((key.as_deref(), action.as_str()), (Some("RB"), "Pour fuel"));
+        assert_eq!(key_and_action("RB", "NO FUEL").0, None);
+    }
+
+    #[test]
+    fn the_winding_bar_follows_the_lamp_he_holds_in_the_dream() {
+        let mut rng = Rng::new(1, 1);
+        let mut step = |mine: &mut Mine, tick, inputs: &[Command]| {
+            let events: Vec<_> = inputs
+                .iter()
+                .map(|&input| InputEvent { tick, input })
+                .collect();
+            mine.step(tick, &events, &mut rng);
+        };
+        let mut mine = Mine::starting(1, Start::Underground);
+        step(&mut mine, 0, &[Command::Wind(true)]);
+        assert_eq!(working(&mine), Some(mine.lamp_charge()));
+        let mut mine = mine.escaped();
+        assert_eq!(working(&mine), None);
+        for tick in 1..=DREAM_AFTER_TICKS + 1 {
+            step(&mut mine, tick, &[]);
+        }
+        assert!(mine.dream().is_some());
+        assert_eq!(working(&mine), None);
+        step(&mut mine, DREAM_AFTER_TICKS + 2, &[Command::Wind(true)]);
+        let charge = mine.dream().unwrap().lamp().charge;
+        assert_eq!(working(&mine), Some((charge, mine.lamp_charge().1)));
     }
 
     #[test]
