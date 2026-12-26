@@ -18,3 +18,4 @@
 | [0014](0014-saving-at-places-with-autosave.md) | Saving at places in the level, with autosave | Accepted |
 | [0015](0015-scripts-and-graphs-on-objects.md) | Objects run functions, written as scripts or drawn as graphs | Accepted |
 | [0016](0016-one-text-file-per-material.md) | One small text file for each material | Accepted |
+| [0017](0017-the-paid-game-is-made-in-the-editor.md) | The game worth 5 USD is made in the editor | Accepted |

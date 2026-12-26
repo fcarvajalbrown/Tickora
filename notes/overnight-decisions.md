@@ -1184,3 +1184,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The Mare in high detail | Keep it strange, as it is |
 | The README on GitHub | A corrected one now, the new monsters when their code is published |
 | Where materials are kept | One small text file each (ADR 0016) |
+| How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
+| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
+| Live editing with the agent | Right after placed objects are drawn and heard |
+| The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
