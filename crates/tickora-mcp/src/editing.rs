@@ -5,12 +5,12 @@ use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, start_camera};
 use tickora_project::{
     Answers, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line, Object, ObjectId,
-    Reading, SCRIPT_ENDING, Setting, Step, Type, Unit, Warning, Word,
+    Reading, Setting, Type, Unit, Warning, Word,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
 
-use crate::desk::{Desk, OpenProject};
+use crate::desk::{Again, Desk, OpenProject};
 use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
@@ -179,6 +179,21 @@ pub fn definitions() -> Vec<Value> {
 }
 
 pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
+    let answer = call_alone(desk, name, args)?;
+    let Some((linked, news)) = desk.news() else {
+        return Some(answer);
+    };
+    Some(match answer {
+        Ok((mut structured, picture)) => {
+            structured["editor"] = json!({ "linked": linked, "news": news });
+            Ok((structured, picture))
+        }
+        Err(reason) if news.is_empty() => Err(reason),
+        Err(reason) => Err(format!("{reason}. {}", news.join(". "))),
+    })
+}
+
+fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
     let plain = |structured: Value| (structured, None);
     Some(match name {
         "tickora_open_project" => open(desk, args).map(plain),
@@ -267,7 +282,7 @@ fn texts(items: impl IntoIterator<Item = impl ToString>) -> Vec<String> {
 }
 
 fn unsaved(open: &OpenProject) -> Vec<String> {
-    texts(open.folder.unsaved(&open.project))
+    open.unsaved()
 }
 
 fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -597,24 +612,22 @@ fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 fn again(
     desk: &mut Desk,
     args: &Args,
-    act: fn(&mut OpenProject) -> Result<&Step, String>,
+    act: fn(&mut OpenProject) -> Result<Again, String>,
 ) -> Result<Value, String> {
     only(args, &[])?;
     let open = desk.project()?;
-    let step = act(open)?;
-    let name = step.name().to_string();
-    let files = texts(step.changes().iter().map(|change| &change.done().file));
-    let (mut scripts, mut levels): (Vec<String>, Vec<String>) = files
-        .into_iter()
-        .partition(|file| file.ends_with(SCRIPT_ENDING));
-    levels.dedup();
-    scripts.dedup();
+    let Again {
+        step,
+        levels,
+        scripts,
+    } = act(open)?;
+    let (done, undone) = open.steps();
     Ok(json!({
-        "step": name,
+        "step": step,
         "levels": levels,
         "scripts": scripts,
-        "steps_to_undo": open.project.done().len(),
-        "steps_to_redo": open.project.undone().len(),
+        "steps_to_undo": done,
+        "steps_to_redo": undone,
         "unsaved": unsaved(open),
     }))
 }
@@ -622,7 +635,7 @@ fn again(
 fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &[])?;
     let open = desk.project()?;
-    let written = texts(open.save()?);
+    let written = open.save()?;
     Ok(json!({ "path": open.shown, "written": written }))
 }
 

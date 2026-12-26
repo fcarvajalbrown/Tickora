@@ -10,6 +10,7 @@ use crate::error::{LevelError, Warning};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
+use crate::command::{Command, Edit};
 use crate::level::Level;
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;
@@ -593,6 +594,31 @@ impl ProjectFolder {
             .into_iter()
             .chain(levels.chain(no_scripts).chain(scripts).cloned())
             .collect()
+    }
+
+    pub fn changes(&self, project: &Project) -> Vec<Command> {
+        let mut commands = Vec::new();
+        for file in self.gone(project) {
+            commands.push(Command::new(file, Edit::DeleteFile));
+        }
+        for (file, level) in project.levels() {
+            match self.saved.get(file) {
+                None => commands.push(Command::new(file, Edit::CreateFile(level.clone()))),
+                Some(saved) => {
+                    let edits = saved.level.difference(level).into_iter();
+                    commands.extend(edits.map(|edit| Command::new(file, edit)));
+                }
+            }
+        }
+        for (file, _) in self.scripts_gone(project) {
+            commands.push(Command::new(file, Edit::Script(None)));
+        }
+        for (file, text) in project.scripts() {
+            if self.script_differs(file, text) {
+                commands.push(Command::new(file, Edit::Script(Some(text.to_string()))));
+            }
+        }
+        commands
     }
 
     pub fn save(&mut self, project: &Project) -> Result<Vec<AssetPath>, String> {
