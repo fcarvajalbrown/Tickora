@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
 use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
 use tickora_script::{Kept, Thing};
@@ -20,6 +21,7 @@ use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceSta
 use crate::sound::{SoundPlan, SoundState};
 use crate::stages::Setup;
 use crate::trigger::{TriggerPlan, TriggerState};
+use crate::volume::Volume;
 
 pub const MOST_WORKING_OBJECTS: usize = 1_000;
 const PLACED: &str = "component placed";
@@ -66,6 +68,8 @@ pub(crate) struct Row {
     pub kind: Rc<Kind>,
     pub entity: Option<Entity>,
     pub body: Body,
+    pub at: Location,
+    pub turn: [Fx; 3],
     lines: Vec<Run>,
     settings: BTreeMap<String, Value>,
 }
@@ -144,6 +148,8 @@ impl Row {
             kind: Rc::clone(kind),
             entity: None,
             body: Body::Other,
+            at: Volume::place_of(object),
+            turn: object.turn.map(Hundredths::to_fx),
             lines: object
                 .lines(kinds)
                 .map(|line| run(line, kind.on().contains(line)))

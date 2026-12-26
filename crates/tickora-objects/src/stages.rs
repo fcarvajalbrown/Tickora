@@ -14,6 +14,7 @@ use tickora_script::{Hands, Kept, Thing};
 
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::door::{DoorState, Standing};
+use crate::drawn::{self, Drawn};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
 use crate::key::KeyState;
@@ -359,6 +360,10 @@ impl Objects {
             Body::Lamp(plan) => lamp::brightness(world, row, plan, self.tick),
             _ => None,
         }
+    }
+
+    pub fn drawn<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Drawn> + 'a {
+        drawn::all(world, &self.plan.rows, self.tick)
     }
 
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {

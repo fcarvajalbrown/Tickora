@@ -2,6 +2,7 @@
 
 mod creature;
 mod door;
+mod drawn;
 pub mod events;
 mod exit;
 mod functions;
@@ -24,6 +25,7 @@ pub mod way;
 
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use door::{DoorState, Standing};
+pub use drawn::Drawn;
 pub use exit::ExitState;
 pub use functions::Scripts;
 pub use key::KeyState;
