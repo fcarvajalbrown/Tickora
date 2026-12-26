@@ -27,7 +27,8 @@ fn trap_entered(me, who) {
 
 - **The lists offer what the objects have:** the yes or no readings of each kind, both ways round: *is lit*, *is not lit*. Of a key it says *the player has it*.
 - **Something happened before** lists the events of the level. Choosing one puts *Remember* at the head of the steps of that event, `set("Bang: finished", true)`, and asks for it here, `get("Bang: finished", false)`, in one step of undo. *This itself, so not the first time* remembers itself after asking.
-- Several *Only if* one below the other must all be so. *Or*, a comparison of numbers, and a condition inside *If not* are text. So is *Wait* inside *If not*.
+- **The player carries** lists the items of the project by the words the player reads: *the player has it*, *has 3 or more*, *has fewer than 2*, and each the other way round. It is written `has("fuse")` and `count_of("fuse") < 3`. *Give* and *Take Away* are steps of a placed item.
+- Several *Only if* one below the other must all be so. *Or*, any other comparison of numbers, and a condition inside *If not* are text. So is *Wait* inside *If not*.
 - Amnesia has no such lists: its level scripts ask with `GetLocalVarInt` and `HasItem` in an `if`, and remember with `SetLocalVarInt`. The text written here has the same form. Unreal draws a *Branch* with two ways out, which a list cannot show.
 
 ## While the game plays
@@ -65,6 +66,7 @@ Each was built the way that comes first.
 | 10 | What is a copy called? | **The next number: *Lamp 2*.** Two of one name cannot be told apart in a list | The same name, as before | `next_name` in `deeds.rs` |
 | 11 | Does a change reach the running game without asking? | **Yes, as HPL3 reloads its scripts while the game runs** | A button *Send to the game* | The call of `follow` in `app.rs` |
 | 12 | Ctrl+Z in the script panel | **Takes back a step of the project**, so script and level never part | Takes back letters until the panel is left, then steps | `is_of_history` in `EditorApp::typed` |
+| 13 | How many of an item can a condition ask for? | **Up to 5 from the list**; a greater number written as text is read, shown and kept | A field for any number | `MOST_TO_CHOOSE` in `when.rs` |
 
 ## Not built
 
@@ -73,6 +75,7 @@ Each was built the way that comes first.
 - A new name for something remembered is not followed by the steps that ask for it; they turn yellow and say so.
 - The key of a door is chosen by name and not yet by a click in the view. The item under *Opens With* is typed, not chosen.
 - Changes to a level the running game was not started in wait for the next Play. Details says so.
+- *Give* and *Take Away* need an item of that sort placed in the level, because a step tells an object. As text, `give("fuse", 1)` needs none.
 - An arrival is in no list of events: its kind has nothing that happens and nothing to do.
 - The glow of a lamp's model, the arc of a door and script files in the content browser.
 
