@@ -1,0 +1,33 @@
+name: blender
+description: Blender for Linux from blender.org, checked against its published checksum
+
+inputs:
+  version:
+    description: Full version, such as 5.0.1
+    default: 5.0.1
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: ~/blender-archive
+        key: blender-${{ inputs.version }}-linux-x64
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        sudo apt-get update -y -qq
+        sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libice6 libxkbcommon0 libgl1 libegl1 libopengl0 libglu1-mesa
+        mkdir -p ~/blender-archive ~/blender
+        cd ~/blender-archive
+        site="https://download.blender.org/release/Blender${VERSION%.*}"
+        archive="blender-$VERSION-linux-x64.tar.xz"
+        curl -fsSL --retry 5 -o sums "$site/blender-$VERSION.sha256"
+        test -f "$archive" || curl -fsSL --retry 5 -o "$archive" "$site/$archive"
+        grep "$archive" sums | sha256sum -c -
+        rm sums
+        tar xf "$archive" -C ~/blender --strip-components=1
+        echo "BLENDER=$HOME/blender/blender" >> "$GITHUB_ENV"
+        ~/blender/blender --version

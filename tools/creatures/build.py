@@ -696,4 +696,5 @@ def main():
     (args.work / f"{creature.NAME}.json").write_text(json.dumps(report, indent=1))
 
 
-main()
+if __name__ == "__main__":
+    main()
