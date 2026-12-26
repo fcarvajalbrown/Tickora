@@ -252,7 +252,7 @@ First the **target corner**, then the passes of the skill, with its numbers and 
 
 **After every pass, without exception:**
 
-- **Ten pictures** from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. They go to `work/mine-look/pass-N`, each beside a picture of the same kind of place in The Bunker, in one sheet for Felipe.
+- **Ten pictures** from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. They go to `work/mine-look/pass-N`, each beside a picture of the same kind of place in The Bunker, in one sheet for Felipe. The command is in [bunker-shots.md](../research/bunker-shots.md), "Measuring them later".
 - **Light** is set again for what has changed. It has its own passes, 3 and 9, and is touched in all others.
 - **Speed** is measured at the ten places and on a recorded walk, against the pass before. A pass that breaks the limit is mended before the next one.
 - **Bots** play 1,000 games: 40 to 70% wins for the human-like one, no dead end.

@@ -1,0 +1,17 @@
+{
+ "pairs": [
+  {"name": "1 trench", "ours": "02_mine_mouth", "theirs": "01"},
+  {"name": "2 Sickroom, no light", "ours": "09_pillars_dark", "theirs": "02"},
+  {"name": "3 Sickroom, flashlight", "ours": "09_pillars", "theirs": "03"},
+  {"name": "4 bare wall, close", "ours": "04_crushed_gallery_close", "theirs": "04"},
+  {"name": "4 bare wall, from the corner", "ours": "04_crushed_gallery", "theirs": "04"},
+  {"name": "5 hallway to Administration", "ours": "04_crushed_gallery", "theirs": "05"},
+  {"name": "6 messy spot", "ours": "05_horse_road", "theirs": "06"},
+  {"name": "7 oil lamp", "ours": "01_lamp_room", "theirs": "07"},
+  {"name": "8 Generator Room", "ours": "08_machine_room", "theirs": "08"},
+  {"name": "9 long hallway", "ours": "03_long_haulage", "theirs": "09"},
+  {"name": "10 Officer Quarters", "ours": "06_boarded_road", "theirs": "10"},
+  {"name": "extra, crossing", "ours": "07_crossroads", "theirs": "11"},
+  {"name": "extra, iron gate", "ours": "10_cage", "theirs": "12"}
+ ]
+}
