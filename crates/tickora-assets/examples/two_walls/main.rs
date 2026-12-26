@@ -41,6 +41,9 @@ const VIEWS: [(&str, [f64; 3], [f64; 3]); 4] = [
     ("4_as_in_blender", [0.0, 0.0, 160.0], [600.0, 0.0, 181.0]),
 ];
 
+type Shine = fn(&mut Scene3);
+const LIGHTS: [(&str, Shine); 2] = [("lantern", lit_by_lantern), ("bulb", lit_by_bulb)];
+
 struct Kit {
     made: Folder,
     added: BTreeMap<AssetPath, Vec<u8>>,
@@ -400,9 +403,7 @@ fn main() -> Result<(), String> {
         );
         for (name, from, to) in VIEWS {
             scene.camera = PerspectiveCamera::new(from, towards(from, to), FIELD_OF_VIEW)?;
-            let lights: [(&str, fn(&mut Scene3)); 2] =
-                [("lantern", lit_by_lantern), ("bulb", lit_by_bulb)];
-            for (light, shine) in lights {
+            for (light, shine) in LIGHTS {
                 shine(&mut scene);
                 let (width, height) = SIZE;
                 let (image, _) = renderer.render3(

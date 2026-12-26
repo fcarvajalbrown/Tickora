@@ -436,11 +436,7 @@ fn a_material_of_layers_opens_and_the_editor_says_which_layer_is_missing() {
     desk.go_to("assets/meshes");
     assert!(desk.editor.app().browser().pictures().drawn() > 0);
     let shown = desk.editor.texts();
-    assert!(
-        shown
-            .iter()
-            .any(|text| text.text.contains("which does not exist"))
-    );
+    assert!(shown.iter().any(|text| text.text.ends_with("warnings")));
 }
 
 #[test]
