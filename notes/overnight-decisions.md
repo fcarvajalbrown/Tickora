@@ -1193,5 +1193,12 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | 4.1 Pictures wider than 2048 | Every pixel of the screen, with a setting to lower it |
 | 4.3 How a new game looks | Like the mine, with the effects on. Later several templates, as Unreal has, mixed with Frictional's way first |
 | 3.3 Hanging bulb and flicker | Settings on the lamp |
+| 2.3 Several objects selected | A change goes to all of them, as in Unreal |
+| 2.6 A dark level in the editor | Dark at first, then as he left it |
+| Views in the editor | All of them: wireframe, lit wireframe, triangles by colour, light only, culling, cost, collision, triggers, what a creature sees and hears |
+| 2.5 Key that stops Play | Esc, as in Unreal. The game's own pause menu is tested only with Play in Window |
+| 2.10 Fog and light of a level | First line of the object list, called World |
+| 1.1 Calling the lift | Ring and go |
+| 1.3 Cracked roof | It can kill, after a written warning and a groan |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
