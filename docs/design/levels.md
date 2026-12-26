@@ -481,3 +481,20 @@ Each was taken by the recommended way, so that work could go on. None is decided
 | 8 | A checkpoint on arrival | Yes, unless the project saves only from the menu; it waits for the end of a hunt | Only where the maker placed one | `saves` in `go_to_another_level` |
 | 9 | A key | It opens doors of its own level only, also when the player comes back with it. For another level there is `opens_with` and an item | Keys work everywhere | nothing to undo |
 
+## What a change of level costs
+
+Measured with `what_a_change_of_level_costs` in the starter's `tests/store_room.rs`, release build, 1920x1080, on the development machine and not on a weak one. "Large" is two levels of 1,600 floors, 200 crates, 200 lamps and a creature.
+
+| | Starter | Large |
+| --- | --- | --- |
+| Opening both levels at the start of the game | 121 ms | 1,830 ms |
+| The tick of the change | 1.3 to 2.0 ms | 26 to 32 ms |
+| The first picture of the new level | 5 to 11 ms | 3 to 5 ms |
+| A usual picture | 4 ms | 3 ms |
+| A save of both | 10 KB | 33 KB |
+
+The limit in the plan is 250 ms for the tick. Before the ways of the creatures were kept with the level, the tick of the large one took 1,100 ms. "Loading" is on the screen for all of it, whatever it takes. In both, the levels use the same few models, so a level with models of its own will take longer over its first picture; that is not measured. The renderer had drawn the first level before.
+
+## Next step
+
+The pack and the journal on the screen, with using and dropping by hand (step 13 of the plan), then `has`, `give` and `take_away` for scripts. After that a scene with models of its own on each side, to measure the first picture.
