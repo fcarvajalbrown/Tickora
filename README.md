@@ -20,7 +20,7 @@ A visual editor comes with it. Open a project, place objects in the 3D view and 
 
 | | |
 | --- | --- |
-| ![The mouth of the mine, with a painted sign of two miners pushing coal carts](assets/brand/press/screens/mine-mouth.jpg) | ![A lit lantern held up to a generator with a fuel gauge, at the end of a tunnel](assets/brand/press/screens/generator.jpg) |
+| ![The mouth of the mine, with a painted sign of two miners pushing coal carts](assets/brand/press/screens/mine-mouth.jpg) | ![A tall, thin creature under a lit bulb in the mine, and the player's hands with a lantern and a fuel can](scenarios/goldens/mine/monster/windows_dx12.png) |
 | ![The lamp room, a timber cabin with a lit stove](assets/brand/press/screens/lamp-room.jpg) | ![The game's engine settings over a wireframe view of the tunnel](assets/brand/press/screens/engine-wireframe.jpg) |
 
 These are frames from the coal mine demo, rendered by the engine without opening a window.
@@ -65,11 +65,11 @@ Coding agents also help build Tickora: its code, the scripts that make its asset
 
 ## How an agent uses it
 
-The steps below are one run of the coal mine over MCP, with the values the server returned. It starts with `tickora_reset`, seed 0, underground.
+The steps below play the inputs of [scenarios/mine-lose.json](scenarios/mine-lose.json) over MCP. They start with `tickora_reset`, seed 0, underground. The tests play that file too, and check the mode and the sound named here.
 
-1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1216, about 20 seconds in. `tickora_get_entity` reads the monster: `mode` is `investigate`, `sees_player` is `false`, and the last noise it heard was at tick 1203, where the player stands. It has not seen the player and comes to the sound.
+1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1141, about 19 seconds in. `tickora_get_entity` reads the monster: `mode` is `hunt`. The same answer says whether it sees the player, and where and when it last heard a noise.
 2. It looks. `tickora_screenshot` returns the picture at that tick, with the game's prompts, hints and endings over it. The pause menu belongs to the window and is not in it. The game does not move while the agent looks.
-3. It listens. `tickora_listen` describes the last second as text: -21.1 LUFS, no transients, and a "steady, warm, low-mid, narrow-band noise (whoosh or roar)".
+3. It listens. `tickora_listen` describes the last second as text: how loud it is in LUFS, its transients, and what it sounds like in plain words. It also lists every sound that starts, here `monster_alert`, the creature's cry when it begins to hunt.
 4. It proves. `tickora_export_scenario` writes the run to a file with its inputs and hashes, and `tickora_run_scenario` plays that file on a fresh simulation: `passed: true`, with the same state, replay and audio hashes.
 
 The same seed and inputs always give the same state, so an agent can go back to any tick. People can hand over a session too. The game saves its inputs, and `tickora_load_session` opens them at the tick where something went wrong.
@@ -103,7 +103,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
 | Saving at any tick and loading again. In the starter you save at a place in the level, a checkpoint saves by itself, and the menu loads | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |
-| Creatures that hear noise and see better in the light | [tickora-play](crates/tickora-play/src/stalker.rs), [scenarios/mine-noise.json](scenarios/mine-noise.json) |
+| Creatures that hear noise and see better in the light, drawn with a skeleton and animations | [tickora-play](crates/tickora-play/src/stalker.rs), [scenarios/mine-noise.json](scenarios/mine-noise.json), [the mine's three](docs/design/creatures.md) |
 | MCP server with twenty-five tools, eleven of them for editing the level files of a project, and a command line runner for scenario files | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |
 | Window, menus, settings files, saved sessions and their replay | [tickora-app](crates/tickora-app/README.md) |
 | A command that writes a new game, with its own server and tests | [docs/making-a-game.md](docs/making-a-game.md) |
@@ -129,6 +129,8 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 - The way in falls shut behind you.
 - The lamp has a shutter. Closed, it throws a narrow beam ahead, and that is how it starts. Open, it glows all round, and gives you away from any side.
 - The lamp runs down after 40 seconds. Winding it brings it back, and makes noise.
+- A smaller creature hangs from the roof. It cannot kill you. It startles you, puts your lamp out and calls the one that can.
+- The lift is not the end. After it comes a dream, drawn anew for each seed, with a blind creature that hunts by ear.
 
 | Key | Action |
 | --- | --- |
@@ -158,7 +160,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 - The coal mine still walks on a flat grid, and so does the starter, where placed models are solid as well. Stairs, slopes and jumping are only in `rooms`. Nothing can be pushed or thrown by physics in a game yet.
 - The only anti-aliasing is a last pass that smooths edges in the finished picture. It does nothing for a wire thinner than a pixel.
 - Game rules are written in Rust. Scripts of a level run in the starter, in its levels without letters; the coal mine has none.
-- The coal mine has no saved games. It is a short demo.
+- The coal mine has no saved games, and a controller works only in its menus. It is a short demo.
 - The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
 

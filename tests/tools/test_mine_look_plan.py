@@ -1,15 +1,23 @@
 import json
+import re
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LOOK = ROOT / "specs" / "mine" / "look"
+sys.path.insert(0, str(ROOT / "tools" / "look_budget"))
+import look_budget
+
 ROCK = "#"
 NEXT = {"north": (-1, 0), "east": (0, 1), "south": (1, 0), "west": (0, -1)}
 BOTH = ("north", "south")
 SURFACE_FROM = 21
 SOLID = set("LGkxrD#")
 WEAK_ROOFS = "wP"
+GRID_CODE = ROOT / "crates" / "tickora-mine" / "src" / "grid.rs"
+WALKED_THROUGH = {"puddle", "runs in a gutter"}
+MOST_IN_VIEW = 520_000
 LIGHTS = {"lit", "lamp", "glow", "torch", "dark", "new"}
 TILE_CM = 300
 MOST_TRIANGLES = 20_000
@@ -124,6 +132,25 @@ class MineLookPlanTest(unittest.TestCase):
                     self.assertEqual(self.cell(step(tile, wall)), ROCK, f"{place['id']} {wall}")
                 self.assertLessEqual(mark["out_cm"], reach, place["id"])
 
+    def test_what_hangs_from_the_roof_stays_above_the_head(self):
+        for place in self.underground():
+            mark = place["landmark"]
+            if mark["side"] == "roof":
+                lowest = place["roof_cm"][1] - mark["high_cm"]
+                self.assertGreaterEqual(lowest, self.sets["rules"]["free_height_cm"], place["id"])
+
+    def test_every_width_and_roof_goes_from_small_to_large(self):
+        for place in self.underground():
+            for key in ("seen_width_cm", "roof_cm"):
+                self.assertLessEqual(*place[key], f"{place['id']} {key}")
+
+    def test_water_to_step_in_lies_where_the_rules_have_it(self):
+        listed = re.search(r"WET_TILES[^=]*= \[(.*?)\];", GRID_CODE.read_text(encoding="utf-8")).group(1)
+        wet = {(int(row), int(column)) for row, column in re.findall(r"\((\d+), (\d+)\)", listed)}
+        self.assertEqual(len(wet), 6)
+        there = {place["id"] for place in self.underground() if wet & set(self.tiles_of(place["letter"]))}
+        self.assertEqual({place["id"] for place in self.underground() if place["water"] in WALKED_THROUGH}, there)
+
     def test_a_recess_does_not_break_into_another_gallery(self):
         for place in self.underground():
             mark = place["landmark"]
@@ -159,6 +186,23 @@ class MineLookPlanTest(unittest.TestCase):
         for kind, facts in self.sets["kinds"].items():
             self.assertEqual(listed["look_set_" + kind]["variants"], facts["variants"], kind)
 
+    def test_no_view_is_heavier_than_the_plan_says(self):
+        mine = look_budget.Mine(ROOT)
+        views = look_budget.views(mine)
+        self.assertGreater(len(views), 1_000)
+        self.assertLess(max(view["seen"] for view in views), MOST_IN_VIEW)
+
+    def test_savings_never_make_a_frame_slower_or_less_than_nothing(self):
+        budget = look_budget.read(ROOT, "budget.json")
+        for moment, drawn in (("usual", 750_000), ("slowest", 2_250_000)):
+            planned = look_budget.times(budget, moment, drawn)
+            left = look_budget.saved(budget, moment, planned)
+            for where in planned:
+                for had, less in zip(planned[where], left[where]):
+                    self.assertTrue(0.0 < less <= had, (moment, where))
+            in_turn, at_once = look_budget.frame(planned)
+            self.assertTrue(all(both < one for one, both in zip(in_turn, at_once)), moment)
+
     def test_ten_cameras_stand_on_open_floor_in_ten_places(self):
         self.assertEqual(len(self.views), 10)
         self.assertEqual(len({view["name"] for view in self.views}), 10)
@@ -168,6 +212,12 @@ class MineLookPlanTest(unittest.TestCase):
             self.assertNotIn(self.cell(tile), SOLID, view["name"])
             self.assertIn(tile, self.tiles_of(self.by_id[view["place"]]["letter"]), view["name"])
             self.assertIn(view["light"], LIGHTS, view["name"])
+
+    def test_no_camera_looks_at_a_wall(self):
+        ahead = {0: "north", 90: "east", 180: "south", 270: "west"}
+        for view in self.views:
+            tile = round(view["row"]), round(view["column"])
+            self.assertNotEqual(self.cell(step(tile, ahead[view["yaw"]])), ROCK, view["name"])
 
     def test_the_proposed_crib_leaves_the_mine_joined_whatever_roof_falls(self):
         self.assertEqual([place["id"] for place in self.places if place["grid"] != "same"], ["pillars"])

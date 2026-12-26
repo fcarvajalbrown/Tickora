@@ -118,8 +118,9 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 
 ### Sharpness and triangles
 
-- Walls, floor, roof, timber: 2048 pixels over 2 to 3 m, 7 to 10 pixels a centimetre. Other things 1024. Felipe's decision. A [help page of Cinema 4D](https://help.maxon.net/c4d/en-us/Content/html/Texel_Density.html.md) gives about 10 for first person, read as a search summary.
-- Each surface has colour, roughness and bumps, and rock has height made into real shape. Coarse depth is shape, since the engine has no parallax.
+- Walls and floor: 2048 pixels over 2 to 3 m, 7 to 10 pixels a centimetre. Everything else 1024, roof and timber too, which is 3 to 5 a centimetre there. Felipe's decision. A [help page of Cinema 4D](https://help.maxon.net/c4d/en-us/Content/html/Texel_Density.html.md) gives about 10 for first person, read as a search summary.
+- Each surface has colour, roughness and bumps, and rock has height made into real shape. Depth above 2.5 cm is shape; joints and chips of 0.3 to 2.5 cm are planned as relief in [bunker-air.md](bunker-air.md), which the engine does not have yet.
+- **Rock walls share two pictures,** coal and shale, as `docs/design/scanned-models.md` on `overnight/models` builds them: a kind is only a set of heights for its layers. Four of the nine rock walls here come out of its tool so far, twelve pieces each: `coal_two_sides`, `coal_under_shale`, `coal_glitter` and `shale_low`. Still missing in all four are the half metre hollows, in `coal_glitter` the cubes, in `shale_low` the shale that leans in at the top.
 
 | Piece | Near, to 8 m | To 18 m | To 36 m |
 | --- | ---: | ---: | ---: |
@@ -132,7 +133,23 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 | Creature | 40,000 to 48,000 | 6,000 | 6,000 |
 | Man, still | 18,000 | 5,000 | 1,200 |
 
-A view stays under 500,000 triangles without shadows, half of the million in `docs/design/detail.md` on `overnight/detail`. The frame must stay under 33 ms on a GTX 1080. The mine's budget there is 25.2 ms for the slowest frame in a hundred, with all new surfaces, dust and decals. **That number is an estimate; no GTX 1080 has run the mine.**
+### Does it fit
+
+`python tools/look_budget/look_budget.py` adds up the table above over every tile and eight directions, with the numbers in `specs/mine/look/budget.json`. It prints the kind of each memory number; the kind of each time is in the file.
+
+| | Median view | Heaviest view | Limit |
+| --- | ---: | ---: | ---: |
+| Triangles in view, with one near creature | 302,000 | 553,000 | 1,000,000 |
+| Triangles drawn over all passes: lit, contact shadows, lantern and one lamp | 1.1 million | 2.1 million | none set |
+| Frame on a GTX 1080, processor and card in turn as today | 10.9 to 21.1 ms | 19.9 to 52.0 ms | 33.3 ms |
+| The same with both at once, one number to change | 8.5 to 15.0 ms | 12.2 to 26.2 ms | 33.3 ms |
+| Graphics memory, plain pictures | 2.0 GB | the same | 8 GB |
+| Graphics memory, packed pictures | 0.8 GB | the same | 8 GB |
+
+- **Memory holds.** Plain pictures alone are 1.6 GB, over the 1 GB that `scanned-models.md` proposes. No encoder is chosen and nothing packs them yet.
+- **Time holds only if processor and card work at once.** [frame-time.md](frame-time.md) goes through the frame pass by pass, corrects the earlier 32 to 43 ms, and lists what to save, what to measure first and what to cut. The median column is a frame without a creature; the heaviest has one under a lamp.
+- **Almost everything is still a guess.** Measured on an RTX 3060: today's mine, contact shadows, fog, bloom and bounced light. No GTX 1080 has run anything, and all of it needs the drawing of `overnight/detail`, which has never been compiled.
+- **Draw calls:** 104 to 162 for one pass at the median, 327 to 503 at most, counted with guessed materials. SOMA stayed at 400 for a view. A scanned wall in four pictures is four draws in each pass.
 
 ## 3. The map
 
@@ -175,7 +192,7 @@ Every tile now belongs to a place: `specs/mine/look/places.txt` is the layout wi
 | i | Where all ways meet | A dome of fallen roof, black | 300 to 500, up to 370 | Coal, doubled sets | One bulb west; a drop falls long | The cage is seen from here |
 | j | The goal | Cage, bell, water in the shaft | 300, 280 | Wet brick | Blue from above; chain | Ring and wait |
 | k | Another part begins | The seam stops at a slanting crack | 240 to 300, 240 | Pale stone, no coal | Crack stays black; thin whistle | A roof can cut him off |
-| l | A human room | Bench with bottles and bread cloths | 230 to 400, 225 | Boards and rock | A dead candle; silence | Nothing, on purpose |
+| l | A human room | Bench with bottles and bread cloths | 230 to 400, 225 | Boards and rock | A dead candle; only a faint draught | Nothing, on purpose |
 | m | Home of the Stooper | Caps worn smooth, long palm prints above | 250 to 420, 240 | Glittering coal | One bulb at the east end; palms on wood | Its first full sight, against that bulb |
 | n | Safety that must be fed | Generator on a brick bed | 420 to 600, 270 | Oiled brick | Warm; the engine | Fuel in, lamps on |
 | o | Warns with its sound | Gutter that mirrors the bulb | 230 to 260, 220 | Brick to coal | Bulb in water; loud water | Steps carry farther |
@@ -189,8 +206,32 @@ Above ground the vault, the cutting, the shed and the lamp room keep their landm
 ### What the game depends on, and is kept
 
 - The grid, its lamps, cans, weak roofs, loose props, wet tiles and draughts. Tests in `test_mine_look_plan.py` hold the plan to them.
-- 115 cm free on each side of the middle, 192.9 cm free below caps, solid things within 35 cm of a wall. Sets stay 100 cm apart. Whether the Stooper's hands meet a leaning or bowed cap must be seen in a picture.
+- 115 cm free on each side of the middle, 192.9 cm free below caps, solid things within 35 cm of a wall. Sets stay 100 cm apart. The broken cap of e hangs across the way, so its V may come down only to 193 cm: 37 cm below a roof of 230, cap included. A deeper V needs the roof opened above it, as at the dome; that is an open choice. Whether the Stooper's hands meet a leaning or bowed cap must be seen in a picture.
 - Wider and higher places are made by going **into** the rock, never by moving the floor's edge. The player still walks 3 m wide tiles. Culling must learn of it: `ALCOVE_CM` (100) and `GALLERY_TOP_CM` (280) in `look/mod.rs` are too small for the slot (280 deep) and the dome (370 high).
+
+- **The Hide hangs at 219 cm in the rules** (`ROOF_CM` in `hide.rs`), wherever the drawn roof is. Under a roof of 200 to 215 (d, e, h, o, q) it would sit in the rock, under one of 240 or more (c, f, m, s) in the air. Draw it at the drawn roof or on a cap; moving it in the rules changes hashes.
+- **Rails, the walk and the lit tiles do not know the picture.** The Stooper keeps out of tiles within 450 cm of a bulb, so a shade, a crooked bulb (e) or a bulb at floor height (q) must still light that ring, or he sees it avoid a dark place.
+- **Things wider than 35 cm have no body.** The player walks through the loaded cart at b (84 cm wide), the saw horse at r, the crate at i and the rope at p, unless they stand in a recess, lie flat, or the grid changes.
+
+### What changes stored hashes
+
+The passes keep the grid, but not the hashes. Each row needs the scenarios and saved sessions recorded again, so do them together.
+
+| Change | Step |
+| --- | --- |
+| Bounced light follows the generator: `Generator::level` | B2, pass 9 |
+| Looks and exposure of places, with their fade | C4, pass 9 |
+| The puddle of the next drop is chosen earlier | E4, pass 9 |
+| A tone or bed of its own for each place, and any new sound that is drawn by lot | Passes 4 and 10: the soundscape is in the hash |
+| The first meetings with the Stooper, the Hide and the Mare | Pass 4, section 6 |
+
+Stains, grading of the whole picture, relief, dust and falls change pictures only.
+
+### Would two galleries look different?
+
+By lantern a player sees about 8 metres, so past the landmark only wall and timber tell him where he is. Landmarks cover that in most places, but in 12 of the 17 tiles of g, 8 of 14 of h and 7 of 12 of b none is near. No two touching galleries share a wall. **Three pairs share the wall and a kind of timber as well,** and will look alike away from their landmarks: b and g (coal, common sets), e and s (pressing shale, leaning sets), f and l (boards and rock, round logs). The test only refuses pairs that are equal in full. Roofs and floors have no kind of their own in any list, though every view shows them. How to part the pairs is an open choice.
+
+**Not on any list of pieces yet:** roofs, floors, banks, the things of `left_behind` (`things.json` is still to be written), the pictures of stains, and the pictures of limewash and pale fault stone. Wet, oiled and sooty brick can be plain brick under stains.
 
 ### What would change the grid
 
@@ -211,7 +252,7 @@ First the **target corner**, then the passes of the skill, with its numbers and 
 
 **After every pass, without exception:**
 
-- **Ten pictures** from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. They go to `work/mine-look/pass-N`, each beside a picture of the same kind of place in The Bunker, in one sheet for Felipe.
+- **Ten pictures** from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. They go to `work/mine-look/pass-N`, each beside a picture of the same kind of place in The Bunker, in one sheet for Felipe. The command is in [bunker-shots.md](../research/bunker-shots.md), "Measuring them later".
 - **Light** is set again for what has changed. It has its own passes, 3 and 9, and is touched in all others.
 - **Speed** is measured at the ten places and on a recorded walk, against the pass before. A pass that breaks the limit is mended before the next one.
 - **Bots** play 1,000 games: 40 to 70% wins for the human-like one, no dead end.
@@ -245,7 +286,7 @@ python tools/shot_luminance/mine_views.py C:/Projects/Tickora/work/mine-look/pas
 
 ### The target corner (step 4)
 
-The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at final quality: sets, scanned walls, roof and floor, the broken cap, stains, dust, things on the floor, light. What the engine cannot do yet, decals and dust, is made by hand there as thin meshes, and is named on the sheet as made by hand.
+The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at final quality: sets, scanned walls, roof and floor, the broken cap, stains, dust, things on the floor, light. What the engine cannot do yet, decals and dust, is made by hand there as thin meshes, and is named on the sheet as made by hand. Step A5 of `bunker-air.md` replaces them later. Every piece, picture and sound of the corner is in [target-corner.md](target-corner.md).
 
 - **Files:** `specs/mine/look`, `scans.json`, `large_surfaces.json`, `look/real.rs`, `look/gallery.rs`. **Who:** one agent. **Waits for:** `overnight/surfaces`, `overnight/detail` and `overnight/models` built and merged.
 - **Question:** can we really finish art this good, and does it run? Answered by camera 4 beside The Bunker's store picture 1, and by its frame time.
@@ -260,10 +301,10 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 | 4. Play and correct | A person plays it from start to end; the first meetings of section 6; rough sound for each place | `hide.rs`, `sim/`, `dream.rs`, `specs/mine/synth.json` | One Rust agent; Felipe plays | Pass 3 | Does it work before any art? No picture: a played game, and the bots |
 | 5. Art blockout | 13 walls, 8 kinds of timber set, 17 landmarks, in one plain material. Each place's own list replaces the drawing of lots. Rough creatures and men move in it. Then it is played again | `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | The corner's yes; pass 4 | Is it striking with no detail at all? All ten, without names: does Felipe know each place? |
 | 6. Architecture | 24 surfaces at 2048 or 1024; scans on walls, roof, floor and timber; roughness and metal; new brass, sleeve and hands; boards and brick above ground | `large_surfaces.json`, `scans.json`, `look/real.rs`, `hands.rs` | One agent bakes, one places | Pictures packed on the card, or 1024 | Can few pieces build all of it? Cameras 1, 2, 4, 8 from an arm's length: does anything look painted? |
-| 7. Breaking repetition | Turned and broken pieces; damp and dirt blended in; stains, cracks, soot, prints, wheel marks; water; fallen plates | `specs/mine/look/marks.json`, new | One artist agent | **Decals**, surfaces plan steps 11 and 12. Not started | Do two places still look the same? 3, 4, 5, 6, 9 side by side |
+| 7. Breaking repetition | Turned and broken pieces; damp and dirt blended in; stains, cracks, soot, prints, wheel marks; water; fallen plates | `specs/mine/look/marks/`, one file for each place, new | One artist agent | **Stains**, steps A1 to A5 of `bunker-air.md`. Not started | Do two places still look the same? 3, 4, 5, 6, 9 side by side |
 | 8. Set dressing | About forty small things in groups of different size, from the `left_behind` lists, with empty stretches between; stove, desk and cart made again | `tools/meshkit/dressing.py`, `specs/mine/look/things.json`, new | One mesh agent | Pass 7 | What happened here, and can the eye rest? 1, 5, 6, 8, 9 |
-| 9. Final light | Contrast, probes for bounced light, exposure by place, fog, dust in the beam, drips, grading | `look/mod.rs`, a probe bake | One Rust agent | **Particles**, steps 13 to 15. **Grading**, in no plan yet | Does the important thing still read without colour? All ten in grey, then in colour beside The Bunker |
-| 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
+| 9. Final light | Contrast, probes for bounced light, exposure by place, fog, dust in the beam, drips, grading | `look/mod.rs`, a probe bake | One Rust agent | Steps B1 to B3, C1 to C4 and E1 to E4 of `bunker-air.md`. B and C can start before the others | Does the important thing still read without colour? All ten in grey, then in colour beside The Bunker |
+| 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, near silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
 | 11. Speed and play test | Measure on a GTX 1080, mend, play it all again, then six invited people | `docs/playtests.md` | Felipe finds the people and the card | All | Is it still fast, clear and frightening? Only then a download |
 
 **Creatures and people** (sections 5 and 6) follow the skill's own order beside the passes: rough ones move in the game by pass 5, sculpture and skin are made during 6 to 8, and they are judged in the game's own light in pass 9.
@@ -275,10 +316,10 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 - **After pass 9 and 10,** a full round: where were you afraid, which place do you remember, which creatures did you meet, do you want more? This is also the question of the vertical slice.
 - Felipe plays alone at night with headphones before each round. That does not replace them. Bots and agents cannot say whether it frightens.
 
-**Two gaps in the engine found while writing:**
+**Two gaps in the engine found while writing, both planned since in `bunker-air.md`:**
 
-- **Colour grading is planned nowhere.** There is one number, `saturation`. HPL3 remaps colours through a picture and can fade between two ([Frictional's page](https://wiki.frictionalgames.com/page/HPL3/Color_Grading), read as a search summary). It is a small step in the tone pass and belongs with 0.17.0.
-- **A scene holds 96 probes, the mine has 166 tiles.** Either only near probes are sent, or straight galleries share one box over two tiles. The second needs no change in the engine and is taken first.
+- **Colour grading.** Today there is one number, `saturation`. HPL3 remaps colours through a picture and can fade between two ([Frictional's page](https://wiki.frictionalgames.com/page/HPL3/Color_Grading), read as a search summary). Steps C1 to C5.
+- **A scene holds 96 probes, the mine has 166 tiles.** 96 is the limit of one frame, not of a file: one probe for each tile, the near ones sent, needs 56 to 60. Steps B1 to B3.
 
 ## 5. The people
 
@@ -320,15 +361,15 @@ In the demo there are no people. The coats at s and the prints at c are its peop
 
 ## 6. Meeting the three
 
-What the bots say today, over 1,000 games each:
+What the bots say today, over 2,000 games of the human-like one with the Hide in the mine (seeds 0 to 1,999, `notes/creatures.md`). `playtests.md` holds the numbers from before the Hide, 47.7% wins among them:
 
 | | Today | So a normal player |
 | --- | --- | --- |
-| Stooper | The human-like bot meets it 4.0 times and is hunted 1.9 times | sees it |
-| Hide | Startles in about half of the games, 0.6 times a game | misses it in every second game |
-| Mare | Only in the dream, after a win; the human-like bot wins 47.7% | misses her in every second game. `creatures.md` says her hooves are heard at the lift. **No code plays them** |
+| Stooper | Met in 97% of the games, 4.1 times a game, hunted 2.0 times | sees it |
+| Hide | Startles in 50% of the games, 0.7 times a game | misses it in every second game |
+| Mare | Only in the dream, after a win; the human-like bot wins 44% | misses her in more than every second game. `creatures.md` says her hooves are heard at the lift. **No code plays them** |
 
-That is why somebody can play and see only one.
+That is why somebody can play and see only one: all three are met in 25% of these games.
 
 | Creature | First | Then | Limit |
 | --- | --- | --- | --- |
@@ -336,9 +377,23 @@ That is why somebody can play and see only one.
 | **Hide** | **Seen without harm:** hanging on the white at c or among the coats at s, when he comes to one of them. **Startles once for certain:** if it has not come when the second can is poured, its next place is on his way, still out of sight, never in a hunt, never with the Stooper within 14 tiles | At most three times, 90 s apart, as built | Three |
 | **Mare** | **Hooves** far below when he first stands at the manger, f. **Again** while he waits for the cage. **Seen** once: when the cage has come and the light in the shaft goes, a long pale face low down beyond the bars, for less than a second, then dark | The dream is hers | Two sounds and one glimpse. She never hunts in the mine |
 
-- The glimpse at the cage reaches everybody who calls the cage, also those who die waiting. It is new: the open choice so far was "only heard".
+- The hooves at the cage reach everybody who calls it, 67% of the games. The glimpse comes with the cage, so it misses those who die waiting: a third of all who call it do not get out. It is new: the open choice so far was "only heard".
 - For those who never get that far: after the second death the game offers to start at the cage with what they had. A choice for Felipe, not built.
 - All of it changes hashes. First count with bots how many games now show each creature; the aim is 95% for the Hide's startle and the Mare's hooves, and still 40 to 70% wins.
+- **As written, the plan misses that aim.** Counted in the same games:
+
+| Rule | Reaches at most |
+| --- | ---: |
+| The Hide is certain after the second can is **poured** (24% of games get there) | 54% |
+| The Hide is certain after the first can is poured | 80% |
+| The Hide is certain after the first can is **taken** | 93% |
+| Hooves when he rings for the cage | 67% |
+| All three met: Stooper, Hide by the second can, hooves at the cage | 43% |
+| All three met: Stooper, Hide by the first can taken, hooves at the cage | 64% |
+
+- The hooves at the manger are not counted: it stands four tiles off the rails, and the shortest ways to the generator and the cage do not pass it. To reach nearly everybody they need a moment that all games have, such as the first can taken or the first minutes below.
+- `hunter-mind.md`, written beside this plan, lets the Hide drop only while the director builds up. "Certain" then needs an exception there, or it reaches fewer than the table says.
+- The Hide already cost the human-like bot 3 to 5 points of wins (from 47.7 and 48.7% to 45.0 and 43.2%). A certain startle costs more, and 40% is the floor.
 
 ## 7. Built already: switch on or place
 
@@ -346,8 +401,8 @@ That is why somebody can play and see only one.
 | --- | --- | --- |
 | Metal and roughness for 31 materials, smooth edges | `look/real.rs` and two switches on `overnight/surfaces`. **Never compiled** | Build, correct the table by eye |
 | Simpler meshes with distance, hiding behind walls | `overnight/detail`. Its page lists what to build and measure | Use for walls, sets, seated men |
-| Larger pictures of 24 surfaces, the first scanned walls, posts, can and lantern | Scripts on `overnight/models`, 15 sources in `work/models-in`. **Never run** | Run, about 100 MB more to fetch |
-| Bounced light | Probes and their bake in `tickora-render`; the mine uses none | A bake for the mine, 96 probes at most |
+| Larger pictures of 24 surfaces, the first scanned walls, posts, can and lantern | Scripts on `overnight/models`, 15 sources in `work/models-in`. Posts, cap, can and lantern were made once and only measured; **the walls and the 24 surfaces never** | Run, about 110 MB more to fetch |
+| Bounced light | Probes and their bake in `tickora-render`; the mine uses none | A bake for the mine, one probe for each tile, at most 96 in a frame |
 | Exposure areas and fog areas | In the renderer; no use in the mine | One for each place in pass 9 |
 | Lamps with a pattern in the light (gobo) | The lantern uses one | Boards at h, cage at j, shade for each bulb |
 | Detailed creatures, the Mare kept out of walls | `overnight/monsters`. The Rust was never compiled, the sculptures of the Mare and the Hide never run | Its page has the order |
@@ -356,7 +411,7 @@ That is why somebody can play and see only one.
 
 ## To start when builds are allowed
 
-1. `python -m unittest tests.tools.test_mine_look_plan`. It has never been run.
+1. `python -m unittest tests.tools.test_mine_look_plan` after every change of the data. It passes and takes two seconds.
 2. Take the ten pictures as they are today, into `work/mine-look/pass-0`, with `mine_shot NAME ROW COLUMN YAW PITCH LIGHT` from `views.json`.
    The command that does this is in section 4, "One command for the fixed pictures".
 3. Merge and mend `overnight/surfaces` with `overnight/detail`, then `overnight/models`.

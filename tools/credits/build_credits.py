@@ -55,8 +55,8 @@ def textures(data, skip_sites=()):
         sites[site]["assets"].append(row["asset"])
         if row["licence"] not in sites[site]["licences"]:
             sites[site]["licences"].append(row["licence"])
-    names = {"ambientcg.com": "ambientCG", "polyhaven.com": "Poly Haven"}
-    keepers = {"ambientcg.com": "Lennart Demes"}
+    names = {"ambientcg.com": "ambientCG", "polyhaven.com": "Poly Haven", "texture.ninja": "Texture Ninja"}
+    keepers = {"ambientcg.com": "Lennart Demes", "texture.ninja": "Joost Vanhoutte"}
     return [{"name": names.get(site, site), "lines": ([keepers[site]] if site in keepers else []) + [", ".join(entry["assets"]), ", ".join(entry["licences"]), f"https://{site}"]} for site, entry in sites.items()]
 
 

@@ -74,6 +74,21 @@ def sheet(paths: list[Path], columns: int) -> Image.Image:
     return out
 
 
+def compare(parser: argparse.ArgumentParser, arguments: argparse.Namespace) -> int:
+    import shot_pairs
+
+    if shot_pairs.would_enter_the_repository(arguments.out):
+        parser.error("--out must be in work or target, so that no picture enters the repository")
+    pairs = shot_pairs.read_pairs(
+        arguments.pairs or shot_pairs.PAIRS, arguments.ours, arguments.theirs
+    )
+    print(shot_pairs.report(pairs))
+    arguments.out.parent.mkdir(parents=True, exist_ok=True)
+    shot_pairs.pair_sheet(pairs).save(arguments.out)
+    print(arguments.out)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Luminance numbers and contact sheets for shots.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -84,7 +99,14 @@ def main(argv: list[str] | None = None) -> int:
     contact.add_argument("--out", required=True, type=Path)
     contact.add_argument("--columns", type=int, default=2)
     contact.add_argument("images", nargs="+", type=Path)
+    beside = commands.add_parser("compare", help="set our pictures beside the reference pictures")
+    beside.add_argument("--ours", required=True, type=Path)
+    beside.add_argument("--theirs", required=True, type=Path)
+    beside.add_argument("--out", required=True, type=Path)
+    beside.add_argument("--pairs", type=Path)
     arguments = parser.parse_args(argv)
+    if arguments.command == "compare":
+        return compare(parser, arguments)
     if arguments.command == "sheet":
         if arguments.columns < 1:
             parser.error("--columns must be at least 1")
