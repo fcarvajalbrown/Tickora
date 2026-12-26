@@ -84,7 +84,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 60 | Any controller | Done | No real controller was tried |
 | 61 | Steam Input | None | |
 | 62 | Crash folder: log, PC details, session | Partly | Log and session; no folder, no PC details |
-| 63 | Game as `.exe` with pack files | Partly | Pack format and packaging exist apart; the GitHub workflow has never run |
+| 63 | Game as `.exe` with pack files | Partly | GitHub packages the starter and the mine and plays them on Windows and Linux computers without Rust; the files lie loose. A pack format exists and no game reads it, see `docs/design/packages.md` |
 | 64 | Optional encryption | None | |
 | 65 | Games and editor on Windows and Linux | Done | CI on both |
 | 66 | Games on Steam Deck | None | Requirements read; never tried |

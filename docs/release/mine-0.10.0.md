@@ -25,7 +25,7 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 | 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
-| 6 | Run the package workflow for the first time. GitHub lists no run of it | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
+| 6 | **Done.** Run the package workflow for the first time | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
 | 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |

@@ -60,7 +60,7 @@ Windows first, on itch.io and GitHub.
 
 | What | Status | Where |
 | --- | --- | --- |
-| Zip built on GitHub | In Progress: the workflow exists and has never run | `.github/workflows/package.yml` |
+| Zip built on GitHub | Done: built and played on Windows and Linux without Rust | `.github/workflows/package.yml` |
 | One program, and a settings folder with the game's name | Not Started | `docs/packaging.md` |
 | README and press pictures that match the published game | In Progress: one line on controllers is wrong; pictures need the new light | `README.md` |
 | The agent's server connects from `.mcp.json` | In Progress: it names a built copy, which must be made by hand | `docs/mcp.md` |

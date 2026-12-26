@@ -57,7 +57,7 @@ It cannot check what needs a desktop: the window, the sound device and the messa
 
 ## On GitHub
 
-The workflow `package` (`.github/workflows/package.yml`) is started by hand from the Actions page, or with `gh workflow run package.yml --ref <branch>`. It packages the coal mine and the starter game on Windows and Ubuntu 22.04 and keeps the archives with the run for three days. Then it plays them on computers that have neither the repository nor Rust: Windows with Rust taken off, and the plain images of Ubuntu 22.04 and Debian 13. Recordings made on each system must end with the same hashes on both. The sizes are on the summary page of the run. It makes no tag and no release. [design/packages.md](design/packages.md) says why it is built this way and what is missing.
+The workflow `package` (`.github/workflows/package.yml`) is started by hand from the Actions page, or with `gh workflow run package.yml --ref <branch>`. It packages the coal mine, the starter game and a new game made with `tickora-new` on Windows and Ubuntu 22.04 and keeps the archives with the run for three days. Then it plays them on computers that have neither the repository nor Rust: Windows with Rust taken off, and the plain images of Ubuntu 22.04 and Debian 13. Recordings made on each system must end with the same hashes on both. The sizes are on the summary page of the run. It makes no tag and no release. [design/packages.md](design/packages.md) says why it is built this way and what is missing.
 
 A Linux program needs a glibc at least as new as the one it was built with, so build on an old system. 22.04 has 2.35.
 

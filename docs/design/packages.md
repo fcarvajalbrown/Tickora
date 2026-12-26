@@ -39,10 +39,28 @@ Two checks, written apart from each other so that one mistake does not hide in b
 
 `.github/workflows/package.yml` has two kinds of job.
 
-1. **Build,** on Windows and on Ubuntu 22.04. It packages the starter and the mine, then lets the packaged tool servers play seven scenarios, both ways out and ways to lose among them, and keeps the recordings.
+1. **Build,** on Windows and on Ubuntu 22.04. It packages the starter, the mine, and a new game that `tickora-new` makes beside the engine, then lets the packaged tool servers play nine scenarios, both ways out and ways to lose among them, and keeps the recordings.
 2. **Play,** on computers that never see the repository. On Windows, Rust is taken off first; on Linux the job runs in the plain images `ubuntu:22.04` and `debian:13` with only Python, a software graphics driver and the two libraries the readme names. `smoke.py --clean` stops if it finds `cargo`, `rustc` or a `Cargo.toml` around it. It unpacks each game into a folder with a space, an apostrophe and an accent in its name, starts it from another folder with no window, and replays the recordings of **both** systems. Each must end with the same hashes.
 
 The archives stay with the run for three days and are published nowhere.
+
+## How large it is
+
+Measured on GitHub's builds of commit 70e4d502. The command prints this table for every game.
+
+| | Starter, Windows | Starter, Linux | Mine, Windows | Mine, Linux |
+| --- | --- | --- | --- | --- |
+| Archive | 20.6 MB | 21.0 MB | 105.5 MB | 105.7 MB |
+| Unpacked | 55.0 MB | 54.2 MB | 147.6 MB | 146.4 MB |
+| The game | 22.9 MB | 23.9 MB | 70.1 MB | 70.9 MB |
+| The tool server | 23.5 MB | 21.9 MB | 74.1 MB | 72.4 MB |
+| Models, pictures and sounds beside it | 4.6 MB | 4.6 MB | in the programs | in the programs |
+| Levels and their solid shapes | 0.6 MB | 0.6 MB | in the programs | in the programs |
+| Notices | 3.0 MB | 3.1 MB | 3.0 MB | 3.1 MB |
+
+- **The starter is nearly all program.** Its own content is 5 MB. A game of this kind grows with its models and sounds, not with the engine.
+- **The mine is nearly all content, and it is there twice,** once in the game and once in the tool server. Leaving the server out of the player's archive would take away about half.
+- **Its three creatures take the most:** their files are about 36 MB of the 70 in each program, most of it the bump and colour pictures. The rest of the mine's files are about 19 MB.
 
 ## Encryption and one pack file
 
@@ -63,4 +81,5 @@ Each was taken so that work could go on, and is Felipe's to change.
 | Files in `assets` the engine does not read, such as `.blend` or notes | pack everything; leave them out and say so; stop | Left out and listed. A game that reads its own kinds of file names them with `also` in its `Cargo.toml`, as Unreal's list of additional folders to package does | Not known: its build tools are not public | `is_game_asset` in `package.py` |
 | A level that names a file the game lacks | warn; stop | Stops, before building. A player would see the striped cube in place of the model | `LoadXmlDocument` writes an error to the log and returns nothing | `missing_files` in `package.py` |
 | Clean computers for the test | GitHub's machines as they are; the same without Rust, and plain Linux images | The second. GitHub's machines have Rust and many libraries on them, which hides what a player lacks | Not known | `package.yml` |
+| The tool server in the player's archive | keep it; leave it out | Kept, as before: an agent can play the finished game, and the check uses it. It doubles the mine's download, so this is worth an answer before the first one goes out | The Dark Descent has no such program | `built_programs` in `package.py` |
 | How long archives are kept | 1 to 90 days | 3 days | | `retention-days` in `package.yml` |
