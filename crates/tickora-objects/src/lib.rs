@@ -1,11 +1,13 @@
 #![doc = include_str!("../README.md")]
 
 mod away;
+mod carry;
 mod coming;
 mod creature;
 mod crossing;
 mod door;
 mod drawn;
+mod dropped;
 pub mod events;
 mod exit;
 pub mod following;
@@ -34,10 +36,12 @@ pub mod waiting;
 pub mod way;
 
 pub use away::{Away, put_in_for_the_first_time};
+pub use carry::{OnScreen, Words, words_of_a_note};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use crossing::{Arrival, Crossing};
 pub use door::{DoorState, Standing};
 pub use drawn::Drawn;
+pub use dropped::{Dropped, MOST_DROPPED, place_to_drop};
 pub use exit::ExitState;
 pub use functions::Scripts;
 pub use item::ItemState;
