@@ -248,7 +248,7 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 
 **Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
 
-- *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Then the help of `--mark` in `command.rs` gets the word `senses`.
+- Culling is offered only while the renderer leaves something out.
 
 **What is remembered** is in `work/editor/levels/views.json` in the project (`remembered.rs`), written half a second after the last change and on leaving. Pictures and tests write nothing unless they ask for it.
 

@@ -8,10 +8,6 @@ const DRAGGED_DECIMALS: f64 = 10_000.0;
 
 pub const GENERAL: &str = "General";
 
-pub const NOT_PLAYED_YET: [&str; 8] = [
-    "creature", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
-];
-
 const SETTINGS_NOT_PLAYED_YET: [(&str, &[&str]); 4] = [
     ("point_light", &NEW_ON_LIGHTS),
     ("spot_light", &NEW_ON_LIGHTS),

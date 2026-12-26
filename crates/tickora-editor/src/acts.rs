@@ -1,6 +1,5 @@
 use egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 
-use crate::marks::shows_senses;
 use crate::shades::Shade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -475,10 +474,7 @@ impl Act {
     }
 
     pub fn is_offered(self) -> bool {
-        match Shade::of(self) {
-            Some(shade) => shade.is_offered(),
-            None => self != Act::Senses || shows_senses(),
-        }
+        Shade::of(self).is_none_or(Shade::is_offered)
     }
 
     pub fn changes_the_view(self) -> bool {

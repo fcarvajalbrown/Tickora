@@ -38,7 +38,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 
 ## 3. A door with a key, a way out, a creature and a trigger
 
-*Add* in the right-click menu does not list these kinds, so paste them. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
+*Add* in the right-click menu lists all of these. A door, a key, a note, lamp oil and a sound ask for their file first, and the rest is set in Details. To save you some clicks, paste them this time. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
 
 1. Type `smc7` in the Outliner's search field. Select the one wall it finds and press Delete. Clear the search.
 2. Copy this whole block, click in the 3D view, and press Ctrl+V:
@@ -164,7 +164,7 @@ cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 
 **If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The agent can also place the kinds that *Add* does not list, and set `on`. It writes script files itself, so those need the editor started again. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
+The agent can also set `on`. It writes script files itself, so those need the editor started again. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
 ## 9. Make the folder to share
 

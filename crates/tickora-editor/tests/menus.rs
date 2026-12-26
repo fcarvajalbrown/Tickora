@@ -266,8 +266,7 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        let plays = !tickora_editor::fields::NOT_PLAYED_YET.contains(&kind.name());
-        assert_eq!(hands.shows(&name), plays, "{name}");
+        assert!(hands.shows(&name), "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);
@@ -279,6 +278,14 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
         ("spot_light", vec!["Add", "Spot Light"]),
         ("tiles", vec!["Add", "Tiles"]),
         ("mesh", vec!["Add", "Mesh", "meshes/flask.glb"]),
+        ("creature", vec!["Add", "Creature"]),
+        ("door", vec!["Add", "Door", "meshes/door_leaf.glb"]),
+        ("exit", vec!["Add", "Exit"]),
+        ("key", vec!["Add", "Key", "meshes/flask.glb"]),
+        ("lamp_oil", vec!["Add", "Lamp Oil", "meshes/flask.glb"]),
+        ("note", vec!["Add", "Note", "meshes/flask.glb"]),
+        ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
+        ("trigger", vec!["Add", "Trigger"]),
     ] {
         let mut hands = self::hands();
         hands.editor.app_mut().tools_mut().place.on = false;
@@ -377,6 +384,7 @@ fn switches_and_choices_in_a_menu_show_what_is_on() {
     hands.choose(&["View", "Unlit"]);
     assert_eq!(hands.app().tools().shade, Shade::Unlit);
     hands.choose(&["View"]);
+    assert!(hands.shows("Creature Senses"));
     hands.keep_picture("view-menu");
     hands.choose(&["Turn"]);
     assert_eq!(hands.app().tools().tool, Tool::Turn);

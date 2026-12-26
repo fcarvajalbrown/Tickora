@@ -41,7 +41,7 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - No game draws, plays or fills anything yet: `brightness`, `playing`, `page` and `oil_ticks` are there for steps 17 and 18, `lights_the_player` for step 15.
 - The game has to leave out physics, player and creatures while `Objects::stands_still`, and hold the player still while `is_reading`. The tests drive a small game of their own.
 - `Setup::sound_ticks` has to come from the decoded files, through `ticks_of_samples`. No test reads a real sound file.
-- `NOT_PLAYED_YET` of the editor is unchanged until the starter plays the kinds.
+- The starter plays every kind, so the editor lists them all under *Add*.
 
 ## What steps 14 and 15 leave to others
 

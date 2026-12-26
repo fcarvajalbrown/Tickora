@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{LevelView, Source, Surface, along, corners, dot};
-use tickora_project::{Edit, Hundredths, Object, ObjectId, Value};
+use tickora_project::{Edit, Hundredths, Kind, Object, ObjectId, Setting, Type, Value};
 
 use crate::content::{ContentFile, Sort};
 use crate::deeds::{self, Deed};
@@ -157,6 +157,18 @@ pub(crate) fn onto(
     Ok([0, 1, 2].map(|axis| to[axis] - main[axis]))
 }
 
+pub(crate) fn needed_file(kind: &Kind) -> Option<(&str, &[String])> {
+    let mut needed = kind.settings().filter(|it| it.default.is_none());
+    needed.find_map(|it| match &it.takes {
+        Type::Asset { endings, .. } => Some((it.name.as_str(), endings.as_slice())),
+        _ => None,
+    })
+}
+
+fn is_needed_text(setting: &&Setting) -> bool {
+    setting.default.is_none() && matches!(setting.takes, Type::Lines { .. })
+}
+
 pub(crate) fn add(
     kind: &str,
     file: Option<&AssetPath>,
@@ -169,20 +181,27 @@ pub(crate) fn add(
     let base = kinds.base_of(kind);
     let id = deeds::fresh_id(kind, level);
     let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
-    let rows = kinds.get(kind).and_then(|kind| kind.setting("rows"));
-    let needs_rows = rows.is_some_and(|rows| rows.default.is_none());
     let mut set = |name: &str, value: Value| {
         object
             .set(kinds, name, value)
             .map_err(|error| error.to_string())
     };
+    let settings = kinds.get(kind).into_iter().flat_map(|kind| kind.settings());
+    for text in settings.filter(is_needed_text) {
+        let lines = match base {
+            "tiles" => vec![FIRST_TILES.to_string()],
+            _ => Vec::new(),
+        };
+        set(&text.name, Value::Lines(lines))?;
+    }
     if let Some(file) = file {
-        let setting = if base == KIND { "mesh" } else { "file" };
+        let needed = kinds.get(kind).and_then(needed_file);
+        let (setting, _) = needed.ok_or_else(|| format!("{} takes no file", title(kind)))?;
         set(setting, Value::Text(file.as_str().to_string()))?;
-        let name = file.file_name();
-        object.name = name.split('.').next().unwrap_or(name).to_string();
-    } else if base == "tiles" && needs_rows {
-        set("rows", Value::Lines(vec![FIRST_TILES.to_string()]))?;
+        if matches!(base, "mesh" | "prefab") {
+            let name = file.file_name();
+            object.name = name.split('.').next().unwrap_or(name).to_string();
+        }
     }
     if base == "spot_light" {
         object.turn[0] = Hundredths::whole(-90);
@@ -195,9 +214,9 @@ pub(crate) fn add(
     for (part, wanted) in objects[0].at.iter_mut().zip(to) {
         *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
     }
-    let what = match file {
-        Some(_) => objects[0].name.clone(),
-        None => title(kind),
+    let what = match objects[0].name.as_str() {
+        "" => title(kind),
+        name => name.to_string(),
     };
     let edits = objects.into_iter().map(Edit::Create).collect();
     let name = format!("Add {what}");

@@ -21,7 +21,7 @@ The mouse in the 3D view works as in Unreal:
 
 *Edit > Mouse > Blender* gives the middle button to orbiting, with Shift to panning and with Ctrl to zooming. *Help > Keys and Mouse*, or F1, lists every key and every move of the mouse, from the tables the editor itself uses (`src/acts.rs`, `src/moves.rs`, `src/flight.rs`).
 
-A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
+A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. *Add* lists every kind; one that needs a model or a sound, such as a door, asks for the file first. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
 
 The view is drawn again only when the level, the camera or its size changed.
 
@@ -98,7 +98,7 @@ A level opens as the game draws it, dark when the game is dark; Alt+3 shows it w
 | Culling | Red for what the engine left out of the picture where this view was chosen, green for the rest; fly around to see it. What is red can still throw a shadow |
 | Graphics Cost, Alt+8 | Brighter where the graphics card draws a pixel more often, and the milliseconds of each part of the lit picture |
 
-*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* is written and not offered yet.
+*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* shows how far each creature sees and hears from its start, as if there were no walls.
 
 How each level was left is kept in `work/editor/levels/views.json` in the project, which git ignores: the view, what is outlined, grid, icons, step sizes and the camera. The file can be deleted at any time.
 

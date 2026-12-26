@@ -6,11 +6,15 @@ use tickora_level::{Added, ProjectAssets, Source};
 use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
-    SCRIPT_ENDING, Step, level_of,
+    Author, Command, Edit, Kinds, Level, LevelError, MODELS, ObjectId, Project, ProjectFolder,
+    Refusal, SCRIPT_ENDING, Step, level_of,
 };
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
+
+fn is_a_model(file: &AssetPath) -> bool {
+    MODELS.iter().any(|ending| file.as_str().ends_with(ending))
+}
 
 pub struct OpenProject {
     folder: ProjectFolder,
@@ -80,7 +84,7 @@ impl OpenProject {
         &self.assets
     }
 
-    pub fn files_to_add(&self, ending: &str) -> Vec<AssetPath> {
+    pub fn files_to_add(&self, endings: &[String]) -> Vec<AssetPath> {
         let root = self.folder.root().join(ASSET_FOLDER);
         let inside = |path: &Path| {
             let path = path.strip_prefix(&root).ok()?;
@@ -90,8 +94,8 @@ impl OpenProject {
         let files = self.assets.files().iter();
         let files = files.filter_map(|file| inside(&file.path));
         files
-            .filter(|file| file.as_str().ends_with(ending))
-            .filter(|file| ending != ".glb" || self.assets.set().mesh_in(file).is_ok())
+            .filter(|file| endings.iter().any(|it| file.as_str().ends_with(it.as_str())))
+            .filter(|file| !is_a_model(file) || self.assets.set().mesh_in(file).is_ok())
             .collect()
     }
 

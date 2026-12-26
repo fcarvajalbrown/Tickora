@@ -8,7 +8,6 @@ use tickora_project::{Hundredths, Object, Value};
 use tickora_render::Lines;
 
 use crate::acts::Act;
-use crate::fields::NOT_PLAYED_YET;
 use crate::legend::Row;
 use crate::open::OpenProject;
 
@@ -50,10 +49,6 @@ pub(crate) struct Drawings {
     solids_at: Option<u64>,
     solids: Lines,
     left_out: Vec<String>,
-}
-
-pub fn shows_senses() -> bool {
-    !NOT_PLAYED_YET.contains(&CREATURE)
 }
 
 fn opaque([red, green, blue, _]: Color) -> Color32 {
@@ -194,7 +189,7 @@ impl Drawings {
         if marks.triggers {
             lines.push(volumes(source));
         }
-        if marks.senses && shows_senses() {
+        if marks.senses {
             let creatures = shown(source).filter(|it| it.base_kind(source.kinds) == CREATURE);
             lines.extend(creatures.filter_map(|it| senses(it, source)).flatten());
         }
@@ -216,7 +211,7 @@ impl Drawings {
         if marks.triggers {
             rows.push(Row::sign(opaque(TRIGGER), "Areas and triggers"));
         }
-        if marks.senses && shows_senses() {
+        if marks.senses {
             rows.extend([
                 Row::sign(opaque(SEES_LIT), "Sees a player in the light"),
                 Row::sign(opaque(SEES_DARK), "Sees a player in the dark"),

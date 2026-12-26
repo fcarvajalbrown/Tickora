@@ -9,11 +9,12 @@ use tickora_project::ObjectId;
 
 use crate::acts::Act;
 use crate::app::EditorApp;
-use crate::fields::{NOT_PLAYED_YET, title};
+use crate::fields::title;
 use crate::icons;
 use crate::look;
 use crate::moves::MouseStyle;
 use crate::orders::Order;
+use crate::placing;
 
 const TALLEST_LIST: f32 = 420.0;
 const OBJECT: [&[Act]; 6] = [
@@ -185,25 +186,19 @@ impl EditorApp {
             return None;
         };
         let mut chosen = None;
-        let kinds = project.project().kinds().iter();
-        for kind in kinds.filter(|kind| !NOT_PLAYED_YET.contains(&kind.base())) {
+        for kind in project.project().kinds().iter() {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
                 kind: kind.name().to_string(),
                 file,
             };
-            let needs = |name: &str| kind.setting(name).is_some_and(|it| it.default.is_none());
-            let ending = match kind.base() {
-                "mesh" if needs("mesh") => ".glb",
-                "prefab" if needs("file") => ".prefab.json",
-                _ => {
-                    if ui.button(name).on_hover_text(kind.help()).clicked() {
-                        chosen = Some(add(None));
-                    }
-                    continue;
+            let Some((_, endings)) = placing::needed_file(kind) else {
+                if ui.button(name).on_hover_text(kind.help()).clicked() {
+                    chosen = Some(add(None));
                 }
+                continue;
             };
-            let files = project.files_to_add(ending);
+            let files = project.files_to_add(endings);
             let menu = ui.add_enabled_ui(!files.is_empty(), |ui| {
                 ui.menu_button(name, |ui| {
                     scrolled(ui, |ui| {
@@ -216,8 +211,9 @@ impl EditorApp {
                     });
                 })
             });
+            let endings = endings.join(" or ");
             menu.response
-                .on_disabled_hover_text(format!("The project has no {ending} files to add"));
+                .on_disabled_hover_text(format!("The project has no {endings} files to add"));
         }
         chosen
     }
