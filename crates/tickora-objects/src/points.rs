@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use tickora_core::ecs::World;
+use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_physics::{Channel, PhysicsWorld, QueryParams};
@@ -12,10 +12,13 @@ use crate::creature;
 use crate::door::{self, DoorPlan, Passage};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
-use crate::way::{Person, Solids};
+use crate::way::{Around, Person, Solids};
 
 const JOINED_WITHIN_CM: i32 = 60;
 const BESIDE_CM: [i32; 3] = [40, 80, 120];
+const SWINGS_OVER_ALL: &str = "swings over all the room on one side, so a creature shut in there has no place to stand while it opens, and breaks it";
+const STANDS_IN_A_DOOR: &str =
+    "stands in a shut door with no room beside it, so it does not move until that opens";
 const WAYS: [(i32, i32); 8] = [
     (1, 0),
     (0, 1),
@@ -71,6 +74,32 @@ impl Region {
             swept.push(gates.all().tiles_where(|at| door.sweeps(*at, person)));
         }
         Region { gates, swept }
+    }
+
+    fn has_a_side_without_room(&self, door: usize) -> bool {
+        let (closes, sweeps) = (self.gates.closes(door), &self.swept[door]);
+        let grid = self.gates.all().grid();
+        let is_beside = |tile: &Tile| !grid.blocks_walking(*tile) && !closes.contains(tile);
+        let mut seen: BTreeSet<Tile> = BTreeSet::new();
+        for first in closes.iter().flat_map(|tile| tile.neighbours()) {
+            if !is_beside(&first) || !seen.insert(first) {
+                continue;
+            }
+            let mut reached = vec![first];
+            let mut has_room = false;
+            while let Some(tile) = reached.pop() {
+                if !sweeps.contains(&tile) {
+                    has_room = true;
+                    continue;
+                }
+                let next = tile.neighbours().into_iter().filter(is_beside);
+                reached.extend(next.filter(|next| seen.insert(*next)));
+            }
+            if !has_room {
+                return true;
+            }
+        }
+        false
     }
 
     fn holds(&self, at: Location, person: &Person, physics: &PhysicsWorld) -> bool {
@@ -172,6 +201,21 @@ impl Points {
             };
             points.region_of.insert(row.id.clone(), index);
         }
+        for (index, (row, door)) in doors(plan).enumerate() {
+            let mut regions = points.regions.iter();
+            if door.lets_creatures_open_it()
+                && regions.any(|region| region.has_a_side_without_room(index))
+            {
+                warnings.push(Warning {
+                    object: Some(row.id.clone()),
+                    reason: SWINGS_OVER_ALL.to_string(),
+                });
+            }
+        }
+        let mut as_it_starts = solids.physics();
+        for (row, door) in doors(plan) {
+            door::stand(world, row, door, &mut as_it_starts).map_err(|error| error.to_string())?;
+        }
         for row in &plan.rows {
             let Body::Creature(creature) = &row.body else {
                 continue;
@@ -179,6 +223,25 @@ impl Points {
             let at = person.stand(&bare, creature.start());
             let nodes = points.region(&row.id).map(|region| region.gates.all());
             let at = at.unwrap_or(creature.start());
+            let is_walled_in = nodes.is_some_and(|nodes| {
+                let around = Around {
+                    physics: &as_it_starts,
+                    nodes,
+                    creature: at,
+                    player: at,
+                    person,
+                };
+                let is_door =
+                    |entity: Entity| doors(plan).any(|(door, _)| door.entity == Some(entity));
+                let stands_in = around.bodies_it_stands_in(at, is_door);
+                !stands_in.is_empty() && around.way_out(at, &stands_in, is_door).is_none()
+            });
+            if is_walled_in {
+                warnings.push(Warning {
+                    object: Some(row.id.clone()),
+                    reason: STANDS_IN_A_DOOR.to_string(),
+                });
+            }
             creature::place(world, row, at, nodes, &person, seed);
         }
         Ok((points, warnings))

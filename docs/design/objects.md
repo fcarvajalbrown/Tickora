@@ -217,7 +217,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A function on `opened` or `broken` gets the creature as `who`. A door that breaks is gone and never comes back |
 | Without a model | The stand-in fills `width` and `height`, so the way is still blocked |
 | Editor | The leaf where it starts, and an arc on the floor for the swing. An open lock or a shut lock beside the icon |
-| Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key" |
+| Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key". "swings over all the room on one side, so a creature shut in there has no place to stand while it opens, and breaks it" (warning, when the level has a creature that can get there) |
 
 The creature stops at a locked door unless that door is set to `breaks`. A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
@@ -400,14 +400,16 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Events | `noticed` (begins to hunt), `lost`, `caught`, `woke` |
 | Actions | `wake`, `sleep`, common. A creature that is off is not in the world: not drawn, not solid, catches nobody |
 | Readings | `is_awake`, `is_hunting` |
-| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that a door held it up, the door it gave up on, its random numbers |
+| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that something held it up, the doors and points it leaves alone, how far it walked without getting on, its random numbers |
 | Seen and heard | The creature. On `caught` the game is lost, or goes back to the last save |
 | Several | Each decides in the order of the ids. They ignore each other's noises: a noise that a creature made, a door it opened or struck included, calls no creature. They walk through each other |
-| At a door | It stops where the leaf cannot reach it, opens it, and goes on when it stands open. In the way of the leaf, it steps aside first. Held up by something in the doorway for as long as `gives_up_after`, it searches there and leaves that door alone for 10 seconds |
+| At a door | It stops where the leaf cannot reach it, opens it, and goes on when it stands open. In the way of the leaf, it steps aside first; with no room for that it breaks the door, whatever `creature` says. Held up by something in the doorway for as long as `gives_up_after`, it searches there and leaves that door alone for 10 seconds and until it has arrived somewhere |
+| At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
+| Touching a door or a loose thing | It walks out to the nearest free place on its own side |
 | Solid | A door waits for it. The player does not bump into it |
 | Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
-| Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240) |
+| Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
 It finds its way on points, never on letters. As built in step 14:
 
