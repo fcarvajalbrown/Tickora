@@ -517,7 +517,9 @@ impl Frame<'_> {
                     continue;
                 }
                 let [ahead, right, up] = piece.at;
-                self.place(piece.mesh(level), [x + ahead, y + right, up], piece.yaw);
+                let at = [x + ahead, y + right, up];
+                let casting = piece.casts.then(|| piece.mesh(kit.far()));
+                self.place_with_shadow(piece.mesh(level), casting, at, piece.yaw);
             }
         } else {
             self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
@@ -554,8 +556,15 @@ impl Frame<'_> {
         }
         match rail_on(tile) {
             Some(Rail::Straight(yaw)) => {
-                let dirty = kit.and_then(|(kit, _)| kit.rail(kit.level(distance)));
-                self.place(dirty.unwrap_or(&gallery.rail), [x, y, 0.0], yaw);
+                let dirty = kit.and_then(|(kit, _)| {
+                    Some((kit.rail(kit.level(distance))?, kit.rail(kit.far())?))
+                });
+                match dirty {
+                    Some((seen, casting)) => {
+                        self.place_with_shadow(seen, Some(casting), [x, y, 0.0], yaw);
+                    }
+                    None => self.place(&gallery.rail, [x, y, 0.0], yaw),
+                }
             }
             Some(Rail::Swerve(yaw)) => self.place(&gallery.rail_swerve, [x, y, 0.0], yaw),
             Some(Rail::Curve(yaw)) => self.place(&gallery.rail_curve, [x, y, 0.0], yaw),

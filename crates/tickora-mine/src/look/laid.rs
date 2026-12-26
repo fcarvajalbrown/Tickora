@@ -15,6 +15,7 @@ const RAIL: &str = "look_rail";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
 const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
 const ON_THE_EDGE_CM: f64 = 1.0;
+const NO_SHADOW: [&str; 2] = ["look_floor_", "look_roof_"];
 
 type Levels = Vec<Arc<Mesh>>;
 type Place = (i32, i32);
@@ -24,6 +25,7 @@ pub(super) struct Piece {
     pub(super) at: [f64; 3],
     pub(super) yaw: f64,
     pub(super) wall_on: Option<usize>,
+    pub(super) casts: bool,
 }
 
 impl Piece {
@@ -127,6 +129,7 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
                 at,
                 yaw: number(4)?,
                 wall_on: wall_side(name, at),
+                casts: !NO_SHADOW.iter().any(|start| name.starts_with(start)),
             });
         }
         if whole {
@@ -200,6 +203,10 @@ impl Kit {
         let levels = &self.table.levels_cm;
         let found = levels.iter().position(|most| away_cm <= *most);
         found.unwrap_or(levels.len() - 1)
+    }
+
+    pub(super) fn far(&self) -> usize {
+        self.table.levels_cm.len() - 1
     }
 
     pub(super) fn rail(&self, level: usize) -> Option<&Arc<Mesh>> {
@@ -276,6 +283,10 @@ mod tests {
         assert!(piece.mesh(1).name.ends_with("_mid"));
         assert!(piece.mesh(7).name.ends_with("_far"));
         assert_eq!(table.rail.len(), 3);
+        let pieces = &table.tiles[&(17, 4)];
+        let silent = |piece: &&Piece| !piece.casts;
+        assert!(pieces.iter().filter(silent).count() >= 2);
+        assert!(pieces.iter().any(|piece| piece.casts));
     }
 
     #[test]
@@ -317,6 +328,7 @@ mod tests {
         assert_eq!(kit.level(801.0), 1);
         assert_eq!(kit.level(1_801.0), 2);
         assert_eq!(kit.level(9_000.0), 2);
+        assert_eq!(kit.far(), 2);
         assert!(kit.pieces(Tile::new(0, 0)).is_none());
         assert!(kit.pieces(Tile::new(17, 4)).is_some());
     }

@@ -281,6 +281,25 @@ pub struct MeshInstance {
     pub color: Option<[f32; 4]>,
     pub hides: Option<[Vec3; 2]>,
     pub marks: Option<Arc<Marks>>,
+    pub drawn_in: DrawnIn,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DrawnIn {
+    #[default]
+    Both,
+    Picture,
+    Shadows,
+}
+
+impl DrawnIn {
+    pub fn picture(self) -> bool {
+        self != DrawnIn::Shadows
+    }
+
+    pub fn shadows(self) -> bool {
+        self != DrawnIn::Picture
+    }
 }
 
 impl MeshInstance {
@@ -293,6 +312,7 @@ impl MeshInstance {
             color: None,
             hides: None,
             marks: None,
+            drawn_in: Default::default(),
         }
     }
 

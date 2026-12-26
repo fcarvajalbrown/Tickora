@@ -232,7 +232,7 @@ impl Bounce {
         let mut levels = Vec::new();
         for (set, &(place, spot, full)) in self.bulbs.iter().enumerate() {
             let drawn = if spot {
-                let found = spots.iter().find(|spot| spot.location == place);
+                let found = spots.iter().find(|spot| spot.location[..2] == place[..2]);
                 found.map(|spot| spot.intensity)
             } else {
                 let found = lights.iter().find(|light| light.location == place);

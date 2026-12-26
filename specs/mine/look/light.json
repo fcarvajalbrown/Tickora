@@ -14,6 +14,7 @@
  "bulb": {
   "spot": {"intensity": 10.0, "radius": 500, "falloff_pow": 0.5, "fov": 135, "spot_falloff_pow": 0.5, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0, "occlusion": true},
   "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
+  "fill_over_the_floor": {"intensity": 1.2, "radius": 450, "falloff_pow": 1.0, "over_floor": 110, "bulbs_at_most": 4, "kind": "ours, drawn only and without shine: what walls, posts and roof round a bulb get, since its spot lights the floor alone. Its reach is the ring the rules count as lit, and it fades with the bulb's shadow. docs/design/mine-light.md"},
   "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
   "glow_sprites_cm": [[20, 30], [50, 50]],
   "glow_sprite_brightness": 0.1,
@@ -22,11 +23,11 @@
  "lantern": {
   "shut": {"intensity": 2.5, "radius": 1300, "falloff_pow": 0.5, "fov": 53, "shadow": "high", "color": [1.0, 0.73, 0.43]},
   "open": {"intensity": 0.8, "radius": 900, "falloff_pow": 0.5, "fov": 124, "shadow": "medium", "color": [1.0, 0.73, 0.43]},
-  "round": {"shut": {"intensity": 0.25, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
-  "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
+  "round": {"shut": {"intensity": 0.6, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
+  "kind": "shut and round are the game's hand lantern, the round light at the lantern and not at the eye; shut it is 0.6 where the game has 0.75, because a cap hangs 35 cm over the eye; open is ours, scaled by the same factor as shut"
  },
  "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},
- "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
+ "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all; it gives no shine, which made coal roofs blue"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
  "fog": {"color": [0.0, 0.0, 0.0], "kind": "ours: distance takes light away and gives none, so the end of a gallery is black. The game's warm hue, (0.006, 0.0038, 0.0014) at our strength, showed the end as a brown square where no lamp burns; it belongs in lamp_fog_box, at lit lamps"},

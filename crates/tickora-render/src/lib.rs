@@ -44,7 +44,7 @@ pub use renderer::{
     surface_size,
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
-pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
+pub use scene3::{DrawnIn, GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
 pub use skin::{Layer, SkinnedMesh};
 pub use surface::{Drawn, MaterialFile, Shading};
 pub use texture::Sampling;

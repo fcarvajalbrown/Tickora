@@ -21,7 +21,7 @@ use std::sync::{Arc, OnceLock};
 use tickora_core::fx::Fx;
 use tickora_render::light::glass_share;
 use tickora_render::{
-    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
@@ -102,6 +102,11 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
+const FILL_OVER_FLOOR_CM: f64 = 110.0;
+const FILL_INTENSITY: f32 = 1.2;
+const FILL_RADIUS_CM: f64 = 450.0;
+const FILL_FALLOFF: f32 = 1.0;
+const FILLED_LAMPS: usize = 4;
 pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
 const EYE_INTENSITY: f32 = 0.15;
 const EYE_RADIUS_CM: f64 = 550.0;
@@ -110,7 +115,7 @@ const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
     shut_intensity: 2.5,
     shut_radius_cm: 1_300.0,
-    shut_round_intensity: 0.25,
+    shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.73, 0.43],
     open_intensity: 0.8,
@@ -372,6 +377,28 @@ impl Frame<'_> {
         self.instances.push(instance);
     }
 
+    fn place_with_shadow(
+        &mut self,
+        seen: &Arc<Mesh>,
+        casting: Option<&Arc<Mesh>>,
+        location: [f64; 3],
+        yaw: f64,
+    ) {
+        self.place(seen, location, yaw);
+        if casting.is_some_and(|casting| Arc::ptr_eq(seen, casting)) {
+            return;
+        }
+        if let Some(instance) = self.instances.last_mut() {
+            instance.drawn_in = DrawnIn::Picture;
+        }
+        if let Some(casting) = casting {
+            self.place(casting, location, yaw);
+            if let Some(instance) = self.instances.last_mut() {
+                instance.drawn_in = DrawnIn::Shadows;
+            }
+        }
+    }
+
     fn glowing(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, color: [f32; 4]) {
         self.place(mesh, location, yaw);
         if let Some(instance) = self.instances.last_mut() {
@@ -406,6 +433,9 @@ impl Frame<'_> {
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
+        if let Some(sight) = self.lights.last_mut() {
+            sight.cast_specular = false;
+        }
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
             return;
@@ -440,12 +470,25 @@ impl Frame<'_> {
                 continue;
             }
             let (mut spot, glow) = lamp_lights([x, y, top], power);
-            spot.shadow_fade = lamp_shadow(self.grid(), self.eye, tile);
+            let near = lamp_shadow(self.grid(), self.eye, tile);
+            spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
             spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.lights.push(glow);
+            if index < FILLED_LAMPS && near > 0.0 {
+                self.lights.push(PointLight {
+                    location: [x, y, FILL_OVER_FLOOR_CM],
+                    color: LAMP_COLOUR,
+                    intensity: FILL_INTENSITY * power * near,
+                    attenuation_radius: FILL_RADIUS_CM,
+                    falloff_pow: FILL_FALLOFF,
+                    specular_color: None,
+                    cast_specular: false,
+                    affected_by_ssao: true,
+                });
+            }
         }
     }
 
@@ -574,7 +617,7 @@ fn beam(
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
-        location: eye.location,
+        location,
         color: colour,
         intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
             * charge,
