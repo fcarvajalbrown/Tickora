@@ -51,6 +51,55 @@ What the human-like bots still know without seeing it: that a known tile has bee
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
+## Fair, and how tense
+
+The report has a part of this name, for each kind of bot. It measures the hunter as it is, before its new mind (`docs/design/hunter-mind.md`, step 0). The bots' side does all of it, in `crates/tickora-mine-mcp/src/bots/fair.rs`; the mine does not know it is watched. Each game's lines are in `runs.jsonl` as soon as it ends, like the rest.
+
+**A sign** is what tells the player that the hunter is there. Today these are all:
+
+| Sign | Counts when |
+| --- | --- |
+| Its step, its growl, its cry when it begins a chase, the breath it lets out when it gives up, the taps when it stops to listen | It comes from where the hunter stands and reaches his ears above 10 percent of its full loudness, with distance and rock taken off |
+| Its breathing, calm or hunting, which never stops | The same. In the open that is about 13.6 m calm and 16.3 m hunting |
+| The sight of it | It is in the quarter of the view ahead of him, nothing stands between, and light falls on it: his lamp's, or a burning ceiling lamp's within 24 m |
+
+No lamp is a sign today: lamps flicker when the fuel runs low, never because it is near. His own heartbeat and held breath, the growl from far off that is played when the entrance falls, and anything the Hide does are not counted.
+
+| Number | In plain words |
+| --- | --- |
+| Without a sign | Of the times the hunter caught him, how many came with no sign between 3 s and 0.75 s before. A later one is too late to answer |
+| Without a sign but its breath | The same, with the breathing left out. The breathing is nearly always there close by, so this is the harder test |
+| Hides | He has stood still for 1 s without light, winding or cranking, while it hunts, comes to look or searches within 15 m and is not sure of him. The hide lasts from then until one of the next three |
+| Found | It became sure of him, or caught him |
+| Passed by | It gave up and went back to its rounds |
+| He left | He went more than 3 m from the spot, lit a light, wound the lamp or cranked |
+| Longest stretch without a sign | The longest time in a game in which nothing told him it was there. The older `longest quiet stretch` goes by distance and sight, not by what reaches him |
+| Met the Stooper, the Mare | It was within 9 m, or within 24 m with nothing between, or hunted him |
+| Met the Hide | It let go of the roof over him, or his lamp drove it off |
+| Met all three | All of these in one game. Only a winner falls asleep and can meet the Mare, so this can never be above the share of wins. After a win the bot of the dream plays on until it meets her or the dream ends; result, time and hash are those of the mine |
+
+A hide cut off by a roof fall or by the end of the time is not counted.
+
+```
+cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/playtests/hunter-today --bots straight,careless,careful,human,hurried,dawdler,timberman --seeds 1000
+```
+
+Folders written before these numbers existed are refused, because their games do not hold them; `compare` still reads them.
+
+### Today's hunter
+
+Not measured yet. The command above fills these.
+
+| Bot | Deaths by the hunter | Without a sign | Without a sign but its breath | Hides | Found | A hide lasts, median | Longest stretch without a sign, median | Met all three |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `straight` | | | | | | | | |
+| `careless` | | | | | | | | |
+| `careful` | | | | | | | | |
+| `human` | | | | | | | | |
+| `hurried` | | | | | | | | |
+| `dawdler` | | | | | | | | |
+| `timberman` | | | | | | | | |
+
 ## Results with the tools
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
