@@ -1,0 +1,53 @@
+{
+ "looks": "specs/mine/psx_bake.json",
+ "source_root": "work/cc0-2k",
+ "out": "work/surfaces-out",
+ "defaults": {"size": 1024, "metal": 0.0, "rough": 1.0, "height": false},
+ "materials": {
+  "brass": {"size": 1024, "metal": 1.0},
+  "brick": {"size": 2048},
+  "coal": {"size": 2048, "rough": 0.75},
+  "cutwood": {"size": 1024, "like": "assets/gen/surface/textures/cutwood.png", "look": {"asset": "rough_wood", "saturation": 0.5, "contrast": 0.8, "tint": [0.98, 0.9, 0.78]}},
+  "dial": {"size": 512},
+  "earth": {"size": 2048, "like": "assets/gen/surface/textures/earth.png", "look": {"asset": "rocks_ground_02", "saturation": 0.55, "contrast": 0.6, "ao": 0.5, "tint": [0.66, 0.54, 0.46]}},
+  "enamel": {"size": 1024},
+  "flesh": {"size": 1024},
+  "gravel": {"size": 2048, "height": true},
+  "iron": {"size": 1024},
+  "nail": {"size": 512},
+  "ochre": {"size": 2048},
+  "olive": {"size": 2048},
+  "paint": {"size": 1024},
+  "pale": {"size": 2048},
+  "rock": {"size": 2048, "height": true},
+  "rust": {"size": 1024},
+  "slate": {"size": 1024},
+  "sleeve": {"size": 1024},
+  "steel": {"size": 1024, "metal": 1.0},
+  "timber": {"size": 1024},
+  "tread": {"size": 1024},
+  "wrap": {"size": 1024},
+  "yellow": {"size": 1024}
+ },
+ "shared": {
+  "culm": {"pictures_of": "gravel", "like": "assets/gen/mine/textures/coal.png", "rough": 1.0}
+ },
+ "scans": {
+  "wall_coal": {"size": 2048},
+  "wall_shale": {"size": 2048},
+  "floor_rock": {"size": 2048},
+  "pole": {"size": 1024},
+  "plank": {"size": 1024},
+  "cliff": {"size": 1024},
+  "boulder_a": {"size": 1024},
+  "boulder_b": {"size": 1024},
+  "pipe": {"size": 1024},
+  "boards": {"size": 1024},
+  "moss_brick": {"size": 2048},
+  "lantern": {"size": 1024},
+  "jerrycan": {"size": 1024},
+  "spade": {"size": 1024},
+  "bulb": {"size": 1024},
+  "table": {"size": 1024}
+ }
+}
