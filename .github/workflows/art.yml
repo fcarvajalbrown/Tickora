@@ -382,16 +382,19 @@ jobs:
           time python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
           for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/; done
       - name: Draw the views
+        if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         run: |
           time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/mine_kit/draw_mine.py -- --made work/kit-out work/corner-out --out work/kit-drawn --threads 4 > work/draw.log || { tail -60 work/draw.log; exit 1; }
           grep "drawn\|above ground" work/draw.log
       - name: Lay the sheet out
+        if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         run: |
           mkdir -p work/small
           python -I tools/contact_sheet/contact_sheet.py work/kit-drawn --match '*.png' --out work/small/kit_views.jpg --columns 2 --width 960
           cp work/kit-drawn/*.png work/small/
           du -sh work/kit-out/* | tee work/small/sizes.txt
       - uses: actions/upload-artifact@v4
+        if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         with:
           name: kit-small
           path: work/small

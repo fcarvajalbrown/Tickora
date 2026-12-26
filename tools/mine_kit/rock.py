@@ -302,7 +302,7 @@ def roof_paint(kind, seed, points, normals, part, crack, caps):
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     near_cap = sum(np.exp(-(((points[..., 0] - cap) / 15.0) ** 2)) for cap in caps)
     edge = 1.0 - walls.eased(crack, 0.0, 9.0)
-    shade = 0.22 * (1.0 - 0.5 * np.clip(near_cap, 0.0, 1.0)) * (1.0 + 0.35 * one)
+    shade = 0.5 * (1.0 - 0.5 * np.clip(near_cap, 0.0, 1.0)) * (1.0 + 0.35 * one)
     if kind["paint"] == "shale":
         return weights(0.3 + 0.4 * walls.eased(two, 0.0, 1.2), 0.62, 0.45 * edge * part, shade)
     if kind["paint"] == "coal":
