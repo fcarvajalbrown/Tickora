@@ -273,13 +273,22 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         }
     }
     if name == "tickora_set_event" && rng.chance(1, 2) {
+        let kept = *pick(rng, &TEXTS);
+        let asked = if rng.chance(1, 4) {
+            pick(rng, &TEXTS)
+        } else {
+            kept
+        };
         let steps = json!([
             { "say": pick(rng, &TEXTS) },
-            { "remember": pick(rng, &TEXTS) },
-            { "only_if": { "remembered": pick(rng, &TEXTS) }, "otherwise": [{ "say": "a" }] },
+            { "remember": kept },
+            { "only_if": { "remembered": asked }, "otherwise": [{ "say": "a" }] },
             { "wait": rng.below(9) },
         ]);
         arguments = json!({ "when": "started", "do": steps });
+    }
+    if name == "tickora_place_object" && rng.chance(1, 2) {
+        arguments = json!({ "kind": "trigger", "at": [rng.below(900), rng.below(900), 0] });
     }
     if name == "tickora_write_script" && rng.chance(1, 2) {
         arguments = json!({ "text": "fn by_hand(me, who) { if true { say(\"a\"); } }" });
