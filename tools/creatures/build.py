@@ -350,6 +350,13 @@ def widened(mask, rounds):
     return mask
 
 
+def stop_at_holes(picture, masks, drawn):
+    missed = sum(int((mask & (picture.max(axis=2) == 0)).sum()) for mask in masks)
+    print(f"baked {drawn} pixels, {missed} of them missed the sculpture")
+    if missed > drawn * MOST_MISSED:
+        raise SystemExit(f"{missed} of {drawn} pixels found no sculpture: change CAGE")
+
+
 def bake(pairs, creature, textures, size, folder, work, key):
     scene = bpy.context.scene
     cycles(scene)
@@ -368,6 +375,7 @@ def bake(pairs, creature, textures, size, folder, work, key):
         for index in range(len(low.data.materials)):
             low.data.materials[index] = receiver
     masks = [covered(low, size) for _, low, _ in pairs]
+    drawn = sum(int(mask.sum()) for mask in masks)
     results = {}
     for kind, passes, samples in (("colour", "EMIT", 4), ("normal", "NORMAL", 4), ("shade", "AO", 48)):
         picture = bpy.data.images.new(kind, size, size, float_buffer=True)
@@ -397,11 +405,8 @@ def bake(pairs, creature, textures, size, folder, work, key):
             return {"picture": whole}
 
         results[kind] = kept(work, f"bake_{kind}", key_of(key, kind, size, samples), baked)["picture"]
-    missed = sum(int((mask & (results["normal"].max(axis=2) == 0)).sum()) for mask in masks)
-    drawn = sum(int(mask.sum()) for mask in masks)
-    print(f"baked {drawn} pixels, {missed} of them missed the sculpture")
-    if missed > drawn * MOST_MISSED:
-        raise SystemExit(f"{missed} of {drawn} pixels found no sculpture: widen CAGE")
+        if kind == "colour":
+            stop_at_holes(results[kind], masks, drawn)
     shade = results["shade"][..., :1]
     albedo = np.clip(results["colour"] * (1 - creature.SHADE + creature.SHADE * shade), 0, 1)
     encoded = np.where(albedo <= 0.0031308, albedo * 12.92, 1.055 * albedo ** (1 / 2.4) - 0.055)
