@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
@@ -80,6 +81,22 @@ pub struct Heard {
 }
 
 impl Heard {
+    pub fn loudest<'a>(
+        listener: Location,
+        hears_to: Fx,
+        noises: impl IntoIterator<Item = &'a Noise>,
+    ) -> Option<Heard> {
+        let hearing = Hearing { range: hears_to };
+        noises
+            .into_iter()
+            .filter(|noise| noise::hears(&listener, &hearing, noise))
+            .min_by_key(|noise| Reverse(noise.loudness))
+            .map(|noise| Heard {
+                at: noise.location,
+                loudness: noise.loudness,
+            })
+    }
+
     pub fn this_tick(
         world: &World,
         listener: Entity,

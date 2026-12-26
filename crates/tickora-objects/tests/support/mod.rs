@@ -5,11 +5,14 @@ use std::collections::BTreeMap;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::noise::Location;
+use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Setup, Standing, Thing};
-use tickora_physics::PhysicsWorld;
+use tickora_objects::way::{Person, Solids};
+use tickora_objects::{
+    Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
+};
+use tickora_physics::{BodySetup, CollisionLevel, PhysicsWorld, Placed, Placement, Shape};
 use tickora_project::{Kinds, Level, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
@@ -58,6 +61,9 @@ pub struct Game<F> {
     pub gaze: Location,
     pub is_dark: bool,
     pub wall: Option<i32>,
+    pub solids: Option<Solids>,
+    pub is_lit: bool,
+    pub noises: Vec<Noise>,
 }
 
 pub fn sound_ticks(file: &str) -> Option<u32> {
@@ -85,6 +91,29 @@ pub fn stands(feet: Location) -> Standing {
         radius: Fx::from_int(35),
         height: Fx::from_int(190),
     }
+}
+
+pub fn solids(blocks: &[(Location, Location)]) -> Solids {
+    let shapes = blocks.iter().map(|(middle, half)| Placed {
+        shape: Shape::Box { half: *half },
+        place: Placement::at(*middle),
+    });
+    let rooms = vec![BodySetup::fixed(shapes.collect())];
+    Solids::new(CollisionLevel::default(), rooms, Person::default())
+}
+
+fn wall(x: i32) -> [(Location, Location); 2] {
+    [-232, 232].map(|y| (at(x, y, 150), at(5, 167, 150)))
+}
+
+pub fn four_rooms() -> Solids {
+    let mut blocks = vec![(at(600, 0, -10), at(1_000, 400, 10))];
+    for x in [0, 400, 800] {
+        blocks.extend(wall(x));
+    }
+    blocks.extend([-405, 405].map(|y| (at(600, y, 150), at(1_000, 5, 150))));
+    blocks.extend([-405, 1_605].map(|x| (at(x, 0, 150), at(5, 400, 150))));
+    solids(&blocks)
 }
 
 fn look<T>(
@@ -145,7 +174,35 @@ impl<F: Functions> Game<F> {
             gaze: at(1, 0, 0),
             is_dark: false,
             wall: None,
+            solids: None,
+            is_lit: false,
+            noises: Vec::new(),
         }
+    }
+
+    pub fn among(mut self, solids: Solids) -> Game<F> {
+        self.solids = Some(solids);
+        self.place_among_solids();
+        self
+    }
+
+    fn place_among_solids(&mut self) {
+        let Some(solids) = &self.solids else {
+            return;
+        };
+        self.physics = solids.physics();
+        let placed = self
+            .objects
+            .place_creatures(&mut self.world, solids, 7)
+            .unwrap();
+        assert_eq!(placed, []);
+        self.objects
+            .place_solids(&self.world, &mut self.physics)
+            .unwrap();
+    }
+
+    pub fn creature(&self) -> Creature<'_> {
+        self.objects.creatures(&self.world).next().unwrap()
     }
 
     pub fn step(&mut self, feet: Location, used: Option<&str>) {
@@ -192,6 +249,18 @@ impl<F: Functions> Game<F> {
         self.objects
             .move_things(&mut self.world, &mut self.physics, &standing)
             .unwrap();
+        if self.solids.is_some() {
+            let prey = Prey {
+                feet,
+                is_lit: self.is_lit,
+                noises: &self.noises,
+            };
+            self.objects
+                .move_creatures(&mut self.world, &self.physics, &prey);
+            self.noises.clear();
+            let creatures = self.objects.creatures(&self.world);
+            self.creatures = creatures.map(|it| (it.id.to_string(), it.at)).collect();
+        }
         let sight = (self.is_dark, self.wall);
         look(feet, self.gaze, &self.creatures, sight, |seen| {
             self.objects.look_around(&mut self.world, seen);
@@ -232,6 +301,7 @@ impl<F: Functions> Game<F> {
         };
         self.objects = Objects::open(&setup, &mut self.world).unwrap();
         self.physics = PhysicsWorld::new();
+        self.place_among_solids();
         self.world.load(&mut parts)?;
         self.objects.load(&mut parts, &self.world)?;
         self.objects

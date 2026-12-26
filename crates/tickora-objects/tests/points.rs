@@ -2,35 +2,11 @@ mod support;
 
 use std::collections::BTreeSet;
 
-use support::{Closures, Game, at, read};
+use support::{Closures, Game, at, four_rooms, read, solids};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_objects::DoorState;
-use tickora_objects::way::{Person, Solids};
-use tickora_physics::{BodySetup, CollisionLevel, Placed, Placement, Shape};
-
-fn solids(blocks: &[(Location, Location)]) -> Solids {
-    let shapes = blocks.iter().map(|(middle, half)| Placed {
-        shape: Shape::Box { half: *half },
-        place: Placement::at(*middle),
-    });
-    let rooms = vec![BodySetup::fixed(shapes.collect())];
-    Solids::new(CollisionLevel::default(), rooms, Person::default())
-}
-
-fn wall(x: i32) -> [(Location, Location); 2] {
-    [-232, 232].map(|y| (at(x, y, 150), at(5, 167, 150)))
-}
-
-fn four_rooms() -> Solids {
-    let mut blocks = vec![(at(600, 0, -10), at(1_000, 400, 10))];
-    for x in [0, 400, 800] {
-        blocks.extend(wall(x));
-    }
-    blocks.extend([-405, 405].map(|y| (at(600, y, 150), at(1_000, 5, 150))));
-    blocks.extend([-405, 1_605].map(|x| (at(x, 0, 150), at(5, 400, 150))));
-    solids(&blocks)
-}
+use tickora_objects::way::Solids;
+use tickora_objects::{DoorState, Warning};
 
 fn door(id: &str, x: i32, set: &str) -> String {
     format!(
@@ -45,6 +21,11 @@ fn creature(id: &str, at: [i32; 3]) -> String {
 fn open(objects: &[String]) -> Game<Closures> {
     let objects: Vec<&str> = objects.iter().map(String::as_str).collect();
     Game::new(read(&objects), Closures::default())
+}
+
+fn place(game: &mut Game<Closures>, solids: &Solids) -> Vec<Warning> {
+    let placed = game.objects.place_creatures(&mut game.world, solids, 7);
+    placed.unwrap()
 }
 
 fn points(game: &mut Game<Closures>, creature: &str) -> BTreeSet<[i64; 3]> {
@@ -63,7 +44,7 @@ fn of_three_doors_locking_one_closes_only_its_own_points() {
     let mut level = doors.to_vec();
     level.push(creature("creature-a", [-200, 0, 0]));
     let mut game = open(&level);
-    let warnings = game.objects.find_ways(&four_rooms()).unwrap();
+    let warnings = place(&mut game, &four_rooms());
     assert_eq!(warnings, []);
     let all = points(&mut game, "creature-a");
     let farthest = all.iter().map(|at| at[0]).max().unwrap();
@@ -108,7 +89,7 @@ fn a_door_closes_its_points_for_as_long_as_no_creature_may_pass() {
             creature("creature-a", [200, 0, 0]),
         ];
         let mut game = open(&level);
-        game.objects.find_ways(&four_rooms()).unwrap();
+        place(&mut game, &four_rooms());
         let points = points(&mut game, "creature-a");
         let doorway = points.iter().filter(|[x, _, _]| {
             let away = *x - Fx::from_int(400).raw();
@@ -131,7 +112,7 @@ fn points_start_from_each_creature_and_creatures_that_can_meet_share_them() {
         creature("creature-d", [900, 0, 0]),
     ];
     let mut game = open(&level);
-    let warnings = game.objects.find_ways(&floors).unwrap();
+    let warnings = place(&mut game, &floors);
     let said: Vec<String> = warnings.iter().map(ToString::to_string).collect();
     assert_eq!(said.len(), 1, "{said:?}");
     assert_eq!(warnings[0].object.as_deref(), Some("creature-d"));
@@ -150,7 +131,7 @@ fn points_start_from_each_creature_and_creatures_that_can_meet_share_them() {
 fn a_creature_that_stands_where_a_door_will_swing_still_finds_its_way() {
     let level = [door("door-a", 0, ""), creature("creature-a", [-60, 55, 0])];
     let mut game = open(&level);
-    let warnings = game.objects.find_ways(&four_rooms()).unwrap();
+    let warnings = place(&mut game, &four_rooms());
     assert_eq!(warnings, []);
     assert!(points(&mut game, "creature-a").len() > 100);
 }
@@ -170,7 +151,7 @@ fn two_floors_above_each_other_give_the_warning() {
     blocks.push((at(-300, 0, 290), at(300, 300, 10)));
     for (blocks, wanted) in [(upstairs, 0), (blocks, 1)] {
         let mut game = open(&[creature("creature-a", [300, 100, 0])]);
-        let warnings = game.objects.find_ways(&solids(&blocks)).unwrap();
+        let warnings = place(&mut game, &solids(&blocks));
         assert_eq!(warnings.len(), wanted, "{warnings:?}");
         for warning in warnings {
             let start = "two floors lie above each other here; the creature uses only one";

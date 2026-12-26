@@ -12,6 +12,7 @@ use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Kinds, Level, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
+use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::door::{DoorState, Standing};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
@@ -27,7 +28,7 @@ use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
-use crate::{door, exit, key, lamp, note, oil, sound, trigger};
+use crate::{creature, door, exit, key, lamp, note, oil, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
@@ -178,8 +179,13 @@ impl Objects {
         }
     }
 
-    pub fn find_ways(&mut self, solids: &Solids) -> Result<Vec<Warning>, String> {
-        let (points, warnings) = Points::find(&self.plan, solids)?;
+    pub fn place_creatures(
+        &mut self,
+        world: &mut World,
+        solids: &Solids,
+        seed: u64,
+    ) -> Result<Vec<Warning>, String> {
+        let (points, warnings) = Points::find(&self.plan, solids, world, seed)?;
         self.points = points;
         Ok(warnings)
     }
@@ -222,6 +228,13 @@ impl Objects {
             return Ok(());
         }
         let plan = Rc::clone(&self.plan);
+        let mut standing = standing.to_vec();
+        if let Some(person) = &self.points.person {
+            let creatures = plan.rows.iter();
+            let creatures = creatures.filter(|row| matches!(row.body, Body::Creature(_)));
+            standing.extend(creatures.filter_map(|row| creature::stands(world, row, person)));
+        }
+        let standing = standing.as_slice();
         for row in &plan.rows {
             match &row.body {
                 Body::Lamp(plan) => lamp::step(world, row, plan),
@@ -245,6 +258,41 @@ impl Objects {
             }
         }
         Ok(())
+    }
+
+    pub fn move_creatures(&mut self, world: &mut World, physics: &PhysicsWorld, prey: &Prey) {
+        let Some(person) = self.points.person.filter(|_| !self.stands_still()) else {
+            return;
+        };
+        let plan = Rc::clone(&self.plan);
+        let mut points = std::mem::take(&mut self.points);
+        for row in &plan.rows {
+            let Body::Creature(creature) = &row.body else {
+                continue;
+            };
+            if self.has_ended() {
+                break;
+            }
+            if !row.is_on(world) {
+                continue;
+            }
+            points.look_at_the_doors(&plan, world);
+            let ground = Ground {
+                plan: &plan,
+                points: &points,
+                physics,
+                person,
+            };
+            creature::step(self, world, row, creature, &ground, prey);
+        }
+        self.points = points;
+    }
+
+    pub fn creatures<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Creature<'a>> {
+        self.plan.rows.iter().filter_map(|row| match &row.body {
+            Body::Creature(creature) => creature::shown(world, row, creature),
+            _ => None,
+        })
     }
 
     pub fn look_around(&mut self, world: &mut World, seen: &Seen) {
@@ -461,6 +509,19 @@ impl Objects {
         }
     }
 
+    pub(crate) fn noise_by(&mut self, who: Option<&Thing>, at: Location, loudness: Fx) {
+        let maker = match who {
+            Some(Thing::Object(id)) => self.plan.row(id),
+            _ => None,
+        };
+        let creature = maker.filter(|row| row.kind.base() == CREATURE);
+        let instigator = creature.and_then(|row| row.entity);
+        self.noise(at, loudness);
+        if let Some(noise) = self.state.noises.last_mut().filter(|_| loudness > Fx::ZERO) {
+            noise.instigator = instigator;
+        }
+    }
+
     pub(crate) fn pour(&mut self, ticks: u32) {
         self.told.oil_ticks = self.told.oil_ticks.saturating_add(ticks);
     }
@@ -554,7 +615,11 @@ impl Objects {
                 let changed = note::open(self, world, row, plan, who);
                 self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Oil(_) | Body::Creature(_) | Body::Other => {
+            Body::Creature(_) => {
+                let changed = creature::act(self, world, row, action, who);
+                self.note_action(row, action, changed);
+            }
+            Body::Trigger(_) | Body::Oil(_) | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()
@@ -597,6 +662,9 @@ impl Objects {
             ("is_taken", Body::Oil(_)) => world.get::<OilState>(entity).map(|it| it.taken),
             ("is_lit", _) => world.get::<LampState>(entity).map(|it| it.lit),
             ("is_playing", _) => world.get::<SoundState>(entity).map(|it| it.playing),
+            ("is_awake" | "is_hunting", _) => world
+                .get::<CreatureState>(entity)
+                .map(|it| row.is_on(world) && it.answer(reading)),
             ("is_read", _) => world.get::<NoteState>(entity).map(|it| it.read),
             _ => None,
         };

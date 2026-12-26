@@ -409,7 +409,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 
 It finds its way on points, never on letters. As built in step 14:
 
-- The points start from each placed creature and are found once, when the level opens (`Objects::find_ways`). Creatures that can reach each other share them.
+- The points start from each placed creature and are found once, when the level opens (`Objects::place_creatures`). Creatures that can reach each other share them.
 - They are found with every door standing open. So a door whose open leaf stands in front of another doorway closes that one, and a door that opens too little to pass leads nowhere.
 - Each door knows the points that its shut leaf covers (`Gates` in `crates/tickora-play/src/nav.rs`) and the points its leaf sweeps over. The points of a door are closed while no creature may open or break it: locked, set to `stops` and shut, or switched off and not open.
 - A door that is broken or open closes nothing.

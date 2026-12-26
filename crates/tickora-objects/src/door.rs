@@ -26,6 +26,7 @@ const DEGREES_IN_A_RADIAN: Fx = Fx::from_int(57);
 const LARGEST_TURN_AT_ONCE: Fx = Fx::from_int(2);
 const TOUCHING: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const TICKS_BETWEEN_LOCKED_SOUNDS: u32 = 30;
+const TICKS_BETWEEN_BLOWS: u32 = 60;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoorState {
@@ -79,6 +80,8 @@ pub(crate) struct DoorPlan {
     shut_sound: String,
     locked_sound: String,
     unlock_sound: String,
+    break_sound: String,
+    holds_for: u32,
 }
 
 struct Leaf {
@@ -236,6 +239,8 @@ impl DoorPlan {
             shut_sound: row.text("shut_sound"),
             locked_sound: row.text("locked_sound"),
             unlock_sound: row.text("unlock_sound"),
+            break_sound: row.text("break_sound"),
+            holds_for: ticks(row.number("holds_for")),
         }
     }
 
@@ -306,12 +311,12 @@ impl DoorPlan {
     }
 
     fn meets_at(&self, degrees: Fx, feet: Location, person: &Person) -> bool {
-        let one = Standing {
-            feet,
-            radius: person.body.radius,
-            height: person.body.standing_height,
-        };
+        let one = person.standing(feet);
         self.leaves(degrees).any(|leaf| leaf.meets(&one))
+    }
+
+    pub fn middle(&self) -> Location {
+        self.at
     }
 
     pub fn closes(&self, feet: Location, person: &Person) -> bool {
@@ -416,9 +421,9 @@ fn swing_to(
     state.waits = false;
     if opening {
         state.shut_by = None;
+        objects.noise_by(who.as_ref(), door.at, door.loudness);
         objects.raise(row, "opened", who);
         objects.sound(&door.open_sound);
-        objects.noise(door.at, door.loudness);
     } else if state.swing == 0 {
         is_shut_now(objects, row, door, who);
     } else {
@@ -427,9 +432,9 @@ fn swing_to(
 }
 
 fn is_shut_now(objects: &mut Objects, row: &Row, door: &DoorPlan, who: Option<Thing>) {
+    objects.noise_by(who.as_ref(), door.at, door.loudness);
     objects.raise(row, "shut", who);
     objects.sound(&door.shut_sound);
-    objects.noise(door.at, door.loudness);
 }
 
 fn unlock(
@@ -520,6 +525,41 @@ pub(crate) fn act(
     }
     swing_to(objects, row, door, state, opening, who);
     Ok(true)
+}
+
+pub(crate) fn open_for(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+    creature: Thing,
+) {
+    let state = state(world, row);
+    if let Some(state) = state.filter(|state| !state.opening && !state.is_locked_shut()) {
+        swing_to(objects, row, door, state, true, Some(creature));
+    }
+}
+
+pub(crate) fn strike(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+    creature: Thing,
+) {
+    let Some(state) = state(world, row).filter(|state| !state.broken) else {
+        return;
+    };
+    let is_a_blow = state.ticks_struck.is_multiple_of(TICKS_BETWEEN_BLOWS);
+    state.ticks_struck += 1;
+    state.broken = state.ticks_struck >= door.holds_for;
+    if is_a_blow || state.broken {
+        objects.noise_by(Some(&creature), door.at, Fx::ONE);
+    }
+    if state.broken {
+        objects.raise(row, "broken", Some(creature));
+        objects.sound(&door.break_sound);
+    }
 }
 
 pub(crate) fn step(

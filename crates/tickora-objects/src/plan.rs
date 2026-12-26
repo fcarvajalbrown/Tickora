@@ -9,7 +9,7 @@ use tickora_core::save::SaveError;
 use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
 use tickora_script::{Kept, Thing};
 
-use crate::creature::CreaturePlan;
+use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
 use crate::key::{KeyPlan, KeyState};
@@ -156,7 +156,7 @@ impl Row {
             "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
-            "creature" => Body::Creature(CreaturePlan::new(object)),
+            "creature" => Body::Creature(CreaturePlan::new(object, &row)),
             _ => Body::Other,
         };
         row
@@ -178,7 +178,8 @@ impl Row {
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
-            Body::Creature(_) | Body::Other => {}
+            Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
+            Body::Other => {}
         }
         self.entity = Some(entity);
         Ok(())
@@ -262,6 +263,9 @@ impl Plan {
                 .entry(object.kind())
                 .or_insert_with(|| Rc::new(kind.clone()));
             rows.push(Row::new(object, kind, setup));
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
+            world.register::<CreatureState>();
         }
         let working = rows.iter().filter(|row| row.kind.is_working()).count();
         if working > MOST_WORKING_OBJECTS {

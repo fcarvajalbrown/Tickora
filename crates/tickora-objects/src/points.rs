@@ -8,6 +8,7 @@ use tickora_play::nav::Gates;
 use tickora_play::{Nodes, Tile};
 use tickora_project::Warning;
 
+use crate::creature;
 use crate::door::{self, DoorPlan, Passage};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
@@ -34,7 +35,7 @@ pub(crate) struct Region {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Points {
-    pub person: Person,
+    pub person: Option<Person>,
     pub passages: Vec<Passage>,
     regions: Vec<Region>,
     region_of: BTreeMap<String, usize>,
@@ -101,10 +102,15 @@ impl Search<'_> {
 }
 
 impl Points {
-    pub fn find(plan: &Plan, solids: &Solids) -> Result<(Points, Vec<Warning>), String> {
+    pub fn find(
+        plan: &Plan,
+        solids: &Solids,
+        world: &mut World,
+        seed: u64,
+    ) -> Result<(Points, Vec<Warning>), String> {
         let person = solids.person();
         let mut points = Points {
-            person,
+            person: Some(person),
             ..Points::default()
         };
         let mut warnings = Vec::new();
@@ -161,6 +167,15 @@ impl Points {
                 }
             };
             points.region_of.insert(row.id.clone(), index);
+        }
+        for row in &plan.rows {
+            let Body::Creature(creature) = &row.body else {
+                continue;
+            };
+            let at = person.stand(&bare, creature.start());
+            let nodes = points.region(&row.id).map(|region| region.gates.all());
+            let at = at.unwrap_or(creature.start());
+            creature::place(world, row, at, nodes, &person, seed);
         }
         Ok((points, warnings))
     }

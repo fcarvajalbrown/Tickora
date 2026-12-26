@@ -4,10 +4,12 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_physics::{
     BodySetup, Channel, CharacterTuning, CollisionLevel, PhysicsWorld, Placement, QueryParams,
-    Walkable,
+    Struck, Walkable,
 };
 use tickora_play::mover::{approach, distance, heading};
 use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, Tile};
+
+use crate::door::Standing;
 
 const START_DROP_CM: i32 = 50;
 const NODES_AHEAD: usize = 10;
@@ -34,6 +36,7 @@ pub struct Solids {
     person: Person,
 }
 
+#[derive(Clone, Copy)]
 pub struct Around<'a> {
     pub physics: &'a PhysicsWorld,
     pub nodes: &'a Nodes,
@@ -74,6 +77,18 @@ impl Person {
     pub fn stand(&self, physics: &PhysicsWorld, at: Location) -> Option<Location> {
         let drop = Fx::from_int(START_DROP_CM);
         self.body.stand(physics, at, drop, &on(Channel::Characters))
+    }
+
+    pub(crate) fn standing(&self, feet: Location) -> Standing {
+        Standing {
+            feet,
+            radius: self.body.radius,
+            height: self.body.standing_height,
+        }
+    }
+
+    pub(crate) fn nearest(&self, nodes: &Nodes, at: Location) -> Option<Tile> {
+        nodes.nearest(at, FAR_FROM_A_NODE_CM, self.arms_cm)
     }
 
     pub fn walkable(&self, physics: &PhysicsWorld, from: Location) -> Walkable {
@@ -140,6 +155,21 @@ impl Around<'_> {
         distance(*lamp, self.player) <= Fx::from_int(reach_cm) && self.shows(*lamp, self.player)
     }
 
+    pub(crate) fn crosses(
+        &self,
+        from: Location,
+        to: Location,
+        is_one: impl Fn(Entity) -> bool,
+    ) -> bool {
+        let [from, to] = [from, to].map(|at| above(at, self.person.chest_cm));
+        let characters = on(Channel::Characters);
+        let hits = self.physics.line_trace_all(from, to, &characters);
+        hits.iter().any(|hit| match hit.struck {
+            Struck::Body(entity) => is_one(entity),
+            Struck::Level => false,
+        })
+    }
+
     pub fn on_the_floor(&self, at: Location) -> Location {
         let body = self.person.body;
         body.stand(
@@ -175,8 +205,8 @@ impl Place for Around<'_> {
     }
 
     fn tile_of(&self, at: Location) -> Tile {
-        self.nodes
-            .nearest(at, FAR_FROM_A_NODE_CM, self.person.arms_cm)
+        self.person
+            .nearest(self.nodes, at)
             .unwrap_or_else(|| self.grid().tile_at(at.x, at.y))
     }
 

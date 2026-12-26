@@ -21,6 +21,7 @@ mod volume;
 pub mod waiting;
 pub mod way;
 
+pub use creature::{Creature, CreatureState, Prey};
 pub use door::{DoorState, Standing};
 pub use exit::ExitState;
 pub use functions::Scripts;
