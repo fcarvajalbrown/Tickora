@@ -483,7 +483,8 @@ fn a_click_beside_the_view_gives_the_keys_to_the_editor() {
     let mut desk = Desk::new("play-beside");
     desk.start();
     desk.click_the_view();
-    assert!(desk.play().has_the_keyboard());
+    desk.key(Key::M, true, Modifiers::NONE);
+    assert!(desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
     desk.click(pos2(SIZE.0 as f32 - 20.0, SIZE.1 as f32 / 2.0));
     assert!(!desk.play().has_the_keyboard());
 }
