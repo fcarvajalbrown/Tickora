@@ -10,6 +10,9 @@ from check import TYPES, WIDTHS, report
 
 NORMALS = {5121: 255, 5123: 65535}
 WORSE = 1.15
+MOST_BLACK = 0.02
+MOST_FLAT = 0.5
+MOST_BENT = 0.05
 MATRIX = {**WIDTHS, "MAT4": 16}
 
 
@@ -174,6 +177,39 @@ def picture_faults(creature):
     return faults
 
 
+def painted(path):
+    from PIL import Image
+
+    name = path.stem.removesuffix("_far")
+    found = []
+    for kind in ("skin", "normal"):
+        with Image.open(path.with_name(f"{name}_{kind}.png")) as picture:
+            found.append(np.asarray(picture.convert("RGB")))
+    return found
+
+
+def bake_faults(creature, skin, normal):
+    centres = creature.uvs[creature.faces].mean(axis=1)
+
+    def under(picture):
+        size = np.array(picture.shape[1::-1])
+        column, row = np.clip((centres * size).astype(int), 0, size - 1).T
+        return picture[row, column].astype(int)
+
+    black = (under(skin).max(axis=1) == 0).mean()
+    bends = under(normal)
+    flat = (np.abs(bends - (128, 128, 255)).max(axis=1) <= 1).mean()
+    bent = (np.abs(np.linalg.norm(bends / 127.5 - 1, axis=1) - 1) > 0.25).mean()
+    faults = []
+    if black > MOST_BLACK:
+        faults.append(f"{black:.1%} of the triangles lie on black in the skin: holes, or a shifted picture")
+    if flat > MOST_FLAT:
+        faults.append(f"{flat:.1%} of the triangles lie on flat blue in the normal map: it is empty or shifted")
+    if bent > MOST_BENT:
+        faults.append(f"{bent:.1%} of the triangles lie on no direction in the normal map")
+    return faults
+
+
 def shape_faults(found, budget):
     faults = [f"{found[key]} {key.replace('_', ' ')}" for key in ("open_edges", "crowded_edges", "flipped_edges") if found[key]]
     if found["triangles"] > budget:
@@ -205,7 +241,7 @@ def judge(path, args):
     found = report(path)
     budget = args.far_budget if path.stem.endswith("_far") else args.budget
     reach = reach_of(creature, args.frames)
-    faults = shape_faults(found, budget) + weight_faults(creature) + picture_faults(creature)
+    faults = shape_faults(found, budget) + weight_faults(creature) + picture_faults(creature) + bake_faults(creature, *painted(path))
     older_reach = {}
     if args.like:
         older = Creature(args.like)
@@ -226,7 +262,7 @@ def judge(path, args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Judge finished creature GLBs without pictures: surface, triangles, weights, room in the picture, and how far each clip reaches, in cm before the game's scale."
+        description="Judge finished creature GLBs and the pictures beside them: surface, triangles, weights, room in the picture, holes and shifts in it, and how far each clip reaches, in cm before the game's scale."
     )
     parser.add_argument("files", nargs="+", type=Path)
     parser.add_argument("--like", type=Path, help="an older GLB whose bones, clips and reach must be kept")
