@@ -27,7 +27,7 @@
    "look_brick": {"layers": ["plaster_pale", "brick_red", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
    "look_brick_damp": {"layers": ["plaster_damp", "brick_red_wet", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
    "look_brick_oiled": {"layers": ["brick_yellow", "brick_oiled", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
-   "look_floor": {"layers": ["floor_trodden", "floor_rubble", "floor_mud"], "repeats": [2.0, 1.5, 1.0], "pools": 1.1},
+   "look_floor": {"layers": ["floor_trodden", "floor_rubble", "floor_mud"], "repeats": [2.0, 1.5, 1.0], "pools": 1.1, "mirror": 1.0},
    "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]},
    "look_timber_limed": {"layers": ["wood_limed", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },
@@ -93,7 +93,7 @@
   "trodden": 0.45,
   "trodden_to_cm": [55, 105],
   "most_in_middle_cm": 2.8,
-  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 0.85, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 2.0},
+  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 1.0, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 1.0, "pool_wide": 3.4, "shore": 0.42, "line": 0.95, "soak": 8.0},
   "edge_fade_cm": 40,
   "variants": {"0101": 4, "other": 2},
   "kinds": {

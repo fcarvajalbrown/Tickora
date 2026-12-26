@@ -274,7 +274,9 @@ def floor(rock, kind_name, key, index, level):
     beside = path - gauge - ruts["wander_cm"] * walls.form(entry["seed"] + 70 + index, x, z + HALF) * part
     rut = np.exp(-((beside / ruts["wide_cm"]) ** 2)) * held
     lip = np.exp(-(((np.abs(beside) - 1.7 * ruts["wide_cm"]) / ruts["wide_cm"]) ** 2)) * held
-    hollow = walls.eased(noise([*seed, 8], flat, ruts["hollows_cm"]), 0.55, 1.2) * np.exp(-((beside / (2.2 * ruts["wide_cm"])) ** 2)) * part
+    low = noise([*seed, 8], flat, ruts["hollows_cm"])
+    hollow = walls.eased(low, 0.55, 1.2) * np.exp(-((beside / (ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
+    around = walls.eased(low, 0.1, 0.8) * np.exp(-((beside / (1.7 * ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
     height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     points = np.stack([x, height, z], axis=-1)
@@ -283,8 +285,10 @@ def floor(rock, kind_name, key, index, level):
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     wet = entry["kinds"][kind_name]["wet"]
     mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
-    stands = ruts["water"] * min(1.0, 4.0 * wet) * walls.eased(hollow, 0.1, 0.65)
-    mud = np.maximum(ruts["damp"] * mud, stands)
+    soaked = min(1.0, ruts["soak"] * wet)
+    stands = ruts["water"] * soaked * np.maximum(walls.eased(hollow, 0.25, 0.9), ruts["line"] * walls.eased(rut, 0.2, 0.6))
+    shore = soaked * ruts["shore"] * np.maximum(around, walls.eased(rut, 0.0, 0.3))
+    mud = np.maximum(np.maximum(ruts["damp"] * mud, stands), shore)
     ragged = path + 26.0 * one + 14.0 * two
     trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut)
     rubble = walls.eased(ragged, low * 0.5, high + 40.0)

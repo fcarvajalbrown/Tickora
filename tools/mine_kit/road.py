@@ -230,7 +230,7 @@ def sleepers(rng, found, key, places, level):
         long = rng.uniform(100.0, 122.0) * (0.55 if rng.uniform() < 0.25 else 1.0)
         one = wood.board(rng, long, rng.uniform(11.0, 15.0), 8.0, (2, 1, 1)[level])
         one = wood.lying(one, "z", [0.0, 0.0, 0.0], rng.uniform(-9.0, 9.0), long)
-        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-3.6, -2.4), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
+        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-6.6, -6.0), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
     toned = wood.toned(np.concatenate(made), [*key, 1], "old")
     toned[..., 11] *= SLEEPER_SHADE
     join(found, TIMBER, toned)
