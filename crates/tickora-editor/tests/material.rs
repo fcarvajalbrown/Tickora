@@ -210,6 +210,8 @@ fn a_picture_is_chosen_from_the_project_and_seen_small_first() {
     open_rock(&mut hands);
     let before = looks(&hands);
     let row = hands.find("Color Picture");
+    let next = hands.find("Surface Picture");
+    assert!(next.top() - row.top() > 56.0, "{row} {next}");
     let texts = hands.editor.texts();
     let list = texts.iter().find(|shown| {
         let level = (shown.place.center().y - row.center().y).abs() < 12.0;

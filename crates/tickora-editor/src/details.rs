@@ -489,6 +489,7 @@ impl Details {
             let differs = self.differs(target, entry, None);
             let wants = (endings.as_slice(), *optional);
             let chosen = self.files.show(ui, place, entry, wants, differs, project);
+            ui.advance_cursor_after_rect(place);
             if let Some(chosen) = chosen {
                 self.wish(target, entry, Some(Value::Text(chosen)));
             }
