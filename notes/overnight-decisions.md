@@ -1213,4 +1213,8 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | What moves after 1.0 | All eight: car, outdoor ground and plants, Git panel, Steam Workshop, plugins, modelling tools, rare file types, signed programs. Staying in 1.0: carts and trolleys, the mods folder, automatic backups, FBX, OBJ, `.blend`, fonts, walls with holes |
 | The new roadmap | Replaces the old one |
 | Size of the mine's textures | 2048 for walls and floor, 1024 for the rest |
+| Who holds a level that he and an agent share | The open editor; the agent undoes only its own last step (ADR 0021) |
+| When builds may run | Only while he plays nothing and is away |
+| El Chiflón del Diablo | Polish it: "i think that might be a winner". Not yet the final choice of the paid game |
+| Descriptions of sounds and things in brackets | He hates them, they feel unnecessary: out |
 | Live editing with the agent | Right after placed objects are drawn and heard |
