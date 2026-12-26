@@ -23,7 +23,8 @@ PLUS = ("incr", "up", "out", "forward", "convex")
 MINUS = ("decr", "down", "in", "backward", "concave")
 BODY_TRIANGLES = {"near": 9000, "mid": 3000, "far": 900}
 FAR_HEAD = {"mid": 2200, "far": 500}
-EYE_RINGS, EYE_SPOKES = 12, 24
+EYE_RINGS, EYE_SPOKES = 10, 18
+HAIR_TRIANGLES = 2300
 EYE_REACH = math.radians(100)
 IRIS = math.radians(29)
 CORNEA = 0.055
@@ -96,7 +97,7 @@ def stance(person):
         [("root", "Y", tilt * 0.6)]
         + bend(SPINE, (1.0 + bow * 0.4, 2.0 + bow * 0.5, 3.0 + bow * 0.5, 3.0 + bow * 0.4, 2.0))
         + bend(NECK, (bow * 0.5, 0.0, -bow * 0.3))
-        + [("neck01", "Z", turn * 0.4), ("head", "Z", turn), ("head", "Y", tilt), ("head", "X", -bow * 1.6)]
+        + [("neck01", "Z", turn * 0.4), ("head", "Z", turn), ("head", "Y", tilt), ("head", "X", -9.0 - bow * 1.6)]
         + [("clavicle.L", "Y", 5.0 + tilt), ("clavicle.R", "Y", -5.0 + tilt)]
         + arm("L", (0.2, -0.05, -1.0), (0.02, -0.3, -0.95))
         + arm("R", (-0.19, 0.02, -1.0), (-0.05, -0.22, -1.0))
@@ -152,6 +153,7 @@ def body_step(person, args):
     signs = palm_signs(rig)
     wash_colours(person)
     made, hats = dress.garments(body, rig)
+    lower(made["scarf"])
     for style in hats.values():
         for item in style:
             bpy.data.objects.remove(item)
@@ -236,6 +238,14 @@ def body_step(person, args):
     facts = {"drop": float(drop), "triangles": counts}
     (folder / f"{name}_body.json").write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8")
     print(name, "body", facts)
+
+
+def lower(scarf):
+    points = points_of(scarf)
+    middle = points[:, 2].mean()
+    points[:, 2] = middle + (points[:, 2] - middle) * 0.75 - 0.026
+    scarf.data.vertices.foreach_set("co", points.ravel())
+    scarf.data.update()
 
 
 def person_seed(name):
@@ -493,7 +503,12 @@ def head_step(person, args):
             eyes.append(eyeball(f"eye_{side}", centre, radius, gaze))
         parts["eye_l"], parts["eye_r"] = eyes
         for part, item in assets.items():
+            if part == "brow":
+                continue
             parts[part] = still(item, part)
+            if part == "lash":
+                heights = points_of(parts[part])[:, 2]
+                headless(parts[part], heights < np.mean([posed[groups[f"helper-{side}-eye"]][:, 2].mean() for side in ("l", "r")]) - lift[2] - 0.0025)
             if part == "hair":
                 hidden = tucked(person, points_of(hair_rest), rest, groups["scalp"], marks)
                 headless(parts[part], hidden)
@@ -503,6 +518,8 @@ def head_step(person, args):
         tree = dress.tree_of(whole_head)
         crown = posed[groups["scalp"]]
         middle_of = Vector(((crown.min(0) + crown.max(0)) / 2).tolist())
+        if "hair" in parts and triangles_of(parts["hair"]) > HAIR_TRIANGLES:
+            dress.fewer(parts["hair"], HAIR_TRIANGLES)
         if "cap" in person["wears"]:
             parts["wool"] = cap(tree_at_rest(rest, faces), rest, groups["scalp"], rig, lift)
         if "scarf" in person["wears"]:
@@ -513,7 +530,7 @@ def head_step(person, args):
             centre = {"corner": marks["corner_l"], "lip": marks["upper"], "nose": marks["nose"]}
             parts["moustache"] = blades(rest, posed, faces, centre, person, turned)
         solid = [parts[part] for part in ("skin", "eye_l", "eye_r")]
-        others = [parts[part] for part in ("wool", "moustache") if part in parts]
+        others = [parts[part] for part in ("wool", "moustache", "hair") if part in parts]
         shade = shaded(solid, others, AO_SIZE)
         listed = [(item, "eye_" + part[-1] if part.startswith("eye_") else part) for part, item in parts.items()]
         counts = {part: triangles_of(item) for part, item in parts.items()}
@@ -522,7 +539,7 @@ def head_step(person, args):
         for label, share in FAR_HEAD.items():
             coarse = []
             for part, item in parts.items():
-                if part in ("lash", "brow"):
+                if part == "lash":
                     continue
                 copy = dress.duplicate(item, f"{part}_{label}")
                 now = triangles_of(copy)

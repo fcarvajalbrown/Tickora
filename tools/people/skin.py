@@ -228,8 +228,8 @@ def head(person, look, args, base):
         line = brow_z + 0.062 + 0.012 * (warp - 0.5)
         sides = smooth(0.0, 0.02, y - (eyes[0][1] + 0.048) + 0.012 * (warp - 0.5)) * smooth(mouth[2] + 0.012, mouth[2] + 0.03, z)
         top = smooth(-0.006, 0.02, z - line)
-        bald = near(points, mark["top"] + (0, -0.01, 0), 0.05, 0.085)
-        scalp = np.maximum(sides, top) * (1 - 0.8 * bald) * (1 - ears) * crop_share
+        bald = near(points, mark["top"] + (0, -0.01, 0), 0.05, 0.085) * person["hair"].get("bald", 0.0)
+        scalp = np.maximum(sides, top) * (1 - bald) * (1 - ears) * crop_share
         strands = smooth(0.35, 0.7, noise(points, (900, 420, 420), seed + 40))
         colour = colour * (1 - (scalp * (0.55 + 0.4 * strands))[:, None]) + np.array(person["hair"]["tint"]) * (scalp * (0.55 + 0.4 * strands))[:, None]
 
@@ -252,7 +252,7 @@ def head(person, look, args, base):
     rims = np.maximum(near(points, eyes[0] + (0, -0.012, 0), 0.013, 0.021, (0.75, 0.4, 1.35)), near(points, eyes[1] + (0, -0.012, 0), 0.013, 0.021, (0.75, 0.4, 1.35)))
     nostrils = np.maximum(near(points, nose + (0.008, 0.012, -0.007), 0.002, 0.008), near(points, nose + (-0.008, 0.012, -0.007), 0.002, 0.008))
     edge = smooth(brow_z + 0.03, brow_z + 0.055, z) + smooth(0.0, 0.05, y - eyes[0][1] - 0.02) + 0.8 * (1 - smooth(mark["neck"][2] + 0.02, mark["neck"][2] + 0.07, z))
-    coal = 0.12 + 0.5 * clouds + 0.45 * smears + 0.4 * hollow + 0.35 * np.clip(edge, 0, 1) + 0.7 * nostrils + 0.45 * np.clip(lines, 0, 1) + 0.3 * rims
+    coal = 0.16 + 0.75 * clouds + 0.6 * smears + 0.5 * hollow + 0.35 * np.clip(edge, 0, 1) + 0.7 * nostrils + 0.45 * np.clip(lines, 0, 1) + 0.3 * rims
     coal *= 0.75 + 0.5 * grain
     coal *= 1 - 0.55 * lips
     runs = np.zeros(len(points))
@@ -308,14 +308,14 @@ def head(person, look, args, base):
     save(f"{stem}_skin_normal.png", filled_out(normal, filled))
     save(f"{stem}_skin_surface.png", filled_out(surface, filled))
     for side in ("l", "r"):
-        eye(person, maps[f"shade_eye_{side}"], stem, side, seed)
+        paint_eye(person, maps[f"shade_eye_{side}"], stem, side, seed)
 
 
 def beard_of(dirt, jaw):
     return jaw * dirt["stubble"]
 
 
-def eye(person, shade, stem, side, seed):
+def paint_eye(person, shade, stem, side, seed):
     size = EYE_SIZE
     rows, columns = np.mgrid[0:size, 0:size]
     across, up = (columns + 0.5) / size - 0.5, 0.5 - (rows + 0.5) / size
@@ -325,7 +325,7 @@ def eye(person, shade, stem, side, seed):
     iris_edge = 28.5
     inside = angle / iris_edge
     fibres = cloudy(ring * (6, 6, 0.8), (1, 1, 1), seed + 80 + (side == "l"), 3).reshape(size, size)
-    iris = np.array(person["eyes"]["iris"])[None, None] * (0.45 + 1.3 * fibres[..., None])
+    iris = np.array(person["eyes"]["iris"])[None, None] * (0.4 + 1.3 * fibres[..., None])
     iris = iris * (1.35 - 0.75 * np.clip(-up * -9, -0.6, 0.8))[..., None]
     collar = smooth(0.36, 0.42, inside) * (1 - smooth(0.46, 0.66, inside))
     iris = iris * (1 + 0.8 * collar[..., None] * np.array((1.0, 0.8, 0.5)))
@@ -354,7 +354,7 @@ def tinted(source, target, tint, grey=0.0, lift=1.0):
     level = colour.mean(axis=2, keepdims=True)
     colour = colour * (1 - grey) + level * grey
     held = colour[picture[..., 3] > 0.5]
-    colour = colour / max(float(held.mean()), 1e-4) * np.array(tint) * 0.3 * lift
+    colour = colour / max(float(held.mean()), 1e-4) * np.array(tint) * lift
     alpha = np.clip(picture[..., 3:] * 1.25, 0, 1)
     save(target, np.dstack([encoded(colour), alpha]))
 
@@ -401,8 +401,6 @@ def main():
             if hair["from"]:
                 source = next((Path(args.packs) / "hair" / hair["from"]).glob("*diffuse.png"))
                 tinted(source, f"{stem}_hair.png", hair["tint"], hair.get("grey", 0.6))
-            brow = person["brows"]
-            tinted(Path(args.packs) / "eyebrows" / brow["from"] / f"{brow['from']}.png", f"{stem}_brow.png", np.array(brow["colour"]) * 2, 1.0)
             if person["lashes"]:
                 tinted(Path(args.packs) / "eyelashes" / person["lashes"] / f"{person['lashes']}.png", f"{stem}_lash.png", (0.01, 0.009, 0.008), 1.0)
             if "moustache" in person:

@@ -1,6 +1,6 @@
 {
  "format": "tickora-person", "version": 0,
- "sex": 0.0, "age": 0.9, "muscle": 0.35, "weight": 0.42, "height": 0.3, "proportions": 0.3,
+ "sex": 0.0, "age": 0.9, "muscle": 0.35, "weight": 0.42, "height": 0.4, "proportions": 0.3,
  "ancestry": {"asian": 0.6, "caucasian": 0.36, "african": 0.04},
  "face": {
   "asym/asym-brown-1-r": 0.6, "asym/asym-eye-4-l": 0.6, "asym/asym-jaw-2-r": 0.6, "asym/asym-mouth-1-l": 0.6, "asym/asym-cheek-1-r": 0.6,
@@ -15,8 +15,8 @@
  "skin": {"from": "old_asian_female", "tint": [0.76, 0.66, 0.58], "wrinkles": 1.0, "blotch": 0.9},
  "brows": {"from": "eyebrow007", "colour": [0.09, 0.085, 0.08]},
  "lashes": "",
- "eyes": {"iris": [0.055, 0.036, 0.024], "red": 0.7, "gaze": [1.0, -2.0]},
- "hair": {"from": "ponytail01", "tint": [0.5, 0.5, 0.52], "grey": 1.0},
+ "eyes": {"iris": [0.022, 0.015, 0.011], "red": 0.7, "gaze": [1.0, 3.0]},
+ "hair": {"from": "ponytail01", "tint": [0.11, 0.108, 0.11], "crop": 0.4, "grey": 1.0},
  "wears": ["scarf", "shawl", "skirt"],
  "clothes": {"shirt": [0.05, 0.046, 0.05], "trousers": [0.022, 0.02, 0.022], "sash": [0.03, 0.027, 0.026], "neck": [0.02, 0.018, 0.02], "cap": [0.026, 0.022, 0.024]},
  "dirt": {"coal": 0.3, "sweat": 0.1, "stubble": 0.0, "tired": 0.8, "lips": 0.9},

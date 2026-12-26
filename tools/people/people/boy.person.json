@@ -1,6 +1,6 @@
 {
  "format": "tickora-person", "version": 0,
- "sex": 1.0, "age": 0.33, "muscle": 0.42, "weight": 0.28, "height": 0.42, "proportions": 0.45,
+ "sex": 1.0, "age": 0.33, "muscle": 0.42, "weight": 0.28, "height": 0.62, "proportions": 0.45,
  "ancestry": {"asian": 0.42, "caucasian": 0.5, "african": 0.08},
  "face": {
   "asym/asym-brown-1-l": 0.5, "asym/asym-eye-3-r": 0.5, "asym/asym-mouth-1-r": 0.5, "asym/asym-ear-1-l": 0.6,
@@ -17,11 +17,11 @@
  "skin": {"from": "young_asian_male", "tint": [0.86, 0.79, 0.74], "wrinkles": 0.0, "blotch": 0.8},
  "brows": {"from": "eyebrow012", "colour": [0.012, 0.009, 0.008]},
  "lashes": "eyelashes01",
- "eyes": {"iris": [0.045, 0.02, 0.009], "red": 0.5, "gaze": [2.0, -1.0]},
- "hair": {"from": "short02", "tint": [0.13, 0.12, 0.13]},
+ "eyes": {"iris": [0.016, 0.008, 0.004], "red": 0.5, "gaze": [2.0, 3.0]},
+ "hair": {"from": "short02", "tint": [0.012, 0.01, 0.009], "crop": 0.6},
  "wears": [],
  "clothes": {"shirt": [0.1, 0.092, 0.076], "trousers": [0.034, 0.031, 0.03], "sash": [0.05, 0.045, 0.04], "neck": [0.055, 0.05, 0.042]},
- "dirt": {"coal": 0.55, "sweat": 0.5, "stubble": 0.0, "tired": 0.5, "lips": 0.6},
+ "dirt": {"coal": 0.75, "sweat": 0.5, "stubble": 0.0, "tired": 0.5, "lips": 0.6},
  "stance": {"tilt": 3.0, "turn": -4.0, "bow": 3.0},
  "looks": {
   "calm": {"eye-left-slit": 0.18, "eye-right-slit": 0.1, "mouth-depression": 0.12, "eyebrows-left-inner-up": 0.15, "eyebrows-right-inner-up": 0.08},

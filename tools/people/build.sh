@@ -20,7 +20,7 @@ for name in "${@:-boy worn old_woman heavy}"; do
     for one in $name; do people+=("$here/people/$one.person.json"); done
 done
 if [ "$step" = skin ]; then
-    exec "$python" "$here/skin.py" "${people[@]}" --out "$work/made" --work "$work" --packs "$work/packs" --base-data "$data" --textures "$textures"
+    exec "$python" "$here/skin.py" "${people[@]}" --out "$work/made" --work "$work" --packs "$work/packs" --base-data "$data" --textures "$textures" --size "${PEOPLE_SIZE:-2048}"
 fi
 exec "$blender" -b -t 6 --python-exit-code 1 -P "$here/people.py" -- "$step" "${people[@]}" \
     --out "$work/made" --work "$work" --packs "$work/packs" --textures "$textures"

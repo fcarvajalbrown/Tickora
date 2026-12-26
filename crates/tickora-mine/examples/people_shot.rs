@@ -16,12 +16,12 @@ const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const USAGE: &str = "people_shot [--out DIR] [--made DIR] [--creatures DIR] [--miner DIR] [--row R] [--column C] [--size WxH] [--no-cards] [FILTER...] \
 draws every person of tools/people in the crushed gallery under a yellow and a blue flame, \
 at 1, 2 and 4 m, half turned, lit from below, and turning in five steps; \
-beside them the miner and the Stooper. --no-cards leaves out hair, brows and lashes that need holes. \
+beside them the miner and the Stooper. --no-cards leaves out the hair and lashes that need holes. \
 FILTER keeps the pictures whose name contains any of the words.";
 
 const FACING: f64 = 90.0;
 const LOOKS: [&str; 2] = ["calm", "afraid"];
-const CARDS: [&str; 3] = ["hair", "brow", "lash"];
+const CARDS: [&str; 2] = ["hair", "lash"];
 const TURNS: [f64; 5] = [-80.0, -40.0, 0.0, 40.0, 80.0];
 const YELLOW: Flame = Flame {
     name: "yellow",
@@ -78,9 +78,8 @@ fn surface_of(part: &str) -> Material {
     match part {
         "skin" => Material::surface(0.0, 1.0).shining(0.42),
         "eye_l" | "eye_r" => Material::surface(0.0, 1.0).shining(0.5),
-        "hair" => Material::surface(0.0, 0.55).shining(0.4).cut_out(0.5),
-        "brow" => Material::surface(0.0, 0.7).shining(0.3).cut_out(0.35),
-        "lash" => Material::surface(0.0, 0.7).shining(0.3).cut_out(0.4),
+        "hair" => Material::surface(0.0, 0.6).shining(0.28).cut_out(0.5),
+        "lash" => Material::surface(0.0, 0.8).shining(0.2).cut_out(0.5),
         "moustache" => Material::surface(0.0, 0.6).shining(0.35),
         _ => Material::surface(0.0, 0.92).shining(0.3),
     }
