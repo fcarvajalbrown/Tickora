@@ -8,6 +8,7 @@ use tickora_mine::{Language, Outcome, Words};
 use tickora_render::{ViewMode, tone};
 
 use crate::hud;
+use crate::input::TAB_BUTTONS;
 use crate::menu::{Ask, Item, Page, Tab, View};
 use crate::settings::{Field, Settings};
 
@@ -384,6 +385,13 @@ fn back(canvas: &mut Canvas, info: &Info, metrics: &Metrics, y: i32, hits: &mut 
     }
 }
 
+fn turns_tabs(device: Device) -> [&'static str; 2] {
+    match device {
+        Device::Keys => ["Q", "E"],
+        Device::Pad(names) => TAB_BUTTONS.map(|(button, _)| button.shown(names)),
+    }
+}
+
 fn tabs(
     canvas: &mut Canvas,
     info: &Info,
@@ -392,11 +400,12 @@ fn tabs(
     y: i32,
     hits: &mut Vec<Hit>,
 ) {
+    let [before, after] = turns_tabs(info.device);
     let words = |face: &Face| -> u32 {
         Tab::ALL
             .iter()
             .map(|tab| info.say(tab.label()))
-            .chain(["Q", "E"])
+            .chain([before, after])
             .map(|word| face.width(word, 0))
             .sum()
     };
@@ -411,8 +420,8 @@ fn tabs(
     let line = (metrics.height / 360).max(1) as i32;
     let above = face.size as i32 / 3;
     let mut x = metrics.margin;
-    face.draw(canvas, "Q", (x, y), 0, DIM);
-    x += face.width("Q", 0) as i32 + gap;
+    face.draw(canvas, before, (x, y), 0, DIM);
+    x += face.width(before, 0) as i32 + gap;
     for tab in Tab::ALL {
         let width = face.width(info.say(tab.label()), 0) as i32;
         let chosen = tab == open;
@@ -431,7 +440,7 @@ fn tabs(
         });
         x += width + gap;
     }
-    face.draw(canvas, "E", (x, y), 0, DIM);
+    face.draw(canvas, after, (x, y), 0, DIM);
 }
 
 fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits: &mut Vec<Hit>) {
@@ -1091,6 +1100,13 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_tabs_name_the_keys_or_the_buttons_that_turn_them() {
+        assert_eq!(turns_tabs(Device::Keys), ["Q", "E"]);
+        assert_eq!(turns_tabs(Device::Pad(Names::Xbox)), ["LB", "RB"]);
+        assert_eq!(turns_tabs(Device::Pad(Names::PlayStation)), ["L1", "R1"]);
     }
 
     #[test]

@@ -67,9 +67,9 @@ Coding agents also help build Tickora: its code, the scripts that make its asset
 
 The steps below are one run of the coal mine over MCP, with the values the server returned. It starts with `tickora_reset`, seed 0, underground.
 
-1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1216, about 20 seconds in. `tickora_get_entity` reads the monster: `mode` is `hunt`, `sees_player` is `true`, and the last noise it heard was at tick 1203, where the player stands.
+1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1216, about 20 seconds in. `tickora_get_entity` reads the monster: `mode` is `investigate`, `sees_player` is `false`, and the last noise it heard was at tick 1203, where the player stands. It has not seen the player and comes to the sound.
 2. It looks. `tickora_screenshot` returns the picture at that tick, with the game's prompts, hints and endings over it. The pause menu belongs to the window and is not in it. The game does not move while the agent looks.
-3. It listens. `tickora_listen` describes the last second as text: -25.9 LUFS, and one transient at tick 1202 that reads as "knock, step or voice-band burst".
+3. It listens. `tickora_listen` describes the last second as text: -21.1 LUFS, no transients, and a "steady, warm, low-mid, narrow-band noise (whoosh or roar)".
 4. It proves. `tickora_export_scenario` writes the run to a file with its inputs and hashes, and `tickora_run_scenario` plays that file on a fresh simulation: `passed: true`, with the same state, replay and audio hashes.
 
 The same seed and inputs always give the same state, so an agent can go back to any tick. People can hand over a session too. The game saves its inputs, and `tickora_load_session` opens them at the tick where something went wrong.
@@ -99,7 +99,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
-| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC, meshes with skeletons included | [own files](docs/design/own-files.md) |
+| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with a skeleton loads standing still; moving it takes Rust code, as the mine's creatures do | [own files](docs/design/own-files.md) |
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
 | Saving at any tick and loading again. The starter has it in its menu | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |
@@ -127,6 +127,7 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 - While the generator runs, the creature keeps to the dark dead ends unless a loud noise draws it out. Lit tunnels also show you to it.
 - Three stretches of roof are cracked. They hold a walk, and come down on whoever runs under them.
 - The way in falls shut behind you.
+- The lamp has a shutter. Closed, it throws a narrow beam ahead, and that is how it starts. Open, it glows all round, and gives you away from any side.
 - The lamp runs down after 40 seconds. Winding it brings it back, and makes noise.
 
 | Key | Action |
@@ -136,8 +137,11 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 | E | Take, pour, start, stop, ring, set a prop or knock it out |
 | Hold E | Crank the lift when there is no power |
 | F | Lamp on or off |
+| Q or right mouse button | Lamp shutter: narrow beam or round glow |
 | R, held | Wind the lamp |
 | Esc | Pause |
+
+A controller works too, and `--help` lists its buttons. Nobody has tried a real one yet.
 
 The demo is there to show the engine, so its settings let you switch shadows, contact shadows, normal maps, specular, fog, bloom and the other effects one by one. An Engine tab changes between lit, unlit and wireframe views and shows frame time, triangles, lights and the state hash while you play.
 

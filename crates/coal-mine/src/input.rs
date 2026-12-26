@@ -17,6 +17,7 @@ pub enum Key {
     Shutter,
     Use,
     Restart,
+    Begin,
     Wind,
 }
 
@@ -41,6 +42,8 @@ pub const PAD: [(PadButton, Key); 6] = [
     (PadButton::South, Key::Use),
     (PadButton::North, Key::Wind),
 ];
+pub const TAB_BUTTONS: [(PadButton, i32); 2] =
+    [(PadButton::LeftShoulder, -1), (PadButton::RightShoulder, 1)];
 const DEAD_ZONE: f32 = 0.25;
 const LEANS_FROM: f32 = 0.38;
 const STICK_DEGREES_A_SECOND: f64 = 150.0;
@@ -49,7 +52,7 @@ impl Key {
     fn is_action(self) -> bool {
         matches!(
             self,
-            Key::Lamp | Key::Shutter | Key::Use | Key::Restart | Key::Wind
+            Key::Lamp | Key::Shutter | Key::Use | Key::Restart | Key::Begin | Key::Wind
         )
     }
 }
@@ -108,17 +111,24 @@ impl Controls {
                 self.queue.push(Command::Use);
                 self.sync();
             }
-            Key::Restart => {
-                self.queue.push(Command::Restart);
-                self.sent_move = (0, 0);
-                self.sent_run = false;
-                self.sent_wind = false;
-                self.sent_hold = false;
-                self.look.clear();
-                self.sync();
-            }
+            Key::Restart => self.start_over(Command::Restart),
+            Key::Begin => self.start_over(Command::Begin),
             _ => self.sync(),
         }
+    }
+
+    fn start_over(&mut self, command: Command) {
+        self.queue.push(command);
+        self.look.clear();
+        self.send_again();
+    }
+
+    pub fn send_again(&mut self) {
+        self.sent_move = (0, 0);
+        self.sent_run = false;
+        self.sent_wind = false;
+        self.sent_hold = false;
+        self.sync();
     }
 
     pub fn release(&mut self, key: Key) {

@@ -13,9 +13,14 @@ pub enum Command {
     Wind(bool),
     Hold(bool),
     Shutter,
+    Begin,
 }
 
 impl Command {
+    pub fn starts_over(self) -> bool {
+        matches!(self, Command::Restart | Command::Begin)
+    }
+
     pub fn is_valid(self) -> bool {
         match self {
             Command::Move { forward, right } => {
@@ -50,6 +55,7 @@ impl InputCodec for Command {
             Command::Wind(on) => out.extend_from_slice(&[6, u8::from(on)]),
             Command::Hold(on) => out.extend_from_slice(&[7, u8::from(on)]),
             Command::Shutter => out.push(8),
+            Command::Begin => out.push(9),
         }
     }
 
@@ -70,6 +76,7 @@ impl InputCodec for Command {
             [6, on @ (0 | 1)] => Command::Wind(on == 1),
             [7, on @ (0 | 1)] => Command::Hold(on == 1),
             [8] => Command::Shutter,
+            [9] => Command::Begin,
             _ => return None,
         };
         command.is_valid().then_some(command)
@@ -101,6 +108,7 @@ mod tests {
             Command::Hold(true),
             Command::Hold(false),
             Command::Shutter,
+            Command::Begin,
         ] {
             let mut bytes = Vec::new();
             command.encode(&mut bytes);
@@ -112,7 +120,7 @@ mod tests {
     fn bad_payloads_are_refused() {
         for bytes in [
             &[][..],
-            &[9],
+            &[10],
             &[1, 2],
             &[0, 5, 0],
             &[3, 0],
@@ -120,6 +128,7 @@ mod tests {
             &[6, 2],
             &[7, 2],
             &[8, 1],
+            &[9, 1],
         ] {
             assert_eq!(Command::decode(bytes), None);
         }

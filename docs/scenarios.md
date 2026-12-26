@@ -9,7 +9,7 @@ A scenario is a JSON file that seeds a simulation, feeds it inputs at fixed tick
 | `name` | no | Free text shown in reports. |
 | `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). A game registers its own names (see "Hosts and binaries"). The lighting host takes no inputs; its only state is the tick. |
 | `seed` | yes | Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53. |
-| `start` | no | Where the run begins, on a host with more than one start. The mine has `"surface"`, the default, and `"underground"`. A name the host does not know is a scenario error. |
+| `start` | no | Where the run begins, on a host with more than one start. The mine has `"surface"`, the default, `"underground"` and `"dream"`. A name the host does not know is a scenario error. |
 | `inputs` | no | List of `{ "at": tick, "inputs": [...] }`. Each input is the same object `tickora_step` takes. Ticks strictly increasing. |
 | `run_to` | yes | Final tick, at most 1,000,000. At least the last input tick + 1 and at least the last assertion tick. |
 | `expect` | yes | List of assertions. |
@@ -92,14 +92,16 @@ Inputs are strict: every listed key is required, any other key is rejected, and 
 | Run, held | `{"type":"run","on":true}` |
 | Look, relative | `{"type":"look","yaw":9000,"pitch":0}`, hundredths of a degree, -36000 to 36000; positive yaw turns right |
 | Lamp toggle | `{"type":"lamp"}` |
+| Lamp shutter, between beam and glow | `{"type":"shutter"}`; a new game starts with it shut, as a beam |
 | Wind the lamp, held | `{"type":"wind","on":true}` |
 | Hold the use key, for the lift's crank | `{"type":"hold","on":true}` |
 | Use | `{"type":"use"}` |
-| New attempt | `{"type":"restart"}` |
+| New attempt, in the dream from the stable | `{"type":"restart"}` |
+| New game from the start of the run, out of the dream too | `{"type":"begin"}` |
 
 Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be written tile by tile.
 
-Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`hoist`, `crank`, `location`), then one per fuel can (`fuel_can`, `location`). The door of the lamp room (`door`, `location`) comes after them. The Hide (`hide`, `location`) comes last, and its `hide.stage` is `away`, `hanging`, `dropping`, `bursting`, `flying` or `crawling`. A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `lamp.held`, `door.open`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left), `hoist.travelled` (the cage lands at 720), `crank.turning` and `crank.turned`. The ceiling lamps are lit exactly while `generator.running` is true.
+Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`hoist`, `crank`, `location`), then one per fuel can (`fuel_can`, `location`). The door of the lamp room (`door`, `location`) comes after them. The Hide (`hide`, `location`) comes last, and its `hide.stage` is `away`, `hanging`, `dropping`, `bursting`, `flying` or `crawling`. A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`, `crushed`, `shut_out`, `fallen`), `player.cans`, `lamp.on`, `lamp.held`, `lamp.shut` (true for the beam, false for the glow), `door.open`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left), `hoist.travelled` (the cage lands at 720), `crank.turning` and `crank.turned`. The ceiling lamps are lit exactly while `generator.running` is true.
 
 The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
 

@@ -21,7 +21,7 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 | `CREDITS.md` | The makers of the sounds and pictures |
 | `licences/` | The licences of the engine and the notices of every Rust crate in the programs, of the Rust standard library and of the font |
 | `assets/` | Only for a game that loads its files from a folder |
-| `tickora.json`, `levels/` | Only for a game with levels in files |
+| `tickora.json`, `levels/`, `kinds/`, `scripts/` | Only for a game with levels in files; `kinds/` and `scripts/` only when it has any |
 | `package.json` | Name, version and revision, which the server's `doctor` compares with its own |
 
 A game's credits are packed as written. The archive names the engine and where its code is, and holds its licences in `licences/tickora`; [LICENSING.md](../LICENSING.md) says which one a game needs. The command stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
