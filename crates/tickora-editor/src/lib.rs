@@ -23,6 +23,7 @@ mod icons;
 mod keys;
 pub mod layout;
 mod legend;
+mod linked;
 pub mod look;
 mod making;
 pub mod marks;
@@ -127,7 +128,7 @@ pub(crate) fn open_window(
                 Some(theme) => app.with_theme(theme),
                 None => app,
             };
-            let app = app.with_project(project).with_shells();
+            let app = app.with_project(project).with_shells().with_link();
             Ok(Box::new(app))
         }),
     )

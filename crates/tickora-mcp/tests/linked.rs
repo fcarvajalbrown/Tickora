@@ -1,0 +1,347 @@
+mod support;
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use support::{Client, Era, Folder};
+use tickora_core::path::AssetPath;
+use tickora_link::{LinkFile, Listener, Opened, Shared, answer};
+use tickora_project::{
+    Author, Command, Edit, Field, Hundredths, Kinds, ObjectId, Project, ProjectFolder,
+};
+
+const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
+const LEVEL: &str = "levels/main.level.json";
+const LAMP: &str = r#"{ "kind": "point_light", "at": [300, 0, 150], "name": "Lamp" }"#;
+
+struct Stage {
+    folder: ProjectFolder,
+    project: Project,
+    revision: u64,
+}
+
+impl Shared for Stage {
+    fn project(&self) -> &Project {
+        &self.project
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn unsaved(&self) -> Vec<AssetPath> {
+        self.folder.unsaved(&self.project)
+    }
+
+    fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        let ran = self.project.run(by, name, commands);
+        self.revision += 1;
+        ran.map(|step| step.is_some())
+            .map_err(|refusal| refusal.to_string())
+    }
+
+    fn undo(&mut self) -> bool {
+        self.revision += 1;
+        self.project.undo().is_some()
+    }
+
+    fn redo(&mut self) -> bool {
+        self.revision += 1;
+        self.project.redo().is_some()
+    }
+
+    fn save(&mut self) -> Result<Vec<AssetPath>, String> {
+        self.folder.save(&self.project)
+    }
+}
+
+struct Stand {
+    root: PathBuf,
+    stage: Arc<Mutex<Stage>>,
+    stop: Arc<AtomicBool>,
+    serving: Option<JoinHandle<()>>,
+}
+
+impl Stand {
+    fn open(root: &Path) -> Stand {
+        let (folder, project) = ProjectFolder::open(root, Kinds::engine()).unwrap();
+        let stage = Arc::new(Mutex::new(Stage {
+            folder,
+            project,
+            revision: 0,
+        }));
+        let Opened::Listening(listener) = Listener::open(root, || {}).unwrap() else {
+            panic!("another editor listens here");
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        let (shared, stopped) = (stage.clone(), stop.clone());
+        let serving = std::thread::spawn(move || {
+            while !stopped.load(Ordering::SeqCst) {
+                match listener.take() {
+                    Some(asked) => {
+                        let (reply, _) = answer(&mut *shared.lock().unwrap(), &asked.request);
+                        asked.answer(reply);
+                    }
+                    None => std::thread::sleep(Duration::from_millis(1)),
+                }
+            }
+        });
+        Stand {
+            root: root.to_path_buf(),
+            stage,
+            stop,
+            serving: Some(serving),
+        }
+    }
+
+    fn close(&mut self) {
+        self.stop.store(true, Ordering::SeqCst);
+        if let Some(serving) = self.serving.take() {
+            serving.join().unwrap();
+        }
+    }
+
+    fn crash(mut self) {
+        let left = LinkFile::read(&self.root).unwrap().unwrap();
+        self.close();
+        left.write(&self.root).unwrap();
+    }
+
+    fn steps(&self) -> Vec<(Author, String)> {
+        let stage = self.stage.lock().unwrap();
+        let done = stage.project.done();
+        done.map(|step| (step.by(), step.name().to_string()))
+            .collect()
+    }
+
+    fn person(&self, name: &str, edit: Edit) {
+        let file = AssetPath::new(LEVEL).unwrap();
+        let mut stage = self.stage.lock().unwrap();
+        let commands = vec![Command::new(&file, edit)];
+        assert!(stage.run(Author::Person, name, commands).unwrap());
+    }
+
+    fn person_saves(&self) {
+        let written = self.stage.lock().unwrap().save().unwrap();
+        assert_eq!(written.len(), 1);
+    }
+
+    fn person_undoes(&self) {
+        assert!(self.stage.lock().unwrap().undo());
+    }
+
+    fn has(&self, id: &str) -> bool {
+        let file = AssetPath::new(LEVEL).unwrap();
+        let stage = self.stage.lock().unwrap();
+        let level = stage.project.level(&file).unwrap();
+        level.object(&ObjectId::new(id).unwrap()).is_some()
+    }
+}
+
+impl Drop for Stand {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+struct Agent(Client);
+
+impl Agent {
+    fn with_a_saved_project(folder: &Folder) -> Agent {
+        let mut agent = Agent(Client::start(SERVER, &[], &folder.path()));
+        agent.done("tickora_open_project", json!({ "create": "Cellar" }));
+        agent.done("tickora_save_project", json!({}));
+        agent
+    }
+
+    fn done(&mut self, tool: &str, arguments: Value) -> Value {
+        let result = self.0.call(Era::Modern, tool, arguments);
+        assert_eq!(result["isError"], false, "{tool}: {result}");
+        result["structuredContent"].clone()
+    }
+
+    fn refused(&mut self, tool: &str, arguments: Value) -> String {
+        let result = self.0.call(Era::Modern, tool, arguments);
+        assert_eq!(result["isError"], true, "{tool}: {result}");
+        result["content"][0]["text"].as_str().unwrap().to_string()
+    }
+
+    fn places_a_lamp(&mut self) -> (String, Value) {
+        let lamp: Value = serde_json::from_str(LAMP).unwrap();
+        let placed = self.done("tickora_place_object", lamp);
+        (placed["object"]["id"].as_str().unwrap().to_string(), placed)
+    }
+
+    fn ids(&mut self) -> (Vec<String>, Value) {
+        let listed = self.done("tickora_list_objects", json!({}));
+        let objects = listed["objects"].as_array().unwrap().iter();
+        let ids = objects.map(|object| object["id"].as_str().unwrap().to_string());
+        (ids.collect(), listed)
+    }
+}
+
+fn news(result: &Value) -> String {
+    result["editor"]["news"].to_string()
+}
+
+fn on_disk(folder: &Folder) -> String {
+    fs::read_to_string(folder.path().join(LEVEL)).unwrap()
+}
+
+#[test]
+fn with_an_editor_open_the_agent_works_in_the_editor_s_list_of_steps() {
+    let folder = Folder::new("linked");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let empty = on_disk(&folder);
+    let alone = agent.done("tickora_list_objects", json!({}));
+    assert!(alone.get("editor").is_none(), "{alone}");
+
+    let stand = Stand::open(&folder.path());
+    let (lamp, placed) = agent.places_a_lamp();
+    assert_eq!(placed["editor"]["linked"], true);
+    assert!(
+        news(&placed).contains("An editor has this project open"),
+        "{placed}"
+    );
+    assert_eq!(placed["unsaved"], json!([LEVEL]));
+    assert_eq!(
+        stand.steps(),
+        vec![(Author::Agent, format!("Place {lamp}"))]
+    );
+    assert_eq!(on_disk(&folder), empty);
+
+    let to = [100, 50, 0].map(Hundredths::whole);
+    let id = ObjectId::new(&lamp).unwrap();
+    stand.person("Move the lamp", Edit::Change(id, Field::At(to)));
+    let (ids, listed) = agent.ids();
+    assert_eq!(ids, vec![lamp.clone()]);
+    assert_eq!(listed["objects"][0]["at"], json!([100, 50, 0]));
+    assert_eq!(news(&listed), "[]");
+
+    let why = agent.refused("tickora_undo", json!({}));
+    assert!(
+        why.contains("Move the lamp") && why.contains("only a person"),
+        "{why}"
+    );
+    assert_eq!(stand.steps().len(), 2);
+    stand.person_undoes();
+    let taken = agent.done("tickora_undo", json!({}));
+    assert_eq!(taken["step"], format!("Place {lamp}"));
+    assert_eq!(
+        (&taken["steps_to_undo"], &taken["steps_to_redo"]),
+        (&json!(0), &json!(2))
+    );
+    assert!(!stand.has(&lamp));
+    agent.done("tickora_redo", json!({}));
+    assert!(stand.has(&lamp));
+
+    let saved = agent.done("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([LEVEL]));
+    assert!(on_disk(&folder).contains(&lamp));
+    let (_, listed) = agent.ids();
+    assert_eq!(listed["unsaved"], json!([]));
+    agent.done("tickora_level_picture", json!({}));
+}
+
+#[test]
+fn unsaved_changes_of_the_agent_go_to_an_editor_that_opens_later() {
+    let folder = Folder::new("handed");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let (lamp, placed) = agent.places_a_lamp();
+    assert!(placed.get("editor").is_none());
+    agent.done("tickora_set_level", json!({ "name": "Cellar by night" }));
+
+    let stand = Stand::open(&folder.path());
+    assert!(!stand.has(&lamp));
+    let (ids, listed) = agent.ids();
+    assert_eq!(ids, vec![lamp.clone()]);
+    assert!(
+        news(&listed).contains("went to the editor as one step"),
+        "{listed}"
+    );
+    assert_eq!(listed["name"], "Cellar by night");
+    assert!(stand.has(&lamp));
+    let steps = stand.steps();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0].0, Author::Agent);
+    assert!(steps[0].1.contains("before the editor opened"));
+}
+
+#[test]
+fn an_editor_opened_again_between_two_calls_is_joined() {
+    let folder = Folder::new("again");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let mut stand = Stand::open(&folder.path());
+    let (first, _) = agent.places_a_lamp();
+    stand.close();
+    let next = Stand::open(&folder.path());
+    let (second, placed) = agent.places_a_lamp();
+    assert_eq!(placed["editor"]["linked"], true, "{placed}");
+    assert!(news(&placed).contains("The editor was closed"), "{placed}");
+    assert!(next.has(&second));
+    assert!(!next.has(&first));
+}
+
+#[test]
+fn what_a_person_saved_before_a_crash_is_not_written_over_by_the_agent() {
+    let folder = Folder::new("saved");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    let name = Field::Name("By the stairs".to_string());
+    let edit = Edit::Change(ObjectId::new(&lamp).unwrap(), name);
+    stand.person("Name it", edit);
+    stand.person_saves();
+    stand.crash();
+    let why = agent.refused("tickora_save_project", json!({}));
+    assert!(why.contains("another program changed"), "{why}");
+    assert!(on_disk(&folder).contains("By the stairs"));
+}
+
+#[test]
+fn a_closed_editor_leaves_the_files_and_a_crashed_one_leaves_its_levels_with_the_agent() {
+    let folder = Folder::new("away");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let mut stand = Stand::open(&folder.path());
+    let (first, _) = agent.places_a_lamp();
+    stand.close();
+    let (ids, listed) = agent.ids();
+    assert!(ids.is_empty(), "{listed}");
+    assert_eq!(listed["editor"]["linked"], false);
+    assert!(news(&listed).contains("The editor was closed"), "{listed}");
+    assert!(!on_disk(&folder).contains(&first));
+
+    let stand = Stand::open(&folder.path());
+    let (second, _) = agent.places_a_lamp();
+    let lamp = ObjectId::new(&second).unwrap();
+    stand.person(
+        "Name it",
+        Edit::Change(lamp, Field::Name("By the stairs".to_string())),
+    );
+    agent.ids();
+    stand.crash();
+    let (ids, listed) = agent.ids();
+    assert_eq!(ids, vec![second.clone()]);
+    assert_eq!(listed["objects"][0]["name"], "By the stairs");
+    assert_eq!(listed["editor"]["linked"], false);
+    assert!(
+        news(&listed).contains("stopped without closing"),
+        "{listed}"
+    );
+    assert_eq!(listed["unsaved"], json!([LEVEL]));
+    let (_, quiet) = agent.ids();
+    assert!(quiet.get("editor").is_none(), "{quiet}");
+    agent.done("tickora_save_project", json!({}));
+    assert!(on_disk(&folder).contains("By the stairs"));
+
+    let stand = Stand::open(&folder.path());
+    assert!(stand.has(&second));
+    let (_, placed) = agent.places_a_lamp();
+    assert_eq!(placed["editor"]["linked"], true);
+    assert_eq!(stand.steps().len(), 1);
+}

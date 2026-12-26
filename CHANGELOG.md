@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A person in the editor and an agent work in one level at the same time. While the editor has a project open, the agent's tools change it inside the editor: each change shows at once in the 3D view, the Outliner and Details, the status bar says "Agent:" and offers Show, and both share one list of steps. The agent takes back the last step only when it made it. `docs/design/live-editing.md` has the plan and what is not built yet.
+- `tickora-link`: the local link between the editor and an agent's program, on `127.0.0.1` with a secret word in `work/editor/link.json`.
+- When the editor closes, the agent's program goes on with the files on disk; when the editor stops without closing, it keeps the levels it last saw as unsaved changes and gives them to the next editor as one step.
 - Both endings of the mine, each with its last picture, words and sounds.
 - The mine in English and Spanish, chosen under Settings, Display. Prompts and endings follow it.
 - The mine's lantern has a shutter: a round glow or a beam. Creatures see each by what it really lights.

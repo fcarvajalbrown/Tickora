@@ -2,14 +2,8 @@
   "mcpServers": {
     "tickora": {
       "type": "stdio",
-      "command": "cargo",
-      "args": [
-        "run",
-        "-q",
-        "--release",
-        "-p",
-        "tickora-mine-mcp"
-      ],
+      "command": "work/mcp/tickora-mine-mcp",
+      "args": [],
       "env": {}
     }
   }

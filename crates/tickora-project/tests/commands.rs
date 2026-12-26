@@ -606,3 +606,46 @@ fn a_level_holds_only_so_many_lines() {
     let fewer = Edit::Change(id("full-0"), Field::On(lines(MOST_LINES - 1)));
     assert_eq!(run(&mut project, vec![fewer, one]), Ok(true));
 }
+
+#[test]
+fn commands_sent_as_one_line_of_text_do_what_the_commands_did() {
+    let mut rng = Rng::from_seed(33);
+    let kinds = support::kinds();
+    let level = support::random_level(&kinds, &mut rng, 20);
+    let mut project = Project::new(kinds, [(cellar(), level)]).unwrap();
+    let (mut sent, mut changed) = (0, 0);
+    for _ in 0..2_000 {
+        let group: Vec<Command> = (0..1 + rng.below(3))
+            .map(|_| random_command(&mut rng, &project))
+            .collect();
+        let line = Command::list_to_json(&group).compact();
+        assert!(!line.contains('\n'), "{line}");
+        let mut here = project.clone();
+        let ran = here.run(Author::Agent, "Here", group);
+        let ran = ran
+            .map(|step| step.is_some())
+            .map_err(|refusal| refusal.position);
+        let read = tickora_project::Json::parse(&line)
+            .map_err(|fault| fault.reason)
+            .and_then(|json| Command::read_list(&project, &json));
+        match read {
+            Ok(commands) => {
+                let mut there = project.clone();
+                let far = there.run(Author::Agent, "There", commands);
+                let far = far
+                    .map(|step| step.is_some())
+                    .map_err(|refusal| refusal.position);
+                assert_eq!(ran, far, "{line}");
+                assert_eq!(bytes(&here), bytes(&there), "{line}");
+                sent += 1;
+                changed += usize::from(ran == Ok(true));
+            }
+            Err(reason) => assert!(ran.is_err(), "{reason}: {line}"),
+        }
+        project = here;
+    }
+    assert!(
+        sent > 1_200 && changed > 600,
+        "{sent} sent, {changed} changed"
+    );
+}

@@ -136,12 +136,12 @@ fn describe(position: usize, json: &Json) -> String {
     format!("object number {}{known}", position + 1)
 }
 
-fn read_id(json: &Json) -> Result<ObjectId, String> {
+pub(crate) fn read_id(json: &Json) -> Result<ObjectId, String> {
     let id = Members::of(json)?.need("id")?;
     ObjectId::new(as_text("id", id)?)
 }
 
-fn read_object(kinds: &Kinds, id: ObjectId, json: &Json) -> Result<Object, String> {
+pub(crate) fn read_object(kinds: &Kinds, id: ObjectId, json: &Json) -> Result<Object, String> {
     if let Some(name) = json.repeated_name() {
         return Err(format!("has {name:?} twice"));
     }

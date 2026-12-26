@@ -2,6 +2,7 @@
 
 pub mod command;
 mod described;
+mod difference;
 mod engine_kinds;
 pub mod error;
 pub mod folder;
@@ -20,6 +21,7 @@ pub mod script;
 pub mod settings;
 mod taken;
 mod warnings;
+mod wire;
 mod write;
 
 pub use command::{Command, Edit, Field, Refusal};
