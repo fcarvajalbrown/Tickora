@@ -1141,11 +1141,12 @@ impl Renderer {
             3
         };
         cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
-        cost.shadow_triangles = shadows
-            .iter()
-            .flatten()
-            .map(|shadow| drawn(&shadow.batches, 3))
-            .sum();
+        for (of, shadow) in cost.shadow_triangles_of.iter_mut().zip(&shadows) {
+            *of = shadow
+                .as_ref()
+                .map_or(0, |shadow| drawn(&shadow.batches, 3));
+        }
+        cost.shadow_triangles = cost.shadow_triangles_of.iter().sum();
         let meshes = MeshBuffers {
             geometry,
             moving: &moving,
