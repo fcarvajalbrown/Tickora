@@ -93,6 +93,11 @@ def like(colour, alpha, wanted):
     return np.clip(np.clip(grey, 0.35, 1.8)[..., None] * wanted, 0.0, 1.0)
 
 
+def calmed(colour, toward, share):
+    wanted = cut.linear(np.asarray(toward) / 255.0)
+    return np.clip(colour * (1.0 - share) + (colour @ cut.LUMA)[..., None] / float(wanted @ cut.LUMA) * wanted * share, 0.0, 1.0)
+
+
 def piece(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
@@ -114,7 +119,9 @@ def piece(root, spec, name, index, largest):
     if entry.get("fill"):
         alpha = np.clip(alpha / max(float(np.quantile(alpha, 0.98)), 0.05), 0.0, 1.0)
     if "draw" not in entry and entry["cut"] != "shape":
-        alpha = alpha * edge(shape, rng, entry.get("open"))
+        alpha = alpha * edge(shape, rng, entry.get("open"), entry.get("fade", 0.16))
+    if "calm" in kind and "color" not in kind:
+        colour = calmed(colour, *kind["calm"])
     if "color" in kind:
         wanted = cut.linear(np.asarray(kind["color"]) / 255.0)
         colour = like(colour, alpha, wanted) if entry.get("cut") == "patch" else np.broadcast_to(wanted, (*shape, 3))
@@ -131,7 +138,7 @@ def key_of(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
     source = (root / spec["source_root"] / entry["from"]).stat().st_size if "from" in entry else 0
-    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
+    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
 
 
 def kept_piece(root, spec, name, index, largest):

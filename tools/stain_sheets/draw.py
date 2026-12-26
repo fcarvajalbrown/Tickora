@@ -69,9 +69,9 @@ def wobbly(start, end, rng, shake, parts=7):
 
 def soot(shape, rng, long=1.0):
     x, y = places(shape)
-    cloud = noise(shape, rng, 3, 5)
-    away = np.hypot(x * long, y) + (cloud - 0.5) * 0.7
-    return {"alpha": (1.0 - ramp(0.05, 0.85, away)) ** 1.4 * (0.75 + 0.25 * noise(shape, rng, 24, 3))}
+    away = np.hypot(x * long, y) + (noise(shape, rng, 3, 5) - 0.5) * 0.6
+    inside = 1.0 - ramp(0.68, 0.98, np.maximum(np.abs(x), np.abs(y)) + (noise(shape, rng, 5, 3) - 0.5) * 0.12)
+    return {"alpha": (1.0 - ramp(0.1, 1.05, away)) ** 1.2 * (0.7 + 0.3 * noise(shape, rng, 24, 3)) * inside}
 
 
 def pool(shape, rng):
@@ -93,30 +93,46 @@ def lime_run(shape, rng, runs=5):
     across = (np.arange(wide) + 0.5) / wide
     alpha = np.zeros(shape)
     for run in range(runs):
-        middle = 0.5 + rng.normal(0.0, 0.11) + np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.012, 9)))
-        length = rng.uniform(0.45, 0.95)
-        thick = np.interp(down, [0.0, 0.1, length * 0.7, length], [0.02, rng.uniform(0.03, 0.07), 0.03, 0.004])
-        body = np.exp(-(((across[None, :] - middle[:, None]) / thick[:, None]) ** 2))
-        alpha = np.maximum(alpha, body * (1.0 - ramp(length - 0.12, length, down))[:, None])
-    alpha *= ramp(0.15, 0.6, noise(shape, rng, 10, 4) + 0.35) * ramp(0.0, 0.14, down)[:, None]
+        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.14, 0.86) + np.interp(down, np.linspace(0, 1, 13), np.cumsum(rng.normal(0.0, 0.008, 13)))
+        length = rng.uniform(0.3, 0.95) ** 1.2
+        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.03, rng.uniform(0.012, 0.04), rng.uniform(0.008, 0.022), 0.003])
+        body = np.exp(-np.abs((across[None, :] - middle[:, None]) / thick[:, None]) ** 3)
+        alpha = np.maximum(alpha, rng.uniform(0.35, 1.0) * body * (1.0 - ramp(length * 0.5, length, down))[:, None])
+    crust = ramp(0.25, 0.7, 0.5 * noise(shape, rng, 40, 3) + 0.6 * noise(shape, rng, 7, 4))
+    alpha *= crust * ramp(0.0, 0.1, down)[:, None]
     return {"alpha": alpha, "height": alpha * (0.6 + 0.4 * noise(shape, rng, 30, 3))}
+
+
+def fibres(shape, rng, across=16):
+    high, wide = shape
+    long = noise((high, max(4, wide // across)), rng, 6, 5)
+    return soft(np.repeat(long, across + 1, axis=1)[:, :wide], 1.0)
 
 
 def scrape(shape, rng, grooves=6):
     board = Board(shape)
     lean = rng.uniform(-0.12, 0.12)
+    middle = rng.uniform(0.35, 0.65)
     for groove in range(grooves):
-        height = rng.uniform(0.2, 0.8)
-        start, length = rng.uniform(0.05, 0.4), rng.uniform(0.25, 0.55)
-        tilt = lean + rng.normal(0.0, 0.03)
-        board.stroke(wobbly((start, height), (min(0.95, start + length), height + tilt), rng, 0.004), rng.uniform(0.002, 0.008) * rng.choice([1.0, 1.0, 2.5]), rng.uniform(0.5, 1.0))
+        height = np.clip(middle + rng.normal(0.0, 0.13), 0.15, 0.85)
+        start, length = rng.uniform(0.05, 0.4), rng.uniform(0.2, 0.55)
+        tilt = lean + rng.normal(0.0, 0.04)
+        path = wobbly((start, height), (min(0.95, start + length), np.clip(height + tilt, 0.1, 0.9)), rng, 0.003, 24)
+        wide, deep = rng.uniform(0.002, 0.006) * rng.choice([1.0, 1.0, 2.2]), rng.uniform(0.35, 1.0)
+        for at, (here, there) in enumerate(zip(path, path[1:])):
+            bite = math.sin(math.pi * (at + 0.7) / 24.0) ** 0.7
+            board.stroke([here, there], wide * bite * rng.uniform(0.6, 1.2), deep * bite)
     cut = board.values()
-    torn = cut * ramp(0.2, 0.55, noise(shape, rng, 40, 3) + 0.2)
-    return {"alpha": np.clip(torn + 0.25 * soft(cut, shape[0] / 40.0), 0.0, 1.0), "height": -torn}
+    torn = cut * ramp(0.32, 0.6, 0.7 * fibres(shape, rng) + 0.4 * noise(shape, rng, 40, 3))
+    return {"alpha": np.clip(torn + 0.3 * soft(cut, shape[0] / 50.0), 0.0, 1.0), "height": -torn}
+
+
+def grain_of(shape, rng):
+    return 0.45 * noise(shape, rng, 140, 2) + 0.3 * noise(shape, rng, 28, 3) + 0.45 * noise(shape, rng, 5, 3)
 
 
 def grained(values, shape, rng, worn):
-    return values * ramp(worn, worn + 0.35, noise(shape, rng, 70, 3) * 0.7 + noise(shape, rng, 5, 3) * 0.5)
+    return values * ramp(worn, worn + 0.35, grain_of(shape, rng))
 
 
 def chalk(shape, rng, mark="tally", count=5, digits="4"):
@@ -160,69 +176,104 @@ def chalk(shape, rng, mark="tally", count=5, digits="4"):
         return {"alpha": grained(soft(board.values(), shape[0] / 60.0), shape, rng, 0.35)}
     else:
         raise ValueError(f"no chalk mark is called {mark}")
-    return {"alpha": grained(board.values(), shape, rng, 0.2)}
+    return {"alpha": grained(soft(board.values(), 1.0), shape, rng, 0.38)}
+
+
+FINGERS = (((0.385, 0.49), 0.29, -0.14), ((0.475, 0.465), 0.325, -0.03), ((0.565, 0.48), 0.30, 0.08), ((0.65, 0.525), 0.235, 0.22))
+PALM = (((0.40, 0.82), (0.365, 0.66), 0.088, 0.07), ((0.62, 0.85), (0.645, 0.62), 0.072, 0.07), ((0.385, 0.54), (0.635, 0.56), 0.058, 0.052), ((0.50, 0.80), (0.50, 0.60), 0.09, 0.09))
+THUMB = (((0.325, 0.71), (0.235, 0.61), 0.05, 0.041), ((0.215, 0.585), (0.165, 0.505), 0.041, 0.033))
+CREASES = (((0.33, 0.60), (0.43, 0.63), (0.47, 0.74), (0.46, 0.88)), ((0.33, 0.605), (0.47, 0.64), (0.62, 0.72)), ((0.71, 0.60), (0.58, 0.585), (0.47, 0.53)))
+HAND_FOOT = 0.93
+
+
+def capsule(x, y, start, end, first, last):
+    along, down = end[0] - start[0], end[1] - start[1]
+    share = np.clip(((x - start[0]) * along + (y - start[1]) * down) / max(along * along + down * down, 1e-9), 0.0, 1.0)
+    return np.hypot(x - start[0] - share * along, y - start[1] - share * down) - (first + (last - first) * share)
+
+
+def merged(distances, round_):
+    return -round_ * np.logaddexp.reduce([-one / round_ for one in distances], axis=0)
+
+
+def finger(root, length, lean, rng):
+    lean += rng.normal(0.0, 0.05)
+    bend = rng.normal(0.0, 0.05)
+    at, parts = root, []
+    for share, thick in ((0.40, 0.034), (0.31, 0.032), (0.29, 0.030)):
+        end = (at[0] + math.sin(lean) * length * share, at[1] - math.cos(lean) * length * share)
+        near, far = 0.2, 0.86
+        parts.append((tuple(a + (b - a) * near for a, b in zip(at, end)), tuple(a + (b - a) * far for a, b in zip(at, end)), thick, thick * 0.93))
+        at, lean = end, lean + bend
+    return parts
 
 
 def hand(shape, rng, long=1.0, press=0.8, drag=0.0, fingers=5, left=False):
-    board = Board(shape)
-    base = 0.8
-    board.oval((0.4, base - 0.1), 0.1, 0.15, 0.25)
-    board.oval((0.6, base - 0.12), 0.1, 0.16, -0.15)
-    board.oval((0.5, base - 0.25), 0.19, 0.075, 0.05)
-    board.oval((0.5, base - 0.13), 0.15, 0.12, 0.0)
-    board.oval((0.5, base - 0.02), 0.11, 0.055, 0.0)
-    spread = ((0.33, 0.2, -0.26), (0.45, 0.25, -0.08), (0.56, 0.235, 0.07), (0.67, 0.18, 0.24))
-    for root, length, lean in spread[:max(0, fingers - 1)]:
-        lean += rng.normal(0.0, 0.05)
-        reach = length * long * 1.45 / 3.0
-        at = (root, base - 0.31)
-        for joint, thick in enumerate((0.04, 0.037, 0.034)):
-            middle = (at[0] + math.sin(lean) * reach / 2.0, at[1] - math.cos(lean) * reach / 2.0)
-            board.oval(middle, thick, reach * 0.44, lean, 1.0 if joint == 2 else rng.uniform(0.6, 1.0))
-            at = (at[0] + math.sin(lean) * reach, at[1] - math.cos(lean) * reach)
-    if fingers >= 5:
-        board.oval((0.24, base - 0.24), 0.042, 0.075, -0.75)
-        board.oval((0.15, base - 0.34), 0.038, 0.06, -0.6)
-    values = board.values()
+    size = (1.0 - 0.6 * drag) / (1.0 + 0.4 * (long - 1.0))
+    foot = 0.95 - 0.6 * drag
+    x, y = places(shape)
+    x, y = (x / 2.0) / size + 0.5, ((y + 1.0) / 2.0 - foot) / size + HAND_FOOT
+    sway = 0.02 * (noise(shape, rng, 3, 2) - 0.5)
+    x, y = x + sway, y + sway[::-1]
+    parts = [*PALM, *THUMB]
+    for root, length, lean in FINGERS[:max(0, fingers - 1)] if fingers < 5 else FINGERS:
+        parts += finger(root, length * long, lean, rng)
+    away = merged([capsule(x, y, *part) for part in parts], 0.007) + 0.016 * (noise(shape, rng, 30, 3) - 0.5)
+    solid = 1.0 - ramp(-0.012, 0.004, away)
+    hollow = np.exp(-(((x - 0.51) / 0.075) ** 2 + ((y - 0.70) / 0.10) ** 2))
+    lines = Board(shape)
+    for crease in CREASES:
+        lines.stroke([((px - 0.5) * size + 0.5, (py - HAND_FOOT) * size + foot) for px, py in crease], 0.006 * size, 0.8)
+    solid *= 1.0 - soft(lines.values(), shape[0] / 400.0)
+    worn = 0.6 - 0.45 * press + 0.4 * hollow + 0.12 * ramp(-0.02, 0.0, away)
+    values = solid * ramp(worn, worn + 0.3, grain_of(shape, rng)) * (0.75 + 0.25 * ramp(0.0, 0.05, -away))
     if drag:
         rows = max(1, int(drag * shape[0]))
-        smear = np.maximum.reduce([np.pad(values, ((step, 0), (0, 0)))[:shape[0]] * (1.0 - step / rows) * 0.7 for step in range(0, rows, max(1, shape[0] // 64))])
-        streaks = np.repeat(noise((1, shape[1]), rng, 40, 2), shape[0], axis=0)
-        values = np.maximum(values, soft(smear, 1.0) * (0.45 + 0.55 * streaks))
+        smear = np.maximum.reduce([np.pad(solid, ((step, 0), (0, 0)))[:shape[0]] * (1.0 - step / rows) ** 1.5 for step in range(0, rows, max(1, shape[0] // 128))])
+        streaks = np.repeat(noise((1, shape[1]), rng, 60, 3), shape[0], axis=0)
+        values = np.maximum(values, 0.75 * soft(smear, shape[0] / 200.0) * ramp(0.25, 0.8, streaks) * (0.5 + 0.5 * noise(shape, rng, 40, 3)))
     if left:
         values = values[:, ::-1]
-    pressed = grained(soft(values, shape[0] / 220.0), shape, rng, 0.6 - 0.5 * press)
-    return {"alpha": pressed * (0.55 + 0.45 * press)}
+    return {"alpha": np.clip(values * (0.55 + 0.45 * press), 0.0, 1.0)}
+
+
+def rounded(values, pixels):
+    return ramp(0.35, 0.65, soft(values, pixels))
 
 
 def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     board = Board(shape)
-    sole = [(0.5, 0.04), (0.68, 0.08), (0.79, 0.2), (0.78, 0.36), (0.68, 0.52), (0.64, 0.62), (0.36, 0.62), (0.31, 0.48), (0.25, 0.32), (0.27, 0.16), (0.37, 0.07)]
+    sole = [(0.47, 0.04), (0.64, 0.07), (0.77, 0.18), (0.79, 0.33), (0.71, 0.48), (0.66, 0.6), (0.65, 0.68), (0.35, 0.68), (0.33, 0.56), (0.27, 0.42), (0.23, 0.27), (0.27, 0.12), (0.36, 0.06)]
     turns = np.linspace(0.0, len(sole), 80, endpoint=False)
     ring = np.array(sole + [sole[0]])
-    smooth = np.stack([soft(np.tile(np.interp(turns, np.arange(len(sole) + 1), ring[:, axis]), 3), 2.0)[80:160] for axis in (0, 1)], axis=-1)
+    smooth = np.stack([soft(np.tile(np.interp(turns, np.arange(len(sole) + 1), ring[:, axis]), 3), 1.6)[80:160] for axis in (0, 1)], axis=-1)
     board.outline([tuple(point) for point in smooth])
+    wear = 0.62 - 0.45 * press
+    uneven = 0.2 * (noise(shape, rng, 3, 3) - 0.5)
     if wrapped:
-        board.oval((0.49, 0.78), 0.17, 0.2)
+        board.oval((0.49, 0.79), 0.18, 0.17)
         fold = Board(shape)
-        for line in range(7):
-            y = 0.12 + 0.13 * line
-            fold.stroke(wobbly((0.15, y + rng.uniform(-0.05, 0.05)), (0.85, y + rng.uniform(-0.05, 0.05)), rng, 0.012), 0.02)
-        return {"alpha": grained(np.clip(board.values() - 0.7 * fold.values(), 0.0, 1.0), shape, rng, 0.6 - 0.5 * press)}
-    board.outline([(0.34, 0.72), (0.66, 0.72), (0.67, 0.88), (0.6, 0.95), (0.4, 0.95), (0.33, 0.88)])
-    values = board.values()
+        for line in range(9):
+            y = 0.1 + 0.1 * line
+            fold.stroke(wobbly((0.12, y + rng.uniform(-0.07, 0.07)), (0.88, y + rng.uniform(-0.07, 0.07)), rng, 0.012), rng.uniform(0.012, 0.035), rng.uniform(0.4, 1.0))
+        cloth = rounded(board.values() + uneven * board.values(), shape[1] / 24.0)
+        return {"alpha": np.clip(grained(np.clip(cloth - 0.7 * soft(fold.values(), shape[0] / 300.0), 0.0, 1.0), shape, rng, wear), 0.0, 1.0)}
+    board.outline([(0.33, 0.73), (0.67, 0.73), (0.68, 0.86), (0.62, 0.95), (0.5, 0.97), (0.38, 0.95), (0.32, 0.86)])
+    flat = rounded(board.values() * (1.0 + uneven), shape[1] / 40.0)
+    rim = np.clip(flat - soft(flat, shape[1] / 24.0), 0.0, 0.5) * 2.0
+    values = flat * (0.62 + 0.38 * rim)
     if nails:
         studs = Board(shape)
-        for row in range(6):
+        for row in range(7):
             for column in range(4):
-                studs.oval((0.36 + 0.095 * column + rng.normal(0.0, 0.004), 0.14 + 0.075 * row), 0.026, 0.012)
-        for column in range(3):
-            studs.oval((0.41 + 0.09 * column, 0.8), 0.026, 0.012)
-            studs.oval((0.41 + 0.09 * column, 0.88), 0.026, 0.012)
-        values = values * 0.6 + np.minimum(values, studs.values()) * 0.4
+                if rng.random() > 0.12:
+                    studs.oval((0.355 + 0.095 * column + rng.normal(0.0, 0.007), 0.13 + 0.075 * row + rng.normal(0.0, 0.004)), 0.024, 0.012)
+        for turn in np.linspace(-0.3, math.pi + 0.3, 7):
+            studs.oval((0.5 + 0.12 * math.cos(turn), 0.84 + 0.08 * math.sin(turn)), 0.024, 0.012)
+        values = np.maximum(values * 0.75, flat * studs.values())
     if left:
         values = values[:, ::-1]
-    return {"alpha": grained(soft(values, shape[0] / 300.0), shape, rng, 0.6 - 0.5 * press)}
+    return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
 KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "chalk": chalk, "hand": hand, "boot": boot}

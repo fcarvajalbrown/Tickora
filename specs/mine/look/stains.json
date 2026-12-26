@@ -34,9 +34,33 @@
    "ratio": 0.5,
    "paints": "darkens",
    "opacity": 0.9,
-   "each": {"cut": "darker", "open": "bottom"},
+   "each": {"cut": "darker", "open": "bottom", "fade": 0.34},
+   "calm": [[72, 66, 60], 0.85],
    "rule": "walls and timber with the middle at most 20 cm above the floor, so that the cut lower side stays below it; on floors in narrow boxes along each wall",
    "hand": "corners and heaps, turned so that the lower side meets the wall",
+   "pieces": [
+    {"from": "texture_ninja/Dirt_Bottom-2271.jpg", "crop": [0, 0.45, 0.75, 0.99]},
+    {"from": "texture_ninja/Dirt_Bottom-2273.jpg", "crop": [0, 0.66, 1, 0.99]},
+    {"from": "texture_ninja/Dirt_Bottom-2980.jpg", "crop": [0, 0.55, 0.98, 0.99], "options": {"keep": [0.15, 0.45]}},
+    {"from": "texture_ninja/Dirt_Bottom-3113.jpg", "crop": [0, 0.3, 0.7, 0.98]},
+    {"from": "texture_ninja/Dirt_Bottom-3152.jpg", "crop": [0.1, 0.3, 0.85, 0.97]},
+    {"from": "texture_ninja/Dirt_Bottom-3931.jpg", "crop": [0, 0.3, 0.78, 0.98]},
+    {"from": "texture_ninja/Dirt_Bottom-5068.jpg", "crop": [0, 0.35, 0.75, 0.98]},
+    {"from": "texture_ninja/DirtBottom-5603.jpg", "crop": [0, 0.6, 1, 0.98]}
+   ]
+  },
+  "dust": {
+   "sheet": [1024, 1024],
+   "cells": [2, 4],
+   "width_cm": [120, 180],
+   "ratio": 0.5,
+   "paints": "covers",
+   "opacity": 0.55,
+   "rough": 1.0,
+   "color": [118, 112, 102],
+   "each": {"cut": "darker", "open": "bottom", "fade": 0.34},
+   "rule": "the foot of coal and shale and the top of ledges, where a dark stain cannot be seen; lower side below the floor as for dirt",
+   "hand": "under fallen plates and below a broken cap",
    "pieces": [
     {"from": "texture_ninja/Dirt_Bottom-2271.jpg", "crop": [0, 0.45, 0.75, 0.99]},
     {"from": "texture_ninja/Dirt_Bottom-2273.jpg", "crop": [0, 0.66, 1, 0.99]},
@@ -79,7 +103,7 @@
    "paints": "covers",
    "opacity": 0.85,
    "rough": 0.7,
-   "color": [148, 142, 124],
+   "color": [128, 122, 108],
    "bumps_cm": 0.15,
    "each": {"cut": "paler", "fill": true},
    "rule": "brick only, upright, seldom",
@@ -87,8 +111,8 @@
    "pieces": [
     {"from": "texture_ninja/Leaking-4957.jpg", "crop": [0.44, 0.36, 0.74, 0.68]},
     {"from": "texture_ninja/Leaking-4957.jpg", "crop": [0.1, 0.1, 0.5, 0.65]},
-    {"draw": "lime_run", "options": {"runs": 4}},
-    {"draw": "lime_run", "options": {"runs": 8}}
+    {"draw": "lime_run", "options": {"runs": 9}},
+    {"draw": "lime_run", "options": {"runs": 16}}
    ]
   },
   "rust": {
@@ -99,6 +123,7 @@
    "paints": "darkens",
    "opacity": 0.95,
    "each": {"cut": "darker", "options": {"warm": true}},
+   "calm": [[118, 78, 56], 0.7],
    "rule": "below straps, pipes, nails and hooks, upright, one for each",
    "hand": "the slanting crack at k, below the iron wheels at b",
    "pieces": [
@@ -146,7 +171,7 @@
    "rule": "brick, plaster and roof, any turn",
    "hand": "the weak roofs, so that they can be read; never where a roof holds",
    "pieces": [
-    {"from": "texture_ninja/Cracks-1302.jpg", "crop": [0, 0.2, 1, 0.95]},
+    {"from": "texture_ninja/Cracks-1302.jpg", "crop": [0, 0.2, 1, 0.95], "options": {"keep": [0.55, 0.85]}},
     {"from": "texture_ninja/Cracks-0779.jpg", "crop": [0, 0.1, 1, 0.85], "turn": 90},
     {"from": "texture_ninja/Cracks_005.jpg", "crop": [0, 0.2, 1, 0.95]},
     {"from": "texture_ninja/Cracks_085.jpg", "crop": [0.1, 0.3, 1, 1]},
@@ -188,7 +213,7 @@
    "paints": "covers",
    "opacity": 0.7,
    "rough": 0.8,
-   "color": [132, 112, 84],
+   "color": [112, 98, 78],
    "bumps_cm": 0.4,
    "rule": "posts and boards along the rails, 40 to 90 cm up, level within 8 degrees",
    "hand": "beside the cart on its side at g and the loaded cart at b",
@@ -315,28 +340,28 @@
   }
  },
  "places": {
-  "a": {"rule": {"dirt": 0.35, "crack": 0.1, "soot": "lamp"}, "hand": {"chalk": 24, "plaster": 4, "water_edge": 1, "boot": 10}},
-  "b": {"rule": {"dirt": 0.45, "scratch": 0.12, "soot": "lamp", "chalk": 0.04}, "hand": {"rust": 6, "scratch": 4}},
-  "c": {"rule": {"dirt": 0.25, "plaster": 0.12, "crack": 0.1, "soot": "lamp", "damp": 0.06}, "hand": {"hand": 14, "water_edge": 1, "boot": 8}},
-  "d": {"rule": {"dirt": 0.3, "hand": 0.08}, "hand": {"chalk": 5}},
-  "e": {"rule": {"dirt": 0.45, "soot": "lamp", "hand": 0.05}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
-  "f": {"rule": {"dirt": 0.3, "damp": 0.15, "soot": "lamp"}, "hand": {"water_edge": 1, "drip": 7, "scratch": 4, "boot": 6}},
-  "g": {"rule": {"dirt": 0.5, "scratch": 0.1, "soot": "lamp"}, "hand": {"scratch": 6, "water_edge": 1}},
-  "h": {"rule": {"dirt": 0.3, "rust": 0.1, "soot": "lamp", "damp": 0.03}, "hand": {"scratch": 3, "hand": 3}},
-  "i": {"rule": {"dirt": 0.4, "soot": "lamp", "chalk": 0.05}, "hand": {"soot": 3, "drip": 7, "chalk": 6, "boot": 8}},
+  "a": {"rule": {"dirt": 0.35, "dust": 0.2, "crack": 0.1, "soot": "lamp"}, "hand": {"chalk": 24, "plaster": 4, "water_edge": 1, "boot": 10}},
+  "b": {"rule": {"dirt": 0.45, "dust": 0.2, "scratch": 0.12, "soot": "lamp", "chalk": 0.04}, "hand": {"rust": 6, "scratch": 4}},
+  "c": {"rule": {"dirt": 0.25, "dust": 0.2, "plaster": 0.12, "crack": 0.1, "soot": "lamp", "damp": 0.06}, "hand": {"hand": 14, "water_edge": 1, "boot": 8}},
+  "d": {"rule": {"dirt": 0.3, "dust": 0.2, "hand": 0.08}, "hand": {"chalk": 5}},
+  "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
+  "f": {"rule": {"dirt": 0.3, "dust": 0.2, "damp": 0.15, "soot": "lamp"}, "hand": {"water_edge": 1, "drip": 7, "scratch": 4, "boot": 6}},
+  "g": {"rule": {"dirt": 0.5, "dust": 0.2, "scratch": 0.1, "soot": "lamp"}, "hand": {"scratch": 6, "water_edge": 1}},
+  "h": {"rule": {"dirt": 0.3, "dust": 0.2, "rust": 0.1, "soot": "lamp", "damp": 0.03}, "hand": {"scratch": 3, "hand": 3}},
+  "i": {"rule": {"dirt": 0.4, "dust": 0.2, "soot": "lamp", "chalk": 0.05}, "hand": {"soot": 3, "drip": 7, "chalk": 6, "boot": 8}},
   "j": {"rule": {"damp": 0.35, "rust": 0.12, "mineral": 0.08, "crack": 0.08, "soot": "lamp"}, "hand": {"mineral": 4, "rust": 4, "chalk": 3, "boot": 8}},
-  "k": {"rule": {"dirt": 0.15, "soot": "lamp"}, "hand": {"rust": 7, "crack": 3}},
-  "l": {"rule": {"dirt": 0.25, "hand": 0.06}, "hand": {"chalk": 2, "soot": 1, "boot": 6}},
-  "m": {"rule": {"dirt": 0.5, "soot": "lamp"}, "hand": {"hand": 10}},
+  "k": {"rule": {"dirt": 0.15, "dust": 0.2, "soot": "lamp"}, "hand": {"rust": 7, "crack": 3}},
+  "l": {"rule": {"dirt": 0.25, "dust": 0.2, "hand": 0.06}, "hand": {"chalk": 2, "soot": 1, "boot": 6}},
+  "m": {"rule": {"dirt": 0.5, "dust": 0.2, "soot": "lamp"}, "hand": {"hand": 10}},
   "n": {"rule": {"oil": 0.25, "soot": "lamp", "crack": 0.1, "rust": 0.08, "dirt": 0.25}, "hand": {"oil": 6, "hand": 5, "mineral": 1, "boot": 6}},
   "o": {"rule": {"damp": 0.35, "mineral": 0.06, "dirt": 0.25, "soot": "lamp"}, "hand": {"water_edge": 1, "plaster": 3, "mineral": 3, "drip": 6}},
-  "p": {"rule": {"dirt": 0.4, "damp": 0.05, "soot": "lamp"}, "hand": {"water_edge": 1, "crack": 4, "chalk": 3}},
-  "q": {"rule": {"dirt": 0.55, "soot": "lamp"}, "hand": {"hand": 4, "drip": 3}},
-  "r": {"rule": {"dirt": 0.15, "chalk": 0.12}, "hand": {"scratch": 3}},
-  "s": {"rule": {"dirt": 0.3, "damp": 0.2, "soot": "lamp"}, "hand": {"boot": 10, "hand": 3}},
+  "p": {"rule": {"dirt": 0.4, "dust": 0.2, "damp": 0.05, "soot": "lamp"}, "hand": {"water_edge": 1, "crack": 4, "chalk": 3}},
+  "q": {"rule": {"dirt": 0.55, "dust": 0.2, "soot": "lamp"}, "hand": {"hand": 4, "drip": 3}},
+  "r": {"rule": {"dirt": 0.15, "dust": 0.2, "chalk": 0.12}, "hand": {"scratch": 3}},
+  "s": {"rule": {"dirt": 0.3, "dust": 0.2, "damp": 0.2, "soot": "lamp"}, "hand": {"boot": 10, "hand": 3}},
   "v": {"rule": {"damp": 0.3, "crack": 0.12, "dirt": 0.25, "mineral": 0.05}, "hand": {"soot": 4, "mineral": 3}},
   "y": {"rule": {"damp": 0.35, "dirt": 0.25, "crack": 0.08}, "hand": {"rust": 3, "boot": 6}},
-  "x": {"rule": {"dirt": 0.35, "damp": 0.08, "rust": 0.05}, "hand": {"scratch": 4, "boot": 10, "oil": 2}},
-  "w": {"rule": {"dirt": 0.12, "hand": 0.05}, "hand": {"soot": 2, "damp": 1, "oil": 3, "boot": 6, "chalk": 1}}
+  "x": {"rule": {"dirt": 0.35, "dust": 0.2, "damp": 0.08, "rust": 0.05}, "hand": {"scratch": 4, "boot": 10, "oil": 2}},
+  "w": {"rule": {"dirt": 0.12, "dust": 0.2, "hand": 0.05}, "hand": {"soot": 2, "damp": 1, "oil": 3, "boot": 6, "chalk": 1}}
  }
 }
