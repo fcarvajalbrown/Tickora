@@ -5,6 +5,7 @@ const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
 const ENGINE_CRATES: &str = "path = \"../../crates/";
+const TITLE_IN_SPANISH: &str = "Juego de Inicio";
 const LONGEST_NAME: usize = 40;
 const TAKEN: [&str; 60] = [
     "abstract",
@@ -247,6 +248,7 @@ fn rewrite(
 
 fn rename(text: &str, name: &str) -> String {
     text.replace(&title(NAME), &title(name))
+        .replace(TITLE_IN_SPANISH, &title(name))
         .replace(&NAME.replace('-', "_"), &name.replace('-', "_"))
         .replace(NAME, name)
 }

@@ -2,6 +2,7 @@ use crate::canvas::Canvas;
 use crate::font::{self, Face};
 use crate::nav::Nav;
 use crate::paint::Metrics;
+use crate::words::{self, Words};
 
 pub const NEW_PAGE: &str = "[new_page]";
 const PAPER: [u8; 4] = [190, 180, 154, 250];
@@ -85,6 +86,11 @@ pub fn wrapped(face: &Face, text: &str, room: u32) -> Vec<String> {
     lines
 }
 
+pub fn translated(title: &str, text: &[String], words: &Words) -> (String, Vec<String>) {
+    let text = text.iter().map(|row| words.of(row).into_owned());
+    (words.of(title).into_owned(), text.collect())
+}
+
 impl<'a> Letter<'a> {
     pub fn sheets(&self) -> Vec<&'a [String]> {
         let text = match self.text.split_first() {
@@ -145,7 +151,7 @@ impl Reader {
         }
     }
 
-    pub fn draw(&self, canvas: &mut Canvas, letter: &Letter, close: &str) {
+    pub fn draw(&self, canvas: &mut Canvas, letter: &Letter, close: &str, words: &Words) {
         let paper = Paper::new((canvas.width, canvas.height));
         let sheets = letter.sheets();
         let number = self.sheet.min(sheets.len().saturating_sub(1));
@@ -164,15 +170,16 @@ impl Reader {
             y += paper.line;
         }
         let more = if from + paper.rows < lines.len() {
-            "  (more below)"
+            format!("  {}", words.of("(more below)"))
         } else {
-            ""
+            String::new()
         };
-        let below = format!("{close}  close{more}");
+        let below = format!("{close}  {}{more}", words.of("close"));
         let y = paper.bottom - paper.margin - paper.line;
         paper.body.draw(canvas, &below, (left, y), 0, FAINT_INK);
         if sheets.len() > 1 {
-            let count = format!("{} of {}", number + 1, sheets.len());
+            let [now, all] = [number + 1, sheets.len()].map(|sheet| sheet.to_string());
+            let count = words.filled(words::SHEET_OF, &[&now, &all]);
             let right = paper.right - paper.margin - paper.body.width(&count, 0) as i32;
             paper.body.draw(canvas, &count, (right, y), 0, FAINT_INK);
         }
@@ -213,7 +220,8 @@ mod tests {
         assert!(most > 0 && most < 60);
         let picture = |from| {
             let mut canvas = Canvas::new(SIZE.0, SIZE.1);
-            Reader { sheet: 0, from }.draw(&mut canvas, &letter(&long), "E");
+            let words = Words::default();
+            Reader { sheet: 0, from }.draw(&mut canvas, &letter(&long), "E", &words);
             (canvas.rects, canvas.spilled)
         };
         assert_ne!(picture(0), picture(1));

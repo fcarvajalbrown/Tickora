@@ -11,14 +11,14 @@ use tickora_app::journal_page::{JournalPage, Turned};
 use tickora_app::nav::{Nav, nav};
 use tickora_app::pack_page::{Asked, PackPage};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
-use tickora_app::report::note;
+use tickora_app::report::{note, tell};
 use tickora_app::saves::{Kept, Written};
 use tickora_app::settings::Chosen;
-use tickora_app::sheet::{Letter, Reader, wrapped};
+use tickora_app::sheet::{Letter, Reader, translated, wrapped};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
     MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences, Saves, Sound,
-    Stage, font, store,
+    Stage, Words, font, store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
@@ -30,18 +30,14 @@ use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
 use crate::layout::EXIT;
 use crate::parts::{Outcome, Player};
-use crate::screens::{LOOK, SETTINGS, VIEW_WIDTHS};
+use crate::screens::{
+    A_CREATURE, A_WAY_OUT, CAUGHT, ESCAPED, FOR_THE_MENU, FROM_BEFORE_A_CHANGE, LOADING, LOOK,
+    SAVED, SAVING, SETTINGS, TO_START_AGAIN, VIEW_WIDTHS,
+};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
 use crate::{level, look};
 
-const A_WAY_OUT: &str = "Get out through the hatch.";
-const A_CREATURE: &str = "It can hear you.";
-const SAVED: &str = "Saved.";
-const SAVING: &str = "Saving...";
-const FROM_BEFORE_A_CHANGE: &str =
-    "This save is from before the level or the game was changed, so it cannot be loaded.";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
-const LOADING: &str = "Loading";
 const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
@@ -160,10 +156,11 @@ pub struct Hints {
     pub reader: Reader,
     pub pack: PackPage,
     pub journal: JournalPage,
+    pub words: Words,
 }
 
 impl Hints {
-    fn new(controls: &Controls<Key>, device: Device) -> Hints {
+    fn new(controls: &Controls<Key>, device: Device, words: &Words) -> Hints {
         let menu = match device {
             Device::Keys => "Esc",
             Device::Pad(names) => PadButton::Start.shown(names),
@@ -176,19 +173,20 @@ impl Hints {
             Key::Pack
         };
         Hints {
-            act: controls.shown(Key::Use, device),
-            again: controls.shown(again, device),
+            act: controls.shown_in(Key::Use, device, words),
+            again: controls.shown_in(again, device, words),
             menu: menu.to_string(),
             reader: Reader::default(),
             pack: PackPage::default(),
             journal: JournalPage::default(),
+            words: words.clone(),
         }
     }
 }
 
 impl Default for Hints {
     fn default() -> Self {
-        Hints::new(&Controls::default(), Device::Keys)
+        Hints::new(&Controls::default(), Device::Keys, &Words::default())
     }
 }
 
@@ -261,6 +259,11 @@ impl Game for Window {
         for message in messages {
             note(message);
         }
+        let (languages, mistakes) = level::languages(options.project.as_deref());
+        for mistake in mistakes {
+            tell(mistake);
+        }
+        let settings = Chosen::open(options, VIEW_WIDTHS).with_languages(languages);
         Window {
             before: places(stage.sim()),
             stage,
@@ -282,7 +285,7 @@ impl Game for Window {
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
             uses_unsaved: Vec::new(),
-            front: Front::new(Chosen::open(options, VIEW_WIDTHS), SETTINGS),
+            front: Front::new(settings, SETTINGS),
             title: level::name_of_the_game(options.project.as_deref())
                 .unwrap_or_else(|| Self::TITLE.to_string()),
             pack: PackPage::default(),
@@ -653,7 +656,8 @@ impl Window {
                 self.turned(turned);
             }
             Some(OnScreen::Page(_)) => {
-                let is_read = with_the_letter(cellar, |letter| self.reader.click(letter));
+                let words = self.front.words();
+                let is_read = with_the_letter(cellar, words, |letter| self.reader.click(letter));
                 if is_read == Some(true) {
                     self.pressed.push(Command::Journal);
                 }
@@ -685,7 +689,9 @@ impl Window {
     fn read_on(&mut self, nav: Nav) {
         let size = self.stage.size();
         let cellar = self.stage.sim();
-        let is_read = with_the_letter(cellar, |letter| self.reader.hear(nav, letter, size));
+        let is_read = with_the_letter(cellar, self.front.words(), |letter| {
+            self.reader.hear(nav, letter, size)
+        });
         if is_read == Some(true) && self.is_on_screen() {
             self.pressed.push(Command::Journal);
         }
@@ -708,9 +714,13 @@ impl Window {
         self.reader = Reader::default();
         let was_reading = matches!(self.seen.0, Some(OnScreen::Page(_)));
         match now.0 {
-            Some(OnScreen::Pack) => self.pack = PackPage::default(),
+            Some(OnScreen::Pack) => {
+                self.pack = PackPage::default();
+                self.pack.speak(self.front.words());
+            }
             Some(OnScreen::Journal) if !was_reading => {
                 self.journal = JournalPage::at_the_newest(cellar.pages().len());
+                self.journal.speak(self.front.words());
             }
             _ => {}
         }
@@ -803,6 +813,8 @@ impl Window {
     }
 
     fn go_on(&mut self) -> Action {
+        self.pack.speak(self.front.words());
+        self.journal.speak(self.front.words());
         self.front.close();
         self.stage.resume();
         Action::TakeMouse
@@ -814,7 +826,7 @@ impl Window {
             Pick::Quit => return Action::Quit,
             Pick::NewGame | Pick::Restart => return self.begin_anew(),
             Pick::MainMenu => self.open_the_title(),
-            Pick::Controls => self.page = Some(ControlsPage::default()),
+            Pick::Controls => self.page = Some(ControlsPage::speaking(self.front.words())),
             Pick::Save => {
                 let said = self.save(BY_HAND).err();
                 self.front.notice = Some(said.unwrap_or(SAVING.to_string()));
@@ -938,7 +950,8 @@ impl Window {
         if self.is_loading() {
             let dark = self.stage.darkness();
             canvas.veil(faded([0, 0, 0, 255], dark));
-            centred(canvas, body, LOADING, height / 2, 0, faded(TEXT, dark));
+            let loading = self.front.words().of(LOADING);
+            centred(canvas, body, &loading, height / 2, 0, faded(TEXT, dark));
             return;
         }
         let since = self.arrived.map(|at| self.stage.ticks().saturating_sub(at));
@@ -950,7 +963,7 @@ impl Window {
             reader: self.reader,
             pack: self.pack.clone(),
             journal: self.journal.clone(),
-            ..Hints::new(&self.controls, self.stage.device())
+            ..Hints::new(&self.controls, self.stage.device(), self.front.words())
         };
         words(canvas, cellar, self.stage.ticks(), self.began, &hints);
         if cellar.outcome() != Outcome::Playing {
@@ -960,7 +973,8 @@ impl Window {
             let since = self.stage.ticks().saturating_sub(*at);
             if since < NOTICE_TICKS {
                 let left = (NOTICE_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
-                centred(canvas, body, said, height / 10, 0, faded(TEXT, left));
+                let said = self.front.words().of(said);
+                centred(canvas, body, &said, height / 10, 0, faded(TEXT, left));
             }
         }
     }
@@ -974,8 +988,8 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
     let ended = cellar.player::<Player>();
     let ending = match ended.outcome {
         Outcome::Playing => None,
-        Outcome::Escaped => Some("You are out."),
-        Outcome::Caught => Some("It found you."),
+        Outcome::Escaped => Some(ESCAPED),
+        Outcome::Caught => Some(CAUGHT),
     };
     let of_the_level = cellar.ending_text();
     let ending = ending.map(|usual| of_the_level.unwrap_or(usual));
@@ -983,15 +997,15 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
     if let Some(ending) = ending {
         let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
         canvas.veil(faded([0, 0, 0, 215], shown));
-        let lines = wrapped(heading, ending, room);
+        let lines = wrapped(heading, &hints.words.of(ending), room);
         let above = heading.line as i32 * (lines.len() as i32 - 1);
         for (row, text) in (0..).zip(&lines) {
             let y = height * 2 / 5 - above + row * heading.line as i32;
             centred(canvas, heading, text, y, 0, faded(TEXT, shown));
         }
-        let again = format!("{} to start again", hints.again);
+        let again = hints.words.filled(TO_START_AGAIN, &[&hints.again]);
         centred(canvas, body, &again, height * 3 / 5, 0, faded(DIM, shown));
-        let menu = format!("{} for the menu", hints.menu);
+        let menu = hints.words.filled(FOR_THE_MENU, &[&hints.menu]);
         centred(
             canvas,
             body,
@@ -1014,24 +1028,26 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         }
         Some(OnScreen::Page(_)) | None => {}
     }
-    let is_drawn = with_the_letter(cellar, |letter| {
-        hints.reader.draw(canvas, letter, &hints.act);
+    let is_drawn = with_the_letter(cellar, &hints.words, |letter| {
+        hints.reader.draw(canvas, letter, &hints.act, &hints.words);
     });
     if is_drawn.is_some() {
         return;
     }
     if let Some((message, ticks_left)) = cellar.message() {
         let left = ticks_left as f64 / f64::from(TICKS_PER_SECOND);
-        for (row, text) in (0..).zip(wrapped(body, message, room)) {
+        let message = hints.words.of(message);
+        for (row, text) in (0..).zip(wrapped(body, &message, room)) {
             let y = height * 27 / 40 + row * line;
             centred(canvas, body, &text, y, 0, faded(TEXT, left));
         }
     }
     if let Some(prompt) = cellar.prompt() {
+        let text = hints.words.of(&prompt.text);
         let (text, color) = if prompt.usable {
-            (format!("{}  {}", hints.act, prompt.text), TEXT)
+            (format!("{}  {text}", hints.act), TEXT)
         } else {
-            (prompt.text.to_string(), DIM)
+            (text.into_owned(), DIM)
         };
         centred(canvas, body, &text, height * 3 / 5, 0, color);
     }
@@ -1042,7 +1058,8 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
         for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
             let y = height * 3 / 4 + row * line;
-            centred(canvas, body, text, y, 0, faded(TEXT, left));
+            let text = hints.words.of(text);
+            centred(canvas, body, &text, y, 0, faded(TEXT, left));
         }
     }
 }
@@ -1052,19 +1069,25 @@ fn titles(cellar: &Cellar) -> Vec<String> {
     pages.map(|page| page.title).collect()
 }
 
-fn with_the_letter<T>(cellar: &Cellar, then: impl FnOnce(&Letter) -> T) -> Option<T> {
+fn with_the_letter<T>(
+    cellar: &Cellar,
+    words: &Words,
+    then: impl FnOnce(&Letter) -> T,
+) -> Option<T> {
     if let Some(OnScreen::Page(number)) = cellar.on_screen() {
         let pages = cellar.pages();
         let page = pages.get(number as usize)?;
+        let (title, text) = translated(&page.title, &page.text, words);
         return Some(then(&Letter {
-            title: &page.title,
-            text: &page.text,
+            title: &title,
+            text: &text,
         }));
     }
     let page = cellar.page()?;
+    let (title, text) = translated(page.title, page.text, words);
     Some(then(&Letter {
-        title: page.title,
-        text: page.text,
+        title: &title,
+        text: &text,
     }))
 }
 

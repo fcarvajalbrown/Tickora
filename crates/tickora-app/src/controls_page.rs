@@ -6,6 +6,7 @@ use crate::font;
 use crate::pad::{Device, Names, PadButton};
 use crate::paint::{DIM, Metrics, TEXT, centred, shadowed};
 use crate::store::Stored;
+use crate::words::{self, Words};
 
 const EXTRA_ROWS: usize = 5;
 const STEP: i32 = 5;
@@ -33,6 +34,7 @@ pub struct ControlsPage {
     selected: usize,
     waiting: bool,
     notice: Option<String>,
+    words: Words,
 }
 
 fn rows<A: Act>() -> Vec<Row<A>> {
@@ -48,6 +50,13 @@ fn rows<A: Act>() -> Vec<Row<A>> {
 }
 
 impl ControlsPage {
+    pub fn speaking(words: &Words) -> ControlsPage {
+        ControlsPage {
+            words: words.clone(),
+            ..ControlsPage::default()
+        }
+    }
+
     pub fn is_waiting(&self) -> bool {
         self.waiting
     }
@@ -104,12 +113,13 @@ impl ControlsPage {
             Ok(loser) => {
                 self.notice = loser.map(|loser| {
                     let shown = press.shown(Names::Xbox);
-                    format!("{shown} no longer does: {}", loser.label())
+                    let label = self.words.of(loser.label());
+                    self.words.filled(words::NO_LONGER_DOES, &[&shown, &label])
                 });
                 Said::Changed
             }
             Err(reason) => {
-                self.notice = Some(reason);
+                self.notice = Some(self.words.of(&reason).into_owned());
                 Said::Stay
             }
         }
@@ -208,35 +218,37 @@ impl ControlsPage {
             Device::Keys => Names::Xbox,
         };
         let (width, height) = (canvas.width as i32, canvas.height as i32);
-        centred(canvas, heading, "CONTROLS", height / 12, 0, TEXT);
+        let word = |text: &str| self.words.of(text).into_owned();
+        centred(canvas, heading, &word("CONTROLS"), height / 12, 0, TEXT);
         for (place, row) in rows::<A>().into_iter().enumerate() {
             let selected = place == self.selected;
             let words: [String; 3] = match row {
                 Row::Act(act) if selected && self.waiting => [
-                    act.label().into(),
-                    "press a key or button".into(),
+                    word(act.label()),
+                    word("press a key or button"),
                     String::new(),
                 ],
                 Row::Act(act) => [
-                    act.label().into(),
-                    controls.shown(act, Device::Keys),
-                    controls.shown(act, Device::Pad(names)),
+                    word(act.label()),
+                    controls.shown_in(act, Device::Keys, &self.words),
+                    controls.shown_in(act, Device::Pad(names), &self.words),
                 ],
                 Row::Layout => {
                     let layout = controls.layout().map(|layout| A::LAYOUTS[layout].0);
                     let layout = layout.unwrap_or("Your own");
-                    ["Controller layout".into(), String::new(), layout.into()]
+                    [word("Controller layout"), String::new(), word(layout)]
                 }
                 Row::DeadZone => {
                     let zone = format!("{}%", controls.dead_zone);
-                    ["Stick dead zone".into(), String::new(), zone]
+                    [word("Stick dead zone"), String::new(), zone]
                 }
                 Row::LookSpeed => {
-                    let speed = format!("{} degrees a second", controls.look_speed);
-                    ["Stick look speed".into(), String::new(), speed]
+                    let speed = controls.look_speed.to_string();
+                    let speed = self.words.filled(words::DEGREES_A_SECOND, &[&speed]);
+                    [word("Stick look speed"), String::new(), speed]
                 }
-                Row::Defaults => ["Back to the defaults".into(), String::new(), String::new()],
-                Row::Back => ["Back".into(), String::new(), String::new()],
+                Row::Defaults => [word("Back to the defaults"), String::new(), String::new()],
+                Row::Back => [word("Back"), String::new(), String::new()],
             };
             let color = if selected { TEXT } else { DIM };
             let y = ControlsPage::top::<A>(&metrics, place);
@@ -258,6 +270,7 @@ impl ControlsPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::words::an_empty_and_a_long_language;
     use crate::bindings::tests::Deed;
 
     const SIZE: (u32, u32) = (1280, 720);
@@ -307,6 +320,25 @@ mod tests {
         (0..2).for_each(|_| page.step::<Deed>(1));
         assert_eq!(key(&mut page, &mut controls, KeyCode::Enter), Said::Changed);
         assert_eq!(controls, Controls::default());
+    }
+
+    #[test]
+    fn every_word_of_the_page_is_listed() {
+        let words = Words::new(&an_empty_and_a_long_language(), 1);
+        let mut controls = Controls::<Deed>::default();
+        let mut page = ControlsPage::speaking(&words);
+        let mut canvas = Canvas::new(SIZE.0, SIZE.1);
+        page.draw(&mut canvas, &controls, Device::Keys);
+        key(&mut page, &mut controls, KeyCode::Enter);
+        page.draw(&mut canvas, &controls, Device::Keys);
+        let run = Press::Key(KeyCode::ShiftLeft);
+        assert_eq!(page.hear(run, &mut controls), Said::Changed);
+        page.draw(&mut canvas, &controls, Device::Keys);
+        let mut not_listed = words.not_listed();
+        let of_the_game = ["Run", "Lamp", "Face buttons"];
+        not_listed.retain(|text| !of_the_game.contains(&text.as_str()));
+        assert_eq!(not_listed, [""; 0]);
+        assert!(page.notice().is_some());
     }
 
     #[test]

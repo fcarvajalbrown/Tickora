@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs;
@@ -8,11 +8,13 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
+use crate::described::plain as plain_name;
 use crate::error::{LevelError, Warning};
 use crate::item_file::{item_file, project_items};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
+use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
 use crate::meter_file::{meter_file, project_meters};
 use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project};
@@ -87,6 +89,7 @@ pub struct ProjectFile {
     pub first_level: Option<AssetPath>,
     pub saving: Option<Saving>,
     pub reading: Option<WhileReading>,
+    pub language: Option<String>,
     extra: BTreeMap<String, Json>,
 }
 
@@ -164,11 +167,16 @@ impl ProjectFile {
             "" => None,
             text => Some(WhileReading::read(text)?),
         };
+        let language = match members.text("language")? {
+            "" => None,
+            code => Some(plain_name("language", code)?),
+        };
         Ok(ProjectFile {
             name,
             first_level,
             saving,
             reading,
+            language,
             extra: members.rest(),
         })
     }
@@ -185,6 +193,9 @@ impl ProjectFile {
         }
         if let Some(reading) = self.reading {
             members.add_text("reading", reading.name());
+        }
+        if let Some(language) = &self.language {
+            members.add_text("language", language);
         }
         members.finish(&self.extra).print()
     }
@@ -473,6 +484,7 @@ impl ProjectFolder {
         let about = ProjectFile::read(&bytes).map_err(|error| format!("{file}: {error}"))?;
         let mut folder = ProjectFolder::around(root, about, false);
         let project = folder.read_levels(kinds)?;
+        folder.look_for_missing_words(&project);
         if let Some(first) = &folder.about.first_level
             && project.level(first).is_none()
         {
@@ -581,6 +593,19 @@ impl ProjectFolder {
         project
             .with_scripts(texts)
             .map_err(|refusal| refusal.to_string())
+    }
+
+    fn look_for_missing_words(&mut self, project: &Project) {
+        let (languages, told) = project_languages(&self.root, &self.about);
+        self.warnings.extend(told);
+        if languages.is_empty() {
+            return;
+        }
+        let (items, _) = project_items(&self.root);
+        let texts = texts_of_the_game(&self.about, project, &items);
+        for reason in missing_words(&languages, &texts, &BTreeSet::new()) {
+            self.warn(reason);
+        }
     }
 
     fn read_kinds(&mut self, kinds: Kinds) -> Kinds {

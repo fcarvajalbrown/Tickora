@@ -2,6 +2,7 @@ use crate::canvas::Canvas;
 use crate::list_page::{ListPage, Row, Shown};
 use crate::nav::Nav;
 use crate::screens::{Hit, Look};
+use crate::words::{self, Words};
 
 const ACTIONS: [&str; 4] = ["Use", "Combine", "Drop", "Close"];
 const SECOND: [&str; 2] = ["Combine", "Back"];
@@ -34,9 +35,14 @@ pub enum Asked {
 pub struct PackPage {
     list: ListPage,
     first: Option<usize>,
+    words: Words,
 }
 
 impl PackPage {
+    pub fn speak(&mut self, words: &Words) {
+        self.words = words.clone();
+    }
+
     pub fn selected(&self) -> usize {
         self.list.selected
     }
@@ -54,39 +60,54 @@ impl PackPage {
         let first = self.first(contents);
         let fits =
             |row: usize| first.is_none_or(|first| contents.rows[first].goes_with.contains(&row));
-        let rows = contents.rows.iter().enumerate().map(|(row, carried)| Row {
-            label: if carried.count > 1 {
-                format!("{} ({})", carried.label, carried.count)
-            } else {
-                carried.label.clone()
-            },
-            usable: fits(row),
+        let words = &self.words;
+        let rows = contents.rows.iter().enumerate().map(|(row, carried)| {
+            let label = words.of(&carried.label);
+            Row {
+                label: if carried.count > 1 {
+                    format!("{label} ({})", carried.count)
+                } else {
+                    label.into_owned()
+                },
+                usable: fits(row),
+            }
         });
         let rows: Vec<Row> = rows.collect();
         let chosen = contents.rows.get(self.list.selected);
         let of_the_row = |allowed: fn(&Carried) -> bool| chosen.is_some_and(allowed);
+        let actions = ACTIONS.map(|action| words.of(action));
+        let of_the_second = SECOND.map(|action| words.of(action));
         let usual = [
-            (ACTIONS[0], of_the_row(|it| it.can_use)),
-            (ACTIONS[1], of_the_row(|it| !it.goes_with.is_empty())),
-            (ACTIONS[2], of_the_row(|it| it.can_drop)),
-            (ACTIONS[3], true),
+            (&*actions[0], of_the_row(|it| it.can_use)),
+            (&*actions[1], of_the_row(|it| !it.goes_with.is_empty())),
+            (&*actions[2], of_the_row(|it| it.can_drop)),
+            (&*actions[3], true),
         ];
         let second = [
-            (SECOND[0], first.is_some() && fits(self.list.selected)),
-            (SECOND[1], true),
+            (
+                &*of_the_second[0],
+                first.is_some() && fits(self.list.selected),
+            ),
+            (&*of_the_second[1], true),
         ];
         let about = match first {
-            Some(first) => format!("{} and ...", contents.rows[first].label),
-            None => chosen.map_or(String::new(), |it| it.about.clone()),
+            Some(first) => {
+                let label = words.of(&contents.rows[first].label);
+                words.filled(words::TOGETHER_WITH, &[&label])
+            }
+            None => chosen.map_or(String::new(), |it| words.of(&it.about).into_owned()),
         };
+        let keys = contents.keys.iter().map(|key| words.of(key).into_owned());
+        let keys: Vec<String> = keys.collect();
+        let message = message.map(|message| words.of(message));
         then(&Shown {
-            heading: "PACK",
+            heading: &words.of("PACK"),
             rows: &rows,
-            empty: "Nothing.",
+            empty: &words.of("Nothing."),
             about: &about,
             actions: if first.is_some() { &second } else { &usual },
-            aside: &contents.keys,
-            message,
+            aside: &keys,
+            message: message.as_deref(),
         })
     }
 
@@ -176,6 +197,7 @@ impl PackPage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::words::an_empty_and_a_long_language;
 
     const SIZE: (u32, u32) = (1280, 720);
 
@@ -263,6 +285,30 @@ mod tests {
                     assert_eq!(canvas.spilled, 0, "{width}x{height} {selected}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_pack_speaks_the_chosen_language_and_every_word_of_it_is_listed() {
+        for language in 0..3 {
+            let words = Words::new(&an_empty_and_a_long_language(), language);
+            for first in [None, Some(0)] {
+                let mut page = PackPage::default();
+                page.speak(&words);
+                page.first = first;
+                let mut canvas = Canvas::new(640, 360);
+                page.draw(&mut canvas, &Look::PLAIN, &contents(), None);
+                page.draw(&mut canvas, &Look::PLAIN, &Contents::default(), None);
+                assert_eq!(canvas.spilled, 0, "{language}");
+            }
+            let mut not_listed = words.not_listed();
+            let contents = contents();
+            let is_carried = |text: &String| {
+                let mut rows = contents.rows.iter();
+                rows.any(|row| [&row.label, &row.about].contains(&text)) || contents.keys.contains(text)
+            };
+            not_listed.retain(|text| !is_carried(text));
+            assert_eq!(not_listed, [""; 0]);
         }
     }
 }

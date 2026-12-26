@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use tickora_app::Place;
+use tickora_app::words::letters_without_a_picture;
 use tickora_assets::Folder;
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
@@ -20,14 +21,16 @@ use tickora_project::ways::{
     without_effect as useless, wrong_way,
 };
 use tickora_project::{
-    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, Saving, Value,
-    Warning, WhileReading, item_file, kind_file, level_file, level_kinds, level_names, meter_file,
-    project_items, project_meters, scripts_for,
+    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
+    Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
+    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
+    scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
+use crate::screens;
 use crate::solid::Solids;
 use crate::sounds;
 use crate::tuning::{START_YAW, TILE_CM};
@@ -543,6 +546,37 @@ fn about(project: Option<&Path>) -> Result<ProjectFile, String> {
 pub fn name_of_the_game(project: Option<&Path>) -> Option<String> {
     let about = about(project).ok()?;
     Some(about.name).filter(|name| !name.is_empty())
+}
+
+pub fn languages(project: Option<&Path>) -> (Vec<tickora_app::Language>, Vec<String>) {
+    let root = folder(project);
+    let Ok(about) = about(project) else {
+        return (Vec::new(), Vec::new());
+    };
+    let (languages, told) = project_languages(&root, &about);
+    if languages.is_empty() {
+        return (Vec::new(), told.iter().map(ToString::to_string).collect());
+    }
+    let mut mistakes: Vec<String> = told.iter().map(ToString::to_string).collect();
+    match ProjectFolder::open(&root, Kinds::engine()) {
+        Ok((_, project)) => {
+            let texts = texts_of_the_game(&about, &project, &project_items(&root).0);
+            mistakes.extend(missing_words(&languages, &texts, &screens::words()));
+        }
+        Err(reason) => mistakes.push(reason),
+    }
+    let languages: Vec<_> = languages.into_iter().map(shown_in_the_settings).collect();
+    let without_a_picture = languages.iter().flat_map(letters_without_a_picture);
+    mistakes.extend(without_a_picture);
+    (languages, mistakes)
+}
+
+fn shown_in_the_settings(language: tickora_project::Language) -> tickora_app::Language {
+    tickora_app::Language {
+        code: language.code,
+        name: language.name,
+        words: language.words,
+    }
 }
 
 fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {

@@ -10,6 +10,7 @@ use crate::paint::Metrics;
 use crate::report;
 use crate::screens::{Columns, Hit, Knob, Look};
 use crate::store::{self, Stored, flag, listed, turned, within};
+use crate::words::{Language, Words};
 
 pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
@@ -19,6 +20,7 @@ pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
 const SENSITIVITY_STEP: f64 = 0.1;
 const GAMMA_STEP: f64 = 0.1;
 const VIEW_WIDTH_STEP: i32 = 2;
+const LONGEST_CODE: usize = 40;
 const MARKS: [&str; 2] = ["faint", "clear"];
 
 pub fn gamma(brightness: i32) -> f32 {
@@ -53,10 +55,11 @@ pub enum Field {
     FrameLimit,
     Sensitivity,
     InvertY,
+    Language,
 }
 
 impl Field {
-    pub const ALL: [Field; 8] = [
+    pub const ALL: [Field; 9] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -65,6 +68,7 @@ impl Field {
         Field::FrameLimit,
         Field::Sensitivity,
         Field::InvertY,
+        Field::Language,
     ];
 
     pub fn is_slider(self) -> bool {
@@ -84,11 +88,12 @@ impl Field {
             Field::FrameLimit => "Frame limit",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
+            Field::Language => "Language",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub volume: u32,
     pub brightness: i32,
@@ -98,6 +103,7 @@ pub struct Settings {
     pub frame_limit: u32,
     pub sensitivity: f64,
     pub invert_y: bool,
+    pub language: Option<String>,
 }
 
 impl Default for Settings {
@@ -111,6 +117,7 @@ impl Default for Settings {
             frame_limit: 0,
             sensitivity: 1.0,
             invert_y: false,
+            language: None,
         }
     }
 }
@@ -130,6 +137,9 @@ impl Stored for Settings {
         if let Some(width) = self.view_width {
             text += &format!("view_width={width}\n");
         }
+        if let Some(language) = &self.language {
+            text += &format!("language={language}\n");
+        }
         text
     }
 
@@ -148,9 +158,21 @@ impl Stored for Settings {
                 self.view_width = is_read.then_some(width).or(self.view_width);
                 is_read
             }
+            "language" => {
+                let is_read = is_a_code(value);
+                self.language = is_read
+                    .then(|| value.to_string())
+                    .or(self.language.take());
+                is_read
+            }
             _ => false,
         }
     }
+}
+
+fn is_a_code(text: &str) -> bool {
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
+    !text.is_empty() && text.len() <= LONGEST_CODE && text.chars().all(is_plain)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,6 +189,8 @@ pub struct Chosen {
     file: Option<PathBuf>,
     sensitivity_of_the_start: Option<f64>,
     is_windowed: bool,
+    languages: Vec<Language>,
+    words: Words,
 }
 
 impl Chosen {
@@ -186,11 +210,39 @@ impl Chosen {
             file,
             sensitivity_of_the_start: options.sensitivity,
             is_windowed: options.size.is_some(),
+            languages: Vec::new(),
+            words: Words::default(),
         }
     }
 
+    pub fn with_languages(mut self, languages: Vec<Language>) -> Chosen {
+        self.languages = languages;
+        self.speak();
+        self
+    }
+
+    fn speak(&mut self) {
+        self.words = Words::new(&self.languages, self.language());
+    }
+
+    fn language(&self) -> usize {
+        let code = self.kept.language.as_ref();
+        let mut languages = self.languages.iter();
+        languages
+            .position(|language| Some(&language.code) == code)
+            .unwrap_or(0)
+    }
+
+    pub fn words(&self) -> &Words {
+        &self.words
+    }
+
+    pub fn offers(&self, field: Field) -> bool {
+        field != Field::Language || self.languages.len() > 1
+    }
+
     pub fn now(&self) -> Settings {
-        let kept = self.kept;
+        let kept = self.kept.clone();
         Settings {
             sensitivity: self.sensitivity_of_the_start.unwrap_or(kept.sensitivity),
             fullscreen: kept.fullscreen && !self.is_windowed,
@@ -222,6 +274,9 @@ impl Chosen {
 
     pub fn turn(&mut self, field: Field, direction: i32) {
         let now = self.now();
+        let codes: Vec<&String> = self.languages.iter().map(|it| &it.code).collect();
+        let language = codes.get(self.language()).copied();
+        let language = language.map(|language| turned(&codes, language, direction).clone());
         let kept = &mut self.kept;
         match field {
             Field::Volume => {
@@ -249,6 +304,10 @@ impl Chosen {
                 self.sensitivity_of_the_start = None;
             }
             Field::InvertY => kept.invert_y = !kept.invert_y,
+            Field::Language => kept.language = language.or(kept.language.take()),
+        }
+        if field == Field::Language {
+            self.speak();
         }
         if let Some(file) = &self.file
             && let Err(error) = store::save(file, &self.kept)
@@ -259,7 +318,10 @@ impl Chosen {
 
     pub fn shown(&self, field: Field) -> String {
         let now = self.now();
-        let switch = |on: bool| if on { "On" } else { "Off" }.to_string();
+        let switch = |on: bool| {
+            let word = if on { "On" } else { "Off" };
+            self.words.of(word).into_owned()
+        };
         match field {
             Field::Volume => now.volume.to_string(),
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
@@ -270,6 +332,10 @@ impl Chosen {
             Field::FrameLimit => now.frame_limit.to_string(),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
+            Field::Language => {
+                let language = self.languages.get(self.language());
+                language.map_or(String::new(), |language| language.name.clone())
+            }
         }
     }
 
@@ -299,8 +365,12 @@ impl Chosen {
         let (width, height) = (canvas.width as i32, canvas.height as i32);
         let face = font::face(metrics.small);
         let small = face.size as i32;
-        let labels = fields.iter().map(|field| face.width(field.label(), 0));
-        let widest = labels.max().unwrap_or(0) as i32;
+        let room = width - metrics.margin * 3 / 2 - small * 12;
+        let room = u32::try_from(room).unwrap_or(0);
+        let labels = fields.iter().map(|field| self.words.of(field.label()));
+        let labels: Vec<String> = labels.map(|label| face.shortened(&label, room)).collect();
+        let widths = labels.iter().map(|label| face.width(label, 0));
+        let widest = widths.max().unwrap_or(0) as i32;
         let columns = Columns {
             label: metrics.margin,
             value: metrics.margin + widest + small * 2,
@@ -309,10 +379,10 @@ impl Chosen {
         let top = height * 24 / 100;
         let step = (small * 7 / 4).min(height * 46 / 100 / fields.len().max(1) as i32);
         let mut hits = Vec::new();
-        for (index, field) in fields.iter().enumerate() {
+        for (index, (field, label)) in fields.iter().zip(&labels).enumerate() {
             let value = self.shown(*field);
             let knob = Knob {
-                label: field.label(),
+                label,
                 value: &value,
                 filled: self.filled(*field),
             };
@@ -325,12 +395,14 @@ impl Chosen {
         let room = width - metrics.margin / 2 - left;
         if is_brightness && room > small * 5 {
             let panel = (left, top, room.min(small * 12), small * 7);
-            let shown = (gamma(self.kept.brightness), MARKS);
+            let [dark, light] = MARKS.map(|mark| self.words.of(mark));
+            let shown = (gamma(self.kept.brightness), [&*dark, &*light]);
             look.calibration_panel(canvas, &metrics, shown, panel);
         }
         let back = top + fields.len() as i32 * step + metrics.body as i32 / 2;
         let is_back = (selected == fields.len()).then_some(0);
-        look.column(canvas, &metrics, &["Back"], is_back, back, &mut hits);
+        let word = self.words.of("Back");
+        look.column(canvas, &metrics, &[&*word], is_back, back, &mut hits);
         if let Some(hit) = hits.last_mut() {
             hit.index = fields.len();
         }
@@ -341,6 +413,7 @@ impl Chosen {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::words::an_empty_and_a_long_language;
 
     const WIDTHS: ViewWidths = ViewWidths {
         least: 60,
@@ -358,7 +431,10 @@ mod tests {
             size: Some((640, 360)),
             ..Options::default()
         };
-        let mut chosen = Chosen::open(&options, WIDTHS);
+        let open = |options: &Options| {
+            Chosen::open(options, WIDTHS).with_languages(an_empty_and_a_long_language())
+        };
+        let mut chosen = open(&options);
         let before = Field::ALL.map(|field| chosen.shown(field));
         for field in Field::ALL {
             chosen.turn(field, -1);
@@ -374,8 +450,10 @@ mod tests {
             data: Some(data.clone()),
             ..Options::default()
         };
-        let again = Chosen::open(&again, WIDTHS);
+        let again = open(&again);
         assert_eq!(Field::ALL.map(|field| again.shown(field)), after);
+        assert_eq!(again.shown(Field::Language), "The language long");
+        assert_eq!(again.words().of("Volume"), "Volume Volume");
         assert_eq!(again.shown(Field::Sensitivity), "2.9");
         std::fs::remove_dir_all(&data).unwrap();
     }
@@ -399,8 +477,22 @@ mod tests {
     }
 
     #[test]
+    fn a_language_that_is_gone_gives_the_first_one_and_is_not_forgotten() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        assert!(chosen.kept.read("language", "elvish"));
+        assert!(!chosen.kept.read("language", "../elvish"));
+        let chosen = chosen.with_languages(an_empty_and_a_long_language());
+        assert_eq!(chosen.shown(Field::Language), "The language en");
+        assert!(chosen.kept.to_text().contains("language=elvish\n"));
+        assert!(chosen.offers(Field::Language));
+        assert!(!Chosen::open(&Options::default(), WIDTHS).offers(Field::Language));
+    }
+
+    #[test]
     fn every_row_stays_in_the_picture() {
         let chosen = Chosen::open(&Options::default(), WIDTHS);
+        let mut chosen = chosen.with_languages(an_empty_and_a_long_language());
+        chosen.turn(Field::Language, -1);
         for (width, height) in [
             (320, 240),
             (640, 360),

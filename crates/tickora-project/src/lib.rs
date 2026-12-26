@@ -11,6 +11,7 @@ pub mod item_file;
 pub mod json;
 pub mod kind;
 pub mod kind_file;
+pub mod language_file;
 pub mod level;
 pub mod line;
 pub mod meter_file;
@@ -43,6 +44,10 @@ pub use kind::{
     Reading, Setting, Type, Unit, Value, Word,
 };
 pub use kind_file::{KIND_ENDING, KIND_FOLDER, kind_file};
+pub use language_file::{
+    LANGUAGE_ENDING, LANGUAGE_FOLDER, Language, USUAL_LANGUAGE, language_file, missing_words,
+    project_languages, texts_in_a_level, texts_in_a_script, texts_of_the_game,
+};
 pub use level::{Level, Object};
 pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
 pub use meter_file::{
