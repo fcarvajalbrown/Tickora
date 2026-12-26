@@ -219,7 +219,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | Editor | The leaf where it starts, and an arc on the floor for the swing. An open lock or a shut lock beside the icon |
 | Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key". "swings over all the room on one side, so a creature shut in there has no place to stand while it opens, and breaks it" (warning, when the level has a creature that can get there) |
 
-The creature stops at a locked door unless that door is set to `breaks`. A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
+The creature stops at a locked door unless that door is set to `breaks`. When it can see over the door, it comes up to it and reaches over: a player within `catches_at` of it is caught (Felipe's answer, `tile_to_reach_over_a_door` in `creature.rs`). A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
 In the first build the leaf moves on a set path and is solid. With physics step 31 it gets a real hinge and `opens_by` gets `drag`. The other settings, events and state names stay.
 

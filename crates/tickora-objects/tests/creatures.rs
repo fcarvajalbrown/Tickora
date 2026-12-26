@@ -97,6 +97,32 @@ fn it_stops_at_a_locked_door_and_at_one_that_stops_it() {
 }
 
 #[test]
+fn it_reaches_over_a_low_locked_door_but_not_far_beyond_it_or_over_a_high_one() {
+    let low = r#", "locked": true, "height": 110"#;
+    let high = r#", "locked": true"#;
+    for (set, player, is_caught) in [(low, 45, true), (low, 200, false), (high, 45, false)] {
+        for start in [-200, -220] {
+            let level = [
+                door("door-a", 0, set),
+                creature("creature-a", [start, 0], ""),
+            ];
+            let mut game = open(&level);
+            game.is_lit = true;
+            live(&mut game, far(player), 1_200, 100);
+            let it = game.creature();
+            assert!(it.at.x < Fx::ZERO, "{set} {start}: {it:?}");
+            assert_eq!(
+                game.objects.has_ended(),
+                is_caught,
+                "{set} {start} {player}: {it:?}"
+            );
+            let door = &game.world.query::<DoorState>()[0].1;
+            assert!(door.locked && !door.broken && !door.is_open());
+        }
+    }
+}
+
+#[test]
 fn it_opens_an_unlocked_door_from_both_sides_and_catches_who_is_behind() {
     for set in [
         "",

@@ -98,10 +98,10 @@ A level without letters plays all of these, and its functions too:
 | --- | --- |
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
 | `exit` | Wins the game |
-| `creature` | Hunts. Caught is lost. Up to 8 |
-| `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile |
+| `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8 |
+| `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
 | `lamp_oil` | Fills the lamp |
-| `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature |
+| `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
