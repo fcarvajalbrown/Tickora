@@ -1,0 +1,320 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::sync::{Arc, OnceLock};
+
+use serde_json::Value;
+use tickora_assets::{AssetSet, Folder};
+use tickora_render::{Image, Material, Mesh, MeshInstance, Scene3};
+
+use crate::grid::Tile;
+
+pub const SWITCH: &str = "TICKORA_MINE_KIT";
+const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
+const FORMAT: &str = "tickora-mine-laid";
+const RAIL: &str = "look_rail";
+const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
+const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
+const ON_THE_EDGE_CM: f64 = 1.0;
+
+type Levels = Vec<Arc<Mesh>>;
+type Place = (i32, i32);
+
+pub(super) struct Piece {
+    levels: Levels,
+    pub(super) at: [f64; 3],
+    pub(super) yaw: f64,
+    pub(super) wall_on: Option<usize>,
+}
+
+impl Piece {
+    pub(super) fn mesh(&self, level: usize) -> &Arc<Mesh> {
+        &self.levels[level.min(self.levels.len() - 1)]
+    }
+}
+
+struct Table {
+    tiles: BTreeMap<Place, Vec<Piece>>,
+    lamps_cm: BTreeMap<Place, f64>,
+    levels_cm: Vec<f64>,
+    rail: Levels,
+    meshes: Vec<Arc<Mesh>>,
+    missing: BTreeSet<String>,
+}
+
+pub(super) struct Kit {
+    table: Table,
+    textures: BTreeMap<String, Arc<Image>>,
+    materials: BTreeMap<String, Material>,
+}
+
+fn place_of(key: &str) -> Option<Place> {
+    let (row, column) = key.split_once(',')?;
+    Some((row.parse().ok()?, column.parse().ok()?))
+}
+
+fn wall_side(name: &str, at: [f64; 3]) -> Option<usize> {
+    if !WALLS.iter().any(|start| name.starts_with(start)) {
+        return None;
+    }
+    let near = |side: &[f64; 2]| {
+        (side[0] - at[0]).abs() < ON_THE_EDGE_CM && (side[1] - at[1]).abs() < ON_THE_EDGE_CM
+    };
+    SIDES.iter().position(near)
+}
+
+struct Shelf<F> {
+    mesh: F,
+    endings: Vec<String>,
+    known: BTreeMap<String, Option<Levels>>,
+}
+
+impl<F: Fn(&str) -> Option<Arc<Mesh>>> Shelf<F> {
+    fn levels(&mut self, name: &str) -> Option<Levels> {
+        if let Some(known) = self.known.get(name) {
+            return known.clone();
+        }
+        let each = self.endings.iter();
+        let found: Option<Levels> = each
+            .map(|end| (self.mesh)(&format!("{name}{end}")))
+            .collect();
+        self.known.insert(name.to_string(), found.clone());
+        found
+    }
+}
+
+fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, String> {
+    let told: Value = serde_json::from_str(text).map_err(|e| format!("is not valid JSON: {e}"))?;
+    if told["format"].as_str() != Some(FORMAT) || told["version"].as_u64() != Some(0) {
+        return Err(format!("is not a {FORMAT} table of version 0"));
+    }
+    let texts = |member: &str| -> Vec<String> {
+        let listed = told[member].as_array().into_iter().flatten();
+        listed
+            .filter_map(|one| one.as_str().map(str::to_string))
+            .collect()
+    };
+    let levels_cm: Vec<f64> = (told["levels_cm"].as_array().into_iter().flatten())
+        .filter_map(Value::as_f64)
+        .collect();
+    let endings = texts("levels");
+    if endings.is_empty() || endings.len() != levels_cm.len() {
+        return Err("should name as many levels as distances".to_string());
+    }
+    let mut shelf = Shelf {
+        mesh,
+        endings,
+        known: BTreeMap::new(),
+    };
+    let mut tiles = BTreeMap::new();
+    let mut missing = BTreeSet::new();
+    let listed = told["tiles"].as_object().ok_or("places no tiles")?;
+    for (key, pieces) in listed {
+        let place = place_of(key).ok_or_else(|| format!("names the tile {key:?}"))?;
+        let pieces = pieces.as_array().ok_or_else(|| format!("{key}: no list"))?;
+        let mut found = Vec::new();
+        let mut whole = true;
+        for piece in pieces {
+            let name = piece[0].as_str().ok_or_else(|| format!("{key}: no name"))?;
+            let number = |at: usize| piece[at].as_f64().ok_or_else(|| format!("{key}: {name}"));
+            let at = [number(1)?, number(2)?, number(3)?];
+            let Some(levels) = shelf.levels(name) else {
+                missing.insert(name.to_string());
+                whole = false;
+                continue;
+            };
+            found.push(Piece {
+                levels,
+                at,
+                yaw: number(4)?,
+                wall_on: wall_side(name, at),
+            });
+        }
+        if whole {
+            tiles.insert(place, found);
+        }
+    }
+    let lamps = told["lamps_cm"].as_object().into_iter().flatten();
+    let lamps_cm = lamps
+        .filter_map(|(key, high)| Some((place_of(key)?, high.as_f64()?)))
+        .filter(|(place, _)| tiles.contains_key(place))
+        .collect();
+    let rail = shelf.levels(RAIL).unwrap_or_default();
+    let meshes = shelf.known.into_values().flatten().flatten().collect();
+    Ok(Table {
+        tiles,
+        lamps_cm,
+        levels_cm,
+        rail,
+        meshes,
+        missing,
+    })
+}
+
+fn load(folder: &Path) -> Result<Kit, String> {
+    let source = Folder::open(folder).map_err(|e| e.to_string())?;
+    let set = AssetSet::load_what_works(&source).with_normal_maps();
+    let table = read(TABLE, |name| set.meshes.get(name).cloned())?;
+    if table.tiles.is_empty() {
+        return Err(format!("{} holds no tile of the kit", folder.display()));
+    }
+    if !table.missing.is_empty() {
+        let names: Vec<&str> = table.missing.iter().map(String::as_str).collect();
+        eprintln!(
+            "{SWITCH}: {} pieces are not in {}, their tiles are drawn as before: {}",
+            names.len(),
+            folder.display(),
+            names.join(" ")
+        );
+    }
+    let textures = set.textures.iter();
+    Ok(Kit {
+        table,
+        textures: textures
+            .map(|(name, texture)| (name.clone(), texture.image.clone()))
+            .collect(),
+        materials: set.materials,
+    })
+}
+
+pub(super) fn kit() -> Option<&'static Kit> {
+    static KIT: OnceLock<Option<Kit>> = OnceLock::new();
+    let found = KIT.get_or_init(|| {
+        let folder = std::env::var_os(SWITCH).filter(|folder| !folder.is_empty())?;
+        load(Path::new(&folder))
+            .map_err(|why| eprintln!("{SWITCH}: {why}; the mine is drawn as before"))
+            .ok()
+    });
+    found.as_ref()
+}
+
+impl Kit {
+    pub(super) fn pieces(&self, tile: Tile) -> Option<&[Piece]> {
+        let pieces = self.table.tiles.get(&(tile.row, tile.column))?;
+        Some(pieces)
+    }
+
+    pub(super) fn level(&self, away_cm: f64) -> usize {
+        let levels = &self.table.levels_cm;
+        let found = levels.iter().position(|most| away_cm <= *most);
+        found.unwrap_or(levels.len() - 1)
+    }
+
+    pub(super) fn rail(&self, level: usize) -> Option<&Arc<Mesh>> {
+        self.table.rail.get(level)
+    }
+}
+
+pub(super) fn lamp_cm(tile: Tile) -> Option<f64> {
+    let high = kit()?.table.lamps_cm.get(&(tile.row, tile.column))?;
+    Some(*high)
+}
+
+pub(super) fn dress(scene: &mut Scene3) {
+    let Some(kit) = kit() else {
+        return;
+    };
+    for (name, image) in &kit.textures {
+        scene
+            .textures
+            .entry(name.clone())
+            .or_insert_with(|| image.clone());
+    }
+    for (name, material) in &kit.materials {
+        scene.materials.entry(name.clone()).or_insert(*material);
+    }
+}
+
+pub(super) fn stock(scene: &mut Scene3) {
+    let Some(kit) = kit() else {
+        return;
+    };
+    dress(scene);
+    let meshes = kit.table.meshes.iter();
+    scene
+        .instances
+        .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::Grid;
+
+    fn stub(name: &str) -> Option<Arc<Mesh>> {
+        Some(Arc::new(Mesh {
+            name: name.to_string(),
+            primitives: Vec::new(),
+        }))
+    }
+
+    #[test]
+    fn the_table_lays_only_open_tiles_under_ground_and_a_wall_on_every_side_of_rock() {
+        let grid = Grid::mine();
+        let table = read(TABLE, stub).unwrap();
+        assert!(table.missing.is_empty());
+        assert!(table.tiles.len() > 150, "{}", table.tiles.len());
+        for (&(row, column), pieces) in &table.tiles {
+            let tile = Tile::new(row, column);
+            assert!(!grid.is_rock(tile) && !grid.on_surface(tile), "{tile:?}");
+            let rock: BTreeSet<usize> = (0..4)
+                .filter(|side| grid.is_rock(tile.neighbours()[*side]))
+                .collect();
+            let walls: BTreeSet<usize> = pieces.iter().filter_map(|piece| piece.wall_on).collect();
+            assert_eq!(walls, rock, "{tile:?}");
+        }
+    }
+
+    #[test]
+    fn every_piece_has_a_mesh_for_each_distance_and_the_nearest_comes_first() {
+        let table = read(TABLE, stub).unwrap();
+        let piece = &table.tiles[&(17, 4)][0];
+        assert_eq!(piece.levels.len(), table.levels_cm.len());
+        assert!(!piece.mesh(0).name.ends_with("_mid"));
+        assert!(piece.mesh(1).name.ends_with("_mid"));
+        assert!(piece.mesh(7).name.ends_with("_far"));
+        assert_eq!(table.rail.len(), 3);
+    }
+
+    #[test]
+    fn a_tile_with_a_piece_that_is_not_there_is_left_to_the_old_look_and_named() {
+        let gone = "look_rail_far";
+        let floor = "look_floor_";
+        let table = read(TABLE, |name| {
+            let kept = name != gone && !(name.starts_with(floor) && name.ends_with("_a_mid"));
+            stub(name).filter(|_| kept)
+        })
+        .unwrap();
+        assert!(table.rail.is_empty());
+        assert!(!table.missing.is_empty());
+        assert!(table.missing.iter().all(|name| name.starts_with(floor)));
+        let whole = read(TABLE, stub).unwrap();
+        assert!(table.tiles.len() < whole.tiles.len());
+        assert!(table.lamps_cm.len() <= whole.lamps_cm.len());
+        for pieces in table.tiles.values() {
+            assert!(pieces.iter().all(|piece| piece.levels.len() == 3));
+        }
+    }
+
+    #[test]
+    fn a_text_that_is_no_table_says_why() {
+        assert!(read("{", stub).is_err());
+        assert!(read("{\"format\":\"other\",\"version\":0}", stub).is_err());
+        let no_levels = "{\"format\":\"tickora-mine-laid\",\"version\":0,\"tiles\":{}}";
+        assert!(read(no_levels, stub).is_err());
+    }
+
+    #[test]
+    fn the_distance_picks_the_level() {
+        let kit = Kit {
+            table: read(TABLE, stub).unwrap(),
+            textures: BTreeMap::new(),
+            materials: BTreeMap::new(),
+        };
+        assert_eq!(kit.level(0.0), 0);
+        assert_eq!(kit.level(801.0), 1);
+        assert_eq!(kit.level(1_801.0), 2);
+        assert_eq!(kit.level(9_000.0), 2);
+        assert!(kit.pieces(Tile::new(0, 0)).is_none());
+        assert!(kit.pieces(Tile::new(17, 4)).is_some());
+    }
+}

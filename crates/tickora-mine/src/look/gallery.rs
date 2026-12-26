@@ -4,7 +4,7 @@ use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::{
-    Frame, MAX_LIT_LAMPS, assets, centre, hash, load_texture, material, quarter, straight,
+    Frame, MAX_LIT_LAMPS, assets, centre, hash, laid, load_texture, material, quarter, straight,
     tunnel_yaw,
 };
 use crate::grid::{Grid, LIFT, RUBBLE, Tile, WEAK_ROOF};
@@ -508,25 +508,41 @@ impl Frame<'_> {
         let straight = straight(self.grid(), tile);
         let flip = if noise & 2 == 0 { 0.0 } else { 180.0 };
         let spin = along.map_or_else(|| quarter(noise >> 3), |yaw| yaw + flip);
-        self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
-        let ceiling = if sags(self.grid(), tile) {
-            &detail.sagging_roof
+        let kit = laid::kit().and_then(|kit| Some((kit, kit.pieces(tile)?)));
+        if let Some((kit, pieces)) = kit {
+            let level = kit.level(distance);
+            for piece in pieces {
+                let side = piece.wall_on;
+                if side.is_some_and(|side| self.assets.dressing.alcove(tile, side).is_some()) {
+                    continue;
+                }
+                let [ahead, right, up] = piece.at;
+                self.place(piece.mesh(level), [x + ahead, y + right, up], piece.yaw);
+            }
         } else {
-            pick(&detail.roofs, noise >> 7)
-        };
-        self.place(ceiling, [x, y, roof], spin);
+            self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
+            let ceiling = if sags(self.grid(), tile) {
+                &detail.sagging_roof
+            } else {
+                pick(&detail.roofs, noise >> 7)
+            };
+            self.place(ceiling, [x, y, roof], spin);
+        }
         for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
             let [nx, ny] = centre(self.grid(), neighbour);
             let edge = [(x + nx) / 2.0, (y + ny) / 2.0];
             let inward = (y - ny).atan2(x - nx).to_degrees();
             if !self.grid().is_rock(neighbour) {
-                if roof > roof_cm(self.grid(), neighbour) {
+                if kit.is_none() && roof > roof_cm(self.grid(), neighbour) {
                     self.place(&gallery.roof_step, [edge[0], edge[1], ROOF_CM], inward);
                 }
                 continue;
             }
             if let Some(alcove) = self.assets.dressing.alcove(tile, side) {
                 self.place(alcove, [edge[0], edge[1], 0.0], inward);
+                continue;
+            }
+            if kit.is_some() {
                 continue;
             }
             let order = (tile.row + 3 * tile.column) as u64 + 2 * side as u64;
@@ -537,12 +553,15 @@ impl Frame<'_> {
             }
         }
         match rail_on(tile) {
-            Some(Rail::Straight(yaw)) => self.place(&gallery.rail, [x, y, 0.0], yaw),
+            Some(Rail::Straight(yaw)) => {
+                let dirty = kit.and_then(|(kit, _)| kit.rail(kit.level(distance)));
+                self.place(dirty.unwrap_or(&gallery.rail), [x, y, 0.0], yaw);
+            }
             Some(Rail::Swerve(yaw)) => self.place(&gallery.rail_swerve, [x, y, 0.0], yaw),
             Some(Rail::Curve(yaw)) => self.place(&gallery.rail_curve, [x, y, 0.0], yaw),
             None => {}
         }
-        let Some(yaw) = along.filter(|_| straight) else {
+        let Some(yaw) = along.filter(|_| straight && kit.is_none()) else {
             return;
         };
         let broken = self.grid().has_mark(tile, WEAK_ROOF) || self.grid().has_mark(tile, RUBBLE);

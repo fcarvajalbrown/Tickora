@@ -3,12 +3,14 @@ mod dressing;
 mod ending;
 mod events;
 mod gallery;
+mod laid;
 mod real;
 mod surface;
 mod tools;
 
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
+pub use laid::SWITCH as KIT_SWITCH;
 pub use real::{real_surface, real_surfaces};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -244,6 +246,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         tick,
         ..Scene3::new(eye.camera())
     };
+    laid::dress(&mut scene);
     let monster = mine.location(mine.monster());
     let lair = mine.grid().tile_at(monster.x, monster.y);
     let casting = casting_into_view(mine.grid(), casting, &shown);
@@ -300,6 +303,7 @@ pub fn stock(scene: &mut Scene3) {
     scene
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+    laid::stock(scene);
     creature::stock(scene);
     creature::hide::stock(scene);
     creature::mare::stock(scene);
@@ -375,7 +379,7 @@ impl Frame<'_> {
         let assets = self.assets;
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = roof_cm(self.grid(), tile);
+            let top = laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(self.grid(), tile));
             let power = if index < MAX_LIT_LAMPS {
                 lamp_power(generator, tile, tick)
             } else {

@@ -1,0 +1,59 @@
+name: mine-new
+
+on:
+  push:
+    branches: [overnight/mine-new]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  TICKORA_ADAPTER: software
+
+jobs:
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - run: cargo fmt --check -p tickora-mine
+      - name: Test the reader of the table
+        run: cargo test --release -p tickora-mine --lib look::
+      - run: cargo clippy --release -p tickora-mine --all-targets --no-deps -- -D warnings
+        if: ${{ !cancelled() }}
+      - name: Fetch the kit that was last drawn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow art --branch overnight/art-wood --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          echo "the kit of run $run"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name kit-made --dir target/kit
+          du -sh target/kit
+          ls target/kit
+      - name: Draw the mine as it is and with the kit
+        run: |
+          set -e
+          cargo build --release -p tickora-mine --example mine_shot
+          time python tools/shot_luminance/mine_views.py target/pictures/before --small --adapter software
+          export TICKORA_MINE_KIT="$PWD/target/kit"
+          time python tools/shot_luminance/mine_views.py target/pictures/after --small --adapter software
+      - name: Lay them side by side
+        run: |
+          bash tools/shot_luminance/before_after.sh target/pictures
+          du -sh target/pictures/*
+      - name: Upload the sheets
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-in-the-engine
+          path: |
+            target/pictures/sheets
+            target/pictures/luminance.txt
+            target/pictures/after
+            target/pictures/before
