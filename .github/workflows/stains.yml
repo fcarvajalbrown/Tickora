@@ -1,0 +1,35 @@
+name: stains
+
+on:
+  push:
+    branches: [overnight/stains]
+    paths: [".github/workflows/stains.yml", "crates/**", "Cargo.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stains
+  cancel-in-progress: true
+
+env:
+  TICKORA_ADAPTER: software
+
+jobs:
+  whole:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - run: cargo fmt --check
+      - run: cargo clippy --release --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+      - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
+        if: ${{ !cancelled() }}
