@@ -290,3 +290,23 @@ fn the_agent_saves_through_the_editor_and_each_side_outlives_the_other() {
     assert!(matches!(client.state(None), Err(Failed::Lost(_))));
     assert_eq!(LinkFile::read(folder.path()).unwrap(), None);
 }
+
+#[test]
+fn when_the_agent_removes_the_open_level_another_is_shown_and_undo_brings_it_back() {
+    let mut desk = Desk::new("linked-removed");
+    let mut client = desk.link();
+    desk.editor.app_mut().select(Some(Target::Object(id(HEAD))));
+    desk.idle(3);
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    let commands = [
+        Command::new(&attic, Edit::CreateFile(Level::new("Attic"))),
+        Command::new(&file(), Edit::DeleteFile),
+    ];
+    desk.while_asked(|| client.run("Remove", &commands).unwrap());
+    desk.idle(4);
+    assert_eq!(*desk.project().file(), attic);
+    assert_eq!(desk.editor.app().selected(), None);
+    desk.press(Modifiers::COMMAND, Key::Z);
+    assert_eq!(*desk.project().file(), file());
+    assert!(object(desk.level(), HEAD).is_some());
+}
