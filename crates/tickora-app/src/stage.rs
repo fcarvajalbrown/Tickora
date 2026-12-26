@@ -164,6 +164,14 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             .is_some_and(|ticks| self.ticks() >= ticks)
     }
 
+    pub fn play_on(&mut self) -> bool {
+        let ended = self.recording_ended();
+        if ended {
+            self.recorded_ticks = None;
+        }
+        ended
+    }
+
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
         if self.recorded_ticks.is_none() {
             let first = self.log.len();
@@ -382,6 +390,24 @@ mod tests {
         assert_eq!(stage.log().len(), 1);
         assert_eq!(stage.summary(), saved);
         assert_eq!(stage.ticks_due(Duration::from_millis(50)), 0);
+    }
+
+    #[test]
+    fn a_player_takes_over_where_a_recording_ends_and_not_before() {
+        let mut played = Stage::new(Steps(0), 5);
+        played.step([Push]);
+        played.step([]);
+        let mut stage = Stage::new(Steps(0), 5);
+        stage.follow_recording(Steps(0), InputLog::new(), &played.summary());
+        stage.step([]);
+        assert!(!stage.play_on());
+        stage.step([]);
+        assert!(stage.play_on());
+        stage.step([Push]);
+        assert_eq!((stage.ticks(), stage.log().len()), (3, 1));
+        assert!(stage.ticks_due(Duration::from_millis(50)) > 0);
+        let again = session::replay(Steps(0), stage.log(), 5, 3);
+        assert_eq!(again.replay_hash().hash, stage.summary().replay_hash);
     }
 
     #[test]

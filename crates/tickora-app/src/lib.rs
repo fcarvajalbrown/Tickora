@@ -16,6 +16,7 @@ pub mod options;
 pub mod pacing;
 pub mod pad;
 pub mod paint;
+pub mod pictures;
 pub mod readout;
 mod recorder;
 mod refusals;
