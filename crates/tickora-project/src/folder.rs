@@ -149,11 +149,7 @@ impl ProjectFile {
         let first_level = match members.text("first_level")? {
             "" => None,
             text => {
-                Some(AssetPath::new(text).map_err(|    let found = found.unwrap_or_else(|reason| {
-        told.push(reason);
-        Vec::new()
-    });
-    for file in found {| format!("\"first_level\": {reason}"))?)
+                Some(AssetPath::new(text).map_err(|reason| format!("\"first_level\": {reason}"))?)
             }
         };
         let saving = match members.text("saving")? {
@@ -365,10 +361,11 @@ pub(crate) fn files_described(
     let mut warnings = Vec::new();
     let found = files_in(root, folder, &[ending], &mut warnings);
     let mut told = Vec::new();
-    for file in found.unwrap_or_else(|reason| {
+    let found = found.unwrap_or_else(|reason| {
         told.push(reason);
         Vec::new()
-    }) {
+    });
+    for file in found {
         let name = file.as_str();
         let name = name.strip_prefix(folder).unwrap_or(name);
         let name = name.strip_suffix(ending).unwrap_or(name);
