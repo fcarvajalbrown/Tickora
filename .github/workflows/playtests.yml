@@ -1,0 +1,126 @@
+name: playtests
+
+on:
+  push:
+    branches: [overnight/playtests]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playtests
+  cancel-in-progress: true
+
+env:
+  BOTS: straight,careless,careful,human,hurried,dawdler,timberman
+  SEEDS: "1000"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the libraries of the build
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get install -y -qq libudev-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: playtests
+          cache-on-failure: true
+      - name: Test the runner and its report
+        run: cargo test --release -p tickora-playtest
+      - name: Test the measures of the bots
+        run: |
+          cargo test --release -p tickora-mine-mcp --lib --no-fail-fast -- bots
+          cargo test --release -p tickora-mine-mcp --test playtest --no-fail-fast
+      - run: cargo build --release -p tickora-mine-mcp --example mine_bot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mine-bot
+          path: target/release/examples/mine_bot
+          retention-days: 3
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the libraries of the build
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get install -y -qq libudev-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: playtests-lint
+          cache-on-failure: true
+      - run: cargo fmt --check
+      - run: cargo clippy -p tickora-playtest -p tickora-mine-mcp --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+
+  play:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: quick
+            bots: straight,careless,hurried
+          - part: middle
+            bots: careful,human
+          - part: slow
+            bots: dawdler,timberman
+    name: play (${{ matrix.bots }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mine-bot
+      - name: Play
+        run: |
+          chmod +x mine_bot
+          time ./mine_bot playtest runs --bots ${{ matrix.bots }} --seeds "$SEEDS" --threads 4 > /dev/null
+          cat runs/rules.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runs-${{ matrix.part }}
+          path: runs
+          retention-days: 7
+
+  report:
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mine-bot
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runs-*
+          path: parts
+      - name: Join the runs into one report
+        run: |
+          chmod +x mine_bot
+          test "$(cat parts/*/rules.txt | sort -u | wc -l)" -eq 1
+          mkdir -p joined
+          cp parts/runs-quick/rules.txt joined/
+          cat parts/*/runs.jsonl > joined/runs.jsonl
+          wc -l joined/runs.jsonl
+          ./mine_bot playtest joined --bots "$BOTS" --seeds "$SEEDS" --threads 4 | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir -p report
+          cp joined/report.md joined/rules.txt report/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playtest-report
+          path: report
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playtest-runs
+          path: joined/runs.jsonl
