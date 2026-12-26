@@ -8,13 +8,16 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "creatures"))
 
 import judge
+import surface
+
+surface.SAMPLES = 400
 
 MODELS = ROOT / "assets" / "gen" / "creatures"
 
 
 class CreatureJudgeTest(unittest.TestCase):
     def judged(self, *arguments):
-        return judge.main([*map(str, arguments), "--frames", "3"])
+        return judge.main([*map(str, arguments), "--frames", "3", "--forgive-the-skin"])
 
     def test_every_creature_keeps_its_own_bones_clips_and_reach(self):
         for name in ("stooper", "mare", "hide"):

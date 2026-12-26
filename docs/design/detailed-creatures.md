@@ -7,6 +7,7 @@ What Felipe has answered:
 - He has seen all three and loves them.
 - The Mare keeps its strange look. It is not made into a more normal horse; detail is only added to the same shape.
 - One fault: on the sheet of the three, the Mare's head goes through a wooden post at the side of the gallery. See "The Mare and the walls".
+- The detailed ones may go in once they pass in the mine's own light.
 
 Everything else here is an agent's choice and is open in `notes/overnight-decisions.md`.
 
@@ -66,9 +67,9 @@ Each stage is kept in `work/creatures/NAME` under a key made from its sources, s
 
 | | Today | Near | Far |
 | --- | --- | --- | --- |
-| Stooper | 5,960 | 40,000 and teeth and claws | 6,000 |
-| Mare | 5,918 | about 48,000, of them 13,000 in mane and tail | 6,000 |
-| Hide | 2,416 | about 18,000 | 2,400 |
+| Stooper | 5,960 | 49,176, of them 45,000 the body | 6,000 |
+| Mare | 5,918 | 49,660, of them 33,500 the body | 6,000 |
+| Hide | 2,416 | 26,208 | 2,400 |
 | Pictures | 1024, two each | 2048, two each | the same two |
 | Memory of pictures, each creature | 10.7 MiB | 42.7 MiB | none more |
 
@@ -106,10 +107,9 @@ Three mends, for Felipe:
 The first is written, in `creature/room.rs` and `creature/mare.rs`, and **has never been compiled**:
 
 - In the stable, the cage and the gate's passage her body keeps along the way; in a stall it keeps into the stall. While she stands or steps across, only the neck turns, by at most 50 degrees over its five joints.
-- Her outline, a row of discs along her body and along her neck as the pose holds it, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
+- Her outline, nine discs, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
 - When she catches him all of it is let go, so the picture of the catch is as before.
 - A copy of the sums in Python, for a plain gallery, turned her all the way round with at most 1.3 cm in the wall.
-- While she listens on the ledge her head swings by some 60 cm to each side. Near the cliff her whole body then gives way with it, slowly; look whether her feet seem to slide.
 - **Left over:** at a gallop her tail streams and she is about 4.2 m long, so a turn in the hunt can still put tail or nose in the wall. The post in the middle of a stall is not looked at. The stored picture of the dream may change where she is near a wall; the rules and their hashes do not.
 
 Tests: `she_keeps_out_of_the_walls_wherever_she_stops_and_turns` allows 12 cm, `standing_across_the_stable_would_put_her_in_the_wall_without_the_mend` shows the fault, and `a_bent_neck_moves_the_head_and_leaves_the_legs`.
@@ -118,11 +118,11 @@ Tests: `she_keeps_out_of_the_walls_wherever_she_stops_and_turns` allows 12 cm, `
 
 `overnight/detail` has simpler meshes with distance since its commit 4e62d48, made after this branch had read it. They do not serve the creatures: `Detailed` in `tickora-render` simplifies a mesh that stands still, and knows no bones or weights, while a creature is posed again each frame. So the creatures keep the mine's own way, the one its stalls and rails have, where a farther mesh is picked by distance. `Detailed` in `creature.rs` holds both meshes; the Stooper changes at 8 m, the Mare at 10 m, the Hide at 4 m because it is small. If the renderer learns to simplify a mesh with bones, only `seen_from` has to go.
 
-The far files are copies of today's models until the new ones are built, so nothing changes in the picture now. Limits in the tests: 50,000 triangles near, 7,000 far, and 25,000 for a view plus the near limit where a creature stands in it. The million of `overnight/detail` can replace the last.
+Limits in the tests: 50,000 triangles near, 7,000 far, and 25,000 for a view plus the near limit where a creature stands in it. The million of `overnight/detail` can replace the last.
 
 ## Posing each frame: what it costs and the remedy
 
-Not measured: found by reading `creature.rs`, `skin.rs` and `renderer/geometry.rs`. `creature_cost 300` gives the real number once a new model is baked. Today the near and the far file are the same model of under 6,000 triangles, so nothing below is paid yet.
+Found by reading `creature.rs`, `skin.rs` and `renderer/geometry.rs`, before the models were baked. The measured cost is under "What it costs"; none of the remedies was needed.
 
 What one creature does in each picture, seen or not, because `appear` runs before the renderer decides what is in view:
 
@@ -150,7 +150,22 @@ Nothing is built now: no remedy is both small and safe on code that was never co
 
 ## Checking without eyes
 
-`tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, black or empty pictures, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound. What it found in them, not mended because the clips stay as they are:
+`tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, black or empty pictures, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound.
+
+`surface.py` looks at the skin itself, and no older model excuses a fault it finds:
+
+| Measure | Found by | Fails over |
+| --- | --- | --- |
+| Folded, buried or inside out | A place 0.3 mm outside each triangle must lie outside its own piece, and 0.3 mm inside it must lie inside | 0.2% of the skin |
+| Ways through the body | Points, edges and triangles counted | 2, and 8 for the Mare, whose jaw stands free |
+| Black patch | Dark triangles that touch each other; hair and the wet mouth are left out | 1 cm2 |
+| Step of colour at a seam | Both sides of an edge, against the edges that are no seam | 5% more of the length |
+| Blur | Pixels of the picture for each cm in the direction with fewest, under 0.4 of the middle value | 3%, far mesh 12% |
+| Turned by a pose | Each triangle in 24 moments of every clip | 0.6%, or 1.15 times the older one |
+
+It finds in the Stooper of today what the eye finds: 0.77% folded, nearly all in the forearms, 16 ways through and a black patch of 1.4 cm2. The build itself stops when more than 1.2% of the pixels took their colour from more than 6 mm away, which is how the colour of a neighbouring finger would show.
+
+What it found in the clips of today's models, not mended because the clips stay as they are:
 
 - The Stooper's fingers go up to 23.7 cm through the floor in `hunt` and `low`, where the hand is planted with the palm straight down.
 - Skin stretches 4.4 times in the Mare's `fall`, 3.5 in `strike`, and 3.7 in the Hide's `drop`.
@@ -168,48 +183,65 @@ Nothing is built now: no remedy is both small and safe on code that was never co
 | The still poses were written from the near mesh, five files of many megabytes each | From the far mesh, and only the Mare's go to `assets` |
 | The rim of the Hide's sculpture fell together into flat faces at 680 columns | The rim keeps its rings |
 
+## What tore the skin, and the mend
+
+| Seen | Cause | Mend |
+| --- | --- | --- |
+| Torn holes in the forearms | To give hands and head more triangles, the shape was swollen there before it was cut into triangles. The swelling pushed skin over the skin beside it, and the triangles joined the two layers | A swelling that keeps the order of all points. `build.py` stops, and a test fails, when the skin beside it would be pressed to under half |
+| Ragged throat, toes, finger ends, elbow | The skin beside a swelling was pressed together, so triangles were 2 cm wide on parts 1 cm thick | Gentler and wider swellings, own ones for each finger end and toe, 45,000 triangles for the body; teeth and claws have fewer sides |
+| Scraps at the waist | The last ribs ended in the air | They end on the belly |
+| Slits at throat and collar bone | Gaps between the tendons of the sculpture | Filled behind the tendons, so the outline stays |
+| Blurred chest and chin | A piece of the picture that covered the whole trunk was squeezed into its corner; the jaw was cut along the wrong side | Shorter pieces, unwrapped for least stretch; the jaw is cut as a box |
+| Black bands and glitter at the claws | The root of the claw lay inside the finger and was baked in its shadow; leather was baked on the claw | A pad at each finger end, a narrow root, no leather on claws and teeth |
+| Colour from the next finger | Rays began 12 mm outside | They begin 4 mm outside, and at 12 mm only where the first found nothing |
+| Saw teeth on the Hide's back | Its ridges were narrower than the triangles | Wider ridges in the game mesh, the sharp ones in the picture; 72 columns in place of 56 |
+
+### The Mare's last rounds
+
+| Seen | Cause | Mend |
+| --- | --- | --- |
+| Skin stretched 6.8 times in `fall`, 5.7 in `strike` | The bones of the mane carried the skin of neck and shoulders, and the legs of both sides carried the belly. More than four bones pulled at one place, and the engine reads four, so the fifth was dropped at a sharp line | Each strand gives its share to its bone of the neck, a leg lets go of the belly by distance and by side, 36 more rounds of smoothing on the trunk alone, and the fifth weight is taken from the other four, so nothing jumps. Now 3.4 and 2.9 times, less than the simple Mare |
+| Holes and a torn edge above the hocks, nicks behind the shins | Cords about 1 cm thick, thinner than the triangles | Thicker cords, set deeper, so the outline stays |
+| A dark slit on each hip | A gap under the hip bone in the sculpture, 6 cm below where this page had put it | Filled there. A fine wrinkle is left |
+| Pits behind the last rib and beside the tail | Small gaps between the parts of the sculpture | Filled. Five ways through the body are left, all meant: the free jaw and the open haunches |
+| The mane sank into the neck | The skin of the neck no longer bends in with the hair | The hair lies 1 cm further out |
+
+`judge.py` names the bones where the skin stretches most.
+
 ## State
 
-**Never run: the Mare, the Hide, every bake, every new GLB, and all Rust of this page.** The Rust was only formatted with `rustfmt`. Only the clay views of the Stooper were run, before the review; the first showed a broken surface, from vertex numbers that overflowed 32 bits, and the second is right. It took 4 min 45 s with other builds running, and has 1,739,254 points.
+All three pass the judge, near and far, and are in the game in place of the simple ones on `overnight/new-monsters`.
 
-In the clay the eyes, brow, lips and throat of the Stooper read as skin. Its hands were still smooth.
-
-## To run, in this order
-
-One at a time, with `HITMAN3.exe` not running and the coordinator's word. Nothing here writes over what the game loads: builds go to `work/creatures/NAME/made`, and step 6 copies them.
-
-1. **The small trial.** The whole chain on the Stooper, coarse: sculpture, game mesh, skeleton weights, baking, far mesh, clips, judge. An estimated 3 to 5 minutes.
-
-   ```bash
-   export CREATURE_WORK="$(pwd -W)/work/trial"
-   bash tools/creatures/build.sh stooper --step 0.006 --triangles 20000 --map 512 --poses stand --views 90
-   bash tools/creatures/animate.sh stooper
-   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper.glb --like assets/gen/creatures/stooper.glb
-   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper_far.glb --like assets/gen/creatures/stooper.glb --slack 6
-   ```
-
-   Good when the build prints few missed pixels and three `made bake_` lines, and the judge says `ok` twice. Look at `work/trial/stooper/stooper_stand_90.png` and `made/stooper_skin.png`. Run the build line again: it must print `kept bake_colour`, or a stopped build bakes anew. Then `unset CREATURE_WORK`.
-2. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
-3. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
-4. `mine_shot --mare stable_across_5m stable_5m at_02m_lantern_front`, and look at her neck in the first: in the other two she faces along her way, so nothing bends.
-5. `bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. Then the same without `--stage` and `--poses`, then `animate.sh stooper`, then `judge.py` on both files of `work/creatures/stooper/made` as in step 1, the far one with 6 cm of slack because its claws are blunter.
-6. Take the old pictures of the game with `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` into `work/before`. Copy `work/creatures/stooper/made/*` to `assets/gen/creatures`, all four files together, because the pictures only fit their own mesh. Step 2 again, the same `mine_shot`, side by side, then `creature_cost 300`. To go back: `git restore assets/gen/creatures`.
-7. Steps 5 and 6 for the Mare, whose five still poses are copied too, then for the Hide.
-8. `python -m unittest tests.tools.test_creature_judge`.
-
-### Time and size, estimated
-
-| | Build | Why |
+| | Seen from near | Left |
 | --- | --- | --- |
-| Stooper | 8 to 12 minutes | The clay took 4 min 45 s. The old build went from game mesh to finished pictures in 19 s at 1024; four times the pixels and a sculpture 16 times as dense make that a few minutes |
-| Mare | 6 to 12 minutes | A quarter of the Stooper's field, but hundreds of scraps of hair to lay out |
-| Hide | 4 to 8 minutes | No field; about 930,000 points |
+| Stooper | Whole in every pose that was drawn | The jaw has a little less of the picture than the rest; small steps in the outline of shoulder blade and collar bone |
+| Hide | Whole; mouth and folds sharp | Small scale-like marks along the spine. Its teeth shine less than the simple one's |
+| Mare | Whole in every pose that was drawn, her strange look kept | A fine wrinkle on each hip; her breast looks narrower as she walks, because the legs no longer drag it along; the ears are 5 mm shorter |
 
-- **Device:** the processor, six threads, as the old builds. `CREATURE_GPU=1` asks for OptiX, stops when no card answers, and saves little: most of the time is not baking.
-- **Memory:** the Stooper's field alone is 1.2 GB and is copied while it is cut, so about 4 to 5 GB of RAM. On the card, 3.5 million triangles and small pictures stay under 2 GB.
-- **Download:** about 10 to 15 MB a creature, from 3.3 MB for the Stooper today: pictures of four times the pixels, and about 3 MB of mesh and clips.
+All three were built on GitHub's computers. `tools/creatures/build.sh NAME`, then `animate.sh NAME`, does the same here with Blender 5.0, and `judge.py` checks the result.
 
-### What the judge does not see
+## In the game
 
-- A picture shifted by a few pixels, or a finger that took the colour of the next. The rays start 12 mm outside the Stooper and its knuckles stand about 11 mm apart, and Blender takes the first surface a ray meets, from either side. Look between the fingers; if it shows, lower `CAGE`.
-- Seams. Today's picture of the Stooper is cut into hundreds of scraps, and the new one is laid out the same way.
+- The game reads the same files as before, `NAME.glb`, `NAME_far.glb` and two pictures in `assets/gen/creatures`. No line of the game changed: bones, clips, times, sizes and reach are the same, so rules, sounds and hashes are too.
+- The far mesh takes over at 8 m for the Stooper, 10 m for the Mare and 4 m for the Hide.
+- The game loads all three before the first picture. `a_monster_seen_for_the_first_time_finds_everything_it_needs_on_the_card` draws each for the first time and finds no picture, pipeline or buffer left to make.
+- Three stored pictures no longer match and make the test of the mine's scenarios fail until they are recorded: `hide-bursts`, `dream-mare` and `dream-mare-falls`. `monster`, `hide-hangs` and `walk-3` change too, within what the test allows. They were not recorded. Every other check of the scenarios passes, with the same hashes on Windows and Linux.
+
+## What it costs
+
+`creature_cost chase 300` on an RTX 3060 at 1920x1080: each monster comes at the player from 2 m in a new pose every frame, against the same view without it. Milliseconds, median. The GTX 1080 column is a sum, processor x 1.25 and card x 1.43, one after the other; no GTX 1080 has run it.
+
+| | Processor, before | Now | Card, before | Now | GTX 1080, before | Now |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stooper | 0.6 | 2.4 | 0.27 | 0.50 | 1.1 | 3.7 |
+| Hide | 0.2 | 1.1 | 0.02 | 0.14 | 0.3 | 1.6 |
+| Mare | 0.7 | 2.5 | 0.36 | 0.61 | 1.4 | 4.1 |
+
+The middle of three runs or more. The card's numbers hardly move between runs. The processor's do, because other builds ran during most of them: from 1.9 to 2.8 for the Stooper, 1.0 to 1.4 for the Hide and 2.2 to 3.0 for the Mare. A quiet computer should give the lower ends. The most one monster may take is about 3 ms of processor, so no triangles were cut and no work of the frame was saved.
+
+## Next step
+
+1. Felipe looks at the three in the mine's light.
+2. Then the stored pictures are recorded for Windows and Linux.
+
+To go back to the simple ones: `git checkout origin/main -- assets/gen/creatures`.
