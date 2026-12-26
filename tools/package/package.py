@@ -272,9 +272,9 @@ def toolchain_notices(target):
 
 def font_notices():
     files = {}
-    for folder in sorted(p for p in (ENGINE / "assets/fonts").iterdir() if p.is_dir()):
-        text = (folder / "LICENSE.txt").read_text(encoding="utf-8")
-        files[f"fonts/{folder.name}.txt"] = f"{FONT_NOTES[folder.name]}\n{RULE}\n{text}".encode()
+    for name, note in FONT_NOTES.items():
+        text = (ENGINE / "assets/fonts" / name / "LICENSE.txt").read_text(encoding="utf-8")
+        files[f"fonts/{name}.txt"] = f"{note}\n{RULE}\n{text}".encode()
     return files
 
 

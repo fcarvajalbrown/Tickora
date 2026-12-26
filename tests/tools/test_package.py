@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import struct
 import sys
 import tarfile
@@ -170,6 +171,12 @@ class PackageTests(unittest.TestCase):
         ])
         late = smoke.scenario_calls({"seed": 4, "inputs": [{"at": 5, "inputs": walk}], "run_to": 6}, "a.tkil")
         self.assertEqual(late[1:3], [("tickora_step", {"ticks": 5}), ("tickora_step", {"ticks": 1, "inputs": walk})])
+
+    def test_every_font_baked_into_a_game_has_its_notice(self):
+        baker = (REPO / "tools/font_bake/bake_font.py").read_text(encoding="utf-8")
+        baked = set(re.findall(r"assets/fonts/([a-z-]+)", baker))
+        self.assertTrue(baked)
+        self.assertEqual({f"fonts/{name}.txt" for name in baked}, set(package.font_notices()))
 
     def test_the_sizes_name_the_largest_first(self):
         files = {"assets/audio/a.wav": bytes(3_000_000), "assets/manifest.json": b"", "levels/a.level.json": bytes(10_000), "well.exe": bytes(9_000_000)}
