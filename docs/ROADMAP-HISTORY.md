@@ -6,7 +6,7 @@ Finished work, moved from `ROADMAP.md`, newest first. Up to 0.7.0 a version was 
 
 The version numbers from here down to 0.8.0 are those of the old order; `ROADMAP.md` ends with a table that translates them. All of it is on `main`. No version has been released since 0.7.0.
 
-**Checks that hold for all of it:** all thirteen jobs of CI run 51954297829 passed on e0d0b988: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game.
+**Checks that hold for all of it:** all thirteen jobs of CI run 51954297829 passed on e0d0b988: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. Lines 11 to 20 below came later; for them it is run 52014435212 on 66ea6530, all thirteen jobs.
 
 ## Finished lines of today's roadmap
 
@@ -21,7 +21,17 @@ These carry the new version numbers.
 7. 0.11.0: objects, steps 1 to 17: kinds, scripts, triggers, exits, doors, keys, notes, lamps, sounds, creatures, oil and save places, played by the starter in `small_room` (`templates/starter/tests/things.rs`).
 8. 0.11.0: all views of the editor, several objects changed at once, levels opened as they were left, Esc stops Play (`crates/tickora-editor/tests/views.rs`, `play.rs`).
 9. 0.12.0: the agent's changes appear in the open editor, with one list of steps for both (`tests/linked.rs` in `crates/tickora-editor` and `crates/tickora-mcp`, ADR 0021).
-10. 0.12.0: levels, scripts and materials changed by another program are read again (`crates/tickora-editor/tests/outside.rs`). Backups are not built.
+10. 0.12.0: scripts and materials changed by another program are read again (`crates/tickora-editor/tests/outside.rs`). Backups are not built.
+11. 0.8.0: lamps with an edge, shadows of several bulbs and black that is black, in the mine (`docs/design/bunker-look-order.md`, steps 1 to 3, with the frame time on an RTX 3060).
+12. 0.8.0: the mine's three creatures in detail (`docs/design/detailed-creatures.md`, with their cost).
+13. 0.9.0: bot win rates with the shutter, and again with the first fright (`docs/playtests.md`).
+14. 0.9.0: a falling roof pins the creature for six seconds (`crates/tickora-mine/tests/events.rs`), and the creature that startles the player early (`tests/hide.rs`, `tests/passing.rs`).
+15. 0.9.0: a slider for the width of the view in the mine, with its number (`crates/coal-mine/src/settings.rs`).
+16. 0.11.0: events and steps made with clicks, a script panel, icons and models in the editor, objects steps 20 to 22 (`crates/tickora-editor/tests/when.rs`, `docs/design/editor-events.md`).
+17. 0.12.0, in part: an agent writes events and scripts (`crates/tickora-mcp/tests/editing.rs`), and steps changed during Play in the 3D view act at once (`templates/starter/tests/wiring.rs`).
+18. 0.13.0, in part: several levels that remember, a creature that follows, and a title, a pack and a journal in every new game (`templates/starter/tests/store_room.rs`, `follower.rs`, `screens.rs`).
+19. 0.13.0: Felipe chose the paid game: El Chiflón, the mine.
+20. 0.14.0, in part: things to grab, throw and drag, drawers, lids, doors that follow the mouse, and the noise of blows (`templates/starter/tests/workshop.rs`, `crates/tickora-objects/tests/holding.rs`).
 
 ## Finished parts of 0.18.0: objects that do something
 

@@ -186,7 +186,6 @@ Not counted, because the answers page does not list it: people from a small text
 
 The answers page leaves these to him. Nothing is chosen here.
 
-- Which idea becomes the paid game. The page says he reviews El Chiflón first and that the lighthouse is decided later.
 - The order of the ROADMAP, which "gets its own set of questions, when Felipe says he is ready". The order below is a proposal for agents, not that answer.
 - Whether the three new tools of the mine stay, once bots have shown whether they are usable.
 - Approving 1.0.0.
@@ -274,13 +273,3 @@ Each of these needs something run, which was not allowed while this was written.
 | Are the senses of a creature drawn while a game plays in the view? | `cargo editor` in a new game, the view "Creature Senses", then Play |
 | Does the mine reach 30 frames a second at 1920x1080 on a GTX 1080? | `cargo run --release -p coal-mine -- --measure 60` on that card |
 | Are the sizes above right? | Unknown until an item is built |
-
-## Public pages that say something untrue today
-
-| Page | It says | What is true |
-| --- | --- | --- |
-| `ROADMAP.md`, 0.11.0 | Events in the editor: "lines are shown, not edited" | They are made and changed with clicks, and in a script panel |
-| `ROADMAP.md`, 0.12.0 | "11 editing tools, none writes a script" | `tickora_write_script` and `tickora_set_event` exist |
-| `ROADMAP.md`, 0.13.0 | "no exit leads to another level"; the pack has "no screen or journal"; meters: "no game uses them" | All three are in the starter, with tests |
-| `ROADMAP.md`, 0.14.0 | "steps 26 to 37 left" | Grab, throw, drag, drawers, lids and impact noise are built |
-| `ROADMAP.md`, 0.8.0 and "How to read it" | Stains, walls of layers and the mine's baked light are "on joined-2" or "joined-3" | They are on `main`; `overnight/joined-2` no longer exists |
