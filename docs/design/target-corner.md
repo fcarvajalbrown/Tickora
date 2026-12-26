@@ -1,6 +1,6 @@
 # The target corner, piece by piece
 
-The one corner that goes to final quality first: the crushed gallery, tiles 9 to 12 of column 7, 12 m of straight tunnel. The plan is [mine-look.md](mine-look.md), the data `specs/mine/look/`. This page is the list for whoever builds it. **None of it is built.**
+The one corner that goes to final quality first: the crushed gallery, tiles 9 to 12 of column 7, 12 m of straight tunnel. The plan is [mine-look.md](mine-look.md), the data `specs/mine/look/`. This page is the list for whoever builds it. **Nothing of it stands in the game yet.** Floor, roof, shale, sets, broken cap and jack have scripts, see "The kit of the target corner" in [scanned-models.md](scanned-models.md). Nobody has seen them with their pictures or in the engine.
 
 - **Question:** can we really finish art this good, and does it run at 30 frames a second?
 - **Pictures:** camera 4 of `views.json` stands at row 12, column 7, looks north and 2 degrees up. Its light is `glow`: lantern open, generator off, so **the bulb is dark in it**. Take a second picture with the light `lit`, or the bulb is never judged.
@@ -24,33 +24,35 @@ The one corner that goes to final quality first: the crushed gallery, tiles 9 to
 | Piece | Name | File or source | State | Waits for |
 | --- | --- | --- | --- | --- |
 | Walls, 8 of 12 | `look_wall_shale_low_a` to `_l` | `tools/scan_import/walls.py`, `specs/mine/scans.json`, from `dark_rock` and `dark_rock_02` | Script on `overnight/models`, never run in full, never seen | A run |
-| Shale that leans in at the top | no name yet | Own, plates let into the wall above 193 cm, or within 10 cm below | Missing in script and list | A mesh agent |
+| Shale that leans in at the top, 3 | `look_shale_lean_a` to `_c` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json` | Script; measured, not seen with its picture | A run |
 | Hollows of half a metre | no name yet | `rock_face_01`, `rock_face_02`, set behind the wall | Downloaded; no script cuts them | A mesh agent |
-| Roof, stepped, 200 to 230 cm high | no name yet | Shape: own. Picture: `wall_shale` | Missing: no script and no entry in `assets.json`. Today's three roofs all hang at 220 | A mesh agent |
-| Fallen plates below their hole | no name yet | `dress_rubble_a` to `_c`, `rubble_slab` as a first shape | Those exist, low in detail | A mesh agent |
-| Floor that rises to the walls, trodden in the middle | no name yet | `rocky_trail` | Downloaded; no script and no entry | A mesh agent |
+| Roof, stepped, 200 to 233 cm high, 4 | `look_roof_shale_a`, `_b`, `_lamp`, `_break` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json`, from `dark_rock_02` | Script; measured, not seen with its picture | A run |
+| Fallen plates below their hole, 2 | `look_shale_fallen_a`, `_b` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json` | Script; measured, not seen with its picture | A run |
+| Floor that rises to the walls, trodden in the middle, 4 and 2 ends | `look_floor_rock_a` to `_d`, `_end_a`, `_end_b` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json`, from `rocky_trail` | Script; measured, not seen with its picture | A run |
 | Banks | `gallery_bank_a`, `_b` | `tools/meshkit/gallery.py`, material `culm` | In the game with 40 triangles; 2,500 planned | A mesh agent |
-| Sets with a bowed cap, 2 | `look_set_bent_cap` | `tools/meshkit/gallery.py`, poles of `modular_wooden_pier` | On the list, not made | A mesh agent |
-| Sets with a split post, 2 | `look_set_split_post` | The same | On the list, not made | A mesh agent |
-| Leaning sets, 3 | `look_set_leaning` | The same | On the list, not made | A mesh agent |
-| Poles for the three above | `scan_post_a`, `scan_post_b`, `scan_cap` | `tools/scan_import/scan_import.py` | Made once into a scratch folder; only measured | A run |
-| Broken cap on a chain, one post bowed | `look_broken_cap` | Own, `tools/meshkit/events.py` | On the list, not made. The V may reach 37 cm below a roof of 230, cap included | A mesh agent; the choice of a deeper V |
-| Chain | part of the broken cap | Own | No chain exists in the kit | The same |
+| Sets with a bowed cap, 2 | `look_set_bent_cap_a`, `_b` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json`, poles of `modular_wooden_pier` | Script; measured, not seen with its picture | A run |
+| Sets with a split post, 2 | `look_set_split_post_a`, `_b` | The same | Script; measured, not seen with its picture | A run |
+| Leaning sets, 3; whole sets, 3 | `look_set_leaning_a` to `_c`, `look_set_sound_a` to `_c` | The same | Script; measured, not seen with its picture | A run |
+| Poles for the sets | - | Taken straight from the pier; of `scan_import.py` only the picture `pole` is needed | Downloaded | A run |
+| Broken cap on a chain, one post bowed | `look_broken_cap` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json` | Script; measured, not seen with its picture. Over the way nothing of it hangs below 193.2 cm | A run; the choice of a deeper V |
+| Chain | part of the broken cap | Two slings of links, from the roof round each half | In the broken cap | The same |
 | Rail, worn on top, sleepers half sunk | `gallery_rail` | `tools/meshkit/gallery.py` | In the game with 108 triangles; no better one is on a list | A mesh agent |
 | Lamp and bulb, hanging crooked | `gallery_lamp`, `gallery_lamp_bulb` | `tools/meshkit/gallery.py`; `lightbulb_01` for the bulb | In the game, straight, 32 and 64 triangles. The better bulb is not downloaded | A mesh agent |
-| Jack left under a cap | no name yet | Own | Missing, not on a list | A mesh agent |
-| One boot under rubble | no name yet | Own | Missing, not on a list | A mesh agent |
-| Splinters at the posts, wedges, wire | no name yet | Own | Missing, not on a list | A mesh agent |
+| Jack left under a cap | `look_screw_jack` | `tools/scan_import/corner_kit.py`, `specs/mine/look/corner.json`, own shape | Script; measured, not seen with its picture | A run |
+| One boot under rubble | `look_boot` | What is asked is under `asked` in `corner.json`; `rubber_boots` of Poly Haven is a first shape | Missing | A download, or a person or generator |
+| Splinters, wedges, wire | part of the sets | The same script | In the sets, at the break; none lie on the floor | A run |
 | The player's lantern and hand | `hand_lamp` | `tools/meshkit/hands.py`, `objects.py` | In the game. In every picture, so its brass and sleeve count | New pictures of `brass`, `sleeve`, `flesh` |
 
-Give the new pieces names that start with `look_`, and add them to `assets.json` with their triangles before making them.
+New pieces get names that start with `look_`. Those of the kit are in `corner.json` with size, origin, triangles and picture, and `placed` there says which piece stands on which tile. `assets.json` keeps the walls, sets and landmarks of the whole mine.
 
 ## Pictures
 
 | Picture | Size | Source | State |
 | --- | ---: | --- | --- |
 | `wall_coal`, `wall_shale`, with tinted `wall_pale` and `wall_ochre` | 2048 | `dark_rock`, `dark_rock_02` | Downloaded, not baked |
-| `floor_rock` | 2048 | `rocky_trail` | Downloaded. Nothing bakes it yet |
+| `floor_rock` | 2048 | `rocky_trail` | Downloaded; `corner_kit.py` bakes it, not run |
+| `roof_shale` | 1024 | `dark_rock_02` | Downloaded; `corner_kit.py` bakes it, not run. Not needed if the roof may use `wall_shale` |
+| `cutwood` | 1024 | `rough_wood` | Downloaded; `surface_bake.py` bakes it. Fresh breaks, wedges, pole ends |
 | `pole` | 1024 | `modular_wooden_pier` | Downloaded; baked once with the poles |
 | `gravel`, `culm` | 2048 | `rocks_ground_02` at 2k | Not downloaded; `large_surfaces.json` has the entry |
 | `rust`, `steel`, `iron`, `slate` for rail, chain and jack | 1024 | `large_surfaces.json` | Sources at 2k not downloaded |
@@ -104,10 +106,10 @@ The corner is judged as a picture, so none of these holds it up.
 
 | Work | Can start | Waits for |
 | --- | --- | --- |
-| Shapes in `tools/meshkit`: broken cap, three kinds of sets, roof, rail, lamp, jack, boot, splinters | When the computer is free. Needs no other branch, except the poles | - |
+| Shapes in `tools/meshkit`: rail, lamp, banks | When the computer is free. Needs no other branch | - |
 | Poles and walls: run `scan_import.py`, look at ten walls in a row | When the computer is free | - |
-| Floor and roof from `rocky_trail` and `wall_shale`: a script beside `walls.py` | Now, on `overnight/models` | - |
-| Names, sizes and triangles of the pieces without a name | Now | - |
+| Floor, roof, shale, sets, broken cap, jack: run `corner_kit.py`, look at them | When the computer is free | - |
+| Hollows behind the wall: name, size, triangles, script | Now | - |
 | Pictures of stains: find or paint seven | Now for the search | - |
 | Bigger pictures: fetch 110 MB, bake | When downloads are allowed | - |
 | Bounced light and grade, B1 to B3, C1, C2 | When builds are allowed | - |
@@ -116,4 +118,4 @@ The corner is judged as a picture, so none of these holds it up.
 
 ## Triangles
 
-A near tile here comes to 52,600 to 59,800 with its things and stains, the most at the broken cap; camera 4 sees 257,000 in all by the plan's budget. The frame time is the plan's open point, see "Does it fit" in [mine-look.md](mine-look.md).
+With what is placed in `corner.json`, the planned banks and boot, and no stains or other things, the four tiles come to 46,040, 45,040, 53,440 and, one level further, 11,744 triangles: 156,264 together. The plan has 52,600 to 59,800 for a near tile with things and stains, the most at the broken cap; camera 4 sees 257,000 in all by the plan's budget. The frame time is the plan's open point, see "Does it fit" in [mine-look.md](mine-look.md).
