@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::{
     AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, Surfaced,
     TonePipeline, VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance,
-    pipeline,
+    pipeline, shade,
     shelf::Shelf,
     stream::Stream,
     timer::{Effect, Timer},
@@ -42,7 +42,7 @@ pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
     Some((shrink(width), shrink(height)))
 }
 
-type Key = ([usize; 4], bool, Sampling);
+type Key = (shade::Places, bool, Sampling);
 
 struct Cached {
     surfaced: Surfaced,

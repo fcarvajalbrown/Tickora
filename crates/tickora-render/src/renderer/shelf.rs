@@ -13,7 +13,7 @@ pub(super) struct Shelved {
     bytes: u64,
 }
 
-pub(super) type Held = [Option<Arc<Shelved>>; 4];
+pub(super) type Held = Vec<Option<Arc<Shelved>>>;
 
 #[derive(Default)]
 pub(super) struct Shelf {
@@ -52,7 +52,9 @@ impl Renderer {
     ) -> Held {
         pictures
             .with_contents()
+            .into_iter()
             .map(|(image, content)| Some(self.shelved_one(shelf, image?, content, sampling)))
+            .collect()
     }
 
     fn shelved_one(

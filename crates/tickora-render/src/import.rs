@@ -240,6 +240,7 @@ struct Shape {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     sets: Vec<Vec<[f32; 2]>>,
+    colors: Vec<[u8; 4]>,
     indices: Vec<u32>,
 }
 
@@ -262,9 +263,16 @@ impl Shape {
             .iter()
             .map(|set| self.indices.iter().map(|at| set[*at as usize]).collect())
             .collect();
+        let colors = match self.colors.is_empty() {
+            true => Vec::new(),
+            false => (self.indices.iter())
+                .map(|at| self.colors[*at as usize])
+                .collect(),
+        };
         Shape {
             normals,
             sets,
+            colors,
             indices: (0..positions.len() as u32).collect(),
             positions,
         }
@@ -454,11 +462,11 @@ impl<'a> Reader<'a> {
         }
         if primitive
             .attributes()
-            .any(|(meaning, _)| matches!(meaning, Semantic::Colors(_)))
+            .any(|(meaning, _)| matches!(meaning, Semantic::Colors(1..)))
         {
             note(
                 &mut self.dropped,
-                "has colours painted on its corners, which are not shown",
+                "has more than one set of colours painted on its corners; only the first is shown",
             );
         }
         let Some(shape) = self.shape(primitive, place, bones, &label)? else {
@@ -542,6 +550,7 @@ impl<'a> Reader<'a> {
             positions: shape.positions,
             normals: shape.normals,
             uvs,
+            colors: shape.colors,
             indices: shape.indices,
             normal_map,
         }))
@@ -696,6 +705,10 @@ impl<'a> Reader<'a> {
             .map_while(|set| reader.read_tex_coords(set))
             .map(|set| set.into_f32().collect())
             .collect();
+        let colors: Vec<[u8; 4]> = reader
+            .read_colors(0)
+            .map(|colors| colors.into_rgba_u8().collect())
+            .unwrap_or_default();
         let listed: Vec<u32> = match reader.read_indices() {
             Some(indices) => indices.into_u32().collect(),
             None => (0..points.len() as u32).collect(),
@@ -703,6 +716,7 @@ impl<'a> Reader<'a> {
         let same = |count: usize| count == points.len();
         if !normals.as_ref().is_none_or(|normals| same(normals.len()))
             || !sets.iter().all(|set| same(set.len()))
+            || !(colors.is_empty() || same(colors.len()))
         {
             return Err(format!("primitive {label:?}: attribute counts differ"));
         }
@@ -740,6 +754,7 @@ impl<'a> Reader<'a> {
                 .map(|(at, normal)| gltf_direction_to_unreal(motion(at).normal(*normal)))
                 .collect(),
             sets,
+            colors,
             indices,
         };
         Ok(Some(if normals.is_some() {

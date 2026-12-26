@@ -12,6 +12,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - When the editor closes, the agent's program goes on with the files on disk; when the editor stops without closing, it keeps the levels it last saw as unsaved changes and gives them to the next editor as one step.
 - Surfaces of metal and roughness (`docs/design/surfaces.md`). A material says how metallic, rough and shiny it is, whether it glows and whether its picture has holes, in code or in a text file of its own, `materials/<name>.material.json`. A glow lights nothing around it, and a surface with holes still throws a whole shadow.
 - GLB and glTF models bring their own metal, roughness, shaded corners, glow and holes. Glass is still drawn solid, with a note.
+- Colours painted on the corners of a model (`COLOR_0`) are drawn: they tint its picture, and their fourth part takes shine away. `paint` in a material file switches them off.
+- A material file can be made of three others: `"drawn": "layers"`. The colour of each corner chooses between them, with colour, roughness and bumps, so one wall can be clean rock, broken rock and dust (`docs/design/surfaces.md`). A layer that is missing is named and another stands in.
 - Smooth edges: a last pass that softens the stair steps along edges, off unless a game sets `Post::smooth_edges`.
 - Two more switches in the settings of the mine: "Real surfaces" for wet rock, metal and skin, and "Smooth edges". Only the low preset has them off.
 - `tickora_render::Detailed` makes simpler versions of a still mesh and takes the simplest that looks the same from where the camera is. `MeshInstance::hides` is a solid box inside a wall or door, and what lies behind it is not drawn. No game uses them yet (`docs/design/detail.md`).

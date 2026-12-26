@@ -6,6 +6,7 @@ use crate::image::Image;
 use crate::import::import;
 
 pub const CENTIMETRES_PER_METRE: f32 = 100.0;
+pub const UNPAINTED: [u8; 4] = [255; 4];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Primitive {
@@ -14,8 +15,19 @@ pub struct Primitive {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
+    pub colors: Vec<[u8; 4]>,
     pub indices: Vec<u32>,
     pub normal_map: Option<NormalMap>,
+}
+
+impl Primitive {
+    pub fn color_at(&self, corner: usize) -> [u8; 4] {
+        self.colors.get(corner).copied().unwrap_or(UNPAINTED)
+    }
+
+    pub fn is_painted(&self) -> bool {
+        !self.colors.is_empty()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

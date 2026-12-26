@@ -6,8 +6,10 @@ use tickora_core::hash::StateHasher;
 use crate::ambient::{COEFFICIENTS, Indirect, Irradiance, Probe, ProbeBox, basis};
 use crate::image::Image;
 use crate::math::Vec3;
+use crate::mesh::Primitive;
 use crate::portable::{power, sin_cos_degrees};
 use crate::scene3::{PointLight, Scene3, SpotLight};
+use crate::surface::{Drawn, LAYERS, layer_name, layer_weights};
 use crate::tone::CONTENT_GAMMA;
 
 pub const MIN_RAYS: u32 = 64;
@@ -150,6 +152,50 @@ fn mean_albedo(image: &Image) -> [f64; 3] {
     })
 }
 
+struct LayerAlbedos {
+    each: [[f64; 3]; LAYERS],
+    smoothness: f32,
+}
+
+fn layer_albedos(
+    scene: &Scene3,
+    means: &BTreeMap<&str, [f64; 3]>,
+    material: &str,
+) -> Option<LayerAlbedos> {
+    let mixing = scene.material(material);
+    (mixing.drawn == Drawn::Layers).then(|| LayerAlbedos {
+        each: std::array::from_fn(|at| {
+            let name = layer_name(material, at);
+            let mean = means.get(name.as_str()).copied().unwrap_or([1.0; 3]);
+            let tint = scene.material(&name).color;
+            [0, 1, 2].map(|channel| mean[channel] * f64::from(tint[channel]))
+        }),
+        smoothness: mixing.smoothness,
+    })
+}
+
+impl LayerAlbedos {
+    fn mixed(&self, [red, green, blue, shade]: [f64; 4], color: [f32; 4]) -> [f64; 3] {
+        let weights = layer_weights([red, green, blue], self.smoothness);
+        [0, 1, 2].map(|channel| {
+            let mixed: f64 = weights
+                .iter()
+                .zip(&self.each)
+                .map(|(weight, albedo)| weight * albedo[channel])
+                .sum();
+            (mixed * shade * f64::from(color[channel])).clamp(0.0, MAX_ALBEDO)
+        })
+    }
+}
+
+fn mean_paint(part: &Primitive, corners: [usize; 3]) -> [f64; 4] {
+    let paints = corners.map(|corner| part.color_at(corner));
+    [0, 1, 2, 3].map(|at| {
+        let sum: f64 = paints.iter().map(|paint| f64::from(paint[at])).sum();
+        sum / 3.0 / 255.0
+    })
+}
+
 fn triangles(scene: &Scene3) -> Vec<Triangle> {
     let means: BTreeMap<&str, [f64; 3]> = scene
         .textures
@@ -170,8 +216,21 @@ fn triangles(scene: &Scene3) -> Vec<Triangle> {
             let color = instance.color.unwrap_or(part.base_color);
             let albedo = [0, 1, 2]
                 .map(|channel| (mean[channel] * f64::from(color[channel])).clamp(0.0, MAX_ALBEDO));
+            let layers = layer_albedos(scene, &means, &part.material);
             for corners in part.indices.chunks_exact(3) {
                 let corners = [0, 1, 2].map(|at| corners[at] as usize);
+                let albedo = match (&layers, part.is_painted()) {
+                    (None, false) => albedo,
+                    (None, true) => {
+                        let share = f64::from(scene.material(&part.material).paint);
+                        let paint = mean_paint(part, corners);
+                        [0, 1, 2].map(|at| {
+                            let seen = 1.0 + share * (paint[at] - 1.0);
+                            (mean[at] * f64::from(color[at]) * seen).clamp(0.0, MAX_ALBEDO)
+                        })
+                    }
+                    (Some(layers), _) => layers.mixed(mean_paint(part, corners), color),
+                };
                 let [a, b, c] = corners.map(|at| place(part.positions[at].map(f64::from)));
                 let normals = corners.map(|at| {
                     let turned = turn(part.normals[at].map(f64::from));
@@ -661,7 +720,7 @@ mod tests {
     use crate::light;
     use crate::mesh::{Mesh, Primitive};
     use crate::probes::{ProbeField, ProbeSet};
-    use crate::scene3::{GoboRef, MeshInstance};
+    use crate::scene3::{GoboRef, Material, MeshInstance};
 
     const FEW: Bake = Bake {
         rays: 1_024,
@@ -680,6 +739,7 @@ mod tests {
                     normals: vec![normal; 4],
                     uvs: vec![[0.0; 2]; 4],
                     indices: vec![0, 1, 2, 0, 2, 3],
+                    colors: Vec::new(),
                     normal_map: None,
                 }],
             }),
@@ -842,6 +902,49 @@ mod tests {
             close(f64::from(term[0]), wanted, 0.02 * largest);
             close(f64::from(term[2]), wanted * 0.25, 0.005 * largest);
         }
+    }
+
+    #[test]
+    fn painted_corners_and_layers_give_back_the_light_of_their_colour() {
+        let half = 128.0 / 255.0;
+        let baked = |change: &dyn Fn(&mut Scene3)| {
+            let mut scene = scene(closed_box(200.0, [1.0, 1.0, 1.0, 1.0]));
+            scene.lights = vec![bulb([60.0, -30.0, 90.0])];
+            change(&mut scene);
+            bake(&scene, &[around([0.0; 3])], FEW).unwrap()[0].light([0.0, 0.0, 1.0])
+        };
+        let paint = |scene: &mut Scene3, color: [u8; 4]| {
+            for instance in &mut scene.instances {
+                for part in &mut Arc::make_mut(&mut instance.mesh).primitives {
+                    part.colors = vec![color; part.positions.len()];
+                }
+            }
+        };
+        let grey = baked(&|scene| {
+            for instance in &mut scene.instances {
+                instance.color = Some([half, half, half, 1.0]);
+            }
+        });
+        let painted = baked(&|scene| paint(scene, [128, 128, 128, 0]));
+        let layered = baked(&|scene| {
+            paint(scene, [0, 255, 0, 255]);
+            let name = scene.instances[0].mesh.primitives[0].material.clone();
+            let mixing = Material::default().layered(0.25);
+            scene.materials.insert(name.clone(), mixing);
+            let dark = Material {
+                color: [half; 3],
+                ..Material::default()
+            };
+            scene.materials.insert(layer_name(&name, 1), dark);
+        });
+        for found in [painted, layered] {
+            for channel in 0..3 {
+                assert!(
+                    (found[channel] - grey[channel]).abs() < 1e-5 * grey[channel].abs().max(1.0)
+                );
+            }
+        }
+        assert!(baked(&|_| {})[0] > 1.5 * grey[0]);
     }
 
     #[test]

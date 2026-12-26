@@ -65,6 +65,7 @@ impl Face {
                 normals: vec![self.normal().map(|v| v as f32); 4],
                 uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
                 indices: vec![0, 1, 2, 0, 2, 3],
+                colors: Vec::new(),
                 normal_map,
             }],
         };

@@ -23,6 +23,7 @@ mod device;
 mod geometry;
 mod ground;
 mod inspect;
+mod layers;
 mod packed;
 mod pages;
 mod post;
@@ -187,6 +188,7 @@ fn vs(
     @location(10) surface: vec4<f32>,
     @location(11) glow_cut: vec4<f32>,
     @location(12) tint: vec4<f32>,
+    @location(13) paint: vec4<f32>,
 ) -> Out {
     let place = Place(row_x, row_y, row_z);
     let world = placed(place, position);
@@ -195,7 +197,7 @@ fn vs(
     out.world = world;
     out.normal = straightened(place, normal);
     out.uv = uv;
-    out.color = color * tint;
+    out.color = painted(color, tint, paint, glow_cut.w);
     out.specular_power = specular_power;
     out.surface = surface;
     out.glow_cut = glow_cut;
@@ -314,16 +316,29 @@ fn mirrored_start(input: Out, normal: vec3<f32>) -> vec3<f32> {
     return starting_light(input.world, mirrored_direction(normal, to_camera, input.surface.y));
 }
 
+struct Skin {
+    base: vec3<f32>,
+    cover: f32,
+    data: vec4<f32>,
+    glowing: vec3<f32>,
+}
+
 fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mirror_start: vec3<f32>) -> vec4<f32> {
     let texel = textureSample(albedo, albedo_sampler, input.uv);
     let data = textureSample(surface_map, albedo_sampler, input.uv);
     let glowing = textureSample(glow_map, albedo_sampler, input.uv).rgb;
+    let skin = Skin(pow(texel.rgb, vec3<f32>(CONTENT_GAMMA)), texel.a, data, glowing);
+    return lit_skin(input, skin, normal, geometric, start, mirror_start);
+}
+
+fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mirror_start: vec3<f32>) -> vec4<f32> {
     let spread = normal_spread(normal);
-    if texel.a * input.color.a < input.glow_cut.w {
+    if skin.cover * input.color.a < input.glow_cut.w {
         discard;
     }
-    let base = pow(texel.rgb, vec3<f32>(CONTENT_GAMMA));
-    let shine = input.specular_power.rgb;
+    let base = skin.base;
+    let left = shine_left(input.color.a, input.glow_cut.w);
+    let shine = input.specular_power.rgb * left;
     let shiny = any(shine > vec3<f32>(0.0));
     let is_surface = input.surface.y > 0.0;
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
@@ -331,7 +346,8 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
     var shade: Shade;
     var corners = 1.0;
     if is_surface {
-        shade = shade_of(input.surface, data, input.color.rgb * base, normal, to_camera, spread);
+        let numbers = vec4<f32>(input.surface.xy, input.surface.z * left, input.surface.w);
+        shade = shade_of(numbers, skin.data, input.color.rgb * base, normal, to_camera, spread);
         corners = shade.corners;
     }
     OPENNESS
@@ -389,7 +405,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
     if is_surface {
         colour = shade.matte * light + shade.mirror * mirror_light + specular;
     }
-    colour = colour + input.glow_cut.rgb * pow(glowing, vec3<f32>(CONTENT_GAMMA));
+    colour = colour + input.glow_cut.rgb * pow(skin.glowing, vec3<f32>(CONTENT_GAMMA));
     return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
 }
 
@@ -488,6 +504,7 @@ fn vs_bumped(
     @location(10) surface: vec4<f32>,
     @location(11) glow_cut: vec4<f32>,
     @location(12) tint: vec4<f32>,
+    @location(13) paint: vec4<f32>,
 ) -> Bumped {
     let place = Place(row_x, row_y, row_z);
     let world = placed(place, position);
@@ -497,7 +514,7 @@ fn vs_bumped(
     out.world = world;
     out.normal = straightened(place, normal);
     out.uv = uv;
-    out.color = color * tint;
+    out.color = painted(color, tint, paint, glow_cut.w);
     out.specular_power = specular_power;
     out.surface = surface;
     out.glow_cut = glow_cut;
@@ -564,7 +581,14 @@ const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
 fn mesh_shader(occluded: bool) -> String {
     let binding = if occluded { OPENNESS_BINDING } else { "" };
     WHERE_OCCLUSION_GOES.into_iter().fold(
-        [PLACE_SHADER, MESH_SHADER, shade::SURFACE_FUNCTIONS, binding].concat(),
+        [
+            PLACE_SHADER,
+            MESH_SHADER,
+            shade::SURFACE_FUNCTIONS,
+            layers::PAINT_FUNCTIONS,
+            binding,
+        ]
+        .concat(),
         |source, (mark, code)| source.replace(mark, if occluded { code } else { "" }),
     )
 }
@@ -664,6 +688,7 @@ struct MeshPipelines {
     lit: LitPipelines,
     probed: LitPipelines,
     occluded: OccludedPipelines,
+    layered: layers::LayeredPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
@@ -752,6 +777,7 @@ struct Draw {
     textures: wgpu::BindGroup,
     bumped: bool,
     cut_out: bool,
+    layered: bool,
 }
 
 struct ShadowDraw {
@@ -1032,13 +1058,7 @@ impl Renderer {
         let groups = scene.groups();
         let materials: Vec<scene3::Material> = groups
             .iter()
-            .map(|group| {
-                if lit {
-                    scene.material(group.material)
-                } else {
-                    scene3::Material::default()
-                }
-            })
+            .map(|group| layers::material(scene, group, view_mode))
             .collect();
         let view = sight::Sight::of(scene, camera, (width, height), view_mode);
         let casting: Vec<&scene3::SpotLight> = scene
@@ -1099,33 +1119,16 @@ impl Renderer {
         };
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for ((group, batches), material) in groups.iter().zip(batches).zip(&materials) {
-            let image = match view_mode {
-                ViewMode::Wireframe => None,
-                _ => scene.textures.get(group.material),
-            };
-            let bump = group.normal_map.filter(|_| lit);
-            let pictured = lit && material.needs_pictures();
-            let more = |name: fn(&str) -> String| {
-                pictured
-                    .then(|| scene.textures.get(&name(group.material)))
-                    .flatten()
-            };
-            let cut_out = lit && material.drawn == crate::surface::Drawn::CutOut;
-            let pictures = shade::Pictures {
-                albedo: image,
-                normal: bump,
-                surface: more(crate::surface::surface_picture_name),
-                glow: more(crate::surface::glow_picture_name),
-                cut_out,
-            };
+            let pictures = layers::pictures(scene, group, material, view_mode);
             let started = Instant::now();
             let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
             draws.push(Draw {
                 batches,
                 textures,
-                bumped: bump.is_some(),
-                cut_out,
+                bumped: pictures.normal.is_some(),
+                cut_out: pictures.cut_out,
+                layered: pictures.layered.is_some(),
             });
         }
         cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
@@ -1151,6 +1154,10 @@ impl Renderer {
             })
             .collect();
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
+        let layered_pipeline = draws.iter().any(|draw| draw.layered).then(|| {
+            self.mesh
+                .layered(&self.device, probed, occlusion.is_some(), cost)
+        });
         let frame_buffer =
             kept_uniforms.buffer(&self.device, &self.queue, Uniform::Frame, &uniforms, cost);
         let indirect_buffer = kept_uniforms.buffer(
@@ -1355,10 +1362,10 @@ impl Renderer {
                 pass.set_bind_group(2, group, &[]);
             }
             for draw in &draws {
-                pass.set_pipeline(if draw.bumped {
-                    &lighting.bumped
-                } else {
-                    pipeline
+                pass.set_pipeline(match layered_pipeline.filter(|_| draw.layered) {
+                    Some(layered) => layered,
+                    None if draw.bumped => &lighting.bumped,
+                    None => pipeline,
                 });
                 pass.set_bind_group(1, &draw.textures, &[]);
                 let Some(places) = &places else {
@@ -1368,7 +1375,7 @@ impl Renderer {
                     let buffer = meshes.buffer(batch.home);
                     pass.set_vertex_buffer(1, buffer.slice(batch.parts.shading.clone()));
                     pass.set_vertex_buffer(2, places.slice(batch.places.clone()));
-                    if draw.bumped {
+                    if draw.bumped || draw.layered {
                         pass.set_vertex_buffer(3, buffer.slice(batch.parts.tangents.clone()));
                     }
                     meshes.draw(&mut pass, batch);
@@ -1584,11 +1591,17 @@ impl Renderer {
         sampling: Sampling,
         shelf: &mut shelf::Shelf,
     ) -> Surfaced {
+        if let Some(layered) = pictures.layered {
+            return self.layers_group(pictures, &layered.numbers, sampling, shelf);
+        }
         let white = self.white_view(shelf);
         let held = self.shelved(shelf, pictures, sampling);
-        let [colour, normal, surface, glow] = held
-            .each_ref()
-            .map(|picture| picture.as_ref().map(|picture| &picture.view));
+        let view = |at: usize| {
+            held.get(at)
+                .and_then(Option::as_ref)
+                .map(|picture| &picture.view)
+        };
+        let [colour, normal, surface, glow] = [0, 1, 2, 3].map(view);
         let sampler = match pictures.is_empty() {
             true => self.sampler(Sampling::Nearest),
             false => self.sampler(sampling),
@@ -2029,7 +2042,7 @@ fn mesh_pipeline(
         ..Default::default()
     });
     let positions = wgpu::vertex_attr_array![0 => Float32x3];
-    let shading = wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x2];
+    let shading = wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x2, 13 => Unorm8x4];
     let places = wgpu::vertex_attr_array![
         6 => Float32x4,
         7 => Float32x4,
@@ -2064,7 +2077,7 @@ fn mesh_pipeline(
             attributes: &tangents,
         }),
     ];
-    let used = if vertex == "vs_bumped" { 4 } else { 3 };
+    let used = if vertex == "vs" { 3 } else { 4 };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("tickora meshes"),
         layout: Some(&layout),
@@ -2222,6 +2235,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             openness_layout,
             built: OnceLock::new(),
         },
+        layered: layers::LayeredPipelines::new(device),
         triangles: unlit(TRIANGLES),
         lines: unlit(LINES),
         bumped_texture_layout,

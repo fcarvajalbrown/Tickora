@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::layers::{Layered, Numbers};
 use crate::image::Image;
 use crate::texture::Content;
 
@@ -10,19 +11,21 @@ pub(super) struct Pictures<'a> {
     pub surface: Option<&'a Arc<Image>>,
     pub glow: Option<&'a Arc<Image>>,
     pub cut_out: bool,
+    pub layered: Option<Layered<'a>>,
 }
 
-impl<'a> Pictures<'a> {
-    pub(super) fn all(&self) -> [Option<&'a Arc<Image>>; 4] {
-        [self.albedo, self.normal, self.surface, self.glow]
-    }
+pub(super) type Places = (Vec<usize>, Option<Numbers>);
 
-    pub(super) fn with_contents(&self) -> [(Option<&'a Arc<Image>>, Content); 4] {
+impl<'a> Pictures<'a> {
+    pub(super) fn with_contents(&self) -> Vec<(Option<&'a Arc<Image>>, Content)> {
+        if let Some(layered) = &self.layered {
+            return layered.with_contents().collect();
+        }
         let colour = match self.cut_out {
             true => Content::CutOut,
             false => Content::Colour,
         };
-        [
+        vec![
             (self.albedo, colour),
             (self.normal, Content::Normal),
             (self.surface, Content::Data),
@@ -31,12 +34,22 @@ impl<'a> Pictures<'a> {
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.all().iter().all(Option::is_none)
+        self.layered.is_none()
+            && self
+                .with_contents()
+                .iter()
+                .all(|(image, _)| image.is_none())
     }
 
-    pub(super) fn places(&self) -> [usize; 4] {
-        self.all()
-            .map(|image| image.map_or(0, |image| Arc::as_ptr(image) as usize))
+    pub(super) fn places(&self) -> Places {
+        let places = self
+            .with_contents()
+            .into_iter()
+            .map(|(image, _)| image.map_or(0, |image| Arc::as_ptr(image) as usize));
+        (
+            places.collect(),
+            self.layered.map(|layered| layered.numbers),
+        )
     }
 }
 
