@@ -120,3 +120,16 @@ The corner is judged as a picture, so none of these holds it up.
 ## Triangles
 
 With what is placed in `corner.json`, the planned banks and boot, and no stains or other things, the four tiles come to 46,040, 45,040, 53,440 and, one level further, 11,744 triangles: 156,264 together. The plan has 52,600 to 59,800 for a near tile with things and stains, the most at the broken cap; camera 4 sees 257,000 in all by the plan's budget. The frame time is the plan's open point, see "Does it fit" in [mine-look.md](mine-look.md).
+
+## Next step: the wood, and the stains on the corner
+
+Felipe on the second preview of the corner: "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2". Option 2 was: the same shapes, but the wood much darker, with coal dust and soot on it, before anything goes into the game. **The shapes stand.** In this order:
+
+1. **Darker wood** in `tools/scan_import/timber.py`: coal and lamp smoke, most at the top; worn lighter where hands and shoulders rub; damp at the feet. By a colour painted on the corners of the mesh, not by more pictures. `glb.written` writes no corner colour yet, and `draw_corner.py` reads none.
+2. **No two posts alike** in colour, thickness, lean and wear, from the seed of each piece. Today three scanned poles make all of them, and their lean and thickness differ little.
+3. **Marks of work:** scratches, axe and saw marks, splits, old nails.
+4. **The sawn boards over the caps** were the worst, pale and new. Since the third round they take the old wood of the poles, see `old_wood`; look whether that is enough.
+5. **The plates of roof over the caps** show hard facets in the lamp. They come from `broken_edges` in `shell.py`, which gives every steep triangle a flat normal.
+6. **The stains on the corner in the preview:** `draw_corner.py` knows no stains yet. The sheets come from the `stains` job; each job stands alone, so the corner job has to make the few it needs or take them from a cache.
+
+Run it with a push to `overnight/art`. The words `without-corner`, `without-stains` and `without-creature` in the last commit message leave a job out, and a job whose files did not change ends at once if it passed before. The previews are drawn in Blender with a light of their own: they judge shape and picture, not the game's tone.
