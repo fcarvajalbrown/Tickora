@@ -1,6 +1,6 @@
 # Joining the branches
 
-`overnight/joined` holds the pieces that were written side by side, each as one merge commit on top of `overnight/merge`. **Nothing on it has been compiled or run.** It was joined by reading; the only programs run were git and `rustfmt --check`, which parses every source file of every crate and found no fault of syntax or format.
+`overnight/joined` holds the pieces that were written side by side, each as one merge commit on top of `overnight/merge`. **It is built and passes every test on Windows and Linux; see "State and next step".** What follows was written before the first build. It was joined by reading; the only programs run were git and `rustfmt --check`, which parses every source file of every crate and found no fault of syntax or format.
 
 The pieces' own branches are unchanged. Each is still built alone first, in the order of `notes/task-board.md`. This page is for the build of the joined branch after that.
 
@@ -123,6 +123,21 @@ Read without building: `marks.rs`, `remembered.rs`, `several.rs`, `app.rs`, `act
 
 ## State and next step
 
-All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. The renderer was then read as above, without a mend, and the rest of the editor with four mends. Next step: build each piece alone as the board says, bring the `objects`, `live` and `views` faults above back to their branches, then build this branch by the table, starting at step 0.
+**Built and green.** Run 51923646117 tested 64174724: format, clippy, the Python tools, and every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. No stored picture was recorded again and no hash of a recorded game changed.
 
-If a piece moves again, merge its new head here as a new commit; `surfaces` was merged twice for that reason.
+What the first build found, beyond compile errors and lints:
+
+| Piece | Fault | Mend |
+| --- | --- | --- |
+| `detail` | Shadow casters were placed by 32 bit numbers counted from the middle of the level. A wall facing a lamp far from there shaded itself; `lighting/shadow-gobo`, `second-overview` and `specular-spot` lost their lit wall | `caster_bytes` in `renderer/packed.rs` counts from the lamp |
+| `live` | On Windows a link that was quiet for two seconds was closed, because the time allowed for the greeting stayed on the copied socket | The waiting time is set on the handle that reads |
+| `monsters` | The listening Mare swung her head up to 17 cm into the cliff | Her outline follows her neck as posed (`neck_line` in `creature/mare.rs`). Open for Felipe |
+| `views` | Shift+Esc stopped the game when the editor had the keys | Only a plain Esc does |
+| `surfaces` | The help of two new settings ran out of the smallest window | Shorter words |
+| Terminal, not from a joined piece | A million lines kept the window waiting for over 250 ms | 92bd7564 from main |
+
+Tests changed because a piece changed what they pinned: twenty thousand crates of one mesh are drawn now instead of refused (`tests/select.rs` of the editor; no test of the editor covers the refusal itself any more, one in `renderer/geometry.rs` does); the fog is two lines lower in the settings; checkpoints of a level without letters are objects; the starter has a third level; a click beside the view needs a game that gave the mouse back.
+
+Not done: frame time was not measured, neither for the joined renderer nor for `neck_line`. Nobody has looked at the Mare's feet on the ledge while she listens, or played the joined version.
+
+Next step: take the mends above back to their branches if those go on, and measure `creature_cost` and `detail_cost` when no game runs.
