@@ -19,6 +19,7 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const CREATURE: &str = "monster_";
+const MADE_IN_CODE: [&str; 1] = ["dust_specks"];
 const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
@@ -307,6 +308,9 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             continue;
         }
         if mesh.name.starts_with(CREATURE) || mesh.name.ends_with(SLOPED_COPY) {
+            continue;
+        }
+        if MADE_IN_CODE.contains(&mesh.name.as_str()) {
             continue;
         }
         if mesh.name.starts_with(LETTERED) {
