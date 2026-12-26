@@ -166,7 +166,7 @@ The creature is one script of about 21,000 lines: a state machine of some 25 sta
 
 | Our guess | The Bunker |
 | --- | --- |
-| `bunker-air.md`: white point 3.5 is SOMA's | It is The Bunker's too. But the formula has a gain ours lacks; port the formula, not only the number |
+| `bunker-air.md`: white point 3.5 is SOMA's | It is The Bunker's too. But the formula has a gain ours lacks. Worked out since: with key 0.5 it is our own formula with exposure 0.75 and white point 1.137, so two numbers and no port; see "The light, in numbers" in `docs/design/mine-look.md` |
 | Exposure is a power of two | Still not seen; 0 is neutral, and the shader multiplies. The program decides |
 | Where grading sits | After the encode, on display values |
 | How probes join | Weighted mean |
