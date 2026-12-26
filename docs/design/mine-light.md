@@ -57,5 +57,69 @@ Nothing the rules know is touched: no bulb is moved, added or made stronger, and
 | A fill at each of the four nearest bulbs | none | a light of 1.2 at 110 cm over the floor under the bulb, 450 cm, straight fall, no shine, fading out from 14 to 18 m from the eye like the bulb's shadow | 450 cm is the ring round a bulb that the rules count as lit. HPL3's levels do the same: spot lights for shadow, plain lights without shadow as fill |
 | The light round the hand, lantern shut | 0.25 at the eye | 0.6 at the lantern | it lies 30 cm lower and forward, so the cap over the head is further off than the walls; whoever carries a lit lantern is seen by the rules anyway |
 | The light round the hand, lantern open | 0.75 at the eye | 0.75 at the lantern | the same |
-| Bounce with the kit | not drawn | drawn | it is the baked light of the same bulbs |
-| Shadows of the kit | every piece at the level of detail of the eye | each piece casts with its far level, whatever level is seen | only the map changes, not what is lit |
+| Bounce with the kit | not drawn | drawn, found by the bulb's place on the map | it is the baked light of the same bulbs |
+| Shadows of the kit | every piece at the level of detail of the eye | walls, sets, packing and rail cast with their far level, whatever level is seen; floors and roofs cast nothing | only the map changes. A floor's far level lies above its near one in places and threw black patches on it, and nothing lies under a floor or over a roof to be shaded |
+| Brick of the kit | 0.046 whole, 0.021 where the face is lost | twice that | a tone, set in the game's light: the machine room has no bulb |
+
+In the renderer an instance now says where it is drawn: in the picture, in the shadow maps, or in both (`DrawnIn`). A far level that only casts never changes as the eye comes nearer, so a kept shadow map is not drawn again when a level changes.
+
+## What the ten views show
+
+The sheet is `work/kit-drawn/mine_light_mended.jpg`: today's mine as it was, today's walls with the mend, the kit with the mend, and the test tunnel under them as the measure. 1920x1080 on the card. Middle value of the picture and the share of black, from `shot_luminance.py stats`:
+
+| View | Today's as it was | Today's walls, mended | The kit as it was | The kit, mended | The kit against today's at first sight |
+| --- | --- | --- | --- | --- | --- |
+| 3, long haulage | 15, 32% | 37, 15% | 7, 52% | 18, 21% | better, narrowly: rock, roof and cap beside the eye show their surface; the sets ahead still stand in the dark between two pools |
+| 4, crushed gallery | 27, 16% | 27, 20% | 19, 12% | 19, 17% | better: round logs and a wall of rock that takes the lantern |
+| 5, horse road | 22, 18% | 22, 21% | 14, 22% | 13, 29% | better: bark and boards, though the middle is darker |
+| 6, boarded road | 16, 24% | 32, 14% | 12, 33% | 20, 27% | better: the boards are lit to the roof |
+| 7, crossroads | 7, 54% | 6, 56% | 3, 83% | 3, 82% | **worse.** No bulb stands within 4.5 m and the lantern is off: the rules call the place dark, and a coal roof under the eye's own light gives back less than today's boards |
+| 8, machine room | 5, 58% | 4, 62% | 3, 70% | 2, 72% | **worse.** The room has no bulb at all; the brick, though twice as light, stays under today's pale band |
+| 9, pillars | 15, 33% | 20, 24% | 6, 58% | 9, 43% | better: walls beside the pool show |
+| 10, cage | 7, 50% | 10, 42% | 8, 50% | 9, 46% | even: brick and crib read, **the roof is still blue** |
+
+Five of the eight views under ground beat today's, one is even, two are worse. With no lamp at all (`09_pillars_dark`) the kit is 98% black, 97% before: no black was given back. None is near The Bunker.
+
+**Not mended, and why.**
+
+- **Views 7 and 8** are dark by the rules. Light can only come from a bulb the rules know, which is not this page's to add, or from surfaces that give back more under the eye's own light.
+- **The blue roof over the cage** is not the eye's blue light: leaving that light out while the lantern burns was tried and the roof stayed blue. The cause is not found.
+- **Chalk marks on the kit's caps, coal that glitters, a set near the eye in view 3, stains by rules:** not begun.
+
+## Measured: the walk over 166 tiles
+
+`mine_walk_cost 3 1920 1080`, RTX 3060, release build, every open tile under ground in four directions, generator running, lantern lit. Both runs carry the mend. "Before" is the kit of round twelve as measured in [target-corner.md](target-corner.md) on `overnight/kit`.
+
+| | Today's walls, mended | The kit before | The kit, mended |
+| --- | --- | --- | --- |
+| Triangles in shadow maps, middle and slowest 1% | 2,168 and 9,026 | 28,672 and 112,442 | **4,042 and 16,844** |
+| Triangles drawn, middle and slowest 1% | 4,976 and 14,284 | 34,554 and 89,924 | 34,554 and 89,924 |
+| Card, middle and slowest 1%, ms | 2.92 and 8.23 | 4.38 and 20.79 | 3.92 and 18.16 |
+| Processor, middle and slowest 1%, ms | 2.57 and 5.89 | 3.30 and 10.18 | 3.39 and 18.82 |
+| Whole frame, middle and slowest 1%, ms | 5.98 and 20.43 | 10.61 and 42.31 | 10.58 and 75.34 |
+| Loading to the first picture, s | 7.2 | 11.3 | 13.9 |
+| Memory of the program at the end, MB | 477 | 760 | 775 |
+| Pictures on the card, MB | 2 | 103 | 103 |
+| Sum for a GTX 1080, middle, ms | 7.38 | 10.39 | 9.85 |
+| Sum for a GTX 1080, slowest 1%, ms | 19.13, holds | 42.45 | **49.49, over 33.3** |
+
+- **The shadow maps are mended:** a seventh of the triangles, and the card's slowest 1% fell from 20.79 to 18.16 ms.
+- **The slowest 1% is not shown to hold, and this run cannot say whether it does.** Another program of the computer (`mine_bot.exe`) ran at the end of the kit's run, and its five slowest frames, 117 to 160 ms at row 1, columns 16 and 17, are not explained by the card (3.5 to 11.4 ms) or the processor's own count in three of the five. A second run stood beside two builds of other work and is worthless for slow frames (its numbers are in `work/kit-drawn/measured-light/kit_mended_2.txt`). Loading grew by 2.6 s, not explained either.
+- **What must go if a clean run is still over:** the first change of level nearer, 8 m to 6 m; then triangles of the pieces, floors and walls of 2,000 first. The card's slowest looks draw 90,000 triangles in the picture itself.
+
+## Next step
+
+Measure the kit's walk again with nothing else running, and read the five slowest looks: if the frames at row 1, columns 16 and 17 are slow again, find what stalls there outside card and processor. Then the stored pictures of the mine (`scenarios/goldens/mine`) for both systems, which the new light changes; then the blue roof over the cage, chalk marks on the kit's caps, glittering coal, and a set near the eye in view 3.
+
+## Open choices
+
+Each was taken as the recommended option and is still Felipe's to make.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How walls and roof round a bulb get light | a plain light without shadow under each near bulb (what HPL3's levels do); a wider bulb cone, 150 degrees as in the test tunnel; stronger bounce | the plain light, 1.2 at 110 cm, 450 cm. The cone belongs to the baked bounce and to the pool's edge that step 3 of the look order chose | `FILL_INTENSITY` to 0 in `look/mod.rs`, `fill_over_the_floor` in `light.json` |
+| The light round the hand with the lantern shut | 0.25 at the eye as before; The Bunker's 0.75; between | 0.6, at the lantern | `shut_round_intensity`, and `location` of the glow in `beam` |
+| What casts the kit's shadows | the level that is seen; the far level; the far level without floors and roofs | the last | `casts` in `look/laid.rs` |
+| The eye's own light gives no shine | as before; none | none. It did not cure the blue roof and may go back | `cast_specular` in `torch` |
+| Lighter brick | as round twelve; twice as light | twice, in `specs/mine/look/kit.json` on `overnight/kit` | the five `brick_` colours there |
+| Coal at 0.010 | leave it; lift today's coal picture to the 0.04 mine lighting reckons with | left: every stored picture of the mine would change, and the kit's walls already carry coal at 0.057 | none needed |
