@@ -48,6 +48,7 @@ pub struct Tune {
     pub touches_hunting_cm: i32,
     pub runs_duller: u32,
     pub skips_stops: u32,
+    pub stays_away_at_first: u32,
 }
 
 impl Tune {
@@ -79,9 +80,10 @@ impl Tune {
         touches_hunting_cm: monster::SIGHT_DARK_CM,
         runs_duller: SENSES.runs_duller,
         skips_stops: 0,
+        stays_away_at_first: 0,
     };
 
-    pub const NAMES: [&str; 27] = [
+    pub const NAMES: [&str; 28] = [
         "touches_searching_cm",
         "touches_prowling_cm",
         "rears_again_after",
@@ -109,6 +111,7 @@ impl Tune {
         "touches_hunting_cm",
         "runs_duller",
         "skips_stops",
+        "stays_away_at_first",
     ];
 
     pub fn set(&mut self, name: &str, value: u32) -> bool {
@@ -135,6 +138,7 @@ impl Tune {
             "hush_least" => self.hush_least = value,
             "hush_most" => self.hush_most = value,
             "walks_round" => self.walks_round = value,
+            "stays_away_at_first" => self.stays_away_at_first = value,
             "skips_stops" => self.skips_stops = value,
             "runs_duller" => self.runs_duller = value,
             "touches_hunting_cm" => self.touches_hunting_cm = length,
@@ -347,6 +351,8 @@ pub struct Knocking {
     pub creeping: bool,
     #[serde(default)]
     pub hush: u32,
+    #[serde(default)]
+    pub away_for: u32,
 }
 
 impl Component for Knocking {
@@ -356,6 +362,7 @@ impl Component for Knocking {
         self.seeker.hash_into(hasher);
         hasher.write_bool(self.creeping);
         hasher.write_u32(self.hush);
+        hasher.write_u32(self.away_for);
     }
 
     fn fields(&self) -> Fields {

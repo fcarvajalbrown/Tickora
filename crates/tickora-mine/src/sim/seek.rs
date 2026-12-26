@@ -5,7 +5,7 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_play::mover::pass_beside;
 use tickora_play::seeker::{Act, Seeker};
-use tickora_play::{Body, Director, Hoist, Mode, Scene, Sound, senses};
+use tickora_play::{Body, Director, Hoist, Mode, Order, Scene, Sound, senses};
 
 use super::{Mine, put};
 use crate::component::{Monster, Outcome, Player};
@@ -21,6 +21,7 @@ pub(super) fn mind_at(tile: Tile, audio_rng: &Rng) -> Knocking {
         seeker: Seeker::at(tile, Rng::new(audio_rng.raw_parts().0, STREAM)),
         creeping: false,
         hush: 0,
+        away_for: trial::tune().stays_away_at_first,
     }
 }
 
@@ -140,6 +141,12 @@ impl Mine {
             .get_mut::<Director>(self.monster)
             .expect("the monster has its director")
             .direct(&monster::DIRECTOR, &self.hunting_ground, scene, rng);
+        let order = if knocking.away_for > 0 {
+            knocking.away_for -= 1;
+            farthest_from(ground, quarry).map(Order::Withdraw)
+        } else {
+            order
+        };
         let stood = matches!(seeker.act, Act::Knock | Act::Listen);
         let mut did = seeker.step(&trial::seeker(), ground, from, felt, order);
         if trial::walks_round(seeker) && !body.lit {
@@ -205,6 +212,15 @@ impl Mine {
     ) -> tickora_play::Stride {
         movement::walk_with(&trial::CREEPING, player, &self.grid, from)
     }
+}
+
+fn farthest_from(ground: &tickora_play::Grid, him: Location) -> Option<Tile> {
+    let ways = ground.walking_distances(ground.tile_at(him.x, him.y));
+    ground
+        .tiles()
+        .filter_map(|tile| Some((ground.distance_in(&ways, tile)?, tile)))
+        .max()
+        .map(|(_, tile)| tile)
 }
 
 fn percent(loudness: Fx) -> u32 {
