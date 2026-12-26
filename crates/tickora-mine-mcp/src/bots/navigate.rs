@@ -169,7 +169,10 @@ impl Bot {
     }
 
     pub(super) fn tend_lamp(&mut self) {
-        if self.nerve == Nerve::Careful {
+        if self.keeps_the_lamp_shut() {
+            self.lamp(true);
+            self.shutter(true);
+        } else if self.nerve == Nerve::Careful {
             let safe = !self.hunted() && self.gap(self.tile()) > CALM_TILES;
             let near = !self.coming() && self.gap(self.tile()) > ALARM_TILES;
             let shuts = !self.forbidden.contains(&Tool::Shutter);

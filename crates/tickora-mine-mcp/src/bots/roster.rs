@@ -78,12 +78,32 @@ const FIDGET: Persona = Persona {
     hush: Some(Manner::Fidgets),
     ..HUMAN
 };
+const SHUTTER: Persona = Persona {
+    name: "shutter",
+    hush: Some(Manner::Shuts),
+    ..HUMAN
+};
+const DOUSER: Persona = Persona {
+    name: "douser",
+    hush: Some(Manner::Douses),
+    ..HUMAN
+};
+const TUCKER: Persona = Persona {
+    name: "tucker",
+    hush: Some(Manner::Tucks),
+    ..HUMAN
+};
+const PRESSER: Persona = Persona {
+    name: "presser",
+    hush: Some(Manner::Presses),
+    ..HUMAN
+};
 const CAMPER: Persona = Persona {
     name: "camper",
     play: camp,
     ..CAREFUL
 };
-pub const ROSTER: [Persona; 11] = [
+pub const ROSTER: [Persona; 15] = [
     STRAIGHT,
     CARELESS,
     CAREFUL,
@@ -95,6 +115,10 @@ pub const ROSTER: [Persona; 11] = [
     HIDER,
     FIDGET,
     CAMPER,
+    SHUTTER,
+    DOUSER,
+    TUCKER,
+    PRESSER,
 ];
 
 impl Persona {
