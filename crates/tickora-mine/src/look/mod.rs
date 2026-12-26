@@ -56,7 +56,7 @@ pub const CONTACT_SHADOWS: Ssao = Ssao {
 const POST: Post = Post {
     bloom: Bloom {
         strength: 2.0,
-        threshold: 1.5,
+        threshold: 1.95,
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
@@ -90,7 +90,7 @@ const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
 const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.07;
+const EYE_INTENSITY: f32 = 0.04;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {

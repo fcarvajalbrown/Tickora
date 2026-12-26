@@ -38,6 +38,8 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("EXPOSURE"), tone["exposure"])
         self.assertEqual(self.constant("WHITE_POINT"), tone["white_point"])
         self.assertEqual(self.field("POST", "threshold"), tone["bloom_threshold"])
+        in_light = tone["bloom_threshold_in_light"] * tone["exposure"]
+        self.assertAlmostEqual(tone["bloom_threshold"], in_light, places=6)
         self.assertEqual(self.field("POST", "strength"), tone["bloom_strength"])
         self.assertEqual(self.field("POST", "saturation"), tone["saturation"])
         self.assertEqual(self.field("POST", "vignette"), tone["vignette"])
