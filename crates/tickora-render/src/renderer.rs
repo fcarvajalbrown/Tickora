@@ -28,6 +28,7 @@ mod pages;
 mod post;
 mod scratch;
 mod shade;
+mod shelf;
 mod sight;
 mod skipped;
 mod smooth;
@@ -625,6 +626,11 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
+struct Surfaced {
+    group: wgpu::BindGroup,
+    held: shelf::Held,
+}
+
 type TextureOf<'a> = dyn FnMut(shade::Pictures<'_>) -> wgpu::BindGroup + 'a;
 
 struct Frame3<'a> {
@@ -928,6 +934,7 @@ impl Renderer {
             height,
         );
         let frame_view = frame.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut shelf = shelf::Shelf::default();
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -948,7 +955,10 @@ impl Renderer {
                 timer: &timer::Timer::default(),
                 cost: &mut FrameCost::default(),
             },
-            &mut |pictures| self.texture_group(pictures, scene.sampling),
+            &mut |pictures| {
+                self.texture_group(pictures, scene.sampling, &mut shelf)
+                    .group
+            },
         )?;
         let image = self.read_back(encoder, &frame, width, height)?;
         Ok((image, scene.off_screen(camera, width, height)))
@@ -1100,11 +1110,13 @@ impl Renderer {
                     .then(|| scene.textures.get(&name(group.material)))
                     .flatten()
             };
+            let cut_out = lit && material.drawn == crate::surface::Drawn::CutOut;
             let pictures = shade::Pictures {
                 albedo: image,
                 normal: bump,
                 surface: more(crate::surface::surface_picture_name),
                 glow: more(crate::surface::glow_picture_name),
+                cut_out,
             };
             let started = Instant::now();
             let textures = texture_of(pictures);
@@ -1113,7 +1125,7 @@ impl Renderer {
                 batches,
                 textures,
                 bumped: bump.is_some(),
-                cut_out: lit && material.drawn == crate::surface::Drawn::CutOut,
+                cut_out,
             });
         }
         cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
@@ -1566,21 +1578,17 @@ impl Renderer {
         Ok(view)
     }
 
-    fn texture_group(&self, pictures: shade::Pictures<'_>, sampling: Sampling) -> wgpu::BindGroup {
-        let white = &self.mesh.white;
-        let view = |image: Option<&Arc<Image>>, content: Content| {
-            let (image, sampling) = match image {
-                Some(image) => (image.as_ref(), sampling),
-                None => (white, Sampling::Nearest),
-            };
-            self.texture_view(image, content, sampling)
-        };
-        let colour = view(pictures.albedo, Content::Colour);
-        let normal = pictures
-            .normal
-            .map(|image| self.texture_view(image, Content::Normal, sampling));
-        let surface = view(pictures.surface, Content::Data);
-        let glow = view(pictures.glow, Content::Colour);
+    fn texture_group(
+        &self,
+        pictures: shade::Pictures<'_>,
+        sampling: Sampling,
+        shelf: &mut shelf::Shelf,
+    ) -> Surfaced {
+        let white = self.white_view(shelf);
+        let held = self.shelved(shelf, pictures, sampling);
+        let [colour, normal, surface, glow] = held
+            .each_ref()
+            .map(|picture| picture.as_ref().map(|picture| &picture.view));
         let sampler = match pictures.is_empty() {
             true => self.sampler(Sampling::Nearest),
             false => self.sampler(sampling),
@@ -1588,15 +1596,15 @@ impl Renderer {
         let mut entries = vec![
             wgpu::BindGroupEntry {
                 binding: 3,
-                resource: wgpu::BindingResource::TextureView(&surface),
+                resource: wgpu::BindingResource::TextureView(surface.unwrap_or(&white)),
             },
             wgpu::BindGroupEntry {
                 binding: 4,
-                resource: wgpu::BindingResource::TextureView(&glow),
+                resource: wgpu::BindingResource::TextureView(glow.unwrap_or(&white)),
             },
             wgpu::BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(&colour),
+                resource: wgpu::BindingResource::TextureView(colour.unwrap_or(&white)),
             },
             wgpu::BindGroupEntry {
                 binding: 1,
@@ -1604,18 +1612,19 @@ impl Renderer {
             },
         ];
         let mut layout = &self.mesh.texture_layout;
-        if let Some(view) = &normal {
+        if let Some(view) = normal {
             layout = &self.mesh.bumped_texture_layout;
             entries.push(wgpu::BindGroupEntry {
                 binding: 2,
                 resource: wgpu::BindingResource::TextureView(view),
             });
         }
-        self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora surface"),
             layout,
             entries: &entries,
-        })
+        });
+        Surfaced { group, held }
     }
 
     fn texture_view(
@@ -1623,7 +1632,7 @@ impl Renderer {
         image: &Image,
         content: Content,
         sampling: Sampling,
-    ) -> wgpu::TextureView {
+    ) -> (wgpu::TextureView, usize) {
         let (levels, pixels) = match sampling {
             Sampling::Nearest => (1, image.pixels.clone()),
             Sampling::Trilinear { .. } => {
@@ -1635,7 +1644,8 @@ impl Renderer {
                 (chain.len() as u32, pixels)
             }
         };
-        self.device
+        let view = self
+            .device
             .create_texture_with_data(
                 &self.queue,
                 &wgpu::TextureDescriptor {
@@ -1655,7 +1665,8 @@ impl Renderer {
                 wgpu::util::TextureDataOrder::LayerMajor,
                 &pixels,
             )
-            .create_view(&wgpu::TextureViewDescriptor::default())
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        (view, pixels.len())
     }
 
     fn sampler(&self, sampling: Sampling) -> wgpu::Sampler {

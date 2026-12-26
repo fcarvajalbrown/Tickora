@@ -1,0 +1,90 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use super::{Renderer, cost, shade};
+use crate::image::Image;
+use crate::texture::{Content, Sampling};
+
+type Key = (usize, Content, Sampling);
+
+pub(super) struct Shelved {
+    _image: Arc<Image>,
+    pub view: wgpu::TextureView,
+    bytes: u64,
+}
+
+pub(super) type Held = [Option<Arc<Shelved>>; 4];
+
+#[derive(Default)]
+pub(super) struct Shelf {
+    pictures: HashMap<Key, Arc<Shelved>>,
+    white: Option<wgpu::TextureView>,
+    pub uploaded: u32,
+    pub uploaded_kb: u32,
+}
+
+impl Shelf {
+    pub(super) fn count(&self) -> usize {
+        self.pictures.len()
+    }
+
+    pub(super) fn bytes(&self) -> u64 {
+        self.pictures.values().map(|picture| picture.bytes).sum()
+    }
+
+    pub(super) fn start_frame(&mut self) {
+        self.uploaded = 0;
+        self.uploaded_kb = 0;
+    }
+
+    pub(super) fn drop_unused(&mut self) {
+        self.pictures
+            .retain(|_, picture| Arc::strong_count(picture) > 1);
+    }
+}
+
+impl Renderer {
+    pub(super) fn shelved(
+        &self,
+        shelf: &mut Shelf,
+        pictures: shade::Pictures<'_>,
+        sampling: Sampling,
+    ) -> Held {
+        pictures
+            .with_contents()
+            .map(|(image, content)| Some(self.shelved_one(shelf, image?, content, sampling)))
+    }
+
+    fn shelved_one(
+        &self,
+        shelf: &mut Shelf,
+        image: &Arc<Image>,
+        content: Content,
+        sampling: Sampling,
+    ) -> Arc<Shelved> {
+        let key = (Arc::as_ptr(image) as usize, content, sampling);
+        if let Some(known) = shelf.pictures.get(&key) {
+            return known.clone();
+        }
+        let (view, bytes) = self.texture_view(image, content, sampling);
+        shelf.uploaded += 1;
+        shelf.uploaded_kb += cost::kilobytes(bytes);
+        let made = Arc::new(Shelved {
+            _image: image.clone(),
+            view,
+            bytes: bytes as u64,
+        });
+        shelf.pictures.insert(key, made.clone());
+        made
+    }
+
+    pub(super) fn white_view(&self, shelf: &mut Shelf) -> wgpu::TextureView {
+        shelf
+            .white
+            .get_or_insert_with(|| {
+                self.texture_view(&self.mesh.white, Content::Colour, Sampling::Nearest)
+                    .0
+            })
+            .clone()
+    }
+}

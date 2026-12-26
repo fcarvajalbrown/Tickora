@@ -28,8 +28,19 @@ Changes to the plan below, each with its reason. Where the two disagree, this li
 | Roughness is held at 0.089, and the spread of normal maps is a later mend | Also, each pixel widens its highlight by how fast its normal turns across the screen (Filament's "geometric specular anti-aliasing", after Kaplanyan and Tokuyoshi), up to 0.18 | Without anti-aliasing in time, a bumpy wet rock under a lamp would sparkle from frame to frame. It is two derivatives a pixel |
 | Metal reflects the probes in the mirrored direction | As planned where a scene has probes. Without probes it reflects the flat light of the room. The direction leans to the normal as the surface gets rougher | The mine has no probes, so its metal is lit by the lamp's highlight and little else. See "What still looks false" |
 | Cut-outs have their holes in shadow maps and contact shadows | Holes in the lit pass only. A cut-out casts a whole shadow and takes no part in contact shadows | Shadow casters are still positions without UVs, as "What this needs from other work" says |
-| The share of holes is kept at each shrunk level of a cut-out's picture | Built for a cut level of 0.5, for every colour picture that has both holes and solid parts (`texture.rs`, after Castaño) | A material with another `cut_at` keeps its share only roughly |
+| The share of holes is kept at each shrunk level of a cut-out's picture | Built for a cut level of 0.5, for the colour picture of a `cut_out` material that has both holes and solid parts, and for any colour picture that is halved to fit 2048 (`texture.rs`, after Castaño) | A material with another `cut_at` keeps its share only roughly |
 | Anti-aliasing has no version yet | Built as "smooth edges", off unless the scene asks | Felipe's "everything looks so lowpoly" is partly stair steps |
+
+### One picture, one texture
+
+A picture is on the card once, whichever materials name it and for whatever: colour, surface, glow or bumps. The tint stays in the material. A second texture is made only where the shrunk levels differ: colour, cut-out colour, bumps and plain numbers each have their own rule, so one file used solid and cut out is two.
+
+- **Loader** (`crates/tickora-assets/src/set.rs`). A file is decoded once for each way of reading it, and pictures with the same pixels become one `Arc<Image>`. So a copy under another path, or the same picture inside two models, counts as one. Names in a scene stay as they were.
+- **Card** (`renderer/shelf.rs`). Textures are kept by picture, reading and sampling, apart from the groups of four that a draw binds. Before, each new group of four loaded all its pictures again, bumps too, even where the loader had shared them. `cached_textures` now counts pictures instead of groups, and `cached_texture_bytes` gives their size with all levels.
+- **A changed file.** The project loads the whole asset set again, so every material gets the new picture, and the old one leaves the card with its last user. Pictures pinned by a preload stay, as before.
+- **A picture that cannot be used** is reported once; the report names each material file that asks for it.
+- **Compared.** HPL2 keeps textures by full path and counts users ([`TextureManager.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/resources/TextureManager.cpp)); whether levels are made is told on loading and is not part of the key. Bevy keeps one handle for a path and a type, and the settings of the first load win ([`info.rs`](https://github.com/bevyengine/bevy/blob/main/crates/bevy_asset/src/server/info.rs)). We take the one table of HPL2 and add the way of reading to the key, because with either of them the first user would decide how the holes of the second shrink.
+- **Not covered.** Pictures that a game loads in its own code, past the asset loader, are one texture only where the code hands on the same `Arc<Image>`.
 
 ### Smooth edges: what was compared
 
@@ -506,6 +517,7 @@ Nothing. While this was written the computer was short of memory and no build, t
 On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawing was not compiled either):
 
 - `crates/tickora-render/src/surface.rs`: `Material`, the formula in f64 with its tests, the material file.
+- `renderer/shelf.rs`: each picture once on the card.
 - `renderer/shade.rs` and `lit` in `renderer.rs`: the formula on the card, glow, cut-out. `renderer/smooth.rs`: FXAA.
 - `import.rs`, `crates/tickora-assets/src/set.rs`: model pictures and `materials/*.material.json`.
 - `crates/tickora-mine/src/look/real.rs` and two switches in `crates/coal-mine`: Real surfaces, Smooth edges.
