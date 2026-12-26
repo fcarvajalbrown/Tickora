@@ -1,0 +1,231 @@
+use tickora_core::path::AssetPath;
+use tickora_project::{Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step};
+
+use crate::wire::{count, member, number, object, refused, text};
+
+const NOT_YOURS: &str = "a person made it, so only a person may";
+
+pub trait Shared {
+    fn project(&self) -> &Project;
+    fn revision(&self) -> u64;
+    fn unsaved(&self) -> Vec<AssetPath>;
+    fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String>;
+    fn undo(&mut self) -> bool;
+    fn redo(&mut self) -> bool;
+    fn save(&mut self) -> Result<Vec<AssetPath>, String>;
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Request {
+    State { have: Option<u64> },
+    Run { name: String, commands: Json },
+    Undo,
+    Redo,
+    Save,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Ran,
+    Undid,
+    Redid,
+    Saved,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Made {
+    pub what: What,
+    pub name: String,
+    pub touched: Vec<(AssetPath, Option<ObjectId>)>,
+}
+
+impl Request {
+    pub fn to_json(&self) -> Json {
+        match self {
+            Request::State { have } => {
+                let have = have.map_or(Json::Null, |have| Json::Number(have.to_string()));
+                object(vec![("ask", text("state")), ("have", have)])
+            }
+            Request::Run { name, commands } => object(vec![
+                ("ask", text("run")),
+                ("name", text(name)),
+                ("commands", commands.clone()),
+            ]),
+            Request::Undo => object(vec![("ask", text("undo"))]),
+            Request::Redo => object(vec![("ask", text("redo"))]),
+            Request::Save => object(vec![("ask", text("save"))]),
+        }
+    }
+
+    pub fn read(json: &Json) -> Result<Request, String> {
+        let ask = member(json, "ask").and_then(Json::text);
+        match ask.ok_or("a request has no \"ask\"")? {
+            "state" => Ok(Request::State {
+                have: member(json, "have").and_then(number),
+            }),
+            "run" => {
+                let name = member(json, "name").and_then(Json::text);
+                let commands = member(json, "commands");
+                match (name, commands) {
+                    (Some(name), Some(commands)) => Ok(Request::Run {
+                        name: name.to_string(),
+                        commands: commands.clone(),
+                    }),
+                    _ => Err("\"run\" needs a name and commands".to_string()),
+                }
+            }
+            "undo" => Ok(Request::Undo),
+            "redo" => Ok(Request::Redo),
+            "save" => Ok(Request::Save),
+            other => Err(format!("{other:?} is not something a link can ask")),
+        }
+    }
+}
+
+fn files(files: impl IntoIterator<Item = AssetPath>) -> Json {
+    Json::List(files.into_iter().map(|file| text(file.as_str())).collect())
+}
+
+fn texts<'a>(texts: impl Iterator<Item = (&'a AssetPath, String)>) -> Json {
+    let mut members: Vec<(String, Json)> = texts
+        .map(|(file, content)| (file.as_str().to_string(), Json::Text(content)))
+        .collect();
+    members.sort_by(|a, b| a.0.cmp(&b.0));
+    Json::Object(members)
+}
+
+fn ok(mut members: Vec<(&str, Json)>, shared: &impl Shared) -> Json {
+    let project = shared.project();
+    members.push(("ok", Json::Flag(true)));
+    members.push(("revision", Json::Number(shared.revision().to_string())));
+    members.push(("unsaved", files(shared.unsaved())));
+    members.push(("done", count(project.done().len())));
+    members.push(("undone", count(project.undone().len())));
+    object(members)
+}
+
+fn state(shared: &impl Shared, have: Option<u64>) -> Json {
+    if have == Some(shared.revision()) {
+        return ok(vec![("same", Json::Flag(true))], shared);
+    }
+    let project = shared.project();
+    let levels = project.levels().map(|(file, level)| (file, level.write()));
+    let scripts = project.scripts().map(|(file, script)| (file, script.to_string()));
+    ok(
+        vec![("levels", texts(levels)), ("scripts", texts(scripts))],
+        shared,
+    )
+}
+
+fn touched(step: &Step, undone: bool) -> Vec<(AssetPath, Option<ObjectId>)> {
+    let mut touched = Vec::new();
+    for change in step.changes() {
+        let command = if undone { change.undone() } else { change.done() };
+        let id = match &command.edit {
+            Edit::Create(object) => Some(object.id().clone()),
+            Edit::Change(id, _) => Some(id.clone()),
+            _ => None,
+        };
+        let entry = (command.file.clone(), id);
+        if !touched.contains(&entry) {
+            touched.push(entry);
+        }
+    }
+    touched
+}
+
+fn step_json(step: &Step) -> Vec<(&'static str, Json)> {
+    let all = step.changes().iter().map(|change| change.done().file.clone());
+    let mut all: Vec<AssetPath> = all.collect();
+    all.dedup();
+    let (scripts, levels): (Vec<AssetPath>, Vec<AssetPath>) = all
+        .into_iter()
+        .partition(|file| file.as_str().ends_with(SCRIPT_ENDING));
+    vec![
+        ("step", text(step.name())),
+        ("levels", files(levels)),
+        ("scripts", files(scripts)),
+    ]
+}
+
+fn may_take(step: Option<&Step>, what: &str) -> Result<(), String> {
+    match step {
+        None => Err(format!("there is nothing to {what}")),
+        Some(step) if step.by() == Author::Agent => Ok(()),
+        Some(step) => Err(format!(
+            "the step to {what} is {:?}; {NOT_YOURS} {what} it",
+            step.name()
+        )),
+    }
+}
+
+fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<Made>) {
+    let commands = match Command::read_list(shared.project(), commands) {
+        Ok(commands) => commands,
+        Err(reason) => return (refused(&reason), None),
+    };
+    match shared.run(Author::Agent, name, commands) {
+        Err(reason) => (refused(&reason), None),
+        Ok(false) => (ok(vec![("step", Json::Null)], shared), None),
+        Ok(true) => {
+            let step = shared.project().done().next_back();
+            let made = step.map(|step| Made {
+                what: What::Ran,
+                name: step.name().to_string(),
+                touched: touched(step, false),
+            });
+            (ok(vec![("step", text(name))], shared), made)
+        }
+    }
+}
+
+fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
+    let what = if back { "undo" } else { "redo" };
+    let project = shared.project();
+    let next = if back {
+        project.done().next_back()
+    } else {
+        project.undone().next()
+    };
+    if let Err(reason) = may_take(next, what) {
+        return (refused(&reason), None);
+    }
+    let taken = if back { shared.undo() } else { shared.redo() };
+    let project = shared.project();
+    let step = if back {
+        project.undone().next()
+    } else {
+        project.done().next_back()
+    };
+    match step.filter(|_| taken) {
+        None => (refused(&format!("there is nothing to {what}")), None),
+        Some(step) => {
+            let made = Made {
+                what: if back { What::Undid } else { What::Redid },
+                name: step.name().to_string(),
+                touched: touched(step, back),
+            };
+            (ok(step_json(step), shared), Some(made))
+        }
+    }
+}
+
+pub fn answer(shared: &mut impl Shared, request: &Request) -> (Json, Option<Made>) {
+    match request {
+        Request::State { have } => (state(shared, *have), None),
+        Request::Run { name, commands } => run(shared, name, commands),
+        Request::Undo => take(shared, true),
+        Request::Redo => take(shared, false),
+        Request::Save => match shared.save() {
+            Ok(written) => {
+                let made = Made {
+                    what: What::Saved,
+                    name: String::new(),
+                    touched: written.iter().map(|file| (file.clone(), None)).collect(),
+                };
+                (ok(vec![("written", files(written))], shared), Some(made))
+            }
+            Err(reason) => (refused(&reason), None),
+        },
+    }
+}
