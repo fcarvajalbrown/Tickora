@@ -29,6 +29,8 @@ pub struct SeekerTuning {
     pub give_up_ticks: u32,
     pub spread_every: u32,
     pub draws_among: usize,
+    pub rears_again_after: u32,
+    pub knocks_on_its_rounds: bool,
     pub sweep_spots: u32,
     pub stay_tiles: u32,
     pub stay_ticks: u32,
@@ -230,6 +232,10 @@ impl Seeker {
             self.leaving = false;
             self.stands_for_it = false;
         }
+        let lost_for = tuning.give_up_ticks.saturating_sub(self.search_left);
+        if self.sure && self.searches() && !hunting && lost_for >= tuning.rears_again_after {
+            self.reared = false;
+        }
         if self.act == Act::Rear {
             self.ticks = self.ticks.saturating_sub(1);
             if self.ticks == 0 {
@@ -347,7 +353,10 @@ impl Seeker {
                 self.knock(tuning, Act::Seek);
             }
             Act::Seek if here == self.target => self.knock(tuning, Act::Seek),
-            Act::Prowl if here == self.target => self.knock(tuning, Act::Prowl),
+            Act::Prowl if here == self.target && tuning.knocks_on_its_rounds => {
+                self.knock(tuning, Act::Prowl);
+            }
+            Act::Prowl if here == self.target => self.next(tuning, grid, here, reached, did),
             Act::Sweep if here == self.target => {
                 self.spots = self.spots.saturating_sub(1);
                 did.lesson.order_done = self.spots == 0;

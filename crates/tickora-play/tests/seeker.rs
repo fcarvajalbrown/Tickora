@@ -45,6 +45,8 @@ const TUNING: SeekerTuning = SeekerTuning {
     give_up_ticks: 2_400,
     spread_every: 30,
     draws_among: 4,
+    rears_again_after: u32::MAX,
+    knocks_on_its_rounds: true,
     sweep_spots: 2,
     stay_tiles: 3,
     stay_ticks: 1_800,
