@@ -4,6 +4,7 @@ pub mod assets;
 mod decals;
 pub mod lens;
 mod lights;
+pub mod materials;
 mod objects;
 mod outside;
 mod parts;
@@ -12,7 +13,7 @@ pub mod ray;
 mod shape;
 pub mod view;
 
-pub use assets::{AssetFile, ProjectAssets};
+pub use assets::{AssetFile, ProjectAssets, material_texts};
 pub use lens::Lens;
 pub use outside::start_camera;
 pub use parts::{Added, NOTHING_ADDED, Parts};

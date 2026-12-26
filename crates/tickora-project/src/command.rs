@@ -21,6 +21,7 @@ pub enum Edit {
     DeleteFile,
     MoveFile(AssetPath),
     Script(Option<String>),
+    Text(Option<String>),
     NameLevel(String),
     World(String, Option<Value>),
     On(Vec<Line>),
@@ -101,7 +102,11 @@ impl Level {
                 let old = object.swap(field);
                 Edit::Change(id, old)
             }
-            Edit::CreateFile(_) | Edit::DeleteFile | Edit::MoveFile(_) | Edit::Script(_) => {
+            Edit::CreateFile(_)
+            | Edit::DeleteFile
+            | Edit::MoveFile(_)
+            | Edit::Script(_)
+            | Edit::Text(_) => {
                 return Err(LevelError::new("a level cannot change its own file"));
             }
         })

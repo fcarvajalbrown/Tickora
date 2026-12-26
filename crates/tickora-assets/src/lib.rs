@@ -8,6 +8,7 @@ pub mod pack;
 pub mod placeholder;
 pub mod set;
 pub mod source;
+pub mod wear;
 
 pub use error::{AssetError, Problem};
 pub use layout::{Layout, Placement};
@@ -15,4 +16,5 @@ pub use pack::Pack;
 pub use placeholder::placeholder;
 pub use set::{AssetSet, Texture, read_model};
 pub use source::{AssetSource, Embedded, Folder, Found};
+pub use wear::{Texts, Worn, material_name};
 pub use tickora_core::path::{self, AssetPath};

@@ -1,9 +1,10 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use tickora_assets::{AssetPath, AssetSet, placeholder};
+use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
 use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
-use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
 
 use crate::decals::Decal;
 use crate::lens::Lens;
@@ -41,14 +42,34 @@ pub(crate) enum Part {
     Nothing,
 }
 
+type InPlace = (Arc<Mesh>, String);
+
+fn dressed(mesh: &Arc<Mesh>, table: Table, assets: &AssetSet) -> Result<Arc<Mesh>, InPlace> {
+    let Some(file) = table.text("material").filter(|file| !file.is_empty()) else {
+        return Ok(mesh.clone());
+    };
+    let name = AssetPath::new(file).ok();
+    let name = name.as_ref().and_then(material_name);
+    match name.filter(|name| assets.materials.contains_key(*name)) {
+        Some(name) => Ok(assets.dressed(mesh, name)),
+        None => {
+            let reason = format!("shows the material of its model: {file} is not there");
+            Err((mesh.clone(), reason))
+        }
+    }
+}
+
 fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String> {
     let file = table.text("mesh").ok_or("has no mesh to draw")?;
     let mesh = match assets.mesh_in(&AssetPath::new(file)?) {
         Ok(mesh) if mesh.triangle_count() == 0 => {
             return Err(format!("{file} has no triangles"));
         }
-        Ok(mesh) => Ok(mesh.clone()),
-        Err(error) => Err(format!("is drawn as a placeholder: {error}")),
+        Ok(mesh) => dressed(mesh, table, assets),
+        Err(error) => Err((
+            placeholder(),
+            format!("is drawn as a placeholder: {error}"),
+        )),
     };
     let scale = table.fixed("scale").ok_or("has no scale")?;
     let placed = |mesh| {
@@ -59,7 +80,7 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
     };
     Ok(match mesh {
         Ok(mesh) => Part::Mesh(placed(mesh)),
-        Err(reason) => Part::StandIn(placed(placeholder()), reason),
+        Err((mesh, reason)) => Part::StandIn(placed(mesh), reason),
     })
 }
 
@@ -191,6 +212,12 @@ impl LevelView {
         let meshes = self.owners.iter().zip(&self.scene.instances);
         let others = meshes.filter(|(id, _)| Some(*id) != except);
         pick::surface(&self.lens, pixel, others.map(|(_, instance)| instance))
+    }
+
+    pub fn material_under(&self, pixel: [f64; 2], id: &ObjectId) -> Option<String> {
+        let meshes = self.owners.iter().zip(&self.scene.instances);
+        let own = meshes.filter(|(owner, _)| *owner == id);
+        pick::material(&self.lens, pixel, own.map(|(_, instance)| instance))
     }
 
     pub fn object_at(&self, pixel: [f64; 2]) -> Option<ObjectId> {

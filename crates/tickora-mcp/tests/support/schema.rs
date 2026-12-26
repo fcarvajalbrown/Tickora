@@ -241,6 +241,12 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ),
         ("tickora_read_script", json!({})),
         ("tickora_check", json!({})),
+        ("tickora_read_material", json!({})),
+        (
+            "tickora_set_material",
+            json!({ "name": "rock", "set": { "rough": 0.3, "color": [1, 0.5, 0.5] } }),
+        ),
+        ("tickora_read_material", json!({ "name": "rock" })),
         (
             "tickora_write_script",
             json!({ "text": "fn level_started(me, who) { if true { say(\"No.\"); } }" }),

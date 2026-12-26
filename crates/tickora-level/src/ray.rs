@@ -1,5 +1,5 @@
 use tickora_render::math::Vec3;
-use tickora_render::{Mesh, MeshInstance};
+use tickora_render::{Mesh, MeshInstance, Primitive};
 
 const EDGE_SLACK: f64 = 1e-9;
 
@@ -87,15 +87,31 @@ impl Ray {
     }
 
     fn meetings(&self, mesh: &Mesh, nearest: f64) -> impl Iterator<Item = (f64, [Vec3; 3])> {
-        mesh.primitives
-            .iter()
-            .flat_map(|part| part.indices.chunks_exact(3).map(move |of| (part, of)))
-            .filter_map(|(part, corners)| {
+        let parts = mesh.primitives.iter();
+        parts.flat_map(move |part| self.meetings_of(part, nearest))
+    }
+
+    fn meetings_of(
+        &self,
+        part: &Primitive,
+        nearest: f64,
+    ) -> impl Iterator<Item = (f64, [Vec3; 3])> {
+        part.indices
+            .chunks_exact(3)
+            .filter_map(|corners| {
                 let corners =
                     [0, 1, 2].map(|corner| part.positions[corners[corner] as usize].map(f64::from));
                 Some((self.meets_triangle(corners)?, corners))
             })
             .filter(move |(times, _)| *times >= nearest)
+    }
+
+    pub(crate) fn meets_part<'a>(&self, mesh: &'a Mesh, nearest: f64) -> Option<(f64, &'a str)> {
+        let parts = mesh.primitives.iter().filter_map(|part| {
+            let times = self.meetings_of(part, nearest).map(|(times, _)| times);
+            Some((times.min_by(f64::total_cmp)?, part.material.as_str()))
+        });
+        parts.min_by(|(one, _), (other, _)| one.total_cmp(other))
     }
 
     pub(crate) fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {

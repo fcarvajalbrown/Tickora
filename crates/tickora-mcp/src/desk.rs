@@ -5,11 +5,11 @@ use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_level::{NOTHING_ADDED, ProjectAssets, Source};
+use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
 use tickora_link::{Client, Content, Failed, LinkFile, State};
 use tickora_project::{
-    Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
-    project_kinds,
+    Author, Command, Kinds, Level, MATERIAL_ENDING, ObjectId, Project, ProjectFolder,
+    SCRIPT_ENDING, Step, project_kinds,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -51,6 +51,7 @@ pub struct Again {
     pub step: String,
     pub levels: Vec<String>,
     pub scripts: Vec<String>,
+    pub materials: Vec<String>,
 }
 
 impl Desk {
@@ -122,6 +123,7 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
     }
     Project::new(kinds.clone(), levels)
         .and_then(|project| project.with_scripts(content.scripts.clone()))
+        .and_then(|project| project.with_texts(content.texts.clone()))
         .map_err(|refusal| refusal.to_string())
 }
 
@@ -134,15 +136,19 @@ fn reason(failed: Failed) -> String {
 fn again_of(step: &Step) -> Again {
     let files = step.changes().iter().map(|change| &change.done().file);
     let files: Vec<String> = files.map(ToString::to_string).collect();
+    let (mut materials, files): (Vec<String>, Vec<String>) =
+        files.into_iter().partition(|file| file.ends_with(MATERIAL_ENDING));
     let (mut scripts, mut levels): (Vec<String>, Vec<String>) = files
         .into_iter()
         .partition(|file| file.ends_with(SCRIPT_ENDING));
     levels.dedup();
     scripts.dedup();
+    materials.dedup();
     Again {
         step: step.name().to_string(),
         levels,
         scripts,
+        materials,
     }
 }
 
@@ -418,6 +424,7 @@ impl OpenProject {
                     step: taken.step,
                     levels: taken.levels,
                     scripts: taken.scripts,
+                    materials: taken.texts,
                 })
             }
             Err(failed) => Err(self.failed(failed)),
@@ -447,7 +454,10 @@ impl OpenProject {
     }
 
     pub fn source(&mut self, file: &AssetPath) -> Result<Source<'_>, String> {
-        self.assets.refresh(self.folder.root());
+        let root = self.folder.root();
+        self.assets
+            .wear(root, material_texts(&self.folder, &self.project));
+        self.assets.refresh(root);
         Ok(Source {
             level: self.level(file)?,
             kinds: self.project.kinds(),

@@ -650,3 +650,43 @@ fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
     assert_eq!(told["warnings"], json!([]));
     assert!(editor.0.finish().success());
 }
+
+#[test]
+fn an_agent_makes_a_material_and_puts_it_on_a_wall() {
+    let folder = Folder::new("materials");
+    let mut editor = Editor::new(&folder);
+    editor.done("tickora_open_project", json!({ "create": "Room" }));
+    let known = editor.done("tickora_read_material", json!({}));
+    assert_eq!(known["materials"], json!([]));
+    assert!(known["values"]["rough"].as_str().unwrap().contains("chalk"));
+    let red = json!({ "name": "red", "set": { "color": [1, 0, 0], "rough": 0.3 } });
+    let made = editor.done("tickora_set_material", red);
+    assert_eq!(made["step"], "New material red");
+    let wrong = json!({ "name": "red", "set": { "rough": 3 } });
+    let wrong = editor.refused("tickora_set_material", wrong);
+    assert!(wrong.starts_with("line 5: \"rough\""), "{wrong}");
+    let unknown = json!({ "name": "red", "set": { "wet": 1 } });
+    let unknown = editor.refused("tickora_set_material", unknown);
+    assert!(unknown.contains("a material has no \"wet\""), "{unknown}");
+    let copy = json!({ "name": "dark_red", "copy_of": "red", "set": { "color": [0.2, 0, 0] } });
+    let copy = editor.done("tickora_set_material", copy);
+    assert!(
+        copy["text"].as_str().unwrap().contains("\"rough\": 0.3"),
+        "{copy}"
+    );
+    let undone = editor.done("tickora_undo", json!({}));
+    assert_eq!(
+        undone["materials"],
+        json!(["assets/materials/dark_red.material.json"])
+    );
+    editor.done("tickora_save_project", json!({}));
+    let file = folder.path().join("assets/materials/red.material.json");
+    let written = fs::read_to_string(file).unwrap();
+    assert_eq!(Some(written.as_str()), made["text"].as_str());
+    assert!(
+        !folder
+            .path()
+            .join("assets/materials/dark_red.material.json")
+            .exists()
+    );
+}

@@ -1,5 +1,7 @@
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step};
+use tickora_project::{
+    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, is_text_file,
+};
 
 use crate::wire::{count, member, number, object, refused, text};
 
@@ -113,8 +115,15 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
     let scripts = project
         .scripts()
         .map(|(file, script)| (file, script.to_string()));
+    let whole = project
+        .texts()
+        .map(|(file, text)| (file, text.to_string()));
     ok(
-        vec![("levels", texts(levels)), ("scripts", texts(scripts))],
+        vec![
+            ("levels", texts(levels)),
+            ("scripts", texts(scripts)),
+            ("texts", texts(whole)),
+        ],
         shared,
     )
 }
@@ -147,6 +156,7 @@ fn step_json(step: &Step) -> Vec<(&'static str, Json)> {
         .map(|change| change.done().file.clone());
     let mut all: Vec<AssetPath> = all.collect();
     all.dedup();
+    let (whole, all): (Vec<AssetPath>, Vec<AssetPath>) = all.into_iter().partition(is_text_file);
     let (scripts, levels): (Vec<AssetPath>, Vec<AssetPath>) = all
         .into_iter()
         .partition(|file| file.as_str().ends_with(SCRIPT_ENDING));
@@ -154,6 +164,7 @@ fn step_json(step: &Step) -> Vec<(&'static str, Json)> {
         ("step", text(step.name())),
         ("levels", files(levels)),
         ("scripts", files(scripts)),
+        ("texts", files(whole)),
     ]
 }
 
