@@ -33,6 +33,7 @@ STYLES = {
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
 FREE_CM = timber.FREE_CM
+REACH_CM = timber.REACH_CM
 RAIL_CM = (4.2, 7.0)
 BOARD_THICK_CM = 2.6
 END_FACES = 0.8
@@ -44,6 +45,10 @@ OWN_THICK = ("sound", "leaning", "bent_cap", "split_post", "new", "cribbed", "bo
 THIN_POST_CM = (14.0, 21.5)
 POST_SPREAD_CM = 4.5
 CAP_THICK_CM = (16.0, 21.0)
+EDGE_WEAR = (0.17, 0.42)
+CAP_SOOT_FROM_CM = (176.0, 192.0)
+CAP_SOOT = (0.7, 1.0)
+CAP_UNDER_SHADE = 0.45
 
 
 def frame_of(points):
@@ -74,12 +79,16 @@ def island_tone(rng, style, points, normals, upright):
     else:
         smoke = deep * (0.55 + 0.45 * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9)) * walls.eased(up, 120.0, 200.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 4.0, 30.0))
+        over = walls.eased(up + 5.0 * two, *CAP_SOOT_FROM_CM)
+        smoke = np.maximum(smoke, over * rng.uniform(*CAP_SOOT) * (0.75 + 0.25 * walls.eased(one, -1.0, 1.0)))
     dust = 0.25 * walls.eased(normals[..., 1], 0.3, 0.9)
     smoke = np.maximum(smoke, SOOT * walls.eased(up + 16.0 * one, *SOOT_FROM_CM) * (1.0 if told["smoke"][1] > 0.3 else 0.3))
     patch = walls.eased(0.22 * one + 2.0 * (grey - 0.5), -0.6, 0.6)
     bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
     black = np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark)
     shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - 0.6 * damp) + dust * 0.4
+    if not upright:
+        shade = shade * (1.0 - (1.0 - CAP_UNDER_SHADE) * walls.eased(up, *CAP_SOOT_FROM_CM) * walls.eased(-normals[..., 1], -0.2, 0.7))
     return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, shade], axis=-1), 0.03, 1.0)
 
 
@@ -155,8 +164,43 @@ def prism(long_cm, wide_cm, deep_cm, rows=1):
     return made
 
 
+def worn(rng, long_cm, wide_cm, deep_cm, rows, edges_cm, ragged_cm=0.0, twist_deg=0.0):
+    half_wide, half_deep = wide_cm / 2.0, deep_cm / 2.0
+    signs = ((1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0))
+    wear = np.clip(1.0 + 0.5 * np.cumsum(rng.uniform(-1.0, 1.0, (rows + 1, 4)), axis=0), 0.35, 2.4)
+    chipped = rng.uniform(size=(rows + 1, 4)) < 0.12
+    wear = np.where(chipped, wear * rng.uniform(1.8, 3.0, (rows + 1, 4)), wear)
+    wander = np.cumsum(rng.uniform(-0.25, 0.25, (rows + 1, 2)), axis=0) * min(edges_cm) if min(edges_cm) > 0.0 else np.zeros((rows + 1, 2))
+    rings = []
+    for row in range(rows + 1):
+        part = row / rows
+        ring = []
+        for corner, (side, front) in enumerate(signs):
+            cut = min(edges_cm[corner] * wear[row, corner], 0.45 * min(wide_cm, deep_cm))
+            first = (side * half_wide, front * (half_deep - cut)) if corner % 2 else (side * (half_wide - cut), front * half_deep)
+            second = (side * (half_wide - cut), front * half_deep) if corner % 2 else (side * half_wide, front * (half_deep - cut))
+            ring += [first, second] if edges_cm[corner] > 0.0 else [(side * half_wide, front * half_deep)]
+        ring = np.asarray(ring) + wander[row]
+        angle = math.radians(twist_deg * (part - 0.5))
+        across = ring[:, 0] * math.cos(angle) - ring[:, 1] * math.sin(angle)
+        deep = ring[:, 0] * math.sin(angle) + ring[:, 1] * math.cos(angle)
+        up = np.full(len(ring), long_cm * part)
+        if ragged_cm and row in (0, rows):
+            up += rng.uniform(0.0, ragged_cm, len(ring)) * (1.0 if row == 0 else -1.0)
+        rings.append(np.stack([across, up, deep], axis=-1) / shapes.METRE)
+    low, high = (np.array([0.0, rings[at][:, 1].mean(), 0.0]) for at in (0, -1))
+    points = np.concatenate([shapes.quads(lower, upper) for lower, upper in zip(rings, rings[1:])] + [shapes.fan(rings[0], low)[:, ::-1], shapes.fan(rings[-1], high)])
+    flat = shapes.flat_normals(points)
+    return np.concatenate([points, np.broadcast_to(flat[:, None, :], points.shape), np.zeros((*points.shape[:2], 2))], axis=-1)
+
+
 def board(rng, long_cm, wide_cm, thick_cm, rows=1):
-    made = prism(long_cm, wide_cm * rng.uniform(0.9, 1.1), thick_cm, rows)
+    wide_cm = wide_cm * rng.uniform(0.9, 1.1)
+    if rows < 2:
+        made = prism(long_cm, wide_cm, thick_cm, rows)
+    else:
+        edge = [rng.uniform(*EDGE_WEAR) * min(wide_cm, thick_cm) ** 0.6 for _ in range(4)]
+        made = worn(rng, long_cm, wide_cm, thick_cm, rows, edge, rng.uniform(0.0, 2.2), rng.uniform(-3.0, 3.0))
     part = made[..., 1] / (long_cm / shapes.METRE)
     made[..., 2] += rng.uniform(-0.012, 0.012) * np.sin(math.pi * part)
     made[..., 0] += rng.uniform(-0.01, 0.01) * part
@@ -253,8 +297,16 @@ def squared(store, rng, piece, count, level):
     side_cm = rng.uniform(15.0, 18.0)
     rows = (3, 2, 1)[level]
     over_long = rng.uniform(298.0, 308.0)
-    over = prism(over_long, side_cm * rng.uniform(1.0, 1.15), side_cm * rng.uniform(1.0, 1.2), rows)
+    if level == 0:
+        wide, deep = side_cm * rng.uniform(1.0, 1.15), side_cm * rng.uniform(1.0, 1.2)
+        over = worn(rng, over_long, wide, deep, 9, [rng.uniform(*EDGE_WEAR) * side_cm ** 0.6 * 1.6 for _ in range(4)], rng.uniform(0.5, 3.0), rng.uniform(-3.0, 3.0))
+        over[..., 0] += rng.uniform(-0.025, 0.025) * np.sin(math.pi * over[..., 1] / (over_long / shapes.METRE))
+    else:
+        over = prism(over_long, side_cm * rng.uniform(1.0, 1.15), side_cm * rng.uniform(1.0, 1.2), rows)
     over = shapes.moved(over, shapes.turn("x", 90.0) @ shapes.turn("y", rng.uniform(-2.0, 2.0)), np.array([rng.uniform(-1.0, 1.0), FREE_CM + side_cm * 0.58, -over_long / 2.0]) / shapes.METRE)
+    if level == 0:
+        over_way = over[np.abs(over[..., 2]) < REACH_CM / shapes.METRE]
+        over[..., 1] += max(0.0, (FREE_CM + 0.2) / shapes.METRE - float(over_way[..., 1].min()))
     wood, iron = [over], []
     for side in (-1.0, 1.0):
         lean = rng.uniform(-1.2, 1.2)

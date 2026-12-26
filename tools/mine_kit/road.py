@@ -43,6 +43,10 @@ GLASS = (0.012, 0.03, 0.015)
 RUST = (0.3, 0.17, 0.1)
 STEEL = (0.3, 0.29, 0.27)
 CABLE = (0.035, 0.032, 0.03)
+HEAP_OUT_CM = 34.0
+FINES_SHADE = 0.2
+COAL_LUMPS = (30, 5, 0)
+COAL_SHADE = (0.45, 0.95)
 
 
 def pick(rng, choices):
@@ -139,7 +143,7 @@ def rock_back(rng, level):
 def boards_wall(spec, index, level):
     rng = np.random.default_rng([SEED, 17, index])
     groups, along = {}, -HALF
-    rows = (3, 2, 1)[level]
+    rows = (3, 1, 1)[level]
     while along < HALF:
         wide = min(width(rng), HALF - along)
         gap = rng.uniform(0.3, 3.4)
@@ -167,6 +171,7 @@ def boards_wall(spec, index, level):
         groups.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
     boards = wooden(groups, [17, index])
     boards[..., 11] *= BOARD_SHADE
+    boards[..., 0] = np.minimum(boards[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
     found = {TIMBER: [boards]}
     if level == timber.FAR_LEVEL:
         back = np.array([[-7.0, -4.0, -HALF], [-7.0, 252.0, -HALF], [-7.0, 252.0, HALF], [-7.0, -4.0, HALF]]) / shapes.METRE
@@ -177,7 +182,9 @@ def boards_wall(spec, index, level):
     for _ in range((3, 2)[level]):
         pole = wood.log(rng, rng.uniform(140.0, 300.0), rng.uniform(7.0, 11.0), (5, 4)[level])
         packing.append(wood.lying(pole, "z", [-4.0 + rng.uniform(-1.5, 1.0), rng.uniform(20.0, 235.0), rng.uniform(-60.0, 60.0)], rng.uniform(-3.0, 3.0), 0.0))
-    found[TIMBER].append(wood.toned(np.concatenate(packing), [18, index], "bark"))
+    behind = wood.toned(np.concatenate(packing), [18, index], "bark")
+    behind[..., 0] = np.minimum(behind[..., 0], 0.0)
+    found[TIMBER].append(behind)
     found[SEAM] = [rock_back(rng, level)]
     return joined(found)
 
@@ -216,11 +223,11 @@ def lagging(spec, seed, level, top_cm=0.0):
     return joined(found)
 
 
-def sleepers(rng, found, key, places):
+def sleepers(rng, found, key, places, level):
     made = []
     for along in places:
         long = rng.uniform(100.0, 122.0) * (0.55 if rng.uniform() < 0.25 else 1.0)
-        one = wood.board(rng, long, rng.uniform(11.0, 15.0), 8.0, 2)
+        one = wood.board(rng, long, rng.uniform(11.0, 15.0), 8.0, (2, 1, 1)[level])
         one = wood.lying(one, "z", [0.0, 0.0, 0.0], rng.uniform(-9.0, 9.0), long)
         made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-3.6, -2.2), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
     toned = wood.toned(np.concatenate(made), [*key, 1], "tarred")
@@ -230,20 +237,27 @@ def sleepers(rng, found, key, places):
 
 def spill(rng, found, start, end, side, level):
     cells = (22, 12, 5)[level]
-    x, out = grid_of(np.linspace(start, end, cells), np.linspace(0.0, 34.0, (7, 5, 3)[level]))
+    x, out = grid_of(np.linspace(start, end, cells), np.linspace(0.0, HEAP_OUT_CM, (7, 5, 3)[level]))
     points = np.stack([x, np.zeros_like(x), side * (147.0 - out)], axis=-1)
     lumps = blots(rng, points / shapes.METRE, (9.0, 17.0, 33.0))
-    ends = np.sin(math.pi * (x - start) / (end - start)) ** 0.6
-    points[..., 1] = np.maximum(-1.0, 7.0 * ends + 30.0 * (1.0 - out / 34.0) ** 1.3 * ends * (1.0 + 0.35 * lumps) - 1.0)
-    paint = np.stack([np.full_like(x, 0.6), 0.45 + 0.2 * walls.eased(lumps, 0.0, 1.3), np.zeros_like(x), 0.6 + 0.15 * lumps], axis=-1)
+
+    def high(along, away, rough=0.0):
+        ends = np.sin(math.pi * np.clip((along - start) / (end - start), 0.0, 1.0)) ** 0.6
+        return np.maximum(-1.0, 7.0 * ends + 30.0 * (1.0 - away / HEAP_OUT_CM) ** 1.3 * ends * (1.0 + 0.35 * rough) - 1.0)
+
+    points[..., 1] = high(x, out, lumps)
+    paint = np.stack([np.full_like(x, 0.12), np.full_like(x, 0.88), np.zeros_like(x), FINES_SHADE * (1.0 + 0.3 * lumps)], axis=-1)
     join(found, SEAM, sheet(points, np.stack([x, out], axis=-1) / 60.0, np.clip(paint, 0.0, 1.0), (0.0, 1.0, 0.0)))
-    if level >= SMALL_FROM_LEVEL:
-        return
-    for _ in range(9):
-        size = rng.uniform(3.5, 8.0)
-        lump = spun([(size * 0.6, 0.0), (size, size * 0.45), (size * 0.75, size * 0.95), (size * 0.2, size * 1.15)], 5, 20.0)
-        lump = at(lump, [rng.uniform(start, end), 2.0, side * rng.uniform(108.0, 136.0)], shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("x", rng.uniform(-25.0, 25.0)))
-        join(found, SEAM, np.concatenate([lump, np.broadcast_to([0.9, 0.1, 0.0, rng.uniform(0.7, 1.0)], (*lump.shape[:2], 4))], axis=-1))
+    for _ in range(round(COAL_LUMPS[level] * (end - start) / 100.0)):
+        size = rng.uniform(2.2, 6.5) * (1.9 if rng.uniform() < 0.12 else 1.0)
+        along, away = rng.uniform(start + 4.0, end - 4.0), HEAP_OUT_CM * rng.uniform(0.0, 1.0) ** 0.7
+        sections = (5, 4, 3)[level]
+        rough = lambda far, up, angles: far * rng.uniform(0.6, 1.3, len(angles))
+        lump = shapes.lathe([(size * 0.7 / shapes.METRE, 0.0), (size / shapes.METRE, size * 0.5 / shapes.METRE), (size * 0.45 / shapes.METRE, size * 1.05 / shapes.METRE)], sections, 0.3, 12.0, rough)
+        lump = at(lump, [along, float(high(along, away)) - size * 0.25, side * (147.0 - away)], shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("x", rng.uniform(-35.0, 35.0)) @ shapes.turn("z", rng.uniform(-35.0, 35.0)))
+        flat = shapes.flat_normals(lump[..., :3])
+        lump[..., 3:6] = flat[:, None, :]
+        join(found, SEAM, np.concatenate([lump, np.broadcast_to([1.0, 0.0, 0.0, rng.uniform(*COAL_SHADE)], (*lump.shape[:2], 4))], axis=-1))
 
 
 def spade(rng, found, foot, side, level):
@@ -380,13 +394,13 @@ def things(spec, index, level):
     found = {}
     small = level < SMALL_FROM_LEVEL
     if index == 0:
-        sleepers(rng, found, [79, index], (-104.0, -22.0, 92.0))
+        sleepers(rng, found, [79, index], (-104.0, -22.0, 92.0), level)
         offcuts(rng, found, 72.0, -1.0, level)
         spill(rng, found, 60.0, 150.0, -1.0, level)
         if small:
             rope(rng, found, 118.0, -1.0, 172.0, level)
     elif index == 1:
-        sleepers(rng, found, [79, index], (-10.0, 62.0, 128.0))
+        sleepers(rng, found, [79, index], (-10.0, 62.0, 128.0), level)
         spill(rng, found, 72.0, 150.0, 1.0, level)
         spill(rng, found, -150.0, -96.0, -1.0, level)
         if small:
@@ -397,7 +411,7 @@ def things(spec, index, level):
             notice(rng, found, -52.0, -1.0, 148.0, level)
             helmet(rng, found, [112.0, 158.0, -137.5], -1.0, level)
     else:
-        sleepers(rng, found, [79, index], (-36.0, 30.0, 118.0))
+        sleepers(rng, found, [79, index], (-36.0, 30.0, 118.0), level)
         spill(rng, found, -150.0, -30.0, 1.0, level)
         if small:
             bottle(rng, found, [70.0, 4.2, 128.0], 140.0, level)
