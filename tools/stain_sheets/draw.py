@@ -138,8 +138,8 @@ def axe(shape, rng, cuts=3):
         along, over = across * math.cos(turn) + down * math.sin(turn), down * math.cos(turn) - across * math.sin(turn)
         long, thick = rng.uniform(0.35, 0.75), rng.uniform(0.09, 0.2)
         inside = 1.0 - np.abs(along / long) ** 3 - np.where(over > 0.0, over / (0.4 * thick), -over / thick) + 0.6 * (noise(shape, rng, 9, 4) - 0.5)
-        bite = ramp(0.0, 0.3, inside)
-        alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0))
+        bite = ramp(0.0, 0.7, inside + 0.5 * (fibres(shape, rng, 6) - 0.5))
+        alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0) * np.clip(1.0 + 0.7 * over / thick, 0.25, 1.0))
         height = np.minimum(height, -bite * np.clip(1.0 + over / thick, 0.15, 1.0))
     return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height}
 
