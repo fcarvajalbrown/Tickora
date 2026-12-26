@@ -312,7 +312,8 @@ pub fn bounds(takes: &Type) -> Option<(f64, f64)> {
         | Type::Lines { .. }
         | Type::Choice(_)
         | Type::Asset { .. }
-        | Type::Object { .. } => None,
+        | Type::Object { .. }
+        | Type::Level => None,
     }
 }
 
@@ -348,7 +349,12 @@ pub fn typed(entry: &Entry, part: usize, text: &str) -> Result<Value, String> {
             let lines = text.split('\n').map(str::to_string).collect();
             entry.takes.accept(Value::Lines(lines))
         }
-        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } | Type::Flag => {
+        Type::Text
+        | Type::Choice(_)
+        | Type::Asset { .. }
+        | Type::Object { .. }
+        | Type::Level
+        | Type::Flag => {
             entry.takes.accept(Value::Text(text.to_string()))
         }
         _ => {

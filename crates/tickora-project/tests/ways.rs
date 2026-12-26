@@ -1,0 +1,141 @@
+use tickora_core::path::AssetPath;
+use tickora_project::ways::{arrival, reached_from, ways_out};
+use tickora_project::{Kinds, Level, Project};
+
+const CELLAR: &str = "levels/cellar.level.json";
+const ATTIC: &str = "levels/attic.level.json";
+const TOP: &str =
+    r#"{"id": "arrival-a", "kind": "arrival", "at": [0, 0, 0], "name": "Top of the stairs"}"#;
+const TILES: &str =
+    r#"{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["S"]}}"#;
+
+fn file(path: &str) -> AssetPath {
+    AssetPath::new(path).unwrap()
+}
+
+fn level(objects: &[&str]) -> Level {
+    let text = format!(
+        r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{}]}}"#,
+        objects.join(", ")
+    );
+    Level::read(&Kinds::engine(), text.as_bytes()).unwrap()
+}
+
+fn exit(set: &str) -> String {
+    format!(r#"{{"id": "exit-a", "kind": "exit", "at": [0, 0, 0], "set": {{{set}}}}}"#)
+}
+
+fn told(set: &str, cellar: &[&str], attic: Option<&[&str]>) -> Vec<String> {
+    let exit = exit(set);
+    let mut cellar = cellar.to_vec();
+    cellar.push(&exit);
+    let mut levels = vec![(file(CELLAR), level(&cellar))];
+    levels.extend(attic.map(|attic| (file(ATTIC), level(attic))));
+    let project = Project::new(Kinds::engine(), levels).unwrap();
+    let warnings = project.way_warnings(&file(CELLAR));
+    warnings.iter().map(ToString::to_string).collect()
+}
+
+const UP: &str = r#""leads_to": "levels/attic.level.json", "arrives_at": "Top of the stairs""#;
+
+#[test]
+fn a_way_that_arrives_and_an_exit_that_wins_are_told_nothing() {
+    assert_eq!(told(UP, &[], Some(&[TOP])), [""; 0]);
+    let by_id = r#""leads_to": "levels/attic.level.json", "arrives_at": "arrival-a""#;
+    assert_eq!(told(by_id, &[], Some(&[TOP])), [""; 0]);
+    let to_the_start = r#""leads_to": "levels/attic.level.json""#;
+    assert_eq!(told(to_the_start, &[], Some(&[])), [""; 0]);
+    assert_eq!(told(r#""ending": "Free.""#, &[], None), [""; 0]);
+}
+
+#[test]
+fn every_way_that_goes_nowhere_says_why() {
+    let another = TOP.replace("arrival-a", "arrival-b");
+    let unnamed = r#"{"id": "arrival-c", "kind": "arrival", "at": [0, 0, 0]}"#;
+    let cases: [(&[&str], Option<&[&str]>, &str); 6] = [
+        (
+            &[],
+            None,
+            "leads to levels/attic.level.json, which is not in this project",
+        ),
+        (
+            &[],
+            Some(&[]),
+            "arrives at \"Top of the stairs\", but attic has no arrival with that name; it has none",
+        ),
+        (
+            &[],
+            Some(&[unnamed]),
+            "arrives at \"Top of the stairs\", but attic has no arrival with that name; it has \"arrival-c\"",
+        ),
+        (
+            &[],
+            Some(&[TOP, &another]),
+            "attic has two arrivals called \"Top of the stairs\"",
+        ),
+        (
+            &[],
+            Some(&[TOP, TILES]),
+            "attic is drawn with letters, so it cannot be one of several levels",
+        ),
+        (
+            &[TILES],
+            Some(&[TOP]),
+            "cellar is drawn with letters, so it cannot be one of several levels",
+        ),
+    ];
+    for (cellar, attic, reason) in cases {
+        assert_eq!(told(UP, cellar, attic), [format!("exit-a: {reason}")]);
+    }
+}
+
+#[test]
+fn a_setting_without_effect_is_told() {
+    assert_eq!(
+        told(&format!(r#"{UP}, "ending": "Free.""#), &[], Some(&[TOP])),
+        ["exit-a: leads to another level, so its ending is never shown"]
+    );
+    assert_eq!(
+        told(r#""arrives_at": "Top""#, &[], None),
+        ["exit-a: names an arrival but no level, so it wins the game"]
+    );
+}
+
+#[test]
+fn an_exit_takes_a_level_file_and_nothing_else() {
+    let text = format!(
+        r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{}]}}"#,
+        exit(r#""leads_to": "attic""#)
+    );
+    let refused = Level::read(&Kinds::engine(), text.as_bytes()).unwrap_err();
+    let refused = refused.to_string();
+    assert!(refused.contains("levels/cellar.level.json"), "{refused}");
+}
+
+#[test]
+fn a_way_names_its_exit_its_level_and_its_arrival() {
+    let kinds = Kinds::engine();
+    let ways = ways_out(&level(&[&exit(UP)]), &kinds);
+    assert_eq!(ways.len(), 1);
+    assert_eq!(ways[0].into, file(ATTIC));
+    let attic = level(&[TOP]);
+    let found = arrival(&ways[0].into, &attic, &kinds, &ways[0].arrives_at).unwrap();
+    assert_eq!(found.unwrap().id().as_str(), "arrival-a");
+}
+
+#[test]
+fn every_level_behind_the_exits_is_found_once_also_in_a_circle() {
+    let [a, b, c] = ["a", "b", "c"].map(|name| file(&format!("levels/{name}.level.json")));
+    let leads_to = |from: &AssetPath| -> Result<Vec<AssetPath>, String> {
+        Ok(if *from == a {
+            vec![b.clone(), a.clone()]
+        } else if *from == b {
+            vec![c.clone(), a.clone()]
+        } else {
+            vec![b.clone()]
+        })
+    };
+    let reached: Vec<AssetPath> = reached_from(&a, leads_to).unwrap().into_iter().collect();
+    assert_eq!(reached, [a.clone(), b.clone(), c.clone()]);
+    assert!(reached_from(&a, |_| Err::<Vec<AssetPath>, _>("torn")).is_err());
+}

@@ -169,6 +169,7 @@ fn unreadable(kind: &Kind, name: &str) -> Option<String> {
             | Type::Choice(_)
             | Type::Asset { .. }
             | Type::Object { .. }
+            | Type::Level
     );
     (!is_readable).then(|| {
         format!(

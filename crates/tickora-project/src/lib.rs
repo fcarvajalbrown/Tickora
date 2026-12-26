@@ -21,6 +21,7 @@ pub mod script;
 pub mod settings;
 mod taken;
 mod warnings;
+pub mod ways;
 mod wire;
 mod write;
 

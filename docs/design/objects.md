@@ -161,13 +161,15 @@ Where the player gets out.
 | `locked` | yes or no | no | A locked exit cannot be used until a function unlocks it |
 | `locked_text` | text | It will not open. | Shown when tried while locked |
 | `ending` | text | You are out. | Shown on the end screen |
+| `leads_to` | a level file | none | The level behind it. Without one it wins the game |
+| `arrives_at` | text | empty | Name or id of an `arrival` in that level. Empty: its `start` |
 | `sound` | sound file | none | Played on leaving |
 
 | | |
 | --- | --- |
 | Each tick | With `walking_in`: looks whether the player's feet are inside the box |
 | Events | `used`, `tried_locked` |
-| Actions | `lock`, `unlock`, common |
+| Actions | `lock`, `unlock`, `leave`, common |
 | Readings | `is_locked` |
 | State | locked, on |
 | Seen and heard | The end screen. The exit draws nothing: the hatch or ladder is a mesh the maker places |
@@ -175,7 +177,7 @@ Where the player gets out.
 | Editor | A green outline and a door-with-arrow icon |
 | Messages | Warning when a level has working objects other than lights, save places and checkpoints but no exit and no function calls `win`: "This level cannot be won. Place an exit." With step 6, which reads the functions. Lights alone do not count, or every level from before would warn |
 
-An exit wins the game. Whether it can lead to another level in this work or later is open question 1. A setting for it would be empty by default, so levels made before it keep their meaning.
+An exit wins the game, or leads to another level when `leads_to` names one. The other end is an `arrival`: a place and an arrow, with a `sound` for who comes through. See `levels.md`.
 
 ### Door
 
@@ -591,7 +593,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 
 | Kind | Events | Actions besides `switch_on` and `switch_off` | Readings besides `is_on` |
 | --- | --- | --- | --- |
-| `exit` | `used`, `tried_locked` | `lock`, `unlock` | `is_locked` |
+| `exit` | `used`, `tried_locked` | `lock`, `unlock`, `leave` | `is_locked` |
 | `door` | `opened`, `shut`, `unlocked`, `tried_locked`, `broken` | `open`, `shut`, `toggle`, `lock`, `unlock` | `is_open`, `is_locked`, `is_broken` |
 | `key` | `taken`, `used` | `take` | `is_carried`, `is_taken` |
 | `note` | `read`, `closed` | `show` | `is_read` |
@@ -602,7 +604,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `lamp_oil` | `taken` | none | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
-| the level | `started` | `win`, `lose` | none |
+| the level | `started`, `entered`, `left` | `win`, `lose` | none |
 
 These names are a promise. Once a release has them they are not renamed, because levels, scripts and graphs use them.
 

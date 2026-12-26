@@ -8,6 +8,7 @@ use crate::id::ObjectId;
 use crate::json::Json;
 use crate::line::Line;
 use crate::number::Hundredths;
+use crate::project::check_name;
 
 pub const RESERVED_WORDS: [&str; 59] = [
     "as",
@@ -117,6 +118,7 @@ pub enum Type {
         kinds: Vec<String>,
         optional: bool,
     },
+    Level,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -303,6 +305,7 @@ impl Type {
             Type::Choice(_) => "the name of a choice",
             Type::Asset { .. } => "the path of a file",
             Type::Object { .. } => "the id of an object",
+            Type::Level => "the file of a level",
         }
     }
 
@@ -317,9 +320,11 @@ impl Type {
             Type::Real { .. } => json.number().map(Value::Real),
             Type::Color => three(json, Json::number).map(Value::Color),
             Type::Vector { .. } => vector(json).map(Value::Vector),
-            Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } => {
-                json.text().map(|text| Value::Text(text.to_string()))
-            }
+            Type::Text
+            | Type::Choice(_)
+            | Type::Asset { .. }
+            | Type::Object { .. }
+            | Type::Level => json.text().map(|text| Value::Text(text.to_string())),
             Type::Lines { .. } => lines(json).map(Value::Lines),
         };
         let value = value.ok_or_else(|| self.unsuitable(json))?;
@@ -350,7 +355,9 @@ impl Type {
         match (self, &value) {
             (Type::Flag, Value::Flag(_)) | (Type::Text, Value::Text(_)) => {}
             (
-                Type::Asset { optional: true, .. } | Type::Object { optional: true, .. },
+                Type::Asset { optional: true, .. }
+                | Type::Object { optional: true, .. }
+                | Type::Level,
                 Value::Text(text),
             ) if text.is_empty() => {}
             (Type::Lines { most }, Value::Lines(lines)) => {
@@ -363,6 +370,7 @@ impl Type {
             (Type::Object { .. }, Value::Text(text)) => {
                 ObjectId::new(text)?;
             }
+            (Type::Level, Value::Text(text)) => check_name(&AssetPath::new(text)?)?,
             (Type::Whole { min, max }, Value::Whole(number)) => within(*number, *min, *max)?,
             (Type::Fixed { min, max }, Value::Fixed(number)) => within(*number, *min, *max)?,
             (Type::Real { min, max }, Value::Real(number)) => within(*number, *min, *max)?,
@@ -736,6 +744,7 @@ mod tests {
             names,
             [
                 "area",
+                "arrival",
                 "checkpoint",
                 "creature",
                 "door",

@@ -160,8 +160,10 @@ fn world() -> Result<Kind, String> {
         )?
         .event(
             "started",
-            "A new game began in this level; never after a load",
+            "The player is here for the first time; never after a load",
         )?
+        .event("entered", "The player came in, at every visit")?
+        .event("left", "The player goes to another level")?
         .action("win", "Ends the game: the player got out")?
         .action("lose", "Ends the game: the player was caught")
 }
@@ -392,61 +394,94 @@ fn loudness(kind: Kind, default: f64, help: &str) -> Result<Kind, String> {
 
 fn exit() -> Result<Kind, String> {
     let leave_by = Type::choice(&["use", "walking_in"]);
-    working("exit", "Where the player gets out and wins")?
-        .has(
-            "size",
-            box_size(),
-            Unit::Centimetres,
-            box_of(100, 100, 200),
-            "Full size of the way out, around its place",
-        )?
-        .has(
-            "leave_by",
-            leave_by,
-            Unit::None,
-            word("use"),
-            "How the player leaves",
-        )?
-        .has(
-            "prompt",
-            Type::Text,
-            Unit::None,
-            word("climb out"),
-            "What the player reads when it can be used",
-        )?
-        .has(
-            "locked",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(false),
-            "A locked exit cannot be used until a function unlocks it",
-        )?
-        .has(
-            "locked_text",
-            Type::Text,
-            Unit::None,
-            word("It will not open."),
-            "What the player reads when it is tried while locked",
-        )?
-        .has(
-            "ending",
-            Type::Text,
-            Unit::None,
-            word("You are out."),
-            "What the end screen says",
-        )?
-        .has(
-            "sound",
-            sound_or_none(),
-            Unit::None,
-            nothing(),
-            "Played on leaving",
-        )?
-        .event("used", "The player left through it")?
-        .event("tried_locked", "The player tried it while it was locked")?
-        .action("lock", "Locks it")?
-        .action("unlock", "Unlocks it")?
-        .reading("is_locked", Answers::YesOrNo, "Whether it is locked")
+    working(
+        "exit",
+        "A way out: it wins the game or leads to another level",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(100, 100, 200),
+        "Full size of the way out, around its place",
+    )?
+    .has(
+        "leave_by",
+        leave_by,
+        Unit::None,
+        word("use"),
+        "How the player leaves",
+    )?
+    .has(
+        "prompt",
+        Type::Text,
+        Unit::None,
+        word("climb out"),
+        "What the player reads when it can be used",
+    )?
+    .has(
+        "locked",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(false),
+        "A locked exit cannot be used until a function unlocks it",
+    )?
+    .has(
+        "locked_text",
+        Type::Text,
+        Unit::None,
+        word("It will not open."),
+        "What the player reads when it is tried while locked",
+    )?
+    .has(
+        "ending",
+        Type::Text,
+        Unit::None,
+        word("You are out."),
+        "What the end screen says",
+    )?
+    .has(
+        "leads_to",
+        Type::Level,
+        Unit::None,
+        nothing(),
+        "The level behind this way out; without one it wins the game",
+    )?
+    .has(
+        "arrives_at",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "The arrival in that level, by name or id; without one the player stands at its start",
+    )?
+    .has(
+        "sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played on leaving",
+    )?
+    .event("used", "The player left through it")?
+    .event("tried_locked", "The player tried it while it was locked")?
+    .action("lock", "Locks it")?
+    .action("unlock", "Unlocks it")?
+    .action("leave", "Sends the player through it from wherever he is")?
+    .reading("is_locked", Answers::YesOrNo, "Whether it is locked")
+}
+
+fn arrival() -> Result<Kind, String> {
+    let arrival = Kind::new(
+        "arrival",
+        "Where the player stands when he comes from another level, looking along its arrow",
+    );
+    let arrival = arrival.has(
+        "sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played there when somebody comes through",
+    )?;
+    Ok(arrival.upright())
 }
 
 fn door() -> Result<Kind, String> {
@@ -955,6 +990,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         save_place()?,
         checkpoint()?,
         exit()?,
+        arrival()?,
         door()?,
         key()?,
         note()?,

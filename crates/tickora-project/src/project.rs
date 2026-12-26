@@ -68,7 +68,7 @@ impl Step {
     }
 }
 
-fn check_name(file: &AssetPath) -> Result<(), String> {
+pub(crate) fn check_name(file: &AssetPath) -> Result<(), String> {
     let good = file.as_str().starts_with(LEVEL_FOLDER)
         && !file.folder().to_lowercase().contains(LEVEL_ENDING)
         && file
