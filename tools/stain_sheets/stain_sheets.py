@@ -93,9 +93,9 @@ def like(colour, alpha, wanted):
     return np.clip(np.clip(grey, 0.35, 1.8)[..., None] * wanted, 0.0, 1.0)
 
 
-def calmed(colour, toward, share):
+def calmed(colour, toward, share, light):
     wanted = cut.linear(np.asarray(toward) / 255.0)
-    return np.clip(colour * (1.0 - share) + (colour @ cut.LUMA)[..., None] / float(wanted @ cut.LUMA) * wanted * share, 0.0, 1.0)
+    return np.clip(light * (colour * (1.0 - share) + (colour @ cut.LUMA)[..., None] / float(wanted @ cut.LUMA) * wanted * share), 0.0, 1.0)
 
 
 def piece(root, spec, name, index, largest):
