@@ -131,6 +131,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- *New Project* with "An empty room" opens that room and leaves the first level of the game alone. It changed `tickora.json`, and the tests of the new game failed.
 - A door copied together with its key in the editor opens with the new key. It kept the id of the old one, so the copy never opened.
 - The Blind Mare no longer stands across a narrow gallery with her head or rump in the wall. Her body keeps along the way, and only her neck turns.
 - Save Level As in the editor refuses a name whose script is already there. It wrote over that script without asking.

@@ -20,7 +20,7 @@ The first command writes the folder `drowned-chapel` beside the engine's. The la
 
 **It worked when** a window shows a stone cellar in the 3D view, the list of its objects (the Outliner) and the settings of what is selected (Details).
 
-**If Play is grey** and says "Only the editor of a game can play it", you opened `tickora-editor`, which knows no game. A game made with its *New Project...* is a normal one: close the window and run `cargo editor` in the game's folder.
+**If Play is grey** and says "Only the editor of a game can play it", you opened `tickora-editor`, which knows no game. A game made with its *New Project...* is a normal one: close the window and run `cargo editor` in the game's folder. *An empty room* there opens that room once, and the game still begins in the cellar until you say otherwise ([step 9](#9-make-the-folder-to-share)).
 
 ## 2. Take the empty room as your own
 

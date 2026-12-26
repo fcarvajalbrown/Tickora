@@ -211,7 +211,7 @@ Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.co
 - **The pointer is held** from the first movement of a drag and put back where it was, so a drag never ends at the edge of the screen.
 - **Speeds follow the distance** to the surface under the mouse, or to the selection.
 - **The clipboard holds a level file** with the copied objects in it. The same reader checks it, so a broken paste changes nothing.
-- **New Project** uses `tickora-new` and offers the horror game and the empty room.
+- **New Project** uses `tickora-new` and offers the horror game and the empty room. The empty room is only the level that opens first in the editor: `first_level` in `tickora.json` stays the cellar, which the tests and `win.json` of the game play.
 - **Folders are chosen** in the system's own window, through [rfd](https://github.com/PolyMeilex/rfd).
 
 Nothing of this part is ported from HPL2.

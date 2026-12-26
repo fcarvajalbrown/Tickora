@@ -485,11 +485,11 @@ fn an_editor_without_a_project_greets_with_the_last_ones() {
 #[test]
 fn a_new_project_starts_with_the_horror_game_or_an_empty_room() {
     let folder = Folder::new("menus-new");
-    for (start, first) in [
+    for (start, shown) in [
         ("A small horror game", "levels/cellar.level.json"),
         ("An empty room", "levels/empty_room.level.json"),
     ] {
-        let place = folder.file(if first.contains("cellar") {
+        let place = folder.file(if shown.contains("cellar") {
             "one"
         } else {
             "two"
@@ -507,7 +507,9 @@ fn a_new_project_starts_with_the_horror_game_or_an_empty_room() {
         assert!(place.join("my-game/tickora.json").exists());
         assert!(place.join("my-game/src/main.rs").exists());
         let project = hands.app().project().unwrap();
-        assert_eq!(project.file().as_str(), first);
+        assert_eq!(project.file().as_str(), shown);
+        let first = project.folder().about().first_level.as_ref().unwrap();
+        assert_eq!(first.as_str(), "levels/cellar.level.json");
         assert!(!hands.objects().is_empty());
     }
 }
