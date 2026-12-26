@@ -104,3 +104,5 @@ Objects steps 16 and 17 are built (c514594) and reviewed by reading. The save te
 7. Lamp and Use in one tick on a note with `stops`: the noise of the click is lost.
 8. Mine: with `times` set, a use is spent even when the disk refuses the file.
 9. Tests that lack: `save_now` with a note opened by the same function; `started` after Restart; a save after Restart.
+
+Felipe was back for a moment and plays Hitman again: no builds, tests, renders or WSL until he stops. The Linux run on 05be814 was stopped by hand, so it has no result; repeat it. A read-only audit of the engine against its goals runs (Fable 5.2, his choice for this one agent); its report goes to `notes/audit-goals.md`. He tried the three denied checks in PowerShell; they failed because the lines given to him were for bash. A PowerShell line that runs all three is in the chat; results land in `work/checks/final-build.log`, `final-python.log`, `final-linux-release.log`.
