@@ -288,7 +288,6 @@ impl Around<'_> {
             }
             ahead /= 2;
         }
-        let left = self.grid().walking_distances(target);
         let free = self
             .nodes
             .near(from, self.person.node_cm * 2, self.person.arms_cm)
@@ -297,7 +296,7 @@ impl Around<'_> {
                 end.is_some() && !keeps_off(*tile)
             })
             .min_by_key(|(tile, point)| {
-                let tiles = self.grid().distance_in(&left, *tile);
+                let tiles = self.nodes.steps_between(*tile, target);
                 (tiles.unwrap_or(u32::MAX), distance(from, *point))
             });
         let to = free.map(|(_, point)| point).or(own);
@@ -381,6 +380,18 @@ impl Place for Around<'_> {
         let longest = x.abs().max(y.abs()).max(1);
         let tiles = |part: i64| (part * FACING_TILES / longest) as i32;
         Tile::new(here.row - tiles(x), here.column + tiles(y))
+    }
+
+    fn reached_from(&self, here: Tile) -> impl Fn(Tile) -> bool {
+        self.nodes.joined(here)
+    }
+
+    fn steps_to(&self, goal: Tile) -> impl Fn(Tile) -> Option<u32> {
+        move |tile| self.nodes.steps_between(tile, goal)
+    }
+
+    fn tiles_reached_from(&self, here: Tile) -> Vec<Tile> {
+        self.nodes.tiles_joined(here)
     }
 }
 

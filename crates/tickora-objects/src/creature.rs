@@ -176,7 +176,7 @@ impl Headway {
 
     fn walks(&mut self, from: Location, to: Location) {
         let step = distance(from, to);
-        self.walked = self.walked + step;
+        self.walked += step;
         self.node_by_node_for = (self.node_by_node_for - step).max(Fx::ZERO);
         if distance(self.since, to) > Fx::from_int(HEADWAY_CM) {
             self.since = to;
@@ -344,14 +344,9 @@ impl Among<'_> {
                 Aside::To(approach(from, point, speed))
             });
         }
-        let side = self.around.nodes.without(closes);
-        let distances = side.grid().walking_distances(here);
-        let clear = side.tiles_where(|_| true).into_iter();
-        let nearest = clear
-            .filter(|tile| !self.has_to_be_clear(door, *tile))
-            .filter_map(|tile| Some((side.grid().distance_in(&distances, tile)?, tile)))
-            .min();
-        let Some((_, nearest)) = nearest else {
+        let side = self.around.nodes.with_closed(closes);
+        let is_clear = |tile: Tile| !self.has_to_be_clear(door, tile);
+        let Some(nearest) = side.nearest_where(here, is_clear) else {
             return Aside::NoRoom;
         };
         let around = Around {
@@ -487,6 +482,18 @@ impl Place for Among<'_> {
     fn ahead(&self, from: Location, to: Location) -> Tile {
         self.around.ahead(from, to)
     }
+
+    fn reached_from(&self, here: Tile) -> impl Fn(Tile) -> bool {
+        self.around.reached_from(here)
+    }
+
+    fn steps_to(&self, goal: Tile) -> impl Fn(Tile) -> Option<u32> {
+        self.around.steps_to(goal)
+    }
+
+    fn tiles_reached_from(&self, here: Tile) -> Vec<Tile> {
+        self.around.tiles_reached_from(here)
+    }
 }
 
 fn state(world: &World, row: &Row) -> Option<CreatureState> {
@@ -610,12 +617,12 @@ pub(crate) fn step(
         let doors = gave_up.doors.iter();
         let doors = doors.filter_map(|door| index_of_the_door(ground.plan, door));
         let behind = doors.flat_map(|door| region.gates.closes(door));
-        left.without(&behind.chain(&gave_up.tiles).copied().collect())
+        left.with_closed(&behind.chain(&gave_up.tiles).copied().collect())
     });
     let among = Among {
         around: Around {
             physics: ground.physics,
-            nodes: without_some.as_ref().unwrap_or(left),
+            nodes: without_some.as_deref().unwrap_or(left),
             creature: from,
             player: prey.feet,
             person: ground.person,

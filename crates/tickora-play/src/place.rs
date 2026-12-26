@@ -20,6 +20,26 @@ pub trait Place {
     fn step_towards(&self, from: Location, target: Tile, speed: Fx) -> Location;
 
     fn ahead(&self, from: Location, to: Location) -> Tile;
+
+    fn reached_from(&self, here: Tile) -> impl Fn(Tile) -> bool {
+        let grid = self.grid();
+        let distances = grid.walking_distances(here);
+        move |tile| grid.distance_in(&distances, tile).is_some()
+    }
+
+    fn steps_to(&self, goal: Tile) -> impl Fn(Tile) -> Option<u32> {
+        let grid = self.grid();
+        let distances = grid.walking_distances(goal);
+        move |tile| grid.distance_in(&distances, tile)
+    }
+
+    fn tiles_reached_from(&self, here: Tile) -> Vec<Tile> {
+        let is_reached = self.reached_from(here);
+        self.grid()
+            .tiles()
+            .filter(|tile| is_reached(*tile))
+            .collect()
+    }
 }
 
 impl Place for Grid {
