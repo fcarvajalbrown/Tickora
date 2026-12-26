@@ -1205,5 +1205,11 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | 1.11 Letters | Typewriter in the mine, a plain one in new games |
 | 1.8 A roof falls on the creature | It is stunned for some seconds (now it steps aside). Needs new balance runs |
 | 3.1 Cans knocked over by a thrown brick | All of the noise is the player's |
+| Graphs | Own small runner, `egui-snarl` draws (ADR 0020) |
+| A checkpoint while a creature hunts | It waits until the hunt is over |
+| A low locked door | The creature reaches over it. Creatures follow the way of Alien: Isolation's AI |
+| Where the mine's first download goes | itch.io and GitHub, Windows first |
+| Where the full game goes | Steam |
+| Way of working for long sessions with one supervisor | To be proposed, he chooses before he plays |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
