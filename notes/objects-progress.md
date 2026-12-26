@@ -17,8 +17,10 @@ Branch `overnight/objects`, plan in `docs/design/objects.md`.
 | 11 | Done | `crates/tickora-objects/tests/doors.rs`: the order of the events, `events` ignores Use, 140,000 random ticks without an overlap, 40,000 ticks of the real `CharacterMovement` that never goes through a shut door, a load on every tick, pinned hashes |
 | 12 | Done | `tests/lamps.rs`: a lamp put out by a function no longer lights the player, asked through `stalker::sees`; reach, wall, cone, fade, flicker. `tests/sounds.rs`: a missing sound finishes after 60 ticks, noises once a second, a load on every tick |
 | 13 | Done | `tests/notes.rs` and `tests/oil.rs`, each with `stops` and `goes_on`: 600 ticks of an open note change no hash with `stops`, and a waiting call keeps its ticks; pinned hashes for both ways |
+| 14 | Done | `crates/tickora-objects/tests/points.rs`: of three doors, locking one closes only its own points; points start from each placed creature; two floors above each other are told. The pinned hash of the letter cellar is unchanged |
+| 15 | Done | `crates/tickora-objects/tests/creatures.rs`: stops, opens and breaks from both sides; eight give one pinned hash, also with a load on every tick; one walks to a sound object; 8,000 ticks with doors moved at random, no leaf meets a creature and none goes through a shut door |
 
-What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Creatures, save places and checkpoints are placed and can be switched, and their other actions only leave a line in the trace.
+What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Save places and checkpoints are placed and can be switched, and their other actions only leave a line in the trace.
 
 Not built yet, though the design puts it near: `tickora_read_script` and `tickora_write_script` (step 23), and the warnings that need the functions or the project file (steps 6 and 16). The warnings of a level reach an agent through `tickora_open_project` and `tickora_list_objects`; the editor does not show them yet (step 20).
 
@@ -38,6 +40,14 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - The game has to leave out physics, player and creatures while `Objects::stands_still`, and hold the player still while `is_reading`. The tests drive a small game of their own.
 - `Setup::sound_ticks` has to come from the decoded files, through `ticks_of_samples`. No test reads a real sound file.
 - `NOT_PLAYED_YET` of the editor is unchanged until the starter plays the kinds.
+
+## What steps 14 and 15 leave to others
+
+- The starter calls none of it yet (step 17). It has to call `place_creatures` before the first tick and before loading, and `move_creatures` between its own moves and `look_around`.
+- `Objects::sounds` names files without a place. Doors and creatures need one once the starter plays them, so step 17 has to add it.
+- The warnings of `place_creatures` reach the game only. The editor and an agent see them when the points are found there too.
+- What the review of steps 10 to 13 found is mended, see the table in `notes/review-objects.md`. `using_the_save_place_writes_a_file_that_loads_back` was a fault of the test alone: "Saved." is said only after the file is whole, but the test counted all text on the screen, and the opening words, 6 seconds long, were gone when a loaded computer wrote slowly. It now looks only where the words about a save are written.
+- Eight creatures cost 0.14 ms a tick in release on the Ryzen 5 5500, in four rooms of about 900 points in all, while other work ran (`what_eight_creatures_cost_in_a_tick`). The cost grows with the points of a level, because each creature looks over all of them.
 
 ## Checks of steps 10 to 13
 
@@ -81,4 +91,4 @@ On Windows, two builds at a time. All builds were stopped because Felipe's game 
 | All debug tests of the changed crates and their users, together | Stopped while it was building, no test ran |
 | `tickora-mine-mcp`, Linux | Not run |
 
-Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-level`, `tickora-mcp` and `tickora-editor` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the six pinned hashes of `tickora-objects` have to come out the same. Then step 14, points without letters.
+Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-play`, `tickora-physics`, `tickora-level`, `tickora-mcp` and `tickora-editor` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the seven pinned hashes of `tickora-objects` have to come out the same. Then step 16.

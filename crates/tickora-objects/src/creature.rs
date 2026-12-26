@@ -18,7 +18,7 @@ use tickora_script::Thing;
 use crate::door::{self, DoorState, Passage, Standing};
 use crate::events::hash_text;
 use crate::plan::{Body, Plan, Row};
-use crate::points::{Points, Region, door_at};
+use crate::points::{Points, Region, door_at, index_of_the_door};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
@@ -32,6 +32,7 @@ const PROWL_PICKS: u32 = 2;
 const FACING_TILES: i32 = 8;
 const NODES_AHEAD: usize = 10;
 const FULL_TURN: i32 = 36_000;
+const TICKS_WITHOUT_THE_DOOR: u32 = 600;
 const PARTS_OF_ONE: u16 = 10_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,8 +42,15 @@ pub struct CreatureState {
     pub steps: u32,
     pub asleep: bool,
     pub ticks_held_up: u32,
+    pub gave_up_on: Option<GaveUp>,
     pub stalker: Stalker,
     pub rng: Rng,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GaveUp {
+    pub door: String,
+    pub ticks_left: u32,
 }
 
 #[derive(Clone, Debug)]
@@ -93,6 +101,11 @@ impl Component for CreatureState {
         hasher.write_u32(self.steps);
         hasher.write_bool(self.asleep);
         hasher.write_u32(self.ticks_held_up);
+        hasher.write_bool(self.gave_up_on.is_some());
+        if let Some(gave_up) = &self.gave_up_on {
+            hash_text(hasher, &gave_up.door);
+            hasher.write_u32(gave_up.ticks_left);
+        }
         self.stalker.hash_into(hasher);
         let (state, stream) = self.rng.raw_parts();
         hasher.write_u64(state);
@@ -107,8 +120,17 @@ impl Component for CreatureState {
             ("asleep", FieldValue::Bool(self.asleep)),
             ("ticks_held_up", FieldValue::Int(self.ticks_held_up.into())),
         ]);
+        let door = self.gave_up_on.as_ref().map(|it| it.door.clone());
+        fields.push(("gave_up_on", FieldValue::Text(door.unwrap_or_default())));
         fields.extend(self.stalker.fields());
         fields
+    }
+}
+
+impl GaveUp {
+    fn a_tick_later(self) -> Option<GaveUp> {
+        let ticks_left = self.ticks_left.saturating_sub(1);
+        (ticks_left > 0).then_some(GaveUp { ticks_left, ..self })
     }
 }
 
@@ -179,6 +201,7 @@ impl CreaturePlan {
             steps: 0,
             asleep: row.flag("asleep"),
             ticks_held_up: 0,
+            gave_up_on: None,
             stalker: Stalker::at(Tile::new(0, 0)),
             rng: Rng::from_seed(0),
         }
@@ -373,6 +396,7 @@ pub(crate) fn act(
     state.stalker.timer = WAIT_TICKS;
     state.stalker.sees_quarry = false;
     state.ticks_held_up = 0;
+    state.gave_up_on = None;
     if was_hunting {
         objects.raise(row, "lost", Some(Thing::Player));
     }
@@ -423,10 +447,15 @@ pub(crate) fn step(
         return;
     }
     let from = state.at;
+    state.gave_up_on = state.gave_up_on.take().and_then(GaveUp::a_tick_later);
+    let avoided = state.gave_up_on.as_ref();
+    let avoided = avoided.and_then(|it| index_of_the_door(ground.plan, &it.door));
+    let left = region.gates.left();
+    let without_one = avoided.map(|door| left.without(region.gates.closes(door)));
     let among = Among {
         around: Around {
             physics: ground.physics,
-            nodes: region.gates.left(),
+            nodes: without_one.as_ref().unwrap_or(left),
             creature: from,
             player: prey.feet,
             person: ground.person,
@@ -465,6 +494,10 @@ pub(crate) fn step(
         let patience = creature.tuning.bold.search_ticks.max(1);
         if state.ticks_held_up > patience {
             state.ticks_held_up = 0;
+            state.gave_up_on = Some(GaveUp {
+                door: door_row.id.clone(),
+                ticks_left: TICKS_WITHOUT_THE_DOOR,
+            });
             state.stalker.mode = Mode::Search;
             state.stalker.target = among.tile_of(state.at);
             state.stalker.timer = patience;

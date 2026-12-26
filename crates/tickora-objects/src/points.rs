@@ -58,6 +58,10 @@ pub(crate) fn door_at(plan: &Plan, index: usize) -> Option<(&Row, &DoorPlan)> {
     doors(plan).nth(index)
 }
 
+pub(crate) fn index_of_the_door(plan: &Plan, id: &str) -> Option<usize> {
+    doors(plan).position(|(row, _)| row.id == id)
+}
+
 impl Region {
     fn new(nodes: Nodes, plan: &Plan, person: &Person) -> Region {
         let mut gates = Gates::new(nodes);

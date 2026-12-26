@@ -1,6 +1,6 @@
 # tickora-objects
 
-What the placed objects of a level do while the game runs: their state, their events, and the functions that run on them. The plan is in `docs/design/objects.md`, "The order inside a tick" and "State that is hashed and saved". So far it plays triggers, exits, doors, keys, lights, sounds, notes and lamp oil; the other kinds are placed and can be switched on and off, and say in the trace that they cannot do more yet.
+What the placed objects of a level do while the game runs: their state, their events, and the functions that run on them. The plan is in `docs/design/objects.md`, "The order inside a tick" and "State that is hashed and saved". So far it plays triggers, exits, doors, keys, lights, sounds, notes, lamp oil and creatures; save places and checkpoints are placed and can be switched on and off, and say in the trace that they cannot do more yet.
 
 A game calls the stages in this order, once a tick:
 
@@ -9,7 +9,8 @@ A game calls the stages in this order, once a tick:
 | `Objects::begin_tick`, then `use_looked_at` when the player pressed Use | 1 |
 | `Objects::run_functions` | 2 |
 | `Objects::move_things`, with the physics of the game and who stands where | 3 |
-| `Objects::look_around`, after everybody has moved | 8 |
+| `Objects::move_creatures`, with a `Prey`: where the player stands, whether light falls on him (`lights_the_player` or his own lamp), and the noises he made | 6 |
+| `Objects::look_around`, after everybody has moved, with the places from `creatures` | 8 |
 
 `Objects::in_hand` gives the object that Use would reach now, with its prompt, for the screen. `use_object` uses an object by its id, wherever the player looks.
 
@@ -25,5 +26,11 @@ What the rest of the game asks after the stages:
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
 | `playing` | The placed sounds that play, with place, volume and reach |
 | `oil_ticks` | Light poured into the player's lamp in this tick; the game fills its `Charge` with it right after Use, in stage 1, because a note that opens in the same tick would make it leave out its lamp |
+
+## Creatures
+
+`Objects::place_creatures` stands every creature on the floor, finds the points it may walk on and gives it random numbers from the seed of the game. Call it once after `open`, before the first tick and before loading a save; without it no creature moves. It takes `way::Solids`, the solid things that never move, and gives back what the maker should know, such as a creature that stands where it cannot walk. The points are never hashed or saved. `points` gives those of one creature, for muffling sounds round corners. `move_things` keeps doors from swinging into creatures by itself.
+
+`creatures` lists those that are there, with place, yaw in hundredths of a degree, steps taken, and whether they are awake and hunting. Those that are switched off are left out.
 
 `Scripts::read` takes the functions of a level from a project. Anything else that implements `Functions` can run in its place. `Objects::trace` keeps the last 256 things that happened, or why nothing did; an entry with `is_mistake` is one a test should fail on.

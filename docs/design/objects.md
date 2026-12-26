@@ -214,7 +214,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | Seen and heard | The leaf swings, slow at both ends. A locked try plays its sound at most twice a second |
 | Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not. None with `events` |
 | Using it with the key | With the key in the pocket the first use unlocks and opens in one go. The player picks nothing from a list |
-| Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A door that breaks is gone and never comes back |
+| Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A function on `opened` or `broken` gets the creature as `who`. A door that breaks is gone and never comes back |
 | Without a model | The stand-in fills `width` and `height`, so the way is still blocked |
 | Editor | The leaf where it starts, and an arc on the floor for the swing. An open lock or a shut lock beside the icon |
 | Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key" |
@@ -316,7 +316,7 @@ The inventory and journal of 0.19.0 collect every note that was read, from the s
 
 Its length comes from the file in whole ticks, rounded up. It plays for exactly that many, and `finished` comes in the tick after the last. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
 
-Today the stalker hears only noises made by the player. It needs one change: a sound object counts as somebody worth a look.
+A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 
 ### Trigger
 
@@ -400,9 +400,11 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Events | `noticed` (begins to hunt), `lost`, `caught`, `woke` |
 | Actions | `wake`, `sleep`, common. A creature that is off is not in the world: not drawn, not solid, catches nobody |
 | Readings | `is_awake`, `is_hunting` |
-| State | place, facing, what it is doing, where it is going, ticks waited, its random numbers |
+| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that a door held it up, the door it gave up on, its random numbers |
 | Seen and heard | The creature. On `caught` the game is lost, or goes back to the last save |
-| Several | Each decides in the order of the ids. They ignore each other's noises |
+| Several | Each decides in the order of the ids. They ignore each other's noises: a noise that a creature made, a door it opened or struck included, calls no creature. They walk through each other |
+| At a door | It stops where the leaf cannot reach it, opens it, and goes on when it stands open. In the way of the leaf, it steps aside first. Held up by something in the doorway for as long as `gives_up_after`, it searches there and leaves that door alone for 10 seconds |
+| Solid | A door waits for it. The player does not bump into it |
 | Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240) |
