@@ -38,7 +38,6 @@ SECTIONS = (12, 8, 5)
 ENAMEL_RED = (0.14, 0.01, 0.008)
 ENAMEL_WHITE = (0.32, 0.31, 0.26)
 ENAMEL_DARK = (0.03, 0.05, 0.04)
-CLOTH = (0.06, 0.048, 0.034)
 ROPE = (0.13, 0.1, 0.065)
 GLASS = (0.012, 0.03, 0.015)
 RUST = (0.3, 0.17, 0.1)
@@ -127,8 +126,7 @@ def wooden(groups, key):
 
 
 def rock_back(rng, level):
-    cells = (15, 9, 3)[level]
-    z, y = grid_of(np.linspace(-HALF, HALF, cells), np.linspace(-4.0, 252.0, cells))
+    z, y = grid_of(np.linspace(-HALF, HALF, (9, 5, 3)[level]), np.linspace(-4.0, 252.0, (6, 4, 3)[level]))
     points = np.stack([np.zeros_like(z), y, z], axis=-1)
     lumps = blots(rng, points / shapes.METRE, (18.0, 31.0, 55.0, 90.0))
     points[..., 0] = BACK_CM[0] + (BACK_CM[1] - BACK_CM[0]) * walls.eased(lumps, -1.0, 1.2)
@@ -176,8 +174,8 @@ def boards_wall(spec, index, level):
         found[TIMBER].append(dark)
         return joined(found)
     packing = []
-    for _ in range(4):
-        pole = wood.log(rng, rng.uniform(140.0, 300.0), rng.uniform(7.0, 11.0), (7, 5)[level])
+    for _ in range((3, 2)[level]):
+        pole = wood.log(rng, rng.uniform(140.0, 300.0), rng.uniform(7.0, 11.0), (5, 4)[level])
         packing.append(wood.lying(pole, "z", [-4.0 + rng.uniform(-1.5, 1.0), rng.uniform(20.0, 235.0), rng.uniform(-60.0, 60.0)], rng.uniform(-3.0, 3.0), 0.0))
     found[TIMBER].append(wood.toned(np.concatenate(packing), [18, index], "bark"))
     found[SEAM] = [rock_back(rng, level)]
@@ -209,7 +207,7 @@ def lagging(spec, seed, level, top_cm=0.0):
             groups.setdefault(style, []).append(at(wood.lying(one, "x", [0.0, 0.0, 0.0], rng.uniform(-2.0, 2.0), 0.0), [start, lift, across + wide / 2.0]))
         across += wide
     found = {TIMBER: [wooden(groups, [29, *seed])]}
-    x, z = grid_of(np.linspace(-HALF, HALF, (9, 5, 2)[level]), np.linspace(-HALF, HALF, (9, 5, 2)[level]))
+    x, z = grid_of(np.linspace(-HALF, HALF, (5, 3, 2)[level]), np.linspace(-HALF, HALF, (5, 3, 2)[level]))
     points = np.stack([x, np.zeros_like(x), z], axis=-1)
     lumps = blots(rng, points / shapes.METRE, (30.0, 55.0, 90.0))
     points[..., 1] = top_cm + LAGGING_OVER_CM + 5.0 * lumps
@@ -237,7 +235,7 @@ def spill(rng, found, start, end, side, level):
     lumps = blots(rng, points / shapes.METRE, (9.0, 17.0, 33.0))
     ends = np.sin(math.pi * (x - start) / (end - start)) ** 0.6
     points[..., 1] = np.maximum(-1.0, 7.0 * ends + 30.0 * (1.0 - out / 34.0) ** 1.3 * ends * (1.0 + 0.35 * lumps) - 1.0)
-    paint = np.stack([np.full_like(x, 0.9), 0.25 * walls.eased(lumps, 0.4, 1.3), np.zeros_like(x), 0.85 + 0.15 * lumps], axis=-1)
+    paint = np.stack([np.full_like(x, 0.6), 0.45 + 0.2 * walls.eased(lumps, 0.0, 1.3), np.zeros_like(x), 0.6 + 0.15 * lumps], axis=-1)
     join(found, SEAM, sheet(points, np.stack([x, out], axis=-1) / 60.0, np.clip(paint, 0.0, 1.0), (0.0, 1.0, 0.0)))
     if level >= SMALL_FROM_LEVEL:
         return
@@ -297,19 +295,6 @@ def helmet(rng, found, place, side, level):
     join(found, DULL, tinted(made, (0.07, 0.055, 0.04), 0.3, rng, 0.0, 0.5))
 
 
-def sacking(rng, found, along, side, top, long, wide, level):
-    cells = (11, 6, 3)[level]
-    x, y = grid_of(np.linspace(-wide / 2.0, wide / 2.0, cells), np.linspace(0.0, -long, cells))
-    folds = 4.2 * np.sin(x / wide * rng.uniform(9.0, 14.0) + rng.uniform(0.0, 6.0)) * np.clip(-y / 25.0, 0.0, 1.0)
-    hang = y * (1.0 + 0.08 * np.sin(x / wide * 5.0 + rng.uniform(0.0, 6.0)))
-    out = 12.5 + folds + 3.0 * np.clip(-y / long, 0.0, 1.0)
-    points = np.stack([along + x, top + hang, side * (150.0 - out)], axis=-1)
-    made = sheet(points, np.stack([x, y], axis=-1) / 40.0, np.zeros((*x.shape, 0)), (0.0, 0.0, -side))
-    made = tinted(made, CLOTH, 0.1, rng, 0.0, 0.55)
-    made[..., 8:11] *= (0.75 + 0.25 * np.cos(made[..., 0:1] * shapes.METRE / wide * 11.0))
-    join(found, DULL, made)
-
-
 def notice(rng, found, along, side, up, level):
     out = 150.0 - 11.4
     x, y = grid_of(np.linspace(-17.0, 17.0, (9, 4, 2)[level]), np.linspace(-12.0, 12.0, (7, 3, 2)[level]))
@@ -318,9 +303,7 @@ def notice(rng, found, along, side, up, level):
     inside = (np.abs(made[..., 0] * shapes.METRE - along) < 11.5) & (np.abs(made[..., 1] * shapes.METRE - up) < 4.2)
     band = inside.all(axis=1, keepdims=True)
     color = np.where(band[..., None], np.asarray(ENAMEL_WHITE), np.asarray(ENAMEL_RED))
-    made = tinted(made, (1.0, 1.0, 1.0), 1.0, rng, 0.42, 0.35)
-    made[..., 8:11] = np.where((made[..., 11:12] > 0.75), color, made[..., 8:11] * 0.9 + 0.1 * color)
-    join(found, GLOSS, at(made, [0.0, 0.0, 0.0], None))
+    join(found, GLOSS, tinted(made, color, 0.9, rng, 0.28, 0.4))
 
 
 def rope(rng, found, along, side, up, level):
@@ -406,7 +389,6 @@ def things(spec, index, level):
         sleepers(rng, found, [79, index], (-10.0, 62.0, 128.0))
         spill(rng, found, 72.0, 150.0, 1.0, level)
         spill(rng, found, -150.0, -96.0, -1.0, level)
-        sacking(rng, found, 56.0, -1.0, 171.0, 82.0, 64.0, level)
         if small:
             spade(rng, found, (-22.0, 119.0), 1.0, level)
             lantern(rng, found, [8.0, 0.5, 127.0], level)
