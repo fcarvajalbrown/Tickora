@@ -91,6 +91,10 @@ impl Detailed {
             .map(|level| (&level.mesh, level.error_cm))
     }
 
+    pub fn meshes(&self) -> Vec<Arc<Mesh>> {
+        self.levels.iter().map(|level| level.mesh.clone()).collect()
+    }
+
     pub fn dress(&self, instance: &mut MeshInstance, view: &DetailView) {
         let [x, y, z] = self.centre;
         let centre = instance.model().apply([x, y, z, 1.0]);

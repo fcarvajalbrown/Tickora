@@ -141,7 +141,46 @@ def axe(shape, rng, cuts=3):
         bite = ramp(0.0, 0.7, inside + 0.5 * (fibres(shape, rng, 6) - 0.5))
         alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0) * np.clip(1.0 + 0.7 * over / thick, 0.25, 1.0))
         height = np.minimum(height, -bite * np.clip(1.0 + over / thick, 0.15, 1.0))
-    return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height}
+    tone = np.clip(1.25 + 0.95 * height, 0.35, 1.2) * (0.75 + 0.5 * fibres(shape, rng, 8))
+    return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height, "tone": tone}
+
+
+def gouge(shape, rng, grooves=3):
+    high, wide = shape
+    x = (np.arange(wide) + 0.5) / wide
+    y = (np.arange(high) + 0.5) / high
+    lean = rng.uniform(-0.35, 0.35)
+    alpha, height, tone = np.zeros(shape), np.zeros(shape), np.ones(shape)
+    first = 0.5 - 0.11 * (grooves - 1) / 2.0
+    for groove in range(grooves):
+        start = rng.uniform(0.08, 0.25)
+        end = min(0.92, start + rng.uniform(0.4, 0.7))
+        knots = np.linspace(0.0, 1.0, 9)
+        middle = first + 0.11 * groove + rng.normal(0.0, 0.02) + lean * (x - 0.5) + np.interp(x, knots, np.cumsum(rng.normal(0.0, 0.004, 9)))
+        along = np.clip((x - start) / (end - start), 0.0, 1.0)
+        thick = rng.uniform(0.022, 0.05) * np.sin(np.pi * along ** 0.6) ** 0.6 * np.interp(x, np.linspace(0.0, 1.0, 15), rng.uniform(0.25, 1.4, 15))
+        over = (y[:, None] - middle[None, :]) / np.maximum(thick[None, :], 1e-4)
+        ragged = 1.8 * (noise(shape, rng, 22, 4) - 0.5) + 1.1 * (fibres(shape, rng, 10) - 0.5)
+        bite = ramp(0.0, 0.6, 1.0 - np.abs(over) + ragged) * (thick[None, :] > 0.002)
+        lip = np.clip(-over, 0.0, 1.0)
+        tone = np.where(bite > alpha, 1.0 - 0.75 * lip ** 1.5, tone)
+        alpha = np.maximum(alpha, bite * rng.uniform(0.75, 1.0))
+        height = np.minimum(height, -bite * (1.0 - np.clip(np.abs(over), 0.0, 1.0) ** 2))
+    return {"alpha": alpha, "height": height, "tone": tone * (0.7 + 0.5 * fibres(shape, rng, 14))}
+
+
+def grease(shape, rng, strokes=5):
+    x, y = places(shape)
+    smear = np.zeros(shape)
+    for _ in range(strokes):
+        across, down = rng.uniform(-0.35, 0.35), rng.uniform(-0.4, 0.4)
+        turn, long, thick = rng.normal(0.0, 0.35), rng.uniform(0.25, 0.5), rng.uniform(0.1, 0.24)
+        along = (y - down) * math.cos(turn) + (x - across) * math.sin(turn)
+        over = (x - across) * math.cos(turn) - (y - down) * math.sin(turn)
+        body = 1.0 - ramp(0.35, 1.15, np.hypot(along / long, over / thick) + 0.5 * (noise(shape, rng, 5, 4) - 0.5))
+        smear = 1.0 - (1.0 - smear) * (1.0 - body * rng.uniform(0.5, 0.95))
+    worn = 0.45 + 0.55 * ramp(0.25, 0.7, 0.6 * noise(shape, rng, 9, 4) + 0.4 * fibres(shape, rng, 6).T[: shape[0], : shape[1]] if shape[0] == shape[1] else noise(shape, rng, 9, 4))
+    return {"alpha": smear * worn * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y))))}
 
 
 def split(shape, rng, forks=2):
@@ -308,4 +347,4 @@ def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
-KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "split": split, "chalk": chalk, "hand": hand, "boot": boot}
+KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "chalk": chalk, "hand": hand, "boot": boot}

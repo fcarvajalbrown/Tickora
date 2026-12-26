@@ -303,7 +303,7 @@ impl MeshInstance {
         ])
     }
 
-    fn corners(&self) -> Vec<[f64; 4]> {
+    pub(crate) fn corners(&self) -> Vec<[f64; 4]> {
         let Some((low, high)) = self.mesh.bounds() else {
             return Vec::new();
         };

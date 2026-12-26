@@ -227,7 +227,7 @@ class MineListTest(unittest.TestCase):
 
     def test_the_sheets_stay_inside_their_memory(self):
         total = sum(stain_sheets.texels(SPEC, name, 2048) for name in SPEC["kinds"]) * stain_sheets.LEVELS * 4 / stain_sheets.MEGABYTE
-        self.assertLess(total, 210)
+        self.assertLess(total, 215)
 
 
 if __name__ == "__main__":
