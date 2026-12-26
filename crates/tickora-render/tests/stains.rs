@@ -98,7 +98,11 @@ fn scene(bumpy: bool, stains: &[Stain]) -> Scene3 {
     let eye = PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap();
     let mut scene = Scene3::new(eye);
     let mut instance = MeshInstance::new(wall(bumpy), [AWAY, 0.0, 0.0]);
-    let (marks, reached) = Marks::cut(&[instance.mesh.clone()], &instance.model(), stains);
+    let (marks, reached) = Marks::cut(
+        std::slice::from_ref(&instance.mesh),
+        &instance.model(),
+        stains,
+    );
     assert!(reached.iter().all(|one| one.left_out == 0));
     instance.marks = marks.map(Arc::new);
     scene.instances = vec![instance];

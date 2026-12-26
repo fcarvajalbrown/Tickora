@@ -205,7 +205,11 @@ fn light(scene: &mut Scene3, kind: &str) {
 fn stick(instances: &mut [MeshInstance], stains: &[Stain]) -> Reached {
     let mut each = vec![Reached::default(); stains.len()];
     for instance in instances {
-        let (marks, reached) = Marks::cut(&[instance.mesh.clone()], &instance.model(), stains);
+        let (marks, reached) = Marks::cut(
+            std::slice::from_ref(&instance.mesh),
+            &instance.model(),
+            stains,
+        );
         instance.marks = marks.map(Arc::new);
         for (all, one) in each.iter_mut().zip(reached) {
             *all = all.and(one);

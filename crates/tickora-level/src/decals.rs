@@ -125,8 +125,11 @@ fn cut(instance: &MeshInstance, stains: Vec<Stain>) -> Kept {
     if let Some(known) = kept.get(&key).filter(same) {
         return known.clone();
     }
-    let meshes = [instance.mesh.clone()];
-    let (marks, reached) = Marks::cut(&meshes, &instance.model(), &stains);
+    let (marks, reached) = Marks::cut(
+        std::slice::from_ref(&instance.mesh),
+        &instance.model(),
+        &stains,
+    );
     let made = Kept {
         mesh: instance.mesh.clone(),
         stains,

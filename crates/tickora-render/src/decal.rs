@@ -722,7 +722,7 @@ mod tests {
         one.onto = Some(Arc::from(["wood".to_string()]));
         let there = placed([300.0, 0.0, 0.0]);
         assert!(
-            cut(&crate_of(100.0, 7), &there, &[one.clone()])
+            cut(&crate_of(100.0, 7), &there, std::slice::from_ref(&one))
                 .0
                 .is_empty()
         );
