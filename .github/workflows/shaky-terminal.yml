@@ -1,0 +1,72 @@
+name: shaky-terminal
+
+on:
+  push:
+    branches: [overnight/shaky-terminal]
+
+permissions:
+  contents: read
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  TEST: a_full_screen_program_resized_ten_times_looks_like_a_fresh_one
+
+jobs:
+  count:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4]
+    runs-on: windows-latest
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Build the test of before and after, and the probe
+        run: |
+          mkdir -p counted/before counted/after counted/probe
+          build() {
+            cargo test --release -p tickora-editor --test terminal --no-run --message-format=json | python -c "import json,sys; print([m['executable'] for m in map(json.loads, sys.stdin) if m.get('executable') and m['target']['name']=='terminal'][-1])" | tr -d '\r'
+          }
+          cp "$(build)" counted/after/terminal.exe
+          git show origin/main:crates/tickora-editor/tests/terminal.rs > crates/tickora-editor/tests/terminal.rs
+          cp "$(build)" counted/before/terminal.exe
+          git checkout -- crates
+          cargo build --release -p tickora-editor --example cursor_probe
+          cp target/release/examples/cursor_probe.exe counted/probe/
+          sha256sum counted/*/*.exe
+      - name: Watch the cursor
+        run: |
+          for run in $(seq 8); do
+            mkdir -p "watched/$run"
+            (cd "watched/$run" && timeout 120 ../../counted/probe/cursor_probe.exe) || echo "the probe ended with $?"
+          done
+      - name: Count
+        run: |
+          cat > count.sh <<'EOF'
+          name=$1; which=$2; runs=$3; shift 3
+          bad=0; good=0
+          for run in $(seq "$runs"); do
+            log="logs/$name-$which-$run.txt"
+            if (cd crates/tickora-editor && python ../../tools/build/with_ctrl_c.py "../../counted/$which/terminal.exe" "$@" --nocapture) > "$log" 2>&1; then good=$((good+1)); else bad=$((bad+1)); echo "-- $name $which run $run failed"; grep -a -A12 "panicked at" "$log" | cut -c1-600; fi
+          done
+          echo "COUNT $name $which: $good passed, $bad failed, msys never told vim in $(grep -la 'msys never told' logs/$name-$which-*.txt | wc -l)"
+          EOF
+          mkdir -p logs
+          bash count.sh alone after 60 --exact "$TEST"
+          bash count.sh alone before 60 --exact "$TEST"
+          bash count.sh whole after 30
+          bash count.sh whole before 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.machine }}
+          path: logs
