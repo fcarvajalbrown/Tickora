@@ -2,7 +2,7 @@
 
 How it works: the `supervised-agents` skill. States: ready, working, to check, to build, to merge, done, waiting for Felipe. Branches are `overnight/<name>` unless written.
 
-**A lot of code has never been compiled. No new features until it is built, in the order below, one build at a time, never while Felipe plays.**
+**A lot of code has never been compiled. No new features until it is built, in the order below, one build at a time, never while Felipe plays, only while he plays nothing and is away (his answer).**
 
 | Order | First build of | Head | How | Then |
 | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ How it works: the `supervised-agents` skill. States: ready, working, to check, t
 | 6 | Textures and scans, `models` | 7fd47cf | tests, 2k sources, `rock` | picture for Felipe, merge |
 | 7 | Editor views, `views` | 264983f | "To build and check" in `docs/design/editor.md` | conflicts with detail and live, merge |
 | 8 | Levels, items, meters, `levels` | e7d3980 | `cargo test -p tickora-core -p tickora-project -p tickora-objects` | plan step 4 |
-| 9 | Live editing, `live` | working | its design page | merge |
+| 9 | Live editing, `live` | 56a35d8 | its design page | merge |
 
 Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/verify`: touch the `lib.rs` files, `cargo fmt --check`, clippy and tests of tickora-app, -objects, -script, -project and starter-game with `-j 2`, release tests of -objects, `git status`, then Linux with `tickora-base`.
 
@@ -23,7 +23,8 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | README, rules and board on `main` (7c3ed17) | CI green, `main` moved | GitHub | main session, `docs/readme` | working. Then merge it here: conflicts in `README.md` and `gallery.jpg`, keep its two lines on the small creature and the dream |
 | New roadmap in place, one short list of open questions | `ROADMAP.md` replaced, `notes/open-questions.md` holds only what is open | | Opus, `docs/roadmap` | working |
 | Real surfaces | Before and after pictures, frame time, tests | builds | Fable, `surfaces` | working |
-| Live editing with an agent | An agent's object appears in the open editor, tests | builds | Fable, `live` | working |
+| Live editing with an agent (ADR 0021) | An agent's object appears in the open editor, tests | builds | Opus checker, `live` | working |
+| Polish the story version of El Chiflón: no descriptions in brackets | Page `docs/pitch-mine-polish.md`, texts and timing mended | | Opus, `pitch-mine` | working |
 | Check of levels, items, meters | Report, plain faults mended | | Opus checker, `levels` | working |
 | Check of editor views | Report, plain faults mended | | Opus checker, `views` | working |
 | Both game ideas, side by side | `docs/games/` holds a plan Felipe can choose from | | Opus, `games` | working |
