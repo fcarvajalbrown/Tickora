@@ -1,6 +1,6 @@
 # A game that remembers
 
-Plan for 0.19.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. Nothing here is built. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
+Plan for 0.13.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. Nothing here is built. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
 
 What Felipe has not decided is in "Open questions for Felipe". The plan assumes the recommended answer of each, and says "assumed, question N" where it does.
 
@@ -434,14 +434,14 @@ A tick that crosses takes longer than a sixtieth of a second. The window restart
 | A maker changes one level and all saves are refused | Question 7 of `objects.md`, to be looked at again before a game is sold |
 | Two levels name each other's arrivals and one is renamed | The editor changes the name in every exit that uses it, in the same step of undo |
 | A joint comes back wrong and nobody sees it | Step 5 hashes joints before doors hang on them (`physics.md` step 31) |
-| 0.18.0 is not finished | Steps 1 to 4 need only what is merged. The rest says what it waits for |
+| 0.11.0 is not finished | Steps 1 to 4 need only what is merged. The rest says what it waits for |
 
 ## Smaller choices made here
 
 | Choice | Other way |
 | --- | --- |
 | A result lists its pairs | One file for all pairs, or a function for each |
-| The pack is a list of words | Pictures; they fit the menu graphs of 0.21.0 |
+| The pack is a list of words | Pictures; they fit the menu graphs of 0.18.0 |
 | No storage box | A kind `box` that holds items, as in The Bunker. Easy to add later |
 | Dropped things lie still | Loose bodies, once grabbing works |
 | Tab and J | Any others; both can be changed by the player |
@@ -461,7 +461,7 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 | 5 | 1, O8 | **Put away, take out.** `crates/tickora-objects/src/away.rs` (new): the print, `Parts` of a level, what has to fit. `crates/tickora-physics/src/hashing.rs`: joints | A level with a crate in mid-air, a waiting call and a lamp out: same print. The crate 1 cm further: another print. A component of the player inside: fails. One changed joint impulse or motor value: another print. A world without joints hashes as before |
 | 6 | 4, 5, O9 | **The crossing.** `crates/tickora-objects/src/crossing.rs`, `shelf.rs` (new, the files in memory and the list of crossings), `exit.rs`, `stages.rs`, `trace.rs` | A function on `used` and one on `left` run before the level goes. Each of them, and a waiting call that is due, calls `win`: the game ends here and no level is built. `started` once in 100 visits, `entered` 100 times. Two `walking_in` exits facing each other do not bounce, and each case of "Walking in" has its test. After 600 busy ticks elsewhere both prints are still listed, and a mistake in `left` is still in the trace. The same list of events in debug and release |
 | 7 | 6 | **Several levels in a save.** `crates/tickora-objects/src/shelf.rs`, `away.rs`; the starter's `level.rs` for the fingerprint | Saved in each of three levels and loaded: 600 ticks, same hashes. A changed level that the player is not in is refused at once, by name |
-| 8 | 7, O17 | **The starter has two levels.** `templates/starter/src/cellar.rs`, `level.rs`, `game.rs`; `levels/small_room.level.json`, the room of O17, whose door and lamp are working objects; `levels/attic.level.json`; `scenarios/disorder.json`. Not the cellar: until O26 it is drawn with letters. The starter has no loose thing yet, so this step also puts three crates in the room as loose bodies | **The check of 0.19.0:** crates pushed over, door half open, lamp out, call waiting; 600 ticks in the attic; back. Same print, and then 600 ticks equal to the copy that never left. Starting again in the attic, with a full shelf, gives the hash of a new game in the small room with the same dice. On Windows and Linux |
+| 8 | 7, O17 | **The starter has two levels.** `templates/starter/src/cellar.rs`, `level.rs`, `game.rs`; `levels/small_room.level.json`, the room of O17, whose door and lamp are working objects; `levels/attic.level.json`; `scenarios/disorder.json`. Not the cellar: until O26 it is drawn with letters. The starter has no loose thing yet, so this step also puts three crates in the room as loose bodies | **The check of 0.13.0:** crates pushed over, door half open, lamp out, call waiting; 600 ticks in the attic; back. Same print, and then 600 ticks equal to the copy that never left. Starting again in the attic, with a full shelf, gives the hash of a new game in the small room with the same dice. On Windows and Linux |
 | 9 | 2, 4, 6, O10 | **The pack.** The kind `item`, with a type for an item, in `engine_kinds.rs`, `kind.rs`; `crates/tickora-objects/src/pack.rs`, `item.rs` (new), `stages.rs`; the words in `crates/tickora-script/src/words.rs`, `check.rs` | 100,000 random takes, uses and drops: nothing appears or vanishes. A full pack leaves the rest lying. Dropped in one level, still there after a crossing. `run` of an item gets the level and the player |
 | 10 | 9, O11 | **Doors, triggers, keys and combining.** Their settings and `lacked` in `engine_kinds.rs`; `door.rs`, `trigger.rs`, `key.rs`, `combine.rs` (new) | A key taken in one level is in the pack in another, and still opens its door on return. Every pair of the test project works in both orders; every other pair is refused and changes no hash |
 | 11 | 3, 9, O12, O15 | **Meters.** The kind `meter_area`, with a type for a meter, in `engine_kinds.rs`, `kind.rs`; `crates/tickora-objects/src/meter.rs`, `meter_area.rs` (new); `gives` of an item in `pack.rs` | Fear, oxygen and battery are three files, and `git diff` shows no Rust for them. -0.01 a second for 100 minutes is exactly -60. A mark is told once for each passing. Its function gets the level and the player; an `after` in it waits in that level. An item that `gives` to a full meter is not used up. The cost of the effects at 1920x1080, in ms |
@@ -474,7 +474,7 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 | 17b | 6, O14, O15 | **A creature that comes along,** if question 1 is answered so. `comes_along` in `engine_kinds.rs`; `crossing.rs`, the creature's file | One that hunts beside the exit hunts on in the next level; one asleep stays. Both prints still agree. Saved in the tick after and loaded: 600 ticks, same hashes. Without the setting no hash changes |
 | 18 | all, and Felipe's choice of the game | **The first part of the game.** Its levels, items, notes and scenarios. Its own short plan first, since it is more than one sitting | Bots finish it, in several levels, and a session of theirs replays to the same hash |
 
-Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.19.0 starts.
+Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.13.0 starts.
 
 **Side by side:** 1, 2 and 4 at once. After 2, 3 beside 5. After 6, 7 beside 9. After 7, 8 beside 12. After 9, 10 beside 11. 7 and 9 to 12 all change `stages.rs`, the kinds or the words, so they are merged one at a time. 15, 16 and 17 at once, when what each names is done.
 

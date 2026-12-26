@@ -1,0 +1,13 @@
+{
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "spacing_cm": 100, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35},
+ "kinds": {
+  "sound": {"what": "two round posts and a round cap, bark in strips, a wedge on each side", "posts_lean_deg": [0, 3], "cap_tilt_deg": [0, 1], "variants": 3},
+  "new": {"what": "pale peeled logs, clean saw cuts, chalk number", "posts_lean_deg": [0, 2], "cap_tilt_deg": [0, 1], "variants": 2},
+  "round_logs": {"what": "thick logs with bark and knots, no two alike", "posts_lean_deg": [2, 5], "cap_tilt_deg": [0, 2], "variants": 2},
+  "squared": {"what": "sawn posts and cap with an iron strap at each joint", "posts_lean_deg": [0, 1], "cap_tilt_deg": [0, 0.5], "variants": 2},
+  "leaning": {"what": "both posts lean the same way along the gallery, feet pushed out", "posts_lean_deg": [4, 8], "cap_tilt_deg": [1, 2.5], "variants": 3},
+  "bent_cap": {"what": "cap bowed down with long splinters under its middle, a thin prop beside each post", "posts_lean_deg": [1, 4], "cap_tilt_deg": [0, 2], "variants": 2},
+  "split_post": {"what": "one post split from the top, its halves spread, tied with wire", "posts_lean_deg": [1, 5], "cap_tilt_deg": [1, 3], "variants": 2},
+  "doubled": {"what": "a second set close beside the first, of other wood", "posts_lean_deg": [0, 3], "cap_tilt_deg": [0, 1], "variants": 2}
+ }
+}

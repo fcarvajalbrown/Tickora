@@ -243,7 +243,7 @@ Each is one sitting. "Alone" means nothing else may change that crate at the sam
 | 17 | Terminal panel | 6 | with 14, 16 | A shell prints a line and it is on the grid; a recorded run of a full-screen program, resized ten times, leaves the same screen as a fresh one; no process is left after closing |
 | 18 | Watching files, one step per outside change, backups | 2, 6 | with 14 to 17 | A file edited by another program becomes one step; a save by the editor makes none; the same setting changed on both sides asks; a killed editor offers its last backup |
 
-After 18, each its own design: prefabs, Git panel, areas and event rules, Blueprints, creature and collision views, frame time panel, sound and mixer panels, timeline, modelling, terrain, importers, project conversion.
+After 18, each its own design: prefabs, areas and event rules, Blueprints, creature and collision views, frame time panel, sound and mixer panels, timeline, importers, project conversion. After 1.0: Git panel, modelling, terrain.
 
 **Steps 1 to 5 can start now.** They add no library. Nothing depends on the format yet, so throwing it away costs only these crates.
 

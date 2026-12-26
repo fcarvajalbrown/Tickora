@@ -14,7 +14,7 @@
 
 Tickora is a game engine in Rust for first-person 3D horror, in the style of Amnesia and SOMA. You make the game, play it and judge whether it is any good. A coding agent can work beside you: it plays through a built-in MCP server, looks at a frame, reads a description of the sound and saves the run as a test. You can also use Tickora without one.
 
-A visual editor comes with it. Open a project, place objects in the 3D view, change their settings and press Play. `cargo run --release -p tickora-editor -- FOLDER` starts it.
+A visual editor comes with it. Open a project, place objects in the 3D view and change their settings. `cargo run --release -p tickora-editor -- FOLDER` starts it. A game you make with Tickora has an editor of its own that also plays it: run `cargo editor` in the game's folder and press Play.
 
 ![A timbered mine tunnel with rails, a lit bulb at the far end and a hand holding an unlit lantern](assets/brand/press/screens/gallery.jpg)
 
@@ -101,7 +101,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
 | Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with a skeleton loads standing still; moving it takes Rust code, as the mine's creatures do | [own files](docs/design/own-files.md) |
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
-| Saving at any tick and loading again. The starter has it in its menu | [tickora-core](crates/tickora-core/README.md) |
+| Saving at any tick and loading again. In the starter you save at a place in the level, a checkpoint saves by itself, and the menu loads | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |
 | Creatures that hear noise and see better in the light | [tickora-play](crates/tickora-play/src/stalker.rs), [scenarios/mine-noise.json](scenarios/mine-noise.json) |
 | MCP server with twenty-five tools, eleven of them for editing the level files of a project, and a command line runner for scenario files | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |

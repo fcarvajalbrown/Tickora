@@ -1,6 +1,8 @@
 # Draft: the order of work to 1.0.0
 
-For Felipe to correct. Nothing here is decided, and `ROADMAP.md` is unchanged. What 1.0.0 contains is fixed in `engine-1.0-answers.md`; this page only orders it.
+**The order on this page is replaced by `ROADMAP.md`,** which ends with a table from these version numbers to the new ones. The steps and their checks still hold, except 26.5, 27.2 to 27.4, 28.2, 28.3, parts of 28.1 and 28.4, 30.1, 30.3, 31.4 and 31.6: Felipe moved those after 1.0.
+
+Written as a draft for Felipe to correct. What 1.0.0 contains is fixed in `engine-1.0-answers.md`; this page only orders it.
 
 Words used: a *step* is one sitting with one automatic check. A *version* is a group of steps that ends in one thing you can see working. A *sample room* is a small level that shows one feature and is also its test. *Headless* means with no window. *Hash* is a number that shows two runs were exactly the same.
 

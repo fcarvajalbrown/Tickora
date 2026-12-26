@@ -27,7 +27,7 @@ Why now: agent bridges are drawing stars, coding agents are Felipe's main workfl
 Tickora is for people and coding agents alike:
 
 - Solo and indie developers, hobbyists and modders who build with coding agents. Claude Code is the first-class agent.
-- People who build by hand in the editor, without an agent and, from 0.21.0, without Rust.
+- People who build by hand in the editor, without an agent and, from 0.18.0, without Rust.
 - Players who make mods and custom stories with the same editor.
 
 Main journeys:
@@ -80,13 +80,13 @@ Decisions:
 - Dependencies: own core, reuse small libraries (math, image, windowing). Felipe approves each dependency before it is added.
 - Screenshots: wgpu offscreen. Pixel output may vary across GPUs.
 - Agent connection: MCP over stdio.
-- Game logic: Rust crates today; scripts on objects from 0.18.0 and Blueprints-style graphs from 0.20.0.
+- Game logic: Rust crates today; scripts on objects from 0.11.0 and Blueprints-style graphs from 0.17.0.
 - Rust 1.96 for the whole project; the switch is step 9.4 of `ROADMAP.md`.
 - Levels: one text file for each level.
 - Play: inside the editor or in its own window.
 - License: the engine under GPL-3.0, free for closed games of small studios and paid for larger companies; the starter game under MIT No Attribution; the coal mine and the brand all rights reserved (`LICENSING.md`).
 - Platforms for 1.0.0: games and editor on Windows and Linux, games also on Steam Deck.
-- Minimum graphics card: NVIDIA GTX 1080. The goal is at least 30 frames a second at 1920x1080 on it. A person with a real card measures it before 0.17.0 ends.
+- Minimum graphics card: NVIDIA GTX 1080. The goal is at least 30 frames a second at 1920x1080 on it. A person with a real card measures it before 0.16.0 ends.
 
 Components: simulation core (ECS, tick, RNG, replay), MCP server, scenario runner, renderer for a window or offscreen, audio, and a window and menu layer for games. Being built: physics and the editor.
 
@@ -129,18 +129,18 @@ Test strategy:
 - Fuzzed input logs.
 - CI on Windows and Linux.
 - Bot playtests of whole games.
-- From 0.16.0, a sample room for each feature that is also its test.
+- From 0.11.0, a sample room for each feature that is also its test.
 
 ## 11. Phases and Milestones
 
 Thin slices, approved by Felipe: each version ends in something visible, with what others depend on first. Live status is in `ROADMAP.md`, finished versions are in `docs/ROADMAP-HISTORY.md`.
 
 - 0.1.0 to 0.7.0, finished: simulation core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer, audio.
-- 0.8.0 to 0.10.0: the mine in its best light, played from start to end, then the first public download, after legal review.
-- 0.11.0 to 0.16.0: the editor, physics, saves and settings.
-- 0.17.0 to 0.21.0: materials, ready-made objects, a game that remembers, Blueprints.
-- 0.22.0 to 0.31.0: creatures, sound, accessibility, water and vehicles, building by hand, file import, cutscenes, lasting projects, the editor download.
-- 0.32.0 and 1.0.0: the finished game and the full engine.
+- 0.8.0 to 0.10.0: a mine that looks close to Amnesia: The Bunker, played from start to end, then the first public download, after legal review.
+- 0.11.0 to 0.13.0: placed objects drawn and heard, a person and an agent in one level, levels that remember.
+- 0.14.0 to 0.18.0: grabbing and throwing, settings and accessibility in every game, glass and mirrors, Blueprints.
+- 0.19.0 to 0.28.0: creatures, sound, water and carts, building by hand, file import, cutscenes, lasting projects, the editor download.
+- 0.29.0 to 1.0.0: Steam, the finished game and the full engine.
 
 ## 12. Open Questions
 

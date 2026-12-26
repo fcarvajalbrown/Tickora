@@ -181,7 +181,7 @@ coal-mine --measure 600 --headless --windowed-size 1920x1080 --replay PATH
 | The game stands still while it writes the recording | right, repaired. At two hours of play the tick spends 0.03 ms on it, 0.08 at worst, where waiting for the disk took 31.6 ms and 5.5 s at worst |
 | A flat wall is solid from one side | right, repaired. The player stops on both sides, with `auto`, `box` and `convex`; a start inside a closed model is refused by name |
 | Detailed models placed several times | right, repaired in part. Twelve statues of 180,000 triangles open in 1.2 s, against 71.8 s in the audit, with a different statue. Walking against one still takes 15 to 16 ms a tick, so the build warns above 20,000 triangles |
-| No controllers | right, built. Felipe answered through the UI, `notes/open-questions.md`, section 6b |
+| No controllers | right, built. Felipe answered through the UI, `notes/overnight-decisions.md`, "Answers given earlier" |
 | No reading on a GTX 1080 | right, blocked: there is no such card here |
 | Four faults no test caught | right. With all four put back, the four new tests fail |
 
