@@ -73,8 +73,8 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 ## What it costs
 
 - **Time of a frame,** view 6, RTX 3060, 40 frames, two runs each with no other build running: card 3.72 and 3.79 ms before, 4.54 and 4.57 after; processor 2.21 and 2.35 before, 1.94 and 2.06 after. **Sum for a GTX 1080: 8.08 and 8.35 ms before, 8.91 and 9.11 after: 0.8 ms more,** or 1.1 ms by the card alone. Triangles 39,405 before, 50,834 after. The last numbers of light (eye, fill) and the specks of one bulb in place of two came after this run; a run after them stood beside two other builds and is not counted (`work/corner/measured`).
-- **Work:** this corner took one session of about 115 turns: 430 lines of Python for the pieces, 90 lines of Rust for the specks, eight rounds of pictures.
-- **Tests:** `cargo test --release -p tickora-mine --lib look::` passes, 39 of 39, and `cargo fmt --check`. The heaviest frame of today's mine is 24,776 triangles of the 25,000 its test allows, which is why only the nearest bulb has specks. **Not run:** clippy, the other tests of the workspace, and the stored pictures of the mine, which every mine-wide change of light here alters.
+- **Work:** this corner took one session of about 115 turns: 417 lines of Python for the pieces, 87 lines of Rust for the specks, eight rounds of pictures.
+- **Tests:** `cargo test --release -p tickora-mine --lib look::` passes, 39 of 39, and `cargo fmt --check`. The heaviest frame of today's mine came to 25,736 triangles with specks at two bulbs, over the 25,000 its test allows, which is why only the nearest bulb has them. **Not run:** clippy, the other tests of the workspace, and the stored pictures of the mine, which every mine-wide change of light here alters.
 
 ## What still gives it away, and what each needs
 
