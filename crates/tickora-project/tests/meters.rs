@@ -131,10 +131,22 @@ fn every_mistake_names_the_member_and_what_is_accepted() {
         ("creature_near", "always", "goes only with"),
         ("\"at\": 25", "\"at\": 125", "outside the meter"),
         ("\"going\": \"down\"", "\"going\": \"left\"", "up, down"),
-        ("\"run\": \"gasp\"", "\"once\": true", "either \"run\" or \"ends\""),
+        (
+            "\"run\": \"gasp\"",
+            "\"once\": true",
+            "either \"run\" or \"ends\"",
+        ),
         ("\"strength\": 80", "\"strength\": 180", "from 0 to 100"),
-        ("\"to\": 0,\n      \"strength\"", "\"to\": 40,\n      \"strength\"", "never grows"),
-        ("\"effect\": \"dark_edges\"", "\"effect\": \"sound\"", "needs \"file\""),
+        (
+            "\"to\": 0,\n      \"strength\"",
+            "\"to\": 40,\n      \"strength\"",
+            "never grows",
+        ),
+        (
+            "\"effect\": \"dark_edges\"",
+            "\"effect\": \"sound\"",
+            "needs \"file\"",
+        ),
         ("when_it_moves", "sometimes", "never, when_it_moves, always"),
     ] {
         let reason = read(&with(old, new)).unwrap_err();

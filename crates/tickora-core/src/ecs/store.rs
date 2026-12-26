@@ -157,7 +157,8 @@ impl<T: Component> ErasedStore for SparseSet<T> {
     }
 
     fn save_one(&self, index: u32, part: &str, parts: &mut Parts) -> Result<(), SaveError> {
-        self.get(index).map_or(Ok(()), |value| parts.put(part, value))
+        self.get(index)
+            .map_or(Ok(()), |value| parts.put(part, value))
     }
 
     fn lift(&mut self, index: u32) -> Option<u32> {

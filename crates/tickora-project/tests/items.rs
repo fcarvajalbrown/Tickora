@@ -104,14 +104,30 @@ fn every_mistake_names_the_member_and_what_is_accepted() {
     let long = "a".repeat(401);
     for (old, new, said) in [
         ("tickora-item 0", "tickora-item 7", "format 7"),
-        ("\"label\": \"bandage\"", "\"label\": \"\"", "needs \"label\""),
+        (
+            "\"label\": \"bandage\"",
+            "\"label\": \"\"",
+            "needs \"label\"",
+        ),
         ("meshes/bandage.glb", "meshes/bandage.png", ".glb or .gltf"),
         ("\"at_most\": 3", "\"at_most\": 0", "from 1 to 99"),
         ("\"by\": 35", "\"by\": 0", "gives nothing"),
-        ("\"meter\": \"health\"", "\"meter\": \"Health!\"", "small letters"),
-        ("\"by\": 35", "\"by\": 35,\n      \"to\": 3", "unknown \"to\""),
+        (
+            "\"meter\": \"health\"",
+            "\"meter\": \"Health!\"",
+            "small letters",
+        ),
+        (
+            "\"by\": 35",
+            "\"by\": 35,\n      \"to\": 3",
+            "unknown \"to\"",
+        ),
         ("\"loudness\": 10", "\"loudness\": 101", "from 0 to 100"),
-        ("\"made_from\"", "\"on_made\": \"Tear\",\n  \"made_from\"", "small letters"),
+        (
+            "\"made_from\"",
+            "\"on_made\": \"Tear\",\n  \"made_from\"",
+            "small letters",
+        ),
         ("Stops the bleeding.", long.as_str(), "longer than 400"),
     ] {
         let reason = read(&with(old, new)).unwrap_err();

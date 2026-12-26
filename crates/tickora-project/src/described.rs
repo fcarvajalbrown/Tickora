@@ -70,11 +70,7 @@ pub(crate) fn needed_number(
     }
 }
 
-pub(crate) fn yes_or_no(
-    members: &mut Members,
-    name: &str,
-    default: bool,
-) -> Result<bool, String> {
+pub(crate) fn yes_or_no(members: &mut Members, name: &str, default: bool) -> Result<bool, String> {
     Ok(match value(members, name, &Type::Flag)? {
         Some(Value::Flag(flag)) => flag,
         _ => default,

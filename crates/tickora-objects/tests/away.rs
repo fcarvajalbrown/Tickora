@@ -60,10 +60,7 @@ fn drop_a_crate(room: &mut Room, x: i32) {
     };
     let setup = BodySetup::loose(vec![shape], Fx::from_int(8));
     let place = Placement::at(at(x, 700, 900));
-    room.game
-        .physics
-        .spawn_body(crate_, setup, place)
-        .unwrap();
+    room.game.physics.spawn_body(crate_, setup, place).unwrap();
 }
 
 fn busy(x: i32) -> Room {

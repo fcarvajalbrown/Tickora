@@ -60,7 +60,9 @@ fn random(rng: &mut Rng) -> (World, Entity) {
 
 fn order<T: Component + Clone>(world: &World) -> Vec<(Entity, T)> {
     let found = world.query::<T>().into_iter();
-    found.map(|(entity, value)| (entity, value.clone())).collect()
+    found
+        .map(|(entity, value)| (entity, value.clone()))
+        .collect()
 }
 
 #[test]

@@ -264,7 +264,9 @@ impl Meter {
         let from = number(&mut members, "from", ANY, Hundredths::ZERO)?;
         let to = number(&mut members, "to", ANY, FULL)?;
         if from >= to {
-            return Err(format!("\"from\" is {from}, not below \"to\", which is {to}"));
+            return Err(format!(
+                "\"from\" is {from}, not below \"to\", which is {to}"
+            ));
         }
         let starts_at = number(&mut members, "starts_at", [from, to], from)?;
         let on_screen = match members.text("on_screen")? {

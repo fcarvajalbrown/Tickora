@@ -40,7 +40,10 @@ fn taking_fills_rows_and_then_opens_new_ones() {
     assert_eq!(pack.take(&items, "cloth", 4, PLACES), 4);
     assert_eq!(pack.take(&items, "bottle", 1, PLACES), 1);
     assert_eq!(pack.take(&items, "cloth", 5, PLACES), 5);
-    assert_eq!(pack.rows(), held(&[("cloth", 6), ("bottle", 1), ("cloth", 3)]));
+    assert_eq!(
+        pack.rows(),
+        held(&[("cloth", 6), ("bottle", 1), ("cloth", 3)])
+    );
     assert_eq!(pack.take_away("cloth", 4), 4);
     assert_eq!(pack.rows(), held(&[("cloth", 5), ("bottle", 1)]));
     assert_eq!(pack.take_away("cloth", 9), 5);
