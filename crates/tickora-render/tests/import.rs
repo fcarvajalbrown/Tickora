@@ -3,7 +3,8 @@ use std::cell::RefCell;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
-use tickora_render::{CollisionKind, Image, Imported, MAX_SIZE, import};
+use tickora_render::surface::{glow_picture_name, surface_picture_name};
+use tickora_render::{CollisionKind, Drawn, Image, Imported, MAX_SIZE, Material, Shading, import};
 
 const CORNERS: [[f32; 3]; 4] = [
     [0.0, 0.0, 0.0],
@@ -237,7 +238,7 @@ fn a_large_picture_is_made_smaller_and_grey_ones_are_read() {
 fn whatever_is_left_out_is_named() {
     let mut model = Model::new();
     *model.material() = json!({
-        "name": "leaf", "alphaMode": "MASK", "emissiveFactor": [1, 0, 0],
+        "name": "leaf", "alphaMode": "BLEND",
     });
     model.json["nodes"] = json!([{"mesh": 0}, {"name": "bone"}]);
     model.json["cameras"] = json!([
@@ -253,8 +254,7 @@ fn whatever_is_left_out_is_named() {
         &found.dropped,
         &[
             "leaf",
-            "holes",
-            "glow",
+            "glass",
             "camera",
             "lights",
             "KHR_materials_clearcoat",
@@ -264,6 +264,56 @@ fn whatever_is_left_out_is_named() {
     );
     assert_eq!(found.mesh.triangle_count(), 2);
     assert!(found.faults.is_empty());
+}
+
+#[test]
+fn numbers_of_metal_and_roughness_count_unless_our_own_kit_filled_them_in() {
+    let mut model = Model::new();
+    model.material()["pbrMetallicRoughness"] =
+        json!({"metallicFactor": 0.0, "roughnessFactor": 0.5});
+    assert_eq!(model.read().materials["paint"], Material::surface(0.0, 0.5));
+    model.json["asset"]["generator"] = json!("meshkit");
+    assert!(model.read().materials.is_empty());
+}
+
+#[test]
+fn a_leaf_that_glows_and_has_holes_stays_matte() {
+    let mut model = Model::new();
+    *model.material() = json!({
+        "name": "leaf", "alphaMode": "MASK", "alphaCutoff": 0.25, "emissiveFactor": [1, 0, 0],
+    });
+    let found = model.read();
+    let leaf = found.materials["leaf"];
+    assert_eq!((leaf.shading, leaf.metal), (Shading::Old, 0.0));
+    assert_eq!((leaf.drawn, leaf.cut_at), (Drawn::CutOut, 0.25));
+    assert_eq!(leaf.glow, [1.0, 0.0, 0.0]);
+    assert!(found.dropped.is_empty() && found.faults.is_empty());
+}
+
+#[test]
+fn pictures_of_corners_and_metal_are_joined_and_a_lost_glow_picture_gives_no_glow() {
+    let mut model = Model::new();
+    let png = plain(2, 2, [40, 120, 200, 255]).to_png().unwrap();
+    let view = model.view(&png);
+    model.json["images"] = json!([
+        {"bufferView": view, "mimeType": "image/png"}, {"uri": "gone.png"}
+    ]);
+    model.json["textures"] = json!([{"source": 0}, {"source": 1}]);
+    *model.material() = json!({
+        "name": "lamp",
+        "pbrMetallicRoughness": {"metallicRoughnessTexture": {"index": 0}},
+        "occlusionTexture": {"index": 0, "strength": 0.5},
+        "emissiveTexture": {"index": 1}, "emissiveFactor": [1, 1, 1],
+    });
+    let found = model.read();
+    let lamp = found.materials["lamp"];
+    assert_eq!(lamp.shading, Shading::New);
+    assert_eq!((lamp.metal, lamp.rough, lamp.corners), (1.0, 1.0, 0.5));
+    assert_eq!(lamp.glow, [0.0; 3]);
+    let joined = &found.pictures[&surface_picture_name("lamp")];
+    assert_eq!(joined.pixel(0, 0), [40, 120, 200, 255]);
+    assert!(!found.pictures.contains_key(&glow_picture_name("lamp")));
+    said(&found.faults, &["gone.png", "picture of glow"]);
 }
 
 #[test]

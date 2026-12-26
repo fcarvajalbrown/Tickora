@@ -24,6 +24,8 @@ use crate::mesh::{
 use crate::surface::{self, Material as Surface};
 use crate::texture::Content;
 
+const OWN_KIT: &str = "meshkit";
+
 pub(crate) type Matrix = [[f32; 4]; 4];
 
 pub type Fetch<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
@@ -569,24 +571,12 @@ impl<'a> Reader<'a> {
         if self.materials.contains_key(label) {
             return;
         }
-        let said = &self.json["materials"][index];
+        let numbers = &self.json["materials"][index]["pbrMetallicRoughness"];
+        let has_numbers = self.json["asset"]["generator"] != OWN_KIT
+            && (numbers.get("metallicFactor").is_some()
+                || numbers.get("roughnessFactor").is_some());
         let metal = material.pbr_metallic_roughness();
         let gloss = material.pbr_specular_glossiness();
-        let numbers = &said["pbrMetallicRoughness"];
-        let mut says = numbers.get("metallicFactor").is_some()
-            || numbers.get("roughnessFactor").is_some()
-            || gloss.is_some();
-        let mut found = match &gloss {
-            Some(gloss) => {
-                let strongest = gloss.specular_factor().into_iter().fold(0.0f32, f32::max);
-                Surface::surface(0.0, 1.0 - gloss.glossiness_factor().clamp(0.0, 1.0))
-                    .shining((strongest / 0.16).sqrt().min(1.0))
-            }
-            None => Surface::surface(
-                metal.metallic_factor().clamp(0.0, 1.0),
-                metal.roughness_factor().clamp(0.0, 1.0),
-            ),
-        };
         let laid_out = |reader: &mut Self, own: u32, what: &str| {
             let same = set.is_none_or(|set| set == own as usize);
             if !same {
@@ -623,6 +613,19 @@ impl<'a> Reader<'a> {
                     "its picture of metal and roughness",
                 )
             });
+        let told = gloss.is_some() || has_numbers || rough_picture.is_some();
+        let mut found = match &gloss {
+            Some(gloss) => {
+                let strongest = gloss.specular_factor().into_iter().fold(0.0f32, f32::max);
+                Surface::surface(0.0, 1.0 - gloss.glossiness_factor().clamp(0.0, 1.0))
+                    .shining((strongest / 0.16).sqrt().min(1.0))
+            }
+            None if told => Surface::surface(
+                metal.metallic_factor().clamp(0.0, 1.0),
+                metal.roughness_factor().clamp(0.0, 1.0),
+            ),
+            None => Surface::MATTE,
+        };
         let corners_picture = material
             .occlusion_texture()
             .filter(|info| laid_out(self, info.tex_coord(), "its picture of shaded corners"))
@@ -637,17 +640,19 @@ impl<'a> Reader<'a> {
             });
         let joined =
             surface::join_surface_pictures(corners_picture.as_deref(), rough_picture.as_deref());
+        let mut says = told;
         if let Some(joined) = joined {
             says = true;
+            found.shading = surface::Shading::New;
             self.pictures
                 .insert(surface::surface_picture_name(label), Arc::new(joined));
         }
         let glow = material.emissive_factor();
         if glow != [0.0; 3] {
             says = true;
-            found.glow = glow.map(|channel| channel.max(0.0));
-            let picture = material
-                .emissive_texture()
+            let named = material.emissive_texture();
+            let has_picture = named.is_some();
+            let picture = named
                 .filter(|info| laid_out(self, info.tex_coord(), "its picture of glow"))
                 .and_then(|info| {
                     read(
@@ -657,6 +662,9 @@ impl<'a> Reader<'a> {
                         "its picture of glow",
                     )
                 });
+            if picture.is_some() || !has_picture {
+                found.glow = glow.map(|channel| channel.max(0.0));
+            }
             if let Some(picture) = picture {
                 self.pictures
                     .insert(surface::glow_picture_name(label), picture);
