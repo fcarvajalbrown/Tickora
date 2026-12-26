@@ -1213,3 +1213,15 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Way of working for long sessions with one supervisor | To be proposed, he chooses before he plays |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
+
+## The new roadmap and the README for main (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Version numbers in the new roadmap | new numbers in the new order, each with its old one; keep the old numbers, which then no longer rise | the first, in the draft only | `notes/roadmap-draft.md`; the design documents still use the old numbers |
+| Which looks come before the download | triangles, materials with glow, scans, detailed creatures, lamps and anti-aliasing in 0.8.0, and glass, decals, particles and mirrors in 0.16.0; all of `surfaces.md` before the download; only what is in work now | the first, so that the download does not wait for things the mine does not use | the tables 0.8.0 and 0.16.0 of the draft |
+| Grab and throw after levels that remember | after, as 0.14.0; before, because doors that follow the mouse change the objects | after, because Felipe named the first five groups | the row 0.14.0 |
+| The creature in the README for `main` | the test picture `scenarios/goldens/mine/monster/windows_dx12.png`, drawn by that code, 640x360; the new press picture, which shows a lamp shutter `main` does not have; no creature | the first | the picture table of `README.md` on `docs/readme` |
+| The tunnel in the README for `main` | a frame of an earlier test run, 960x540, with the braces and debris of today and the lamp of `main`; the old press picture without them; the new one with the shutter | the first, compared with the new one: only the lamp and small light differences | `gallery.jpg` on `docs/readme` |
+| The agent's run in the README for `main` | values that a scenario of that code checks (hunt at tick 1141); the values of 88afaf9; the old values | the first, because neither set can be proved for `main` by reading | "How an agent uses it" on `docs/readme` |
+| The dream and the small creature in the README | say they exist, as on `docs/readme`; keep them as a surprise | say it, on `docs/readme` only | two lines in "The coal mine" |
