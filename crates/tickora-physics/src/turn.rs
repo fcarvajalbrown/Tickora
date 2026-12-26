@@ -1,12 +1,15 @@
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_solver::math_functions::{
-    Matrix3, Quat, Vec3, is_valid_quat, make_matrix_from_quat, make_quat_from_matrix,
-    normalize_quat,
+    Matrix3, Quat, Vec3, conjugate, is_valid_quat, make_matrix_from_quat, make_quat_from_matrix,
+    mul_quat, normalize_quat,
 };
+use tickora_solver::trig::atan2;
 
 use crate::units::{plain, solver_plain, to_fx, to_real};
 
+pub(crate) const DEGREES_IN_A_RADIAN: Fx = Fx::from_raw(246_083_499_208);
+const UPRIGHT: Fx = Fx::from_raw(Fx::ONE.raw() / 200);
 const QUARTER_TURN: i64 = 90 << 32;
 const ANGLE_BITS: u32 = 60;
 const PI: i128 = 3_622_009_729_038_561_421;
@@ -118,6 +121,27 @@ impl Rotation {
             right: plain(matrix.cy),
             up: plain(matrix.cz),
         }
+    }
+
+    pub fn after(&self, first: Rotation) -> Rotation {
+        let turned = mul_quat(self.to_solver(), first.to_solver());
+        Rotation::from_solver(normalize_quat(turned))
+    }
+
+    pub fn back(&self) -> Rotation {
+        Rotation::from_solver(conjugate(self.to_solver()))
+    }
+
+    pub fn to_degrees(&self) -> [Fx; 3] {
+        let axes = self.axes();
+        let angle = |y: Fx, x: Fx| to_fx(atan2(to_real(y), to_real(x))) * DEGREES_IN_A_RADIAN;
+        let flat = (axes.forward.x * axes.forward.x + axes.forward.y * axes.forward.y).sqrt();
+        let pitch = angle(axes.forward.z, flat);
+        if flat < UPRIGHT {
+            return [pitch, angle(-axes.right.x, axes.right.y), Fx::ZERO];
+        }
+        let yaw = angle(axes.forward.y, axes.forward.x);
+        [pitch, yaw, angle(-axes.right.z, axes.up.z)]
     }
 
     pub fn is_whole_turn(&self) -> bool {
