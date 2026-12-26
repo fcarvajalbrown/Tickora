@@ -121,16 +121,17 @@ pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &S
         return;
     };
     let played = state.ticks_played;
+    if !plan.is_loop && played >= plan.length {
+        *state = SoundState::default();
+        objects.raise(row, "finished", None);
+        return;
+    }
     state.ticks_played = played.saturating_add(1);
     if played == 0 {
         objects.raise(row, "started", None);
     }
     if played.is_multiple_of(TICKS_BETWEEN_NOISES) {
         objects.noise(plan.at, plan.loudness);
-    }
-    if !plan.is_loop && state.ticks_played >= plan.length {
-        *state = SoundState::default();
-        objects.raise(row, "finished", None);
     }
 }
 

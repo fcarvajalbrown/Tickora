@@ -41,13 +41,25 @@ fn event(tick: u64, event: &str) -> (u64, String) {
 
 #[test]
 fn a_sound_finishes_after_its_length_and_a_missing_one_after_a_second() {
-    for (file, last) in [("90_ticks.wav", 89), ("missing.wav", 59)] {
+    for (file, last) in [("90_ticks.wav", 90), ("missing.wav", 60)] {
         let mut game = play(file, "", &["play"]);
         game.stay(here(), 200);
         let wanted = [event(0, "started"), event(last, "finished")];
         assert_eq!(told(&game), wanted, "{file}");
         assert_eq!(game.objects.playing(&game.world).count(), 0);
         assert_eq!(game.mistakes(), [""; 0]);
+    }
+}
+
+#[test]
+fn a_sound_is_listed_for_as_many_ticks_as_it_lasts() {
+    for (file, ticks) in [("1_ticks.wav", 1), ("90_ticks.wav", 90)] {
+        let mut game = play(file, "", &["play"]);
+        let listed = (0..200).filter(|_| {
+            game.step(here(), None);
+            game.objects.playing(&game.world).count() == 1
+        });
+        assert_eq!(listed.count(), ticks, "{file}");
     }
 }
 
@@ -117,7 +129,7 @@ fn a_sound_that_is_switched_off_is_silent_and_goes_on_from_there() {
     let held = *game.world.query::<SoundState>()[0].1;
     assert!(held.playing && held.ticks_played == 30);
     game.stay(here(), 200);
-    assert_eq!(told(&game), [event(0, "started"), event(179, "finished")]);
+    assert_eq!(told(&game), [event(0, "started"), event(180, "finished")]);
 }
 
 #[test]
