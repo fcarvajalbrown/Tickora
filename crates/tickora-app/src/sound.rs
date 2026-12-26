@@ -92,7 +92,27 @@ pub struct Ring {
     dropped: u64,
 }
 
+pub fn trim_towards(target: usize, frames: usize) -> i64 {
+    let off = frames as i64 - target as i64;
+    (off * TRIM_PER_TARGET_OFF / target.max(1) as i64).clamp(-MOST_TRIM, MOST_TRIM)
+}
+
 impl Ring {
+    pub fn with_room(rate: u32, frames: usize) -> Self {
+        Ring {
+            frames: VecDeque::with_capacity(frames),
+            ..Ring::new(rate)
+        }
+    }
+
+    pub fn target(&self) -> usize {
+        self.target
+    }
+
+    pub fn room(&self) -> usize {
+        self.frames.capacity()
+    }
+
     pub fn new(rate: u32) -> Self {
         let frames =
             |milliseconds: u32| (u64::from(rate) * u64::from(milliseconds) / 1000) as usize;
@@ -126,8 +146,7 @@ impl Ring {
     }
 
     pub fn trim(&self) -> i64 {
-        let off = self.frames.len() as i64 - self.target as i64;
-        (off * TRIM_PER_TARGET_OFF / self.target.max(1) as i64).clamp(-MOST_TRIM, MOST_TRIM)
+        trim_towards(self.target, self.frames.len())
     }
 
     pub fn push(&mut self, frames: &[[f32; 2]]) {

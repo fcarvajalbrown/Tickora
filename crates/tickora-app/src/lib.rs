@@ -6,6 +6,7 @@ mod controllers;
 pub mod controls_page;
 pub mod data;
 mod device;
+pub mod feed;
 pub mod font;
 pub mod front;
 pub mod game;

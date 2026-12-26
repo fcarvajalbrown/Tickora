@@ -4,19 +4,20 @@ use crate::sound::Sound;
 #[cfg(any(windows, all(target_os = "linux", feature = "alsa")))]
 mod output {
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+    use std::sync::Arc;
 
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, SampleFormat, SizedSample};
     use tickora_audio::Source;
     use tickora_audio::format::FULL_SCALE;
 
+    use crate::feed::{Feed, Playing, feed};
     use crate::report::tell;
-    use crate::sound::{Resampler, Ring, Sound, played_at, spread};
+    use crate::sound::{Resampler, Sound, played_at, spread};
 
     pub struct Output<S> {
         _stream: cpal::Stream,
-        ring: Arc<Mutex<Ring>>,
+        feed: Feed,
         resampler: Resampler,
         sound: Sound<S>,
         fresh: fn() -> Option<Sound<S>>,
@@ -30,17 +31,17 @@ mod output {
                 .ok_or("no output device")?;
             let supported = device.default_output_config().map_err(|e| e.to_string())?;
             let config = supported.config();
-            let ring = Arc::new(Mutex::new(Ring::new(config.sample_rate)));
+            let (feed, playing) = feed(config.sample_rate);
             let stream = match supported.sample_format() {
-                SampleFormat::F32 => stream::<f32>(&device, config, ring.clone()),
-                SampleFormat::I16 => stream::<i16>(&device, config, ring.clone()),
-                SampleFormat::I32 => stream::<i32>(&device, config, ring.clone()),
+                SampleFormat::F32 => stream::<f32>(&device, config, playing),
+                SampleFormat::I16 => stream::<i16>(&device, config, playing),
+                SampleFormat::I32 => stream::<i32>(&device, config, playing),
                 other => Err(format!("unsupported sample format {other}")),
             }?;
             stream.play().map_err(|e| e.to_string())?;
             Ok(Output {
                 _stream: stream,
-                ring,
+                feed,
                 resampler: Resampler::new(sound.mixer.format().sample_rate(), config.sample_rate),
                 sound,
                 fresh,
@@ -57,7 +58,7 @@ mod output {
                 if let Some(sound) = (self.fresh)() {
                     self.sound = sound;
                 }
-                self.ring().cut();
+                self.feed.cut();
             }
             let block = (self.sound.render)(&mut self.sound.mixer, sim);
             let scale = self.gain / FULL_SCALE as f32;
@@ -67,30 +68,21 @@ mod output {
                     .iter()
                     .map(|frame| frame.map(|value| value as f32 * scale)),
             );
-            let trim = {
-                let mut ring = self.ring();
-                ring.push(&frames);
-                ring.trim()
-            };
+            let trim = self.feed.push(&frames);
             self.resampler.set_trim(trim);
         }
 
         pub fn pause(&mut self) {
-            self.ring().pause();
-        }
-
-        fn ring(&self) -> MutexGuard<'_, Ring> {
-            self.ring.lock().unwrap_or_else(PoisonError::into_inner)
+            self.feed.pause();
         }
     }
 
     impl<S> Drop for Output<S> {
         fn drop(&mut self) {
-            let ring = self.ring();
             println!(
                 "audio: {} underruns, {} frames dropped",
-                ring.underruns(),
-                ring.dropped()
+                self.feed.underruns(),
+                self.feed.dropped()
             );
         }
     }
@@ -136,10 +128,26 @@ mod output {
     fn stream<T: SizedSample + FromSample<f32>>(
         device: &cpal::Device,
         config: cpal::StreamConfig,
-        ring: Arc<Mutex<Ring>>,
+        mut playing: Playing,
     ) -> Result<cpal::Stream, String> {
-        let next = move || ring.lock().unwrap_or_else(PoisonError::into_inner).pop();
-        frames_out::<T>(device, config, next)
+        blocks_out(device, config, move |data: &mut [T], channels| {
+            playing.take_what_was_sent();
+            write(data, channels, || playing.pop());
+            playing.tell();
+        })
+    }
+
+    fn write<T: SizedSample + FromSample<f32>>(
+        data: &mut [T],
+        channels: usize,
+        mut next: impl FnMut() -> [f32; 2],
+    ) {
+        for samples in data.chunks_mut(channels) {
+            let frame = next();
+            for (channel, sample) in samples.iter_mut().enumerate() {
+                *sample = T::from_sample(spread(frame, channel, channels));
+            }
+        }
     }
 
     fn frames_out<T: SizedSample + FromSample<f32>>(
@@ -147,19 +155,22 @@ mod output {
         config: cpal::StreamConfig,
         mut next: impl FnMut() -> [f32; 2] + Send + 'static,
     ) -> Result<cpal::Stream, String> {
+        blocks_out(device, config, move |data: &mut [T], channels| {
+            write(data, channels, &mut next);
+        })
+    }
+
+    fn blocks_out<T: SizedSample + FromSample<f32>>(
+        device: &cpal::Device,
+        config: cpal::StreamConfig,
+        mut fill: impl FnMut(&mut [T], usize) + Send + 'static,
+    ) -> Result<cpal::Stream, String> {
         let channels = usize::from(config.channels.max(1));
         let mut reported = false;
         device
             .build_output_stream(
                 config,
-                move |data: &mut [T], _| {
-                    for samples in data.chunks_mut(channels) {
-                        let frame = next();
-                        for (channel, sample) in samples.iter_mut().enumerate() {
-                            *sample = T::from_sample(spread(frame, channel, channels));
-                        }
-                    }
-                },
+                move |data: &mut [T], _| fill(data, channels),
                 move |error| {
                     if !reported {
                         reported = true;
