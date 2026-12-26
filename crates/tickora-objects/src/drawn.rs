@@ -48,7 +48,7 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
                 glow: Some(brightness),
                 ..standing(row, "glow")
             };
-            let glow = Some(glow).filter(|_| brightness > Fx::ZERO);
+            let glow = (brightness > Fx::ZERO).then_some(glow);
             return Some([model()].into_iter().chain(glow).collect());
         }
         Body::Key(_) => *world.get::<KeyState>(entity)? == KeyState::Lying,
