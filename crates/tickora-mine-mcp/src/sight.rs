@@ -39,7 +39,11 @@ impl Sighting {
     }
 
     pub fn drawn(renderer: &Renderer, mine: &Mine, scene: &Scene3) -> Result<Sighting, String> {
-        let mut empty = scene.clone();
+        let mut shown = scene.clone();
+        for spot in &mut shown.spots {
+            spot.cast_shadows = false;
+        }
+        let mut empty = shown.clone();
         creature::vanish(&mut empty);
         let picture = |scene: &Scene3| {
             let (width, height) = PICTURE;
@@ -54,7 +58,7 @@ impl Sighting {
                 )
                 .map(|(image, _)| image.pixels)
         };
-        let (with, without) = (picture(scene)?, picture(&empty)?);
+        let (with, without) = (picture(&shown)?, picture(&empty)?);
         let row_bytes = PICTURE.0 as usize * 4;
         let rows: Vec<usize> = with
             .chunks_exact(row_bytes)
