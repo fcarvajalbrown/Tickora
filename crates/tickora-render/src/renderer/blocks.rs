@@ -38,12 +38,7 @@ impl Blocks {
     }
 
     pub(super) fn push(&mut self, bytes: &[u8]) -> Place {
-        let [place, _] = self.push_together([bytes, &[]]);
-        place
-    }
-
-    pub(super) fn push_together(&mut self, parts: [&[u8]; 2]) -> [Place; 2] {
-        let size: u64 = parts.iter().map(|part| part.len() as u64).sum();
+        let size = bytes.len() as u64;
         let filled = self.streams[..self.used]
             .last()
             .map(|stream| stream.bytes.len() as u64);
@@ -54,10 +49,10 @@ impl Blocks {
             self.used += 1;
         }
         let block = self.used - 1;
-        parts.map(|part| Place {
+        Place {
             block,
-            range: self.streams[block].push(part),
-        })
+            range: self.streams[block].push(bytes),
+        }
     }
 
     pub(super) fn upload(
@@ -66,40 +61,11 @@ impl Blocks {
         queue: &wgpu::Queue,
         cost: &mut FrameCost,
     ) -> Vec<wgpu::Buffer> {
-        let whole: Vec<Place> = self.streams[..self.used]
-            .iter()
-            .enumerate()
-            .map(|(block, stream)| Place {
-                block,
-                range: 0..stream.bytes.len() as u64,
-            })
-            .collect();
-        self.upload_parts(device, queue, &whole, cost);
-        self.filled().map(|(buffer, _)| buffer).collect()
-    }
-
-    pub(super) fn upload_parts(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        parts: &[Place],
-        cost: &mut FrameCost,
-    ) {
         self.streams.truncate(self.used.max(1));
-        for (block, stream) in self.streams.iter_mut().enumerate() {
-            let here: Vec<Range<u64>> = parts
-                .iter()
-                .filter(|part| part.block == block)
-                .map(|part| part.range.clone())
-                .collect();
-            stream.upload_parts(device, queue, &here, cost);
-        }
-    }
-
-    pub(super) fn filled(&self) -> impl Iterator<Item = (wgpu::Buffer, u64)> {
-        self.streams[..self.used]
-            .iter()
-            .filter_map(|stream| Some((stream.buffer()?, stream.bytes.len() as u64)))
+        self.streams
+            .iter_mut()
+            .filter_map(|stream| stream.upload(device, queue, cost))
+            .collect()
     }
 }
 
@@ -108,14 +74,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_full_block_is_followed_by_another_and_parts_that_belong_together_stay_together() {
+    fn a_full_block_is_followed_by_another_and_no_mesh_is_split() {
         let mut blocks = Blocks::new("test", 1, 10);
         let place = |block, range| Place { block, range };
         assert_eq!(blocks.push(&[1; 6]), place(0, 0..6));
-        assert_eq!(
-            blocks.push_together([&[2; 3], &[3; 2]]),
-            [place(1, 0..3), place(1, 3..5)]
-        );
+        assert_eq!(blocks.push(&[2; 5]), place(1, 0..5));
         assert_eq!(blocks.push(&[4; 5]), place(1, 5..10));
         assert_eq!(blocks.push(&[5; 25]), place(2, 0..25));
         assert_eq!(blocks.push(&[6; 1]), place(3, 0..1));
