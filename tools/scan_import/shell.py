@@ -5,13 +5,16 @@ import glb
 import walls
 
 LEVEL_FADE_CM = 40.0
-STEEP = 0.55
+STEEP = 0.6
 CALM_COLUMNS = 0.8
 OPEN_WANDER_CM = 10.0
 WARP_CM = 9.0
 BORDER_PLATE_CM = (14.0, 34.0)
 FOOT_WANDER_CM = 11.0
-SPOT_FADE_CM = 8.0
+SPOT_FADE_CM = 24.0
+BREAK_CM = 7.0
+EDGE_FADE_CM = 5.0
+STRATA = 4.0
 
 
 def stations(bands, level):
@@ -87,10 +90,15 @@ def plate_levels(spec, piece, along, across, alike):
     steps = np.resize(np.array(spec["steps_cm"], dtype=float), len(sites))
     rng.shuffle(steps)
     warped = [value + WARP_CM * walls.form(spec["seed"] + 200 + piece["index"] * 2 + axis, along * 3.0, across * 3.0) for axis, value in enumerate((along, across))]
-    nearest = ((np.stack(warped, axis=-1)[..., None, :] - sites) ** 2).sum(axis=-1).argmin(axis=-1)
+    away = np.sqrt(((np.stack(warped, axis=-1)[..., None, :] - sites) ** 2).sum(axis=-1))
+    order = np.argsort(away, axis=-1)[..., :2]
+    first, second = np.moveaxis(np.take_along_axis(away, order, axis=-1), -1, 0)
+    kept = 0.5 + 0.5 * walls.eased(second - first, 0.0, BREAK_CM)
+    levels = steps[order[..., 0]] * kept + steps[order[..., 1]] * (1.0 - kept)
     low, high = BORDER_PLATE_CM
     border = low + (high - low) * (walls.form(spec["seed"] + 300 + piece["index"], across * 4.0, across) + 1.0) / 2.0
-    return np.where(half - np.abs(along) < np.maximum(border, alike - 1e-6), 0.0, steps[nearest])
+    start = np.maximum(border, alike)
+    return levels * walls.eased(half - np.abs(along), start, start + EDGE_FADE_CM)
 
 
 def roof(spec, piece, field, place, level):
@@ -99,14 +107,16 @@ def roof(spec, piece, field, place, level):
     plates = spec["level_cm"] - plate_levels(spec, piece, along, made["across"], made["alike"])
     height = plates - made["relief"]
     if "open_within_cm" in piece:
-        opened = np.abs(along) < piece["open_within_cm"] + OPEN_WANDER_CM * walls.form(spec["seed"] + 500, made["across"] * 3.0, along)
-        height = np.where(opened, np.clip(spec["highest_cm"] - 1.5 - made["relief"], spec["highest_cm"] - 2.5, None), height)
+        limit = piece["open_within_cm"] + OPEN_WANDER_CM * walls.form(spec["seed"] + 500, made["across"] * 3.0, along)
+        opened = 1.0 - walls.eased(np.abs(along), limit, limit + EDGE_FADE_CM)
+        height += (np.clip(spec["highest_cm"] - 1.5 - made["relief"], spec["highest_cm"] - 2.5, None) - height) * opened
     for cap in spec["caps_cm"]:
         if cap == 0 and ("open_within_cm" in piece or "level_within_cm" in piece):
             continue
         low, high = spec["cap_half_cm"]
         half = low + (high - low) * (walls.form(spec["seed"] + 400 + 10 * piece["index"] + int(cap // 100), made["across"] * 3.0, along) + 1.0) / 2.0
-        height = np.where(np.abs(along - cap) < half, np.clip(plates, *spec["over_caps_cm"]) - made["relief"], height)
+        over = 1.0 - walls.eased(np.abs(along - cap), half, half + EDGE_FADE_CM)
+        height += (np.clip(plates, *spec["over_caps_cm"]) - made["relief"] - height) * over
     if "level_within_cm" in piece:
         away = walls.eased(np.hypot(along, made["across"]), piece["level_within_cm"], piece["level_within_cm"] + SPOT_FADE_CM)
         height = spec["level_cm"] + (height - spec["level_cm"]) * away
@@ -122,6 +132,6 @@ def broken_edges(corners):
     tile = walls.TILE_CM / 100.0
     for chosen, axis in ((steep & sideways, 2), (steep & ~sideways, 0)):
         corners[chosen, :, 6] = corners[chosen][:, :, axis] / tile
-        corners[chosen, :, 7] = 1.0 - corners[chosen][:, :, 1] / tile
+        corners[chosen, :, 7] = 1.0 - corners[chosen][:, :, 1] * STRATA / tile
         corners[chosen, :, 3:6] = flat[chosen][:, None, :]
     return corners

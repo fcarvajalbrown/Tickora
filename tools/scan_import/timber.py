@@ -23,6 +23,11 @@ FRESH = "cutwood"
 IRON = "iron"
 LINKS = ((0.066, 0.042, 0.0065, 8, 5), (0.11, 0.06, 0.008, 6, 3), None)
 LIDS = (34, 22, 0)
+PACKS = (4, 2, 0)
+WEDGE_TRIANGLES = 12
+PACKING_SEED = 31
+TORN_CM = 17.0
+TORN_SEED = 37
 
 
 def split_long(corners, longest):
@@ -151,6 +156,25 @@ def simple_wedges(rng, part, sides, level):
     return {FRESH: np.concatenate(made)}
 
 
+def highest_near(part, out_cm):
+    corners = np.concatenate(list(part.values()))
+    kept = scan_import.clipped(scan_import.clipped(corners, 2, (out_cm - 8.0) / shapes.METRE, True), 2, (out_cm + 8.0) / shapes.METRE, False)
+    at = kept[..., 1].argmax()
+    return kept[..., :3].reshape(-1, 3)[at] * shapes.METRE
+
+
+def packing(seed, over, level):
+    made = []
+    rng = np.random.default_rng([PACKING_SEED, seed])
+    for place in range(PACKS[level]):
+        out = (place + 0.5 + rng.uniform(-0.3, 0.3)) / PACKS[level] * 230.0 - 115.0
+        size = (rng.uniform(24.0, 40.0), rng.uniform(6.0, 7.5), rng.uniform(9.0, 17.0))
+        one = shapes.moved(shapes.wedge(size, 0.55), shapes.turn("y", rng.choice((0.0, 180.0)) + rng.uniform(-14.0, 14.0)))
+        middle, top, _ = highest_near(over, out)
+        made.append(shapes.moved(one, None, np.array([middle, top + size[1] / 2.0 - 1.2, out]) / shapes.METRE))
+    return {FRESH: np.concatenate(made)} if made else {}
+
+
 def standing(store, rng, pole, side, head_cm, thick, count, level, lean_cm=0.0, bow_cm=(0.0, 0.0), out_cm=FOOT_OUT_CM, head_out_cm=HEAD_OUT_CM):
     long = head_cm + SINK_CM - FOOT_CM
     made = store.pole(pole, long, thick, level, rng.uniform(0.0, 360.0), any(bow_cm))
@@ -201,16 +225,16 @@ def built(parts):
 
 
 def sound(store, rng, piece, count, level):
-    spare = 0 if level == FAR_LEVEL else 24
+    spare = (0 if level == FAR_LEVEL else 24) + PACKS[level] * WEDGE_TRIANGLES
     made, parts = frame(store, rng, piece, count, level, rng.uniform(-0.8, 0.8), spare=spare)
-    return joined(made, *built(parts), simple_wedges(rng, {"cap": made, "x": 0.0}, (-1.0, 1.0), level))
+    return joined(made, *built(parts), simple_wedges(rng, {"cap": made, "x": 0.0}, (-1.0, 1.0), level), packing(piece["index"], made, level))
 
 
 def leaning(store, rng, piece, count, level):
-    spare = 0 if level == FAR_LEVEL else 12
+    spare = (0 if level == FAR_LEVEL else 12) + PACKS[level] * WEDGE_TRIANGLES
     made, parts = frame(store, rng, piece, count, level, rng.uniform(1.0, 2.2), lean_deg=piece["lean_deg"], spare=spare)
     top = math.tan(math.radians(piece["lean_deg"])) * FREE_CM
-    return joined(made, *built(parts), simple_wedges(rng, {"cap": made, "x": top}, (1.0,), level))
+    return joined(made, *built(parts), simple_wedges(rng, {"cap": made, "x": top}, (1.0,), level), packing(10 + piece["index"], made, level))
 
 
 def splinters(rng, count, root_cm, spread_cm, towards, long_cm, wide_cm=(0.6, 1.5)):
@@ -226,7 +250,7 @@ def splinters(rng, count, root_cm, spread_cm, towards, long_cm, wide_cm=(0.6, 1.
 def bent_cap(store, rng, piece, count, level):
     shards = (26, 10, 0)[level]
     thin = shares(count, 1.0, 5.0)[0] if level != FAR_LEVEL else 0
-    made, parts = frame(store, rng, piece, count, level, rng.uniform(-1.5, 1.5), piece["bow_cm"], spare=4 * shards + 2 * thin)
+    made, parts = frame(store, rng, piece, count, level, rng.uniform(-1.5, 1.5), piece["bow_cm"], spare=4 * shards + 2 * thin + PACKS[level] * WEDGE_TRIANGLES)
     extra = []
     if thin:
         for side, (_, _, post) in zip((-1.0, 1.0), parts):
@@ -236,7 +260,7 @@ def bent_cap(store, rng, piece, count, level):
     if shards:
         for way in (-1.0, 1.0):
             extra.append(splinters(rng, shards // 2, (0.0, FREE_CM + 4.6, way * 4.0), (6.0, 1.2, 26.0), (0.0, -0.02, way), (14.0, 34.0)))
-    return joined(made, *built(parts), *extra)
+    return joined(made, *built(parts), *extra, packing(20 + piece["index"], made, level))
 
 
 def wire(rng, at_cm, out_cm, turns, level):
@@ -256,7 +280,7 @@ def split_post(store, rng, piece, count, level):
     shards = (14, 6, 0)[level]
     iron = turns * ((96, 48, 0)[level])
     side = -1.0 if piece["index"] % 2 else 1.0
-    made, parts = frame(store, rng, piece, count, level, side * rng.uniform(1.0, 1.8), spare=iron + 4 * shards)
+    made, parts = frame(store, rng, piece, count, level, side * rng.uniform(1.0, 1.8), spare=iron + 4 * shards + PACKS[level] * WEDGE_TRIANGLES)
     split = 0 if side < 0 else 1
     given, named = parts[split][1:]
     head, thick, share = given[4], given[5], given[6]
@@ -264,7 +288,7 @@ def split_post(store, rng, piece, count, level):
     start = piece["split_from_cm"]
     whole = store.pole(given[2], long, thick, level, rng.uniform(0.0, 360.0))
     twist = rng.uniform(-14.0, 14.0)
-    open_deg = 3.4
+    open_deg = 3.8
     tall = long - start
     low_share, half_share = shares(share, start, tall)
     if level == FAR_LEVEL:
@@ -274,17 +298,18 @@ def split_post(store, rng, piece, count, level):
         lower = store.shut(scan_import.clipped(whole, 1, start / shapes.METRE, False), low_share, level)
         upper = shapes.moved(scan_import.clipped(whole, 1, (start - 6.0) / shapes.METRE, True), None, (0.0, -(start - 6.0) / shapes.METRE, 0.0))
         halves = [store.shut(half, half_share // 2, level) for half in halved(scan_import.closed(upper), twist)]
-    spread = [carried(half, shapes.turn("z", -way * open_deg), (0.0, start - 6.0, 0.0)) for half, way in zip(halves, (1.0, -1.0))]
+    spread = [carried(half, shapes.turn("z", -way * open_deg), (way * 0.25, start - 6.0, 0.0)) for half, way in zip(halves, (1.0, -1.0))]
     post = joined(lower, *spread)
     if turns:
         gap = math.tan(math.radians(open_deg)) * tall * 0.55
         post = joined(post, wire(rng, (0.0, start + tall * 0.55, 0.0), (thick / 2.0 + gap + 0.6, thick / 2.0 + 0.8), turns, level))
     if shards:
         post = joined(post, splinters(rng, shards, (0.0, start - 4.0, 0.0), (2.0, 5.0, thick * 0.36), (0.0, 1.0, 0.0), (12.0, 28.0)))
+    post = carried(post, shapes.turn("y", side * rng.uniform(50.0, 68.0)))
     lean = named["lean_cm"]
     post = carried(post, shapes.turn("z", -math.degrees(math.atan2(lean, long))), (0.0, FOOT_CM, side * HEAD_OUT_CM))
     other = parts[1 - split]
-    return joined(made, *built([other]), post)
+    return joined(made, *built([other]), post, packing(30 + piece["index"], made, level))
 
 
 def sling(level, out, around_cm, top_cm, low_cm):
@@ -293,6 +318,16 @@ def sling(level, out, around_cm, top_cm, low_cm):
     if LINKS[level] is None:
         return shapes.tube(path[[0, 1, 5, 9, 10]], 0.012, 3, shapes.METAL_TILE)
     return shapes.chain(path, *LINKS[level])
+
+
+def torn_end(corners, seed):
+    corners = corners.copy()
+    up = corners[..., 1] * shapes.METRE
+    waves = np.random.default_rng([TORN_SEED, seed]).uniform(0.0, 2.0 * math.pi, 3)
+    x, z = corners[..., 0] * shapes.METRE, corners[..., 2] * shapes.METRE
+    jag = 4.0 + 4.5 * np.sin(0.5 * x + waves[0]) + 2.5 * np.sin(1.3 * z + waves[1]) + 2.0 * np.sin(1.9 * (x - z) + waves[2])
+    corners[..., 1] += jag * np.clip(1.0 - up / TORN_CM, 0.0, 1.0) / shapes.METRE
+    return corners
 
 
 def broken_cap(store, rng, piece, count, level):
@@ -310,8 +345,9 @@ def broken_cap(store, rng, piece, count, level):
     for side, part, short in ((-1.0, first, 2.5), (1.0, second, 3.5)):
         long = half_long - short
         made = store.pole(piece["index"], long, thick, level, 0.0 if side < 0 else 140.0)
+        made = made if level == FAR_LEVEL else torn_end(made, int(side > 0))
         lying = carried(store.shut(made, part, level), shapes.turn("x", 90.0) if side > 0 else shapes.turn("x", -90.0), (0.0, 0.0, side * short))
-        torn = splinters(rng, shards // 2, (0.0, 0.0, side * (short + 5.0)), (6.0, 6.0, 2.0), (0.0, 0.1, -side), (10.0, 27.0), (1.2, 3.4))
+        torn = splinters(rng, shards // 2, (0.0, 0.0, side * (short + 9.0)), (5.5, 5.5, 3.0), (0.0, 0.06, -side), (12.0, 32.0), (0.8, 2.4))
         whole = joined(lying, torn)
         halves.append(carried(whole, shapes.turn("x", -side * angle)))
     made = lifted(joined(*halves, *hung))

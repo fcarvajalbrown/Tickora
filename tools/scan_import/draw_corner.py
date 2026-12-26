@@ -169,10 +169,10 @@ def ends(items):
     return low, high
 
 
-def alone(items, side, path, size, samples, near=1.35):
+def alone(items, side, path, size, samples, near=1.35, tall=1.9):
     low, high = ends(items)
     middle, way = (low + high) / 2.0, Vector(side).normalized()
-    at = middle + way * (high - low).length * near
+    at = middle + way * max((high - low).length * near, (high - low).z * tall)
     across = way.cross(Vector((0.0, 0.0, 1.0))).normalized()
     world(0.18)
     lamp("SUN", at, at - way - across * 1.1 - Vector((0.0, 0.0, math.copysign(0.7, way.z + 0.01))), 4.0, angle=0.05)
@@ -234,14 +234,14 @@ def build_corner(spec, shelf):
 
 
 def lit(kind, at, way, across):
-    world({"even": 0.6}.get(kind, 0.0015))
+    world(0.0015)
     if kind == "lantern":
         hand = at + across * 0.28 - Vector((0.0, 0.0, 0.3)) + way * 0.2
-        lamp("SPOT", hand, hand + way, 150.0, (1.0, 0.72, 0.42), spot_size=math.radians(124.0), spot_blend=0.5, shadow_soft_size=0.02)
+        lamp("SPOT", hand, hand + way, 420.0, (1.0, 0.72, 0.42), spot_size=math.radians(124.0), spot_blend=0.5, shadow_soft_size=0.02)
     elif kind == "bulb":
-        lamp("POINT", (TILE, 0.0, 2.05), (TILE, 0.0, 0.0), 60.0, (1.0, 0.7, 0.4), shadow_soft_size=0.03)
+        lamp("POINT", (TILE, 0.0, 2.05), (TILE, 0.0, 0.0), 260.0, (1.0, 0.7, 0.4), shadow_soft_size=0.03)
     else:
-        lamp("SUN", at, at + way - across * 1.2, 1.5, angle=0.1)
+        lamp("POINT", at - across * 0.5 + Vector((0.0, 0.0, 0.1)), at + way, 420.0, shadow_soft_size=0.3)
 
 
 def draw_corner(spec, shelf, out, samples):
