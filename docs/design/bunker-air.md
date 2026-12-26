@@ -328,7 +328,7 @@ The blood of Texture Ninja lends only its outline to oil and drips; no red is ke
 | Largest side | Pictures | Plain RGBA on the card | Packed as BC7 |
 | ---: | ---: | ---: | ---: |
 | 2048 | 18 | 210 MB | 52 MB |
-| 1024 | 18 | 75 MB | 19 MB |
+| 1024 | 18 | 76 MB | 19 MB |
 | 512 | 18 | 18 MB | 5 MB |
 
 Counted from the sizes, with all smaller pictures. 210 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
