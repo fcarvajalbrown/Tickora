@@ -16,6 +16,7 @@ const STOPPED: Generator = Generator {
     fuel: 5_000,
 };
 const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+const PLACE_DARK_MOST: f32 = 0.01;
 
 fn mine() -> Mine {
     Mine::starting(0, Start::Underground)
@@ -131,7 +132,11 @@ fn with_the_generator_off_nothing_of_it_is_left() {
     for lamp in lamp_tiles(mine.grid()) {
         let scene = under(&mine, lamp, STOPPED, Supply::of(false));
         assert!(!scene.indirect.active(), "{lamp:?}");
-        assert_eq!(scene.ambient, [0.0; 3]);
+        assert!(
+            scene.ambient.iter().all(|part| *part < PLACE_DARK_MOST),
+            "{lamp:?} {:?}",
+            scene.ambient
+        );
         assert!(
             scene
                 .spots

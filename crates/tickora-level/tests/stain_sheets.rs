@@ -14,7 +14,7 @@ fn sheets() -> AssetSet {
 #[test]
 fn every_sheet_has_its_picture_and_its_bumps() {
     let sheets = sheets();
-    assert_eq!(sheets.decals.len(), 18);
+    assert_eq!(sheets.decals.len(), 19);
     for (name, look) in &sheets.decals {
         let image = &sheets.textures[name].image;
         assert!(image.width.max(image.height) <= 1024, "{name}");
