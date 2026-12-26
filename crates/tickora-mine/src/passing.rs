@@ -18,10 +18,9 @@ pub const HOOVES_TILES: (u32, u32) = (4, 7);
 pub const CROSSES_TILES: (i32, i32) = (4, 6);
 pub const FACES_WITHIN: i32 = 2_500;
 pub const HUNTER_AT_LEAST_TILES: u32 = 6;
-const COMES_FROM_CM: i32 = 400;
-const GOES_TO_CM: i32 = 450;
+pub const COMES_FROM_CM: i32 = 400;
+pub const GOES_TO_CM: i32 = 450;
 const QUARTER: i32 = 9_000;
-const BODY_CM: i32 = 120;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
@@ -190,8 +189,7 @@ impl Passing {
             return;
         };
         self.under_a_lamp = seen.lamps && lit(grid.centre(middle));
-        let in_the_beam = seen.lantern.lights(grid, grid.centre(middle), BODY_CM);
-        if !self.under_a_lamp && !in_the_beam {
+        if !self.under_a_lamp && seen.lantern.light.is_none() {
             return;
         }
         let first = self.rng.below(2) as usize;

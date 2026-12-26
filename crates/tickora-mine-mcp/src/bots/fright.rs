@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use tickora_mine::{Mine, Mode, Monster, Outcome, hide, passing};
+use tickora_mine::{Mine, Mode, Monster, Outcome, Tile, hide, passing};
 use tickora_playtest::Record;
 use tickora_playtest::report::Group;
 
@@ -12,6 +12,8 @@ const WAITED: &str = "ticks from the can to the fright";
 const HEARD: &str = "heard the mare";
 const GLIMPSED: &str = "glimpsed the mare";
 const FOLLOWED: &str = "ticks from the fright to the glimpse";
+const FRIGHT_PLACE: &str = "row and column of the fright";
+const GLIMPSE_PLACE: &str = "row and column of the glimpse";
 const HUNTED: &str = "hunts that began within 30 s of the fright";
 const CAUGHT: &str = "caught within 30 s of the fright";
 const CAUGHT_AT_ONCE: &str = "caught within 2 s of the fright";
@@ -33,6 +35,7 @@ impl Fright {
         }
         if hide.stage == hide::Stage::Dropping && self.dropped_at.is_none() {
             self.dropped_at = Some(tick);
+            tally.add(FRIGHT_PLACE, place(hide.tile));
             tally.add(WAITED, i64::from(hide.since_can));
         }
         if hide.startled {
@@ -43,6 +46,8 @@ impl Fright {
             tally.mark(HEARD);
         }
         if matches!(passing, passing::Stage::Crossing) && !tally.has(GLIMPSED) {
+            let to = mine.passing_location();
+            tally.add(GLIMPSE_PLACE, place(mine.grid().tile_at(to.x, to.y)));
             tally.add(FOLLOWED, self.dropped_at.map_or(0, |at| (tick - at) as i64));
             tally.mark(GLIMPSED);
         }
@@ -59,6 +64,10 @@ impl Fright {
         }
         self.hunted = hunts;
     }
+}
+
+fn place(tile: Tile) -> i64 {
+    i64::from(tile.row * 100 + tile.column)
 }
 
 pub(super) fn table(groups: &Group<'_>) -> String {

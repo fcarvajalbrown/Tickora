@@ -9,7 +9,7 @@ use tickora_render::{
 
 use crate::component::{Mode, Monster, Outcome, Player};
 use crate::grid::{Grid, WEAK_ROOF};
-use crate::look::sags;
+use crate::look::{load_mesh, sags};
 use crate::shared;
 use crate::sim::Mine;
 
@@ -25,6 +25,13 @@ pub const MOST_TRIANGLES_FAR: usize = 7_000;
 const STOOPER_FAR_FROM_CM: f64 = 800.0;
 pub const CYCLE_CM: f64 = 160.0;
 const MESH_PREFIX: &str = "monster_";
+type Slab = ([f64; 2], f64, [f64; 3], f64);
+const SLABS_ON_IT: [Slab; 2] = [
+    ([58.0, -4.0], -2.0, [-9.0, 100.0, 4.0], 1.0),
+    ([66.0, 6.0], 22.0, [7.0, 215.0, -6.0], 0.6),
+];
+const RESTS_WITHIN_CM: f64 = 32.0;
+const FALLS_FROM_CM: f64 = 205.0;
 const LOOKS_AHEAD_CM: f64 = 90.0;
 const TICKS_A_SECOND: f64 = 60.0;
 const SETS_OFF: f64 = 1.0 / 26.0;
@@ -64,6 +71,7 @@ pub struct Body {
     pub hunt: f64,
     pub listen: f64,
     pub burden: f64,
+    pub laden: bool,
     pub strain: f64,
     pub lunge: f64,
     pub flare: f64,
@@ -94,6 +102,7 @@ impl Body {
             hunt: flag(monster.mode == Mode::Hunt),
             listen: flag(monster.listens()),
             burden: flag(monster.hunter.is_burdened()),
+            laden: monster.hunter.is_burdened(),
             strain: flag(monster.stirs()),
             lunge: lunge_goal(mine, tick, at, eye),
             flare: flare_at(mine, tick),
@@ -180,6 +189,7 @@ impl Gait {
         body.hunt = towards(body.hunt, truth.hunt, DROPS_TO_A_CHASE);
         body.listen = towards(body.listen, truth.listen, 0.04);
         body.burden = towards(body.burden, truth.burden, BENDS);
+        body.laden = truth.laden;
         body.strain = towards(body.strain, truth.strain, HEAVES);
         body.lunge = towards(body.lunge, truth.lunge, 1.0 / LUNGE_TICKS);
         body.pace = towards(body.pace, flag(moved > MOVING_CM), SETS_OFF);
@@ -201,6 +211,7 @@ impl Gait {
             hunt: value(from.hunt, to.hunt),
             listen: value(from.listen, to.listen),
             burden: value(from.burden, to.burden),
+            laden: to.laden,
             strain: value(from.strain, to.strain),
             lunge: value(from.lunge, to.lunge),
             flare: value(from.flare, to.flare),
@@ -409,7 +420,12 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let root = Joint::ground(body.at, body.heading).child([-LUNGE_BACK_CM * body.lunge, 0.0, 0.0]);
     let layers = body.layers();
     let skin = parts.skin.seen_from(apart(scene, body.at));
-    let mut instance = MeshInstance::new(Arc::new(skin.posed(&layers)), root.origin);
+    let mesh = Arc::new(skin.posed(&layers));
+    if body.burden > 0.0 {
+        let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
+        load(scene, body, root, &mesh, head[0]);
+    }
+    let mut instance = MeshInstance::new(mesh, root.origin);
     instance.rotation = root.rotation();
     scene.instances.push(instance);
     rim(scene, body.at, shine, distance);
@@ -417,6 +433,42 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
         flare(scene, root.child(add(head, FLARE_FACE)), body.flare);
     }
+}
+
+fn load(scene: &mut Scene3, body: &Body, root: Joint, mesh: &Mesh, head: f64) {
+    let eased = smooth(body.burden);
+    for ([back, aside], lift, turned, scale) in SLABS_ON_IT {
+        let at = [head - back, aside];
+        let rests = lift + highest_near(mesh, at);
+        let height = if body.laden {
+            mix(FALLS_FROM_CM, rests, eased)
+        } else {
+            rests * eased
+        };
+        let spot = root.child([at[0], at[1], height]);
+        let mut slab = MeshInstance::new(slab().clone(), spot.origin);
+        slab.rotation = Rotator::new(turned[0], body.heading + turned[1], turned[2]);
+        slab.scale = scale;
+        scene.instances.push(slab);
+    }
+}
+
+fn highest_near(mesh: &Mesh, at: [f64; 2]) -> f64 {
+    mesh.primitives
+        .iter()
+        .flat_map(|part| &part.positions)
+        .map(|point| point.map(f64::from))
+        .filter(|point| (point[0] - at[0]).hypot(point[1] - at[1]) < RESTS_WITHIN_CM)
+        .map(|point| point[2])
+        .fold(0.0, f64::max)
+}
+
+fn slab() -> &'static Arc<Mesh> {
+    static SLAB: OnceLock<Arc<Mesh>> = OnceLock::new();
+    SLAB.get_or_init(|| {
+        let bytes = include_bytes!("../../../assets/gen/mine/meshes/rubble_slab.glb");
+        load_mesh(&format!("{MESH_PREFIX}load"), bytes)
+    })
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
@@ -440,6 +492,8 @@ pub(crate) fn stock(scene: &mut Scene3) {
     let parts = body_parts();
     parts.dress(scene);
     parts.skin.stock(scene);
+    let load = MeshInstance::new(slab().clone(), [0.0; 3]);
+    scene.instances.push(load);
 }
 
 fn apart(scene: &Scene3, at: [f64; 2]) -> f64 {

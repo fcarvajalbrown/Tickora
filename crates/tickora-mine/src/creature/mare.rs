@@ -49,6 +49,7 @@ const RIM_RADIUS_CM: f64 = 520.0;
 const RIM_FROM_CM: f64 = 420.0;
 const FAR_FROM_CM: f64 = 900.0;
 const FAR_SHINE: f64 = 4.5;
+const GLEAMS: f64 = 3.0;
 const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
 const STAND: usize = 0;
 const LISTEN: usize = 1;
@@ -56,6 +57,12 @@ const WALK: usize = 2;
 const HUNT: usize = 3;
 const STRIKE: usize = 4;
 const FALL: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Backdrop {
+    Lamp,
+    Gleam(f64),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
@@ -70,7 +77,7 @@ pub struct Body {
     pub aside: [f64; 2],
     way: Option<f64>,
     caught: bool,
-    shaded: bool,
+    backdrop: Option<Backdrop>,
 }
 
 impl Body {
@@ -130,7 +137,7 @@ impl Body {
             bend,
             aside: [0.0; 2],
             way,
-            shaded: false,
+            backdrop: None,
             weights,
             gait: mare.gait.to_f64(),
             strike,
@@ -162,13 +169,13 @@ impl Body {
             aside: [0.0; 2],
             way: None,
             caught: false,
-            shaded: false,
+            backdrop: None,
         }
     }
 
-    pub fn in_her_own_shadow(self) -> Body {
+    pub fn against(self, backdrop: Backdrop) -> Body {
         Body {
-            shaded: true,
+            backdrop: Some(backdrop),
             ..self
         }
     }
@@ -354,9 +361,9 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
-    instance.color = body.shaded.then_some(SHADE);
+    instance.color = body.backdrop.map(|_| SHADE);
     scene.instances.push(instance);
-    if body.shaded {
+    if body.backdrop == Some(Backdrop::Lamp) {
         return;
     }
     let chest = [stood[0], stood[1], body.at[2] + 150.0];
@@ -365,7 +372,9 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let away = sub(chest, scene.camera.location);
     let far = away[0].hypot(away[1]);
     let across = smooth((far - FAR_FROM_CM) / 600.0);
-    let (strength, side) = if across > lit {
+    let (strength, side) = if let Some(Backdrop::Gleam(part)) = body.backdrop {
+        (GLEAMS * part, 1.0)
+    } else if across > lit {
         (across * FAR_SHINE, -1.0)
     } else {
         (lit, 1.0)

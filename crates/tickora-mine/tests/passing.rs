@@ -3,7 +3,8 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
-use tickora_core::sim::Runner;
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner};
 use tickora_mine::creature::passing;
 use tickora_mine::hide::{self, CALM_TICKS};
 use tickora_mine::movement::distance;
@@ -200,4 +201,46 @@ fn a_run_up_to_the_crossing_finds_nobody_there() {
     let player: &Player = game.mine().get(game.mine().player());
     assert_eq!(player.outcome, Outcome::Playing);
     assert!(nearest > Fx::from_int(500), "{nearest:?}");
+}
+
+#[test]
+fn a_game_saved_at_any_moment_of_the_fright_goes_on_the_same() {
+    let mut game = Game::of(whole_mine_at(8, 2).with_the_hide_at(Tile::new(8, 2)));
+    game.press(&[EAST, Command::Lamp]);
+    let (mut stages, mut loaded) = (Vec::new(), Vec::new());
+    for tick in 0..1_200 {
+        let relit = !game.mine().lamp_shining() && tick % 50 == 0;
+        game.press(if relit { &[Command::Lamp] } else { &[] });
+        let now = (game.mine().hide().stage, game.mine().passing().stage);
+        if stages.last() == Some(&now) {
+            continue;
+        }
+        stages.push(now);
+        let origin = Origin {
+            game: "mine",
+            start: None,
+            seed: 9,
+        };
+        let bytes = game.runner.save(origin, &game.log).unwrap().to_bytes();
+        let save = Save::from_bytes(&bytes.unwrap()).unwrap();
+        let (mut again, log) = Runner::load(whole_mine_at(8, 2), &save).unwrap();
+        assert_eq!(again.state_hash(), game.runner.state_hash());
+        for _ in 0..200 {
+            again.step(&log);
+        }
+        loaded.push((again.tick(), again.state_hash()));
+    }
+    for (tick, hash) in loaded {
+        let mut known = InputLog::new();
+        for event in game.log.events().iter().filter(|e| e.tick < tick - 200) {
+            known.push(event.tick, event.input);
+        }
+        let mut whole = Runner::new(whole_mine_at(8, 2).with_the_hide_at(Tile::new(8, 2)), 9);
+        while whole.tick() < tick {
+            whole.step(&known);
+        }
+        assert_eq!(whole.state_hash(), hash);
+    }
+    let last = stages.last().unwrap().1;
+    assert!(stages.len() >= 7 && last == Stage::Gone, "{stages:?}");
 }
