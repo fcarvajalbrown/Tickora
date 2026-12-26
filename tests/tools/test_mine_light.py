@@ -20,7 +20,7 @@ class MineLightTest(unittest.TestCase):
         self.code = CODE.read_text(encoding="utf-8")
 
     def constant(self, name):
-        found = re.search(rf"^const {name}: [^=]+= (.+?);$", self.code, re.MULTILINE)
+        found = re.search(rf"^(?:pub )?const {name}: [^=]+= (.+?);$", self.code, re.MULTILINE)
         self.assertIsNotNone(found, name)
         return numbers(found[1])
 
@@ -43,6 +43,8 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.field("POST", "strength"), tone["bloom_strength"])
         self.assertEqual(self.field("POST", "saturation"), tone["saturation"])
         self.assertEqual(self.field("POST", "vignette"), tone["vignette"])
+        self.assertEqual(tone["encode"], "srgb")
+        self.assertIn("    encode: Encode::Srgb,\n};\nconst TILE", self.code)
 
     def test_the_bulb_is_the_one_written_down(self):
         spot = self.light["bulb"]["spot"]
@@ -60,6 +62,16 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("GLOW_RADIUS_CM"), fill["radius"])
         self.assertEqual(self.constant("GLOW_FALLOFF"), fill["falloff_pow"])
         self.assertEqual(fill["color"], spot["color"])
+        self.assertTrue(spot["occlusion"])
+        self.assertIn("spot.affected_by_ssao = true;", self.code)
+
+    def test_the_shadows_are_the_ones_written_down(self):
+        shadows = self.light["shadows"]
+        self.assertEqual(self.constant("SHADOWED_LAMPS"), shadows["bulbs_with_shadow_at_most"])
+        self.assertEqual(self.constant("LAMP_SHADOW_REACH_CM"), shadows["within"])
+        self.assertEqual(self.constant("LAMP_SHADOW_FADE_FROM_CM"), shadows["fade_from"])
+        self.assertEqual(shadows["map_side"], 256)
+        self.assertIn("spot.shadow_resolution = ShadowResolution::Low;", self.code)
 
     def test_the_lantern_is_the_one_written_down(self):
         lantern = self.light["lantern"]

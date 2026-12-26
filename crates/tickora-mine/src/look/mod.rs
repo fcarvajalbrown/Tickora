@@ -34,7 +34,7 @@ pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
 pub const MAX_LIT_LAMPS: usize = 9;
-pub const SHADOWED_LAMPS: usize = 1;
+pub const SHADOWED_LAMPS: usize = 5;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
 const EXPOSURE: f32 = 0.75;
@@ -47,7 +47,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0024, 0.0015, 0.0006],
+    color: [0.006, 0.0038, 0.0014],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -64,7 +64,7 @@ const POST: Post = Post {
     vignette: 0.35,
     saturation: 0.8,
     smooth_edges: false,
-    encode: Encode::Power,
+    encode: Encode::Srgb,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -83,15 +83,17 @@ const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
 const LAMP_INTENSITY: f32 = 10.0;
 const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
-const LAMP_FOV: f64 = 150.0;
-const LAMP_CONE_FALLOFF: f32 = 0.8;
-const LAMP_HAZE: f32 = 0.0006;
+const LAMP_FOV: f64 = 135.0;
+const LAMP_CONE_FALLOFF: f32 = 0.5;
+const LAMP_HAZE: f32 = 0.0;
+const LAMP_SHADOW_REACH_CM: f64 = 1_800.0;
+const LAMP_SHADOW_FADE_FROM_CM: f64 = 1_400.0;
 const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
 const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.04;
+const EYE_INTENSITY: f32 = 0.15;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {
@@ -192,7 +194,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         spots: Vec::new(),
     };
     let lamps = lamps_by_distance(mine.grid(), &seen, eye);
-    let casting = casting_lamps(&lamps, generator);
+    let casting = casting_lamps(mine.grid(), eye, &lamps, generator);
     let mut shown = Vec::new();
     for tile in mine.grid().tiles() {
         let in_view = seen.contains(&tile) && in_view(mine.grid(), &frame.sight, tile);
@@ -263,7 +265,7 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
     let sight = Sight::of(eye);
     let mut shown = seen.clone();
     shown.retain(|tile| in_view(grid, &sight, *tile));
-    let casting = casting_into_view(grid, casting_lamps(&lamps, generator), &shown);
+    let casting = casting_into_view(grid, casting_lamps(grid, eye, &lamps, generator), &shown);
     seen.iter()
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
@@ -399,7 +401,9 @@ impl Frame<'_> {
             spot.fov = LAMP_FOV;
             spot.spot_falloff_pow = LAMP_CONE_FALLOFF;
             spot.shape = SpotShape::Square;
-            spot.cast_shadows = index < SHADOWED_LAMPS;
+            spot.affected_by_ssao = true;
+            spot.shadow_fade = lamp_shadow(self.grid(), self.eye, tile);
+            spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
             spot.shadow_resolution = ShadowResolution::Low;
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
@@ -504,6 +508,7 @@ fn beam(
     beam.fov = between(OPEN_FOV, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
+    beam.affected_by_ssao = true;
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
@@ -636,11 +641,20 @@ fn casting_into_view(grid: &Grid, mut casting: Vec<Tile>, shown: &[Tile]) -> Vec
     casting
 }
 
-fn casting_lamps(lamps: &[Tile], generator: Generator) -> Vec<Tile> {
+fn casting_lamps(grid: &Grid, eye: Eye, lamps: &[Tile], generator: Generator) -> Vec<Tile> {
     if !generator.running {
         return Vec::new();
     }
-    lamps.iter().take(SHADOWED_LAMPS).copied().collect()
+    let near = lamps.iter().take(SHADOWED_LAMPS).copied();
+    near.filter(|lamp| lamp_shadow(grid, eye, *lamp) > 0.0)
+        .collect()
+}
+
+fn lamp_shadow(grid: &Grid, eye: Eye, lamp: Tile) -> f32 {
+    let [x, y] = centre(grid, lamp);
+    let away = (x - eye.location[0]).hypot(y - eye.location[1]);
+    let left = (LAMP_SHADOW_REACH_CM - away) / (LAMP_SHADOW_REACH_CM - LAMP_SHADOW_FADE_FROM_CM);
+    left.clamp(0.0, 1.0) as f32
 }
 
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
