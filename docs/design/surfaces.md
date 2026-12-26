@@ -167,25 +167,64 @@ Light: each particle is lit once, at its centre, in the vertex shader, with cone
 
 ### Material file
 
-One file each, `materials/<name>.material.json`, beside `levels`, `scripts` and `kinds` (question 1). The name is the name the mesh uses. For a model's own material it is the model's file and the material, so `lantern.glb/brass` is `materials/lantern.glb/brass.material.json`.
+Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text file for each material. This part is built, and it is the part that people and agents who make models follow.
+
+**Where.** `materials/<name>.material.json` in the assets folder, beside `meshes`, `textures` and `normals`. `<name>` is the name the mesh uses for its material, so a mesh part called `rusty_iron` reads `materials/rusty_iron.material.json`. A model that brings its own colour picture has its materials named after its file: the material `brass` of `meshes/lantern.glb` is `meshes/lantern.glb/brass`, and its file is `materials/meshes/lantern.glb/brass.material.json`.
 
 ```json
 {
   "format": "tickora-material",
   "version": 0,
-  "drawn": "solid",
+  "drawn": "cut_out",
+  "color": [1.0, 0.9, 0.8],
+  "color_picture": "textures/grate.png",
   "metal": 1.0,
-  "rough": 0.35,
-  "surface_picture": "textures/brass_surface.png",
-  "glow": [0.0, 0.0, 0.0]
+  "rough": 0.55,
+  "shine": 0.5,
+  "surface_picture": "textures/grate_surface.png",
+  "corners": 1.0,
+  "bumps_picture": "normals/grate.png",
+  "bumps": 1.0,
+  "glow": [1.0, 0.6, 0.2],
+  "glow_strength": 4.0,
+  "glow_picture": "textures/grate_glow.png",
+  "cut_at": 0.5
 }
 ```
 
-- Only what differs is written. A missing setting takes the model's value, then the old table's, then the default.
-- The file is read and written with the project's own ordered JSON, so the same content gives the same bytes. Unknown members are kept.
+| Member | Takes | When left out | Meaning |
+| --- | --- | --- | --- |
+| `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
+| `drawn` | `"solid"`, `"cut_out"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported |
+| `color` | three numbers from 0 | white | Multiplies the colour picture |
+| `color_picture` | path in the assets folder | the picture in `textures/` with the material's name, or the model's own | Colour, with alpha for `cut_out` |
+| `metal` | 0 to 1 | 0 | 1 is bare metal |
+| `rough` | 0 to 1 | 0.8 | 0 is polished, 1 is chalk. Never drawn below 0.089 |
+| `shine` | 0 to 1 | 0.5 | Highlight of what is not metal; 0.5 is the usual 4 percent |
+| `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
+| `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |
+| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is read and kept; the strength drawn is still 1 |
+| `glow`, `glow_strength` | colour, 0 to 100 | black, 1; white when there is a `glow_picture` | Light given off to the eye |
+| `glow_picture` | path | none | Multiplies `glow` |
+| `cut_at` | 0 to 1 | 0.5 | `cut_out`: where the colour picture's alpha is below this, there is a hole |
+| `specular`, `specular_power` | the old shine | none | Turned into `rough` and `shine` while reading, unless one of `metal`, `rough`, `shine` is there |
+
+Rules:
+
+- Only what differs from the table needs writing. A member the engine does not know is kept when the file is written again.
+- A file that names any of `metal`, `rough` or `shine` is drawn with the new light formula. A file with none of them, and no old shine, stays matte and is drawn as before.
+- A file stands for the whole material. Where a file exists, the numbers inside the model are not looked at. Changed from the first plan, which filled each missing member from the model: a file that says everything can be read without opening the model and copied to another game, which is what ADR 0016 wants from it.
+- Order of who decides: the material file, then the old table (`manifest.json` or `textures/materials.json`), then the model's own values, then matte.
+- The writer puts members in the order of the table, two spaces in, one member a line, so the same content gives the same bytes. `tickora_render::MaterialFile` reads and writes it (`parse`, `text`, `of`).
+- Without a file, pictures can also be named alone: `textures/<name>#surface.png` and `textures/<name>#glow.png` are found by their names.
+
+**What a model gives without a file (GLB or glTF).** Metal and roughness numbers, the metal and roughness picture, the picture of shaded corners with its strength, the glow colour and picture, and `MASK` with its cut-off are read. The corners picture and the metal picture are joined into one surface picture. A model whose material says nothing about metal or roughness stays matte. Still not drawn and reported: `BLEND` (glass), and the picture of the older specular and glossiness extension.
+
+**For model makers.** Export glTF 2.0 metal and roughness (not specular and glossiness). Pack corners, roughness and metal into one picture, or two of the same size. Keep all pictures of one material on the same UV set as its colour picture; a picture on another set is dropped with a note. Write a material file only to change what the model says.
+
 - **Old shine.** `specular` and `specular_power` are still read and turned into `rough` and `shine`. From equal peaks of the two curves: `n = 2^(10 * power) + 1`, `rough = (2 / (n + 2))^(1/4)`, `shine = sqrt(specular * 4 * rough^4 / 0.16)`, held to 1. A coloured shine takes its strongest channel and gives a note. Power 0.5 becomes 0.49 and 0.7 becomes 0.35.
-- **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with the material's name and both peaks. Of the shines we ship in tables and in code only the lighting room's `GLOSS_DULL` is over: its peak falls from 0.30 to 0.22. The mine, the starter and `rooms` have none. The ceiling is not raised, since nothing that is not metal reflects more than 16 percent in this model; who wants more takes `metal` or a lower `rough`.
-- A surface with neither a file nor old values stays matte, with `shine` 0, and takes the same path in the shader as now. The arena pictures must not change by a byte.
+- **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with both peaks.
+- The old tables themselves (`manifest.json`, `textures/materials.json`, and materials made in code with `specular`) keep the old formula until step 6, so no stored picture changes by itself.
 
 ### In the renderer
 
