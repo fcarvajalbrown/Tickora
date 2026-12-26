@@ -122,6 +122,7 @@ pub struct View {
     strayed: bool,
     asked: Option<Asked>,
     asked_at: Option<Pos2>,
+    surface_of: Option<String>,
     looked: Option<Looked>,
     seen_from: Option<PerspectiveCamera>,
     drawings: Drawings,
@@ -205,6 +206,10 @@ impl View {
         Some(surface.unwrap_or_else(|| open_air(&sight, pixel)))
     }
 
+    pub(crate) fn take_surface(&mut self) -> Option<String> {
+        self.surface_of.take()
+    }
+
     pub(crate) fn take_question(&mut self) -> Option<Asked> {
         self.asked.take()
     }
@@ -238,6 +243,10 @@ impl View {
 
     pub fn pictures(&self) -> u64 {
         self.pictures
+    }
+
+    pub fn pictures_sent(&self) -> u32 {
+        self.canvas.as_ref().map_or(0, Canvas::pictures_sent)
     }
 
     pub fn place(&self) -> Option<Rect> {
@@ -792,6 +801,15 @@ impl View {
             let target = self
                 .shown_at(sight.pixel(at), desk.tools)
                 .map(Target::Object);
+            if let Some(Target::Object(id)) = &target
+                && desk.invites.is_none()
+                && modifiers.is_none()
+                && desk.selection.is_only(id)
+            {
+                let level = self.level.as_ref();
+                self.surface_of =
+                    level.and_then(|level| level.material_under(sight.pixel(at), id));
+            }
             match target {
                 Some(target) if modifiers.command => desk.selection.toggle(target),
                 Some(target) if modifiers.shift => desk.selection.add(target),

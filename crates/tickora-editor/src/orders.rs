@@ -124,7 +124,7 @@ impl EditorApp {
     pub(crate) fn finish_details(&mut self) -> bool {
         self.details.forget_refusal();
         match &mut self.project {
-            Some(project) => self.details.finish(project),
+            Some(project) => self.details.finish(project) && self.material.finish(project),
             None => true,
         }
     }

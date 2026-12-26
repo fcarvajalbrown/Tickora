@@ -6,22 +6,25 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use egui::{ColorImage, Context, TextureHandle, TextureOptions};
-use tickora_assets::{AssetSet, AssetSource, Folder};
+use tickora_assets::{AssetSet, AssetSource, Folder, material_name};
 use tickora_core::hash::StateHasher;
 use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
-use tickora_render::surface::{LAYERS, bumps_picture_name, layer_name, surface_picture_name};
+use tickora_render::surface::{
+    LAYERS, bumps_picture_name, glow_picture_name, layer_name, surface_picture_name,
+};
 use tickora_render::{
     Display, Drawn, GraphicsDevice, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
-    PointLight, Renderer, Rotator, Scene3, ViewMode,
+    Renderer, Rotator, ViewMode,
 };
 
 use crate::content::{Content, ContentFile, Sort};
+use crate::samples::{Sample, lit_scene};
 
 pub const SIDE: u32 = 128;
 pub const KEPT_IN: &str = "work/editor/pictures";
-const DRAWN_AS: u32 = 2;
+const DRAWN_AS: u32 = 3;
 const DRAWN_SIDE: u32 = 256;
 const LARGEST_TEXTURE: u32 = 512;
 const MOST_IN_MEMORY: usize = 1000;
@@ -30,7 +33,6 @@ const IGNORE_FILE: &str = ".gitignore";
 const IGNORE_ALL: &str = "*\n";
 const FIELD_OF_VIEW: f64 = 30.0;
 const RADIUS: f64 = 100.0;
-const BEHIND: [u8; 4] = [62, 62, 66, 255];
 const FROM_A_CORNER: Rotator = Rotator {
     pitch: -22.0,
     yaw: 215.0,
@@ -269,54 +271,41 @@ impl SmallPictures {
     }
 
     fn job(&self, file: &ContentFile, assets: &AssetSet, content: &Content) -> Result<Job, String> {
-        let on_disk = file.on_disk.as_ref().ok_or("it is not a file yet")?;
+        let on_disk = file.on_disk.as_ref();
         let inside = file.in_assets().ok_or("it is not in the assets folder")?;
         let mut state = StateHasher::new();
         state.write_u32(DRAWN_AS);
         state.write_u32(SIDE);
-        write_file(&mut state, on_disk);
+        match on_disk {
+            Some(on_disk) => write_file(&mut state, on_disk),
+            None if file.sort == Sort::Material => {}
+            None => return Err("it is not a file yet".to_string()),
+        }
+        let has_a_card = || match &self.graphics {
+            Some(_) => Ok(()),
+            None => Err("there is no graphics card".to_string()),
+        };
         let subject = match file.sort {
             Sort::Texture => Subject::Texture(inside),
             Sort::Mesh => {
-                if self.graphics.is_none() {
-                    return Err("there is no graphics card".to_string());
-                }
+                has_a_card()?;
                 let mesh = assets.mesh_in(&inside).map_err(|error| error.to_string())?;
-                let mut textures = BTreeMap::new();
-                let mut materials = BTreeMap::new();
-                let names = mesh.primitives.iter().flat_map(|part| {
-                    let name = &part.material;
-                    let made_of = assets
-                        .materials
-                        .get(name)
-                        .filter(|material| material.drawn == Drawn::Layers)
-                        .map(|_| layer_pictures(name));
-                    std::iter::once(name.clone()).chain(made_of.into_iter().flatten())
-                });
-                for name in &names.collect::<Vec<String>>() {
-                    state.write_len_prefixed(name.as_bytes());
-                    if let Some(texture) = assets.textures.get(name) {
-                        if name.contains(['/', '#']) {
-                            state.write_u64(texture.image.pixel_hash());
-                        }
-                        textures.insert(name.clone(), texture.image.clone());
-                    }
-                    if let Some(material) = assets.materials.get(name) {
-                        state.write_len_prefixed(format!("{material:?}").as_bytes());
-                        materials.insert(name.clone(), *material);
-                    }
-                    for folder in ["textures", "normals"] {
-                        let picture = format!("{ASSET_FOLDER}/{folder}/{name}.png");
-                        if let Some(found) = content.on_disk(&picture) {
-                            write_file(&mut state, found);
-                        }
-                    }
+                dressed(mesh.clone(), assets, content, &mut state)
+            }
+            Sort::Material => {
+                has_a_card()?;
+                let name = material_name(&inside).ok_or("it is not a material")?;
+                if !assets.materials.contains_key(name) {
+                    return Err("its file has a mistake".to_string());
                 }
-                Subject::Mesh {
-                    mesh: mesh.clone(),
-                    textures,
-                    materials,
+                let ball = Sample::Ball.wearing(assets, name);
+                for part in &ball.primitives {
+                    let bumps = part.normal_map.as_ref();
+                    state.write_u64(bumps.map_or(0, |map| map.image.pixel_hash()));
                 }
+                let own = assets.textures.get(name);
+                state.write_u64(own.map_or(0, |texture| texture.image.pixel_hash()));
+                dressed(ball, assets, content, &mut state)
             }
             Sort::Level | Sort::Sound => return Err("it has no picture".to_string()),
         };
@@ -328,6 +317,55 @@ impl SmallPictures {
             path: file.path.clone(),
             subject,
         })
+    }
+}
+
+fn dressed(
+    mesh: Arc<Mesh>,
+    assets: &AssetSet,
+    content: &Content,
+    state: &mut StateHasher,
+) -> Subject {
+    let mut textures = BTreeMap::new();
+    let mut materials = BTreeMap::new();
+    let names = mesh.primitives.iter().flat_map(|part| {
+        let name = &part.material;
+        let made_of = assets
+            .materials
+            .get(name)
+            .filter(|material| material.drawn == Drawn::Layers)
+            .map(|_| layer_pictures(name));
+        let own = [
+            name.clone(),
+            surface_picture_name(name),
+            glow_picture_name(name),
+        ];
+        own.into_iter()
+            .chain(made_of.into_iter().flatten())
+    });
+    for name in &names.collect::<Vec<String>>() {
+        state.write_len_prefixed(name.as_bytes());
+        if let Some(texture) = assets.textures.get(name) {
+            if name.contains(['/', '#']) {
+                state.write_u64(texture.image.pixel_hash());
+            }
+            textures.insert(name.clone(), texture.image.clone());
+        }
+        if let Some(material) = assets.materials.get(name) {
+            state.write_len_prefixed(format!("{material:?}").as_bytes());
+            materials.insert(name.clone(), *material);
+        }
+        for folder in ["textures", "normals"] {
+            let picture = format!("{ASSET_FOLDER}/{folder}/{name}.png");
+            if let Some(found) = content.on_disk(&picture) {
+                write_file(state, found);
+            }
+        }
+    }
+    Subject::Mesh {
+        mesh,
+        textures,
+        materials,
     }
 }
 
@@ -523,13 +561,11 @@ impl Bench {
         let scale = RADIUS / radius;
         let mut instance = MeshInstance::new(mesh.clone(), middle.map(|part| -part * scale));
         instance.scale = scale;
-        let [forward, right, up] = FROM_A_CORNER.axes();
+        let [forward, _, _] = FROM_A_CORNER.axes();
         let away = RADIUS / (FIELD_OF_VIEW.to_radians() / 2.0).sin();
         let eye = forward.map(|part| -part * away);
         let camera = PerspectiveCamera::new(eye, FROM_A_CORNER, FIELD_OF_VIEW)?;
-        let mut scene = Scene3::new(camera);
-        scene.background = BEHIND;
-        scene.ambient = [0.7; 3];
+        let mut scene = lit_scene(camera, FROM_A_CORNER, RADIUS);
         scene.instances = vec![instance];
         scene.materials = materials.clone();
         for (name, image) in textures {
@@ -539,21 +575,6 @@ impl Bench {
                 image.clone()
             };
             scene.textures.insert(name.clone(), image);
-        }
-        for (beside, above, intensity) in [(-1.6, 2.2, 5.0), (2.4, 0.6, 2.0)] {
-            let location = [0, 1, 2].map(|axis| {
-                RADIUS * (right[axis] * beside + up[axis] * above - forward[axis] * 2.4)
-            });
-            scene.lights.push(PointLight {
-                affected_by_ssao: false,
-                location,
-                color: [1.0; 3],
-                intensity,
-                attenuation_radius: RADIUS * 12.0,
-                falloff_pow: 1.0,
-                specular_color: None,
-                cast_specular: true,
-            });
         }
         let renderer = self
             .renderer

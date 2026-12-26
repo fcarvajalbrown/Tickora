@@ -38,6 +38,7 @@ pub struct Browser {
     look_for: Option<String>,
     pictures: SmallPictures,
     wants: Option<AssetPath>,
+    wants_material: Option<AssetPath>,
     has_keyboard: bool,
 }
 
@@ -73,6 +74,10 @@ impl Browser {
 
     pub(crate) fn take_level(&mut self) -> Option<AssetPath> {
         self.wants.take()
+    }
+
+    pub(crate) fn take_material(&mut self) -> Option<AssetPath> {
+        self.wants_material.take()
     }
 
     pub(crate) fn begin(&mut self) {
@@ -122,7 +127,9 @@ impl Browser {
             let known = self.content.as_ref();
             if has_new_assets || !known.is_some_and(|content| content.has_levels(levels())) {
                 let root = project.folder().root();
-                let content = Content::new(root, project.assets().files(), levels());
+                let texts = project.project().texts().map(|(file, _)| file);
+                let files = project.assets().files();
+                let content = Content::with_texts(root, files, levels(), texts);
                 if is_new && self.folder.is_empty() && content.has_folder(ASSET_FOLDER) {
                     self.folder = ASSET_FOLDER.to_string();
                     self.open.insert(ASSET_FOLDER.to_string());
@@ -328,7 +335,10 @@ impl Browser {
                             let is_chosen = self.chosen.as_deref() == Some(path_of(what));
                             let state = match what {
                                 Tile::File(file)
-                                    if matches!(file.sort, Sort::Mesh | Sort::Texture) =>
+                                    if matches!(
+                                        file.sort,
+                                        Sort::Mesh | Sort::Texture | Sort::Material
+                                    ) =>
                                 {
                                     let state = self.pictures.state(&file.path);
                                     if matches!(state, State::Waiting) && ui.is_rect_visible(place)
@@ -359,6 +369,10 @@ impl Browser {
         match did {
             Did::Nothing => {}
             Did::Chose(path) => {
+                let file = AssetPath::new(&path).ok();
+                let file = file.and_then(|path| content.file(&path));
+                let material = file.filter(|file| file.sort == Sort::Material);
+                self.wants_material = material.map(|file| file.path.clone());
                 self.chosen = Some(path);
                 ui.ctx().request_repaint();
             }

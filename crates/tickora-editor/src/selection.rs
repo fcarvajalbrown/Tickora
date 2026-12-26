@@ -28,6 +28,10 @@ impl Selection {
         self.targets.iter()
     }
 
+    pub fn is_only(&self, id: &ObjectId) -> bool {
+        matches!(&self.targets[..], [Target::Object(own)] if own == id)
+    }
+
     pub fn contains(&self, target: &Target) -> bool {
         self.targets.contains(target)
     }
@@ -50,14 +54,14 @@ impl Selection {
     pub fn let_go(&mut self, ids: &[ObjectId]) {
         self.targets.retain(|held| match held {
             Target::Object(id) => !ids.contains(id),
-            Target::World => true,
+            Target::World | Target::Material(_) => true,
         });
     }
 
     pub fn objects<'a>(&'a self, level: &'a Level) -> impl DoubleEndedIterator<Item = &'a Object> {
         self.targets.iter().filter_map(|target| match target {
             Target::Object(id) => level.object(id),
-            Target::World => None,
+            Target::World | Target::Material(_) => None,
         })
     }
 }

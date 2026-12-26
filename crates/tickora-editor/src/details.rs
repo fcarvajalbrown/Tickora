@@ -10,6 +10,7 @@ use egui::{
     Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense, StrokeKind,
     TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
+use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, Edit, Object, Type, Unit, Value};
 use tickora_script::wiring;
 
@@ -21,6 +22,7 @@ use crate::files::{self, Files};
 use crate::icons;
 use crate::leads;
 use crate::look;
+use crate::material;
 use crate::open::OpenProject;
 use crate::picking::Picking;
 use crate::selection::Selection;
@@ -156,6 +158,10 @@ impl Wish {
     }
 
     fn grant(self, project: &mut OpenProject) -> Result<(), String> {
+        if let Target::Material(file) = &self.target {
+            let value = self.value.as_ref();
+            return material::write(project, file, &self.slot, &self.label, value);
+        }
         if let Slot::Step(spot) = self.slot {
             let value = self.value.as_ref();
             return when::write_step(project, &self.target, spot, value);
@@ -310,7 +316,7 @@ impl Details {
         };
         let is_there = |target: &&Target| match target {
             Target::Object(id) => level.object(id).is_some(),
-            Target::World => true,
+            Target::World | Target::Material(_) => true,
         };
         let mut others: Vec<Target> = selection.targets().filter(is_there).cloned().collect();
         let Some(main) = others.pop() else {
@@ -336,6 +342,7 @@ impl Details {
         leads::offer_lists(&mut sections, project.project());
         let (what, id) = match target {
             Target::World => ("World".to_string(), project.file().to_string()),
+            Target::Material(file) => ("Material".to_string(), file.to_string()),
             Target::Object(id) => (
                 level
                     .object(id)
@@ -372,6 +379,33 @@ impl Details {
                 self.section(ui, target, own, project);
             });
         true
+    }
+
+    pub(crate) fn form(
+        &mut self,
+        ui: &mut Ui,
+        target: &Target,
+        sections: &[Section],
+        project: &OpenProject,
+    ) {
+        self.others.clear();
+        self.shown = Some(Shown {
+            at: (project.revision(), project.previews()),
+            main: target.clone(),
+            others: Vec::new(),
+            shared: Some(Shared::alone(sections)),
+        });
+        for section in sections {
+            self.section(ui, target, section, project);
+        }
+    }
+
+    pub(crate) fn held_material(&self) -> Option<(&AssetPath, &Slot, &Value)> {
+        let held = self.held.as_ref()?;
+        match &held.target {
+            Target::Material(file) => Some((file, &held.entry.slot, &held.entry.value)),
+            _ => None,
+        }
     }
 
     pub(crate) fn heading(&mut self, ui: &mut Ui, title: &str, help: &str) -> bool {
@@ -429,11 +463,12 @@ impl Details {
     fn entry(&mut self, ui: &mut Ui, target: &Target, entry: &Entry, project: &OpenProject) {
         let look = look::of(ui.ctx());
         let sizes = &look.sizes;
-        let height = match &entry.value {
-            Value::Lines(lines) => {
+        let height = match (&entry.value, &entry.takes) {
+            (Value::Lines(lines), _) => {
                 let line = ui.text_style_height(&TextStyle::Monospace);
                 sizes.field + line * lines.len().saturating_sub(1) as f32
             }
+            (_, Type::Asset { endings, .. }) if files::takes_a_picture(endings) => files::PICTURE,
             _ => sizes.field,
         };
         let (numbers, before) = match entry.takes {
@@ -765,6 +800,12 @@ impl Details {
                 text = format!("{text} {}", unit_text(entry.unit));
             }
             ui.painter().rect_filled(place, round, look.colors.field);
+            if let Some((least, most)) = slides(target, &entry.takes) {
+                let share = ((number - least) / (most - least)).clamp(0.0, 1.0) as f32;
+                let filled = place.with_max_x(place.left() + place.width() * share);
+                ui.painter()
+                    .rect_filled(filled, round, look.colors.chosen_row.gamma_multiply(0.6));
+            }
             if field.hovered() || field.dragged() {
                 let line = ui.visuals().widgets.noninteractive.bg_stroke;
                 ui.painter()
@@ -818,7 +859,11 @@ impl Details {
         let shift = ui.input(|input| input.modifiers.shift);
         let slower = if shift { SLOWER } else { 1.0 };
         let moved = f64::from(field.drag_delta().x);
-        held.exact += moved * slower * per_point(&entry.takes, entry.unit, held.exact);
+        let a_point = match slides(target, &entry.takes) {
+            Some((least, most)) => (most - least) / f64::from(field.rect.width().max(1.0)),
+            None => per_point(&entry.takes, entry.unit, held.exact),
+        };
+        held.exact += moved * slower * a_point;
         if let Some(value) = dragged(&entry.takes, &entry.value, part, held.exact) {
             held.entry.value = value;
         }
@@ -874,6 +919,14 @@ impl Details {
             .min_size(place.size());
         let response = ui.put(place, field);
         call(ui, &response, label);
+    }
+}
+
+fn slides(target: &Target, takes: &Type) -> Option<(f64, f64)> {
+    match (target, takes) {
+        (Target::Material(_), Type::Real { min, max }) => Some((*min, *max)),
+        (Target::Material(_), Type::Whole { min, max }) => Some((*min as f64, *max as f64)),
+        _ => None,
     }
 }
 

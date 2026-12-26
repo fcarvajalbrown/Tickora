@@ -8,6 +8,7 @@ const LEADS_TO: &str = "leads_to";
 const ARRIVES_AT: &str = "arrives_at";
 const WINS: &str = "None, it wins the game";
 const START: &str = "The start of that level";
+const LAYERS: &str = "layers.";
 
 fn is_setting(entry: &Entry, wanted: &str) -> bool {
     matches!(&entry.slot, Slot::Setting(name) if name == wanted)
@@ -52,6 +53,9 @@ pub fn offer_lists(sections: &mut [Section], project: &Project) {
 }
 
 pub fn label(entry: &Entry, name: &str) -> String {
+    if matches!(&entry.slot, Slot::Setting(key) if key.starts_with(LAYERS)) {
+        return name.to_string();
+    }
     if is_setting(entry, LEADS_TO) {
         if name.is_empty() {
             return WINS.to_string();

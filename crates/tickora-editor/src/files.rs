@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
-use egui::{Rect, RichText, ScrollArea, TextEdit, TextStyle, TextureHandle, Ui, vec2};
+use egui::{Rect, RichText, ScrollArea, TextEdit, TextStyle, TextureHandle, Ui, pos2, vec2};
 use tickora_app::Preview;
 use tickora_audio::Pick;
 use tickora_core::path::AssetPath;
-use tickora_project::Value;
+use tickora_project::{MATERIAL_ENDING, Value};
 use tickora_project::folder::ASSET_FOLDER;
 
 use crate::details::call;
@@ -15,10 +15,11 @@ use crate::open::OpenProject;
 use crate::several::DIFFERS;
 use crate::when::{MANY, TALLEST_LIST, combo, icon_button};
 
-const PICTURE: f32 = 56.0;
+pub(crate) const PICTURE: f32 = 56.0;
 const NONE: &str = "None";
 const SOUNDS: [&str; 5] = ["wav", "ogg", "oga", "mp3", "flac"];
 const MODELS: [&str; 2] = ["glb", "gltf"];
+pub(crate) const PICTURES: [&str; 3] = [".png", ".jpg", ".jpeg"];
 
 #[derive(Default)]
 pub(crate) struct Files {
@@ -31,6 +32,22 @@ pub(crate) struct Files {
 fn ends_with(file: &AssetPath, endings: &[&str]) -> bool {
     file.ending()
         .is_some_and(|it| endings.contains(&it.as_str()))
+}
+
+fn has_a_picture(file: &AssetPath) -> bool {
+    let text = file.as_str();
+    ends_with(file, &MODELS)
+        || text.ends_with(MATERIAL_ENDING)
+        || PICTURES.iter().any(|ending| text.ends_with(ending))
+}
+
+fn called(file: &AssetPath) -> &str {
+    let name = file.file_name().strip_suffix(MATERIAL_ENDING);
+    name.unwrap_or_else(|| file.stem())
+}
+
+pub(crate) fn takes_a_picture(endings: &[String]) -> bool {
+    endings.iter().any(|ending| ending == PICTURES[0])
 }
 
 fn in_project(file: &AssetPath) -> Option<AssetPath> {
@@ -61,7 +78,7 @@ pub(crate) fn room_for(ui: &Ui, value: &Value) -> f32 {
     let color = ui.visuals().text_color();
     let words = ui
         .painter()
-        .layout_no_wrap(file.stem().to_string(), font, color);
+        .layout_no_wrap(called(&file).to_string(), font, color);
     let heard = if ends_with(&file, &SOUNDS) {
         sizes.reset
     } else {
@@ -101,19 +118,34 @@ impl Files {
         let is_there = file.as_ref().and_then(in_project).is_some_and(|file| {
             let files = project.assets().files().iter();
             let root = project.folder().root();
-            files
-                .into_iter()
-                .any(|it| it.path == root.join(file.as_str()))
+            project.text(&file).is_some()
+                || files
+                    .into_iter()
+                    .any(|it| it.path == root.join(file.as_str()))
         });
         let warn = ui.visuals().warn_fg_color;
         let shown = match now.as_str() {
             _ if differs => RichText::new(DIFFERS),
             "" if optional => RichText::new(NONE),
             "" => RichText::new("Choose a file").color(warn),
-            _ if is_there => RichText::new(file.as_ref().map_or("", AssetPath::stem)),
+            _ if is_there => RichText::new(file.as_ref().map_or("", called)),
             path => RichText::new(format!("{path} is not there")).color(warn),
         };
         let mut place = place;
+        if takes_a_picture(endings) && place.height() > sizes.field {
+            let side = place.height();
+            let (shown, rest) = place.split_left_right_at_x(place.left() + side);
+            if is_there && let Some(file) = &file {
+                self.picture_in(ui, shown, file);
+            } else {
+                let look = look::of(ui.ctx());
+                ui.painter()
+                    .rect_filled(shown, look.round(), look.colors.field);
+            }
+            let left = rest.left() + sizes.between_high;
+            let height = vec2(rest.right() - left, sizes.field);
+            place = Rect::from_min_size(pos2(left, rest.top()), height);
+        }
         if let Some(file) = file.filter(|it| is_there && ends_with(it, &SOUNDS)) {
             let end = place.with_min_x(place.right() - sizes.reset);
             place.max.x = end.left();
@@ -170,7 +202,7 @@ impl Files {
                                 self.heard = Some(file.clone());
                             }
                         }
-                        if ends_with(file, &MODELS) {
+                        if has_a_picture(file) {
                             self.picture(ui, file);
                         }
                         if ui
@@ -190,6 +222,10 @@ impl Files {
 
     fn picture(&mut self, ui: &mut Ui, file: &AssetPath) {
         let (_, place) = ui.allocate_space(vec2(PICTURE, PICTURE));
+        self.picture_in(ui, place, file);
+    }
+
+    fn picture_in(&mut self, ui: &mut Ui, place: Rect, file: &AssetPath) {
         let Some(path) = in_project(file).filter(|_| ui.is_rect_visible(place)) else {
             return;
         };

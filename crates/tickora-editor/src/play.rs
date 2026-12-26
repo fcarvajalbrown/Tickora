@@ -217,6 +217,7 @@ impl Play {
         let mut waits = self.in_game.as_ref()?.waits.iter();
         let id = match target {
             Target::World => None,
+            Target::Material(_) => return None,
             Target::Object(id) => Some(id),
         };
         waits.find(|it| it.object.as_ref() == id)

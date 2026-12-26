@@ -13,7 +13,7 @@ use tickora_core::path::AssetPath;
 use tickora_level::Surface;
 use tickora_link::{Listener, Made};
 use tickora_objects::IS_NEW;
-use tickora_project::{Author, Command, ObjectId};
+use tickora_project::{Author, Command, ObjectId, material_name};
 
 use crate::acts::{self, Act, Typed};
 use crate::apart::{self, Apart, Shown};
@@ -30,6 +30,7 @@ use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look::{self, ThemeFile};
 use crate::making::Making;
+use crate::material::MaterialPanel;
 use crate::menus::OpenMenu;
 use crate::models::add_placed_models;
 use crate::naming::Naming;
@@ -99,6 +100,7 @@ pub struct EditorApp {
     pub(crate) outliner: Outliner,
     pub(crate) details: Details,
     pub(crate) browser: Browser,
+    pub(crate) material: MaterialPanel,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -137,6 +139,14 @@ pub struct EditorApp {
     pub(crate) agent: Option<Made>,
 }
 
+fn finished(
+    details: &mut Details,
+    material: &mut MaterialPanel,
+    project: &mut OpenProject,
+) -> bool {
+    details.finish(project) && material.finish(project)
+}
+
 impl EditorApp {
     pub fn new(context: &Context, file: LayoutFile) -> EditorApp {
         ThemeFile::default().look().clone().apply(context);
@@ -153,6 +163,7 @@ impl EditorApp {
             outliner: Outliner::default(),
             details: Details::default(),
             browser: Browser::default(),
+            material: MaterialPanel::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -197,6 +208,7 @@ impl EditorApp {
         let pictures = SmallPictures::with_graphics(graphics.device.clone());
         self.browser = Browser::with_pictures(pictures);
         self.graphics = Some(graphics.clone());
+        self.material = MaterialPanel::with_graphics(graphics.clone());
         self.view = View::with_graphics(graphics);
         self
     }
@@ -329,6 +341,7 @@ impl EditorApp {
         self.listen();
         self.see_what_can_be_played();
         self.browser.forget_project();
+        self.material.forget_project();
         self.view.forget_project();
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
@@ -416,7 +429,7 @@ impl EditorApp {
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
-        if !self.details.finish(project) {
+        if !finished(&mut self.details, &mut self.material, project) {
             return Err("A setting is not finished".to_string());
         }
         Ok((game, project))
@@ -510,6 +523,35 @@ impl EditorApp {
             self.stop(end);
         }
         context.request_repaint();
+    }
+
+    pub fn material(&self) -> &MaterialPanel {
+        &self.material
+    }
+
+    pub fn open_material(&mut self, name: &str) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        self.material.show_named(name, project);
+        self.open(Panel::Material);
+        self.bring_forward(Panel::Material);
+    }
+
+    fn follow_materials(&mut self, context: &Context) {
+        let clicked = self.browser.take_material();
+        let clicked = clicked.as_ref().and_then(material_name).map(str::to_string);
+        if let Some(name) = clicked.or_else(|| self.view.take_surface()) {
+            self.open_material(&name);
+            context.request_repaint();
+        }
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        if self.material.settle(context, project) {
+            let step = project.project().done().next_back();
+            self.said = step.map(|step| Said::Done(step.name().to_string()));
+        }
     }
 
     pub fn browser(&self) -> &Browser {
@@ -623,6 +665,7 @@ impl EditorApp {
             outliner: &mut self.outliner,
             details: &mut self.details,
             browser: &mut self.browser,
+            material: &mut self.material,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -646,6 +689,7 @@ impl EditorApp {
             self.browser.show_carried(ui.ctx());
         }
         self.settle(ui.ctx());
+        self.follow_materials(ui.ctx());
         self.show_and_play_files(ui.ctx());
         self.answer_panels(ui.ctx());
         let from_menu = self.show_menu(ui.ctx());
@@ -695,10 +739,12 @@ impl EditorApp {
         let Some(project) = &self.project else {
             return;
         };
-        let wanted = self.details.files.take_wanted();
-        if !wanted.is_empty() {
-            let pictures = self.browser.see(context, project, &wanted);
-            self.details.files.receive(pictures);
+        for form in [&mut self.details, self.material.form_mut()] {
+            let wanted = form.files.take_wanted();
+            if !wanted.is_empty() {
+                let pictures = self.browser.see(context, project, &wanted);
+                form.files.receive(pictures);
+            }
         }
         if let Some(file) = self.details.files.take_heard() {
             match hear(project, &file, self.devices.sound) {
@@ -900,7 +946,7 @@ impl EditorApp {
             return;
         }
         let unsaved = match &mut self.project {
-            Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
+            Some(project) => !finished(&mut self.details, &mut self.material, project) || project.has_unsaved_changes(),
             None => false,
         };
         let busy = self.project.is_some() && self.terminals.is_busy();
@@ -993,7 +1039,7 @@ impl EditorApp {
             .is_some_and(OpenProject::has_unsaved_changes);
         if wants_to && self.leaving != Leaving::Yes {
             if let Some(project) = &mut self.project {
-                unsaved = !self.details.finish(project) || project.has_unsaved_changes();
+                unsaved = !finished(&mut self.details, &mut self.material, project) || project.has_unsaved_changes();
             }
             if !unsaved && !busy {
                 return;
@@ -1269,7 +1315,8 @@ impl EditorApp {
         if let Some(picking) = &self.details.picking {
             return Some(RichText::new(picking.says()));
         }
-        if let Some(reason) = self.details.refused() {
+        let refused = self.details.refused();
+        if let Some(reason) = refused.or_else(|| self.material.refused()) {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
         }
         let in_view = self.play.as_ref().map(playing);

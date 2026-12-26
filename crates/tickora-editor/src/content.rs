@@ -5,12 +5,14 @@ use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use tickora_project::{MATERIAL_ENDING, material_name};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Sort {
     Level,
     Mesh,
     Texture,
+    Material,
     Sound,
 }
 
@@ -71,11 +73,15 @@ impl Sort {
             Sort::Level => "Level",
             Sort::Mesh => "Mesh",
             Sort::Texture => "Texture",
+            Sort::Material => "Material",
             Sort::Sound => "Sound",
         }
     }
 
     fn of_asset(file: &AssetPath) -> Option<Sort> {
+        if material_name(file).is_some() {
+            return Some(Sort::Material);
+        }
         let ending = file.ending()?;
         match ending.as_str() {
             "glb" | "gltf" => Some(Sort::Mesh),
@@ -90,6 +96,7 @@ impl ContentFile {
     fn new(path: AssetPath, sort: Sort, on_disk: Option<AssetFile>) -> ContentFile {
         let name = match sort {
             Sort::Level => path.file_name().trim_end_matches(LEVEL_ENDING),
+            Sort::Material => path.file_name().trim_end_matches(MATERIAL_ENDING),
             Sort::Mesh | Sort::Texture | Sort::Sound => path.stem(),
         }
         .to_string();
@@ -128,17 +135,35 @@ impl Content {
         assets: &[AssetFile],
         levels: impl Iterator<Item = &'a AssetPath>,
     ) -> Content {
+        Content::with_texts(root, assets, levels, std::iter::empty())
+    }
+
+    pub fn with_texts<'a>(
+        root: &Path,
+        assets: &[AssetFile],
+        levels: impl Iterator<Item = &'a AssetPath>,
+        texts: impl Iterator<Item = &'a AssetPath>,
+    ) -> Content {
         let mut content = Content::default();
         content.folder(LEVEL_FOLDER.trim_end_matches('/'));
+        let mut unsaved: BTreeSet<&AssetPath> = texts.collect();
         for file in assets {
             let Some(path) = in_project(root, file) else {
                 continue;
             };
+            unsaved.remove(&path);
             match Sort::of_asset(&path) {
                 Some(sort) => content
                     .files
                     .push(ContentFile::new(path, sort, Some(file.clone()))),
                 None => content.folder(path.folder()).others += 1,
+            }
+        }
+        for path in unsaved {
+            if let Some(sort) = Sort::of_asset(path) {
+                content
+                    .files
+                    .push(ContentFile::new(path.clone(), sort, None));
             }
         }
         for path in levels {

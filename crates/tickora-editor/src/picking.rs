@@ -126,6 +126,7 @@ impl Details {
         let is_there = |target: &Target| match (target, project.level()) {
             (Target::Object(id), Some(level)) => level.object(id).is_some(),
             (Target::World, level) => level.is_some(),
+            (Target::Material(_), Some(_)) => false,
             (_, None) => false,
         };
         if is_given_up || !is_there(&picking.target) {

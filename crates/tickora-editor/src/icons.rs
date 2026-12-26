@@ -73,6 +73,7 @@ pub fn of_file(sort: Sort) -> &'static str {
         Sort::Level => sign::MAP_TRIFOLD,
         Sort::Mesh => sign::CUBE,
         Sort::Texture => sign::IMAGE,
+        Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
     }
 }

@@ -285,7 +285,7 @@ impl Layout {
             self.docked = Some(match (self.docked.take(), panel) {
                 (None, _) => new,
                 (Some(rest), Panel::Viewport) => Area::split(Split::Stacked, 0.6, new, rest),
-                (Some(rest), Panel::Outliner | Panel::Details) => {
+                (Some(rest), Panel::Outliner | Panel::Details | Panel::Material) => {
                     Area::split(Split::SideBySide, RIGHT_COLUMN_FROM, rest, new)
                 }
                 (Some(rest), Panel::Terminal | Panel::Script) => {
