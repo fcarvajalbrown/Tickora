@@ -51,7 +51,10 @@ fn shares(game: &Game<Closures>) -> Vec<(String, Fx)> {
 #[test]
 fn it_moves_from_the_start_and_two_of_the_same_are_not_in_step() {
     let level = read(&[
-        &puppet("animated_mesh-a", r#", "animation": "90_ticks", "scale": 2.5"#),
+        &puppet(
+            "animated_mesh-a",
+            r#", "animation": "90_ticks", "scale": 2.5"#,
+        ),
         &puppet("animated_mesh-b", r#", "animation": "90_ticks""#),
         &puppet(
             "animated_mesh-c",

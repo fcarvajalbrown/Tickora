@@ -82,7 +82,10 @@ fn a_file_without_a_skin_is_refused_and_a_plain_mesh_still_refuses_one() {
 fn a_placed_model_moves_as_one_that_the_game_reads_itself() {
     let own = stooper();
     let nothing = |_: &str| Err("nothing is linked".to_string());
-    let placed = import("stooper", STOOPER, &nothing).unwrap().moving.unwrap();
+    let placed = import("stooper", STOOPER, &nothing)
+        .unwrap()
+        .moving
+        .unwrap();
     for clip in ["walk", "attack"] {
         let [one, other] = [&own, &placed].map(|mesh| mesh.posed(&[layer(mesh, clip, 0.3, 1.0)]));
         assert_eq!(one.triangle_count(), other.triangle_count());

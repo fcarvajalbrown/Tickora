@@ -334,7 +334,12 @@ mod tests {
             (true, Fx::ONE, 4, (vec![4, 14, 24], vec![])),
             (true, Fx::ONE, 10, (vec![10, 20, 30], vec![])),
             (true, two, 1, (vec![1, 6, 11, 16, 21, 26], vec![])),
-            (true, Fx::from_int(3), 1, (vec![1, 4, 7, 11, 14, 17, 21, 24, 27], vec![])),
+            (
+                true,
+                Fx::from_int(3),
+                1,
+                (vec![1, 4, 7, 11, 14, 17, 21, 24, 27], vec![]),
+            ),
         ] {
             let found = passed(&animation(is_loop, speed, mark), 30);
             assert_eq!(found, wanted, "{is_loop} {speed:?} {mark}");
@@ -358,6 +363,10 @@ mod tests {
     fn two_names_begin_at_two_moments_and_none_past_the_end() {
         let [one, other] = ["animated_mesh-a", "animated_mesh-b"].map(a_share_of_its_own);
         assert_ne!(one, other);
-        assert!([one, other].iter().all(|it| (Fx::ZERO..Fx::ONE).contains(it)));
+        assert!(
+            [one, other]
+                .iter()
+                .all(|it| (Fx::ZERO..Fx::ONE).contains(it))
+        );
     }
 }

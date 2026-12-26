@@ -537,9 +537,16 @@ fn a_collision_shape_without_corners_is_named() {
 
 fn sliding(interpolation: &str, keys: &[[f32; 3]]) -> Imported {
     let mut model = Model::new();
-    let times: Vec<u8> = [0.0f32, 1.0].iter().flat_map(|it| it.to_le_bytes()).collect();
+    let times: Vec<u8> = [0.0f32, 1.0]
+        .iter()
+        .flat_map(|it| it.to_le_bytes())
+        .collect();
     let times = model.accessor("SCALAR", 5126, 2, &times);
-    let bytes: Vec<u8> = keys.iter().flatten().flat_map(|it| it.to_le_bytes()).collect();
+    let bytes: Vec<u8> = keys
+        .iter()
+        .flatten()
+        .flat_map(|it| it.to_le_bytes())
+        .collect();
     let places = model.accessor("VEC3", 5126, keys.len(), &bytes);
     model.json["animations"] = json!([{
         "name": "open",
@@ -557,7 +564,11 @@ fn a_model_without_bones_moves_with_its_animation_between_every_kind_of_key() {
     for (interpolation, keys, height) in [
         ("LINEAR", vec![still, up], 100.0),
         ("STEP", vec![still, up], 0.0),
-        ("CUBICSPLINE", vec![slope, still, slope, slope, up, slope], 100.0),
+        (
+            "CUBICSPLINE",
+            vec![slope, still, slope, slope, up, slope],
+            100.0,
+        ),
     ] {
         let found = sliding(interpolation, &keys);
         assert_eq!(found.dropped, [""; 0], "{interpolation}");
