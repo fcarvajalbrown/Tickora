@@ -485,7 +485,7 @@ fn a_save_from_a_level_without_the_checkpoint_is_refused_with_its_name() {
 #[test]
 fn a_function_that_saves_and_shows_a_note_saves_with_the_note_open() {
     const NOTE: &str =
-        r#"{"id": "note-a", "kind": "note", "at": [80, 0, 150], "set": {"text": ["Run."]}}"#;
+        r#"{"id": "note-a", "kind": "note", "at": [80, 0, 150], "set": {"model": "page.glb", "text": ["Run."]}}"#;
     for actions in [[0, 1], [1, 0]] {
         let functions = || {
             Closures::default().with(

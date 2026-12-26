@@ -381,7 +381,7 @@ fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
 #[test]
 fn a_noise_made_as_a_note_opens_is_heard_once_it_is_closed() {
     let mut play = Play::new(open_ground(&[
-        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"text": ["Hush."]}}"#,
+        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#,
     ]));
     let heard = |play: &Play| play.things().objects().noises().len();
     play.log.push(play.runner.tick(), Command::Lamp);
@@ -438,6 +438,7 @@ fn starting_again_runs_what_started_runs_and_can_be_saved() {
     assert_eq!(play.said(), Some("Again."));
     play.wait(30);
     play.says(Command::Restart);
+    play.wait(1);
     assert_eq!(play.said(), Some("Again."));
     play.wait(10);
     let save = play.runner.save(Origin::default(), &play.log).unwrap();
