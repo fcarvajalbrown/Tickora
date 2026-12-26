@@ -84,6 +84,15 @@ pub const HUNTER: HunterTuning = HunterTuning {
     },
 };
 
+pub const CALM: HunterTuning = HunterTuning {
+    body: StalkerTuning {
+        sight_lit_cm: 0,
+        sight_dark_cm: 0,
+        ..TUNING
+    },
+    ..HUNTER
+};
+
 pub const DIRECTOR: DirectorTuning = DirectorTuning {
     menace_most: 2_000,
     hunted_per_tick: 3,
@@ -160,6 +169,13 @@ pub struct Power<'a> {
     pub hum: Noise,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Calm {
+    No,
+    Begins,
+    Lasts,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Told<'a> {
     pub quarry: Quarry,
@@ -167,6 +183,7 @@ pub struct Told<'a> {
     pub in_view: bool,
     pub milestone: bool,
     pub clear: &'a [Tile],
+    pub calm: Calm,
 }
 
 pub fn step(
@@ -181,7 +198,8 @@ pub fn step(
     noise::hear(world, tick);
     let senses = Senses {
         quarry: quarry.sensed(),
-        heard: Heard::this_tick(world, entity, tick, quarry.entity),
+        heard: Heard::this_tick(world, entity, tick, quarry.entity)
+            .filter(|_| told.calm == Calm::No),
         shunned_light: power.map(|power| power.lamplight),
         drone: power.and_then(|power| stalker::hears_drone(world, entity, power.hum)),
     };
@@ -204,12 +222,23 @@ pub fn step(
         milestone: told.milestone,
         clear: told.clear,
     };
+    if told.calm == Calm::Begins {
+        director.call_off(&DIRECTOR, grid, scene, rng);
+        hunter.target = scene.hunter;
+        hunter.leaving = false;
+        hunter.stayed = 0;
+    }
+    let tuning = if told.calm == Calm::No {
+        &HUNTER
+    } else {
+        &CALM
+    };
     let brief = Brief {
         order: director.direct(&DIRECTOR, grid, scene, rng),
         tricks: director.tricks,
         clear: told.clear,
     };
-    let (report, lesson) = hunter.step(&HUNTER, &**grid, from, senses, brief, rng);
+    let (report, lesson) = hunter.step(tuning, &**grid, from, senses, brief, rng);
     director.learn(&DIRECTOR, lesson);
     *world
         .get_mut::<Monster>(entity)

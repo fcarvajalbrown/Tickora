@@ -128,19 +128,32 @@ impl Mare {
         } else {
             (WALK_CYCLE_CM, WALK_LANDS)
         };
-        let before = self.gait;
-        let after = before + moved / Fx::from_int(cycle);
-        self.gait = if after >= Fx::ONE {
-            after - Fx::ONE
-        } else {
-            after
-        };
-        (0..lands.len()).filter(move |hoof| {
-            [lands[*hoof], lands[*hoof] + Fx::ONE]
-                .into_iter()
-                .any(|lands| before < lands && lands <= after)
-        })
+        hooves_down(&mut self.gait, moved, cycle, lands)
     }
+}
+
+fn hooves_down(
+    gait: &mut Fx,
+    moved: Fx,
+    cycle: i32,
+    lands: [Fx; 4],
+) -> impl Iterator<Item = usize> + use<> {
+    let before = *gait;
+    let after = before + moved / Fx::from_int(cycle);
+    *gait = if after >= Fx::ONE {
+        after - Fx::ONE
+    } else {
+        after
+    };
+    (0..lands.len()).filter(move |hoof| {
+        [lands[*hoof], lands[*hoof] + Fx::ONE]
+            .into_iter()
+            .any(|lands| before < lands && lands <= after)
+    })
+}
+
+pub(crate) fn walks(gait: &mut Fx, moved: Fx) -> usize {
+    hooves_down(gait, moved, WALK_CYCLE_CM, WALK_LANDS).count()
 }
 
 impl Component for Mare {
