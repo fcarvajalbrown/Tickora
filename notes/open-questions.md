@@ -3,7 +3,7 @@
 | Group | Questions |
 | --- | --- |
 | A. Other work waits for the answer | 33 |
-| B. Only you can judge it, by playing or by looking at a picture | 32 |
+| B. Only you can judge it, by playing or by looking at a picture | 31 |
 | C. Small ones | 80 |
 
 - **Built** is what the code does today. A branch is named when the work is not merged. "Not compiled" means that nobody has seen it run.
@@ -171,7 +171,7 @@
 
 - **a. Stains are cut from the wall when the level loads; sparks do not bounce.** Cheap, and the same after every load. Not on doors or creatures.
 - **b. Stains on everything, drawn anew in each frame; sparks that bounce.** Livelier, slower, and lost or saved with the game.
-- **Built:** nothing. **Amnesia:** stains are cut once; sparks can bounce a set number of times. **Waits:** steps 11 and 13 of `surfaces.md`. **Undo:** the plan.
+- **Built:** nothing. **Amnesia:** stains are cut once; sparks can bounce a set number of times. **Waits:** steps 11 and 13 of `surfaces.md`, now part of the look before the first download. **Undo:** the plan.
 
 ### A26. In what form does the engine keep a project, and where is its editor?
 
@@ -356,7 +356,7 @@ Nobody has played or heard any of this. The free mine: `coal-mine.exe`, and `coa
 - **a. First a switch "Real surfaces", on from Medium up. The stored pictures change after you have seen the sheet.** The player can compare.
 - **b. At once everywhere.** One look, no switch.
 - **c. Not until you have seen the sheet.**
-- **Built:** a, on `overnight/surfaces`, not compiled. Brass and steel shine as metal, rusty iron less; edges are smoothed with one light pass, off in Low. **Amnesia:** one kind of shine, no switch; the same way to smooth edges. **Undo:** `real_surfaces` in `graphics.rs`, the table in `look/real.rs`, `Post::smooth_edges`.
+- **Built:** a, on `overnight/surfaces`, not compiled. You decided that the mine gets real surfaces before the download; how it changes over is open. Brass and steel shine as metal, rusty iron less; edges are smoothed with one light pass, off in Low. **Amnesia:** one kind of shine, no switch; the same way to smooth edges. **Undo:** `real_surfaces` in `graphics.rs`, the table in `look/real.rs`, `Post::smooth_edges`.
 
 ### B20. How are the walls and things of the mine made from scans?
 
@@ -372,81 +372,74 @@ Nobody has played or heard any of this. The free mine: `coal-mine.exe`, and `coa
 - **c. 80,000.** The bones are moved by the processor, so each one costs time.
 - **Built:** a as scripts on `overnight/monsters`, not run. The Stooper's fingers still go up to 24 cm through the floor when he runs on his hands, and wet and dry skin shine alike. **Amnesia:** the monster of The Dark Descent was sculpted; no numbers were found. **Undo:** `TRIANGLES` and `MAP` in `tools/creatures/`.
 
-### B22. The mine: light, fog and flat rock
-
-- **a. Leave brightness and fog as they are, flat-faced walls too, until you have walked through.**
-- **b. Round the rock as in the dream.** Softer, and every picture of the mine changes.
-- **c. Lighter or darker rooms.** You name them.
-- **Built:** a. The mine has no bounced light and no areas of brightness yet. **Undo:** `rounded` in `look/dream.rs`, `FOG` in `look/mod.rs`.
-
-### B23. Which pictures show the project?
+### B22. Which pictures show the project?
 
 - **a. The hunter whole, 4 m off, and hunting on the rails 6 m off. The README of `main` shows its old test picture until the new creatures are published, and says that the dream and the small creature exist.**
 - **b. The moment of the catch.** More frightening; its hand is cut off and its skin looks torn so near.
 - **c. No creature and no word of the dream.** Both stay a surprise.
 - **Built:** a. The two pale bars in the pictures are chalk marks half hidden by a beam; they stay. **Undo:** `specs/brand.json`, the picture table of `README.md`.
 
-### B24. Walking in new games: is the body right?
+### B23. Walking in new games: is the body right?
 
 - **a. As in `rooms`: 240 cm a second, 480 running, a tenth of a second to full speed, a jump of 46 cm, crouch while Ctrl is held.** He keeps his speed in the air and stands safely near an edge.
 - **b. Slower and heavier.** More weight, less control.
 - **c. As in the starter: full speed at once, no jump, no crouch.** Simple, and nothing over 30 cm can be climbed.
 - **Built:** a in `rooms`, c in the starter. The recommendation is a for both, once you have walked through `rooms`. **Undo:** `CharacterTuning::default`; `body` in the starter's `tuning.rs`.
 
-### B25. New games: is their creature fair?
+### B24. New games: is their creature fair?
 
 - **a. It is as wide as the player, so no gap is safe. It sees by any lamp, hears through walls, and catches up to 150 cm above or below.** A stack of crates hides nobody who stands.
 - **b. It is wider.** Narrow gaps become hiding places.
 - **c. It hears less through walls.** Rooms feel safer; the free mine shares that rule.
 - **Built:** a, and it is not afraid of light. It passes through the player's body and other creatures. **Amnesia:** a noise goes to every enemy in reach. **Undo:** `solid.rs` of the starter, `noise::hear` in `tickora-core`.
 
-### B26. New games: where and how is the game saved?
+### B25. New games: where and how is the game saved?
 
 - **a. At the crates in the first room, as often as you like, and once at the oil flask. One save by hand and one by itself.** After a death R starts again and Esc opens the menu with Load.
 - **b. At a lantern or other thing of its own.** Seen at once as a save place; stored test runs change.
 - **c. Several saves, and the last one loads by itself after a death.** Kinder, less fear.
 - **Built:** a. A use of a place is given back when the disk refuses the file. Quit does not ask, so unsaved play is lost. Also open is saving by hand in the middle of a hunt, which is allowed. **Undo:** `cellar.level.json`, `SAVES` and `Pick::Quit` in `pause.rs`, `use_nearby`.
 
-### B27. New games: the first small room and its note
+### B26. New games: the first small room and its note
 
 - **a. Taking the key puts the lamp out, and a creature wakes 4 seconds later. A note is a sheet of paper in the middle of the view.** The first room can be lost.
 - **b. No creature in the first room.** A calmer start for makers who learn.
 - **c. A note is text over the dimmed picture.** Easier to read, less of a thing.
 - **Built:** a, on `overnight/objects`. **Undo:** `small_room.rhai`, `page.rs`.
 
-### B28. Does a real controller feel right?
+### B27. Does a real controller feel right?
 
 - **a. As now: a dead zone of 20%, 180 degrees a second, A to use, X for the lamp, the left stick pressed to run until you let go.** Both numbers are settings.
 - **b. Other buttons or numbers.** You name them after playing.
 - **Built:** a, in the starter and the mine; the mine walks in eight directions at one speed, since it has no slower step. No vibration, and `rooms` has only its menus. Pulling the plug pauses. **Amnesia:** on its controller X is the lantern and the right shoulder uses. **Undo:** `LAYOUTS` in `game.rs`, `PAD` in the mine's `input.rs`, `DEAD_ZONE` and `LOOK_SPEED` in `bindings.rs`.
 
-### B29. The editor in your hands
+### B28. The editor in your hands
 
 - **a. Mouse as in Unreal, icons without words, and programs of the terminal end with their tab.** Blender's mouse is one setting away, and each icon tells its name.
 - **b. Icons with words.** Easier for a beginner, needs room.
 - **c. Programs go on after the editor closes.** Nothing is cut off, and forgotten ones pile up.
 - **Built:** a. It asks first when something still runs. **Undo:** `Default for MouseStyle`, `button` in `icons.rs`, `family.rs`.
 
-### B30. The new views of the editor
+### B29. The new views of the editor
 
 - **a. Collision, triggers and senses are switches over any view; Graphics Cost shows how often each pixel is drawn, with measured times.** A creature's reach is drawn as if there were no walls, and the view says so.
 - **b. Each is a view of its own, as in Unreal.** One thing at a time.
 - **c. The reach stops at walls.** Truer to the eye, more to build.
 - **Built:** a, on `overnight/views`, not compiled, with Unreal's keys. **Amnesia:** check boxes in a second program. **Undo:** `shades.rs`, `marks.rs`, `canvas.rs`.
 
-### B31. The story version of El Chiflón: is it fair?
+### B30. The story version of El Chiflón: is it fair?
 
 - **a. As polished: his first touch is a warning, he stops when he first sees your light, goes away after a while, and is absent after three deaths on one level.** A careful bot comes up without a death in 154 of 240 shifts.
 - **b. Harder:** he does not go away and does not wait.
 - **c. Calmer:** he only wanders, as before.
 - **Built:** a, on `overnight/pitch-mine`. After a death he starts elsewhere, and he waits near where you are going from level 2 on. You asked for 4 to 7 of 10. **Undo:** `tuning.rs` of `pitch-mine`.
 
-### B32. The story version: do its rules and signs help?
+### B31. The story version: do its rules and signs help?
 
-- **a. The bell rings only for tokens; darkness makes the ember choke; boards say JAULA; knocking and a blue light help after 8 seconds.** Captions tell his steps and breath.
+- **a. The bell rings only for tokens; darkness makes the ember choke; boards say JAULA; knocking and a blue light help after 8 seconds.**
 - **b. Less help:** no boards, help after 30 seconds. More lost players.
 - **c. Tokens only change the ending.** Freer, and no reason to look for men.
-- **Built:** a. The first meeting takes the controls for 8 seconds, the men you saved stay on the board, and a shift can be gone on with only while the game is open. The descriptions in brackets go, as you decided; whether his steps still get a caption is open. **Undo:** the list "after the publisher audits" in that branch's log.
+- **Built:** a. The first meeting takes the controls for 8 seconds, the men you saved stay on the board, and a shift can be gone on with only while the game is open. No text describes his steps or breath any more, as you decided; without it a death may look unfair, so watch for that. **Undo:** the list "after the publisher audits" in that branch's log.
 
 ## C. Small ones
 

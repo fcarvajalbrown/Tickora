@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.8.0 (steps 1 to 7) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. Nothing here is built. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 

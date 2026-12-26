@@ -33,7 +33,7 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
 
-Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program and a settings folder with the game's name; both still have to be built. It goes to itch.io and GitHub, Windows first.
+Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program and a settings folder with the game's name; both still have to be built. It goes to itch.io and GitHub, Windows first. It waits until the mine looks close to Amnesia: The Bunker (`ROADMAP.md`, 0.8.0).
 
 ### Only Felipe can do
 

@@ -136,9 +136,9 @@ Test strategy:
 Thin slices, approved by Felipe: each version ends in something visible, with what others depend on first. Live status is in `ROADMAP.md`, finished versions are in `docs/ROADMAP-HISTORY.md`.
 
 - 0.1.0 to 0.7.0, finished: simulation core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer, audio.
-- 0.8.0 to 0.10.0: the mine in its best light, played from start to end, then the first public download, after legal review.
+- 0.8.0 to 0.10.0: a mine that looks close to Amnesia: The Bunker, played from start to end, then the first public download, after legal review.
 - 0.11.0 to 0.13.0: placed objects drawn and heard, a person and an agent in one level, levels that remember.
-- 0.14.0 to 0.18.0: grabbing and throwing, settings and accessibility in every game, glass and particles, Blueprints.
+- 0.14.0 to 0.18.0: grabbing and throwing, settings and accessibility in every game, glass and mirrors, Blueprints.
 - 0.19.0 to 0.28.0: creatures, sound, water and carts, building by hand, file import, cutscenes, lasting projects, the editor download.
 - 0.29.0 to 1.0.0: Steam, the finished game and the full engine.
 

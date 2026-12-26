@@ -22,14 +22,19 @@ What 1.0.0 contains: `docs/research/engine-1.0-answers.md`. Finished work: `docs
 - Steps such as 25.1 and their checks are in `docs/research/roadmap-draft.md`. It uses the old version numbers; the table at the end translates them.
 - **Missing for everything below that says Done:** the full Windows tests and the release tests of today's code. They wait for a free computer (`notes/run-state.md`).
 
-## 0.8.0: a mine that looks real
+## 0.8.0: a mine that looks close to Amnesia: The Bunker
+
+All of it before the first download, over the whole mine, one pass after another. The passes: `docs/design/mine-look.md` on `overnight/mine-look`, being written.
 
 | What | Status | Where |
 | --- | --- | --- |
 | Spot light shadows, normal maps, fog, bloom, contact shadows | Done | `docs/design/phase-8-*.md` |
-| The mine's fog areas and baked light with bounces | In Progress: dust uses fog areas; no exposure areas and no bake in the mine | `docs/design/phase-8-ambient-probes.md` |
+| The mine's fog areas and baked light with bounces | In Progress: dust from falls uses fog areas; no exposure areas and no bake in the mine | `docs/design/phase-8-ambient-probes.md` |
 | Far more triangles in a view, for a GTX 1080 | In Progress on `overnight/detail`: written, never compiled | `docs/design/detail.md` there |
-| Metal and roughness materials, one small file each, with glow | In Progress on `overnight/surfaces`: written, never compiled | `docs/design/surfaces.md` steps 1 to 7; ADR 0011, 0016 |
+| Metal and roughness materials, one small file each, with glow and cut-out | In Progress on `overnight/surfaces`: written, never compiled | `docs/design/surfaces.md` steps 1 to 8; ADR 0011, 0016 |
+| Stains on walls, particles, dust in the beam | Not Started: design only. Particles need objects step 12 | same, steps 11 to 15 |
+| Depth in walls (parallax mapping) and colour grading | Not Started, no design | `docs/research/bunker-look.md` |
+| Varied shapes and tunnels, clutter, people who do not look like placeholders | Not Started | `notes/overnight-decisions.md`, "The look" |
 | Smooth edges (anti-aliasing) | In Progress on `overnight/surfaces`: written, never compiled | same page, there |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress on `overnight/models`: list, plan and scripts | `docs/design/scanned-models.md` there |
 | The three creatures in detail | In Progress on `overnight/monsters`: scripts; only clay views of the Stooper drawn | `docs/design/detailed-creatures.md` there |
@@ -106,7 +111,7 @@ All Not Started unless the line says otherwise.
 | 0.14.0 | Grab, throw, climb, hide; doors, drawers, levers and wheels that follow the mouse; breakables; areas; path nodes; prefabs | In Progress: solver, walking player and solid things are Done; steps 26 to 37 left | `docs/design/physics.md` |
 | 0.15.0 | Every new game has title, settings, keys, any controller and languages | In Progress: keys, controllers and saving are in the starter; languages only in the mine | `docs/design/app-crate.md` |
 | 0.15.0 | Subtitles, captions, text size, any font, all scripts, colour-blind modes, less camera shake | In Progress: head movement can be turned down in the mine only | steps 25.1 to 25.6 |
-| 0.16.0 | Cut-out, glass, decals, particles, basic mirrors, panels | In Progress: cut-out on `overnight/surfaces`. Needs 0.8.0 | `docs/design/surfaces.md` steps 8 to 23 |
+| 0.16.0 | Glass, reflections, basic mirrors, panels for materials, stains and particles | Design only. Needs 0.8.0 | `docs/design/surfaces.md` steps 9, 10, 16 to 23 |
 | 0.17.0 | The first graph: file, runner, boxes, changed while the game runs | Design only. Needs 0.11.0 and 0.13.0 | `docs/design/graphs.md`; ADR 0009, 0015, 0020 |
 | 0.18.0 | A whole game without Rust: functions, construction scripts, debugging, menus as graphs | Needs 0.17.0 | steps 21.1 to 21.6 |
 | 0.19.0 | Characters: skeletons on placed models, FBX, blending, state machines as a graph | In Progress: skeletons move from Rust only. Needs 0.17.0 | steps 22.1 to 22.4 |
@@ -129,7 +134,7 @@ All Not Started unless the line says otherwise.
 - 1.5.0: ragdoll mixed with animation.
 - 2.0.0: cloth, full destruction, material graph, polished mirrors; perhaps co-op. Sound graphs then or later, video after it.
 - 3.0.0: feet and hands that reach (IK), animations shared between characters.
-- No version yet: the endless mine, VR, a chat panel, leaning, several templates for new games, debug tests that crash with software drawing on Felipe's PC (`docs/research/renderer-heap-corruption.md`), ECS systems and schedules (ADR 0001), parallax mapping, colour grading.
+- No version yet: the endless mine, VR, a chat panel, leaning, several templates for new games, debug tests that crash with software drawing on Felipe's PC (`docs/research/renderer-heap-corruption.md`), ECS systems and schedules (ADR 0001).
 
 ## Old and new numbers
 
