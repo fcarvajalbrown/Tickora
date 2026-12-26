@@ -1210,6 +1210,6 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | A low locked door | The creature reaches over it. Creatures follow the way of Alien: Isolation's AI |
 | Where the mine's first download goes | itch.io and GitHub, Windows first |
 | Where the full game goes | Steam |
-| Way of working for long sessions with one supervisor | To be proposed, he chooses before he plays |
+| Way of working for long sessions with one supervisor | Planner, workers and checker on our own files, also as a global skill |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |

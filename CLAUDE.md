@@ -60,6 +60,7 @@ Read `PRD.md` first.
 
 ## Long sessions (from Quillay)
 
+- Hard rule (Felipe): long sessions work as planner, workers and checker, after the `supervised-agents` skill. `notes/task-board.md` is the plan: read it first after a compaction, and keep it current.
 - Long sessions are allowed here: the main session plans, delegates, audits and merges, and may take several tasks in order.
 - `notes/run-state.md` holds the current job, what is running, results not yet written elsewhere, and one "Next step" line. Update and push it before starting anything long, after each finished piece, and during research every 20 or so searches, so a compaction in the middle loses nothing.
 - After any compaction, before anything else: read `notes/run-state.md`, run `git status` and `git log --oneline -10`, and check which agents and processes still run. Never start a second copy of work in flight.
