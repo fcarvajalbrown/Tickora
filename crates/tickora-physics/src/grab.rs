@@ -180,7 +180,7 @@ impl Hold {
 }
 
 impl PhysicsWorld {
-    fn middle(&self, entity: Entity) -> Option<Location> {
+    pub(crate) fn middle(&self, entity: Entity) -> Option<Location> {
         let id = self.bodies.get(&entity)?.id;
         Some(centimetres(body_get_world_center(&self.solver, id)))
     }
@@ -308,7 +308,7 @@ impl PhysicsWorld {
             wanted = Location::default();
         }
         let mass = self.setup(hold.entity).map_or(Fx::ONE, |it| it.mass);
-        let speed = self.speed_there(hold.entity, point);
+        let speed = self.speed_there(hold.entity, point).unwrap_or_default();
         let error = level(minus(wanted, speed));
         if wanted == Location::default() && length(error) < Fx::ONE {
             return true;
@@ -333,13 +333,13 @@ impl PhysicsWorld {
         Some(plus(place.at, place.turn.axes().turn(hold.offset)))
     }
 
-    fn speed_there(&self, entity: Entity, point: Location) -> Location {
-        let id = self.bodies[&entity].id;
-        centimetres(body_get_world_point_velocity(
+    pub(crate) fn speed_there(&self, entity: Entity, point: Location) -> Option<Location> {
+        let id = self.bodies.get(&entity)?.id;
+        Some(centimetres(body_get_world_point_velocity(
             &self.solver,
             id,
             metres(point),
-        ))
+        )))
     }
 
     pub fn dragged_at(&self, hold: &Hold, way: Location) -> Fx {
@@ -347,7 +347,7 @@ impl PhysicsWorld {
         let Some(point) = self.held_point(hold).filter(|_| long > Fx::ZERO) else {
             return Fx::ZERO;
         };
-        let speed = self.speed_there(hold.entity, point);
+        let speed = self.speed_there(hold.entity, point).unwrap_or_default();
         (along(speed, level(way)) / long).max(Fx::ZERO)
     }
 

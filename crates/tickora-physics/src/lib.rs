@@ -8,6 +8,7 @@ mod hashing;
 pub mod hung;
 pub mod impact;
 pub mod level;
+pub mod lift;
 pub mod material;
 pub mod outline;
 pub mod query;
@@ -18,6 +19,7 @@ pub mod units;
 pub mod world;
 
 pub use body::{Body, BodySetup, Mobility};
+pub use character::climb::{Climb, ClimbArea, ClimbStep, ClimbTuning, ClimbWay, Climbing, Surroundings};
 pub use character::{
     CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };
@@ -26,6 +28,7 @@ pub use grab::{Eye, GrabTuning, Hold, Steps, Way};
 pub use hung::{Hang, Joint};
 pub use impact::Impact;
 pub use level::{Built, CollisionLevel, Form, LevelPart, Model, Triangle};
+pub use lift::{Lift, Passenger};
 pub use material::{CollisionProfile, PhysicalMaterial};
 pub use outline::Edge;
 pub use query::{Channel, Hit, QueryParams, Struck};

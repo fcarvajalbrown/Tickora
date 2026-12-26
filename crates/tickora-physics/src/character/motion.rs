@@ -22,10 +22,10 @@ const TREAD: Real = fix!(0.05);
 const LEAST_WALL: Real = fix!(0.7);
 
 #[derive(Clone, Copy, Debug)]
-struct Touch {
-    plane: Plane,
-    at: Vec3,
-    struck: Struck,
+pub(crate) struct Touch {
+    pub plane: Plane,
+    pub at: Vec3,
+    pub struck: Struck,
     part: Option<u32>,
 }
 
@@ -94,7 +94,12 @@ impl PhysicsWorld {
         matches!(self.struck(shape, -1).0, Struck::Body(entity) if ignore.contains(&entity))
     }
 
-    fn touches(&self, feet: Vec3, body: &Capsule, params: &QueryParams) -> Vec<Touch> {
+    pub(crate) fn touches(
+        &self,
+        feet: Vec3,
+        body: &Capsule,
+        params: &QueryParams,
+    ) -> Vec<Touch> {
         let mut found = Vec::new();
         world_collide_mover(
             &self.solver,

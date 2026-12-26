@@ -1,5 +1,8 @@
+pub mod climb;
 mod ground;
 mod motion;
+mod pushing;
+mod riding;
 mod walkable;
 
 use tickora_core::ecs::{Component, FieldValue, Fields};
@@ -13,6 +16,7 @@ use tickora_solver::real::Real;
 pub use ground::Floor;
 pub use walkable::Walkable;
 
+use crate::hung::{plus, times};
 use crate::query::{QueryParams, Struck};
 use crate::turn::sin_cos;
 use crate::units::{metres, solver_plain, to_centimetres, to_metres};
@@ -53,6 +57,10 @@ pub struct CharacterTuning {
     pub air_acceleration: Fx,
     pub jump_z_velocity: Fx,
     pub fastest_fall: Fx,
+    pub rides: bool,
+    pub mass: Fx,
+    pub push_force: Fx,
+    pub heaviest_push: Fx,
 }
 
 impl Default for CharacterTuning {
@@ -72,6 +80,10 @@ impl Default for CharacterTuning {
             air_acceleration: Fx::from_int(500),
             jump_z_velocity: Fx::from_int(300),
             fastest_fall: Fx::from_int(3_000),
+            rides: false,
+            mass: Fx::ZERO,
+            push_force: Fx::ZERO,
+            heaviest_push: Fx::ZERO,
         }
     }
 }
@@ -120,6 +132,16 @@ fn flat_length(x: Fx, y: Fx) -> Fx {
 }
 
 impl CharacterTuning {
+    pub fn among_loose_things(self) -> CharacterTuning {
+        CharacterTuning {
+            rides: true,
+            mass: Fx::from_int(80),
+            push_force: Fx::from_int(100),
+            heaviest_push: Fx::from_int(35),
+            ..self
+        }
+    }
+
     pub fn height(&self, size: Size) -> Fx {
         match size {
             Size::Standing => self.standing_height,
@@ -338,8 +360,13 @@ impl CharacterMovement {
         params: &QueryParams,
     ) -> CharacterStep {
         let before = *feet;
+        let carried = self.carried_at(world, tuning, *feet);
+        let stood = self.on_ground();
         *feet = self.change_size(world, tuning, *feet, input.crouching, params);
         let landed_at = self.find_floor(world, tuning, *feet, params);
+        if stood && !self.on_ground() {
+            self.velocity = plus(self.velocity, carried);
+        }
         let direction = input.direction();
         let speed = tuning.speed(self.size, input.running);
         let wanted = Location::new(direction.x * speed, direction.y * speed, Fx::ZERO);
@@ -351,16 +378,24 @@ impl CharacterMovement {
             && tuning.jump_z_velocity > Fx::ZERO;
         if jumped {
             self.velocity.z = tuning.jump_z_velocity;
+            if self.on_ground() {
+                self.velocity = plus(self.velocity, carried);
+            }
             self.floor = None;
         }
+        let ride = if stood && self.on_ground() {
+            times(carried, Fx::ONE / Fx::from_int(TICKS_PER_SECOND))
+        } else {
+            Location::default()
+        };
         let fence = self.fence(world, tuning, *feet, params);
         let rise = match self.floor {
             Some(floor) => {
-                let gap = self.height_to_reach(world, tuning, *feet, floor, params) - feet.z;
+                let gap = self.height_to_reach(world, tuning, *feet, floor, params) - feet.z - ride.z;
                 if gap.abs() <= NEARLY {
-                    Fx::ZERO
+                    ride.z
                 } else {
-                    gap * LEVELLING_SHARE
+                    ride.z + gap * LEVELLING_SHARE
                 }
             }
             None => {
@@ -374,8 +409,8 @@ impl CharacterMovement {
             body: tuning.body(self.size),
             feet: *feet,
             step: metres(Location::new(
-                per_tick(self.velocity.x),
-                per_tick(self.velocity.y),
+                per_tick(self.velocity.x) + ride.x,
+                per_tick(self.velocity.y) + ride.y,
                 rise,
             )),
             velocity: self.velocity,
@@ -392,8 +427,11 @@ impl CharacterMovement {
         if self.on_ground() {
             self.velocity.z = Fx::ZERO;
         }
-        let travelled = flat_length(feet.x - before.x, feet.y - before.y);
-        let risen = feet.z - before.z;
+        let travelled = flat_length(
+            feet.x - before.x - ride.x,
+            feet.y - before.y - ride.y,
+        );
+        let risen = feet.z - before.z - ride.z;
         self.still_ticks = if self.on_ground() || travelled > STILL || risen.abs() > STILL {
             0
         } else {
