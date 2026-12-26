@@ -9,6 +9,7 @@ for tool in ("surface_bake", "scan_import"):
 import numpy as np
 
 import glb
+import grime
 import jack
 import scan_import
 import shale
@@ -20,6 +21,7 @@ import walls
 
 GAME = ("assets", "crates")
 SHELL = {"floor": shell.floor, "roof": shell.roof}
+ROCK = (*SHELL, "shale")
 
 
 def listed(spec):
@@ -151,7 +153,8 @@ def build(spec, root, sources, out, only=None, largest=2048, again=False, meshes
         used |= {spec[kind]["picture"]} if kind in SHELL else set()
         for level, ending in enumerate(spec["levels"]):
             if again or not (out / "meshes" / f"{name}{ending}.glb").exists():
-                scan_import.put_mesh(out, name + ending, kit.piece(name, level))
+                made = kit.piece(name, level)
+                scan_import.put_mesh(out, name + ending, grime.dusty_rock(kind, pieces[name][2], made) if kind in ROCK else made)
     if not meshes_only:
         put_pictures(spec, root, sources, out, largest, again, sorted(used))
 

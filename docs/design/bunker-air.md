@@ -187,6 +187,7 @@ A rules file, `marks/crushed_gallery.marks.json`. The mine keeps one for each pl
 | `height` | cm above the box's lower side | the whole box |
 | `each_square_metre` | 0 to 20 | needed, unless `one_for_each` |
 | `near`, `one_for_each` | a kind of object and a distance; one stain on the nearest fitting surface of each | not used |
+| `hangs` | true: the stain begins at that object and runs down, as rust below a nail | its middle lies there |
 | `apart` | least cm between two stains of this rule | half the width |
 | `width`, `ratio`, `turn`, `opacity` | from and to; height divided by width; degrees; 0 to 1 | needed; 1; 0 to 360; 1 |
 | `cell` | a number, or left out | drawn by lot |
@@ -264,7 +265,7 @@ If it is over: stains that cover fade out beyond 10 m; then `covers` drops the w
 
 **What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests; and the sheets at full size, made and looked at on GitHub's computers by `.github/workflows/art.yml`. They are in no commit: the artifact `stains-made` keeps them for 14 days, and a push to `overnight/art` makes them again in about two minutes. **What does not:** a look at them in the engine, under a moving lantern.
 
-120 variants of fifteen kinds, 62 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
+136 variants of seventeen kinds, 62 from photographs and 74 drawn. No colour in this list is measured from The Bunker.
 
 | Kind | Variants | Width, cm | Paints | By rule | By hand |
 | --- | --- | --- | --- | --- | --- |
@@ -279,6 +280,8 @@ If it is over: stains that cover fade out beyond 10 m; then `covers` drops the w
 | Broken plaster (`plaster`) | 8, photographs | 40 to 90, height times 1.0 | covers, bumps | limewash and pale plaster only, any turn | the end of the brick at a and o |
 | Scratches by carts (`scratch`) | 8, drawn | 60 to 110, height times 0.25 | covers, bumps | posts and boards along the rails, 40 to 90 cm up, level within 8 degrees | beside the cart on its side at g and the loaded cart at b |
 | Chalk: tallies, arrows, rings, crosses, numbers (`chalk`) | 16, drawn | 18 to 45, height times 1.0 | covers | tallies on caps and posts at 120 to 180 cm, upright within 10 degrees, few | the wall of counts at a, arrows and rings on the way to the cage, the cage board |
+| Axe cuts (`axe`) | 8, drawn | 12 to 22, height times 1.0 | covers, bumps | posts and caps, any height, across the grain within 25 degrees | beside a notch or a wedge |
+| Drying cracks (`split`) | 8, drawn | 5 to 9, height times 8.0 | darkens | posts and caps, along the grain within 4 degrees | the post that has split, below its opening |
 | Hand prints, two of them too long (`hand`) | 8, drawn | 20 to 28, height times 1.0 | darkens | posts and door edges at 110 to 150 cm, the tips up within 35 degrees | the row on the lime at c and the long prints above the caps at m; never two of the same beside each other |
 | Boot marks, nailed, plain and wrapped (`boot`) | 8, drawn | 14 to 17, height times 2.0 | darkens | nowhere: a print without a next one looks wrong | trails of left and right 60 to 70 cm apart: out of the puddles, to the lamp board, to the bench |
 | Water edges (`water_edge`) | 4, drawn | 100 to 135, height times 1.0 | darkens | nowhere | round each of the six puddles, two or three that overlap where the water is wide, and one at the drain |

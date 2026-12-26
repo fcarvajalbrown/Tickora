@@ -16,8 +16,9 @@ WALL_OUT = TILE / 2.0
 EYE = 1.6
 LEVELS = ("", "_mid", "_far")
 NAILED = ("look_set_sound", "look_set_leaning", "look_set_bent")
-PAINTED = ("look_set", "look_broken")
+PAINTED = ("look_set", "look_broken", "look_wall", "look_roof", "look_floor", "look_shale")
 STAIN_SEED = 5
+PLAIN_SPECULAR = 0.5
 SIDES = {
     "look_floor": ((-1.0, 0.25, 0.75), (-0.5, -1.0, 0.3)),
     "look_roof": ((-1.0, 0.25, -0.75), (-0.5, -1.0, -0.35)),
@@ -40,7 +41,7 @@ CORNER = {
     "w1_post": {"at": (3.05, 0.35, 1.5), "to": (4.0, 1.36, 1.35), "light": "lantern", "energy": 130.0},
     "w2_cap_and_boards": {"at": (2.75, -0.1, 1.45), "to": (4.0, 0.35, 2.15), "light": "lantern", "energy": 130.0},
     "w3_foot": {"at": (0.9, -0.3, 1.0), "to": (2.0, -1.36, 0.3), "light": "lantern", "energy": 130.0},
-    "w4_leaning_post": {"at": (0.15, 0.1, 1.55), "to": (1.0, 1.36, 1.3), "light": "lantern", "energy": 130.0},
+    "w4_cap_from_below": {"at": (1.15, -0.2, 1.6), "to": (2.0, 0.25, 2.05), "light": "lantern", "energy": 130.0},
 }
 
 
@@ -130,6 +131,11 @@ def shaded(name, folder, told, layer=None):
         tree.links.new(color, both.inputs[0])
         tree.links.new(paint.outputs["Color"], both.inputs[1])
         color = both.outputs["Vector"]
+        dull = tree.nodes.new("ShaderNodeMath")
+        dull.operation = "MULTIPLY"
+        dull.inputs[1].default_value = PLAIN_SPECULAR
+        tree.links.new(paint.outputs["Alpha"], dull.inputs[0])
+        tree.links.new(dull.outputs[0], shader.inputs["Specular IOR Level"])
     tree.links.new(color, shader.inputs["Base Color"])
     shader.inputs["Roughness"].default_value = told.get("rough", 1.0)
     shader.inputs["Metallic"].default_value = told.get("metal", 0.0)

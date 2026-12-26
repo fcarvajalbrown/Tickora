@@ -47,15 +47,15 @@ class PaintTest(unittest.TestCase):
     def test_every_corner_has_a_colour_and_none_is_as_light_as_the_picture(self):
         for name, made in self.made.items():
             for material, corners in made.items():
-                self.assertEqual(corners.shape[-1], 11, f"{name} {material}")
-                self.assertGreaterEqual(corners[..., 8:].min(), grime.DARKEST)
-                self.assertLessEqual(corners[..., 8:].max(), grime.LIGHTEST)
-            self.assertLess(light(made["pole"][..., 8:]).mean(), 0.35, name)
+                self.assertEqual(corners.shape[-1], 12, f"{name} {material}")
+                self.assertGreaterEqual(corners[..., 8:11].min(), grime.DARKEST)
+                self.assertLessEqual(corners[..., 8:11].max(), grime.LIGHTEST)
+            self.assertLess(light(made["pole"][..., 8:11]).mean(), 0.35, name)
 
     def test_the_head_and_the_foot_of_a_post_are_darker_than_its_middle(self):
         parts = {"head": [], "middle": [], "foot": []}
         for _, _, corners in self.posts():
-            up, shade = corners[..., 1] * 100.0, light(corners[..., 8:])
+            up, shade = corners[..., 1] * 100.0, light(corners[..., 8:11])
             for part, low, high in (("foot", -5.0, 8.0), ("middle", 80.0, 130.0), ("head", 180.0, 192.0)):
                 parts[part].append(shade[(up > low) & (up < high)].mean())
         means = {part: float(np.mean(found)) for part, found in parts.items()}
@@ -66,7 +66,7 @@ class PaintTest(unittest.TestCase):
         tones = []
         for name, side, corners in self.posts():
             up = corners[..., 1] * 100.0
-            tones.append(corners[(up > 60.0) & (up < 140.0)][:, 8:].mean(axis=0))
+            tones.append(corners[(up > 60.0) & (up < 140.0)][:, 8:11].mean(axis=0))
         tones = np.array(tones)
         away = np.linalg.norm(tones[:, None] - tones[None], axis=-1) + np.eye(len(tones))
         self.assertGreater(away.min(), 0.002)
@@ -79,9 +79,9 @@ class PaintTest(unittest.TestCase):
             for side in (-1.0, 1.0):
                 shades = []
                 for made in (near, far):
-                    corners = made["pole"].reshape(-1, 11)
+                    corners = made["pole"].reshape(-1, 12)
                     kept = corners[(corners[:, 2] * side > 1.2) & (corners[:, 1] > 0.6) & (corners[:, 1] < 1.45)]
-                    shades.append(float(light(kept[:, 8:]).mean()))
+                    shades.append(float(light(kept[:, 8:11]).mean()))
                 self.assertLess(abs(shades[0] - shades[1]), 0.14, f"{name} {side} {shades}")
 
     def test_the_same_piece_is_painted_the_same_twice(self):
@@ -92,7 +92,7 @@ class PaintTest(unittest.TestCase):
     def test_no_wood_is_new(self):
         for name, made in self.made.items():
             if "cutwood" in made:
-                self.assertLess(light(made["cutwood"][..., 8:]).max(), 0.75, name)
+                self.assertLess(light(made["cutwood"][..., 8:11]).max(), 0.75, name)
 
     def test_every_set_has_old_nails_that_leave_the_way_free(self):
         for name, made in self.made.items():
@@ -108,19 +108,35 @@ class PaintTest(unittest.TestCase):
         self.assertGreaterEqual(np.diff(sorted(firsts)).min(), timber.POLES_A_PIECE)
 
 
+class RockTest(unittest.TestCase):
+    def test_the_dust_of_any_two_pieces_is_the_same_where_they_meet(self):
+        across = np.linspace(0.0, 1.5, 9)
+        for kind, place in (("wall", lambda end: np.stack([np.zeros(9), across, np.full(9, end)], axis=-1)), ("roof", lambda end: np.stack([np.full(9, end), np.full(9, 2.2), across], axis=-1)), ("floor", lambda end: np.stack([np.full(9, end), np.zeros(9), across], axis=-1))):
+            found = [grime.dusty_rock(kind, index, {"rock": np.concatenate([place(end), np.zeros((9, 5))], axis=-1).reshape(3, 3, 8)})["rock"][..., 8:11] for index in (0, 3, 11) for end in (-1.5, 1.5)]
+            for one in found[1:]:
+                np.testing.assert_allclose(one, found[0], atol=1e-9, err_msg=kind)
+
+    def test_rock_differs_inside_a_piece_and_from_piece_to_piece(self):
+        points = np.random.default_rng(3).uniform([0.0, 0.8, -1.0], [0.1, 1.4, 1.0], (60, 3))
+        rock = np.concatenate([points, np.zeros((60, 5))], axis=-1).reshape(20, 3, 8)
+        first, other = (grime.dusty_rock("wall", index, {"rock": rock})["rock"][..., 8] for index in (0, 1))
+        self.assertGreater(first.std(), 0.05)
+        self.assertGreater(np.abs(first - other).mean(), 0.05)
+
+
 class FileTest(unittest.TestCase):
     def test_the_painted_colour_is_written_in_four_bytes_a_corner(self):
-        corners = np.zeros((1, 3, 11))
+        corners = np.zeros((1, 3, 12))
         corners[0, :, :3] = np.eye(3)
         corners[0, :, 5] = 1.0
-        corners[0, :, 8:] = [[0.0, 0.5, 1.0], [0.2, 0.2, 0.2], [1.0, 0.0, 0.0]]
+        corners[0, :, 8:] = [[0.0, 0.5, 1.0, 1.0], [0.2, 0.2, 0.2, 0.4], [1.0, 0.0, 0.0, 0.0]]
         data = glb.written("one", {"wood": corners})
         length = struct.unpack_from("<I", data, 12)[0]
         document = json.loads(data[20:20 + length])
         accessor = document["accessors"][document["meshes"][0]["primitives"][0]["attributes"]["COLOR_0"]]
         self.assertEqual((accessor["type"], accessor["componentType"], accessor["normalized"], accessor["count"]), ("VEC4", 5121, True, 3))
         start = 28 + length + document["bufferViews"][accessor["bufferView"]]["byteOffset"]
-        self.assertEqual(list(data[start:start + 12]), [0, 128, 255, 255, 51, 51, 51, 255, 255, 0, 0, 255])
+        self.assertEqual(list(data[start:start + 12]), [0, 128, 255, 255, 51, 51, 51, 102, 255, 0, 0, 0])
 
     def test_a_mesh_without_paint_is_written_as_before(self):
         corners = np.zeros((1, 3, 8))
@@ -194,6 +210,10 @@ class StainTest(unittest.TestCase):
         found = stains.placed(wall(), [rule], {"marks/rust": 8}, {"nail": [np.array([0.2, -0.02, 1.2]), np.array([5.0, 0.0, 1.0])]}, 3)
         self.assertEqual(len(found), 1)
         np.testing.assert_allclose(found[0]["centre"], [0.2, 0.0, 1.2 - 0.42 * 0.2], atol=1e-9)
+
+    def test_two_stains_that_meet_do_not_lie_in_one_plane(self):
+        near, over, far = ({**self.one(), "centre": np.array([along, 0.0, 1.0])} for along in (0.0, 0.3, 9.0))
+        self.assertEqual([one["layer"] for one in stains.layered([near, over, far])], [0, 1, 0])
 
     def test_the_list_of_the_crushed_gallery_asks_for_what_there_is(self):
         pictures = set(SPEC["pictures"]) | {"wall_coal"}

@@ -8,8 +8,8 @@ FACES = {"up": 1.0, "down": -1.0}
 WITHIN = math.cos(math.radians(45.0))
 TURNED_AWAY = 0.17
 DEEP_M = 0.16
-LIFT_M = 0.002
-LIFT_EACH_M = 0.0006
+LIFT_M = 0.0015
+LIFT_EACH_M = 0.0003
 TRIES = 30
 MEMBERS = {"name", "material", "on", "faces", "height", "each_square_metre", "near", "one_for_each", "apart", "width", "ratio", "turn", "opacity", "cell", "order", "hangs"}
 CLUSTER_M = 0.09
@@ -79,7 +79,8 @@ def spread(scene, rule, rng, cells):
     if not len(fit):
         return []
     shares = scene["size"][fit]
-    wanted = max(1, round(rule["each_square_metre"] * float(shares.sum())))
+    middles = scene["points"][fit][..., 2].mean(axis=1) * 100.0
+    wanted = max(1, round(rule["each_square_metre"] * float(shares[(middles >= low) & (middles <= high)].sum())))
     apart = rule.get("apart", sum(rule["width"]) / 4.0) / 100.0
     found = []
     for at in rng.choice(fit, wanted * TRIES, p=shares / shares.sum()):
@@ -108,6 +109,17 @@ def beside(scene, rule, rng, cells, anchors):
     return found
 
 
+def reach(stain):
+    return math.hypot(stain["width"], stain["height"], 2.0 * DEEP_M) / 2.0
+
+
+def layered(found):
+    for index, one in enumerate(found):
+        under = [other["layer"] for other in found[:index] if np.linalg.norm(one["centre"] - other["centre"]) < reach(one) + reach(other)]
+        one["layer"] = 1 + max(under, default=-1)
+    return found
+
+
 def placed(scene, rules, cells, anchors, seed=0):
     found = []
     for rule in rules:
@@ -117,7 +129,7 @@ def placed(scene, rules, cells, anchors, seed=0):
         made = make(*given)
         print(f"{rule['name']}: {len(made)} stains", flush=True)
         found += made
-    return sorted(found, key=lambda one: one["order"])
+    return layered(sorted(found, key=lambda one: one["order"]))
 
 
 def clipped(ring, axis, limit, above):
@@ -142,7 +154,7 @@ def cut(scene, stain):
     limits = ((0, 0.0, 1.0), (1, 0.0, 1.0), (2, -1.0, 1.0))
     for axis, low, high in limits:
         fit &= (local[..., axis].max(axis=1) > low) & (local[..., axis].min(axis=1) < high)
-    lift = LIFT_M + LIFT_EACH_M * stain["order"]
+    lift = LIFT_M + LIFT_EACH_M * stain.get("layer", 0)
     corners, places = [], []
     for at in np.flatnonzero(fit):
         ring = np.concatenate([local[at], scene["points"][at] + scene["normals"][at] * lift], axis=1)

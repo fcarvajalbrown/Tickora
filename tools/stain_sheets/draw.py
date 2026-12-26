@@ -136,11 +136,11 @@ def axe(shape, rng, cuts=3):
         turn = lean + rng.normal(0.0, 0.12)
         across, down = x - side - rng.normal(0.0, 0.16), y - middle - (cut - (cuts - 1) / 2.0) * 0.26 - rng.normal(0.0, 0.06)
         along, over = across * math.cos(turn) + down * math.sin(turn), down * math.cos(turn) - across * math.sin(turn)
-        long, thick = rng.uniform(0.28, 0.55), rng.uniform(0.07, 0.15)
-        inside = 1.0 - (along / long) ** 2 - np.abs(over) / thick + 0.35 * (noise(shape, rng, 9, 4) - 0.5)
+        long, thick = rng.uniform(0.35, 0.75), rng.uniform(0.09, 0.2)
+        inside = 1.0 - np.abs(along / long) ** 3 - np.where(over > 0.0, over / (0.4 * thick), -over / thick) + 0.6 * (noise(shape, rng, 9, 4) - 0.5)
         bite = ramp(0.0, 0.3, inside)
         alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0))
-        height = np.minimum(height, -bite * np.clip(0.55 + 0.45 * over / thick, 0.0, 1.0))
+        height = np.minimum(height, -bite * np.clip(1.0 + over / thick, 0.15, 1.0))
     return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height}
 
 
@@ -151,7 +151,7 @@ def split(shape, rng, forks=2):
         start = rng.uniform(0.06, 0.92 - long)
         across = np.clip(0.5 + (0.0 if line == 0 else rng.normal(0.0, 0.16)), 0.2, 0.8)
         path = wobbly((across, start), (across + rng.uniform(-0.12, 0.12), start + long), rng, 0.012, 32)
-        wide = rng.uniform(0.05, 0.11) if line == 0 else rng.uniform(0.02, 0.05)
+        wide = rng.uniform(0.09, 0.2) if line == 0 else rng.uniform(0.03, 0.08)
         for at, (here, there) in enumerate(zip(path, path[1:])):
             open_ = math.sin(math.pi * (at + 0.6) / 32.0) ** 0.8
             board.stroke([here, there], wide * open_ * rng.uniform(0.6, 1.3), min(1.0, 0.45 + 0.7 * open_))

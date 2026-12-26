@@ -15,6 +15,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import"):
     sys.path.insert(0, str(TOOLS / tool))
 import glb
+import grime
 import material_file
 import surface_bake
 import walls
@@ -263,7 +264,7 @@ def build_walls(spec, root, sources, out, largest, again):
         fields = walls.depth_fields(entry, walls.heights(entry, sources))
         places = walls.borders(entry, fields[0])
         for kind, index, level in wanted:
-            put_mesh(out, walls.piece_name(kind, index, spec["levels"][level]), walls.wall(entry, entry["kinds"][kind], fields[level], places, index, *entry["grid"][level]))
+            put_mesh(out, walls.piece_name(kind, index, spec["levels"][level]), grime.dusty_rock("wall", index, walls.wall(entry, entry["kinds"][kind], fields[level], places, index, *entry["grid"][level])))
     for kind in entry["kinds"]:
         put_wall_set(spec, kind, out)
 

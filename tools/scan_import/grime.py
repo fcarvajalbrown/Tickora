@@ -3,28 +3,29 @@ import math
 import numpy as np
 
 import glb
-import scan_import
 import walls
 
 TONES = np.array([
-    [0.33, 0.29, 0.25],
-    [0.36, 0.25, 0.17],
-    [0.27, 0.23, 0.20],
-    [0.40, 0.27, 0.19],
-    [0.20, 0.17, 0.15],
-    [0.38, 0.36, 0.33],
-    [0.29, 0.21, 0.15],
+    [0.40, 0.36, 0.32],
+    [0.40, 0.25, 0.15],
+    [0.23, 0.19, 0.16],
+    [0.46, 0.28, 0.17],
+    [0.14, 0.12, 0.11],
+    [0.46, 0.45, 0.43],
+    [0.29, 0.20, 0.13],
 ])
 WORN = np.array([0.66, 0.54, 0.41])
 DAMP = np.array([0.10, 0.09, 0.08])
 DUST = np.array([0.30, 0.28, 0.26])
 SAWN_END = np.array([0.27, 0.22, 0.17])
-TORN = np.array([0.58, 0.45, 0.32])
-SPLIT_OPEN = 0.6
+TORN = np.array([0.42, 0.31, 0.21])
+SPLIT_OPEN = 0.7
 WEDGE = np.array([0.34, 0.26, 0.19])
-BOARD = 0.75
-IRON = np.array([0.55, 0.43, 0.34])
+BOARD = 0.5
+IRON = np.array([0.30, 0.18, 0.11])
 LIGHTEST = 0.85
+LUMA = np.array([0.2126, 0.7152, 0.0722])
+DULLEST = 0.12
 DARKEST = 0.03
 TALL_M = 0.6
 WIDE_M = 1.0
@@ -32,19 +33,25 @@ THIN_M2 = 0.0155
 SPLINTER_TRIANGLES = 4
 BLOTCHES_CM = (13.0, 17.0, 24.0, 31.0, 44.0, 70.0)
 SEED = 211
+ROCK_BLOTCHES_CM = (24.0, 37.0, 52.0, 81.0, 120.0, 170.0)
+ROCK_COLOR = np.array([1.0, 0.95, 0.89])
+COAL_DUST = np.array([0.66, 0.66, 0.68])
+ROCK_SHINE = 0.5
+HALF_TILE_M = walls.TILE_CM / 200.0
+CAPS_M = (-1.0, 0.0, 1.0)
 
 
-def blotches(rng, points):
-    ways = glb.unit(rng.normal(size=(len(BLOTCHES_CM), 3)))
-    starts = rng.uniform(0.0, 2.0 * math.pi, len(BLOTCHES_CM))
-    turns = points @ ways.T * 100.0 / np.array(BLOTCHES_CM) * 2.0 * math.pi + starts
-    return np.sin(turns).sum(axis=-1) / math.sqrt(len(BLOTCHES_CM) / 2.0)
+def blotches(rng, points, sizes_cm=BLOTCHES_CM):
+    ways = glb.unit(rng.normal(size=(len(sizes_cm), 3)))
+    starts = rng.uniform(0.0, 2.0 * math.pi, len(sizes_cm))
+    turns = points @ ways.T * 100.0 / np.array(sizes_cm) * 2.0 * math.pi + starts
+    return np.sin(turns).sum(axis=-1) / math.sqrt(len(sizes_cm) / 2.0)
 
 
 def tone(rng):
     first, second = rng.choice(len(TONES), 2, replace=False)
-    part = rng.uniform(0.0, 0.4)
-    return (TONES[first] * (1.0 - part) + TONES[second] * part) * rng.uniform(0.85, 1.2)
+    part = rng.uniform(0.0, 0.3)
+    return (TONES[first] * (1.0 - part) + TONES[second] * part) * rng.uniform(0.8, 1.25)
 
 
 def toward(color, wanted, part):
@@ -61,7 +68,7 @@ def post_paint(rng, points, normals, side):
     worn = np.exp(-(((up - high) / rng.uniform(16.0, 30.0)) ** 2)) * walls.eased(toward_way, 0.1, 0.8) * walls.eased(fourth, -0.8, 1.0) * strength
     color = toward(color, WORN, 0.75 * worn)
     color = color * (1.0 - deep * walls.eased(up + 13.0 * second, start, 215.0))[..., None]
-    color = toward(color, DAMP, 0.85 * (1.0 - walls.eased(up + 7.0 * third, 2.0, rng.uniform(22.0, 62.0))))
+    color = toward(color, DAMP, 0.9 * (1.0 - walls.eased(up + 9.0 * third, 6.0, rng.uniform(35.0, 85.0))))
     return toward(color, DUST, 0.6 * walls.eased(normals[..., 1], 0.3, 0.9))
 
 
@@ -111,15 +118,44 @@ def island_paint(key, corners, fresh, iron, thin_props):
     return np.where(fresh[:, None, None], lids, color)
 
 
-def painted(made, key, fresh, iron, thin_props=False):
+def shine(colors):
+    return np.clip(1.2 * colors @ LUMA, DULLEST, 0.8)[..., None]
+
+
+def rock_shade(kind, points, own):
+    if kind == "wall":
+        up = points[..., 1] * 100.0
+        return (0.85 - 0.5 * (1.0 - walls.eased(up + 14.0 * own, 45.0, 125.0)) - 0.4 * walls.eased(up + 14.0 * own, 135.0, 215.0)) * (1.0 + 0.25 * own)
+    if kind == "roof":
+        near_cap = sum(np.exp(-(((points[..., 0] - cap) / 0.15) ** 2)) for cap in CAPS_M)
+        return 0.6 * (1.0 - 0.5 * near_cap) * (1.0 + 0.35 * own)
+    if kind == "floor":
+        return (0.75 + 0.2 * walls.eased(np.abs(points[..., 2]), 0.3, 1.2)) * (1.0 + 0.3 * own)
+    return 0.55 * (1.0 + 0.35 * own)
+
+
+def dusty_rock(kind, index, made):
+    found = {}
+    for name, corners in made.items():
+        points = corners[..., :3]
+        along = points[..., 0] if kind in ("roof", "floor") else points[..., 2]
+        inside = walls.eased(HALF_TILE_M - np.abs(along), 0.0, 0.4) if kind != "shale" else 1.0
+        own = np.clip(blotches(np.random.default_rng([SEED, 9, index]), points, ROCK_BLOTCHES_CM), -1.6, 1.6) * inside
+        color = rock_shade(kind, points, own)[..., None] * (COAL_DUST if kind == "floor" else ROCK_COLOR)
+        found[name] = np.concatenate([corners, np.clip(color, DARKEST, 1.0), np.full((*color.shape[:2], 1), ROCK_SHINE)], axis=-1)
+    return found
+
+
+def painted(made, labels, key, fresh, iron, thin_props=False):
     names = sorted(made)
     whole = np.concatenate([made[name] for name in names])
     of_name = np.concatenate([np.full(len(made[name]), index) for index, name in enumerate(names)])
     is_fresh, is_iron = (np.array([name == wanted for name in names])[of_name] for wanted in (fresh, iron))
-    labels = scan_import.labelled(whole)
+    labels = labels(whole)
     colors = np.empty((len(whole), 3, 3))
     for label in np.unique(labels):
         at = np.flatnonzero(labels == label)
         colors[at] = island_paint(key, whole[at], is_fresh[at], is_iron[at], thin_props)
-    whole = np.concatenate([whole, np.clip(colors, DARKEST, LIGHTEST)], axis=-1)
+    colors = np.clip(colors, DARKEST, LIGHTEST)
+    whole = np.concatenate([whole, colors, shine(colors)], axis=-1)
     return {name: whole[of_name == index] for index, name in enumerate(names)}

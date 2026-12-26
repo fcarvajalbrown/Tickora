@@ -35,7 +35,7 @@ TORN_LIDS = (60, 30, 0)
 NAILS = (4, 0, 0)
 NAIL_TRIANGLES = 24
 NAIL_SEED = 41
-NAIL_CM = (1.8, 4.0)
+NAIL_CM = (0.8, 2.6)
 NAIL_FROM_CM = 121.5
 NAIL_UP_CM = (50.0, 186.0)
 POST_THICK_CM = (18.0, 23.0)
@@ -48,6 +48,7 @@ POLES_A_PIECE = 5
 PIECES_A_KIND = 3
 STRIP_LONG_CM = 330.0
 STRIP_ROUND_CM = 33.0
+END_SCALE = 0.4
 
 
 def split_long(corners, longest):
@@ -196,6 +197,9 @@ def old_wood(corners, part):
         share = away * min(1.0 / whole_cm, 1.0 / max(float(away.max()), 1e-6))
         corners[..., axis] = low + (high - low) * (share + part * (1.0 - share.max()))
     corners[..., 6:8] = corners[..., [7, 6]]
+    ends = np.abs(shapes.flat_normals(corners[..., :3])[:, 0]) > shapes.END_GRAIN
+    middle = corners[ends, :, 6:8].mean(axis=(0, 1))
+    corners[ends, :, 6:8] = middle + (corners[ends, :, 6:8] - middle) * END_SCALE
     return corners
 
 
@@ -424,4 +428,4 @@ def build(spec, piece, store, level):
     made = KINDS[piece["kind"]](store, np.random.default_rng(key), piece, piece["triangles"][level] - NAILS[level] * NAIL_TRIANGLES, level)
     if NAILS[level]:
         made = joined(made, nails(made[store.picture], key))
-    return grime.painted(made, key, FRESH, IRON, piece["kind"] == "bent_cap")
+    return grime.painted(made, scan_import.labelled, key, FRESH, IRON, piece["kind"] == "bent_cap")

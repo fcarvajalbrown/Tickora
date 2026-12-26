@@ -124,8 +124,7 @@ def shared(corners):
 
 
 def painted(colors):
-    levels = np.round(np.clip(colors, 0.0, 1.0) * 255.0).astype(np.uint8)
-    return np.concatenate([levels, np.full((len(levels), 1), 255, dtype=np.uint8)], axis=1)
+    return np.round(np.clip(colors, 0.0, 1.0) * 255.0).astype(np.uint8)
 
 
 def written(name, surfaces):
