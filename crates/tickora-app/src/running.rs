@@ -57,7 +57,7 @@ impl<G: Game> Running<G> {
     }
 
     pub fn pad(&mut self, id: usize, event: PadEvent) -> Action {
-        let was_in_a_menu = !self.game.running();
+        let was_in_a_menu = !self.game.running() || !self.game.wants_mouse();
         let focused = self.game.stage().focused() || self.game.stage().never_pauses();
         let heard = self.pads.hear(id, event);
         if let (Some(names), true) = (heard.used, focused) {
