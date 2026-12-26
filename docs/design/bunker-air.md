@@ -14,7 +14,7 @@ It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (com
 | 4 | **Depth in walls** (relief) | Joints, chips and pebbles move as the eye moves | Middle | Port of Bevy's relief loop |
 | 5 | **Dust and drips** | The beam has air in it, a fall leaves coal dust | Middle | HPL3's box round the eye; paths from formulas |
 
-All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it. Denser walls and creatures of 48,000 triangles are not in that sum: with them the slowest frames come to 32 to 43 ms, see "Does it fit" in [mine-look.md](mine-look.md).
+All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it. That sum mixes processor and card and leaves out denser walls and creatures; [frame-time.md](frame-time.md) replaces it.
 
 **Why this order.** Felipe named flat surfaces, clean rooms, places that look the same, and wrong light.
 
@@ -660,7 +660,7 @@ GTX 1080, 1920x1080, 33.3 ms. "Measured" means on our RTX 3060, times 1.43, the 
 | **Together** | **22.9** | **28.3** | |
 | **Left of 33.3** | **10.4** | **5.0** | |
 
-What is left must carry walls of 8,000 triangles, which no row holds: a view grows from 25,000 to about 300,000 triangles, 550,000 at most, and contact shadows and shadow maps draw them again. The guess for that is 2 to 12 ms, and 1.5 to 2.5 for posing a creature of 48,000 triangles, so the 5.0 are probably not enough. "Does it fit" in `mine-look.md` has the sum and the order of what gives way: relief first.
+**This second table is replaced by [frame-time.md](frame-time.md).** Its first two rows multiply whole frames, processor included, by the ratio of the graphics cards, and it holds neither walls of 8,000 triangles nor a creature of 48,000. The five parts above keep their limits. If time is short, relief goes first.
 
 Each part is measured as `surfaces.md` says: `examples/surfaces.rs --cost`, on and off in shuffled order, with `--limit`; then `effect_cost` in the mine. Stains, relief and probes share the pass of surfaces, so for them only the difference counts.
 
