@@ -67,9 +67,9 @@ Coding agents also help build Tickora: its code, the scripts that make its asset
 
 The steps below are one run of the coal mine over MCP, with the values the server returned. It starts with `tickora_reset`, seed 0, underground.
 
-1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1216, about 20 seconds in. `tickora_get_entity` reads the monster: `mode` is `hunt`, `sees_player` is `true`, and the last noise it heard was at tick 1203, where the player stands.
+1. The agent steps. `tickora_step` sends the player running through the tunnels with the lamp lit, up to tick 1216, about 20 seconds in. `tickora_get_entity` reads the monster: `mode` is `investigate`, `sees_player` is `false`, and the last noise it heard was at tick 1203, where the player stands. It has not seen the player and comes to the sound.
 2. It looks. `tickora_screenshot` returns the picture at that tick, with the game's prompts, hints and endings over it. The pause menu belongs to the window and is not in it. The game does not move while the agent looks.
-3. It listens. `tickora_listen` describes the last second as text: -25.9 LUFS, and one transient at tick 1202 that reads as "knock, step or voice-band burst".
+3. It listens. `tickora_listen` describes the last second as text: -21.1 LUFS, no transients, and a "steady, warm, low-mid, narrow-band noise (whoosh or roar)".
 4. It proves. `tickora_export_scenario` writes the run to a file with its inputs and hashes, and `tickora_run_scenario` plays that file on a fresh simulation: `passed: true`, with the same state, replay and audio hashes.
 
 The same seed and inputs always give the same state, so an agent can go back to any tick. People can hand over a session too. The game saves its inputs, and `tickora_load_session` opens them at the tick where something went wrong.
