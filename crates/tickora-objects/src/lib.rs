@@ -9,6 +9,7 @@ mod crossing;
 mod door;
 mod drawn;
 mod dropped;
+mod echoing;
 pub mod events;
 mod exit;
 pub mod following;

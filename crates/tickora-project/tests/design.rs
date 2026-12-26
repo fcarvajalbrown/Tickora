@@ -94,6 +94,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Note\n", vec!["note"]),
         ("### Sound\n", vec!["sound"]),
         ("### Trigger\n", vec!["trigger"]),
+        ("### Echo zone\n", vec!["echo_zone"]),
         (
             "### Lights with a state\n",
             vec!["point_light", "spot_light"],

@@ -40,6 +40,9 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
             "swing_time",
         ],
         "drawer" | "lid" => &["loudness"],
+        "echo_zone" => &[
+            "amount", "delay", "dullness", "fade", "priority", "ring", "size",
+        ],
         "exit" => &["ending", "leave_by", "locked_text", "prompt", "size"],
         "key" => &["label", "loudness", "used_up"],
         "loose_thing" => &["can_be_held", "loudness"],
@@ -80,7 +83,10 @@ fn needs_another_body(setting: &str, now: Option<&Value>, wanted: &Value) -> boo
 }
 
 fn moves_at_once(kind: &str) -> bool {
-    matches!(kind, "checkpoint" | "exit" | "sound" | "trigger")
+    matches!(
+        kind,
+        "checkpoint" | "echo_zone" | "exit" | "sound" | "trigger"
+    )
 }
 
 fn take(now: &mut Object, wanted: &Object, kinds: &Kinds, is_live: bool) -> Vec<String> {

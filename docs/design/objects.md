@@ -350,6 +350,30 @@ A box nobody sees that notices things.
 | Editor | Yellow outline, target icon |
 | Messages | "runs no function and has no message, so it does nothing" (warning). "waits for a creature, but this level has none" (warning) |
 
+### Echo zone
+
+A box in which sounds with a place echo while the player's ears are in it. `docs/design/echo-music.md` says how it sounds and what it costs.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 600, 600, 300 | The box may be turned in every direction |
+| `ring` | seconds, 0.1 to 20 | 1.5 | How long a clap takes to fall by 60 decibels |
+| `dullness` | percent, 0 to 100 | 30 | How much faster the high tones fade |
+| `amount` | percent, 0 to 400 | 35 | How loud the echo is beside the sound. 0 is a room without one |
+| `delay` | seconds, 0 to 0.1 | 0.01 | Time until the echo begins |
+| `fade` | seconds, 0 to 60 | 1 | Time to change to this echo, and to none on the way out |
+| `priority` | whole number, 0 to 100 | 0 | Where zones overlap the higher one counts, and of two alike the smaller box |
+
+| | |
+| --- | --- |
+| Each tick | Nothing. The mixer asks which zone the ears are in |
+| Events | none |
+| Actions | common |
+| Readings | common |
+| State | on or off |
+| Creature | Hears nothing of it |
+| Editor | Outline with the triggers, an icon with waves |
+
 ### Lights with a state
 
 `point_light` and `spot_light` keep all their settings and gain these.
@@ -664,6 +688,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `note` | `read`, `closed` | `show` | `is_read` |
 | `sound` | `started`, `finished` | `play`, `stop` | `is_playing` |
 | `trigger` | `entered`, `left`, `looked_at`, `used` | none | `is_occupied` |
+| `echo_zone` | none | none | none |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |

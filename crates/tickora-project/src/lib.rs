@@ -3,6 +3,7 @@
 pub mod command;
 mod described;
 mod difference;
+mod echo_kind;
 mod engine_kinds;
 pub mod error;
 pub mod folder;
@@ -26,6 +27,7 @@ mod wire;
 mod write;
 
 pub use command::{Command, Edit, Field, Refusal};
+pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
 pub use folder::{

@@ -101,6 +101,7 @@ pub struct Creature<'a> {
     pub into_the_next_step: Fx,
     pub is_awake: bool,
     pub is_hunting: bool,
+    pub is_searching: bool,
     pub breath: &'a str,
 }
 
@@ -610,6 +611,10 @@ pub(crate) fn stands(world: &World, row: &Row, person: &Person) -> Option<Standi
     Some(person.standing(state.at))
 }
 
+fn searches(mode: Mode) -> bool {
+    matches!(mode, Mode::Investigate | Mode::Search)
+}
+
 pub(crate) fn shown<'a>(
     world: &World,
     row: &'a Row,
@@ -624,6 +629,7 @@ pub(crate) fn shown<'a>(
         into_the_next_step: state.stalker.stride / Fx::from_int(STRIDE_CM),
         is_awake: state.answer("is_awake"),
         is_hunting: state.answer("is_hunting"),
+        is_searching: !state.asleep && searches(state.stalker.mode),
         breath: &plan.breath_sound,
     })
 }

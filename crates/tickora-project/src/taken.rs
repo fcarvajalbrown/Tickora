@@ -2,12 +2,13 @@ use crate::json::Json;
 use crate::kind::Kinds;
 use crate::read::Members;
 
-const NEW_KINDS: [&str; 14] = [
+const NEW_KINDS: [&str; 15] = [
     "arrival",
     "creature",
     "decal",
     "door",
     "drawer",
+    "echo_zone",
     "exit",
     "item",
     "key",

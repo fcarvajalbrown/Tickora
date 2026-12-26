@@ -11,7 +11,13 @@ use crate::Language;
 use crate::uses::{self, Function, Thing, Use, What};
 use crate::words::{IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 
-const PLAYS_WITHOUT_AN_END: [&str; 4] = ["point_light", "spot_light", "save_place", "checkpoint"];
+const PLAYS_WITHOUT_AN_END: [&str; 5] = [
+    "point_light",
+    "spot_light",
+    "save_place",
+    "checkpoint",
+    "echo_zone",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Found {

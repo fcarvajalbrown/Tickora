@@ -1,3 +1,4 @@
+use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
@@ -158,6 +159,13 @@ fn world() -> Result<Kind, String> {
             Value::Real(1.0),
             "Strength of the colours; 0 is grey",
         )?
+        .has(
+            "music",
+            Type::asset_or_none(&MUSIC_FILES),
+            Unit::None,
+            nothing(),
+            "Music in layers that follows the creatures of the level, a text file in assets/music",
+        )?
         .event(
             "started",
             "The player is here for the first time; never after a load",
@@ -315,7 +323,7 @@ fn spot_light() -> Result<Kind, String> {
         )
 }
 
-fn amount(value: f64) -> Value {
+pub(crate) fn amount(value: f64) -> Value {
     Value::Fixed(hundredths(value))
 }
 
@@ -323,14 +331,14 @@ fn hundredths(value: f64) -> Hundredths {
     Hundredths::nearest(value).expect("the engine's own numbers fit")
 }
 
-fn between(min: f64, max: f64) -> Type {
+pub(crate) fn between(min: f64, max: f64) -> Type {
     Type::Fixed {
         min: hundredths(min),
         max: hundredths(max),
     }
 }
 
-fn percent(max: f64) -> Type {
+pub(crate) fn percent(max: f64) -> Type {
     between(0.0, max)
 }
 
@@ -350,18 +358,18 @@ fn sound_or_none() -> Type {
     Type::asset_or_none(&SOUNDS)
 }
 
-fn box_size() -> Type {
+pub(crate) fn box_size() -> Type {
     Type::Vector {
         min: Hundredths::SMALLEST,
         max: Hundredths::MAX,
     }
 }
 
-fn box_of(width: i16, depth: i16, height: i16) -> Value {
+pub(crate) fn box_of(width: i16, depth: i16, height: i16) -> Value {
     Value::Vector([width, depth, height].map(Hundredths::whole))
 }
 
-fn working(name: &str, help: &str) -> Result<Kind, String> {
+pub(crate) fn working(name: &str, help: &str) -> Result<Kind, String> {
     Kind::new(name, help)
         .has(
             "enabled",
@@ -1268,6 +1276,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         note()?,
         sound()?,
         trigger()?,
+        echo_zone()?,
         creature()?,
         lamp_oil()?,
         item()?,

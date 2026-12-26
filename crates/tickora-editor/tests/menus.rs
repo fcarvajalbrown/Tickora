@@ -287,6 +287,7 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
         ("note", vec!["Add", "Note", "meshes/flask.glb"]),
         ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
         ("trigger", vec!["Add", "Trigger"]),
+        ("echo_zone", vec!["Add", "Echo Zone"]),
     ] {
         let mut hands = self::hands();
         hands.editor.app_mut().tools_mut().place.on = false;

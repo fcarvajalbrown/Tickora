@@ -142,6 +142,7 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "decal",
         "door",
         "drawer",
+        "echo_zone",
         "exit",
         "item",
         "key",
