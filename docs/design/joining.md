@@ -1,0 +1,93 @@
+# Joining the branches
+
+`overnight/joined` holds the pieces that were written side by side, each as one merge commit on top of `overnight/merge`. **Nothing on it has been compiled or run.** It was joined by reading; the only programs run were git and `rustfmt --check`, which parses every source file of every crate and found no fault of syntax or format.
+
+The pieces' own branches are unchanged. Each is still built alone first, in the order of `notes/task-board.md`. This page is for the build of the joined branch after that.
+
+## What is joined
+
+| Order | Piece | Head | Text conflicts | Commit |
+| --- | --- | --- | --- | --- |
+| 1 | Placed objects, `objects` | db79476 | 8 files | ab35abf |
+| 2 | Renderer detail, `detail` | aa8e41d | the decisions log | 23640ee |
+| 3 | Real surfaces, `surfaces` | fee0e05, then 95d9751 | its design page, the log | 1cc0f0f, 03b1dd4 |
+| 4 | Creatures, `monsters` | 916ce28 | the log | a9d0c4a |
+| 5 | Scanned models and tools, `models` | 4e2317e | the log | ec79802 |
+| 6 | Editor views with culling, `views-detail` | 3819c99 | `renderer.rs`, the log | 0fa38b6 |
+| 7 | Levels, items, meters, `levels` | 4d1ad83 | `remembering.md`, the log | 49adf2e |
+| 8 | Live editing, `live` | 57b5307 | editor `app.rs`, `lib.rs`, project `lib.rs`, the log | d54ccdf |
+
+- **`views` (8f02337) has no commit of its own.** `views-detail` holds all of it and already settles it against the detail, so merging `views` first would have meant settling the same lines twice.
+- **Why this order.** What others stand on goes first: `objects` is inside `levels` and `live`, `detail` inside `surfaces` and `views-detail`. The renderer is finished (2, 3) before anything that draws with it (4, 6). `live` is last because it touches the editor files that the views changed.
+- **Not joined: `pitch-mine`.** See the end of this page.
+
+## Conflicts of meaning, worst first
+
+1. **A match that no longer covers every case.** The surfaces add the effect `Effect::SmoothEdges` (`crates/tickora-render/src/renderer/timer.rs:13`). The views list every effect by name in `effect_name` (`crates/tickora-editor/src/shades.rs`), written before that effect existed. Git merged both without a word and the editor would not compile. Settled in the views merge: the legend calls it "Smooth edges", the name of the switch in the mine.
+2. **The light-only view against the new light.** That view emptied `scene.materials` (`shades.rs`, `painted`). With real surfaces every surface fell back to the old light, so the view showed a light the lit view does not use. Settled in 1cd70ec: each material keeps which light it takes (`Material::shading`) and loses colour, pictures, glow and holes. A test is added. The triangle and culling views go through the same function; they are unlit, so nothing changes for them by reading. Logged as an open choice.
+3. **An agent that removes the open level.** `serve_link` (`crates/tickora-editor/src/linked.rs`) lets the link move the editor to another level when the open one is gone. Undo by hand calls `change_level_from` for that (`orders.rs`, `go_in_history`); the link did not. On `live` alone the selection of the lost level stays; joined with the views, the remembered view of that level is not kept either. Settled in 211398e: the link calls `change_level_from` too.
+4. **Two glows.** `pitch-mine` marks a glowing mesh by a colour with alpha 0 and a line in the mesh shader; the surfaces carry glow in the material (`Material::glow`). One rule, two ways. Kept: the material, because it is in the file format (ADR 0016) and the shader of `pitch-mine` no longer exists in that form. This is the main reason `pitch-mine` is left out.
+5. **Two things called `Detailed`.** `tickora_render::Detailed` (`src/detail.rs`) makes simpler meshes of a still mesh and picks one by its error in pixels. `Detailed` in `crates/tickora-mine/src/creature.rs` holds a near and a far skinned mesh made by hand and picks by a fixed distance (8 m for the Stooper). Both are kept: the renderer's cannot serve a mesh with bones, as `docs/design/detailed-creatures.md` explains, and no file uses both names. Not renamed, to keep the join small; a rename of the mine's type is a mend for after the first build.
+6. **The record of a placement.** The detail page said 96 bytes; with the surfaces it is 144 (`PLACED_BYTES`, `renderer/packed.rs:10`), 13 vertex attributes of 16 allowed. The surfaces were written on top of the detail, so the code agrees with itself; only `docs/design/detail.md` was wrong and is corrected. The views draw their own passes from `Scene3::triangles()` and `lines()` (`renderer/inspect.rs`) and do not read the record.
+7. **One rule for what is skipped.** The culling view and the renderer both ask `Sight::of` (`renderer/sight.rs`), a change that `views-detail` made. One implementation; nothing to settle.
+8. **Triangle limits.** The mine's tests allow 25,000 triangles, and 25,000 plus 50,000 with a creature (`look/mod.rs`, `stays_cheap`, from `monsters`). Step 6 of the detail page plans to replace 25,000 once speed is measured. Whoever does that step must keep the creature's share.
+
+Looked for and not found: two branches setting the same default setting; two branches moving the same state hash. Only `objects` changes hashed play code (`tickora-play`: `stalker.rs`, `nav.rs`, used by `tickora-objects` only); `levels` only adds to the store in `tickora-core`; the creatures change looks, not rules.
+
+## Faults that belong to one branch
+
+Mended here, to be taken back to the branch:
+
+| Branch | Where | Fault |
+| --- | --- | --- |
+| `objects` | `crates/tickora-script/src/check.rs:821` | It still zipped `check.callers`, which `overnight/merge` renamed to `runs` (d458198). The branch is 94 commits behind and does not have that mend; its own build passes, the join would not |
+| `objects` | `templates/starter/src/level.rs:490`, `:510` | It read kinds with `project_kinds`; the mend 232ca44 on `overnight/merge` uses `level_kinds`, so that a kind file that no longer fits is a warning. Joined: `level_kinds` for kinds, `scripts_for` for scripts |
+| `views-detail` | `crates/tickora-render/src/renderer.rs:10` | Nothing to mend on the branch. Joined with the surfaces, `NEAR_PLANE` must stay out of the import and `Post` in it; a wrong pick here is an unused import, which clippy refuses |
+| `live` | `crates/tickora-editor/src/linked.rs`, `serve_link` | Point 3 above: the selection of a level the agent removed stays |
+| `surfaces`, `detail`, `monsters`, `views`, `levels` | `CHANGELOG.md` | None of them wrote an entry. Not written here: the words are theirs to choose |
+| `monsters` | `crates/tickora-mine/src/creature.rs`, `appear` | A new posed mesh of up to 50,000 triangles is made every frame (`Arc::new(skin.posed(..))`), where it was under 6,000. By reading it is sent again each frame through the moving stream. Not mended; measure it with `creature_cost` |
+
+## Build order for the joined branch
+
+One step at a time, `-j 2`, own target folder, never while Felipe plays. Lower crates first, so that an error names the piece that caused it.
+
+| Step | Command | What can break | Look at |
+| --- | --- | --- | --- |
+| 0 | `cargo fmt --check`, then `cargo metadata --locked` | `Cargo.lock`: `meshopt-pure` 1.3.0 and `tickora-link` were written by hand. Names and versions agree with every manifest, checked by script; the checksum of `meshopt-pure` cannot be checked without the network | If `--locked` refuses, run `cargo check -p tickora-render` once without it and commit the lock |
+| 1 | `cargo test -p tickora-core -p tickora-project -p tickora-script` | The three merged files of `tickora-project` (`folder.rs`, `lib.rs`, `tests/scripts.rs`); the script check | `check.rs:820`; the exports in `tickora-project/src/lib.rs:28` |
+| 2 | `cargo test -p tickora-play -p tickora-objects -p tickora-link` | Pinned hashes of `tickora-objects` | They must equal the ones `objects` got alone. If not, `levels` (`away.rs`, `following.rs`, `pack.rs`, `meter.rs`) is the only other change there |
+| 3 | `cargo test -p tickora-render` | Everything of detail, surfaces and the views' inspector at once, none ever compiled. Goldens | Build the branches alone first: `detail` must leave every golden unchanged, which proves that instancing is neutral. Then a failing picture here is the surfaces or the join. Tests that count textures (`cached_textures`) count pictures since 95d9751 |
+| 4 | `cargo test -p tickora-assets -p tickora-physics -p tickora-collision -p tickora-level` | The picture cache of the loader; outlines for the views | `tickora-assets/src/set.rs`, `pictures_read` |
+| 5 | `cargo test -p tickora-mine` | The creatures on the new renderer. `tests/drawing.rs` is where detail, surfaces and creatures meet: nothing may be uploaded or allocated after a preload, and `creature::stock` now preloads a near and a far mesh | If it uploads: `shelf.rs` and `stock`. If pictures differ between a kept and a fresh renderer: kept shadow maps of the detail |
+| 6 | `cargo test -p tickora-app -p tickora-mcp -p tickora-mine-mcp` | `measure.rs` prints every effect; the agent's tools through the link | `tickora-mcp/tests/linked.rs` |
+| 7 | `cargo test -p tickora-editor` | `app.rs` holds views and link together; `shades.rs`, `linked.rs` were changed here | The two mends above; `tests/views.rs`, `tests/linked.rs` |
+| 8 | `cargo test -p coal-mine -p rooms -p starter-game` | Settings file of the mine (two new switches); the starter's level and saving | `templates/starter/src/level.rs:484` to `:520` |
+| 9 | `cargo clippy --workspace --all-targets -- -D warnings` | Unused imports left by the join | |
+| 10 | Goldens and pictures, then Linux, then release | Three pieces change pictures: surfaces (only with the switch on, by its page), creatures (beyond 8 m, and after the bakes), and the detail (must not) | Compare with the switch "Real surfaces" off first |
+| 11 | Python: `tests/tools` | Tools of `models` and `monsters` | The material file written by `tools/surface_bake/material_file.py` uses only members that `crates/tickora-render/src/surface.rs` knows, format and version equal, by reading |
+
+## Read as someone who plays
+
+- The mine with real surfaces off should look as before; that is the first picture to compare.
+- A creature changes mesh at a fixed distance with no fade. In the dark of the mine it may not show; look for a pop at 8 m with the lamp on it.
+- In the editor, the light-only view of a level with metal now shows the new light on grey. Cut-out leaves are whole in that view.
+- When an agent deletes the level that is open, the editor should land on another level with nothing selected and say what the agent did.
+- After a reload of assets in the editor every picture is sent to the card once more, because a reload makes new pictures. Not measured.
+
+## `pitch-mine`: left out
+
+It is a game crate, `crates/pitch-mine`, on a base 461 commits behind, with 49 MB of assets. It does not merge: conflicts in `tickora-app` (`game.rs`, `window.rs`), `tickora-render` (`mesh.rs`, `renderer.rs`), `tickora-mine/src/hands.rs`, `tools/package/package.py` and the workspace files.
+
+Why not now: its glow is the second way of point 4 and its shader line has no place in the rewritten mesh shader; the board holds it at "to build" with questions open for Felipe (the gas night, four hints); and which game is made is not chosen.
+
+How it should join, once the joined branch builds:
+
+1. Its engine changes as three small commits of their own, on the engine: `second_button`, `idle` and `sounding` in `tickora-app`; `smooth_normals` in `tickora-render/src/mesh.rs`; the tool changes.
+2. Its glowing meshes moved to `Material::glowing`, and `MeshInstance::glowing` dropped.
+3. Then the crate and its assets, rebased on the joined branch, with its own tests and hashes.
+
+## State and next step
+
+All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. Next step: build each piece alone as the board says, bring the three `objects` and `live` faults above back to their branches, then build this branch by the table, starting at step 0.
+
+If a piece moves again, merge its new head here as a new commit; `surfaces` was merged twice for that reason.
