@@ -175,6 +175,11 @@ class Running:
             self.out.close()
 
 
+def seconds_since(tick, now):
+    passed = (now - tick) & 0xFFFFFFFF
+    return passed / 1000 if passed < 2**31 else 0
+
+
 class Computer:
     def now(self):
         return time.monotonic()
@@ -186,7 +191,7 @@ class Computer:
         last = LastInput()
         if not ctypes.WinDLL("user32").GetLastInputInfo(ctypes.byref(last)):
             return 0
-        return ((ctypes.WinDLL("kernel32").GetTickCount() - last.tick) & 0xFFFFFFFF) / 1000
+        return seconds_since(last.tick, ctypes.WinDLL("kernel32").GetTickCount())
 
     def programs(self):
         kernel = windows()

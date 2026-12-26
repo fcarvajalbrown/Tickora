@@ -159,6 +159,11 @@ class NightBuilds(unittest.TestCase):
         self.assertIn("stopped 6 times", outcome["one"]["why"])
         self.assertEqual(len(self.names()), 6)
 
+    def test_input_newer_than_the_clock_is_not_a_long_rest(self):
+        self.assertEqual(night_builds.seconds_since(1000, 4000), 3)
+        self.assertEqual(night_builds.seconds_since(1000, 990), 0)
+        self.assertEqual(night_builds.seconds_since(2**32 - 1000, 1000), 2)
+
     def test_nothing_starts_while_the_programs_cannot_be_read(self):
         self.computer.unreadable = True
         self.assertIsNotNone(self.night(step("one")).obstacle())
