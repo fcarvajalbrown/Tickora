@@ -4075,6 +4075,7 @@ dependencies = [
  "tickora-assets",
  "tickora-core",
  "tickora-level",
+ "tickora-link",
  "tickora-new",
  "tickora-project",
  "tickora-render",
@@ -4093,6 +4094,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-link"
+version = "0.7.0"
+dependencies = [
+ "getrandom",
+ "tickora-core",
+ "tickora-project",
+]
+
+[[package]]
 name = "tickora-mcp"
 version = "0.7.0"
 dependencies = [
@@ -4102,6 +4112,7 @@ dependencies = [
  "tickora-audio",
  "tickora-core",
  "tickora-level",
+ "tickora-link",
  "tickora-project",
  "tickora-render",
  "winresource",
