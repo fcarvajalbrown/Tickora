@@ -19,7 +19,9 @@ pub mod units;
 pub mod world;
 
 pub use body::{Body, BodySetup, Mobility};
-pub use character::climb::{Climb, ClimbArea, ClimbStep, ClimbTuning, ClimbWay, Climbing, Surroundings};
+pub use character::climb::{
+    Climb, ClimbArea, ClimbStep, ClimbTuning, ClimbWay, Climbing, Surroundings,
+};
 pub use character::{
     CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };

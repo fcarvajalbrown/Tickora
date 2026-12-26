@@ -12,7 +12,7 @@ use tickora_physics::{
     Climbing, LevelPart, Placed, QueryParams, Size, Surroundings,
 };
 
-const HASH_AFTER_THE_LADDER: u64 = 0;
+const HASH_AFTER_THE_LADDER: u64 = 17_339_913_939_882_661_984;
 
 fn ladder(height: i32) -> ClimbArea {
     ClimbArea {

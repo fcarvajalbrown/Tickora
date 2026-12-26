@@ -36,10 +36,7 @@ impl CharacterMovement {
         if tuning.push_force <= Fx::ZERO || !input.is_moving() {
             return;
         }
-        let wanted = times(
-            input.direction(),
-            tuning.speed(self.size, input.running),
-        );
+        let wanted = times(input.direction(), tuning.speed(self.size, input.running));
         for (entity, against) in self.met(world, tuning, feet, params) {
             let share = Fx::ONE / Fx::from_int(against.count);
             let point = times(against.points, share);

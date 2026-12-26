@@ -60,9 +60,9 @@ impl Walker {
                 .unwrap();
         }
         self.world.step();
-        let step =
-            self.movement
-                .step(&self.world, &self.tuning, &mut self.feet, &input, &params);
+        let step = self
+            .movement
+            .step(&self.world, &self.tuning, &mut self.feet, &input, &params);
         let (world, tuning) = (&mut self.world, &self.tuning);
         self.movement.press_down(world, tuning, self.feet, &step);
         self.movement

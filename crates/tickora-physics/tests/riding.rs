@@ -8,7 +8,7 @@ use tickora_core::rng::Rng;
 use tickora_physics::{BodySetup, CharacterInput, CharacterTuning, Lift, PhysicsWorld, Placed};
 
 const LIFT: u32 = 50;
-const HASH_OF_THE_YARD: u64 = 0;
+const HASH_OF_THE_YARD: u64 = 7_761_903_401_273_242_307;
 
 fn boxed(half: Location, mass: i32) -> BodySetup {
     let shape = block(
@@ -160,7 +160,15 @@ fn a_lift_stops_for_whoever_is_under_it_and_for_a_low_roof() {
     assert!((285.0..301.0).contains(&head), "{head}");
 }
 
-fn pushed(mass: i32, tuning: Option<CharacterTuning>) -> (f64, f64) {
+fn left_alone(mass: i32) -> [f64; 3] {
+    let mut world = on_floor();
+    put(&mut world, 1, crate_of(30, mass), at(-200, 0, 30));
+    let mut walker = Walker::new(world, at(-350, 0, 0));
+    walker.go(REST, 112);
+    walker.at(1)
+}
+
+fn pushed(mass: i32, tuning: Option<CharacterTuning>) -> ([f64; 3], f64) {
     let mut world = on_floor();
     put(&mut world, 1, crate_of(30, mass), at(-200, 0, 30));
     let mut walker = Walker::new(world, at(-350, 0, 0));
@@ -168,17 +176,19 @@ fn pushed(mass: i32, tuning: Option<CharacterTuning>) -> (f64, f64) {
     walker.go(REST, 2);
     walker.go(EAST, 110);
     let up = walker.body(1).place.turn.axes().up.z.to_f64();
-    (walker.at(1)[0] + 200.0, up)
+    (walker.at(1), up)
 }
 
 #[test]
 fn he_pushes_a_light_crate_by_walking_and_never_one_of_200_kg() {
     let (moved, upright) = pushed(10, None);
-    assert!(moved > 40.0 && upright > 0.99, "{moved} {upright}");
-    let (moved, _) = pushed(200, None);
-    assert!(moved.abs() < 0.1, "{moved}");
-    let (moved, _) = pushed(10, Some(CharacterTuning::default()));
-    assert!(moved.abs() < 0.1, "{moved}");
+    let by = moved[0] - left_alone(10)[0];
+    assert!(by > 40.0 && upright > 0.99, "{by} {upright}");
+    let (still, _) = pushed(200, None);
+    assert_eq!(still, left_alone(200));
+    assert!((still[0] + 200.0).abs() < 0.2, "{still:?}");
+    let (still, _) = pushed(10, Some(CharacterTuning::default()));
+    assert_eq!(still, left_alone(10));
 }
 
 fn yard() -> Walker {

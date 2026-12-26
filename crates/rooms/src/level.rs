@@ -12,8 +12,10 @@ use tickora_project::{Kinds, Level, Object, ObjectId};
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
+use crate::climbs;
 
-const NAME: &str = "rooms";
+pub const FIRST: &str = "rooms";
+pub const NAMES: [&str; 2] = [FIRST, climbs::NAME];
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -21,13 +23,14 @@ static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 pub struct Plan {
     pub start: Location,
     pub facing: i32,
+    pub name: &'static str,
     level: Level,
     solid: CollisionLevel,
     parts: OnceLock<Parts>,
 }
 
 impl Plan {
-    pub fn new(level: Level, solid: CollisionLevel) -> Result<Plan, String> {
+    pub fn new(name: &'static str, level: Level, solid: CollisionLevel) -> Result<Plan, String> {
         let starts: Vec<&Object> = level
             .objects()
             .filter(|object| object.kind() == "start")
@@ -41,22 +44,24 @@ impl Plan {
         Ok(Plan {
             start: start_at,
             facing,
+            name,
             level,
             solid,
             parts: OnceLock::new(),
         })
     }
 
-    pub fn open() -> Result<Plan, String> {
-        let file = path(LEVEL_ENDING);
+    pub fn open(start: Option<&str>) -> Result<Plan, String> {
+        let name = named(start)?;
+        let file = path(name, LEVEL_ENDING);
         let level = Level::read(&KINDS, &read(&file)?)
             .map_err(|error| format!("{}: {error}", file.display()))?;
         let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
-        let opened = tickora_collision::open(Some(&path(ENDING)), &level, &KINDS, &folder);
+        let opened = tickora_collision::open(Some(&path(name, ENDING)), &level, &KINDS, &folder);
         for note in &opened.notes {
-            eprintln!("{NAME}: {note}");
+            eprintln!("{name}: {note}");
         }
-        Plan::new(level, opened.level)
+        Plan::new(name, level, opened.level)
     }
 
     pub fn physics(&self) -> PhysicsWorld {
@@ -92,20 +97,27 @@ impl Plan {
     }
 }
 
-fn path(ending: &str) -> PathBuf {
+fn named(start: Option<&str>) -> Result<&'static str, String> {
+    let wanted = start.unwrap_or(FIRST);
+    let known = NAMES.into_iter().find(|name| *name == wanted);
+    known.ok_or_else(|| format!("rooms has no start named {wanted:?}"))
+}
+
+fn path(name: &str, ending: &str) -> PathBuf {
     assets::find()
         .and_then(|assets| assets.parent().map(Path::to_path_buf))
         .unwrap_or_default()
         .join(LEVEL_FOLDER)
-        .join(format!("{NAME}{ending}"))
+        .join(format!("{name}{ending}"))
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub fn bytes() -> Result<Vec<u8>, String> {
-    let mut bytes = read(&path(LEVEL_ENDING))?;
-    bytes.extend(read(&path(ENDING))?);
+pub fn bytes(start: Option<&str>) -> Result<Vec<u8>, String> {
+    let name = named(start)?;
+    let mut bytes = read(&path(name, LEVEL_ENDING))?;
+    bytes.extend(read(&path(name, ENDING))?);
     Ok(bytes)
 }

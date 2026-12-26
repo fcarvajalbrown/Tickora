@@ -12,6 +12,7 @@ pub enum Command {
     Look { yaw: i32, pitch: i32 },
     Lamp,
     Restart,
+    Use,
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -34,6 +35,7 @@ impl Words for Command {
         ),
         form("lamp", &[]),
         form("restart", &[]),
+        form("use", &[]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -45,6 +47,7 @@ impl Words for Command {
             Command::Look { yaw, pitch } => ("look", vec![yaw, pitch]),
             Command::Lamp => ("lamp", vec![]),
             Command::Restart => ("restart", vec![]),
+            Command::Use => ("use", vec![]),
         }
     }
 
@@ -60,6 +63,7 @@ impl Words for Command {
             ("look", &[yaw, pitch]) => Command::Look { yaw, pitch },
             ("lamp", []) => Command::Lamp,
             ("restart", []) => Command::Restart,
+            ("use", []) => Command::Use,
             _ => return None,
         })
     }

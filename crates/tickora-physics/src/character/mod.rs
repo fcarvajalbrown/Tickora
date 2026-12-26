@@ -391,7 +391,8 @@ impl CharacterMovement {
         let fence = self.fence(world, tuning, *feet, params);
         let rise = match self.floor {
             Some(floor) => {
-                let gap = self.height_to_reach(world, tuning, *feet, floor, params) - feet.z - ride.z;
+                let gap =
+                    self.height_to_reach(world, tuning, *feet, floor, params) - feet.z - ride.z;
                 if gap.abs() <= NEARLY {
                     ride.z
                 } else {
@@ -427,10 +428,7 @@ impl CharacterMovement {
         if self.on_ground() {
             self.velocity.z = Fx::ZERO;
         }
-        let travelled = flat_length(
-            feet.x - before.x - ride.x,
-            feet.y - before.y - ride.y,
-        );
+        let travelled = flat_length(feet.x - before.x - ride.x, feet.y - before.y - ride.y);
         let risen = feet.z - before.z - ride.z;
         self.still_ticks = if self.on_ground() || travelled > STILL || risen.abs() > STILL {
             0

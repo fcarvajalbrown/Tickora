@@ -51,12 +51,6 @@ impl CharacterMovement {
         let weight = Location::new(Fx::ZERO, Fx::ZERO, tuning.mass * gravity);
         let under = Location::new(feet.x, feet.y, floor.height);
         let wakes = step.travelled > STILL || step.landed_at.is_some();
-        body_apply_force(
-            &mut world.solver,
-            id,
-            metres(weight),
-            metres(under),
-            wakes,
-        );
+        body_apply_force(&mut world.solver, id, metres(weight), metres(under), wakes);
     }
 }

@@ -1,0 +1,557 @@
+{
+  "format": "tickora-level 0",
+  "name": "Climbs",
+  "world": {
+    "ambient": [
+      0.03,
+      0.032,
+      0.036
+    ],
+    "exposure": 1.5
+  },
+  "objects": [
+    {
+      "id": "mesh-ab01",
+      "kind": "mesh",
+      "name": "Hall floor",
+      "folder": "Floors",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_floor.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ac02",
+      "kind": "mesh",
+      "name": "Hall ceiling",
+      "folder": "Ceilings",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_ceiling.glb",
+        "physical_material": "wood"
+      }
+    },
+    {
+      "id": "mesh-ad03",
+      "kind": "mesh",
+      "name": "Den floor",
+      "folder": "Floors",
+      "at": [
+        750.0,
+        -80.0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/den_floor.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ae04",
+      "kind": "mesh",
+      "name": "Den ceiling",
+      "folder": "Ceilings",
+      "at": [
+        750.0,
+        -80.0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/den_ceiling.glb",
+        "physical_material": "wood"
+      }
+    },
+    {
+      "id": "mesh-af05",
+      "kind": "mesh",
+      "name": "Hall south",
+      "folder": "Walls",
+      "at": [
+        0,
+        0,
+        0
+      ],
+      "turn": [
+        0,
+        -6.09,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_south.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ag06",
+      "kind": "mesh",
+      "name": "Between",
+      "folder": "Walls",
+      "at": [
+        750.0,
+        -80.0,
+        0
+      ],
+      "turn": [
+        0,
+        70.77,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/between.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ah07",
+      "kind": "mesh",
+      "name": "Hall east",
+      "folder": "Walls",
+      "at": [
+        900,
+        350.0,
+        0
+      ],
+      "turn": [
+        0,
+        138.01,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_east.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ai08",
+      "kind": "mesh",
+      "name": "Hall north",
+      "folder": "Walls",
+      "at": [
+        600,
+        620.0,
+        0
+      ],
+      "turn": [
+        0,
+        -169.11,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_north.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-aj09",
+      "kind": "mesh",
+      "name": "Hall west",
+      "folder": "Walls",
+      "at": [
+        80.0,
+        520.0,
+        0
+      ],
+      "turn": [
+        0,
+        -98.75,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/hall_west.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ak10",
+      "kind": "mesh",
+      "name": "Den south",
+      "folder": "Walls",
+      "at": [
+        750.0,
+        -80.0,
+        0
+      ],
+      "turn": [
+        0,
+        -15.59,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/den_south.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-am11",
+      "kind": "mesh",
+      "name": "Den east",
+      "folder": "Walls",
+      "at": [
+        1180.0,
+        -200,
+        0
+      ],
+      "turn": [
+        0,
+        75.38,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/den_east.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-an12",
+      "kind": "mesh",
+      "name": "Den north",
+      "folder": "Walls",
+      "at": [
+        1300,
+        260.0,
+        0
+      ],
+      "turn": [
+        0,
+        167.32,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/den_north.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-ap13",
+      "kind": "mesh",
+      "name": "Ledge",
+      "folder": "Ways up",
+      "at": [
+        620.0,
+        160.0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/ledge.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-as16",
+      "kind": "mesh",
+      "name": "Crawl passage",
+      "folder": "Ways through",
+      "at": [
+        782.94,
+        14.42,
+        0
+      ],
+      "turn": [
+        0,
+        -19.23,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/crawlway.glb",
+        "physical_material": "stone"
+      }
+    },
+    {
+      "id": "mesh-av19",
+      "kind": "mesh",
+      "name": "Crate in the den",
+      "folder": "Things",
+      "at": [
+        1160.0,
+        160.0,
+        0
+      ],
+      "turn": [
+        0,
+        -15,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/crate.glb",
+        "collision": "box",
+        "physical_material": "wood"
+      }
+    },
+    {
+      "id": "mesh-aw20",
+      "kind": "mesh",
+      "name": "Post",
+      "folder": "Things",
+      "at": [
+        240.0,
+        70.0,
+        0
+      ],
+      "turn": [
+        0,
+        12,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "collision": "box",
+        "physical_material": "wood"
+      }
+    },
+    {
+      "id": "spot_light-ax21",
+      "kind": "spot_light",
+      "name": "Lamp in the hall",
+      "folder": "Lamps",
+      "at": [
+        360.0,
+        260.0,
+        360.0
+      ],
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "set": {
+        "attenuation_radius": 800,
+        "cast_shadows": true,
+        "color": [
+          1,
+          0.72,
+          0.4
+        ],
+        "falloff_pow": 1.6,
+        "fov": 140,
+        "intensity": 7
+      }
+    },
+    {
+      "id": "spot_light-ay22",
+      "kind": "spot_light",
+      "name": "Lamp over the ledge",
+      "folder": "Lamps",
+      "at": [
+        740.0,
+        330.0,
+        360.0
+      ],
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "set": {
+        "attenuation_radius": 600,
+        "cast_shadows": true,
+        "color": [
+          1,
+          0.72,
+          0.4
+        ],
+        "falloff_pow": 1.6,
+        "fov": 140,
+        "intensity": 5
+      }
+    },
+    {
+      "id": "spot_light-az23",
+      "kind": "spot_light",
+      "name": "Lamp in the den",
+      "folder": "Lamps",
+      "at": [
+        1090.0,
+        90.0,
+        360.0
+      ],
+      "turn": [
+        -90,
+        0,
+        0
+      ],
+      "set": {
+        "attenuation_radius": 700,
+        "cast_shadows": true,
+        "color": [
+          1,
+          0.72,
+          0.4
+        ],
+        "falloff_pow": 1.6,
+        "fov": 140,
+        "intensity": 6
+      }
+    },
+    {
+      "id": "mesh-ba01",
+      "kind": "mesh",
+      "name": "Ladder rail south",
+      "folder": "Ladder",
+      "at": [
+        613,
+        200,
+        0
+      ],
+      "turn": [
+        0,
+        0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.5,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-bb02",
+      "kind": "mesh",
+      "name": "Ladder rail north",
+      "folder": "Ladder",
+      "at": [
+        613,
+        260,
+        0
+      ],
+      "turn": [
+        0,
+        0,
+        0
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.5,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-bc03",
+      "kind": "mesh",
+      "name": "Ladder rung 1",
+      "folder": "Ladder",
+      "at": [
+        613,
+        202,
+        25
+      ],
+      "turn": [
+        0,
+        0,
+        90
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.14,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-bd04",
+      "kind": "mesh",
+      "name": "Ladder rung 2",
+      "folder": "Ladder",
+      "at": [
+        613,
+        202,
+        55
+      ],
+      "turn": [
+        0,
+        0,
+        90
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.14,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-be05",
+      "kind": "mesh",
+      "name": "Ladder rung 3",
+      "folder": "Ladder",
+      "at": [
+        613,
+        202,
+        85
+      ],
+      "turn": [
+        0,
+        0,
+        90
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.14,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-bf06",
+      "kind": "mesh",
+      "name": "Ladder rung 4",
+      "folder": "Ladder",
+      "at": [
+        613,
+        202,
+        115
+      ],
+      "turn": [
+        0,
+        0,
+        90
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.14,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "mesh-bg07",
+      "kind": "mesh",
+      "name": "Ladder rung 5",
+      "folder": "Ladder",
+      "at": [
+        613,
+        202,
+        145
+      ],
+      "turn": [
+        0,
+        0,
+        90
+      ],
+      "set": {
+        "mesh": "meshes/post.glb",
+        "scale": 0.14,
+        "collision": "none"
+      }
+    },
+    {
+      "id": "start-rm01",
+      "kind": "start",
+      "name": "Start",
+      "at": [
+        150,
+        150,
+        0
+      ],
+      "turn": [
+        0,
+        20,
+        0
+      ]
+    }
+  ]
+}

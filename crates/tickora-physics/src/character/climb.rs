@@ -156,7 +156,12 @@ impl ClimbArea {
         let aside = Location::new(-ahead.y, ahead.x, Fx::ZERO);
         let from = minus(eye, self.foot);
         let sides = [
-            (along(from, ahead), along(gaze, ahead), -THICKNESS, THICKNESS),
+            (
+                along(from, ahead),
+                along(gaze, ahead),
+                -THICKNESS,
+                THICKNESS,
+            ),
             (
                 along(from, aside),
                 along(gaze, aside),
@@ -180,11 +185,7 @@ impl ClimbArea {
         (near <= far).then_some(near)
     }
 
-    fn place_on_the_ladder(
-        &self,
-        around: &Surroundings,
-        feet: Location,
-    ) -> Option<Location> {
+    fn place_on_the_ladder(&self, around: &Surroundings, feet: Location) -> Option<Location> {
         let spot = self.in_front(around.body);
         let highest = self.top() - around.body.standing_height * Fx::from_ratio(4, 5);
         let mut z = (feet.z + CLEAR_OF_THE_FLOOR)
@@ -310,12 +311,8 @@ impl Climb {
         movement.hangs_at(around.body, *feet);
         let step = match self.stage {
             Stage::Carried { .. } => self.be_carried(around, movement, feet),
-            Stage::OnTheLadder => {
-                self.climb(around, movement, feet, input)
-            }
-            Stage::OverTheTop { left } => {
-                self.step_off(around, movement, feet, left)
-            }
+            Stage::OnTheLadder => self.climb(around, movement, feet, input),
+            Stage::OverTheTop { left } => self.step_off(around, movement, feet, left),
         };
         movement.floor_height = feet.z;
         step
@@ -395,17 +392,12 @@ impl Climb {
                 left: around.climbing.leaves_the_top_within,
             };
         } else if push < Fx::ZERO {
-            step.ended =
-                feet.z < self.area.foot.z || self.meets_the_floor(around, *feet);
+            step.ended = feet.z < self.area.foot.z || self.meets_the_floor(around, *feet);
         }
         step
     }
 
-    fn meets_the_floor(
-        &self,
-        around: &Surroundings,
-        feet: Location,
-    ) -> bool {
+    fn meets_the_floor(&self, around: &Surroundings, feet: Location) -> bool {
         let back = around.body.radius * Fx::from_ratio(7, 5);
         let behind = minus(feet, times(self.area.ahead(), back));
         [feet, behind].into_iter().any(|at| {

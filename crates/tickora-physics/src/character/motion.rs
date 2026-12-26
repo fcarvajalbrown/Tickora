@@ -94,12 +94,7 @@ impl PhysicsWorld {
         matches!(self.struck(shape, -1).0, Struck::Body(entity) if ignore.contains(&entity))
     }
 
-    pub(crate) fn touches(
-        &self,
-        feet: Vec3,
-        body: &Capsule,
-        params: &QueryParams,
-    ) -> Vec<Touch> {
+    pub(crate) fn touches(&self, feet: Vec3, body: &Capsule, params: &QueryParams) -> Vec<Touch> {
         let mut found = Vec::new();
         world_collide_mover(
             &self.solver,
