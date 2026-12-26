@@ -24,6 +24,10 @@ class ReaderTest(unittest.TestCase):
         textures = [{"asset": "Cardboard001", "page": "https://ambientcg.com/view?id=Cardboard001", "licence": "CC0 1.0"}, {"asset": "Metal002", "page": "https://ambientcg.com/view?id=Metal002", "licence": "CC0 1.0"}]
         self.assertEqual(build_credits.textures(textures), [{"name": "ambientCG", "lines": ["Lennart Demes", "Cardboard001, Metal002", "CC0 1.0", "https://ambientcg.com"]}])
 
+    def test_texture_ninja_names_its_photographer(self):
+        rows = [{"asset": "texture_ninja/Leaking-4532.jpg", "page": "https://texture.ninja/", "licence": "CC0 1.0"}]
+        self.assertEqual(build_credits.textures(rows), [{"name": "Texture Ninja", "lines": ["Joost Vanhoutte", "texture_ninja/Leaking-4532.jpg", "CC0 1.0", "https://texture.ninja"]}])
+
     def test_a_synth_source_can_carry_a_name_and_an_author(self):
         sfx = {"sources": {"bsb_buzzer": {"name": "BigSoundBank: Buzzer", "author": "Joseph Sardin", "licence": "CC0 1.0", "url": "https://bigsoundbank.com/b"}}}
         self.assertEqual(build_credits.synth_sources(sfx), [{"name": "BigSoundBank: Buzzer", "lines": ["Joseph Sardin", "CC0 1.0", "https://bigsoundbank.com/b"]}])

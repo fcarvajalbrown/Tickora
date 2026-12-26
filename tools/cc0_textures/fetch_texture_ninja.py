@@ -25,7 +25,9 @@ def fetch(name, dest):
     target = folder / name
     url = FILES.format(name=urllib.parse.quote(name))
     if not target.exists():
-        target.write_bytes(request(url).read())
+        part = target.with_name(f"{target.name}.part")
+        part.write_bytes(request(url).read())
+        part.replace(target)
     return {"asset": f"texture_ninja/{name}", "attribute": "full", "url": url, "page": "https://texture.ninja/", "licence": "CC0 1.0",
             "author": "Joost Vanhoutte", "sha256": hashlib.sha256(target.read_bytes()).hexdigest(), "files": [f"texture_ninja/{name}"]}
 
