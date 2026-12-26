@@ -101,11 +101,8 @@ On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and W
 
 | Test | Why |
 | --- | --- |
-| `test_every_mesh_passes_the_gate_and_its_triangle_budget` | `hand_can.glb` has open edges |
-| `each_arm_keeps_to_its_triangle_budget` | `hand_can` has 1,846 triangles |
-| `every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap`, `a_mine_with_every_roof_down_and_the_cage_landed_is_as_cheap` | 25,758 and 25,960 triangles, where 25,000 is allowed |
 | `the_mine_folder_gives_every_mesh_the_mine_draws` | `dust_specks` is made in code and is in no folder |
-| `test_the_bulb_is_the_one_written_down`, `test_the_dark_is_the_one_written_down` | haze and the colour of the fog were changed in the code and not in the page of numbers the test reads |
+| `test_the_bulb_is_the_one_written_down`, `test_the_dark_is_the_one_written_down`, `test_the_tone_is_the_one_written_down` | haze, fog, vignette and saturation were changed in the code and not in the page of numbers the test reads |
 | `every_mine_scenario_has_its_expected_outcome` | the light of the mine was changed on purpose; see below |
 
 **Which change alters the stored pictures.** Not one of speed: the test failed before any of them. The pictures were drawn on both sides of 93bf061e, the light that reaches walls and roof, on the RTX 3060:
