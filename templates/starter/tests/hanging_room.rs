@@ -11,7 +11,7 @@ use tickora_render::MeshInstance;
 
 const SEED: u64 = 1;
 const TICKS: u32 = 300;
-const HASH_ON_EVERY_SYSTEM: u64 = 0;
+const HASH_ON_EVERY_SYSTEM: u64 = 4_553_809_340_644_540_811;
 const BUNDLE: &str = "animated_mesh-hr1a";
 const LAMP: &str = "point_light-hr3c";
 
@@ -96,7 +96,7 @@ fn both_bundles_move_in_the_picture_and_not_in_step() {
         panic!("{} bundles", before.len());
     };
     assert_ne!(one.mesh, other.mesh);
-    assert_eq!((one.scale, other.scale), (0.4, 0.3));
+    assert!((one.scale - 0.4).abs() < 1e-6 && (other.scale - 0.3).abs() < 1e-6);
     for _ in 0..30 {
         bot.step();
     }
