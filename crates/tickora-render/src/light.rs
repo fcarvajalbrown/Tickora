@@ -655,7 +655,8 @@ mod tests {
         let of_the_picture = |away: f64| f64::from(glass_share(away)) / (away * away);
         let full = of_the_picture(GLASS_FULL_FROM_CM);
         for away in [150.0, 200.0, 350.0, 599.0] {
-            assert!(close(of_the_picture(away) / full, 1.0), "{away}");
+            let share = of_the_picture(away) / full;
+            assert!((share - 1.0).abs() < 1e-6, "{away} {share}");
         }
         assert_eq!(glass_share(2_000.0), 1.0);
         assert_eq!(glass_share(0.0), GLASS_LEAST as f32);
