@@ -141,8 +141,12 @@ impl Mine {
             .get_mut::<Director>(self.monster)
             .expect("the monster has its director")
             .direct(&monster::DIRECTOR, &self.hunting_ground, scene, rng);
+        if self.get::<Player>(self.player).standing() {
+            knocking.away_for = knocking.away_for.saturating_sub(1);
+        } else {
+            knocking.away_for = 0;
+        }
         let order = if knocking.away_for > 0 {
-            knocking.away_for -= 1;
             farthest_from(ground, quarry).map(Order::Withdraw)
         } else {
             order
