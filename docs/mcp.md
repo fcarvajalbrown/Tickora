@@ -1,6 +1,6 @@
 # The MCP server
 
-Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
+Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 31 tools: 14 play, look at, listen to and save a running game, and 17 work on the files of a project. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
 
 ## Build once, then register the binary
 
@@ -74,7 +74,7 @@ A server registered from the copy in `work/mcp` leaves `target/` free, and build
 
 To join two levels, an agent places an `arrival` in one and, in the other, an `exit` whose `set` has `leads_to`, the file of that level, and `arrives_at`, the name of the arrival. `tickora_list_objects` gives the files of all levels under `levels`, and `"kind": "arrival"` lists the arrivals. A way that leads nowhere stands in its `warnings`, with the reason.
 
-The tools that build levels (`tickora_open_project` to `tickora_level_picture`) work in two ways, and the agent calls them the same way in both.
+The tools that build levels (`tickora_open_project` to `tickora_level_picture`, and the four under "What happens in a level") work in two ways, and the agent calls them the same way in both.
 
 - **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`.
 - **The Tickora editor has it open:** the server finds `work/editor/link.json` in the project and passes every change on to the editor. The person sees it at once, both share one list of steps, and `tickora_save_project` saves through the editor. `tickora_undo` takes back the last step only when the agent made it; after a step of the person it answers with that step's name and changes nothing.

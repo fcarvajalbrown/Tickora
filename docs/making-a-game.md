@@ -181,7 +181,7 @@ Play the example first: `cargo run --release -- --start workshop`. Hold the left
 
 **A thing that can be picked up:**
 
-1. In the editor, choose *Add*, then `loose_thing`, and its model. The origin of the model is the middle of its underside.
+1. In the editor, choose *Add*, then *Loose Thing*, and its model. The origin of the model is the middle of its underside.
 2. In Details, set `size` to the depth, width and height of the model, and `shape` to `box`, `barrel` or `ball`. This outline is what falls and rolls.
 3. Set `weight` in kilograms. Up to 35 the player carries it, slower from 10 on; above 35 he drags it. A light thing flies far, a heavy one falls at his feet.
 4. Set `physical_material`, and a sound under `hit_sound`. A second one under `hard_hit_sound` is played for hard blows. The harder, heavier and more ringing the blow, the louder it is, and the creature comes to look. `loudness` 0 makes it silent for the creature.

@@ -2,11 +2,10 @@
 
 One order from today to 1.0.0, from top to bottom: looks, the mine's download, placed objects, live editing with an agent, levels that remember, then the rest with what others need first.
 
-What 1.0.0 contains: `docs/research/engine-1.0-answers.md`. How far each part of it is: `docs/research/what-1.0-still-needs.md`. Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHANGELOG.md`. What is built next, and in which order: `notes/task-board.md`.
+What 1.0.0 contains: `docs/research/engine-1.0-answers.md`. How far each part of it is: `docs/research/what-1.0-still-needs.md`. Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHANGELOG.md`. A checker proposes another order of work in [what to build, in order](docs/research/what-1.0-still-needs.md#what-to-build-in-order); it is a proposal, and the order here stands until Felipe changes it.
 
 ## Open items for Felipe
 
-- Which idea becomes the paid game, before its first part in 0.13.0 (ADR 0017).
 - Play the mine in its window with headphones and with a real controller (0.9.0).
 - Find a person with a GTX 1080, at the latest before 0.16.0 ends.
 - Tags, releases, the page on itch.io, and the price of the paid licence (`LICENSING.md`).
@@ -14,8 +13,7 @@ What 1.0.0 contains: `docs/research/engine-1.0-answers.md`. How far each part of
 ## How to read it
 
 - **Done:** on `main`, and its check was seen to pass on Windows and Linux. Done lines leave this page for `docs/ROADMAP-HISTORY.md` at once. **In Progress:** begun, with what is missing. **Not Started:** no code on `main`. **Felipe:** only he can do or decide it.
-- **On joined-2, on joined-3:** built on `overnight/joined-2` or `overnight/joined-3`, which come to `main` next, and not on `main` yet. The code of joined-2 passed every job on GitHub; the run of joined-3 was not finished when this page was checked.
-- Last full run of `main` read for this page: 51954297829, all thirteen jobs, debug and release on both systems.
+- Last full run read for this page: 52014435212, on commit 66ea6530 of `main`, all thirteen jobs, debug and release on both systems.
 - A version ends in one thing you can see. Fixes raise the last number. Work ready early takes the next free number.
 - A step is finished when its check passed on Windows and Linux and all earlier tests still pass. A drawing step also reports its frame time.
 - Only one step at a time changes `tickora-render`. New finds become new lines, never part of a version that has started.
@@ -28,16 +26,14 @@ All of it before the first download, over the whole mine, one pass after another
 
 | What | Status | Where |
 | --- | --- | --- |
-| Baked light with bounces, fog areas and exposure areas in the mine | In Progress: fog only for falls and the dream. Bake in the mine on joined-3. No exposure areas | `docs/design/phase-8-ambient-probes.md` |
-| Lamps with an edge, shadows of several bulbs, black that is black | On joined-2 | `docs/design/bunker-look-order.md`, steps 1 to 3 |
+| Baked light with bounces, fog areas and exposure areas in the mine | In Progress: baked light is in the mine, fog for falls and the dream. No exposure areas | `docs/design/phase-8-ambient-probes.md` |
 | Far more triangles in a view, for a GTX 1080 | In Progress: engine part Done; no game uses simpler meshes or hiding walls | `docs/design/detail.md` |
-| Walls made of three layers | In Progress on joined-2: engine and an example, not in the mine | `docs/design/surfaces.md` |
-| Stains on walls | In Progress on joined-2: placed in the editor; none in the mine | `docs/design/bunker-air.md` |
+| Walls made of three layers | In Progress: engine and an example, not in the mine | `docs/design/surfaces.md` |
+| Stains on walls | In Progress: placed in the editor; none in the mine | `docs/design/bunker-air.md` |
 | Particles, dust in the beam | Not Started | same; `docs/design/surfaces.md` |
 | Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
 | Varied shapes and tunnels, clutter | In Progress: new walls on `overnight/kit` | `docs/design/mine-look.md` |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
-| The three creatures in detail | In Progress on `overnight/new-monsters`: in the mine there, not joined | `docs/design/detailed-creatures.md` |
 | Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |
 | Pictures as wide as the screen, with a setting to lower them | Not Started: 2048 pixels is the limit | same, answer 4.1 |
 | Time per effect, with a limit that fails a test | In Progress: the timer is built, the limit is not | `crates/tickora-render/tests/frame_cost.rs` |
@@ -46,10 +42,6 @@ All of it before the first download, over the whole mine, one pass after another
 
 | What | Status | Where |
 | --- | --- | --- |
-| Bot win rates measured again with the shutter | On joined-2; again with the first fright on joined-3 | `docs/playtests.md` |
-| A falling roof stuns the creature for some seconds, with new bot runs | On joined-2 | `notes/overnight-decisions.md`, answer 1.8 |
-| A slider for the width of the view; every slider shows its number or what it means | In Progress: numbers are shown; the width is on joined-2 | same, answer 1.10 |
-| The first fright: the creature startles the player early | On joined-3 | `docs/design/creatures.md` |
 | Frame time with the lantern out, as a beam and as a glow | Not Started | `docs/release/mine-0.10.0.md`, item 5 |
 | Felipe plays it in its window with headphones | Felipe: no person has played it yet | same page, step 4 |
 | 30 frames a second at 1920x1080 on a real GTX 1080 | Felipe finds the person | `docs/research/five-dollar-game.md` |
@@ -62,8 +54,8 @@ Windows first, on itch.io and GitHub.
 | --- | --- | --- |
 | Zip built on GitHub | Done: built and played on Windows and Linux without Rust | `.github/workflows/package.yml` |
 | One program, and a settings folder with the game's name | Not Started | `docs/packaging.md` |
-| README and press pictures that match the published game | In Progress: one line on controllers is wrong; pictures need the new light | `README.md` |
-| The agent's server connects from `.mcp.json` | In Progress: it names a built copy, which must be made by hand | `docs/mcp.md` |
+| README and press pictures that match the published game | In Progress: the pictures need the new light | `README.md` |
+| The agent's server connects from `.mcp.json` | In Progress: it names a built copy, which `python tools/mcp/install.py` makes; not yet confirmed with a client | `docs/mcp.md` |
 | Build times by number of cores, on two computers, as a table for people who build from source | In Progress: this computer is timed, the laptop is missing | [docs/build-times.md](docs/build-times.md) |
 | Tag, page on itch.io, release | Felipe | `docs/release/mine-0.10.0.md` |
 
@@ -74,7 +66,7 @@ Windows first, on itch.io and GitHub.
 | Seen and heard in the game (step 18) | In Progress: works in the starter; kept pictures missing | `docs/design/objects.md` |
 | Settings for the hanging bulb and its flicker | In Progress: flicker and model are settings; the hanging is not | `notes/overnight-decisions.md`, answer 3.3 |
 | New games look like the mine, with plain letters | Not Started | same, answers 4.3 and 1.11 |
-| In the editor: events and functions, icons, models, limits (steps 20 to 22, 24, 25) | Not Started: lines are shown, not edited | `docs/design/objects.md` |
+| Limits measured with many objects; models of a key and a note (steps 24, 25) | Not Started: the key is drawn as a flask | `docs/design/objects.md` |
 | The cellar from placed pieces, letter maps gone (steps 26 to 28) | Not Started | same |
 
 ## 0.12.0: a person and an agent in one level
@@ -82,20 +74,19 @@ Windows first, on itch.io and GitHub.
 | What | Status | Where |
 | --- | --- | --- |
 | The agent asks before it deletes files or changes project settings | Not Started; no tool of the agent does either yet | `docs/design/live-editing.md` step 6 |
-| The agent can do all that a person can, scripts too (objects step 23) | In Progress: 11 editing tools, none writes a script | `docs/mcp.md` |
+| The agent can do all that a person can (objects step 23) | In Progress: 17 tools for project files, events, scripts and materials too. None for item or meter files, a new project, a package, or Play in the editor | `docs/mcp.md` |
 | Automatic backups | Not Started | `docs/design/editor.md` step 18 |
-| All but Rust changes while the game runs; a Rust change comes back to the same moment | Not Started; only the script part is designed | `docs/design/objects.md` step 19 |
+| All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
 
 ## 0.13.0: levels that remember
 
 | What | Status | Where |
 | --- | --- | --- |
-| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: rules and tests; no exit leads to another level | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
-| Inventory, combining, notes and journal | In Progress: notes are Done; pack has rules, no screen or journal | same, steps 9, 10, 12, 13 |
-| Meters for health, fear, oxygen, battery | In Progress: files and rules; no game uses them | same, step 11; ADR 0019 |
-| Items and meters in the editor and for an agent; limits measured | Not Started | same, steps 15 to 17 |
-| Which idea becomes the paid game | Felipe, before the next line | ADR 0017 |
-| The paid game's first part, made in the editor | Not Started | `docs/research/five-dollar-game.md` |
+| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter; "Go back further" after two deaths is missing | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
+| Inventory, combining, notes and journal | In Progress: works in every new game; groups of pages, tasks and values of the whole game are missing | same, steps 9, 10, 12, 13 |
+| Meters for health, fear, oxygen, battery | In Progress: files and rules work in the starter; no bar, no effect on the screen, no words for scripts, and no meter comes with it | same, step 11; ADR 0019 |
+| Items and meters in the editor and for an agent; limits measured | In Progress: an event can ask for, give and take an item, and a change of level is timed. No panel or tool makes an item or a meter | same, steps 15 to 17 |
+| The first part of the paid game, El Chiflón, made in the editor | Not Started | `docs/research/five-dollar-game.md` |
 
 ## 0.14.0 to 1.0.0
 
@@ -103,8 +94,8 @@ All Not Started unless the line says otherwise.
 
 | Version | What | Status and needs | Where |
 | --- | --- | --- | --- |
-| 0.14.0 | Grab, throw, climb, hide; doors, drawers, levers and wheels that follow the mouse; breakables; areas; path nodes; prefabs | In Progress: solver, walking player, solid things and swinging doors are Done; steps 26 to 37 left | `docs/design/physics.md` |
-| 0.15.0 | Every new game has title, settings, keys, any controller and languages | In Progress: keys, controllers and saving are in the starter; languages only in the mine | `docs/design/app-crate.md` |
+| 0.14.0 | Grab, throw, climb, hide; doors, drawers, levers and wheels that follow the mouse; breakables; areas; path nodes; prefabs | In Progress: grabbing, throwing, doors, drawers, lids and the noise of blows are Done. Climbing, hiding, levers, wheels, breakables, areas, path nodes and prefabs are left | `docs/design/physics.md` |
+| 0.15.0 | Every new game has title, settings, keys, any controller and languages | In Progress: all but languages is in the starter; languages only in the mine | `docs/design/app-crate.md` |
 | 0.15.0 | Subtitles, captions, text size, any font, all scripts, colour-blind modes, less camera shake | Not Started: a number for head movement is saved, nothing reads it | steps 25.1 to 25.6 |
 | 0.16.0 | Glass, reflections, basic mirrors, panels for materials, stains and particles | Design only. Needs 0.8.0 | `docs/design/surfaces.md` steps 9, 10, 16 to 23 |
 | 0.17.0 | The first graph: file, runner, boxes, changed while the game runs | Design only. Needs 0.11.0 and 0.13.0 | `docs/design/graphs.md`; ADR 0009, 0015, 0020 |
@@ -121,7 +112,7 @@ All Not Started unless the line says otherwise.
 | 0.27.0 | Crash folder, game as `.exe` with pack files, optional encryption, engine copied into a new game | In Progress: log and saved session; pack format exists, packages do not use it | steps 10.2 to 10.5 |
 | 0.28.0 | Editor as a zip without Rust, website with a guide, mods folder and custom stories | Needs 0.18.0 and 0.27.0 | steps 31.1, 31.3, 31.5 |
 | 0.29.0 | Steam: store page, achievements, Steam Input, review for the Steam Deck | Needs 0.15.0 and 0.27.0, and a real Deck | `docs/release/steam-deck.md` |
-| 0.30.0 | The paid game finished: about 2 hours, one weak weapon, Chilean Spanish voices, English and Spanish subtitles | Needs all it uses above | `docs/research/five-dollar-game.md` |
+| 0.30.0 | The paid game, El Chiflón, finished: about 2 hours, one weak weapon, Chilean Spanish voices, English and Spanish subtitles | Needs all it uses above | `docs/research/five-dollar-game.md` |
 | 1.0.0 | Every feature that stayed passes on both systems, file formats become version 1, the game is worth 5 USD | Felipe approves | `docs/research/engine-1.0-answers.md` |
 
 ## After 1.0.0
