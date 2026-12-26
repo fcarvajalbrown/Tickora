@@ -7,7 +7,7 @@ use tickora_project::{Hundredths, Kind, Kinds, SCRIPT_FOLDER};
 
 use crate::number;
 
-pub const WORDS: [(&str, usize); 15] = [
+pub const WORDS: [(&str, usize); 19] = [
     ("object", 1),
     ("level", 0),
     ("after", 2),
@@ -17,6 +17,10 @@ pub const WORDS: [(&str, usize); 15] = [
     ("set", 2),
     ("say", 1),
     ("dice", 1),
+    ("has", 1),
+    ("count_of", 1),
+    ("give", 2),
+    ("take_away", 2),
     ("round", 1),
     ("floor", 1),
     ("abs", 1),
@@ -55,6 +59,9 @@ pub trait Hands: 'static {
     fn get(&self, name: &str) -> Option<Kept>;
     fn set(&mut self, name: &str, value: Kept) -> Result<(), String>;
     fn say(&mut self, text: &str);
+    fn count_of(&self, item: &str) -> Result<u32, String>;
+    fn give(&mut self, item: &str, count: u32) -> Result<u32, String>;
+    fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String>;
     fn dice(&mut self, sides: u32) -> u32;
 }
 
@@ -152,8 +159,35 @@ fn add_things<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCell<H
     );
 }
 
+fn how_many(count: INT) -> Result<u32, String> {
+    let whole = u32::try_from(count).ok();
+    whole.ok_or_else(|| format!("{count} is no number of things"))
+}
+
+fn add_the_pack<H: Hands>(engine: &mut Engine, hands: &Rc<RefCell<H>>) {
+    let here = Rc::clone(hands);
+    engine.register_fn("has", move |item: &str| -> Outcome<bool> {
+        told(here.borrow().count_of(item)).map(|count| count > 0)
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("count_of", move |item: &str| -> Outcome<INT> {
+        told(here.borrow().count_of(item)).map(INT::from)
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("give", move |item: &str, count: INT| -> Outcome<INT> {
+        let given = how_many(count).and_then(|count| here.borrow_mut().give(item, count));
+        told(given).map(INT::from)
+    });
+    let here = Rc::clone(hands);
+    engine.register_fn("take_away", move |item: &str, count: INT| -> Outcome<INT> {
+        let gone = how_many(count).and_then(|count| here.borrow_mut().take_away(item, count));
+        told(gone).map(INT::from)
+    });
+}
+
 pub fn add_words<H: Hands>(engine: &mut Engine, kinds: &Kinds, hands: &Rc<RefCell<H>>) {
     add_things(engine, kinds, hands);
+    add_the_pack(engine, hands);
     engine.register_fn("level", || Thing::Level);
     let here = Rc::clone(hands);
     engine.register_fn(

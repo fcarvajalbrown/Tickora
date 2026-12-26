@@ -35,11 +35,10 @@ impl Objects {
             return None;
         }
         let plan = self.plan();
-        let offers: Vec<(&Row, Offer)> = plan
-            .rows
-            .iter()
-            .filter_map(|row| Some((row, offer(self, world, &plan, row)?)))
-            .collect();
+        let placed = plan.rows.iter();
+        let placed =
+            placed.filter_map(|row| Some((row.id.clone(), offer(self, world, &plan, row)?)));
+        let offers: Vec<(String, Offer)> = placed.chain(self.offers_of_dropped()).collect();
         let (eye, gaze) = (seen.eye, seen.gaze);
         let points = offers.iter().enumerate().flat_map(|(index, (_, offer))| {
             let volumes = offer.volumes.iter();
@@ -53,11 +52,14 @@ impl Objects {
             gaze,
             is_clear: seen.is_clear,
         };
-        let (row, offer) = &offers[looked_at(&view, points)?];
-        Some((row.id.clone(), offer.prompt.clone()))
+        let (id, offer) = &offers[looked_at(&view, points)?];
+        Some((id.clone(), offer.prompt.clone()))
     }
 
     pub fn use_looked_at(&mut self, world: &mut World, seen: &Seen) -> Option<String> {
+        if self.close_the_screen() {
+            return None;
+        }
         let open = self.page().map(|page| page.id.to_string());
         let id = match open {
             Some(id) => id,

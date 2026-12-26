@@ -65,6 +65,7 @@ fn every_picture_of_a_won_and_a_lost_game_can_be_drawn_and_the_pause_and_the_res
         let (log, summary) = played(scenario);
         let options = Options {
             start: summary.start.clone(),
+            skip_menu: true,
             ..Options::default()
         };
         let mut running = Running::<Window>::start(summary.seed, &options).unwrap();
@@ -103,6 +104,7 @@ fn every_picture_of_a_walk_through_two_levels_can_be_drawn_and_loading_is_one_of
     let (log, summary) = played(include_str!("../scenarios/look_store_room.json"));
     let options = Options {
         start: summary.start.clone(),
+        skip_menu: true,
         ..Options::default()
     };
     let mut running = Running::<Window>::start(summary.seed, &options).unwrap();

@@ -37,7 +37,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 18 | Ready-made objects | Partly | Doors, keys, lamps, notes, oil; no drawers, levers, wheels, breakables |
 | 19 | Path nodes placed by hand | None | Automatic paths work |
 | 20 | Generic meter | Partly | Files and rules with tests; no game or panel uses them |
-| 21 | Inventory, combining, notes, journal | Partly | Notes work; pack and combining are rules only; no journal |
+| 21 | Inventory, combining, notes, journal | Done | `templates/starter/tests/screens.rs` goes through pack, journal, title and settings |
 | 22 | Levels that remember, checkpoints | Partly | Checkpoints work; putting a level away is tested; no exit leads to another |
 | 23 | Water and swimming | None | |
 | 24 | Ropes and chains | None | The solver has joints; games cannot reach them |
