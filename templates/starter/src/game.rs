@@ -35,6 +35,8 @@ const SAVING: &str = "Saving...";
 const FROM_BEFORE_A_CHANGE: &str =
     "This save is from before the level or the game was changed, so it cannot be loaded.";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
+const LOADING: &str = "Loading";
+const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -163,6 +165,7 @@ pub struct Window {
     pressed: Vec<Command>,
     before: Positions,
     began: u64,
+    arrived: Option<u64>,
     saves: Option<Saves>,
     uses_unsaved: Vec<(u64, u16)>,
     pause: Pause,
@@ -224,6 +227,7 @@ impl Game for Window {
             sprinting: false,
             pressed: Vec::new(),
             began: 0,
+            arrived: None,
             saves: options
                 .data
                 .as_deref()
@@ -433,7 +437,13 @@ impl Game for Window {
             commands.push(Command::Look { yaw, pitch });
         }
         self.before = places(self.stage.sim());
+        let leaves = self.is_loading();
         self.stage.step(commands);
+        if leaves {
+            self.look.take();
+            self.arrived = Some(self.stage.ticks());
+        }
+        let restarted = restarted || leaves;
         if restarted {
             self.before = places(self.stage.sim());
         }
@@ -442,6 +452,10 @@ impl Game for Window {
         }
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
+    }
+
+    fn is_loading(&self) -> bool {
+        self.stage.sim().is_leaving()
     }
 
     fn draw(&self, width: u32, height: u32) -> Picture {
@@ -664,6 +678,7 @@ impl Window {
         self.uses_unsaved.clear();
         self.notice = None;
         self.began = 0;
+        self.arrived = None;
         self.loaded = true;
         Ok(())
     }
@@ -681,6 +696,17 @@ impl Window {
             let (saving, playing) = self.menu();
             self.pause.draw(canvas, saving, playing);
             return;
+        }
+        if self.is_loading() {
+            let dark = self.stage.darkness();
+            canvas.veil(faded([0, 0, 0, 255], dark));
+            centred(canvas, body, LOADING, height / 2, 0, faded(TEXT, dark));
+            return;
+        }
+        let since = self.arrived.map(|at| self.stage.ticks().saturating_sub(at));
+        if let Some(since) = since.filter(|since| *since < LIGHT_AGAIN_TICKS) {
+            let left = (LIGHT_AGAIN_TICKS - since) as f64 / LIGHT_AGAIN_TICKS as f64;
+            canvas.veil(faded([0, 0, 0, 255], left));
         }
         let hints = Hints {
             scrolled: self.scrolled,

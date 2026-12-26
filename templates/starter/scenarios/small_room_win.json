@@ -18,8 +18,8 @@
   ],
   "run_to": 420,
   "expect": [
-    {"at": 180, "entity": {"index": 7, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": false}},
-    {"at": 186, "entity": {"index": 5, "generation": 0}, "field": "key.state", "value": {"eq": "carried"}},
+    {"at": 180, "entity": {"index": 8, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": false}},
+    {"at": 186, "entity": {"index": 6, "generation": 0}, "field": "key.state", "value": {"eq": "carried"}},
     {"at": 277, "entity": {"index": 3, "generation": 0}, "field": "placed_door.locked", "value": {"eq": true}},
     {"at": 278, "entity": {"index": 3, "generation": 0}, "field": "placed_door.locked", "value": {"eq": false}},
     {"at": 405, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},

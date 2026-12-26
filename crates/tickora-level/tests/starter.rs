@@ -36,6 +36,7 @@ fn every_level_is_written_the_way_the_editor_writes_it() {
         let text = std::fs::read_to_string(starter().join(file.as_str())).unwrap();
         assert!(level.write() == text, "{file} is not in the usual order");
         assert_eq!(level.warnings(project.kinds()), [], "{file}");
+        assert_eq!(project.way_warnings(file), [], "{file}");
         files.push(file.as_str());
     }
     assert_eq!(
@@ -43,7 +44,8 @@ fn every_level_is_written_the_way_the_editor_writes_it() {
         [
             "levels/cellar.level.json",
             "levels/empty_room.level.json",
-            "levels/small_room.level.json"
+            "levels/small_room.level.json",
+            "levels/store_room.level.json"
         ]
     );
 }

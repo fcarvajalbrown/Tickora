@@ -79,6 +79,7 @@ fn takes(members: &mut Members, optional: bool) -> Result<Type, String> {
             kinds: Vec::new(),
             optional,
         },
+        Type::Level,
     ];
     let names: Vec<&str> = known.iter().map(Type::wants).collect();
     let found = known.iter().find(|it| it.wants() == wanted);

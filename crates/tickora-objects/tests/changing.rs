@@ -1,9 +1,13 @@
 mod support;
 
+use std::collections::BTreeSet;
+
 use support::{Game, at, level_with};
 use tickora_core::path::AssetPath;
 use tickora_objects::{IS_NEW, LampState, Scripts, Setup, Waits, taken_while_playing, waiting};
-use tickora_project::{Hundredths, Kinds, Level, ObjectId, Project, Saving, Value, WhileReading};
+use tickora_project::{
+    Hundredths, Items, Kinds, Level, ObjectId, Project, Saving, Value, WhileReading,
+};
 
 const LEVEL: &str = "levels/cellar.level.json";
 const SCRIPT: &str = "levels/cellar.rhai";
@@ -39,6 +43,9 @@ fn change(game: &mut Game<Scripts>, level: &Level, text: &str) {
         reading: WhileReading::default(),
         saving: Saving::default(),
         sound_ticks: &|_| None,
+        nowhere: &BTreeSet::new(),
+        file: LEVEL,
+        items: &Items::default(),
     });
     game.functions = scripts(level, text);
 }

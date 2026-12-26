@@ -2,8 +2,9 @@ use crate::json::Json;
 use crate::kind::Kinds;
 use crate::read::Members;
 
-const NEW_KINDS: [&str; 9] = [
-    "creature", "decal", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
+const NEW_KINDS: [&str; 11] = [
+    "arrival", "creature", "decal", "door", "exit", "item", "key", "lamp_oil", "note", "sound",
+    "trigger",
 ];
 const NEW_ON_LIGHTS: [&str; 9] = [
     "enabled",

@@ -118,6 +118,7 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
             pick(rng, &["meshes/wall_a", "señal", "a b"]),
             endings[0]
         )),
+        Type::Level => Value::Text(pick(rng, &["", "levels/attic.level.json"]).to_string()),
         Type::Object { kinds, .. } => Value::Text(format!("{}-{}", kinds[0], rng.below(100))),
     }
 }

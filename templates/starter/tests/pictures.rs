@@ -96,3 +96,41 @@ fn every_picture_of_a_won_and_a_lost_game_can_be_drawn_and_the_pause_and_the_res
         assert_eq!(running.game().stage().sim().outcome(), Outcome::Playing);
     }
 }
+
+#[test]
+fn every_picture_of_a_walk_through_two_levels_can_be_drawn_and_loading_is_one_of_them() {
+    const TWO_FADES: u64 = 60;
+    let mut screen = Screen::open(Showing::default()).unwrap();
+    let (log, summary) = played(include_str!("../scenarios/look_store_room.json"));
+    let options = Options {
+        start: summary.start.clone(),
+        ..Options::default()
+    };
+    let mut running = Running::<Window>::start(summary.seed, &options).unwrap();
+    running.focus(true);
+    running.hold_mouse(true);
+    let sim = Cellar::at(summary.seed, options.place()).unwrap();
+    let stage = running.game_mut().stage_mut();
+    stage.follow_recording(sim, log, &summary);
+    let shown = screen
+        .play(&mut running, summary.ticks + TWO_FADES, |running, _| {
+            let game = running.game();
+            let level = game.stage().sim().plan().level().name.clone();
+            (level, game.is_loading())
+        })
+        .unwrap_or_else(|error| panic!("{error}"));
+    let part = |level: &str, is_loading: bool| format!("{:?}", (level, is_loading));
+    assert_eq!(
+        shown.parts,
+        [
+            part("Small room", false),
+            part("Small room", true),
+            part("Store room", false),
+            part("Store room", true),
+            part("Small room", false),
+        ]
+    );
+    let stage = running.game().stage();
+    assert!(stage.recording_ended());
+    assert_eq!(stage.state_hash(), summary.state_hash);
+}

@@ -72,6 +72,8 @@ A server registered from the copy in `work/mcp` leaves `target/` free, and build
 
 ## With the editor open
 
+To join two levels, an agent places an `arrival` in one and, in the other, an `exit` whose `set` has `leads_to`, the file of that level, and `arrives_at`, the name of the arrival. `tickora_list_objects` gives the files of all levels under `levels`, and `"kind": "arrival"` lists the arrivals. A way that leads nowhere stands in its `warnings`, with the reason.
+
 The tools that build levels (`tickora_open_project` to `tickora_level_picture`) work in two ways, and the agent calls them the same way in both.
 
 - **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`.

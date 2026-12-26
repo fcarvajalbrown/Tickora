@@ -2,15 +2,19 @@ use std::collections::BTreeSet;
 
 use tickora_app::report::tell;
 use tickora_audio::SoundId;
-use tickora_core::ecs::World;
+use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Ending, Entry, Objects, Prey, Prompt, Scripts, Seen, Standing, Wanted};
+use tickora_objects::{
+    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OpenLevel, Prey, Prompt,
+    Scripts, Seen, Shelf, Standing, Wanted,
+};
 use tickora_physics::{Channel, PhysicsWorld, QueryParams};
 use tickora_play::mover::distance;
+use tickora_project::Meters;
 
 use crate::level::Plan;
 use crate::{sounds, tuning};
@@ -25,6 +29,7 @@ pub struct Things {
     objects: Objects,
     scripts: Scripts,
     level: String,
+    file: String,
     tick: u64,
     mistakes: BTreeSet<String>,
     message: Option<(String, u64)>,
@@ -106,6 +111,7 @@ impl Things {
             objects,
             scripts: Scripts::read(plan.project(), plan.file()),
             level: plan.level().name.clone(),
+            file: plan.file().to_string(),
             tick: 0,
             mistakes: BTreeSet::new(),
             message: None,
@@ -218,6 +224,113 @@ impl Things {
         self.objects.oil_ticks() - before
     }
 
+    pub fn run_on_leaving(&mut self, world: &mut World, rng: &mut Rng) -> Option<Crossing> {
+        self.objects.close_the_note(world);
+        self.objects.run_functions(world, rng, &mut self.scripts);
+        self.tell_each_mistake_once();
+        self.objects.begin_crossing(world)
+    }
+
+    pub fn is_leaving(&self) -> bool {
+        self.objects.crossing().is_some()
+    }
+
+    pub fn who_follows(
+        &mut self,
+        shelf: &mut Shelf,
+        crossing: &Crossing,
+        feet: Location,
+        (world, physics): (&mut World, &mut PhysicsWorld),
+        there: &Things,
+    ) -> BTreeSet<String> {
+        let mut open = OpenLevel {
+            world,
+            physics,
+            objects: &mut self.objects,
+        };
+        let bodies = there.objects.bodies();
+        shelf.who_follows(crossing, &self.file, feet, &mut open, &bodies)
+    }
+
+    pub fn put_away(
+        &mut self,
+        shelf: &mut Shelf,
+        player: Entity,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+    ) -> Result<Parts, SaveError> {
+        let open = OpenLevel {
+            world,
+            physics,
+            objects: &mut self.objects,
+        };
+        shelf.put_away(self.tick, &self.file, player, open)
+    }
+
+    pub fn take_out(
+        &mut self,
+        shelf: &mut Shelf,
+        (player, carried): (Entity, Parts),
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        before: &mut Things,
+    ) -> Result<bool, SaveError> {
+        let open = OpenLevel {
+            world,
+            physics,
+            objects: &mut self.objects,
+        };
+        let is_return = shelf.take_out(before.tick, &self.file, player, carried, open)?;
+        self.make_solid(world, physics);
+        self.objects.goes_on_telling(&mut before.objects);
+        self.tick = before.tick;
+        self.mistakes = std::mem::take(&mut before.mistakes);
+        self.message = before.message.take();
+        self.keep_what_is_said();
+        Ok(is_return)
+    }
+
+    pub fn fits(
+        &mut self,
+        away: &Away,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+    ) -> Result<(), SaveError> {
+        away.take_out(world, physics, &mut self.objects)
+    }
+
+    pub fn arrival(&self, wanted: &str) -> Option<Arrival> {
+        self.objects.arrival(wanted)
+    }
+
+    pub fn arrive(&mut self, world: &mut World, feet: Location, arriving: &Arriving) {
+        self.objects.arrive(world, feet, arriving);
+    }
+
+    pub fn nobody_behind_the_door(
+        &mut self,
+        shelf: &mut Shelf,
+        crossing: &Crossing,
+        feet: Location,
+        (world, physics): (&mut World, &mut PhysicsWorld),
+        met: &BTreeSet<String>,
+    ) {
+        let mut open = OpenLevel {
+            world,
+            physics,
+            objects: &mut self.objects,
+        };
+        shelf.arrive(crossing, feet, &mut open, met);
+    }
+
+    pub fn who_comes_in(&mut self, shelf: &mut Shelf, world: &mut World, start: &Arrival) {
+        shelf.tick(world, &mut self.objects, start);
+    }
+
+    pub fn know_who_is_here(&mut self, shelf: &Shelf) {
+        shelf.tell_who_is_here(&mut self.objects);
+    }
+
     pub fn run(
         &mut self,
         world: &mut World,
@@ -260,6 +373,27 @@ impl Things {
             noises: &noises,
         };
         self.objects.move_creatures(world, physics, &prey);
+    }
+
+    pub fn move_meters(
+        &mut self,
+        world: &mut World,
+        physics: &PhysicsWorld,
+        meters: &Meters,
+        player: &Player,
+        (his_lamp_shines, is_running): (bool, bool),
+    ) {
+        let is_lit = his_lamp_shines
+            || player.sees(physics, &[], |seen| {
+                self.objects.lights_the_player(world, seen)
+            });
+        let doing = Doing {
+            feet: player.feet,
+            is_lit,
+            is_running,
+            lamp_is_on: his_lamp_shines,
+        };
+        self.objects.move_meters(world, meters, &doing);
     }
 
     pub fn look_around(&mut self, world: &mut World, physics: &PhysicsWorld, player: &Player) {

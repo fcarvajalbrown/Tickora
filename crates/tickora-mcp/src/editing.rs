@@ -298,7 +298,8 @@ fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let kinds = open.project.kinds();
     let mut warnings = texts(open.folder.warnings());
     for (file, level) in open.project.levels() {
-        let found = level.warnings(kinds);
+        let mut found = level.warnings(kinds);
+        found.extend(open.project.way_warnings(file));
         warnings.extend(found.iter().map(|warning| format!("{file}: {warning}")));
     }
     let levels: Vec<Value> = open
@@ -359,6 +360,8 @@ fn objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         .take(limit)
         .map(|object| from_json(&object.to_json()))
         .collect();
+    let mut warnings = level.warnings(open.project.kinds());
+    warnings.extend(open.project.way_warnings(&file));
     Ok(json!({
         "level": file.as_str(),
         "name": level.name,
@@ -367,7 +370,7 @@ fn objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         "total": matching.len(),
         "truncated": skip.saturating_add(shown.len()) < matching.len(),
         "objects": shown,
-        "warnings": texts(level.warnings(open.project.kinds())),
+        "warnings": texts(warnings),
         "levels": texts(open.project.levels().map(|(file, _)| file)),
         "unsaved": unsaved(open),
     }))

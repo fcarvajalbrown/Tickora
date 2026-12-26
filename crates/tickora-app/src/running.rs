@@ -225,6 +225,7 @@ mod tests {
     use super::*;
     use crate::pad::{Axis, Names, PadButton, PadInput};
     use crate::session;
+    use crate::stage::DARK_AFTER;
     use crate::toy::Toy;
 
     const FRAME: Duration = Duration::from_millis(20);
@@ -253,6 +254,23 @@ mod tests {
         running.focus(true);
         running.frame(FRAME);
         assert_eq!(running.game().stage().ticks(), 1);
+    }
+
+    #[test]
+    fn a_long_tick_waits_until_the_dark_picture_was_shown_and_no_tick_is_caught_up() {
+        let mut running = playing();
+        running.game_mut().loads_after = Some(3);
+        let step = |running: &mut Running<Toy>, elapsed: Duration| {
+            running.frame(elapsed);
+            let stage = running.game().stage();
+            (stage.ticks(), stage.darkness())
+        };
+        assert_eq!(step(&mut running, Duration::from_millis(90)), (3, 0.0));
+        assert_eq!(step(&mut running, DARK_AFTER / 2), (3, 0.5));
+        assert_eq!(step(&mut running, DARK_AFTER), (3, 1.0));
+        assert_eq!(step(&mut running, FRAME), (4, 0.0));
+        assert_eq!(step(&mut running, Duration::from_secs(5)), (4, 0.0));
+        assert_eq!(step(&mut running, FRAME).0, 5);
     }
 
     #[test]

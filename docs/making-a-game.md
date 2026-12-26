@@ -164,7 +164,24 @@ This changes everything made of `rock`, the walls of the other levels too. For o
 
 **If you began with *New Level...*** instead, the level is empty and the game cannot play it before it has a *Start* from the *Add* menu and a floor.
 
-An exit ends the game; it does not lead to another level. To begin in a level without the editor, name it:
+### A door between the two
+
+1. In `Dry room`, right-click the floor where the player should come in, *Add > Arrival*. Name it `From the flooded room`. Its arrow says where he looks. Ctrl+S.
+2. Open `flooded_room`. Select "Way out". In Details, *Leads To* is a list of your levels: choose `dry_room`. *Arrives At* is a list of the arrivals there: choose `From the flooded room`.
+3. For the way back, place an arrival in `flooded_room` and an exit in `Dry room` that leads to it. Ctrl+S in both.
+4. Play `flooded_room` and leave through the passage.
+
+**It worked when** the picture goes dark, says "Loading", and you stand in the other room. Go back: the doors stand as you left them, what you took is gone, a lamp that was out is still out. A level you are not in stands still, its waiting functions too.
+
+**If the exit says "It will not open."**, it leads nowhere. The status bar of the editor counts it as a warning, and the warning says why: no such level, or no arrival with that name and which there are.
+
+**To take something along**, make an item: `items/fuse.item.json` with `{"format": "tickora-item 0", "label": "fuse", "model": "meshes/flask.glb"}`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. The game has no picture yet of what is carried.
+
+**To be followed**, give a creature in each of the two levels the same name under *Comes Along*. They are then one creature. If it hunts you when you leave, you hear its steps behind the door, and then it is there. Where no creature of that name stands, it cannot come. *Followed* of the exit switches it off for one door, such as a ladder.
+
+`levels/small_room.level.json` and `levels/store_room.level.json` are joined in this way; play them with `--start small_room`.
+
+To begin in a level without the editor, name it:
 
 ```
 cargo run --release -- --start dry_room

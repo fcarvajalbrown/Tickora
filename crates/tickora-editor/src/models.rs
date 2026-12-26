@@ -1,9 +1,11 @@
+use std::collections::BTreeSet;
+
 use tickora_assets::{AssetPath, placeholder};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_level::{Added, Source};
 use tickora_objects::{Drawn, Objects, Setup};
-use tickora_project::{ObjectId, Saving, Warning, WhileReading};
+use tickora_project::{Items, ObjectId, Saving, Warning, WhileReading};
 use tickora_render::{MeshInstance, Rotator};
 
 fn drawn(source: Source) -> Vec<Drawn> {
@@ -13,6 +15,9 @@ fn drawn(source: Source) -> Vec<Drawn> {
         reading: WhileReading::default(),
         saving: Saving::default(),
         sound_ticks: &|_| None,
+        nowhere: &BTreeSet::new(),
+        file: "",
+        items: &Items::default(),
     };
     let mut world = World::new();
     match Objects::open(&setup, &mut world) {
@@ -55,8 +60,6 @@ pub(crate) fn add_placed_models(source: Source, added: &mut Added) {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use tickora_level::{Lens, LevelView, NOTHING_ADDED, ProjectAssets};
     use tickora_project::{Hundredths, Kinds, Level, Object, Value};
     use tickora_render::PerspectiveCamera;

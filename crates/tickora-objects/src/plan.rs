@@ -13,6 +13,7 @@ use tickora_script::{Kept, Thing};
 use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
+use crate::item::{ItemPlan, ItemState};
 use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
 use crate::note::{NotePlan, NoteState};
@@ -55,6 +56,7 @@ pub(crate) enum Body {
     Sound(SoundPlan),
     Note(NotePlan),
     Oil(OilPlan),
+    Item(ItemPlan),
     Creature(CreaturePlan),
     SavePlace(SavePlacePlan),
     Checkpoint(CheckpointPlan),
@@ -158,13 +160,18 @@ impl Row {
         };
         row.body = match kind.base() {
             "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
-            "exit" => Body::Exit(ExitPlan::new(object, &row)),
+            "exit" => Body::Exit(ExitPlan::new(
+                object,
+                &row,
+                setup.nowhere.contains(object.id()),
+            )),
             "door" => Body::Door(DoorPlan::new(object, &row)),
             "key" => Body::Key(KeyPlan::new(object, &row)),
             "point_light" | "spot_light" => Body::Lamp(LampPlan::new(object, &row)),
             "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
+            "item" => Body::Item(ItemPlan::new(object, &row)),
             "creature" => Body::Creature(CreaturePlan::new(object, &row)),
             "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
             "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
@@ -189,6 +196,7 @@ impl Row {
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
+            Body::Item(item) => drop(world.insert(entity, item.at_start(self))?),
             Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
@@ -300,6 +308,9 @@ impl Plan {
         }
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Item(_))) {
+            world.register::<ItemState>();
         }
         if rows
             .iter()

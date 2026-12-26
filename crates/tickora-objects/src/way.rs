@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use tickora_audio::Occluder;
 use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
@@ -11,6 +13,10 @@ use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, T
 
 use crate::door::Standing;
 
+use crate::points::Found;
+
+const BESIDE_CM: [i32; 4] = [25, 50, 75, 100];
+const AROUND: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
 const START_DROP_CM: i32 = 50;
 pub(crate) const NODES_AHEAD: usize = 10;
 const FAR_FROM_A_NODE_CM: i32 = 200;
@@ -36,6 +42,7 @@ pub struct Solids {
     level: CollisionLevel,
     rooms: Vec<BodySetup>,
     person: Person,
+    pub(crate) found: OnceLock<Found>,
 }
 
 #[derive(Clone, Copy)]
@@ -120,6 +127,7 @@ impl Solids {
             level,
             rooms,
             person,
+            found: OnceLock::new(),
         }
     }
 
@@ -138,6 +146,19 @@ impl Solids {
             ));
         }
         Ok(start)
+    }
+
+    pub fn room_to_stand(&self, physics: &PhysicsWorld, at: Location) -> Option<Location> {
+        let beside = BESIDE_CM.into_iter().flat_map(|far| {
+            let ways = AROUND.into_iter();
+            ways.map(move |(x, y)| {
+                let [x, y] = [x, y].map(|way: i32| Fx::from_int(way * far));
+                Location::new(at.x + x, at.y + y, at.z)
+            })
+        });
+        [at].into_iter()
+            .chain(beside)
+            .find_map(|at| self.person.stand(physics, at))
     }
 
     pub fn physics(&self) -> PhysicsWorld {

@@ -9,10 +9,11 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Kinds, Level, Saving, Warning, WhileReading};
+use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::creature::{Creature, CreatureState, Ground, Prey};
+use crate::crossing::{self, Arrival, Crossing};
 use crate::door::{DoorState, Standing};
 use crate::drawn::{self, Drawn};
 use crate::events::{Event, hash_text, name_of};
@@ -31,11 +32,15 @@ use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
-use crate::{creature, door, exit, key, lamp, note, oil, saving, sound, trigger};
+use crate::{creature, door, exit, item, key, lamp, note, oil, saving, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
+const ENTERED: &str = "entered";
+const LEFT: &str = "left";
 const OPEN_NOTE: &str = "open_note";
+const CROSSING: &str = "crossing";
+const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ending {
@@ -47,6 +52,13 @@ pub struct Ending {
 pub struct Heard {
     pub file: String,
     pub at: Location,
+}
+
+pub struct Arriving<'a> {
+    pub from: &'a str,
+    pub sound: &'a str,
+    pub is_return: bool,
+    pub saves: bool,
 }
 
 pub struct Seen<'a> {
@@ -63,6 +75,9 @@ pub struct Setup<'a> {
     pub reading: WhileReading,
     pub saving: Saving,
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
+    pub nowhere: &'a BTreeSet<ObjectId>,
+    pub file: &'a str,
+    pub items: &'a Items,
 }
 
 pub trait Functions {
@@ -93,6 +108,8 @@ struct State {
     ending: Option<Ending>,
     open_note: Option<String>,
     noises: Vec<Noise>,
+    crossing: Option<Crossing>,
+    saves_on_arrival: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -115,6 +132,10 @@ pub struct Objects {
     reading: WhileReading,
     events_of_the_last_tick: usize,
     calls_put_off: usize,
+    file: String,
+    items: Rc<Items>,
+    pub(crate) absent: BTreeSet<String>,
+    pub(crate) is_followed: bool,
     points: Points,
 }
 
@@ -140,6 +161,8 @@ impl Objects {
         let mut objects = Objects {
             plan: Rc::new(plan),
             reading: setup.reading,
+            file: setup.file.to_string(),
+            items: Rc::new(setup.items.clone()),
             ..Objects::default()
         };
         objects.state.events.push(Event {
@@ -147,6 +170,7 @@ impl Objects {
             event: STARTED.to_string(),
             who: None,
         });
+        objects.raise_in_the_level(ENTERED);
         Ok(objects)
     }
 
@@ -186,6 +210,7 @@ impl Objects {
             Body::Key(plan) => key::act_used(self, world, row, plan),
             Body::Lamp(plan) => lamp::act_used(self, world, row, plan),
             Body::Note(plan) => note::act_used(self, world, row, plan),
+            Body::Item(plan) => item::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
             Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => {
@@ -207,6 +232,14 @@ impl Objects {
 
     pub(crate) fn points_mut(&mut self) -> &mut Points {
         &mut self.points
+    }
+
+    pub(crate) fn items(&self) -> Rc<Items> {
+        Rc::clone(&self.items)
+    }
+
+    pub(crate) fn file(&self) -> String {
+        self.file.clone()
     }
 
     pub(crate) fn plan(&self) -> Rc<Plan> {
@@ -251,6 +284,7 @@ impl Objects {
         if let Some(person) = &self.points.person {
             let creatures = plan.rows.iter();
             let creatures = creatures.filter(|row| matches!(row.body, Body::Creature(_)));
+            let creatures = creatures.filter(|row| self.is_here(world, row));
             standing.extend(creatures.filter_map(|row| creature::stands(world, row, person)));
         }
         let standing = standing.as_slice();
@@ -292,7 +326,7 @@ impl Objects {
             if self.has_ended() {
                 break;
             }
-            if !row.is_on(world) {
+            if !self.is_here(world, row) {
                 continue;
             }
             points.look_at_the_doors(&plan, world);
@@ -307,8 +341,14 @@ impl Objects {
         self.points = points;
     }
 
+    pub(crate) fn is_here(&self, world: &World, row: &Row) -> bool {
+        row.is_on(world) && !self.absent.contains(&row.id)
+    }
+
     pub fn creatures<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Creature<'a>> {
-        self.plan.rows.iter().filter_map(|row| match &row.body {
+        let rows = self.plan.rows.iter();
+        let here = rows.filter(|row| !self.absent.contains(&row.id));
+        here.filter_map(|row| match &row.body {
             Body::Creature(creature) => creature::shown(world, row, creature),
             _ => None,
         })
@@ -318,6 +358,9 @@ impl Objects {
         if !self.stands_still() {
             self.look_who_is_where(world, seen);
         }
+        if self.state.crossing.is_some() {
+            self.raise_in_the_level(LEFT);
+        }
         saving::save_what_waits(self, world);
     }
 
@@ -325,6 +368,9 @@ impl Objects {
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
             if !row.is_on(world) {
+                if let Body::Exit(plan) = &row.body {
+                    exit::step_out(world, row, plan, seen.feet);
+                }
                 continue;
             }
             match &row.body {
@@ -476,6 +522,13 @@ impl Objects {
         for noise in self.noises_held_back() {
             noise.hash_into(hasher);
         }
+        if let Some(crossing) = &state.crossing {
+            hash_text(hasher, CROSSING);
+            crossing.hash_into(hasher);
+        }
+        if state.saves_on_arrival {
+            hash_text(hasher, SAVES_ON_ARRIVAL);
+        }
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -487,6 +540,12 @@ impl Objects {
         parts.put("used_once", &state.used_once)?;
         parts.put("ending", &state.ending)?;
         parts.put(OPEN_NOTE, &state.open_note)?;
+        if let Some(crossing) = &state.crossing {
+            parts.put(CROSSING, crossing)?;
+        }
+        if state.saves_on_arrival {
+            parts.put(SAVES_ON_ARRIVAL, &true)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -501,6 +560,8 @@ impl Objects {
             ending: parts.take("ending")?,
             open_note: parts.take(OPEN_NOTE)?,
             noises: parts.take("noises")?,
+            crossing: parts.take_if_there(CROSSING)?,
+            saves_on_arrival: parts.take_if_there(SAVES_ON_ARRIVAL)?.unwrap_or(false),
         };
         if let Some(id) = &self.state.open_note
             && self.page().is_none()
@@ -551,6 +612,102 @@ impl Objects {
             event: event.to_string(),
             who,
         });
+    }
+
+    pub(crate) fn mistake(&mut self, row: &Row, what: &str) {
+        self.told.trace.add(Entry {
+            tick: self.tick,
+            object: row.id.clone(),
+            event: None,
+            function: None,
+            what: what.to_string(),
+            is_mistake: true,
+        });
+    }
+
+    fn raise_in_the_level(&mut self, event: &str) {
+        if self.plan.lines(&Thing::Level, event).next().is_none() {
+            return;
+        }
+        self.enter(
+            name_of(&Thing::Level),
+            Some(event),
+            None,
+            "happened".to_string(),
+        );
+        self.state.events.push(Event {
+            object: Thing::Level,
+            event: event.to_string(),
+            who: Some(Thing::Player),
+        });
+    }
+
+    pub(crate) fn run_next_tick(&mut self, function: &str) {
+        self.state.late.push_back(Call {
+            ticks_left: 0,
+            function: function.to_string(),
+            me: Thing::Level,
+            who: Some(Thing::Player),
+            line: None,
+        });
+        self.calls_put_off += 1;
+    }
+
+    pub fn crossing(&self) -> Option<&Crossing> {
+        self.state.crossing.as_ref()
+    }
+
+    pub(crate) fn leave(&mut self, crossing: Crossing) {
+        if !self.has_ended() {
+            self.state.crossing = Some(crossing);
+        }
+    }
+
+    pub fn close_the_note(&mut self, world: &World) {
+        note::close(self, world, Some(Thing::Player));
+    }
+
+    pub fn begin_crossing(&mut self, world: &World) -> Option<Crossing> {
+        let crossing = self.state.crossing.take()?;
+        self.close_the_note(world);
+        self.state.saves_on_arrival = false;
+        let what = format!("the player goes to {}", crossing.into);
+        self.enter(name_of(&Thing::Level), None, None, what);
+        Some(crossing)
+    }
+
+    pub fn arrival(&self, wanted: &str) -> Option<Arrival> {
+        crossing::arrival(&self.plan, wanted)
+    }
+
+    pub fn arrive(&mut self, world: &mut World, feet: Location, arrival: &Arriving) {
+        let plan = Rc::clone(&self.plan);
+        for row in &plan.rows {
+            if let Body::Exit(plan) = &row.body {
+                exit::arrive(world, row, plan, feet);
+            }
+        }
+        if arrival.is_return {
+            self.raise_in_the_level(ENTERED);
+        }
+        self.state.saves_on_arrival = arrival.saves;
+        let what = format!("the player comes from {}", arrival.from);
+        self.enter(name_of(&Thing::Level), None, None, what);
+        self.sound(arrival.sound, feet);
+    }
+
+    pub fn save_on_arrival(&mut self) -> bool {
+        std::mem::take(&mut self.state.saves_on_arrival)
+    }
+
+    pub fn goes_on_telling(&mut self, before: &mut Objects) {
+        let new = std::mem::take(&mut self.told.trace);
+        self.told.trace = std::mem::take(&mut before.told.trace);
+        for entry in new.entries() {
+            self.told.trace.add(entry.clone());
+        }
+        self.tick = before.tick;
+        self.told.said = before.told.said.take();
     }
 
     pub(crate) fn say(&mut self, text: &str) {
@@ -618,6 +775,7 @@ impl Objects {
             return;
         }
         self.close_note();
+        self.state.crossing = None;
         self.told.wanted.clear();
         self.state.ending = Some(Ending {
             won,
@@ -656,6 +814,11 @@ impl Objects {
             self.note(row, None, &what);
             return Ok(());
         }
+        if self.absent.contains(&row.id) {
+            let what = format!("{action}: nothing happens, it is in another level");
+            self.note(row, None, &what);
+            return Ok(());
+        }
         let who = self.caller.as_ref().and_then(|(_, who)| who.clone());
         match &row.body {
             Body::Door(plan) => match door::act(self, world, row, plan, action, who) {
@@ -668,6 +831,17 @@ impl Objects {
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
+            }
+            Body::Item(plan) => {
+                let changed = item::take(self, world, row, plan, who);
+                self.note_action(row, action, changed);
+            }
+            Body::Exit(plan) if action == "leave" => {
+                let what = match exit::leave(self, world, row, plan) {
+                    Ok(()) => action.to_string(),
+                    Err(why) => format!("{action}: nothing happens, {why}"),
+                };
+                self.note(row, None, &what);
             }
             Body::Exit(_) => {
                 let changed = exit::act(world, row, action);
@@ -741,12 +915,13 @@ impl Objects {
             ("is_carried" | "is_taken", Body::Key(_)) => {
                 world.get::<KeyState>(entity).map(|it| it.answer(reading))
             }
+            ("is_taken", Body::Item(_)) => Some(!item::is_there(world, row)),
             ("is_taken", Body::Oil(_)) => world.get::<OilState>(entity).map(|it| it.taken),
             ("is_lit", _) => world.get::<LampState>(entity).map(|it| it.lit),
             ("is_playing", _) => world.get::<SoundState>(entity).map(|it| it.playing),
             ("is_awake" | "is_hunting", _) => world
                 .get::<CreatureState>(entity)
-                .map(|it| row.is_on(world) && it.answer(reading)),
+                .map(|it| self.is_here(world, row) && it.answer(reading)),
             ("is_reached", _) => world.get::<CheckpointState>(entity).map(|it| it.reached),
             ("is_read", _) => world.get::<NoteState>(entity).map(|it| it.read),
             _ => None,

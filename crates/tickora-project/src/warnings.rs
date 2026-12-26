@@ -132,7 +132,12 @@ impl Told<'_> {
         let level = self.level;
         let mut others = level.objects();
         let reason = match object.base_kind(self.kinds) {
-            "door" if !self.text(object, "key").is_empty() && !self.flag(object, "locked") => {
+            "door"
+                if !self.flag(object, "locked")
+                    && ["key", "opens_with"]
+                        .iter()
+                        .any(|name| !self.text(object, name).is_empty()) =>
+            {
                 "has a key but is not locked"
             }
             "key"

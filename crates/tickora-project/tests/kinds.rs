@@ -223,7 +223,7 @@ fn a_kind_file_with_a_mistake_is_told_and_the_project_opens() {
         ),
         (
             kind("").replace("\"door\"", "\"dor\""),
-            "found \"dor\"; there are area, checkpoint, creature, decal, door, exit",
+            "found \"dor\"; there are area, arrival, checkpoint, creature, decal, door, exit",
         ),
         (
             kind(r#", "set": {"swing_time": 90}"#),
