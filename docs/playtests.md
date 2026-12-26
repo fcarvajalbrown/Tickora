@@ -90,17 +90,51 @@ Folders written before these numbers existed are refused, because their games do
 
 ### Today's hunter
 
-Not measured yet. The command above fills these.
+7,000 games on GitHub's Linux computers, 1,000 for each bot, seeds 0 to 999, rules `96f5814636a9baba`. A push to `overnight/playtests` plays them again (`.github/workflows/playtests.yml`) and keeps the report and every game's line as artifacts of the run. Two runs of the same rules gave the same results in every count they share. No older folder of runs has these rules, so they were not compared with a run on Windows.
 
-| Bot | Deaths by the hunter | Without a sign | Without a sign but its breath | Hides | Found | A hide lasts, median | Longest stretch without a sign, median | Met all three |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `straight` | | | | | | | | |
-| `careless` | | | | | | | | |
-| `careful` | | | | | | | | |
-| `human` | | | | | | | | |
-| `hurried` | | | | | | | | |
-| `dawdler` | | | | | | | | |
-| `timberman` | | | | | | | | |
+| Bot | Wins | Deaths by the hunter | Without a sign | Without a sign but its breath | Warned before the catch, median | Chased before the catch, median | Caught within 0.75 s of the chase |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `straight` | 0% | 1,000 | 0 | 0 | 3.8 s | 1.1 s | 38.0% |
+| `careless` | 0% | 1,000 | 0 | 0 | 2.6 s | 0.8 s | 43.6% |
+| `careful` | 93.4% | 60 | 0 | 0 | 6.3 s | 0.4 s | 83.3% |
+| `human` | 40.9% | 569 | 0 | 0 | 7.8 s | 1.0 s | 43.6% |
+| `hurried` | 4.8% | 861 | 0 | 0 | 20.7 s | 0.4 s | 54.0% |
+| `dawdler` | 62.4% | 350 | 0 | 0 | 7.9 s | 0.4 s | 59.7% |
+| `timberman` | 90.4% | 79 | 0 | 0 | 8.1 s | 0.4 s | 70.9% |
+
+| Bot | Hides | Found | Passed by | He left | A hide lasts, median | Longest stretch without a sign, median | Met all three |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `straight` | 0 | | | | | 5.8 s | 0% |
+| `careless` | 0 | | | | | 9.3 s | 0% |
+| `careful` | 13 | 76.9% | 23.1% | 0% | 0.2 s | 42.6 s | 39.5% |
+| `human` | 691 | 32.7% | 17.8% | 49.5% | 2.3 s | 38.9 s | 24.4% |
+| `hurried` | 288 | 76.7% | 4.2% | 19.1% | 1.3 s | 10.7 s | 3.0% |
+| `dawdler` | 315 | 17.5% | 65.7% | 16.8% | 0.7 s | 111.8 s | 60.7% |
+| `timberman` | 42 | 31.0% | 28.6% | 40.5% | 1.8 s | 48.1 s | 65.6% |
+
+**In plain words:**
+
+- **You always hear it coming.** Not one of 3,919 deaths came without a step, a cry or a sight of it in good time. It walks all the time and its steps carry about 18 m in the open, so it cannot surprise anybody by being silent.
+- **When it makes up its mind, it is often over at once.** Of the 569 deaths of the human-like bot, 248 (43.6%) came less than 0.75 s after its last hunt began. 59 of those were its first hunt of the game; in the other 189 it had hunted him before, lost him and got him again. You know that it is near, but not that it has seen you.
+- **Standing still in the dark is a short gamble, not a hiding game.** The human-like bot did it 0.7 times a game, for about 2 s after the first second. It was found in a third of them and passed by in a sixth; in half the bot itself moved on.
+- **Quiet is never long.** In half of the human-like bot's games the longest time without any sign of it was under 39 s, and in 9 of 10 under 65 s.
+
+**What the new mind has to beat**, with the human-like bot unless another is named. The goals are those of `docs/design/hunter-mind.md`.
+
+| Number | Today | Goal |
+| --- | --- | --- |
+| Caught within 0.75 s of the chase | 43.6% (39.6 to 47.7), every bot 38% or more | 0 |
+| Deaths without a sign | 0 of 569 (at most 0.7%) | Stay under 1 in 100. Today's hunter already does; a mind that stops, lurks and climbs can lose it |
+| Wins | 40.9% (37.9 to 44.0) | 40 to 70%. It stands at the lower edge |
+| Hides found | 32.7% (29.3 to 36.3) | 5 to 15% where the player keeps the rules, a guess of the plan |
+| A hide lasts, middle half | 1.3 to 3.4 s | 20 to 45 s, a guess of the plan |
+
+**Read with care:**
+
+- The plan's step 1 names 47.7% as today's wins of the human-like bot. On today's mine it is 40.9%, so that step is compared with 40.9%. Which change took the difference was not looked for.
+- `Found` and the length of a hide depend on the bots as much as on the hunter: no bot plans to hide in one place and wait. They need a bot that does before the goals of the plan can be tested.
+- `careful` with 13 hides and `timberman` with 42 say little about hiding. Those that passed the `dawdler` by come from only 67 of its 1,000 games.
+- The intervals treat every hide as independent, though some are from the same game.
 
 ## Results with the tools
 
