@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 HEAD_ISLAND = (0.638, 0.997, 0.146, 0.821)
+INNER_ISLANDS = ((0.755, 0.927, 0.01, 0.138), (0.01, 0.153, 0.545, 0.635))
 
 
 def base_path():
@@ -31,7 +32,9 @@ def read_base():
     inside = ((uvs[..., 0] > left) & (uvs[..., 0] < right) & (uvs[..., 1] > low) & (uvs[..., 1] < high)).all(axis=1)
     height = np.array(places)[corners][..., 1].min(axis=1)
     inside &= height > 6.0
-    hidden = np.isin(corners, corners[inside]).any(axis=1) & (np.array(places)[corners][..., 1].min(axis=1) > 6.4)
+    hidden = np.zeros(len(corners), bool)
+    for low_u, high_u, low_v, high_v in INNER_ISLANDS:
+        hidden |= ((uvs[..., 0] > low_u) & (uvs[..., 0] < high_u) & (uvs[..., 1] > low_v) & (uvs[..., 1] < high_v)).all(axis=1)
     return {"head_corners": corners[inside], "head_uvs": uvs[inside], "rest_corners": np.unique(corners[~inside & ~hidden])}
 
 

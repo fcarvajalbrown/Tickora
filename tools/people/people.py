@@ -337,7 +337,7 @@ def eyeball(name, centre, radius, turned):
 
 def hood(tree, centre, segments=48, rings=16):
     turns = np.linspace(0, math.tau, segments, endpoint=False)
-    front = np.radians(np.interp(np.degrees(np.minimum(turns, math.tau - turns)), (0, 45, 90, 130, 180), (66, 74, 86, 80, 62)))
+    front = np.radians(np.interp(np.degrees(np.minimum(turns, math.tau - turns)), (0, 45, 90, 130, 180), (66, 71, 75, 73, 62)))
     reach = np.zeros((rings + 1, segments))
     ways = np.zeros((rings + 1, segments, 3))
     for ring in range(rings + 1):
@@ -356,7 +356,7 @@ def hood(tree, centre, segments=48, rings=16):
     back = np.linspace(0, 1, rings + 1)[:, None]
     for _ in range(4):
         snug = 0.5 * snug + 0.25 * (np.roll(snug, 1, 1) + np.roll(snug, -1, 1))
-    hug = 1 - dress.smooth(0.0, 0.16, back)
+    hug = 1 - dress.smooth(0.0, 0.09, back)
     reach = reach * (1 - hug) + np.minimum(reach, snug + 0.002) * hug
     fold = np.sin(turns * 11 + 5 * back + 1.3 * np.sin(turns * 3)) + 0.6 * np.sin(turns * 19 - 9 * back)
     reach = reach + 0.0035 + 0.0065 * dress.smooth(0.0, 0.25, back) + 0.0032 * fold * np.clip(0.35 + 1.4 * back, 0, 1) * (1 - back) ** 0.4
