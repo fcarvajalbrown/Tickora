@@ -27,6 +27,10 @@ pub const KEY_HINTS: [Words; 2] = [
         "F luz    Q halo o haz    Mantén R, cuerda    Mantén E, jaula",
     ),
 ];
+const CREEP_HINT: Words = Words::new(
+    "WASD walk    Shift run    Hold C to creep    E use    Esc pause",
+    "WASD andar    Shift correr    Mantén C, sigilo    E usar    Esc pausa",
+);
 pub const PAD_HINTS: [Words; 2] = [
     Words::new(
         "Left stick walk    {LT} run    {RB} use    {Menu} pause",
@@ -231,6 +235,9 @@ pub fn hint_lines(
 
 fn hint(index: usize, language: Language, device: Device) -> String {
     match device {
+        Device::Keys if index == 0 && tickora_mine::trial::knocks() => {
+            CREEP_HINT.within(language).to_string()
+        }
         Device::Keys => KEY_HINTS[index].within(language).to_string(),
         Device::Pad(names) => PadButton::ALL.into_iter().fold(
             PAD_HINTS[index].within(language).to_string(),
