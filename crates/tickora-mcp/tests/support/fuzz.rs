@@ -264,6 +264,14 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
     if name == "tickora_open_project" && rng.chance(1, 2) {
         arguments = json!({ "path": "game", "discard": true });
     }
+    if ["tickora_set_object", "tickora_delete_object"].contains(&name.as_str()) && rng.chance(1, 2)
+    {
+        let id = *pick(rng, &["mesh-aaaa", "point_light-bbbb", "start-cccc"]);
+        arguments = json!({ "id": id });
+        if name == "tickora_set_object" {
+            arguments["name"] = json!(pick(rng, &TEXTS));
+        }
+    }
     if name == "tickora_set_event" && rng.chance(1, 2) {
         let steps = json!([{ "say": pick(rng, &TEXTS) }, { "wait": rng.below(9) }]);
         arguments = json!({ "when": "started", "do": steps });
