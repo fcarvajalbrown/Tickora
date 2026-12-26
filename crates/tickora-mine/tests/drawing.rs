@@ -94,3 +94,12 @@ fn a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws() 
         }
     }
 }
+
+#[test]
+fn the_first_picture_of_the_dream_can_be_drawn_and_is_black() {
+    let mine = Mine::starting(7, Start::Dream);
+    let eye = look::eye_at(mine.grid(), (2.0, 2.0), 0.0, 0.0);
+    let picture = drawn(&renderer(), &look::scene3(&mine, 0, eye));
+    let brightest = picture.pixels.chunks(4).flat_map(|pixel| &pixel[..3]).max();
+    assert_eq!(brightest, Some(&0));
+}

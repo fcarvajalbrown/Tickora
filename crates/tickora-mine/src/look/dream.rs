@@ -857,12 +857,14 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
     scene
 }
 
+const NEARLY_BLACK: f32 = 1e-8;
+
 fn exposure(dream: &Dream, tick: u64) -> f32 {
     let player = hands::Bearer::body(dream);
     let since = (tick + 1).saturating_sub(player.ended) as f32;
     match player.outcome {
         Outcome::Escaped => 1.0 + since * since * 0.004,
-        _ => (dream.sleep().clock as f32 / 60.0).min(1.0),
+        _ => (dream.sleep().clock as f32 / 60.0).clamp(NEARLY_BLACK, 1.0),
     }
 }
 
