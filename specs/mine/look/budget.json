@@ -1,0 +1,35 @@
+{
+ "tile_triangles": {
+  "roof": [6000, 1500, 300],
+  "floor": [8000, 2000, 300],
+  "bank": [2500, 600, 100],
+  "things": [10000, 2500, 0],
+  "stains": [3200, 800, 160],
+  "ready_landmark": [20000, 5000, 800]
+ },
+ "shared_variants": {"roof": 4, "floor": 2, "bank": 2, "things": 8},
+ "creature_triangles": 48000,
+ "pictures": [
+  {"what": "The list of the scan plan at 2048", "side": 2048, "count": 11, "pictures": 3, "bytes_a_pixel": 4, "packs_to": 4, "kind": "counted"},
+  {"what": "The list of the scan plan at 1024", "side": 1024, "count": 27, "pictures": 3, "bytes_a_pixel": 4, "packs_to": 4, "kind": "counted"},
+  {"what": "The list of the scan plan at 512", "side": 512, "count": 2, "pictures": 3, "bytes_a_pixel": 4, "packs_to": 4, "kind": "counted"},
+  {"what": "Eight more rock walls with layers of their own", "side": 2048, "count": 8, "pictures": 3, "bytes_a_pixel": 4, "packs_to": 4, "kind": "guess"},
+  {"what": "Heights for relief", "side": 2048, "count": 15, "pictures": 1, "bytes_a_pixel": 1, "packs_to": 1, "kind": "guess"},
+  {"what": "Stains that cover", "side": 1024, "count": 3, "pictures": 3, "bytes_a_pixel": 4, "packs_to": 4, "kind": "guess"},
+  {"what": "Stains that darken", "side": 1024, "count": 3, "pictures": 1, "bytes_a_pixel": 4, "packs_to": 4, "kind": "guess"},
+  {"what": "The three creatures", "side": 2048, "count": 3, "pictures": 2, "bytes_a_pixel": 4, "packs_to": 4, "kind": "counted"}
+ ],
+ "other_memory": [
+  {"what": "Cut stains", "mib": 25, "kind": "guess"},
+  {"what": "Frame, depth, shadow maps, bloom", "mib": 150, "kind": "guess"}
+ ],
+ "time": [
+  {"what": "The mine today, slowest of 100", "ms": [13.7, 13.7], "for_each_million": false, "kind": "measured on an RTX 3060, times 1.43"},
+  {"what": "One creature as it is today", "ms": [5.0, 5.0], "for_each_million": false, "kind": "measured on an RTX 3060, times 1.43"},
+  {"what": "Light formula, cut-outs, glow, glass, reflections", "ms": [4.4, 4.4], "for_each_million": false, "kind": "guess"},
+  {"what": "Smooth edges", "ms": [0.3, 0.3], "for_each_million": false, "kind": "guess"},
+  {"what": "Stains, bounced light, grading, relief, dust", "ms": [4.9, 4.9], "for_each_million": false, "kind": "guess, bounced light measured"},
+  {"what": "A creature of 48,000 in place of 6,000: posing", "ms": [1.5, 2.5], "for_each_million": false, "kind": "guess from 0.2 ms for 5,960"},
+  {"what": "Denser walls, timber and things, in all passes", "ms": [6.4, 22.5], "for_each_million": true, "kind": "guess from two measured rows of a million, times 1.43"}
+ ]
+}
