@@ -188,7 +188,7 @@ One more bulb at the crossing, row 3 column 14, and one in the machine room, row
 | `hurried` | 13.4% | 13.8% | 30 and 34 | 0.4 (-1.2 to 2.0) | 0.71 |
 | `careless`, `straight` | 0% | 0% | 0 and 0 | 0 | 1 |
 
-- **The bulbs make the mine a little harder, or nothing at all.** Four of the five bots that ever win lose about two points, and one gains less than half a point. Only `timberman` is beyond chance, and with seven bots compared one such row is expected about one time in seven.
+- **The bulbs make the mine a little harder, or nothing at all.** Four of the five bots that ever win lose about two points, and one gains less than half a point. Only `timberman` is beyond chance, and among five bots chance alone gives one such row about one time in ten.
 - **The human-like bot stays in the 40 to 70% that was asked for.** Its deaths without a sign stay at none.
 - Whether a person finds the crossing easier with a light over it, the bots cannot say: they know no fear of the dark.
 
