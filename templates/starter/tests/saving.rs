@@ -223,6 +223,7 @@ fn a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used() {
         for tick in 0..60 {
             let facing = runner.sim().player::<tickora_play::Mover>().yaw;
             if tick == 0 {
+                log.push(0, Command::Lamp);
                 log.push(
                     0,
                     Command::Look {

@@ -24,7 +24,8 @@ use tickora_physics::{
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
 use tickora_play::{
-    Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
+    Charge, Grid, GridOccluder, Heard, Mode, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride,
+    light,
 };
 use tickora_project::Saving;
 use tickora_render::{PixelRect, Scene3};
@@ -40,6 +41,7 @@ use crate::things::{self, Things};
 use crate::{look, sounds, tuning};
 
 const TURN_PER_TICK: i32 = 500;
+const CHECKPOINT_WAITS: &str = "checkpoint_waits";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -76,6 +78,7 @@ pub struct Cellar {
     sound_rng: Rng,
     takes: TakeHistory,
     passed: BTreeSet<String>,
+    checkpoint_waits: bool,
     wanted: Vec<Wanted>,
 }
 
@@ -143,6 +146,7 @@ impl Cellar {
             sound_rng,
             takes: TakeHistory::new(),
             passed: BTreeSet::new(),
+            checkpoint_waits: false,
             wanted: Vec::new(),
         };
         let room = cellar.world.spawn();
@@ -658,9 +662,13 @@ impl Cellar {
         let at: Location = *self.player();
         let plan = self.plan.clone();
         for checkpoint in plan.checkpoints.iter().filter(|one| one.holds(at)) {
-            if self.passed.insert(checkpoint.id.clone()) {
-                self.wanted.push(Wanted::Checkpoint);
-            }
+            self.checkpoint_waits |= self.passed.insert(checkpoint.id.clone());
+        }
+        let hunter = self.creature::<Stalker>();
+        let is_hunted = hunter.is_some_and(|it| it.mode == Mode::Hunt);
+        if self.checkpoint_waits && !is_hunted {
+            self.checkpoint_waits = false;
+            self.wanted.push(Wanted::Checkpoint);
         }
     }
 
@@ -736,6 +744,9 @@ impl Sim for Cellar {
         for passed in &self.passed {
             hasher.write_len_prefixed(passed.as_bytes());
         }
+        if self.checkpoint_waits {
+            hasher.write_len_prefixed(CHECKPOINT_WAITS.as_bytes());
+        }
     }
 
     fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -748,6 +759,9 @@ impl Sim for Cellar {
             things.save(parts)?;
         }
         parts.put("sound", &(&self.takes, &self.sound_rng))?;
+        if self.checkpoint_waits {
+            parts.put(CHECKPOINT_WAITS, &true)?;
+        }
         parts.put("checkpoints", &self.passed)
     }
 
@@ -762,6 +776,8 @@ impl Sim for Cellar {
         }
         (self.takes, self.sound_rng) = parts.take("sound")?;
         self.passed = parts.take("checkpoints")?;
+        let waits = parts.names().any(|name| name == CHECKPOINT_WAITS);
+        self.checkpoint_waits = waits && parts.take(CHECKPOINT_WAITS)?;
         self.wanted.clear();
         Ok(())
     }
@@ -833,4 +849,37 @@ fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
     world
         .insert(entity, component)
         .expect("Cellar::new registers every component");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_checkpoint_among_letters_waits_until_the_hunt_is_over_also_after_a_load() {
+        let open = || Cellar::at(1, Place::default()).unwrap();
+        let mut cellar = open();
+        let plan = cellar.plan.clone();
+        let mut middles = plan.grid.tiles().map(|tile| plan.grid.centre(tile));
+        let inside = middles.find(|at| plan.checkpoints[0].holds(*at)).unwrap();
+        let (player, creature) = (cellar.player, cellar.creature.unwrap());
+        *cellar.edit::<Location>(player) = inside;
+        cellar.edit::<Stalker>(creature).mode = Mode::Hunt;
+        for _ in 0..3 {
+            cellar.pass_checkpoints();
+            assert_eq!(cellar.wanted, []);
+        }
+        let mut parts = Parts::default();
+        cellar.save_state(&mut parts).unwrap();
+        let mut loaded = open();
+        loaded.load_state(&mut parts).unwrap();
+        parts.finish().unwrap();
+        for mut cellar in [cellar, loaded] {
+            cellar.edit::<Stalker>(creature).mode = Mode::Search;
+            for _ in 0..3 {
+                cellar.pass_checkpoints();
+            }
+            assert_eq!(cellar.wanted, [Wanted::Checkpoint]);
+        }
+    }
 }

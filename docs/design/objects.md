@@ -461,9 +461,9 @@ A box that saves by itself. The kind exists with `size`.
 | `size` | width, depth, height in cm | 300, 300, 300, as built | |
 | `once` | yes or no | yes, as built | No: at every visit |
 
-Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. Whether it saves while a creature is hunting is open question 6. Blue outline, flag icon.
+Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. It does not save while a creature is hunting (question 6, answered by Felipe). Blue outline, flag icon.
 
-As built, until he answers: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit.
+As built: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit. In a level of letters the starter waits too, in `pass_checkpoints` of `cellar.rs`.
 
 ## When something happens: `on`
 
