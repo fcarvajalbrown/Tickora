@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Graphs, without their panel yet: a function can be a text file of boxes and wires beside the level, such as `levels/graph_room.graph.json` in the starter. It does, asks, checks, sets, waits, says, runs and cancels, with the same events, actions, limits and checks as a script, and each can run the other. A save made while a box waits goes on from that box (`docs/design/graphs.md`).
 - The player takes hold of things with his hand: `loose_thing` is picked up, turned, thrown or dragged, `drawer` and `lid` follow the mouse, and so does a door whose `opens_by` is `drag`. Things that fall or are thrown make a noise by weight, speed and material, and the creature comes to look. The starter has a workshop to try it in (`--start workshop`, `docs/making-a-game.md`).
 - **When Something Happens** in the editor's Details panel: a trigger, door, lamp or any other working object is told with clicks what to do to others, with undo and without a script. **Changed By** says who tells an object to do something, a dashed line shows it in the 3D view, and what is missing is told in plain words (`docs/making-a-game.md`).
 - **Only if** in the steps of an event: a lamp is lit, the player has the key or carries an item, something happened before, with what is done if not. A step can take its object from a click in the 3D view or the Outliner.

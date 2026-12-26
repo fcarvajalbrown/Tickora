@@ -1,6 +1,6 @@
 # Graphs: functions drawn with boxes and wires
 
-Plan for 0.17.0. Nothing here is built. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.17.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
+Plan for 0.17.0. The file, the checks, the runner and waits are built; the panel is not. "What is built, and what is not" says how far it is and where the build left this plan. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.17.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
 
 ## Short answer
 
@@ -10,6 +10,50 @@ Plan for 0.17.0. Nothing here is built. It rests on ADR 0009 (a graph is a text 
 - A graph never stops in the middle except at a wait box, and that is a waiting call like the one `after` makes. So a save at any tick holds everything.
 - The plan assumes `egui-snarl` 0.14 for drawing (question 1). Our file stays the graph; the library only shows it.
 - Done when a door scare drawn as a graph is changed while the game runs, with no build, and its scenario passes.
+
+## What is built, and what is not
+
+Steps G1 to G6 are in the code, with the parts of G2 that need no editor and the sample of G16. Nothing here needs the panel.
+
+| Step | Where | The test that shows it |
+| --- | --- | --- |
+| G1, the file | `crates/tickora-project/src/graph.rs` | Its own tests: 1,000 graphs written, read and written with the same bytes; the file of this page; one moved box; unknown members; a name twice; `2` and `2.0` |
+| G2, in a project | `script.rs`, `project.rs`, `folder.rs` of `tickora-project` | `a_graph_lies_beside_its_level_or_in_the_folder_of_graphs`; the starter reads its graph from the folder |
+| G3, checks | `crates/tickora-script/src/graph_uses.rs`, `check.rs`, `uses.rs` | `mistakes_in_a_graph_are_told_before_play_with_the_box_and_in_plain_words` in `crates/tickora-objects/tests/graphs.rs` |
+| G4 and G5, the runner | `crates/tickora-script/src/graph.rs`, `language.rs`, `mistake.rs` | `what_goes_wrong_in_a_graph_names_its_box_and_what_goes_wrong_in_a_script_its_line`, same file |
+| G6, waits and saves | `waiting.rs`, `stages.rs`, `functions.rs` of `tickora-objects` | `a_save_made_while_a_wait_counts_goes_on_the_same_after_loading`; `graphs_give_one_hash_everywhere_and_a_load_on_every_tick_changes_nothing`; two tests in `waiting.rs` for the hash and the bytes of a call without a box |
+| The sample | `templates/starter/levels/graph_room.level.json`, `graph_room.graph.json`, `scenarios/door_scare.json` | `templates/starter/tests/graphs.rs` |
+
+**Where the build left the plan, and why:**
+
+| The plan | Built | Why |
+| --- | --- | --- |
+| A command `Edit::Graph` and a second list of files in the project | A graph file is one more text of functions. `Edit::Script` changes it, with a path that ends in `.graph.json`. `Project::scripts()` lists the scripts, `graphs()` the graphs, `texts()` both | Undo, saving, reading again from disk, the copy that Play starts from and the wire form came with it, with no second copy of that code. The panel changes a graph with `Edit::Script` and the whole file |
+| `Language::run` takes the box | `Language::run_from` and `Functions::run_from` take it; `run` stays as it was | No test or game that calls `run` had to change |
+| A wire that leads to a box that is gone ends the function with a message | It ends the function; the message comes from the check before play only | The runner cannot write to the trace |
+| An entry of the trace gains the box | Not yet. A mistake names its box in its text | Only the panel reads it (G14) |
+| The message of a stopped ring ends "at box do-k3f9" | `levels/cellar.graph.json, "door_scare", box do-k3f9: was stopped after 10000 operations` | One form for every mistake of a graph, while running and before play |
+| A function inside a function costs one level of the 8 | A `run` costs two, in a graph as in a script | Rhai counts the call of `run` and the function it runs. So a graph that runs itself is stopped at the fifth, as a script is |
+
+**Not built:** the parts of G2 in the editor and in `tickora-mcp` (Save As copies no graph yet, undo by an agent lists a graph under its old heading, `export_scenario` does not refuse a graph), the fingerprint of a recording, the table of pairs and the cost of G7, and G8 to G15. The cost of a graph beside the same script was not measured: nothing was run on this computer.
+
+**Next step:** G8, the panel, in `crates/tickora-editor`. It reads a graph with `tickora_project::graph::GraphFile::read`, changes it through the public members `functions` and `places`, writes it with `write`, and sends the text with `Edit::Script`. New ids come from `ObjectId::fresh` with the kind of the box. Beside it: G7's table of pairs and `examples/graph_cost.rs`.
+
+## Choices taken while Felipe was away
+
+All open. Each was built as recommended so that the work could go on.
+
+| # | Taken | Other options | What Amnesia does | How to undo |
+| --- | --- | --- | --- | --- |
+| 2 | The graph of a level lies beside it, `levels/cellar.graph.json`; shared ones in `graphs/` | All in `graphs/` | The script lies beside the map with the same name | `graph_of` and `check_name` in `crates/tickora-project/src/script.rs`, and move the starter's file |
+| 3 | Wires carry only the order | Values on wires now | Text only | Nothing to undo: `values` is a fourth list that an older file lacks |
+| 4 | A wait entered twice counts twice | The second is ignored; or the count starts again | A second timer is added beside the first | `Room::wait_for` in `stages.rs`: look for a call with the same function and box first |
+| 6, 7 | Our own runner, in `tickora-script` (ADR 0020 has the runner; where it lies was open) | In `tickora-objects` | Running scripts is part of the engine's core | Move `graph.rs`; `run_inside` in `language.rs` is the one place a script reaches it |
+| 8 | Boxes and wires by name, places apart | Lists; wires inside the boxes | No graph file | `GraphFile::read` and `to_json` in `graph.rs` of `tickora-project`; the format line says `tickora-graph 0` |
+| 9 | A waiting call keeps the wait box; in the hash, the byte 2 and its id | The next box; the whole graph | A timer keeps a name and the time left | `Call::at` and `Tour::walk`; old saves load either way |
+| Smaller | A box is 10 operations. `2` and `2.0` are two sorts of number. One wire out of each exit. An unreached box is only told | See "Smaller choices, open" | | `limits::OPERATIONS_OF_A_BOX`; `Number` in `graph.rs` |
+| New | A graph is changed by `Edit::Script`, not by a command of its own | `Edit::Graph` | | Add the command and a second list; the file form stays |
+| New | The sample is a level of its own, `graph_room`, a copy of the small room without key and crossing | Change the small room | | Delete the three `graph_room` files, the scenario and the test |
 
 ## What the maker sees
 
