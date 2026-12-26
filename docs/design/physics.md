@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built, and so are steps 22 to 25: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. Only `rooms` uses physics: in the starter, in new games and in the mine the player still walks through placed things. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are steps 22 to 25: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
@@ -228,6 +228,66 @@ Creatures use the same code with their own size, mass and limits.
 - Scraping above 0.6 m/s makes a quiet repeated noise. The solver has no event for it; we take it from the speed at touching contacts.
 - **Who made it.** The stalker answers only noises whose instigator is the player. What the player throws, drops, drags or opens has the player as instigator until it sleeps. A body that is woken or hit at 1 m/s or more takes the instigator of what hit it, so a brick into a stack of cans makes every can the player's noise. If two hits come in one tick the player's wins, then the lower entity index. The instigator is hashed.
 - **Change to hearing.** `hear` keeps only the loudest noise and the stalker checks who made it afterwards, so a door the creature pushes would hide a quieter bottle. Games with physics call a second version that drops noises that do not count first. `hear` stays for tile games.
+
+### As built: the hand
+
+Steps 30 to 32, and saving of what is held. `crates/tickora-physics` has `grab.rs`, `hung.rs` and `impact.rs`; `crates/tickora-objects` has the kinds `loose_thing`, `drawer` and `lid`, the setting `drag` of a door, and `holding.rs`, which joins them to the player. The starter shows it in `levels/workshop.level.json` (`--start workshop`).
+
+**Taken from HPL2.** The file names are those of `amnesia/src/game` unless a folder is named.
+
+| Part | From | What was taken, and what is different |
+| --- | --- | --- |
+| Holding | `LuxPlayerState_InteractGrab.cpp` | The force of 400 for each error and 40 for its change, times the mass; the turn by 100 for each angle, at most 6 radians a second, then 40 and 0.4; the thing keeps its place and turn relative to the camera; 8 cm nearer than the point gripped; it is dropped beyond 1.1 times the longest reach plus 20 cm; no gravity while held; letting go caps both speeds. Different: the mass is not cut to a tenth while held, a limit of 600 N does the same work |
+| Throwing | same | Both speeds to zero, then one push along the view divided by the weight, so a stone flies and a chest does not. At most 12 m/s |
+| Heavy things | `LuxPlayerState_InteractPush.cpp` | Pushed at the point gripped, in the direction the player walks, less near the wanted speed; the player walks no faster than the thing. Different: the view stays free, and pulling stops before it slides into the player |
+| Doors and lids | `LuxPlayerState_InteractRotateBase.cpp`, `LuxPlayerState_InteractSwingDoor.cpp` | The mouse stops turning the view and adds to a speed around the hinge, by the same product of arm and push, with the same slowing by 3 and the same stop when the mouse stands still. Walking counts as a hundredth. It slips out of the hand at 1.2 times the first distance plus 50 cm. The motor of the joint follows that speed, in place of a torque worked out by hand |
+| Drawers | `LuxPlayerState_InteractSlide.cpp` | The same along a line, by 850, at most 2.5 m/s and not 5. Different: moving the mouse up and down also pushes along the view, as for a door, because a player who looks straight at a drawer could not move it otherwise |
+| The latch | `LuxProp_SwingDoor.cpp` | A door let go within 10 degrees shuts itself; it swings there at 60 degrees a second in place of a jump. A drawer does so within 2 cm |
+| Blows | `HPL2/core/sources/physics/SurfaceData.cpp`, `Physics.cpp` | A sound from a least speed on, a second one for a hard blow, at most 6 within 0.4 s |
+
+HPL2 keeps several of its numbers in a settings file of the game that is not in the public source: the largest forces, the weights that slow the player, the speeds after letting go. Those in `GrabTuning` are ours.
+
+**Hinge and slider** are the revolute and prismatic joints of the solver (Box3D), with a still body as the frame, as planned. A hung body meets loose things only, never the level or another hung body, so a leaf cannot jam in its frame, and a drawer cannot in its cabinet. A door with `drag` stops at the player and at a creature, and creatures open it by driving the same joint. Nothing was needed from Bullet or a Rust crate.
+
+**Noise of a blow** is speed above 1 m/s, times the root of the lighter weight against 3 kg, times how the two materials ring (metal 1.5, stone 1.1, wood 0.8, flesh 0.3), times the `loudness` of the thing. A stone of 3 kg at 6 m/s gives about 1, a running step. One noise for each thing every 12 ticks. It has no maker, as the noise of a door has none, so every creature comes to look, whoever threw it. The rule above on who made it was written for the stalker of the letters, which this does not reach.
+
+**State.** What is held is part of the state of the objects, hashed and saved only while something is held. The states of loose and hung things, and the joints in the hash of the physics, exist only in levels that have such things. All other levels keep their hashes; the recordings of the starter and of the mine prove it.
+
+**What the tests found.** A thing held still for half a second fell asleep in the solver and stayed in the air when it was let go. It is woken now, and a test holds one for seven seconds first.
+
+**Cost**, `cargo run --release -p tickora-objects --example loose_things_cost`, on the Ryzen 5 5500 while others worked on it. One tick, with everything on this page:
+
+| Loose things | Median | 99th percentile | Worst |
+| --- | --- | --- | --- |
+| 50 at rest | 0.01 ms | 0.01 ms | 0.09 ms |
+| 50, one thrown up every tick | 0.25 ms | 0.51 ms | 0.64 ms |
+| 50, all thrown up every second | 0.27 ms | 0.68 ms | 0.81 ms |
+| 100, all thrown up every second | 0.73 ms | 1.72 ms | 1.91 ms |
+
+At 30 pictures a second two ticks run for each, so 50 moving things take about 1.7 ms of the 33.3 on the older processor, by the factor of "Time limits". The room of this measurement is made of boxes; a level of many triangles costs more and was not measured.
+
+**Not there yet:** the player does not push a loose thing by walking into it (step 28); nothing scrapes; levers and wheels; the distance of a held thing has no button on a controller, only the wheel of the mouse; a thing pulled out of the hand by a creature; a lock on a drawer or a lid. Nobody has played it by hand: every proof is a bot, a test or a picture.
+
+**Next step:** step 28, `character/pushing.rs`, then the scrape, from the speed at touching contacts.
+
+**Open choices, for Felipe.** The first option of each is built.
+
+| Choice | Options | Why this one, and what Amnesia does | Undo |
+| --- | --- | --- | --- |
+| Hold the button or press twice | hold it, letting go drops the thing; one press takes and the next drops | Amnesia: hold. A switch for those who cannot hold a button could come later | the `LetGo` in `tick` of the starter's `game.rs` |
+| Keys | left button or E holds, right button throws, Q with the mouse turns, wheel moves it; others | Amnesia: left, right, R, wheel. R starts the starter again, so Q | `KEYS` and `LAYOUTS` in `game.rs` |
+| How a new door opens when nothing is set | by a press; by dragging | Your order for this work: doors stay as they are. Amnesia: dragging. `objects.md` recommends dragging | default of `opens_by` in `engine_kinds.rs` |
+| Double doors with `drag` | open by a press; two bodies on two hinges | One object has one body now. Amnesia moves each leaf alone | `HungPlan::door` for each side |
+| Where dragging begins | above 35 kg, for every game; a setting of each thing | Amnesia: each thing is a grab or a push thing, whatever it weighs | `lifts_up_to` in `GrabTuning` |
+| Strength of a throw | one for all, divided by weight; a setting of each thing | Fewer settings. Amnesia: a setting of each thing, `GrabThrowImpulse`, 10 when not set | `throw_push` in `GrabTuning` |
+| What a held thing does to the player | passes through him until it is clear of him; blocks him | Amnesia: the same | `not_in_his_way` in `holding.rs` |
+| Things held at an exit | let go before the player leaves; come along | The recommendation already noted for exits. The Bunker lets things thrown into the crossing pass | `go_to_another_level` in the starter's `cellar.rs` |
+| A thing that falls out of the level | returns to its first place 30 m further down; is gone | Rule of this page for things needed to finish. Not found for Amnesia | `FALLEN_OUT_CM` in `loose.rs` |
+| Words before a thing | "pick up", "drag", "pull", "lift"; only a hand in the middle of the picture | The starter has no such picture yet. Amnesia: a hand, no words | `offer` in `loose.rs` and `hung.rs` |
+| Numbers of loudness and of the hand | those above | Not found: Amnesia's are in files that are not public | `ring`, `how_loud`, `GrabTuning`, `TURNS`, `SLIDES` |
+| New hit sounds of the starter | made by our own synthesiser, levelled with Keel's meter; recordings | No download needed. Nobody has listened to them | `art/synth_hits.json` |
+
+No choice of architecture was made: joints, the frame and the solver are as this page and ADR 0007 had them.
 
 ## Looking, hearing, reaching
 

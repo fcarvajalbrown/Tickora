@@ -42,7 +42,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 23 | Water and swimming | None | |
 | 24 | Ropes and chains | None | The solver has joints; games cannot reach them |
 | 25 | The whole world saved in one call | Done | `crates/tickora-core/tests/save.rs`; the starter uses it |
-| 26 | Physics of `docs/design/physics.md`, breakables | Partly | Bodies and walking player; no grab, throw, hinge or impact noise |
+| 26 | Physics of `docs/design/physics.md`, breakables | Partly | Bodies, walking player, grab, throw, drag, hinges, slides and impact noise; no pushing by walking, lifts, climbing, levers, wheels or breakables |
 | 27 | Carts and trolleys | None | |
 | 28 | Simple shapes for rooms, with holes | None | |
 | 29 | A graph as a text file | None | Design only |

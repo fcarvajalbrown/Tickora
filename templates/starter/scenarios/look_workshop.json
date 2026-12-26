@@ -72,7 +72,7 @@
     {"at": 81, "screenshot": "../work/look/02_crate_held", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 204, "screenshot": "../work/look/03_crate_down", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 257, "screenshot": "../work/look/04_before_the_door", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 296, "screenshot": "../work/look/05_drawer_shut", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 299, "screenshot": "../work/look/05_drawer_shut", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 311, "screenshot": "../work/look/06_drawer_half", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 353, "screenshot": "../work/look/07_drawer_open", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 480, "screenshot": "../work/look/08_stone_held", "width": 960, "height": 540, "tolerance": "low"},

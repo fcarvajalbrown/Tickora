@@ -4,10 +4,18 @@ mod support;
 use std::time::{Duration, Instant};
 
 use support::{Closures, Game, at, read, solids};
+use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::rng::Rng;
 use tickora_objects::{LooseState, Walk};
 use tickora_physics::{CharacterTuning, Eye};
+
+#[derive(Clone, Copy)]
+enum Stirs {
+    Nothing,
+    One,
+    All,
+}
 
 const TICKS: u32 = 1_200;
 const SETTLED_AFTER: u32 = 400;
@@ -36,7 +44,13 @@ fn heap(count: i32) -> Game<Closures> {
 fn main() {
     println!("| Loose things | Moving | Median ms | p99 ms | Worst ms | Hash |");
     println!("| --- | --- | --- | --- | --- | --- |");
-    for (count, stirs) in [(0, false), (10, true), (50, true), (50, false), (100, true)] {
+    for (count, stirs) in [
+        (10, Stirs::One),
+        (50, Stirs::Nothing),
+        (50, Stirs::One),
+        (50, Stirs::All),
+        (100, Stirs::All),
+    ] {
         let mut game = heap(count);
         let mut rng = Rng::from_seed(5);
         let body = CharacterTuning::default();
@@ -59,9 +73,14 @@ fn main() {
             if tick >= SETTLED_AFTER {
                 ticks.push(started.elapsed());
             }
-            if stirs && count > 0 {
-                let things = world.query::<LooseState>();
-                let one = things[rng.below(count as u32) as usize].0;
+            let things = world.query::<LooseState>().into_iter();
+            let things: Vec<Entity> = things.map(|(thing, _)| thing).collect();
+            let stirred = match stirs {
+                Stirs::One => vec![things[rng.below(count as u32) as usize]],
+                Stirs::All if tick % 60 == 0 => things,
+                Stirs::All | Stirs::Nothing => Vec::new(),
+            };
+            for one in stirred {
                 let push = at(
                     rng.below(400) as i32 - 200,
                     rng.below(400) as i32 - 200,
@@ -74,10 +93,10 @@ fn main() {
         let shown = |place: usize| ticks[place.min(ticks.len() - 1)].as_secs_f64() * 1_000.0;
         println!(
             "| {count} | {} | {:.3} | {:.3} | {:.3} | {:016x} |",
-            if stirs {
-                "one pushed every tick"
-            } else {
-                "at rest"
+            match stirs {
+                Stirs::Nothing => "at rest",
+                Stirs::One => "one thrown up every tick",
+                Stirs::All => "all thrown up every second",
             },
             shown(ticks.len() / 2),
             shown(ticks.len() * 99 / 100),
