@@ -9,10 +9,11 @@ use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
+--unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
 --dream [NAME...] renders the dream: the cage, the stable, the chasm from its ledge, four layouts, a gangway, a bell and the gate. \
@@ -1030,6 +1031,9 @@ fn main() -> Result<(), String> {
     let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
         args.remove(0);
         ViewMode::Wireframe
+    } else if args.first().is_some_and(|arg| arg == "--unlit") {
+        args.remove(0);
+        ViewMode::Unlit
     } else {
         ViewMode::Lit
     };
