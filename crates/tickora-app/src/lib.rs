@@ -54,6 +54,6 @@ pub use running::Running;
 pub use saves::Saves;
 pub use sound::Sound;
 pub use stage::Stage;
-pub use words::{Language, Words};
 pub use winit::event::{MouseButton, MouseScrollDelta};
 pub use winit::keyboard::KeyCode;
+pub use words::{Language, Words};

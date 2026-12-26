@@ -270,8 +270,8 @@ impl ControlsPage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::words::an_empty_and_a_long_language;
     use crate::bindings::tests::Deed;
+    use crate::words::an_empty_and_a_long_language;
 
     const SIZE: (u32, u32) = (1280, 720);
 

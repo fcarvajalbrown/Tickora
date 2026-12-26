@@ -14,7 +14,8 @@ const LEVEL: &str = r#"{"format": "tickora-level 0", "objects": [
       "set": {"model": "meshes/a.glb", "label": "cellar key"}},
     {"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0], "set": {"message": "It is cold."}}
 ]}"#;
-const SCRIPT: &str = "fn a(me, who) {\n    say(\"Who is \\\"there\\\"?\");\n    // say(\"Never\");\n}\n";
+const SCRIPT: &str =
+    "fn a(me, who) {\n    say(\"Who is \\\"there\\\"?\");\n    // say(\"Never\");\n}\n";
 const ITEM: &str = r#"{"format": "tickora-item 0", "label": "fuse", "text": "Still good.", "model": "meshes/a.glb"}"#;
 const TEXTS: [&str; 9] = [
     "Burn this.",
@@ -113,7 +114,10 @@ fn a_game_can_be_written_in_another_language_than_the_engine() {
     let text = about(r#", "language": "es""#);
     let project = ProjectFile::read(text.as_bytes()).unwrap();
     assert_eq!(project.language.as_deref(), Some("es"));
-    assert_eq!(ProjectFile::read(project.write().as_bytes()), Ok(project.clone()));
+    assert_eq!(
+        ProjectFile::read(project.write().as_bytes()),
+        Ok(project.clone())
+    );
     let scratch = Scratch::new("written", &text);
     assert!(scratch.told()[0].contains("languages/es.json"));
     scratch.write("languages/es.json", &spanish(&["Settings"]));
@@ -136,13 +140,17 @@ fn a_game_can_be_written_in_another_language_than_the_engine() {
 #[test]
 fn words_that_lose_a_place_are_named_and_empty_ones_count_as_missing() {
     let read = |words: &str| {
-        let text = format!(r#"{{"format": "tickora-words 0", "name": "Spanish", "words": {words}}}"#);
+        let text =
+            format!(r#"{{"format": "tickora-words 0", "name": "Spanish", "words": {words}}}"#);
         Language::read("es", text.as_bytes())
     };
     let (language, told) = read(r#"{"take the {1}": "tomar", "Yes": "", "No": 3}"#).unwrap();
     assert_eq!(language.words.len(), 1);
     assert_eq!(told.len(), 2, "{told:?}");
-    assert!(told.iter().any(|it| it.contains("leave out {1}")), "{told:?}");
+    assert!(
+        told.iter().any(|it| it.contains("leave out {1}")),
+        "{told:?}"
+    );
     assert!(read(r#"{"Yes": "a", "Yes": "b"}"#).is_err());
     assert!(read("[]").is_err());
     assert!(Language::read("es", br#"{"format": "tickora-words 0"}"#).is_err());

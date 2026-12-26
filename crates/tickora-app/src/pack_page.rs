@@ -305,7 +305,8 @@ mod tests {
             let contents = contents();
             let is_carried = |text: &String| {
                 let mut rows = contents.rows.iter();
-                rows.any(|row| [&row.label, &row.about].contains(&text)) || contents.keys.contains(text)
+                rows.any(|row| [&row.label, &row.about].contains(&text))
+                    || contents.keys.contains(text)
             };
             not_listed.retain(|text| !is_carried(text));
             assert_eq!(not_listed, [""; 0]);

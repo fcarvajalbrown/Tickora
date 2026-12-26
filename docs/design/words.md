@@ -37,7 +37,7 @@ The list of what is missing, such as `languages/es.json has no words for "Do not
 | The terminal and `log.txt`, when the game starts | The same, and the words of the engine and of the game's own screens |
 | `log.txt`, while the game is played | A text that a script puts together, the first time it is shown |
 
-It also names a file that cannot be read, words that lost their `{1}`, and letters the font does not have.
+A file that cannot be read and words that lost their `{1}` are named in the first two, and letters the font does not have in the second.
 
 ## The simulation knows no language
 

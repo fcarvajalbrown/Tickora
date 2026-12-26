@@ -55,7 +55,10 @@ pub fn words() -> BTreeSet<String> {
     let engine = tickora_app::words::SHOWN.iter().copied();
     let objects = tickora_objects::SHOWN.iter().copied();
     let all = WORDS.into_iter().chain(keys).chain(layouts);
-    all.chain(engine).chain(objects).map(str::to_string).collect()
+    all.chain(engine)
+        .chain(objects)
+        .map(str::to_string)
+        .collect()
 }
 
 pub const VIEW_WIDTHS: ViewWidths = ViewWidths {

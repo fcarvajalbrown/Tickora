@@ -152,7 +152,9 @@ impl Front {
 
     fn fields(&self) -> Vec<Field> {
         let fields = self.fields.iter().copied();
-        fields.filter(|field| self.settings.offers(*field)).collect()
+        fields
+            .filter(|field| self.settings.offers(*field))
+            .collect()
     }
 
     fn offer(&self, label: &str, pick: Pick, usable: bool) -> Offer {
@@ -479,8 +481,7 @@ mod tests {
                     let mut canvas = Canvas::new(width, height);
                     let name = "THE LONG NAME OF A GAME";
                     let hits = front.draw(&mut canvas, &Look::PLAIN, name, PLAYING);
-                    let place =
-                        format!("{language} {width}x{height} {is_title} {:?}", front.page);
+                    let place = format!("{language} {width}x{height} {is_title} {:?}", front.page);
                     let mut not_listed = front.words().not_listed();
                     not_listed.retain(|text| text != name && !text.starts_with(NOTICE));
                     assert_eq!(not_listed, [""; 0], "{place}");

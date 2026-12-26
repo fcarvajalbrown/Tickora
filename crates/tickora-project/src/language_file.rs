@@ -210,7 +210,11 @@ pub fn texts_in_a_script(script: &str) -> BTreeSet<String> {
     texts
 }
 
-pub fn texts_of_the_game(about: &ProjectFile, project: &Project, items: &Items) -> BTreeSet<String> {
+pub fn texts_of_the_game(
+    about: &ProjectFile,
+    project: &Project,
+    items: &Items,
+) -> BTreeSet<String> {
     let mut texts = BTreeSet::new();
     add(&mut texts, &about.name);
     for (_, level) in project.levels() {

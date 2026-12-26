@@ -160,9 +160,7 @@ impl Stored for Settings {
             }
             "language" => {
                 let is_read = is_a_code(value);
-                self.language = is_read
-                    .then(|| value.to_string())
-                    .or(self.language.take());
+                self.language = is_read.then(|| value.to_string()).or(self.language.take());
                 is_read
             }
             _ => false,

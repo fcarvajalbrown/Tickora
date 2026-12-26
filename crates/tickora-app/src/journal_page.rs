@@ -64,7 +64,9 @@ impl JournalPage {
     }
 
     pub fn point(&mut self, at: (f64, f64), size: (u32, u32), titles: &[String]) {
-        with_shown(titles, &self.words, |shown| self.list.point(at, size, shown));
+        with_shown(titles, &self.words, |shown| {
+            self.list.point(at, size, shown)
+        });
     }
 
     pub fn click(&mut self, at: (f64, f64), size: (u32, u32), titles: &[String]) -> Option<Turned> {

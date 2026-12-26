@@ -295,7 +295,10 @@ fn a_missing_word_is_shown_in_the_first_language_and_named_and_a_language_is_one
     assert_eq!(names, ["English", "Espa\u{f1}ol"]);
     let words = screens::words();
     let mut words = words.iter();
-    assert_eq!(words.find(|text| !languages[1].words.contains_key(*text)), None);
+    assert_eq!(
+        words.find(|text| !languages[1].words.contains_key(*text)),
+        None
+    );
 
     let file = root.join("languages/es.json");
     let text = std::fs::read_to_string(&file).unwrap();

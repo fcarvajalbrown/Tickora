@@ -242,7 +242,10 @@ impl Words {
             first.get(pattern)
         });
         put(own.unwrap_or(pattern), |number| {
-            values.get(number - 1).map_or("", |value| *value).to_string()
+            values
+                .get(number - 1)
+                .map_or("", |value| *value)
+                .to_string()
         })
     }
 
