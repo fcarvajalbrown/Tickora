@@ -11,7 +11,8 @@ use tickora_app::report::note;
 use tickora_app::saves::{Kept, Written};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
-    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
+    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font,
+    store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;

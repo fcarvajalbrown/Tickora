@@ -365,7 +365,13 @@ fn letters_say_that_other_things_do_nothing_among_them() {
 #[test]
 fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
     let checkpoint = r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]}"#;
-    let mut play = Play::new(project("only_a_checkpoint", NO_SHAPE, "", &[checkpoint], ""));
+    let mut play = Play::new(project(
+        "only_a_checkpoint",
+        NO_SHAPE,
+        "",
+        &[checkpoint],
+        "",
+    ));
     assert_eq!(play.cellar().plan().warnings, []);
     play.wait(1);
     assert_eq!(play.cellar().wanted_saves(), [Wanted::Checkpoint]);
@@ -409,7 +415,10 @@ fn letters_say_which_settings_do_nothing_among_them() {
         let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
         plan.warnings.iter().map(ToString::to_string).collect()
     };
-    assert_eq!(told("", r#", "set": {"size": [100, 100, 100]}"#, ""), [""; 0]);
+    assert_eq!(
+        told("", r#", "set": {"size": [100, 100, 100]}"#, ""),
+        [""; 0]
+    );
     let told = told(
         r#", "set": {"times": 2, "enabled": false}, "on": [{"when": "saved", "run": "f"}]"#,
         r#", "set": {"once": false}, "on": [{"when": "reached", "run": "f"}]"#,
@@ -419,7 +428,7 @@ fn letters_say_which_settings_do_nothing_among_them() {
     assert_eq!(told.len(), 3, "{all}");
     for (id, names) in [
         ("save_place-a", &["\"enabled\"", "\"times\"", "\"on\""][..]),
-        ("checkpoint-a", &["\"once\"", "\"on\""]),
+        ("checkpoint-a", &["\"once\"", "\"on\""][..]),
     ] {
         let line = told.iter().find(|line| line.contains(id)).expect(&all);
         assert!(names.iter().all(|name| line.contains(name)), "{line}");

@@ -16,8 +16,8 @@ use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
-use tickora_objects::{Page, Placed};
 use tickora_objects::way::{Around, Muffling};
+use tickora_objects::{Page, Placed};
 use tickora_physics::{
     Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
@@ -382,9 +382,8 @@ impl Cellar {
             };
             put(&mut self.world, entity, wanted.at);
             if now != Some(wanted.sound) {
-                let mut emitter =
-                    audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
-                        .expect("a placed sound is one recording");
+                let mut emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
+                    .expect("a placed sound is one recording");
                 emitter.gain = wanted.volume;
                 put(&mut self.world, entity, emitter);
             }
