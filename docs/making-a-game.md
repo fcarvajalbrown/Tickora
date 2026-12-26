@@ -138,7 +138,7 @@ Select the trigger again: these two functions are simple enough that Details sho
 ## 6. A surface for the walls
 
 1. Click a wall, then click it again. The panel **Material** opens beside Details. The walls use the material `rock`.
-2. If it says that the surface has no file yet, press *Make Its Material*. Nothing looks different: the file says what was there before.
+2. If it says that the surface has no file yet, press *Make Its Material*. The walls look nearly as before: the file begins with the surface they had.
 3. Drag *Color Green* up or *Color Red* down, and drag *Roughness* to about 0.3. The walls change while you drag, and so does the ball in the small view.
 4. Press Ctrl+S. It writes `assets/materials/rock.material.json`, a text file you can also change by hand.
 

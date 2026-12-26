@@ -4,7 +4,7 @@ How a maker changes what a surface looks like, in the editor and with clicks. Th
 
 ## What it does
 
-- **Open.** Click a material in the Content Browser, or click the surface of an object that is already chosen. A surface whose material has no file yet offers *Make Its Material*, which writes one that looks the same.
+- **Open.** Click a material in the Content Browser, or click the surface of an object that is already chosen. A surface whose material has no file yet offers *Make Its Material*, which writes one that begins with the look it has now. The older highlight of a table such as `materials.json` becomes roughness and shine, which is close and not exact.
 - **Look.** A ball or a wall in a small lit view. The level is drawn with the same values while a number is dragged.
 - **Change.** Numbers are sliders with their number; a click types it. Colours have a picker. Pictures are chosen from the project, each with a small view.
 - **New, Copy, Put on, Take Off.** *Put on* sets `material` on every chosen mesh.

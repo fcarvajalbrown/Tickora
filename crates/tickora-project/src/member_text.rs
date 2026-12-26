@@ -78,27 +78,34 @@ pub fn members(text: &str) -> Result<Vec<MemberText>, Mistake> {
         reason,
     };
     let whole = Json::parse(text).map_err(|fault| mistake(fault.offset, fault.reason))?;
-    let Json::Object(values) = whole else {
+    if !matches!(whole, Json::Object(_)) {
         return Err(mistake(0, "should be one JSON object".to_string()));
+    }
+    let read = |part: Range<usize>| {
+        let start = part.start;
+        Json::parse(&text[part]).map_err(|fault| mistake(start + fault.offset, fault.reason))
     };
     let bytes = text.as_bytes();
     let mut at = after_space(bytes, 0) + 1;
-    let mut found = Vec::with_capacity(values.len());
-    for (name, value) in values {
+    let mut found = Vec::new();
+    loop {
         let start = after_space(bytes, at);
-        let colon = after_space(bytes, after_text(bytes, start));
-        let from = after_space(bytes, colon + 1);
+        if bytes.get(start) != Some(&b'"') {
+            return Ok(found);
+        }
+        let named = after_text(bytes, start);
+        let from = after_space(bytes, after_space(bytes, named) + 1);
         let end = after_value(bytes, from);
+        let name = read(start..named)?;
         found.push(MemberText {
-            name,
-            value,
+            name: name.text().unwrap_or_default().to_string(),
+            value: read(from..end)?,
             line: line_at(text, start),
             whole: start..end,
             inside: from..end,
         });
         at = after_space(bytes, end) + 1;
     }
-    Ok(found)
 }
 
 pub fn with_member(text: &str, name: &str, value: &Json) -> Result<String, Mistake> {

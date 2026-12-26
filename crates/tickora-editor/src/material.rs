@@ -15,7 +15,9 @@ use tickora_project::{
     material_name,
 };
 use tickora_render::material_members::{Takes, Usual};
-use tickora_render::{MaterialFile, MeshInstance, PerspectiveCamera, Rotator};
+use tickora_render::{
+    Material, MaterialFile, MeshInstance, PerspectiveCamera, Rotator, Shading,
+};
 
 use crate::canvas::{Canvas, Graphics};
 use crate::details::{Details, call};
@@ -267,6 +269,22 @@ fn file_called(name: &str) -> Result<AssetPath, String> {
     material_file(&words.join("_"))
 }
 
+fn as_a_file(own: &Material) -> String {
+    let own = if own.shading == Shading::Old && own.specular != [0.0; 3] {
+        let (converted, _) = Material::from_old_shine(own.specular, own.specular_power);
+        Material {
+            shading: converted.shading,
+            metal: converted.metal,
+            rough: converted.rough,
+            shine: converted.shine,
+            ..*own
+        }
+    } else {
+        *own
+    };
+    MaterialFile::of(&own).text()
+}
+
 impl Preview {
     fn draw(&mut self, project: &OpenProject, wanted: Seen) {
         if self.seen.as_ref() == Some(&wanted) {
@@ -511,7 +529,7 @@ impl MaterialPanel {
 
     fn without_file(&mut self, ui: &mut Ui, project: &OpenProject, name: &str) {
         ui.label(format!("This surface is {name:?}. It has no file yet"));
-        let about = "Write a file for it that looks the same, so that you can change it";
+        let about = "Write a file for it that begins with the look it has now, so that you can change it";
         if ui
             .button("Make Its Material")
             .on_hover_text(about)
@@ -521,7 +539,7 @@ impl MaterialPanel {
             let own = own.copied().unwrap_or_default();
             self.asks.push(Ask::Make {
                 name: name.to_string(),
-                text: MaterialFile::of(&own).text(),
+                text: as_a_file(&own),
             });
         }
     }

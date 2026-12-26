@@ -8,7 +8,7 @@ use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{MATERIAL_ENDING, Value};
 
 use crate::details::call;
-use crate::fields::Entry;
+use crate::fields::{Entry, Slot};
 use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
@@ -17,6 +17,7 @@ use crate::when::{MANY, TALLEST_LIST, combo, icon_button};
 
 pub(crate) const PICTURE: f32 = 56.0;
 const NONE: &str = "None";
+const BUMPS: &str = "bumps_picture";
 const SOUNDS: [&str; 5] = ["wav", "ogg", "oga", "mp3", "flac"];
 const MODELS: [&str; 2] = ["glb", "gltf"];
 pub(crate) const PICTURES: [&str; 3] = [".png", ".jpg", ".jpeg"];
@@ -156,7 +157,12 @@ impl Files {
         }
         let mut chosen = None;
         let list = combo(ui, place, &entry.label, shown, |ui| {
-            let files = project.files_to_add(endings);
+            let mut files = project.files_to_add(endings);
+            if takes_a_picture(endings) {
+                let is_bumps = matches!(&entry.slot, Slot::Setting(name) if name == BUMPS);
+                let first = if is_bumps { "normals" } else { "textures" };
+                files.sort_by_key(|file| !file.as_str().starts_with(first));
+            }
             chosen = self.list(ui, &files, optional, now);
         });
         if is_there {

@@ -57,6 +57,15 @@ fn part(picture: &Image, place: Rect) -> Vec<[u8; 4]> {
         .collect()
 }
 
+fn differs_by(one: &[[u8; 4]], other: &[[u8; 4]]) -> f64 {
+    assert_eq!(one.len(), other.len());
+    let parts = one.iter().flatten().zip(other.iter().flatten());
+    let sum: u64 = parts
+        .map(|(one, other)| u64::from(one.abs_diff(*other)))
+        .sum();
+    sum as f64 / (one.len() * 3) as f64
+}
+
 struct Looks {
     level: Vec<[u8; 4]>,
     small: Vec<[u8; 4]>,
@@ -137,7 +146,7 @@ fn a_dragged_number_shows_in_the_level_at_once_and_is_one_step_that_undo_takes_b
 }
 
 #[test]
-fn a_second_click_on_a_wall_makes_its_material_and_the_picture_stays_the_same() {
+fn a_second_click_on_a_wall_makes_its_material_and_the_wall_looks_nearly_the_same() {
     let (_folder, mut hands) = room("material-surface", None);
     let at = hands.at(ON_THE_WALL);
     hands.click(at);
@@ -153,7 +162,9 @@ fn a_second_click_on_a_wall_makes_its_material_and_the_picture_stays_the_same() 
     assert_eq!(hands.steps().len(), 1);
     let file = hands.app().material().file().unwrap().to_string();
     assert!(file.starts_with(FOLDER), "{file}");
-    assert!(part(&hands.editor.picture().unwrap(), view) == before);
+    let after = part(&hands.editor.picture().unwrap(), view);
+    let apart = differs_by(&before, &after);
+    assert!(apart < 2.0, "{apart} of 255 on average");
     hands.key(Modifiers::COMMAND, Key::Z);
     assert_eq!(text(&hands, &file), None);
 }
@@ -208,11 +219,11 @@ fn a_picture_is_chosen_from_the_project_and_seen_small_first() {
     hands.click(list);
     hands.idle(4);
     hands.keep_picture("editor-material-pictures");
-    hands.choose(&["textures/timber.png"]);
+    hands.choose(&["textures/bone.png"]);
     assert_eq!(hands.steps(), ["Set Color Picture of rock"]);
     let now = text(&hands, ROCK).unwrap();
     assert!(
-        now.contains("\"color_picture\": \"textures/timber.png\""),
+        now.contains("\"color_picture\": \"textures/bone.png\""),
         "{now}"
     );
     let after = looks(&hands);
