@@ -101,6 +101,7 @@ fn what_an_unknown_member_says_is_kept() {
 
 #[test]
 fn every_mistake_names_the_member_and_what_is_accepted() {
+    let long = "a".repeat(401);
     for (old, new, said) in [
         ("tickora-item 0", "tickora-item 7", "format 7"),
         ("\"label\": \"bandage\"", "\"label\": \"\"", "needs \"label\""),
@@ -111,7 +112,7 @@ fn every_mistake_names_the_member_and_what_is_accepted() {
         ("\"by\": 35", "\"by\": 35,\n      \"to\": 3", "unknown \"to\""),
         ("\"loudness\": 10", "\"loudness\": 101", "from 0 to 100"),
         ("\"made_from\"", "\"on_made\": \"Tear\",\n  \"made_from\"", "small letters"),
-        ("Stops the bleeding.", &"a".repeat(401), "longer than 400"),
+        ("Stops the bleeding.", long.as_str(), "longer than 400"),
     ] {
         let reason = read(&with(old, new)).unwrap_err();
         assert!(reason.contains(said), "{reason}");

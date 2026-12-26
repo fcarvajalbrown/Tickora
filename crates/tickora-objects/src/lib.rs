@@ -1,15 +1,19 @@
 #![doc = include_str!("../README.md")]
 
+mod away;
 mod creature;
 mod door;
 pub mod events;
 mod exit;
+pub mod following;
 mod functions;
 mod hand;
 mod key;
 mod lamp;
+mod meter;
 mod note;
 mod oil;
+mod pack;
 mod plan;
 mod points;
 mod saving;
@@ -22,14 +26,17 @@ mod volume;
 pub mod waiting;
 pub mod way;
 
+pub use away::{Away, put_in_for_the_first_time};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use door::{DoorState, Standing};
 pub use exit::ExitState;
 pub use functions::Scripts;
 pub use key::KeyState;
 pub use lamp::LampState;
+pub use meter::{MeterState, MeterStates};
 pub use note::{NoteState, Page};
 pub use oil::OilState;
+pub use pack::{Held, MOST_PLACES, NotMade, Pack};
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
 pub use saving::{CheckpointState, SavePlaceState, Wanted};
 pub use sound::{Playing, SoundState, ticks_of_samples};
