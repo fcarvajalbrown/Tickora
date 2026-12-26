@@ -218,7 +218,7 @@ All three pass the judge, near and far, and are in the game in place of the simp
 | Hide | Whole; mouth and folds sharp | Small scale-like marks along the spine. Its teeth shine less than the simple one's |
 | Mare | Whole in every pose that was drawn, her strange look kept | A fine wrinkle on each hip; her breast looks narrower as she walks, because the legs no longer drag it along; the ears are 5 mm shorter |
 
-The Stooper and the Hide were made on GitHub's computers with `.github/workflows/art.yml` of `overnight/art-skin`; that file is not on `main`. `tools/creatures/build.sh NAME`, then `animate.sh NAME`, does the same here with Blender 5.0.
+All three were built on GitHub's computers. `tools/creatures/build.sh NAME`, then `animate.sh NAME`, does the same here with Blender 5.0, and `judge.py` checks the result.
 
 ## In the game
 
@@ -233,11 +233,11 @@ The Stooper and the Hide were made on GitHub's computers with `.github/workflows
 
 | | Processor, before | Now | Card, before | Now | GTX 1080, before | Now |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Stooper | 0.45 | 1.92 | 0.27 | 0.50 | 0.9 | 3.1 |
-| Hide | 0.22 | 1.40 | 0.02 | 0.13 | 0.3 | 1.9 |
-| Mare | 0.53 | 2.97 | 0.37 | 0.60 | 1.2 | 4.6 |
+| Stooper | 0.6 | 2.4 | 0.27 | 0.50 | 1.1 | 3.7 |
+| Hide | 0.2 | 1.1 | 0.02 | 0.14 | 0.3 | 1.6 |
+| Mare | 0.7 | 2.5 | 0.36 | 0.61 | 1.4 | 4.1 |
 
-One run of each, and other builds started before it ended, so the numbers are too high rather than too low. A quiet run is still missing. The most one monster may take is about 3 ms of processor, and the Mare is just under it here.
+The middle of three runs or more. The card's numbers hardly move between runs. The processor's do, because other builds ran during most of them: from 1.9 to 2.8 for the Stooper, 1.0 to 1.4 for the Hide and 2.2 to 3.0 for the Mare. A quiet computer should give the lower ends. The most one monster may take is about 3 ms of processor, so no triangles were cut and no work of the frame was saved.
 
 ## Next step
 
