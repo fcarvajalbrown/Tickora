@@ -110,12 +110,38 @@ pub fn spot_cone(cos_theta: f64, fov: f64, spot_falloff_pow: f64) -> f64 {
 }
 
 pub fn spot_square(view_projection: &Mat4, point: Vec3, spot_falloff_pow: f64) -> f64 {
+    match square_off_centre(view_projection, point) {
+        Some(from_centre) => (1.0 - from_centre).max(0.0).powf(spot_falloff_pow),
+        None => 0.0,
+    }
+}
+
+pub fn square_off_centre(view_projection: &Mat4, point: Vec3) -> Option<f64> {
     let clip = view_projection.apply([point[0], point[1], point[2], 1.0]);
-    if clip[3] <= 0.0 {
+    (clip[3] > 0.0).then(|| (clip[0] / clip[3]).hypot(clip[1] / clip[3]))
+}
+
+pub fn cone_off_centre(cos_theta: f64, fov: f64) -> f64 {
+    let cos_half = (fov.to_radians() / 2.0).cos();
+    ((1.0 - cos_theta) / (1.0 - cos_half))
+        .clamp(0.0, 1.0)
+        .sqrt()
+}
+
+pub fn shade_cut(off_centre: f64, shade: f64) -> f64 {
+    if off_centre >= 1.0 {
         return 0.0;
     }
-    let from_centre = (clip[0] / clip[3]).hypot(clip[1] / clip[3]);
-    (1.0 - from_centre).max(0.0).powf(spot_falloff_pow)
+    let t = ((off_centre - (1.0 - shade)) / shade).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+pub fn spot_form(off_centre: f64, spot_falloff_pow: f64, shade: f64) -> f64 {
+    if shade > 0.0 {
+        shade_cut(off_centre, shade)
+    } else {
+        (1.0 - off_centre).max(0.0).powf(spot_falloff_pow)
+    }
 }
 
 fn spot_projection(
@@ -398,6 +424,22 @@ mod tests {
             assert!(next <= previous, "{tenth}");
             previous = next;
         }
+    }
+
+    #[test]
+    fn a_shade_leaves_the_light_whole_and_cuts_it_within_its_edge() {
+        for off_centre in [0.0, 0.4, 0.75] {
+            assert_eq!(shade_cut(off_centre, 0.25), 1.0);
+            assert_eq!(spot_form(off_centre, 3.0, 0.25), 1.0);
+        }
+        assert!(close(shade_cut(0.875, 0.25), 0.5));
+        assert!(shade_cut(0.8, 0.25) > shade_cut(0.95, 0.25));
+        assert_eq!(shade_cut(1.0, 0.25), 0.0);
+        assert_eq!(shade_cut(1.0, 1.0), 0.0);
+        assert_eq!(shade_cut(1.5, 0.25), 0.0);
+        assert!(close(spot_form(0.5, 2.0, 0.0), 0.25));
+        assert!(close(cone_off_centre(1.0, 90.0), 0.0));
+        assert!(close(cone_off_centre(45f64.to_radians().cos(), 90.0), 1.0));
     }
 
     #[test]

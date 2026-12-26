@@ -227,10 +227,21 @@ fn distance_falloff(distance: f32, radius: f32, power: f32) -> f32 {
     return raised(1.0 - distance / radius, power);
 }
 
+fn spot_form(spot: Spot, off_centre: f32) -> vec3<f32> {
+    let shade = spot.square_fade.z;
+    if shade > 0.0 {
+        if off_centre >= 1.0 {
+            return vec3<f32>(0.0);
+        }
+        return vec3<f32>(1.0 - smoothstep(1.0 - shade, 1.0, off_centre));
+    }
+    return vec3<f32>(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y));
+}
+
 fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     let cos_theta = dot(from_light, spot.forward_cos_half.xyz);
     let t = saturate((1.0 - cos_theta) / (1.0 - spot.forward_cos_half.w));
-    return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, sqrt(t));
 }
 
 fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
@@ -238,7 +249,7 @@ fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0);
     }
-    return vec3<f32>(raised(1.0 - length(clip.xy / clip.w), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, length(clip.xy / clip.w));
 }
 
 fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {

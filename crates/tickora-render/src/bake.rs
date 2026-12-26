@@ -5,7 +5,7 @@ use tickora_core::hash::StateHasher;
 
 use crate::ambient::{COEFFICIENTS, COVERAGE_GAIN, Hemisphere, Irradiance, ProbeBox, basis};
 use crate::image::Image;
-use crate::light::SpotShape;
+use crate::light::{self, SpotShape};
 use crate::math::Vec3;
 use crate::mesh::Primitive;
 use crate::portable::{power, sin_cos_degrees};
@@ -429,6 +429,7 @@ struct Cone {
     forward: Vec3,
     cos_half: f64,
     falloff_pow: f64,
+    shade: f64,
     near_plane: f64,
     square: Option<Square>,
 }
@@ -504,6 +505,7 @@ impl Source {
                 forward: light.rotation.axes_with(sin_cos_degrees)[0],
                 cos_half: sin_cos_degrees(light.fov / 2.0).1,
                 falloff_pow: f64::from(light.spot_falloff_pow),
+                shade: f64::from(light.shade),
                 near_plane: light.near_plane,
                 square: (light.shape == SpotShape::Square).then(|| Square::of(light)),
             }),
@@ -535,10 +537,11 @@ impl Source {
                 if edge >= 1.0 {
                     return 0.0;
                 }
-                (
-                    power(1.0 - edge, cone.falloff_pow),
-                    cone.near_plane / cos_theta,
-                )
+                let form = match cone.shade > 0.0 {
+                    true => light::shade_cut(edge, cone.shade),
+                    false => power(1.0 - edge, cone.falloff_pow),
+                };
+                (form, cone.near_plane / cos_theta)
             }
         };
         let strength = lambert * falloff * shape;

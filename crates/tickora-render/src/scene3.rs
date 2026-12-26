@@ -140,6 +140,7 @@ pub struct SpotLight {
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
     pub haze: f32,
+    pub shade: f32,
 }
 
 impl SpotLight {
@@ -166,6 +167,7 @@ impl SpotLight {
             cast_specular: true,
             affected_by_ssao: false,
             haze: 0.0,
+            shade: 0.0,
         }
     }
 
@@ -253,6 +255,9 @@ impl SpotLight {
         }
         if !(self.haze.is_finite() && self.haze >= 0.0) {
             return Err("spot light haze must be finite and at least 0".to_string());
+        }
+        if !(self.shade.is_finite() && (0.0..=1.0).contains(&self.shade)) {
+            return Err("spot light shade must be from 0 to 1".to_string());
         }
         check_specular_color("spot light", self.specular_color)
     }
@@ -701,7 +706,7 @@ impl Scene3 {
                         spot.attenuation_radius as f32,
                         f32::from(u8::from(spot.shape == SpotShape::Square)),
                         spot.shadow_fade,
-                        0.0,
+                        spot.shade,
                         0.0,
                     ]);
                 }
@@ -1091,11 +1096,12 @@ mod tests {
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
         scene.spots[0].shape = SpotShape::Square;
         scene.spots[0].shadow_fade = 0.25;
+        scene.spots[0].shade = 0.125;
         let bytes = scene
             .light_bytes(&scene.camera, ShadowQuality::High)
             .unwrap();
         let values = floats(&bytes[spots + 64..spots + SPOT_LIGHT_SIZE]);
-        assert_eq!(values[24..], [1.0, 0.25, 0.0, 0.0]);
+        assert_eq!(values[24..], [1.0, 0.25, 0.125, 0.0]);
     }
 
     #[test]
