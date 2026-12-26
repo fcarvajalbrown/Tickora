@@ -154,7 +154,7 @@ Next step: take the mends above back to their branches if those go on, and measu
 | Roughness picture of a stain | It was multiplied over the mix of wall and stain, so it changed the wall's share too | It belongs to the stain alone |
 | Stains that darken | Each was grouped by the bump picture of its wall, which it never reads | One group, so fewer draws |
 | Lantern of the mine and the dream | Occlusion was switched on in code that both share. The dream was meant to keep its pictures, and three of them became darker by up to 12 of 255 | `occluded` is a number of each lantern; the dream's is off |
-| Shadows of bulbs and the check of the monster's picture | The bulb now throws the monster's shadow to the lower edge, and the check took it for feet out of the picture | The check draws without shadows |
+| Shadows of bulbs and the check of the monster's picture | The bulb now throws the monster's shadow to the lower edge, and the check took it for feet out of the picture | The check looks for the feet in a picture without shadows. With them the monster fills 5.7% of the picture, without them only 1.8% differs enough to be plain |
 
 A stain that covers a wall of layers hides the darkening painted in the fourth part of the corner colour, as it hides dirt.
 
