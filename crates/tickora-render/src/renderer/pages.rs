@@ -53,8 +53,7 @@ struct Page {
 #[derive(Clone)]
 pub(super) struct Kept {
     pub page: usize,
-    pub vertices: Range<u64>,
-    pub tangents: Range<u64>,
+    pub range: Range<u64>,
 }
 
 pub(super) struct Pages {
@@ -94,7 +93,9 @@ impl Pages {
             buffer: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("tickora static meshes"),
                 size,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                usage: wgpu::BufferUsages::VERTEX
+                    | wgpu::BufferUsages::INDEX
+                    | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
             space: Space::new(size),
@@ -129,31 +130,17 @@ impl Pages {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        vertices: &[u8],
-        tangents: &[u8],
+        bytes: &[u8],
         cost: &mut FrameCost,
     ) -> Option<Kept> {
-        let size = vertices.len() + tangents.len();
-        let (page, range) = self.take(device, size as u64, cost)?;
-        let middle = range.start + vertices.len() as u64;
-        let kept = Kept {
-            page,
-            vertices: range.start..middle,
-            tangents: middle..range.end,
-        };
-        for (start, bytes) in [(range.start, vertices), (middle, tangents)] {
-            if !bytes.is_empty() {
-                queue.write_buffer(self.buffer(page), start, bytes);
-            }
-        }
-        cost.uploaded_kb += cost::kilobytes(size);
-        Some(kept)
+        let (page, range) = self.take(device, bytes.len() as u64, cost)?;
+        queue.write_buffer(self.buffer(page), range.start, bytes);
+        cost.uploaded_kb += cost::kilobytes(bytes.len());
+        Some(Kept { page, range })
     }
 
     pub(super) fn give(&mut self, kept: &Kept) {
-        self.pages[kept.page]
-            .space
-            .give(kept.vertices.start..kept.tangents.end);
+        self.pages[kept.page].space.give(kept.range.clone());
     }
 }
 

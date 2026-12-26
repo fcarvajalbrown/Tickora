@@ -1,8 +1,8 @@
 use super::scratch::{Scratch, Slot};
 
 use super::{
-    DEPTH_FORMAT, HALF_DEPTH_FORMAT, LIGHT_FORMAT, OPEN_FORMAT, OPEN_HALF_FORMAT, fullscreen_pass,
-    fullscreen_pipeline, scene3, uniform_entry,
+    DEPTH_FORMAT, HALF_DEPTH_FORMAT, LIGHT_FORMAT, OPEN_FORMAT, OPEN_HALF_FORMAT, PLACE_SHADER,
+    fullscreen_pass, fullscreen_pipeline, packed, uniform_entry,
 };
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::math::Vec3;
@@ -23,8 +23,15 @@ struct Out {
 @group(0) @binding(0) var<uniform> view_projection: mat4x4<f32>;
 
 @vertex
-fn vs(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>) -> Out {
-    return Out(view_projection * vec4<f32>(position, 1.0), normal);
+fn vs(
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(6) row_x: vec4<f32>,
+    @location(7) row_y: vec4<f32>,
+    @location(8) row_z: vec4<f32>,
+) -> Out {
+    let place = Place(row_x, row_y, row_z);
+    return Out(view_projection * vec4<f32>(placed(place, position), 1.0), straightened(place, normal));
 }
 
 @fragment
@@ -258,7 +265,7 @@ fn surface_pipeline(
 ) -> wgpu::RenderPipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora ssao surfaces"),
-        source: wgpu::ShaderSource::Wgsl(SURFACE_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl([PLACE_SHADER, SURFACE_SHADER].concat().into()),
     });
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("tickora ssao surfaces"),
@@ -272,11 +279,27 @@ fn surface_pipeline(
             module: &module,
             entry_point: Some("vs"),
             compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: scene3::VERTEX_SIZE,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3],
-            })],
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: packed::POSITION_BYTES,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: packed::SHADING_BYTES,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![1 => Float32x3],
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: packed::PLACED_BYTES,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        6 => Float32x4,
+                        7 => Float32x4,
+                        8 => Float32x4
+                    ],
+                }),
+            ],
         },
         primitive: wgpu::PrimitiveState::default(),
         depth_stencil: Some(wgpu::DepthStencilState {

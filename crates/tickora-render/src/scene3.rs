@@ -401,7 +401,7 @@ pub(crate) struct Group<'a> {
     pub chunks: Vec<Chunk>,
 }
 
-fn edge_indices(indices: &[u32]) -> Vec<u32> {
+pub(crate) fn edge_indices(indices: &[u32]) -> Vec<u32> {
     let mut edges = std::collections::BTreeSet::new();
     for triangle in indices.chunks(3) {
         for (a, b) in [

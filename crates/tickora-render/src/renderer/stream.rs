@@ -14,7 +14,7 @@ impl Stream {
     pub(super) fn vertices(label: &'static str, least: u64) -> Self {
         Stream {
             label,
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX,
             least,
             buffer: None,
             bytes: Vec::new(),
@@ -40,29 +40,11 @@ impl Stream {
         if self.bytes.is_empty() {
             return None;
         }
-        let whole = 0..self.bytes.len() as u64;
-        self.upload_parts(device, queue, &[whole], cost);
-        self.buffer()
-    }
-
-    pub(super) fn upload_parts(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        parts: &[Range<u64>],
-        cost: &mut FrameCost,
-    ) {
         let needed = self.bytes.len() as u64;
-        if needed == 0 {
-            return;
-        }
-        let whole = 0..needed;
-        let mut parts = parts;
         let buffer = match self.buffer.take().filter(|buffer| buffer.size() >= needed) {
             Some(buffer) => buffer,
             None => {
                 cost.allocations += 1;
-                parts = std::slice::from_ref(&whole);
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some(self.label),
                     size: needed.max(self.least).next_power_of_two(),
@@ -71,11 +53,9 @@ impl Stream {
                 })
             }
         };
-        for part in parts {
-            let bytes = &self.bytes[part.start as usize..part.end as usize];
-            queue.write_buffer(&buffer, part.start, bytes);
-            cost.uploaded_kb += cost::kilobytes(bytes.len());
-        }
+        queue.write_buffer(&buffer, 0, &self.bytes);
+        cost.uploaded_kb += cost::kilobytes(self.bytes.len());
         self.buffer = Some(buffer);
+        self.buffer()
     }
 }
