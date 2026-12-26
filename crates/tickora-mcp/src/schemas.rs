@@ -602,16 +602,27 @@ fn level_step() -> Value {
 }
 
 fn event_step() -> Value {
-    let step = object(
+    let plain = || {
         json!({
             "object": text(),
             "action": text(),
             "say": text(),
             "wait": number(),
             "then": text(),
-        }),
-        &["object", "action", "say", "wait", "then"],
+            "remember": text(),
+        })
+    };
+    let asked = object(
+        json!({ "object": text(), "reads": text(), "remembered": text(), "not": flag() }),
+        &["object", "reads", "remembered", "not"],
     );
+    let can_be_left_out = ["object", "action", "say", "wait", "then", "remember"];
+    let inside = object(plain(), &can_be_left_out);
+    let mut step = plain();
+    step["only_if"] = asked;
+    step["otherwise"] = list(inside);
+    let conditions = ["only_if", "otherwise"];
+    let step = object(step, &[&can_be_left_out[..], &conditions].concat());
     let mut steps = list(step);
     steps["description"] = json!("Left out for a function that is more than a list of steps.");
     let event = object(
