@@ -4,12 +4,12 @@ use tickora_play::collapse::Stage;
 use tickora_play::{Collapse, Tile};
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::{
-    Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Rotator, Scene3,
+    Bloom, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator, Scene3,
     ShadowResolution, SpotLight,
 };
 
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
-use super::{CONTACT_SHADOWS, Eye, POST, SAMPLING, Sight, assets, share_maps};
+use super::{CONTACT_SHADOWS, Eye, Lantern, SAMPLING, Sight, assets, share_maps};
 use crate::component::Outcome;
 use crate::creature::mare;
 use crate::dream::component::{Bell, Gangway};
@@ -62,6 +62,32 @@ const FOG: Fog = Fog {
     color: [0.0016, 0.0024, 0.0035],
 };
 const AMBIENT: [f32; 3] = [0.0032, 0.0042, 0.0056];
+const POST: Post = Post {
+    bloom: Bloom {
+        strength: 12.0,
+        threshold: 11.2,
+        width: 1.5,
+        tint: [1.0, 0.95, 0.86],
+    },
+    grain: 0.08,
+    vignette: 0.35,
+    saturation: 0.75,
+    smooth_edges: false,
+};
+const LANTERN: Lantern = Lantern {
+    shut_colour: [1.0, 0.95, 0.86],
+    shut_intensity: 8.0,
+    shut_radius_cm: 1_300.0,
+    shut_round_intensity: 0.08,
+    shut_round_radius_cm: 420.0,
+    open_colour: [1.0, 0.84, 0.62],
+    open_intensity: 2.6,
+    open_radius_cm: 900.0,
+    open_round_intensity: 1.3,
+    open_round_radius_cm: 800.0,
+    falloff: 1.0,
+    round_falloff: 1.0,
+};
 
 struct Pieces {
     pillars: [Arc<Mesh>; 3],
@@ -874,10 +900,10 @@ fn lantern(scene: &mut Scene3, dream: &Dream, tick: u64, eye: Eye) {
         .push(fill(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0));
     if on {
         let charge = super::lamp_brightness(lamp.charge);
-        let (beam, glow) = super::beam(dream, tick, eye, charge);
+        let (beam, glow) = super::beam(dream, tick, eye, charge, &LANTERN);
         let mut wet = fill(
             [eye.location[0], eye.location[1], -eye.location[2] * 0.8],
-            super::TORCH_COLOUR,
+            LANTERN.shut_colour,
             0.5 * charge,
             520.0,
         );

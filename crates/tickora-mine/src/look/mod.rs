@@ -37,7 +37,9 @@ pub const MAX_LIT_LAMPS: usize = 9;
 pub const SHADOWED_LAMPS: usize = 1;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
-const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const EXPOSURE: f32 = 0.75;
+const WHITE_POINT: f32 = 1.137;
+const AMBIENT: [f32; 3] = [0.003, 0.002, 0.001];
 const FOG: Fog = Fog {
     start: 250.0,
     end: 2_200.0,
@@ -45,7 +47,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0021, 0.0020, 0.0024],
+    color: [0.006, 0.0038, 0.0014],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -54,13 +56,13 @@ pub const CONTACT_SHADOWS: Ssao = Ssao {
 const POST: Post = Post {
     bloom: Bloom {
         strength: 12.0,
-        threshold: 11.2,
+        threshold: 1.5,
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
-    vignette: 0.35,
-    saturation: 0.75,
+    vignette: 0.0,
+    saturation: 1.0,
     smooth_edges: false,
 };
 const TILE: f64 = TILE_CM as f64;
@@ -76,27 +78,56 @@ const YARD_TOP_CM: f64 = 1_060.0;
 const YARD_FOOT_CM: f64 = 440.0;
 
 const LAMP_DROP_CM: f64 = 27.0;
-const LAMP_RADIUS_CM: f64 = 520.0;
-const LAMP_INTENSITY: f32 = 22.0;
+const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
+const LAMP_INTENSITY: f32 = 6.0;
+const LAMP_RADIUS_CM: f64 = 500.0;
+const LAMP_FALLOFF: f32 = 0.5;
+const LAMP_FOV: f64 = 165.0;
+const LAMP_CONE_FALLOFF: f32 = 0.8;
+const LAMP_HAZE: f32 = 0.0;
 const GLOW_DROP_CM: f64 = 31.0;
-const GLOW_RADIUS_CM: f64 = 520.0;
-const GLOW_INTENSITY: f32 = 3.6;
+const GLOW_INTENSITY: f32 = 0.3;
+const GLOW_RADIUS_CM: f64 = 400.0;
+const GLOW_FALLOFF: f32 = 1.5;
+const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
+const EYE_INTENSITY: f32 = 0.16;
+const EYE_RADIUS_CM: f64 = 550.0;
 
+const LANTERN: Lantern = Lantern {
+    shut_colour: [1.0, 0.73, 0.43],
+    shut_intensity: 2.5,
+    shut_radius_cm: 1_300.0,
+    shut_round_intensity: 0.75,
+    shut_round_radius_cm: 400.0,
+    open_colour: [1.0, 0.73, 0.43],
+    open_intensity: 0.8,
+    open_radius_cm: 900.0,
+    open_round_intensity: 0.75,
+    open_round_radius_cm: 400.0,
+    falloff: 0.5,
+    round_falloff: 2.0,
+};
 const TORCH_AIM_CM: f64 = 700.0;
-const TORCH_RADIUS_CM: f64 = 1_300.0;
-const TORCH_INTENSITY: f64 = 8.0;
 const TORCH_FOV: f64 = 53.0;
-const OPEN_COLOUR: [f32; 3] = [1.0, 0.84, 0.62];
-const OPEN_INTENSITY: f64 = 2.6;
-const OPEN_RADIUS_CM: f64 = 900.0;
 const OPEN_FOV: f64 = 124.0;
-const ROUND_INTENSITY: f64 = 1.3;
-const ROUND_RADIUS_CM: f64 = 800.0;
-const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 1] = [("timber", 100)];
 const TORCH_HAZE: f64 = 0.0004;
-const LAMP_HAZE: f32 = 0.007;
+
+struct Lantern {
+    shut_colour: [f32; 3],
+    shut_intensity: f64,
+    shut_radius_cm: f64,
+    shut_round_intensity: f64,
+    shut_round_radius_cm: f64,
+    open_colour: [f32; 3],
+    open_intensity: f64,
+    open_radius_cm: f64,
+    open_round_intensity: f64,
+    open_round_radius_cm: f64,
+    falloff: f32,
+    round_falloff: f32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -192,8 +223,8 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
             [0, 0, 0, 255]
         },
         ambient: surface::ambient(AMBIENT, daylight),
-        exposure: 1.0,
-        white_point: 11.2,
+        exposure: EXPOSURE,
+        white_point: WHITE_POINT,
         instances: frame.instances,
         lights: frame.lights,
         spots: frame.spots,
@@ -300,12 +331,23 @@ impl Frame<'_> {
     }
 
     fn point(&mut self, location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) {
+        self.fading(location, color, intensity, radius, 1.0);
+    }
+
+    fn fading(
+        &mut self,
+        location: [f64; 3],
+        color: [f32; 3],
+        intensity: f32,
+        radius: f64,
+        falloff_pow: f32,
+    ) {
         self.lights.push(PointLight {
             location,
             color,
             intensity,
             attenuation_radius: radius,
-            falloff_pow: 1.0,
+            falloff_pow,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
@@ -314,12 +356,12 @@ impl Frame<'_> {
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
+        self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
             return;
         }
-        let (beam, glow) = beam(self.mine, tick, eye, charge);
+        let (beam, glow) = beam(self.mine, tick, eye, charge, &LANTERN);
         self.spots.push(beam);
         self.lights.push(glow);
     }
@@ -349,20 +391,22 @@ impl Frame<'_> {
             }
             let mut spot =
                 SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
-            spot.color = [1.0, 0.78, 0.45];
+            spot.color = LAMP_COLOUR;
             spot.intensity = LAMP_INTENSITY * power;
             spot.attenuation_radius = LAMP_RADIUS_CM;
-            spot.fov = 165.0;
-            spot.spot_falloff_pow = 1.1;
+            spot.falloff_pow = LAMP_FALLOFF;
+            spot.fov = LAMP_FOV;
+            spot.spot_falloff_pow = LAMP_CONE_FALLOFF;
             spot.cast_shadows = index < SHADOWED_LAMPS;
             spot.shadow_resolution = ShadowResolution::Low;
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
-            self.point(
+            self.fading(
                 [x, y, top - GLOW_DROP_CM],
-                [1.0, 0.75, 0.4],
+                LAMP_COLOUR,
                 GLOW_INTENSITY * power,
                 GLOW_RADIUS_CM,
+                GLOW_FALLOFF,
             );
         }
     }
@@ -431,7 +475,13 @@ fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
 
-fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotLight, PointLight) {
+fn beam(
+    bearer: &impl hands::Bearer,
+    tick: u64,
+    eye: Eye,
+    charge: f32,
+    lantern: &Lantern,
+) -> (SpotLight, PointLight) {
     let location = hands::beam_origin(bearer, tick, eye);
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
     let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
@@ -443,11 +493,12 @@ fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotL
     let shut = bearer.lamp().shut_part();
     let shut = shut * shut * (3.0 - 2.0 * shut);
     let between = |open: f64, closed: f64| open + (closed - open) * shut;
-    let tint = |open: [f32; 3]| blend(open, TORCH_COLOUR, shut as f32);
+    let colour = blend(lantern.open_colour, lantern.shut_colour, shut as f32);
     let mut beam = SpotLight::new(location, aim);
-    beam.color = tint(OPEN_COLOUR);
-    beam.intensity = between(OPEN_INTENSITY, TORCH_INTENSITY) as f32 * charge;
-    beam.attenuation_radius = between(OPEN_RADIUS_CM, TORCH_RADIUS_CM);
+    beam.color = colour;
+    beam.intensity = between(lantern.open_intensity, lantern.shut_intensity) as f32 * charge;
+    beam.attenuation_radius = between(lantern.open_radius_cm, lantern.shut_radius_cm);
+    beam.falloff_pow = lantern.falloff;
     beam.fov = between(OPEN_FOV, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
@@ -456,10 +507,11 @@ fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotL
     beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
         location: eye.location,
-        color: tint(OPEN_COLOUR),
-        intensity: between(ROUND_INTENSITY, 0.08) as f32 * charge,
-        attenuation_radius: between(ROUND_RADIUS_CM, 420.0),
-        falloff_pow: 1.0,
+        color: colour,
+        intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
+            * charge,
+        attenuation_radius: between(lantern.open_round_radius_cm, lantern.shut_round_radius_cm),
+        falloff_pow: lantern.round_falloff,
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
