@@ -23,30 +23,30 @@
    "look_lime": {"layers": ["lime_white", "seam_shale", "floor_dirt"], "repeats": [2.0, 2.0, 3.0]},
    "look_fault": {"layers": ["fault_pale", "fault_rust", "seam_pale"], "repeats": [1.0, 2.0, 3.0]},
    "look_brick": {"layers": ["brick_whole", "brick_lost", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
-   "look_brick_wet": {"layers": ["brick_wet", "brick_lost_wet", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
+   "look_brick_damp": {"layers": ["brick_damp", "brick_damp_lost", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
    "look_brick_oiled": {"layers": ["brick_oiled", "brick_lost", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
    "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [3.0, 1.5, 1.0]},
    "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },
   "one": {
-   "seam_coal": {"picture": "wall_coal", "color": [4.0, 3.9, 3.9], "rough": 0.35, "bumps": 1.8},
-   "seam_shale": {"picture": "wall_shale", "color": [0.8, 0.76, 0.7], "rough": 1.0, "bumps": 1.6},
-   "seam_pale": {"picture": "floor_rock", "color": [0.62, 0.57, 0.5], "rough": 1.0, "bumps": 0.6},
+   "seam_coal": {"picture": "wall_coal", "color": [6.0, 5.8, 5.8], "rough": 0.28, "bumps": 1.8},
+   "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.88], "rough": 1.0, "bumps": 1.6},
+   "seam_pale": {"picture": "floor_rock", "color": [1.1, 0.98, 0.8], "rough": 1.0, "bumps": 0.6},
    "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
    "fault_pale": {"picture": "wall_shale", "color": [1.75, 1.6, 1.3], "rough": 1.0},
    "fault_rust": {"picture": "wall_coal", "color": [3.4, 1.7, 0.95], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.45, 0.43, 0.41], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.22, 0.2, 0.19], "rough": 1.0, "bumps": 2.0},
    "brick_soot": {"picture": "floor_rock", "color": [0.25, 0.24, 0.24], "rough": 1.0, "bumps": 0.5},
-   "brick_wet": {"picture": "kit_brick", "color": [0.32, 0.31, 0.3], "rough": 0.35},
-   "brick_lost_wet": {"picture": "kit_brick", "color": [0.2, 0.19, 0.18], "rough": 0.3, "bumps": 1.8},
+   "brick_damp": {"picture": "kit_brick", "color": [0.32, 0.31, 0.3], "rough": 0.35},
+   "brick_damp_lost": {"picture": "kit_brick", "color": [0.2, 0.19, 0.18], "rough": 0.3, "bumps": 1.8},
    "brick_oiled": {"picture": "kit_brick", "color": [0.3, 0.28, 0.27], "rough": 0.45},
    "floor_dirt": {"picture": "floor_rock", "color": [0.42, 0.42, 0.45], "rough": 0.85, "bumps": 0.5},
    "floor_rubble": {"picture": "floor_rock", "color": [0.95, 0.88, 0.78], "rough": 1.0, "bumps": 1.6},
    "floor_mud": {"picture": "floor_rock", "color": [0.3, 0.25, 0.2], "rough": 0.3, "bumps": 0.25},
-   "wood_grey": {"picture": "kit_wood", "tone": [78, 71, 63], "rough": 1.0, "bumps": 1.5},
-   "wood_brown": {"picture": "kit_wood", "tone": [78, 54, 34], "rough": 1.0, "bumps": 1.5},
-   "wood_black": {"picture": "kit_bark", "tone": [24, 22, 21], "rough": 1.0, "bumps": 1.6}
+   "wood_grey": {"picture": "kit_wood", "tone": [100, 92, 82], "rough": 1.0, "bumps": 1.5},
+   "wood_brown": {"picture": "kit_wood", "tone": [100, 70, 44], "rough": 1.0, "bumps": 1.5},
+   "wood_black": {"picture": "kit_bark", "tone": [34, 30, 28], "rough": 1.0, "bumps": 1.6}
   }
  },
  "walls": {
@@ -63,7 +63,7 @@
    "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "what": "rock under old white lime, flaked off low down and in the hollows"},
    "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "what": "pale stone with rust red streaks, no coal"},
    "brick": {"material": "look_brick", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "what": "old brick that bulges, soot high up, lost faces low down"},
-   "brick_wet": {"material": "look_brick_wet", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "wet": 0.7, "what": "the same brick where water runs down it"},
+   "brick_wet": {"material": "look_brick_damp", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "wet": 0.7, "what": "the same brick where water runs down it"},
    "brick_oiled": {"material": "look_brick_oiled", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.0, "most_cm": 5.0, "wet": 0.4, "what": "the same brick black with oil to the shoulder"},
    "boards": {"material": "look_timber", "made": "boards", "what": "upright split boards behind the posts, gaps that are black, the lowest rotten"}
   },
