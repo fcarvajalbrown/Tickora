@@ -312,4 +312,4 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 10. TV Tropes: <https://tvtropes.org/pmwiki/pmwiki.php/YMMV/AmnesiaTheBunker>, search summary
 11. Steam discussions: <https://steamcommunity.com/app/1944430/discussions/0/3802777845429655986/>, search summary
 12. GamingBolt's interview: <https://gamingbolt.com/amnesia-the-bunker-interview-semi-open-world-structure-stalker-and-more>
-13. Thomas Grip, quoted in `docs/research/chiflon-game-idea.md`, its source 16
+13. Thomas Grip: <https://www.gamedeveloper.com/game-platforms/road-to-the-igf-thomas-grip-of-frictional-games-talks-i-amnesia-i->

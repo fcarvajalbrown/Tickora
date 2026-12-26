@@ -1,5 +1,7 @@
 # Task board
 
+This page is no longer kept up here; the live one is kept elsewhere.
+
 **Target: Amnesia: The Bunker's look. Read the `game-production-steps` skill before any work on a game.**
 
 **He sleeps: the computer is free once Ghidra has finished. First the trial of `night_builds.py`, then what GitHub cannot do (frame times).**
@@ -27,10 +29,8 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 
 | Job | Done when | Waits for | Agent and branch | State |
 | --- | --- | --- | --- | --- |
-| The story is out of the public tree (ADR 0022), in `story/`. Left: clean history for the joined version, then a full copy here and deletion of the public branches that carry it | `git log --all -- docs/games` on GitHub finds nothing | running agents finish | main session | ready |
 | Real surfaces | Before and after pictures, frame time, tests | builds, detail | `surfaces` 4bc489f | to build |
 | Live editing with an agent (ADR 0021) | An agent's object appears in the open editor, tests | builds | `live` | to build |
-| Polish the story version of El Chiflón: brackets are out | Builds, its tests and hashes pass, new pictures, then he plays it with headphones | builds | `pitch-mine` 3b135dc, list in its `docs/pitch-mine-polish.md` | to build |
 | Mine: stunned by a falling roof, slider for the view with its number | Tests and bot runs | joined green for the merge | Opus, `mine-stun` in `work/trees/mine-tools` | working |
 | New games: plain letters, effects on, lamp settings for bulb and flicker | Starter tests and picture | objects | | ready |
 | Box around a lamp, every pixel of large screens | Tests, frame time | detail, surfaces | | ready |
@@ -42,8 +42,7 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | Shine formula and shape of a spot lamp, from The Bunker | He decides; best with two pictures side by side | builds | | waiting for Felipe |
 | Ghidra on The Bunker (step 3), by the same agent, commands in `research-private/bunker/NOTES.md` | Answers what the files do not say | Hitman closed and 9 GB of memory free to reserve (6.8 with Hitman open) | Fable a3a40515b01b2e089 | ready |
 | The hunter's mind, step 0: bots measure today's hunter (`hunter-measures` 5d13c7f) | First results in `docs/playtests.md`, run on GitHub's computers | | Opus, `hunter-measures` in `work/trees/look-check` | working |
-| The hunter's mind: he said yes, in grey boxes first. Left for him: search ahead of a runner, hold roofs early, vary its listening, creep on a held key, no pinning after four roofs | | | | waiting for Felipe |
-| All pieces joined, `joined` 44fd8dc, page `docs/design/joining.md` there (build order by crate) | Builds after rows 1 to 9, or in their place if he prefers one build; `pitch-mine` stays apart | builds | `joined` | to build |
+| All pieces joined, `joined` 44fd8dc, page `docs/design/joining.md` there (build order by crate) | Builds after rows 1 to 9, or in their place if he prefers one build | builds | `joined` | to build |
 | The joined renderer: read, no fault found; what reading cannot prove is in `docs/design/joining.md`. The checksum of `meshopt-pure` 1.3.0 matches crates.io | First commands: `cargo fmt --check`, `cargo metadata --locked` in `work/trees/joined` (9888763) | builds | `joined` | to build |
 | Three paints while loading so that meshes stay on the card; creatures posed only when drawn, later on the card | Design in `detailed-creatures.md` on `joined` | builds | | ready |
 | Faults that belong to `objects`: `check.rs:821` (`runs`), starter `level.rs:490` and `:510` (`level_kinds`) | Seen in its build alone; already right on `joined` | builds | | ready |
@@ -51,14 +50,7 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | Ten screenshots of The Bunker, list in `docs/research/bunker-shots.md`, the three that matter most: 4, 5 and 9; into `work/bunker-shots` | In the folder | | | waiting for Felipe |
 | Measure our pictures beside The Bunker's: `shot_luminance.py compare`, never run | Its tests run, then the "before" pictures against his ten | no game runs, his screenshots | main session | to build |
 | Two fixed views that do not exist yet: `09_pillars_dark`, `04_crushed_gallery_close`, and one command for all ten | Cameras chosen from the map, on `joined` | | Opus, `look-views` in `work/trees/joined-rest` | working |
-| The paid game as a journey, written and mended after a critique, in `story/` | He answers the open choices of `story/notes/decisions.md`: the name first, then the length, then the last board | | | waiting for Felipe |
-| Its first prototype, `story/prototype/flame-people/play.cmd`, 14 tests pass | He plays it alone with headphones, then five people after its `TEST.md` | | | waiting for Felipe |
 | `Objects::light_at`, what light falls on a point, `light-at-a-point` 4cad2a0f | Merged into the joined version | joined green | main session | to merge |
-| A real miner in place of the dummy: one body, several men, poses of work and of rest | Judged in the mine's own light at 2, 4 and 8 m; nobody says doll | | Fable, `miner-body` in `work/trees/flame` | working |
-| The paid game is the mine (his answer): step 3, prototype. Grey-box level for the flame and the hunter's knocking, `story/design/hunter-greybox.md` | A level that can be played by five people | `joined` green | | ready |
-| The gas night in the story mine | He decides: a real gas explosion killed 21 miners in that coalfield in 1994, so the advice is to drop it (about 150 lines in 8 files; the list is in the checker's report on `pitch-mine`). Until then it is not worked on and not shown | | | waiting for Felipe |
-| Story mine: "He is behind you" and four hints that name a thing | He decides whether they stay | | | waiting for Felipe |
-| Knocking tested in grey boxes with five strangers, `story/design/hunter-greybox.md` | The page's yes, change or drop | hunter steps 0 to 3 built | | ready |
 | Is the roof 2048 like the walls, or 1024 like the rest? | He decides (A3). Until then 1024, which is what he said; one plan page says 2048 | | | waiting for Felipe |
 | Old wood for the gallery, `old-wood`: five rounds, passes its checks, the first picture near The Bunker (`work/cloud-art/wood-5/corner_views.jpg`, Blender) | He sees it; then it stands in the mine with the engine's light | corner colours, stains | | waiting for Felipe |
 | Corner colours from the file to the shader, then `layers`, three surfaces mixed by them; one gallery made both ways for his choice | Old pictures of the engine unchanged, the old wood looks in the engine as in Blender, time measured | | Opus, `layers` in `work/trees/joined-rest` | working |
