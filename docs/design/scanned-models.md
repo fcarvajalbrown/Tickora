@@ -180,7 +180,7 @@ In the look plan's map, no two of the four kinds made here meet along a straight
 
 - **Floor and roof are made as the walls are:** the same strip at both ends, a crooked cut to the piece's own rock, even grids. Two galleries that should differ take other variants. All 27 pieces at three levels are 4.2 MB.
 - **They meet the walls by running on behind them,** 10 cm past the plane, deeper than any wall lies. Any height at the edge closes, and no trim is needed. The line where they cross is a hard edge; dirt and the banks have to soften it.
-- **Joints, real scans, near level:** straight floors and roofs meet with no step in height, normal or picture in the test with made-up rock. The change of slope is 0.085 at a floor joint against 0.082 inside, and 0.080 at a roof joint against 0.70 inside, where its steps are.
+- **Joints, real scans, near level:** straight floors and roofs meet with no step in height, normal or picture in the test with made-up rock. **The change of slope at a joint has to be measured again:** the numbers taken so far compared heights in order of size, not along the gallery.
 - **The floor rises 10 cm to the wall** and stays under 3 cm where the rail lies. The two ends run out level, for a crossing; the picture does not run on there.
 - **Every roof ends at 220,** as today's do, so old and new can stand side by side.
 - **The head stays free:** nothing of a set, the roof or the shale hangs below 192.9 cm within 115 cm of the middle. The script lifts each cap until that holds.

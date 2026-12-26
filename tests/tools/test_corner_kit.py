@@ -74,6 +74,14 @@ class CornerKitTest(unittest.TestCase):
                         with self.subTest(name=name, level=level, side=side):
                             np.testing.assert_allclose(self.border(name, level, side), first, atol=2e-5)
 
+    def test_a_slope_is_taken_along_the_gallery_and_not_between_heights_in_order(self):
+        line = np.linspace(-1.0, 1.0, 5)
+        along, across = np.meshgrid(line, line, indexing="ij")
+        points = np.stack([along, along * across, across], axis=-1)
+        a, b, c, d = points[:-1, :-1], points[:-1, 1:], points[1:, 1:], points[1:, :-1]
+        sheet = np.concatenate([np.stack([a, b, c], axis=2), np.stack([a, c, d], axis=2)]).reshape(-1, 3, 3)
+        np.testing.assert_allclose(corner_kit.slopes(sheet), np.broadcast_to(line, (4, 5)), atol=1e-4)
+
     def test_the_slope_changes_no_more_at_a_joint_than_inside(self):
         for kind in corner_kit.SHELL:
             for level in range(3):

@@ -92,9 +92,9 @@ def heaviest(spec):
 
 
 def slopes(corners):
-    points = np.unique(np.round(corners[..., :3].reshape(-1, 3), shapes.SAME_POINT), axis=0)
+    points = np.unique(np.round(corners[..., [0, 2, 1]].reshape(-1, 3), shapes.SAME_POINT), axis=0)
     columns = np.unique(points[:, 0])
-    return np.diff(points[:, 1].reshape(len(columns), -1), axis=0) / (columns[1] - columns[0])
+    return np.diff(points[:, 2].reshape(len(columns), -1), axis=0) / (columns[1] - columns[0])
 
 
 def joints(made):
