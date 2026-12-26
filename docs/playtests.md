@@ -20,6 +20,23 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 - **A report is only written when every run asked for is there.** Once, 21 of 2,000 runs were missing at the end and the report did not say so. The cause was not found and it did not happen again; now the command stops with an error, and the same command plays what is missing.
 - **A panic is a result:** the run is written down as `crashed` and the rest go on.
 
+## Another map, another hunter
+
+Two options come before the command and hold for all of it. They open a trial (`crates/tickora-mine/src/trial.rs`): the mine is built from another layout, grey, without the Hide.
+
+```
+mine_bot --layout <file> --mind knocks playtest work/playtests/boxes --bots human,hider,fidget,camper --seeds 1000
+mine_bot --layout <file> --mind knocks trace hider 11 work/hider-11.jsonl
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--layout <file>` | A map in the letters of `specs/mine/layout.txt` |
+| `--mind knocks` | The hunter that knocks and listens (`crates/tickora-play/src/seeker.rs`). The default with a layout |
+| `--mind today` | Today's hunter on the same map |
+
+`trace` writes one line of JSON every tenth of a second and at every knock: where both stood, what it did, whether it was sure, and the number it holds for each tile. A drawing from above is made from it.
+
 ## Results
 
 | Result | Meaning |
@@ -44,6 +61,9 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
 | `try-props` | As `human` | At its first two chances to use a prop, plays 4 futures with it and 4 without, and takes the better |
 | `timberman` | Everything | The expert with the props. Carries them to the cracked roofs and props each, then plays as `careful` |
+| `hider` | As `human` | Stands still from the first knock it hears until the listening is over, and creeps for 20 s after any knock |
+| `fidget` | As `hider` | At every second knocking it does not stand still: it creeps a step while the hunter listens |
+| `camper` | The map | Walks to the dead end farthest away and stays. It must never win |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
@@ -81,6 +101,8 @@ No lamp is a sign today: lamps flicker when the fuel runs low, never because it 
 | Met all three | All of these in one game. Only a winner falls asleep and can meet the Mare, so this can never be above the share of wins. After a win the bot of the dream plays on until it meets her or the dream ends; result, time and hash are those of the mine |
 
 A hide cut off by a roof fall or by the end of the time is not counted.
+
+**It became sure of him, while he stood still or while he moved:** each time the hunter becomes sure, or catches, the player had or had not moved in the half second before. The knocks and the drawn breath of the hunter that knocks count as its sounds.
 
 ```
 cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/playtests/hunter-today --bots straight,careless,careful,human,hurried,dawdler,timberman --seeds 1000
