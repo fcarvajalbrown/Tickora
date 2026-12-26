@@ -305,6 +305,8 @@ def cycles(scene):
         options.get_devices()
         for device in options.devices:
             device.use = device.type == "OPTIX"
+        if not any(device.use for device in options.devices):
+            raise SystemExit("CREATURE_GPU is set and no OptiX card was found")
         scene.cycles.device = "GPU"
 
 
