@@ -2,6 +2,7 @@
 
 The one corner that goes to final quality first: the crushed gallery, tiles 9 to 12 of column 7, 12 m of straight tunnel. The plan is [mine-look.md](mine-look.md), the data `specs/mine/look/`. This page is the list for whoever builds it. **None of it is built.**
 
+- **Order and numbers:** [bunker-look-order.md](bunker-look-order.md) gives the steps; light numbers are in "The light, in numbers" of [mine-look.md](mine-look.md), not here.
 - **Question:** can we really finish art this good, and does it run at 30 frames a second?
 - **Pictures:** camera 4 of `views.json` stands at row 12, column 7, looks north and 2 degrees up. Its light is `glow`: lantern open, generator off, so **the bulb is dark in it**. Take a second picture with the light `lit`, or the bulb is never judged.
 - **Beside it:** The Bunker's store picture 1, on its [store page](https://store.steampowered.com/app/1944430).
@@ -23,7 +24,7 @@ The one corner that goes to final quality first: the crushed gallery, tiles 9 to
 
 | Piece | Name | File or source | State | Waits for |
 | --- | --- | --- | --- | --- |
-| Walls, 8 of 12 | `look_wall_shale_low_a` to `_l` | `tools/scan_import/walls.py`, `specs/mine/scans.json`, from `dark_rock` and `dark_rock_02` | Script on `overnight/models`, never run in full, never seen | A run |
+| Walls, 8 of 12 | `look_wall_shale_low_a` to `_l` | `tools/scan_import/walls.py`, `specs/mine/scans.json`, from `dark_rock` and `dark_rock_02` | Script on `overnight/models`, never run in full, never seen. **Now at 2,000 triangles, with three layers painted on their corners** (solid, broken, dust) | A run; the painting rule in the script; the material kind `layers` |
 | Shale that leans in at the top | no name yet | Own, plates let into the wall above 193 cm, or within 10 cm below | Missing in script and list | A mesh agent |
 | Hollows of half a metre | no name yet | `rock_face_01`, `rock_face_02`, set behind the wall | Downloaded; no script cuts them | A mesh agent |
 | Roof, stepped, 200 to 230 cm high | no name yet | Shape: own. Picture: `wall_shale` | Missing: no script and no entry in `assets.json`. Today's three roofs all hang at 220 | A mesh agent |
@@ -79,13 +80,13 @@ Until steps A1 and A2 are built, they are thin meshes, and dust is left out or m
 
 | Part | Where it is set | State |
 | --- | --- | --- |
-| Open lantern, 124 degrees, 9 m, with shadows | `beam` in `look/mod.rs` | In the game |
+| Open lantern, 124 degrees, 9 m, with shadows | `beam` in `look/mod.rs` | In the game; new brightness and falloff in step 1 |
 | Shut lantern, 53 degrees, 13 m, with its pattern | The same | In the game; a sharper edge is planned |
-| Bulb at (11,7), a spot of 165 degrees with a glow | `ceiling_lamps` in `look/mod.rs` | In the game, straight and without a shade. It must still light the ring of 450 cm that the rules count as lit |
-| Even light, fog | `AMBIENT`, `FOG` | In the game; lower for this corner |
+| Bulb at (11,7): a spot, a fill light, glow sprites, a housing light, dust and a fog box | `ceiling_lamps` in `look/mod.rs` | The spot and a glow are in the game; the rest is steps 1, 3, 7 and 8. Its reach of 500 cm keeps the ring of 450 cm that the rules count as lit |
+| Even light, fog | `AMBIENT`, `FOG` | In the game; warm from step 1, even light to nought after the bake |
 | Bounced light | Steps B1 to B3 | Can start now, once builds are allowed |
 | Grade | `grades/crushed_gallery.grade.json` | Numbers in `bunker-air.md`. Leave out `picture`, which names a file that does not exist. Steps C1 and C2 can start once builds are allowed |
-| Dust in the beam; grains that fall | Steps E1 to E3 | Wait for `overnight/surfaces` |
+| Dust at the bulb and in the beam; grains that fall | Steps E1 to E3 | Wait for `overnight/surfaces` |
 
 ## Sound
 
@@ -116,4 +117,4 @@ The corner is judged as a picture, so none of these holds it up.
 
 ## Triangles
 
-A near tile here comes to 52,600 to 59,800 with its things and stains, the most at the broken cap; camera 4 sees 257,000 in all by the plan's budget. The frame time is the plan's open point, see "Does it fit" in [mine-look.md](mine-look.md).
+A near tile here came to 52,600 to 59,800 with its things and stains, and camera 4 to 257,000, when walls had 8,000 triangles. With walls of 2,000 a near tile loses 22,500 of those; the script has not been run again. The frame time is the plan's open point, see "Does it fit" in [mine-look.md](mine-look.md).
