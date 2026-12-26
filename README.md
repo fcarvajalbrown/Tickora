@@ -14,7 +14,7 @@
 
 Tickora is a game engine in Rust for first-person 3D horror, in the style of Amnesia and SOMA. You make the game, play it and judge whether it is any good. A coding agent can work beside you: it plays through a built-in MCP server, looks at a frame, reads a description of the sound and saves the run as a test. You can also use Tickora without one.
 
-A visual editor comes with it. Open a project, place objects in the 3D view, change their settings and press Play. `cargo run --release -p tickora-editor -- FOLDER` starts it.
+A visual editor comes with it. Open a project, place objects in the 3D view and change their settings. `cargo run --release -p tickora-editor -- FOLDER` starts it. A game you make with Tickora has an editor of its own that also plays it: run `cargo editor` in the game's folder and press Play.
 
 ![A timbered mine tunnel with rails, a lit bulb at the far end and a hand holding an unlit lantern](assets/brand/press/screens/gallery.jpg)
 
