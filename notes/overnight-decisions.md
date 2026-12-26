@@ -1167,3 +1167,16 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Rounded rock in the mine's own walls | leave them flat-faced; round them as in the dream | leave them. Their band runs through from tile to tile and no patchwork shows by lantern light; rounding them would change every picture of the mine | use `rounded` from `look/dream.rs` on the walls in `look/gallery.rs` |
 | The half-hidden chalk in the press pictures | leave both pictures; move the camera until the mark is whole or out of view; no chalk in the middle of a tile | leave them, because the mark is right | the two lines in `specs/brand.json` |
 | The rope of 802 triangles where the limit is 400 | fewer sides and steps, 390 triangles; a higher limit | fewer. The coil keeps its steps closer than the straight part | `dropped_halter` in `tools/meshkit/dream.py` |
+
+## Answered by Felipe before Hitman
+
+| Question | His answer |
+| --- | --- |
+| The agents' small choices | He wants to decide each one, after Hitman. Work goes on with other things until then |
+| What 0.10.0 must contain | Only the zip built on GitHub. 10.2 to 10.5 move to later versions |
+| Settings folder and programs of the mine | A folder with the game's name, and one program |
+| A crate in a creature's way | It looks for another way or leaves, as built |
+| The Stooper | "much better". He finds that everything looks low-poly; the published monster is the old one |
+| Limit of 25,000 triangles in a view | Raise it as far as speed allows: 30 frames a second at 1920x1080 on a GTX 1080 |
+| Where detailed models come from | First free scanned models with our own special things, then our own in Blender with sculpted detail |
+| What comes first | The looks, then the download. Objects finish alongside |
