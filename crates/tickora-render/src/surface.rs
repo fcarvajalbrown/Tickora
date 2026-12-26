@@ -455,7 +455,7 @@ impl MaterialFile {
             return Err(format!("\"format\" should be {MATERIAL_FORMAT:?}"));
         }
         match members.get("version").and_then(Value::as_u64) {
-            Some(version) if version <= MATERIAL_VERSION => {}
+            Some(MATERIAL_VERSION) => {}
             Some(version) => {
                 return Err(format!(
                     "is version {version}; this engine reads up to version {MATERIAL_VERSION}"
