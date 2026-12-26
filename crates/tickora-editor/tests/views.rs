@@ -20,6 +20,7 @@ use tickora_render::Image;
 const LAMPS: [&str; 2] = ["point_light-cld4", "point_light-new2"];
 const HEAD: &str = "mesh-head";
 const SIZE: (u32, u32) = (1280, 960);
+const SHARE_ABOVE: f32 = 0.55;
 
 fn room(name: &str) -> (Folder, Hands) {
     let folder = Folder::new(name);
@@ -33,6 +34,16 @@ fn drawn(hands: &mut Hands, shade: Shade) -> Image {
     hands.idle(3);
     assert_eq!(hands.app().view().problem(), None, "{shade:?}");
     hands.editor.picture().unwrap()
+}
+
+fn lower_part(hands: &Hands, image: &Image) -> Vec<[u8; 4]> {
+    let place = hands.app().view().place().unwrap();
+    let top = place.top() + place.height() * SHARE_ABOVE;
+    let rows = top.ceil() as u32..place.bottom() as u32;
+    let columns = place.left().ceil() as u32..place.right() as u32;
+    rows.flat_map(|y| columns.clone().map(move |x| (x, y)))
+        .map(|(x, y)| image.pixel(x, y))
+        .collect()
 }
 
 fn two_lamps(name: &str) -> (Folder, Hands) {
@@ -63,15 +74,17 @@ fn intensity(hands: &Hands, id: &str) -> Value {
 #[test]
 fn every_view_that_is_offered_draws_its_own_picture() {
     let (_folder, mut hands) = room("views-each");
-    let mut pictures: Vec<(Shade, Image)> = Vec::new();
+    let first = drawn(&mut hands, Shade::Lit);
+    let mut pictures: Vec<(Shade, Vec<[u8; 4]>)> = Vec::new();
     for shade in Shade::ALL.into_iter().filter(|shade| shade.is_offered()) {
         let picture = drawn(&mut hands, shade);
+        let picture = lower_part(&hands, &picture);
         for (other, known) in &pictures {
             assert!(picture != *known, "{shade:?} looks like {other:?}");
         }
         pictures.push((shade, picture));
     }
-    assert!(drawn(&mut hands, Shade::Lit) == pictures[0].1);
+    assert!(drawn(&mut hands, Shade::Lit) == first);
 }
 
 #[test]
@@ -80,11 +93,11 @@ fn marks_are_drawn_over_the_level_and_go_again() {
     let plain = drawn(&mut hands, Shade::Unlit);
     hands.editor.app_mut().tools_mut().marks.triggers = true;
     let with_triggers = drawn(&mut hands, Shade::Unlit);
-    assert!(with_triggers != plain);
+    assert!(lower_part(&hands, &with_triggers) != lower_part(&hands, &plain));
     assert!(hands.shows("Areas and triggers"));
     hands.editor.app_mut().tools_mut().marks.collision = true;
     let with_both = drawn(&mut hands, Shade::Unlit);
-    assert!(with_both != with_triggers);
+    assert!(lower_part(&hands, &with_both) != lower_part(&hands, &with_triggers));
     hands.editor.app_mut().tools_mut().marks = Default::default();
     assert!(drawn(&mut hands, Shade::Unlit) == plain);
 }
@@ -149,6 +162,21 @@ fn a_setting_typed_for_two_lamps_goes_to_both_and_one_undo_takes_both_back() {
     assert_eq!(hands.steps()[steps], "Set Intensity of 2 objects");
     hands.key(Modifiers::COMMAND, Key::Z);
     assert_eq!(LAMPS.map(|id| intensity(&hands, id)), before);
+}
+
+#[test]
+fn details_go_on_with_the_lamp_that_is_left_when_the_last_chosen_goes_away() {
+    let (_folder, mut hands) = two_lamps("views-gone");
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    let file = project.file().clone();
+    let edit = tickora_project::Edit::Delete(ObjectId::new(LAMPS[1]).unwrap());
+    let command = tickora_project::Command::new(&file, edit);
+    project
+        .run(tickora_project::Author::Agent, "Delete", vec![command])
+        .unwrap();
+    hands.idle(4);
+    assert!(hands.shows(LAMPS[0]) && hands.shows("Intensity"));
+    assert!(!hands.shows("Multiple Values"));
 }
 
 #[test]
