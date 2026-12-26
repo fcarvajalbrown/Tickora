@@ -1,8 +1,9 @@
 mod support;
 
 use support::{Closures, Game, at, read};
-use tickora_core::ecs::{Entity, World};
+use tickora_core::ecs::{Component, Entity, Fields, World};
 use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
 use tickora_core::save::Parts;
 use tickora_objects::{Away, Hands, Pack, put_in_for_the_first_time};
 use tickora_physics::{BodySetup, Placed, Placement, Shape};
@@ -17,6 +18,21 @@ const DOOR: &str = r#"{"id": "door-a", "kind": "door", "name": "Gate", "at": [0,
     "set": {"model": "gate.glb"}}"#;
 const NOTE: &str = r#"{"id": "note-a", "kind": "note", "at": [0, 300, 0],
     "set": {"model": "note.glb", "text": ["Go up."]}}"#;
+
+const EXIT: &str = r#"{"id": "exit-a", "kind": "exit", "at": [0, 0, 0]}"#;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Twin<const SIDE: u8>;
+
+impl<const SIDE: u8> Component for Twin<SIDE> {
+    const NAME: &'static str = "twin";
+
+    fn hash_into(&self, _: &mut StateHasher) {}
+
+    fn fields(&self) -> Fields {
+        Vec::new()
+    }
+}
 
 struct Room {
     game: Game<Closures>,
@@ -160,4 +176,28 @@ fn an_open_note_or_an_ended_game_is_not_left() {
     let refused = refused.unwrap_err().to_string();
     assert!(refused.contains("a note is still open"), "{refused}");
     assert_eq!(cloths(&room.game.world, room.player), 0);
+
+    let mut won = Game::new(read(&[EXIT]), Closures::default());
+    let player = won.world.spawn();
+    won.step(at(0, 0, 0), Some("exit-a"));
+    assert!(won.objects.has_ended());
+    let (world, physics) = (&mut won.world, &won.physics);
+    let refused = Away::put_away(CELLAR, player, world, physics, &won.objects);
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("the game has ended here"), "{refused}");
+}
+
+#[test]
+fn a_level_that_cannot_be_put_away_gives_the_player_back() {
+    let mut room = busy(0);
+    let game = &mut room.game;
+    game.world.register::<Twin<0>>();
+    game.world.register::<Twin<1>>();
+    let before = game.world.state_hash();
+    let (world, physics) = (&mut game.world, &game.physics);
+    let refused = Away::put_away(CELLAR, room.player, world, physics, &game.objects);
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("component twin"), "{refused}");
+    assert_eq!(cloths(&game.world, room.player), 4);
+    assert_eq!(game.world.state_hash(), before);
 }

@@ -23,6 +23,18 @@ fn print_of(world: &World, physics: &PhysicsWorld, objects: &Objects, seats: &Se
     hasher.finish()
 }
 
+fn cannot_be_left(level: &str, why: &str) -> SaveError {
+    SaveError::Other(format!("{level} cannot be left: {why}"))
+}
+
+fn parts_of(world: &World, physics: &PhysicsWorld, objects: &Objects) -> Result<Parts, SaveError> {
+    let mut parts = Parts::default();
+    world.save(&mut parts)?;
+    physics.save(&mut parts)?;
+    objects.save(&mut parts)?;
+    Ok(parts)
+}
+
 impl Away {
     pub fn put_away(
         level: &str,
@@ -32,16 +44,19 @@ impl Away {
         objects: &Objects,
     ) -> Result<(Away, Parts), SaveError> {
         if objects.has_ended() {
-            return Err(SaveError::misfit(level, "the game has ended here"));
+            return Err(cannot_be_left(level, "the game has ended here"));
         }
         if objects.is_reading() {
-            return Err(SaveError::misfit(level, "a note is still open"));
+            return Err(cannot_be_left(level, "a note is still open"));
         }
         let (carried, seats) = world.lift(player)?;
-        let mut parts = Parts::default();
-        world.save(&mut parts)?;
-        physics.save(&mut parts)?;
-        objects.save(&mut parts)?;
+        let parts = match parts_of(world, physics, objects) {
+            Ok(parts) => parts,
+            Err(error) => {
+                world.put_in(player, carried, &seats)?;
+                return Err(error);
+            }
+        };
         let away = Away {
             level: level.to_string(),
             print: print_of(world, physics, objects, &seats),
