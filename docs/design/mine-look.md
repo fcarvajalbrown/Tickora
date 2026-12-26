@@ -141,15 +141,15 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 | --- | ---: | ---: | ---: |
 | Triangles in view, with one near creature | 302,000 | 553,000 | 1,000,000 |
 | Triangles drawn over all passes: lit, contact shadows, lantern and one lamp | 1.1 million | 2.1 million | none set |
-| Slowest frame of 100, GTX 1080 | 31.7 to 37.6 ms | 33.3 to 43.3 ms | 33.3 ms |
+| Frame on a GTX 1080, processor and card in turn as today | 10.9 to 21.1 ms | 19.9 to 52.0 ms | 33.3 ms |
+| The same with both at once, one number to change | 8.5 to 15.0 ms | 12.2 to 26.2 ms | 33.3 ms |
 | Graphics memory, plain pictures | 2.0 GB | the same | 8 GB |
 | Graphics memory, packed pictures | 0.8 GB | the same | 8 GB |
 
 - **Memory holds.** Plain pictures alone are 1.6 GB, over the 1 GB that `scanned-models.md` proposes. No encoder is chosen and nothing packs them yet.
-- **Time is not safe.** The 28.3 ms of `bunker-air.md` leave out the new walls and the larger creatures. With them the slowest frames end between just inside and 10 ms over. The median frame, 22.9 ms there, comes to 26 to 32 ms.
-- **Measured,** all on an RTX 3060 and multiplied by 1.43: the mine today (13.7), one creature of 6,000 triangles (5.0), bounced light (0.57 of its 0.7), and two old rows of a million triangles (4.5 and 15.7 ms on the card), from which the cost of dense walls is guessed. **Everything else is a guess.** No GTX 1080 has run anything, and all of it needs the drawing of `overnight/detail`, which has never been compiled: without it a million triangles took 65 ms.
-- **Draw calls are not counted by anybody.** A scanned wall is up to four materials, so four draws, and stains add two more. SOMA stayed at 400 for a view.
-- **What to cut, in this order:** relief (1.5 ms); near pieces to 6 m in place of 8, middle ones to 14 in place of 18, and half the things in a tile (a fifth fewer triangles); the coal dust at half size; bent glass (up to 1.5 ms); the creature's near mesh from 48,000 to 25,000. Stains, bounced light and grading go last: they carry the look.
+- **Time holds only if processor and card work at once.** [frame-time.md](frame-time.md) goes through the frame pass by pass, corrects the earlier 32 to 43 ms, and lists what to save, what to measure first and what to cut. The median column is a frame without a creature; the heaviest has one under a lamp.
+- **Almost everything is still a guess.** Measured on an RTX 3060: today's mine, contact shadows, fog, bloom and bounced light. No GTX 1080 has run anything, and all of it needs the drawing of `overnight/detail`, which has never been compiled.
+- **Draw calls:** 104 to 162 for one pass at the median, 327 to 503 at most, counted with guessed materials. SOMA stayed at 400 for a view. A scanned wall in four pictures is four draws in each pass.
 
 ## 3. The map
 

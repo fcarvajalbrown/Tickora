@@ -192,6 +192,17 @@ class MineLookPlanTest(unittest.TestCase):
         self.assertGreater(len(views), 1_000)
         self.assertLess(max(view["seen"] for view in views), MOST_IN_VIEW)
 
+    def test_savings_never_make_a_frame_slower_or_less_than_nothing(self):
+        budget = look_budget.read(ROOT, "budget.json")
+        for moment, drawn in (("usual", 750_000), ("slowest", 2_250_000)):
+            planned = look_budget.times(budget, moment, drawn)
+            left = look_budget.saved(budget, moment, planned)
+            for where in planned:
+                for had, less in zip(planned[where], left[where]):
+                    self.assertTrue(0.0 < less <= had, (moment, where))
+            in_turn, at_once = look_budget.frame(planned)
+            self.assertTrue(all(both < one for one, both in zip(in_turn, at_once)), moment)
+
     def test_ten_cameras_stand_on_open_floor_in_ten_places(self):
         self.assertEqual(len(self.views), 10)
         self.assertEqual(len({view["name"] for view in self.views}), 10)
