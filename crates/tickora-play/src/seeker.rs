@@ -213,7 +213,11 @@ impl Seeker {
             None => self.notice.saturating_sub(tuning.notice_fades),
         };
         let by_feel = felt.glimpse.filter(|_| self.notice >= tuning.notice_full);
-        let by_ear = felt.heard.filter(|heard| heard.near).map(|heard| heard.at);
+        let hunting = self.act.hunts();
+        let by_ear = felt
+            .heard
+            .filter(|heard| heard.near || hunting)
+            .map(|heard| heard.at);
         let sure_of = by_feel.or(by_ear).filter(|at| reached(place.tile_of(*at)));
         self.sure = sure_of.is_some();
         self.count_the_stay(tuning, here);
@@ -387,7 +391,6 @@ impl Seeker {
         self.belief = Belief::lost_at(lost_at);
         self.search_left = tuning.give_up_ticks;
         self.spread_in = tuning.spread_every;
-        self.reared = false;
         self.knock(tuning, Act::Seek);
     }
 
