@@ -106,3 +106,17 @@ Objects steps 16 and 17 are built (c514594) and reviewed by reading. The save te
 9. Tests that lack: `save_now` with a note opened by the same function; `started` after Restart; a save after Restart.
 
 Felipe was back for a moment and plays Hitman again: no builds, tests, renders or WSL until he stops. The Linux run on 05be814 was stopped by hand, so it has no result; repeat it. A read-only audit of the engine against its goals runs (Fable 5.2, his choice for this one agent); its report goes to `notes/audit-goals.md`. He tried the three denied checks in PowerShell; they failed because the lines given to him were for bash. A PowerShell line that runs all three is in the chat; results land in `work/checks/final-build.log`, `final-python.log`, `final-linux-release.log`.
+
+## Before Hitman: Felipe at the PC, answering
+
+- Windows debug build of the final code runs (`work/checks/final-build.log`), then all Windows tests in five groups (`work/checks/final-win-{mine,mcp,render,editor,rest}.log`). He asked for it to be fast, with enough left for the chat.
+- After it: clippy, release tests on both systems, starter editor, `tickora-new`, Python tests, then publish.
+- Audit against the goals: `notes/audit-goals.md`. His answers to it are in `notes/overnight-decisions.md`; ADR 0016 and ADR 0017 are written.
+- Two more agents on Fable 5.2, at his request, prompted after the official guide "Prompting Claude Fable 5.2": surfaces (`work/trees/surfaces`, `overnight/surfaces`, from `overnight/detail`) and live editing with an agent (`work/trees/live`, `overnight/live`, from `overnight/objects`).
+- Agents on Opus 5.6: detail (`work/trees/detail`), scanned models (`models`), detailed creatures (`monsters`), saving faults and step 18 (`base`).
+- README: a corrected one now, truthful to `main` at 0a3ce06, in `work/trees/readme` (`docs/readme`). Not started. The new monsters come with their code.
+- `main` already holds the editor, physics and `rooms`, the Stooper, Hide and Mare, the dream, controllers and 25 tools. Its README denies most of it.
+- ROADMAP: rewrite as one list and show it to him before it replaces the old one. Steam and Steam Deck approval belong in it.
+- Questions still to ask: items and meters one file each, how levels change, graphs, low locked doors, checkpoints while hunted, where the mine is published. He says when to stop.
+
+Next step: the README in `work/trees/readme`.
