@@ -1,6 +1,7 @@
 use tickora_core::path::AssetPath;
 
 use crate::error::LevelError;
+use crate::graph::{GRAPH_ENDING, GRAPH_FOLDER};
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, check_not_taken};
 
 pub const SCRIPT_FOLDER: &str = "scripts/";
@@ -11,8 +12,24 @@ pub fn script_of(level: &AssetPath) -> Option<AssetPath> {
     AssetPath::new(&format!("{name}{SCRIPT_ENDING}")).ok()
 }
 
+pub fn graph_of(level: &AssetPath) -> Option<AssetPath> {
+    let name = level.as_str().strip_suffix(LEVEL_ENDING)?;
+    AssetPath::new(&format!("{name}{GRAPH_ENDING}")).ok()
+}
+
+pub fn is_graph(file: &str) -> bool {
+    file.ends_with(GRAPH_ENDING)
+}
+
+pub fn is_shared(file: &str) -> bool {
+    file.starts_with(SCRIPT_FOLDER) || file.starts_with(GRAPH_FOLDER)
+}
+
 pub fn level_of(script: &AssetPath) -> Option<AssetPath> {
-    let name = script.as_str().strip_suffix(SCRIPT_ENDING)?;
+    let text = script.as_str();
+    let name = text
+        .strip_suffix(SCRIPT_ENDING)
+        .or_else(|| text.strip_suffix(GRAPH_ENDING))?;
     let level = name.starts_with(LEVEL_FOLDER);
     let file = level.then(|| AssetPath::new(&format!("{name}{LEVEL_ENDING}")))?;
     file.ok()
@@ -20,15 +37,24 @@ pub fn level_of(script: &AssetPath) -> Option<AssetPath> {
 
 pub(crate) fn check_name(file: &AssetPath) -> Result<(), String> {
     let text = file.as_str();
-    let is_inside = [LEVEL_FOLDER, SCRIPT_FOLDER]
+    let (shared, ending) = if is_graph(text) {
+        (GRAPH_FOLDER, GRAPH_ENDING)
+    } else {
+        (SCRIPT_FOLDER, SCRIPT_ENDING)
+    };
+    let is_inside = [LEVEL_FOLDER, shared]
         .iter()
         .any(|folder| text.starts_with(folder));
     let has_a_name = file
         .file_name()
-        .strip_suffix(SCRIPT_ENDING)
+        .strip_suffix(ending)
         .is_some_and(|name| !name.is_empty());
     if is_inside && has_a_name {
         Ok(())
+    } else if is_graph(text) {
+        Err(format!(
+            "a graph is a file like {LEVEL_FOLDER}cellar{GRAPH_ENDING} or {GRAPH_FOLDER}doors{GRAPH_ENDING}, found {text:?}"
+        ))
     } else {
         Err(format!(
             "a script is a file like {LEVEL_FOLDER}cellar{SCRIPT_ENDING} or {SCRIPT_FOLDER}doors{SCRIPT_ENDING}, found {text:?}"
@@ -95,6 +121,24 @@ mod tests {
                 r#"scripts/doors.rhai is not read: the name "scripts/doors.rhai" is taken by "scripts/Doors.rhai""#,
             ]
         );
+    }
+
+    #[test]
+    fn a_graph_lies_beside_its_level_or_in_the_folder_of_graphs() {
+        let level = path("levels/a/cellar.level.json");
+        let graph = path("levels/a/cellar.graph.json");
+        assert_eq!(graph_of(&level).as_ref(), Some(&graph));
+        assert_eq!(level_of(&graph), Some(level));
+        assert_eq!(level_of(&path("graphs/doors.graph.json")), None);
+        for good in ["levels/a.graph.json", "graphs/a.graph.json", "graphs/b/a.graph.json"] {
+            assert_eq!(check_name(&path(good)), Ok(()));
+            assert!(is_graph(good));
+        }
+        for bad in ["a.graph.json", "graphs/.graph.json", "scripts/a.graph.json"] {
+            assert!(check_name(&path(bad)).is_err(), "{bad}");
+        }
+        assert!(is_shared("graphs/a.graph.json") && is_shared("scripts/a.rhai"));
+        assert!(!is_shared("levels/a.graph.json"));
     }
 
     #[test]

@@ -128,10 +128,18 @@ impl Project {
         self.scripts.get(file).map(String::as_str)
     }
 
-    pub fn scripts(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
+    pub fn texts(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
         self.scripts
             .iter()
             .map(|(file, text)| (file, text.as_str()))
+    }
+
+    pub fn scripts(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
+        self.texts().filter(|(file, _)| !script::is_graph(file.as_str()))
+    }
+
+    pub fn graphs(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
+        self.texts().filter(|(file, _)| script::is_graph(file.as_str()))
     }
 
     pub fn kinds(&self) -> &Kinds {
