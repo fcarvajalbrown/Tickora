@@ -302,6 +302,111 @@ impl Post {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    pub fog: Fog,
+    pub post: Post,
+    pub exposure: f32,
+    pub ambient: [f32; 3],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LookArea {
+    pub min: Vec3,
+    pub max: Vec3,
+    pub fade: f64,
+    pub look: Look,
+}
+
+impl LookArea {
+    pub fn share(&self, eye: Vec3) -> f64 {
+        let away = (0..3)
+            .map(|axis| eye[axis] - eye[axis].clamp(self.min[axis], self.max[axis]))
+            .map(|gap| gap * gap)
+            .sum::<f64>()
+            .sqrt();
+        if away <= 0.0 {
+            1.0
+        } else if away < self.fade {
+            1.0 - away / self.fade
+        } else {
+            0.0
+        }
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        let ordered = (0..3).all(|axis| self.min[axis] <= self.max[axis]);
+        let finite = self.min.iter().chain(&self.max).all(|v| v.is_finite());
+        if !(ordered && finite && self.fade.is_finite() && self.fade >= 0.0) {
+            return Err(
+                "a look area needs finite corners, min at most max, and a fade of at least 0"
+                    .to_string(),
+            );
+        }
+        self.look.check()
+    }
+}
+
+impl Look {
+    pub fn check(&self) -> Result<(), String> {
+        self.fog.check()?;
+        self.post.check()?;
+        tone::check_positive("look exposure", f64::from(self.exposure))?;
+        check_colour("look ambient", self.ambient)
+    }
+
+    pub fn at(&self, areas: &[LookArea], eye: Vec3) -> Look {
+        let shares: Vec<f64> = areas.iter().map(|area| area.share(eye)).collect();
+        let of_areas: f64 = shares.iter().sum();
+        if of_areas <= 0.0 {
+            return *self;
+        }
+        let own = (1.0 - of_areas).max(0.0);
+        let whole = own + of_areas;
+        let parts: Vec<(f64, &Look)> = std::iter::once((own / whole, self))
+            .chain(
+                shares
+                    .iter()
+                    .zip(areas)
+                    .map(|(share, area)| (share / whole, &area.look)),
+            )
+            .filter(|(share, _)| *share > 0.0)
+            .collect();
+        let wide = |of: &dyn Fn(&Look) -> f64| -> f64 {
+            parts.iter().map(|(share, look)| share * of(look)).sum()
+        };
+        let one = |of: &dyn Fn(&Look) -> f32| -> f32 { wide(&|look| f64::from(of(look))) as f32 };
+        let three = |of: &dyn Fn(&Look) -> [f32; 3]| -> [f32; 3] {
+            std::array::from_fn(|channel| one(&|look| of(look)[channel]))
+        };
+        Look {
+            fog: Fog {
+                start: wide(&|look| look.fog.start),
+                end: wide(&|look| look.fog.end),
+                density: one(&|look| look.fog.density),
+                falloff_exp: one(&|look| look.fog.falloff_exp),
+                height_base: wide(&|look| look.fog.height_base),
+                height_falloff: one(&|look| look.fog.height_falloff),
+                color: three(&|look| look.fog.color),
+            },
+            post: Post {
+                bloom: Bloom {
+                    strength: one(&|look| look.post.bloom.strength),
+                    threshold: one(&|look| look.post.bloom.threshold),
+                    width: one(&|look| look.post.bloom.width),
+                    tint: three(&|look| look.post.bloom.tint),
+                },
+                grain: one(&|look| look.post.grain),
+                vignette: one(&|look| look.post.vignette),
+                saturation: one(&|look| look.post.saturation),
+                ..self.post
+            },
+            exposure: one(&|look| look.exposure),
+            ambient: three(&|look| look.ambient),
+        }
+    }
+}
+
 fn check_colour(name: &str, color: [f32; 3]) -> Result<(), String> {
     if color.iter().all(|v| v.is_finite() && *v >= 0.0) {
         Ok(())
@@ -313,6 +418,70 @@ fn check_colour(name: &str, color: [f32; 3]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn look(saturation: f32, fog_end: f64) -> Look {
+        Look {
+            fog: Fog {
+                end: fog_end,
+                density: 0.5,
+                ..Fog::default()
+            },
+            post: Post {
+                saturation,
+                ..Post::default()
+            },
+            exposure: 1.0,
+            ambient: [0.0; 3],
+        }
+    }
+
+    #[test]
+    fn a_place_has_its_own_look_and_gives_way_to_the_next_over_its_fade() {
+        let wide = look(1.0, 1_000.0);
+        let road = LookArea {
+            min: [0.0, 0.0, 0.0],
+            max: [300.0, 300.0, 300.0],
+            fade: 200.0,
+            look: look(0.5, 2_000.0),
+        };
+        let hall = LookArea {
+            min: [300.0, 0.0, 0.0],
+            max: [600.0, 300.0, 300.0],
+            fade: 200.0,
+            look: look(0.9, 3_000.0),
+        };
+        assert!(road.check().is_ok());
+        assert_eq!(wide.at(&[], [0.0; 3]), wide);
+        assert_eq!(wide.at(&[road], [900.0, 0.0, 0.0]), wide);
+        assert_eq!(wide.at(&[road], [150.0, 150.0, 150.0]), road.look);
+        let leaving = wide.at(&[road], [400.0, 150.0, 150.0]);
+        assert!((leaving.post.saturation - 0.75).abs() < 1e-6);
+        assert!((leaving.fog.end - 1_500.0).abs() < 1e-9);
+        let between = wide.at(&[road, hall], [300.0, 150.0, 150.0]);
+        assert!((between.post.saturation - 0.7).abs() < 1e-6);
+        let before = wide.at(&[road, hall], [299.0, 150.0, 150.0]);
+        let after = wide.at(&[road, hall], [301.0, 150.0, 150.0]);
+        assert!((before.post.saturation - after.post.saturation).abs() < 0.01);
+        let deep = wide.at(&[road, hall], [50.0, 150.0, 150.0]);
+        assert_eq!(deep, road.look);
+        let same = wide.at(
+            &[
+                road,
+                LookArea {
+                    min: [300.0, 0.0, 0.0],
+                    ..road
+                },
+            ],
+            [290.0, 150.0, 150.0],
+        );
+        assert!((same.post.saturation - 0.5).abs() < 1e-6);
+        let mut wrong = road;
+        wrong.fade = -1.0;
+        assert!(wrong.check().is_err());
+        wrong = road;
+        wrong.look.post.saturation = 9.0;
+        assert!(wrong.check().is_err());
+    }
 
     #[test]
     fn the_defaults_switch_everything_off() {
