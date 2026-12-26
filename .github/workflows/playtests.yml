@@ -63,6 +63,21 @@ jobs:
       - run: cargo clippy --no-deps -p tickora-playtest -p tickora-mine-mcp --all-targets -- -D warnings
         if: ${{ !cancelled() }}
 
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: playtests-rules
+      - run: cargo fmt --check
+      - run: cargo clippy -p tickora-play -p tickora-mine -p tickora-mine-mcp -p coal-mine --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
+      - name: Test the rules, the recorded games and the menus
+        if: ${{ !cancelled() }}
+        run: cargo test --release -p tickora-play -p tickora-mine -p tickora-mine-mcp -p coal-mine --no-fail-fast
+
   play:
     needs: build
     strategy:
