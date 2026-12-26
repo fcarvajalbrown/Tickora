@@ -87,7 +87,7 @@ class PaintTest(unittest.TestCase):
                     corners = made["pole"].reshape(-1, 12)
                     kept = corners[(corners[:, 2] * side > 1.2) & (corners[:, 1] > 0.6) & (corners[:, 1] < 1.45)]
                     shades.append(float(light(kept[:, 8:11]).mean()))
-                self.assertLess(abs(shades[0] - shades[1]), 0.16, f"{name} {side} {shades}")
+                self.assertLess(abs(shades[0] - shades[1]), 0.14, f"{name} {side} {shades}")
 
     def test_the_same_piece_is_painted_the_same_twice(self):
         again = timber.build(SPEC["timber"], SPEC["timber"]["pieces"]["look_set_leaning_a"], self.store, 0)
