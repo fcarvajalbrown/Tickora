@@ -191,7 +191,11 @@ impl OpenProject {
     }
 
     fn kinds_now(&self) -> Kinds {
-        project_kinds(self.folder.root(), Kinds::engine()).0
+        let root = self.folder.root();
+        ProjectFolder::open(root, Kinds::engine()).map_or_else(
+            |_| project_kinds(root, Kinds::engine()).0,
+            |(_, project)| project.kinds().clone(),
+        )
     }
 
     fn can_read(&self, client: &mut Client) -> Result<(), String> {
