@@ -12,6 +12,7 @@ for tool in ("scan_import", "mine_kit"):
 import glb
 import lay
 import mine_kit
+import road
 import rock
 import shapes
 import timber
@@ -38,6 +39,8 @@ def pole(seed):
 def kit():
     made = mine_kit.Kit(SPEC, ROOT, None, lambda corners, count: corners)
     made.known = {"heights": {"coal": field(3), "shale": field(4), "floor": field(5)}, "poles": timber.Store([pole(seed) for seed in range(3)], "pole", lambda corners, count: corners)}
+    for at, name in enumerate(SPEC["scans"]):
+        made.known["scan", name] = shapes.moved(pole(10 + at)[:8], np.eye(3) * 0.25)
     return made
 
 
@@ -142,7 +145,7 @@ class PiecesTest(unittest.TestCase):
     def test_every_piece_carries_its_paint(self):
         for (name, level), made in self.made.items():
             for material, corners in made.items():
-                self.assertEqual(corners.shape[-1], 12, (name, material))
+                self.assertEqual(corners.shape[-1], 8 if material.startswith(road.SCAN) else 12, (name, material))
                 self.assertTrue(np.isfinite(corners).all(), (name, material))
 
     def test_a_wall_ends_flat_on_its_plane_so_that_any_wall_joins_it(self):
