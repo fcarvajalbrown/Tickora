@@ -367,7 +367,11 @@ mod tests {
         let mut nearest = distance(at, standing);
         for _ in 0..400 {
             let next = grid.next_step(grid.tile_at(at.x, at.y), Tile::new(1, 5));
-            let to = approach(at, next.map_or(goal, |tile| grid.centre(tile)), Fx::from_int(4));
+            let to = approach(
+                at,
+                next.map_or(goal, |tile| grid.centre(tile)),
+                Fx::from_int(4),
+            );
             at = pass_beside(&grid, at, to, standing, 106);
             nearest = nearest.min(distance(at, standing));
         }
@@ -378,7 +382,11 @@ mod tests {
     fn it_passes_somebody_who_stands_in_its_way_and_still_arrives() {
         for aside in [-115, -60, -20, 0, 20, 60, 115] {
             let (nearest, arrived) = walked_past(aside);
-            assert!(nearest >= Fx::from_int(106), "{aside}: {}", nearest.to_f64());
+            assert!(
+                nearest >= Fx::from_int(106),
+                "{aside}: {}",
+                nearest.to_f64()
+            );
             assert!(arrived, "{aside}");
         }
     }

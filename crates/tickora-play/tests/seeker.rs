@@ -51,6 +51,7 @@ const TUNING: SeekerTuning = SeekerTuning {
     breath_rests: 0,
     quiet_on_its_rounds: (0, 0),
     hush_before_a_knock: (0, 0),
+    skips_stops_percent: 0,
     sweep_spots: 2,
     stay_tiles: 3,
     stay_ticks: 1_800,
@@ -89,7 +90,9 @@ impl Trial {
             sounds,
             &mut self.seeker.dice,
         );
-        let did = self.seeker.step(&self.tuning, &self.grid, self.at, felt, None);
+        let did = self
+            .seeker
+            .step(&self.tuning, &self.grid, self.at, felt, None);
         self.at = did.to;
         did
     }
@@ -282,7 +285,14 @@ fn no_breath_comes_soon_after_the_last_and_no_catch_without_one() {
             at: trial.grid.centre(Tile::new(4, 4)),
             loudness: 70,
         };
-        let did = trial.tick(gone, if steps { std::slice::from_ref(&step) } else { &[] });
+        let did = trial.tick(
+            gone,
+            if steps {
+                std::slice::from_ref(&step)
+            } else {
+                &[]
+            },
+        );
         if did.reared {
             assert!(last_breath.is_none_or(|last| tick - last >= 600));
             last_breath = Some(tick);
@@ -333,6 +343,9 @@ fn on_its_rounds_it_is_quiet_for_a_drawn_time_between_knockings() {
     }
     let gaps: Vec<u32> = begins.windows(2).map(|two| two[1] - two[0]).collect();
     assert!(gaps.len() >= 8);
-    assert!(gaps.iter().all(|gap| (900..=2_402).contains(gap)), "{gaps:?}");
+    assert!(
+        gaps.iter().all(|gap| (900..=2_402).contains(gap)),
+        "{gaps:?}"
+    );
     assert!(gaps.iter().max().unwrap() - gaps.iter().min().unwrap() > 300);
 }

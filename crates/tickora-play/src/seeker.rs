@@ -35,6 +35,7 @@ pub struct SeekerTuning {
     pub breath_rests: u32,
     pub quiet_on_its_rounds: (u32, u32),
     pub hush_before_a_knock: (u32, u32),
+    pub skips_stops_percent: u32,
     pub sweep_spots: u32,
     pub stay_tiles: u32,
     pub stay_ticks: u32,
@@ -408,7 +409,14 @@ impl Seeker {
                 }
                 self.knock(tuning, Act::Seek);
             }
-            Act::Seek if here == self.target => self.hush_and_knock(tuning, Act::Seek),
+            Act::Seek if here == self.target => {
+                if self.skips_this_stop(tuning) {
+                    self.belief.rule_out(here);
+                    self.next(tuning, grid, here, reached, did);
+                } else {
+                    self.hush_and_knock(tuning, Act::Seek);
+                }
+            }
             Act::Prowl if self.knocks_now(tuning, here) => {
                 self.quiet_left = drawn_between(tuning.quiet_on_its_rounds, &mut self.dice);
                 self.knock(tuning, Act::Prowl);
@@ -449,9 +457,11 @@ impl Seeker {
 
     fn knocks_now(&self, tuning: &SeekerTuning, here: Tile) -> bool {
         let by_the_clock = tuning.quiet_on_its_rounds.1 > 0;
-        tuning.knocks_on_its_rounds
-            && self.quiet_left == 0
-            && (by_the_clock || here == self.target)
+        tuning.knocks_on_its_rounds && self.quiet_left == 0 && (by_the_clock || here == self.target)
+    }
+
+    fn skips_this_stop(&mut self, tuning: &SeekerTuning) -> bool {
+        tuning.skips_stops_percent > 0 && self.dice.below(100) < tuning.skips_stops_percent
     }
 
     fn hush_and_knock(&mut self, tuning: &SeekerTuning, then: Act) {
