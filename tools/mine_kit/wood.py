@@ -55,7 +55,7 @@ def island_tone(rng, style, points, normals, upright):
     base = rng.uniform(*told["shade"])
     one, two, three = (np.clip(grime.blotches(rng, points), -1.6, 1.6) for _ in range(3))
     up = points[..., 1] * shapes.METRE
-    start, deep = rng.uniform(80.0, 150.0), rng.uniform(*told["smoke"]) if told["smoke"][1] else 0.0
+    start, deep = rng.uniform(60.0, 130.0), rng.uniform(*told["smoke"]) if told["smoke"][1] else 0.0
     if upright:
         smoke = deep * walls.eased(up + 13.0 * two, start, 215.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 6.0, rng.uniform(35.0, 85.0)))
@@ -63,7 +63,7 @@ def island_tone(rng, style, points, normals, upright):
         smoke = deep * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9) * walls.eased(up, 120.0, 200.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 4.0, 30.0))
     dust = 0.25 * walls.eased(normals[..., 1], 0.3, 0.9)
-    patch = walls.eased(one + 2.0 * (grey - 0.5), -0.6, 0.6)
+    patch = walls.eased(0.22 * one + 2.0 * (grey - 0.5), -0.6, 0.6)
     bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
     black = np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark)
     shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - 0.6 * damp) + dust * 0.4
@@ -275,7 +275,7 @@ def timber_set(spec, store, kind, index, level):
 
 def packing(spec, height, index, level):
     rng = np.random.default_rng([SEED, 11, int(height), index])
-    sides = (8, 5, 4)[level]
+    sides = (8, 4, 3)[level]
     made, up, across = [], -1.5, False
     layers = max(1, round(height / 12.5))
     tall = height / layers

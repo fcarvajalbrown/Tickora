@@ -288,16 +288,19 @@ def world(value):
 def lit(kinds, table, at, way, across, even):
     world(0.012 if even else 0.0015)
     hand = at + across * 0.28 - Vector((0.0, 0.0, 0.3)) + way * 0.2
-    if "open" in kinds:
-        lamp("SPOT", hand, hand + way, 420.0 if "bulbs" not in kinds else 90.0, (1.0, 0.72, 0.42), spot_size=math.radians(124.0), spot_blend=0.5, shadow_soft_size=0.02)
-    if "shut" in kinds:
-        lamp("SPOT", hand, hand + way, 1500.0, (1.0, 0.73, 0.43), spot_size=math.radians(53.0), spot_blend=0.25, shadow_soft_size=0.02)
+    bulbs = []
     if "bulbs" in kinds:
         for key, high in table["lamps_cm"].items():
             x, y = centre(tuple(int(part) for part in key.split(",")))
-            spot = Vector((x / 100.0, -y / 100.0, high / 100.0 - 0.3))
-            if (spot - at).length < REACH_TILES * TILE:
-                lamp("POINT", spot, spot - Vector((0.0, 0.0, 1.0)), 230.0, (1.0, 0.8, 0.52), shadow_soft_size=0.04)
+            bulbs.append(Vector((x / 100.0, -y / 100.0, high / 100.0 - 0.3)))
+    lit_by_bulbs = any((spot - at).length < 2.5 * TILE for spot in bulbs)
+    if "open" in kinds:
+        lamp("SPOT", hand, hand + way, 90.0 if lit_by_bulbs else 420.0, (1.0, 0.72, 0.42), spot_size=math.radians(124.0), spot_blend=0.5, shadow_soft_size=0.02)
+    if "shut" in kinds:
+        lamp("SPOT", hand, hand + way, 1500.0, (1.0, 0.73, 0.43), spot_size=math.radians(53.0), spot_blend=0.25, shadow_soft_size=0.02)
+    for spot in bulbs:
+        if (spot - at).length < REACH_TILES * TILE:
+            lamp("POINT", spot, spot - Vector((0.0, 0.0, 1.0)), 230.0, (1.0, 0.8, 0.52), shadow_soft_size=0.04)
     if even:
         lamp("POINT", at - across * 0.5 + Vector((0.0, 0.0, 0.1)), at + way, 300.0, shadow_soft_size=0.3)
 
