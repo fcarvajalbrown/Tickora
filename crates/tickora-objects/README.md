@@ -39,3 +39,9 @@ What the rest of the game asks after the stages:
 `creatures` lists those that are there, with place, yaw in hundredths of a degree, steps taken, and whether they are awake and hunting. Those that are switched off are left out.
 
 `Scripts::read` takes the functions of a level from a project. Anything else that implements `Functions` can run in its place. `Objects::trace` keeps the last 256 things that happened, or why nothing did; an entry with `is_mistake` is one a test should fail on.
+
+## Many levels
+
+Written, not used by any game yet, and never compiled: see the end of `docs/design/levels.md`.
+
+`Away::put_away` lifts the player out and turns the rest of a level into bytes with a print, its hash. `Away::take_out` puts it back into a level just built from its files and refuses when the print differs; then `World::put_in` returns the player to his seat. Call `place_solids` after it. `Pack` is what the player carries, `MeterStates` his meters, both components of the player. `following::Beings` knows in which level each creature with a name is, and which are on their way through a door.

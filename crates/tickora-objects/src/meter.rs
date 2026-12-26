@@ -1,0 +1,198 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use tickora_core::ecs::{Component, FieldValue, Fields};
+use tickora_core::hash::StateHasher;
+use tickora_project::{Going, Hundredths, Mark, Meter, Meters, Then};
+
+use crate::events::hash_text;
+use crate::waiting::TICKS_PER_SECOND;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeterState {
+    value: i64,
+    used_marks: BTreeSet<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MeterStates(BTreeMap<String, MeterState>);
+
+fn parts(number: Hundredths) -> i64 {
+    number.count() * TICKS_PER_SECOND
+}
+
+fn passed(mark: &Mark, before: i64, after: i64) -> bool {
+    let at = parts(mark.at);
+    match mark.going {
+        Going::Up => before < at && after >= at,
+        Going::Down => before > at && after <= at,
+    }
+}
+
+impl MeterState {
+    pub fn at_start(meter: &Meter) -> MeterState {
+        MeterState {
+            value: parts(meter.starts_at),
+            used_marks: BTreeSet::new(),
+        }
+    }
+
+    pub fn value(&self) -> Hundredths {
+        let half = TICKS_PER_SECOND / 2;
+        let size = (self.value.abs() + half) / TICKS_PER_SECOND;
+        Hundredths::new(size * self.value.signum()).unwrap_or_default()
+    }
+
+    pub fn tick(&mut self, meter: &Meter, by_a_second: Hundredths) -> Vec<Then> {
+        self.change(meter, by_a_second.count())
+    }
+
+    pub fn give(&mut self, meter: &Meter, by: Hundredths) -> Vec<Then> {
+        self.change(meter, parts(by))
+    }
+
+    pub fn would_change(&self, meter: &Meter, by: Hundredths) -> bool {
+        self.moved(meter, parts(by)) != self.value
+    }
+
+    fn moved(&self, meter: &Meter, by: i64) -> i64 {
+        (self.value + by).clamp(parts(meter.from), parts(meter.to))
+    }
+
+    fn change(&mut self, meter: &Meter, by: i64) -> Vec<Then> {
+        let before = self.value;
+        self.value = self.moved(meter, by);
+        let marks = meter.marks.iter().zip(0u32..);
+        let mut reached: Vec<(&Mark, u32)> = marks
+            .filter(|(mark, number)| {
+                passed(mark, before, self.value) && !self.used_marks.contains(number)
+            })
+            .collect();
+        reached.sort_by_key(|(mark, _)| (parts(mark.at) - before).abs());
+        let once = reached.iter().filter(|(mark, _)| mark.once);
+        self.used_marks.extend(once.map(|(_, number)| *number));
+        let then = reached.into_iter().map(|(mark, _)| mark.then.clone());
+        then.collect()
+    }
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_i64(self.value);
+        hasher.write_u64(self.used_marks.len() as u64);
+        for mark in &self.used_marks {
+            hasher.write_u32(*mark);
+        }
+    }
+}
+
+impl MeterStates {
+    pub fn at_start(meters: &Meters) -> MeterStates {
+        let states = meters.iter();
+        MeterStates(
+            states
+                .map(|(name, meter)| (name.clone(), MeterState::at_start(meter)))
+                .collect(),
+        )
+    }
+
+    pub fn get(&self, name: &str) -> Option<&MeterState> {
+        self.0.get(name)
+    }
+
+    pub fn get_mut(&mut self, name: &str) -> Option<&mut MeterState> {
+        self.0.get_mut(name)
+    }
+}
+
+impl Component for MeterStates {
+    const NAME: &'static str = "meters";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_u64(self.0.len() as u64);
+        for (name, state) in &self.0 {
+            hash_text(hasher, name);
+            state.hash_into(hasher);
+        }
+    }
+
+    fn fields(&self) -> Fields {
+        let shown = self.0.iter();
+        let shown: Vec<String> = shown
+            .map(|(name, state)| format!("{name} {}", state.value()))
+            .collect();
+        vec![("values", FieldValue::Text(shown.join(", ")))]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hundredths(count: i64) -> Hundredths {
+        Hundredths::new(count).unwrap()
+    }
+
+    fn meter(marks: &[(i16, Going, bool)]) -> Meter {
+        let mut meter = Meter::new("Air");
+        meter.starts_at = Hundredths::whole(100);
+        let marks = marks.iter().map(|(at, going, once)| Mark {
+            at: Hundredths::whole(*at),
+            going: *going,
+            then: Then::Run(format!("at_{at}")),
+            once: *once,
+        });
+        meter.marks = marks.collect();
+        meter
+    }
+
+    fn ran(then: Vec<Then>) -> Vec<String> {
+        let names = then.into_iter().map(|it| match it {
+            Then::Run(name) | Then::Ends(name) => name,
+        });
+        names.collect()
+    }
+
+    #[test]
+    fn a_hundredth_a_second_for_a_hundred_minutes_is_exactly_sixty() {
+        let meter = meter(&[]);
+        let mut state = MeterState::at_start(&meter);
+        for _ in 0..100 * 60 * 60 {
+            state.tick(&meter, hundredths(-1));
+        }
+        assert_eq!(state.value(), Hundredths::whole(40));
+        assert_eq!(state.value, parts(Hundredths::whole(40)));
+    }
+
+    #[test]
+    fn a_meter_stays_in_its_range_and_says_when_nothing_would_change() {
+        let meter = meter(&[]);
+        let mut state = MeterState::at_start(&meter);
+        assert!(!state.would_change(&meter, Hundredths::whole(5)));
+        assert!(state.would_change(&meter, Hundredths::whole(-5)));
+        state.give(&meter, Hundredths::whole(-500));
+        assert_eq!(state.value(), Hundredths::ZERO);
+        state.give(&meter, Hundredths::whole(500));
+        assert_eq!(state.value(), Hundredths::whole(100));
+    }
+
+    #[test]
+    fn marks_are_told_once_for_each_passing_and_in_the_order_passed() {
+        let down = Going::Down;
+        let meter = meter(&[(20, down, false), (60, down, true), (60, Going::Up, false)]);
+        let mut state = MeterState::at_start(&meter);
+        let mut give = |by: i16| ran(state.give(&meter, Hundredths::whole(by)));
+        assert_eq!(give(-90), ["at_60", "at_20"]);
+        assert_eq!(give(-5), [""; 0]);
+        assert_eq!(give(50), [""; 0]);
+        assert_eq!(give(5), ["at_60"]);
+        assert_eq!(give(5), [""; 0]);
+        assert_eq!(give(-60), ["at_20"]);
+    }
+
+    #[test]
+    fn a_value_that_starts_on_a_mark_has_not_reached_it() {
+        let meter = meter(&[(100, Going::Up, false), (100, Going::Down, false)]);
+        let mut state = MeterState::at_start(&meter);
+        assert_eq!(state.tick(&meter, hundredths(-100)), []);
+        assert_eq!(ran(state.tick(&meter, hundredths(100))), ["at_100"]);
+    }
+}

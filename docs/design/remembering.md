@@ -1,6 +1,8 @@
 # A game that remembers
 
-Plan for 0.13.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. Nothing here is built. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
+Plan for 0.13.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. No game uses any of it yet; what is written and what was never compiled is at the end of `levels.md`. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
+
+Questions 1, 5 and 8 at the end are answered, by ADR 0018 and ADR 0019. **Its second half is `docs/design/levels.md`:** the creature that follows, items and meters by exact example, notes in other languages, and which code exists. Where a section here is short on one of these, that page counts.
 
 What Felipe has not decided is in "Open questions for Felipe". The plan assumes the recommended answer of each, and says "assumed, question N" where it does.
 
@@ -137,10 +139,11 @@ Two settings more. Left empty, an exit ends the game as today, so older levels k
 | --- | --- | --- | --- |
 | `leads_to` | a level file | none | The level behind this way out |
 | `arrives_at` | text | empty | Name or id of an `arrival` in that level. Empty: its `start` |
+| `followed` | yes or no | yes | Whether a creature can come after the player this way |
 
 One action more: `leave`, which sends the player through from wherever he is, for a floor that gives way. A locked exit refuses `leave` too. With `leads_to` set, `ending` is not used, and a value there is a warning. An exit to its own level only moves the player, as in HPL2.
 
-New kind `arrival`: no settings, only a place and a direction. It has no state, so adding one does not make a save unfit. In the editor it is an arrow on the floor.
+New kind `arrival`: a place, a direction and a `sound` for who comes through. It has no state, so adding one does not make a save unfit. In the editor it is an arrow on the floor.
 
 The level gets two events, `entered` and `left`, at every visit. `started` stays the first visit only, and comes before `entered`.
 
@@ -164,7 +167,7 @@ Say the exit is used in tick N.
 5. Sounds and noises of one tick are cleared. The player is lifted out of the world. The others keep their order, and his place in each list is written down (see below).
 6. The level is put away: world, physics, objects and what was dropped become `Parts`. Its print is taken and written in the list of crossings.
 7. The other level is built from its files. If it was visited, its parts are put in, its print is taken again and written beside the first. **The two prints have to be equal.** If they are not, the game stops with both numbers, as a broken tick does today.
-8. The player is put in at the arrival, standing still, looking level. Every `walking_in` exit whose box he stands in is marked `arrived_inside`, so he is not sent straight back. A creature that comes along is placed now, after the prints were compared (assumed, question 1; below).
+8. The player is put in at the arrival, standing still, looking level. Every `walking_in` exit whose box he stands in is marked `arrived_inside`, so he is not sent straight back. A creature that comes along is placed now, after the prints were compared (ADR 0018; below).
 9. The level gets `started`, the first time only, and `entered`. They run in tick N+2.
 10. The tick ends: hash, and the checkpoint if one is wanted.
 
@@ -199,9 +202,9 @@ The mark is taken away in the first tick he is outside the box, also when the ex
 | Objects: state, events, waiting calls, late calls, table, used-up lines, `ending` (always none: an ended game is not left) | The tick |
 | What was dropped here, and the player's positions in the lists | Prints of other levels |
 
-It is taken by the same function both times. While the player is elsewhere the bytes are not touched, and nothing in a level that is put away moves: a waiting call has as many ticks left, a creature stands where it stood, unless it came along (assumed, question 1). A body in mid-air is in mid-air on return.
+It is taken by the same function both times. While the player is elsewhere the bytes are not touched, and nothing in a level that is put away moves: a waiting call has as many ticks left, a creature stands where it stood, unless it came along. A body in mid-air is in mid-air on return.
 
-**A creature that comes along,** after The Bunker. `creature` gets the setting `comes_along`, a name, empty by default. In step 6 of a crossing, what an awake one with a name does, and its place beside the exit, are noted with the player. If the next level has a creature of that name, it is woken and goes on from there, at the nearest free place to the matching one. Each level keeps its own creature, so what is put away stays whole and its print still agrees. No such creature there: nothing comes along. When the one here is asleep, the one there goes on as it was left.
+**A creature that comes along** (ADR 0018) is one creature with a body in each level it may enter, and is in one place at a time. `creature` gets `comes_along`, a name, with `comes_along_when` and `comes_after`. What it does on the way is worked out from state at the crossing, and is done to the level it left only on return, after the prints were compared. So what is put away stays whole and its print still agrees. When it comes, what is heard of it, and its director are in `levels.md`, "The creature that follows".
 
 **A print that is equal only shows that bytes came back.** So there are two more tests: moving a crate by 1 cm before leaving has to change the print, and 600 ticks after the return have to equal 600 ticks of the same level that was saved and loaded but never left, with its player set at the same arrival, and the same dice and inputs.
 
@@ -228,7 +231,7 @@ Each tick hashes `where` and, for each level put away, its file and its print. T
 
 ### An item file
 
-`items/cloth.item.json`, assumed, question 5:
+`items/cloth.item.json` (ADR 0019):
 
 ```json
 {
@@ -375,9 +378,9 @@ Names of items and meters are written out, never made up from parts, so they are
 ADR 0014 stands. New is what a save holds, and dying.
 
 - `checkpoint.tksave` holds every level. So does the player's own.
-- A crossing asks for a checkpoint, in the tick after the arrival (assumed, question 3). In a project that saves only from the menu it does not.
+- A crossing asks for a checkpoint, in the tick after the arrival (assumed, question 3). If a creature hunts, it waits. In a project that saves only from the menu it does not.
 - **No loop of dying.** Before a new checkpoint replaces the old one, the old one is renamed `checkpoint_before.tksave`. If the player dies twice within 10 seconds after loading the same checkpoint, the screen offers "Go back further" first. This is done by the window; the simulation knows nothing of it.
-- Whether a checkpoint waits while a creature hunts is question 6 of `objects.md`. If it waits, so does the one of a crossing, until the hunt is over.
+- A checkpoint waits until no creature hunts, the one of a crossing too (decided by Felipe). A creature that is on its way through the door counts as hunting.
 
 ## Order in a tick, and state
 
@@ -471,10 +474,13 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 | 15 | 2, 3, 8, 11, O20 | **In the editor.** `crates/tickora-editor/src/items.rs`, `meters.rs` (new), `details.rs`, `icons.rs`, `overlay.rs`, `play.rs`: panels, arrows, a list of arrivals to choose from | Tests press through: new item, a pair, a meter, an exit and its arrival, undo of each. Renaming an arrival changes the exits of other levels. A picture for Felipe |
 | 16 | 8 to 12, O23 | **For an agent.** `crates/tickora-mcp/src/editing.rs`, `schemas.rs`, `tools.rs`: items, meters, "which level", the list of crossings with both prints in `tickora_object_events` | An agent makes two levels, an item and a meter with tools only, and reads there that both prints agree, also after 600 busy ticks in between |
 | 17 | 8 to 14 | **Limits measured.** `crates/tickora-objects/examples/crossing_cost.rs` | 8 levels, 200 loose bodies each: time to put away and take out, size of a save, time the save takes from the thread of the game. Each over its limit is written here with what follows |
-| 17b | 6, O14, O15 | **A creature that comes along,** if question 1 is answered so. `comes_along` in `engine_kinds.rs`; `crossing.rs`, the creature's file | One that hunts beside the exit hunts on in the next level; one asleep stays. Both prints still agree. Saved in the tick after and loaded: 600 ticks, same hashes. Without the setting no hash changes |
+| 17a | O15 | **A director for placed creatures.** `crates/tickora-play/src/director.rs` on the grid of the points, `crates/tickora-objects/src/creature.rs` | The creature is only ever given an area; its goal is never the place of the player unless it sees or hears him. Without a director the hashes do not change |
+| 17b | 6, O14, O15, and 17a for a calm one | **A creature that comes along.** The settings in `engine_kinds.rs`; `following.rs` and `crossing.rs`, `creature.rs`: absent bodies, doors on its way, steps behind the door, nobody behind the door. Before 9 if it can be: it most needs to be played | The tests of `levels.md` that name a creature. Without the setting no hash changes |
 | 18 | all, and Felipe's choice of the game | **The first part of the game.** Its levels, items, notes and scenarios. Its own short plan first, since it is more than one sitting | Bots finish it, in several levels, and a session of theirs replays to the same hash |
 
 Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.13.0 starts.
+
+**Written ahead, never compiled:** 1, 2, 3 (without the commands and undo), 5 (without joints), and the rules alone of 9, 11 and 17b. **They have to compile and pass before anything is built on them.**
 
 **Side by side:** 1, 2 and 4 at once. After 2, 3 beside 5. After 6, 7 beside 9. After 7, 8 beside 12. After 9, 10 beside 11. 7 and 9 to 12 all change `stages.rs`, the kinds or the words, so they are merged one at a time. 15, 16 and 17 at once, when what each names is done.
 
@@ -482,18 +488,18 @@ Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first. The research owed for 1 and 4 is done (see "HPL3").
+1, 5 and 8 are answered; the others are not decided. The recommended answer comes first. The research owed for 1 and 4 is done (see "HPL3").
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |
-| 1 | Does anything happen in a level while the player is in another? Needed before step 5 | **No, it stands still, but a creature the maker marks comes along (recommended).** You find the level as you left it, a door is no sure escape from a hunter, and this is how The Bunker does it. The print still proves the return, because the creature is moved after it is compared. It costs one more setting and step 17b. / **No, and nothing comes along.** The simplest. A chase ends at every way out, which players will learn to use; a maker can still wake a creature with a function on `entered`. / **It stands still, and creatures are switched off when you come back.** As The Dark Descent: coming back is safe until a function switches one on | The Bunker: the hunter comes along, with what he was doing; no sign was found that the rest of a level goes on. The Dark Descent: stands still, and an enemy is off when you return unless marked `FullGameSave`. SOMA and Rebirth: no handing over found |
+| 1 | **Answered, ADR 0018: it stands still, and a marked creature comes along.** Asked was: does anything happen in a level while the player is in another? | **No, it stands still, but a creature the maker marks comes along (recommended).** You find the level as you left it, a door is no sure escape from a hunter, and this is how The Bunker does it. The print still proves the return, because the creature is moved after it is compared. It costs one more setting and step 17b. / **No, and nothing comes along.** The simplest. A chase ends at every way out, which players will learn to use; a maker can still wake a creature with a function on `entered`. / **It stands still, and creatures are switched off when you come back.** As The Dark Descent: coming back is safe until a function switches one on | The Bunker: the hunter comes along, with what he was doing; no sign was found that the rest of a level goes on. The Dark Descent: stands still, and an enemy is off when you return unless marked `FullGameSave`. SOMA and Rebirth: no handing over found |
 | 2 | How much can the player carry when the maker says nothing? Needed before step 9 | **Everything (recommended).** Nobody gets stuck for lack of room, and one number in the project makes it tight. / **Six places.** Choosing what to leave is part of the fear, but every game then has to be planned around it | The Dark Descent: no limit on different things, 99 of a sort. The Bunker: six places at first, more through bags, and a storage box |
 | 3 | Does going to another level save the game by itself? Needed before step 14 | **Yes, as a checkpoint, unless the project saves only from the menu (recommended).** Dying never sends the player back a whole level. / **No, only at checkpoints the maker placed.** The maker controls every one, and can forget one | It sets a checkpoint by itself at every entry to a map. That is a place to stand up again, not a save |
 | 4 | Does the world stop while the pack or the journal is open? Needed before step 9 | **The same as for notes: the setting `reading` of the project (recommended).** One rule to learn, and The Bunker too has one setting for its pack and the notes in it. / **A setting of its own for the pack.** A game can stop for one and stay dangerous during the other, as Rebirth does with a note just found | The Dark Descent and Rebirth stop for both. The Bunker stops for both too, unless its setting is off, as in Shell Shock. SOMA stops for neither. A note just found: The Bunker puts it away unread; Rebirth shows it while the game goes on |
-| 5 | Where are items and meters described? A file format, so your answer becomes an ADR. Needed before step 2 | **One small file for each (recommended).** Two people or two agents never write in the same one, as with your own kinds of objects. / **One list for the whole project.** All in one view, and every change meets every other in git | HPL3 has one file for all items, `Inventory.cfg` |
+| 5 | **Answered, ADR 0019: one small file for each.** Asked was: where are items and meters described? | **One small file for each (recommended).** Two people or two agents never write in the same one, as with your own kinds of objects. / **One list for the whole project.** All in one view, and every change meets every other in git | HPL3 has one file for all items, `Inventory.cfg` |
 | 6 | You decided that a key in the pocket works by itself. Is it so for every item used on something in the world? Needed before step 10 | **Yes (recommended).** One button, no searching with a monster behind you. / **The player chooses the item, then the thing.** Lets him try wrong ones and makes puzzles harder; needs another state of the hand | The player takes it from the inventory and uses it on the thing |
 | 7 | Does the journal also hold tasks, such as "Find a fuse"? Needed before step 12 | **Yes, when a function adds one (recommended).** Who comes back after a week knows what to do; a maker who wants none adds none. / **No, only pages.** The player has to remember | Yes, short hints that a script adds and switches off |
-| 8 | Does a crossing happen inside one running game? It shapes recordings and saves, so your answer becomes an ADR. Needed before step 5 | **Yes, in one tick (recommended).** One recording, one replay and one hash for the whole game; all level files are read into memory at the start. / **The window ends one level and starts the next.** Less memory and simpler levels, but every level is its own recording and nothing proves a whole game | The map handler outside the maps saves the old one and loads the new. It has no recordings |
+| 8 | **Answered, ADR 0018: yes, inside one running game.** Asked was: does a crossing happen inside one running game? | **Yes, in one tick (recommended).** One recording, one replay and one hash for the whole game; all level files are read into memory at the start. / **The window ends one level and starts the next.** Less memory and simpler levels, but every level is its own recording and nothing proves a whole game | The map handler outside the maps saves the old one and loads the new. It has no recordings |
 | 9 | Can the player carry a thing in his hands, such as a crate, through an exit? Needed before step 6 | **No, it is let go in front of the exit (recommended).** Each thing belongs to one level, and only the pack travels. / **Yes, the held one.** Freer play, but a level can lose a thing it needs | HPL3 has an area whose contents go along to the next map. In The Bunker a thing held or pushed through it is in the hands again on the other side. In the map change of The Dark Descent nothing of the kind was found |
 
-Two questions of `objects.md` also weigh here: 6, whether a checkpoint waits during a hunt, and 7, whether an old save opens after a level was changed.
+Question 7 of `objects.md` also weighs here: whether an old save opens after a level was changed.

@@ -1,15 +1,18 @@
 #![doc = include_str!("../README.md")]
 
 pub mod command;
+mod described;
 mod engine_kinds;
 pub mod error;
 pub mod folder;
 pub mod id;
+pub mod item_file;
 pub mod json;
 pub mod kind;
 pub mod kind_file;
 pub mod level;
 pub mod line;
+pub mod meter_file;
 pub mod number;
 pub mod project;
 mod read;
@@ -27,6 +30,9 @@ pub use folder::{
     level_names, project_kinds, scripts_for,
 };
 pub use id::ObjectId;
+pub use item_file::{
+    Gives, ITEM_ENDING, ITEM_FOLDER, Item, Items, MOST_IN_A_PLACE, Pair, item_file, project_items,
+};
 pub use json::Json;
 pub use kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, RESERVED_WORDS,
@@ -35,6 +41,10 @@ pub use kind::{
 pub use kind_file::{KIND_ENDING, KIND_FOLDER, kind_file};
 pub use level::{Level, Object};
 pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
+pub use meter_file::{
+    Effect, Going, METER_ENDING, METER_FOLDER, Mark, Meter, Meters, Move, OnScreen, Show, Then,
+    While, meter_file, project_meters,
+};
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
 pub use script::{SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};

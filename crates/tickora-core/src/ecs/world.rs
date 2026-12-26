@@ -5,6 +5,7 @@ use crate::hash::StateHasher;
 use crate::save::{Parts, SaveError};
 use core::any::TypeId;
 use core::fmt;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EcsError {
@@ -42,6 +43,19 @@ pub struct World {
 }
 
 const ENTITIES: &str = "entities";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Seats(BTreeMap<String, u32>);
+
+impl Seats {
+    pub fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_u64(self.0.len() as u64);
+        for (part, seat) in &self.0 {
+            hasher.write_len_prefixed(part.as_bytes());
+            hasher.write_u32(*seat);
+        }
+    }
+}
 
 fn part_of(store: &dyn ErasedStore) -> String {
     format!("component {}", store.name())
@@ -248,6 +262,62 @@ impl World {
             }
         }
         Ok(())
+    }
+
+    pub fn lift(&mut self, entity: Entity) -> Result<(Parts, Seats), SaveError> {
+        self.need_alive(entity)?;
+        let mut parts = Parts::default();
+        for registered in &self.stores {
+            let store = registered.store.as_ref();
+            store.save_one(entity.index(), &part_of(store), &mut parts)?;
+        }
+        let mut seats = Seats::default();
+        for registered in &mut self.stores {
+            let store = registered.store.as_mut();
+            if let Some(seat) = store.lift(entity.index()) {
+                seats.0.insert(part_of(store), seat);
+            }
+        }
+        Ok((parts, seats))
+    }
+
+    pub fn put_in(
+        &mut self,
+        entity: Entity,
+        mut parts: Parts,
+        seats: &Seats,
+    ) -> Result<(), SaveError> {
+        self.need_alive(entity)?;
+        let known: Vec<String> = self
+            .stores
+            .iter()
+            .map(|registered| part_of(registered.store.as_ref()))
+            .collect();
+        let brought: Vec<String> = parts.names().map(str::to_string).collect();
+        if let Some(name) = brought.iter().find(|name| !known.contains(name)) {
+            return Err(SaveError::Extra(name.clone()));
+        }
+        let mut stores = self.stores.iter().zip(&known);
+        if let Some((_, part)) = stores.find(|(it, _)| it.store.has(entity.index())) {
+            return Err(SaveError::misfit(part, "it is there already"));
+        }
+        for (registered, part) in self.stores.iter_mut().zip(&known) {
+            if !brought.contains(part) {
+                continue;
+            }
+            let seat = seats.0.get(part).copied().unwrap_or(0);
+            let store = registered.store.as_mut();
+            store.put_in(entity.index(), seat, part, &mut parts)?;
+        }
+        parts.finish()
+    }
+
+    fn need_alive(&self, entity: Entity) -> Result<(), SaveError> {
+        if self.entities.is_alive(entity) {
+            Ok(())
+        } else {
+            Err(SaveError::misfit(ENTITIES, EcsError::DeadEntity(entity)))
+        }
     }
 
     pub fn state_hash(&self) -> u64 {

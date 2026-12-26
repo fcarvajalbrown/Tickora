@@ -4,7 +4,7 @@ mod world;
 
 pub use entity::{Entity, EntityAllocator};
 pub use store::SparseSet;
-pub use world::{EcsError, World};
+pub use world::{EcsError, Seats, World};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;

@@ -353,6 +353,36 @@ fn kinds_in(root: &Path, engine: Kinds) -> (Kinds, KindFiles, Vec<Warning>) {
     (kinds, files, warnings)
 }
 
+pub(crate) fn files_described(
+    root: &Path,
+    folder: &str,
+    ending: &str,
+    mut read: impl FnMut(&str, &[u8]) -> Result<Vec<String>, String>,
+) -> Vec<Warning> {
+    let mut warnings = Vec::new();
+    let found = files_in(root, folder, &[ending], &mut warnings);
+    let mut told = Vec::new();
+    let found = found.unwrap_or_else(|reason| {
+        told.push(reason);
+        Vec::new()
+    });
+    for file in found {
+        let name = file.as_str();
+        let name = name.strip_prefix(folder).unwrap_or(name);
+        let name = name.strip_suffix(ending).unwrap_or(name);
+        let bytes = place(root, &file).and_then(|path| contents(&path, &file));
+        match bytes.and_then(|bytes| read(name, &bytes.unwrap_or_default())) {
+            Ok(reasons) => told.extend(reasons.iter().map(|it| format!("{file}: {it}"))),
+            Err(reason) => told.push(format!("{file} is not read: {reason}")),
+        }
+    }
+    warnings.extend(told.into_iter().map(|reason| Warning {
+        object: None,
+        reason,
+    }));
+    warnings
+}
+
 pub fn project_kinds(root: &Path, engine: Kinds) -> (Kinds, Vec<Warning>) {
     let (kinds, _, warnings) = kinds_in(root, engine);
     (kinds, warnings)
