@@ -8,6 +8,7 @@ use starter_game::level::home;
 use tickora_app::Place;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
+use tickora_core::path::AssetPath;
 use tickora_core::sim::Runner;
 use tickora_editor::egui::{Event, Key, Modifiers, PointerButton, Pos2};
 use tickora_editor::fields::Target;
@@ -277,8 +278,19 @@ fn steps_changed_while_it_plays_act_at_once_and_details_says_what_waits() {
     hand.editor.app_mut().select(Some(lamp));
     hand.wait();
     assert!(hand.shows("In the game from the next Play: Place"));
+    let other = AssetPath::new("levels/other.level.json").unwrap();
+    let text = hand.level().clone();
+    let project = hand.editor.app_mut().project_mut().unwrap();
+    let new = vec![Edited::new(&other, Edit::CreateFile(text))];
+    project.run(Author::Person, "New Level", new).unwrap();
+    hand.editor.app_mut().show_level(&other);
+    let start = hand.id_of("start");
+    let start = Target::Object(ObjectId::new(&start).unwrap());
+    hand.editor.app_mut().select(Some(start));
+    hand.wait();
+    assert!(hand.shows("The game began in another level"));
     hand.press(Key::Escape, Modifiers::NONE);
-    assert!(!hand.shows("In the game from the next Play"));
+    assert!(!hand.shows("The game began in another level"));
     std::fs::remove_dir_all(root).unwrap();
 }
 

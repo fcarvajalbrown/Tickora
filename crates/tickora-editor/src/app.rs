@@ -84,6 +84,9 @@ pub(crate) enum Said {
     Failed(String),
 }
 
+const ANOTHER_LEVEL_WAITS: &str =
+    "The game began in another level: changes here are in it from the next Play";
+
 pub struct EditorApp {
     pub(crate) context: Context,
     dock: DockState<Panel>,
@@ -670,6 +673,7 @@ impl EditorApp {
             self.said = Some(Said::Failed(reason));
         }
         if play.file() != project.file() {
+            self.details.in_game.push(ANOTHER_LEVEL_WAITS.to_string());
             return;
         }
         if let Some(reason) = play.refuses() {
