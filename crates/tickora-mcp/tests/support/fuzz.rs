@@ -273,7 +273,12 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         }
     }
     if name == "tickora_set_event" && rng.chance(1, 2) {
-        let steps = json!([{ "say": pick(rng, &TEXTS) }, { "wait": rng.below(9) }]);
+        let steps = json!([
+            { "say": pick(rng, &TEXTS) },
+            { "remember": pick(rng, &TEXTS) },
+            { "only_if": { "remembered": pick(rng, &TEXTS) }, "otherwise": [{ "say": "a" }] },
+            { "wait": rng.below(9) },
+        ]);
         arguments = json!({ "when": "started", "do": steps });
     }
     if name == "tickora_write_script" && rng.chance(1, 2) {
