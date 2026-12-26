@@ -11,7 +11,7 @@ use tickora_render::MeshInstance;
 
 const SEED: u64 = 1;
 const TICKS: u32 = 300;
-const HASH_ON_EVERY_SYSTEM: u64 = 0;
+const HASH_ON_EVERY_SYSTEM: u64 = 4_488_471_914_370_215_369;
 const BUNDLE: &str = "animated_mesh-hr1a";
 const LAMP: &str = "point_light-hr3c";
 
