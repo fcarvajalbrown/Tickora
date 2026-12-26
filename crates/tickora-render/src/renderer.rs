@@ -33,6 +33,7 @@ mod sight;
 mod skipped;
 mod smooth;
 mod ssao;
+mod stains;
 mod stream;
 mod timer;
 mod uniforms;
@@ -848,6 +849,7 @@ pub struct Renderer {
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
     ground: ground::GroundPipeline,
+    stains: stains::Stains,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -870,6 +872,7 @@ impl Renderer {
             air: air::pipeline(&device, &mesh.frame_layout),
             bloom: post::bloom_pipelines(&device),
             ground: Default::default(),
+            stains: stains::Stains::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -1071,7 +1074,7 @@ impl Renderer {
                 groups: &groups,
                 materials: &materials,
                 lines: view_mode == ViewMode::Wireframe,
-                view,
+                view: view.clone(),
                 lamps: &lamps,
             },
             cost,
@@ -1117,6 +1120,7 @@ impl Renderer {
                 surface: more(crate::surface::surface_picture_name),
                 glow: more(crate::surface::glow_picture_name),
                 cut_out,
+                stain: false,
             };
             let started = Instant::now();
             let textures = texture_of(pictures);
@@ -1128,6 +1132,12 @@ impl Renderer {
                 cut_out,
             });
         }
+        let stained = if lit {
+            self.stains
+                .gather(self, scene, &view, occlusion.is_some(), texture_of, cost)?
+        } else {
+            None
+        };
         cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
         let start = Instant::now();
         let pipelines_before = cost.pipelines_ms;
@@ -1373,6 +1383,9 @@ impl Renderer {
                     }
                     meshes.draw(&mut pass, batch);
                 }
+            }
+            if let Some(stained) = &stained {
+                stained.draw(&mut pass);
             }
         }
         timer.end(encoder, timed);

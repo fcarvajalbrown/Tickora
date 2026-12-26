@@ -10,6 +10,7 @@ pub(super) struct Pictures<'a> {
     pub surface: Option<&'a Arc<Image>>,
     pub glow: Option<&'a Arc<Image>>,
     pub cut_out: bool,
+    pub stain: bool,
 }
 
 impl<'a> Pictures<'a> {
@@ -22,11 +23,15 @@ impl<'a> Pictures<'a> {
             true => Content::CutOut,
             false => Content::Colour,
         };
+        let last = match self.stain {
+            true => Content::Normal,
+            false => Content::Colour,
+        };
         [
             (self.albedo, colour),
             (self.normal, Content::Normal),
             (self.surface, Content::Data),
-            (self.glow, Content::Colour),
+            (self.glow, last),
         ]
     }
 
