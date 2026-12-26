@@ -39,7 +39,6 @@ I ran nothing. "Done" means code and tests exist and stored logs show passes.
 - `docs/release/mine-0.10.0.md:11-19`: no person has played the mine in its window, heard any of the three creatures, played either ending, tried the shutter, tried a real controller or run it on a GTX 1080. "How long a person needs is unknown."
 - `docs/playtests.md:78`: the careful bot's median win is 124 s with fuel, 313 s without. The bots' time limit is ten minutes (`docs/playtests.md:31`).
 - `docs/research/five-dollar-game.md:49-56` asks for 1.5 to 3 hours, saves, subtitles, three strangers finishing without a crash, and 30 fps on a GTX 1080. The mine meets: settings, English and Spanish. It misses the rest.
-- `docs/release/mine-0.10.0.md:7`: two different programs carry the title El Chiflón del Diablo (`crates/coal-mine` and `pitch-mine`), and `ROADMAP.md:11` still lists "which game proves 1.0.0" as open.
 
 ### 3. Nothing is released; the version on disk is still 0.7.0 (both trees) - Proven
 
@@ -199,7 +198,7 @@ The split into 81 is mine. Where the trees differ, both are given. "Done" = code
 
 **What could be dropped - Opinion. The scope of 1.0 is Felipe's alone:**
 
-Neither candidate game (a mine, the inside of a lighthouse) and neither main goal needs: the four-wheeled car, outdoor ground with plants, the Git panel, Steam Workshop, the plugins folder, the modelling mode, KRA/PSD/EXR/TIFF/HDR import, Arabic and CJK text, signing. The PRD's own risk list says the 1.0 page "is close to a full engine".
+No candidate game and neither main goal needs: the four-wheeled car, outdoor ground with plants, the Git panel, Steam Workshop, the plugins folder, the modelling mode, KRA/PSD/EXR/TIFF/HDR import, Arabic and CJK text, signing. The PRD's own risk list says the 1.0 page "is close to a full engine".
 
 **Decision for Felipe, recommended option first:**
 

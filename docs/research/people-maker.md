@@ -189,7 +189,7 @@ The engine holds the packed body data and builds the person in Rust.
 
 **What a maker does**
 
-1. Writes or lets an agent write `people/widow.person.json`: sex, age 0.8, weight 0.3, height, a few face values, a skin, clothes by name, a pose by name, how dirty.
+1. Writes or lets an agent write `people/old_woman.person.json`: sex, age 0.8, weight 0.3, height, a few face values, a skin, clothes by name, a pose by name, how dirty.
 2. Runs one command, or places it in a level like any other thing.
 3. Changes a number and sees another person. "Ten more like her" gives ten files from one with a seed.
 
@@ -219,7 +219,7 @@ The question: **does a face and a garment from these data hold at 2 m in our fla
 
 1. With the MPFB of `tools/miner`, make three people: an old woman, a heavy man, a thin young man. Free skins, free clothes, bare faces, no hood or cap.
 2. Add one loose garment of ours, the miner's shirt, tied to the body the way MakeHuman ties clothes, on all three.
-3. Draw them with `miner_shot` at 1, 2 and 4 m, from the front at eye height, in yellow and blue light, clean and dirty. Put one Rocketbox person beside them.
+3. Draw them with `miner_shot` at 1, 2 and 4 m, from the front at eye height, in two lights, clean and dirty. Put one Rocketbox person beside them.
 4. Felipe looks at one sheet.
 
 | What he sees | Then |

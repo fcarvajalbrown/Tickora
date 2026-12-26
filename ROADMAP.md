@@ -35,7 +35,7 @@ All of it before the first download, over the whole mine, one pass after another
 | Stains on walls | In Progress on joined-2: placed in the editor; none in the mine | `docs/design/bunker-air.md` |
 | Particles, dust in the beam | Not Started | same; `docs/design/surfaces.md` |
 | Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
-| Varied shapes and tunnels, clutter, people who do not look like placeholders | In Progress: new walls on `overnight/kit`; a miner on joined-3, in no level | `docs/design/mine-look.md` |
+| Varied shapes and tunnels, clutter | In Progress: new walls on `overnight/kit` | `docs/design/mine-look.md` |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
 | The three creatures in detail | In Progress on `overnight/new-monsters`: in the mine there, not joined | `docs/design/detailed-creatures.md` |
 | Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |

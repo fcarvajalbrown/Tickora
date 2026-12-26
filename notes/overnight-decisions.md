@@ -1006,7 +1006,6 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | Who makes the clip | he records his own play; a new tool draws a saved session frame by frame | he records, since he has to play it anyway. The tool is worth building when a second clip is needed | Section 4 |
 | The unsigned program | publish unsigned and explain Windows' warning; sign it first | unsigned. ROADMAP puts signed programs in 0.31.0. Some Windows 11 PCs may refuse it | Sign the `.exe` before packing |
 | The tool server inside the player's zip | keep it; leave it out of the zip for players | keep it for now: `smoke.py` uses it to check the archive, and `README.txt` explains it. It is one more program that a player does not need | A setting in `tools/package/package.py` |
-| Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
 | Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 
 Answered since, in "Answered by Felipe before Hitman": the folder for settings, one program, and the slider for the angle of view.
@@ -1219,7 +1218,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | When builds may run | Only while he plays nothing and is away |
 | El Chiflón del Diablo | Polish it: "i think that might be a winner". Not yet the final choice of the paid game |
 | Descriptions of sounds and things in brackets | He hates them, they feel unnecessary: out |
-| The look | "it looks like amnesia 1 not amnesia the bunker": flat surfaces, simple shapes, empty clean rooms, wrong light, all tunnels look the same, people look like placeholders. He loves that they appear in different light: keep it. He saw only one monster |
+| The look | "it looks like amnesia 1 not amnesia the bunker": flat surfaces, simple shapes, empty clean rooms, wrong light, all tunnels look the same. He saw only one monster |
 | When the Bunker look comes | All of it before the first download |
 | How | The whole mine, pass by pass, in the steps of a studio (`game-production-steps` skill) |
 | Comparison with The Bunker | He installs it and takes about 10 screenshots; the strongest model studies its program with the Ghidra tools |
@@ -1273,14 +1272,12 @@ The plan is `docs/design/mine-look.md`, its data `specs/mine/look/`. The game re
 | Which corner is the target picture | the crushed gallery; the machine room; the crossroads | the crushed gallery: rock, timber, dirt and light at once, and it lies on the way to the lift. The steps ask for such a corner before the passes | choose another camera of `views.json` in the plan |
 | Change of the grid | none; a crib on tile 13,17; real bends | none, since each changes hashes, bots and stored pictures | set the tile to a solid sign in `layout.txt` and record again |
 | The dome at the crossroads and the deep slot | into the rock, drawn only; flat as now | drawn only | the `roof_cm` and `into_rock_cm` of both places |
-| People in the demo | none, only coats and prints; the seated men there too | none, so that the story version keeps its surprise | add them to the lists in `places.json` |
 | The Hide in every game | certain once after the second can; by chance, about half of the games | certain once. Not built | leave `hide.rs` as it is |
 | The Mare before the dream | hooves twice and one glimpse at the cage; only heard; hunts in the mine | hooves and one glimpse, because half of the players never reach the dream. Not built. The hooves at the lift that `creatures.md` names are not in the code either | leave out both |
 | Start at the cage after the second death | offer it; never | only written down | nothing to undo |
-| Size of a near man | 18,000 triangles for the two nearest, 5,000 and 1,200 for the others; 3,500 on average as now | the first. Not built | `test_a_crowd_stays_cheap_to_draw` in `tests/tools/test_pitch_mine_assets.py` |
 | Bounced light with 96 probes for 166 tiles | one box over two tiles in straight galleries; send only the near ones | the second: a frame needs 56 to 60. See "Stains, light, grading, depth and dust" | lay larger boxes and bake again |
 | Colour grading | add it as HPL3 does it, a picture that remaps colours; only sliders | planned in `bunker-air.md`, steps C1 to C5. Not built | leave `saturation` as the only number |
-| When the Hide becomes certain | second can poured, 54% of games at most; first can taken, 93% | not chosen; the first can taken is recommended, since the aim is 95% | the row of the Hide in section 6 of the plan |
+| When the Hide becomes certain | second can poured, 54% of games at most; first can taken, 93% | not chosen; the first can taken is recommended, since the aim is 95% | the row of the Hide in section 5 of the plan |
 | When everybody hears the Mare | at the manger, which is off the way, and at the cage, 67%; also at a moment every game has | not chosen; also when the first can is taken is recommended | leave the two places |
 | Three pairs of galleries that share wall and timber (b and g, e and s, f and l) | other timber for one of each; another wall; leave them | not chosen; other timber is recommended, as the kinds are planned anyway | `sets` in `places.json` |
 | The broken cap | a flat V, 37 cm with the cap, under a roof of 230; the roof opened above it for a deep V | the flat V, because nothing may hang below 192.9 cm; the opening is recommended if the corner looks tame | `high_cm` and `roof_cm` of e |
@@ -1341,9 +1338,6 @@ Added by the check of the plan. None of them was looked up in Alien: Isolation o
 | Question | Options | Taken meanwhile | How to undo |
 | --- | --- | --- | --- |
 | How it answers a player who outruns it and then creeps on the same way | its map also gains weight where a walking player could be by now, on the side he ran to; it runs faster; nothing | nothing yet: the plan names it as the open way to beat it | does not apply |
-| When it learns to wait at the edge of a falling roof | after four; after two, as for all other escapes; never | four, because in `story/games/mine.md` she drops the roof on it three or four times and it works | the row in "What it learns" |
-| Whether it ever listens without a knock | never; yes, in a sweep and on a prowl | never, or nobody can learn when to freeze | the line on listening in "Sound" |
-| How the knocking stays tense | always 1.5 s of listening; 1 to 3 s, drawn; fewer stops | 1.5 s until five people have played the grey box | `listens_for` |
 | Creeping, a new way to walk | a held key, 120 cm a second; no creeping, only standing still | the key | the row in the loudness table |
 | A second glimpse of light within 10 s | it walks toward him; it stands still again | it walks | the line on the gauge in "Light" |
 | Whether a checkpoint also waits for the search after a hunt | yes; only for the hunt, 10 s after it was last sure | yes | "When exactly a hunt ends" |
@@ -1406,9 +1400,8 @@ Only proposed, not done:
 | Haze of the bulbs | a. A fog box under each lit bulb, marched haze kept for the lantern and as a setting (recommended: it is what the game does, and the setting still shows what the engine can do). b. Marched haze for every bulb, as built | Planned as a | No marched light; fog boxes and flat sprites | `LAMP_HAZE` back to 0.007 |
 | How stains paint | a. Most stains cover and carry their own shine (recommended). b. Most darken and keep the wall's shine, as planned before | Planned as a. This changes the row "How a stain is painted" above | A stain is blended into colour, bumps, shine and gloss | `paints` of each kind in `stains.json` |
 | Dust | a. At each lamp, 80 specks of 2 to 3 cm and 5 soft clouds, none round the eye (recommended). b. A box of 4 m round the eye with motes of 0.15 to 0.4 cm, as planned before | Planned as a | As a; its box round the eye is off | The names `DUST_*` in `bunker-air.md` |
-| The creature's gauges | a. Presence as the hunter's own gauge in place of the director's menace and budget, and a circle of interest for where it goes, with our sum for hearing, the knock and the lessons kept (recommended). b. The director as written, the game's rates only as a check | Nothing changed; a section at the end of `story/design/hunter-mind.md` compares them | Presence that fills and drains by the generator; one circle of interest | Does not apply |
+| The creature's gauges | a. Presence as the hunter's own gauge in place of the director's menace and budget, and a circle of interest for where it goes, with our sum for hearing and the lessons kept (recommended). b. The director as written, the game's rates only as a check | Nothing changed | Presence that fills and drains by the generator; one circle of interest | Does not apply |
 
-- `overnight/joined` has the story pages in its history through `overnight/merge`. Before the joined version goes to `main`, either he has said that they may be public, or the joined version is built again from the pieces on top of `main`.
 
 ## Playing while drawing (open, for Felipe)
 
@@ -1433,7 +1426,6 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 | Which game is sold | El Chiflón del Diablo, the mine |
 | Walls: The Bunker's way at about 2,000 triangles with three blended layers, or dense rock at about 8,000 | "Show me both first": one gallery is made both ways, he chooses from pictures. The lamps do not wait for it |
 | When every player surely meets the small Hide | Once, soon after the first fuel can is taken; the Mare's hooves and a glimpse of her at that moment |
-| The hunter that knocks, listens and learns | Yes, tested in grey boxes with five people first; nothing of it goes into the mine before |
 | The preview of the crushed gallery | "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2": shapes stand, wood much darker, coal dust and soot, before anything goes into the game |
 | The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
 | Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |

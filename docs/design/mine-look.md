@@ -1,6 +1,6 @@
 # The look of the mine
 
-Felipe on what he saw: "it looks like amnesia 1 not amnesia the bunker". He picked flat, painted surfaces, too simple shapes, empty and clean rooms and wrong light, and added that all tunnels look the same and that the people look like placeholders, though he loves that they appear in a different light. Nothing is offered for download before the mine looks close to The Bunker.
+Felipe on what he saw: "it looks like amnesia 1 not amnesia the bunker". He picked flat, painted surfaces, too simple shapes, empty and clean rooms and wrong light, and added that all tunnels look the same. Nothing is offered for download before the mine looks close to The Bunker.
 
 This page is the plan. **Start at [bunker-look-order.md](bunker-look-order.md):** it gives the order of work after The Bunker's own files were read, and says which numbers of this page changed. The data that goes with it is in `specs/mine/look/`. The game reads none of it yet. Everything about the layout, the rooms and what men left in them is invented for the game unless a source is named.
 
@@ -16,11 +16,9 @@ This page is the plan. **Start at [bunker-look-order.md](bunker-look-order.md):*
 
 So one corner, the crushed gallery, goes first to final quality. The passes over the whole mine start when Felipe has said yes to that corner. Until then only lists, specs and tests are made.
 
-There are two mines. The **demo** (`crates/tickora-mine`, one drawn map) has the Stooper, the Hide and the Mare. The **story version** (`crates/pitch-mine` on `overnight/pitch-mine`, dug levels) has the men and the Blackened One. They share walls, timber and hands, so a better kit serves both. Sections 3 and 6 are about the demo, section 5 about the story version.
-
 ## 1. What the pictures show
 
-Looked at: the press pictures, all stored pictures of the mine, five from the story version's pitch page and three from its work folder. Beside them, the five store pictures of The Bunker and frames of its official videos. The press pictures and stored pictures may be older than the newest code.
+Looked at: the press pictures and all stored pictures of the mine. Beside them, the five store pictures of The Bunker and frames of its official videos. The press pictures and stored pictures may be older than the newest code.
 
 | Picture | What a player sees | What breaks it, worst first |
 | --- | --- | --- |
@@ -37,17 +35,12 @@ Looked at: the press pictures, all stored pictures of the mine, five from the st
 | `hide-hangs`, `hide-bursts` | A bundle, then a wet star with a mouth | The strongest scare. White patches of shine look like plastic |
 | `dream-cage`, `dream-chasm`, `dream-gate` | A tunnel, a great hall, a plank | The hall is grey in every corner, so it has no depth; the cliffs are the gallery wall made larger, with its cream patches |
 | `dream-mare`, `dream-mare-falls` | A small grey horse, a leg behind a post | She is lost against rock of the same grey |
-| `first-blue.png` (story) | Men along both walls in blue | The best picture we have: a new light, depth and people. The men are the same smooth dummy with other hats |
-| `burnt-level.png` (story) | Men, and shapes on the wall | The shapes are shop dummies cut in plaster. The rock looks like crumpled foil |
-| `he-walks-past.png` (story) | A burnt man at arm's length | Strong light and closeness. Two flat orange darts on his chest, a mouth like a hole in a mask |
-| `stable.png` (story) | A shaft of moonlight | The beam is a solid blue block with stripes |
-| `the-choice.png` (story) | A cage and a man at a rope | White, even bars. The man at the rope is cut off by a post |
 
 ### The three worst faults
 
 1. **Every gallery is the same average.** `walls` in `look/dressing.rs` and `timber_set` in `look/gallery.rs` draw lots for each tile with the same chances all over the mine. Five walls, three sets and three roofs, mixed evenly, give every place the same face. More variants thrown into the same lottery would not help. A place needs its own list.
 2. **Surfaces have no small depth.** One picture of 128 or 256 pixels lies on nearly flat shapes, and one material answers the light in one way. The Bunker's plaster shows pits, cracks and lost corners under a raking lamp.
-3. **No trace of people, and people without traces of life.** Rooms hold no cup, coat or bottle; the men have no fold, dirt or worn knee.
+3. **No trace of people.** Rooms hold no cup, coat or bottle.
 
 ### The light, measured
 
@@ -160,7 +153,7 @@ So we are **not** simply too bright, and colour strength underground is about th
 | Brass | 150, 112, 58 | Lantern, checks, bell |
 | Red | 120, 34, 26 | Fuel cans only, so that they are found |
 
-Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue. Blue flame only in the story version, where it means the dead. A place has one warm or one cold source, not both, except the stair foot and the cage.
+Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue. A place has one warm or one cold source, not both, except the stair foot and the cage.
 
 ### Dark, wet, dirty
 
@@ -183,7 +176,6 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 | Landmark | up to 20,000 | up to 5,000 | up to 800 |
 | Things in one tile, together | 10,000 | 2,500 | 0 |
 | Creature | 40,000 to 48,000 | 6,000 | 6,000 |
-| Man, still | 18,000 | 5,000 | 1,200 |
 
 ### Does it fit
 
@@ -201,7 +193,7 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 - **Memory holds.** Plain pictures alone are 1.6 GB, over the 1 GB that `scanned-models.md` proposes. No encoder is chosen and nothing packs them yet.
 - **Time holds only if processor and card work at once.** [frame-time.md](frame-time.md) goes through the frame pass by pass, corrects the earlier 32 to 43 ms, and lists what to save, what to measure first and what to cut. The median column is a frame without a creature; the heaviest has one under a lamp.
 - **The triangle and time rows above were added up for walls of 8,000 triangles.** `budget.json` and `assets.json` now hold 2,000; `look_budget.py` has not been run since, so the true sums are lower than printed here. [frame-time.md](frame-time.md), "After The Bunker's numbers", has the estimate.
-- **Almost everything is still a guess.** Measured on an RTX 3060: today's mine, contact shadows, fog, bloom and bounced light. No GTX 1080 has run anything, and all of it needs the drawing of `overnight/detail`, which has never been compiled.
+- **Almost everything is still a guess.** Measured on an RTX 3060: today's mine, contact shadows, fog, bloom and bounced light. No GTX 1080 has run anything, and all of it needs the drawing described in [detail.md](detail.md), which is built.
 - **Draw calls:** 104 to 162 for one pass at the median, 327 to 503 at most, counted with guessed materials. SOMA stayed at 400 for a view. A scanned wall in four pictures is four draws in each pass.
 
 ## 3. The map
@@ -276,7 +268,7 @@ The passes keep the grid, but not the hashes. Each row needs the scenarios and s
 | Looks and exposure of places, with their fade | C4, pass 9 |
 | The puddle of the next drop is chosen earlier | E4, pass 9 |
 | A tone or bed of its own for each place, and any new sound that is drawn by lot | Passes 4 and 10: the soundscape is in the hash |
-| The first meetings with the Stooper, the Hide and the Mare | Pass 4, section 6 |
+| The first meetings with the Stooper, the Hide and the Mare | Pass 4, section 5 |
 
 Stains, grading of the whole picture, relief, dust and falls change pictures only.
 
@@ -291,13 +283,9 @@ By lantern a player sees about 8 metres, so past the landmark only wall and timb
 | Change | Gain | Price |
 | --- | --- | --- |
 | A crib that stands on tile 13,17 | The hall of pillars reads as one from every side | Hashes, bots, stored pictures. Counted: with any of the seven weak roofs down, every other tile stays joined |
-| Real bends of 30 or 45 degrees | No more square corners | The grid has none. A new way of walking, for the paid game and its levels, not for the demo |
+| Real bends of 30 or 45 degrees | No more square corners | The grid has none. A new way of walking, not for the demo |
 
 Neither is taken. Until then corners are softened by a post, a heap and rock cut round, and straights by leaning sets and rails that wander by a hand.
-
-### The story version
-
-Its levels are dug from numbers, so no map can be drawn, but each level already has a wall, a hall and a colour of its own. The new walls and sets give: gallery 1 the walls of b, level 2 (stable) f, level 3 (burnt) e in charred wood, level 4 (sea) j and o, the last gallery h.
 
 ## 4. The passes
 
@@ -324,8 +312,8 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 | 1. Purpose | Done here: section 3 and `places.json` | `specs/mine/look` | Done; Felipe reads it | - | Why is this level in the game? For each place, its row in section 3 |
 | 2. Blockout | Today's grid stays. Only culling learns of depth and height, for the slot and the dome | `look/mod.rs` | One Rust agent | Builds | Is the way clear, and can the monster and player both move? Cameras 4, 7, 9; the tests for paths |
 | 3. Rough light | The numbers of "The light, in numbers", steps 1 to 3 of [bunker-look-order.md](bunker-look-order.md). Each lamp gets a height, a shade and a cone; a sharper edge for the lantern; ambient light and fog made warm. **Lamps stay on their tiles** | `look/mod.rs`, `tests/drawing.rs` | One Rust agent | Pass 2 | Does the light lead the player? All ten, in grey: 15 to 50% black, one thing that draws the eye |
-| 4. Play and correct | A person plays it from start to end; the first meetings of section 6; rough sound for each place | `hide.rs`, `sim/`, `dream.rs`, `specs/mine/synth.json` | One Rust agent; Felipe plays | Pass 3 | Does it work before any art? No picture: a played game, and the bots |
-| 5. Art blockout | 13 walls, 8 kinds of timber set, 17 landmarks, in one plain material. Each place's own list replaces the drawing of lots. Rough creatures and men move in it. Then it is played again | `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | The corner's yes; pass 4 | Is it striking with no detail at all? All ten, without names: does Felipe know each place? |
+| 4. Play and correct | A person plays it from start to end; the first meetings of section 5; rough sound for each place | `hide.rs`, `sim/`, `dream.rs`, `specs/mine/synth.json` | One Rust agent; Felipe plays | Pass 3 | Does it work before any art? No picture: a played game, and the bots |
+| 5. Art blockout | 13 walls, 8 kinds of timber set, 17 landmarks, in one plain material. Each place's own list replaces the drawing of lots. Rough creatures move in it. Then it is played again | `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | The corner's yes; pass 4 | Is it striking with no detail at all? All ten, without names: does Felipe know each place? |
 | 6. Architecture | 24 surfaces at 2048 or 1024; scans on walls, roof, floor and timber; roughness and metal; new brass, sleeve and hands; boards and brick above ground | `large_surfaces.json`, `scans.json`, `look/real.rs`, `hands.rs` | One agent bakes, one places | Pictures packed on the card, or 1024 | Can few pieces build all of it? Cameras 1, 2, 4, 8 from an arm's length: does anything look painted? |
 | 7. Breaking repetition | Turned and broken pieces; damp and dirt blended in; stains, cracks, soot, prints, wheel marks; water; fallen plates | `specs/mine/look/marks/`, one file for each place, new | One artist agent | **Stains**, steps A1 to A5 of `bunker-air.md`. Not started | Do two places still look the same? 3, 4, 5, 6, 9 side by side |
 | 8. Set dressing | About forty small things in groups of different size, from the `left_behind` lists, with empty stretches between; stove, desk and cart made again | `tools/meshkit/dressing.py`, `specs/mine/look/things.json`, new | One mesh agent | Pass 7 | What happened here, and can the eye rest? 1, 5, 6, 8, 9 |
@@ -333,7 +321,7 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 | 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, near silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
 | 11. Speed and play test | Measure on a GTX 1080, mend, play it all again, then six invited people | `docs/playtests.md` | Felipe finds the people and the card | All | Is it still fast, clear and frightening? Only then a download |
 
-**Creatures and people** (sections 5 and 6) follow the skill's own order beside the passes: rough ones move in the game by pass 5, sculpture and skin are made during 6 to 8, and they are judged in the game's own light in pass 9.
+**Creatures** (section 5) follow the skill's own order beside the passes: rough ones move in the game by pass 5, sculpture and skin are made during 6 to 8, and they are judged in the game's own light in pass 9.
 
 ### Testing with people
 
@@ -347,45 +335,7 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 - **Colour grading.** Today there is one number, `saturation`. HPL3 remaps colours through a picture and can fade between two ([Frictional's page](https://wiki.frictionalgames.com/page/HPL3/Color_Grading), read as a search summary). Steps C1 to C5.
 - **A scene holds 96 probes, the mine has 166 tiles.** 96 is the limit of one frame, not of a file: one probe for each tile, the near ones sent, needs 56 to 60. Steps B1 to B3.
 
-## 5. The people
-
-The order of the skill: first the rough figure in the game with its behaviour, then its skin. How the men come and go is built and loved, so for them that first half is done; the shape and the skin are what is missing. Darkness, flicker and half views stay honest tools: a man half behind a post needs less than one in the open.
-
-Seen in the story version: seated men in blue light for some seconds at a time (the gauze is red after about 6 s), out to 10 m, near ones at an arm's length when a token is taken; and the Blackened One.
-
-### What makes them placeholders
-
-1. **One body.** Smooth, wide shoulders like armour, with other hats. From 5 m they are a row of the same figure.
-2. **Cloth without folds.** Coats are shells. Nothing gathers at the elbow, lap or armpit.
-3. **Heads like balls:** a shining bare skull, a beard like a cup, and round white eyes that stare.
-4. **Nothing touches.** They float a little on the floor and off the wall. No dust on them, no dent in the coal dust below.
-5. **Nothing moves,** not even breath.
-6. **The shapes on the burnt wall** are front views of the dummy with clear edges.
-7. **The Blackened One** has the body of a statue, a mouth like a hole and flat orange darts for embers. His light and his closeness already work.
-
-### How each is made real enough
-
-The way of `docs/design/detailed-creatures.md` on `overnight/monsters`: a sculpture from distance fields, a game mesh with even triangles, everything baked down, a near and a far mesh, checked by `judge.py`. One difference saves much: **the seated men are still**, so they need no bones, and the renderer's own simpler meshes with distance serve them.
-
-| Who | Seen | What he needs | Triangles near, far |
-| --- | --- | --- | --- |
-| Seated man, 3 to 10 m | 2 to 6 s, blue, from the side | Silhouette: a bent back, knees at two heights, a head that hangs. Four bodies of really different build, large folds, dust on shoulders and knees | 5,000, 1,200 |
-| Man whose token is taken | 3 to 5 s, under 1 m, lifts his head | Folds, seams, a mended knee; stubble in the picture and not as a cup; eyes half shut, wet, looking past you; black nails. The neck and head have bones | 18,000, 5,000 |
-| Man who points | 2 to 4 s | A tired arm held by the other hand, not a signpost | 5,000, 1,200 |
-| You, seated, after a death | 2 s | The same coat and wrapped hands that the player sees each minute | 18,000, 5,000 |
-| Shapes on the burnt wall | Still | No figure: a pale place in the soot, soft at its edge, sat or crouched, one arm up. A decal | 0 |
-| The Blackened One | Under 1 m in the dark, 2 to 10 m in blue | Crust that cracks at the joints, embers **deep in** the cracks that brighten with his breath, lips and teeth, cloth burnt into the skin, thinner and older | 40,000, 6,000 |
-
-- The limit today is 3,500 triangles a man on average for 40 men in view. 38 at 1,200 to 5,000 and two at 18,000 come to about 150,000. The test must change to a sum.
-- **A place for each:** a dent in the dust, a rubbed patch on the wall behind his back, his dead lamp, bottle or cap beside him.
-- **Breath:** two still shapes, chest out and chest in, mixed over four seconds and only within 3 m.
-- **How they come and go stays as it is.** They are there only in the blue light, spread outwards with it, and are gone without a fade. The dead lamp and the dent in the dust stay in yellow light: that is the promise that somebody sits there.
-- **Clothes:** no source for Lota was found. Plain wool, sacking, wrapped feet and caps are ours. No real person, name or accident is used.
-- **Until they pass,** the men stay out of store pictures from nearer than 3 m.
-
-In the demo there are no people. The coats at s and the prints at c are its people, until Felipe says otherwise.
-
-## 6. Meeting the three
+## 5. Meeting the three
 
 What the bots say today, over 2,000 games of the human-like one with the Hide in the mine (seeds 0 to 1,999, `notes/creatures.md`). `playtests.md` holds the numbers from before the Hide, 47.7% wins among them:
 
@@ -421,18 +371,17 @@ That is why somebody can play and see only one: all three are met in 25% of thes
 - `hunter-mind.md`, written beside this plan, lets the Hide drop only while the director builds up. "Certain" then needs an exception there, or it reaches fewer than the table says.
 - The Hide already cost the human-like bot 3 to 5 points of wins (from 47.7 and 48.7% to 45.0 and 43.2%). A certain startle costs more, and 40% is the floor.
 
-## 7. Built already: switch on or place
+## 6. Built already: switch on or place
 
 | What | Where | To do |
 | --- | --- | --- |
-| Metal and roughness for 31 materials, smooth edges | `look/real.rs` and two switches on `overnight/surfaces`. **Never compiled** | Build, correct the table by eye |
-| Simpler meshes with distance, hiding behind walls | `overnight/detail`. Its page lists what to build and measure | Use for walls, sets, seated men |
+| Metal and roughness for 31 materials, smooth edges | `look/real.rs` and two switches in the settings | Correct the table by eye |
+| Simpler meshes with distance, hiding behind walls | `tickora-render`, no use in the mine. [detail.md](detail.md) lists what to measure | Use for walls and sets |
 | Larger pictures of 24 surfaces, the first scanned walls, posts, can and lantern | Scripts on `overnight/models`, 15 sources in `work/models-in`. Posts, cap, can and lantern were made once and only measured; **the walls and the 24 surfaces never** | Run, about 110 MB more to fetch |
 | Bounced light | Probes and their bake in `tickora-render`; the mine uses none | A bake for the mine, one probe for each tile, at most 96 in a frame |
 | Exposure areas and fog areas | In the renderer; no use in the mine | One for each place in pass 9 |
 | Lamps with a pattern in the light (gobo) | The lantern uses one | Boards at h, cage at j, shade for each bulb |
-| Detailed creatures, the Mare kept out of walls | `overnight/monsters`. The Rust was never compiled, the sculptures of the Mare and the Hide never run | Its page has the order |
-| Limewash, scorched, sodden, slick, charred surfaces; high halls; water that mirrors; a shaft of light; straw | Story version, `specs/pitch-mine/skin.json`, `look/hall.rs` | Lime for c, water for o, straw for f |
+| Detailed creatures, the Mare kept out of walls | `overnight/new-monsters`; the Mare kept out of walls is in the mine | Its page has the order |
 | Rubble, planks, pipes, shovels, sacking, coal face, chalk | `look/dressing.rs` | Place by hand and not by lot |
 
 ## To start when builds are allowed
