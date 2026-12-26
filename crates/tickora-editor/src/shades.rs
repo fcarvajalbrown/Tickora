@@ -108,6 +108,12 @@ fn painted(scene: &Scene3, color_of: impl Fn(usize, &MeshInstance) -> [u8; 3]) -
             ..Material::MATTE
         };
     }
+    for part in (scene.instances.iter()).flat_map(|instance| &instance.mesh.primitives) {
+        if part.is_painted() {
+            let material = painted.materials.entry(part.material.clone()).or_default();
+            material.paint = 0.0;
+        }
+    }
     for (at, instance) in painted.instances.iter_mut().enumerate() {
         instance.color = Some(linear(color_of(at, instance)));
     }

@@ -421,6 +421,29 @@ fn a_changed_texture_gives_the_meshes_that_wear_it_a_new_picture() {
 }
 
 #[test]
+fn a_material_of_layers_opens_and_the_editor_says_which_layer_is_missing() {
+    let mut desk = Desk::at("content-layers", "assets/meshes");
+    assert!(desk.editor.app().browser().pictures().drawn() > 0);
+    let materials = desk.folder.file("assets/materials");
+    std::fs::create_dir_all(&materials).unwrap();
+    let text = r#"{"format": "tickora-material", "version": 0, "drawn": "layers",
+        "layers": ["rock", "gone", "rock"]}"#;
+    std::fs::write(materials.join("timber.material.json"), text).unwrap();
+    let project = OpenProject::open(desk.folder.path()).unwrap();
+    let words = "its layer 2 is the material \"gone\", which does not exist; \"rock\" is shown in its place";
+    assert!(project.warnings().any(|warning| warning.contains(words)));
+    desk.editor = open(desk.folder.path());
+    desk.go_to("assets/meshes");
+    assert!(desk.editor.app().browser().pictures().drawn() > 0);
+    let shown = desk.editor.texts();
+    assert!(
+        shown
+            .iter()
+            .any(|text| text.text.contains("which does not exist"))
+    );
+}
+
+#[test]
 fn folders_open_and_a_search_finds_files_below() {
     let mut desk = Desk::new("content-folders");
     assert_eq!(desk.editor.app().browser().folder(), "assets");
