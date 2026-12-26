@@ -160,7 +160,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 - The coal mine still walks on a flat grid, and so does the starter, where placed models are solid as well. Stairs, slopes and jumping are only in `rooms`. Nothing can be pushed or thrown by physics in a game yet.
 - The only anti-aliasing is a last pass that smooths edges in the finished picture. It does nothing for a wire thinner than a pixel.
 - Game rules are written in Rust. Scripts of a level run in the starter, in its levels without letters; the coal mine has none.
-- The coal mine has no saved games, and a controller works only in its menus. It is a short demo.
+- The coal mine has no saved games. It is a short demo.
 - The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
 

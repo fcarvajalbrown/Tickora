@@ -870,7 +870,7 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | "The drop and its sound disagree" | One function for both; in the mine the puddle is picked earlier |
 | "Relief at arm's length will boil" | `from_eye` in the vertex stage. Still to be seen in D1 |
 | "The budget only works on paper" | Yes. Each step has a limit that fails, and the order of what gives way is written |
-| "Five new effects on code that has never compiled" | B and C do not need that code; A, D and E wait for it |
+| "Five new effects on code that has never compiled" | That code is built since |
 | "Dust in a mine at rest looks like snow" | Possible. `dust` is one slider, the mine starts at 0.3, and Felipe judges E1 before it goes in |
 
 ## Risks

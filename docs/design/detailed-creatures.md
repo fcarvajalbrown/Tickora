@@ -103,7 +103,7 @@ Three mends, for Felipe:
 | The rules never face her across a narrow gallery | The rules and the picture agree | Changes the hash and the bots' results, and the engine's hunter for every game |
 | Make her smaller, 1.0 in place of 1.25 | One number | She loses the size he likes, and at 248 cm she still does not fit across from the middle of a tile |
 
-The first is written, in `creature/room.rs` and `creature/mare.rs`, and **has never been compiled**:
+The first is built, in `creature/room.rs` and `creature/mare.rs`:
 
 - In the stable, the cage and the gate's passage her body keeps along the way; in a stall it keeps into the stall. While she stands or steps across, only the neck turns, by at most 50 degrees over its five joints.
 - Her outline, a row of discs along her body and along her neck as the pose holds it, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
@@ -146,7 +146,7 @@ What Amnesia does: HPL2 poses on the processor, in `cSubMeshEntity::UpdateGraphi
 | HPL2's way: a mesh the renderer knows as posed, with a kept buffer, indices sent once, posed only when in view of the camera or a lamp | the copies, the indices and all of it while unseen; not the arithmetic | a new kind of entry in `geometry.rs` and a way to pose in place in `skin.rs` | design, first choice |
 | Pose on the card: two more vertex attributes (bones and weights, 15 of the 16 allowed), bone matrices in a uniform (16 KiB holds 256) | nearly all of it | variants of the mesh, shadow and surface shaders; a box that holds every pose; the Mare's neck as bones | design, second choice, if the first still measures over 1 ms |
 
-Nothing is built now: no remedy is both small and safe on code that was never compiled. At the estimate, one near creature takes about a tenth of the 33 ms of a picture at 30 a second, so it does not block the first build.
+Nothing is built now: no remedy is both small and safe. At the estimate, one near creature takes about a tenth of the 33 ms of a picture at 30 a second, so it does not block the first build.
 
 ## Checking without eyes
 
@@ -170,7 +170,7 @@ Nothing is built now: no remedy is both small and safe on code that was never co
 
 ## State
 
-**Never run: the Mare, the Hide, every bake, every new GLB, and all Rust of this page.** The Rust was only formatted with `rustfmt`. Only the clay views of the Stooper were run, before the review; the first showed a broken surface, from vertex numbers that overflowed 32 bits, and the second is right. It took 4 min 45 s with other builds running, and has 1,739,254 points.
+**The Rust of this page is built, and its tests pass on Windows and Linux.** The three baked creatures are on `overnight/new-monsters`, not on `main`. Of the scripts as they stand here only the clay views of the Stooper were run, before the review; the first showed a broken surface, from vertex numbers that overflowed 32 bits, and the second is right. It took 4 min 45 s with other builds running, and has 1,739,254 points.
 
 In the clay the eyes, brow, lips and throat of the Stooper read as skin. Its hands were still smooth.
 

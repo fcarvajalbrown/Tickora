@@ -188,7 +188,7 @@ All without a window.
 
 ## State of the build
 
-Written and committed, but **not compiled and not run yet**: the main session asked for no cargo, test or render on the shared PC while it was short of memory, and that had not been lifted when this was written. Nothing below may be called working until the checks under "Next step" have passed.
+Steps 1 to 4 are built, and their tests pass on Windows and Linux.
 
 | Build step | Code | Tests written |
 | --- | --- | --- |
@@ -205,8 +205,6 @@ Also not confirmed: why `.mcp.json` did not connect. What is known without build
 
 In `work/trees/live`, with the cargo line of the task (`CARGO_TARGET_DIR=C:/Projects/Tickora/target/live`, through `tools/build/gnu-env.sh`):
 
-1. `cargo test -p tickora-project`, then `-p tickora-link`, and mend what does not compile. Then `cargo fmt` and clippy with `-D warnings` on both.
-2. `cargo test -p tickora-mcp --test linked` and the unit tests of `desk.rs`, then `cargo test -p tickora-editor --test linked`. In the editor's test, the words in the status bar may be hidden by what the 3D view says; look at `message` in `app.rs` if "Agent: Place" is not found. `tests/libraries.rs` of the editor may ask for `getrandom` in `src/libraries.txt`.
-3. Look at `work/live/1-before.png`, `2-agent-placed.png` and `3-undone.png`.
-4. Confirm the cause of `.mcp.json`: run `cargo run -q --release -p tickora-mine-mcp < /dev/null` without the wrapper and read the error. Then `bash tools/build/gnu-env.sh python tools/mcp/install.py`, start `work/mcp/tickora-mine-mcp` from the repository's folder the way a client does, send `initialize`, and see that it answers. Update `docs/mcp.md`, whose step 4 still shows an absolute path.
-5. The wider tests of `tickora-mcp` and `tickora-editor`, then build step 5.
+1. Look at `work/live/1-before.png`, `2-agent-placed.png` and `3-undone.png`.
+2. Confirm the cause of `.mcp.json`: run `cargo run -q --release -p tickora-mine-mcp < /dev/null` without the wrapper and read the error. Then `bash tools/build/gnu-env.sh python tools/mcp/install.py`, start `work/mcp/tickora-mine-mcp` from the repository's folder the way a client does, send `initialize`, and see that it answers. Update `docs/mcp.md`, whose step 4 still shows an absolute path.
+3. Build step 5.
