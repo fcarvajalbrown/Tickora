@@ -127,6 +127,7 @@ The functions are in a file beside the level with the same name, such as `levels
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |
 | `items/` | What can be carried, one file each |
+| `languages/` | The words of every other language, one file each. What is missing is printed when the game starts |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, and which screen is open |
 | `src/added.rs` | What the editor shows of a level beside its objects |

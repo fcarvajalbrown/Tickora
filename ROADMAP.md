@@ -104,7 +104,7 @@ All Not Started unless the line says otherwise.
 | Version | What | Status and needs | Where |
 | --- | --- | --- | --- |
 | 0.14.0 | Grab, throw, climb, hide; doors, drawers, levers and wheels that follow the mouse; breakables; areas; path nodes; prefabs | In Progress: solver, walking player, solid things and swinging doors are Done; steps 26 to 37 left | `docs/design/physics.md` |
-| 0.15.0 | Every new game has title, settings, keys, any controller and languages | In Progress: keys, controllers and saving are in the starter; languages only in the mine | `docs/design/app-crate.md` |
+| 0.15.0 | Every new game has title, settings, keys, any controller and languages | In Progress: keys, controllers, saving and languages are in the starter | `docs/design/app-crate.md` |
 | 0.15.0 | Subtitles, captions, text size, any font, all scripts, colour-blind modes, less camera shake | Not Started: a number for head movement is saved, nothing reads it | steps 25.1 to 25.6 |
 | 0.16.0 | Glass, reflections, basic mirrors, panels for materials, stains and particles | Design only. Needs 0.8.0 | `docs/design/surfaces.md` steps 9, 10, 16 to 23 |
 | 0.17.0 | The first graph: file, runner, boxes, changed while the game runs | Design only. Needs 0.11.0 and 0.13.0 | `docs/design/graphs.md`; ADR 0009, 0015, 0020 |

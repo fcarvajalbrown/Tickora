@@ -236,6 +236,19 @@ What the title says is `"name"` in `tickora.json`. Whether the pause offers *Sav
 | Keys and buttons at the start | `KEYS` and `LAYOUTS` of `Key` in `src/game.rs` |
 | A screen of your own | Draw it in `write` of `src/game.rs`; `tickora_app::list_page` is a list with actions |
 
+### Other languages
+
+Your game speaks English and Spanish, and *Language* in its settings changes it at once. The words are in `languages/es.json`: on the left the text as your level, script or item has it, on the right what is shown.
+
+1. Write the words of your own texts there, such as `"It is still good.": "Todavía sirve."`. A note has one entry for each row.
+2. For another language, copy the file to a new name, such as `languages/fr.json`, change `"name"` to what the player should read, and translate the right side.
+
+**It worked when** the new language can be chosen in Settings.
+
+**If a text stays in English**, start the game in a terminal: it prints a list such as `languages/es.json has no words for "It is still good."`. The editor counts the same among its warnings. A text has to be the same on both sides, with its full stop.
+
+To keep to one language, delete `languages/es.json`, and *Language* is gone from the settings. [words.md](design/words.md) has the rest.
+
 To begin in a level without the editor, name it:
 
 ```
