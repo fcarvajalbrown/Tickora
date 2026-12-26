@@ -1185,7 +1185,6 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The README on GitHub | A corrected one now, the new monsters when their code is published |
 | Where materials are kept | One small text file each (ADR 0016) |
 | How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
-| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
 | Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
 | Items and meters | One small text file each (ADR 0019) |
 | Small choices while he is away | Agents take the recommended one and log it |
@@ -1211,5 +1210,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Where the mine's first download goes | itch.io and GitHub, Windows first |
 | Where the full game goes | Steam |
 | Way of working for long sessions with one supervisor | Planner, workers and checker on our own files, also as a global skill |
+| What moves after 1.0 | All eight: car, outdoor ground and plants, Git panel, Steam Workshop, plugins, modelling tools, rare file types, signed programs. Staying in 1.0: carts and trolleys, the mods folder, automatic backups, FBX, OBJ, `.blend`, fonts, walls with holes |
+| The new roadmap | Replaces the old one |
+| Size of the mine's textures | 2048 for walls and floor, 1024 for the rest |
 | Live editing with the agent | Right after placed objects are drawn and heard |
-| The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
