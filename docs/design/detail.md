@@ -40,7 +40,7 @@ In the two rows of a million the graphics card's own passes added up to 4.5 and 
 HPL2's way, plus instancing from Bevy.
 
 1. A mesh is stored once, in local space, with its indices. Positions have their own stream, so shadow passes read 12 bytes a vertex.
-2. Each placement is a 96-byte record read once per instance: three matrix rows, colour, material, bump. A moving mesh sends only its record.
+2. Each placement is a 96-byte record read once per instance: three matrix rows, colour, material, bump. A moving mesh sends only its record. With the real surfaces joined (`docs/design/surfaces.md`) the record is 144 bytes, `PLACED_BYTES` in `renderer/packed.rs`, because the material in it grew from 16 to 64 bytes.
 3. The camera and each lamp get their own list. A placement goes in when its box can reach that frustum.
 4. A lamp whose light cannot reach the picture draws no map.
 5. A map is drawn again only when its lamp, its casters, its size or its bias changed.
@@ -59,8 +59,8 @@ The device still asks for `downlevel_defaults`, so nothing here needs more than 
 | Limit | Allowed | Used |
 | --- | --- | --- |
 | Vertex buffers | 8 | 4 |
-| Vertex attributes | 16 | 10 |
-| Bytes a vertex or instance | 2,048 | 112 |
+| Vertex attributes | 16 | 10, and 13 with the real surfaces |
+| Bytes a vertex or instance | 2,048 | 112, and 144 with the real surfaces |
 | Shadow lamps | 4, our own | 4 |
 
 No optional feature, no indirect drawing, no compute.
