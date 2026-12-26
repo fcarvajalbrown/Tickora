@@ -79,12 +79,12 @@ const YARD_FOOT_CM: f64 = 440.0;
 
 const LAMP_DROP_CM: f64 = 27.0;
 const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
-const LAMP_INTENSITY: f32 = 6.0;
+const LAMP_INTENSITY: f32 = 10.0;
 const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 165.0;
 const LAMP_CONE_FALLOFF: f32 = 0.8;
-const LAMP_HAZE: f32 = 0.001;
+const LAMP_HAZE: f32 = 0.0006;
 const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
