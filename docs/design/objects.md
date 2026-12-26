@@ -433,7 +433,7 @@ A thing for the pack: a fuse, a crowbar, a piece of cloth. What it is stands in 
 
 | Setting | Takes | Default | Meaning |
 | --- | --- | --- | --- |
-| `item` | name of an item | needed | Its file in `items/`, without folder and ending |
+| `item` | name of an item | empty | Its file in `items/`, without folder and ending |
 | `count` | 1 to 99 | 1 | How many lie here |
 | `model` | model file | none | How it looks here |
 

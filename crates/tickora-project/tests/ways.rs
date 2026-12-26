@@ -1,6 +1,6 @@
 use tickora_core::path::AssetPath;
-use tickora_project::ways::{arrival, reached_from, ways_out};
-use tickora_project::{Kinds, Level, Project};
+use tickora_project::ways::{arrival, reached_from, unknown_items, ways_out};
+use tickora_project::{Item, Items, Kinds, Level, Project};
 
 type Case<'a> = (&'a [&'a str], Option<&'a [&'a str]>, &'a str);
 
@@ -168,5 +168,26 @@ fn a_creature_that_comes_along_needs_one_body_in_another_level() {
     assert_eq!(
         told(&[&late], &[TOP]),
         ["creature-a: has no name under \"comes_along\", so it stays in its level"]
+    );
+}
+
+#[test]
+fn an_item_and_a_door_name_an_item_of_the_project() {
+    let mut items = Items::default();
+    items.add("fuse", Item::new("fuse", "a.glb")).unwrap();
+    let told = |kind: &str, set: &str| {
+        let object =
+            format!(r#"{{"id": "it-a", "kind": "{kind}", "at": [0, 0, 0], "set": {{{set}}}}}"#);
+        let warnings = unknown_items(&level(&[&object]), &Kinds::engine(), &items);
+        let reasons = warnings.into_iter().map(|warning| warning.reason);
+        reasons.collect::<Vec<String>>()
+    };
+    assert_eq!(told("item", r#""item": "fuse""#), [""; 0]);
+    let door = |more: &str| format!(r#""model": "a.glb"{more}"#);
+    assert_eq!(told("door", &door("")), [""; 0]);
+    assert_eq!(told("item", ""), ["names no item, so it cannot be taken"]);
+    assert_eq!(
+        told("door", &door(r#", "opens_with": "fuze""#)),
+        ["names the item \"fuze\", but there is no items/fuze.item.json in this project"]
     );
 }

@@ -62,7 +62,7 @@ pub struct Standing {
     pub height: Fx,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct DoorPlan {
     at: Location,
     yaw: Fx,

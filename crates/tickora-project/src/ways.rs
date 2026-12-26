@@ -203,12 +203,19 @@ pub fn unknown_items(level: &Level, kinds: &Kinds, items: &Items) -> Vec<Warning
         let base = object.base_kind(kinds);
         let (_, setting) = named.iter().find(|(kind, _)| *kind == base)?;
         let item = text(object, kinds, setting);
-        (!item.is_empty() && items.get(item).is_none()).then(|| Warning {
-            object: Some(object.id().to_string()),
-            reason: format!(
+        let reason = if item.is_empty() && base == "item" {
+            "names no item, so it cannot be taken".to_string()
+        } else if item.is_empty() || items.get(item).is_some() {
+            return None;
+        } else {
+            format!(
                 "names the item {item:?}, but there is no {} in this project",
                 item_file(item)
-            ),
+            )
+        };
+        Some(Warning {
+            object: Some(object.id().to_string()),
+            reason,
         })
     });
     warnings.collect()

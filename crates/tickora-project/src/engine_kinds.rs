@@ -879,10 +879,11 @@ fn creature() -> Result<Kind, String> {
 fn item() -> Result<Kind, String> {
     let count = Type::Whole { min: 1, max: 99 };
     working("item", "A thing the player takes into his pack")?
-        .needs(
+        .has(
             "item",
             Type::Text,
             Unit::None,
+            nothing(),
             "Which item it is, by the name of its file in items/",
         )?
         .has(

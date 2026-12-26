@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use tickora_audio::Occluder;
 use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
@@ -10,6 +12,8 @@ use tickora_play::mover::{approach, distance, heading};
 use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, Tile};
 
 use crate::door::Standing;
+
+use crate::points::Found;
 
 const BESIDE_CM: [i32; 4] = [25, 50, 75, 100];
 const AROUND: [(i32, i32); 4] = [(1, 0), (0, 1), (-1, 0), (0, -1)];
@@ -38,6 +42,7 @@ pub struct Solids {
     level: CollisionLevel,
     rooms: Vec<BodySetup>,
     person: Person,
+    pub(crate) found: OnceLock<Found>,
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +127,7 @@ impl Solids {
             level,
             rooms,
             person,
+            found: OnceLock::new(),
         }
     }
 

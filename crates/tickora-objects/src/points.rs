@@ -110,6 +110,26 @@ impl Region {
     }
 }
 
+type Shape = Vec<(String, Location, [Fx; 3], Option<DoorPlan>)>;
+
+#[derive(Clone, Debug)]
+pub(crate) struct Found {
+    shape: Shape,
+    points: Points,
+    warnings: Vec<Warning>,
+    stand_at: Vec<(String, Location)>,
+}
+
+fn shape(plan: &Plan) -> Shape {
+    let rows = plan.rows.iter().filter_map(|row| match &row.body {
+        Body::Creature(_) => Some((row, None)),
+        Body::Door(door) => Some((row, Some(door.clone()))),
+        _ => None,
+    });
+    rows.map(|(row, door)| (row.id.clone(), row.at, row.turn, door))
+        .collect()
+}
+
 struct Search<'a> {
     person: Person,
     bare: &'a PhysicsWorld,
@@ -141,6 +161,33 @@ impl Points {
         world: &mut World,
         seed: u64,
     ) -> Result<(Points, Vec<Warning>), String> {
+        let shape = shape(plan);
+        let known = solids.found.get().filter(|found| found.shape == shape);
+        let found = match known {
+            Some(found) => found.clone(),
+            None => {
+                let found = Points::search(shape, plan, solids, world)?;
+                solids.found.get_or_init(|| found.clone());
+                found
+            }
+        };
+        let Found {
+            points,
+            warnings,
+            stand_at,
+            ..
+        } = found;
+        let person = solids.person();
+        for (id, at) in stand_at {
+            if let Some(row) = plan.row(&id) {
+                let nodes = points.region(&id).map(|region| region.gates.all());
+                creature::place(world, row, at, nodes, &person, seed);
+            }
+        }
+        Ok((points, warnings))
+    }
+
+    fn search(shape: Shape, plan: &Plan, solids: &Solids, world: &World) -> Result<Found, String> {
         let person = solids.person();
         let mut points = Points {
             person: Some(person),
@@ -153,7 +200,12 @@ impl Points {
         });
         let creatures: Vec<(&Row, Location)> = creatures.collect();
         if creatures.is_empty() {
-            return Ok((points, warnings));
+            return Ok(Found {
+                shape,
+                points,
+                warnings,
+                stand_at: Vec::new(),
+            });
         }
         let bare = solids.physics();
         let mut with_doors_open = solids.physics();
@@ -212,6 +264,7 @@ impl Points {
                 });
             }
         }
+        let mut stand_at = Vec::new();
         let mut as_it_starts = solids.physics();
         for (row, door) in doors(plan) {
             door::stand(world, row, door, &mut as_it_starts).map_err(|error| error.to_string())?;
@@ -242,9 +295,14 @@ impl Points {
                     reason: STANDS_IN_A_DOOR.to_string(),
                 });
             }
-            creature::place(world, row, at, nodes, &person, seed);
+            stand_at.push((row.id.clone(), at));
         }
-        Ok((points, warnings))
+        Ok(Found {
+            shape,
+            points,
+            warnings,
+            stand_at,
+        })
     }
 
     pub fn look_at_the_doors(&mut self, plan: &Plan, world: &World) {
