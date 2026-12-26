@@ -79,87 +79,15 @@ struct Man {
 const PLAIN: [f32; 3] = [1.0, 1.0, 1.0];
 const ROW: [Man; 10] = [
     man("listen", 1.0, PLAIN, PLAIN, 1, Wears::Cap(PLAIN), 0.0),
-    man(
-        "slump",
-        0.96,
-        [0.7, 0.68, 0.64],
-        [0.9, 0.9, 0.92],
-        2,
-        Wears::Nothing,
-        35.0,
-    ),
-    man(
-        "palm",
-        1.04,
-        [1.1, 1.05, 0.9],
-        [1.05, 1.0, 0.95],
-        0,
-        Wears::Hat(PLAIN),
-        -20.0,
-    ),
-    man(
-        "wash",
-        0.93,
-        [0.8, 0.74, 0.62],
-        [0.9, 0.9, 0.9],
-        1,
-        Wears::Nothing,
-        150.0,
-    ),
-    man(
-        "table",
-        1.0,
-        [0.6, 0.62, 0.66],
-        [0.95, 0.93, 0.9],
-        2,
-        Wears::Cap([1.3, 1.1, 0.8]),
-        -40.0,
-    ),
-    man(
-        "listen",
-        0.9,
-        [0.75, 0.68, 0.56],
-        [0.85, 0.85, 0.87],
-        2,
-        Wears::Hat([0.8, 0.75, 0.7]),
-        160.0,
-    ),
-    man(
-        "slump",
-        1.03,
-        [1.1, 1.08, 1.0],
-        [1.0, 0.96, 0.9],
-        0,
-        Wears::Cap([0.8, 0.8, 0.8]),
-        -60.0,
-    ),
-    man(
-        "palm",
-        0.95,
-        [0.62, 0.62, 0.62],
-        [0.9, 0.88, 0.88],
-        1,
-        Wears::Nothing,
-        50.0,
-    ),
-    man(
-        "wash",
-        1.02,
-        [1.0, 0.95, 0.85],
-        [0.95, 0.92, 0.9],
-        0,
-        Wears::Cap([0.6, 0.55, 0.5]),
-        -110.0,
-    ),
-    man(
-        "listen",
-        0.98,
-        [0.85, 0.85, 0.9],
-        [0.8, 0.8, 0.82],
-        1,
-        Wears::Nothing,
-        75.0,
-    ),
+    man("slump", 0.96, [0.7, 0.68, 0.64], [0.9, 0.9, 0.92], 2, Wears::Nothing, 35.0),
+    man("palm", 1.04, [1.1, 1.05, 0.9], [1.05, 1.0, 0.95], 0, Wears::Hat(PLAIN), -20.0),
+    man("wash", 0.93, [0.8, 0.74, 0.62], [0.9, 0.9, 0.9], 1, Wears::Nothing, 150.0),
+    man("table", 1.0, [0.6, 0.62, 0.66], [0.95, 0.93, 0.9], 2, Wears::Cap([1.3, 1.1, 0.8]), -40.0),
+    man("listen", 0.9, [0.75, 0.68, 0.56], [0.85, 0.85, 0.87], 2, Wears::Hat([0.8, 0.75, 0.7]), 160.0),
+    man("slump", 1.03, [1.1, 1.08, 1.0], [1.0, 0.96, 0.9], 0, Wears::Cap([0.8, 0.8, 0.8]), -60.0),
+    man("palm", 0.95, [0.62, 0.62, 0.62], [0.9, 0.88, 0.88], 1, Wears::Nothing, 50.0),
+    man("wash", 1.02, [1.0, 0.95, 0.85], [0.95, 0.92, 0.9], 0, Wears::Cap([0.6, 0.55, 0.5]), -110.0),
+    man("listen", 0.98, [0.85, 0.85, 0.9], [0.8, 0.8, 0.82], 1, Wears::Nothing, 75.0),
 ];
 
 const fn man(
@@ -352,8 +280,7 @@ fn main() -> Result<(), String> {
         }
         args.drain(..2);
     }
-    let wanted =
-        |name: &str| args.is_empty() || args.iter().any(|word| name.contains(word.as_str()));
+    let wanted = |name: &str| args.is_empty() || args.iter().any(|word| name.contains(word.as_str()));
     let grid = Grid::parse(LAYOUT)?;
     let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
     let bodies = POSES
@@ -450,13 +377,7 @@ fn main() -> Result<(), String> {
             for (index, who) in ROW.iter().take(count).enumerate() {
                 let side = (index % 5) as f64 - 2.0;
                 let [x, y, z] = feet(row - (index / 5) as f64 * 0.45);
-                stand(
-                    &mut scene,
-                    &bodies,
-                    who,
-                    [x, y + side * 62.0, z],
-                    FACING + who.turned,
-                );
+                stand(&mut scene, &bodies, who, [x, y + side * 62.0, z], FACING + who.turned);
             }
             light(&mut scene, &YELLOW_FLAME);
             let mut times = Vec::new();
