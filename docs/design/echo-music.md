@@ -104,6 +104,7 @@ They measure the sound that comes out of the mixer.
 | `crates/tickora-audio/tests/music.rs` | The sample at which a layer is first heard, for beat, bar and point; the way down; the largest jump; layers in step after a loop |
 | `crates/tickora-assets/tests/music.rs` | The file and its mistakes |
 | `crates/tickora-objects/tests/echoing.rs` | Which zone counts, switching off, the mood of the creatures |
+| `templates/starter/tests/things.rs` | Steps of the player ring once he is in a zone, while the state of the game keeps the same hash with and without the echo |
 | `crates/tickora-app/src/feed.rs` | The queue sounds like the ring it feeds; nothing of the audio thread grows |
 
 `cargo run --release -p tickora-audio --example echo_and_music -- templates/starter/assets/audio <folder>` writes four recordings to listen to and prints the measured rings and costs. The workflow `sound samples` does the same on GitHub.
