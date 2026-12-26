@@ -248,7 +248,7 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 **Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
 
 - *Culling* waits for `overnight/detail`. When it is merged, `renderer/skipped.rs` sets `CULLS` to `true` and `skipped` asks the renderer's own test: for each instance, `!sight.reaches(&solid.placed(&instance.model()))` for every primitive, with the same `Sight` that `record3` makes, walls included. It must share that code, not repeat it.
-- *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Nothing else has to change.
+- *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Then the help of `--mark` in `command.rs` gets the word `senses`.
 
 **What is remembered** is in `work/editor/levels/views.json` in the project (`remembered.rs`), written half a second after the last change and on leaving. Pictures and tests write nothing unless they ask for it.
 
