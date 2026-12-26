@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
-use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
 
 use crate::decals::Decal;
@@ -11,6 +11,8 @@ use crate::lights;
 use crate::objects::{self, Table};
 use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
+
+pub const SHADOWED_SPOTS: usize = 4;
 
 #[derive(Clone, Copy)]
 pub struct Source<'a> {
@@ -131,7 +133,7 @@ impl LevelView {
                 cap_warning(
                     without_shadows,
                     &format!(
-                        "spot lights are drawn without their shadows; the nearest {MAX_SHADOW_SPOTS} have them"
+                        "spot lights are drawn without their shadows; the nearest {SHADOWED_SPOTS} have them"
                     ),
                 ),
             ]

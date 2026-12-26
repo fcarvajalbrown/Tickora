@@ -67,7 +67,7 @@ So we are **not** simply too bright, and colour strength underground is about th
 
 ### The light, in numbers
 
-**This is the one place for the mine's tone, lamp, ambient and fog numbers.** Other pages point here. The data is `specs/mine/look/light.json`; the order of work is [bunker-look-order.md](bunker-look-order.md). The game's values are from `docs/research/bunker-study.md`. All sums below were worked out by hand, because no program could be run while this was written: `tools/shot_luminance` and a short script must repeat them in step 1.
+**This is the one place for the mine's tone, lamp, ambient and fog numbers as they were planned.** Step 1 has been drawn since, and some did not hold: the numbers that stand are in `specs/mine/look/light.json`, and [bunker-look-order.md](bunker-look-order.md), "Step 1, as drawn", says which changed and why. Other pages point here. The data is `specs/mine/look/light.json`; the order of work is [bunker-look-order.md](bunker-look-order.md). The game's values are from `docs/research/bunker-study.md`. All sums below were worked out by hand, because no program could be run while this was written: `tools/shot_luminance` and a short script must repeat them in step 1.
 
 **Why ours reads as Amnesia 1, in numbers.**
 
@@ -310,6 +310,33 @@ First the **target corner**, then the passes of the skill, with its numbers and 
 - **Speed** is measured at the ten places and on a recorded walk, against the pass before. A pass that breaks the limit is mended before the next one.
 - **Bots** play 1,000 games: 40 to 70% wins for the human-like one, no dead end.
 
+### One command for the fixed pictures
+
+`tools/shot_luminance/mine_views.py` draws every camera of `specs/mine/look/views.json` at 1920x1080: the ten places, and two more under `pair_views` that only exist to stand beside a picture of The Bunker. Ten of the twelve have a partner there; `07_crossroads` and `10_cage` wait for one. Run it only when no game runs, in a new folder for each pass:
+
+```
+cargo build --release -p tickora-mine --example mine_shot
+python tools/shot_luminance/mine_views.py C:/Projects/Tickora/work/mine-look/pass-1
+```
+
+**The pictures from before** come from the free mine of today, on `overnight/merge`. Build the same example in its tree, `work/trees/merge`, then run the command here with that program, so that both sets share their cameras:
+
+```
+python tools/shot_luminance/mine_views.py C:/Projects/Tickora/work/mine-look/pass-0 --mine C:/Projects/Tickora/work/trees/merge/target/release/examples/mine_shot.exe
+```
+
+- Pictures are drawn one after another, without a window. Each is saved when it is done, and the same command goes on where it stopped. A folder refuses a second build or changed cameras.
+- `mine_shot` starts every picture from seed 1 at tick 0, so film grain and flicker stand still. Two runs should give the same bytes on the same card and driver. **Not run yet:** draw into two folders and compare them with `git diff --no-index`.
+- The Stooper starts at (9,7), inside the crushed gallery and in front of camera 4. `creature_away` puts it at (10,2) in the white gallery, which no camera sees.
+
+| Added camera | Stands | Light | Why there |
+| --- | --- | --- | --- |
+| `09_pillars_dark` | Where `09_pillars` stands, same direction | `dark`: lantern and generator off | Stop 2 of The Bunker is stop 3 without the flashlight |
+| `04_crushed_gallery_close` | (11.0, 6.833), looking east and 20 degrees down | `lamp`: the shut lantern's narrow beam, generator off | 2 m from the rock line. At the lamp the middle timber set is missing, so 2 m of wall lie free, about as wide as the beam. Our picture is only 50 degrees high, so without looking down no floor would show |
+
+- **`09_pillars` is not a fair partner yet.** Its light is `torch`, so the generator and two bulbs burn, while The Bunker's stop 3 has the generator off. `lamp` would be fair. Open choice, best made before the first pictures.
+- What lies on the wall of the close view is still drawn by lot. If boards or a hollow cover it, use the west wall: column 7.167, yaw 270.
+
 ### The target corner (step 4)
 
 The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at final quality: sets, scanned walls, roof and floor, the broken cap, stains, dust, things on the floor, light. What the engine cannot do yet, decals and dust, is made by hand there as thin meshes, and is named on the sheet as made by hand. Step A5 of `bunker-air.md` replaces them later. Every piece, picture and sound of the corner is in [target-corner.md](target-corner.md).
@@ -439,6 +466,7 @@ That is why somebody can play and see only one: all three are met in 25% of thes
 
 1. `python -m unittest tests.tools.test_mine_look_plan` after every change of the data. It passes and takes two seconds.
 2. Take the ten pictures as they are today, into `work/mine-look/pass-0`, with `mine_shot NAME ROW COLUMN YAW PITCH LIGHT` from `views.json`.
+   The command that does this is in section 4, "One command for the fixed pictures".
 3. Merge and mend `overnight/surfaces` with `overnight/detail`, then `overnight/models`.
 4. The target corner, camera 4, with its frame time. Then Felipe judges it.
 5. Beside it, passes 2 to 4, which add no art. Pass 5 after the corner's yes, places e, h, i, p and c first: they differ most.

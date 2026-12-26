@@ -7,8 +7,8 @@ use crate::component::Generator;
 use crate::sim::Mine;
 
 const DAWN: [u8; 4] = [176, 186, 200, 255];
-const DAWN_AMBIENT: [f32; 3] = [0.075, 0.086, 0.104];
-const DAWN_FOG: [f32; 3] = [0.050, 0.058, 0.070];
+const DAWN_AMBIENT: [f32; 3] = [0.034, 0.039, 0.047];
+const DAWN_FOG: [f32; 3] = [0.022, 0.026, 0.031];
 const EYE: Eye = Eye {
     location: [-3_030.0, 1_030.0, 655.0],
     yaw: 19.0,
@@ -111,12 +111,12 @@ pub(super) fn scene(beast_fell: bool, since: u64, tick: u64) -> Scene3 {
         }
     }
     scene.lights.extend([
-        light(HIS_LANTERN, [1.0, 0.66, 0.32], 9.0, 760.0),
-        light([-2_900.0, 700.0, 1_100.0], [0.62, 0.74, 1.0], 7.0, 1_900.0),
+        light(HIS_LANTERN, [1.0, 0.66, 0.32], 4.0, 760.0),
+        light([-2_900.0, 700.0, 1_100.0], [0.62, 0.74, 1.0], 3.2, 1_900.0),
         light(
             [CAGE[0] + 60.0, CAGE[1], CAGE[2] + 190.0],
             [0.6, 0.74, 1.0],
-            2.2,
+            1.0,
             520.0,
         ),
     ]);

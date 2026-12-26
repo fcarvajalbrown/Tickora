@@ -1,8 +1,9 @@
 use super::cost::FrameCost;
 use super::scratch::{Scratch, Slot};
 use super::uniforms::{Uniform, Uniforms};
-use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, uniform_entry};
+use super::{ENCODE_FUNCTION, LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::Post;
+use crate::tone::Encode;
 
 const BLOOM_LEVELS: usize = 3;
 const BLOOM_UNIFORM_SIZE: u64 = 16;
@@ -121,7 +122,7 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     colour = colour * (1.0 - effects.x * smoothstep(0.35, 1.0, radius));
     let grain = noise(vec2<u32>(position.xy), u32(effects.z)) - 0.5;
     colour = colour * max(1.0 + 2.0 * effects.y * grain, 0.0);
-    return vec4<f32>(pow(saturate(colour), vec3<f32>(1.0 / settings.z)), 1.0);
+    return vec4<f32>(encoded(colour, settings.z, grade.bloom.w > 0.5), 1.0);
 }
 ";
 
@@ -218,7 +219,7 @@ pub(super) fn bloom_pipelines(device: &wgpu::Device) -> BloomPipelines {
 }
 
 pub(super) fn grade_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> GradePipeline {
-    let source = [GRADE_SHADER, NOISE_FUNCTION].concat();
+    let source = [GRADE_SHADER, NOISE_FUNCTION, ENCODE_FUNCTION].concat();
     let module = shader(device, "tickora grade", &source);
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora grade"),
@@ -361,7 +362,7 @@ impl GradePipeline {
                 glow[0],
                 glow[1],
                 glow[2],
-                0.0,
+                f32::from(u8::from(post.encode == Encode::Srgb)),
                 post.vignette,
                 post.grain,
                 (frame.tick % TICK_WRAP) as f32,

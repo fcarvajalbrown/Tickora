@@ -23,6 +23,13 @@ pub enum GoboAnim {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpotShape {
+    #[default]
+    Cone,
+    Square,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShadowResolution {
     Low,
     Medium,
@@ -100,6 +107,15 @@ pub fn spot_cone(cos_theta: f64, fov: f64, spot_falloff_pow: f64) -> f64 {
     let cos_half = (fov.to_radians() / 2.0).cos();
     let t = ((1.0 - cos_theta) / (1.0 - cos_half)).clamp(0.0, 1.0);
     (1.0 - t.sqrt()).powf(spot_falloff_pow)
+}
+
+pub fn spot_square(view_projection: &Mat4, point: Vec3, spot_falloff_pow: f64) -> f64 {
+    let clip = view_projection.apply([point[0], point[1], point[2], 1.0]);
+    if clip[3] <= 0.0 {
+        return 0.0;
+    }
+    let from_centre = (clip[0] / clip[3]).hypot(clip[1] / clip[3]);
+    (1.0 - from_centre).max(0.0).powf(spot_falloff_pow)
 }
 
 fn spot_projection(
@@ -373,6 +389,29 @@ mod tests {
             assert!(next <= previous, "{tenth}");
             previous = next;
         }
+    }
+
+    #[test]
+    fn the_square_form_falls_in_a_straight_line_across_the_projected_square() {
+        let vp = spot_view_projection(
+            [0.0, 0.0, 0.0],
+            Rotator::new(0.0, 0.0, 0.0),
+            90.0,
+            2.0,
+            10.0,
+        );
+        let [forward, right, up] = Rotator::new(0.0, 0.0, 0.0).axes();
+        let at = |depth: f64, across: f64, high: f64| -> Vec3 {
+            std::array::from_fn(|k| forward[k] * depth + right[k] * across + up[k] * high)
+        };
+        assert_eq!(spot_square(&vp, at(300.0, 0.0, 0.0), 1.0), 1.0);
+        assert!(close(spot_square(&vp, at(300.0, 300.0, 0.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(300.0, 0.0, 150.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(100.0, 0.0, 50.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(300.0, 0.0, 150.0), 3.0), 0.125));
+        assert_eq!(spot_square(&vp, at(300.0, 0.0, 300.0), 1.0), 0.0);
+        assert_eq!(spot_square(&vp, at(300.0, 600.0, 300.0), 1.0), 0.0);
+        assert_eq!(spot_square(&vp, at(-300.0, 0.0, 0.0), 1.0), 0.0);
     }
 
     fn straight_down() -> Mat4 {

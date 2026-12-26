@@ -1,0 +1,102 @@
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+LIGHT = ROOT / "specs" / "mine" / "look" / "light.json"
+CODE = ROOT / "crates" / "tickora-mine" / "src" / "look" / "mod.rs"
+NUMBER = r"-?[0-9][0-9_]*(?:\.[0-9]+)?"
+
+
+def numbers(text):
+    found = [float(number.replace("_", "")) for number in re.findall(NUMBER, text)]
+    return found[0] if len(found) == 1 else found
+
+
+class MineLightTest(unittest.TestCase):
+    def setUp(self):
+        self.light = json.loads(LIGHT.read_text(encoding="utf-8"))
+        self.code = CODE.read_text(encoding="utf-8")
+
+    def constant(self, name):
+        found = re.search(rf"^(?:pub )?const {name}: [^=]+= (.+?);$", self.code, re.MULTILINE)
+        self.assertIsNotNone(found, name)
+        return numbers(found[1])
+
+    def field(self, block, name):
+        body = re.search(
+            rf"^const {block}: \w+ = \w+ \{{$(.*?)^\}};$", self.code, re.MULTILINE | re.DOTALL
+        )
+        self.assertIsNotNone(body, block)
+        found = re.search(rf"^\s+{name}: (.+?),$", body[1], re.MULTILINE)
+        self.assertIsNotNone(found, f"{block}.{name}")
+        return numbers(found[1])
+
+    def test_the_tone_is_the_one_written_down(self):
+        tone = self.light["tone"]
+        self.assertEqual(self.constant("EXPOSURE"), tone["exposure"])
+        self.assertEqual(self.constant("WHITE_POINT"), tone["white_point"])
+        self.assertEqual(self.field("POST", "threshold"), tone["bloom_threshold"])
+        in_light = tone["bloom_threshold_in_light"] * tone["exposure"]
+        self.assertAlmostEqual(tone["bloom_threshold"], in_light, places=6)
+        self.assertEqual(self.field("POST", "strength"), tone["bloom_strength"])
+        self.assertEqual(self.field("POST", "saturation"), tone["saturation"])
+        self.assertEqual(self.field("POST", "vignette"), tone["vignette"])
+        self.assertEqual(tone["encode"], "srgb")
+        self.assertIn("    encode: Encode::Srgb,\n};\nconst TILE", self.code)
+
+    def test_the_bulb_is_the_one_written_down(self):
+        spot = self.light["bulb"]["spot"]
+        fill = self.light["bulb"]["fill"]
+        self.assertEqual(self.constant("LAMP_INTENSITY"), spot["intensity"])
+        self.assertEqual(self.constant("LAMP_RADIUS_CM"), spot["radius"])
+        self.assertEqual(self.constant("LAMP_FALLOFF"), spot["falloff_pow"])
+        self.assertEqual(self.constant("LAMP_FOV"), spot["fov"])
+        self.assertEqual(spot["shape"], "square")
+        self.assertIn("spot.shape = SpotShape::Square;", self.code)
+        self.assertEqual(self.constant("LAMP_CONE_FALLOFF"), spot["spot_falloff_pow"])
+        self.assertEqual(self.constant("LAMP_COLOUR"), spot["color"])
+        self.assertEqual(self.constant("LAMP_HAZE"), spot["haze"])
+        self.assertEqual(self.constant("GLOW_INTENSITY"), fill["intensity"])
+        self.assertEqual(self.constant("GLOW_RADIUS_CM"), fill["radius"])
+        self.assertEqual(self.constant("GLOW_FALLOFF"), fill["falloff_pow"])
+        self.assertEqual(fill["color"], spot["color"])
+        self.assertTrue(spot["occlusion"])
+        self.assertIn("spot.affected_by_ssao = true;", self.code)
+
+    def test_the_shadows_are_the_ones_written_down(self):
+        shadows = self.light["shadows"]
+        self.assertEqual(self.constant("SHADOWED_LAMPS"), shadows["bulbs_with_shadow_at_most"])
+        self.assertEqual(self.constant("LAMP_SHADOW_REACH_CM"), shadows["within"])
+        self.assertEqual(self.constant("LAMP_SHADOW_FADE_FROM_CM"), shadows["fade_from"])
+        self.assertEqual(shadows["map_side"], 256)
+        self.assertIn("spot.shadow_resolution = ShadowResolution::Low;", self.code)
+
+    def test_the_lantern_is_the_one_written_down(self):
+        lantern = self.light["lantern"]
+        for state, fov in (("shut", "TORCH_FOV"), ("open", "OPEN_FOV")):
+            written = lantern[state]
+            self.assertEqual(self.field("LANTERN", f"{state}_colour"), written["color"])
+            self.assertEqual(self.field("LANTERN", f"{state}_intensity"), written["intensity"])
+            self.assertEqual(self.field("LANTERN", f"{state}_radius_cm"), written["radius"])
+            self.assertEqual(self.constant(fov), written["fov"])
+            self.assertEqual(self.field("LANTERN", "falloff"), written["falloff_pow"])
+            round_it = lantern["round"][state]
+            self.assertEqual(
+                self.field("LANTERN", f"{state}_round_intensity"), round_it["intensity"]
+            )
+            self.assertEqual(self.field("LANTERN", f"{state}_round_radius_cm"), round_it["radius"])
+        self.assertEqual(self.field("LANTERN", "round_falloff"), lantern["round"]["falloff_pow"])
+
+    def test_the_dark_is_the_one_written_down(self):
+        eye = self.light["eye"]
+        self.assertEqual(self.constant("AMBIENT"), self.light["ambient_until_baked"])
+        self.assertEqual(self.field("FOG", "color"), self.light["fog"]["color"])
+        self.assertEqual(self.constant("EYE_INTENSITY"), eye["intensity"])
+        self.assertEqual(self.constant("EYE_RADIUS_CM"), eye["radius"])
+        self.assertEqual(self.constant("EYE_COLOUR"), eye["color"])
+
+
+if __name__ == "__main__":
+    unittest.main()

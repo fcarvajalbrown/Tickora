@@ -130,6 +130,7 @@ struct Spot {
     falloff_cone_layer_near: vec4<f32>,
     specular: vec4<f32>,
     shadow_layer_side_texel_far: vec4<f32>,
+    square_fade: vec4<f32>,
 }
 
 struct Frame {
@@ -230,6 +231,14 @@ fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     let cos_theta = dot(from_light, spot.forward_cos_half.xyz);
     let t = saturate((1.0 - cos_theta) / (1.0 - spot.forward_cos_half.w));
     return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
+}
+
+fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
+    let clip = spot.view_projection * vec4<f32>(world, 1.0);
+    if clip.w <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    return vec3<f32>(raised(1.0 - length(clip.xy / clip.w), spot.falloff_cone_layer_near.y));
 }
 
 fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
@@ -377,16 +386,29 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         let to_light = spot.position_radius.xyz - input.world;
         let distance = length(to_light);
         let direction = to_light / max(distance, 0.0001);
+        if distance >= spot.position_radius.w {
+            continue;
+        }
         let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
-        if spot.falloff_cone_layer_near.z < 0.0 {
-            shape = spot_cone(spot, -direction);
-        } else {
+        if spot.falloff_cone_layer_near.z >= 0.0 {
             shape = spot_gobo(spot, input.world);
+        } else if spot.square_fade.x > 0.5 {
+            shape = spot_square(spot, input.world);
+        } else {
+            shape = spot_cone(spot, -direction);
+        }
+        if all(shape <= vec3<f32>(0.0)) {
+            continue;
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
-            shape = shape * spot_shadow(spot, input.world, geometric);
+            let shadow = spot_shadow(spot, input.world, geometric);
+            if spot.square_fade.y < 1.0 {
+                shape = shape * mix(1.0, shadow, spot.square_fade.y);
+            } else {
+                shape = shape * shadow;
+            }
         }
         OPEN_SPOT
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;
@@ -644,10 +666,24 @@ fn hable(x: vec3<f32>) -> vec3<f32> {
 fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let settings = tone.exposure_white_gamma_curve;
     var colour = textureLoad(light_buffer, vec2<i32>(position.xy), 0).rgb;
+    let srgb = settings.w > 1.5;
     if settings.w > 0.5 {
         colour = hable(colour * settings.x) / hable(vec3<f32>(settings.y));
     }
-    return vec4<f32>(pow(saturate(colour), vec3<f32>(1.0 / settings.z)), 1.0);
+    return vec4<f32>(encoded(colour, settings.z, srgb), 1.0);
+}
+";
+
+pub(crate) const ENCODE_FUNCTION: &str = "
+fn encoded(colour: vec3<f32>, gamma: f32, srgb: bool) -> vec3<f32> {
+    let held = saturate(colour);
+    if srgb {
+        let low = held * 12.92;
+        let high = 1.055 * pow(held, vec3<f32>(1.0 / 2.4)) - 0.055;
+        let display = select(high, low, held <= vec3<f32>(0.0031308));
+        return pow(display, vec3<f32>(2.2 / gamma));
+    }
+    return pow(held, vec3<f32>(1.0 / gamma));
 }
 ";
 
@@ -1202,7 +1238,11 @@ impl Renderer {
                 },
             ],
         });
-        let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
+        let curve = match (view_mode == ViewMode::Lit, scene.post.encode) {
+            (false, _) => 0.0,
+            (true, tone::Encode::Power) => 1.0,
+            (true, tone::Encode::Srgb) => 2.0,
+        };
         let tone_bytes: Vec<u8> = [scene.exposure, scene.white_point, display.gamma, curve]
             .iter()
             .flat_map(|value| value.to_le_bytes())
@@ -2336,7 +2376,7 @@ fn shadow_pipeline(
 fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora tone"),
-        source: wgpu::ShaderSource::Wgsl(TONE_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl([TONE_SHADER, ENCODE_FUNCTION].concat().into()),
     });
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora tone"),

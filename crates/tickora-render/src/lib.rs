@@ -33,7 +33,7 @@ pub use decal::{DecalBox, DecalLook, Marks, Paints, Stain};
 pub use detail::{DetailView, Detailed};
 pub use image::Image;
 pub use import::{CollisionKind, CollisionPiece, Imported, import};
-pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
+pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};
@@ -47,7 +47,7 @@ pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight}
 pub use skin::{Layer, SkinnedMesh};
 pub use surface::{Drawn, MaterialFile, Shading};
 pub use texture::Sampling;
-pub use tone::Display;
+pub use tone::{Display, Encode};
 
 pub const MIN_SIZE: u32 = 16;
 pub const MAX_SIZE: u32 = 2048;

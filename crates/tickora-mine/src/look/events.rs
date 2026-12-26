@@ -230,6 +230,6 @@ impl Frame<'_> {
         if let Some(height) = cage_height(self.mine) {
             self.place(&parts.lift, [x, y, height], yaw);
         }
-        self.point([x, y, 195.0], [0.5, 0.72, 1.0], 2.2, 420.0);
+        self.point([x, y, 195.0], [0.5, 0.72, 1.0], 1.0, 420.0);
     }
 }

@@ -25,9 +25,11 @@ class MineViewsTest(unittest.TestCase):
         self.mine.write_bytes(b"one build")
         self.out = self.folder / "pass-0"
         self.asked = []
+        self.adapters = set()
         self.fails_at = None
 
     def run_mine(self, command, env):
+        self.adapters.add(env["TICKORA_ADAPTER"])
         name = command[5]
         self.asked.append(name)
         if name == self.fails_at:
@@ -44,6 +46,13 @@ class MineViewsTest(unittest.TestCase):
             mine_views.orders(self.plan)["09_pillars_dark"],
             ["--size", "1920x1080", "09_pillars_dark", "13.0", "14.6", "90", "-4", "dark", "10", "2"],
         )
+
+    def test_the_small_size_and_the_adapter_are_passed_on(self):
+        order = mine_views.orders(self.plan, "small_size")["01_lamp_room"]
+        self.assertEqual(order[:2], ["--size", "960x540"])
+        with mock.patch.object(mine_views.subprocess, "run", self.run_mine):
+            mine_views.draw(self.mine, self.out, self.plan, "small_size", "software")
+        self.assertEqual(self.adapters, {"software"})
 
     def test_the_dark_view_differs_from_its_twin_only_in_the_light(self):
         for key in ("place", "row", "column", "yaw", "pitch"):

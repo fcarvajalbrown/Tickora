@@ -175,9 +175,9 @@ impl Objects {
         );
         let mut lamp = placed(&self.status_lamp, offset(at, yaw, STATUS_LAMP_CM), yaw, 0.0);
         let (shine, colour, intensity) = if state.running {
-            (RUNNING_LAMP, [0.92, 0.95, 0.82], 1.0)
+            (RUNNING_LAMP, [0.92, 0.95, 0.82], 0.45)
         } else {
-            (STOPPED_LAMP, [1.0, 0.15, 0.1], 0.3)
+            (STOPPED_LAMP, [1.0, 0.15, 0.1], 0.14)
         };
         lamp.color = Some(shine);
         let panel = PointLight {

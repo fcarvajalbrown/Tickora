@@ -10,7 +10,7 @@ use crate::power::DOOR_TUNING;
 
 pub(super) const SKY: [u8; 4] = [27, 32, 42, 255];
 const DOOR_MARGIN_TILES: f64 = 1.5;
-const DUSK: [f32; 3] = [0.052, 0.062, 0.080];
+const DUSK: [f32; 3] = [0.023, 0.028, 0.036];
 const DUSK_FOG: Fog = Fog {
     start: 900.0,
     end: 5_000.0,
@@ -18,7 +18,7 @@ const DUSK_FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 500.0,
     height_falloff: 0.0,
-    color: [0.0105, 0.0135, 0.0205],
+    color: [0.0047, 0.0061, 0.0092],
 };
 const ARCH_X_CM: f64 = -600.0;
 const ARCH_CROWN_CM: f64 = 400.0;
@@ -356,10 +356,10 @@ impl Frame<'_> {
             self.instances.push(instance);
         }
         let lantern = [0, 1, 2].map(|i| surface.taken_lamp[i] + LANTERN_LIGHT_AT[i]);
-        let waiting = (!taken).then_some((lantern, [1.0, 0.68, 0.34], 1.5, 380.0));
+        let waiting = (!taken).then_some((lantern, [1.0, 0.68, 0.34], 0.7, 380.0));
         let fixed = [
-            (surface.stove, [1.0, 0.45, 0.16], 2.6, 520.0),
-            (surface.porch, [1.0, 0.7, 0.38], 2.0, 620.0),
+            (surface.stove, [1.0, 0.45, 0.16], 1.2, 520.0),
+            (surface.porch, [1.0, 0.7, 0.38], 0.9, 620.0),
         ];
         for (at, color, intensity, radius) in fixed.into_iter().chain(waiting) {
             let tile = tile_under(self.grid(), at[0], at[1]);
