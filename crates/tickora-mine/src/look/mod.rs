@@ -54,7 +54,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.028, 0.018, 0.007],
+    color: [0.006, 0.004, 0.0015],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
