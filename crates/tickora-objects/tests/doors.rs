@@ -6,9 +6,7 @@ use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Parts;
 use tickora_objects::{DoorState, Hands, KeyState, Prompt};
-use tickora_physics::{
-    BodySetup, Channel, PhysicsWorld, Placed, Placement, QueryParams, Shape,
-};
+use tickora_physics::{BodySetup, Channel, PhysicsWorld, Placed, Placement, QueryParams, Shape};
 
 const KEY: &str = r#"{"id": "key-a", "kind": "key", "name": "cellar key", "at": [100, 40, 0],
     "set": {"model": "key.glb", "sound": "key.wav"}}"#;

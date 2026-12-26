@@ -356,7 +356,9 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door
     let who = Some(Thing::Player);
     if before.is_locked_shut() {
         let plan = objects.plan();
-        let key = plan.row(&door.key).filter(|key| key::is_carried(world, key));
+        let key = plan
+            .row(&door.key)
+            .filter(|key| key::is_carried(world, key));
         if let Some(key) = key
             && let Body::Key(key_plan) = &key.body
         {
