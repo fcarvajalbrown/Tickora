@@ -115,7 +115,8 @@ pub struct Effects {
 - **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
 - **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
 - **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
-- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. **Their pictures do not exist yet** and no source was looked for. A2 needs them: found free, or made by a script under `tools/`. A1 makes do with a soft round spot drawn in code.
+- Cells of a sheet count from 0, left to right, then down, as in HPL3. A placed stain without `cell` takes 0.
 
 ### Files
 
@@ -225,6 +226,7 @@ Ported from `ClipMesh`, `ClipPolygon` and `ClipPolygonAgainstPlane`, in f64:
 2. Count: fitting area times `each_square_metre` times `amount`, rounded down, plus one if the next random share is below what was left.
 3. Each stain: pick a triangle by area, a point in it, then test height, nearness and `apart` against those of this rule already placed on this mesh. Eight tries, then it is dropped.
 4. Up axis: the triangle's normal. Depth: the larger of width and height, at most 30 cm, so that nothing reaches through a wall.
+5. Cut: every placed mesh that the stain's box touches and `on` allows, not only the one it was placed on. A wall is a new mesh every 3 m, and a stain would otherwise end at the seam in a straight line.
 
 **Drawing.** The corner stream gains 12 bytes: the wall's UV and one colour with opacity (attributes 13 and 14). The record is the usual 144 bytes, with the stain's material instead of the wall's. Depth is tested, not written.
 
@@ -303,7 +305,7 @@ A light box in the level, and beside `levels/cellar.level.json` the baked file `
 | Change | Bake again? |
 | --- | --- |
 | A wall, a lamp that stands still, a surface colour, a box | Yes |
-| Stains, relief, bumps, grading, exposure, fog, dust | No. Stains darken a wall's average by a few percent at most (estimate) |
+| Stains, relief, bumps, grading, exposure, fog, dust | No, but heavy dirt makes the real wall darker than the baked one. Judged in A5; if it shows, the bake takes a darker colour for that material |
 | A lamp dimmed or flickering, the generator | No. Its set is multiplied while playing |
 | A door that opens, a roof that falls | No. The bounce stays as with the door shut. A known fault, small in tunnels |
 
@@ -671,7 +673,7 @@ Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passe
 | **A1** | **One stain on one wall.** `R/decal.rs`, `MeshInstance::marks`, the stream in `R/renderer/packed.rs`, `fs_mark_darkens`, `examples/stains.rs` | A soot mark on a bumpy brick wall under a lamp, before and after | On a corner the pieces fill the box by area within 0.1%. The back of a crate and the wall behind get none. A white wall with a 50% grey stain has half its light before the curve, bumps included. Without marks, all goldens byte for byte |
 | A2 | **A stain that covers.** Four pipelines, wall bumps under it, own bumps | Chalk, damp and a crack beside the soot | Chalk with the wall's own material and colour on it cannot be seen: within 2 of 255. Damp is darker away from the lamp and brighter in its highlight |
 | A3 | **On every level of detail, and on things that move** | A stained door that opens; a walk away from a wall | At each level, from 30 cm to 20 m and down to 5 degrees, no wall pixel shows through. A missing level is reported |
-| A4 | **By rule.** `R/marks.rs`, the file | The crushed gallery's walls: bare, then with its rules | Same seed, same bytes, on 1 and 12 threads. Adding a crate moves no other stain. All obey height, face and distance |
+| A4 | **By rule.** `R/marks.rs`, the file | The crushed gallery's walls: bare, then with its rules | Same seed, same bytes, on 1 and 12 threads. Adding a crate moves no other stain. A stain over the seam of two tiles has the same colour on both sides. All obey height, face and distance |
 | A5 | **In the mine's target corner,** then one rules file for each place. `specs/mine/look/marks/`, a new `look/marks.rs` | Camera 4; later the ten pictures | The mine's hash is unchanged. Loading takes under 1 s more. Under the limit |
 | A6 | **In levels and the editor.** Kinds `decal`, `stains`; `crates/tickora-level/src/parts.rs`; panels; agent tools | Dropping a stain, moving it, a rule's sliders | Undo restores the file. Moving a wall cuts again only what touches it |
 | **B1** | **Bounce in the mine.** `look::bake_scene`, `examples/bake_probes.rs`, the file, the near tiles | The ten pictures, flat light against baked | At every tile at most 96 are sent. The file's hash is current. Turning on the spot changes no wall's light |
@@ -722,6 +724,7 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | --- | --- |
 | "Your stains are stickers on a bumpy wall" | True of the older plan. Hence `darkens`, and the wall's UV and tangent kept in the cut |
 | "They float when the wall gets simpler with distance" | A cut for each level |
+| "They end in a line at each tile's seam" | Each stain cuts every mesh it touches |
 | "They swim on relief" | The same march, shift in centimetres |
 | "Grading in 16 cells has three points for your whole dark picture" | 32 cells in float, sliders first |
 | "Three fades at once break your two tables" | Mixed on the processor, weights sum to 1 |
