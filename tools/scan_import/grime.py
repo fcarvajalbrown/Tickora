@@ -7,21 +7,21 @@ import walls
 
 TONES = np.array([
     [0.40, 0.36, 0.32],
-    [0.40, 0.25, 0.15],
+    [0.35, 0.26, 0.19],
     [0.23, 0.19, 0.16],
-    [0.46, 0.28, 0.17],
+    [0.41, 0.30, 0.22],
     [0.14, 0.12, 0.11],
     [0.46, 0.45, 0.43],
-    [0.29, 0.20, 0.13],
+    [0.26, 0.20, 0.155],
 ])
-WORN = np.array([0.66, 0.54, 0.41])
+WORN = np.array([0.62, 0.54, 0.45])
 DAMP = np.array([0.10, 0.09, 0.08])
 DUST = np.array([0.30, 0.28, 0.26])
 SAWN_END = np.array([0.27, 0.22, 0.17])
-TORN = np.array([0.42, 0.31, 0.21])
-SPLIT_OPEN = 0.7
-WEDGE = np.array([0.34, 0.26, 0.19])
-BOARD = 0.5
+TORN = np.array([0.29, 0.22, 0.16])
+SPLIT_OPEN = 0.9
+WEDGE = np.array([0.22, 0.17, 0.13])
+BOARD = 0.32
 IRON = np.array([0.30, 0.18, 0.11])
 LIGHTEST = 0.85
 LUMA = np.array([0.2126, 0.7152, 0.0722])
@@ -125,13 +125,13 @@ def shine(colors):
 def rock_shade(kind, points, own):
     if kind == "wall":
         up = points[..., 1] * 100.0
-        return (0.85 - 0.5 * (1.0 - walls.eased(up + 14.0 * own, 45.0, 125.0)) - 0.4 * walls.eased(up + 14.0 * own, 135.0, 215.0)) * (1.0 + 0.25 * own)
+        return (0.7 - 0.42 * (1.0 - walls.eased(up + 14.0 * own, 45.0, 125.0)) - 0.38 * walls.eased(up + 14.0 * own, 125.0, 215.0)) * (1.0 + 0.35 * own)
     if kind == "roof":
         near_cap = sum(np.exp(-(((points[..., 0] - cap) / 0.15) ** 2)) for cap in CAPS_M)
-        return 0.6 * (1.0 - 0.5 * near_cap) * (1.0 + 0.35 * own)
+        return 0.44 * (1.0 - 0.5 * near_cap) * (1.0 + 0.35 * own)
     if kind == "floor":
         return (0.75 + 0.2 * walls.eased(np.abs(points[..., 2]), 0.3, 1.2)) * (1.0 + 0.3 * own)
-    return 0.55 * (1.0 + 0.35 * own)
+    return 0.42 * (1.0 + 0.35 * own)
 
 
 def dusty_rock(kind, index, made):

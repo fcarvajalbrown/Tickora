@@ -48,7 +48,7 @@ POLES_A_PIECE = 5
 PIECES_A_KIND = 3
 STRIP_LONG_CM = 330.0
 STRIP_ROUND_CM = 33.0
-END_SCALE = 0.4
+END_SCALE = 0.12
 
 
 def split_long(corners, longest):
