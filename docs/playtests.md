@@ -27,6 +27,8 @@ Two options come before the command and hold for all of it. They open a trial (`
 ```
 mine_bot --layout <file> --mind knocks playtest work/playtests/boxes --bots human,hider,fidget,camper --seeds 1000
 mine_bot --layout <file> --mind knocks trace hider 11 work/hider-11.jsonl
+mine_bot --layout <file> --tune touches_searching_cm=100 pictures presser 5 work/pictures
+mine_bot --layout <file> mix presser 2 work/presser-2.wav
 ```
 
 | Option | Meaning |
@@ -34,6 +36,7 @@ mine_bot --layout <file> --mind knocks trace hider 11 work/hider-11.jsonl
 | `--layout <file>` | A map in the letters of `specs/mine/layout.txt` |
 | `--mind knocks` | The hunter that knocks and listens (`crates/tickora-play/src/seeker.rs`). The default with a layout |
 | `--mind today` | Today's hunter on the same map |
+| `--tune name=number,...` | Numbers of the hunter that knocks, for one run: `touches_searching_cm`, `touches_prowling_cm`, `rears_again_after` (ticks), `lamp_hiss` and `winding` (percent), `listens_better`, `hears_to_cm`, `feels_lit_cm`, `give_up_ticks`, `listen_ticks`, `spread_every`, `draws_among`, `knocks_on_its_rounds`, `holds_its_breath`. Left out, each is as first built (`Tune::AS_FIRST_BUILT` in `crates/tickora-mine/src/trial.rs`) |
 
 `trace` writes one line of JSON every tenth of a second and at every knock: where both stood, what it did, whether it was sure, and the number it holds for each tile. A drawing from above is made from it.
 
@@ -64,6 +67,10 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `hider` | As `human` | Stands still from the first knock it hears until the listening is over, and creeps for 20 s after any knock |
 | `fidget` | As `hider` | At every second knocking it does not stand still: it creeps a step while the hunter listens |
 | `camper` | The map | Walks to the dead end farthest away and stays. It must never win |
+| `shutter` | As `hider` | At a knock it also shuts its lamp, and opens it when the listening is over |
+| `douser` | As `hider` | At a knock it puts its lamp out, and lights it when the listening is over |
+| `presser` | As `hider` | Keeps the lamp shut. At a knock it creeps to the nearest wall and stands. At the drawn breath it stops creeping and flees until the next knock |
+| `tucker` | As `presser` | After a listening it creeps into a dead end within three tiles and waits there until ten seconds pass without a knock, 45 s at most |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 

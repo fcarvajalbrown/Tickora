@@ -1180,6 +1180,119 @@ fn trace(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+fn pictures(args: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: mine_bot pictures <bot> <seed> <folder>";
+    const SIZE: (u32, u32) = (960, 540);
+    let [bot, seed, folder] = args else {
+        return Err(USAGE.to_string());
+    };
+    let persona = Persona::named(bot).ok_or_else(|| format!("{bot} is not a bot"))?;
+    let seed: u64 = seed.parse().map_err(|_| USAGE)?;
+    let mut played = persona.sent_in(seed, bots::Kit::default());
+    persona.play(&mut played);
+    let knock = played.first(sounds::MONSTER_KNOCK);
+    let rear = played.first(sounds::MONSTER_REAR);
+    let end = played.tick();
+    let moments: Vec<(&str, u64)> = [
+        ("1-start", Some(2)),
+        ("2-knock", knock.map(|at| at + 5)),
+        ("3-listen", knock.map(|at| at + 100)),
+        ("4-found", rear.map(|at| at + 30)),
+        ("5-end", Some(end.saturating_sub(30).max(3))),
+    ]
+    .into_iter()
+    .filter_map(|(name, at)| Some((name, at?)))
+    .filter(|(_, at)| *at <= end)
+    .collect();
+    let renderer = AdapterChoice::from_env().and_then(Renderer::new)?;
+    fs::create_dir_all(folder).map_err(|error| format!("{folder}: {error}"))?;
+    let mut again = Bot::new(seed);
+    again.log = played.log.clone();
+    for (name, at) in moments {
+        while again.runner.tick() < at {
+            again.runner.step(&again.log);
+        }
+        let mine = again.mine();
+        let place = Sighting::places(mine);
+        let ahead = look::eye(mine);
+        let turned = look::Eye {
+            yaw: ahead.yaw + place.aside_degrees,
+            ..ahead
+        };
+        for (way, eye) in [("ahead", ahead), ("to-it", turned)] {
+            let mut scene = look::scene3(mine, at, eye);
+            if tickora_mine::trial::grey() {
+                tickora_mine::trial::grey_boxes(&mut scene);
+            }
+            let (image, _) = renderer.render3(
+                &scene,
+                &scene.camera,
+                tickora_render::ViewMode::Lit,
+                &tickora_render::Display::default(),
+                SIZE.0,
+                SIZE.1,
+            )?;
+            let file = format!("{folder}/{bot}-{seed}-{name}-{way}.png");
+            fs::write(&file, image.to_png()?).map_err(|error| format!("{file}: {error}"))?;
+            let lamp: &tickora_mine::Lamp = mine.get(mine.player());
+            println!(
+                "{file}: tick {at}, it is {:.0} cm off, {} in a clear line, {:.0} degrees aside, lamp {} shutter {} outcome {}",
+                place.apart_cm,
+                if place.in_the_open { "" } else { "not" },
+                place.aside_degrees,
+                if lamp.shines() { "lit" } else { "out" },
+                if lamp.shut { "shut" } else { "open" },
+                mine.outcome().name(),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn mix(args: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: mine_bot mix <bot> <seed> <file.wav>";
+    let [bot, seed, file] = args else {
+        return Err(USAGE.to_string());
+    };
+    let persona = Persona::named(bot).ok_or_else(|| format!("{bot} is not a bot"))?;
+    let seed: u64 = seed.parse().map_err(|_| USAGE)?;
+    let mut played = persona.sent_in(seed, bots::Kit::default());
+    persona.play(&mut played);
+    let ticks = played.tick() + 120;
+    let (frames, clipped) = render(&played, ticks);
+    let bytes = wav::encode(48_000, &frames)?;
+    fs::write(file, bytes).map_err(|error| format!("{file}: {error}"))?;
+    let bank = sounds::sound_bank();
+    let mut again = Bot::new(seed);
+    again.log = played.log.clone();
+    let mut marks = Vec::new();
+    while again.runner.tick() < played.tick() {
+        let tick = again.runner.tick();
+        again.runner.step(&again.log);
+        let mine = again.mine();
+        let apart = Sighting::places(mine).apart_cm;
+        for (_, play) in mine.world().query::<tickora_audio::component::PlaySound>() {
+            let name = bank.name(play.sound).unwrap_or("");
+            if name.starts_with("monster") || name == sounds::CAUGHT {
+                marks.push(json!({
+                    "time_s": tick as f64 / 60.0,
+                    "name": name,
+                    "apart_cm": apart.round(),
+                }));
+            }
+        }
+    }
+    let beside = format!("{file}.marks.json");
+    fs::write(&beside, Value::Array(marks).to_string())
+        .map_err(|error| format!("{beside}: {error}"))?;
+    println!(
+        "{file}: {} s, {clipped} clipped, {}",
+        ticks / 60,
+        played.mine().outcome().name()
+    );
+    Ok(())
+}
+
 fn open_the_trial(args: &mut Vec<String>) -> Result<(), String> {
     let mut taken = |flag: &str| {
         let at = args.iter().position(|arg| arg == flag)?;
@@ -1188,12 +1301,14 @@ fn open_the_trial(args: &mut Vec<String>) -> Result<(), String> {
     };
     let layout = taken("--layout");
     let mind = taken("--mind");
+    let tune = taken("--tune");
     let Some(file) = layout else {
-        return match mind {
-            Some(_) => Err("--mind needs --layout <file>".to_string()),
+        return match mind.or(tune) {
+            Some(_) => Err("--mind and --tune need --layout <file>".to_string()),
             None => Ok(()),
         };
     };
+    let tune = tickora_mine::trial::Tune::read(tune.as_deref().unwrap_or(""))?;
     let text = fs::read_to_string(&file).map_err(|error| format!("{file}: {error}"))?;
     let knocks = match mind.as_deref() {
         Some("knocks") | None => true,
@@ -1205,6 +1320,7 @@ fn open_the_trial(args: &mut Vec<String>) -> Result<(), String> {
         knocks,
         grey: true,
         hide: false,
+        tune,
     });
     Ok(())
 }
@@ -1241,12 +1357,14 @@ fn main() {
         Some("playtest") => finish(playtest(&args[1..])),
         Some("watch") => finish(watch(&args[1..])),
         Some("trace") => finish(trace(&args[1..])),
+        Some("pictures") => finish(pictures(&args[1..])),
+        Some("mix") => finish(mix(&args[1..])),
         Some("compare") => finish(compare(&args[1..])),
         Some("listen") => listen(Path::new(
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide|dream ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | trace <bot> <seed> <file> | compare <before> <after> | listen [folder]; before any of these: --layout <file> [--mind knocks|today]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide|dream ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | trace <bot> <seed> <file> | pictures <bot> <seed> <folder> | mix <bot> <seed> <file.wav> | compare <before> <after> | listen [folder]; before any of these: --layout <file> [--mind knocks|today] [--tune name=number,...]"
         ),
     }
 }
