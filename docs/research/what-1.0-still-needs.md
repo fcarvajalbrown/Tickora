@@ -69,8 +69,8 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 45 | Glass | None | Drawn solid, with a note |
 | 46 | Baked light with bounces | Partly | Engine on `main`, the mine on joined-3; no level can be baked |
 | 47 | Basic mirrors and reflections | None | |
-| 48 | Echo zones | None | |
-| 49 | Music that reacts | None | |
+| 48 | Echo zones | Done | `docs/design/echo-music.md`. Measured, not yet listened to |
+| 49 | Music that reacts | Done | `docs/design/echo-music.md`. No music is chosen yet, and long pieces are held in memory |
 | 50 | Mixer with sliders | Partly | Mixer yes, sliders no |
 | 51 | 3D sound for headphones | None | Left, right and distance only |
 | 52 | Sounds put together in a panel | None | |
