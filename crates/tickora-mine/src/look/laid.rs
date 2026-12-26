@@ -153,6 +153,9 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
 fn load(folder: &Path) -> Result<Kit, String> {
     let source = Folder::open(folder).map_err(|e| e.to_string())?;
     let set = AssetSet::load_what_works(&source).with_normal_maps();
+    for warning in set.warnings() {
+        eprintln!("{SWITCH}: {warning}");
+    }
     let table = read(TABLE, |name| set.meshes.get(name).cloned())?;
     if table.tiles.is_empty() {
         return Err(format!("{} holds no tile of the kit", folder.display()));
