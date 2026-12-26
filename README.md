@@ -99,7 +99,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
-| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC, meshes with skeletons included | [own files](docs/design/own-files.md) |
+| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with a skeleton loads standing still; moving it takes Rust code, as the mine's creatures do | [own files](docs/design/own-files.md) |
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
 | Saving at any tick and loading again. The starter has it in its menu | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |
@@ -127,6 +127,7 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 - While the generator runs, the creature keeps to the dark dead ends unless a loud noise draws it out. Lit tunnels also show you to it.
 - Three stretches of roof are cracked. They hold a walk, and come down on whoever runs under them.
 - The way in falls shut behind you.
+- The lamp has a shutter. Closed, it throws a narrow beam ahead, and that is how it starts. Open, it glows all round, and gives you away from any side.
 - The lamp runs down after 40 seconds. Winding it brings it back, and makes noise.
 
 | Key | Action |
@@ -136,8 +137,11 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 | E | Take, pour, start, stop, ring, set a prop or knock it out |
 | Hold E | Crank the lift when there is no power |
 | F | Lamp on or off |
+| Q or right mouse button | Lamp shutter: narrow beam or round glow |
 | R, held | Wind the lamp |
 | Esc | Pause |
+
+A controller works too, and `--help` lists its buttons. Nobody has tried a real one yet.
 
 The demo is there to show the engine, so its settings let you switch shadows, contact shadows, normal maps, specular, fog, bloom and the other effects one by one. An Engine tab changes between lit, unlit and wireframe views and shows frame time, triangles, lights and the state hash while you play.
 

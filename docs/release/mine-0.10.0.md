@@ -2,7 +2,7 @@
 
 Papers for the first public download of the coal mine. Felipe tags, releases and uploads. No command on this page was run while writing it.
 
-`(C)` after a file means its line is counted on `origin/overnight/creatures` at 5135736, which is not merged yet. All other lines are on `overnight/merge` at 91cd4cf. Choices still open are in `notes/overnight-decisions.md`, "The mine's first download".
+`(C)` after a file means its line is counted on `origin/overnight/creatures` at 5135736, which has been merged since. All other lines are on `overnight/merge` at 91cd4cf. Choices still open are in `notes/overnight-decisions.md`, "The mine's first download".
 
 **Two games share this title.** This page is about `crates/coal-mine`. The program in `play/1 - El Chiflon del Diablo` is `pitch-mine`, the other mine, with the rope and the tokens. Playing that one does not check this release.
 
@@ -24,13 +24,13 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | --- | --- | --- |
 | 1 | Build and test the last text changes. On Linux the pause screen did not fit at 320x240. The hints were shortened and have not been built since | `notes/creatures.md:131` (C) |
 | 2 | Run the debug tests on Windows and the changed crates on Linux with the shutter | `notes/creatures.md:132` (C) |
-| 3 | Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
-| 4 | Let the dream be opened directly, for testing. The game knows a start called `dream` (`crates/tickora-mine/src/grid.rs:95` (C)), but `coal-mine` does not offer it: `Game::starts` is empty by default (`crates/tickora-app/src/game.rs:115`) and an empty list refuses `--start` (`crates/tickora-app/src/starts.rs:10`). Today Felipe must win the mine to see an ending. Once built: `coal-mine.exe --start dream` | as named |
+| 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
+| 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 | 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
 | 6 | Run the package workflow for the first time. GitHub lists no run of it | `.github/workflows/package.yml`; `ROADMAP.md:71`; `notes/overnight-decisions.md:329` |
 | 7 | Replace the pictures of the old creature, which is no longer in the game | `README.md:23`, `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
-| 8 | Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
-| 9 | Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons have no entry | `CHANGELOG.md`, "Unreleased" |
+| 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
+| 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
 
 ROADMAP says 0.10.0 needs steps 10.1 to 10.5 (`ROADMAP.md:67`), and 10.2 to 10.5 are not started (`ROADMAP.md:72` to `:75`). It also says the mine goes out soon as 0.10.0 (`ROADMAP.md:28`). Both cannot hold. This page assumes that only 10.1 blocks; Felipe has to confirm it.
@@ -87,14 +87,14 @@ Every command here is **not run**. Run them in Git Bash, from the repository's r
 ### Ours, after that yes
 
 8. **Repair what steps 4 to 6 found,** then repeat step 2.
-9. **Move the version and close the changelog.** The number is in 18 files.
+9. **Move the version and close the changelog.** The number is in every file that the first command finds.
    ```
    git grep -l 'version = "0.7.0"' -- '*.toml' | xargs sed -i 's/version = "0\.7\.0"/version = "0.10.0"/'
    cargo metadata --format-version 1 --offline > /dev/null
    git grep -n 'version = "0.7.0"' -- '*.toml'
    git diff --stat
    ```
-   Worked when the third command prints nothing and `git diff --stat` shows the 18 files and `Cargo.lock`. Put section 6 of this page into `CHANGELOG.md` with its two link lines, bring `ROADMAP.md` in line, and commit as `chore(release): 0.10.0 the mine as a download`.
+   Worked when the third command prints nothing and `git diff --stat` shows those files and `Cargo.lock`. Put section 6 of this page into `CHANGELOG.md` with its two link lines, bring `ROADMAP.md` in line, and commit as `chore(release): 0.10.0 the mine as a download`.
 10. **Bring it to `main`** as in step 2, then `git push origin overnight/merge:main` once CI is green. Worked when CI on `main` is green for that commit.
 11. **Build the archives on GitHub.** The workflow makes no tag and no release.
     ```
