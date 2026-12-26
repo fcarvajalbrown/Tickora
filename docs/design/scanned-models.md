@@ -14,7 +14,7 @@ Decided by Felipe: scans first for rock, wood, metal, floors and props; our own 
 
 ## What was downloaded
 
-All fifteen are in `work/models-in`, which git ignores, about 145 MB. Every file was checked against the site's MD5 for the ten models; the five surfaces have a SHA-256 in `surfaces.json`. Poly Haven states: "Our assets are all licensed as CC0". Triangles and sizes below were read from the files.
+All fifteen are in `work/models-in`, which git ignores, about 145 MB. The files of the ten models match the MD5 the site gives. The five surfaces were not compared with it; their SHA-256 is in `surfaces.json`. Poly Haven states: "Our assets are all licensed as CC0". Triangles and sizes below were read from the files.
 
 | Model | Triangles in the file | On the page | Size, cm | Pictures | Author | For |
 | --- | ---: | ---: | --- | --- | --- | --- |
