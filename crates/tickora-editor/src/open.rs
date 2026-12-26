@@ -9,6 +9,7 @@ use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, MODELS, ObjectId, Project, ProjectFolder,
     Refusal, SCRIPT_ENDING, Step, level_of,
 };
+use tickora_script::wiring::keeping_names;
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -235,6 +236,7 @@ impl OpenProject {
         name: &str,
         commands: Vec<Command>,
     ) -> Result<Option<&Step>, Refusal> {
+        let commands = keeping_names(&self.project, commands);
         let ran = self
             .project
             .run(by, name, commands)

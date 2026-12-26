@@ -679,6 +679,10 @@ impl EditorApp {
             let step = project.project().done().next_back();
             self.said = step.map(|step| Said::Done(step.name().to_string()));
         }
+        if let Some(target) = self.details.goes_to.take() {
+            self.selection = Selection::only(Some(target));
+            context.request_repaint();
+        }
         if let Some(deed) = self.view.take_deed() {
             self.said = match run(project, deed) {
                 Ok(done) => done.map(Said::Done),

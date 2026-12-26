@@ -49,6 +49,7 @@ pub mod small;
 pub mod terminal;
 pub mod tools;
 pub mod view;
+mod when;
 mod windows;
 
 use std::path::{Path, PathBuf};
