@@ -22,10 +22,10 @@ ALONG_M = 1.0
 SAWN_M = 0.6
 FLAT = 2.2
 STYLES = {
-    "old": {"grey": (0.1, 0.9), "bark": 0.0, "shade": (0.2, 0.62), "smoke": (0.6, 0.95), "damp": 0.9},
+    "old": {"grey": (0.1, 0.9), "bark": 0.0, "shade": (0.3, 0.85), "smoke": (0.6, 0.95), "damp": 0.9},
     "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
-    "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.2, 0.5), "smoke": (0.5, 0.85), "damp": 0.9},
-    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.2, 0.55), "smoke": (0.5, 0.85), "damp": 0.8},
+    "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.28, 0.68), "smoke": (0.5, 0.85), "damp": 0.9},
+    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.28, 0.75), "smoke": (0.5, 0.85), "damp": 0.8},
 }
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
