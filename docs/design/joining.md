@@ -195,3 +195,13 @@ The last row is a sum. No GTX 1080 has run it, and there is one bulb in this gal
 | Brightness of the bulb's glass | As it came, 120 | About 40, with the bloom to match; not drawn | `ceiling_lamps` |
 | Does a covering stain keep the painted darkening of the wall | No | Multiply it in, so chalk in a sooty corner is darker | `fs_stain_covers_layers` |
 | The checks that only ran for one branch (`layers.yml`, `stains.yml`, `playtests.yml`, `pictures.yml`) | Kept as they came | Delete the first two, which `ci.yml` covers | Delete the files |
+
+### State and next step of the second join
+
+**Green.** Run 51950848079 passed all thirteen jobs on 9fb408fc: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. The pieces were merged one after another; the layers and the meeting of layers and stains were built and tested here in between, the last three only together, on GitHub.
+
+- **Recorded again:** `walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, in one commit of their own (9fb408fc). No other stored picture and no hash changed.
+- **Seen in the new pictures:** with the lamp out, the Hide that hangs in `walk-3` can hardly be made out. Whether that is fair is for a player to say.
+- **Not done:** nobody has played the joined mine. The mine itself still has neither walls of layers nor stains; only the example draws them. No GTX 1080 has run it. A sharper shadow for the nearest bulb was not drawn.
+
+Next step: draw the ladder of light with a map of 512 for the nearest bulb, and give the bulb's glass a lower number, both in `all_together` first.
