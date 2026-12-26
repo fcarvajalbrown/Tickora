@@ -116,12 +116,26 @@ impl Beings {
     pub fn sets_out(&mut self, follower: Follower) -> bool {
         let is_known = self.whereabouts(&follower.name).is_some();
         let is_going = self.on_the_way.iter().any(|it| it.name == follower.name);
-        if !is_known || is_going || self.on_the_way.len() >= MOST_ON_THE_WAY {
+        if !is_known || is_going || !self.has_room_for(&follower) {
             return false;
         }
         let others = self.on_the_way.iter();
         let before = others.filter(|it| it.name < follower.name).count();
         self.on_the_way.insert(before, follower);
+        true
+    }
+
+    fn has_room_for(&mut self, follower: &Follower) -> bool {
+        if self.on_the_way.len() < MOST_ON_THE_WAY {
+            return true;
+        }
+        let numbered = self.on_the_way.iter().enumerate();
+        let last = numbered.max_by_key(|(_, it)| it.ticks_left);
+        let last = last.filter(|(_, it)| it.ticks_left > follower.ticks_left);
+        let Some(at) = last.map(|(at, _)| at) else {
+            return false;
+        };
+        self.on_the_way.remove(at);
         true
     }
 
@@ -271,6 +285,25 @@ mod tests {
         assert_eq!(beings.turns_back("mare"), Some(mare(99)));
         assert_eq!(beings.turns_back("mare"), None);
         assert!(!beings.is_absent("mare", CELLAR));
+    }
+
+    #[test]
+    fn when_too_many_come_the_one_with_the_longest_way_stays_behind() {
+        let named = |number: u32, ticks_left: u32| Follower {
+            name: format!("mare_{number}"),
+            ..mare(ticks_left)
+        };
+        let names = (0..10).map(|number| named(number, 1).name);
+        let mut beings = Beings::default();
+        beings.enter(CELLAR, &names.collect());
+        for number in 0..8 {
+            assert!(beings.sets_out(named(number, 200 + number)));
+        }
+        assert!(!beings.sets_out(named(8, 207)));
+        assert!(beings.sets_out(named(9, 100)));
+        assert_eq!(beings.on_the_way().len(), MOST_ON_THE_WAY);
+        assert!(!beings.is_absent("mare_7", CELLAR));
+        assert!(beings.is_absent("mare_9", CELLAR));
     }
 
     #[test]
