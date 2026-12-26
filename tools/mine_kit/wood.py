@@ -17,6 +17,7 @@ import walls
 
 SEED = 401
 TIMBER = "look_timber"
+TIMBER_LIMED = "look_timber_limed"
 AROUND_M = 0.5
 ALONG_M = 1.0
 SAWN_M = 0.6
@@ -26,6 +27,8 @@ STYLES = {
     "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
     "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.28, 0.68), "smoke": (0.5, 0.85), "damp": 0.9},
     "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.28, 0.75), "smoke": (0.5, 0.85), "damp": 0.8},
+    "limed": {"grey": (0.56, 0.72), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.25, 0.5), "damp": 0.75},
+    "tarred": {"grey": (0.0, 0.3), "bark": 1.0, "shade": (0.45, 0.7), "smoke": (0.2, 0.4), "damp": 0.5},
 }
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
@@ -110,8 +113,16 @@ def painted(made, key, style, store_picture, thin=False):
     tinted = grime.painted(made, scan_import.labelled, key, timber.FRESH, timber.IRON, thin)
     found = {name: corners for name, corners in tinted.items() if name != store_picture}
     if store_picture in made:
-        found[TIMBER] = toned(made[store_picture], key, style)
+        found[TIMBER_LIMED if style == "limed" else TIMBER] = toned(made[store_picture], key, style)
     return found
+
+
+def style_of(spec, kind, index):
+    name = f"{kind}_{chr(ord('a') + index)}"
+    for style, names in spec["timber"].get("styles", {}).items():
+        if name in names:
+            return style
+    return KIND_STYLE.get(kind, "old")
 
 
 def log(rng, long_cm, thick_cm, sides, rows=1):
@@ -290,7 +301,7 @@ def timber_set(spec, store, kind, index, level):
         made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
     if timber.NAILS[level] and store.picture in made and kind != "squared":
         made = timber.joined(made, timber.nails(made[store.picture], key))
-    return painted(made, key, KIND_STYLE.get(kind, "old"), store.picture, kind == "bent_cap")
+    return painted(made, key, style_of(spec, kind, index), store.picture, kind == "bent_cap")
 
 
 def packing(spec, height, index, level):

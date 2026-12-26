@@ -1,5 +1,6 @@
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -175,7 +176,7 @@ def toned_to(path, tone):
     return [round(float(value), 3) for value in wanted / np.maximum(mean, 1e-4)]
 
 
-def put_pictures(spec, root, sources, surfaces, out, again):
+def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     told = spec["pictures"]
     size = told["size"]
     for name, entry in told["rock"].items():
@@ -199,10 +200,19 @@ def put_pictures(spec, root, sources, surfaces, out, again):
         members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
     for name, entry in spec["materials"]["layers"].items():
-        put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": 0.25, "repeats": entry["repeats"]})
+        put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"]})
+    stains = stains or root / told["stains"]
+    if not stains.is_dir():
+        print(f"{stains} is not there: the kit is made without stain sheets", flush=True)
+    for path in sorted(stains.rglob("*")):
+        if path.is_file():
+            kept = out / path.relative_to(stains)
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            if again or not kept.exists():
+                shutil.copyfile(path, kept)
 
 
-def build(spec, root, sources, surfaces, out, only=None, again=False, meshes_only=False, shrink=scan_import.reduced):
+def build(spec, root, sources, surfaces, out, only=None, again=False, meshes_only=False, shrink=scan_import.reduced, stains=None):
     out = corner_kit.safe_folder(root, out)
     kit = Kit(spec, root, sources, shrink)
     for name in wanted(spec, root):
@@ -212,7 +222,7 @@ def build(spec, root, sources, surfaces, out, only=None, again=False, meshes_onl
             if again or not (out / "meshes" / f"{name}{ending}.glb").exists():
                 scan_import.put_mesh(out, name + ending, kit.piece(name, level))
     if not meshes_only:
-        put_pictures(spec, root, sources, surfaces, out, again)
+        put_pictures(spec, root, sources, surfaces, out, again, stains)
 
 
 def main(argv=None):
@@ -221,6 +231,7 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--sources", type=Path, default=Path("work/models-in"), help="scanned rock and poles")
     parser.add_argument("--surfaces", type=Path, default=Path("work/cc0"), help="plain CC0 pictures: brick, plaster, wood, bark")
+    parser.add_argument("--stains", type=Path, help="the stain sheets and their materials, copied in beside the kit's own; defaults to the folder in the spec")
     parser.add_argument("--out", type=Path, help="defaults to the folder in the spec")
     parser.add_argument("--only", nargs="*", help="starts of the names of the pieces to make, such as look_wall_brick")
     parser.add_argument("--meshes-only", action="store_true", help="leave the pictures for another run")
@@ -239,7 +250,7 @@ def main(argv=None):
         print(f"{len(chosen)} pieces, {over} over their limit")
         return 1 if over else 0
     try:
-        build(spec, args.root, args.sources, args.surfaces, args.out or args.root / spec["out"], args.only, args.again, args.meshes_only)
+        build(spec, args.root, args.sources, args.surfaces, args.out or args.root / spec["out"], args.only, args.again, args.meshes_only, stains=args.stains)
     except ValueError as problem:
         parser.error(str(problem))
     return 0
