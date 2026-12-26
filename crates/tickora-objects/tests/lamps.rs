@@ -78,7 +78,7 @@ fn a_lamp_put_out_by_a_function_no_longer_lights_the_player_for_the_creature() {
     assert!(game.is_player_lit(beside()) && is_seen(&game, beside()));
     game.step(at(900, 0, 0), None);
     game.step(at(900, 0, 0), None);
-    assert_eq!(game.objects.sounds(), ["puff.wav"]);
+    assert_eq!(game.heard(), ["puff.wav"]);
     assert!(!game.is_player_lit(beside()) && !is_seen(&game, beside()));
     let last = game.happened().pop();
     assert_eq!(last, Some((2, "lamp-a".to_string(), "put_out".to_string())));

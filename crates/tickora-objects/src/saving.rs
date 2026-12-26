@@ -127,7 +127,7 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan
     };
     state.times_used = state.times_used.saturating_add(1);
     objects.raise(row, "saved", Some(Thing::Player));
-    objects.sound(&plan.sound);
+    objects.sound(&plan.sound, plan.volume.middle());
     objects.want(Wanted::ByHand);
 }
 

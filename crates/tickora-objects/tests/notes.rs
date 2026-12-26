@@ -61,7 +61,7 @@ fn a_note_is_read_and_closed_with_use_both_ways() {
         let prompt = game.prompt(here()).map(|(_, prompt)| prompt);
         assert_eq!(prompt, Some(Prompt::offer("read the letter")));
         assert_eq!(game.press(here()).as_deref(), Some("note-a"));
-        assert_eq!(game.objects.sounds(), ["paper.wav"]);
+        assert_eq!(game.heard(), ["paper.wav"]);
         let page = game.objects.page().unwrap();
         assert_eq!((page.id, page.title), ("note-a", "note-a"));
         assert_eq!(page.text, ["Dear all,", "run."]);

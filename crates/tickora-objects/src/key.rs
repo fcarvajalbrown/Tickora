@@ -107,7 +107,7 @@ pub(crate) fn take(
     };
     *state = KeyState::Carried;
     objects.raise(row, "taken", who);
-    objects.sound(&plan.sound);
+    objects.sound(&plan.sound, plan.at);
     objects.noise(plan.at, plan.loudness);
     objects.say(&format!("You have the {}", plan.label));
     true

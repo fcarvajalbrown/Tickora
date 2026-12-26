@@ -49,6 +49,10 @@ impl Volume {
         }
     }
 
+    pub fn middle(&self) -> Location {
+        self.middle
+    }
+
     pub fn place_of(object: &Object) -> Location {
         let [x, y, z] = object.at.map(Hundredths::to_fx);
         Location::new(x, y, z)

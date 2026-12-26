@@ -24,6 +24,7 @@ What the rest of the game asks after the stages:
 | `is_reading`, `page` | A note is open, and what is on it. The player stands still. The next Use closes it |
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
+| `sounds` | The files that begin to sound in this tick, each with its place |
 | `playing` | The placed sounds that play, with place, volume and reach |
 | `wanted_saves` | The saves to write once this tick is over: `ByHand` at a save place, `Checkpoint` by itself. The crate writes no file. Ask after `look_around`, also while `stands_still` |
 | `oil_ticks` | Light poured into the player's lamp in this tick; the game fills its `Charge` with it right after Use, in stage 1, because a note that opens in the same tick would make it leave out its lamp |

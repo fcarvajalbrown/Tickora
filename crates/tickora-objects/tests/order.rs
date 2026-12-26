@@ -289,7 +289,7 @@ fn an_exit_is_tried_locked_then_wins_and_the_first_ending_stands() {
     game.step(inside(), None);
     game.step(inside(), Some("exit-a"));
     assert_eq!(game.objects.ending(), won.as_ref());
-    assert_eq!(game.objects.sounds(), ["a.wav"]);
+    assert_eq!(game.heard(), ["a.wav"]);
     game.stay(inside(), 100);
     assert_eq!(game.objects.ending(), won.as_ref());
 

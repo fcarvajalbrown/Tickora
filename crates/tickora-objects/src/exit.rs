@@ -74,7 +74,7 @@ fn try_it(objects: &mut Objects, row: &Row, plan: &ExitPlan, locked: bool) {
         objects.say(&plan.locked_text);
     } else {
         objects.raise(row, "used", Some(Thing::Player));
-        objects.sound(&plan.sound);
+        objects.sound(&plan.sound, plan.volume.middle());
         objects.end(true, &plan.ending);
     }
 }

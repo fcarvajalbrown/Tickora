@@ -201,7 +201,7 @@ pub(crate) fn act(
         ("put_out", &plan.out_sound)
     };
     objects.raise(row, event, who);
-    objects.sound(sound);
+    objects.sound(sound, plan.at);
     true
 }
 

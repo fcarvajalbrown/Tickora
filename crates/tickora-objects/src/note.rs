@@ -118,7 +118,7 @@ pub(crate) fn open(
     state.gone |= !plan.stays;
     objects.open_note(&row.id);
     objects.raise(row, "read", who);
-    objects.sound(&plan.sound);
+    objects.sound(&plan.sound, plan.volume.middle());
     true
 }
 

@@ -437,7 +437,7 @@ fn swing_to(
         state.shut_by = None;
         objects.noise_by(who.as_ref(), door.at, door.loudness);
         objects.raise(row, "opened", who);
-        objects.sound(&door.open_sound);
+        objects.sound(&door.open_sound, door.middle());
     } else if state.swing == 0 {
         is_shut_now(objects, row, door, who);
     } else {
@@ -448,7 +448,7 @@ fn swing_to(
 fn is_shut_now(objects: &mut Objects, row: &Row, door: &DoorPlan, who: Option<Thing>) {
     objects.noise_by(who.as_ref(), door.at, door.loudness);
     objects.raise(row, "shut", who);
-    objects.sound(&door.shut_sound);
+    objects.sound(&door.shut_sound, door.middle());
 }
 
 fn unlock(
@@ -460,7 +460,7 @@ fn unlock(
 ) {
     state.locked = false;
     objects.raise(row, "unlocked", who);
-    objects.sound(&door.unlock_sound);
+    objects.sound(&door.unlock_sound, door.middle());
 }
 
 pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door: &DoorPlan) {
@@ -492,7 +492,7 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door
                 && state.ticks_until_locked_sound == 0
             {
                 state.ticks_until_locked_sound = TICKS_BETWEEN_LOCKED_SOUNDS;
-                objects.sound(&door.locked_sound);
+                objects.sound(&door.locked_sound, door.middle());
             }
             return;
         }
@@ -572,7 +572,7 @@ pub(crate) fn strike(
     }
     if state.broken {
         objects.raise(row, "broken", Some(creature));
-        objects.sound(&door.break_sound);
+        objects.sound(&door.break_sound, door.middle());
     }
 }
 

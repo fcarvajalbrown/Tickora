@@ -21,7 +21,7 @@ fn oil_fills_the_lamp_once_and_what_is_too_much_is_lost() {
             assert_eq!(game.press(here).as_deref(), Some("lamp_oil-a"));
             lamp.fill(game.objects.oil_ticks());
             assert_eq!(lamp.left, wanted);
-            assert_eq!(game.objects.sounds(), ["pour.wav"]);
+            assert_eq!(game.heard(), ["pour.wav"]);
             let noise = game.objects.noises()[0];
             assert_eq!(noise.loudness, Fx::from_int(15) / Fx::from_int(100));
             assert_eq!(game.prompt(here), None);

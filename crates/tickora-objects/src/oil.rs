@@ -69,7 +69,7 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan
         return;
     }
     objects.raise(row, "taken", Some(Thing::Player));
-    objects.sound(&plan.sound);
+    objects.sound(&plan.sound, plan.at);
     objects.noise(plan.at, plan.loudness);
     objects.pour(plan.ticks);
 }

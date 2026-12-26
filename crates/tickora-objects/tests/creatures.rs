@@ -123,7 +123,7 @@ fn it_opens_an_unlocked_door_from_both_sides_and_catches_who_is_behind() {
             let ending = game.objects.ending();
             let ending = ending.unwrap_or_else(|| panic!("{set} {start} {door:?} {it:?}"));
             assert!(!ending.won && ending.text == "It has you.");
-            assert_eq!(game.objects.sounds().last().unwrap(), "caught.wav");
+            assert_eq!(game.heard().last(), Some(&"caught.wav"));
             assert_eq!(events(&game, "creature-a"), ["noticed", "caught"]);
         }
     }
@@ -148,7 +148,7 @@ fn it_breaks_a_locked_door_that_is_set_to_break_with_a_blow_a_second() {
             if of_the_door.any(|it| it.loudness == Fx::ONE) {
                 blows.push(game.tick);
             }
-            if game.objects.sounds().contains(&"crash.wav".to_string()) {
+            if game.heard().contains(&"crash.wav") {
                 let broken = game.objects.events().iter().find(|it| it.event == "broken");
                 let who = broken.unwrap().who.clone();
                 assert_eq!(who, Some(Thing::Object("creature-a".to_string())));

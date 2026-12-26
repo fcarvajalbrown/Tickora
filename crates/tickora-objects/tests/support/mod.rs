@@ -339,6 +339,11 @@ impl<F: Functions> Game<F> {
         parts.finish()
     }
 
+    pub fn heard(&self) -> Vec<&str> {
+        let heard = self.objects.sounds().iter();
+        heard.map(|sound| sound.file.as_str()).collect()
+    }
+
     pub fn mistakes(&self) -> Vec<String> {
         let entries = self.objects.trace().filter(|entry| entry.is_mistake);
         entries.map(|entry| entry.what.clone()).collect()

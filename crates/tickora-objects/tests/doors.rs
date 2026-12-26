@@ -87,11 +87,12 @@ fn locked_tried_key_taken_unlocked_and_opened_come_in_that_order() {
     assert!(!state(&game).is_open());
     game.step(front(), Some("key-a"));
     assert_eq!(game.objects.said(), Some("You have the cellar key"));
-    assert_eq!(game.objects.sounds(), ["key.wav"]);
+    assert_eq!(game.heard(), ["key.wav"]);
+    assert_eq!(game.objects.sounds()[0].at, at(100, 40, 0));
     assert_eq!(game.objects.noises().len(), 1);
     assert_eq!(prompt(&game), Some(Prompt::offer("unlock the door")));
     assert_eq!(game.press(front()).as_deref(), Some("door-a"));
-    assert_eq!(game.objects.sounds(), ["unlock.wav", "open.wav"]);
+    assert_eq!(game.heard(), ["unlock.wav", "open.wav"]);
     let noise = game.objects.noises()[0];
     assert_eq!(noise.location, at(0, 0, 0));
     assert_eq!(noise.loudness, Fx::from_int(80) / Fx::from_int(100));
@@ -102,7 +103,7 @@ fn locked_tried_key_taken_unlocked_and_opened_come_in_that_order() {
     assert!(state(&game).is_open());
     game.step(front(), None);
     assert!(!state(&game).is_open());
-    assert_eq!(game.objects.sounds(), ["shut.wav"]);
+    assert_eq!(game.heard(), ["shut.wav"]);
     assert_eq!(prompt(&game), Some(Prompt::offer("open the door")));
     let wanted = [
         event(0, "door-a", "tried_locked"),
@@ -138,7 +139,7 @@ fn a_locked_door_rattles_at_most_twice_a_second() {
     let mut rattles = 0;
     for _ in 0..60 {
         game.step(front(), Some("door-a"));
-        rattles += game.objects.sounds().len();
+        rattles += game.heard().len();
     }
     assert_eq!(rattles, 2);
     assert_eq!(game.happened().len(), 60);
@@ -254,7 +255,7 @@ fn a_door_told_to_open_and_shut_at_once_is_heard_twice() {
     game.step(front(), None);
     let wanted = [event(0, "door-a", "opened"), event(0, "door-a", "shut")];
     assert_eq!(game.happened(), wanted);
-    assert_eq!(game.objects.sounds(), ["open.wav", "shut.wav"]);
+    assert_eq!(game.heard(), ["open.wav", "shut.wav"]);
     assert_eq!(game.objects.noises().len(), 2);
 }
 

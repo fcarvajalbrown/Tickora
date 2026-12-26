@@ -696,6 +696,7 @@ pub(crate) fn step(
     state.yaw = (state.yaw + turn).rem_euclid(FULL_TURN);
     state.steps = state.steps.wrapping_add(report.footfall.into());
     let after = state.stalker.mode;
+    let now_at = state.at;
     let step_sound = creature.step_sound(row, state.steps);
     if let Some(entity) = row.entity
         && let Some(kept) = world.get_mut::<CreatureState>(entity)
@@ -705,17 +706,17 @@ pub(crate) fn step(
     let player = || Some(Thing::Player);
     if report.alerted {
         objects.raise(row, "noticed", player());
-        objects.sound(&creature.alert_sound);
+        objects.sound(&creature.alert_sound, now_at);
     }
     if after != Mode::Hunt && (report.before == Mode::Hunt || report.alerted) {
         objects.raise(row, "lost", player());
     }
     if report.footfall {
-        objects.sound(step_sound);
+        objects.sound(step_sound, now_at);
     }
     if report.caught {
         objects.raise(row, "caught", player());
-        objects.sound(&creature.caught_sound);
+        objects.sound(&creature.caught_sound, now_at);
         objects.end(false, &creature.ending);
     }
 }

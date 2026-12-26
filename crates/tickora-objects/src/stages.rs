@@ -41,6 +41,12 @@ pub struct Ending {
     pub text: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Heard {
+    pub file: String,
+    pub at: Location,
+}
+
 pub struct Seen<'a> {
     pub feet: Location,
     pub eye: Location,
@@ -91,7 +97,7 @@ struct State {
 struct Told {
     trace: Trace,
     said: Option<String>,
-    sounds: Vec<String>,
+    sounds: Vec<Heard>,
     oil_ticks: u32,
     wanted: Vec<Wanted>,
 }
@@ -380,7 +386,7 @@ impl Objects {
         self.told.said.as_deref()
     }
 
-    pub fn sounds(&self) -> &[String] {
+    pub fn sounds(&self) -> &[Heard] {
         &self.told.sounds
     }
 
@@ -511,9 +517,10 @@ impl Objects {
         }
     }
 
-    pub(crate) fn sound(&mut self, file: &str) {
+    pub(crate) fn sound(&mut self, file: &str, at: Location) {
         if !file.is_empty() {
-            self.told.sounds.push(file.to_string());
+            let file = file.to_string();
+            self.told.sounds.push(Heard { file, at });
         }
     }
 

@@ -123,11 +123,11 @@ fn a_save_place_for_two_times_saves_twice_also_after_a_load() {
 
     let mut game = game(&[&place]);
     assert_eq!(saves_by_hand(&mut game, 1), 1);
-    assert_eq!(game.objects.sounds(), ["saved.wav"]);
+    assert_eq!(game.heard(), ["saved.wav"]);
     game.load(game.save()).unwrap();
     assert_eq!(game.objects.wanted_saves(), []);
     assert_eq!(saves_by_hand(&mut game, 5), 1);
-    assert_eq!(game.objects.sounds(), [""; 0]);
+    assert_eq!(game.heard(), [""; 0]);
     game.load(game.save()).unwrap();
     assert_eq!(saves_by_hand(&mut game, 5), 0);
     let burned_out = Prompt::notice("it has burned out");
