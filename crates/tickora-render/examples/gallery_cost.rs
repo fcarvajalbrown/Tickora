@@ -24,12 +24,12 @@ shadows=2: 0 none, 1 the lantern, 2 the lantern and the nearest lamp\n\
 pictures=2048: side of every picture\n\
 size=1920x1080: resolution\n\
 creature=0: triangles of a mesh that takes a new shape in every frame\n\
-layers=0: 1 gives walls, roof and floor one material that mixes three by the colour of their corners\n\
+layers=0: 1 gives walls, roof and floor one material that mixes three by the colour of their corners, 2 all three on every pixel\n\
 queue=1: frames sent before the processor waits, 1 to 3\n\
 Settings already in the file are left out; anew empties the file first. The picture is of the last setting measured.";
 const LIST: &str = "base,near=4000,near=2000,fine=36,lamps=2,draws=2000,shadows=0,size=1600x900,\
 queue=2,creature=48000,creature=48000 queue=2,creature=48000 fine=36,base again,pictures=1024,\
-layers=1,near=2000 layers=1,fine=36 layers=1";
+layers=1,near=2000 layers=1,layers=2,near=2000 layers=2";
 const COLUMNS: &str = "setting,frames,frame ms,slowest 1%,card ms,slowest 1%,processor,slowest 1%,\
 shadows,contact,surfaces,air,finish,draws,all calls,1000 tri,in shadow,KB sent,MB pict.,MB all";
 const WARM_FRAMES: usize = 8;
@@ -65,7 +65,7 @@ struct Setting {
     pictures: u32,
     size: (u32, u32),
     creature: usize,
-    layers: bool,
+    layers: usize,
     queue: usize,
 }
 
@@ -80,7 +80,7 @@ impl Setting {
             pictures: 2048,
             size: (1920, 1080),
             creature: 0,
-            layers: false,
+            layers: 0,
             queue: 1,
         };
         for word in words.split_whitespace() {
@@ -97,7 +97,7 @@ impl Setting {
                 "draws" => setting.draws = number(value)?,
                 "shadows" => setting.shadows = number(value)?.min(2),
                 "pictures" => setting.pictures = number(value)?.clamp(16, 2048) as u32,
-                "layers" => setting.layers = number(value)? > 0,
+                "layers" => setting.layers = number(value)?.min(2),
                 "creature" => setting.creature = number(value)?,
                 "queue" => setting.queue = number(value)?.clamp(1, 3),
                 "size" => {
@@ -517,11 +517,11 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
         .map(|(name, material, _)| (name.to_string(), material))
         .collect();
     let mut textures = pictures.named.clone();
-    if setting.layers {
+    if setting.layers > 0 {
         mix_layers(&mut materials, &mut textures, &pictures.bumps);
         for instance in &mut instances {
             for part in &mut Arc::make_mut(&mut instance.mesh).primitives {
-                if LAYERED.contains(&part.material.as_str()) {
+                if setting.layers == 1 && LAYERED.contains(&part.material.as_str()) {
                     part.colors = part.positions.iter().map(|at| patches(*at)).collect();
                 }
             }
