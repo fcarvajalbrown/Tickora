@@ -28,6 +28,7 @@ pub struct OpenProject {
     hidden: BTreeMap<AssetPath, BTreeSet<ObjectId>>,
     added: Added,
     added_at: Option<(u64, u64)>,
+    assets_read: u64,
 }
 
 impl OpenProject {
@@ -53,6 +54,7 @@ impl OpenProject {
             hidden: BTreeMap::new(),
             added: Added::default(),
             added_at: None,
+            assets_read: 0,
         })
     }
 
@@ -82,6 +84,28 @@ impl OpenProject {
 
     pub fn assets(&self) -> &ProjectAssets {
         &self.assets
+    }
+
+    pub fn assets_read(&self) -> u64 {
+        self.assets_read
+    }
+
+    pub fn read_again(&mut self) -> Result<Option<String>, String> {
+        let mut read = Vec::new();
+        if self.assets.refresh(self.folder.root()) {
+            self.assets_read += 1;
+            read.push("the assets".to_string());
+        }
+        let scripts = self.folder.read_scripts_again(&mut self.project);
+        for file in scripts.iter().flatten() {
+            read.push(file.to_string());
+        }
+        if !read.is_empty() {
+            self.stop_preview();
+            self.changed();
+        }
+        scripts?;
+        Ok((!read.is_empty()).then(|| read.join(" and ")))
     }
 
     pub fn files_to_add(&self, endings: &[String]) -> Vec<AssetPath> {

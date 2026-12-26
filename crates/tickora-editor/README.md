@@ -45,6 +45,8 @@ The small pictures are made by a thread of their own, only for files in sight, a
 
 While a project is open, the editor listens for the `-mcp` program of an agent, such as the one a coding agent in the Terminal panel starts. It writes a port on `127.0.0.1` and a secret word to `work/editor/link.json` in the project, and removes the file when it closes; git ignores the folder.
 
+When another program changes a script or a file in `assets`, the editor reads it again within about a second of use, and before each Play. A changed script is one step, "From outside", that Undo takes back; a new script is no step. Not while a game plays in the view or something is dragged. Level files and `tickora.json` are read when the project opens. The game in the view keeps the assets it began with until the editor starts again; Play in Window reads them anew.
+
 What the agent places, changes or deletes shows at once in the 3D view, the Outliner and Details. The status bar says "Agent:" and the name of the step, and *Show* beside it selects what the step touched and goes to it. The agent's steps are in the same list as yours: Ctrl+Z takes back whichever step is last, and Undo in the menu says whose it is. The agent can take back the last step only when it made it. Saving by either of you writes the same files. "Agent linked" in the status bar says that an agent's program is connected.
 
 The editor never moves your camera, your selection or your level because of the agent. A second editor on the same project does not listen, and says so in the status bar. `--picture` does not listen either. `docs/design/live-editing.md` has the plan.

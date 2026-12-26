@@ -28,7 +28,7 @@ const WHOLE_PICTURE: Rect = Rect {
 #[derive(Default)]
 pub struct Browser {
     content: Option<Content>,
-    levels_seen: Option<u64>,
+    files_seen: Option<(u64, u64)>,
     folder: String,
     search: String,
     open: BTreeSet<String>,
@@ -110,12 +110,17 @@ impl Browser {
     }
 
     fn refresh(&mut self, project: &OpenProject) {
-        if self.levels_seen != Some(project.revision()) {
-            self.levels_seen = Some(project.revision());
+        let now = (project.revision(), project.assets_read());
+        if self.files_seen != Some(now) {
+            let before = self.files_seen.replace(now);
+            let has_new_assets = before.is_some_and(|(_, read)| read != now.1);
+            if has_new_assets {
+                self.pictures.forget();
+            }
             let levels = || project.project().levels().map(|(file, _)| file);
             let is_new = self.content.is_none();
             let known = self.content.as_ref();
-            if !known.is_some_and(|content| content.has_levels(levels())) {
+            if has_new_assets || !known.is_some_and(|content| content.has_levels(levels())) {
                 let root = project.folder().root();
                 let content = Content::new(root, project.assets().files(), levels());
                 if is_new && self.folder.is_empty() && content.has_folder(ASSET_FOLDER) {

@@ -589,6 +589,16 @@ fn a_question_takes_the_keys_from_the_game() {
 }
 
 #[test]
+fn a_script_changed_just_before_play_is_the_one_that_is_played() {
+    let mut desk = Desk::new("play-script");
+    let file = cellar::LEVEL.replace(".level.json", ".rhai");
+    let text = "fn f(me, who) {}";
+    std::fs::write(desk.folder.file(&file), text).unwrap();
+    let played = desk.start();
+    assert_eq!(std::fs::read_to_string(played.join(&file)).unwrap(), text);
+}
+
+#[test]
 fn git_does_not_see_what_was_played() {
     let mut desk = Desk::new("play-ignored");
     let played = desk.start();

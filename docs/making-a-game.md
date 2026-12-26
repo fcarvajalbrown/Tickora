@@ -4,7 +4,7 @@ This page takes you from a copy of the engine to a small room that can be won an
 
 You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
 
-**One rule saves you most trouble:** the editor reads files when it starts. After you change a script, a material or a model outside it, save, close the editor and start it again.
+**The editor reads your files again** once you have saved a script, a material, a picture or a model in another program and are back in its window, and says so in the status bar. Two things still need the editor closed and started again: a level file or `tickora.json` you changed by hand, and Play in the 3D view, which keeps the materials, models and sounds it began with. *Play in Window*, Alt+Shift+P, always has the new ones.
 
 ## 1. Make the game and open it
 
@@ -90,8 +90,8 @@ Every paste gives each object a new id. A door that is copied together with its 
 
 The trigger already runs a function called `darkness` when the player enters. Now write it.
 
-1. Ctrl+S, then close the editor.
-2. Make the file `levels/flooded_room.rhai`, beside the level and with the same name:
+1. Press Ctrl+S.
+2. In a text program, make the file `levels/flooded_room.rhai`, beside the level and with the same name:
 
 ```rust
 fn darkness(me, who) {
@@ -106,17 +106,17 @@ fn it_wakes(me, who) {
 }
 ```
 
-3. `cargo editor`, open the level again with *File > Open Level*, press Play and go to the key.
+3. Save it and go back to the editor. The status bar says "Read levels/flooded_room.rhai again". Press Play and go to the key.
 
 **It worked when** both lamps go out, the line shows for 4 seconds, and then the creature wakes. F lights your own lamp, E on the door still gets you out, and if it catches you the end screen says "It found you."
 
-**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. The other is a script changed while the editor was open.
+**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs counts from the next Play.
 
 The last lines in the Details of the trigger say what it runs: "Entered" and "runs darkness, once". You read it there and change it in the level file, under `on` of the trigger, with the editor closed. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. With the editor closed, make the folder `assets/materials` and in it `rock.material.json`:
+A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
 
 ```json
 {
@@ -127,7 +127,7 @@ A surface is one text file for each material. The walls use the material `rock`.
 }
 ```
 
-**It worked when** the walls are greenish and shine wet near a lamp after you start the editor again.
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
 **If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
 
@@ -164,7 +164,7 @@ cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 
 **If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The agent can also set `on`. It writes script files itself, so those need the editor started again. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
+The agent can also set `on`. It writes script files itself, and the editor reads them by itself. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
 ## 9. Make the folder to share
 

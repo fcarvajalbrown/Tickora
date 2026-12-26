@@ -104,6 +104,7 @@ pub struct EditorApp {
     opening: Option<AssetPath>,
     switching: Option<PathBuf>,
     pub(crate) opens_with: Option<AssetPath>,
+    pub(crate) files_seen_at: f64,
     title: String,
     pub(crate) settings: SettingsFile,
     pub(crate) facts: Facts,
@@ -156,6 +157,7 @@ impl EditorApp {
             opening: None,
             switching: None,
             opens_with: None,
+            files_seen_at: 0.0,
             title: String::new(),
             settings: SettingsFile::default(),
             facts: Facts::default(),
@@ -402,6 +404,7 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
+        self.read_files_again();
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
@@ -575,6 +578,7 @@ impl EditorApp {
 
     pub fn show(&mut self, ui: &mut Ui) {
         self.serve_link(ui.ctx());
+        self.watch_files(ui.ctx());
         self.run_game(ui.ctx());
         self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
