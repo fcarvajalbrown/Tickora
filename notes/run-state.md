@@ -65,3 +65,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 
 The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing goes to `main` before the three mending agents are merged and the full checks pass on both systems.
 
+
+## The dream's rock walls look like a patchwork
+
+Seen in `scenarios/goldens/mine/dream-mare` on both systems: the far wall is made of squares of plainly different brightness, the shiny coal band jumps in height from one square to the next, and the lit side is nearly white. The code is `crates/tickora-mine/src/look/dream.rs`. To mend after the agent on `overnight/creatures` has finished, then draw the dream's pictures again on both systems. Until then the Linux pictures in `work/linux-goldens` are not copied, because they would be drawn twice.
