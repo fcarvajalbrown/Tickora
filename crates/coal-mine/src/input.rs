@@ -19,9 +19,10 @@ pub enum Key {
     Restart,
     Begin,
     Wind,
+    Creep,
 }
 
-pub const KEYS: [(KeyCode, Key); 10] = [
+pub const KEYS: [(KeyCode, Key); 12] = [
     (KeyCode::KeyW, Key::Forward),
     (KeyCode::KeyS, Key::Back),
     (KeyCode::KeyA, Key::Left),
@@ -32,6 +33,8 @@ pub const KEYS: [(KeyCode, Key); 10] = [
     (KeyCode::KeyQ, Key::Shutter),
     (KeyCode::KeyE, Key::Use),
     (KeyCode::KeyR, Key::Restart),
+    (KeyCode::KeyC, Key::Creep),
+    (KeyCode::ControlLeft, Key::Creep),
 ];
 
 pub const PAD: [(PadButton, Key); 6] = [
@@ -68,6 +71,7 @@ pub struct Controls {
     sent_run: bool,
     sent_wind: bool,
     sent_hold: bool,
+    sent_creep: bool,
     queue: Vec<Command>,
 }
 
@@ -83,6 +87,7 @@ impl Controls {
             sent_run: false,
             sent_wind: false,
             sent_hold: false,
+            sent_creep: false,
             queue: Vec::new(),
         }
     }
@@ -128,6 +133,7 @@ impl Controls {
         self.sent_run = false;
         self.sent_wind = false;
         self.sent_hold = false;
+        self.sent_creep = false;
         self.sync();
     }
 
@@ -202,6 +208,11 @@ impl Controls {
         if hold != self.sent_hold {
             self.sent_hold = hold;
             self.queue.push(Command::Hold(hold));
+        }
+        let creep = held(Key::Creep) && tickora_mine::trial::knocks();
+        if creep != self.sent_creep {
+            self.sent_creep = creep;
+            self.queue.push(Command::Creep(creep));
         }
     }
 }

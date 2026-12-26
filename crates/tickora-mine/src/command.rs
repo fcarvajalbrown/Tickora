@@ -14,6 +14,7 @@ pub enum Command {
     Hold(bool),
     Shutter,
     Begin,
+    Creep(bool),
 }
 
 impl Command {
@@ -56,6 +57,7 @@ impl InputCodec for Command {
             Command::Hold(on) => out.extend_from_slice(&[7, u8::from(on)]),
             Command::Shutter => out.push(8),
             Command::Begin => out.push(9),
+            Command::Creep(on) => out.extend_from_slice(&[10, u8::from(on)]),
         }
     }
 
@@ -77,6 +79,7 @@ impl InputCodec for Command {
             [7, on @ (0 | 1)] => Command::Hold(on == 1),
             [8] => Command::Shutter,
             [9] => Command::Begin,
+            [10, on @ (0 | 1)] => Command::Creep(on == 1),
             _ => return None,
         };
         command.is_valid().then_some(command)
@@ -109,6 +112,8 @@ mod tests {
             Command::Hold(false),
             Command::Shutter,
             Command::Begin,
+            Command::Creep(true),
+            Command::Creep(false),
         ] {
             let mut bytes = Vec::new();
             command.encode(&mut bytes);
@@ -120,7 +125,9 @@ mod tests {
     fn bad_payloads_are_refused() {
         for bytes in [
             &[][..],
+            &[11],
             &[10],
+            &[10, 2],
             &[1, 2],
             &[0, 5, 0],
             &[3, 0],

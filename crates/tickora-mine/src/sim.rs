@@ -24,6 +24,7 @@ use crate::lantern::{Lantern, SHUTTER_TICKS};
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
+use crate::trial::{self, Knocking};
 use crate::words::Words;
 use crate::{monster, movement, sounds};
 
@@ -31,6 +32,7 @@ mod hide;
 mod lift;
 mod props;
 mod roof;
+mod seek;
 mod soundscape;
 mod summons;
 mod tools;
@@ -94,7 +96,12 @@ impl Mine {
     }
 
     pub fn supplied(seed: u64, start: Start, tools: Tools) -> Self {
-        let mine = Mine::with_grid_from(Grid::mine_with(tools), audio_rng(seed), start);
+        let grid = Grid::mine_with(tools);
+        let start = match trial::chosen() {
+            Some(_) if start != Start::Dream => grid.usual_start(),
+            _ => start,
+        };
+        let mine = Mine::with_grid_from(grid, audio_rng(seed), start);
         match start {
             Start::Dream => mine.asleep(),
             Start::Surface | Start::Underground => mine,
@@ -196,6 +203,9 @@ impl Mine {
         world.register::<Belt>();
         world.register::<Prop>();
         world.register::<Hide>();
+        if trial::knocks() {
+            world.register::<Knocking>();
+        }
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -228,6 +238,9 @@ impl Mine {
         let monster = place(&mut world, grid.centre(at(MONSTER)));
         put(&mut world, monster, Monster::from(Hunter::at(at(MONSTER))));
         put(&mut world, monster, Director::default());
+        if trial::knocks() {
+            put(&mut world, monster, seek::mind_at(at(MONSTER), &audio_rng));
+        }
         put(
             &mut world,
             monster,
@@ -634,6 +647,10 @@ impl Mine {
     }
 
     fn hunt(&mut self, tick: u64, rng: &mut Rng) {
+        if self.knocking().is_some() {
+            self.seek(rng);
+            return;
+        }
         let quarry = monster::Quarry {
             entity: self.player,
             at: self.location(self.player),
@@ -745,6 +762,7 @@ impl Mine {
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Wind(on) => player.winding = on,
             Command::Hold(on) => player.holding = on,
+            Command::Creep(on) => self.creep(on),
             Command::Lamp => self.toggle_lamp(),
             Command::Shutter => self.turn_the_shutter(),
             Command::Use => self.use_nearby(),
@@ -760,7 +778,11 @@ impl Mine {
         self.drop_the_prop_to_run();
         let from = self.location(self.player);
         let mut player: Player = *self.get(self.player);
-        let stride = movement::walk(&mut player, &self.grid, from);
+        let stride = if self.creeps() {
+            self.walk_creeping(&mut player, from)
+        } else {
+            movement::walk(&mut player, &self.grid, from)
+        };
         self.arrive(player, stride);
     }
 
@@ -771,10 +793,11 @@ impl Mine {
         player.descended |= !self.grid.on_surface(tile) || self.grid.way_down() == Some(tile);
         *self.edit::<Player>(self.player) = player;
         *self.edit::<Location>(self.player) = to;
-        let (sound, loudness) = if player.sprinting() {
-            (sounds::STEP_RUN, RUN_LOUDNESS)
+        let loudness = self.step_loudness(&player);
+        let sound = if player.sprinting() && !self.creeps() {
+            sounds::STEP_RUN
         } else {
-            (sounds::STEP_WALK, WALK_LOUDNESS)
+            sounds::STEP_WALK
         };
         if footfall {
             self.play(sound, to);
@@ -841,7 +864,9 @@ impl Sim for Mine {
             self.burn_fuel();
             self.run_hoist();
             self.turn_the_crank();
-            self.startle();
+            if !trial::without_the_hide() {
+                self.startle();
+            }
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

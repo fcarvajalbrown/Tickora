@@ -566,8 +566,12 @@ impl Dream {
             Command::Lamp if !arriving => self.toggle_lamp(),
             Command::Use if !arriving => self.use_nearby(),
             Command::Shutter if !arriving => self.turn_the_shutter(),
-            Command::Lamp | Command::Shutter | Command::Use | Command::Restart | Command::Begin => {
-            }
+            Command::Lamp
+            | Command::Shutter
+            | Command::Use
+            | Command::Restart
+            | Command::Begin
+            | Command::Creep(_) => {}
         }
     }
 

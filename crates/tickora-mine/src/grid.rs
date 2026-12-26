@@ -131,11 +131,12 @@ impl Grid {
     }
 
     pub fn mine_with(tools: Tools) -> Grid {
-        let layout: String = LAYOUT
+        let layout: String = crate::trial::chosen()
+            .map_or(LAYOUT, |trial| trial.layout)
             .chars()
             .map(|cell| tools.without_the_rest(cell))
             .collect();
-        Grid::parse(&layout).expect("specs/mine/layout.txt is a valid mine")
+        Grid::parse(&layout).expect("the layout is a valid mine")
     }
 
     pub fn parse(text: &str) -> Result<Grid, String> {

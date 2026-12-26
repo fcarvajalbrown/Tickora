@@ -374,6 +374,9 @@ impl Play {
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
                 creature::mare::repose(&mut scene, self.game.mare(alpha).as_ref());
+                if tickora_mine::trial::grey() {
+                    tickora_mine::trial::grey_boxes(&mut scene);
+                }
                 scene
             }
         };

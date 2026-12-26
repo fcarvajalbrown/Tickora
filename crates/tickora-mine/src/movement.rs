@@ -58,8 +58,12 @@ pub fn turn(player: &mut Player, yaw: i32, pitch: i32) {
 }
 
 pub fn walk(player: &mut Player, grid: &Grid, from: Location) -> Stride {
+    walk_with(&TUNING, player, grid, from)
+}
+
+pub fn walk_with(tuning: &MoverTuning, player: &mut Player, grid: &Grid, from: Location) -> Stride {
     let mut mover = mover_of(player);
-    let stride = mover.step(&TUNING, grid, from);
+    let stride = mover.step(tuning, grid, from);
     player.stride = mover.stride;
     stride
 }
