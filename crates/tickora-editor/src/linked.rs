@@ -75,18 +75,26 @@ impl EditorApp {
         let Some(listener) = &self.link else {
             return;
         };
+        let mut left = None;
         while let Some(asked) = listener.take() {
             let Some(project) = &mut self.project else {
                 asked.answer(refused(NO_PROJECT));
                 continue;
             };
+            let before = project.file().clone();
             let (reply, made) = answer(project, &asked.request);
             asked.answer(reply);
+            if *project.file() != before {
+                left.get_or_insert(before);
+            }
             if let Some(made) = made {
                 self.said = Some(Said::Done(words(&made)));
                 self.agent = matches!(made.what, What::Ran | What::Redid).then_some(made);
                 context.request_repaint();
             }
+        }
+        if let Some(before) = left {
+            self.change_level_from(before);
         }
     }
 
