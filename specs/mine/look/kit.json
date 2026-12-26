@@ -14,7 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.4}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}},
   "shared": ["cutwood", "iron", "steel"]
  },
  "materials": {
@@ -30,7 +30,7 @@
   },
   "one": {
    "seam_coal": {"picture": "wall_coal", "color": [0.42, 0.42, 0.46], "rough": 0.6, "bumps": 1.8},
-   "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.89], "rough": 1.0},
+   "seam_shale": {"picture": "wall_shale", "color": [0.62, 0.59, 0.55], "rough": 1.0},
    "seam_pale": {"picture": "floor_rock", "color": [0.36, 0.33, 0.29], "rough": 1.0, "bumps": 0.6},
    "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
    "fault_pale": {"picture": "wall_shale", "color": [1.75, 1.6, 1.3], "rough": 1.0},
@@ -38,14 +38,14 @@
    "brick_whole": {"picture": "kit_brick", "color": [0.3, 0.29, 0.28], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.15, 0.14, 0.135], "rough": 1.0, "bumps": 2.0},
    "brick_soot": {"picture": "floor_rock", "color": [0.1, 0.1, 0.1], "rough": 1.0, "bumps": 0.5},
-   "brick_wet": {"picture": "kit_brick", "color": [0.25, 0.225, 0.21], "rough": 0.35},
-   "brick_lost_wet": {"picture": "kit_brick", "color": [0.2, 0.16, 0.14], "rough": 0.3, "bumps": 1.8},
-   "brick_oiled": {"picture": "kit_brick", "color": [0.27, 0.22, 0.2], "rough": 0.45},
+   "brick_wet": {"picture": "kit_brick", "color": [0.2, 0.2, 0.2], "rough": 0.35},
+   "brick_lost_wet": {"picture": "kit_brick", "color": [0.13, 0.125, 0.12], "rough": 0.3, "bumps": 1.8},
+   "brick_oiled": {"picture": "kit_brick", "color": [0.2, 0.19, 0.185], "rough": 0.45},
    "floor_dirt": {"picture": "floor_rock", "color": [0.1, 0.1, 0.11], "rough": 0.85, "bumps": 0.5},
-   "floor_rubble": {"picture": "floor_rock", "color": [0.4, 0.36, 0.31], "rough": 1.0, "bumps": 1.6},
+   "floor_rubble": {"picture": "floor_rock", "color": [0.3, 0.27, 0.23], "rough": 1.0, "bumps": 1.6},
    "floor_mud": {"picture": "floor_rock", "color": [0.11, 0.095, 0.08], "rough": 0.3, "bumps": 0.25},
-   "wood_grey": {"picture": "kit_wood", "tone": [78, 71, 63], "rough": 1.0, "bumps": 1.5},
-   "wood_brown": {"picture": "kit_wood", "tone": [78, 54, 34], "rough": 1.0, "bumps": 1.5},
+   "wood_grey": {"picture": "kit_wood", "tone": [60, 54, 48], "rough": 1.0, "bumps": 1.5},
+   "wood_brown": {"picture": "kit_wood", "tone": [66, 44, 27], "rough": 1.0, "bumps": 1.5},
    "wood_black": {"picture": "kit_bark", "tone": [24, 22, 21], "rough": 1.0, "bumps": 1.6}
   }
  },
@@ -145,7 +145,7 @@
  "rail": {"triangles": [1400, 400, 130], "sleepers_cm": [50, 110, 12, 7], "gauge_cm": 60, "what": "a rail worn bright on top and rusty at the sides, on sleepers half sunk in the dirt"},
  "special": {
   "note": "dense rock, eight thousand triangles in four pictures, for the few walls a player stands in front of",
-  "walls": {"coal_glitter": [[10, 11, 0]], "fault_stone": [], "shale_low": [[10, 7, 1], [10, 7, 3]]}
+  "walls": {"coal_glitter": [], "fault_stone": [], "shale_low": [[10, 7, 1], [10, 7, 3]]}
  },
  "place": {
   "a": {"walls": ["brick", "coal_two_sides"], "roof": "coal", "roof_fit": "rest", "floor": "damp", "sets": ["new"]},

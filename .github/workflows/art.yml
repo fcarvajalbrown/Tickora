@@ -377,7 +377,10 @@ jobs:
           time python -I tools/scan_import/scan_import.py --spec specs/mine/scans.json --out work/corner-out --largest 1024 --only walls scan_post_a
           time python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json --out work/corner-out --largest 1024 --only cutwood iron steel
       - name: Make the kit
-        run: time python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+        run: |
+          set -e
+          time python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+          for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/; done
       - name: Draw the views
         run: |
           time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/mine_kit/draw_mine.py -- --made work/kit-out work/corner-out --out work/kit-drawn --threads 4 > work/draw.log || { tail -60 work/draw.log; exit 1; }

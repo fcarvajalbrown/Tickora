@@ -300,15 +300,16 @@ def packing(spec, height, index, level):
     layers = max(1, round(height / 12.5))
     tall = height / layers
     for layer in range(layers):
-        count = (5, 3, 2)[level] if not across else 2
+        count = (7, 4, 2)[level] if not across else (3, 2, 2)[level]
         for place in range(count):
             if across:
                 long = rng.uniform(232.0, 262.0)
-                made.append(lying(log(rng, long, tall, sides), "z", (rng.choice((-1.0, 1.0)) * rng.uniform(4.0, 9.0) * (1.0 if place else -1.0), up + tall / 2.0, rng.uniform(-12.0, 12.0)), rng.uniform(-3.0, 3.0), long))
+                made.append(lying(log(rng, long, tall, sides), "z", ((place - (count - 1) / 2.0) * rng.uniform(9.0, 13.0), up + tall / 2.0, rng.uniform(-12.0, 12.0)), rng.uniform(-3.0, 3.0), long))
             else:
                 out = (place + 0.5 + rng.uniform(-0.25, 0.25)) / count * 220.0 - 110.0
-                long = rng.uniform(28.0, 46.0)
-                made.append(lying(log(rng, long, tall * rng.uniform(0.7, 1.05), sides, 2), "x", (rng.uniform(-5.0, 5.0), up + tall / 2.0, out), rng.uniform(-24.0, 24.0), long))
+                long = rng.uniform(34.0, 52.0)
+                round_cm = tall * rng.uniform(0.82, 1.05)
+                made.append(lying(log(rng, long, round_cm, sides), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
     return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
 
