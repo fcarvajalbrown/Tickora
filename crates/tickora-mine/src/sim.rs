@@ -110,9 +110,14 @@ impl Mine {
         mine
     }
 
-    fn asleep(mut self) -> Self {
+    fn asleep(self) -> Self {
+        let mut mine = self.escaped();
+        mine.fall_asleep();
+        mine
+    }
+
+    pub fn escaped(mut self) -> Self {
         self.edit::<Player>(self.player).outcome = Outcome::Escaped;
-        self.fall_asleep();
         self
     }
 
@@ -715,7 +720,7 @@ impl Mine {
     }
 
     fn apply(&mut self, command: Command) {
-        if command == Command::Restart {
+        if command.starts_over() {
             self.restart();
             return;
         }
@@ -743,7 +748,7 @@ impl Mine {
             Command::Lamp => self.toggle_lamp(),
             Command::Shutter => self.turn_the_shutter(),
             Command::Use => self.use_nearby(),
-            Command::Restart => {}
+            Command::Restart | Command::Begin => {}
         }
     }
 
@@ -806,9 +811,9 @@ impl Sim for Mine {
     type Input = Command;
 
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
+        let told = |command| inputs.iter().any(|event| event.input == command);
         let wakes = |dream: &Dream| {
-            dream.outcome() == Outcome::Escaped
-                && inputs.iter().any(|event| event.input == Command::Restart)
+            told(Command::Begin) || dream.outcome() == Outcome::Escaped && told(Command::Restart)
         };
         if let Some(dream) = self.dream.as_mut().filter(|dream| !wakes(dream)) {
             dream.step(tick, inputs, rng);

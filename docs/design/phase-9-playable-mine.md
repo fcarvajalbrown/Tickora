@@ -33,6 +33,7 @@ Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listen
 | `Lamp`, toggles | `{"type":"lamp"}` | F |
 | `Use` | `{"type":"use"}` | E |
 | `Restart` | `{"type":"restart"}` | R, paused or after an ending |
+| `Begin` | `{"type":"begin"}` | START on the title screen, after a run has begun |
 | `Wind(bool)`, held | `{"type":"wind","on":true}` | R during play |
 | `Hold(bool)`, held | `{"type":"hold","on":true}` | E, sent with `Use` |
 
