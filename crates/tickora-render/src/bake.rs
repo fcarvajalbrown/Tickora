@@ -224,7 +224,10 @@ fn triangles(scene: &Scene3) -> Vec<Triangle> {
                     (None, true) => {
                         let share = f64::from(scene.material(&part.material).paint);
                         let paint = mean_paint(part, corners);
-                        [0, 1, 2].map(|at| albedo[at] * (1.0 + share * (paint[at] - 1.0)))
+                        [0, 1, 2].map(|at| {
+                            let seen = 1.0 + share * (paint[at] - 1.0);
+                            (mean[at] * f64::from(color[at]) * seen).clamp(0.0, MAX_ALBEDO)
+                        })
                     }
                     (Some(layers), _) => layers.mixed(mean_paint(part, corners), color),
                 };
@@ -717,7 +720,7 @@ mod tests {
     use crate::light;
     use crate::mesh::{Mesh, Primitive};
     use crate::probes::{ProbeField, ProbeSet};
-    use crate::scene3::{GoboRef, MeshInstance};
+    use crate::scene3::{GoboRef, Material, MeshInstance};
 
     const FEW: Bake = Bake {
         rays: 1_024,
@@ -899,6 +902,49 @@ mod tests {
             close(f64::from(term[0]), wanted, 0.02 * largest);
             close(f64::from(term[2]), wanted * 0.25, 0.005 * largest);
         }
+    }
+
+    #[test]
+    fn painted_corners_and_layers_give_back_the_light_of_their_colour() {
+        let half = 128.0 / 255.0;
+        let baked = |change: &dyn Fn(&mut Scene3)| {
+            let mut scene = scene(closed_box(200.0, [1.0, 1.0, 1.0, 1.0]));
+            scene.lights = vec![bulb([60.0, -30.0, 90.0])];
+            change(&mut scene);
+            bake(&scene, &[around([0.0; 3])], FEW).unwrap()[0].light([0.0, 0.0, 1.0])
+        };
+        let paint = |scene: &mut Scene3, color: [u8; 4]| {
+            for instance in &mut scene.instances {
+                for part in &mut Arc::make_mut(&mut instance.mesh).primitives {
+                    part.colors = vec![color; part.positions.len()];
+                }
+            }
+        };
+        let grey = baked(&|scene| {
+            for instance in &mut scene.instances {
+                instance.color = Some([half, half, half, 1.0]);
+            }
+        });
+        let painted = baked(&|scene| paint(scene, [128, 128, 128, 0]));
+        let layered = baked(&|scene| {
+            paint(scene, [0, 255, 0, 255]);
+            let name = scene.instances[0].mesh.primitives[0].material.clone();
+            let mixing = Material::default().layered(0.25);
+            scene.materials.insert(name.clone(), mixing);
+            let dark = Material {
+                color: [half; 3],
+                ..Material::default()
+            };
+            scene.materials.insert(layer_name(&name, 1), dark);
+        });
+        for found in [painted, layered] {
+            for channel in 0..3 {
+                assert!(
+                    (found[channel] - grey[channel]).abs() < 1e-5 * grey[channel].abs().max(1.0)
+                );
+            }
+        }
+        assert!(baked(&|_| {})[0] > 1.5 * grey[0]);
     }
 
     #[test]
