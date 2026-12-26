@@ -96,7 +96,7 @@ Built on `overnight/look-1` and drawn five times on GitHub's computers with the 
 - **The aim of at least 15% black with bulbs on is not met** in the two views that stand under a bulb. The camera is inside the cone, and what is not lit floor is lit timber. Black needs the edge of step 3 and the shadows of step 2.
 - **Stored pictures expected not to match any more** (their scenarios were not run), none recorded again: `scenarios/goldens/mine/walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, each for Windows and Linux. The six `dream-*` should still match. No renderer golden changes.
 - **Tests:** none of the mine's own tests had to change. New: `tests/tools/test_mine_light.py` holds `light.json` and the constants of `look/mod.rs` equal.
-- **Left to their own steps, from the program:** occlusion darkens the whole finished light once, lamps included, where ours darkens less; that belongs with bounced light in step 6. The game keeps up to 16 shadowed spots at 256, 12 at 512 and 4 at 1024 in a frame, so step 2's five bulbs at 256 are well inside it.
+- **Left to their own steps, from the program:** occlusion darkens the whole finished light once, lamps included, where our plan was ambient only; that belongs with bounced light in step 6. The game keeps up to 16 shadowed spots at 256, 12 at 512 and 4 at 1024 in a frame, so step 2's five bulbs at 256 are well inside it.
 
 ## Dropped or changed from the earlier plans
 
