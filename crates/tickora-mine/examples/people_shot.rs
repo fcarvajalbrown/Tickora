@@ -77,10 +77,10 @@ fn picture(path: &Path) -> Result<Option<Arc<Image>>, String> {
 fn surface_of(part: &str) -> Material {
     match part {
         "skin" => Material::surface(0.0, 1.0).shining(0.42),
-        "eye_l" | "eye_r" => Material::surface(0.0, 1.0).shining(0.5),
+        "eye_l" | "eye_r" => Material::surface(0.0, 1.0).shining(0.36),
         "hair" => Material::surface(0.0, 0.6).shining(0.28).cut_out(0.5),
         "lash" => Material::surface(0.0, 0.8).shining(0.2).cut_out(0.5),
-        "moustache" => Material::surface(0.0, 0.6).shining(0.35),
+        "moustache" | "tuft" => Material::surface(0.0, 0.6).shining(0.35),
         _ => Material::surface(0.0, 0.92).shining(0.3),
     }
 }

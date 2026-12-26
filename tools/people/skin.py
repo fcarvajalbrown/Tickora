@@ -185,8 +185,8 @@ def head(person, look, args, base):
     if wrinkles:
         forehead = smooth(brow_z + 0.004, brow_z + 0.014, z) * (1 - smooth(brow_z + 0.045, brow_z + 0.06, z)) * face_front
         wave = z * 1.0 + 0.012 * (warp - 0.5) - 0.12 * x * x / 0.05
-        crease = np.abs(np.mod(wave / 0.0092, 1.0) - 0.5) * 2
-        lines += forehead * smooth(0.72, 1.0, crease) * smooth(0.34, 0.6, cloudy(points, (22, 22, 90), seed + 22, 2)) * 0.9
+        crease = np.abs(np.mod(wave / 0.0115 + 0.9 * (cloudy(points, (45, 45, 60), seed + 23, 2) - 0.5), 1.0) - 0.5) * 2
+        lines += forehead * smooth(0.72, 1.0, crease) * smooth(0.34, 0.6, cloudy(points, (34, 34, 90), seed + 22, 2)) * 0.7
         for eye, side in zip(eyes, (1, -1)):
             corner = eye + (0.02 * side, -0.002, -0.001)
             away = points - corner
@@ -247,19 +247,19 @@ def head(person, look, args, base):
 
     strong = dirt["coal"]
     hollow = np.clip(-broad_lines[filled] * 26, 0, 1)
-    clouds = smooth(0.4, 0.72, cloudy(points, (32, 32, 26), seed + 50))
-    smears = smooth(0.52, 0.78, cloudy(points, (24, 24, 110), seed + 51, 3)) * smooth(0.4, 0.65, broad)
+    clouds = smooth(0.3, 0.8, cloudy(points, (38, 38, 30), seed + 50, 6))
+    smears = smooth(0.42, 0.8, cloudy(points, (30, 30, 90), seed + 51, 5)) * smooth(0.35, 0.7, broad)
     rims = np.maximum(near(points, eyes[0] + (0, -0.012, 0), 0.013, 0.021, (0.75, 0.4, 1.35)), near(points, eyes[1] + (0, -0.012, 0), 0.013, 0.021, (0.75, 0.4, 1.35)))
     nostrils = np.maximum(near(points, nose + (0.008, 0.012, -0.007), 0.002, 0.008), near(points, nose + (-0.008, 0.012, -0.007), 0.002, 0.008))
     edge = smooth(brow_z + 0.03, brow_z + 0.055, z) + smooth(0.0, 0.05, y - eyes[0][1] - 0.02) + 0.8 * (1 - smooth(mark["neck"][2] + 0.02, mark["neck"][2] + 0.07, z))
-    coal = 0.16 + 0.75 * clouds + 0.6 * smears + 0.5 * hollow + 0.35 * np.clip(edge, 0, 1) + 0.7 * nostrils + 0.45 * np.clip(lines, 0, 1) + 0.3 * rims
-    coal *= 0.75 + 0.5 * grain
+    coal = 0.24 + 0.6 * clouds + 0.6 * smears + 0.5 * hollow + 0.35 * np.clip(edge, 0, 1) + 0.7 * nostrils + 0.45 * np.clip(lines, 0, 1) + 0.3 * rims
+    coal *= (0.6 + 0.5 * grain) * (0.65 + 0.7 * middle)
     coal *= 1 - 0.55 * lips
     runs = np.zeros(len(points))
     if dirt["sweat"]:
         column = cloudy(points, (150, 90, 7), seed + 60, 2)
-        runs = smooth(0.6, 0.68, column) * face_front * dirt["sweat"] * smooth(0.35, 0.6, noise(points, (60, 60, 24), seed + 61))
-        coal *= 1 - 0.75 * runs
+        runs = smooth(0.52, 0.72, column) * face_front * dirt["sweat"] * smooth(0.35, 0.6, noise(points, (60, 60, 24), seed + 61))
+        coal *= 1 - 0.7 * runs
     coal = np.clip(coal * strong, 0, 0.93)
     colour = colour * (1 - coal[:, None]) + COAL * coal[:, None]
     dust = 0.1 * strong * smooth(0.4, 0.8, middle)
@@ -285,7 +285,7 @@ def head(person, look, args, base):
     if crop_share:
         bumps += scalp * strands * 0.0006
     height[filled] = bumps + height_here
-    height += (np.clip(fine_lines, -0.08, 0.05) * 0.009 + np.clip(broad_lines, -0.08, 0.05) * 0.012) * (0.5 + 0.8 * wrinkles)
+    height += (np.clip(fine_lines, -0.08, 0.05) * 0.009 + np.clip(broad_lines, -0.08, 0.05) * 0.012) * (0.4 + 0.45 * wrinkles)
     height = np.where(filled, height, 0)
     height = filled_out(height[..., None], filled)[..., 0]
     height = gaussian_filter(height, 0.8)
@@ -322,7 +322,7 @@ def paint_eye(person, shade, stem, side, seed):
     angle = np.degrees(np.hypot(across, up) * 2 * np.radians(100))
     around = np.arctan2(up, across)
     ring = np.stack([np.cos(around) * 4, np.sin(around) * 4, angle * 0.06], axis=-1).reshape(-1, 3) + 20
-    iris_edge = 28.5
+    iris_edge = 24.0
     inside = angle / iris_edge
     fibres = cloudy(ring * (6, 6, 0.8), (1, 1, 1), seed + 80 + (side == "l"), 3).reshape(size, size)
     iris = np.array(person["eyes"]["iris"])[None, None] * (0.4 + 1.3 * fibres[..., None])
@@ -403,9 +403,12 @@ def main():
                 tinted(source, f"{stem}_hair.png", hair["tint"], hair.get("grey", 0.6))
             if person["lashes"]:
                 tinted(Path(args.packs) / "eyelashes" / person["lashes"] / f"{person['lashes']}.png", f"{stem}_lash.png", (0.01, 0.009, 0.008), 1.0)
+            if hair.get("tufts"):
+                shades = np.random.default_rng(2).uniform(0.6, 1.9, (4, 64, 1)) * np.array(hair["tint"])
+                save(f"{stem}_tuft.png", encoded(np.repeat(shades, 16, axis=0)))
             if "moustache" in person:
                 shades = np.random.default_rng(1).uniform(0.4, 1.7, (4, 64, 1)) * np.array(person["moustache"]["colour"])
-                save(f"{stem}_moustache.png", encoded(np.repeat(np.repeat(shades, 16, axis=0), 1, axis=1)))
+                save(f"{stem}_moustache.png", encoded(np.repeat(shades, 16, axis=0)))
             cloth(person, stem, args.textures)
             print(stem.name)
 

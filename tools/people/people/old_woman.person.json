@@ -5,8 +5,8 @@
  "face": {
   "asym/asym-brown-1-r": 0.6, "asym/asym-eye-4-l": 0.6, "asym/asym-jaw-2-r": 0.6, "asym/asym-mouth-1-l": 0.6, "asym/asym-cheek-1-r": 0.6,
   "head/head-round": 0.35, "head/head-age": 0.8, "head/head-fat": -0.15,
-  "eyes/eye-bag": 0.9, "eyes/eye-eyefold-down": 0.6, "eyes/eye-eyefold-angle-down": 0.7, "eyes/eye-push1-in": 0.35, "eyes/l-eye-height2-decr": 0.4, "eyes/r-eye-height2-decr": 0.55, "eyes/eye-scale": -0.2,
-  "nose/nose-width3": 0.5, "nose/nose-point-down": 0.45, "nose/nose-scale-vert": 0.25, "nose/nose-volume": 0.35, "nose/nose-trans-in": 0.06,
+  "eyes/eye-bag": 0.9, "eyes/eye-eyefold-down": 0.6, "eyes/eye-eyefold-angle-down": 0.7, "eyes/eye-push1-in": 0.35, "eyes/l-eye-height2-decr": 0.1, "eyes/r-eye-height2-decr": 0.25, "eyes/eye-scale": -0.2,
+  "nose/nose-width3": 0.5, "nose/nose-point-down": 0.12, "nose/nose-scale-vert": 0.1, "nose/nose-volume": 0.35, "nose/nose-trans-in": 0.06,
   "mouth/mouth-upperlip-volume": -0.85, "mouth/mouth-lowerlip-volume": -0.7, "mouth/mouth-angles-down": 0.5, "mouth/mouth-laugh-lines-in": 1.0, "mouth/mouth-trans-backward": 0.45, "mouth/mouth-scale-horiz": -0.1,
   "chin/chin-prominent": 0.35, "chin/chin-jaw-drop": 0.3, "chin/chin-width": 0.15,
   "cheek/cheek-bones": 0.6, "cheek/cheek-volume": -0.5, "cheek/cheek-trans-down": 0.5, "cheek/r-cheek-volume-decr": 0.15,
@@ -21,5 +21,5 @@
  "clothes": {"shirt": [0.05, 0.046, 0.05], "trousers": [0.022, 0.02, 0.022], "sash": [0.03, 0.027, 0.026], "neck": [0.02, 0.018, 0.02], "cap": [0.026, 0.022, 0.024]},
  "dirt": {"coal": 0.3, "sweat": 0.1, "stubble": 0.0, "tired": 0.8, "lips": 0.9},
  "stance": {"tilt": 4.0, "turn": 5.0, "bow": 6.0},
- "looks": {"calm": {"eye-left-slit": 0.2, "eye-right-slit": 0.3, "mouth-compression": 0.3, "eyebrows-left-inner-up": 0.35, "eyebrows-right-inner-up": 0.2}}
+ "looks": {"calm": {"eye-left-opened-up": 0.25, "eye-right-opened-up": 0.2, "mouth-compression": 0.3, "eyebrows-left-inner-up": 0.35, "eyebrows-right-inner-up": 0.2}}
 }

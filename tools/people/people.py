@@ -26,7 +26,12 @@ FAR_HEAD = {"mid": 2200, "far": 500}
 EYE_RINGS, EYE_SPOKES = 10, 18
 HAIR_TRIANGLES = 2300
 EYE_REACH = math.radians(100)
-IRIS = math.radians(29)
+IRIS = math.radians(24.5)
+CALM_NORMALS = 0.45
+TUFTS = 330
+HAIR_UNDER_TUFTS = 1500
+CAP = {**dress.STYLES["cap"], "lift": 0.009, "full": 0.02, "front": 0.022, "slope": 0.2, "brow": 0.07, "peak": 0.046, "droop": 0.5}
+CAP_RINGS, CAP_BRIMS = 9, 4
 CORNEA = 0.055
 AO_SIZE = 1024
 
@@ -243,7 +248,7 @@ def body_step(person, args):
 def lower(scarf):
     points = points_of(scarf)
     middle = points[:, 2].mean()
-    points[:, 2] = middle + (points[:, 2] - middle) * 0.75 - 0.026
+    points[:, 2] = middle + (points[:, 2] - middle) * 0.6 - 0.036
     scarf.data.vertices.foreach_set("co", points.ravel())
     scarf.data.update()
 
@@ -322,7 +327,14 @@ def eyeball(name, centre, radius, turned):
             c, d = b + EYE_SPOKES, a + EYE_SPOKES
             faces += [(a, b, c), (a, c, d)] if ring else [(0, c, d)]
     faces = [face[::-1] for face in faces]
-    return mesh_item(name, points, faces, [uvs_at[index] for face in faces for index in face])
+    made = mesh_item(name, points, faces, [uvs_at[index] for face in faces for index in face])
+    ahead = np.array(turned @ Vector((0.0, -1.0, 0.0)))
+    normals = np.array([np.array(point) - centre for point in points])
+    normals /= np.linalg.norm(normals, axis=1, keepdims=True)
+    share = CALM_NORMALS * np.clip(normals @ ahead, 0, 1)[:, None]
+    normals = normals * (1 - share) + ahead * share
+    made.data.normals_split_custom_set_from_vertices([tuple(normal / np.linalg.norm(normal)) for normal in normals])
+    return made
 
 
 def hood(tree, centre, segments=48, rings=16):
@@ -337,13 +349,18 @@ def hood(tree, centre, segments=48, rings=16):
             ways[ring, index] = way
             _, _, _, apart = tree.ray_cast(centre + way * 0.3, -way, 0.3)
             reach[ring, index] = min(0.3 - apart, 0.15) if apart is not None else 0.1
+    snug = reach[:1].copy()
     for _ in range(2):
         reach = np.maximum(reach, 0.25 * (np.roll(reach, 1, 1) + np.roll(reach, -1, 1) + np.vstack([reach[:1], reach[:-1]]) + np.vstack([reach[1:], reach[-1:]])))
     for _ in range(3):
         reach = 0.4 * reach + 0.15 * (np.roll(reach, 1, 1) + np.roll(reach, -1, 1) + np.vstack([reach[:1], reach[:-1]]) + np.vstack([reach[1:], reach[-1:]]))
     back = np.linspace(0, 1, rings + 1)[:, None]
+    for _ in range(4):
+        snug = 0.5 * snug + 0.25 * (np.roll(snug, 1, 1) + np.roll(snug, -1, 1))
+    hug = 1 - dress.smooth(0.0, 0.16, back)
+    reach = reach * (1 - hug) + np.minimum(reach, snug + 0.001) * hug
     fold = np.sin(turns * 11 + 5 * back + 1.3 * np.sin(turns * 3)) + 0.6 * np.sin(turns * 19 - 9 * back)
-    reach = reach + 0.009 + 0.0032 * fold * np.clip(0.35 + 1.4 * back, 0, 1) * (1 - back) ** 0.4
+    reach = reach + 0.0035 + 0.0065 * dress.smooth(0.0, 0.25, back) + 0.0032 * fold * np.clip(0.35 + 1.4 * back, 0, 1) * (1 - back) ** 0.4
     points = np.array(centre) + ways * reach[..., None]
     faces, flats = [], []
     at = lambda ring, spoke: ring * segments + spoke % segments
@@ -353,7 +370,7 @@ def hood(tree, centre, segments=48, rings=16):
             flats += [(spoke / 8, ring / 7), ((spoke + 1) / 8, ring / 7), ((spoke + 1) / 8, (ring + 1) / 7), (spoke / 8, (ring + 1) / 7)]
     made = mesh_item("hood", points.reshape(-1, 3), faces, flats)
     solid = made.modifiers.new("solid", "SOLIDIFY")
-    solid.thickness, solid.offset = 0.004, -1.0
+    solid.thickness, solid.offset = 0.006, -1.0
     activate(made)
     bpy.ops.object.modifier_apply(modifier="solid")
     return made
@@ -371,7 +388,7 @@ def blades(rest, posed, faces, centre, person, turned):
     areas = np.linalg.norm(np.cross(rest[faces[chosen, 1]] - rest[faces[chosen, 0]], rest[faces[chosen, 2]] - rest[faces[chosen, 0]]), axis=1)
     print("moustache on", len(chosen), "triangles")
     points, made, uvs = [], [], []
-    for index in rng.choices(list(chosen), weights=list(areas), k=620):
+    for index in rng.choices(list(chosen), weights=list(areas), k=900):
         a, b = sorted((rng.random(), rng.random()))
         share = np.array((a, b - a, 1 - b))
         root = share @ posed[faces[index]]
@@ -380,14 +397,14 @@ def blades(rest, posed, faces, centre, person, turned):
         normal = np.cross(second - first, third - first)
         normal /= np.linalg.norm(normal)
         side = (where[0] - lip[0]) / wide
-        down = np.array(turned @ Vector((side * 1.1 + rng.uniform(-0.2, 0.2), 0.0, -1.0 + 0.35 * abs(side))))
+        down = np.array(turned @ Vector((side * 1.5 + rng.uniform(-0.3, 0.3), 0.0, -1.0 + 0.35 * abs(side))))
         length = style["length"] * rng.uniform(0.6, 1.1)
         way = down / np.linalg.norm(down)
         across = np.cross(way, normal)
         across /= np.linalg.norm(across)
-        thick = rng.uniform(0.0005, 0.0009)
-        middle = root + way * length * 0.5 + normal * length * 0.3
-        tip = root + way * length + normal * length * 0.22
+        thick = rng.uniform(0.0003, 0.0007)
+        middle = root + way * length * 0.5 + normal * length * 0.24
+        tip = root + way * length + normal * length * 0.08
         start = len(points)
         points += [root - across * thick, root + across * thick, middle - across * thick * 0.8, middle + across * thick * 0.8, tip]
         for face in ((0, 1, 3), (0, 3, 2), (2, 3, 4)):
@@ -518,8 +535,11 @@ def head_step(person, args):
         tree = dress.tree_of(whole_head)
         crown = posed[groups["scalp"]]
         middle_of = Vector(((crown.min(0) + crown.max(0)) / 2).tolist())
-        if "hair" in parts and triangles_of(parts["hair"]) > HAIR_TRIANGLES:
-            dress.fewer(parts["hair"], HAIR_TRIANGLES)
+        most = HAIR_UNDER_TUFTS if person["hair"].get("tufts") else HAIR_TRIANGLES
+        if "hair" in parts and triangles_of(parts["hair"]) > most:
+            dress.fewer(parts["hair"], most)
+        if person["hair"].get("tufts"):
+            parts["tuft"] = tufts(parts["hair"], person, turned, np.array(middle_of))
         if "cap" in person["wears"]:
             parts["wool"] = cap(tree_at_rest(rest, faces), rest, groups["scalp"], rig, lift)
         if "scarf" in person["wears"]:
@@ -565,7 +585,7 @@ def tucked(person, hair, rest, scalp, marks):
     if "scarf" in person["wears"]:
         return (hair[:, 1] > marks["eye_l"][1] + 0.055) | (hair[:, 2] < marks["eye_l"][2] - 0.02)
     if "cap" in person["wears"]:
-        style = dress.STYLES["cap"]
+        style = CAP
         return hair[:, 2] > top - style["brow"] + style["slope"] * (middle - hair[:, 1]) - 0.002
     return np.zeros(len(hair), bool)
 
@@ -588,7 +608,8 @@ def cap(tree, rest, scalp, rig, lift):
     crown = rest[scalp]
     top = crown[:, 2].max()
     centre = Vector((0.0, float(crown[:, 1].min() + crown[:, 1].max()) / 2, float(top) - 0.1))
-    made = dress.lathe(tree, centre, float(top), dress.STYLES["cap"], "cap", 40, 9, 4)
+    made = dress.lathe(tree, centre, float(top), CAP, "cap", 40, CAP_RINGS, CAP_BRIMS)
+    peaked(made, centre, 40)
     layer = made.data.uv_layers.active.data
     for loop in layer:
         loop.uv = (loop.uv[0] * 14, loop.uv[1] * 26)
@@ -598,6 +619,58 @@ def cap(tree, rest, scalp, rig, lift):
     item = still(made, "wool")
     item.data.transform(Matrix.Translation(lift))
     bpy.data.objects.remove(made)
+    return item
+
+
+def peaked(item, centre, segments):
+    points = points_of(item)
+    row = (len(points) - 2) // segments
+    for segment in range(segments):
+        turn = (math.tau * segment / segments + math.pi) % math.tau - math.pi
+        aside = float(dress.smooth(0.55, 1.05, abs(turn)))
+        first = 1 + segment * row
+        edge = points[first + CAP_RINGS - 1].copy()
+        for step in range(CAP_RINGS, CAP_RINGS + 2 * CAP_BRIMS):
+            points[first + step] += (edge + (0, 0, -0.004) - points[first + step]) * aside * 0.92
+    item.data.vertices.foreach_set("co", points.ravel())
+    item.data.update()
+
+
+def tufts(hair, person, turned, middle_of):
+    rng = random.Random(person_seed(person["name"]) + 1)
+    points = points_of(hair)
+    hair.data.calc_loop_triangles()
+    faces = np.array([tuple(triangle.vertices) for triangle in hair.data.loop_triangles])
+    corners = points[faces]
+    normals = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    areas = np.linalg.norm(normals, axis=1)
+    normals /= np.maximum(areas, 1e-12)[:, None]
+    middles = corners.mean(axis=1)
+    normals *= np.sign(((middles - middle_of) * normals).sum(axis=1))[:, None]
+    low = middles[:, 2] < np.percentile(points[:, 2], 62)
+    weights = areas * np.where(low, 2.0, 0.8)
+    made, places, uvs = [], [], []
+    down = np.array(turned @ Vector((0.0, -0.45, -1.0)))
+    for index in rng.choices(range(len(faces)), weights=list(weights), k=TUFTS):
+        normal = normals[index]
+        way = down + np.array([rng.uniform(-0.45, 0.45) for _ in range(3)])
+        way = way - normal * (way @ normal)
+        way /= max(np.linalg.norm(way), 1e-6)
+        across = np.cross(way, normal)
+        length, wide = rng.uniform(0.014, 0.03), rng.uniform(0.0012, 0.0028)
+        root = middles[index] - normal * 0.001
+        bend_at = root + way * length * 0.5 + normal * length * 0.16
+        tip = root + way * length + normal * length * rng.uniform(0.0, 0.2)
+        start = len(places)
+        places += [root - across * wide, root + across * wide, bend_at - across * wide * 0.7, bend_at + across * wide * 0.7, tip]
+        for face in ((0, 1, 3), (0, 3, 2), (2, 3, 4)):
+            made.append(tuple(start + corner for corner in face))
+            uvs += [((start % 97) / 97, 0.1 + 0.2 * corner) for corner in face]
+    item = mesh_item("tuft", places, made, uvs)
+    flips = [polygon.index for polygon in item.data.polygons if (np.array(polygon.center) - middle_of) @ np.array(polygon.normal) < 0]
+    for index in flips:
+        item.data.polygons[index].flip()
+    item.data.update()
     return item
 
 

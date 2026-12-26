@@ -18,7 +18,7 @@
  "brows": {"from": "eyebrow012", "colour": [0.012, 0.009, 0.008]},
  "lashes": "eyelashes01",
  "eyes": {"iris": [0.016, 0.008, 0.004], "red": 0.5, "gaze": [2.0, 3.0]},
- "hair": {"from": "short02", "tint": [0.012, 0.01, 0.009], "crop": 0.6},
+ "hair": {"from": "short02", "tint": [0.012, 0.01, 0.009], "crop": 0.6, "tufts": true},
  "wears": [],
  "clothes": {"shirt": [0.1, 0.092, 0.076], "trousers": [0.034, 0.031, 0.03], "sash": [0.05, 0.045, 0.04], "neck": [0.055, 0.05, 0.042]},
  "dirt": {"coal": 0.75, "sweat": 0.5, "stubble": 0.0, "tired": 0.5, "lips": 0.6},
