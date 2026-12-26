@@ -1,0 +1,10 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/chalk.png",
+  "rough": 1.0,
+  "paints": "covers",
+  "opacity": 0.75,
+  "cells": [4, 4]
+}
