@@ -354,9 +354,15 @@ fn among_many_objects_a_step_is_found_by_typing() {
     });
     desk.run("Torches", lamps.collect());
     desk.press(&[EVENT, ENTERED, DO]);
-    assert!(desk.window.query_by_label("Bang").is_some());
+    let offers_the_sound = |desk: &Desk| {
+        let mut buttons = desk
+            .window
+            .query_all_by_role_and_label(Role::Button, "Bang");
+        buttons.next().is_some()
+    };
+    assert!(offers_the_sound(&desk));
     desk.write(Role::TextInput, "Search the objects", "torch 12");
-    assert!(desk.window.query_by_label("Bang").is_none());
+    assert!(!offers_the_sound(&desk));
     desk.press(&["Torch 12", "Light"]);
     assert!(desk.script().contains("object(\"Torch 12\").light();"));
     assert!(desk.window.query_by_label("Search the objects").is_none());
