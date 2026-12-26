@@ -8,7 +8,7 @@ use tickora_app::game::menu_key;
 use tickora_app::input::{Held, MouseLook};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
 use tickora_app::report::note;
-use tickora_app::saves::Kept;
+use tickora_app::saves::{Kept, Written};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
     Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
@@ -160,6 +160,7 @@ pub struct Window {
     before: Positions,
     began: u64,
     saves: Option<Saves>,
+    uses_unsaved: Vec<(u64, u16)>,
     pause: Pause,
     pointer: f64,
     notice: Option<(String, u64)>,
@@ -222,6 +223,7 @@ impl Game for Window {
                 .data
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
+            uses_unsaved: Vec::new(),
             pause: Pause::default(),
             pointer: 0.0,
             notice: None,
@@ -358,7 +360,7 @@ impl Game for Window {
         }
         let written = self.saves.as_mut().map(Saves::written);
         for one in written.unwrap_or_default() {
-            self.say_saved(one.result);
+            self.settle(one);
         }
     }
 
@@ -368,6 +370,8 @@ impl Game for Window {
         if restarted {
             (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
             self.began = self.stage.ticks();
+            self.uses_unsaved.clear();
+            commands.retain(|command| !matches!(command, Command::NotSaved { .. }));
         }
         let down = |key| i8::from(self.controls.is_down(&self.held, key));
         let walking = (
@@ -541,6 +545,10 @@ impl Window {
     }
 
     fn save_what_is_wanted(&mut self) {
+        let tick = self.stage.ticks();
+        let places = self.stage.sim().used_places().iter();
+        let used = places.map(|place| (tick, *place));
+        self.uses_unsaved.extend(used);
         let names = self.stage.sim().wanted_saves().iter();
         let names: Vec<&str> = names
             .map(|wanted| match wanted {
@@ -550,9 +558,28 @@ impl Window {
             .collect();
         for name in names {
             if let Err(reason) = self.save(name) {
-                self.say_saved(Err(reason));
+                self.settle(Written {
+                    name: name.to_string(),
+                    tick,
+                    result: Err(reason),
+                });
             }
         }
+    }
+
+    fn settle(&mut self, written: Written) {
+        if written.name == BY_HAND {
+            let uses = std::mem::take(&mut self.uses_unsaved).into_iter();
+            let (settled, waiting): (Vec<_>, Vec<_>) =
+                uses.partition(|(tick, _)| *tick <= written.tick);
+            self.uses_unsaved = waiting;
+            if written.result.is_err() {
+                let lost = settled.into_iter();
+                let given_back = lost.map(|(_, place)| Command::NotSaved { place });
+                self.pressed.extend(given_back);
+            }
+        }
+        self.say_saved(written.result);
     }
 
     fn say_saved(&mut self, result: Result<(), String>) {
@@ -592,6 +619,7 @@ impl Window {
         self.held.release_all();
         self.look.take();
         self.pressed.clear();
+        self.uses_unsaved.clear();
         self.notice = None;
         self.began = 0;
         self.loaded = true;

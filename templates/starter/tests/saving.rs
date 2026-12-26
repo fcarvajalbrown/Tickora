@@ -467,3 +467,48 @@ fn a_save_from_before_a_change_is_refused_in_plain_words() {
     );
     assert_eq!(game.stage().state_hash(), before);
 }
+
+#[test]
+fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
+    let project = folder("one_use");
+    std::fs::create_dir_all(project.join("levels")).unwrap();
+    let about = r#"{"format": "tickora-project 0", "name": "One use"}"#;
+    std::fs::write(project.join("tickora.json"), about).unwrap();
+    let level = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "mesh-a", "kind": "mesh", "at": [100, 100, 0], "set": {"mesh": "meshes/floor.glb"}},
+        {"id": "save_place-a", "kind": "save_place", "at": [180, 100, 150], "set": {"times": 1}},
+        {"id": "start-a", "kind": "start", "at": [100, 100, 0]}]}"#;
+    std::fs::write(project.join("levels/hall.level.json"), level).unwrap();
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("saves"), "a file where the folder should be").unwrap();
+    let options = Options {
+        data: Some(data.clone()),
+        project: Some(project.clone()),
+        ..Options::default()
+    };
+    let mut game = Window::new(3, &options);
+    game.focus(true);
+    let offered = |game: &Window| game.stage().sim().prompt().unwrap().text.to_string();
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "save the game");
+    key(&mut game, KeyCode::KeyE);
+    let said = until_it_says(&mut game, "aved");
+    assert!(said.starts_with("Not saved: "), "{said}");
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "save the game");
+
+    std::fs::remove_file(data.join("saves")).unwrap();
+    key(&mut game, KeyCode::KeyE);
+    assert_eq!(until_it_says(&mut game, "Saved."), "Saved.");
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "it has burned out");
+
+    let place = Place {
+        project: Some(&project),
+        start: None,
+    };
+    let mut replay = Runner::new(Cellar::at(3, place).unwrap(), 3);
+    replay.run(game.stage().log(), game.stage().ticks());
+    assert_eq!(replay.state_hash(), game.stage().state_hash());
+}

@@ -210,6 +210,14 @@ impl Things {
         self.objects.wanted_saves()
     }
 
+    pub fn used_places(&self) -> &[u16] {
+        self.objects.used_places()
+    }
+
+    pub fn give_back_a_use(&mut self, world: &mut World, place: u16) {
+        self.objects.give_back_a_use(world, place);
+    }
+
     pub fn hash_into(&self, hasher: &mut StateHasher) {
         self.objects.hash_into(hasher);
     }

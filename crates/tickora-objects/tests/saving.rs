@@ -517,3 +517,21 @@ fn a_function_that_saves_and_shows_a_note_saves_with_the_note_open() {
         assert_eq!(loaded.objects.wanted_saves(), []);
     }
 }
+
+#[test]
+fn a_use_that_was_given_back_can_be_made_again() {
+    let mut game = game(&[&checkpoint(""), &save_place(r#", "times": 1"#)]);
+    assert_eq!(saves_by_hand(&mut game, 1), 1);
+    let [place] = *game.objects.used_places() else {
+        panic!("one place was used");
+    };
+    assert_eq!(saves_by_hand(&mut game, 2), 0);
+    assert_eq!(game.objects.used_places(), []);
+    game.objects.give_back_a_use(&mut game.world, place);
+    assert_eq!(times_used(&game), 0);
+    for nothing_happens in [place, place - 1, place + 1] {
+        game.objects.give_back_a_use(&mut game.world, nothing_happens);
+    }
+    assert_eq!(times_used(&game), 0);
+    assert_eq!(saves_by_hand(&mut game, 2), 1);
+}

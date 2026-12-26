@@ -203,6 +203,10 @@ impl Cellar {
         }
     }
 
+    pub fn used_places(&self) -> &[u16] {
+        self.things.as_ref().map_or(&[], Things::used_places)
+    }
+
     pub fn things(&self) -> Option<&Things> {
         self.things.as_ref()
     }
@@ -362,6 +366,11 @@ impl Cellar {
                 self.make_noise(tuning::LAMP_LOUDNESS);
             }
             Command::Use => self.use_nearby(),
+            Command::NotSaved { place } => {
+                if let Some(things) = &mut self.things {
+                    things.give_back_a_use(&mut self.world, place);
+                }
+            }
             Command::Restart => {}
         }
     }
