@@ -8,6 +8,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 - The player takes hold of things with his hand: `loose_thing` is picked up, turned, thrown or dragged, `drawer` and `lid` follow the mouse, and so does a door whose `opens_by` is `drag`. Things that fall or are thrown make a noise by weight, speed and material, and the creature comes to look. The starter has a workshop to try it in (`--start workshop`, `docs/making-a-game.md`).
 - **When Something Happens** in the editor's Details panel: a trigger, door, lamp or any other working object is told with clicks what to do to others, with undo and without a script. **Changed By** says who tells an object to do something, a dashed line shows it in the 3D view, and what is missing is told in plain words (`docs/making-a-game.md`).
+- **Only if** in the steps of an event: a lamp is lit, the player has the key or carries an item, something happened before, with what is done if not. A step can take its object from a click in the 3D view or the Outliner.
+- **Changes while the game plays** in the 3D view act at once: steps, names, prompts, lamps, speeds. Details names what waits for the next Play. A game takes part with `Game::change`, and a recording says in which tick it was changed (`docs/design/editor-events.md`).
+- A **Script** panel in the editor with colours, the line of a mistake, and undo together with the level.
+- Sounds and models in Details are chosen from lists, where a sound can be heard and a model seen.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
 - A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.
@@ -155,6 +159,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- Games load faster. The smaller levels of each picture are made on every thread and are the same to the byte, and pictures on their way to the card are let go every 64 MB. The mine loads in about 4 s in place of 8 (`docs/design/mine-speed.md`).
+- Stains and walls of layers no longer stop the picture when they are first seen: what they need goes to the card while loading.
 - A game no longer ends at once when the renderer refuses one picture. The last good picture stays, the reason goes to the log and once to the console, and the game ends only after a whole second of refused pictures.
 - The editor reads scripts, materials, models, pictures and sounds again when their files change. It read them only when it started.
 - Details in the editor shows what an object or a level runs when something happens, and names the file it is written in.

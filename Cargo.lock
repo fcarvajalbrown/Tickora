@@ -4079,6 +4079,7 @@ dependencies = [
  "serde_json",
  "tickora-app",
  "tickora-assets",
+ "tickora-audio",
  "tickora-collision",
  "tickora-core",
  "tickora-level",

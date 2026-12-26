@@ -137,6 +137,11 @@ impl Things {
         &self.objects
     }
 
+    pub fn change(&mut self, plan: &Plan) {
+        self.objects.change(&plan.setup());
+        self.scripts = Scripts::read(plan.project(), plan.file());
+    }
+
     pub fn objects_mut(&mut self) -> &mut Objects {
         &mut self.objects
     }

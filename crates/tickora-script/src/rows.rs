@@ -23,6 +23,21 @@ pub enum Row {
     Say(String),
     Wait(Hundredths),
     After { seconds: Hundredths, run: String },
+    Remember(String),
+    OnlyIf { test: Test, otherwise: Vec<Row> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fact {
+    Reads { whom: Whom, reading: String },
+    Remembered(String),
+    Carries { item: String, least: u32 },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Test {
+    pub fact: Fact,
+    pub is: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,8 +169,110 @@ impl<'a> Reader<'a> {
         Hundredths::new(whole.checked_add(part)?)
     }
 
+    fn whom(&mut self, word: &str) -> Option<Whom> {
+        Some(match word {
+            "me" => Whom::Me,
+            "level" => {
+                self.all(&["(", ")"])?;
+                Whom::Level
+            }
+            "object" => {
+                self.eat("(")?;
+                let name = self.text()?;
+                self.eat(")")?;
+                Whom::Object(name)
+            }
+            _ => return None,
+        })
+    }
+
+    fn carried(&mut self) -> Option<Test> {
+        self.eat("(")?;
+        let item = self.text()?;
+        self.eat(")")?;
+        let is = self.eat_if_there("<");
+        if !is {
+            self.eat(">=")?;
+        }
+        let least = self.word()?.parse::<u32>().ok()?;
+        let fact = Fact::Carries { item, least };
+        (least > 1).then_some(Test { fact, is })
+    }
+
+    fn test(&mut self) -> Option<Test> {
+        if self.eats_the_word("count_of") {
+            return self.carried();
+        }
+        let is = self.eat_if_there("!");
+        let fact = self.fact()?;
+        Some(Test { fact, is })
+    }
+
+    fn fact(&mut self) -> Option<Fact> {
+        let word = self.word()?;
+        if word == "has" {
+            self.eat("(")?;
+            let item = self.text()?;
+            self.eat(")")?;
+            return Some(Fact::Carries { item, least: 1 });
+        }
+        if word == "get" {
+            self.eat("(")?;
+            let name = self.text()?;
+            self.eat(",")?;
+            (self.word()? == "false").then_some(())?;
+            self.eat(")")?;
+            return Some(Fact::Remembered(name));
+        }
+        let whom = self.whom(word)?;
+        self.eat(".")?;
+        let reading = self.word()?.to_string();
+        Some(Fact::Reads { whom, reading })
+    }
+
+    fn only_if(&mut self) -> Option<Row> {
+        let test = self.test()?;
+        self.eat("{")?;
+        let mut otherwise = Vec::new();
+        while !self.eats_the_word("return") {
+            match self.row()? {
+                Row::OnlyIf { .. } => return None,
+                row => otherwise.push(row),
+            }
+        }
+        self.all(&[";", "}"])?;
+        Some(Row::OnlyIf { test, otherwise })
+    }
+
+    fn eat_if_there(&mut self, sign: &str) -> bool {
+        let before = self.rest;
+        let is_there = self.eat(sign).is_some();
+        if !is_there {
+            self.rest = before;
+        }
+        is_there
+    }
+
+    fn eats_the_word(&mut self, word: &str) -> bool {
+        let before = self.rest;
+        let is_there = self.word() == Some(word);
+        if !is_there {
+            self.rest = before;
+        }
+        is_there
+    }
+
     fn row(&mut self) -> Option<Row> {
         let row = match self.word()? {
+            "if" => return self.only_if(),
+            "set" => {
+                self.eat("(")?;
+                let name = self.text()?;
+                self.eat(",")?;
+                (self.word()? == "true").then_some(())?;
+                self.eat(")")?;
+                Row::Remember(name)
+            }
             "say" => {
                 self.eat("(")?;
                 let text = self.text()?;
@@ -171,20 +288,7 @@ impl<'a> Reader<'a> {
                 Row::After { seconds, run }
             }
             word => {
-                let whom = match word {
-                    "me" => Whom::Me,
-                    "level" => {
-                        self.all(&["(", ")"])?;
-                        Whom::Level
-                    }
-                    "object" => {
-                        self.eat("(")?;
-                        let name = self.text()?;
-                        self.eat(")")?;
-                        Whom::Object(name)
-                    }
-                    _ => return None,
-                };
+                let whom = self.whom(word)?;
                 self.eat(".")?;
                 let action = self.word()?.to_string();
                 self.all(&["(", ")"])?;
@@ -226,24 +330,51 @@ fn quoted(text: &str) -> String {
     quoted
 }
 
-fn written(name: &str, rows: &[Row], newline: &str) -> String {
-    let mut text = format!("fn {name}(me, who) {{{newline}");
+fn subject(whom: &Whom) -> String {
+    match whom {
+        Whom::Me => "me".to_string(),
+        Whom::Level => "level()".to_string(),
+        Whom::Object(name) => format!("object({})", quoted(name)),
+    }
+}
+
+fn condition(test: &Test) -> String {
+    let fact = match &test.fact {
+        Fact::Reads { whom, reading } => format!("{}.{reading}", subject(whom)),
+        Fact::Remembered(name) => format!("get({}, false)", quoted(name)),
+        Fact::Carries { item, least: 0..=1 } => format!("has({})", quoted(item)),
+        Fact::Carries { item, least } => {
+            let stops_when = if test.is { "<" } else { ">=" };
+            return format!("if count_of({}) {stops_when} {least}", quoted(item));
+        }
+    };
+    let stops_when = if test.is { "!" } else { "" };
+    format!("if {stops_when}{fact}")
+}
+
+fn write_rows(text: &mut String, rows: &[Row], indent: &str, newline: &str) {
     for row in rows {
         let words = match row {
-            Row::Do { whom, action } => {
-                let whom = match whom {
-                    Whom::Me => "me".to_string(),
-                    Whom::Level => "level()".to_string(),
-                    Whom::Object(name) => format!("object({})", quoted(name)),
-                };
-                format!("{whom}.{action}()")
+            Row::Do { whom, action } => format!("{}.{action}();", subject(whom)),
+            Row::Say(text) => format!("say({});", quoted(text)),
+            Row::After { seconds, run } => format!("after({seconds}, {});", quoted(run)),
+            Row::Remember(name) => format!("set({}, true);", quoted(name)),
+            Row::OnlyIf { test, otherwise } => {
+                let deeper = format!("{indent}{INDENT}");
+                let mut words = format!("{} {{{newline}", condition(test));
+                write_rows(&mut words, otherwise, &deeper, newline);
+                let _ = write!(words, "{deeper}return;{newline}{indent}}}");
+                words
             }
-            Row::Say(text) => format!("say({})", quoted(text)),
-            Row::After { seconds, run } => format!("after({seconds}, {})", quoted(run)),
             Row::Wait(_) => continue,
         };
-        let _ = write!(text, "{INDENT}{words};{newline}");
+        let _ = write!(text, "{indent}{words}{newline}");
     }
+}
+
+fn written(name: &str, rows: &[Row], newline: &str) -> String {
+    let mut text = format!("fn {name}(me, who) {{{newline}");
+    write_rows(&mut text, rows, INDENT, newline);
     text.push('}');
     text
 }
@@ -427,7 +558,21 @@ mod tests {
     #[test]
     fn what_rows_cannot_say_is_left_alone() {
         for body in [
+            "if count_of(\"fuse\") < 1 { return; }",
+            "if count_of(\"fuse\") <= 2 { return; }",
+            "if !count_of(\"fuse\") < 2 { return; }",
+            "if !has(\"fuse\", 2) { return; }",
             "if true { say(\"a\"); }",
+            "if me.is_lit { say(\"a\"); }",
+            "if me.is_lit { return; } else { say(\"a\"); }",
+            "if me.is_lit && me.is_on { return; }",
+            "if me.is_lit == true { return; }",
+            "if me.times_used > 2 { return; }",
+            "if !!me.is_lit { return; }",
+            "if get(\"a\", 0) { return; }",
+            "if me.is_lit { if me.is_on { return; } return; }",
+            "if me.is_lit { return; say(\"a\"); }",
+            "if who.is_player { return; }",
             "let a = 1;",
             "say(\"a\"); // why",
             "say(\"a\" + \"b\");",
@@ -440,6 +585,41 @@ mod tests {
         }
         assert_eq!(read("fn a(x, who) {}").rows("a"), None);
         assert_eq!(read("fn a(me, who) {}").rows("a"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn a_condition_reads_as_a_step_and_writes_back_the_same_bytes() {
+        let text = "fn a(me, who) {\n    if !object(\"Lamp\").is_lit {\n        say(\"Too dark.\");\n        return;\n    }\n    if get(\"the bang\", false) {\n        return;\n    }\n    set(\"the bang\", true);\n    me.open();\n}\n";
+        let mut script = read(text);
+        let rows = script.rows("a").unwrap();
+        let lit = Fact::Reads {
+            whom: Whom::Object("Lamp".to_string()),
+            reading: "is_lit".to_string(),
+        };
+        let bang = "the bang".to_string();
+        assert_eq!(
+            rows,
+            [
+                Row::OnlyIf {
+                    test: Test {
+                        fact: lit,
+                        is: true
+                    },
+                    otherwise: vec![Row::Say("Too dark.".to_string())],
+                },
+                Row::OnlyIf {
+                    test: Test {
+                        fact: Fact::Remembered(bang.clone()),
+                        is: false
+                    },
+                    otherwise: Vec::new(),
+                },
+                Row::Remember(bang),
+                told(Whom::Me, "open"),
+            ]
+        );
+        script.put("a", &rows).unwrap();
+        assert_eq!(script.text(), text);
     }
 
     #[test]
@@ -498,7 +678,30 @@ mod tests {
             let rows: Vec<Row> = (0..rng.below(6))
                 .map(|_| {
                     let name = names[rng.below(6) as usize].to_string();
-                    match rng.below(5) {
+                    let other = names[rng.below(6) as usize].to_string();
+                    match rng.below(8) {
+                        5 => Row::Remember(name),
+                        6 | 7 => Row::OnlyIf {
+                            test: Test {
+                                is: rng.below(2) == 0,
+                                fact: match rng.below(3) {
+                                    0 => Fact::Remembered(name),
+                                    1 => Fact::Carries {
+                                        item: name,
+                                        least: 1 + rng.below(4),
+                                    },
+                                    _ => Fact::Reads {
+                                        whom: Whom::Object(name),
+                                        reading: "is_lit".to_string(),
+                                    },
+                                },
+                            },
+                            otherwise: match rng.below(3) {
+                                0 => Vec::new(),
+                                1 => vec![Row::Say(other)],
+                                _ => vec![Row::Remember(other), told(Whom::Me, "stop")],
+                            },
+                        },
                         0 => told(Whom::Me, "stop"),
                         1 => told(Whom::Level, "lose"),
                         2 => told(Whom::Object(name), "put_out"),

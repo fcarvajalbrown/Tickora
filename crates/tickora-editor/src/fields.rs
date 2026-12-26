@@ -41,6 +41,13 @@ pub enum Target {
     Object(ObjectId),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Spot {
+    pub event: usize,
+    pub row: usize,
+    pub inside: Option<usize>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Slot {
     Name,
@@ -48,7 +55,7 @@ pub enum Slot {
     Location,
     Rotation,
     Setting(String),
-    Step(usize, usize),
+    Step(Spot),
 }
 
 #[derive(Clone, Debug, PartialEq)]

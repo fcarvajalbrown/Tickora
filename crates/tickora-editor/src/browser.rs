@@ -1,11 +1,11 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use egui::text::LayoutJob;
 use egui::{
     Align, Align2, Color32, Context, CornerRadius, CursorIcon, DragAndDrop, FontId, Galley, Id,
     Key, LayerId, Margin, Mesh, Order, Painter, Pos2, Rect, Response, RichText, Role, ScrollArea,
-    Sense, Shape, TextEdit, TextStyle, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Sense, Shape, TextEdit, TextStyle, TextureHandle, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
 use tickora_core::path::AssetPath;
 use tickora_project::folder::ASSET_FOLDER;
@@ -375,6 +375,32 @@ impl Browser {
                 ui.ctx().request_repaint();
             }
         }
+    }
+
+    pub(crate) fn see(
+        &mut self,
+        context: &Context,
+        project: &OpenProject,
+        files: &[AssetPath],
+    ) -> BTreeMap<AssetPath, TextureHandle> {
+        self.refresh(project);
+        self.pictures.receive(context);
+        let Some(content) = &self.content else {
+            return BTreeMap::new();
+        };
+        let mut seen = BTreeMap::new();
+        let mut missing = Vec::new();
+        for path in files {
+            match self.pictures.state(path) {
+                State::Ready(texture) => drop(seen.insert(path.clone(), texture.clone())),
+                State::Waiting => missing.extend(content.file(path)),
+                State::Failed(_) => {}
+            }
+        }
+        let assets = project.assets().set();
+        let root = project.folder().root();
+        self.pictures.want(context, root, assets, content, &missing);
+        seen
     }
 
     pub(crate) fn show_carried(&mut self, context: &Context) {

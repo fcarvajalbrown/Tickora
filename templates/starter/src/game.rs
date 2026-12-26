@@ -296,6 +296,12 @@ impl Game for Window {
         .opened(options.opens_menu())
     }
 
+    fn change(&mut self, place: Place) -> Result<(), String> {
+        self.stage.sim_mut().change(place)?;
+        self.project = place.project.map(Path::to_path_buf);
+        Ok(())
+    }
+
     fn stage(&self) -> &Stage<Cellar> {
         &self.stage
     }

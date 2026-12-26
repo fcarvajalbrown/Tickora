@@ -24,6 +24,7 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     level: Option<u64>,
     runner: Runner<S>,
     broke: Option<String>,
+    changed: Option<u64>,
     log: InputLog<S::Input>,
     encoded: Vec<u8>,
     pacer: Pacer,
@@ -52,6 +53,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             level: None,
             runner: Runner::new(sim, seed),
             broke: None,
+            changed: None,
             log: InputLog::new(),
             encoded: Vec::new(),
             pacer: Pacer::default(),
@@ -90,6 +92,14 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         self.runner.sim()
     }
 
+    pub fn sim_mut(&mut self) -> &mut S {
+        self.runner.sim_mut()
+    }
+
+    pub(crate) fn was_changed(&mut self) {
+        self.changed.get_or_insert(self.runner.tick());
+    }
+
     pub fn seed(&self) -> u64 {
         self.seed
     }
@@ -110,6 +120,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         Summary {
             level: self.level,
             broke: self.broke.clone(),
+            changed: self.changed,
             ..Summary::of(&self.runner, self.seed, self.start())
         }
     }
@@ -129,6 +140,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         self.save();
         self.runner = runner;
         self.broke = None;
+        self.changed = self.changed.map(|_| 0);
         self.take_log(log);
         self.seed = save.seed;
         if self.start != save.start {

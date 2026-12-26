@@ -2,6 +2,7 @@
 
 mod away;
 mod carry;
+mod changing;
 mod coming;
 mod creature;
 mod crossing;
@@ -40,6 +41,7 @@ pub mod way;
 
 pub use away::{Away, put_in_for_the_first_time};
 pub use carry::{OnScreen, Words, words_of_a_note};
+pub use changing::{IS_NEW, Waits, taken_while_playing, waiting};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use crossing::{Arrival, Crossing};
 pub use door::{DoorState, Standing};

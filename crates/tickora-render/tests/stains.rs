@@ -694,3 +694,39 @@ fn a_stain_over_the_seam_of_two_tiles_has_one_colour_on_both_sides() {
         }
     }
 }
+
+#[test]
+fn a_stain_loaded_with_the_game_costs_nothing_when_it_is_first_seen() {
+    let layers = painted_by_layers(scene(true, &[]), |_| [255, 0, 0, 255]);
+    let mut there = covered(layers, 0.4, 1.0);
+    there
+        .textures
+        .insert("cover".to_string(), picture(4, |_, _| [128, 128, 128, 255]));
+    let mut away = there.clone();
+    away.camera.rotation.yaw += 180.0;
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let plain = Display::default();
+    renderer
+        .preload_offscreen(&mut target, &away, &plain)
+        .unwrap();
+    let mut empty = away.clone();
+    empty.instances.clear();
+    for scene in [&empty, &there] {
+        renderer
+            .draw3(
+                &mut target,
+                scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &plain,
+                &[],
+            )
+            .unwrap();
+        let cost = target.cost();
+        assert_eq!(cost.textures_uploaded, 0);
+        assert_eq!(cost.pipelines_created, 0);
+        assert_eq!(cost.chunks_baked, 0);
+    }
+    assert!(target.cost().triangles > 0);
+}

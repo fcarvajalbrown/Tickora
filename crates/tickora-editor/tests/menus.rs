@@ -212,7 +212,7 @@ fn copy_and_paste_go_through_the_clipboard_as_text() {
     let pasted: Vec<_> = hands.app().selection().objects(level).cloned().collect();
     let head = hands.object(HEAD);
     let copy = pasted.iter().find(|it| it.kind() == "mesh").unwrap();
-    assert_eq!((&copy.name, copy.turn), (&head.name, head.turn));
+    assert_eq!((copy.name.as_str(), copy.turn), ("Head 3", head.turn));
     let aside = copy.at[0].to_f64() - head.at[0].to_f64();
     assert_eq!(aside, 20.0, "each paste stands beside the last");
 
@@ -243,7 +243,7 @@ fn paste_here_asks_for_the_clipboard_and_puts_it_where_the_click_was() {
     }]));
     assert!(asked.contains(&ViewportCommand::RequestPaste));
     paste(&mut hands, &text);
-    assert_eq!(hands.steps(), ["Paste Flask"]);
+    assert_eq!(hands.steps(), ["Paste Flask 2"]);
     let Some(tickora_editor::fields::Target::Object(id)) = hands.selected() else {
         panic!("nothing is selected");
     };

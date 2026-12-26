@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 use tickora_core::rng::Rng;
@@ -33,6 +33,22 @@ pub fn fresh_id(kind: &str, level: &Level) -> ObjectId {
     ObjectId::fresh(kind, &mut chance(), |id| level.object(id).is_some())
 }
 
+fn without_its_number(name: &str) -> &str {
+    let short = name.trim_end_matches(|letter: char| letter.is_ascii_digit());
+    match short.strip_suffix(' ') {
+        Some(alone) if short.len() < name.len() && !alone.is_empty() => alone,
+        _ => name,
+    }
+}
+
+fn next_name(name: &str, taken: &BTreeSet<String>) -> String {
+    let alone = without_its_number(name);
+    (2..)
+        .map(|number| format!("{alone} {number}"))
+        .find(|name| !taken.contains(name))
+        .expect("numbers do not end")
+}
+
 pub fn copies(objects: &[Object], level: &Level, kinds: &Kinds) -> Vec<Object> {
     let mut rng = chance();
     let mut made: Vec<Object> = Vec::with_capacity(objects.len());
@@ -41,6 +57,13 @@ pub fn copies(objects: &[Object], level: &Level, kinds: &Kinds) -> Vec<Object> {
             |id: &ObjectId| level.object(id).is_some() || made.iter().any(|copy| copy.id() == id);
         let id = ObjectId::fresh(object.kind(), &mut rng, taken);
         made.push(object.copied(id));
+    }
+    let mut names: BTreeSet<String> = level.objects().map(|it| it.name.clone()).collect();
+    for copy in made.iter_mut().filter(|copy| !copy.name.is_empty()) {
+        if names.contains(&copy.name) {
+            copy.name = next_name(&copy.name, &names);
+        }
+        names.insert(copy.name.clone());
     }
     let originals = objects.iter().map(|object| object.id().as_str());
     let new_ids = made.iter().map(|copy| copy.id().clone());
@@ -196,6 +219,23 @@ mod tests {
             assert_eq!(key_of(new_door, &kinds), new_key.id().as_str());
         }
         assert_eq!(key_of(&door, &kinds), "key-aaaa");
+    }
+
+    #[test]
+    fn a_copy_has_a_name_of_its_own_with_the_next_number() {
+        let kinds = Kinds::engine();
+        let mut level = Level::new("Room");
+        let mut lamps = Vec::new();
+        for (at, name) in ["Lamp", "Lamp 2", "", "Cell 9b"].into_iter().enumerate() {
+            let id = ObjectId::new(&format!("point_light-aaa{at}")).unwrap();
+            let mut lamp = Object::new(id, "point_light", [Hundredths::ZERO; 3]);
+            lamp.name = name.to_string();
+            level.insert(&kinds, lamp.clone()).unwrap();
+            lamps.push(lamp);
+        }
+        let made = copies(&lamps, &level, &kinds);
+        let names: Vec<&str> = made.iter().map(|it| it.name.as_str()).collect();
+        assert_eq!(names, ["Lamp 3", "Lamp 4", "", "Cell 9b 2"]);
     }
 
     #[test]

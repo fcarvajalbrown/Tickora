@@ -679,16 +679,17 @@ impl Renderer {
         for cached in painter.textures.values_mut() {
             cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
         }
+        let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
+        retained
+            .geometry
+            .settle_now(&self.device, &self.queue, &mut painter.cost);
         let shadows = scene.shadow_layers()?;
         if shadows.count > 0 {
             self.scratch
                 .shadow_maps(&self.device, shadows.side, MAX_SHADOW_SPOTS as u32);
-            self.retained
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .geometry
-                .reserve_casters(&self.device);
+            retained.geometry.reserve_casters(&self.device);
         }
+        drop(retained);
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("waiting for the preload failed: {e}"))?;

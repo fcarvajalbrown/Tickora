@@ -8,13 +8,18 @@ use starter_game::level::home;
 use tickora_app::Place;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
+use tickora_core::path::AssetPath;
 use tickora_core::sim::Runner;
 use tickora_editor::egui::{Event, Key, Modifiers, PointerButton, Pos2};
+use tickora_editor::fields::Target;
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
-use tickora_project::{Level, Object};
+use tickora_editor::play::CHANGED;
+use tickora_project::{
+    Author, Command as Edited, Edit, Field, Hundredths, Kinds, Level, Line, Object, ObjectId,
+};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
@@ -40,8 +45,8 @@ fn copy_all(from: &Path, to: &Path) {
     }
 }
 
-fn new_project() -> PathBuf {
-    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("first-steps");
+fn new_project(name: &str) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&root);
     copy_all(&home().join("assets"), &root.join("assets"));
     std::fs::create_dir_all(root.join("levels")).unwrap();
@@ -85,6 +90,11 @@ impl Hand {
             .unwrap_or_else(|| panic!("{words:?} is not shown: {}", known()))
             .place
             .center()
+    }
+
+    fn shows(&self, words: &str) -> bool {
+        let texts = self.editor.texts();
+        texts.iter().any(|text| text.text.contains(words))
     }
 
     fn click_at(&mut self, pos: Pos2) {
@@ -151,7 +161,7 @@ fn yaws(cellar: &Cellar, door: &str) -> Vec<Fx> {
 
 #[test]
 fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sound() {
-    let root = new_project();
+    let root = new_project("first-steps");
     let mut hand = Hand::at(&root);
     hand.look_down_at(600.0, 650.0);
     hand.click(&["Add", "Door", "meshes/door_leaf.glb"]);
@@ -235,5 +245,88 @@ fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sou
     let shut = yaws(runner.sim(), &door);
     let turned = (shut[0] - open[0]).abs();
     assert!(turned > Fx::from_int(80), "{open:?} {shut:?}");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn steps_changed_while_it_plays_act_at_once_and_details_says_what_waits() {
+    let root = new_project("while-it-plays");
+    let mut hand = Hand::at(&root);
+    hand.look_down_at(500.0, 400.0);
+    hand.click(&["Add", "Trigger"]);
+    hand.editor.app_mut().play_from(SEED).unwrap();
+    hand.wait();
+    let folder = hand.editor.app().play().unwrap().folder().to_path_buf();
+    assert!(!folder.join(CHANGED).exists());
+    hand.click(&["+ Add an event", ENTERED]);
+    hand.do_something("Light", "Put Out");
+    let words = "New: it is in the game from the next Play";
+    assert!(!hand.shows(words) && !hand.shows("The game goes on as it was"));
+    let changed = folder.join(CHANGED);
+    let steps = std::fs::read_to_string(changed.join(format!("levels/{LEVEL}.rhai"))).unwrap();
+    assert!(steps.contains("put_out"), "{steps}");
+    hand.look_down_at(650.0, 200.0);
+    let lamp = hand.id_of("point_light");
+    let edit = Edit::Change(
+        ObjectId::new(&lamp).unwrap(),
+        Field::At([Hundredths::ZERO; 3]),
+    );
+    let project = hand.editor.app_mut().project_mut().unwrap();
+    let commands = vec![Edited::new(&project.file().clone(), edit)];
+    project.run(Author::Person, "Move", commands).unwrap();
+    let lamp = Target::Object(ObjectId::new(&lamp).unwrap());
+    hand.editor.app_mut().select(Some(lamp));
+    hand.wait();
+    assert!(hand.shows("In the game from the next Play: Place"));
+    let other = AssetPath::new("levels/other.level.json").unwrap();
+    let text = hand.level().clone();
+    let project = hand.editor.app_mut().project_mut().unwrap();
+    let new = vec![Edited::new(&other, Edit::CreateFile(text))];
+    project.run(Author::Person, "New Level", new).unwrap();
+    hand.editor.app_mut().show_level(&other);
+    let start = hand.id_of("start");
+    let start = Target::Object(ObjectId::new(&start).unwrap());
+    hand.editor.app_mut().select(Some(start));
+    hand.wait();
+    assert!(hand.shows("The game began in another level"));
+    hand.press(Key::Escape, Modifiers::NONE);
+    assert!(!hand.shows("The game began in another level"));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_changed_level_acts_in_the_cellar_that_is_played_and_keeps_where_the_player_is() {
+    let root = new_project("changed-cellar");
+    let place = Place {
+        project: Some(&root),
+        start: Some(LEVEL),
+    };
+    let mut runner = Runner::new(Cellar::at(SEED, place).unwrap(), SEED);
+    let walk = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    let mut log = InputLog::new();
+    log.push(0, walk);
+    runner.run(&log, 30);
+    let before = runner.sim().eye();
+    let kinds = Kinds::engine();
+    let file = root.join(format!("levels/{LEVEL}.level.json"));
+    let mut level = Level::read(&kinds, &std::fs::read(&file).unwrap()).unwrap();
+    let lamp = ObjectId::new("point_light-w8de").unwrap();
+    let line = Line::new("put_out", "out", false).unwrap();
+    level.object_mut(&lamp).unwrap().set_on(vec![line]).unwrap();
+    level.object_mut(&lamp).unwrap().name = "Torch".to_string();
+    std::fs::write(&file, level.write()).unwrap();
+    let script = "fn out(me, who) { say(\"Dark.\"); }";
+    std::fs::write(root.join(format!("levels/{LEVEL}.rhai")), script).unwrap();
+    runner.sim_mut().change(place).unwrap();
+    assert_eq!(runner.sim().eye(), before);
+    assert_eq!(
+        runner.sim().plan().level().object(&lamp).unwrap().name,
+        "Torch"
+    );
+    runner.run(&log, 1);
+    assert_eq!(runner.sim().things().unwrap().mistakes().count(), 0);
     std::fs::remove_dir_all(root).unwrap();
 }

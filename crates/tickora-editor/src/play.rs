@@ -13,10 +13,13 @@ use tickora_app::{
     PadEvent,
 };
 use tickora_core::path::AssetPath;
-use tickora_project::level_name;
+use tickora_objects::{Waits, taken_while_playing, waiting};
 use tickora_project::project::LEVEL_FOLDER;
+use tickora_project::{Level, level_name, script_of};
+use tickora_script::rows::Script;
 
 use crate::canvas::{Canvas, Graphics};
+use crate::fields::Target;
 use crate::game::{Guest, LinkedGame, guarded};
 use crate::keys;
 use crate::open::OpenProject;
@@ -25,6 +28,7 @@ use crate::view::{NAME, WHOLE_PICTURE, whole_pixels};
 pub const KEPT_IN: &str = "work/editor/play";
 pub const SESSION: &str = "session.tkil";
 pub const MOST_KEPT: usize = 20;
+pub const CHANGED: &str = "changed";
 const IGNORE_FILE: &str = ".gitignore";
 const IGNORE_ALL: &str = "*\n";
 const NOT_FOR_EGUI: EventFilter = EventFilter {
@@ -64,6 +68,16 @@ pub struct Play {
     heard: Vec<(usize, PadEvent)>,
     place: Option<Rect>,
     end: Option<End>,
+    start: String,
+    in_game: Option<InGame>,
+    follows: Result<(), String>,
+}
+
+struct InGame {
+    revision: u64,
+    level: Level,
+    script: Option<String>,
+    waits: Vec<Waits>,
 }
 
 pub(crate) fn seed_from_the_clock() -> u64 {
@@ -142,7 +156,72 @@ impl Handover {
     }
 }
 
+fn script_text(project: &OpenProject, level: &AssetPath) -> Option<String> {
+    let script = project.project().script(&script_of(level)?)?;
+    Some(script.to_string())
+}
+
+fn check_script(level: &AssetPath, text: Option<&String>) -> Result<(), String> {
+    let (Some(file), Some(text)) = (script_of(level), text) else {
+        return Ok(());
+    };
+    let read = Script::read(file.as_str(), text);
+    read.map(drop).map_err(|mistake| {
+        let line = mistake.line.map(|line| format!(" line {line}"));
+        let line = line.unwrap_or_default();
+        format!("{file}{line}: {}", mistake.reason)
+    })
+}
+
 impl Play {
+    pub(crate) fn follow(&mut self, project: &OpenProject) -> Option<String> {
+        let kinds = project.project().kinds();
+        let wanted = project.project().level(&self.file)?;
+        let in_game = self.in_game.as_ref()?;
+        if in_game.revision == project.revision() {
+            return None;
+        }
+        let script = script_text(project, &self.file);
+        let (level, waits) = taken_while_playing(&in_game.level, wanted, kinds);
+        let is_same = level == in_game.level && script == in_game.script;
+        let told = if is_same {
+            Ok(())
+        } else {
+            check_script(&self.file, script.as_ref()).and_then(|()| self.hand_over(project))
+        };
+        let in_game = self.in_game.as_mut()?;
+        in_game.revision = project.revision();
+        match &told {
+            Ok(()) => (in_game.level, in_game.script, in_game.waits) = (level, script, waits),
+            Err(_) => in_game.waits = waiting(&in_game.level, wanted, kinds),
+        }
+        let is_news = !is_same && self.follows != told;
+        self.follows = told;
+        let reason = self.follows.as_ref().err().filter(|_| is_news)?;
+        Some(format!("The game goes on as it was. {reason}"))
+    }
+
+    fn hand_over(&mut self, project: &OpenProject) -> Result<(), String> {
+        let folder = self.folder.join(CHANGED);
+        project.folder().write_copy(project.project(), &folder)?;
+        let start = self.start.clone();
+        let taken = self.with(|guest| guest.change(&folder, &start));
+        taken.unwrap_or(Ok(()))
+    }
+
+    pub(crate) fn refuses(&self) -> Option<&str> {
+        self.follows.as_ref().err().map(String::as_str)
+    }
+
+    pub(crate) fn waits(&self, target: &Target) -> Option<&Waits> {
+        let mut waits = self.in_game.as_ref()?.waits.iter();
+        let id = match target {
+            Target::World => None,
+            Target::Object(id) => Some(id),
+        };
+        waits.find(|it| it.object.as_ref() == id)
+    }
+
     pub(crate) fn begin(
         game: &LinkedGame,
         project: &OpenProject,
@@ -157,7 +236,7 @@ impl Play {
         } = Handover::write(project)?;
         let options = Options {
             seed: Some(seed),
-            start: Some(start),
+            start: Some(start.clone()),
             project: Some(folder.clone()),
             data: Some(folder.clone()),
             ..Options::default()
@@ -185,6 +264,14 @@ impl Play {
             heard: Vec::new(),
             place: None,
             end: None,
+            start,
+            in_game: project.level().map(|level| InGame {
+                revision: project.revision(),
+                level: level.clone(),
+                script: script_text(project, project.file()),
+                waits: Vec::new(),
+            }),
+            follows: Ok(()),
         })
     }
 

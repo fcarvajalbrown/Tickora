@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, overnight/editor-events, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/grab]
+    branches: [main, overnight/editor-events-2, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/grab]
   pull_request:
 
 permissions:

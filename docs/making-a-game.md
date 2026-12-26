@@ -53,7 +53,7 @@ What you add lands where the middle of the 3D view looks, or under the mouse wit
 
 ![The trigger Trap in the editor, with its steps in Details and a line to each thing it changes](design/editor-events.png)
 
-The steps run from top to bottom. *Wait* puts off all that stands below it, *Show words* shows the player a line for 4 seconds, and *The player* ends the game. Both lists of a step can be changed, the small arrow moves it up and the cross removes it. Select the door, and *Changed By* says who moves it; a click there goes to it. Ctrl+Z takes back one change at a time.
+The steps run from top to bottom. *Wait* puts off all that stands below it, *Show words* shows the player a line for 4 seconds, and *The player* ends the game. *Only if* lets what stands below it happen only when a lamp is lit, a door is shut, the player has the key, carries an item, or something happened before, and *If not, do* says what is done instead. Both lists of a step can be changed, the cross-hair beside the first takes a click on the thing itself, where it stands, the small arrow moves it up and the cross removes it. Select the door, and *Changed By* says who moves it; a click there goes to it. Ctrl+Z takes back one change at a time. All this can be changed while the game plays in the 3D view: it acts at once, and Details names what waits for the next Play.
 
 **If a step is yellow**, what it names is no longer in the level, and the words under it say so. Choose another in its list. A new name for an object is followed by itself.
 
@@ -109,7 +109,7 @@ Every paste gives each object a new id. A door that is copied together with its 
 
 ## 5. A script
 
-The trigger already runs steps called `darkness` when the player enters, and Details says that they are in no script yet. *Start them here* begins them with clicks, as in the first scare. This time write them as text, which can also say *if* and count.
+The trigger already runs steps called `darkness` when the player enters, and Details says that they are in no script yet. *Start them here* begins them with clicks, as in the first scare. This time write them as text, which can also count. *Window > Script* shows it in the editor, with colours and the line of a mistake.
 
 1. Press Ctrl+S.
 2. In a text program, make the file `levels/flooded_room.rhai`, beside the level and with the same name:
@@ -131,9 +131,9 @@ fn it_wakes(me, who) {
 
 **It worked when** both lamps go out, the line shows for 4 seconds, and then the creature wakes. F lights your own lamp, E on the door still gets you out, and if it catches you the end screen says "It found you."
 
-**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs counts from the next Play.
+**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs in the 3D view acts at once, unless it has a mistake.
 
-Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function with an `if` in it is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function that says more than steps can, such as a sum, is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
 ## 6. A surface for the walls
 

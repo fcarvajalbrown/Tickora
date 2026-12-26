@@ -7,11 +7,12 @@ use egui::{
     UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
-use tickora_app::PadEvent;
 use tickora_app::pacing::TICK_RATE;
+use tickora_app::{PadEvent, Preview};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
 use tickora_link::{Listener, Made};
+use tickora_objects::IS_NEW;
 use tickora_project::{Author, Command, ObjectId};
 
 use crate::acts::{self, Act, Typed};
@@ -22,7 +23,8 @@ use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
 use crate::facts::Facts;
-use crate::fields::Target;
+use crate::fields::{Target, title};
+use crate::files::hear;
 use crate::game::LinkedGame;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
@@ -82,6 +84,9 @@ pub(crate) enum Said {
     Failed(String),
 }
 
+const ANOTHER_LEVEL_WAITS: &str =
+    "The game began in another level: changes here are in it from the next Play";
+
 pub struct EditorApp {
     pub(crate) context: Context,
     dock: DockState<Panel>,
@@ -121,6 +126,7 @@ pub struct EditorApp {
     game: Option<LinkedGame>,
     pub(crate) cannot_play: Option<String>,
     devices: Devices,
+    preview: Option<Preview>,
     pub(crate) play: Option<Play>,
     apart: Option<Apart>,
     shown_apart: Shown,
@@ -174,6 +180,7 @@ impl EditorApp {
             game: None,
             cannot_play: None,
             devices: Devices::default(),
+            preview: None,
             play: None,
             apart: None,
             shown_apart: UNSEEN,
@@ -610,6 +617,7 @@ impl EditorApp {
         if let Some(play) = &mut self.play {
             play.begin_frame();
         }
+        self.follow_in_the_game();
         let mut panels = Panels {
             view: &mut self.view,
             outliner: &mut self.outliner,
@@ -638,6 +646,7 @@ impl EditorApp {
             self.browser.show_carried(ui.ctx());
         }
         self.settle(ui.ctx());
+        self.show_and_play_files(ui.ctx());
         self.answer_panels(ui.ctx());
         let from_menu = self.show_menu(ui.ctx());
         let from_window = self.show_window(ui.ctx());
@@ -653,6 +662,59 @@ impl EditorApp {
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
         self.keep_the_view(ui.ctx());
+    }
+
+    fn follow_in_the_game(&mut self) {
+        self.details.in_game.clear();
+        let (Some(play), Some(project)) = (&mut self.play, &self.project) else {
+            return;
+        };
+        if let Some(reason) = play.follow(project) {
+            self.said = Some(Said::Failed(reason));
+        }
+        if play.file() != project.file() {
+            self.details.in_game.push(ANOTHER_LEVEL_WAITS.to_string());
+            return;
+        }
+        if let Some(reason) = play.refuses() {
+            let words = format!("The game goes on as it was. {reason}");
+            self.details.in_game.push(words);
+        }
+        let waits = self.selection.main().and_then(|main| play.waits(main));
+        if let Some(waits) = waits {
+            let what: Vec<String> = waits.what.iter().map(|it| title(it)).collect();
+            self.details.in_game.push(if waits.what == [IS_NEW] {
+                "New: it is in the game from the next Play".to_string()
+            } else {
+                format!("In the game from the next Play: {}", what.join(", "))
+            });
+        }
+    }
+
+    fn show_and_play_files(&mut self, context: &Context) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        let wanted = self.details.files.take_wanted();
+        if !wanted.is_empty() {
+            let pictures = self.browser.see(context, project, &wanted);
+            self.details.files.receive(pictures);
+        }
+        if let Some(file) = self.details.files.take_heard() {
+            match hear(project, &file, self.devices.sound) {
+                Ok(preview) => {
+                    self.preview = preview;
+                    self.said = Some(Said::Done(format!("Playing {file}")));
+                }
+                Err(reason) => {
+                    let reason = format!("{file} cannot be heard: {reason}");
+                    self.said = Some(Said::Failed(reason));
+                }
+            }
+        }
+        if self.preview.as_ref().is_some_and(|it| !it.is_playing()) {
+            self.preview = None;
+        }
     }
 
     fn show_what_the_game_adds(&mut self) {
@@ -678,10 +740,16 @@ impl EditorApp {
     }
 
     fn settle(&mut self, context: &Context) {
+        if std::mem::take(&mut self.details.opens_script) {
+            self.open(Panel::Script);
+            self.bring_forward(Panel::Script);
+            context.request_repaint();
+        }
         let Some(project) = &mut self.project else {
             return;
         };
         let before = (project.revision(), project.previews());
+        self.details.pick(context, project, &mut self.selection);
         self.details.end(context, project);
         if project.revision() != before.0 {
             let step = project.project().done().next_back();
@@ -790,12 +858,15 @@ impl EditorApp {
         let writing = context.text_edit_focused();
         let plays_here = self.play.is_some();
         let in_browser = self.browser.has_keyboard();
+        let is_picking = self.details.picking.is_some();
+        let in_script = self.details.script.has_keyboard(context);
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
         let alone = context.input(|input| input.modifiers.is_none());
         let may_stop = plays_here && escape_is_free && alone && !writing;
         acts::typed(context, |act| {
-            (act != Act::Stop || may_stop)
-                && (!writing || act.works_while_writing())
+            (!is_picking || !matches!(act, Act::Stop | Act::SelectNothing))
+                && (act != Act::Stop || may_stop)
+                && (!writing || act.works_while_writing() || (in_script && act.is_of_history()))
                 && (!in_browser || act.works_in_the_browser())
                 && (act != Act::SelectNothing || (escape_is_free && !plays_here))
         })
@@ -1103,7 +1174,7 @@ impl EditorApp {
     }
 
     fn window_menu(&mut self, ui: &mut Ui) {
-        for panel in Panel::ALL {
+        for panel in Panel::ALL.into_iter().chain(Panel::ON_REQUEST) {
             let mut open = self.is_open(panel);
             let about = "Show or close this panel";
             if ui
@@ -1194,6 +1265,9 @@ impl EditorApp {
         let says = self.view.says().map(RichText::new);
         if says.is_some() && self.view.is_dragging() {
             return says;
+        }
+        if let Some(picking) = &self.details.picking {
+            return Some(RichText::new(picking.says()));
         }
         if let Some(reason) = self.details.refused() {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
@@ -1339,7 +1413,7 @@ fn playing(play: &Play) -> String {
     let keys = if play.has_the_keyboard() {
         "Shift+F1 gives the mouse back, Esc stops"
     } else {
-        "Click it to play. Changes to the level show at the next Play"
+        "Click it to play. Steps and most settings you change act at once"
     };
     format!("Playing {}. {keys}", play.file())
 }

@@ -17,13 +17,16 @@ use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
     target_name, title, typed, unit_text,
 };
+use crate::files::{self, Files};
 use crate::icons;
 use crate::leads;
 use crate::look;
 use crate::open::OpenProject;
+use crate::picking::Picking;
 use crate::selection::Selection;
 use crate::several::{DIFFERS, Shared, carried, value_of};
 use crate::when::{self, Asked, Wired};
+use crate::writing::Writing;
 
 const LABEL_SHARE: f32 = 0.36;
 const SCROLL_BAR: f32 = 8.0;
@@ -83,6 +86,11 @@ pub struct Details {
     pub(crate) asked: Vec<Asked>,
     pub(crate) wired: Option<Wired>,
     pub(crate) goes_to: Option<Target>,
+    pub(crate) picking: Option<Picking>,
+    pub(crate) in_game: Vec<String>,
+    pub(crate) script: Writing,
+    pub(crate) files: Files,
+    pub(crate) opens_script: bool,
 }
 
 impl Typing {
@@ -148,9 +156,9 @@ impl Wish {
     }
 
     fn grant(self, project: &mut OpenProject) -> Result<(), String> {
-        if let Slot::Step(place, at) = self.slot {
+        if let Slot::Step(spot) = self.slot {
             let value = self.value.as_ref();
-            return when::write_step(project, &self.target, (place, at), value);
+            return when::write_step(project, &self.target, spot, value);
         }
         let (Some(level), file) = (project.level(), project.file().clone()) else {
             return Err("the level is no longer in the project".to_string());
@@ -200,6 +208,7 @@ impl Details {
     }
 
     pub(crate) fn finish(&mut self, project: &mut OpenProject) -> bool {
+        self.script.finish(project);
         if let Some(typing) = &mut self.typing {
             match typing.wish() {
                 Ok(wish) => self.wishes.extend(wish),
@@ -229,6 +238,11 @@ impl Details {
         }
         if self.held.as_ref().is_some_and(|held| !down && !held.keep) {
             self.let_go();
+        }
+        if self.asked.is_empty() {
+            self.script.end(context, project);
+        } else {
+            self.script.finish(project);
         }
         if !self.wishes.is_empty() || !self.asked.is_empty() {
             self.refused = None;
@@ -337,6 +351,9 @@ impl Details {
         if chosen > 1 {
             ui.weak(format!("{chosen} selected; a change goes to all of them"));
         }
+        for words in &self.in_game {
+            ui.colored_label(look::of(ui.ctx()).colors.warning, words);
+        }
         ui.spacing_mut().scroll = ScrollStyle {
             bar_width: SCROLL_BAR,
             ..ScrollStyle::solid()
@@ -422,6 +439,7 @@ impl Details {
         let (numbers, before) = match entry.takes {
             Type::Color => (3, sizes.swatch + sizes.between_high),
             Type::Vector { .. } => (3, 0.0),
+            Type::Asset { .. } => (1, files::room_for(ui, &entry.value) - sizes.least_number),
             _ => (1, 0.0),
         };
         let Row {
@@ -432,6 +450,13 @@ impl Details {
         words(ui, label, &entry.label, look.colors.text).on_hover_text(about(entry));
         if let Type::Object { kinds, optional } = &entry.takes {
             self.object(ui, place, target, entry, (kinds, *optional), project);
+        } else if let Type::Asset { endings, optional } = &entry.takes {
+            let differs = self.differs(target, entry, None);
+            let wants = (endings.as_slice(), *optional);
+            let chosen = self.files.show(ui, place, entry, wants, differs, project);
+            if let Some(chosen) = chosen {
+                self.wish(target, entry, Some(Value::Text(chosen)));
+            }
         } else {
             self.value(ui, place, target, entry);
         }

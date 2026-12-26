@@ -5,9 +5,48 @@ Steps 20 to 22 of [objects.md](objects.md) and a part of 23, as built. The code:
 ## How it works
 
 - An event is a line under `on` of the object, and its steps are a function in the script beside the level. Nothing new is stored: the text is what the game plays.
-- A function is shown as steps only when it holds nothing but actions, `say` and `after`, each written out. One comment, `if` or variable, and it is only named, with its file and line. The editor never rewrites it.
+- A function is shown as steps only when it holds nothing but actions, `say`, `after`, and the two forms below. One comment, variable or other `if`, and it is only named, with its file and line and a button that opens it. The editor never rewrites it.
 - *Wait* ends a function and begins a second one, `trap_entered_2`. The two show as one list as long as nothing else runs the second.
 - Each change is one step of undo over level and script together.
+
+## Conditions
+
+*Only if* is a step. What stands below it is done only when it is so. *If not, do* adds what is done instead, and then the steps end:
+
+```rust
+fn trap_entered(me, who) {
+    if !object("Lamp").is_lit {
+        say("It is too dark.");
+        return;
+    }
+    object("Door").open();
+}
+```
+
+![The trigger Trap asks for the key and for having been entered before; the same steps as text beside it](editor-only-if.png)
+
+- **The lists offer what the objects have:** the yes or no readings of each kind, both ways round: *is lit*, *is not lit*. Of a key it says *the player has it*.
+- **Something happened before** lists the events of the level. Choosing one puts *Remember* at the head of the steps of that event, `set("Bang: finished", true)`, and asks for it here, `get("Bang: finished", false)`, in one step of undo. *This itself, so not the first time* remembers itself after asking.
+- **The player carries** lists the items of the project by the words the player reads: *the player has it*, *has 3 or more*, *has fewer than 2*, and each the other way round. It is written `has("fuse")` and `count_of("fuse") < 3`. *Give* and *Take Away* are steps of a placed item.
+- Several *Only if* one below the other must all be so. *Or*, any other comparison of numbers, and a condition inside *If not* are text. So is *Wait* inside *If not*.
+- Amnesia has no such lists: its level scripts ask with `GetLocalVarInt` and `HasItem` in an `if`, and remember with `SetLocalVarInt`. The text written here has the same form. Unreal draws a *Branch* with two ways out, which a list cannot show.
+
+## While the game plays
+
+A change goes to the game in the 3D view as soon as it is made. `taken_while_playing` in `tickora-objects` says what the running game can take, and the game keeps its state: where the player is, what was used once, what waits.
+
+| At once | From the next Play |
+| --- | --- |
+| Steps, events, names, scripts | New objects, and objects of another kind |
+| Prompts, messages, what a note says, the key of a door | How a thing starts: lit, locked, open, asleep, switched on |
+| Speed of a door, colour and strength of a lamp, loudness, reach, the senses and speeds of a creature | Models, sound files, sizes of solid things |
+| Place and size of what has no body: triggers, ways out, checkpoints, sounds | Place of everything else; the settings of the world |
+
+Details names what waits for the selected object. A script that cannot be read changes nothing: the game goes on with the last good one, and Details says so with the line. The recording of such a session is marked with the tick of the first change, and `--replay` says that only what came before gives the same. A game takes part by writing `Game::change`; the starter does. One that does not is told to start again. *Play in Window* takes changes at its next start. In a game of several levels the running game takes the changes of the level it was started in; when the player is in another one, they are there when he comes back.
+
+## The script in a panel
+
+*Open the Script* in Details, or *Window > Script*. Words of the language, words of the engine, texts, numbers and comments have their colours. A mistake is named above the text with a button that goes to its line, and the line is marked. What is typed becomes one step of undo after a second of rest or when something else is clicked, and Ctrl+Z there takes back the last step of the whole project, not a letter. A text with a mistake is kept too, so nothing typed is lost.
 
 ## Choices left open for Felipe
 
@@ -21,15 +60,25 @@ Each was built the way that comes first.
 | 4 | A trigger is copied. Do both share their steps? | **Yes, as in the design, and Details says so with a button that gives this one its own** | A copy always gets its own steps | Run `Change::Separate` in the same step as the copy |
 | 5 | Where is the section in Details? | **Above the settings of the kind**, because a door has more than twenty of them. In Unreal the events are at the end | Last | One line in `Details::show` |
 | 6 | Lamps are drawn in the editor as they are at the start of the game: one that is not *Lit* gives no light | **Yes, as in the design** | Always lit while editing | `is_lit` in `LevelView::new` |
+| 7 | What does a condition look like? | **A step that lets the rest pass or ends it, as a list reads.** It joins with *Wait* and needs no boxes inside boxes | Two lists side by side, *then* and *otherwise*, as Unreal's Branch | `Row::OnlyIf` in `rows.rs` and its line in `when.rs` |
+| 8 | Who remembers that something happened? | **The editor writes it where it happens, when somebody asks for it.** The table then holds only what is asked for | The engine remembers every event of every object. No line in the script, more to save | `Change::OnlyAfter` in `wiring.rs` |
+| 9 | Many objects of one name, such as eleven walls | **One row, *Wall (11)*, that a click opens**, from five on. A click on a wall in the 3D view opens it too | A row for each, as in Unreal | `MANY_ALIKE` in `outliner.rs` |
+| 10 | What is a copy called? | **The next number: *Lamp 2*.** Two of one name cannot be told apart in a list | The same name, as before | `next_name` in `deeds.rs` |
+| 11 | Does a change reach the running game without asking? | **Yes, as HPL3 reloads its scripts while the game runs** | A button *Send to the game* | The call of `follow` in `app.rs` |
+| 12 | Ctrl+Z in the script panel | **Takes back a step of the project**, so script and level never part | Takes back letters until the panel is left, then steps | `is_of_history` in `EditorApp::typed` |
+| 13 | How many of an item can a condition ask for? | **Up to 5 from the list**; a greater number written as text is read, shown and kept | A field for any number | `MOST_TO_CHOOSE` in `when.rs` |
 
 ## Not built
 
 - The functions of the folder `scripts/`, which every level shares, are named and chosen but not changed as steps.
-- Conditions. A step that depends on something, such as *only if the lamp is lit*, is text.
-- Choosing an object for a step with a click in the 3D view. It is chosen by name; past 12 objects the list has a search field.
+- *Or* between conditions, numbers such as how often a save place was used, and who came in.
+- A new name for something remembered is not followed by the steps that ask for it; they turn yellow and say so.
+- The key of a door is chosen by name and not yet by a click in the view. The item under *Opens With* is typed, not chosen.
+- Changes to a level the running game was not started in wait for the next Play. Details says so.
+- *Give* and *Take Away* need an item of that sort placed in the level, because a step tells an object. As text, `give("fuse", 1)` needs none.
+- An arrival is in no list of events: its kind has nothing that happens and nothing to do.
 - The glow of a lamp's model, the arc of a door and script files in the content browser.
-- A change to steps shows at the next Play, not in the running game (step 19).
 
 ## Next step
 
-Step 19: a change to steps acts in the running game (`crates/tickora-app/src/session.rs`, `play.rs` of the editor). After it, a list of files for the settings that take a sound or a model: their paths are still typed in Details, though *Add* lists them. Step 24, the limits measured, and step 25, models of a key and a note, are untouched.
+The small room of `docs/making-a-game.md` built with clicks alone by somebody who did not build the editor, and what stopped them. After it, `Game::change` in the mine, step 24, the limits measured, and step 25, models of a key and a note.

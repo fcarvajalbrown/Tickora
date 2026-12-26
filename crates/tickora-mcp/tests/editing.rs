@@ -552,6 +552,42 @@ fn an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound_with_the_checks_of_a_pe
     let never = refused("opened", json!({ "say": "No." }));
     assert!(never.contains("which a trigger does not have"), "{never}");
 
+    let careful = json!([
+        {
+            "only_if": { "object": "Lamp", "reads": "is_lit", "not": true },
+            "otherwise": [{ "say": "Too bright." }],
+        },
+        { "remember": "the dark" },
+        { "only_if": { "remembered": "the dark" } },
+        { "object": "Cellar door", "action": "open" },
+    ]);
+    let event = json!({ "id": trigger, "when": "left", "do": careful });
+    let done = editor.done("tickora_set_event", event);
+    assert_eq!(done["events"][1]["do"], careful);
+    let items = folder.path().join("items");
+    fs::create_dir_all(&items).unwrap();
+    let fuse = r#"{"format": "tickora-item 0", "label": "fuse", "model": "meshes/fuse.glb"}"#;
+    fs::write(items.join("fuse.item.json"), fuse).unwrap();
+    let pack = json!([
+        { "only_if": { "has": "fuse" } },
+        { "only_if": { "has": "fuse", "least": 3, "not": true } },
+    ]);
+    let event = json!({ "id": trigger, "when": "left", "do": pack });
+    let done = editor.done("tickora_set_event", event);
+    assert_eq!(done["events"][1]["do"], pack);
+    let unknown = json!([{ "only_if": { "has": "rope" } }]);
+    let event = json!({ "id": trigger, "when": "left", "do": unknown });
+    let unknown = editor.refused("tickora_set_event", event);
+    assert!(unknown.contains("no items/rope.item.json"), "{unknown}");
+    editor.done("tickora_undo", json!({}));
+    let deep = json!({ "only_if": { "remembered": "a" }, "otherwise": [{ "wait": 1 }] });
+    let deep = editor.refused(
+        "tickora_set_event",
+        json!({ "id": trigger, "when": "left", "do": [deep] }),
+    );
+    assert!(deep.contains("can hold no wait"), "{deep}");
+    editor.done("tickora_undo", json!({}));
+
     editor.done(
         "tickora_set_object",
         json!({ "id": lamp, "name": "Old lamp" }),

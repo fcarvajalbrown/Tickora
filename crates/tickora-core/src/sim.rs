@@ -55,6 +55,10 @@ impl<S: Sim> Runner<S> {
         &self.sim
     }
 
+    pub fn sim_mut(&mut self) -> &mut S {
+        &mut self.sim
+    }
+
     pub fn tick(&self) -> u64 {
         self.tick
     }

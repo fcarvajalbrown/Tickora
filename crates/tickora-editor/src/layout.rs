@@ -118,6 +118,13 @@ impl Area {
         }
     }
 
+    fn holds(&self, panel: Panel) -> bool {
+        match self {
+            Area::Split { first, second, .. } => first.holds(panel) || second.holds(panel),
+            Area::Tabs { panels, .. } => panels.contains(&panel),
+        }
+    }
+
     fn cleaned(self, met: &mut BTreeSet<Panel>) -> Option<Area> {
         match self {
             Area::Split {
@@ -248,9 +255,17 @@ impl Layout {
         text
     }
 
+    fn holds(&self, panel: Panel) -> bool {
+        let windows = self.floating.iter().map(|window| &window.area);
+        self.docked.iter().chain(windows).any(|it| it.holds(panel))
+    }
+
     pub fn with(mut self, panel: Panel) -> Layout {
         let after_the_view = match panel {
             Panel::Terminal => Some((Split::SideBySide, TERMINAL_FROM)),
+            Panel::Script if !self.holds(Panel::Terminal) => {
+                Some((Split::SideBySide, TERMINAL_FROM))
+            }
             Panel::ContentBrowser => Some((Split::Stacked, LOWER_ROW_FROM)),
             _ => None,
         };
@@ -273,7 +288,7 @@ impl Layout {
                 (Some(rest), Panel::Outliner | Panel::Details) => {
                     Area::split(Split::SideBySide, RIGHT_COLUMN_FROM, rest, new)
                 }
-                (Some(rest), Panel::Terminal) => {
+                (Some(rest), Panel::Terminal | Panel::Script) => {
                     Area::split(Split::SideBySide, TERMINAL_FROM, rest, new)
                 }
                 (Some(rest), Panel::ContentBrowser) => {

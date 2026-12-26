@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use tickora_core::rng::Rng;
 use tickora_editor::fields::{Target, sections};
-use tickora_editor::outliner::rows;
+use tickora_editor::outliner::{Folded, rows};
 use tickora_project::{Hundredths, Kinds, Level, Object};
 
 const OBJECTS: u32 = 10_000;
@@ -37,11 +37,15 @@ fn main() -> Result<(), String> {
             .map_err(|error| error.to_string())?;
     }
     let none = BTreeSet::new();
+    let folded = Folded {
+        closed: &none,
+        spread: &none,
+    };
     let list = middle(|| {
-        std::hint::black_box(rows(&level, &kinds, "", &none));
+        std::hint::black_box(rows(&level, &kinds, "", folded));
     });
     let search = middle(|| {
-        std::hint::black_box(rows(&level, &kinds, "lamp 77", &none));
+        std::hint::black_box(rows(&level, &kinds, "lamp 77", folded));
     });
     let details = middle(|| {
         std::hint::black_box(sections(&level, &kinds, &last));

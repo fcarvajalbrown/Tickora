@@ -37,6 +37,8 @@ pub const FOLDER: &str = sign::FOLDER;
 pub const OPEN_FOLDER: &str = sign::FOLDER_OPEN;
 pub const TERMINAL: &str = sign::TERMINAL;
 pub const ADD: &str = sign::PLUS;
+pub const HEAR: &str = sign::SPEAKER_HIGH;
+pub const POINT_AT: &str = sign::CROSSHAIR_SIMPLE;
 pub const EARLIER: &str = sign::CARET_UP;
 pub const CLOSE: &str = sign::X;
 

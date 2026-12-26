@@ -1,8 +1,8 @@
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
-use tickora_project::{Command, Edit, Hundredths, Type, script_of};
+use tickora_project::{Command, Edit, Hundredths, Type, missing_item, project_items, script_of};
 use tickora_script::check;
-use tickora_script::rows::{Row, Script, Whom};
+use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{Change, Owner, Steps, Wiring, called};
 
 use crate::desk::{Desk, OpenProject};
@@ -18,12 +18,25 @@ pub fn definitions() -> Vec<Value> {
     );
     let step = json!({
         "type": "object",
-        "description": "One of: {\"object\": \"door-n7qe\", \"action\": \"shut\"}, where object is an id, a name, \"me\" for the object itself or \"level\" with the action win or lose; {\"say\": \"It is locked.\"}; {\"wait\": 1.5}, in seconds, for all that stands below it.",
+        "description": "One of: {\"object\": \"door-n7qe\", \"action\": \"shut\"}, where object is an id, a name, \"me\" for the object itself or \"level\" with the action win or lose; {\"say\": \"It is locked.\"}; {\"wait\": 1.5}, in seconds, for all that stands below it; {\"only_if\": {\"object\": \"Lamp\", \"reads\": \"is_lit\"}, \"otherwise\": [{\"say\": \"Too dark.\"}]}, which ends here, after the steps in otherwise, when it is not so, and with \"not\": true when it is so; {\"remember\": \"the bang\"}, which a later {\"only_if\": {\"remembered\": \"the bang\"}} asks about; {\"only_if\": {\"has\": \"fuse\", \"least\": 2}} asks for items in the player's pack. Steps in otherwise are actions, say and remember.",
         "properties": {
             "object": { "type": "string" },
             "action": { "type": "string" },
             "say": { "type": "string" },
             "wait": { "type": "number", "minimum": 0, "maximum": 3600 },
+            "remember": { "type": "string" },
+            "only_if": {
+                "type": "object",
+                "properties": {
+                    "object": { "type": "string" },
+                    "reads": { "type": "string", "description": "A reading of its kind that answers yes or no, such as is_lit; tickora_describe_kind lists them." },
+                    "remembered": { "type": "string" },
+                    "has": { "type": "string", "description": "An item in the player's pack, by the name of its file in items/." },
+                    "least": { "type": "integer", "minimum": 1, "default": 1, "description": "How many of it, with has." },
+                    "not": { "type": "boolean", "default": false },
+                },
+            },
+            "otherwise": { "type": "array", "items": { "type": "object" } },
         },
     });
     vec![
@@ -48,7 +61,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_write_script",
-            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as an if. Text that cannot be read is refused with its line. mistakes tells what the check of the level finds afterwards.",
+            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as a loop or a condition inside a condition. Text that cannot be read is refused with its line. mistakes tells what the check of the level finds afterwards.",
             json!({
                 "level": level,
                 "text": text("The whole script, or the function from its fn to its closing brace."),
@@ -93,30 +106,100 @@ fn step_from(open: &OpenProject, file: &AssetPath, step: &Args) -> Result<Row, S
             Err(reason) => Err(format!("\"wait\" {reason}")),
         };
     }
+    if step.contains_key("remember") {
+        is_only(&["remember"])?;
+        return Ok(Row::Remember(required(step, "remember")?));
+    }
+    if step.contains_key("only_if") {
+        is_only(&["only_if", "otherwise"])?;
+        let test = test_from(open, file, &required(step, "only_if")?)?;
+        let otherwise: Vec<Args> = typed(step, "otherwise")?.unwrap_or_default();
+        let otherwise = otherwise
+            .iter()
+            .map(|step| match step_from(open, file, step)? {
+                Row::Wait(_) | Row::OnlyIf { .. } => {
+                    Err("otherwise can hold no wait and no other only_if".to_string())
+                }
+                row => Ok(row),
+            });
+        let otherwise = otherwise.collect::<Result<Vec<Row>, String>>()?;
+        return Ok(Row::OnlyIf { test, otherwise });
+    }
     is_only(&["object", "action"])?;
-    let name: String = required(step, "object")?;
     let action: String = required(step, "action")?;
+    let whom = whom_from(open, file, step)?;
+    Ok(Row::Do { whom, action })
+}
+
+fn whom_from(open: &OpenProject, file: &AssetPath, step: &Args) -> Result<Whom, String> {
+    let name: String = required(step, "object")?;
     let level = open.level(file)?;
-    let whom = match name.as_str() {
+    Ok(match name.as_str() {
         "me" => Whom::Me,
         "level" => Whom::Level,
         name => {
             let object = tickora_script::wiring::find(level, name).map_err(|it| it.tell(name))?;
             Whom::Object(called(level, object))
         }
+    })
+}
+
+fn test_from(open: &OpenProject, file: &AssetPath, test: &Args) -> Result<Test, String> {
+    let is = !typed(test, "not")?.unwrap_or(false);
+    let fact = if test.contains_key("remembered") {
+        only(test, &["remembered", "not"])?;
+        Fact::Remembered(required(test, "remembered")?)
+    } else if test.contains_key("has") {
+        only(test, &["has", "least", "not"])?;
+        let item: String = required(test, "has")?;
+        let (items, warnings) = project_items(open.folder.root());
+        if let Some(reason) = missing_item(&items, &warnings, &item) {
+            return Err(reason);
+        }
+        let least = typed(test, "least")?.unwrap_or(1).max(1);
+        Fact::Carries { item, least }
+    } else {
+        only(test, &["object", "reads", "not"])?;
+        Fact::Reads {
+            whom: whom_from(open, file, test)?,
+            reading: required(test, "reads")?,
+        }
     };
-    Ok(Row::Do { whom, action })
+    Ok(Test { fact, is })
+}
+
+fn whom_json(whom: &Whom) -> &str {
+    match whom {
+        Whom::Me => "me",
+        Whom::Level => "level",
+        Whom::Object(name) => name,
+    }
 }
 
 fn step_json(row: &Row) -> Value {
     match row {
         Row::Do { whom, action } => {
-            let object = match whom {
-                Whom::Me => "me",
-                Whom::Level => "level",
-                Whom::Object(name) => name,
+            json!({ "object": whom_json(whom), "action": action })
+        }
+        Row::Remember(name) => json!({ "remember": name }),
+        Row::OnlyIf { test, otherwise } => {
+            let mut asked = match &test.fact {
+                Fact::Remembered(name) => json!({ "remembered": name }),
+                Fact::Carries { item, least: 0..=1 } => json!({ "has": item }),
+                Fact::Carries { item, least } => json!({ "has": item, "least": least }),
+                Fact::Reads { whom, reading } => {
+                    json!({ "object": whom_json(whom), "reads": reading })
+                }
             };
-            json!({ "object": object, "action": action })
+            if !test.is {
+                asked["not"] = json!(true);
+            }
+            let otherwise: Vec<Value> = otherwise.iter().map(step_json).collect();
+            let mut step = json!({ "only_if": asked });
+            if !otherwise.is_empty() {
+                step["otherwise"] = json!(otherwise);
+            }
+            step
         }
         Row::Say(text) => json!({ "say": text }),
         Row::Wait(seconds) => json!({ "wait": seconds.to_f64() }),

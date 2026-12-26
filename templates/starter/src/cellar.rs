@@ -227,6 +227,20 @@ impl Cellar {
         Ok(Cellar::among(levels, audio::audio_rng(seed)))
     }
 
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        let refused = || "This level takes changes when it starts".to_string();
+        let things = self.things.as_mut().ok_or_else(refused)?;
+        let first = self.levels.first();
+        let is_here = first.file() == self.plan.file();
+        let plan = Arc::new(first.changed(place)?);
+        self.levels = Arc::new(self.levels.with_first(plan.clone()));
+        if is_here {
+            things.change(&plan);
+            self.plan = plan;
+        }
+        Ok(())
+    }
+
     pub fn plan(&self) -> &Plan {
         &self.plan
     }

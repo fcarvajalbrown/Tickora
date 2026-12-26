@@ -191,6 +191,7 @@ fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), 
     let got = Summary {
         level: saved.level,
         broke,
+        changed: saved.changed,
         ..Summary::of(&runner, saved.seed, start)
     };
     let (code, verdict) = if got == saved {
@@ -211,6 +212,11 @@ fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), 
     ];
     if saved.level.is_some() && saved.level != starts::fingerprint::<G>(place) {
         lines.push("the level has changed since this session was saved".to_string());
+    }
+    if let Some(tick) = saved.changed {
+        lines.push(format!(
+            "the level was changed while it was played, in tick {tick}; only what came before replays the same"
+        ));
     }
     match (&got.broke, &saved.broke) {
         (Some(reason), _) => lines.push(format!("broke in tick {}: {reason}", got.ticks + 1)),
