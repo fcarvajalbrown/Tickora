@@ -1000,7 +1000,7 @@ Each is easy to turn round before its step is built.
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first.
+Question 6 is answered: a checkpoint waits until the hunt is over. The others are not decided. The recommended answer comes first.
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |
