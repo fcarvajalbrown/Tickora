@@ -1,6 +1,6 @@
 # What the mine's look still needs from the engine
 
-A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Nothing here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
+A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Stains are begun, see "What is built, and what it costs"; nothing else here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
 
 It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (commit `fee0e05`) and does not repeat it. Where the two disagree, this page is right; the list for that file is under "To correct in other pages".
 
@@ -259,6 +259,43 @@ Budget **1.0 ms** (limit on the RTX 3060: 0.70). Worst case: `darkens` one and a
 Draw calls: a wall with two stain materials adds two. Of at most 44 tiles in sight about a third are in the picture, so 100 to 150 more, inside SOMA's 400. Memory: 1,300 stains of 400 triangles near, less for the simpler levels, is about 25 MB. Cutting at load is not measured; the target is under one second for the mine.
 
 If it is over: stains that cover fade out beyond 10 m; then `covers` drops the wall's bumps.
+
+### What is built, and what it costs
+
+Steps A1 and A2, and of A6 the kind `decal` with its place in the editor's *Add* menu. The code: `crates/tickora-render/src/decal.rs` (the cut), `renderer/stains.rs` (the drawing), `look_numbers.rs`; `crates/tickora-level/src/decals.rs` (from the level file). Not built: levels of detail (A3; `Marks` already holds a cut for each level), rules (A4), the mine's own files (A5), the button that takes stains over and the panel of A6.
+
+Where it differs from this page:
+
+| Point | Built | Why |
+| --- | --- | --- |
+| Depth of the box | A stain also fades over the last tenth of its box, on both sides | A rough wall would cut it off in a hard line |
+| Roughness | The stain's own, mixed with the wall's by opacity before the light is worked out, on top of the mix of the two lights | With 0.15 alone, damp was a white spot with the outline of its sheet. The game mixes gloss too. Only the wall's `rough` is known there, not its picture |
+| Triangles | 2,000 for one stain on one mesh | With 500, 577 triangles of the 459 stains on the corner were left out |
+| `onto` | Names of materials | As `on` in the rules |
+| Pictures of stains | Kept on the card while any stain of the scene uses them, in view or not | Turning round would load them again |
+
+**Measured** on an RTX 3060 at 1920x1080, release build, other builds running, with `cargo run --release -p tickora-level --example stains -- cost`: four tiles of the target corner with real sheets, contact shadows and two shadow maps, each setting drawn in shuffled order, median of 150. What a setting adds:
+
+| Stains in view, 8 lamps | Triangles | Draws at most | Card ms | Processor ms | GTX 1080, sum of both |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 1,293 | 11 | +0.02 | +0.17 | +0.24 |
+| 90 | 17,597 | 83 | +0.07 | +0.33 | +0.51 |
+| 300 | 54,037 | 136 | +0.20 | +0.48 | +0.89 |
+
+The last column is a sum, card x 1.43 and processor x 1.25. No GTX 1080 has run it. Cutting 300 stains took 67 ms on one thread.
+
+What is dear is not the number but a stain that covers, close to the eye. From 130 cm, over the whole picture, with 8 lamps:
+
+| | Card ms | GTX 1080, card only |
+| --- | --- | --- |
+| Dirt that darkens, 1 deep | +0.06 | +0.09 |
+| Dirt that darkens, 3 deep | +0.19 | +0.27 |
+| Damp that covers, 1 deep | +0.89 | +1.27 |
+| Damp that covers, 3 deep | +2.67 | +3.82 |
+
+So the 86 stains a tile of the preview fit the 1.0 ms, if stains that cover stay small or few. Rule for A4 and A5: never lay two large ones that cover (damp, dust, plaster) over each other. If a view still passes the limit, first fade stains that cover beyond 10 m, then let dust darken or leave it to the wall's own layer.
+
+**What the pictures show,** five rounds in the target corner: soot, dirt, rust, cracks and chalk sit in the surface, take its bumps and never glow in the dark. Weak: nothing dark shows on coal; under the lantern alone most stains are faint, under a bulb they are clear; damp at the 0.45 of `stains.json` is darker even in its highlight (105 against 119 of 255 for the dry wall in the test), and brighter from 0.7 on (137), so its number in the list must rise; dirt whose foot is not below the floor shows a straight line; a stain ends hard at a sharp edge of a box, as in HPL2.
 
 ### The pictures
 

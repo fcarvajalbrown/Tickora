@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Stains (`docs/design/bunker-air.md`). A `decal` in a level lays a stain on every wall, post or box its own box touches, clipped to the surface and with its bumps. A stain darkens, or covers with its own colour, bumps and roughness, as its material file says (`"drawn": "decal"`, `paints`, `opacity`, `cells`). No game uses them yet.
 - *Creature Senses* in the editor shows how far each creature sees and hears.
 - A person in the editor and an agent work in one level at the same time. While the editor has a project open, the agent's tools change it inside the editor: each change shows at once in the 3D view, the Outliner and Details, the status bar says "Agent:" and offers Show, and both share one list of steps. The agent takes back the last step only when it made it. `docs/design/live-editing.md` has the plan and what is not built yet.
 - `tickora-link`: the local link between the editor and an agent's program, on `127.0.0.1` with a secret word in `work/editor/link.json`.
