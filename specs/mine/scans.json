@@ -3,7 +3,7 @@
  "out": "work/scans-out",
  "levels": ["", "_mid", "_far"],
  "pictures": {
-  "pole": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "material": "modular_wooden_pier_poles", "size": 1024},
+  "pole": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "material": "modular_wooden_pier_poles", "size": 1024, "moss": "dead"},
   "lantern": {"file": "Lantern_01/Lantern_01.gltf", "material": "Lantern_01_brass", "size": 1024},
   "jerrycan": {"file": "metal_jerrycan/metal_jerrycan.gltf", "material": "metal_jerrycan", "size": 1024}
  },
