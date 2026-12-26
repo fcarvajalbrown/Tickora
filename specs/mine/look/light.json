@@ -24,10 +24,10 @@
   "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
  },
  "shadows": {"bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side": 256, "kept": true},
- "eye": {"intensity": 0.16, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
+ "eye": {"intensity": 0.07, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
- "fog": {"color": [0.006, 0.0038, 0.0014], "kind": "the game's hue at our own strength; a guess, see the page"},
+ "fog": {"color": [0.0024, 0.0015, 0.0006], "kind": "the game's hue at our own strength, set so that the far end of a dark gallery reads about 14 of 255 in red under the 2.2 power encode; 0.006 was worked out for the sRGB encode of step 3"},
  "lamp_fog_box": {"size": [1000, 300, 220], "color": [0.03, 0.02, 0.008], "end": 1000, "kind": "guess"},
  "dark_plug": {"color": [0, 0, 0], "opaque_after": [50, 75]},
  "lamp_dust": {"specks": 80, "speck_size": [2, 3], "box": 240, "life_s": 4, "drift_cm_s": 1, "clouds": 5, "cloud_size": [200, 250], "cloud_alpha": 0.2, "cloud_life_s": 10, "kind": "the game's"},

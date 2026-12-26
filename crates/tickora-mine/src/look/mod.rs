@@ -47,7 +47,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.006, 0.0038, 0.0014],
+    color: [0.0024, 0.0015, 0.0006],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -90,7 +90,7 @@ const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
 const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.16;
+const EYE_INTENSITY: f32 = 0.07;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {
