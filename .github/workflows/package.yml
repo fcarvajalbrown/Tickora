@@ -2,9 +2,15 @@ name: package
 
 on:
   workflow_dispatch:
+  push:
+    branches: [overnight/packages]
 
 permissions:
   contents: read
+
+concurrency:
+  group: package-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -25,46 +31,102 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: Package the coal mine and the starter game
+      - name: Test the packaging tools
+        run: python -I -m unittest discover -s tests/tools -p "test_package.py"
+      - name: Package the starter game
         shell: bash
         run: |
-          python -I tools/package/package.py crates/coal-mine --out archives
-          python -I tools/package/package.py templates/starter --out archives
+          set -o pipefail
+          python -I tools/package/package.py templates/starter --out archives | tee starter.txt
+      - name: Package the coal mine
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          python -I tools/package/package.py crates/coal-mine --out archives | tee mine.txt
+      - name: Write down the sizes
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          for told in starter.txt mine.txt; do
+            printf '```\n%s\n```\n' "$(cat "$told")" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Record scenarios with the packaged tool servers
+        shell: bash
+        run: |
+          python -I tools/package/smoke.py archives/starter-game-* --recordings recordings --record templates/starter/scenarios/{win,lose,small_room_win,small_room_lose}.json
+          python -I tools/package/smoke.py archives/coal-mine-* --recordings recordings --record scenarios/mine-{surface-win,lose,dream}.json
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: games-${{ runner.os }}
           path: archives/*
           if-no-files-found: error
           compression-level: 0
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: recordings-${{ runner.os }}
+          path: recordings
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: checker
+          path: tools/package/smoke.py
+          if-no-files-found: error
+          retention-days: 3
 
-  smoke:
+  windows:
     needs: build
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-22.04, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    runs-on: windows-latest
+    timeout-minutes: 30
     env:
       TICKORA_ADAPTER: software
     steps:
-      - uses: actions/checkout@v4
-      - name: Install a software Vulkan driver and the ALSA library
-        if: runner.os == 'Linux'
+      - name: Take Rust off this computer
+        shell: bash
         run: |
-          sudo apt-get update -y -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libasound2-dev libudev-dev
+          rustup self uninstall -y
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
       - uses: actions/download-artifact@v4
         with:
-          name: games-${{ runner.os }}
-          path: archives
-      - name: Unpack each archive elsewhere and run it
+          pattern: "{games-Windows,recordings-*,checker}"
+      - name: Unpack each game elsewhere and play it
         shell: bash
         run: |
-          for archive in archives/*; do
+          for archive in games-Windows/*; do
             echo "$archive"
-            python -I tools/package/smoke.py "$archive"
+            python -I checker/smoke.py "$archive" --clean --recordings .
+          done
+
+  linux:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "debian:13"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.system }}
+    timeout-minutes: 30
+    env:
+      TICKORA_ADAPTER: software
+      LANG: C.UTF-8
+    steps:
+      - name: Install Python, a software Vulkan driver, and the two libraries the readme names
+        run: |
+          apt-get update -y -qq
+          apt-get install -y -qq --no-install-recommends python3 mesa-vulkan-drivers libvulkan1 libudev1 $(apt-cache show libasound2t64 > /dev/null 2>&1 && echo libasound2t64 || echo libasound2)
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{games-Linux,recordings-*,checker}"
+      - name: Unpack each game elsewhere and play it
+        shell: bash
+        run: |
+          for archive in games-Linux/*; do
+            echo "$archive"
+            python3 -I checker/smoke.py "$archive" --clean --recordings .
           done
