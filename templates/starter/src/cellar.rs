@@ -15,9 +15,10 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
+pub use tickora_objects::Wanted;
 use tickora_objects::way::{Around, Muffling};
 use tickora_physics::{
-    Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
@@ -34,6 +35,7 @@ use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
 use crate::solid::Solids;
+use crate::things::{self, Things};
 use crate::{look, sounds, tuning};
 
 const TURN_PER_TICK: i32 = 500;
@@ -46,12 +48,6 @@ pub enum Action {
     DoorBlocked,
     ClimbOut,
     Save,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wanted {
-    ByHand,
-    Checkpoint,
 }
 
 impl Action {
@@ -71,6 +67,7 @@ pub struct Cellar {
     plan: Arc<Plan>,
     grid: Grid,
     physics: Option<PhysicsWorld>,
+    things: Option<Things>,
     world: World,
     player: Entity,
     creature: Option<Entity>,
@@ -137,6 +134,7 @@ impl Cellar {
             plan,
             grid,
             physics: None,
+            things: None,
             world,
             player,
             creature: creature.map(|(creature, _)| creature),
@@ -164,7 +162,10 @@ impl Cellar {
         self.world.register::<CharacterMovement>();
         let movement = CharacterMovement::standing(&tuning::body(), plan.start);
         put(&mut self.world, self.player, movement);
-        self.physics = Some(solids.physics());
+        let mut physics = solids.physics();
+        let seed = self.sound_rng.raw_parts().0;
+        self.things = Things::open(&plan, &mut self.world, &mut physics, seed);
+        self.physics = Some(physics);
         self.hang_the_door();
     }
 
@@ -196,7 +197,36 @@ impl Cellar {
     }
 
     pub fn wanted_saves(&self) -> &[Wanted] {
-        &self.wanted
+        match &self.things {
+            Some(things) => things.wanted_saves(),
+            None => &self.wanted,
+        }
+    }
+
+    pub fn things(&self) -> Option<&Things> {
+        self.things.as_ref()
+    }
+
+    pub fn prompt(&self) -> Option<Prompt> {
+        match self.things.as_ref().zip(self.physics.as_ref()) {
+            Some((things, physics)) => things.prompt(&self.world, physics, &self.looks()),
+            None => self.action().map(Action::prompt),
+        }
+    }
+
+    fn looks(&self) -> things::Player {
+        let mover = self.player::<Mover>();
+        let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        things::Player {
+            feet: *self.player(),
+            eye: self.eye(),
+            gaze: Axes::from_degrees(pitch, yaw, Fx::ZERO).forward,
+        }
+    }
+
+    fn is_reading(&self) -> bool {
+        let things = self.things.as_ref();
+        things.is_some_and(|things| things.objects().is_reading())
     }
 
     pub fn grid(&self) -> &Grid {
@@ -312,6 +342,9 @@ impl Cellar {
         if self.outcome() != Outcome::Playing {
             return;
         }
+        if self.is_reading() && matches!(command, Command::Look { .. } | Command::Lamp) {
+            return;
+        }
         let mover = self.edit::<Mover>(self.player);
         match command {
             Command::Move { forward, right } => {
@@ -334,6 +367,12 @@ impl Cellar {
     }
 
     fn use_nearby(&mut self) {
+        let player = self.looks();
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) {
+            let oil = things.use_looked_at(&mut self.world, physics, &player);
+            self.edit::<Charge>(self.player).fill(oil);
+            return;
+        }
         match self.action() {
             Some(Action::TakeFlask(flask)) => {
                 self.world.despawn(flask);
@@ -368,12 +407,21 @@ impl Cellar {
 
     fn walk(&mut self) {
         let mut mover: Mover = *self.player();
+        let wanted = mover;
+        if self.is_reading() {
+            (mover.forward, mover.right, mover.lean) = (0, 0, [0, 0]);
+        }
         let stride = if self.physics.is_some() {
             self.walk_among_solids(&mut mover)
         } else {
             mover.step(&tuning::WALKER, &self.grid, *self.player())
         };
-        *self.edit(self.player) = mover;
+        *self.edit(self.player) = Mover {
+            forward: wanted.forward,
+            right: wanted.right,
+            lean: wanted.lean,
+            ..mover
+        };
         *self.edit(self.player) = stride.to;
         if stride.footfall && mover.running {
             self.play("step_run", stride.to);
@@ -506,6 +554,36 @@ impl Cellar {
         left.clamp(-TURN_PER_TICK, TURN_PER_TICK)
     }
 
+    fn burn(&mut self) {
+        if self.lamp_shines() {
+            self.edit::<Charge>(self.player).drain(1);
+        }
+    }
+
+    fn play_things(&mut self, mut things: Things, rng: &mut Rng) -> Things {
+        let feet: Location = *self.player();
+        let physics = self.physics.as_mut().expect("things stand among solids");
+        things.run(&mut self.world, physics, feet, rng);
+        self.things = Some(things);
+        let stands_still = |cellar: &Cellar| {
+            let things = cellar.things.as_ref();
+            things.is_some_and(|things| things.objects().stands_still())
+        };
+        let goes_on = !stands_still(self);
+        if goes_on {
+            self.walk();
+            self.burn();
+        }
+        let (player, lamp_shines) = (self.looks(), self.lamp_shines());
+        let mut things = self.things.take().expect("it was put back above");
+        let physics = self.physics.as_ref().expect("things stand among solids");
+        if goes_on {
+            things.hunt(&mut self.world, physics, &player, lamp_shines);
+        }
+        things.look_around(&mut self.world, physics, &player);
+        things
+    }
+
     fn pass_checkpoints(&mut self) {
         let at: Location = *self.player();
         let plan = self.plan.clone();
@@ -530,15 +608,27 @@ impl Sim for Cellar {
         self.wanted.clear();
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
+        if let Some(things) = &mut self.things {
+            things.begin_tick(tick);
+        }
         for event in inputs {
             self.apply(event.input);
         }
         if self.outcome() == Outcome::Playing {
-            self.walk();
-            if self.lamp_shines() {
-                self.edit::<Charge>(self.player).drain(1);
+            if let Some(things) = self.things.take() {
+                let things = self.play_things(things, rng);
+                let ending = things.ending().map(|ending| ending.won);
+                self.things = Some(things);
+                match ending {
+                    Some(true) => self.end(Outcome::Escaped, "escaped"),
+                    Some(false) => self.end(Outcome::Caught, "caught"),
+                    None => {}
+                }
+            } else {
+                self.walk();
+                self.burn();
+                self.hunt(tick, rng);
             }
-            self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.pass_checkpoints();
             } else {
@@ -565,6 +655,9 @@ impl Sim for Cellar {
         if let Some(physics) = &self.physics {
             physics.hash_into(hasher);
         }
+        if let Some(things) = &self.things {
+            things.hash_into(hasher);
+        }
         self.takes.hash_into(hasher);
         let (state, stream) = self.sound_rng.raw_parts();
         hasher.write_u64(state);
@@ -580,6 +673,9 @@ impl Sim for Cellar {
         if let Some(physics) = &self.physics {
             physics.save(parts)?;
         }
+        if let Some(things) = &self.things {
+            things.save(parts)?;
+        }
         parts.put("sound", &(&self.takes, &self.sound_rng))?;
         parts.put("checkpoints", &self.passed)
     }
@@ -589,6 +685,9 @@ impl Sim for Cellar {
         self.grid.load(parts)?;
         if let Some(physics) = &mut self.physics {
             physics.load(parts)?;
+        }
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) {
+            things.load(parts, &self.world, physics)?;
         }
         (self.takes, self.sound_rng) = parts.take("sound")?;
         self.passed = parts.take("checkpoints")?;
@@ -600,6 +699,10 @@ impl Sim for Cellar {
 impl Playable for Cellar {
     fn start(seed: u64) -> Cellar {
         Cellar::at(seed, Place::default()).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    fn start_at(seed: u64, start: &str) -> Result<Cellar, String> {
+        Cellar::at(seed, Place::named(start))
     }
 
     fn world(&self) -> &World {

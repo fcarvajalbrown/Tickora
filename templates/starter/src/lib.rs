@@ -10,4 +10,5 @@ pub mod parts;
 pub mod pause;
 pub mod solid;
 pub mod sounds;
+pub mod things;
 pub mod tuning;

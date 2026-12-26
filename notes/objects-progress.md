@@ -60,6 +60,18 @@ Built in `crates/tickora-objects/src/saving.rs`, with its tests in `tests/saving
 - The test game in `tests/support` now saves the physics too, as a game does. `it_gives_up_on_a_door_that_something_holds` no longer puts its crate back by hand after a load.
 - `tickora_script::check` takes the `saving` of the project. The editor and the agent do not call `check` yet.
 
+## Step 17, the starter plays them
+
+`templates/starter/src/things.rs` holds the placed objects of a level and calls the stages; `cellar.rs` runs them in the order of the design. A level drawn with letters plays its old code and keeps its hashes, and names other things that do nothing there. The new level is `levels/small_room.level.json` with `small_room.rhai`; `scenarios/small_room_win.json` and `small_room_lose.json` win and lose it.
+
+- `Objects::sounds` gives each sound with its place now.
+- `scripts_for` in `tickora-project` reads the scripts a level can use. The print of a level in a recording holds them.
+- `check` runs when the starter opens a level, and what it finds is among the warnings of the level.
+- A level without letters whose floors have no shape gets walls and ground from its squares once a door, key or other thing is placed in it.
+- Finding the points of the creatures is done again at every restart (R), inside that tick. It was not measured.
+
+Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room name the flask as their model until step 25 makes theirs.
+
 ## Checks of the mended creatures
 
 Faults 1, 2, 3, 4 and 6 of `notes/review-creatures.md`; causes, mends and the cost are there. On Windows, at the last code of branch `overnight/creature-mends`.

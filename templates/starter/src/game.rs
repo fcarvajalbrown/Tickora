@@ -657,8 +657,7 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         );
         return;
     }
-    if let Some(action) = cellar.action() {
-        let prompt = action.prompt();
+    if let Some(prompt) = cellar.prompt() {
         let (text, color) = if prompt.usable {
             (format!("{}  {}", hints.act, prompt.text), TEXT)
         } else {

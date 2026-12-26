@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use tickora_audio::{
@@ -5,6 +6,7 @@ use tickora_audio::{
     Variation,
 };
 use tickora_core::fx::Fx;
+use tickora_objects::ticks_of_samples;
 
 use crate::assets::ASSETS;
 
@@ -69,6 +71,12 @@ fn add(bank: &mut SoundBank, name: &str, reach: i32, envelope: Envelope) -> Resu
         submix: SubmixId::MASTER,
     };
     bank.add(name, sound).map(|_| ())
+}
+
+pub fn ticks_of(file: &str) -> Option<u32> {
+    let name = Path::new(file).file_stem()?.to_str()?;
+    let recording = ASSETS.recordings(name).ok()?.into_iter().next()?;
+    ticks_of_samples(recording.samples.len(), recording.rate)
 }
 
 pub fn mixer() -> Mixer {

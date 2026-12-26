@@ -1,0 +1,186 @@
+use tickora_core::ecs::World;
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::{Location, Noise};
+use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
+use tickora_objects::{Ending, Objects, Prey, Prompt, Scripts, Seen, Standing, Wanted};
+use tickora_physics::{Channel, PhysicsWorld, QueryParams};
+use tickora_play::mover::distance;
+
+use crate::level::Plan;
+use crate::tuning;
+
+const AT_THE_THING_ITSELF_CM: i32 = 5;
+
+pub struct Things {
+    objects: Objects,
+    scripts: Scripts,
+}
+
+pub struct Player {
+    pub feet: Location,
+    pub eye: Location,
+    pub gaze: Location,
+}
+
+fn is_clear(physics: &PhysicsWorld, from: Location, to: Location) -> bool {
+    let sight = QueryParams::on(Channel::Sight);
+    physics
+        .line_trace(from, to, &sight)
+        .is_none_or(|hit| distance(hit.at, to) <= Fx::from_int(AT_THE_THING_ITSELF_CM))
+}
+
+impl Player {
+    fn sees<T>(
+        &self,
+        physics: &PhysicsWorld,
+        creatures: &[(String, Location)],
+        then: impl FnOnce(&Seen) -> T,
+    ) -> T {
+        then(&Seen {
+            feet: self.feet,
+            eye: self.eye,
+            gaze: self.gaze,
+            creatures,
+            is_clear: &|from, to| is_clear(physics, from, to),
+        })
+    }
+}
+
+impl Things {
+    pub fn open(
+        plan: &Plan,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        seed: u64,
+    ) -> Option<Things> {
+        let solids = plan.solids.as_ref().filter(|_| !plan.has_letters)?;
+        let mut objects = Objects::open(&plan.setup(), world)
+            .expect("the objects of a level are tried when it is read");
+        match objects.place_creatures(world, solids.way(), seed) {
+            Ok(warnings) => {
+                for warning in warnings {
+                    eprintln!("{}: {warning}", plan.level().name);
+                }
+            }
+            Err(reason) => eprintln!("{}: no creature moves: {reason}", plan.level().name),
+        }
+        let things = Things {
+            objects,
+            scripts: Scripts::read(plan.project(), plan.file()),
+        };
+        things.make_solid(world, physics);
+        Some(things)
+    }
+
+    fn make_solid(&self, world: &World, physics: &mut PhysicsWorld) {
+        self.objects
+            .place_solids(world, physics)
+            .expect("a door is a plain box");
+    }
+
+    fn creatures(&self, world: &World) -> Vec<(String, Location)> {
+        let creatures = self.objects.creatures(world);
+        creatures.map(|it| (it.id.to_string(), it.at)).collect()
+    }
+
+    pub fn objects(&self) -> &Objects {
+        &self.objects
+    }
+
+    pub fn begin_tick(&mut self, tick: u64) {
+        self.objects.begin_tick(tick);
+    }
+
+    pub fn prompt(&self, world: &World, physics: &PhysicsWorld, player: &Player) -> Option<Prompt> {
+        let in_hand = player.sees(physics, &[], |seen| self.objects.in_hand(world, seen));
+        in_hand.map(|(_, prompt)| prompt)
+    }
+
+    pub fn use_looked_at(
+        &mut self,
+        world: &mut World,
+        physics: &PhysicsWorld,
+        player: &Player,
+    ) -> u32 {
+        let before = self.objects.oil_ticks();
+        player.sees(physics, &[], |seen| {
+            self.objects.use_looked_at(world, seen);
+        });
+        self.objects.oil_ticks() - before
+    }
+
+    pub fn run(
+        &mut self,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        feet: Location,
+        rng: &mut Rng,
+    ) {
+        self.objects.run_functions(world, rng, &mut self.scripts);
+        let body = tuning::body();
+        let standing = Standing {
+            feet,
+            radius: body.radius,
+            height: body.standing_height,
+        };
+        self.objects
+            .move_things(world, physics, &[standing])
+            .expect("a door is a plain box");
+    }
+
+    pub fn hunt(
+        &mut self,
+        world: &mut World,
+        physics: &PhysicsWorld,
+        player: &Player,
+        his_lamp_shines: bool,
+    ) {
+        let is_lit = his_lamp_shines
+            || player.sees(physics, &[], |seen| {
+                self.objects.lights_the_player(world, seen)
+            });
+        let noises: Vec<Noise> = world.query::<Noise>().iter().map(|it| *it.1).collect();
+        let prey = Prey {
+            feet: player.feet,
+            is_lit,
+            noises: &noises,
+        };
+        self.objects.move_creatures(world, physics, &prey);
+    }
+
+    pub fn look_around(&mut self, world: &mut World, physics: &PhysicsWorld, player: &Player) {
+        let creatures = self.creatures(world);
+        player.sees(physics, &creatures, |seen| {
+            self.objects.look_around(world, seen);
+        });
+    }
+
+    pub fn ending(&self) -> Option<&Ending> {
+        self.objects.ending()
+    }
+
+    pub fn wanted_saves(&self) -> &[Wanted] {
+        self.objects.wanted_saves()
+    }
+
+    pub fn hash_into(&self, hasher: &mut StateHasher) {
+        self.objects.hash_into(hasher);
+    }
+
+    pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.objects.save(parts)
+    }
+
+    pub fn load(
+        &mut self,
+        parts: &mut Parts,
+        world: &World,
+        physics: &mut PhysicsWorld,
+    ) -> Result<(), SaveError> {
+        self.objects.load(parts, world)?;
+        self.make_solid(world, physics);
+        Ok(())
+    }
+}

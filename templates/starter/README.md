@@ -19,7 +19,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-There are two levels: the cellar, and an empty room to build something of your own in. Nothing hunts you there.
+There are three levels: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. The small room plays by its rules, but its door, key, note and sleeper are not drawn or heard yet.
 
 ```
 cargo run --release -- --start empty_room
@@ -90,7 +90,21 @@ The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again
 
 In a level without letters you fall where there is no floor, and after a long fall you are back at the start.
 
-The creature sees you from far when you stand near any light of the level. A creature, a door, oil and a way out come only from letters. The game draws the 12 nearest lights of each kind, two of them with shadows.
+The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and the game names every other thing that does nothing there.
+
+A level without letters plays all of these, and its functions too:
+
+| Object | In this game |
+| --- | --- |
+| `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
+| `exit` | Wins the game |
+| `creature` | Hunts. Caught is lost. Up to 8 |
+| `note` | E reads it and closes it. `reading` in `tickora.json` says whether the world stops meanwhile |
+| `lamp_oil` | Fills the lamp |
+| `trigger`, `sound` | Run the functions named under `on`. A sound calls the creature, though you do not hear it yet |
+| `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, a checkpoint may be turned, and it waits with saving while a creature hunts |
+
+The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
 ## Where things are
 
@@ -98,6 +112,7 @@ The creature sees you from far when you stand near any light of the level. A cre
 | --- | --- |
 | `src/cellar.rs` | The rules: what happens in one tick |
 | `src/level.rs` | Reads a level and says what is wrong with it |
+| `src/things.rs` | Doors, keys, creatures and other placed objects, played by `tickora-objects` |
 | `src/solid.rs` | What placed things do to steps, sight and sound |
 | `src/layout.rs` | What each character of the map means |
 | `src/parts.rs` | The state of the player, lamp, door and creature |

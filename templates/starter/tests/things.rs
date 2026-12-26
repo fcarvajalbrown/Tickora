@@ -1,0 +1,329 @@
+use std::sync::Arc;
+
+use starter_game::cellar::{Cellar, Wanted};
+use starter_game::command::Command;
+use starter_game::level::{self, Plan};
+use starter_game::parts::Outcome;
+use starter_game::things::Things;
+use tickora_app::Place;
+use tickora_audio::component::audio_rng;
+use tickora_core::fx::Fx;
+use tickora_core::input::InputLog;
+use tickora_core::noise::Location;
+use tickora_core::sim::{Origin, Runner};
+use tickora_play::{Charge, Mover};
+
+const SMALL_ROOM: &str = "small_room";
+const SEED: u64 = 1;
+const AHEAD: Command = Command::Move {
+    forward: 1,
+    right: 0,
+};
+const STAND: Command = Command::Move {
+    forward: 0,
+    right: 0,
+};
+
+struct Play {
+    runner: Runner<Cellar>,
+    log: InputLog<Command>,
+}
+
+fn small_room() -> Cellar {
+    Cellar::at(SEED, Place::named(SMALL_ROOM)).unwrap_or_else(|error| panic!("{error}"))
+}
+
+fn open_ground(more: &[&str]) -> Cellar {
+    let floors = [100, 300, 500, 700].into_iter().flat_map(|x| {
+        [100, 300, 500].map(|y| {
+            format!(
+                r#"{{"id": "mesh-{x}x{y}", "kind": "mesh", "at": [{x}, {y}, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+            )
+        })
+    });
+    let start = r#"{"id": "start-a", "kind": "start", "at": [100, 300, 0]}"#.to_string();
+    let objects: Vec<String> = floors
+        .chain([start])
+        .chain(more.iter().map(ToString::to_string))
+        .collect();
+    let text = format!(
+        r#"{{"format": "tickora-level 0", "objects": [{}]}}"#,
+        objects.join(",")
+    );
+    let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
+    Cellar::new(Arc::new(plan), audio_rng(SEED))
+}
+
+impl Play {
+    fn new(cellar: Cellar) -> Play {
+        Play {
+            runner: Runner::new(cellar, SEED),
+            log: InputLog::new(),
+        }
+    }
+
+    fn cellar(&self) -> &Cellar {
+        self.runner.sim()
+    }
+
+    fn things(&self) -> &Things {
+        self.cellar().things().unwrap()
+    }
+
+    fn at(&self) -> [i64; 2] {
+        let at: &Location = self.cellar().player();
+        [at.x, at.y].map(Fx::floor_to_int)
+    }
+
+    fn says(&mut self, command: Command) {
+        self.log.push(self.runner.tick(), command);
+        self.wait(1);
+    }
+
+    fn wait(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.runner.step(&self.log);
+        }
+    }
+
+    fn turn_to(&mut self, yaw: i32, pitch: i32) {
+        let mover: Mover = *self.cellar().player();
+        let yaw = (yaw - mover.yaw + 18_000).rem_euclid(36_000) - 18_000;
+        let pitch = pitch - mover.pitch;
+        self.says(Command::Look { yaw, pitch });
+    }
+
+    fn walk(&mut self, ticks: u32) {
+        self.says(AHEAD);
+        self.wait(ticks - 1);
+        self.says(STAND);
+    }
+
+    fn prompt(&self) -> Option<String> {
+        self.cellar().prompt().map(|prompt| prompt.text.to_string())
+    }
+
+    fn said(&self) -> Option<&str> {
+        self.things().objects().said()
+    }
+
+    fn takes_the_key(&mut self) {
+        self.turn_to(2_660, 0);
+        self.walk(122);
+        self.turn_to(2_660, -6_500);
+        assert_eq!(self.prompt().as_deref(), Some("take the door key"));
+        self.says(Command::Use);
+        assert_eq!(self.said(), Some("You have the door key"));
+    }
+}
+
+#[test]
+fn the_small_room_is_won_with_the_key() {
+    let mut play = Play::new(small_room());
+    assert!(play.cellar().plan().warnings.is_empty());
+    play.takes_the_key();
+    play.turn_to(-6_300, 0);
+    play.walk(88);
+    play.turn_to(0, 0);
+    assert_eq!(play.prompt().as_deref(), Some("unlock the door"));
+    play.says(Command::Use);
+    play.wait(45);
+    play.walk(80);
+    assert_eq!(
+        play.prompt().as_deref(),
+        Some("climb out"),
+        "{:?}",
+        play.at()
+    );
+    play.says(Command::Use);
+    assert_eq!(play.cellar().outcome(), Outcome::Escaped);
+}
+
+#[test]
+fn who_stays_by_the_key_is_caught() {
+    let mut play = Play::new(small_room());
+    play.takes_the_key();
+    play.wait(100);
+    assert_eq!(play.cellar().outcome(), Outcome::Playing);
+    play.wait(700);
+    assert_eq!(play.cellar().outcome(), Outcome::Caught);
+}
+
+#[test]
+fn the_door_does_not_open_without_the_key() {
+    let mut play = Play::new(small_room());
+    play.turn_to(-900, 0);
+    play.walk(145);
+    play.turn_to(0, 0);
+    let offered = play.prompt();
+    assert!(offered.is_some(), "{:?}", play.at());
+    play.says(Command::Use);
+    assert_eq!(play.said(), Some("It is locked."));
+    play.walk(60);
+    assert!(play.at()[0] < 800, "{:?}", play.at());
+}
+
+#[test]
+fn the_player_stands_still_while_he_reads() {
+    let mut play = Play::new(small_room());
+    play.turn_to(14_800, 0);
+    assert_eq!(play.prompt(), None);
+    play.walk(20);
+    assert_eq!(
+        play.prompt().as_deref(),
+        Some("read the letter"),
+        "{:?}",
+        play.at()
+    );
+    play.says(Command::Use);
+    let page = play.things().objects().page().unwrap();
+    assert_eq!(page.text[0], "The key is in the dark corner.");
+    let (at, lamp) = (play.at(), *play.cellar().player::<Charge>());
+    play.says(AHEAD);
+    play.says(Command::Look {
+        yaw: 9_000,
+        pitch: 0,
+    });
+    play.wait(120);
+    assert_eq!(play.at(), at);
+    assert_eq!(*play.cellar().player::<Charge>(), lamp);
+    play.says(Command::Look {
+        yaw: 18_000,
+        pitch: 0,
+    });
+    play.says(Command::Use);
+    assert!(play.things().objects().page().is_none());
+    play.says(Command::Look {
+        yaw: 18_000,
+        pitch: 0,
+    });
+    play.wait(30);
+    assert_ne!(play.at(), at);
+}
+
+#[test]
+fn a_flask_fills_the_lamp_and_a_checkpoint_and_a_save_place_save() {
+    let cellar = open_ground(&[
+        r#"{"id": "lamp_oil-a", "kind": "lamp_oil", "at": [180, 300, 150], "set": {"model": "meshes/flask.glb", "seconds": 10}}"#,
+        r#"{"id": "save_place-a", "kind": "save_place", "at": [600, 300, 150]}"#,
+        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [350, 300, 0], "turn": [0, 45, 0], "set": {"size": [100, 100, 200]}}"#,
+    ]);
+    let mut play = Play::new(cellar);
+    let before = play.cellar().player::<Charge>().left;
+    assert_eq!(play.prompt().as_deref(), Some("fill the lamp"));
+    play.says(Command::Use);
+    assert_eq!(play.cellar().player::<Charge>().left, before + 599);
+    let mut wanted = Vec::new();
+    play.says(AHEAD);
+    for _ in 0..105 {
+        play.wait(1);
+        wanted.extend_from_slice(play.cellar().wanted_saves());
+    }
+    assert_eq!(wanted, [Wanted::Checkpoint]);
+    play.says(STAND);
+    assert_eq!(
+        play.prompt().as_deref(),
+        Some("save the game"),
+        "{:?}",
+        play.at()
+    );
+    play.says(Command::Use);
+    assert_eq!(play.cellar().wanted_saves(), [Wanted::ByHand]);
+    play.wait(1);
+    assert_eq!(play.cellar().wanted_saves(), []);
+}
+
+#[test]
+fn the_small_room_saved_at_any_moment_goes_on_the_same() {
+    let mut play = Play::new(small_room());
+    play.takes_the_key();
+    let mut saves = Vec::new();
+    let mut hashes = Vec::new();
+    play.turn_to(-6_300, 0);
+    play.says(AHEAD);
+    for tick in 0..600 {
+        if tick == 88 {
+            play.log.push(play.runner.tick(), STAND);
+        }
+        if tick == 95 {
+            play.log.push(
+                play.runner.tick(),
+                Command::Look {
+                    yaw: 6_300,
+                    pitch: 0,
+                },
+            );
+            play.log.push(play.runner.tick(), Command::Use);
+        }
+        if tick % 60 == 5 {
+            saves.push((
+                hashes.len(),
+                play.runner.save(Origin::default(), &play.log).unwrap(),
+            ));
+        }
+        play.wait(1);
+        hashes.push(play.runner.state_hash());
+    }
+    for (after, save) in saves {
+        let (mut loaded, _) = Runner::load(small_room(), &save).unwrap();
+        for (tick, hash) in hashes.iter().enumerate().skip(after) {
+            loaded.step(&play.log);
+            assert_eq!(loaded.state_hash(), *hash, "saved after {after}, at {tick}");
+        }
+    }
+}
+
+#[test]
+fn starting_again_puts_every_thing_back() {
+    let mut play = Play::new(small_room());
+    play.takes_the_key();
+    play.says(Command::Restart);
+    play.wait(2);
+    assert!(play.things().objects().waiting().is_empty());
+    play.takes_the_key();
+}
+
+#[test]
+fn a_door_works_on_floors_without_a_shape_too() {
+    let floors = [100, 300, 500].map(|x| {
+        format!(
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb", "collision": "none"}}}}"#
+        )
+    });
+    let text = format!(
+        r#"{{"format": "tickora-level 0", "objects": [{},
+            {{"id": "start-a", "kind": "start", "at": [100, 100, 0]}},
+            {{"id": "door-a", "kind": "door", "at": [300, 100, 0], "turn": [0, 180, 0], "set": {{"model": "meshes/door_leaf.glb", "width": 200}}}}]}}"#,
+        floors.join(",")
+    );
+    let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
+    let mut play = Play::new(Cellar::new(Arc::new(plan), audio_rng(SEED)));
+    play.walk(120);
+    assert!((200..300).contains(&play.at()[0]), "{:?}", play.at());
+    play.says(Command::Use);
+    play.wait(60);
+    play.walk(60);
+    assert!(play.at()[0] > 320, "{:?}", play.at());
+}
+
+#[test]
+fn letters_say_that_other_things_do_nothing_among_them() {
+    let plan = level::open(Place::default()).unwrap();
+    assert!(plan.warnings.is_empty());
+    let mut level = plan.level().clone();
+    let id = tickora_project::ObjectId::new("sound-a").unwrap();
+    let mut sound =
+        tickora_project::Object::new(id, "sound", [tickora_project::Hundredths::ZERO; 3]);
+    let file = tickora_project::Value::Text("audio/lamp.wav".to_string());
+    sound.set(plan.project().kinds(), "sound", file).unwrap();
+    level.insert(plan.project().kinds(), sound).unwrap();
+    let kinds = plan.project().kinds().clone();
+    let plan = Plan::of(level, kinds, None).unwrap();
+    assert_eq!(plan.warnings.len(), 1);
+    assert!(plan.warnings[0].reason.contains("does nothing here"));
+    assert!(
+        Cellar::new(Arc::new(plan), audio_rng(SEED))
+            .things()
+            .is_none()
+    );
+}

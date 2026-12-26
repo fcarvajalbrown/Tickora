@@ -93,15 +93,21 @@ fn rooms(grid: &Grid) -> Vec<BodySetup> {
 impl Solids {
     pub fn new(
         level: CollisionLevel,
-        letters: Option<&Grid>,
+        drawn: Option<&Grid>,
+        has_letters: bool,
         start: Location,
     ) -> Result<(Solids, Location), String> {
-        let rooms = letters.map(rooms).unwrap_or_default();
+        let rooms = drawn.map(rooms).unwrap_or_default();
         let way = way::Solids::new(level, rooms, tuning::person());
         let start = way.start(start)?;
+        let letters = drawn.filter(|_| has_letters);
         let paths = letters.map(|grid| Paths::new(&way.physics(), grid));
         let paths = paths.transpose()?;
         Ok((Solids { way, paths }, start))
+    }
+
+    pub fn way(&self) -> &way::Solids {
+        &self.way
     }
 
     pub fn physics(&self) -> PhysicsWorld {

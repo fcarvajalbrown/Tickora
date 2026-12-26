@@ -1,0 +1,19 @@
+{
+  "name": "take the key and stay in the dark corner",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "small_room",
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 2660, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 182, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 184, "inputs": [{"type": "look", "yaw": 0, "pitch": -6500}]},
+    {"at": 185, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 1000,
+  "expect": [
+    {"at": 200, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.asleep", "value": {"eq": true}},
+    {"at": 420, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.asleep", "value": {"eq": false}},
+    {"at": 1000, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}},
+    {"at": 1000, "audio": [0, 1000], "sound": "caught", "starts": {"eq": 1}}
+  ]
+}
