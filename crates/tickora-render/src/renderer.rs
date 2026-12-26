@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::{Post, check_fog_areas};
-use crate::camera::{NEAR_PLANE, OrthoCamera, PerspectiveCamera};
+use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
@@ -22,12 +22,14 @@ mod cost;
 mod device;
 mod geometry;
 mod ground;
+mod inspect;
 mod packed;
 mod pages;
 mod post;
 mod scratch;
 mod shade;
 mod sight;
+mod skipped;
 mod smooth;
 mod ssao;
 mod stream;
@@ -40,6 +42,8 @@ mod window;
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
 pub use ground::Ground;
+pub use inspect::{Inspector, Lines, layer_color};
+pub use skipped::{CULLS, skipped};
 pub use timer::{Effect, EffectCost};
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
@@ -1026,15 +1030,7 @@ impl Renderer {
                 }
             })
             .collect();
-        let projection = camera.view_projection(width, height);
-        let mut view = sight::Sight::through(&projection);
-        if view_mode != ViewMode::Wireframe {
-            view = view.behind(sight::screens(
-                &scene.instances,
-                camera.location,
-                sight::near_corner(&projection, NEAR_PLANE),
-            ));
-        }
+        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()

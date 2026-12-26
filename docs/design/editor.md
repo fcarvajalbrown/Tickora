@@ -23,7 +23,7 @@ It is finished at step 18. A person can:
 
 Not in it: Blueprints, modelling, terrain, timeline, material and particle panels, Git panel. They come later as more panels on the same command list.
 
-**Layout and look.** The 3D view has a lit and an unlit mode and a ground grid, because most levels of a horror game are too dark to build in. UE4's places: toolbar on top, 3D view in the middle, Outliner and Details on the right, content browser below, and the terminal beside the 3D view at full height, as Felipe asked. UE4's keys: W, E and R for move, turn and size, End to drop to the floor, Ctrl+D to copy, Alt+P to play ([Epic's list](https://www.unrealengine.com/en-US/tech-blog/designer-s-guide-to-unreal-engine-keyboard-shortcuts), [snapping](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-snapping-in-unreal-engine)). The style is flat and dark, one accent colour, thin line icons, no gradients. Every colour, size and space lives in one text file, as Rerun does in its [design tokens](https://docs.rs/crate/re_ui/latest/source/src/design_tokens.rs): `crates/tickora-editor/themes/`.
+**Layout and look.** The 3D view has several views, see "Views", and a ground grid, because most levels of a horror game are too dark to build in. UE4's places: toolbar on top, 3D view in the middle, Outliner and Details on the right, content browser below, and the terminal beside the 3D view at full height, as Felipe asked. UE4's keys: W, E and R for move, turn and size, End to drop to the floor, Ctrl+D to copy, Alt+P to play ([Epic's list](https://www.unrealengine.com/en-US/tech-blog/designer-s-guide-to-unreal-engine-keyboard-shortcuts), [snapping](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-snapping-in-unreal-engine)). The style is flat and dark, one accent colour, thin line icons, no gradients. Every colour, size and space lives in one text file, as Rerun does in its [design tokens](https://docs.rs/crate/re_ui/latest/source/src/design_tokens.rs): `crates/tickora-editor/themes/`.
 
 ## Crates and who owns what
 
@@ -178,7 +178,7 @@ wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1
 - **A Rust change** builds a new editor program under another file name, because Windows locks a running one. The editor saves its undo list, panel layout and session, starts the new program, and that one replays to the same tick.
 - **Separate window:** the same program started again with `--game`, the folder of that Play, the level and the seed. It is a process of its own, so a crash there does not touch the editor. It ends when the editor closes the pipe to it, so it never outlives the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
 - **A panic inside the editor's Play** is caught, shows its message and stops Play. The copy of the levels is the backup of unsaved work.
-- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Shift+Esc stops. Esc still belongs to the game, since our games pause with it. Every button and the wheel go to `Running::button` and `Running::wheel`, as in a window; the events of controllers go to `Running::pad` before each frame, with or without a click.
+- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Esc stops, as in Unreal. The game in the view never gets Esc; its pause menu is tested in the separate window, where Esc keeps its normal work. Every button and the wheel go to `Running::button` and `Running::wheel`, as in a window; the events of controllers go to `Running::pad` before each frame, with or without a click.
 - **When nothing moves, nothing is drawn.** The view is redrawn only after a change, so the editor leaves the card free.
 
 ## What we reuse
@@ -217,6 +217,53 @@ Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.co
 Nothing of this part is ported from HPL2.
 
 Pictures: [the start](editor-joined-start.png), [the cellar and a live terminal](editor-joined-cellar.png), [the menu of a lamp](editor-joined-menu.png), [a game playing in the view](editor-joined-play.png), [the menu of an object](editor-menu.png), [Keys and Mouse](editor-keys.png), [About](editor-about.png).
+
+## Views
+
+Decided by Felipe: all of them, a level opens dark the first time and then as it was left, and a change with several objects selected goes to all.
+
+| | HPL2's level editor | Godot | Unreal | Tickora |
+| --- | --- | --- | --- | --- |
+| Where | *View > Render mode* | A list in the view | A list in the view | The button that names the view, and the View menu |
+| With lights | Shaded | Default | Lit | Lit |
+| Without | none | Unshaded | Unlit | Unlit |
+| Edges | Wireframe | Wireframe | Wireframe, Lit Wireframe | Wireframe, Lit Wireframe |
+| Light alone | none | Lighting | Lighting Only, and Detail Lighting with normal maps | Light Only, with normal maps |
+| Cost | none | Overdraw | Shader Complexity, Light Complexity | Graphics Cost |
+| Triangles, culling | none | Occluders | none found for whole objects | Triangles, Culling |
+| Collision | none in the editor | not looked up | Player Collision | Collision, over any view |
+
+Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/tools/editors/common/EditorWindowViewport.cpp), [Godot's list](https://straydragon.github.io/godot-csharp-api-doc/4.4-stable/main/Godot.RenderingServer.ViewportDebugDraw.html) and [Unreal's viewport modes](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-modes-in-unreal-engine). Frictional has two views in the editor and keeps the rest in a second program, [its map viewer](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/tools/mapview/MapView.cpp), with check boxes such as "Draw physics info", "Draw occlusion debug info", "Render sounds" and "Render path nodes". The names and keys here are Unreal's where it has one.
+
+**One view, and outlines over it.** Only one view can be on. Collision, triggers and senses are switches, so a trigger can be seen in the lit level.
+
+**How each is drawn.** The renderer's own passes are not changed.
+
+- Triangles, Light Only and Culling draw the same scene with other colours and no textures (`shades.rs`).
+- Lit Wireframe, Graphics Cost and the outlines are drawn over the finished picture by `Inspector` in `tickora-render` (`renderer/inspect.rs`). It keeps its own copy of the positions, made again only when a mesh moved.
+- Graphics Cost counts how often each pixel is really coloured, with the depth test and the order of the objects in the level. The engine draws repeated meshes together and leaves out what a wall hides, so its own count can be a little different. The times come from the card's own clock for the lit picture. It waits for the card, in this view only.
+- Culling asks the renderer's own test. `skipped` in `renderer/skipped.rs` and `record3` both use `Sight::of` and `Solid::of`, walls that hide included. The camera is held from the moment the view is chosen, and is not remembered.
+- Collision reads the same parts as the game's collision file (`tickora_collision::parts`), so it shows the solid shapes and not the models. It is made again after a step, not during a drag.
+- Creature Senses draws `sees_lit_to`, `sees_dark_to`, `sees_wide`, `hears_to` and `catches_at` where the creature starts, as if there were no walls.
+
+**Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
+
+- *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Then the help of `--mark` in `command.rs` gets the word `senses`.
+
+**What is remembered** is in `work/editor/levels/views.json` in the project (`remembered.rs`), written half a second after the last change and on leaving. Pictures and tests write nothing unless they ask for it.
+
+### To build and check
+
+Nothing of this section has been compiled. `rustfmt` has read every file, which proves the grammar and nothing more.
+
+1. `cargo clippy --workspace --all-targets`. `Cargo.lock` was changed by hand: `tickora-editor` now needs `tickora-collision`.
+2. `cargo test -p tickora-physics outline`, `-p tickora-collision`, `-p tickora-render --test inspect` and its unit tests.
+3. `cargo test -p tickora-editor`: `views` is new; `play`, `apart`, `together` and `menus` changed for Esc and the views.
+4. The starter's `editor` test: the cellar now opens lit.
+5. By eye: Lit Wireframe on a slanted wall, for edges that flicker or sink in (the depth offset in `inspect.rs` is a guess); the key over a small view; *Multiple Values* in a narrow panel.
+6. Measure: flying with Lit Wireframe and with Collision in the mine; dragging a number with 2,000 objects selected; opening Collision in a large level, because it reads the models from the disk.
+7. After the merge of `overnight/surfaces`: Light Only must still be grey, since materials change there.
+8. By hand: Esc while the game has the mouse, and close and open the editor on a level left in another view.
 
 ## Steps
 

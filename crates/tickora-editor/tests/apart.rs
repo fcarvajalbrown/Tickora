@@ -302,7 +302,7 @@ fn keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the
     let push = PadEvent::Axis(Axis::MoveUp, 1.0);
     desk.editor.app_mut().hear_controller(0, push);
     desk.idle(2);
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.key(Key::Escape, Modifiers::NONE);
     let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
     let does: Vec<Does> = log.events().iter().map(|event| event.input).collect();
     let wanted = [Does::Walk(1), RIGHT_DOWN, Does::Turn(NOTCH), Does::Walk(2)];
@@ -311,7 +311,7 @@ fn keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the
     assert!(is_good && text.contains("match"), "{text}");
 }
 
-fn the_button_and_the_keys_play_apart_and_stop_ends_it() {
+fn the_button_and_the_keys_play_apart_and_only_the_stop_button_ends_it() {
     let mut desk = Desk::new("apart-stop", NEVER_DONE);
     desk.move_the_start(SLOW, 0);
     for by_key in [true, false] {
@@ -325,11 +325,10 @@ fn the_button_and_the_keys_play_apart_and_stop_ends_it() {
         desk.wait_for_the_session();
         desk.idle(1);
         assert!(desk.is_apart());
-        if by_key {
-            desk.key(Key::Escape, Modifiers::SHIFT);
-        } else {
-            desk.click_the_button(egui_phosphor::regular::STOP);
-        }
+        desk.key(Key::Escape, Modifiers::NONE);
+        desk.idle(2);
+        assert!(!desk.editor.app().apart().unwrap().is_ending());
+        desk.click_the_button(egui_phosphor::regular::STOP);
         desk.wait_for_the_end();
         desk.says("Played for");
         let ticks = summary(&played).ticks;
@@ -356,7 +355,7 @@ fn the_level_can_be_changed_meanwhile_and_only_one_game_runs() {
         std::fs::read(played.join(cellar::LEVEL)).unwrap(),
         handed_over
     );
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.click_the_button(egui_phosphor::regular::STOP);
     desk.wait_for_the_end();
     desk.editor.app_mut().play_from(1).unwrap();
     let error = desk.editor.app_mut().play_apart_from(1).unwrap_err();
@@ -395,7 +394,7 @@ fn a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used() {
         .frame(vec![Event::Text("echo coal_and_shale".to_string())]);
     desk.key(Key::Enter, Modifiers::NONE);
     wait(&mut desk, "\ncoal_and_shale");
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.key(Key::Escape, Modifiers::NONE);
     desk.idle(2);
     let apart = desk.editor.app().apart().unwrap();
     assert!(!apart.is_ending(), "a key of the terminal ended the game");
@@ -405,7 +404,7 @@ fn a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used() {
     desk.key(Key::Z, Modifiers::COMMAND);
     desk.says("Undone: Change the start. Playing");
     assert!(desk.is_apart());
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.click_the_button(egui_phosphor::regular::STOP);
     desk.wait_for_the_end();
     assert!(summary(&played).ticks > 0);
 }
@@ -435,7 +434,7 @@ fn a_game_that_never_returns_from_a_tick_is_ended_by_force() {
     desk.wait_for_the_session();
     desk.idle(3);
     assert!(desk.is_apart());
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.click_the_button(egui_phosphor::regular::STOP);
     desk.idle(1);
     desk.says("Ending levels/");
     desk.wait_for_the_end();
@@ -487,7 +486,7 @@ fn a_game_in_the_view_opens_its_sound_only_when_the_editor_has_sound() {
     let before = asked();
     desk.editor.app_mut().play_from(SEED).unwrap();
     assert_eq!(asked(), before);
-    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.key(Key::Escape, Modifiers::NONE);
     desk.editor.app_mut().play_with_sound();
     desk.editor.app_mut().play_from(SEED).unwrap();
     assert_eq!(asked(), before + 1);
@@ -525,7 +524,7 @@ const CHECKS: [Check; 14] = checks![
     keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the_second_process,
     a_game_that_broke_in_the_view_breaks_again_when_replayed,
     a_game_that_broke_in_the_second_process_breaks_again_when_replayed,
-    the_button_and_the_keys_play_apart_and_stop_ends_it,
+    the_button_and_the_keys_play_apart_and_only_the_stop_button_ends_it,
     the_level_can_be_changed_meanwhile_and_only_one_game_runs,
     a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used,
     a_game_that_breaks_says_why_and_the_editor_lives,

@@ -1,4 +1,3 @@
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -36,8 +35,10 @@ use crate::outliner::Outliner;
 use crate::outliner::Wish;
 use crate::panel::Panel;
 use crate::play::{self, Devices, End, Play, seed_from_the_clock};
+use crate::remembered::{Left, Memory};
 use crate::selection::Selection;
 use crate::settings::SettingsFile;
+use crate::shades::Shade;
 use crate::small::SmallPictures;
 use crate::terminal::shells::Shells;
 use crate::terminal::{Pressed, Terminals};
@@ -93,7 +94,8 @@ pub struct EditorApp {
     pub(crate) browser: Browser,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
-    unlit_in: BTreeMap<AssetPath, bool>,
+    memory: Memory,
+    is_new_level: bool,
     pub(crate) terminals: Terminals,
     pub(crate) project: Option<OpenProject>,
     pub(crate) said: Option<Said>,
@@ -140,7 +142,8 @@ impl EditorApp {
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
-            unlit_in: BTreeMap::new(),
+            memory: Memory::default(),
+            is_new_level: false,
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -185,6 +188,38 @@ impl EditorApp {
 
     pub fn play_with_sound(&mut self) {
         self.devices.sound = true;
+    }
+
+    pub fn remember_the_levels(&mut self) {
+        self.memory.writes_files();
+    }
+
+    fn give_back_the_view(&mut self) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        let left = self.memory.get(project.file()).copied();
+        self.is_new_level = left.is_none();
+        let Some(left) = left else {
+            self.tools.shade = Shade::Lit;
+            return;
+        };
+        left.give_back(&mut self.tools);
+        if let (None, Some(camera)) = (self.view.camera(), left.camera()) {
+            self.view.stand_at(camera);
+        }
+    }
+
+    fn keep_the_view(&mut self, context: &Context) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        let (now, held) = context.input(|input| (input.time, input.pointer.any_down()));
+        let left = Left::of(&self.tools, self.view.camera());
+        self.memory.keep(project.file(), left, now);
+        if let Some(wait) = self.memory.save_when_quiet(now, held) {
+            context.request_repaint_after_secs(wait as f32);
+        }
     }
 
     pub fn play_with_controllers(&mut self) {
@@ -272,8 +307,10 @@ impl EditorApp {
         self.see_what_can_be_played();
         self.browser.forget_project();
         self.view.forget_project();
-        self.unlit_in.clear();
         self.forget_level();
+        let root = self.project.as_ref().map(|it| it.folder().root());
+        self.memory.open(root);
+        self.give_back_the_view();
     }
 
     pub(crate) fn remember(&mut self, project: &Path) {
@@ -317,11 +354,12 @@ impl EditorApp {
 
     pub(crate) fn change_level_from(&mut self, before: AssetPath) {
         if let Some(project) = &self.project {
-            self.view.change_level(before.clone(), project.file());
-            self.unlit_in.insert(before, self.tools.unlit);
-            let known = self.unlit_in.get(project.file());
-            self.tools.unlit = known.copied().unwrap_or_default();
+            let now = self.context.input(|input| input.time);
+            let left = Left::of(&self.tools, self.view.camera());
+            self.memory.keep(&before, left, now);
+            self.view.change_level(before, project.file());
         }
+        self.give_back_the_view();
         self.forget_level();
     }
 
@@ -592,6 +630,7 @@ impl EditorApp {
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
+        self.keep_the_view(ui.ctx());
     }
 
     fn show_what_the_game_adds(&mut self) {
@@ -599,17 +638,12 @@ impl EditorApp {
             (&self.game, &mut self.project, &self.cannot_play)
         {
             project.add(|source| game.adds(source));
-            let is_new = !self.unlit_in.contains_key(project.file());
+            let is_new = std::mem::take(&mut self.is_new_level);
             if is_new && project.is_too_dark() {
-                self.tools.unlit = true;
-                let lit = Act::Lit.known().keys_text(&self.context);
+                let unlit = Act::Unlit.known().keys_text(&self.context);
                 self.said = Some(Said::Done(format!(
-                    "This level is dark, so it opens without its lights. {lit} shows them"
+                    "This level is dark, as in the game. {unlit} shows it without its lights"
                 )));
-            }
-            if is_new {
-                self.unlit_in
-                    .insert(project.file().clone(), self.tools.unlit);
             }
         }
     }
@@ -635,7 +669,7 @@ impl EditorApp {
         }
         let shown = match self.view.dragged() {
             Some(edits) => Some(edits).filter(|edits| !edits.is_empty()),
-            None => self.details.preview(),
+            None => self.details.preview(project),
         };
         match shown {
             Some(edits) => {
@@ -721,14 +755,16 @@ impl EditorApp {
             return None;
         }
         let writing = context.text_edit_focused();
-        let playing = self.is_playing();
+        let plays_here = self.play.is_some();
         let in_browser = self.browser.has_keyboard();
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
+        let alone = context.input(|input| input.modifiers.is_none());
+        let may_stop = plays_here && escape_is_free && alone && !writing;
         acts::typed(context, |act| {
-            (act != Act::Stop || playing)
+            (act != Act::Stop || may_stop)
                 && (!writing || act.works_while_writing())
                 && (!in_browser || act.works_in_the_browser())
-                && (act != Act::SelectNothing || escape_is_free)
+                && (act != Act::SelectNothing || (escape_is_free && !plays_here))
         })
     }
 
@@ -1066,6 +1102,7 @@ impl EditorApp {
                         self.theme_problem.as_deref(),
                         self.file.problem(),
                         self.settings.problem(),
+                        self.memory.problem(),
                     ]
                     .into_iter()
                     .flatten();
@@ -1242,7 +1279,7 @@ fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> O
 
 fn playing(play: &Play) -> String {
     let keys = if play.has_the_keyboard() {
-        "Shift+F1 gives the mouse back, Shift+Esc stops"
+        "Shift+F1 gives the mouse back, Esc stops"
     } else {
         "Click it to play. Changes to the level show at the next Play"
     };
@@ -1255,7 +1292,7 @@ fn playing_apart(apart: &Apart) -> String {
         return format!("Ending {file}");
     }
     format!(
-        "Playing {file} in its own window. Shift+Esc here stops it. \
+        "Playing {file} in its own window. The Stop button ends it. \
          Changes to the level show at the next Play"
     )
 }
@@ -1278,6 +1315,7 @@ impl eframe::App for EditorApp {
 
     fn on_exit(&mut self) {
         self.file.keep(&self.seen);
+        self.memory.save();
         self.terminals.end_all();
     }
 }

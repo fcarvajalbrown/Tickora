@@ -286,9 +286,7 @@ impl Geometry {
                 lines: asked.lines,
             };
             if !self.entries.contains_key(&key) {
-                let points = primitive.positions.iter().map(|p| p.map(f64::from));
-                let Some(solid) = Solid::around(points).filter(|_| !primitive.indices.is_empty())
-                else {
+                let Some(solid) = Solid::of(primitive) else {
                     continue;
                 };
                 self.made += 1;

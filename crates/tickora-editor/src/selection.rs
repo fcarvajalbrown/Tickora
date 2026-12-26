@@ -24,6 +24,10 @@ impl Selection {
         self.targets.last()
     }
 
+    pub fn targets(&self) -> impl Iterator<Item = &Target> {
+        self.targets.iter()
+    }
+
     pub fn contains(&self, target: &Target) -> bool {
         self.targets.contains(target)
     }

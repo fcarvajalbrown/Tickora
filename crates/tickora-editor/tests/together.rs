@@ -222,7 +222,7 @@ fn a_key_goes_to_the_terminal_or_to_the_game_and_never_to_both() {
     until(&mut hands, "what was typed", |hands| {
         terminal_holds(hands, "wwww")
     });
-    hands.key(Modifiers::SHIFT, Key::Escape);
+    hands.key(Modifiers::NONE, Key::Escape);
     assert!(
         hands.app().play().is_some(),
         "the terminal's key stopped it"
@@ -522,11 +522,14 @@ fn what_the_view_shows_cannot_be_switched_while_a_game_fills_it() {
     hands.moves(at);
     hands.idle(60);
     assert!(says(&hands, "The game fills the view"));
-    hands.key(Modifiers::SHIFT, Key::Escape);
+    hands.key(Modifiers::NONE, Key::Escape);
     assert!(hands.app().play().is_none());
     try_all(&mut hands);
     let after = *hands.app().tools();
-    assert_ne!(after.unlit, before.unlit);
+    assert_eq!(
+        after.shade, before.shade,
+        "a click only opens the list of views"
+    );
     assert_ne!(after.grid, before.grid);
     assert_ne!(after.icons, before.icons);
 }

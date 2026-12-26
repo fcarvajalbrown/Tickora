@@ -11,19 +11,22 @@ use tickora_level::{Lens, LevelView, Source, Surface, along, corners, start_came
 use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
-use tickora_render::{Ground, PerspectiveCamera, Rotator, ViewMode};
+use tickora_render::{Ground, PerspectiveCamera, Rotator};
 
-use crate::canvas::{Canvas, Graphics};
+use crate::canvas::{Canvas, Graphics, Shot};
 use crate::deeds::{self, Deed};
 use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
+use crate::legend;
 use crate::look;
+use crate::marks::{Drawings, Marks};
 use crate::moves::{Buttons, Way};
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
 use crate::placing::{Carried, Placing, open_air};
 use crate::selection::Selection;
+use crate::shades::{self, Shade};
 use crate::sight::Sight;
 use crate::tools::{Tool, Tools};
 
@@ -65,7 +68,8 @@ struct Looked {
     previews: u64,
     camera: PerspectiveCamera,
     pixels: (u32, u32),
-    unlit: bool,
+    shade: Shade,
+    marks: Marks,
     grid: bool,
 }
 
@@ -116,6 +120,8 @@ pub struct View {
     asked: Option<Asked>,
     asked_at: Option<Pos2>,
     looked: Option<Looked>,
+    seen_from: Option<PerspectiveCamera>,
+    drawings: Drawings,
     problem: Option<String>,
     level: Option<LevelView>,
     icons: Vec<Icon>,
@@ -292,6 +298,8 @@ impl View {
 
     fn forget_level(&mut self) {
         self.looked = None;
+        self.seen_from = None;
+        self.drawings = Drawings::default();
         self.problem = None;
         self.level = None;
         self.icons.clear();
@@ -364,13 +372,19 @@ impl View {
             previews: project.previews(),
             camera,
             pixels,
-            unlit: tools.unlit,
+            shade: tools.shade,
+            marks: tools.marks,
             grid: tools.grid,
         };
         if self.looked == Some(wanted) {
             return;
         }
         self.looked = Some(wanted);
+        self.seen_from = match (tools.shade, self.seen_from) {
+            (Shade::Culling, None) => Some(camera),
+            (Shade::Culling, chosen) => chosen,
+            _ => None,
+        };
         self.level = None;
         self.icons.clear();
         self.problem = self.draw(project, wanted, ground).err();
@@ -389,12 +403,15 @@ impl View {
         }
         if let Some(canvas) = &mut self.canvas {
             canvas.resize(wanted.pixels)?;
-            let view_mode = if wanted.unlit {
-                ViewMode::Unlit
-            } else {
-                ViewMode::Lit
+            let lines = self.drawings.lines(project, wanted.marks);
+            let shot = Shot {
+                camera: wanted.camera,
+                seen_from: self.seen_from.unwrap_or(wanted.camera),
+                shade: wanted.shade,
+                ground: ground.as_ref(),
+                lines: &lines,
             };
-            let level = canvas.draw(source, wanted.camera, view_mode, ground.as_ref())?;
+            let level = canvas.draw(source, &shot)?;
             self.icons = overlay::icons(&level);
             self.level = Some(level);
             self.pictures += 1;
@@ -606,6 +623,10 @@ impl View {
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
+        let measured = self.canvas.as_ref().and_then(Canvas::measured);
+        let mut rows = shades::legend(desk.tools.shade, measured);
+        rows.extend(self.drawings.legend(desk.tools.marks));
+        legend::draw(ui, &painter, sight.place, &rows);
         overlay::draw_boxes(&painter, &sight, source, objects.iter().copied());
         let placed = self.placing.iter();
         let placed = placed.filter_map(|placing| source.level.object(&placing.id));

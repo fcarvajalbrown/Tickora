@@ -1,7 +1,10 @@
-use egui::{Button, ComboBox, Response, Ui};
+use egui::{Button, Checkbox, ComboBox, RadioButton, Response, Ui};
+use serde::{Deserialize, Serialize};
 
 use crate::acts::Act;
+use crate::marks::Marks;
 use crate::moves::MouseStyle;
+use crate::shades::Shade;
 use crate::{icons, look};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +20,7 @@ pub enum Axes {
     Object,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Snap {
     pub on: bool,
     pub step: f64,
@@ -31,7 +34,8 @@ pub struct Tools {
     pub angle: Snap,
     pub scale: Snap,
     pub icons: bool,
-    pub unlit: bool,
+    pub shade: Shade,
+    pub marks: Marks,
     pub grid: bool,
     pub mouse: MouseStyle,
 }
@@ -59,7 +63,8 @@ impl Default for Tools {
             angle: snap(10.0),
             scale: snap(0.25),
             icons: true,
-            unlit: false,
+            shade: Shade::Lit,
+            marks: Marks::default(),
             grid: true,
             mouse: MouseStyle::default(),
         }
@@ -146,28 +151,42 @@ impl Tools {
     }
 
     fn shown(&mut self, ui: &mut Ui) {
-        let (icon, now, about) = if self.unlit {
-            (
-                icons::UNLIT,
-                "Unlit",
-                "Drawn without lights. Show it as the game does (Alt+4)",
-            )
-        } else {
-            (
-                icons::LIT,
-                "Lit",
-                "Drawn as the game does. Show it without lights (Alt+3)",
-            )
-        };
-        let button = ui.button((icons::text(icon, look::of(ui.ctx()).sizes.icon), now));
-        icons::name(ui, &button, now);
-        if button.on_hover_text(about).clicked() {
-            self.unlit = !self.unlit;
-        }
+        self.views(ui);
         toggle(ui, &mut self.grid, icons::GRID, "Grid")
             .on_hover_text("Show the ground at height 0 with a line for each metre");
         toggle(ui, &mut self.icons, icons::MARKS, "Icons")
             .on_hover_text("Show lights, areas and other objects without a model (G)");
+    }
+
+    fn views(&mut self, ui: &mut Ui) {
+        let icon = if self.shade == Shade::Unlit {
+            icons::UNLIT
+        } else {
+            icons::LIT
+        };
+        let now = self.shade.act().known().name;
+        let sign = icons::text(icon, look::of(ui.ctx()).sizes.icon);
+        let menu = ui.menu_button((sign, now), |ui| {
+            for shade in Shade::ALL.into_iter().filter(|shade| shade.is_offered()) {
+                let known = shade.act().known();
+                let button = ui.add(RadioButton::new(self.shade == shade, known.name));
+                if button.on_hover_text(known.about).clicked() {
+                    self.shade = shade;
+                    ui.close();
+                }
+            }
+            ui.separator();
+            for act in [Act::Collision, Act::Triggers, Act::Senses] {
+                if let Some(on) = self.marks.switch(act).filter(|_| act.is_offered()) {
+                    let known = act.known();
+                    ui.add(Checkbox::new(on, known.name))
+                        .on_hover_text(known.about);
+                }
+            }
+        });
+        icons::name(ui, &menu.response, now);
+        menu.response
+            .on_hover_text("How the level is drawn, and what is marked in it");
     }
 
     fn handles(&mut self, ui: &mut Ui) {

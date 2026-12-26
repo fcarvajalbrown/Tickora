@@ -54,10 +54,21 @@ const EDIT: [&[Act]; 4] = [
     ],
     &[Act::Drop, Act::SnapToGrid, Act::ResetShape],
 ];
-const VIEW: [&[Act]; 4] = [
+const VIEW: [&[Act]; 6] = [
     &[Act::GoTo, Act::Browse],
     &[Act::Hide, Act::ShowAll],
-    &[Act::Lit, Act::Unlit, Act::Grid, Act::Icons],
+    &[
+        Act::Lit,
+        Act::Unlit,
+        Act::Wireframe,
+        Act::LitWireframe,
+        Act::Triangles,
+        Act::LightOnly,
+        Act::Culling,
+        Act::Cost,
+    ],
+    &[Act::Collision, Act::Triggers, Act::Senses],
+    &[Act::Grid, Act::Icons],
     &[Act::MoveTool, Act::TurnTool, Act::SizeTool],
 ];
 
@@ -99,7 +110,7 @@ impl EditorApp {
             if at > 0 {
                 ui.separator();
             }
-            for act in *part {
+            for act in part.iter().filter(|act| act.is_offered()) {
                 chosen = self.item(ui, *act).or(chosen);
             }
         }

@@ -7,9 +7,11 @@ use crate::fields::Target;
 use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
+use crate::marks::{Marks, shows_senses};
 use crate::open::OpenProject;
 use crate::picture::{Wanted, picture};
 use crate::settings::SettingsFile;
+use crate::shades::Shade;
 use crate::terminal::shells::{Shell, local};
 use crate::tools::{Tool, Tools};
 use tickora_project::ObjectId;
@@ -33,6 +35,9 @@ The editor of a game opens that game when PROJECT is left out.
   --menu           the menu of a right click on the selected object in that picture
   --play TICKS     play the level that many ticks, 60 a second, before that picture
   --unlit, --lit   draw the level in that picture without its lights or with them
+  --view NAME      how the level is drawn in that picture: lit, unlit, wireframe,
+                   lit_wireframe, triangles, light_only, culling or cost
+  --mark NAME      what is outlined in that picture: collision or triggers; once for each
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
                    scale, 1 when left out
@@ -56,7 +61,8 @@ struct Options {
     select: Option<Target>,
     folder: Option<String>,
     tool: Option<Tool>,
-    unlit: Option<bool>,
+    shade: Option<Shade>,
+    marks: Marks,
     play: Option<u64>,
     size: Option<(u32, u32)>,
     scale: Option<f32>,
@@ -117,8 +123,10 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--terminal" => options.shell = Some(read_shell(&value()?)?),
             "--line" => options.lines.push(value()?),
             "--menu" => options.menu = true,
-            "--unlit" => options.unlit = Some(true),
-            "--lit" => options.unlit = Some(false),
+            "--unlit" => options.shade = Some(Shade::Unlit),
+            "--lit" => options.shade = Some(Shade::Lit),
+            "--view" => options.shade = Some(read_view(&value()?)?),
+            "--mark" => mark(&mut options.marks, &value()?)?,
             "--scale" => options.scale = Some(read_scale(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
             _ if word.starts_with('-') || options.project.is_some() => {
@@ -137,10 +145,11 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         || options.shell.is_some()
         || !options.lines.is_empty()
         || options.menu
-        || options.unlit.is_some();
+        || options.shade.is_some()
+        || options.marks != Marks::default();
     if of_a_picture && options.picture.is_none() {
         let words = "--size, --scale, --from, --select, --folder, --tool, --terminal, --line, \
-                     --menu, --play, --unlit and --lit";
+                     --menu, --play, --view, --mark, --unlit and --lit";
         return Err(format!("{words} go with --picture"));
     }
     if options.shell.is_none() && !options.lines.is_empty() {
@@ -166,6 +175,25 @@ fn read_target(text: &str) -> Result<Target, String> {
         "world" => Ok(Target::World),
         id => ObjectId::new(id).map(Target::Object),
     }
+}
+
+fn read_view(text: &str) -> Result<Shade, String> {
+    Shade::named(text).ok_or(format!("{text:?} is not a view; --help lists them"))
+}
+
+fn mark(marks: &mut Marks, text: &str) -> Result<(), String> {
+    let on = match text {
+        "collision" => &mut marks.collision,
+        "triggers" => &mut marks.triggers,
+        "senses" if shows_senses() => &mut marks.senses,
+        _ => {
+            return Err(format!(
+                "{text:?} cannot be outlined; --help lists what can"
+            ));
+        }
+    };
+    *on = true;
+    Ok(())
 }
 
 fn read_tool(text: &str) -> Result<Tool, String> {
@@ -279,7 +307,8 @@ fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
             selected: options.select,
             folder: options.folder,
             tools,
-            unlit: options.unlit,
+            shade: options.shade,
+            marks: options.marks,
             shell: options.shell,
             lines: options.lines,
             menu: options.menu,

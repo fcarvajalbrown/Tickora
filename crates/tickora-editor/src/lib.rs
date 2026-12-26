@@ -22,8 +22,10 @@ pub mod handles;
 mod icons;
 mod keys;
 pub mod layout;
+mod legend;
 pub mod look;
 mod making;
+pub mod marks;
 mod menus;
 pub mod moves;
 mod naming;
@@ -35,8 +37,11 @@ pub mod panel;
 pub mod picture;
 mod placing;
 pub mod play;
+pub mod remembered;
 pub mod selection;
 pub mod settings;
+mod several;
+pub mod shades;
 pub mod sight;
 pub mod small;
 pub mod terminal;
@@ -117,6 +122,7 @@ pub(crate) fn open_window(
                 .with_play_apart(Shown::InAWindow);
             app.play_with_sound();
             app.play_with_controllers();
+            app.remember_the_levels();
             let app = match &theme {
                 Some(theme) => app.with_theme(theme),
                 None => app,

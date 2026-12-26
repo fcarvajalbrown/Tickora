@@ -120,12 +120,24 @@ pub fn build(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Built {
     build_telling(level, kinds, source, &mut |_| {})
 }
 
-pub fn build_telling(
+#[derive(Clone, Debug, Default)]
+pub struct Parts {
+    pub parts: Vec<LevelPart>,
+    pub faults: Vec<LevelWarning>,
+    pub warnings: Vec<LevelWarning>,
+    pub slow: Vec<LevelWarning>,
+}
+
+pub fn parts(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Parts {
+    parts_telling(level, kinds, source, &mut |_| {})
+}
+
+fn parts_telling(
     level: &Level,
     kinds: &Kinds,
     source: &dyn AssetSource,
     tell: &mut dyn FnMut(String),
-) -> Built {
+) -> Parts {
     let solid = level.objects().filter(|object| is_solid(object, kinds));
     let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
     for file in solid.filter_map(|object| text(object, kinds, "mesh").ok()) {
@@ -165,6 +177,26 @@ pub fn build_telling(
             _ => {}
         }
     }
+    Parts {
+        parts,
+        faults,
+        warnings,
+        slow,
+    }
+}
+
+pub fn build_telling(
+    level: &Level,
+    kinds: &Kinds,
+    source: &dyn AssetSource,
+    tell: &mut dyn FnMut(String),
+) -> Built {
+    let Parts {
+        parts,
+        mut faults,
+        mut warnings,
+        slow,
+    } = parts_telling(level, kinds, source, tell);
     let count: usize = parts.iter().map(|part| triangles_to_sort(&part.form)).sum();
     if count > TELL_FROM_TRIANGLES {
         tell(format!("sorting {count} triangles, which can take a while"));
