@@ -1,32 +1,272 @@
+use std::collections::HashSet;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
 use tickora_mine::{Mine, Start, Tile, look};
-use tickora_render::{AdapterChoice, Display, Effect, Renderer, Scene3, ViewMode};
+use tickora_render::{
+    AdapterChoice, Display, Effect, FrameCost, Image, OffscreenSurface, Renderer, Sampling, Scene3,
+    ViewMode,
+};
 
-const USAGE: &str = "mine_walk_cost [FRAMES [WIDTH HEIGHT]]\n\
-Stands on every open tile under ground and looks north, east, south and west, headless, with the \
-generator running and the lantern lit. Each look is staged and drawn FRAMES times after one frame \
-that is not counted. Prints the time to load, then the middle, the slowest 1% and the slowest \
-frame, with the card's own time and the processor's apart, the triangles, the memory of pictures \
-on the card, the sum for a GTX 1080 (card x 1.43, processor x 1.25) and the five slowest looks. \
-TICKORA_MINE_KIT names the folder of the kit to measure the mine with it.";
+const USAGE: &str = "mine_walk_cost walk | looks | look ROW COLUMN YAW | parts ROW COLUMN YAW  [--frames N] \
+[--size WIDTH HEIGHT] [--without A,B] [--rows FILE] [--picture FILE]\n\
+Draws the mine under ground without a window, with the generator running and the lantern lit, \
+loaded as the game loads it.\n\
+walk: walks through every tile and back at walking speed, thirty pictures for each second of the \
+game, looking left and right on the way. This is what a player feels.\n\
+looks: stands on every tile and looks four ways, N pictures each (12), and counts the last half: \
+the first ones after a jump send meshes and find the card asleep, and no player jumps.\n\
+look: one place, N pictures (100), and says what the 1st, 2nd, 3rd, 10th and last cost.\n\
+parts: one place with everything, then without each thing that --without knows, N pictures (60) \
+each, the last half counted.\n\
+--without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
+fog, bounced-light, bloom, smooth-edges, slanted-filter.\n\
+--rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
+The clock of the card is asked of nvidia-smi ten times a second. The sum for a GTX 1080 is card x \
+1.43 and processor x 1.25. TICKORA_MINE_KIT names the folder of the kit.";
 const CARD_OF_A_GTX_1080: f64 = 1.43;
 const PROCESSOR_OF_ITS_COMPUTER: f64 = 1.25;
 const WANTED_MS: f64 = 1000.0 / 30.0;
 const YAWS: [f64; 4] = [0.0, 90.0, 180.0, 270.0];
 const PITCH: f64 = -4.0;
-const SLOWEST_LISTED: usize = 5;
+const SLOWEST_LISTED: usize = 8;
+const TILE_CM: f64 = 300.0;
+const TICKS_A_PICTURE: u64 = 2;
+const WALK_CM_A_PICTURE: f64 = 8.0;
+const TURN_DEGREES_A_PICTURE: f64 = 6.0;
+const LOOK_ASIDE_DEGREES: f64 = 55.0;
+const LOOK_ASIDE_SECONDS: f64 = 5.0;
+const PICTURES_A_SECOND: f64 = 30.0;
+const FILL_RADIUS_CM: f64 = 450.0;
+const PARTS: [&str; 11] = [
+    "stains",
+    "bulb-shadows",
+    "lantern-shadow",
+    "fills",
+    "bulbs",
+    "contact-shadows",
+    "fog",
+    "bounced-light",
+    "bloom",
+    "smooth-edges",
+    "slanted-filter",
+];
+const TOLD: [usize; 5] = [1, 2, 3, 10, 30];
 
 #[derive(Clone, Copy)]
 struct Taken {
-    frame: f64,
-    card: f64,
-    processor: f64,
-    triangles: u32,
-    shadow_triangles: u32,
-    tile: Tile,
+    at: (f64, f64),
     yaw: f64,
+    number: usize,
+    frame: f64,
+    staged: f64,
+    clock: f64,
+    cost: FrameCost,
+}
+
+impl Taken {
+    fn passes(&self) -> [f64; Effect::ALL.len()] {
+        Effect::ALL.map(|one| {
+            self.cost
+                .effects
+                .map_or(f64::NAN, |effects| effects.milliseconds(one))
+        })
+    }
+
+    fn card(&self) -> f64 {
+        self.passes().iter().sum()
+    }
+
+    fn processor(&self) -> f64 {
+        self.staged
+            + self.cost.geometry_ms
+            + self.cost.shadows_ms
+            + self.cost.textures_ms
+            + self.cost.pipelines_ms
+            + self.cost.record_ms
+            + self.cost.submit_ms
+    }
+
+    fn on_a_gtx_1080(&self) -> f64 {
+        self.card() * CARD_OF_A_GTX_1080 + self.processor() * PROCESSOR_OF_ITS_COMPUTER
+    }
+
+    fn line(&self) -> String {
+        let passes: Vec<String> = self.passes().iter().map(|ms| format!("{ms:.3}")).collect();
+        let lamps = self.cost.shadow_triangles_of.map(|one| one.to_string());
+        format!(
+            "{:.2},{:.2},{:.0},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{},{},{},{:.0},{},{}",
+            self.at.0,
+            self.at.1,
+            self.yaw,
+            self.number,
+            self.frame,
+            self.card(),
+            self.processor(),
+            self.staged,
+            self.cost.geometry_ms,
+            self.cost.shadows_ms,
+            self.cost.textures_ms,
+            self.cost.pipelines_ms,
+            self.cost.record_ms,
+            self.cost.submit_ms,
+            self.cost.triangles,
+            self.cost.shadow_triangles,
+            self.cost.uploaded_kb,
+            self.cost.chunks_baked,
+            self.cost.textures_uploaded,
+            self.clock,
+            passes.join(","),
+            lamps.join("/")
+        )
+    }
+}
+
+const COLUMNS: &str = "row,column,yaw,number,frame,card,processor,staged,geometry,shadow_lists,\
+textures,pipelines,record,submit,triangles,shadow_triangles,uploaded_kb,meshes_packed,\
+pictures_sent,clock,shadows,contact_shadows,surfaces,fog,bloom,grade,smooth_edges,text,lamps";
+
+struct Clock {
+    asked: Option<Child>,
+    megahertz: Arc<Mutex<f64>>,
+}
+
+impl Clock {
+    fn start() -> Clock {
+        let megahertz = Arc::new(Mutex::new(f64::NAN));
+        let mut asked = Command::new("nvidia-smi")
+            .args([
+                "--query-gpu=clocks.gr",
+                "--format=csv,noheader,nounits",
+                "-lms",
+                "100",
+            ])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok();
+        if let Some(lines) = asked.as_mut().and_then(|child| child.stdout.take()) {
+            let heard = megahertz.clone();
+            std::thread::spawn(move || {
+                for line in BufReader::new(lines).lines().map_while(Result::ok) {
+                    if let Ok(now) = line.trim().parse() {
+                        *heard.lock().unwrap_or_else(PoisonError::into_inner) = now;
+                    }
+                }
+            });
+        }
+        Clock { asked, megahertz }
+    }
+
+    fn now(&self) -> f64 {
+        *self
+            .megahertz
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Drop for Clock {
+    fn drop(&mut self) {
+        if let Some(child) = &mut self.asked {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+enum Asked {
+    Walk,
+    Looks,
+    Look((f64, f64), f64),
+    Parts((f64, f64), f64),
+}
+
+struct Options {
+    asked: Asked,
+    frames: Option<usize>,
+    size: (u32, u32),
+    without: HashSet<String>,
+    rows: Option<String>,
+    picture: Option<String>,
+}
+
+fn options() -> Result<Options, String> {
+    let mut args = std::env::args().skip(1);
+    let wrong = || USAGE.to_string();
+    let number = |text: Option<String>| -> Result<f64, String> {
+        text.and_then(|text| text.parse().ok()).ok_or_else(wrong)
+    };
+    let asked = match args.next().as_deref() {
+        Some("walk") => Asked::Walk,
+        Some("looks") => Asked::Looks,
+        Some("look") => Asked::Look(
+            (number(args.next())?, number(args.next())?),
+            number(args.next())?,
+        ),
+        Some("parts") => Asked::Parts(
+            (number(args.next())?, number(args.next())?),
+            number(args.next())?,
+        ),
+        _ => return Err(wrong()),
+    };
+    let mut options = Options {
+        asked,
+        frames: None,
+        size: (1920, 1080),
+        without: HashSet::new(),
+        rows: None,
+        picture: None,
+    };
+    while let Some(name) = args.next() {
+        match name.as_str() {
+            "--frames" => options.frames = Some(number(args.next())?.max(1.0) as usize),
+            "--size" => {
+                options.size = (number(args.next())? as u32, number(args.next())? as u32);
+            }
+            "--without" => {
+                let named = args.next().ok_or_else(wrong)?;
+                options.without = named.split(',').map(str::to_string).collect();
+            }
+            "--rows" => options.rows = Some(args.next().ok_or_else(wrong)?),
+            "--picture" => options.picture = Some(args.next().ok_or_else(wrong)?),
+            _ => return Err(wrong()),
+        }
+    }
+    Ok(options)
+}
+
+fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
+    match name {
+        "stains" => scene.instances.iter_mut().for_each(|one| one.marks = None),
+        "bulb-shadows" => {
+            let bulbs = scene.spots.iter_mut().skip(1);
+            bulbs.for_each(|spot| spot.cast_shadows = false);
+        }
+        "lantern-shadow" => {
+            let lantern = scene.spots.iter_mut().take(1);
+            lantern.for_each(|spot| spot.cast_shadows = false);
+        }
+        "fills" => scene
+            .lights
+            .retain(|light| light.attenuation_radius != FILL_RADIUS_CM),
+        "bulbs" => scene.spots.truncate(1),
+        "contact-shadows" => scene.ssao = Default::default(),
+        "fog" => {
+            scene.fog = Default::default();
+            scene.fog_areas.clear();
+            scene.spots.iter_mut().for_each(|spot| spot.haze = 0.0);
+        }
+        "bounced-light" => scene.indirect = Default::default(),
+        "bloom" => scene.post.bloom = Default::default(),
+        "smooth-edges" => scene.post.smooth_edges = false,
+        "slanted-filter" => scene.sampling = Sampling::Trilinear { anisotropy: 1 },
+        _ => return Err(format!("nothing is called {name}\n{USAGE}")),
+    }
+    Ok(())
 }
 
 fn rank(values: &mut [f64], percent: usize) -> f64 {
@@ -41,13 +281,13 @@ fn row(name: &str, taken: &[Taken], of: impl Fn(&Taken) -> f64) -> (f64, f64) {
     let mut values: Vec<f64> = taken.iter().map(of).collect();
     let (middle, slow) = (rank(&mut values, 50), rank(&mut values, 99));
     let slowest = values.last().copied().unwrap_or(f64::NAN);
-    println!("{name:<22} middle {middle:8.3}  slowest 1% {slow:8.3}  slowest {slowest:8.3}");
+    println!("{name:<22} middle {middle:9.3}  slowest 1% {slow:9.3}  slowest {slowest:9.3}");
     (middle, slow)
 }
 
 fn memory_of_this_program() -> Option<String> {
     let only = format!("PID eq {}", std::process::id());
-    let asked = std::process::Command::new("tasklist")
+    let asked = Command::new("tasklist")
         .args(["/FI", &only, "/FO", "CSV", "/NH"])
         .output()
         .ok()?;
@@ -56,141 +296,375 @@ fn memory_of_this_program() -> Option<String> {
     Some(last.trim_matches('"').to_string())
 }
 
-fn drawn(
-    renderer: &Renderer,
-    target: &mut tickora_render::OffscreenSurface,
-    scene: &Scene3,
-) -> Result<(), String> {
-    let display = Display::default();
-    renderer.draw3(target, scene, &scene.camera, ViewMode::Lit, &display, &[])
+fn say_memory(when: &str) {
+    if let Some(memory) = memory_of_this_program() {
+        println!("memory of this program {when}: {memory}");
+    }
+}
+
+fn pictures_of(scene: &Scene3) -> String {
+    let named = scene.textures.values();
+    let bumps = (scene.instances.iter())
+        .flat_map(|instance| &instance.mesh.primitives)
+        .filter_map(|primitive| primitive.normal_map.as_ref())
+        .map(|map| &map.image);
+    let mut copies: Vec<&Arc<Image>> = Vec::new();
+    for image in named.chain(bumps) {
+        if !copies.iter().any(|known| Arc::ptr_eq(known, image)) {
+            copies.push(image);
+        }
+    }
+    let megabytes = |images: &[&Arc<Image>]| -> usize {
+        images.iter().map(|image| image.pixels.len()).sum::<usize>() >> 20
+    };
+    let mut hashes = HashSet::new();
+    let different: Vec<&Arc<Image>> = (copies.iter().copied())
+        .filter(|image| hashes.insert(image.pixel_hash()))
+        .collect();
+    format!(
+        "pictures held by the program: {} of {} MB, {} different of {} MB",
+        copies.len(),
+        megabytes(&copies),
+        different.len(),
+        megabytes(&different)
+    )
+}
+
+fn there_and_back(open: &HashSet<Tile>, from: Tile) -> Vec<Tile> {
+    let mut known = HashSet::from([from]);
+    let mut way = vec![from];
+    let mut path = vec![from];
+    while let Some(&here) = path.last() {
+        let next = here
+            .neighbours()
+            .into_iter()
+            .find(|tile| open.contains(tile) && !known.contains(tile));
+        match next {
+            Some(tile) => {
+                known.insert(tile);
+                path.push(tile);
+                way.push(tile);
+            }
+            None => {
+                path.pop();
+                way.extend(path.last());
+            }
+        }
+    }
+    way
+}
+
+fn turned_towards(yaw: f64, wanted: f64) -> f64 {
+    let left = (wanted - yaw + 540.0).rem_euclid(360.0) - 180.0;
+    yaw + left.clamp(-TURN_DEGREES_A_PICTURE, TURN_DEGREES_A_PICTURE)
+}
+
+fn walked(tiles: &[Tile]) -> Vec<((f64, f64), f64)> {
+    let open: HashSet<Tile> = tiles.iter().copied().collect();
+    let mut standing = Vec::new();
+    let mut known: HashSet<Tile> = HashSet::new();
+    for &start in tiles {
+        if known.contains(&start) {
+            continue;
+        }
+        let way = there_and_back(&open, start);
+        known.extend(&way);
+        let mut ahead = 0.0;
+        for step in way.windows(2) {
+            let (from, to) = (step[0], step[1]);
+            let towards = (
+                f64::from(to.row - from.row),
+                f64::from(to.column - from.column),
+            );
+            let along = towards.1.atan2(-towards.0).to_degrees();
+            let pictures = (TILE_CM / WALK_CM_A_PICTURE).round() as usize;
+            for picture in 0..pictures {
+                let part = picture as f64 / pictures as f64;
+                ahead = turned_towards(ahead, along);
+                let seconds = standing.len() as f64 / PICTURES_A_SECOND;
+                let aside = (seconds / LOOK_ASIDE_SECONDS * std::f64::consts::TAU).sin();
+                let at = (
+                    f64::from(from.row) + towards.0 * part,
+                    f64::from(from.column) + towards.1 * part,
+                );
+                standing.push((at, (ahead + aside * LOOK_ASIDE_DEGREES).rem_euclid(360.0)));
+            }
+        }
+    }
+    standing
+}
+
+struct Measure<'a> {
+    renderer: &'a Renderer,
+    target: OffscreenSurface,
+    mine: &'a Mine,
+    without: HashSet<String>,
+    clock: Clock,
+    rows: Option<std::fs::File>,
+    tick: u64,
+}
+
+impl Measure<'_> {
+    fn staged(&self, at: (f64, f64), yaw: f64) -> Result<Scene3, String> {
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let eye = look::eye_at(self.mine.grid(), at, yaw, PITCH);
+        let mut scene = look::staged(self.mine, self.tick, eye, generator, true);
+        for name in &self.without {
+            leave_out(&mut scene, name)?;
+        }
+        Ok(scene)
+    }
+
+    fn drawn(&mut self, at: (f64, f64), yaw: f64, number: usize) -> Result<Taken, String> {
+        self.tick += TICKS_A_PICTURE;
+        let start = Instant::now();
+        let scene = self.staged(at, yaw)?;
+        let staged = start.elapsed().as_secs_f64() * 1000.0;
+        self.renderer.draw3(
+            &mut self.target,
+            &scene,
+            &scene.camera,
+            ViewMode::Lit,
+            &Display::default(),
+            &[],
+        )?;
+        let taken = Taken {
+            at,
+            yaw,
+            number,
+            frame: start.elapsed().as_secs_f64() * 1000.0,
+            staged,
+            clock: self.clock.now(),
+            cost: self.target.cost(),
+        };
+        if let Some(rows) = &mut self.rows {
+            writeln!(rows, "{}", taken.line()).map_err(|e| format!("cannot write a row: {e}"))?;
+        }
+        Ok(taken)
+    }
+}
+
+fn told(taken: &[Taken]) {
+    row("frame ms", taken, |one| one.frame);
+    row("card ms", taken, Taken::card);
+    row("processor ms", taken, Taken::processor);
+    row("  staging ms", taken, |one| one.staged);
+    row("  lists of meshes ms", taken, |one| one.cost.geometry_ms);
+    row("  recording ms", taken, |one| {
+        one.cost.record_ms + one.cost.submit_ms
+    });
+    for (at, effect) in Effect::ALL.into_iter().enumerate() {
+        let name = format!("  {}", effect.name());
+        row(&name, taken, |one| one.passes()[at]);
+    }
+    row("triangles", taken, |one| f64::from(one.cost.triangles));
+    row("triangles in shadows", taken, |one| {
+        f64::from(one.cost.shadow_triangles)
+    });
+    row("sent to the card KB", taken, |one| {
+        f64::from(one.cost.uploaded_kb)
+    });
+    row("clock of the card MHz", taken, |one| one.clock);
+    let (_, slow) = row("GTX 1080 by sum ms", taken, Taken::on_a_gtx_1080);
+    println!(
+        "slowest 1% for a GTX 1080 {slow:.2} ms, of {WANTED_MS:.1} ms: {}; {} of {} pictures are over",
+        if slow <= WANTED_MS { "holds" } else { "over" },
+        taken
+            .iter()
+            .filter(|one| one.on_a_gtx_1080() > WANTED_MS)
+            .count(),
+        taken.len()
+    );
+    let mut slowest = taken.to_vec();
+    slowest.sort_by(|a, b| b.on_a_gtx_1080().total_cmp(&a.on_a_gtx_1080()));
+    for one in slowest.iter().take(SLOWEST_LISTED) {
+        println!("slow: {}", said(one));
+    }
+}
+
+fn said(one: &Taken) -> String {
+    let passes: Vec<String> = Effect::ALL
+        .iter()
+        .zip(one.passes())
+        .map(|(effect, ms)| format!("{} {ms:.2}", effect.name()))
+        .collect();
+    format!(
+        "row {:.1} column {:.1} yaw {:3.0} picture {}: frame {:.2} ms, card {:.2} at {:.0} MHz \
+         ({}), processor {:.2}, {} triangles, {} in shadows, {} KB sent",
+        one.at.0,
+        one.at.1,
+        one.yaw,
+        one.number,
+        one.frame,
+        one.card(),
+        one.clock,
+        passes.join(", "),
+        one.processor(),
+        one.cost.triangles,
+        one.cost.shadow_triangles,
+        one.cost.uploaded_kb
+    )
 }
 
 fn main() -> Result<(), String> {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let number = |at: usize, otherwise: u32| -> Result<u32, String> {
-        args.get(at).map_or(Ok(otherwise), |text| {
-            text.parse().map_err(|_| USAGE.to_string())
-        })
-    };
-    let frames = number(0, 3)?.max(1);
-    let size = (number(1, 1920)?, number(2, 1080)?);
+    let options = options()?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
-    let mut target = renderer.offscreen(size.0, size.1)?;
-    let timed = renderer.time_effects(&mut target)?;
+    let mut target = renderer.offscreen(options.size.0, options.size.1)?;
     let mine = Mine::starting(1, Start::Underground);
-    let generator = Generator {
-        running: true,
-        fuel: 1_000,
-    };
     let grid = mine.grid();
     let tiles: Vec<Tile> = grid
         .tiles()
         .filter(|tile| !grid.is_rock(*tile) && !grid.on_surface(*tile))
         .collect();
-    let stage = |tile: Tile, yaw: f64, tick: u64| {
-        let at = (f64::from(tile.row), f64::from(tile.column));
-        let eye = look::eye_at(grid, at, yaw, PITCH);
-        look::staged(&mine, tick, eye, generator, true)
-    };
-    let loading = Instant::now();
-    let mut first = stage(tiles[0], YAWS[0], 0);
-    look::stock(&mut first);
-    drawn(&renderer, &mut target, &first)?;
-    let loading_ms = loading.elapsed().as_secs_f64() * 1000.0;
-    let mut uploaded_kb = u64::from(target.cost().uploaded_kb);
-    drop(first);
-    let mut taken = Vec::new();
-    let mut tick = 0;
-    for &tile in &tiles {
-        for yaw in YAWS {
-            for frame in 0..=frames {
-                tick += 1;
-                let start = Instant::now();
-                let scene = stage(tile, yaw, tick);
-                let staged_ms = start.elapsed().as_secs_f64() * 1000.0;
-                drawn(&renderer, &mut target, &scene)?;
-                let whole = start.elapsed().as_secs_f64() * 1000.0;
-                let cost = target.cost();
-                uploaded_kb += u64::from(cost.uploaded_kb);
-                if frame == 0 {
-                    continue;
-                }
-                let card = cost.effects.map_or(f64::NAN, |effects| {
-                    Effect::ALL
-                        .map(|one| effects.milliseconds(one))
-                        .iter()
-                        .sum()
-                });
-                let at_work = cost.geometry_ms
-                    + cost.shadows_ms
-                    + cost.textures_ms
-                    + cost.pipelines_ms
-                    + cost.record_ms
-                    + cost.submit_ms;
-                taken.push(Taken {
-                    frame: whole,
-                    card,
-                    processor: staged_ms + at_work,
-                    triangles: cost.triangles,
-                    shadow_triangles: cost.shadow_triangles,
-                    tile,
-                    yaw,
-                });
-            }
+    let rows = match &options.rows {
+        Some(path) => {
+            let mut file =
+                std::fs::File::create(path).map_err(|e| format!("cannot write {path}: {e}"))?;
+            writeln!(file, "{COLUMNS}").map_err(|e| format!("cannot write {path}: {e}"))?;
+            Some(file)
         }
-    }
+        None => None,
+    };
+    say_memory("before loading");
+    let loading = Instant::now();
+    let first = look::eye_at(
+        grid,
+        (f64::from(tiles[0].row), f64::from(tiles[0].column)),
+        0.0,
+        PITCH,
+    );
+    let generator = Generator {
+        running: true,
+        fuel: 1_000,
+    };
+    let mut everything = look::staged(&mine, 0, first, generator, true);
+    look::stock(&mut everything);
+    let read_ms = loading.elapsed().as_secs_f64() * 1000.0;
+    say_memory("with every file read");
+    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
+    let loading_ms = loading.elapsed().as_secs_f64() * 1000.0;
+    let sent = target.cost();
+    let held = pictures_of(&everything);
+    drop(everything);
+    let timed = renderer.time_effects(&mut target)?;
     let kit = std::env::var(look::KIT_SWITCH).unwrap_or_default();
     println!(
-        "{}, {}x{}, {} tiles, {} looks, {} frames each, kit {}",
+        "{}, {}x{}, {} tiles, kit {}, without {:?}",
         renderer.info().name,
-        size.0,
-        size.1,
+        options.size.0,
+        options.size.1,
         tiles.len(),
-        tiles.len() * YAWS.len(),
-        frames,
-        if kit.is_empty() { "off" } else { &kit }
+        if kit.is_empty() { "off" } else { &kit },
+        options.without
     );
-    println!("loading {loading_ms:.0} ms, to the first picture with every mesh and picture sent");
     println!(
-        "pictures on the card {} MB, sent to the card in all {} MB",
-        target.cached_texture_bytes() >> 20,
-        uploaded_kb >> 10
+        "loading {loading_ms:.0} ms, of which {read_ms:.0} ms reading files and laying stains"
     );
-    match memory_of_this_program() {
-        Some(memory) => println!("memory of this program at the end of the walk: {memory}"),
-        None => println!("memory of this program: not asked, tasklist is not here"),
+    println!(
+        "  sending pictures {:.0} ms, building pipelines {:.0} ms ({}), packing meshes {:.0} ms",
+        sent.textures_ms, sent.pipelines_ms, sent.pipelines_created, sent.geometry_ms
+    );
+    println!("{held}");
+    println!(
+        "pictures on the card {} MB",
+        target.cached_texture_bytes() >> 20
+    );
+    say_memory("after loading");
+    if !timed {
+        return Err("this card gives no times of its own, so nothing is measured".to_string());
     }
-    row("frame ms", &taken, |one| one.frame);
-    let (card, card_slow) = row("card ms", &taken, |one| one.card);
-    let (processor, processor_slow) = row("processor ms", &taken, |one| one.processor);
-    row("triangles", &taken, |one| f64::from(one.triangles));
-    row("triangles in shadows", &taken, |one| {
-        f64::from(one.shadow_triangles)
-    });
-    if timed {
-        let sum = |card: f64, processor: f64| {
-            card * CARD_OF_A_GTX_1080 + processor * PROCESSOR_OF_ITS_COMPUTER
-        };
-        let (middle, slow) = (sum(card, processor), sum(card_slow, processor_slow));
-        println!(
-            "sum for a GTX 1080, card and processor one after the other: middle {middle:.2} ms, slowest 1% {slow:.2} ms, of {WANTED_MS:.1} ms: {}",
-            if slow <= WANTED_MS { "holds" } else { "over" }
-        );
-    } else {
-        println!("this card gives no times of its own, so nothing is summed");
+    let mut measure = Measure {
+        renderer: &renderer,
+        target,
+        mine: &mine,
+        without: options.without.clone(),
+        clock: Clock::start(),
+        rows,
+        tick: 0,
+    };
+    let mut taken = Vec::new();
+    match options.asked {
+        Asked::Walk => {
+            for (number, (at, yaw)) in walked(&tiles).into_iter().enumerate() {
+                taken.push(measure.drawn(at, yaw, number)?);
+            }
+            told(&taken);
+        }
+        Asked::Looks => {
+            let frames = options.frames.unwrap_or(12);
+            for tile in &tiles {
+                let at = (f64::from(tile.row), f64::from(tile.column));
+                for yaw in YAWS {
+                    for number in 1..=frames {
+                        taken.push(measure.drawn(at, yaw, number)?);
+                    }
+                }
+            }
+            println!("first picture after a jump:");
+            let firsts: Vec<Taken> = taken
+                .iter()
+                .copied()
+                .filter(|one| one.number == 1)
+                .collect();
+            told(&firsts);
+            println!("the last half of each look:");
+            taken.retain(|one| one.number > frames / 2);
+            told(&taken);
+        }
+        Asked::Look(at, yaw) => {
+            let frames = options.frames.unwrap_or(100);
+            for number in 1..=frames {
+                let one = measure.drawn(at, yaw, number)?;
+                if TOLD.contains(&number) || number == frames {
+                    println!("{}", said(&one));
+                }
+                taken.push(one);
+            }
+            taken.retain(|one| one.number > frames / 2);
+            println!("the last half:");
+            told(&taken);
+        }
+        Asked::Parts(..) => {}
     }
-    taken.sort_by(|a, b| b.frame.total_cmp(&a.frame));
-    for one in taken.iter().take(SLOWEST_LISTED) {
-        println!(
-            "slow: row {} column {} yaw {:3.0}: frame {:.2} ms, card {:.2}, processor {:.2}, {} triangles",
-            one.tile.row,
-            one.tile.column,
-            one.yaw,
-            one.frame,
-            one.card,
-            one.processor,
-            one.triangles
-        );
+    if let Asked::Parts(at, yaw) = options.asked {
+        let frames = options.frames.unwrap_or(60);
+        for part in std::iter::once("nothing").chain(PARTS) {
+            measure.without = options.without.clone();
+            if part != "nothing" {
+                measure.without.insert(part.to_string());
+            }
+            let mut taken = Vec::new();
+            for number in 1..=frames {
+                taken.push(measure.drawn(at, yaw, number)?);
+            }
+            taken.drain(..frames / 2);
+            let middle = |of: &dyn Fn(&Taken) -> f64| {
+                let mut values: Vec<f64> = taken.iter().map(of).collect();
+                rank(&mut values, 50)
+            };
+            let passes: Vec<String> = (Effect::ALL.iter().enumerate())
+                .map(|(at, effect)| {
+                    format!("{} {:.2}", effect.name(), middle(&|one| one.passes()[at]))
+                })
+                .collect();
+            println!(
+                "without {part:<16} card {:6.2} ms ({}), processor {:5.2} ms, at {:.0} MHz, {:.0} triangles, {:.0} in shadows",
+                middle(&Taken::card),
+                passes.join(", "),
+                middle(&Taken::processor),
+                middle(&|one| one.clock),
+                middle(&|one| f64::from(one.cost.triangles)),
+                middle(&|one| f64::from(one.cost.shadow_triangles))
+            );
+        }
     }
+    if let Some(path) = &options.picture {
+        let picture = renderer.read_offscreen(&measure.target)?;
+        std::fs::write(path, picture.to_png()?).map_err(|e| format!("cannot write {path}: {e}"))?;
+    }
+    say_memory("at the end");
     Ok(())
 }
