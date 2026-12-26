@@ -23,6 +23,7 @@ fn sheet(material: &str, across: Vec3, up: Vec3, normal: [f32; 3], steps: u32) -
                 .collect(),
             normals: vec![normal; (row * row) as usize],
             uvs: points().map(|[a, b]| [a as f32, b as f32]).collect(),
+            colors: Vec::new(),
             indices: (0..steps * steps)
                 .map(|at| at / steps * row + at % steps)
                 .flat_map(|at| [at, at + 1, at + row, at + 1, at + row + 1, at + row])

@@ -508,6 +508,7 @@ fn rock(low: f64, high: f64, steps: u32) -> Arc<Mesh> {
                 })
                 .collect(),
             uvs: points().map(|p| p.map(|v| (v / 100.0) as f32)).collect(),
+            colors: Vec::new(),
             indices: (0..steps * steps)
                 .map(|at| at / steps * row + at % steps)
                 .flat_map(|at| [at, at + 1, at + row, at + 1, at + row + 1, at + row])
