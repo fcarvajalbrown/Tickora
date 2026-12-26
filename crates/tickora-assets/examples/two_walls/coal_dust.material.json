@@ -1,0 +1,10 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [0.2, 0.2, 0.21],
+  "color_picture": "textures/floor_rock.jpg",
+  "rough": 1.0,
+  "surface_picture": "textures/floor_rock_surface.jpg",
+  "bumps_picture": "normals/floor_rock.jpg",
+  "bumps": 0.6
+}
