@@ -90,6 +90,34 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The fourth part: marks, floor and warmth. Does it stand now
+
+**No. Four of eight still stand (a, b, c, g); d and h are close and are written as no; e and f are no.** The sheet is `work/kit-drawn/mine_corner_4.jpg`, beside The Bunker in `mine_corner_bunker_4.jpg` (`work/corner/marks/m11`), kit folder `work/kit-made-18`.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a, b, c, g | Yes | As before, with a warm lamp (red to blue 1.4 where it was 1.3) and a floor that is a track bed |
+| d. Down at the floor | No | Now two surfaces: trodden mud in the middle from a second picture, gravel to the walls, sleepers across, hollows along two wheel lines with dark water and a shore of stones. But the water mirrors nothing and reads as a dark patch, the sleepers throw a broad black bar (the lamp's shadow picture is too coarse for a thing 2 cm high), and the wheel lines are hollows, not ruts one can follow |
+| e. The bulb out, lantern alone | No | Not worked on |
+| f. Turning to the south wall | No | A player can tell the wall from the way: boards, rails and cable read against the lit end of the road. The floor of the way beside him is still black (middle value 6 of 255, black 61%), and the marks on the boards cannot be seen in this light |
+| h. Coming in round the corner | No | The bright blot is gone: the mud is matte. The same faults as d, and the rock through the gap on the left is still a flat sheet |
+
+**Marks.** Eight rules for timber in `specs/mine/look/marks/mine.marks.json` (nails with rust below them from a new sheet `nail`, coal dirt and pale dust at the foot, rust runs, water, salt, smoke, scuffs). What was learned: the stains were always laid on the boards, but every sheet is dark brown or black and the boards are too, so nothing showed. A mark on timber needs contrast: rust red, salt pale, water black on pale boards. They show from 1 m with a lantern and are faint from 3 m; The Bunker's read from 5 m. What it would take: a paler ground under the boards' own tone, or sheets drawn for timber.
+
+**Floor.** `ruts` in `kit.json` (wheel lines on the lattice, hollows, share of water), `floor_trodden` from Poly Haven's `brown_mud_03`, `rough_least` for a plain picture, sleepers 2 cm higher. In the renderer, `pooled` reads the height from a wider sample of the colour picture (`POOL_BLUR`) and the shore stays rough (`standing` cubed).
+
+**Light.** A place has its own lamp colour and its own dark (`lamp`, `dark` in `places.rs`): the boarded road's lamp is (1.0, 0.74, 0.44) under a dish, and a flat cold dark of (0.005, 0.006, 0.0085) stands in for the eye's light.
+
+**Cost: over the limit as measured, and not measured quietly.** View 6, `mine_walk_cost look 1 8 90 --frames 100`, three runs while two builds of other makers ran (`work/corner/marks/measure2.txt`): sum for a GTX 1080, slowest 1%, 12.08, 14.64 and 14.22 ms against 10.9; middle 11.6 to 12.5 against 10.2 to 10.5. The card alone went from 5.2 to about 5.7 ms; triangles from 65,801 to 110,501 with the denser rules before they were thinned (`measure.txt`). The limit was 1.5 ms. The walk had no picture over 100 ms (slowest 35 ms, the first one). **A quiet run is owed, and if it is still over, the nails go first.**
+
+**The bounce.** `bake_light --check` says the stored bake is current for the mine without the kit: the lamp's cone changes only where the kit hangs a dish. With the kit the mine differs (259,386 triangles) and the one stored file cannot serve both, so nothing was baked again.
+
+**Without the kit**, ten views against the third part (`work/corner/marks/v_new`, drawn before the dark was raised from 0.0016 to 0.005): nine the same to the pixel or within 0.2%; 06 a little lighter in its dark. None worse.
+
+**Tests.** `tests.tools.test_stain_sheets` and `test_mine_light`, 26 pass. The kit's own: `test_corner_kit` passes; `test_mine_kit.PiecesTest` fails in its set-up, because `look_road_things` needs the scans and the test gives no folder for them (so since the second part). **Not run:** any cargo test, clippy or fmt for this part; the branch is in `ci.yml` now. The stored pictures of the mine were not recorded again.
+
+**Ready for other makers: no.** Marks that read from 5 m, water that mirrors (a baked cube map), and the cost proven come first.
+
 ## The third part: light. Does it stand now
 
 **No, but four of eight pictures do, and the lamp does in all of them.** The sheet is `work/kit-drawn/mine_corner_3.jpg`: the same eight cameras at 1920x1080 (`work/corner/lamps/l3`), kit folder `work/kit-made-17`, kit branch `overnight/kit` 325dc285. Each was looked at whole and at a quarter of its size. "Nearly" is written as no.
@@ -236,7 +264,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-Marks: give the boards and the floor of tiles (1,8) to (1,10) nails, rust runs, splits and scuffs with the stains that exist (`crates/tickora-render/src/decal.rs`, `specs/mine/look/stains.json`), then draw f and d again. After that a height picture for the kit's floor (`floor` in `tools/mine_kit/rock.py` on `overnight/kit`) read by `pooled` in `renderer/layers.rs` in place of the colour's light and dark, and wheel ruts in the floor's relief. The bounce is still baked with the old cone: `cargo run --release -p tickora-mine --example bake_light` once the shade's numbers are Felipe's.
+Measure view 6 on a quiet machine (`mine_walk_cost look 1 8 90 --frames 100`, `work/kit-made-18`); if the slowest 1% is over 12.4 ms, lower `each_square_metre` of "nails and the rust below them". Then marks that read from 5 m: a sheet of pale and black marks drawn for timber. Then a baked cube map for standing water, and a finer shadow picture or no shadow for the sleepers.
 
 ## Open choices
 
@@ -273,3 +301,10 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Reflections | highlights and probes on a wet mask; a baked cube map; of the screen; a second drawing | the first, as the cheapest that serves a damp floor | `pools` in `kit.json` on `overnight/kit` to 0 |
 | Where water stands | by a height picture, which the kit has not; by the colour picture's light and dark | the second | `pooled` in `renderer/layers.rs` |
 | The shade's dish | 13.6 cm deep; 18.8 cm | 18.8, so it holds the bulb | `lamp` in `tools/mine_kit/road.py` on `overnight/kit` |
+| The lamp's colour in the boarded road | (1.0, 0.92, 0.72) as the mine; (1.0, 0.74, 0.44), near The Bunker's lantern | the second, with saturation left at 0.6 | `lamp` in `places.rs` |
+| The dark of the boarded road | none; a flat cold (0.005, 0.006, 0.0085) | the second, so that a shape can be guessed | `dark` in `places.rs` |
+| The trodden middle | the gravel picture, darker; Poly Haven's `brown_mud_03` | the second | `floor_trodden` in `kit.json` on `overnight/kit` |
+| Wheel lines | none; hollows with water along two lines 36 cm from the middle, in every floor of the kit | the second | `ruts` in `kit.json`: `deep_cm`, `hollow_cm`, `water` to 0 |
+| Sleepers | sunk under the floor; 2 cm higher, as bars across the road | the second | `sleepers` in `road.py` |
+| Marks on timber | none; eight rules, thinned for cost | the second | the rules named in the fourth part |
+| Where a pool's height comes from | the colour picture, sharp; the same, sampled wider | the second | `POOL_BLUR` in `renderer/layers.rs` to 0 |

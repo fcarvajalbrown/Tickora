@@ -326,7 +326,7 @@ impl Pool {
 
     pub fn rough(&self, dry: f64) -> f64 {
         let damp = dry * (1.0 + (DAMP_ROUGH - 1.0) * self.damp);
-        damp + (POOL_ROUGH - damp) * self.standing
+        damp + (POOL_ROUGH - damp) * self.standing.powi(3)
     }
 }
 

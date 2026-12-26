@@ -36,6 +36,7 @@ fn shine_left(painted: f32, cut_at: f32) -> f32 {
 pub(super) const LAYERS_SHADER: &str = "
 const LEAST_WEIGHT: f32 = 2.0 / 255.0;
 const POOL_EDGE: f32 = 0.04;
+const POOL_BLUR: f32 = 0.006;
 const POOL_ROUGH: f32 = 0.1;
 const POOL_REFLECTANCE: f32 = 0.02;
 const POOL_DARK: f32 = 0.8;
@@ -147,11 +148,17 @@ fn with_layer(
     let bump = textureSampleGrad(bumps, albedo_sampler, uv, across, down).xyz * 2.0 - 1.0;
     let numbers = layer.metal_rough_shine_corners;
     let surface = vec4<f32>(numbers.x * data.b, numbers.y * data.g, numbers.z, mix(1.0, data.r, numbers.w));
+    var high = color;
+    if layers.pools.x > 0.0 {
+        let wide_across = across + vec2<f32>(POOL_BLUR, 0.0);
+        let wide_down = down + vec2<f32>(0.0, POOL_BLUR);
+        high = textureSampleGrad(colors, albedo_sampler, uv, wide_across, wide_down).rgb;
+    }
     return Mixed(
         before.base + weight * layer.tint_bumps.rgb * pow(color, vec3<f32>(CONTENT_GAMMA)),
         before.surface + weight * surface,
         before.bent + weight * vec3<f32>(bump.xy * layer.tint_bumps.w, bump.z),
-        before.high + weight * max(color.r, max(color.g, color.b)),
+        before.high + weight * max(high.r, max(high.g, high.b)),
     );
 }
 
@@ -160,7 +167,7 @@ fn pooled(dry: Mixed, painted: f32) -> Mixed {
     let damp = saturate(level / DAMP_FULL_AT);
     let standing = smoothstep(-POOL_EDGE, POOL_EDGE, level - dry.high);
     let colour = mix(1.0, DAMP_DARK, damp) * mix(1.0, POOL_DARK, standing);
-    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, standing);
+    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, standing * standing * standing);
     return Mixed(
         dry.base * colour,
         vec4<f32>(

@@ -221,6 +221,28 @@
     {"from": "texture_ninja/Plaster_Damaged-4989.jpg", "crop": [0, 0.55, 0.85, 1], "options": {"paint": [0.9, 0.5]}}
    ]
   },
+  "nail": {
+   "sheet": [512, 1024],
+   "cells": [4, 2],
+   "width_cm": [9, 14],
+   "ratio": 4.0,
+   "paints": "covers",
+   "opacity": 0.95,
+   "rough": 0.85,
+   "color": [112, 58, 30],
+   "rule": "boards and rails of timbered walls, upright within 6 degrees, the head at the top and its rust below it",
+   "hand": "where a rail crosses a board",
+   "pieces": [
+    {"draw": "nail", "options": {"run": 0.25}},
+    {"draw": "nail", "options": {"run": 0.5}},
+    {"draw": "nail", "options": {"run": 0.7}},
+    {"draw": "nail", "options": {"run": 1.0}},
+    {"draw": "nail", "options": {"run": 1.0}},
+    {"draw": "nail", "options": {"run": 0.4, "heads": 2}},
+    {"draw": "nail", "options": {"run": 0.8, "heads": 2}},
+    {"draw": "nail", "options": {"run": 0.12}}
+   ]
+  },
   "scratch": {
    "sheet": [1024, 1024],
    "cells": [2, 4],
@@ -426,7 +448,7 @@
   "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05, "axe": 0.3, "split": 0.6, "grease": 0.3}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
   "f": {"rule": {"dirt": 0.3, "dust": 0.2, "damp": 0.15, "soot": "lamp"}, "hand": {"water_edge": 1, "drip": 7, "scratch": 4, "boot": 6}},
   "g": {"rule": {"dirt": 0.5, "dust": 0.2, "scratch": 0.1, "soot": "lamp"}, "hand": {"scratch": 6, "water_edge": 1}},
-  "h": {"rule": {"dirt": 0.3, "dust": 0.2, "rust": 0.1, "soot": "lamp", "damp": 0.03}, "hand": {"scratch": 3, "hand": 3}},
+  "h": {"rule": {"dirt": 0.3, "dust": 0.2, "rust": 0.1, "soot": "lamp", "damp": 0.03, "nail": 0.6}, "hand": {"scratch": 3, "hand": 3}},
   "i": {"rule": {"dirt": 0.4, "dust": 0.2, "soot": "lamp", "chalk": 0.05}, "hand": {"soot": 3, "drip": 7, "chalk": 6, "boot": 8}},
   "j": {"rule": {"damp": 0.35, "rust": 0.12, "mineral": 0.08, "crack": 0.08, "soot": "lamp"}, "hand": {"mineral": 4, "rust": 4, "chalk": 3, "boot": 8}},
   "k": {"rule": {"dirt": 0.15, "dust": 0.2, "soot": "lamp"}, "hand": {"rust": 7, "crack": 3}},

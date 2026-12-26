@@ -1,7 +1,8 @@
 use tickora_render::{Fog, Look, LookArea, Post, Scene3};
 
 use super::{
-    AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_FOV, LAMP_HAZE, POST, TILE,
+    AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_COLOUR, LAMP_FOV, LAMP_HAZE,
+    POST, TILE,
     centre, laid, tile_under,
 };
 use crate::grid::{Grid, Tile};
@@ -21,6 +22,8 @@ pub(super) struct Air {
     pub fov: f64,
     pub saturation: f32,
     pub fog_density: f32,
+    pub lamp: [f32; 3],
+    pub dark: [f32; 3],
 }
 
 const MINE_WIDE: Air = Air {
@@ -31,6 +34,8 @@ const MINE_WIDE: Air = Air {
     fov: LAMP_FOV,
     saturation: POST.saturation,
     fog_density: FOG.density,
+    lamp: LAMP_COLOUR,
+    dark: AMBIENT,
 };
 const OF_PLACES: [(char, Air); 2] = [
     (
@@ -50,6 +55,8 @@ const OF_PLACES: [(char, Air); 2] = [
             fov: 126.0,
             saturation: 0.6,
             fog_density: 0.85,
+            lamp: [1.0, 0.74, 0.44],
+            dark: [0.005, 0.006, 0.0085],
         },
     ),
 ];
@@ -67,6 +74,7 @@ pub(super) fn air(tile: Tile) -> Air {
         air.shade = MINE_WIDE.shade;
         air.fov = MINE_WIDE.fov;
         air.glow = MINE_WIDE.glow;
+        air.lamp = MINE_WIDE.lamp;
     }
     air
 }
@@ -90,6 +98,7 @@ fn look_of(air: &Air) -> Look {
             saturation: air.saturation,
             ..POST
         },
+        ambient: air.dark,
         ..mine_wide()
     }
 }

@@ -205,6 +205,28 @@ def split(shape, rng, forks=2):
     return {"alpha": np.clip(gap + 0.35 * soft(gap, shape[1] / 24.0), 0.0, 1.0)}
 
 
+def nail(shape, rng, run=1.0, heads=1):
+    high, wide = shape
+    x, y = places(shape)
+    alpha = np.zeros(shape)
+    for head in range(heads):
+        across = rng.uniform(-0.2, 0.2) + (head - (heads - 1) / 2.0) * 0.55
+        top = -0.82 + rng.uniform(0.0, 0.08)
+        size = rng.uniform(0.11, 0.16)
+        away = np.hypot((x - across) * wide / high, y - top) * high / wide
+        disc = 1.0 - ramp(size * 0.75, size, away + (noise(shape, rng, 9, 2) - 0.5) * 0.05)
+        halo = 0.45 * np.exp(-((away / (size * 2.2)) ** 2))
+        down = np.clip((y - top) / max(1.82 * run, 1e-6), 0.0, 1.0)
+        drift = np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.03, 9)))
+        thick = np.interp(down, [0.0, 0.1, 0.6, 1.0], [size * 0.9, size * rng.uniform(1.0, 1.7), size * rng.uniform(0.5, 1.2), size * 0.2])
+        beside = np.abs(x - across - drift) / thick
+        streak = (0.8 * np.exp(-(beside ** 1.6)) + 0.2 * np.exp(-((beside / 3.0) ** 1.2))) * (1.0 - down) ** 0.8 * (y > top)
+        streak = streak * ramp(0.15, 0.8, 0.5 * fibres(shape, rng, 6) + 0.6 * noise(shape, rng, 10, 4)) * rng.uniform(0.6, 1.0)
+        alpha = np.maximum(alpha, np.maximum(disc, np.maximum(halo, streak)))
+    edge = 1.0 - ramp(0.86, 0.98, np.maximum(np.abs(x), np.abs(y)))
+    return {"alpha": np.clip(alpha, 0.0, 1.0) * edge}
+
+
 def grain_of(shape, rng):
     return 0.45 * noise(shape, rng, 140, 2) + 0.3 * noise(shape, rng, 28, 3) + 0.45 * noise(shape, rng, 5, 3)
 
@@ -354,4 +376,4 @@ def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
-KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "chalk": chalk, "hand": hand, "boot": boot}
+KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "nail": nail, "chalk": chalk, "hand": hand, "boot": boot}

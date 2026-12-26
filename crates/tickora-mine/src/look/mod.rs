@@ -489,6 +489,8 @@ impl Frame<'_> {
             let (mut spot, mut glow) = lamp_lights([x, y, top], power);
             spot.fov = air.fov;
             spot.shade = air.shade;
+            spot.color = air.lamp;
+            glow.color = air.lamp;
             glow.intensity = air.glow * power;
             if shaded {
                 glow.location[2] = top - HOUSING_DROP_CM;
@@ -511,7 +513,7 @@ impl Frame<'_> {
             if index < FILLED_LAMPS && near > 0.0 {
                 self.lights.push(PointLight {
                     location: [x, y, FILL_OVER_FLOOR_CM],
-                    color: LAMP_COLOUR,
+                    color: air.lamp,
                     intensity: air.fill * power * near,
                     attenuation_radius: FILL_RADIUS_CM,
                     falloff_pow: FILL_FALLOFF,
