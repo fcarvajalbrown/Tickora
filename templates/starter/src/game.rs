@@ -230,7 +230,7 @@ impl Game for Window {
     const TITLE: &'static str = "Starter Game";
     const HAS_MENU: bool = true;
     const HAS_PROJECT: bool = true;
-    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
+    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E or left button use and hold, right button throw, Q turn what you hold, wheel nearer or farther, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
