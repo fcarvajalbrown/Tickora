@@ -25,7 +25,7 @@ import wood
 ALWAYS = ("look_rail", "look_jack")
 HEAP_REACH_CM = 70.0
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
-ORDER = ("drawn", "layers", "smoothness", "repeats", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
+ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
 
 class Kit:
@@ -225,7 +225,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     for name, members in road.PLAIN.items():
         put_material(out, name, members)
     for name, entry in spec["materials"]["layers"].items():
-        put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"]})
+        put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"], **{member: entry[member] for member in ("pools",) if member in entry}})
     stains = stains or root / told["stains"]
     if not stains.is_dir():
         print(f"{stains} is not there: the kit is made without stain sheets", flush=True)

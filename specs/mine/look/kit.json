@@ -27,7 +27,7 @@
    "look_brick": {"layers": ["plaster_pale", "brick_red", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
    "look_brick_damp": {"layers": ["plaster_damp", "brick_red_wet", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
    "look_brick_oiled": {"layers": ["brick_yellow", "brick_oiled", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
-   "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [3.0, 1.5, 1.0]},
+   "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [3.0, 1.5, 1.0], "pools": 1.1},
    "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]},
    "look_timber_limed": {"layers": ["wood_limed", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },

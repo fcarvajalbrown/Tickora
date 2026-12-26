@@ -343,7 +343,7 @@ def lamp(spec, index, level):
     rng = np.random.default_rng([SEED, 73, index])
     sections = (20, 12, 7)[level]
     top = spec["roofs"]["fits"]["press"]["level_cm"]
-    profile = [(2.4, top - 1.0), (3.2, top - 4.0), (8.5, top - 8.5), (18.0, top - 13.0), (19.0, top - 13.6)]
+    profile = [(2.4, top - 1.0), (3.0, top - 6.0), (7.5, top - 11.5), (16.5, top - 18.0), (17.5, top - 18.8)]
     outside = spun(profile, sections)[:-sections]
     inside = spun([(out * 0.97, up - 0.5) for out, up in profile], sections)[:-sections][:, ::-1]
     inside[..., 3:6] *= -1.0
