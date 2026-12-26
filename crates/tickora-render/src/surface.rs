@@ -383,7 +383,7 @@ fn colour(members: &Map<String, Value>, name: &str) -> Result<Option<[f32; 3]>, 
     let mut read = [0.0; 3];
     for (slot, part) in read.iter_mut().zip([red, green, blue]) {
         *slot = match part.as_f64() {
-            Some(number) if number.is_finite() && number >= 0.0 => number as f32,
+            Some(number) if (number as f32).is_finite() && number >= 0.0 => number as f32,
             _ => return Err(wrong()),
         };
     }
@@ -488,7 +488,10 @@ impl MaterialFile {
         let old = match members.get("specular") {
             None => None,
             Some(Value::Number(number)) => {
-                let all = number.as_f64().filter(|v| *v >= 0.0).map(|v| v as f32);
+                let all = number
+                    .as_f64()
+                    .map(|v| v as f32)
+                    .filter(|v| v.is_finite() && *v >= 0.0);
                 Some([all.ok_or("\"specular\" should be at least 0")?; 3])
             }
             Some(_) => colour(&members, "specular")?,
@@ -861,6 +864,7 @@ mod tests {
         assert!(wrong(&format!("{head}\"rough\":2}}")).contains("\"rough\""));
         assert!(wrong(&format!("{head}\"drawn\":\"fog\"}}")).contains("\"drawn\""));
         assert!(wrong(&format!("{head}\"glow\":[1,2]}}")).contains("\"glow\""));
+        assert!(wrong(&format!("{head}\"color\":[1e39,1,1]}}")).contains("\"color\""));
         let glass = MaterialFile::parse(&format!("{head}\"drawn\":\"glass\"}}")).unwrap();
         assert_eq!(glass.material().drawn, Drawn::Solid);
         assert!(glass.notes()[0].contains("glass is not built yet"));

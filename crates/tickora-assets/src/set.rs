@@ -467,6 +467,7 @@ impl Loader<'_> {
             .and_then(|rest| rest.strip_suffix(MATERIAL_FILE_ENDING))
             .unwrap_or(file.stem())
             .to_string();
+        let mut material = read.material();
         for note in read.notes() {
             self.drop_part(file, note);
         }
@@ -488,6 +489,9 @@ impl Loader<'_> {
                         error.reason
                     );
                     self.fault(error)?;
+                    if slot == Slot::Glow {
+                        material.glow = [0.0; 3];
+                    }
                     continue;
                 }
             };
@@ -514,7 +518,7 @@ impl Loader<'_> {
                 }
             }
         }
-        self.set.materials.insert(name, read.material());
+        self.set.materials.insert(name, material);
         Ok(())
     }
 
