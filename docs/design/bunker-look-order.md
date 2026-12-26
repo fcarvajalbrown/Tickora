@@ -60,7 +60,7 @@ After step 5 the corner can be judged against the store picture for the first ti
 
 ## Step 1, as drawn
 
-Built on `overnight/look-1` and drawn four times on GitHub's computers with the software renderer, twelve fixed views at 960 by 540, before and after, in colour and in grey. `.github/workflows/pictures.yml` does it on every push to `overnight/pictures` and uploads `mine-before-after` (every picture, the sheets, `luminance.txt`) and `mine-sheets` (the sheets alone). The sheets of each round are in `work/mine-look/round-1-as-written`, `round-1-under-the-tone`, `round-1-switches-kept`, `round-2-bulb-6`, `round-2-bulb-9`, `round-3` and `round-4`. Nothing was drawn on a graphics card, and no frame time was measured: step 1 adds no light and no pass, but the cost of the changed bloom threshold is not known.
+Built on `overnight/look-1` and drawn five times on GitHub's computers with the software renderer, twelve fixed views at 960 by 540, before and after, in colour and in grey. `.github/workflows/pictures.yml` does it on every push to `overnight/pictures` and uploads `mine-before-after` (every picture, the sheets, `luminance.txt`) and `mine-sheets` (the sheets alone). The sheets of each round are in `work/mine-look/round-1-as-written`, `round-1-under-the-tone`, `round-1-switches-kept`, `round-2-bulb-6`, `round-2-bulb-9`, `round-3`, `round-4` and `round-5`, the last. Nothing was drawn on a graphics card, and no frame time was measured: step 1 adds no light and no pass, but the cost of the changed bloom threshold is not known.
 
 **What the pictures show.** The grey veil is gone: the long haulage and the boarded road were lit haze from wall to wall, and are now a lit floor under a bulb, dark beyond it, and the next lit place far off. The lantern's flame is a flame and no longer a white ball. The dark is warm where it was blue-grey. What they do not show: an edge to the pool, shadows of posts, any difference between one metre of wall and the next. With the generator off the picture is still one lantern in a timbered corridor, as the page said it would be until steps 4 and 5.
 
@@ -69,18 +69,18 @@ Built on `overnight/look-1` and drawn four times on GitHub's computers with the 
 | Exposure, white point | 0.75, 1.137 | **held** | The black and the middle sit where the sums put them |
 | Bulb falloff, radius, colour; its fill | 0.5, 500 cm, (1, 0.92, 0.72); 0.3, 400 cm, 1.5 | **held** | |
 | Lantern, shut and open | 2.5 and 0.8, falloff 0.5, (1, 0.73, 0.43) | **held** | The beam on the close wall reads as before, warmer |
-| Warm ambient | (0.003, 0.002, 0.001) | **held** | Too weak to see alone; the dark view is 39% black against 51% |
-| Bulb brightness | 6 | **10** | At 6 the brightest twentieth under a bulb read 75 of 255 in the long haulage and 93 in the boarded road, under the 100 this page asks for. At 10: 94 and 113. Shale and coal are darker than the game's concrete, as feared |
+| Warm ambient | (0.003, 0.002, 0.001) | **held** | Too weak to see alone |
+| Bulb brightness | 6 | **10** | At 6 the brightest twentieth under a bulb read 75 of 255 in the long haulage and 93 in the boarded road, under the 100 this page asks for. At 10: 93 and 113. Shale and coal are darker than the game's concrete, as feared |
 | Bulb cone | power 0.8 at 165 degrees | 0.8, held | A trial at brightness 9 with power 1.6 gave no clearer edge and a duller floor. The edge needs the square shape of step 3 |
-| Bloom | threshold 1.5, strength left at 12 | threshold 1.5, **strength 2** | With 12 the flame in the hand was a ball a quarter of the picture high: everything that glows had been set for a threshold of 11.2 |
+| Bloom | threshold 1.5, strength left at 12 | **threshold 1.95, strength 2** | The game's program starts bloom at 0.75 of the white cut: 2.6 in light before exposure, 1.95 after ours. Drawn at 1.5 and at 1.95, the pictures hardly differ. With strength 12 the flame in the hand was a ball a quarter of the picture high: everything that glows had been set for a threshold of 11.2 |
 | Bulb glass | not named | **four times as bright** (120, 96, 60) | The glass is lit by the fill, which fell from 3.6 to 0.3, so it had turned into a dull yellow box |
 | Light round the hand, lantern shut | 0.75 | **0.25** | In a gallery 220 cm high, 0.75 lit the cap over the head more than the beam lit the floor. Open, it stays 0.75 |
 | Fog colour | (0.006, 0.0038, 0.0014) | **(0.0024, 0.0015, 0.0006)** | The plan's value was worked out for the sRGB encode of step 3. Under today's 2.2 power it would read about 22 in red at the far end, not 14 |
-| Light at the eye | not named | **0.07**, was 0.16 | See below |
+| Light at the eye | not named | **0.04**, was 0.16 | 0.07 keeps the dark view as it was (see below); 0.04 takes it nearer to black, 49% black against 39%, and the timber sets can still be told apart |
 | Saturation, vignette | 1.0, 0 | **0.8, 0.35** | Open choice, below |
 | Haze at a bulb | 0 | **0.0006** | Open choice, below |
 
-**What the sums missed: the new curve is a gain.** For dark and middle light the new tone shows 2.24 times the light of the old one (0.75 x 0.278 / 0.243 against 0.278 / 0.725). Every light the plan did not name became that much brighter: drawn as written, the lamp room's mean rose from 31 to 48 and the dark view lost its black, 51% to 9%. So the light at the eye, dusk and dawn, the stove, the porch, the rack lantern, the vault bulbs, the generator's panel and the lift's light are multiplied by 0.45. The lamp room, the mine mouth, the machine room and the dark view then read as before, within 2 of 255 in the mean. The dawn of the ending was changed by the same factor and has not been drawn. The dream keeps its old tone, bloom and lantern in `look/dream.rs`, so its pictures do not change; it waits for its own pass.
+**What the sums missed: the new curve is a gain.** For dark and middle light the new tone shows 2.24 times the light of the old one (0.75 x 0.278 / 0.243 against 0.278 / 0.725). Every light the plan did not name became that much brighter: drawn as written, the lamp room's mean rose from 31 to 48 and the dark view lost its black, 51% to 9%. So dusk and dawn, the stove, the porch, the rack lantern, the vault bulbs, the generator's panel and the lift's light are multiplied by 0.45. The lamp room, the mine mouth and the machine room then read as before, within 2 of 255 in the mean. The light at the eye went the same way, to 0.07, and then lower by choice. The dawn of the ending was changed by the same factor and has not been drawn. The dream keeps its old tone, bloom and lantern in `look/dream.rs`, so its pictures do not change; it waits for its own pass.
 
 **The 2.2 power is still there.** The sRGB encode is step 3. Until then a light value meant to read 3 of 255 reads about 11, so black is dark grey. Fog and the light at the eye are set for today's encode and must be raised again in step 3.
 
@@ -88,14 +88,15 @@ Built on `overnight/look-1` and drawn four times on GitHub's computers with the 
 
 | View, after against before | Brightest 5% | Middle | Black |
 | --- | ---: | ---: | ---: |
-| 03 long haulage, bulbs on | 94, was 106 | 28, was 54 | 0%, was 0% |
-| 06 boarded road, bulbs on | 113, was 115 | 27, was 49 | 5%, was 4% |
-| 04 crushed gallery, open lantern | 70, was 89 | 33, was 42 | 1%, was 2% |
-| 09 pillars, no light | 17, was 17 | 8, was 7 | 39%, was 51% |
+| 03 long haulage, bulbs on | 93, was 106 | 28, was 54 | 0%, was 0% |
+| 06 boarded road, bulbs on | 113, was 115 | 27, was 49 | 7%, was 4% |
+| 04 crushed gallery, open lantern | 69, was 89 | 33, was 42 | 1%, was 2% |
+| 09 pillars, no light | 13, was 17 | 8, was 7 | 49%, was 51% |
 
 - **The aim of at least 15% black with bulbs on is not met** in the two views that stand under a bulb. The camera is inside the cone, and what is not lit floor is lit timber. Black needs the edge of step 3 and the shadows of step 2.
 - **Stored pictures expected not to match any more** (their scenarios were not run), none recorded again: `scenarios/goldens/mine/walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, each for Windows and Linux. The six `dream-*` should still match. No renderer golden changes.
 - **Tests:** none of the mine's own tests had to change. New: `tests/tools/test_mine_light.py` holds `light.json` and the constants of `look/mod.rs` equal.
+- **Left to their own steps, from the program:** occlusion darkens the whole finished light once, lamps included, where ours darkens less; that belongs with bounced light in step 6. The game keeps up to 16 shadowed spots at 256, 12 at 512 and 4 at 1024 in a frame, so step 2's five bulbs at 256 are well inside it.
 
 ## Dropped or changed from the earlier plans
 
@@ -116,8 +117,8 @@ Built on `overnight/look-1` and drawn four times on GitHub's computers with the 
 | --- | --- | --- |
 | **That the game's lamp brightness, set for concrete, gives a pool on rock.** Shale is 0.066 in light and coal 0.005; the game's concrete is not measured, and neither are our baked pictures | Steps 1 to 3. The likeliest to be wrong | Step 1 itself: one picture, then `shot_luminance`. If the brightest 5% is under 100 of 255, raise the bulb toward 12 |
 | How thick the game's fog is at a distance | Our fog strength, which is ours | One screenshot of the game down a dark corridor of known length |
-| That stored exposure 0 is a factor of 1 | Exposure 0.75 | The program, step 3 of the study |
-| Bloom's threshold and weights | 1.5 | The program |
+| ~~That stored exposure 0 is a factor of 1~~ | Exposure 0.75 | Answered from the program: the factor is 2 to the power of the stored value, so 1 |
+| ~~Bloom's threshold and weights~~ | 1.95 | Answered from the program: 0.75 of the white cut, three blur levels at a quarter, an eighth and a sixteenth, all weighted 1. Our blur levels and strength 2 are still ours |
 | Where the game multiplies occlusion in, and its probe brightness | Ambient after the bake | The program |
 | That 22 bulbs over 161 tiles give "many pools". The game has 74 spots in one wing | Whether the lit mine reads as The Bunker or as one lamp in a void | Camera 3 after step 2 |
 | Every frame time | [frame-time.md](frame-time.md) | Its runs 1 to 3 |
