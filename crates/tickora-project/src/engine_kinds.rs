@@ -160,8 +160,10 @@ fn world() -> Result<Kind, String> {
         )?
         .event(
             "started",
-            "A new game began in this level; never after a load",
+            "The player is here for the first time; never after a load",
         )?
+        .event("entered", "The player came in, at every visit")?
+        .event("left", "The player goes to another level")?
         .action("win", "Ends the game: the player got out")?
         .action("lose", "Ends the game: the player was caught")
 }
@@ -392,61 +394,101 @@ fn loudness(kind: Kind, default: f64, help: &str) -> Result<Kind, String> {
 
 fn exit() -> Result<Kind, String> {
     let leave_by = Type::choice(&["use", "walking_in"]);
-    working("exit", "Where the player gets out and wins")?
-        .has(
-            "size",
-            box_size(),
-            Unit::Centimetres,
-            box_of(100, 100, 200),
-            "Full size of the way out, around its place",
-        )?
-        .has(
-            "leave_by",
-            leave_by,
-            Unit::None,
-            word("use"),
-            "How the player leaves",
-        )?
-        .has(
-            "prompt",
-            Type::Text,
-            Unit::None,
-            word("climb out"),
-            "What the player reads when it can be used",
-        )?
-        .has(
-            "locked",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(false),
-            "A locked exit cannot be used until a function unlocks it",
-        )?
-        .has(
-            "locked_text",
-            Type::Text,
-            Unit::None,
-            word("It will not open."),
-            "What the player reads when it is tried while locked",
-        )?
-        .has(
-            "ending",
-            Type::Text,
-            Unit::None,
-            word("You are out."),
-            "What the end screen says",
-        )?
-        .has(
-            "sound",
-            sound_or_none(),
-            Unit::None,
-            nothing(),
-            "Played on leaving",
-        )?
-        .event("used", "The player left through it")?
-        .event("tried_locked", "The player tried it while it was locked")?
-        .action("lock", "Locks it")?
-        .action("unlock", "Unlocks it")?
-        .reading("is_locked", Answers::YesOrNo, "Whether it is locked")
+    working(
+        "exit",
+        "A way out: it wins the game or leads to another level",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(100, 100, 200),
+        "Full size of the way out, around its place",
+    )?
+    .has(
+        "leave_by",
+        leave_by,
+        Unit::None,
+        word("use"),
+        "How the player leaves",
+    )?
+    .has(
+        "prompt",
+        Type::Text,
+        Unit::None,
+        word("climb out"),
+        "What the player reads when it can be used",
+    )?
+    .has(
+        "locked",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(false),
+        "A locked exit cannot be used until a function unlocks it",
+    )?
+    .has(
+        "locked_text",
+        Type::Text,
+        Unit::None,
+        word("It will not open."),
+        "What the player reads when it is tried while locked",
+    )?
+    .has(
+        "ending",
+        Type::Text,
+        Unit::None,
+        word("You are out."),
+        "What the end screen says",
+    )?
+    .has(
+        "leads_to",
+        Type::Level,
+        Unit::None,
+        nothing(),
+        "The level behind this way out; without one it wins the game",
+    )?
+    .has(
+        "arrives_at",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "The arrival in that level, by name or id; without one the player stands at its start",
+    )?
+    .has(
+        "followed",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(true),
+        "Whether a creature that comes along can follow the player this way",
+    )?
+    .has(
+        "sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played on leaving",
+    )?
+    .event("used", "The player left through it")?
+    .event("tried_locked", "The player tried it while it was locked")?
+    .action("lock", "Locks it")?
+    .action("unlock", "Unlocks it")?
+    .action("leave", "Sends the player through it from wherever he is")?
+    .reading("is_locked", Answers::YesOrNo, "Whether it is locked")
+}
+
+fn arrival() -> Result<Kind, String> {
+    let arrival = Kind::new(
+        "arrival",
+        "Where the player stands when he comes from another level, looking along its arrow",
+    );
+    let arrival = arrival.has(
+        "sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played there when somebody comes through",
+    )?;
+    Ok(arrival.upright())
 }
 
 fn door() -> Result<Kind, String> {
@@ -466,6 +508,8 @@ fn door() -> Result<Kind, String> {
         .has("opens_by", opens_by, Unit::None, word("hand"), "hand: the player opens and shuts it. events: only a function or the creature moves it")?
         .has("locked", Type::Flag, Unit::None, Value::Flag(false), "Whether it is locked at the start")?
         .has("key", Type::object_or_none(&["key"]), Unit::None, nothing(), "The key of this level that unlocks it; without one only a function can")?
+        .has("opens_with", Type::Text, Unit::None, nothing(), "The item in the player's pack that unlocks it, by the name of its file; it works in every level")?
+        .has("takes_it", Type::Flag, Unit::None, Value::Flag(false), "Whether that item is gone from the pack after it")?
         .has("locked_text", Type::Text, Unit::None, word("It is locked."), "What the player reads when it is tried without the key")?
         .has("creature", creature, Unit::None, word("opens"), "What the creature does with it: opens it when it is not locked, breaks it even when it is, or stops at it")?
         .has("holds_for", between(0.5, 600.0), Unit::Seconds, amount(8.0), "How long it stands against a creature that breaks it")?
@@ -748,6 +792,20 @@ fn creature() -> Result<Kind, String> {
         "How long it searches before it walks around again",
     )?
     .has(
+        "comes_along",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "A name: creatures with the same name in different levels are one, and it follows the player through the door while it hunts him",
+    )?
+    .has(
+        "comes_after",
+        between(0.5, 60.0),
+        Unit::Seconds,
+        amount(3.0),
+        "The least time between the player's arrival and its own",
+    )?
+    .has(
         "catches_at",
         between(20.0, 500.0),
         Unit::Centimetres,
@@ -816,6 +874,36 @@ fn creature() -> Result<Kind, String> {
         "Whether it hunts the player",
     )
     .map(|kind| kind.at_most(MOST_CREATURES))
+}
+
+fn item() -> Result<Kind, String> {
+    let count = Type::Whole { min: 1, max: 99 };
+    working("item", "A thing the player takes into his pack")?
+        .has(
+            "item",
+            Type::Text,
+            Unit::None,
+            nothing(),
+            "Which item it is, by the name of its file in items/",
+        )?
+        .has(
+            "count",
+            count,
+            Unit::None,
+            Value::Whole(1),
+            "How many lie here",
+        )?
+        .has(
+            "model",
+            model_or_none(),
+            Unit::None,
+            nothing(),
+            "How it looks here",
+        )?
+        .event("taken", "The player took it")?
+        .event("not_taken", "The player had no room for it")?
+        .action("take", "Puts it in the player's pack")?
+        .reading("is_taken", Answers::YesOrNo, "Whether all of it was taken")
 }
 
 fn lamp_oil() -> Result<Kind, String> {
@@ -1012,6 +1100,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         save_place()?,
         checkpoint()?,
         exit()?,
+        arrival()?,
         door()?,
         key()?,
         note()?,
@@ -1019,6 +1108,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         trigger()?,
         creature()?,
         lamp_oil()?,
+        item()?,
         Kind::new(
             "tiles",
             "Rooms drawn with letters, one letter for each tile",

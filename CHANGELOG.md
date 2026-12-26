@@ -10,6 +10,11 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
 - A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.
+- A game can have several levels. An exit leads to an arrival in another level; the level that is left stands still and comes back as it was, proved by a hash of it. Saves and checkpoints hold every level. The starter has a store room behind a door of the small room.
+- A creature with a name under "comes along" follows the player through the door while it hunts him. Its steps are heard first.
+- Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too. There is no picture of the pack yet.
+- "Loading" is drawn before a level is changed, so the picture never stands still without a word.
+- In the editor, the level and the arrival of an exit are chosen from lists.
 - Stains (`docs/design/bunker-air.md`). A `decal` in a level lays a stain on every wall, post or box its own box touches, clipped to the surface and with its bumps. A stain darkens, or covers with its own colour, bumps and roughness, as its material file says (`"drawn": "decal"`, `paints`, `opacity`, `cells`). No game uses them yet.
 - `Objects::light_at` tells a game what light the lit lamps of a level throw on a place, as red, green and blue, so that a rule can depend on it. `Shine::falls_on` is the same rule for a light the game carries itself.
 - In the mine, a roof that comes down on the Stooper stops on its back and holds it for six seconds. Then it backs out and the tunnel shuts behind it. `tickora-play` has the rule for any hunter (`Burden`, `Hunter::pin`).

@@ -169,6 +169,7 @@ fn unreadable(kind: &Kind, name: &str) -> Option<String> {
             | Type::Choice(_)
             | Type::Asset { .. }
             | Type::Object { .. }
+            | Type::Level
     );
     (!is_readable).then(|| {
         format!(
@@ -753,7 +754,9 @@ impl<'a> Check<'a> {
         }
         for door in of_base("door") {
             let is_locked = door.get(self.kinds, "locked") == Some(&Value::Flag(true));
-            let has_a_key = door.get(self.kinds, "key") != Some(&Value::Text(String::new()));
+            let has_a_key = ["key", "opens_with"]
+                .iter()
+                .any(|name| door.get(self.kinds, name) != Some(&Value::Text(String::new())));
             if is_locked && !has_a_key && !self.may_do("unlock", &Caller::Object(door.id().clone()))
             {
                 let reason = "is locked, but it has no key and no function unlocks it, so nobody can open it";

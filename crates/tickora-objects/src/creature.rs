@@ -24,7 +24,7 @@ use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
 use crate::way::{Around, NODES_AHEAD, Person};
 
-const STRIDE_CM: i32 = 105;
+pub(crate) const STRIDE_CM: i32 = 105;
 const TURN_PER_TICK: i32 = 500;
 const TURN_TICKS: u32 = 50;
 const WAIT_TICKS: u32 = 90;
@@ -81,8 +81,10 @@ enum Aside {
 pub(crate) struct CreaturePlan {
     at: Location,
     yaw: i32,
-    tuning: StalkerTuning,
-    hears_to: Fx,
+    pub tuning: StalkerTuning,
+    pub hears_to: Fx,
+    pub comes_along: String,
+    pub comes_after: u32,
     ending: String,
     alert_sound: String,
     breath_sound: String,
@@ -246,6 +248,8 @@ impl CreaturePlan {
                 drone_picks: 0,
             },
             hears_to: row.number("hears_to").to_fx(),
+            comes_along: row.text("comes_along"),
+            comes_after: ticks(row.number("comes_after")),
             ending: row.text("ending"),
             alert_sound: row.text("alert_sound"),
             breath_sound: row.text("breath_sound"),
@@ -272,7 +276,7 @@ impl CreaturePlan {
         }
     }
 
-    fn step_sound(&self, row: &Row, steps: u32) -> &str {
+    pub fn step_sound(&self, row: &Row, steps: u32) -> &str {
         let mut hasher = StateHasher::new();
         hash_text(&mut hasher, &row.id);
         hasher.write_u32(steps);

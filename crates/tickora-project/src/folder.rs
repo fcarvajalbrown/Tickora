@@ -9,10 +9,12 @@ use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
 use crate::error::{LevelError, Warning};
+use crate::item_file::{item_file, project_items};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::level::Level;
+use crate::meter_file::{meter_file, project_meters};
 use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
@@ -853,7 +855,15 @@ impl ProjectFolder {
         let texts = texts.map(|(file, text)| (file, text.into_bytes()));
         let kinds = self.kind_files.iter();
         let kinds = kinds.map(|(file, bytes)| (file.clone(), bytes.clone()));
-        for (file, bytes) in texts.chain(kinds) {
+        let (items, _) = project_items(&self.root);
+        let items = items.iter();
+        let items = items.map(|(name, item)| (plain(&item_file(name)), item.write()));
+        let (meters, _) = project_meters(&self.root);
+        let meters = meters.iter();
+        let meters = meters.map(|(name, meter)| (plain(&meter_file(name)), meter.write()));
+        let carried = items.chain(meters);
+        let carried = carried.map(|(file, text)| (file, text.into_bytes()));
+        for (file, bytes) in texts.chain(kinds).chain(carried) {
             let path = place(root, &file)?;
             write_whole(&path, &bytes)
                 .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;

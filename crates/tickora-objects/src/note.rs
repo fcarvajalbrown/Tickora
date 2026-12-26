@@ -6,6 +6,7 @@ use tickora_project::{Hundredths, Object};
 use tickora_script::Thing;
 
 use crate::hand::Offer;
+use crate::journal;
 use crate::plan::Row;
 use crate::stages::Objects;
 use crate::volume::Volume;
@@ -117,6 +118,7 @@ pub(crate) fn open(
     state.read = true;
     state.gone |= !plan.stays;
     objects.open_note(&row.id);
+    journal::keep(world, &objects.file(), &row.id);
     objects.raise(row, "read", who);
     objects.sound(&plan.sound, plan.volume.middle());
     true

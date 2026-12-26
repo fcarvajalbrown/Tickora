@@ -4,10 +4,10 @@ use tickora_core::noise::Location;
 
 use crate::door::DoorState;
 use crate::key::KeyState;
-use crate::lamp;
 use crate::note::NoteState;
 use crate::oil::OilState;
 use crate::plan::{Body, Row};
+use crate::{item, lamp};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Drawn {
@@ -54,6 +54,7 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
         Body::Key(_) => *world.get::<KeyState>(entity)? == KeyState::Lying,
         Body::Note(_) => !world.get::<NoteState>(entity)?.gone,
         Body::Oil(_) => !world.get::<OilState>(entity)?.taken,
+        Body::Item(_) => item::is_there(world, row),
         Body::SavePlace(_) => true,
         _ => false,
     };
