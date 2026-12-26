@@ -8,6 +8,7 @@ use tickora_physics::{
     Rotation, Shape, Struck,
 };
 use tickora_play::Prompt;
+use tickora_play::mover::distance;
 use tickora_project::Object;
 use tickora_script::Thing;
 
@@ -18,6 +19,7 @@ use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
+use crate::way::Person;
 
 const THICKNESS_CM: i32 = 6;
 const DEGREES_IN_A_RADIAN: Fx = Fx::from_int(57);
@@ -38,6 +40,21 @@ pub struct DoorState {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Passage {
+    Free,
+    Opens,
+    Breaks,
+    Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ForCreatures {
+    Opens,
+    Breaks,
+    Stops,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Standing {
     pub feet: Location,
     pub radius: Fx,
@@ -54,6 +71,7 @@ pub(crate) struct DoorPlan {
     opens_to: Fx,
     swing_ticks: u32,
     by_hand: bool,
+    for_creatures: ForCreatures,
     key: String,
     locked_text: String,
     loudness: Fx,
@@ -206,6 +224,11 @@ impl DoorPlan {
             opens_to: row.number("opens_to").to_fx(),
             swing_ticks: ticks(row.number("swing_time")).max(1),
             by_hand: row.text("opens_by") == "hand",
+            for_creatures: match row.text("creature").as_str() {
+                "breaks" => ForCreatures::Breaks,
+                "stops" => ForCreatures::Stops,
+                _ => ForCreatures::Opens,
+            },
             key: row.text("key"),
             locked_text: row.text("locked_text"),
             loudness: row.share("loudness"),
@@ -282,6 +305,31 @@ impl DoorPlan {
         Ok(true)
     }
 
+    fn meets_at(&self, degrees: Fx, feet: Location, person: &Person) -> bool {
+        let one = Standing {
+            feet,
+            radius: person.body.radius,
+            height: person.body.standing_height,
+        };
+        self.leaves(degrees).any(|leaf| leaf.meets(&one))
+    }
+
+    pub fn closes(&self, feet: Location, person: &Person) -> bool {
+        self.meets_at(Fx::ZERO, feet, person)
+    }
+
+    pub fn sweeps(&self, feet: Location, person: &Person) -> bool {
+        let reach = self.half_width * Fx::from_int(3) + person.body.radius;
+        if distance(self.at, feet) > reach {
+            return false;
+        }
+        let turns = (self.opens_to / LARGEST_TURN_AT_ONCE).floor_to_int() + 1;
+        (0..=turns).any(|turn| {
+            let degrees = self.opens_to * Fx::from_ratio(turn, turns);
+            self.meets_at(degrees, feet, person)
+        })
+    }
+
     fn solid(&self, state: &DoorState) -> Option<BodySetup> {
         let leaves = self.leaves(self.degrees(state.swing));
         let shapes = leaves.map(|leaf| Placed {
@@ -289,6 +337,40 @@ impl DoorPlan {
             place: leaf.placement(self.at),
         });
         (!state.broken).then(|| BodySetup::fixed(shapes.collect()))
+    }
+}
+
+pub(crate) fn passage(world: &World, row: &Row, door: &DoorPlan) -> Passage {
+    let state = row.entity.and_then(|it| world.get::<DoorState>(it));
+    let Some(state) = state else {
+        return Passage::Closed;
+    };
+    if state.broken || state.opening && state.swing == door.swing_ticks {
+        return Passage::Free;
+    }
+    if !row.is_on(world) {
+        return Passage::Closed;
+    }
+    match door.for_creatures {
+        ForCreatures::Stops if !state.opening => Passage::Closed,
+        ForCreatures::Breaks if state.is_locked_shut() => Passage::Breaks,
+        _ if state.is_locked_shut() => Passage::Closed,
+        _ => Passage::Opens,
+    }
+}
+
+pub(crate) fn stand_open(
+    row: &Row,
+    door: &DoorPlan,
+    physics: &mut PhysicsWorld,
+) -> Result<(), PhysicsError> {
+    let open = DoorState {
+        swing: door.swing_ticks,
+        ..DoorState::default()
+    };
+    match row.entity.zip(door.solid(&open)) {
+        Some((entity, solid)) => physics.spawn_body(entity, solid, Placement::at(door.at)),
+        None => Ok(()),
     }
 }
 

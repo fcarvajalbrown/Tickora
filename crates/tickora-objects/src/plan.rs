@@ -9,6 +9,7 @@ use tickora_core::save::SaveError;
 use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
 use tickora_script::{Kept, Thing};
 
+use crate::creature::CreaturePlan;
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
 use crate::key::{KeyPlan, KeyState};
@@ -51,6 +52,7 @@ pub(crate) enum Body {
     Sound(SoundPlan),
     Note(NotePlan),
     Oil(OilPlan),
+    Creature(CreaturePlan),
     Other,
 }
 
@@ -154,6 +156,7 @@ impl Row {
             "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
+            "creature" => Body::Creature(CreaturePlan::new(object)),
             _ => Body::Other,
         };
         row
@@ -175,7 +178,7 @@ impl Row {
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
-            Body::Other => {}
+            Body::Creature(_) | Body::Other => {}
         }
         self.entity = Some(entity);
         Ok(())

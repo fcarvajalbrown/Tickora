@@ -1,0 +1,190 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use tickora_core::ecs::World;
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+use tickora_physics::{Channel, PhysicsWorld, QueryParams};
+use tickora_play::nav::Gates;
+use tickora_play::{Nodes, Tile};
+use tickora_project::Warning;
+
+use crate::door::{self, DoorPlan, Passage};
+use crate::plan::{Body, Plan, Row};
+use crate::stages::Objects;
+use crate::way::{Person, Solids};
+
+const JOINED_WITHIN_CM: i32 = 60;
+const BESIDE_CM: [i32; 3] = [40, 80, 120];
+const WAYS: [(i32, i32); 8] = [
+    (1, 0),
+    (0, 1),
+    (-1, 0),
+    (0, -1),
+    (1, 1),
+    (-1, 1),
+    (-1, -1),
+    (1, -1),
+];
+
+#[derive(Clone, Debug)]
+pub(crate) struct Region {
+    pub gates: Gates,
+    pub swept: Vec<BTreeSet<Tile>>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Points {
+    pub person: Person,
+    pub passages: Vec<Passage>,
+    regions: Vec<Region>,
+    region_of: BTreeMap<String, usize>,
+}
+
+fn walks(person: &Person, physics: &PhysicsWorld, from: Location, to: Location) -> bool {
+    let characters = QueryParams::on(Channel::Characters);
+    let end = person.body.walks_straight(physics, from, to, &characters);
+    end.is_some()
+}
+
+fn doors(plan: &Plan) -> impl Iterator<Item = (&Row, &DoorPlan)> {
+    plan.rows.iter().filter_map(|row| match &row.body {
+        Body::Door(door) => Some((row, door)),
+        _ => None,
+    })
+}
+
+pub(crate) fn door_at(plan: &Plan, index: usize) -> Option<(&Row, &DoorPlan)> {
+    doors(plan).nth(index)
+}
+
+impl Region {
+    fn new(nodes: Nodes, plan: &Plan, person: &Person) -> Region {
+        let mut gates = Gates::new(nodes);
+        let mut swept = Vec::new();
+        for (_, door) in doors(plan) {
+            gates.add(|at| door.closes(*at, person));
+            swept.push(gates.all().tiles_where(|at| door.sweeps(*at, person)));
+        }
+        Region { gates, swept }
+    }
+
+    fn holds(&self, at: Location, person: &Person, physics: &PhysicsWorld) -> bool {
+        let nodes = self.gates.all();
+        let rise = person.body.max_step_height.floor_to_int() as i32;
+        let mut near = nodes.near(at, JOINED_WITHIN_CM, rise);
+        near.any(|(_, point)| walks(person, physics, at, point))
+    }
+}
+
+struct Search<'a> {
+    person: Person,
+    bare: &'a PhysicsWorld,
+    with_doors_open: &'a PhysicsWorld,
+}
+
+impl Search<'_> {
+    fn start(&self, at: Location) -> Option<Location> {
+        let open = self.with_doors_open;
+        let at = self.person.stand(self.bare, at)?;
+        let beside = BESIDE_CM.iter().flat_map(|far| {
+            WAYS.iter().map(move |(x, y)| {
+                let (x, y) = (Fx::from_int(x * far), Fx::from_int(y * far));
+                Location::new(at.x + x, at.y + y, at.z)
+            })
+        });
+        self.person.stand(open, at).or_else(|| {
+            beside
+                .filter(|to| walks(&self.person, self.bare, at, *to))
+                .find_map(|to| self.person.stand(open, to))
+        })
+    }
+}
+
+impl Points {
+    pub fn find(plan: &Plan, solids: &Solids) -> Result<(Points, Vec<Warning>), String> {
+        let person = solids.person();
+        let mut points = Points {
+            person,
+            ..Points::default()
+        };
+        let mut warnings = Vec::new();
+        let creatures = plan.rows.iter().filter_map(|row| match &row.body {
+            Body::Creature(creature) => Some((row, creature.start())),
+            _ => None,
+        });
+        let creatures: Vec<(&Row, Location)> = creatures.collect();
+        if creatures.is_empty() {
+            return Ok((points, warnings));
+        }
+        let bare = solids.physics();
+        let mut with_doors_open = solids.physics();
+        for (row, door) in doors(plan) {
+            door::stand_open(row, door, &mut with_doors_open).map_err(|error| error.to_string())?;
+        }
+        let search = Search {
+            person,
+            bare: &bare,
+            with_doors_open: &with_doors_open,
+        };
+        for (row, at) in creatures {
+            let mut warn = |reason: String| {
+                warnings.push(Warning {
+                    object: Some(row.id.clone()),
+                    reason,
+                });
+            };
+            let Some(start) = search.start(at) else {
+                warn("stands where it cannot walk, so it never moves".to_string());
+                continue;
+            };
+            let mut regions = points.regions.iter();
+            let known = regions.position(|region| region.holds(start, &person, &with_doors_open));
+            let index = match known {
+                Some(index) => index,
+                None => {
+                    let found = person.walkable(&with_doors_open, start);
+                    if found.points.len() < 2 {
+                        warn("stands where it cannot walk, so it never moves".to_string());
+                    }
+                    if !found.is_whole {
+                        warn("the level is too large for it, so it keeps to a part".to_string());
+                    }
+                    if let Some(at) = found.floors_above_each_other {
+                        let [x, y, z] = [at.x, at.y, at.z].map(Fx::floor_to_int);
+                        warn(format!(
+                            "two floors lie above each other here; the creature uses only one: {x}, {y}, {z}"
+                        ));
+                    }
+                    let nodes = Nodes::new(person.node_cm, &found.points)?;
+                    points.regions.push(Region::new(nodes, plan, &person));
+                    points.regions.len() - 1
+                }
+            };
+            points.region_of.insert(row.id.clone(), index);
+        }
+        Ok((points, warnings))
+    }
+
+    pub fn look_at_the_doors(&mut self, plan: &Plan, world: &World) {
+        let passages = doors(plan).map(|(row, door)| door::passage(world, row, door));
+        self.passages = passages.collect();
+        let closed = self.passages.iter().map(|it| *it == Passage::Closed);
+        let closed: Vec<bool> = closed.collect();
+        for region in &mut self.regions {
+            region.gates.shut(&closed);
+        }
+    }
+
+    pub fn region(&self, creature: &str) -> Option<&Region> {
+        self.regions.get(*self.region_of.get(creature)?)
+    }
+}
+
+impl Objects {
+    pub fn points(&mut self, world: &World, creature: &str) -> Option<&Nodes> {
+        let plan = self.plan();
+        let points = self.points_mut();
+        points.look_at_the_doors(&plan, world);
+        points.region(creature).map(|region| region.gates.left())
+    }
+}

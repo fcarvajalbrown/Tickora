@@ -23,7 +23,7 @@ fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
         Body::Lamp(lamp) => lamp::offer(world, row, lamp),
         Body::Note(note) => note::offer(world, row, note),
         Body::Oil(oil) => oil::offer(world, row, oil),
-        Body::Sound(_) | Body::Other => None,
+        Body::Sound(_) | Body::Creature(_) | Body::Other => None,
     }
 }
 

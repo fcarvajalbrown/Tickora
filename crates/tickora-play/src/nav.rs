@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
@@ -14,6 +14,52 @@ const LEGEND: [Cell; 2] = [Cell::open(OPEN), Cell::wall(SHUT)];
 pub struct Nodes {
     grid: Grid,
     points: BTreeMap<Tile, Location>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gates {
+    all: Nodes,
+    closes: Vec<BTreeSet<Tile>>,
+    shut: Vec<bool>,
+    left: Nodes,
+}
+
+impl Gates {
+    pub fn new(all: Nodes) -> Gates {
+        Gates {
+            left: all.clone(),
+            all,
+            closes: Vec::new(),
+            shut: Vec::new(),
+        }
+    }
+
+    pub fn add(&mut self, closes: impl Fn(&Location) -> bool) {
+        self.closes.push(self.all.tiles_where(closes));
+        self.shut.push(false);
+    }
+
+    pub fn closes(&self, gate: usize) -> &BTreeSet<Tile> {
+        &self.closes[gate]
+    }
+
+    pub fn shut(&mut self, shut: &[bool]) {
+        if self.shut == shut {
+            return;
+        }
+        self.shut = shut.to_vec();
+        let gates = self.closes.iter().zip(shut).filter(|(_, shut)| **shut);
+        let closed = gates.flat_map(|(tiles, _)| tiles).copied().collect();
+        self.left = self.all.without(&closed);
+    }
+
+    pub fn all(&self) -> &Nodes {
+        &self.all
+    }
+
+    pub fn left(&self) -> &Nodes {
+        &self.left
+    }
 }
 
 impl Nodes {
@@ -55,6 +101,23 @@ impl Nodes {
     pub fn only(&self, keep: impl Fn(&Location) -> bool) -> Result<Nodes, String> {
         let kept: Vec<Location> = self.points.values().copied().filter(keep).collect();
         Nodes::new(self.grid.tile_cm(), &kept)
+    }
+
+    pub fn tiles_where(&self, wanted: impl Fn(&Location) -> bool) -> BTreeSet<Tile> {
+        let points = self.points.iter().filter(|(_, at)| wanted(at));
+        points.map(|(tile, _)| *tile).collect()
+    }
+
+    pub fn without(&self, closed: &BTreeSet<Tile>) -> Nodes {
+        let mut left = self.clone();
+        for tile in closed {
+            if left.points.remove(tile).is_some() {
+                left.grid
+                    .set_cell(*tile, SHUT)
+                    .expect("every point lies on the map");
+            }
+        }
+        left
     }
 
     pub fn grid(&self) -> &Grid {
@@ -103,6 +166,11 @@ impl Nodes {
     }
 
     pub fn route(&self, from: Tile, to: Tile, most: usize) -> Vec<Location> {
+        let route = self.steps(from, to, most).into_iter();
+        route.map(|(_, point)| point).collect()
+    }
+
+    pub fn steps(&self, from: Tile, to: Tile, most: usize) -> Vec<(Tile, Location)> {
         let distances = self.grid.walking_distances(to);
         let away = |tile: Tile| self.grid.distance_in(&distances, tile);
         let mut route = Vec::new();
@@ -115,7 +183,7 @@ impl Nodes {
             let Some((next, point)) = next.and_then(|next| Some((next, self.point(next)?))) else {
                 break;
             };
-            route.push(point);
+            route.push((next, point));
             here = next;
         }
         route
@@ -155,6 +223,31 @@ mod tests {
         assert_eq!(nodes.route(tile(-60, -20), tile(-60, 60), 9), []);
         let cut = nodes.only(|point| point.x != Fx::from_int(20)).unwrap();
         assert_eq!(cut.points().count(), 3);
+    }
+
+    #[test]
+    fn a_gate_closes_its_own_points_and_every_tile_keeps_its_name() {
+        let mut gates = Gates::new(corner());
+        gates.add(|point| point.x == Fx::from_int(-60));
+        gates.add(|point| point.z == Fx::from_int(10));
+        let all = corner();
+        let tiles = |nodes: &Nodes| nodes.tiles_where(|_| true);
+        for (shut, left) in [([true, false], 4), ([false, true], 4), ([true, true], 3)] {
+            gates.shut(&shut);
+            let closed: BTreeSet<Tile> = tiles(&all)
+                .difference(&tiles(gates.left()))
+                .copied()
+                .collect();
+            let wanted = (0..2).filter(|gate| shut[*gate]);
+            let wanted = wanted.flat_map(|gate| gates.closes(gate)).copied();
+            assert_eq!(closed, wanted.collect());
+            assert_eq!(gates.left().points().count(), left);
+            let place = at(25, 20, 20);
+            let tile = |nodes: &Nodes| nodes.nearest(place, 10, 10);
+            assert_eq!(tile(gates.left()), tile(&all));
+        }
+        gates.shut(&[false, false]);
+        assert_eq!(gates.left(), &all);
     }
 
     #[test]

@@ -3755,6 +3755,7 @@ dependencies = [
  "tickora-editor",
  "tickora-level",
  "tickora-mcp",
+ "tickora-objects",
  "tickora-physics",
  "tickora-play",
  "tickora-project",
@@ -4144,6 +4145,7 @@ name = "tickora-objects"
 version = "0.7.0"
 dependencies = [
  "serde",
+ "tickora-audio",
  "tickora-core",
  "tickora-physics",
  "tickora-play",

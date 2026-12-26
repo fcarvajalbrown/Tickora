@@ -407,7 +407,14 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240) |
 
-It finds its way on points, never on letters. On `overnight/base` the hunter of the starter already walks on points that physics finds when the level opens (`CharacterTuning::walkable`, `Nodes` in `crates/tickora-play/src/nav.rs`). Three things still come from the drawing: where the creature starts, which squares the door closes, and that a level without letters gets no points at all. Steps 14 and 15 replace those. What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The level says so when it happens: "two floors lie above each other here; the creature uses only one".
+It finds its way on points, never on letters. As built in step 14:
+
+- The points start from each placed creature and are found once, when the level opens (`Objects::find_ways`). Creatures that can reach each other share them.
+- They are found with every door standing open. So a door whose open leaf stands in front of another doorway closes that one, and a door that opens too little to pass leads nowhere.
+- Each door knows the points that its shut leaf covers (`Gates` in `crates/tickora-play/src/nav.rs`) and the points its leaf sweeps over. The points of a door are closed while no creature may open or break it: locked, set to `stops` and shut, or switched off and not open.
+- A door that is broken or open closes nothing.
+
+What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
 
 ### Lamp oil
 

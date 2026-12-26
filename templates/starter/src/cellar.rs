@@ -15,6 +15,7 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
+use tickora_objects::way::{Around, Muffling};
 use tickora_physics::{
     Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
@@ -32,7 +33,7 @@ use crate::game::{Hints, words};
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
-use crate::solid::{Around, Muffling, Solids};
+use crate::solid::Solids;
 use crate::{look, sounds, tuning};
 
 const TURN_PER_TICK: i32 = 500;
@@ -486,6 +487,7 @@ impl Cellar {
             nodes: solids.nodes(shut)?,
             creature: *self.creature()?,
             player: *self.player(),
+            person: tuning::person(),
         })
     }
 
@@ -633,7 +635,12 @@ impl Playable for Cellar {
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
         if let (Some(physics), Some(solids)) = (&cellar.physics, &cellar.plan.solids) {
             let shut = cellar.door::<Door>().is_some_and(|door| !door.open);
-            let muffling = Muffling::new(physics, solids.nodes(shut));
+            let muffling = Muffling::new(
+                physics,
+                solids.nodes(shut),
+                tuning::person(),
+                tuning::WALLS_MUFFLE,
+            );
             return mixer.render_occluded(&cellar.world, &muffling);
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);

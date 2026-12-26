@@ -9,7 +9,7 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Kinds, Level, WhileReading};
+use tickora_project::{Hundredths, Kinds, Level, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::door::{DoorState, Standing};
@@ -20,11 +20,13 @@ use crate::lamp::LampState;
 use crate::note::{NoteState, Page};
 use crate::oil::OilState;
 use crate::plan::{Body, Plan, Row, Switched};
+use crate::points::Points;
 use crate::sound::{Playing, SoundState};
 use crate::table::{self, Table};
 use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
+use crate::way::Solids;
 use crate::{door, exit, key, lamp, note, oil, sound, trigger};
 
 const CREATURE: &str = "creature";
@@ -100,6 +102,7 @@ pub struct Objects {
     reading: WhileReading,
     events_of_the_last_tick: usize,
     calls_put_off: usize,
+    points: Points,
 }
 
 pub struct Room {
@@ -169,8 +172,20 @@ impl Objects {
             Body::Lamp(plan) => lamp::act_used(self, world, row, plan),
             Body::Note(plan) => note::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
-            Body::Sound(_) | Body::Other => self.note(row, None, "cannot be used"),
+            Body::Sound(_) | Body::Creature(_) | Body::Other => {
+                self.note(row, None, "cannot be used");
+            }
         }
+    }
+
+    pub fn find_ways(&mut self, solids: &Solids) -> Result<Vec<Warning>, String> {
+        let (points, warnings) = Points::find(&self.plan, solids)?;
+        self.points = points;
+        Ok(warnings)
+    }
+
+    pub(crate) fn points_mut(&mut self) -> &mut Points {
+        &mut self.points
     }
 
     pub(crate) fn plan(&self) -> Rc<Plan> {
@@ -539,7 +554,7 @@ impl Objects {
                 let changed = note::open(self, world, row, plan, who);
                 self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Oil(_) | Body::Other => {
+            Body::Trigger(_) | Body::Oil(_) | Body::Creature(_) | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()

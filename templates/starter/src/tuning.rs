@@ -1,5 +1,6 @@
 use tickora_audio::mixer::UNITY;
 use tickora_core::fx::Fx;
+use tickora_objects::way::Person;
 use tickora_physics::CharacterTuning;
 use tickora_play::{MoverTuning, OcclusionTuning, StalkerTuning, Temper};
 
@@ -29,6 +30,17 @@ pub fn body() -> CharacterTuning {
         acceleration: per_second(run),
         jump_z_velocity: Fx::ZERO,
         ..CharacterTuning::default()
+    }
+}
+
+pub fn person() -> Person {
+    Person {
+        body: body(),
+        eyes_cm: EYES_CM,
+        chest_cm: CHEST_CM,
+        arms_cm: CREATURE_ARMS_CM,
+        node_cm: NODE_CM,
+        most_nodes: MOST_NODES,
     }
 }
 

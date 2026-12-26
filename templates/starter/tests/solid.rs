@@ -4,7 +4,6 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::level::Plan;
 use starter_game::parts::Outcome;
-use starter_game::solid::{Around, Muffling};
 use starter_game::tuning;
 use tickora_audio::Occluder;
 use tickora_audio::component::audio_rng;
@@ -12,6 +11,7 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
+use tickora_objects::way::{Around, Muffling};
 use tickora_physics::{Channel, CharacterMovement, CharacterTuning, QueryParams};
 use tickora_play::{Mode, Mover, Place, Stalker};
 
@@ -264,7 +264,12 @@ fn a_placed_wall_muffles_what_is_behind_it_and_a_crate_does_not() {
         let play = Play::new(objects);
         let cellar = play.cellar();
         let solids = cellar.plan().solids.as_ref().unwrap();
-        let muffling = Muffling::new(cellar.physics().unwrap(), solids.nodes(true));
+        let muffling = Muffling::new(
+            cellar.physics().unwrap(),
+            solids.nodes(true),
+            tuning::person(),
+            tuning::WALLS_MUFFLE,
+        );
         let at = |y: i32| Location::new(Fx::from_int(1_100), Fx::from_int(y), Fx::ZERO);
         let ears = Location {
             z: Fx::from_int(165),
@@ -394,6 +399,7 @@ fn the_creature_does_not_catch_a_player_who_stands_well_above_it() {
             nodes: solids.unwrap().nodes(true).unwrap(),
             creature,
             player,
+            person: tuning::person(),
         };
         assert!(around.clear(&creature, &player), "{height}");
         around.within_arms(&creature, &player)
