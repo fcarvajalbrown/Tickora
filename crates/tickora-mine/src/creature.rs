@@ -680,24 +680,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn poses_change_little_from_one_tick_to_the_next() {
+    fn quickest(ticks: usize, script: impl Fn(usize, &mut Body)) -> (f32, usize) {
         let mut gait = standing(0.0);
         let mut truth = gait.current;
         let mut before = body_parts().skin.near.posed(&gait.current.layers());
         let mut quickest = (0.0, 0);
-        for tick in 0..470 {
+        for tick in 0..ticks {
             truth.time += 1.0;
-            let burdened = (210..280).contains(&tick);
-            let listens = (100..200).contains(&tick) || (280..330).contains(&tick);
-            truth.listen = flag(listens);
-            truth.hunt = flag(tick > 330);
-            truth.low = flag((40..80).contains(&tick) || burdened);
-            truth.burden = flag(burdened);
-            truth.strain = flag((225..240).contains(&tick));
-            if !listens && !(210..240).contains(&tick) {
-                truth.at[0] += if tick > 330 { 4.0 } else { 2.0 };
-            }
+            script(tick, &mut truth);
             gait.follow(truth, false, false);
             let after = body_parts().skin.near.posed(&gait.current.layers());
             let farthest = before
@@ -712,7 +702,43 @@ mod tests {
             }
             before = after;
         }
+        quickest
+    }
+
+    #[test]
+    fn poses_change_little_from_one_tick_to_the_next() {
+        let quickest = quickest(400, |tick, truth| {
+            truth.listen = flag((100..200).contains(&tick));
+            truth.hunt = flag(tick > 260);
+            truth.low = flag((40..80).contains(&tick));
+            if !(100..200).contains(&tick) {
+                truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
+            }
+        });
         assert!(quickest.0 < 16.0, "{quickest:?}");
+    }
+
+    #[test]
+    fn a_roof_bends_it_without_a_jump_whatever_it_was_doing() {
+        let from = [("walk", 0.0, 0.0), ("hunt", 1.0, 0.0), ("listen", 0.0, 1.0)];
+        let speeds = from.map(|(name, hunt, listen)| {
+            let quickest = quickest(300, |tick, truth| {
+                let burdened = (100..190).contains(&tick);
+                let free = tick < 100;
+                truth.hunt = flag(free && hunt > 0.0);
+                truth.listen = flag(free && listen > 0.0 || tick >= 190);
+                truth.burden = flag(burdened);
+                truth.low = flag(burdened);
+                truth.strain = flag((130..150).contains(&tick));
+                if free && listen == 0.0 {
+                    truth.at[0] += 2.0 + 2.0 * hunt;
+                } else if (150..190).contains(&tick) {
+                    truth.at[0] -= 4.0;
+                }
+            });
+            (name, quickest)
+        });
+        assert!(speeds.iter().all(|(_, (cm, _))| *cm < 20.0), "{speeds:?}");
     }
 
     #[test]
