@@ -31,22 +31,22 @@
   "one": {
    "seam_coal": {"picture": "wall_coal", "color": [1.5, 1.4, 1.3], "rough": 0.8, "bumps": 1.6},
    "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.89], "rough": 1.0},
-   "seam_pale": {"picture": "floor_rock", "color": [1.25, 1.12, 0.92], "rough": 1.0, "bumps": 0.6},
+   "seam_pale": {"picture": "floor_rock", "color": [0.78, 0.72, 0.62], "rough": 1.0, "bumps": 0.6},
    "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
    "fault_pale": {"picture": "wall_shale", "color": [1.75, 1.6, 1.3], "rough": 1.0},
    "fault_rust": {"picture": "wall_coal", "color": [3.4, 1.7, 0.95], "rough": 1.0},
-   "brick_whole": {"picture": "kit_brick", "color": [0.62, 0.5, 0.44], "rough": 1.0},
-   "brick_lost": {"picture": "kit_brick", "color": [0.3, 0.24, 0.2], "rough": 1.0, "bumps": 1.8},
+   "brick_whole": {"picture": "kit_brick", "color": [0.42, 0.33, 0.29], "rough": 1.0},
+   "brick_lost": {"picture": "kit_brick", "color": [0.22, 0.18, 0.16], "rough": 1.0, "bumps": 1.8},
    "brick_soot": {"picture": "floor_rock", "color": [0.2, 0.19, 0.19], "rough": 1.0, "bumps": 0.5},
-   "brick_wet": {"picture": "kit_brick", "color": [0.4, 0.31, 0.27], "rough": 0.35},
+   "brick_wet": {"picture": "kit_brick", "color": [0.3, 0.23, 0.2], "rough": 0.35},
    "brick_lost_wet": {"picture": "kit_brick", "color": [0.2, 0.16, 0.14], "rough": 0.3, "bumps": 1.8},
-   "brick_oiled": {"picture": "kit_brick", "color": [0.24, 0.2, 0.18], "rough": 0.45},
+   "brick_oiled": {"picture": "kit_brick", "color": [0.27, 0.22, 0.2], "rough": 0.45},
    "floor_dirt": {"picture": "floor_rock", "color": [0.2, 0.2, 0.21], "rough": 1.0, "bumps": 0.6},
    "floor_rubble": {"picture": "floor_rock", "color": [0.55, 0.52, 0.48], "rough": 1.0, "bumps": 1.4},
-   "floor_mud": {"picture": "floor_rock", "color": [0.1, 0.09, 0.08], "rough": 0.22, "bumps": 0.25},
-   "wood_grey": {"picture": "kit_wood", "color": [0.72, 0.7, 0.66], "rough": 1.0, "bumps": 1.5, "grey": 0.75},
-   "wood_brown": {"picture": "kit_wood", "color": [0.8, 0.6, 0.44], "rough": 1.0, "bumps": 1.5},
-   "wood_black": {"picture": "kit_bark", "color": [0.2, 0.17, 0.15], "rough": 1.0, "bumps": 1.6}
+   "floor_mud": {"picture": "floor_rock", "color": [0.17, 0.15, 0.13], "rough": 0.3, "bumps": 0.25},
+   "wood_grey": {"picture": "kit_wood", "tone": [150, 146, 138], "rough": 1.0, "bumps": 1.5},
+   "wood_brown": {"picture": "kit_wood", "tone": [158, 126, 84], "rough": 1.0, "bumps": 1.5},
+   "wood_black": {"picture": "kit_bark", "tone": [34, 30, 28], "rough": 1.0, "bumps": 1.6}
   }
  },
  "walls": {
@@ -133,7 +133,7 @@
    "new": {"variants": 5, "triangles": [1400, 500, 100], "what": "pale peeled logs with clean saw cuts"},
    "round_logs": {"variants": 5, "triangles": [1800, 600, 120], "what": "thick logs with their bark, leaning a little"}
   },
-  "packing": {"heights_cm": [12, 25, 40], "triangles": [300, 130, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
+  "packing": {"heights_cm": [12, 25, 40], "triangles": [620, 200, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
   "quoin": {"variants": 3, "triangles": [700, 260, 60], "what": "a post and a heap at a corner of rock, where two walls meet"}
  },
  "falls": {

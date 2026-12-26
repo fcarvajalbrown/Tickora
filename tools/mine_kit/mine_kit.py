@@ -20,6 +20,7 @@ import walls
 import wood
 
 ALWAYS = ("look_rail", "look_jack")
+HEAP_REACH_CM = 70.0
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 ORDER = ("drawn", "layers", "smoothness", "repeats", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
@@ -122,6 +123,27 @@ def count(made):
     return sum(len(corners) for corners in made.values())
 
 
+def in_the_way(spec, name, made):
+    rules = spec["rules"]
+    points = np.concatenate([corners[..., :3].reshape(-1, 3) for corners in made.values()]) * 100.0
+    kind = name.split("_")[1]
+    if kind in ("wall", "rock"):
+        reach = float(points[:, 0].max())
+        return f"comes {reach:.1f} cm out of the wall" if reach > rules["wall_reach_cm"] + 0.05 else ""
+    if kind == "set":
+        over = points[np.abs(points[:, 2]) < rules["clear_half_width_cm"]]
+        low = float(over[:, 1].min()) if len(over) else 1e6
+        return f"hangs down to {low:.1f} cm over the way" if low < rules["free_height_cm"] else ""
+    if kind == "floor":
+        middle = points[(np.abs(points[:, 0]) < 60.0) & (np.abs(points[:, 2]) < 60.0)]
+        high = float(middle[:, 1].max())
+        return f"rises {high:.1f} cm in the middle" if high > spec["floors"]["most_in_middle_cm"] + spec["floors"]["form_cm"] + 0.05 else ""
+    if kind == "heap":
+        reach = float(points[:, 0].max())
+        return f"reaches {reach:.1f} cm from the wall" if reach > HEAP_REACH_CM else ""
+    return ""
+
+
 def measure(spec, kit, names):
     over = 0
     for name in names:
@@ -129,8 +151,9 @@ def measure(spec, kit, names):
         for level, ending in enumerate(spec["levels"]):
             made = kit.piece(name, level)
             triangles = count(made)
-            over += triangles > most[level]
-            print(f"{name}{ending}: {triangles} of {most[level]} triangles{' TOO MANY' if triangles > most[level] else ''}, {', '.join(sorted(made))}", flush=True)
+            wrong = in_the_way(spec, name, made)
+            over += triangles > most[level] or bool(wrong)
+            print(f"{name}{ending}: {triangles} of {most[level]} triangles{' TOO MANY' if triangles > most[level] else ''}, {', '.join(sorted(made))}{' WRONG: ' + wrong if wrong else ''}", flush=True)
     return over
 
 
@@ -144,6 +167,12 @@ def put_material(out, name, members):
     path = out / "materials" / f"{name}.material.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(material_text(members), encoding="utf-8", newline="\n")
+
+
+def toned_to(path, tone):
+    mean = surface_bake.mean_light(path).mean(axis=(0, 1))
+    wanted = (np.array(tone, dtype=np.float64) / 255.0) ** surface_bake.DECODE
+    return [round(float(value), 3) for value in wanted / np.maximum(mean, 1e-4)]
 
 
 def put_pictures(spec, root, sources, surfaces, out, again):
@@ -164,7 +193,8 @@ def put_pictures(spec, root, sources, surfaces, out, again):
         print(f"{name}: {size} pixels", flush=True)
     for name, entry in spec["materials"]["one"].items():
         picture = entry["picture"]
-        members = {"color": entry["color"], "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
+        color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
+        members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
     for name, entry in spec["materials"]["layers"].items():
         put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": 0.25, "repeats": entry["repeats"]})

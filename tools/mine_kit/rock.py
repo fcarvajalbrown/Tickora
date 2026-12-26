@@ -27,7 +27,7 @@ SPOT_CM = (22.0, 46.0)
 BOARD_CM = 18.5
 STEP_ROWS = (3, 2, 1)
 STEP_COLUMNS = (70, 45, 30)
-HEAP_CM = (64.0, 92.0, 230.0)
+HEAP_CM = (54.0, 92.0, 230.0)
 FALL_CM = 140.0
 SIDE_NAMES = ("north", "east", "south", "west")
 
@@ -101,7 +101,7 @@ def brick_paint(kind, key, points, normals, lines, inside):
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     lost = np.maximum(walls.eased(-depth, 1.2, 2.6), (1.0 - walls.eased(up + 20.0 * one, 20.0, 70.0)) * walls.eased(two, -0.2, 0.7))
-    soot = walls.eased(up + 22.0 * three, 140.0, 225.0)
+    soot = walls.eased(up + 22.0 * three, 175.0, 245.0)
     wet = kind.get("wet", 0.0)
     runs = noise([*key, 7], at * np.array([1.0, 0.1, 1.0]), (11.0, 19.0, 37.0)) * inside
     damp = wet * walls.eased(runs + 0.4 * one, -0.2, 0.8)
@@ -193,8 +193,9 @@ class Rock:
 
 def lattice(sides, cells, under):
     north, east, south, west = sides
-    x = np.linspace(-HALF - (under if south else 0.0), HALF + (under if north else 0.0), cells + 1)
-    z = np.linspace(-HALF - (under if west else 0.0), HALF + (under if east else 0.0), cells + 1)
+    inside = np.linspace(-HALF, HALF, cells - 1)
+    x = np.concatenate([[-HALF - under] * south, inside, [HALF + under] * north])
+    z = np.concatenate([[-HALF - under] * west, inside, [HALF + under] * east])
     return np.meshgrid(x, z, indexing="ij")
 
 
@@ -229,10 +230,16 @@ def own_part(edges, fade):
 
 
 def with_borders(rock, entry, level, relief, edges, fade):
-    for away, across in edges:
-        part = walls.eased(away, 0.0, fade)
-        relief = relief * part + rock.shared(entry, level, across) * (1.0 - part)
-    return relief
+    if not edges:
+        return relief
+    parts = [walls.eased(away, 0.0, fade) for away, _ in edges]
+    whole = np.prod(parts, axis=0)
+    total, mixed = whole + 1e-9, relief * whole
+    for at, (_, across) in enumerate(edges):
+        others = np.prod([part for index, part in enumerate(parts) if index != at], axis=0) if len(parts) > 1 else 1.0
+        weight = (1.0 - parts[at]) * (others + 1e-6)
+        total, mixed = total + weight, mixed + rock.shared(entry, level, across) * weight
+    return mixed / total
 
 
 def parse(key):
@@ -265,7 +272,7 @@ def floor(rock, kind_name, key, index, level):
     at = points / shapes.METRE
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     wet = entry["kinds"][kind_name]["wet"]
-    mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.5 * two + 1.2 * wet, 0.3, 1.2) * walls.eased(far, 10.0, 45.0)
+    mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
     trodden = 1.0 - walls.eased(path + 12.0 * one, low * 0.6, high)
     rubble = walls.eased(path + 12.0 * one, low, high + 20.0)
     shade = (0.62 + 0.2 * rubble) * (1.0 - 0.35 * (1.0 - walls.eased(far, 0.0, 30.0))) * (1.0 - 0.35 * mud) * (1.0 + 0.25 * two)
@@ -322,13 +329,12 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
     levels, crack = plates(entry, kind, seed, x, z, border)
     height = -levels - relief
     if "arch_cm" in kind:
-        across = np.minimum(np.abs(x), np.abs(z)) if sum(sides) < 2 else np.where(sides[1] or sides[3], np.abs(z), np.abs(x))
-        height = height - kind["arch_cm"] * (across / HALF) ** 2
+        height = height - kind["arch_cm"] * (np.minimum(to_path(sides, x, z), HALF) / HALF) ** 2
     caps = entry["caps_cm"] if fit_name != "open" else []
     if kind["paint"] == "boards":
         board = np.floor((z + HALF) / BOARD_CM)
         sag = 5.0 * np.cos(math.pi * (x - np.round(x / 100.0) * 100.0) / 100.0) ** 2 - 5.0
-        own_board = np.random.default_rng([SEED, 6, *seed]).uniform(-1.6, 1.6, 64)[board.astype(int) % 64]
+        own_board = np.random.default_rng([SEED, 6]).uniform(-1.6, 1.6, 64)[board.astype(int) % 64]
         height = (own_board - sag * (0.4 + 0.6 * np.abs(np.sin(board * 2.4)))) * (1.0 if fit_name != "open" else 0.5)
     for cap in caps:
         if cap == 0 and lamp:
@@ -413,7 +419,7 @@ def heap(rock, index, level, whole=False):
         size = (rng.uniform(40.0, 78.0), rng.uniform(26.0, 44.0), rng.uniform(5.0, 9.0))
         tilt = shapes.turn("z", rng.uniform(-38.0, 38.0)) @ shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("x", rng.uniform(-25.0, 25.0))
         one = shapes.moved(shapes.plate(rng, size, shale.field(rock.heights["shale"]), 1.6, *grid), tilt)
-        spot = (rng.integers(2, cells - 1), rng.integers(2, cells - 1))
+        spot = (rng.integers(2, cells - 1 if whole else cells // 3), rng.integers(2, cells - 1))
         one = shapes.moved(one, None, np.array([x[spot], height[spot] + 2.0, z[spot]]) / shapes.METRE)
         tone = np.broadcast_to(np.array([0.2, 0.62, 0.3, 0.5]), (*one.shape[:2], 4))
         one[..., 6] = one[..., 0] / (TILE / shapes.METRE)

@@ -181,3 +181,33 @@ Still wrong:
 - Rail, sleepers and jack are as clean as before.
 
 Next step: `COLOR_0` in the engine, points 1 to 4 above, then these sets in the game.
+
+## Next step: the kit for the whole mine
+
+The pieces, their limits and their places are in `specs/mine/look/kit.json`; `tools/mine_kit/lay.py` lays them on the map and writes `specs/mine/look/laid.json`; `tools/mine_kit/mine_kit.py` makes them; `tools/mine_kit/draw_mine.py` draws the views in Blender; `tests/tools/test_mine_kit.py` checks limits, the free way, joins and that no two of ten sets in a row are alike. The open choices are under "The kit for the whole mine" in `notes/overnight-decisions.md`.
+
+To make and draw, with a Python that has `pymeshlab`:
+
+```
+python -I tools/mine_kit/lay.py
+python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+blender -b --factory-startup -P tools/mine_kit/draw_mine.py -- --made work/kit-out work/cloud-art/made-wood-5 --out work/kit-drawn/r2
+```
+
+What the first round of drawings shows, view by view:
+
+- 3, long haulage: reads as a timbered road, but the wood is clean and of one brown, and three sets a tile hide the walls.
+- 4, crushed gallery: the coal wall is pale grey like plaster; the roof is one flat slab.
+- 5, horse road: lagging boards behind the posts read well.
+- 6, boarded road: unlike any other place; the boards are too clean.
+- 7, crossroads: reads as a crossing; pale dust band too strong.
+- 8, machine room: almost black in the drawing, nothing can be judged.
+- 9, pillars: an orange band of dust runs along the wall at one height.
+- 10, cage: brick too red; the crib's logs have six flat sides and float.
+
+Not done:
+
+1. Rounds of the drawings up to six at least, each beside today's (`work/mine-look/step-6/final/after`) and beside the tile.
+2. Views 1 and 2 are above ground, which the kit does not lay.
+3. The game does not read `laid.json`. Make `overnight/mine-new` from `overnight/joined-2` once that is green, bring these files with `git checkout overnight/mine-kit -- <file>`, never a merge, and read the table in `crates/tickora-mine/src/look/gallery.rs` behind a setting, today's look as the default.
+4. Frame time, loading and memory before and after are not measured.

@@ -22,11 +22,10 @@ ALONG_M = 1.0
 SAWN_M = 0.6
 FLAT = 2.2
 STYLES = {
-    "old": {"grey": (0.15, 0.9), "bark": 0.0, "shade": (0.5, 0.85), "smoke": (0.5, 0.8), "damp": 0.9},
-    "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.95, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
-    "bark": {"grey": (0.1, 0.5), "bark": 0.75, "shade": (0.5, 0.8), "smoke": (0.4, 0.7), "damp": 0.9},
-    "sawn": {"grey": (0.55, 1.0), "bark": 0.0, "shade": (0.45, 0.75), "smoke": (0.4, 0.7), "damp": 0.8},
-    "black": {"grey": (0.0, 0.1), "bark": 1.0, "shade": (0.04, 0.05), "smoke": (0.0, 0.0), "damp": 0.0},
+    "old": {"grey": (0.1, 0.9), "bark": 0.0, "shade": (0.2, 0.55), "smoke": (0.5, 0.85), "damp": 0.9},
+    "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
+    "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.25, 0.5), "smoke": (0.4, 0.7), "damp": 0.9},
+    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.2, 0.5), "smoke": (0.4, 0.7), "damp": 0.8},
 }
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
@@ -182,9 +181,9 @@ def crib(rng, side, top_cm, level):
         if level == timber.FAR_LEVEL:
             made.append(shapes.moved(prism(tall, 56.0, 34.0), None, np.array([0.0, up, side * 133.0]) / shapes.METRE))
             break
-        for place in (-1.0, 1.0):
+        for place in ((-1.0, 1.0) if level == 0 or across else (0.0,)):
             if across:
-                made.append(lying(log(rng, 37.0, tall, sides), "z", (place * rng.uniform(19.0, 27.0), up + tall / 2.0, side * 133.5), rng.uniform(-6.0, 6.0), 37.0))
+                made.append(lying(log(rng, 35.0, tall, sides), "z", (place * rng.uniform(19.0, 27.0), up + tall / 2.0, side * 134.5), rng.uniform(-3.0, 3.0), 35.0))
             else:
                 made.append(lying(log(rng, rng.uniform(62.0, 78.0), tall, sides), "x", (rng.uniform(-4.0, 4.0), up + tall / 2.0, side * (135.0 + place * 9.5)), rng.uniform(-4.0, 4.0), 70.0))
         up, across = up + tall * 0.93, not across
@@ -200,12 +199,12 @@ def cribbed(store, rng, piece, count, level):
 def boards_along(rng, side, level, top_cm, far=100.0):
     made, up = [], rng.uniform(4.0, 30.0)
     if level == timber.FAR_LEVEL:
-        one = shapes.moved(board(rng, far, BOARD_THICK_CM, top_cm - up - 14.0, 1), shapes.turn("z", -90.0))
+        one = shapes.moved(board(rng, far, top_cm - up - 14.0, BOARD_THICK_CM, 1), shapes.turn("z", -90.0))
         return [shapes.moved(one, None, np.array([-3.0, (top_cm + up) / 2.0 - 7.0, side * 147.5]) / shapes.METRE)]
     while up < top_cm - 12.0:
         wide = rng.uniform(13.0, 21.0)
         if rng.uniform() < 0.78 or level == timber.FAR_LEVEL:
-            one = board(rng, far + rng.uniform(2.0, 9.0), BOARD_THICK_CM, wide, (2, 1, 1)[level])
+            one = board(rng, far + rng.uniform(2.0, 9.0), wide, BOARD_THICK_CM, (2, 1, 1)[level])
             tilt = rng.uniform(-2.5, 2.5) + (rng.uniform(4.0, 11.0) * rng.choice((-1.0, 1.0)) if rng.uniform() < 0.12 else 0.0)
             one = shapes.moved(one, shapes.turn("z", -90.0 + tilt))
             made.append(shapes.moved(one, None, np.array([-3.0, up + wide / 2.0, side * (147.5 + rng.uniform(-1.0, 1.0))]) / shapes.METRE))
@@ -219,7 +218,7 @@ def boarded(store, rng, piece, count, level):
     boards = [one for side in (-1.0, 1.0) for one in boards_along(rng, side, level, 196.0)]
     top = timber.underside(made, 0.0) + 19.5
     for place in range((5, 3, 2)[level]):
-        one = board(rng, 100.0 + rng.uniform(2.0, 9.0), rng.uniform(15.0, 24.0), BOARD_THICK_CM, 1)
+        one = board(rng, 100.0 + rng.uniform(2.0, 9.0), BOARD_THICK_CM, rng.uniform(15.0, 24.0), 1)
         one = shapes.moved(one, shapes.turn("z", -90.0 + rng.uniform(-1.5, 1.5)) @ shapes.turn("y", rng.uniform(-5.0, 5.0)))
         boards.append(shapes.moved(one, None, np.array([-3.0, top + 1.3 + rng.uniform(0.0, 1.5), rng.uniform(-105.0, 105.0)]) / shapes.METRE))
     return timber.joined(made, *timber.built(parts), {store.picture: np.concatenate(boards)})
@@ -276,8 +275,8 @@ def timber_set(spec, store, kind, index, level):
 
 def packing(spec, height, index, level):
     rng = np.random.default_rng([SEED, 11, int(height), index])
-    sides = (6, 4, 4)[level]
-    made, up, across = [], 0.0, False
+    sides = (8, 5, 4)[level]
+    made, up, across = [], -1.5, False
     layers = max(1, round(height / 12.5))
     tall = height / layers
     for layer in range(layers):
@@ -289,7 +288,7 @@ def packing(spec, height, index, level):
             else:
                 out = (place + 0.5 + rng.uniform(-0.25, 0.25)) / count * 220.0 - 110.0
                 long = rng.uniform(28.0, 46.0)
-                made.append(lying(log(rng, long, tall * rng.uniform(0.85, 1.05), sides), "x", (rng.uniform(-3.0, 3.0), up + tall / 2.0, out), rng.uniform(-14.0, 14.0), long))
+                made.append(lying(log(rng, long, tall * rng.uniform(0.7, 1.05), sides, 2), "x", (rng.uniform(-5.0, 5.0), up + tall / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
     return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
 
@@ -301,7 +300,7 @@ def quoin(spec, store, index, level):
     made = [toned(post[store.picture], key, "old")]
     if level != timber.FAR_LEVEL:
         plank = board(rng, rng.uniform(120.0, 170.0), rng.uniform(14.0, 20.0), BOARD_THICK_CM, 1)
-        plank = shapes.moved(plank, shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("z", rng.uniform(8.0, 15.0)), np.array([rng.uniform(8.0, 14.0), -1.0, rng.uniform(-6.0, 6.0)]) / shapes.METRE)
+        plank = shapes.moved(plank, shapes.turn("y", rng.uniform(-25.0, 25.0)) @ shapes.turn("z", rng.uniform(8.0, 15.0)), np.array([rng.uniform(8.0, 14.0), -1.0, rng.uniform(-6.0, 6.0)]) / shapes.METRE)
         made.append(toned(plank, [*key, 1], "sawn"))
     found = {TIMBER: np.concatenate(made)}
     if timber.FRESH in post:
@@ -320,7 +319,7 @@ def boards_wall(spec, index, level):
         if not lost and wide > 2.0:
             short = rng.uniform(0.0, 26.0) if rng.uniform() < 0.3 else 0.0
             one = board(rng, 252.0 - short, BOARD_THICK_CM, wide - gap, rows)
-            one = shapes.moved(one, shapes.turn("x", rng.uniform(-1.3, 1.3)) @ shapes.turn("z", rng.uniform(-1.2, 0.2)), np.array([2.5 + rng.uniform(-0.8, 1.6), -2.0, along + wide / 2.0]) / shapes.METRE)
+            one = shapes.moved(one, shapes.turn("x", rng.uniform(-1.3, 1.3)) @ shapes.turn("z", rng.uniform(-0.8, 0.2)), np.array([2.5 + rng.uniform(-0.8, 1.6), -2.0, along + wide / 2.0]) / shapes.METRE)
             made.append(one)
         along += wide
     for up in (rng.uniform(48.0, 70.0), rng.uniform(150.0, 178.0)):
