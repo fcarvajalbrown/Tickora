@@ -381,7 +381,8 @@ impl Cellar {
                 continue;
             };
             put(&mut self.world, entity, wanted.at);
-            if now != Some(wanted.sound) {
+            let is_missing = wanted.is_loop && now != Some(wanted.sound);
+            if is_missing || wanted.starts && !wanted.is_loop {
                 let mut emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
                     .expect("a placed sound is one recording");
                 emitter.gain = wanted.volume;

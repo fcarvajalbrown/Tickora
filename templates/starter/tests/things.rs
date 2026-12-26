@@ -8,8 +8,8 @@ use starter_game::parts::Outcome;
 use starter_game::sounds;
 use starter_game::things::Things;
 use tickora_app::Place;
-use tickora_audio::Attenuation;
 use tickora_audio::component::audio_rng;
+use tickora_audio::{Attenuation, SoundEmitter};
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
@@ -495,4 +495,38 @@ fn a_placed_sound_without_a_reach_is_heard_everywhere() {
     for (reach, kept) in [(1, 600), (600, 600), (601, 1_200), (90_000, 4_800)] {
         assert_eq!(falls_off_by(reach), Some(Fx::from_int(kept)));
     }
+}
+
+#[test]
+fn a_sound_starts_over_when_it_is_played_again_and_never_repeats_under_a_note() {
+    const FILE: &str = "audio/creature_alert.wav";
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { object("sound-a").play(); after(0.2, "begin"); }"#;
+    let sound = format!(
+        r#"{{"id": "sound-a", "kind": "sound", "at": [300, 100, 100], "set": {{"sound": "{FILE}"}}}}"#
+    );
+    let note = r#"{"id": "note-a", "kind": "note", "at": [180, 100, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#;
+    let mut play = Play::new(project("played_again", "", on, &[&sound, note], script));
+    let id = sounds::placed(FILE, Fx::from_int(1_000), false).unwrap();
+    let seed = |play: &Play| {
+        let emitters = play.cellar().what_there_is().query::<SoundEmitter>();
+        let mut placed = emitters.iter().filter(|(_, it)| it.sound == id);
+        placed.next().map(|(_, it)| it.seed)
+    };
+    play.wait(1);
+    let first = seed(&play);
+    assert!(first.is_some());
+    play.wait(5);
+    assert_eq!(seed(&play), first);
+    play.wait(12);
+    assert!(seed(&play).is_some() && seed(&play) != first);
+    play.says(Command::Use);
+    assert!(play.things().objects().stands_still());
+    for _ in 0..200 {
+        assert_eq!(seed(&play), None);
+        play.wait(1);
+    }
+    play.says(Command::Use);
+    play.wait(12);
+    assert!(seed(&play).is_some());
 }
