@@ -211,6 +211,9 @@ impl OpenProject {
         if !ran? {
             return Ok(None);
         }
+        if self.level().is_none() {
+            self.show_what_changed(vec![self.file.clone()]);
+        }
         self.changed();
         Ok(self.project.done().next_back())
     }

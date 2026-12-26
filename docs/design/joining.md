@@ -106,12 +106,23 @@ Not proved, with the first place to look:
 | The numbers the tests expect (`tests/materials.rs`, the Mare and the walls, the far mesh) | Need a run | A failing number is not a broken build: read the test's message first |
 | Goldens | Positions go to the card as `f32` in the mesh's own space now | Compare with real surfaces and smooth edges off; a difference of one step in a few pixels is rounding |
 | What a real driver refuses beyond wgpu's checks | No card was asked | `TICKORA_ADAPTER` chooses the card; try WARP first, then the NVIDIA card |
-| Editor files outside the views (`marks.rs`, `remembered.rs`, `several.rs`, `app.rs`, `acts.rs`), `tests/views.rs`, `examples/detail_cost.rs`, `tests/frame_cost.rs`, `tests/import.rs`, `tickora-app/src/measure.rs` | Not read in this pass | Steps 3, 6 and 7 |
+| Whether the lamp rows of `tests/views.rs` lie inside the Details panel, and which pixels its marks and views change | Sizes were added up by hand; the picture needs a card | Step 7: make `TALL` in `tests/views.rs` larger, or the share in `SHARE_ABOVE` smaller |
 
 Posing a creature each frame, and what `docs/design/frame-time.md` says of it, is in `docs/design/detailed-creatures.md`, "Posing each frame". The same page's other claim is right by reading: `preload` paints once, a mesh reaches lasting memory two pictures later, so a mesh first seen in play is packed once and sent twice in that picture (`home`, then `settle`, in `renderer/geometry.rs`). Three paints in `preload` in place of one would settle all of them.
 
+## The rest of the editor and the measuring code read as compiler
+
+Read without building: `marks.rs`, `remembered.rs`, `several.rs`, `app.rs`, `acts.rs` and `tests/views.rs` of the editor, `detail_cost.rs`, `frame_cost.rs` and `import.rs` of the renderer, `measure.rs` of `tickora-app`. Mended on this branch:
+
+| Branch | Where | Fault |
+| --- | --- | --- |
+| `live` | `tickora-editor/src/app.rs`, `EditorApp::context` | Private to its module, but `linked.rs` reads it: the editor would not compile. To be taken back to `live`, which fails alone in the same way |
+| `live` | `tickora-editor/src/open.rs`, `run` | A step over the link that deletes or moves the open level left the editor on a level that is gone, with Undo switched off. The mend of point 3 was reached only by undo and redo. No tool of `tickora-mcp` sends such a step today. A test is added |
+| `views` | `tickora-editor/src/remembered.rs` | The warning that `views.json` was not used vanished with the next save, half a second later |
+| `views` | `tickora-editor/tests/views.rs`, `two_lamps` | By adding up the rows, Intensity lay below the edge of Details at 1280x960; the window is now 1300 high |
+
 ## State and next step
 
-All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. The renderer was then read as above, without a mend. Next step: build each piece alone as the board says, bring the three `objects` and `live` faults above back to their branches, then build this branch by the table, starting at step 0.
+All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. The renderer was then read as above, without a mend, and the rest of the editor with four mends. Next step: build each piece alone as the board says, bring the `objects`, `live` and `views` faults above back to their branches, then build this branch by the table, starting at step 0.
 
 If a piece moves again, merge its new head here as a new commit; `surfaces` was merged twice for that reason.

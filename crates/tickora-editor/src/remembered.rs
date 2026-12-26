@@ -53,6 +53,7 @@ pub struct Memory {
     is_saved: bool,
     changed_at: f64,
     problem: Option<String>,
+    not_used: Option<String>,
 }
 
 impl Left {
@@ -135,7 +136,7 @@ impl Memory {
         match read(&path) {
             Ok(levels) => self.levels = levels,
             Err(reason) => {
-                self.problem = Some(format!("{} was not used: {reason}", path.display()));
+                self.not_used = Some(format!("{} was not used: {reason}", path.display()));
             }
         }
     }
@@ -196,7 +197,7 @@ impl Memory {
     }
 
     pub fn problem(&self) -> Option<&str> {
-        self.problem.as_deref()
+        self.problem.as_deref().or(self.not_used.as_deref())
     }
 }
 
@@ -280,9 +281,12 @@ mod tests {
         let root = folder("broken");
         fs::create_dir_all(root.join(KEPT_IN)).unwrap();
         fs::write(root.join(KEPT_IN).join(FILE), "{").unwrap();
-        let memory = opened(&root);
+        let mut memory = opened(&root);
         assert!(memory.problem().unwrap().contains("was not used"));
         assert!(memory.get(&level("cellar")).is_none());
+        memory.keep(&level("cellar"), Left::of(&Tools::default(), None), 0.0);
+        memory.save();
+        assert!(memory.problem().unwrap().contains("was not used"));
         fs::remove_dir_all(&root).unwrap();
     }
 }

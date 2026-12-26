@@ -82,7 +82,7 @@ pub(crate) enum Said {
 }
 
 pub struct EditorApp {
-    context: Context,
+    pub(crate) context: Context,
     dock: DockState<Panel>,
     window: WindowPlace,
     file: LayoutFile,
