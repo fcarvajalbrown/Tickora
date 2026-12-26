@@ -1,0 +1,18 @@
+{
+  "mix": "replay/mine.wav",
+  "listing": "replay/mine.json",
+  "sounds": "sounds",
+  "stretch": [36.583333, 48.583333],
+  "remove": [["pinched", 2610, 2620], ["his_step", 2610, 2670], ["breath", 2674, 2676], ["turns_blue", 2670, 2680]],
+  "quiet": {"from": 6.1, "fall_s": 0.4, "by_db": -26, "until": 10.0, "rise_s": 1.8},
+  "hit": [
+    {"file": "src/new_roof_crack_1.wav", "from": 0.0, "seconds": 0.25, "at": 8.0, "gain_db": 0, "rise_s": 0.0005, "pan": 0.0},
+    {"file": "src/bsb_2106.wav", "from": 11.88, "seconds": 0.95, "pitch": 1.35, "at": 8.0, "gain_db": 2, "drive": 20, "rough_hz": 73, "rough_depth": 0.7, "highpass": 500, "fall_s": 0.12, "pan": -0.25, "other_ear_ms": 0.2},
+    {"file": "src/bsb_2107.wav", "from": 9.15, "seconds": 0.75, "pitch": 1.1, "at": 8.0, "gain_db": -3, "drive": 16, "rough_hz": 58, "rough_depth": 0.6, "highpass": 160, "fall_s": 0.12, "pan": 0.3, "other_ear_ms": 0.25},
+    {"from_hz": 95, "to_hz": 42, "seconds": 0.5, "decay_s": 0.16, "at": 8.0, "gain_db": -1}
+  ],
+  "tail": {"seconds": 1.3, "late_ms": 18, "gain_db": -11, "lowpass": 5000, "seed": 7},
+  "hit_lufs": -9.0,
+  "ceiling_db": -3.0,
+  "after": [{"file": "src/bsb_2195.wav", "from": 30.4, "seconds": 1.4, "at": 9.7, "gain_db": -26, "rise_s": 0.15, "fall_s": 0.4, "pan": -0.7, "other_ear_ms": 0.5}]
+}
