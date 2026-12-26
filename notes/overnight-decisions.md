@@ -1189,5 +1189,9 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
 | Items and meters | One small text file each (ADR 0019) |
 | Small choices while he is away | Agents take the recommended one and log it |
+| 4.2 Lamps that shine through walls | A box around the lamp that its light cannot leave |
+| 4.1 Pictures wider than 2048 | Every pixel of the screen, with a setting to lower it |
+| 4.3 How a new game looks | Like the mine, with the effects on. Later several templates, as Unreal has, mixed with Frictional's way first |
+| 3.3 Hanging bulb and flicker | Settings on the lamp |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |

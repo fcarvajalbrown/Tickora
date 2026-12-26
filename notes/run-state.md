@@ -134,3 +134,10 @@ Next step: the README in `work/trees/readme`.
 - The Mare's head can go into the wall in the game too, by reading the code: she is 310 cm long in a gallery 300 cm wide and makes quarter turns. The agent's advice: draw her body along the gallery and turn only the neck. A test is written, not compiled.
 - `tools/build/build_times.py`: its 7 tests pass. The program itself has not timed a build yet: the first try was stopped by hand because the computer was full. Several runs here and on Felipe's laptop.
 - When Hitman starts: stop b08sis0da and b9sd16xoc. The same cargo command goes on from the finished parts afterwards.
+
+## Before he plays: nothing builds
+
+- He said the computer was painfully slow, so the Windows debug build was stopped by hand at about 80 of 173 test programs. No test of it has run. Run the same command again after his game: `cargo test --workspace --no-run` in `target/merge`, then the five groups.
+- The disk was the slow part (111% busy while builds ran, 7% after). One build at a time while he is at the PC. C: has 14 GB free, so free space before the next big build.
+- Eight agents work by reading and writing only: surfaces, live, objects, detail, monsters, models, levels (`work/trees/levels`), README with roadmap and 1.0 pages (`readme`, `roadmap`).
+- Questions: 20 promised, 4 asked. Next: editor, then the mine.
