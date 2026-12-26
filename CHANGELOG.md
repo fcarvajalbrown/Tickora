@@ -13,6 +13,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `coal-mine --start dream` opens the dream at once, and `surface` and `underground` the other beginnings.
 - Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). No game runs them yet.
 - `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. No game uses it yet.
+- Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`. No game uses them yet.
 - A project can have kinds of its own in files under `kinds/`, and a level's scripts are checked before play.
 - Three creatures in the mine, made for it (`docs/design/creatures.md`). The Stooper hunts, comes to noise and learns what you get away with. The Hide, small and hung from the roof, startles you, puts your lantern out and calls the Stooper; it cannot kill. The Blind Mare hunts by ear in the dream.
 - The dream after the lift: a last part drawn anew for each seed, with two ways past the Mare.

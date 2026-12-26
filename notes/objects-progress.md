@@ -49,6 +49,17 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - What the review of steps 10 to 13 found is mended, see the table in `notes/review-objects.md`. `using_the_save_place_writes_a_file_that_loads_back` was a fault of the test alone: "Saved." is said only after the file is whole, but the test counted all text on the screen, and the opening words, 6 seconds long, were gone when a loaded computer wrote slowly. It now looks only where the words about a save are written.
 - Eight creatures cost 0.14 ms a tick in release on the Ryzen 5 5500, in four rooms of 1,000 squares in all, while other work ran (`what_eight_creatures_cost_in_a_tick`). The cost grows with the points of a level, because each creature looks over all of them.
 
+## Step 16, save places and checkpoints
+
+Built in `crates/tickora-objects/src/saving.rs`, with its tests in `tests/saving.rs`. Before it, the debug tests of `tickora-objects` ran on the branch that joins both sets of mends: 103 pass, 0 fail, 1 ignored, and no pinned hash moved.
+
+- `Objects::wanted_saves` says what to write after the tick. The starter still uses its own `pass_checkpoints` until step 17.
+- A save during a hunt waits (open question 6, taken as recommended and logged in `notes/overnight-decisions.md`).
+- Saves tried by loading into a freshly opened level and comparing 600 ticks: a call waiting with a door half open and a note read, also with the note open; a creature on its way; one that gave up on a door; a door locked or unlocked in that very tick. The distances kept between ticks change nothing after a load.
+- The components of save places and checkpoints are registered only when a level has them, so no pinned hash changed.
+- The test game in `tests/support` now saves the physics too, as a game does. `it_gives_up_on_a_door_that_something_holds` no longer puts its crate back by hand after a load.
+- `tickora_script::check` takes the `saving` of the project. The editor and the agent do not call `check` yet.
+
 ## Checks of the mended creatures
 
 Faults 1, 2, 3, 4 and 6 of `notes/review-creatures.md`; causes, mends and the cost are there. On Windows, at the last code of branch `overnight/creature-mends`.

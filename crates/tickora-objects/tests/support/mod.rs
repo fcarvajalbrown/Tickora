@@ -13,7 +13,7 @@ use tickora_objects::{
     Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
 };
 use tickora_physics::{BodySetup, CollisionLevel, PhysicsWorld, Placed, Placement, Shape};
-use tickora_project::{Kinds, Level, WhileReading};
+use tickora_project::{Kinds, Level, Saving, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
 
@@ -51,6 +51,7 @@ pub struct Game<F> {
     level: Level,
     kinds: Kinds,
     reading: WhileReading,
+    saving: Saving,
     pub world: World,
     pub objects: Objects,
     pub physics: PhysicsWorld,
@@ -142,19 +143,43 @@ impl<F: Functions> Game<F> {
     }
 
     pub fn with_kinds(level: Level, kinds: Kinds, functions: F) -> Game<F> {
-        Game::open(level, kinds, WhileReading::default(), functions)
+        Game::open(
+            level,
+            kinds,
+            WhileReading::default(),
+            Saving::default(),
+            functions,
+        )
     }
 
     pub fn reading(level: Level, reading: WhileReading, functions: F) -> Game<F> {
-        Game::open(level, Kinds::engine(), reading, functions)
+        Game::open(
+            level,
+            Kinds::engine(),
+            reading,
+            Saving::default(),
+            functions,
+        )
     }
 
-    fn open(level: Level, kinds: Kinds, reading: WhileReading, functions: F) -> Game<F> {
+    pub fn saving(level: Level, saving: Saving, functions: F) -> Game<F> {
+        let reading = WhileReading::default();
+        Game::open(level, Kinds::engine(), reading, saving, functions)
+    }
+
+    fn open(
+        level: Level,
+        kinds: Kinds,
+        reading: WhileReading,
+        saving: Saving,
+        functions: F,
+    ) -> Game<F> {
         let mut world = World::new();
         let setup = Setup {
             level: &level,
             kinds: &kinds,
             reading,
+            saving,
             sound_ticks: &sound_ticks,
         };
         let objects = Objects::open(&setup, &mut world).unwrap();
@@ -164,6 +189,7 @@ impl<F: Functions> Game<F> {
             level,
             kinds,
             reading,
+            saving,
             world,
             objects,
             physics,
@@ -288,6 +314,7 @@ impl<F: Functions> Game<F> {
         let mut parts = Parts::default();
         self.world.save(&mut parts).unwrap();
         self.objects.save(&mut parts).unwrap();
+        self.physics.save(&mut parts).unwrap();
         parts
     }
 
@@ -297,6 +324,7 @@ impl<F: Functions> Game<F> {
             level: &self.level,
             kinds: &self.kinds,
             reading: self.reading,
+            saving: self.saving,
             sound_ticks: &sound_ticks,
         };
         self.objects = Objects::open(&setup, &mut self.world).unwrap();
@@ -304,6 +332,7 @@ impl<F: Functions> Game<F> {
         self.place_among_solids();
         self.world.load(&mut parts)?;
         self.objects.load(&mut parts, &self.world)?;
+        self.physics.load(&mut parts)?;
         self.objects
             .place_solids(&self.world, &mut self.physics)
             .unwrap();

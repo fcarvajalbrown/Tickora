@@ -190,9 +190,7 @@ fn it_gives_up_on_a_door_that_something_holds() {
     let setup = BodySetup::loose(vec![Placed::from(shape)], Fx::from_int(10));
     let entity = game.world.spawn();
     let place = Placement::at(at(-60, 0, 20));
-    game.physics
-        .spawn_body(entity, setup.clone(), place)
-        .unwrap();
+    game.physics.spawn_body(entity, setup, place).unwrap();
     live(&mut game, far(200), 60, 100);
     let held_up = game.creature().at;
     let door = game.world.query::<DoorState>()[0].1.clone();
@@ -200,10 +198,6 @@ fn it_gives_up_on_a_door_that_something_holds() {
     let went_away = (0..10).any(|_| {
         live(&mut game, far(1_500), 60, 0);
         game.load(game.save()).unwrap();
-        let place = Placement::at(at(-60, 0, 20));
-        game.physics
-            .spawn_body(entity, setup.clone(), place)
-            .unwrap();
         let away = held_up.x - game.creature().at.x;
         away > Fx::from_int(50)
     });

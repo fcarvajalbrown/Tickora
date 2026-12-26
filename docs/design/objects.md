@@ -450,7 +450,7 @@ Where the player saves by hand (ADR 0014). The kind exists without settings; eve
 | When | As built: the simulation only says that a save is wanted, and the window writes it after the tick. So the save holds a finished tick. A function on `saved` runs in the next tick, and so it also runs right after that save is loaded: at the moment it holds, the function had not run yet |
 | Creature | Does not stop the player from saving. Saving while hunted is allowed, as built |
 | Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. The use stays counted, because a full disk must not change a recording |
-| Messages | "this project saves from the menu, so this place does nothing" (warning, with step 16: it needs the project file beside the level) |
+| Messages | "does nothing: this project saves from the menu", or "saves only by itself" (warnings of `check`, which is given the `saving` of the project) |
 
 ### Checkpoint
 
@@ -462,6 +462,8 @@ A box that saves by itself. The kind exists with `size`.
 | `once` | yes or no | yes, as built | No: at every visit |
 
 Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. Whether it saves while a creature is hunting is open question 6. Blue outline, flag icon.
+
+As built, until he answers: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit.
 
 ## When something happens: `on`
 
@@ -766,7 +768,7 @@ On loading, the level opens, the line or call does nothing, and the message name
 | Action on `me` that not every caller has | levels/cellar.rhai line 9: "lights_out" is also run by "Half way", a trigger, which cannot "open" |
 | `on` that is not written as one | Refused like any wrong value today |
 
-As built, `tickora_script::check(project, level)` gives all of this together with the warnings of the level, and for each function who runs it.
+As built, `tickora_script::check(project, level, saving)` gives all of this together with the warnings of the level, and for each function who runs it.
 
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
 - `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.

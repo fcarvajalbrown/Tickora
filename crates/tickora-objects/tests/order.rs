@@ -8,7 +8,7 @@ use tickora_core::rng::Rng;
 use tickora_objects::{
     Ending, Functions, Hands, Kept, MOST_WORKING_OBJECTS, Objects, Room, Setup, Thing,
 };
-use tickora_project::{Hundredths, Kinds, WhileReading};
+use tickora_project::{Hundredths, Kinds, Saving, WhileReading};
 
 const TICKS: u32 = 10_000;
 const SAME_SWITCHES: u64 = 11_348_698_555_887_632_559;
@@ -342,6 +342,7 @@ fn a_level_with_too_many_working_objects_does_not_play() {
             level: &read(&objects),
             kinds: &Kinds::engine(),
             reading: WhileReading::default(),
+            saving: Saving::default(),
             sound_ticks: &support::sound_ticks,
         };
         Objects::open(&setup, &mut World::new()).map(drop)

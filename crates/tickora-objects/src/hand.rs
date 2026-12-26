@@ -4,7 +4,7 @@ use tickora_play::interact::{Prompt, View, looked_at};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
-use crate::{door, exit, key, lamp, note, oil, trigger};
+use crate::{door, exit, key, lamp, note, oil, saving, trigger};
 
 pub(crate) struct Offer {
     pub prompt: Prompt,
@@ -23,7 +23,8 @@ fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
         Body::Lamp(lamp) => lamp::offer(world, row, lamp),
         Body::Note(note) => note::offer(world, row, note),
         Body::Oil(oil) => oil::offer(world, row, oil),
-        Body::Sound(_) | Body::Creature(_) | Body::Other => None,
+        Body::SavePlace(place) => saving::offer(world, row, place),
+        Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => None,
     }
 }
 

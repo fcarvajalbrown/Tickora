@@ -16,6 +16,7 @@ use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
+use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
 use crate::sound::{SoundPlan, SoundState};
 use crate::stages::Setup;
 use crate::trigger::{TriggerPlan, TriggerState};
@@ -53,6 +54,8 @@ pub(crate) enum Body {
     Note(NotePlan),
     Oil(OilPlan),
     Creature(CreaturePlan),
+    SavePlace(SavePlacePlan),
+    Checkpoint(CheckpointPlan),
     Other,
 }
 
@@ -157,6 +160,8 @@ impl Row {
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
             "creature" => Body::Creature(CreaturePlan::new(object, &row)),
+            "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
+            "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
             _ => Body::Other,
         };
         row
@@ -179,6 +184,8 @@ impl Row {
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
             Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
+            Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
+            Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
             Body::Other => {}
         }
         self.entity = Some(entity);
@@ -207,6 +214,13 @@ impl Row {
         match self.settings.get(name) {
             Some(Value::Fixed(number)) => *number,
             _ => Hundredths::ZERO,
+        }
+    }
+
+    pub fn count(&self, name: &str) -> u32 {
+        match self.settings.get(name) {
+            Some(Value::Whole(count)) => u32::try_from(*count).unwrap_or_default(),
+            _ => 0,
         }
     }
 
@@ -266,6 +280,18 @@ impl Plan {
         }
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
+        }
+        if rows
+            .iter()
+            .any(|row| matches!(row.body, Body::SavePlace(_)))
+        {
+            world.register::<SavePlaceState>();
+        }
+        if rows
+            .iter()
+            .any(|row| matches!(row.body, Body::Checkpoint(_)))
+        {
+            world.register::<CheckpointState>();
         }
         let working = rows.iter().filter(|row| row.kind.is_working()).count();
         if working > MOST_WORKING_OBJECTS {

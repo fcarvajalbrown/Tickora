@@ -9,7 +9,7 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Kinds, Level, Warning, WhileReading};
+use tickora_project::{Hundredths, Kinds, Level, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::creature::{Creature, CreatureState, Ground, Prey};
@@ -22,13 +22,14 @@ use crate::note::{NoteState, Page};
 use crate::oil::OilState;
 use crate::plan::{Body, Plan, Row, Switched};
 use crate::points::Points;
+use crate::saving::{CheckpointState, SavePlaceState, Wanted};
 use crate::sound::{Playing, SoundState};
 use crate::table::{self, Table};
 use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
-use crate::{creature, door, exit, key, lamp, note, oil, sound, trigger};
+use crate::{creature, door, exit, key, lamp, note, oil, saving, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
@@ -52,6 +53,7 @@ pub struct Setup<'a> {
     pub level: &'a Level,
     pub kinds: &'a Kinds,
     pub reading: WhileReading,
+    pub saving: Saving,
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
 }
 
@@ -91,6 +93,7 @@ struct Told {
     said: Option<String>,
     sounds: Vec<String>,
     oil_ticks: u32,
+    wanted: Vec<Wanted>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -146,6 +149,7 @@ impl Objects {
             self.state.noises.clear();
         }
         self.told.oil_ticks = 0;
+        self.told.wanted.clear();
         self.events_of_the_last_tick = self.state.events.len();
     }
 
@@ -173,7 +177,8 @@ impl Objects {
             Body::Lamp(plan) => lamp::act_used(self, world, row, plan),
             Body::Note(plan) => note::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
-            Body::Sound(_) | Body::Creature(_) | Body::Other => {
+            Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
+            Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => {
                 self.note(row, None, "cannot be used");
             }
         }
@@ -296,9 +301,13 @@ impl Objects {
     }
 
     pub fn look_around(&mut self, world: &mut World, seen: &Seen) {
-        if self.stands_still() {
-            return;
+        if !self.stands_still() {
+            self.look_who_is_where(world, seen);
         }
+        saving::save_what_waits(self, world);
+    }
+
+    fn look_who_is_where(&mut self, world: &mut World, seen: &Seen) {
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
             if !row.is_on(world) {
@@ -307,6 +316,7 @@ impl Objects {
             match &row.body {
                 Body::Trigger(plan) => trigger::look(self, world, row, plan, seen),
                 Body::Exit(plan) => exit::look(self, world, row, plan, seen),
+                Body::Checkpoint(plan) => saving::look(self, world, row, plan, seen),
                 _ => {}
             }
         }
@@ -348,6 +358,10 @@ impl Objects {
             Body::Sound(plan) => sound::playing(world, row, plan),
             _ => None,
         })
+    }
+
+    pub fn wanted_saves(&self) -> &[Wanted] {
+        &self.told.wanted
     }
 
     pub fn oil_ticks(&self) -> u32 {
@@ -526,6 +540,10 @@ impl Objects {
         self.told.oil_ticks = self.told.oil_ticks.saturating_add(ticks);
     }
 
+    pub(crate) fn want(&mut self, save: Wanted) {
+        self.told.wanted.push(save);
+    }
+
     pub(crate) fn open_note(&mut self, id: &str) {
         self.state.open_note = Some(id.to_string());
     }
@@ -545,6 +563,7 @@ impl Objects {
             return;
         }
         self.close_note();
+        self.told.wanted.clear();
         self.state.ending = Some(Ending {
             won,
             text: text.to_string(),
@@ -619,7 +638,11 @@ impl Objects {
                 let changed = creature::act(self, world, row, action, who);
                 self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Oil(_) | Body::Other => {
+            Body::Checkpoint(_) => {
+                let changed = saving::save_now(self, world, row);
+                self.note_action(row, action, changed);
+            }
+            Body::Trigger(_) | Body::Oil(_) | Body::SavePlace(_) | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()
@@ -647,6 +670,10 @@ impl Objects {
         let lacks = || format!("{} has no reading {reading:?}", row.shown());
         let known = row.kind.readings().iter().any(|it| it.name == reading);
         let entity = row.entity.filter(|_| known).ok_or_else(lacks)?;
+        if reading == "times_used" {
+            let state = world.get::<SavePlaceState>(entity).ok_or_else(lacks)?;
+            return Ok(Kept::Whole(state.times_used.into()));
+        }
         let answer = match (reading, &row.body) {
             ("is_on", _) => Some(row.is_on(world)),
             ("is_occupied", _) => world
@@ -665,6 +692,7 @@ impl Objects {
             ("is_awake" | "is_hunting", _) => world
                 .get::<CreatureState>(entity)
                 .map(|it| row.is_on(world) && it.answer(reading)),
+            ("is_reached", _) => world.get::<CheckpointState>(entity).map(|it| it.reached),
             ("is_read", _) => world.get::<NoteState>(entity).map(|it| it.read),
             _ => None,
         };
