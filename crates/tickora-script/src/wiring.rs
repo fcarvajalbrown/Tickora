@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Command, Edit, Field, Hundredths, Kind, Level, Line, Object, ObjectId, Project, RESERVED_WORDS,
-    a, script_of,
+    Answers, Command, Edit, Field, Hundredths, Kind, Level, Line, Object, ObjectId, Project,
+    RESERVED_WORDS, Reading, a, script_of,
 };
 
 use crate::Language;
 use crate::check::scripts_of;
-use crate::rows::{Row, Script, Whom};
+use crate::rows::{Fact, Row, Script, Test, Whom};
 use crate::uses::{self, Function, Thing, What};
 use crate::words::{SETTING, WORDS};
 
@@ -74,6 +74,11 @@ pub enum Change {
         place: usize,
         rows: Vec<Row>,
     },
+    OnlyAfter {
+        place: usize,
+        of: Owner,
+        happening: usize,
+    },
     Whole {
         when: String,
         once: bool,
@@ -116,6 +121,26 @@ pub fn called(level: &Level, object: &Object) -> String {
     } else {
         object.id().to_string()
     }
+}
+
+fn remembers(row: &Row) -> Option<String> {
+    match row {
+        Row::Remember(name) => Some(name.clone()),
+        _ => None,
+    }
+}
+
+fn memories(rows: &[Row]) -> Vec<String> {
+    let of = |row: &Row| match row {
+        Row::OnlyIf { otherwise, .. } => memories(otherwise),
+        row => remembers(row).into_iter().collect(),
+    };
+    rows.iter().flat_map(of).collect()
+}
+
+pub fn facts(kind: &Kind) -> impl Iterator<Item = &Reading> {
+    let readings = kind.readings().iter();
+    readings.filter(|it| it.answers == Answers::YesOrNo)
 }
 
 fn open(script: &mut Result<Script, String>) -> Result<&mut Script, String> {
@@ -280,31 +305,102 @@ impl<'a> Wiring<'a> {
         names.into_iter().collect()
     }
 
-    pub fn trouble(&self, owner: &Owner, row: &Row) -> Option<String> {
-        let (whom, action) = match row {
-            Row::Do { whom, action } => (whom, action),
-            Row::After { run, .. } => {
-                let is_there = self.functions.iter().any(|it| it.name == *run);
-                return (!is_there).then(|| format!("There are no steps called {run:?}."));
-            }
-            Row::Say(_) | Row::Wait(_) => return None,
+    pub fn remembered(&self) -> BTreeSet<String> {
+        let Ok(script) = &self.script else {
+            return BTreeSet::new();
         };
-        let object = match (whom, owner) {
-            (Whom::Level, _) | (Whom::Me, Owner::Level) => None,
-            (Whom::Me, Owner::Object(id)) => Some(self.level.object(id)?),
-            (Whom::Object(name), _) => match find(self.level, name) {
-                Ok(object) => Some(object),
-                Err(lost) => return Some(lost.tell(name)),
-            },
+        let rows = script.names().filter_map(|name| script.rows(name));
+        rows.flat_map(|rows| memories(&rows)).collect()
+    }
+
+    fn spoken_of(&self, owner: &Owner, whom: &Whom) -> Result<Option<&'a Object>, String> {
+        match (whom, owner) {
+            (Whom::Level, _) | (Whom::Me, Owner::Level) => Ok(None),
+            (Whom::Me, Owner::Object(id)) => Ok(self.level.object(id)),
+            (Whom::Object(name), _) => find(self.level, name)
+                .map(Some)
+                .map_err(|lost| lost.tell(name)),
+        }
+    }
+
+    fn lacks(
+        &self,
+        owner: &Owner,
+        whom: &Whom,
+        can: impl Fn(&Kind) -> bool,
+        tell: impl Fn(&str) -> String,
+    ) -> Option<String> {
+        let object = match self.spoken_of(owner, whom) {
+            Ok(object) => object,
+            Err(lost) => return Some(lost),
         };
         let kinds = self.project.kinds();
         let kind = object.map_or(Some(kinds.world()), |object| kinds.get(object.kind()))?;
-        let can = kind.actions().iter().any(|it| it.name == *action);
         let who = object.map_or("The level".to_string(), |object| {
             let name = called(self.level, object);
             format!("{name:?} is {} and", a(object.kind()))
         });
-        (!can).then(|| format!("{who} cannot {}. Choose another.", action.replace('_', " ")))
+        (!can(kind)).then(|| tell(&who))
+    }
+
+    fn trouble_of_a_test(
+        &self,
+        owner: &Owner,
+        test: &Test,
+        remembered: &BTreeSet<String>,
+    ) -> Option<String> {
+        let (whom, reading) = match &test.fact {
+            Fact::Reads { whom, reading } => (whom, reading),
+            Fact::Remembered(name) => {
+                let is_there = remembered.contains(name);
+                return (!is_there).then(|| {
+                    format!("Nothing remembers {name:?}. Add the step Remember where it happens.")
+                });
+            }
+        };
+        let can = |kind: &Kind| facts(kind).any(|it| it.name == *reading);
+        self.lacks(owner, whom, can, |who| {
+            let reading = reading.replace('_', " ");
+            format!("{who} cannot be asked whether it {reading}. Choose another.")
+        })
+    }
+
+    pub fn trouble(&self, owner: &Owner, row: &Row) -> Option<String> {
+        self.trouble_in(owner, row, &self.remembered())
+    }
+
+    fn trouble_in(
+        &self,
+        owner: &Owner,
+        row: &Row,
+        remembered: &BTreeSet<String>,
+    ) -> Option<String> {
+        match row {
+            Row::Do { whom, action } => {
+                let can = |kind: &Kind| kind.actions().iter().any(|it| it.name == *action);
+                self.lacks(owner, whom, can, |who| {
+                    let action = action.replace('_', " ");
+                    format!("{who} cannot {action}. Choose another.")
+                })
+            }
+            Row::After { run, .. } => {
+                let is_there = self.functions.iter().any(|it| it.name == *run);
+                (!is_there).then(|| format!("There are no steps called {run:?}."))
+            }
+            Row::OnlyIf { test, .. } => self.trouble_of_a_test(owner, test, remembered),
+            Row::Say(_) | Row::Wait(_) | Row::Remember(_) => None,
+        }
+    }
+
+    fn any_trouble(&self, owner: &Owner, rows: &[Row]) -> Option<String> {
+        let mut remembered = self.remembered();
+        remembered.extend(memories(rows));
+        let inside = rows.iter().flat_map(|row| match row {
+            Row::OnlyIf { otherwise, .. } => otherwise.as_slice(),
+            _ => &[],
+        });
+        let mut all = rows.iter().chain(inside);
+        all.find_map(|row| self.trouble_in(owner, row, &remembered))
     }
 
     fn reached(&self, run: &str, seen: &mut BTreeSet<String>) -> Vec<(ObjectId, String)> {
@@ -394,7 +490,36 @@ impl<'a> Wiring<'a> {
         self.fresh(&format!("{whose}_{when}"), &BTreeSet::new())
     }
 
+    pub fn name_of_a_memory(&self, owner: &Owner, place: usize) -> String {
+        let whose = match owner {
+            Owner::Level => "The level".to_string(),
+            Owner::Object(id) => {
+                let object = self.level.object(id);
+                object.map_or_else(String::new, |object| called(self.level, object))
+            }
+        };
+        let when = self
+            .own_lines(owner)
+            .get(place)
+            .map_or("", Line::when)
+            .replace('_', " ");
+        let name = format!("{whose}: {when}");
+        let known = self.remembered();
+        std::iter::once(name.clone())
+            .chain((2..).map(|number| format!("{name} {number}")))
+            .find(|name| !known.contains(name))
+            .expect("numbers do not end")
+    }
+
     fn put(&self, script: &mut Script, names: &[String], rows: &[Row]) -> Result<(), String> {
+        let is_deep = |row: &Row| matches!(row, Row::Wait(_) | Row::OnlyIf { .. });
+        let deep = rows.iter().any(|row| match row {
+            Row::OnlyIf { otherwise, .. } => otherwise.iter().any(is_deep),
+            _ => false,
+        });
+        if deep {
+            return Err("What is done if not can hold no wait and no other condition".to_string());
+        }
         let mut parts: Vec<(Vec<Row>, Option<Hundredths>)> = vec![(Vec::new(), None)];
         for row in rows {
             let last = parts.last_mut().expect("there is a part");
@@ -460,7 +585,7 @@ impl<'a> Wiring<'a> {
                 }
             }
             Change::Whole { when, once, rows } => {
-                if let Some(trouble) = rows.iter().find_map(|row| self.trouble(owner, row)) {
+                if let Some(trouble) = self.any_trouble(owner, &rows) {
                     return Err(trouble);
                 }
                 let place = lines.iter().position(|line| line.when() == when);
@@ -521,6 +646,43 @@ impl<'a> Wiring<'a> {
                 open(&mut script)?
                     .put(&run, &[])
                     .map_err(|it| it.to_string())?;
+            }
+            Change::OnlyAfter {
+                place,
+                of,
+                happening,
+            } => {
+                let run = line(place)?.run().to_string();
+                let (mut rows, names) = self.owned_steps(&run)?;
+                let other = self.own_lines(&of).get(happening);
+                let other = other.ok_or("That event is no longer there")?.run();
+                if other == run {
+                    let name = self.name_of_a_memory(&of, happening);
+                    let test = Test {
+                        fact: Fact::Remembered(name.clone()),
+                        is: true,
+                    };
+                    let otherwise = vec![Row::Remember(name)];
+                    rows.insert(0, Row::OnlyIf { test, otherwise });
+                    self.put(open(&mut script)?, &names, &rows)?;
+                } else {
+                    let (mut others, other_names) = self.owned_steps(other)?;
+                    let known = others.first().and_then(remembers);
+                    let name = known
+                        .clone()
+                        .unwrap_or_else(|| self.name_of_a_memory(&of, happening));
+                    if known.is_none() {
+                        others.insert(0, Row::Remember(name.clone()));
+                        self.put(open(&mut script)?, &other_names, &others)?;
+                    }
+                    let test = Test {
+                        fact: Fact::Remembered(name),
+                        is: true,
+                    };
+                    let otherwise = Vec::new();
+                    rows.push(Row::OnlyIf { test, otherwise });
+                    self.put(open(&mut script)?, &names, &rows)?;
+                }
             }
             Change::Steps { place, rows } => {
                 let (_, names) = self.owned_steps(line(place)?.run())?;

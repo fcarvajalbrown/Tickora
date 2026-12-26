@@ -4,7 +4,7 @@ use tickora_project::{
     Value, script_of,
 };
 use tickora_script::check;
-use tickora_script::rows::{Row, Whom};
+use tickora_script::rows::{Fact, Row, Test, Whom};
 use tickora_script::wiring::{Change, Happening, Lost, Owner, Steps, Wiring, find, keeping_names};
 
 const DOOR: &str = "door-aaaa";
@@ -334,4 +334,101 @@ fn what_is_missing_is_told_in_plain_words() {
         trouble(&room).unwrap(),
         "\"Cellar door\" is a door and cannot put out. Choose another."
     );
+}
+
+fn lit(name: &str, is: bool, otherwise: Vec<Row>) -> Row {
+    let fact = Fact::Reads {
+        whom: Whom::Object(name.to_string()),
+        reading: "is_lit".to_string(),
+    };
+    let test = Test { fact, is };
+    Row::OnlyIf { test, otherwise }
+}
+
+fn whole(when: &str, rows: Vec<Row>) -> Change {
+    Change::Whole {
+        when: when.to_string(),
+        once: false,
+        rows,
+    }
+}
+
+#[test]
+fn a_condition_stands_among_the_steps_before_and_after_a_wait() {
+    let mut room = Room::new("");
+    let rows = vec![
+        lit("Lamp", true, vec![Row::Say("Too dark.".to_string())]),
+        seconds(100),
+        lit("Lamp", false, Vec::new()),
+        told("Cellar door", "open"),
+    ];
+    room.change(TRIGGER, whole("entered", rows.clone()));
+    assert_eq!(room.rows(TRIGGER), rows);
+    assert_eq!(room.mistakes(), Vec::<String>::new());
+    room.rename(LAMP, "Old lamp");
+    assert!(room.script().contains("if !object(\"Old lamp\").is_lit {"));
+    assert_eq!(room.mistakes(), Vec::<String>::new());
+}
+
+#[test]
+fn a_condition_that_cannot_be_asked_is_told_and_refused() {
+    let room = Room::new("");
+    let refused = |row: Row| {
+        let change = whole("entered", vec![row]);
+        let wiring = room.wiring();
+        wiring.commands(&Room::owner(TRIGGER), change).unwrap_err()
+    };
+    let gone = refused(lit("Lamb", true, Vec::new()));
+    assert!(gone.contains("Nothing in this level is called \"Lamb\""));
+    assert_eq!(
+        refused(lit("Cellar door", true, Vec::new())),
+        "\"Cellar door\" is a door and cannot be asked whether it is lit. Choose another."
+    );
+    let inside = refused(lit("Lamp", true, vec![told("Lamp", "shut")]));
+    assert!(inside.contains("cannot shut"), "{inside}");
+    let waits = refused(lit("Lamp", true, vec![seconds(100)]));
+    assert!(waits.contains("can hold no wait"), "{waits}");
+    let deep = refused(lit("Lamp", true, vec![lit("Lamp", true, Vec::new())]));
+    assert!(deep.contains("no other condition"), "{deep}");
+    let fact = Fact::Remembered("the bang".to_string());
+    let test = Test { fact, is: true };
+    let otherwise = Vec::new();
+    let never = refused(Row::OnlyIf { test, otherwise });
+    assert!(never.contains("Nothing remembers \"the bang\""), "{never}");
+}
+
+#[test]
+fn what_happened_before_is_remembered_where_it_happens_in_the_same_step() {
+    let mut room = Room::new("");
+    room.change(OTHER, whole("used", vec![told("Lamp", "light")]));
+    room.change(TRIGGER, whole("entered", vec![told("Cellar door", "open")]));
+    let before = room.bytes();
+    let after = |owner: &str| Change::OnlyAfter {
+        place: 0,
+        of: Room::owner(owner),
+        happening: 0,
+    };
+    room.change(TRIGGER, after(OTHER));
+    let name = format!("{OTHER}: used");
+    assert_eq!(room.rows(OTHER)[0], Row::Remember(name.clone()));
+    let asks = |name: &str, otherwise| Row::OnlyIf {
+        test: Test {
+            fact: Fact::Remembered(name.to_string()),
+            is: true,
+        },
+        otherwise,
+    };
+    assert_eq!(room.rows(TRIGGER)[1], asks(&name, Vec::new()));
+    assert_eq!(room.mistakes(), Vec::<String>::new());
+    let remembered = room.rows(OTHER).len();
+    room.change(TRIGGER, after(OTHER));
+    assert_eq!(room.rows(OTHER).len(), remembered);
+    room.project.undo().unwrap();
+    room.project.undo().unwrap();
+    assert_eq!(room.bytes(), before);
+
+    room.change(TRIGGER, after(TRIGGER));
+    let name = "Half way: entered";
+    let otherwise = vec![Row::Remember(name.to_string())];
+    assert_eq!(room.rows(TRIGGER)[0], asks(name, otherwise));
 }
