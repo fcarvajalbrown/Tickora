@@ -144,12 +144,12 @@ impl Field {
                 "Brillo donde la luz roza una superficie.",
             ),
             Field::RealSurfaces => Words::new(
-                "Metal and roughness: wet rock, iron, brass and skin.",
-                "Metal y rugosidad: roca mojada, hierro, bronce y piel.",
+                "How metal, wet rock, brass and skin shine.",
+                "Cómo brillan metal, roca mojada, bronce y piel.",
             ),
             Field::SmoothEdges => Words::new(
                 "Takes the stair steps off slanted edges (FXAA).",
-                "Quita los escalones de los bordes inclinados (FXAA).",
+                "Suaviza los bordes inclinados (FXAA).",
             ),
             Field::Filtering => Words::new(
                 "How surfaces are sampled at a slant and far off.",
