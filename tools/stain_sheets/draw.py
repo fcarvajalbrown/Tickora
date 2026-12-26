@@ -71,7 +71,7 @@ def soot(shape, rng, long=1.0):
     x, y = places(shape)
     away = np.hypot(x * long, y) + (noise(shape, rng, 3, 5) - 0.5) * 0.6
     inside = 1.0 - ramp(0.68, 0.98, np.maximum(np.abs(x), np.abs(y)) + (noise(shape, rng, 5, 3) - 0.5) * 0.12)
-    return {"alpha": (1.0 - ramp(0.1, 1.05, away)) ** 1.2 * (0.7 + 0.3 * noise(shape, rng, 24, 3)) * inside}
+    return {"alpha": (1.0 - ramp(0.1, 1.05, away)) ** 1.2 * (0.35 + 0.65 * ramp(0.25, 0.75, noise(shape, rng, 8, 5))) * (0.75 + 0.25 * noise(shape, rng, 40, 3)) * inside}
 
 
 def pool(shape, rng):

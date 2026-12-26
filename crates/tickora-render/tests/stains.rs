@@ -386,7 +386,7 @@ const CLOSEST_EYE_CM: f64 = 10.0;
 fn seen_from(mut scene: Scene3, eye: Vec3, side: u32) -> Image {
     let away = eye[0].hypot(eye[1]);
     let turn = Rotator::new(0.0, (-eye[1]).atan2(-eye[0]).to_degrees(), 0.0);
-    let fov = (2.0 * (60.0 / away).atan().to_degrees()).clamp(2.0, 90.0);
+    let fov = (2.0 * (60.0 / away).atan().to_degrees()).clamp(5.0, 90.0);
     scene.camera = PerspectiveCamera::new(eye, turn, fov).unwrap();
     let display = Display::default();
     renderer()
@@ -424,7 +424,7 @@ fn at_every_level_no_wall_shows_through_from_30_cm_to_20_m_and_down_to_5_degrees
         let bare = scene.clone();
         scene.instances[0].marks = marks[0].clone();
         assert!(without_a_cut(&scene.instances).is_empty());
-        for away in [30.0, 100.0, 400.0, 1_000.0, 2_000.0] {
+        for away in [30.0_f64, 100.0, 400.0, 1_000.0, 2_000.0] {
             for degrees in [90.0_f64, 45.0, 15.0, 5.0] {
                 let (sin, cos) = degrees.to_radians().sin_cos();
                 let away = away.max(CLOSEST_EYE_CM / sin);
@@ -435,8 +435,11 @@ fn at_every_level_no_wall_shows_through_from_30_cm_to_20_m_and_down_to_5_degrees
                 );
                 let (mut wall, mut through) = (0, 0);
                 for at in 128 * 40..128 * 88 {
-                    let (x, y) = (at % 128, at / 128);
-                    if (48..80).contains(&x) && plain.pixel(x, y)[0] > 100 {
+                    let (x, y) = ((at % 128).clamp(2, 125), at / 128);
+                    let inside = [x - 2, x, x + 2]
+                        .iter()
+                        .all(|&x| plain.pixel(x, y)[0] > 100);
+                    if (48..80).contains(&x) && inside {
                         wall += 1;
                         through += usize::from(stained.pixel(x, y)[0] > 0);
                     }

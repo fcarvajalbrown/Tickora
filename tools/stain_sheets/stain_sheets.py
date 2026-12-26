@@ -120,6 +120,7 @@ def piece(root, spec, name, index, largest):
         alpha = np.clip(alpha / max(float(np.quantile(alpha, 0.98)), 0.05), 0.0, 1.0)
     if "draw" not in entry and entry["cut"] != "shape":
         alpha = alpha * edge(shape, rng, entry.get("open"), entry.get("fade", 0.16))
+    alpha = np.clip(alpha * kind.get("gain", 1.0), 0.0, 1.0)
     if "calm" in kind and "color" not in kind:
         colour = calmed(colour, *kind["calm"])
     if "color" in kind:
@@ -140,7 +141,7 @@ def key_of(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
     source = (root / spec["source_root"] / entry["from"]).stat().st_size if "from" in entry else 0
-    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
+    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("gain"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
 
 
 def kept_piece(root, spec, name, index, largest):

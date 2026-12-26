@@ -57,6 +57,8 @@ const CORNER: [(&[&str], &[&str]); 4] = [
 const LEVELS: [&str; 3] = ["", "_mid", "_far"];
 const RAIL_CM: f64 = 30.0;
 const SLEEPER_CM: f64 = 75.0;
+const WAY_CM: f64 = 25.0;
+const HIP_CM: f64 = 95.0;
 const SAME_NAIL_CM: f32 = 9.0;
 
 struct Piece {
@@ -292,6 +294,11 @@ fn things(corner: &Pieces) -> Vec<(String, &'static str, Vec3)> {
         for (at, nail) in nails(piece).into_iter().enumerate() {
             things.push((format!("{}/{at}", piece.id), "nail", nail));
         }
+    }
+    let long = CORNER.len() as f64 * TILE;
+    for at in 0..(long / WAY_CM) as usize {
+        let place = [at as f64 * WAY_CM - TILE / 2.0, 0.0, HIP_CM];
+        things.push((format!("way/{at}"), "way", place));
     }
     let sleepers = (CORNER.len() as f64 * TILE / SLEEPER_CM) as usize;
     for at in 0..sleepers {
@@ -659,8 +666,8 @@ fn look(shelf: &Shelf, rules: &Path, out: &Path) -> Result<(), String> {
     ] {
         let stained = marked(&corner, &stains, level, threads());
         let bare = bare_at(&corner, level);
-        for (name, lamps, at, to) in views {
-            for (ending, instances) in [("a_bare", &bare), ("b_stained", &stained)] {
+        for (ending, instances) in [("a_bare", &bare), ("b_stained", &stained)] {
+            for (name, lamps, at, to) in views {
                 let mut scene = shelf.scene(instances.clone());
                 scene.camera = eye(*at, *to);
                 light(&mut scene, lamps);
