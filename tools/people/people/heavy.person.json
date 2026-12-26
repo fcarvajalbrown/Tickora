@@ -1,0 +1,29 @@
+{
+ "format": "tickora-person", "version": 0,
+ "sex": 1.0, "age": 0.7, "muscle": 0.6, "weight": 0.92, "height": 0.5, "proportions": 0.3,
+ "ancestry": {"asian": 0.25, "caucasian": 0.7, "african": 0.05},
+ "face": {
+  "asym/asym-nose-1-l": 1.6, "asym/asym-nose-4-r": 1.3, "asym/asym-nose-3-l": 0.9, "asym/asym-brown-2-l": 0.7, "asym/asym-eye-6-r": 0.6, "asym/asym-jaw-3-l": 0.7, "asym/asym-mouth-1-r": 0.7,
+  "head/head-square": 0.5, "head/head-fat": 0.75, "head/head-scale-horiz": 0.2,
+  "forehead/forehead-scale-vert": 0.2, "forehead/forehead-trans-backward": 0.3,
+  "eyebrows/eyebrows-trans-down": 0.5, "eyebrows/eyebrows-trans-forward": 0.6,
+  "eyes/eye-scale": -0.35, "eyes/eye-bag": 0.7, "eyes/eye-push2-in": 0.3, "eyes/r-eye-height2-decr": 0.45, "eyes/l-eye-height2-decr": 0.2,
+  "nose/nose-scale-horiz": 0.4, "nose/nose-volume": 0.6, "nose/nose-hump": 0.8, "nose/nose-width1": 0.7, "nose/nose-width2": 0.5, "nose/nose-flaring": 0.4, "nose/nose-compression-compress": 0.2,
+  "mouth/mouth-scale-horiz": 0.3, "mouth/mouth-angles-down": 0.3, "mouth/mouth-lowerlip-volume": 0.2, "mouth/mouth-trans-out": 0.15,
+  "chin/chin-width": 0.6, "chin/chin-jaw-drop": 0.35, "chin/chin-cleft": 0.4,
+  "cheek/cheek-volume": 0.45, "cheek/cheek-trans-down": 0.5, "cheek/l-cheek-volume-incr": 0.2,
+  "ears/ear-scale": 0.4, "ears/l-ear-flap-decr": 0.7, "ears/ear-wing": 0.2,
+  "neck/neck-double": 0.8, "neck/neck-scale-horiz": 0.5
+ },
+ "skin": {"from": "middleage_caucasian_male", "tint": [0.82, 0.68, 0.58], "wrinkles": 0.45, "blotch": 1.4},
+ "brows": {"from": "eyebrow009", "colour": [0.03, 0.024, 0.02]},
+ "lashes": "eyelashes01",
+ "eyes": {"iris": [0.04, 0.03, 0.018], "red": 0.8, "gaze": [0.0, -1.0]},
+ "hair": {"from": "", "crop": 0.75, "tint": [0.06, 0.055, 0.05]},
+ "moustache": {"colour": [0.025, 0.02, 0.017], "length": 0.013},
+ "wears": [],
+ "clothes": {"shirt": [0.09, 0.08, 0.062], "trousers": [0.026, 0.025, 0.027], "sash": [0.08, 0.02, 0.015], "neck": [0.045, 0.043, 0.04]},
+ "dirt": {"coal": 0.7, "sweat": 1.0, "stubble": 0.6, "tired": 0.6, "lips": 0.7},
+ "stance": {"tilt": -2.0, "turn": -5.0, "bow": 1.0},
+ "looks": {"calm": {"eye-left-slit": 0.2, "eye-right-slit": 0.35, "eyebrows-left-down": 0.35, "eyebrows-right-down": 0.2, "mouth-elevation": 0.2}}
+}

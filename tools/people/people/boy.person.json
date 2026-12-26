@@ -1,0 +1,30 @@
+{
+ "format": "tickora-person", "version": 0,
+ "sex": 1.0, "age": 0.33, "muscle": 0.42, "weight": 0.28, "height": 0.42, "proportions": 0.45,
+ "ancestry": {"asian": 0.42, "caucasian": 0.5, "african": 0.08},
+ "face": {
+  "asym/asym-brown-1-l": 0.5, "asym/asym-eye-3-r": 0.5, "asym/asym-mouth-1-r": 0.5, "asym/asym-ear-1-l": 0.6,
+  "head/head-oval": 0.5, "head/head-scale-horiz": -0.25, "head/head-fat": -0.45,
+  "forehead/forehead-scale-vert": -0.3,
+  "eyes/eye-scale": 0.12, "eyes/eye-bag": 0.35, "eyes/l-eye-trans-down": 0.12, "eyes/eye-epicanthus": -0.3,
+  "ears/ear-wing": 0.75, "ears/ear-scale": 0.35, "ears/r-ear-wing-incr": 0.2,
+  "nose/nose-width2": 0.25, "nose/nose-hump": -0.2, "nose/nose-point": 0.25, "nose/nose-trans-in": 0.06,
+  "mouth/mouth-lowerlip-volume": 0.35, "mouth/mouth-upperlip-volume": 0.2, "mouth/mouth-scale-horiz": -0.1, "mouth/mouth-trans-out": 0.08,
+  "chin/chin-width": -0.35, "chin/chin-height": -0.2, "chin/chin-prominent": -0.2,
+  "cheek/cheek-bones": 0.45, "cheek/cheek-volume": -0.4, "cheek/r-cheek-volume-decr": 0.12,
+  "neck/neck-scale-horiz": -0.35
+ },
+ "skin": {"from": "young_asian_male", "tint": [0.86, 0.79, 0.74], "wrinkles": 0.0, "blotch": 0.8},
+ "brows": {"from": "eyebrow012", "colour": [0.012, 0.009, 0.008]},
+ "lashes": "eyelashes01",
+ "eyes": {"iris": [0.045, 0.02, 0.009], "red": 0.5, "gaze": [2.0, -1.0]},
+ "hair": {"from": "short02", "tint": [0.13, 0.12, 0.13]},
+ "wears": [],
+ "clothes": {"shirt": [0.1, 0.092, 0.076], "trousers": [0.034, 0.031, 0.03], "sash": [0.05, 0.045, 0.04], "neck": [0.055, 0.05, 0.042]},
+ "dirt": {"coal": 0.55, "sweat": 0.5, "stubble": 0.0, "tired": 0.5, "lips": 0.6},
+ "stance": {"tilt": 3.0, "turn": -4.0, "bow": 3.0},
+ "looks": {
+  "calm": {"eye-left-slit": 0.18, "eye-right-slit": 0.1, "mouth-depression": 0.12, "eyebrows-left-inner-up": 0.15, "eyebrows-right-inner-up": 0.08},
+  "afraid": {"eyebrows-left-inner-up": 0.95, "eyebrows-right-inner-up": 0.8, "eyebrows-left-up": 0.35, "eyebrows-right-up": 0.25, "eye-left-opened-up": 0.8, "eye-right-opened-up": 0.7, "mouth-retraction": 0.45, "mouth-depression-retraction": 0.45, "nose-left-dilatation": 0.5, "nose-right-dilatation": 0.5, "neck-platysma": 0.6}
+ }
+}
