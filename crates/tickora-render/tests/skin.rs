@@ -1,4 +1,4 @@
-use tickora_render::{Layer, Mesh, SkinnedMesh};
+use tickora_render::{Layer, Mesh, SkinnedMesh, import};
 
 const STOOPER: &[u8] = include_bytes!("../../../assets/gen/creatures/stooper.glb");
 const STILL: &[u8] = include_bytes!("../../../assets/gen/creatures/mare_stand.glb");
@@ -76,4 +76,16 @@ fn a_file_without_a_skin_is_refused_and_a_plain_mesh_still_refuses_one() {
     let error = Mesh::from_glb("stooper", STOOPER).unwrap_err();
     assert!(error.contains("has a skeleton"), "{error}");
     assert!(SkinnedMesh::from_glb("cut", &STOOPER[..STOOPER.len() / 2]).is_err());
+}
+
+#[test]
+fn a_placed_model_moves_as_one_that_the_game_reads_itself() {
+    let own = stooper();
+    let nothing = |_: &str| Err("nothing is linked".to_string());
+    let placed = import("stooper", STOOPER, &nothing).unwrap().moving.unwrap();
+    for clip in ["walk", "attack"] {
+        let [one, other] = [&own, &placed].map(|mesh| mesh.posed(&[layer(mesh, clip, 0.3, 1.0)]));
+        assert_eq!(one.triangle_count(), other.triangle_count());
+        assert!(farthest(&one, &other) < 0.01, "{clip}");
+    }
 }

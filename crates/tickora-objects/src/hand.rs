@@ -25,7 +25,11 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Item(item) => item::offer(objects, world, row, item),
         Body::Oil(oil) => oil::offer(world, row, oil),
         Body::SavePlace(place) => saving::offer(world, row, place),
-        Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => None,
+        Body::Sound(_)
+        | Body::Animated(_)
+        | Body::Creature(_)
+        | Body::Checkpoint(_)
+        | Body::Other => None,
     }
 }
 

@@ -323,6 +323,53 @@ Its length comes from the file in whole ticks, rounded up. It plays for exactly 
 
 A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 
+### Animated mesh
+
+A model that moves with the animations in its file: bones, or whole parts that slide and turn. After the props of HPL2, where any entity plays the animations of its model.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | model file | needed | |
+| `scale` | number, 0.01 to 1,000 | 1 | |
+| `starts_playing` | yes or no | yes | The first animation plays from the start. If not, its moment at `starts_at` is shown |
+| `starts_at` | seconds | 0 | How far into the first animation it begins |
+| `starts_anywhere` | yes or no | yes | A loop that plays from the start begins at a moment of its own, so that two of the same do not move in step |
+| `fade` | seconds, 0 to 10 | 0.3 | Time in which one animation goes over into the next |
+| `animation` | text | empty | Name in the file. Empty is the first there |
+| `loop` | yes or no | yes | |
+| `speed` | percent, 1 to 1,000 | 100 | |
+| `mark` | seconds | 0 | A moment that is told, counted from the start of the animation. 0 is none |
+| `animation_2`, `animation_3` | text | empty | Two more animations |
+| `loop_2`, `loop_3` | yes or no | no | |
+| `speed_2`, `speed_3` | percent, 1 to 1,000 | 100 | |
+| `mark_2`, `mark_3` | seconds | 0 | |
+
+| | |
+| --- | --- |
+| Each tick | Moves the animation on by its speed, and the fade |
+| Events | `finished`, `finished_2`, `finished_3` (never for a loop), `marked`, `marked_2`, `marked_3` |
+| Actions | `play`, `play_2`, `play_3` (from the start), `stop`, common |
+| Readings | `is_playing`, `is_playing_2`, `is_playing_3` |
+| State | For the animation that plays and for each that still fades out: which one, how far in ticks, its share of the pose, whether it runs. At most four. Fixed point |
+| Playing what plays already | Changes nothing, so a loop is not thrown back to its start |
+| At its end, or stopped | Keeps the pose it has |
+| Switched off | Stands still, and goes on from there |
+| While a note stops the world | Stands still |
+| Creature, player | Walk through it. A door or an invisible solid mesh stops them |
+| Without a model, or with an unknown animation | The stand-in, or the pose of the file. The animation counts as 1 second, so `finished` still happens |
+| Editor | The model in the pose it begins with; it moves while playing |
+| Messages | "has no animation \"wave\"; it has \"walk\", \"stand\"", "has no animation, so it stands still", "its \"mark\" is at 4 seconds, but the animation ends after 1.20" (warnings). A `mesh` whose file has animations is told too |
+
+The pose is worked out for the picture and never hashed. The length comes from the file in whole ticks, and the game hands it over when it opens the level (`Setup::animation_ticks`), as it does for sounds. The state is there only in a level that has such an object, so the hashes and saves of others stay as they were.
+
+| HPL2 and Amnesia | Here |
+| --- | --- |
+| `PlayPropAnimation(prop, animation, fade, loop, callback)` in `LuxScriptHandler.cpp` | `play`, `play_2`, `play_3`. Actions take no values, so names, loop and fade are settings, and the callback is the event `finished` |
+| `iLuxProp::UpdateAnimation` in `LuxProp.cpp` calls back only for an animation that does not loop | The same |
+| `cMeshEntity::PlayFadeTo` in `MeshEntity.cpp` fades every active animation out while the new one fades in | The same, with the last four |
+| `cAnimationEvent` in `MeshEntity.cpp` fires when the time passes it, and plays a sound | One marked moment for each animation, told as an event, which can play a sound or do anything else |
+| `RandomizeAnimationStart` in `LuxProp.cpp`, on by default, begins the first animation at a random moment | `starts_anywhere`, on by default. The moment comes from the id of the object and not from chance, so it is the same in every game and in the editor |
+
 ### Trigger
 
 A box nobody sees that notices things.
@@ -617,6 +664,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `key` | `taken`, `used` | `take` | `is_carried`, `is_taken` |
 | `note` | `read`, `closed` | `show` | `is_read` |
 | `sound` | `started`, `finished` | `play`, `stop` | `is_playing` |
+| `animated_mesh` | `finished`, `finished_2`, `finished_3`, `marked`, `marked_2`, `marked_3` | `play`, `play_2`, `play_3`, `stop` | `is_playing`, `is_playing_2`, `is_playing_3` |
 | `trigger` | `entered`, `left`, `looked_at`, `used` | none | `is_occupied` |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |

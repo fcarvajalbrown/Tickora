@@ -350,6 +350,7 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("note", "", kind("note")),
         ("sound", "", kind("sound")),
         ("lamp_oil", "", kind("lamp_oil")),
+        ("animated_mesh", "", kind("animated_mesh")),
         ("trigger", r#""size": 3"#, kind("trigger")),
         ("exit", r#""ending": 3"#, kind("exit")),
         ("creature", r#""asleep": "deeply""#, kind("creature")),

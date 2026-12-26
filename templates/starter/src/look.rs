@@ -3,11 +3,11 @@ use std::sync::{Arc, LazyLock};
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_objects::Objects;
+use tickora_objects::{Drawn, Objects};
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_project::{ObjectId, Value};
 use tickora_render::{
-    Image, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
+    Image, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
     SpotLight,
 };
 
@@ -126,6 +126,21 @@ fn nearest_placed(cellar: &Cellar, eye: [f64; 3]) -> Option<[f64; 3]> {
         .min_by(|one, other| away(one).total_cmp(&away(other)))
 }
 
+fn model_of(assets: &AssetSet, thing: &Drawn) -> Option<Arc<Mesh>> {
+    let file = AssetPath::new(&thing.file).ok()?;
+    let poses = thing.poses.iter().map(|pose| tickora_assets::Pose {
+        animation: &pose.animation,
+        seconds: pose.seconds(),
+        weight: pose.share.to_f32(),
+    });
+    let posed = if thing.poses.is_empty() {
+        None
+    } else {
+        assets.posed(&file, poses)
+    };
+    posed.or_else(|| assets.mesh_in(&file).ok().cloned())
+}
+
 fn place_the_things(
     scene: &mut Scene3,
     assets: &AssetSet,
@@ -135,11 +150,11 @@ fn place_the_things(
 ) {
     let world = cellar.what_there_is();
     for thing in objects.drawn(world) {
-        let mesh = AssetPath::new(&thing.file).ok();
-        let mesh = mesh.and_then(|file| assets.mesh_in(&file).ok().cloned());
+        let mesh = model_of(assets, &thing);
         let mut instance = MeshInstance::new(mesh.unwrap_or_else(placeholder), place(&thing.at));
         let [pitch, yaw, roll] = thing.turn.map(Fx::to_f64);
         instance.rotation = Rotator::new(pitch, yaw, roll);
+        instance.scale = thing.scale.to_f64();
         if let Some(brightness) = thing.glow {
             let color = color_of_the_light(cellar, &thing.id);
             let brightness = GLOW * brightness.to_f64() as f32;

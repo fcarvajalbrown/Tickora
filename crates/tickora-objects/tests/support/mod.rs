@@ -72,6 +72,11 @@ pub fn sound_ticks(file: &str) -> Option<u32> {
     ticks.parse().ok()
 }
 
+pub fn animation_ticks(_: &str, animation: &str) -> Option<u32> {
+    let ticks = animation.strip_suffix("_ticks")?;
+    ticks.parse().ok()
+}
+
 pub fn at(x: i32, y: i32, z: i32) -> Location {
     Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z))
 }
@@ -181,6 +186,7 @@ impl<F: Functions> Game<F> {
             reading,
             saving,
             sound_ticks: &sound_ticks,
+            animation_ticks: &animation_ticks,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),
@@ -329,6 +335,7 @@ impl<F: Functions> Game<F> {
             reading: self.reading,
             saving: self.saving,
             sound_ticks: &sound_ticks,
+            animation_ticks: &animation_ticks,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),

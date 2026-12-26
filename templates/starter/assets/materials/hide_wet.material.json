@@ -1,0 +1,8 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [0.5, 0.32, 0.3],
+  "color_picture": "textures/hide.png",
+  "metal": 0,
+  "rough": 0.25
+}

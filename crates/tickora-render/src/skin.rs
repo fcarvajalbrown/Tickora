@@ -23,17 +23,17 @@ pub struct Layer {
     pub weight: f32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SkinnedMesh {
     pub mesh: Mesh,
-    influences: Vec<Vec<Influence>>,
-    bones: Vec<Bone>,
-    joints: Vec<Joint>,
-    clips: Vec<Clip>,
+    pub(crate) influences: Vec<Vec<Influence>>,
+    pub(crate) bones: Vec<Bone>,
+    pub(crate) joints: Vec<Joint>,
+    pub(crate) clips: Vec<Clip>,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Influence {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Influence {
     joints: [u16; 4],
     weights: [f32; 4],
 }
@@ -45,34 +45,35 @@ struct Placed {
     scaled: [f32; 3],
 }
 
-#[derive(Clone, Debug)]
-struct Bone {
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Bone {
     name: String,
     parent: Option<usize>,
     rest: Placed,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Joint {
-    bone: usize,
-    unbind: Matrix,
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Joint {
+    pub(crate) bone: usize,
+    pub(crate) unbind: Matrix,
 }
 
-#[derive(Clone, Debug)]
-struct Clip {
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Clip {
     name: String,
     seconds: f32,
     tracks: Vec<Track>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Track {
     bone: usize,
     times: Vec<f32>,
     keys: Keys,
+    jumps: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 enum Keys {
     Moved(Vec<[f32; 3]>),
     Turned(Vec<Turn>),
@@ -84,6 +85,7 @@ impl SkinnedMesh {
         let gltf = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a readable GLB: {e}"))?;
         single_buffer(&gltf)?;
         let blob = gltf.blob.as_deref();
+        let buffers: Vec<&[u8]> = blob.into_iter().collect();
         let mut skinned = gltf
             .nodes()
             .filter_map(|node| Some((node.mesh()?, node.skin()?)));
@@ -92,6 +94,9 @@ impl SkinnedMesh {
             return Err("more than one skinned mesh is not supported".to_string());
         }
         let (bones, places) = read_bones(&gltf)?;
+        if places.len() < gltf.nodes().count() {
+            return Err("a node is not in the scene".to_string());
+        }
         let unbinds: Vec<Matrix> = skin
             .reader(|_| blob)
             .read_inverse_bind_matrices()
@@ -111,7 +116,7 @@ impl SkinnedMesh {
         let mut parts = Vec::new();
         for primitive in mesh.primitives() {
             let part = read_primitive(&primitive, blob)?;
-            let influences = read_influences(&primitive, blob, joints.len())
+            let influences = read_influences(&primitive, &buffers, joints.len())
                 .map_err(|e| format!("primitive {:?}: {e}", part.material))?;
             if influences.len() != part.positions.len() {
                 return Err(format!(
@@ -125,7 +130,7 @@ impl SkinnedMesh {
         let (primitives, influences) = parts.into_iter().unzip();
         let clips = gltf
             .animations()
-            .map(|animation| read_clip(&animation, blob, &places))
+            .map(|animation| read_clip(&animation, &buffers, &places))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(SkinnedMesh {
             mesh: Mesh {
@@ -141,6 +146,18 @@ impl SkinnedMesh {
 
     pub fn clip(&self, name: &str) -> Option<usize> {
         self.clips.iter().position(|clip| clip.name == name)
+    }
+
+    pub fn clip_names(&self) -> impl Iterator<Item = &str> {
+        self.clips.iter().map(|clip| clip.name.as_str())
+    }
+
+    pub fn clip_or_first(&self, name: &str) -> Option<usize> {
+        if name.is_empty() {
+            (!self.clips.is_empty()).then_some(0)
+        } else {
+            self.clip(name)
+        }
     }
 
     pub fn seconds(&self, clip: usize) -> f32 {
@@ -229,6 +246,20 @@ impl SkinnedMesh {
 }
 
 impl Influence {
+    pub(crate) fn whole(joint: u16) -> Influence {
+        Influence {
+            joints: [joint, 0, 0, 0],
+            weights: [1.0, 0.0, 0.0, 0.0],
+        }
+    }
+
+    pub(crate) fn after(self, joints: u16) -> Influence {
+        Influence {
+            joints: self.joints.map(|joint| joint.saturating_add(joints)),
+            ..self
+        }
+    }
+
     fn matrix(&self, moves: &[Matrix]) -> Matrix {
         let mut out = [[0.0; 4]; 4];
         for (&joint, &weight) in self.joints.iter().zip(&self.weights) {
@@ -299,7 +330,7 @@ impl Track {
         let after = self.times.partition_point(|&time| time <= seconds);
         let (from, to) = (after.saturating_sub(1), after.min(self.times.len() - 1));
         let span = self.times[to] - self.times[from];
-        let part = if span > 0.0 {
+        let part = if span > 0.0 && !self.jumps {
             ((seconds - self.times[from]) / span).clamp(0.0, 1.0)
         } else {
             0.0
@@ -353,10 +384,12 @@ fn in_unreal(m: &Matrix) -> Matrix {
     ]
 }
 
-fn read_bones(gltf: &gltf::Gltf) -> Result<(Vec<Bone>, BTreeMap<usize, usize>), String> {
-    let scene = gltf
+pub(crate) fn read_bones(
+    document: &gltf::Document,
+) -> Result<(Vec<Bone>, BTreeMap<usize, usize>), String> {
+    let scene = document
         .default_scene()
-        .or_else(|| gltf.scenes().next())
+        .or_else(|| document.scenes().next())
         .ok_or("the file has no scene")?;
     let mut bones = Vec::new();
     let mut places = BTreeMap::new();
@@ -376,18 +409,15 @@ fn read_bones(gltf: &gltf::Gltf) -> Result<(Vec<Bone>, BTreeMap<usize, usize>), 
             },
         });
     }
-    if places.len() < gltf.nodes().count() {
-        return Err("a node is not in the scene".to_string());
-    }
     Ok((bones, places))
 }
 
-fn read_influences(
+pub(crate) fn read_influences(
     primitive: &gltf::Primitive,
-    blob: Option<&[u8]>,
+    buffers: &[&[u8]],
     joints: usize,
 ) -> Result<Vec<Influence>, String> {
-    let reader = primitive.reader(|_| blob);
+    let reader = primitive.reader(|buffer| data(buffers, &buffer));
     let named = reader.read_joints(0).ok_or("has no JOINTS_0")?.into_u16();
     let weights = reader.read_weights(0).ok_or("has no WEIGHTS_0")?.into_f32();
     named
@@ -408,22 +438,60 @@ fn read_influences(
         .collect()
 }
 
-fn read_clip(
+fn data<'a>(buffers: &[&'a [u8]], buffer: &gltf::Buffer) -> Option<&'a [u8]> {
+    buffers.get(buffer.index()).copied()
+}
+
+pub(crate) fn read_joints(
+    skin: &gltf::Skin,
+    buffers: &[&[u8]],
+    places: &BTreeMap<usize, usize>,
+) -> Result<Vec<Joint>, String> {
+    let reader = skin.reader(|buffer| data(buffers, &buffer));
+    let mut unbinds = reader.read_inverse_bind_matrices().into_iter().flatten();
+    let mut joints = Vec::new();
+    for node in skin.joints() {
+        let bone = places.get(&node.index());
+        let unbind = unbinds.next().unwrap_or(IDENTITY);
+        if !are_finite(&unbind) {
+            return Err("one of its bones has a place that is not a finite number".to_string());
+        }
+        joints.push(Joint {
+            bone: *bone.ok_or("one of its bones is not in the scene")?,
+            unbind,
+        });
+    }
+    Ok(joints)
+}
+
+fn values_of<T: Copy>(keys: Vec<T>, interpolation: Interpolation) -> Vec<T> {
+    match interpolation {
+        Interpolation::CubicSpline => keys.chunks_exact(3).map(|key| key[1]).collect(),
+        Interpolation::Linear | Interpolation::Step => keys,
+    }
+}
+
+fn are_finite<const N: usize>(keys: &[[f32; N]]) -> bool {
+    keys.iter().flatten().all(|value| value.is_finite())
+}
+
+pub(crate) fn read_clip(
     animation: &gltf::Animation,
-    blob: Option<&[u8]>,
+    buffers: &[&[u8]],
     places: &BTreeMap<usize, usize>,
 ) -> Result<Clip, String> {
     let name = animation.name().unwrap_or("unnamed").to_string();
     let mut tracks = Vec::new();
     for channel in animation.channels() {
         let wrong = |what: &str| format!("clip {name:?}: {what}");
-        if channel.sampler().interpolation() != Interpolation::Linear {
-            return Err(wrong("only linear keys are supported"));
-        }
+        let Some(&bone) = places.get(&channel.target().node().index()) else {
+            continue;
+        };
         if channel.target().property() == Property::MorphTargetWeights {
-            return Err(wrong("morph targets are not supported"));
+            continue;
         }
-        let reader = channel.reader(|_| blob);
+        let interpolation = channel.sampler().interpolation();
+        let reader = channel.reader(|buffer| data(buffers, &buffer));
         let times: Vec<f32> = reader
             .read_inputs()
             .ok_or_else(|| wrong("a track has no times"))?
@@ -432,24 +500,30 @@ fn read_clip(
             .read_outputs()
             .ok_or_else(|| wrong("a track has no keys"))?
         {
-            ReadOutputs::Translations(keys) => Keys::Moved(keys.collect()),
-            ReadOutputs::Rotations(keys) => Keys::Turned(keys.into_f32().collect()),
-            ReadOutputs::Scales(keys) => Keys::Scaled(keys.collect()),
-            ReadOutputs::MorphTargetWeights(_) => {
-                return Err(wrong("morph targets are not supported"));
+            ReadOutputs::Translations(keys) => {
+                Keys::Moved(values_of(keys.collect(), interpolation))
             }
+            ReadOutputs::Rotations(keys) => {
+                Keys::Turned(values_of(keys.into_f32().collect(), interpolation))
+            }
+            ReadOutputs::Scales(keys) => Keys::Scaled(values_of(keys.collect(), interpolation)),
+            ReadOutputs::MorphTargetWeights(_) => continue,
         };
-        let count = match &keys {
-            Keys::Moved(keys) | Keys::Scaled(keys) => keys.len(),
-            Keys::Turned(keys) => keys.len(),
+        let (count, is_whole) = match &keys {
+            Keys::Moved(keys) | Keys::Scaled(keys) => (keys.len(), are_finite(keys)),
+            Keys::Turned(keys) => (keys.len(), are_finite(keys)),
         };
         if times.is_empty() || times.len() != count {
             return Err(wrong("a track's times and keys differ"));
         }
+        if !is_whole || !times.iter().all(|time| time.is_finite()) || !times.is_sorted() {
+            return Err(wrong("a track holds a key that cannot be used"));
+        }
         tracks.push(Track {
-            bone: places[&channel.target().node().index()],
+            bone,
             times,
             keys,
+            jumps: interpolation == Interpolation::Step,
         });
     }
     let seconds = tracks

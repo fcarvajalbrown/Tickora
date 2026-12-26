@@ -45,6 +45,7 @@ pub const CLOSE: &str = sign::X;
 pub fn of_kind(kind: &str) -> &'static str {
     match kind {
         "mesh" => sign::CUBE,
+        "animated_mesh" => sign::PERSON_SIMPLE_WALK,
         "point_light" => sign::LIGHTBULB,
         "spot_light" => sign::LAMP_PENDANT,
         "decal" => sign::DROP,

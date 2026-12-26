@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+pub mod animated_kind;
 pub mod command;
 mod described;
 mod difference;
@@ -25,6 +26,7 @@ pub mod ways;
 mod wire;
 mod write;
 
+pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
 pub use command::{Command, Edit, Field, Refusal};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};

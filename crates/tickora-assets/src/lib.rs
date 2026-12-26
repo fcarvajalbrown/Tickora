@@ -4,6 +4,7 @@ pub mod error;
 mod image;
 mod json;
 pub mod layout;
+mod moving;
 pub mod pack;
 pub mod placeholder;
 pub mod set;
@@ -11,6 +12,7 @@ pub mod source;
 
 pub use error::{AssetError, Problem};
 pub use layout::{Layout, Placement};
+pub use moving::Pose;
 pub use pack::Pack;
 pub use placeholder::placeholder;
 pub use set::{AssetSet, Texture, read_model};

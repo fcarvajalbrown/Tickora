@@ -743,6 +743,7 @@ mod tests {
         assert_eq!(
             names,
             [
+                "animated_mesh",
                 "area",
                 "arrival",
                 "checkpoint",

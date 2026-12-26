@@ -43,6 +43,7 @@ fn change(game: &mut Game<Scripts>, level: &Level, text: &str) {
         reading: WhileReading::default(),
         saving: Saving::default(),
         sound_ticks: &|_| None,
+        animation_ticks: &|_, _| None,
         nowhere: &BTreeSet::new(),
         file: LEVEL,
         items: &Items::default(),

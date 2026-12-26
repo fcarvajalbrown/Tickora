@@ -14,7 +14,9 @@ use tickora_render::surface::{
     layer_name, surface_picture_name,
 };
 use tickora_render::texture::Content;
-use tickora_render::{DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator};
+use tickora_render::{
+    DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator, SkinnedMesh,
+};
 
 use crate::error::{AssetError, Problem};
 use crate::image;
@@ -57,6 +59,7 @@ pub struct Texture {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AssetSet {
     pub meshes: BTreeMap<String, Arc<Mesh>>,
+    pub moving: BTreeMap<String, Arc<SkinnedMesh>>,
     pub mesh_files: BTreeMap<AssetPath, String>,
     pub pieces: BTreeMap<String, Vec<String>>,
     pub textures: BTreeMap<String, Texture>,
@@ -111,8 +114,11 @@ impl AssetSet {
     }
 
     pub fn with_normal_maps(mut self) -> AssetSet {
-        for mesh in self.meshes.values_mut() {
-            for primitive in &mut Arc::make_mut(mesh).primitives {
+        let still = self.meshes.values_mut().map(Arc::make_mut);
+        let moving = self.moving.values_mut();
+        let moving = moving.map(|model| &mut Arc::make_mut(model).mesh);
+        for mesh in still.chain(moving) {
+            for primitive in &mut mesh.primitives {
                 let Some(image) = self.normal_maps.get(&primitive.material) else {
                     continue;
                 };
@@ -423,6 +429,7 @@ impl Loader<'_> {
             self.drop_part(file, reason);
         }
         let mut mesh = imported.mesh;
+        let mut names_of_ours: BTreeMap<String, String> = BTreeMap::new();
         for primitive in &mut mesh.primitives {
             if let Some(map) = &mut primitive.normal_map {
                 map.image = self.share(map.image.clone());
@@ -460,7 +467,19 @@ impl Loader<'_> {
             if let Some(material) = listed.or(imported.materials.get(&label).copied()) {
                 self.set.materials.entry(own.clone()).or_insert(material);
             }
+            names_of_ours.insert(label, own.clone());
             primitive.material = own;
+        }
+        if let Some(mut moving) = imported.moving {
+            for primitive in &mut moving.mesh.primitives {
+                if let Some(map) = &mut primitive.normal_map {
+                    map.image = self.share(map.image.clone());
+                }
+                if let Some(ours) = names_of_ours.get(&primitive.material) {
+                    primitive.material.clone_from(ours);
+                }
+            }
+            self.set.moving.insert(name.to_string(), Arc::new(moving));
         }
         Ok(mesh)
     }

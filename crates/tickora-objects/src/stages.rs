@@ -12,6 +12,7 @@ use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
+use crate::animation::AnimationState;
 use crate::carry::OnScreen;
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::crossing::{self, Arrival, Crossing};
@@ -34,7 +35,7 @@ use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
-use crate::{creature, door, exit, item, key, lamp, note, oil, saving, sound, trigger};
+use crate::{animation, creature, door, exit, item, key, lamp, note, oil, saving, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
@@ -79,6 +80,7 @@ pub struct Setup<'a> {
     pub reading: WhileReading,
     pub saving: Saving,
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
+    pub animation_ticks: &'a dyn Fn(&str, &str) -> Option<u32>,
     pub nowhere: &'a BTreeSet<ObjectId>,
     pub file: &'a str,
     pub items: &'a Items,
@@ -222,7 +224,11 @@ impl Objects {
             Body::Item(plan) => item::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
-            Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => {
+            Body::Sound(_)
+            | Body::Animated(_)
+            | Body::Creature(_)
+            | Body::Checkpoint(_)
+            | Body::Other => {
                 self.note(row, None, "cannot be used");
             }
         }
@@ -303,6 +309,7 @@ impl Objects {
                 _ if !row.is_on(world) => {}
                 Body::Door(plan) => door::step(self, world, row, plan, physics, standing)?,
                 Body::Sound(plan) => sound::step(self, world, row, plan),
+                Body::Animated(plan) => animation::step(self, world, row, plan),
                 _ => {}
             }
         }
@@ -911,6 +918,13 @@ impl Objects {
                 let changed = sound::act(self, world, row, plan, action);
                 self.note_action(row, action, changed);
             }
+            Body::Animated(plan) => match animation::act(world, row, plan, action) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
             Body::Note(_) if self.has_ended() => {
                 let what = format!("{action}: nothing happens, the game has ended");
                 self.note(row, None, &what);
@@ -974,6 +988,9 @@ impl Objects {
             ("is_taken", Body::Item(_)) => Some(!item::is_there(world, row)),
             ("is_taken", Body::Oil(_)) => world.get::<OilState>(entity).map(|it| it.taken),
             ("is_lit", _) => world.get::<LampState>(entity).map(|it| it.lit),
+            (_, Body::Animated(_)) => world
+                .get::<AnimationState>(entity)
+                .map(|it| it.answer(reading)),
             ("is_playing", _) => world.get::<SoundState>(entity).map(|it| it.playing),
             ("is_awake" | "is_hunting", _) => world
                 .get::<CreatureState>(entity)

@@ -1,0 +1,288 @@
+{
+  "format": "tickora-level 0",
+  "name": "Hanging room",
+  "world": {
+    "ambient": [0.02, 0.022, 0.025],
+    "exposure": 1.5
+  },
+  "objects": [
+    {
+      "id": "animated_mesh-hr1a",
+      "kind": "animated_mesh",
+      "name": "Bundle",
+      "at": [300, 120, 233],
+      "set": {
+        "animation": "hang",
+        "animation_2": "shrink",
+        "mark_2": 0.6,
+        "mesh": "meshes/moving/bundle.glb",
+        "scale": 0.4
+      },
+      "on": [
+        {
+          "when": "marked_2",
+          "run": "it_gets_dark"
+        },
+        {
+          "when": "finished_2",
+          "run": "it_calms_down"
+        }
+      ]
+    },
+    {
+      "id": "animated_mesh-hr2b",
+      "kind": "animated_mesh",
+      "name": "Second bundle",
+      "at": [180, 160, 233],
+      "turn": [0, 70, 0],
+      "set": {
+        "animation": "hang",
+        "mesh": "meshes/moving/bundle.glb",
+        "scale": 0.3
+      }
+    },
+    {
+      "id": "mesh-sr01",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-sr02",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sr03",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-sr04",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sr05",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-sr06",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sr07",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-sr08",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sr09",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 100, 0],
+      "set": {
+        "mesh": "meshes/wall_b.glb"
+      }
+    },
+    {
+      "id": "mesh-sr10",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 300, 0],
+      "set": {
+        "mesh": "meshes/wall_b.glb"
+      }
+    },
+    {
+      "id": "mesh-sr11",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [400, 100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-sr12",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [400, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-sr13",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [100, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_c.glb"
+      }
+    },
+    {
+      "id": "mesh-sr14",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [300, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-sr15",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [100, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-sr16",
+      "kind": "mesh",
+      "name": "Doorway",
+      "folder": "Walls",
+      "at": [300, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-sr17",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [386, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
+      }
+    },
+    {
+      "id": "mesh-sr18",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [214, 400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
+      }
+    },
+    {
+      "id": "mesh-sr19",
+      "kind": "mesh",
+      "name": "Crates",
+      "folder": "Things",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/crates.glb"
+      }
+    },
+    {
+      "id": "mesh-sr20",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Things",
+      "at": [95, 300, 0],
+      "set": {
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "point_light-hr3c",
+      "kind": "point_light",
+      "name": "Room lamp",
+      "folder": "Lights",
+      "at": [220, 260, 170],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.82, 0.64],
+        "fade": 0.3,
+        "intensity": 2.5
+      }
+    },
+    {
+      "id": "start-hr4d",
+      "kind": "start",
+      "name": "Start",
+      "at": [300, 330, 0],
+      "turn": [0, -90, 0]
+    },
+    {
+      "id": "trigger-hr5e",
+      "kind": "trigger",
+      "name": "Under the bundle",
+      "at": [300, 120, 100],
+      "set": {
+        "size": [180, 180, 200]
+      },
+      "on": [
+        {
+          "when": "entered",
+          "run": "it_notices"
+        }
+      ]
+    }
+  ]
+}

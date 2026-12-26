@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use tickora_project::{Kinds, Level, Object, ObjectId, Value};
+use tickora_project::{ANIMATED_MESH, Kinds, Level, Object, ObjectId, Value};
 
 use crate::plan::Plan;
 use crate::stages::{Objects, Setup};
@@ -13,6 +13,22 @@ const OF_EVERY_LIGHT: [&str; 7] = [
     "flicker",
     "fov",
     "intensity",
+];
+const OF_EVERY_ANIMATED_MESH: [&str; 14] = [
+    "animation",
+    "animation_2",
+    "animation_3",
+    "fade",
+    "loop",
+    "loop_2",
+    "loop_3",
+    "mark",
+    "mark_2",
+    "mark_3",
+    "scale",
+    "speed",
+    "speed_2",
+    "speed_3",
 ];
 const NAME: &str = "name";
 const PLACE: &str = "place";
@@ -41,6 +57,7 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
         "key" => &["label", "loudness", "used_up"],
         "note" => &["stays", "text", "title"],
         "sound" => &["loop", "loudness", "reach", "volume"],
+        ANIMATED_MESH => &OF_EVERY_ANIMATED_MESH,
         "trigger" => &[
             "look_distance",
             "look_time",
@@ -71,7 +88,10 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
 }
 
 fn moves_at_once(kind: &str) -> bool {
-    matches!(kind, "checkpoint" | "exit" | "sound" | "trigger")
+    matches!(
+        kind,
+        ANIMATED_MESH | "checkpoint" | "exit" | "sound" | "trigger"
+    )
 }
 
 fn take(now: &mut Object, wanted: &Object, kinds: &Kinds, is_live: bool) -> Vec<String> {

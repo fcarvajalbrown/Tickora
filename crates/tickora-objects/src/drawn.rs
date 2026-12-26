@@ -2,11 +2,13 @@ use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
+use crate::animation::AnimationState;
 use crate::door::DoorState;
 use crate::key::KeyState;
 use crate::note::NoteState;
 use crate::oil::OilState;
 use crate::plan::{Body, Row};
+use crate::waiting::TICKS_PER_SECOND;
 use crate::{item, lamp};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +18,21 @@ pub struct Drawn {
     pub at: Location,
     pub turn: [Fx; 3],
     pub glow: Option<Fx>,
+    pub scale: Fx,
+    pub poses: Vec<Posed>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Posed {
+    pub animation: String,
+    pub ticks: Fx,
+    pub share: Fx,
+}
+
+impl Posed {
+    pub fn seconds(&self) -> f32 {
+        self.ticks.to_f32() / TICKS_PER_SECOND as f32
+    }
 }
 
 fn standing(row: &Row, setting: &str) -> Drawn {
@@ -25,6 +42,8 @@ fn standing(row: &Row, setting: &str) -> Drawn {
         at: row.at,
         turn: row.turn,
         glow: None,
+        scale: Fx::ONE,
+        poses: Vec::new(),
     }
 }
 
@@ -50,6 +69,13 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
             };
             let glow = (brightness > Fx::ZERO).then_some(glow);
             return Some([model()].into_iter().chain(glow).collect());
+        }
+        Body::Animated(plan) => {
+            return Some(vec![Drawn {
+                scale: row.number("scale").to_fx(),
+                poses: plan.poses(world.get::<AnimationState>(entity)?),
+                ..standing(row, "mesh")
+            }]);
         }
         Body::Key(_) => *world.get::<KeyState>(entity)? == KeyState::Lying,
         Body::Note(_) => !world.get::<NoteState>(entity)?.gone,

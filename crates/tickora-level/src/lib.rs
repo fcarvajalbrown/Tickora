@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod animations;
 pub mod assets;
 mod decals;
 pub mod lens;

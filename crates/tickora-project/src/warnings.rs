@@ -1,3 +1,4 @@
+use crate::animated_kind::{ANIMATED_MESH, ANIMATIONS};
 use crate::error::Warning;
 use crate::id::{LEVEL, ObjectId};
 use crate::kind::{Kind, Kinds, Type, Value};
@@ -115,12 +116,23 @@ impl Told<'_> {
             let reason = "runs no function and has no message, so it does nothing";
             self.warn(id, reason.to_string());
         }
-        if object.base_kind(self.kinds) == "sound" && self.flag(object, "loop") {
-            for line in object.lines(kinds).filter(|line| line.when() == "finished") {
+        let loops: Vec<(&str, &str)> = match object.base_kind(kinds) {
+            "sound" => vec![("loop", "finished")],
+            ANIMATED_MESH => {
+                let words = ANIMATIONS.iter();
+                words.map(|it| (it.is_loop, it.finished)).collect()
+            }
+            _ => Vec::new(),
+        };
+        for (is_loop, finished) in loops {
+            if !self.flag(object, is_loop) {
+                continue;
+            }
+            for line in object.lines(kinds).filter(|line| line.when() == finished) {
                 self.warn(
                     id,
                     format!(
-                        "loops, so \"finished\" never happens, but {:?} waits for it",
+                        "loops, so {finished:?} never happens, but {:?} waits for it",
                         line.run()
                     ),
                 );

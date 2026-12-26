@@ -7,9 +7,10 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
-use tickora_project::{Hundredths, Kind, Line, Object, ObjectId, Type, Value};
+use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, Type, Value};
 use tickora_script::{Kept, Thing};
 
+use crate::animation::{AnimatedPlan, AnimationState};
 use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
@@ -54,6 +55,7 @@ pub(crate) enum Body {
     Key(KeyPlan),
     Lamp(LampPlan),
     Sound(SoundPlan),
+    Animated(AnimatedPlan),
     Note(NotePlan),
     Oil(OilPlan),
     Item(ItemPlan),
@@ -169,6 +171,7 @@ impl Row {
             "key" => Body::Key(KeyPlan::new(object, &row)),
             "point_light" | "spot_light" => Body::Lamp(LampPlan::new(object, &row)),
             "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
+            ANIMATED_MESH => Body::Animated(AnimatedPlan::new(&row, setup.animation_ticks)),
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
             "item" => Body::Item(ItemPlan::new(object, &row)),
@@ -194,6 +197,7 @@ impl Row {
             Body::Key(_) => drop(world.insert(entity, KeyState::default())?),
             Body::Lamp(lamp) => drop(world.insert(entity, lamp.at_start(self))?),
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
+            Body::Animated(plan) => drop(world.insert(entity, plan.at_start())?),
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
             Body::Item(item) => drop(world.insert(entity, item.at_start(self))?),
@@ -308,6 +312,9 @@ impl Plan {
         }
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Animated(_))) {
+            world.register::<AnimationState>();
         }
         if rows.iter().any(|row| matches!(row.body, Body::Item(_))) {
             world.register::<ItemState>();

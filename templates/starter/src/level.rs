@@ -264,6 +264,7 @@ impl Plan {
             reading: self.reading,
             saving: self.saving,
             sound_ticks: &sounds::ticks_of,
+            animation_ticks: &assets::ticks_of_an_animation,
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
