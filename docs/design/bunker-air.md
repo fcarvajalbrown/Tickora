@@ -330,13 +330,13 @@ The blood of Texture Ninja lends only its outline to oil and drips; no red is ke
 
 | Largest side | Pictures | Plain RGBA on the card | Packed as BC7 |
 | ---: | ---: | ---: | ---: |
-| 2048 | 18 | 210 MB | 52 MB |
-| 1024 | 18 | 76 MB | 19 MB |
-| 512 | 18 | 18 MB | 5 MB |
+| 2048 | 21 | 204 MB | 51 MB |
+| 1024 | 21 | 87 MB | 22 MB |
+| 512 | 21 | 22 MB | 5 MB |
 
-Counted from the sizes, with all smaller pictures. 210 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
+Counted from the sizes, with all smaller pictures. 204 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
 
-**In the game's download:** 21.0 MB as PNG for all 18 pictures, measured. Dirt takes 7 MB and rust 6 MB of it. The photographs (552 MB) are only for making the sheets.
+**In the game's download:** 21.0 MB as PNG for the 18 pictures before axe cuts and cracks came in, measured. Dirt takes 7 MB and rust 6 MB of it. The photographs (552 MB) are only for making the sheets.
 
 #### To run later
 

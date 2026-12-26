@@ -133,3 +133,36 @@ Felipe on the second preview of the corner: "yes looks more photoreal but its mi
 6. **The stains on the corner in the preview:** `draw_corner.py` knows no stains yet. The sheets come from the `stains` job; each job stands alone, so the corner job has to make the few it needs or take them from a cache.
 
 Run it with a push to `overnight/art`. The words `without-corner`, `without-stains` and `without-creature` in the last commit message leave a job out, and a job whose files did not change ends at once if it passed before. The previews are drawn in Blender with a light of their own: they judge shape and picture, not the game's tone.
+
+### What makes mine timber look old
+
+Read off photographs of the real Chiflón del Diablo in Lota ([its gallery with chalk on the caps](https://commons.wikimedia.org/wiki/File:Interior_mina_Chifl%C3%B3n_del_Diablo,_Lota.JPG)) and of props in the [Philippstollen](https://commons.wikimedia.org/wiki/File:Phillipsstollen,_Grubenholz,_Sauerland_GLAM_360_PK.jpg), an old ore mine:
+
+1. **Each log has a colour of its own:** grey, red brown and umber stand side by side in one gallery, and the oldest are nearly black.
+2. **Dirt follows the place, not the log:** black and soft at the foot, where it runs into the floor; grey dust on what faces up; paler only where it is cut or rubbed.
+3. **It has been worked and has worked:** cut heads, notches, long cracks along the grain, torn fibres, bent nails with rust round them.
+
+### How it is made
+
+| Point | Where | How |
+| --- | --- | --- |
+| Dark wood | `tools/scan_import/grime.py` | A colour on each corner of the mesh, multiplied with the picture: smoke from about the chest up, damp at the foot, a worn patch on the side to the way, dust on what faces up |
+| No two posts alike | `timber.py`, `first_pole` | Each log takes its own piece of a scan, half of them upside down, 18 to 23 cm thick, up to 2.2 degrees off, bent by up to 2.5 cm; its tone is mixed from seven |
+| Marks | `stains.json`, kinds `axe` and `split`; nails in `timber.py` | Cuts and cracks are stains, because no corner colour is that fine. Nails are 24 triangles each, near only, inside the old limits |
+| Boards on the caps | `old_wood` in `timber.py` | The picture at its true size, and the same dirt |
+| Roof plates | `broken_edges` in `shell.py` | Neighbours within 48 degrees share a normal |
+| Stains | `specs/mine/look/marks/crushed_gallery.marks.json`, `tools/scan_import/stains.py` | The rules file of [bunker-air.md](bunker-air.md), read by the preview. New in it: `hangs`, a stain that starts at its thing and runs down |
+| Dust on rock | `dusty_rock` in `grime.py` | The same corner colour on walls, roof, floor and shale, equal where two pieces meet. It stands in for the dirty layer of `bunker-look-order.md` and goes when that material is there |
+
+Four bytes a corner: three for the colour, one for how much shine is left (soot is dull, rubbed wood is not). No new picture on the wood, no new triangle beyond the limits.
+
+### What the engine needs before this can go in
+
+**It does not read a corner colour today.** `import.rs` says of such a file "has colours painted on its corners, which are not shown" and draws it without them, so these sets would stand there in the pale wood of the pier. Wanted, and used by the layered wall material too:
+
+1. `import.rs` reads `COLOR_0` into `Primitive`, white where a file has none.
+2. `packed.rs` carries it: `SHADING_BYTES` from 20 to 24, as `Unorm8x4`. `skin.rs`, `bake.rs` and `detail.rs` build or copy primitives and must keep it; `detail.rs` should count it when it simplifies.
+3. The surface shader multiplies its colour with the albedo and its fourth part with the shine. For the layered material the same four bytes are the weights of the layers: the material says which.
+4. A test that a mesh without paint gives the same picture byte for byte, and the frame time before and after. The card reads four more bytes a corner; that cost is not measured.
+
+**Stains are not in the engine either:** steps A1 and A2 of [bunker-air.md](bunker-air.md). Without them the wood is dark and uneven, but has no cracks, cuts or hands.
