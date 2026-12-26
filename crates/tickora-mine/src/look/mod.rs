@@ -105,13 +105,13 @@ const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
 const FILL_OVER_FLOOR_CM: f64 = 110.0;
-const FILL_INTENSITY: f32 = 1.2;
+const FILL_INTENSITY: f32 = 0.8;
 const FILL_RADIUS_CM: f64 = 450.0;
 const FILL_FALLOFF: f32 = 1.0;
 const FILLED_LAMPS: usize = 4;
-const DUSTY_LAMPS: usize = 2;
-pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.15;
+const DUSTY_LAMPS: usize = 1;
+pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
+const EYE_INTENSITY: f32 = 0.09;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {

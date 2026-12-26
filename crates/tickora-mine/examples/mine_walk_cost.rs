@@ -188,6 +188,23 @@ fn main() -> Result<(), String> {
     } else {
         println!("this card gives no times of its own, so nothing is summed");
     }
+    if only.is_some() {
+        for yaw in YAWS {
+            let middle_of = |value: fn(&Taken) -> f64| {
+                let mut values: Vec<f64> = (taken.iter().filter(|one| one.yaw == yaw))
+                    .map(value)
+                    .collect();
+                values.sort_by(f64::total_cmp);
+                values[values.len() / 2]
+            };
+            let (card, processor) = (middle_of(|one| one.card), middle_of(|one| one.processor));
+            println!(
+                "yaw {yaw:3.0}: card {card:.3} ms, processor {processor:.3} ms, sum for a GTX 1080 {:.2} ms, {:.0} triangles",
+                card * CARD_OF_A_GTX_1080 + processor * PROCESSOR_OF_ITS_COMPUTER,
+                middle_of(|one| f64::from(one.triangles))
+            );
+        }
+    }
     taken.sort_by(|a, b| b.frame.total_cmp(&a.frame));
     for one in taken.iter().take(SLOWEST_LISTED) {
         println!(
