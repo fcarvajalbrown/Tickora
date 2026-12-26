@@ -1,6 +1,7 @@
 {
  "size": [1920, 1080],
  "small_size": [960, 540],
+ "creature_away": [10, 2],
  "views": [
   {"name": "01_lamp_room", "place": "lamp_room", "row": 30.0, "column": 6.0, "yaw": 270, "pitch": -4, "light": "new", "answers": "warm light on clean boards"},
   {"name": "02_mine_mouth", "place": "cutting", "row": 26.4, "column": 3.0, "yaw": 0, "pitch": -14, "light": "torch", "answers": "brick, stains and the painted front"},
@@ -12,5 +13,9 @@
   {"name": "08_machine_room", "place": "machine_room", "row": 10.0, "column": 11.4, "yaw": 270, "pitch": -4, "light": "lit", "answers": "metal, oil and brick; the old picture of the generator"},
   {"name": "09_pillars", "place": "pillars", "row": 13.0, "column": 14.6, "yaw": 90, "pitch": -4, "light": "torch", "answers": "width, and rock cut by the closed lantern"},
   {"name": "10_cage", "place": "cage_gallery", "row": 3.2, "column": 23.0, "yaw": 0, "pitch": 0, "light": "lamp", "answers": "the goal in the lantern's beam; the old picture of the lift"}
+ ],
+ "pair_views": [
+  {"name": "09_pillars_dark", "place": "pillars", "row": 13.0, "column": 14.6, "yaw": 90, "pitch": -4, "light": "dark", "answers": "how black it is with no lamp at all, and the one edge that stays readable"},
+  {"name": "04_crushed_gallery_close", "place": "crushed_gallery", "row": 11.0, "column": 6.833, "yaw": 90, "pitch": -20, "light": "lamp", "answers": "the bare east wall from 2 m: edge of the beam, depth, dirt and sharpness"}
  ]
 }
