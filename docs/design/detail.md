@@ -2,7 +2,7 @@
 
 Felipe's decision: detail goes up as far as speed allows, with at least 30 frames a second at 1920x1080 on a GTX 1080. The target here is 1,000,000 triangles in view.
 
-**State: steps 1 to 4 are written and have never been compiled.** Building was stopped because the computer ran short of memory. See "Next step".
+**State: steps 1 to 4, 7 and 8 are written and have never been compiled.** No build was allowed while Felipe plays. They were read line by line against wgpu 30.0.1. See "To build and measure".
 
 ## What limited detail
 
@@ -70,7 +70,7 @@ No optional feature, no indirect drawing, no compute.
 The tests in `look/mod.rs` and `tests/dream.rs` stay at 25,000 until the new renderer is measured. Then:
 
 - **Speed is the limit:** `detail_cost` and the game's `--measure` are run before a release and must stay under a time limit. Not in the ordinary tests, where other work on the computer would make them fail by chance.
-- **A guard in the tests:** 1,000,000 triangles a view, to catch a mesh placed a thousand times by mistake.
+- **A guard in the tests:** 1,000,000 triangles a view, to catch a mesh placed a thousand times by mistake. Frictional asks the same of SOMA's indoor levels at 1080p: 1.0 million triangles drawn, 1.5 million at most ([Indoor Level Performance](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Indoor_Level_Performance)). `FrameCost` now counts them: `triangles` and `shadow_triangles`.
 
 The time limit on the RTX 3060 that stands for 33 ms on a GTX 1080 is not known: I found no triangle rates for the GTX 1080 I would trust.
 
@@ -84,20 +84,68 @@ The time limit on the RTX 3060 that stands for 33 ms on a GTX 1080 is not known:
 | 4 | Shaders and passes in `renderer.rs` and `ssao.rs` | All tests of the crate; `drawing` in the mine; every golden unchanged | Not compiled |
 | 5 | Measure | `detail_cost` as in the table above; the mine before and after | Waits |
 | 6 | Replace 25,000 | See above | Waits for 5 |
+| 7 | `Detailed` in `src/detail.rs`: simpler meshes with distance | Its four tests | Not compiled, used by no game yet |
+| 8 | `MeshInstance::hides`: what is behind a wall is left out | Three tests in `sight.rs`, one in `frame_cost`: the picture stays equal | Not compiled, used by no game yet |
 
-## Next step
+## Simpler meshes with distance
 
-Run `cargo fmt`, then `cargo test -p tickora-render`, and mend what does not compile. Then, in order:
+**What Frictional does.** The mesh and renderer files of HPL2 that I read hold no levels of detail. HPL3's outdoor guide describes distance culling instead: a thing smaller than a share of the picture fades out, and landmarks and lamps are exempt ([Outdoor Level Performance](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Outdoor_Level_Performance)). Two searches found nothing on simpler meshes in HPL3 beyond its terrain, so that stays unknown, not absent.
 
-1. `cargo clippy -p tickora-render --all-targets`.
-2. `cargo test -p tickora-mine --test drawing`, `cargo test -p tickora-editor`.
-3. All scenarios with their stored goldens.
-4. `detail_cost` with `25 1`, `250 10`, `1000 10` and `1000 100`, with nothing else running. The old program is in `work/before/detail_cost.exe`.
-5. `mine_shot` before (commit `8cde225`) and after, compared with `tools/shot_baseline`. No picture from before exists yet: that build ended with an error in `wgpu-profiler`, cause not looked into.
-6. WARP and Linux, when the computer is free.
+**How.** `Detailed::of(mesh)` makes up to five simpler meshes, each with about half the triangles of the one before, and stops when a step saves less than a quarter. `dress` gives a placement the simplest one whose error is at most 1 pixel at its distance. The same mesh then throws its shadow. Open borders never move, so neighbouring tiles still meet. It is called by the game; the renderer draws what it is given.
 
-## Later, each for Felipe
+| Library | For | Against |
+| --- | --- | --- |
+| `meshopt` 0.7.0, the C++ original with a Rust wrapper | The most used by far, 1.6 million downloads | Everyone who builds Tickora compiles C++, and with our GNU toolchain it links the C++ runtime |
+| `meshopt-pure` 1.3.0, a port to Rust | No dependencies, no unsafe code with `simd` off, which is how we use it | One release, two months old |
+| `meshoptimizer-rs` 0.2.20, a port to Rust | Says its output is equal to the original's, byte for byte; 22 releases | Not read: its download failed here |
+| Our own | None needed from outside | The original is thousands of lines and well tested |
+
+Taken: `meshopt-pure`, called in one function, so changing it is small. Flat-shaded meshes, where each face has its own corners, will hardly get simpler: their seams are kept.
+
+## Hiding what is behind walls
+
+**What Frictional does.** HPL2 asks the graphics card in the same frame whether a box is visible (`CheckForVisibleObjectsAddToListAndRenderZ` in `Renderer.cpp`). In HPL3 every static object hides what is behind it, and a door does when `IsOccluder` is set.
+
+**How.** `MeshInstance::hides` holds a box inside the mesh that is solid all through. It turns and moves with the mesh, so a door works by itself. What lies wholly behind the box, seen from the camera or from a lamp, is not drawn. The 32 largest boxes in the picture are used. A box closer than the near plane is ignored.
+
+| Way | For | Against |
+| --- | --- | --- |
+| Boxes given by the game | Exact, same picture, no wait, works for lamps too | Two boxes side by side do not add up; long walls need one long box |
+| Ask the graphics card, as HPL2 | Any shape, no work for the level maker | Waiting stalls the frame; not waiting shows things a frame late |
+| A small depth picture on the processor | Boxes add up | Much more code; only nearly exact |
+
+Taken: boxes. The mine gains little from it, since `tiles_shown_from` already leaves out tiles behind walls; levels from the editor gain most.
+
+## Faults found by reading
+
+Mended before any build:
+
+1. A picture given up half way could leave a shadow map marked as drawn, and the next picture would show an old shadow.
+2. Just outside a lamp's cone the shader can still read its map. The test for "does this lamp reach the picture" is now 5% wider.
+3. `frame_cost` timed a shadow that a still lamp no longer draws. The test now moves the lamp.
+4. A mesh with too few normals was packed out of step instead of being refused.
+
+**A measuring trap:** a still lamp costs nothing after its first picture, so `effect_cost` and other still views now show less shadow time than a walk.
+
+**The failed build of `wgpu-profiler`** was no fault in code. `rustc.exe` ended with `0xc0000142`, STATUS_DLL_INIT_FAILED: Windows could not start the process. The same crate had built 12 minutes before in the same folder. It happened as the computer ran out of memory, which is the likely cause, not a proven one. Building again should pass.
+
+## To build and measure
+
+In this order, with nothing else running:
+
+1. `cargo fmt`, then `cargo test -p tickora-render`. It fetches `meshopt-pure`; its lines in `Cargo.lock` were written by hand.
+2. `cargo clippy -p tickora-render --all-targets`.
+3. `cargo test -p tickora-mine --test drawing`, then `cargo test -p tickora-editor -p tickora-app`.
+4. All scenarios with their stored goldens, unchanged.
+5. `mine_shot` before (commit `8cde225`) and after, compared with `tools/shot_baseline`. No picture from before exists yet.
+6. `detail_cost` with `25 1`, `250 10`, `1000 10`, `1000 100`, then `1000 10 120 walk simpler`. The program from before is `work/before/detail_cost.exe`.
+7. The mine with `--headless --measure 8`, before and after.
+8. Step 6: replace 25,000.
+9. WARP and Linux.
+
+Then use `Detailed` and `hides` in a game: the gallery's own near and far meshes in `look/gallery.rs`, and walls and doors of editor levels.
+
+## Later, for Felipe
 
 - Draw the surfaces only where the first depth pass found them, so hidden pixels are not lit. It changes which of two surfaces at one depth wins.
-- Simpler meshes with distance. HPL2 was not checked for this.
-- Hide what stands behind walls, as HPL2 does with occlusion queries.
+- Fade out small things far away, as HPL3 does.
