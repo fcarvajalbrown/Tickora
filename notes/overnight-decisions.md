@@ -1217,6 +1217,10 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | When builds may run | Only while he plays nothing and is away |
 | El Chiflón del Diablo | Polish it: "i think that might be a winner". Not yet the final choice of the paid game |
 | Descriptions of sounds and things in brackets | He hates them, they feel unnecessary: out |
+| The look | "it looks like amnesia 1 not amnesia the bunker": flat surfaces, simple shapes, empty clean rooms, wrong light, all tunnels look the same, people look like placeholders. He loves that they appear in different light: keep it. He saw only one monster |
+| When the Bunker look comes | All of it before the first download |
+| How | The whole mine, pass by pass, in the steps of a studio (`game-production-steps` skill) |
+| Comparison with The Bunker | He installs it and takes about 10 screenshots; the strongest model studies its program with the Ghidra tools |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
 
