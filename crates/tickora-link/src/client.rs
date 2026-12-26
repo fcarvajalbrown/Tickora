@@ -123,10 +123,10 @@ impl Client {
         let failed = |error: std::io::Error| format!("the editor does not answer: {error}");
         let stream = TcpStream::connect_timeout(&home, CONNECTS_WITHIN).map_err(failed)?;
         stream.set_nodelay(true).map_err(failed)?;
-        stream
+        let mut line = Line::on(&stream).map_err(failed)?;
+        line.stream()
             .set_write_timeout(Some(ANSWERS_WITHIN))
             .map_err(failed)?;
-        let mut line = Line::on(&stream).map_err(failed)?;
         let hello = object(vec![
             ("tickora_link", Json::Number(VERSION.to_string())),
             ("secret", text(&file.secret)),
@@ -140,7 +140,7 @@ impl Client {
             let why = member(&greeting, "why").and_then(Json::text);
             return Err(why.unwrap_or("the editor refused the link").to_string());
         }
-        stream
+        line.stream()
             .set_read_timeout(Some(ANSWERS_WITHIN))
             .map_err(failed)?;
         Ok(Client { stream, line })
