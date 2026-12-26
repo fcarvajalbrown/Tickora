@@ -246,6 +246,31 @@ Near The Bunker: none yet. What is missing most is light on the surfaces, not sh
 
 **What repeats:** the three scanned poles make every round log, the one wood picture every sawn piece, one rock picture every floor; eight wall pieces a kind.
 
+### Measured: the whole mine, today's and with the kit
+
+`mine_walk_cost 3 1920 1080` on `overnight/mine-new`: every one of the 166 open tiles under ground, looking north, east, south and west, generator running, lantern lit, three counted frames a look. RTX 3060, release build, the kit of round twelve. **Other programs were compiling on the processor at the same time**, so the processor's times and the slowest frames are too high by an unknown amount; the card's times are its own clock. The last row is a sum, card x 1.43 and processor x 1.25, not a measurement on a GTX 1080.
+
+| | Today's mine | With the kit |
+| --- | --- | --- |
+| Card, middle and slowest 1%, ms | 3.68 and 11.13 | 4.38 and 20.79 |
+| Processor, middle and slowest 1%, ms | 2.73 and 12.07 | 3.30 and 10.18 |
+| Whole frame, middle and slowest 1%, ms | 8.23 and 37.12 | 10.61 and 42.31 |
+| Triangles drawn, middle and slowest 1% | 4,976 and 14,284 | 34,554 and 89,924 |
+| Triangles in shadow maps, middle and slowest 1% | 2,168 and 9,026 | 28,672 and 112,442 |
+| Loading to the first picture, with every mesh sent, s | 7.6 | 11.3 |
+| Memory of the program at the end, MB | 497 | 760 |
+| Pictures on the card, MB | 2 | 103 |
+| Sum for a GTX 1080, middle, ms | 8.67 | 10.39 |
+| Sum for a GTX 1080, slowest 1%, ms | 31.01 | **42.45, over 33.3** |
+
+**The middle frame holds 30 a second with room; the slowest 1% does not.** The slowest looks with the kit are at the crossroads and the roads beside it (rows 3 and 4, columns 7 to 16), where the card alone takes 15 to 30 ms. What goes first, in this order:
+
+1. **Shadow maps draw the kit at the level of detail of the eye:** 112,000 triangles in the slowest looks, twelve times today's. A shadow needs the far level, or the sets and walls only without floors, packing and small pieces.
+2. The three levels change at 8, 18 and 36 m, counted from the eye to the middle of a tile; at a crossing four roads of near pieces are in view. Bring the first change nearer, to 6 m.
+3. Only then fewer triangles in the pieces themselves: walls of layers have 2,000, floors 2,000, a set 1,400 to 2,600.
+
+Measure again with nothing else running before any of this is decided.
+
 Still to do, in this order:
 
 1. Light: the kit's surfaces are darker than today's in the game. Either the lantern and bulbs get stronger for the kit, or walls and roofs get lighter still. Decide with both pictures side by side at 1920x1080 on the card.
