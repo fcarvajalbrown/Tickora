@@ -474,8 +474,8 @@ fn timed(renderer: &Renderer, title: &str, variants: &[Variant]) -> Result<(), S
     let mut rng = Rng::from_seed(7);
     let mut target = renderer.offscreen(1920, 1080)?;
     renderer.time_effects(&mut target)?;
-    if let Some((_, all)) = variants.last() {
-        renderer.preload_offscreen(&mut target, all, &display)?;
+    for (_, scene) in variants {
+        renderer.preload_offscreen(&mut target, scene, &display)?;
     }
     let mut spent: Vec<Vec<[f64; 3]>> = vec![Vec::new(); variants.len()];
     let mut order: Vec<usize> = (0..variants.len()).collect();
