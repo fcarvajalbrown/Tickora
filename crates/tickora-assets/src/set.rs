@@ -7,7 +7,7 @@ use std::sync::Arc;
 use serde_json::Value;
 use tickora_audio::import::{self, ENDINGS as SOUND_ENDINGS};
 use tickora_audio::wav::{READ_SAMPLE_RATE, Recording};
-use tickora_audio::{Pick, Source};
+use tickora_audio::{Pick, Score, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::surface::{
     LAYERS, MATERIAL_FILE_ENDING, MaterialFile, Slot, bumps_picture_name, glow_picture_name,
@@ -20,6 +20,7 @@ use crate::error::{AssetError, Problem};
 use crate::image;
 use crate::json::{self, Node};
 use crate::layout::Layout;
+use crate::music::{self, MUSIC_FILE_ENDING, MUSIC_FOLDER};
 use crate::pack::Pack;
 use crate::path::AssetPath;
 use crate::placeholder::placeholder;
@@ -65,6 +66,7 @@ pub struct AssetSet {
     pub materials: BTreeMap<String, Material>,
     pub sounds: BTreeMap<String, Recording>,
     pub decals: BTreeMap<String, DecalLook>,
+    pub music: BTreeMap<AssetPath, Arc<Score>>,
     pub sound_files: BTreeSet<AssetPath>,
     pub layout: Option<Layout>,
     pub faults: Vec<AssetError>,
@@ -98,6 +100,7 @@ impl AssetSet {
             pictures_read: HashMap::new(),
             pictures_kept: Vec::new(),
             layered: Vec::new(),
+            sound_names: BTreeMap::new(),
             set: AssetSet::default(),
         };
         loader.load()
@@ -269,6 +272,7 @@ struct Loader<'a> {
     pictures_read: HashMap<(AssetPath, Content), Arc<Image>>,
     pictures_kept: Vec<Arc<Image>>,
     layered: Vec<LayersFile>,
+    sound_names: BTreeMap<AssetPath, String>,
     set: AssetSet,
 }
 
@@ -331,6 +335,7 @@ impl Loader<'_> {
             Err(error) => self.fault(error)?,
         }
         self.sounds()?;
+        self.music()?;
         match self.layout() {
             Ok(layout) => self.set.layout = layout,
             Err(error) => self.fault(error)?,
@@ -926,8 +931,29 @@ impl Loader<'_> {
                     silence()
                 }
             };
-            self.set.sounds.insert(name, recording);
+            self.set.sounds.insert(name.clone(), recording);
+            self.sound_names.insert(file.clone(), name);
             self.set.sound_files.insert(file);
+        }
+        Ok(())
+    }
+
+    fn music(&mut self) -> Result<(), AssetError> {
+        let mut files = self.found(MUSIC_FOLDER, &[])?;
+        files.retain(|file| file.as_str().ends_with(MUSIC_FILE_ENDING));
+        for file in files {
+            let read = self.table(&file).and_then(|json| {
+                music::score(&Node::root(&file, &json), &|sound| {
+                    let name = self.sound_names.get(sound)?;
+                    self.set.sounds.get(name).cloned()
+                })
+            });
+            match read {
+                Ok(score) => {
+                    self.set.music.insert(file, Arc::new(score));
+                }
+                Err(error) => self.fault(error)?,
+            }
         }
         Ok(())
     }
@@ -938,7 +964,7 @@ impl Loader<'_> {
             Err(error) => return self.fault(error),
         };
         for (name, entry) in entries {
-            let recording = match self.listed_sound(&entry) {
+            let recording = match self.listed_sound(name, &entry) {
                 Ok(recording) => recording,
                 Err(error) => {
                     self.fault(error)?;
@@ -950,10 +976,11 @@ impl Loader<'_> {
         Ok(())
     }
 
-    fn listed_sound(&mut self, entry: &Node) -> Result<Recording, AssetError> {
+    fn listed_sound(&mut self, name: &str, entry: &Node) -> Result<Recording, AssetError> {
         let node = entry.need("file")?;
         let file = self.listed_file(&node, &SOUND_ENDINGS)?;
         self.set.sound_files.insert(file.clone());
+        self.sound_names.insert(file.clone(), name.to_string());
         let bytes = self.named_by(&node, &file)?.into_owned();
         self.sound(&file, &bytes)
     }

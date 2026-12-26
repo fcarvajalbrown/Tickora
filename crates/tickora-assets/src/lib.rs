@@ -4,6 +4,7 @@ pub mod error;
 mod image;
 mod json;
 pub mod layout;
+pub mod music;
 pub mod pack;
 pub mod placeholder;
 pub mod set;
