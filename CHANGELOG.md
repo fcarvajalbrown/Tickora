@@ -6,6 +6,11 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A game can have several levels. An exit leads to an arrival in another level; the level that is left stands still and comes back as it was, proved by a hash of it. Saves and checkpoints hold every level. The starter has a store room behind a door of the small room.
+- A creature with a name under "comes along" follows the player through the door while it hunts him. Its steps are heard first.
+- Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too. There is no picture of the pack yet.
+- "Loading" is drawn before a level is changed, so the picture never stands still without a word.
+- In the editor, the level and the arrival of an exit are chosen from lists.
 - `docs/build-times.md` shows how long clean builds of the mine and the editor take on 2, 4 and 6 cores. `tools/build/build_times.py --shapes 2x2,4x2` times builds on smaller processors, imitated by hiding cores from the build.
 - `tickora_app::pictures::play_in_pictures` plays a game with a bot while its pictures are drawn. It fails when a picture is refused, holds a value that is not a number, or stays one flat colour for too long. The mine is played with it from the lamp room to both endings, through every death, and through every menu page and setting in both languages; the starter and the rooms use it too.
 - `Scene3::check` says whether the renderer would accept a scene, without drawing it, and `Renderer::unusable_light` counts the pixels whose light is not a number.

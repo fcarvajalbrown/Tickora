@@ -10,7 +10,7 @@ Decided by Felipe:
 - A checkpoint waits until a hunt is over, the one at a crossing too.
 - A creature reaches a player over a low locked door.
 
-Everything else here is a choice that is still open. All are listed in `notes/overnight-decisions.md`, "Many levels, one game".
+Everything else here is a choice that is still open. Those met while building are under "Choices left open" at the end, the others in `notes/overnight-decisions.md`, "Many levels, one game".
 
 ## Short answer
 
@@ -449,32 +449,35 @@ What an unfriendly reader found in the first draft, and what became of it.
 | Follower on its way, save and load on every tick | Another hash |
 | A recording made in Spanish, replayed in English | Another hash |
 
-## What was never compiled
+## What is built
 
-**All of this code was written while no build was allowed. It was read twice, the second time by somebody else, and formatted file by file. It was not compiled, not run through clippy, and none of its tests has ever run.** Expect small mistakes of types and borrowing first. Until it compiles and passes, nothing is built on it.
+Built and tested in `tickora-project`, `tickora-objects`, `tickora-app` and the starter:
 
-| Step | File | New or changed | Its tests |
-| --- | --- | --- | --- |
-| R1 | `crates/tickora-core/src/ecs/store.rs` | changed: `take_out`, `insert_at`, `save_one`, `lift`, `put_in` | in the file |
-| R1 | `crates/tickora-core/src/ecs/world.rs`, `mod.rs` | changed: `Seats`, `World::lift`, `World::put_in` | `crates/tickora-core/tests/lift.rs`, new |
-| R2 | `crates/tickora-project/src/item_file.rs` | new | `crates/tickora-project/tests/items.rs`, new |
-| R3 | `crates/tickora-project/src/meter_file.rs` | new | `crates/tickora-project/tests/meters.rs`, new |
-| R2, R3 | `crates/tickora-project/src/described.rs`; `folder.rs`, `lib.rs` | new; changed: `files_described`, the names given out | the two above |
-| R9, the rules | `crates/tickora-objects/src/pack.rs` | new | `crates/tickora-objects/tests/pack.rs`, new |
-| R11, the rules | `crates/tickora-objects/src/meter.rs` | new | in the file |
-| R17b, the rules | `crates/tickora-objects/src/following.rs` | new | in the file |
-| R5 | `crates/tickora-objects/src/away.rs` | new | `crates/tickora-objects/tests/away.rs`, new |
-| | `crates/tickora-objects/src/lib.rs` | changed: the four modules | |
+| Part | Where | Tests |
+| --- | --- | --- |
+| An `exit` with `leads_to`, `arrives_at`, `followed` and the action `leave`; the kind `arrival`; `entered` and `left` of the level; plain words for a way to nowhere | `tickora-project`: `engine_kinds.rs`, `ways.rs` | `tests/ways.rs` |
+| The crossing: noted in one tick, done in the next, after the functions on `used` and `left` | `tickora-objects`: `exit.rs`, `crossing.rs`, `stages.rs`; the starter's `cellar.rs` | `tests/crossing.rs` |
+| Levels put away with their prints, in the hash and in a save | `shelf.rs`, `away.rs` | `tests/crossing.rs`, the starter's `tests/store_room.rs` |
+| Pack, pages read and meters of the player, in every level; the kind `item`; a door that `opens_with` an item | `item.rs`, `journal.rs`, `meter.rs` | the starter's `tests/carried.rs` |
+| A creature that comes along while it hunts, heard before it is there; nobody behind the door | `coming.rs`, `following.rs` | the starter's `tests/follower.rs` |
+| "Loading", drawn before the long tick; no tick caught up after it | `tickora-app`: `game.rs`, `stage.rs` | `running.rs` |
+| The lists for level and arrival in Details | `tickora-editor`: `leads.rs`, and the two lines in `details.rs` that call it | `tests/details.rs` |
 
-No game calls any of it. The starter, the mine and their hashes should be unchanged; that too is unproven until the tests run.
+**Not built:** pictures of the pack and the journal, using, combining and dropping by hand, what a meter shows on the screen, words of a script for items and meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, "Go back further", joints in the print, loading ahead.
 
-**Missing in these steps, on purpose:**
+## Choices left open
 
-- R2 and R3: an open project does not hold items and meters yet, so there are no commands with undo. A copy of a project and a package leave `items/` and `meters/` behind, and the fingerprint of a recording does not know them.
-- R5: joints are not in the print, and what has to fit is found only when a level is taken out, not when a save is opened.
-- R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything. `WayOut` refuses every way over 60 seconds, also that of a calm creature, which this page lets take as long as it needs. With `comes_after` and a way of 1 second or less the door is not heard.
-- R6: `CharacterMovement` of the player names the body he stands on and the one that blocks him (`floor`, `blocked_by`), by their number in the level he leaves. `World::lift` takes them along as they are. The crossing has to clear them before he is put in, and nothing checks it yet.
-- R6: `World::put_in` does not know whether it is given the player. The crossing has to give it the first entity, in every world.
-- Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word, so it waits for a session that can run that test.
+Each was taken by the recommended way, so that work could go on. None is decided.
 
-**Next step:** `cargo check` and then `cargo test` of `tickora-core`, `tickora-project` and `tickora-objects`, one after the other in this order, mend what they find, then `cargo fmt --check` and clippy, then R4.
+| # | Question | Taken, and why | Others | To undo |
+| --- | --- | --- | --- | --- |
+| 1 | What is new in the hash and in a save? | The crossing, the levels put away, who is where, and pack, pages and meters are hashed and saved **only when there are any**. So a game of one level keeps its hashes and its old saves | Always hashed: simpler, and every old save is refused | `Shelf::hash_into`, `Objects::hash_into`, `Cellar::in_level` |
+| 2 | A level behind an exit is missing or cannot be read | The game is played, the warning is told at the start, and the exit is like a locked one. A maker can try a half-finished game | Refuse to start | `know_where_the_exits_lead` in the starter's `level.rs` |
+| 3 | When are the other levels read? | All that can be reached are opened when the game starts, so a door is quick and a step never reads the disk. The start takes longer with each level | Only the bytes at the start, each level built when it is entered | `open_all` in the starter's `level.rs` |
+| 4 | Does a level keep an own copy of what a creature did on its way out? | No: the doors it went through look untouched when the player comes back | Opened on return, after the prints were compared | nothing to undo |
+| 5 | How dark, how long? | 0.3 seconds to black, half a second back to light. Amnesia takes 1.5 and HPL3 1 second | Longer hides more and tires sooner | `DARK_AFTER` in `stage.rs`, `LIGHT_AGAIN_TICKS` in the starter's `game.rs` |
+| 6 | Which sound is heard in the new level? | That of the arrival, or that of the exit when the arrival has none, because the sound of the old level ends with it | Both | `arrive` in the starter's `cellar.rs` |
+| 7 | Which level does "Start again" begin? | The first level of the game, as the plan says | The level he is in | `Command::Restart` in `cellar.rs` |
+| 8 | A checkpoint on arrival | Yes, unless the project saves only from the menu; it waits for the end of a hunt | Only where the maker placed one | `saves` in `go_to_another_level` |
+| 9 | A key | It opens doors of its own level only, also when the player comes back with it. For another level there is `opens_with` and an item | Keys work everywhere | nothing to undo |
+
