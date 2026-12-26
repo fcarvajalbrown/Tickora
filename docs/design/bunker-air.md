@@ -1,0 +1,747 @@
+# What the mine's look still needs from the engine
+
+A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Nothing here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
+
+It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (commit `fee0e05`) and does not repeat it. Where the two disagree, this page is right; the list for that file is under "To correct in other pages".
+
+## Short answer
+
+| Order | Part | What it does for the look | New code | Way |
+| --- | --- | --- | --- | --- |
+| 1 | **Stains** (decals) | Walls stop being clean, flat and equal | Middle | Port of HPL2's `DecalCreator.cpp`, and two ways to paint |
+| 2 | **Bounced light** | Light falls off into warm dark, not into an even grey | Small: the engine has it, the mine does not use it | Use ours, mend three gaps |
+| 3 | **Colour grading** with exposure for each place | Places differ; blacks get black | Small | HPL3's lookup, mixed on the processor |
+| 4 | **Depth in walls** (relief) | Joints, chips and pebbles move as the eye moves | Middle | Port of Bevy's relief loop |
+| 5 | **Dust and drips** | The beam has air in it, a fall leaves coal dust | Middle | HPL3's box round the eye; paths from formulas |
+
+All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it, and denser walls are not in that sum.
+
+**Why this order.** Felipe named flat surfaces, clean rooms, places that look the same, and wrong light.
+
+1. Stains answer three of the four at once, on every surface in every view. The study of The Bunker ranks them first too.
+2. Bounced light comes next because the light was measured as "spread evenly", and because the least code buys it.
+3. Grading changes every pixel, but it can only shape light that is already right. Set before the bounce, it would be set twice.
+4. Depth comes fourth because the scanned walls already carry real shape. It adds the last two centimetres, seen within 6 m.
+5. Dust comes last because the beam already has haze. It adds life, not form.
+
+This is the order of worth. "Build steps" follows it, but says which parts can go ahead if another waits.
+
+## What is known about The Bunker, and the numbers to change later
+
+The values of the game itself are not read yet. Each number that will be replaced stands **once**, here, and in code once, in `crates/tickora-render/src/look_numbers.rs` (new). Other sections use the name.
+
+Sureness: "sure" means read on Frictional's own page or in its source, for the game named. None is The Bunker's own value.
+
+| Name | Value now | From | Sure? |
+| --- | --- | --- | --- |
+| `GRADE_STRIP` | 16 cells a side, stored as 256 by 16 pixels | [HPL3, colour grading](https://wiki.frictionalgames.com/page/HPL3/Color_Grading) | Sure for the engine |
+| `WHITE_POINT` | 11.2 stays the default. The mine tries **3.5** | SOMA's first level stores white cut 3.5, key 0.5, exposure 0 (`bunker-study.md`) | Sure for SOMA |
+| `EXPOSURE_AT_LOW_WHITE` | 0.66 | Our calculation: with white 3.5, light of 0.05 and 0.2 comes out as bright as today at 0.67 and 0.66 | Sure as arithmetic. HPL3's own scale runs from -10 to 10; that it is a power of two is a guess |
+| `DUST_COUNT` | 3,000 | SOMA's Delta, [environment particles](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Environment_Particles) | Sure for Delta, which is under water |
+| `DUST_BOX` | 400 cm. Delta: 1,000 | Ours: the same count in a smaller box, because air dust is seen only near the eye | Guess |
+| `DUST_SIZE` | 0.15 to 0.4 cm. Delta: 8 cm | Ours; Delta's are flakes in water | Guess |
+| `DUST_FADE` | in from 15 to 40 cm, out from 150 to 200 cm. Delta: in 10 to 100, out 1,000 to 1,600 | Ours, to fit the box | Guess |
+| `DECAL_LIFT` | 0.2 cm. HPL2's editor: 0.5 to 1 | Ours: our depth is finer, and 1 cm shows at an edge | Guess until drawn |
+| `DECAL_TRIANGLES` | 2,000 for one stain. HPL2: 250 in the creator, 300 in the editor | Our scanned wall has a corner every 4.3 cm: a stain of 60 by 60 cm already takes about 400 | Counted from the wall's grid |
+| `RELIEF_STEPS` | 8 to 24, then 4 halvings | HPL2 has a simple and a relief method but its shader is not in the public source. GPU Gems 3 uses [15 and 6](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-18-relaxed-cone-stepping-relief-mapping) for its cone version | Guess |
+| `RELIEF_FADE` | full to 600 cm, gone at 900 | Ours | Guess |
+| `PROBE_RAYS`, `PROBE_PASSES` | 1,024 and 3 | Our own bake | Ours |
+
+Also from the study, and used below: a lamp is four parts (glowing bulb, billboard, small point light, shadowed spot); light boxes keep light in a room; an indoor level of SOMA stays at about 1.0 million triangles and 400 draw calls, 500 at most.
+
+**Not found:** how HPL3 marches its relief, bakes or joins probes, places its grading in the frame, or limits decals. Earlier work ran 21 searches on the probes; this page added sixteen searches and read thirteen pages. The Bunker ships its shaders as text, so step 2 of the study should answer the first three. Whoever builds a part reads `docs/research/bunker-study.md` first.
+
+## Shared by all five
+
+- **Drawing never feeds back.** Nothing here can be asked by the simulation. Two things have state, and both live in the simulation and are only read by drawing: which place's look is fading in, and in the mine the next drop of water.
+- **A stored picture depends on its `Scene3` alone.** Time enters only as `Scene3::tick`. No part reads an earlier frame.
+- **Off means equal bytes.** An empty list or an unset grade draws today's picture, byte for byte, through today's shader entry points.
+- **One new field in `Scene3`:** `effects: Effects`, as `indirect` was added, so that the ten places which build a scene by hand change once.
+- **One new field in `MeshInstance`:** `marks`.
+
+```rust
+pub struct Effects {
+    pub grade: Option<Arc<GradeTable>>,
+    pub dust: Option<Dust>,
+    pub sprites: Vec<Sprite>,
+}
+```
+
+- **Limits of the card.** The device asks for `downlevel_defaults`, read in `wgpu-types` 30.0.1: 4 bind groups, 16 pictures a stage, 16 KB a uniform block, 16 vertex attributes, 8 vertex buffers, 15 values between vertex and pixel, volume pictures up to 256 a side. The most used here: 10 pictures in one pixel shader, 15 attributes, 5 vertex buffers, 11 values.
+- **No new uniform for each draw.** WARP once drew every batch with the last batch's block, so what differs from draw to draw rides in the instance record.
+- **Pipelines** are built when a scene first needs them, under the building lock, and warmed by the game's preload.
+
+### Order in the frame
+
+| Pass | New here |
+| --- | --- |
+| 1 Shadow maps | Nothing. Stains, relief, dust and drops cast none |
+| 2 Mirror view | Stains yes, relief no |
+| 3 Contact shadows | Nothing. They see the flat wall under relief |
+| 4 Surfaces | Solids, with relief and probes; cut-outs; the mirror; then **stains** by `order` |
+| 5 Fog and haze | Nothing |
+| 6 Copy for bending glass | Nothing |
+| 7 Clear things | Glass, **sprites** (coal dust, drops) farthest first, then **dust** |
+| 8 Bloom | Nothing |
+| 9 Grade | Exposure, curve, saturation, **grading table**, vignette, gamma. Grain too, unless pass 10 runs |
+| 10 Smooth edges, then grain | Nothing |
+
+## 1. Stains
+
+### What others do
+
+| Way | For | Against |
+| --- | --- | --- |
+| **HPL2:** [`DecalCreator.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/graphics/DecalCreator.cpp) cuts each triangle inside a box against six planes and lifts the piece | Costs what a mesh costs. Read in full | Does not follow what changes shape |
+| **HPL3:** the same idea, with a sheet of stains, random turn, colour, depth, a triangle limit ([decals](https://wiki.frictionalgames.com/page/HPL3/Level_Design/Decals)); some made while playing | Its settings are what makers want | Its cutting is not public |
+| Bevy: lists of decals for each block of space, read by every surface pixel ([`clustered.wesl`](https://github.com/bevyengine/bevy/blob/main/crates/bevy_pbr/src/decal/clustered.wesl)) | No cutting; wall and stain are lit once | Its own text says it needs "bindless" pictures, which our device does not ask for, and that the order of decals is unpredictable. Each wall pixel pays; creatures would be painted too unless excluded |
+| Unreal: a box projected each frame | Also on moving things | Needs depth and normals before the light |
+
+**Taken: HPL2's cut, ported.** Frictional does it, and open question 5 of `surfaces.md` assumes it. If the cutting turns out slow or fat, lists of decals over one stack of pictures of equal size are the way out; they fit the limits, but we would write them.
+
+**What the source taught us.** `RendererDeferred.cpp`, `RenderDecals`, binds only colour and depth (`eGBufferComponents_ColorAndDepth`). The wall keeps its own normals, so an HPL2 stain is lit with the **wall's** bumps. A stain drawn as its own lit mesh, as `surfaces.md` plans, would be lit as a smooth sheet and look like a sticker. So there are two ways to paint:
+
+| `paints` | Picture on the card | Right for | Cost |
+| --- | --- | --- | --- |
+| `darkens` (default) | What is there times the stain. No light is worked out | Soot, coal dirt, rust runs, hairline cracks, scorch | One picture and a blend |
+| `covers` | Lit like a wall, with the wall's own bumps under it | Chalk, lime, paint, anything lighter than the wall; damp, because it shines; cracks with their own bumps | One more layer of light |
+
+`darkens` is exact for matte walls, because light multiplies colour. It also dims the wall's highlight, which soot does. HPL offers the same choice as a blend mode of the material, and its wiki says bumps need the alpha blend.
+
+**Damp** is a stain that `covers` with a dark colour, `opacity` 0.45 and `rough` 0.15: the wall shows through darker, and the shine is added at full strength.
+
+### What the maker sees
+
+- **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
+- **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
+- **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk.
+
+### Files
+
+A placed stain, in the level:
+
+```json
+{
+  "id": "decal-4f2k",
+  "kind": "decal",
+  "name": "Soot over the lamp",
+  "at": [1300, 1750, 205],
+  "turn": [90, 0, 0],
+  "set": { "material": "marks/soot", "size": [120, 90, 30], "cell": 2, "order": 1, "opacity": 0.8 }
+}
+```
+
+Its material, `materials/marks/soot.material.json`, in the format of `surfaces.md` with four new members: `drawn` may be `"decal"`, and `paints`, `opacity` (0 to 1, default 1) and `cells` (columns and rows of the sheet) belong to it.
+
+```json
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/soot.png",
+  "paints": "darkens",
+  "opacity": 0.9,
+  "cells": [2, 2]
+}
+```
+
+A rules file, `marks/crushed_gallery.marks.json`. The mine keeps one for each place in `specs/mine/look/marks/`. The numbers are a start, to be judged by eye.
+
+```json
+{
+  "format": "tickora-marks",
+  "version": 0,
+  "rules": [
+    {
+      "name": "coal dirt below the knee",
+      "material": "marks/dirt",
+      "on": ["wall", "timber"],
+      "faces": "side",
+      "height": [0, 50],
+      "each_square_metre": 0.8,
+      "width": [80, 160],
+      "ratio": 0.5,
+      "turn": [-10, 10],
+      "opacity": [0.5, 0.9],
+      "order": 0
+    },
+    {
+      "name": "soot over lamps",
+      "material": "marks/soot",
+      "faces": "down",
+      "near": { "kind": "spot_light", "within": 90 },
+      "one_for_each": true,
+      "width": [90, 130],
+      "order": 1
+    }
+  ]
+}
+```
+
+| Member | Takes | Left out |
+| --- | --- | --- |
+| `on` | names of materials | every solid material |
+| `faces` | `up`, `side`, `down`, `any`: within 45 degrees | `any` |
+| `height` | cm above the box's lower side | the whole box |
+| `each_square_metre` | 0 to 20 | needed, unless `one_for_each` |
+| `near`, `one_for_each` | a kind of object and a distance; one stain on the nearest fitting surface of each | not used |
+| `apart` | least cm between two stains of this rule | half the width |
+| `width`, `ratio`, `turn`, `opacity` | from and to; height divided by width; degrees; 0 to 1 | needed; 1; 0 to 360; 1 |
+| `cell` | a number, or left out | drawn by lot |
+
+### How it works
+
+**Cutting,** `crates/tickora-render/src/decal.rs` (new). It sits in the renderer's crate and not in `tickora-level`, because the mine does not use `tickora-level`.
+
+```rust
+pub struct DecalBox { pub centre: Vec3, pub axes: [Vec3; 3], pub size: [f64; 3] }
+pub struct Stain { pub bounds: DecalBox, pub cell: [f32; 4], pub color: [f32; 4], pub order: i16 }
+pub struct Cut { pub order: i16, pub mesh: Arc<Mesh>, pub triangles_left_out: usize }
+pub struct Marks { pub on: Vec<(Arc<Mesh>, Vec<Cut>)> }
+
+pub fn cut(on: &Mesh, placed: &Mat4, material: &str, stains: &[Stain]) -> Vec<Cut>;
+```
+
+Ported from `ClipMesh`, `ClipPolygon` and `ClipPolygonAgainstPlane`, in f64:
+
+1. Bring the six planes into the mesh's own space with the inverse of its placement.
+2. For each triangle: skip it if its face turns away, `dot(up, face) <= 0.17` (80 degrees; HPL2 skips only below zero, which smears a stain down a side).
+3. Clip against the planes one after another. Positions, normals, the wall's UV and the wall's tangent are mixed at each cut; normals are made length 1 again.
+4. Fan the polygon into triangles. If the limit would be passed, leave out the rest and count it.
+5. Lift each corner by `DECAL_LIFT` along its normal.
+6. The stain's UV is the corner's place along the two flat axes, divided by the size, plus a half, moved into its cell.
+7. The corner's opacity is the stain's, times `clamp((dot(up, normal) - 0.17) / 0.33, 0, 1)`, so that a stain fades as it bends round an edge.
+8. Join equal corners. Stains of one material and one order on one placed mesh become one `Cut`.
+
+**The pieces belong to the mesh they were cut from.** `MeshInstance::marks` is an `Option<Arc<Marks>>`, in the mesh's own space, drawn with the same placement. Two things follow:
+
+- A stain on a door or a cart moves with it. `surfaces.md` had ruled that out.
+- `Detailed` swaps a wall for a simpler one with distance, and pieces of the near wall would then sink or float. So `Marks` holds a cut for each level, found by the mesh's pointer. A mesh without one draws no stain and is reported.
+
+**By rule,** `crates/tickora-render/src/marks.rs` (new). No order of files or threads may matter:
+
+1. For each placed mesh in the box, sorted by object id, and each rule in file order, make an `Rng` from the hash of seed, rule name and object id. A new object therefore moves no stain on another.
+2. Count: fitting area times `each_square_metre` times `amount`, rounded down, plus one if the next random share is below what was left.
+3. Each stain: pick a triangle by area, a point in it, then test height, nearness and `apart` against those of this rule already placed on this mesh. Eight tries, then it is dropped.
+4. Up axis: the triangle's normal. Depth: the larger of width and height, at most 30 cm, so that nothing reaches through a wall.
+
+**Drawing.** The corner stream gains 12 bytes: the wall's UV and one colour with opacity (attributes 13 and 14). The record is the usual 144 bytes, with the stain's material instead of the wall's. Depth is tested, not written.
+
+| Pipeline | Blend | Reads |
+| --- | --- | --- |
+| `fs_mark_darkens`, one | `src * dst` | Stain picture; writes `mix(1, colour, alpha * opacity)` |
+| `fs_mark_covers`, four: with and without probes and contact shadows | `One, OneMinusSrcAlpha` | Stain colour, bumps and surface; the wall's bumps; the frame's lights |
+
+`fs_mark_covers` gives back `(matte * light + glow) * a * opacity + highlight * a`, with alpha `a * opacity`. Its normal is the wall's bent normal, mixed towards the stain's own by `a * bumps`. On a wall with relief both read the wall's height picture too and move with it, as told in section 4.
+
+### Save, replay, picture
+
+No state. Stains are made on load from the level and its files; the save does not hold them. A stain switched off uses the common `switched`. A picture shows the same stains always, since the seed is in the level.
+
+### What a mistake reports
+
+| Mistake | Message |
+| --- | --- |
+| Reaches nothing | `decal "Soot over the lamp" reaches no surface. Move it closer or make its box deeper.` |
+| Too many triangles | `decal "Soot over the lamp": 2400 triangles, 2000 are drawn. Make it smaller.` |
+| Rule fits nowhere | `crushed_gallery.marks.json, rule "soot over lamps": no surface fits. Nothing here faces down within 90 cm of a spot_light.` |
+| Too many | `stains "Gallery": 5200 stains in this level, 4096 are drawn.` |
+| Light colour that darkens | `material marks/chalk: "darkens" cannot make a dark wall lighter. Use "covers".` |
+| Unknown material in `on` | `crushed_gallery.marks.json, rule "coal dirt": no material is called "wal".` |
+
+### Cost
+
+Budget **1.0 ms** (limit on the RTX 3060: 0.70). Worst case: `darkens` one and a half layers deep over the whole view, and `covers` over a quarter of it. Estimate: a layer that darkens moves 33 MB, 0.10 ms at 320 GB/s, about 0.2 with its picture; a quarter layer of light is taken as 0.6. `surfaces.md` gave 0.6 ms for 64 stains, too few: at about eight a tile the mine has some 1,300.
+
+Draw calls: a wall with two stain materials adds two. Of at most 44 tiles in sight about a third are in the picture, so 100 to 150 more, inside SOMA's 400. Memory: 1,300 stains of 400 triangles near, less for the simpler levels, is about 25 MB. Cutting at load is not measured; the target is under one second for the mine.
+
+If it is over: stains that cover fade out beyond 10 m; then `covers` drops the wall's bumps.
+
+## 2. Bounced light
+
+### The state of it
+
+The bake, the file, the shader and the costs are built and measured in `tickora-render` ([phase-8-ambient-probes.md](phase-8-ambient-probes.md), steps 1 to 4). The mine uses none of it. Its light in the dark is one flat ambient, plus small lamps that pretend to bounce.
+
+**The limit of 96 is not in the way.** `mine-look.md` says 166 tiles do not fit and takes "one box over two tiles". But 96 is what one *frame* may hold; a file may hold more, and the game picks. A count on `specs/mine/layout.txt`, rows 0 to 19, 161 tiles, nine eye places in each: with everything in sight to 36 m and its neighbours, a frame needs **56 at most** (44 in sight). The older design found 60 by sampling. The vault and the yard were not counted; the test in B1 counts every tile.
+
+| Way | Probes | For us |
+| --- | --- | --- |
+| **One for each tile, the near ones sent** | 56 to 60 a frame, one file for all | **Taken.** Nothing changes in the engine, light is finest |
+| One box over two tiles in straights | 125 in all, by the same count: still over 96, so the near ones must be picked anyway | No gain |
+| Probes in a picture, with wider masks | Hundreds a frame | Later, for halls. The uniform block is full: 16,192 of 16,384 bytes |
+| A grid through all space (Unity, Bevy's irradiance volumes) | Most lie in rock | No |
+
+HPL3 also uses boxes with spherical harmonics, in sets that fade ([IrradianceSet](https://wiki.frictionalgames.com/page/HPL3/SOMA/Scripting/Scripting_Api/IrradianceSet)). Its one public example is a room of about 8.6 by 8.2 by 7.3 m with a single box, so Frictional spends far fewer than we do.
+
+### Three gaps to mend
+
+1. **A lamp with a pattern cannot be baked.** `bake.rs` refuses a spot with a gobo, and pass 3 gives every bulb a shade. The bake reads the gobo's first frame along each ray, as the shader does, nearest pixel. `BAKER_VERSION` becomes 2.
+2. **Boxes must reach the new hollows.** A tile's box ends 37.5 cm behind its edge. The dome (370 cm high) fits. The slot, 280 cm deep, needs a box of its own, or its back gets no light.
+3. **More than 96 in an open level.** `ProbeField::near(eye, levels, most)` returns the nearest boxes, by distance from the eye to the box. The last tenth of the reach fades each box's weight to 0, so none blinks out. The mine never gets there.
+
+The player's lantern does not bounce. It is the main light, so this is a real loss; the small point light round the eye stays as its stand-in, as HPL3 gives each lamp a small point light "for what is near". A light placed where the beam lands was considered and left: it would jump at each post.
+
+### What the maker sees
+
+- A `light_box`, placed like any box: `size`, `bevel` (default 75 cm), `offset` of the point where light is caught.
+- **Lay boxes:** fills the places a player can walk with boxes of about 3 m, as placed objects that can be moved.
+- **Bake light:** runs beside the editor, shows its share done, then changes the picture. One step of undo.
+- The World line says `Light: baked`, or `Light: older than the level`. A switch, `bake_by_itself`, bakes two seconds after the last change.
+
+A light box in the level, and beside `levels/cellar.level.json` the baked file `levels/cellar.light.tkp` (binary, the format of `probes.rs`):
+
+```json
+{ "id": "light_box-9d1c", "kind": "light_box", "name": "Hall", "at": [1300, 1900, 125], "set": { "size": [375, 375, 550], "bevel": 75 } }
+```
+
+### When to bake again
+
+`bake::input_hash` covers triangles, surface colours, lamps, ambient, boxes, rays, passes and the baker's version. If it differs from the file's, the light is old.
+
+| Change | Bake again? |
+| --- | --- |
+| A wall, a lamp that stands still, a surface colour, a box | Yes |
+| Stains, relief, bumps, grading, exposure, fog, dust | No. Stains darken a wall's average by a few percent at most (estimate) |
+| A lamp dimmed or flickering, the generator | No. Its set is multiplied while playing |
+| A door that opens, a roof that falls | No. The bounce stays as with the door shut. A known fault, small in tunnels |
+
+A game never bakes by itself. Old light is a warning in the editor and an error when the game is packed. The bake reads the simplest level of each `Detailed` mesh, so that denser walls do not slow it: 168 probes with 3,024 triangles took 99 ms.
+
+### In the mine
+
+As steps 5 to 8 of the older design, corrected:
+
+- Boxes 375 by 375 by 550 cm at each tile's middle, 125 cm up, bevel 75.
+- One set, `lamps`, times `Generator::level / 30`, a fade of half a second. **This changes the mine's hash once.**
+- The fake bounce lamps beside the bulbs go, and `AMBIENT` drops to near black underground.
+- The yard keeps a hemisphere: cold sky, black ground.
+
+### Cost, mistakes
+
+Budget **0.7 ms** (limit 0.49). **Measured:** 96 boxes of the mine's shape add 0.40 ms on the RTX 3060, so about 0.57 on a GTX 1080 by the ratio 1.43. Metal reads the probes a second time; that is not measured.
+
+| Mistake | Message |
+| --- | --- |
+| Old file | `cellar.light.tkp is older than the level. Bake the light again.` |
+| Box inside a wall | `light_box "Hall": more than a quarter of what it sees is the inside of walls. Move it or set offset.` |
+| No box where the player walks | `The player can walk at 1300, 1900 where no light_box reaches. The light there falls back to the sky colour.` |
+| Too many near | `112 light boxes near this place, 96 are used. Make them larger.` |
+
+## 3. Colour grading and exposure
+
+### What others do
+
+| Way | What it does | For us |
+| --- | --- | --- |
+| **HPL2** [`PostEffect_ColorConvTex.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/graphics/PostEffect_ColorConvTex.cpp) | A strip of one dimension with a fade | Too poor: with one dimension colours cannot mix |
+| **HPL3** | A cube of colours, `GRADE_STRIP`, made by editing a screenshot in a paint program; one for each level; two can be faded | **Taken,** format and way of working |
+| Unreal | The same strip, 256 by 16; Epic now prefers sliders ([page](https://dev.epicgames.com/documentation/en-us/unreal-engine/using-lookup-tables-for-color-grading-in-unreal-engine), read as a search summary) | Confirms both: a strip and sliders |
+| ASC CDL | Three numbers a colour (times, plus, power) and one for saturation ([Kdenlive's page](https://docs.kdenlive.org/en/effects_and_compositions/video_effects/color_image_correction/sat.html), read as a search summary) | **Taken** for the sliders. Known from film, exact |
+
+**Written by us,** about 150 lines: the parts are a formula, a volume picture and a mix. No library is smaller than that.
+
+**A trap in the strip.** Our pictures live between 8 and 43 of 255. Sixteen cells are 17 apart, so the whole picture would lie in the first three. A strip made by hand is therefore coarse exactly where we need it. So sliders are the main tool, worked out in a table of **32** cells in 16-bit float; a strip is read into the same table. GPU Gems 2 warns that [8 bits are not enough](https://developer.nvidia.com/gpugems/GPUGems2/gpugems2_chapter24.html) for such tables.
+
+### What the maker sees
+
+- The World line has `grade`, a file. `look_area` is a new kind, a box: `size`, `priority`, `exposure`, `white_point`, `grade`, `fade` (seconds). It is HPL3's exposure area, with the grade added.
+- The grade's panel: `shadows`, `middle` and `lights`, each a colour wheel with a slider, then `contrast` and `strength of colour`. Two checks beside them: the picture in grey, and black parts marked with their share of the picture, against the 25 to 50% of `mine-look.md`.
+- **Give me a picture to paint:** writes the present view, ungraded, with a neutral strip in the lower left corner. The maker changes it in any paint program and drops it back; the strip is found and cut out.
+
+```json
+{ "id": "look_area-3p8v", "kind": "look_area", "name": "Pump room", "at": [1300, 1900, 125], "set": { "size": [600, 900, 300], "priority": 0, "exposure": 1.2, "white_point": 11.2, "grade": "pump", "fade": 1.5 } }
+```
+
+`grades/crushed_gallery.grade.json`, with starting numbers to be judged by eye:
+
+```json
+{
+  "format": "tickora-grade",
+  "version": 0,
+  "shadows": [-0.01, -0.008, 0.0],
+  "middle": [1.0, 1.0, 1.05],
+  "lights": [1.04, 1.0, 0.93],
+  "contrast": 1.12,
+  "around": 0.15,
+  "saturation": 0.85,
+  "picture": "textures/grades/crushed_gallery.png"
+}
+```
+
+| Member | Takes | Left out |
+| --- | --- | --- |
+| `shadows` | -0.2 to 0.2 each, added | 0 |
+| `middle` | 0.5 to 2 each, a power; above 1 darkens | 1 |
+| `lights` | 0 to 2 each, multiplied | 1 |
+| `contrast`, `around` | 0.5 to 2; the value that stays, 0.05 to 0.5 | 1; 0.15 |
+| `saturation` | 0 to 2 | 1 |
+| `picture` | PNG of 256 by 16. Red to the right in a tile, green down, blue from tile to tile | none |
+
+### How it works
+
+The table stands after the tone curve and `Post::saturation`, on values raised to 1/2.2, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
+
+For a colour `x` from 0 to 1, in f64, `crates/tickora-render/src/grade.rs` (new):
+
+1. `x = max(x * lights + shadows, 0) ^ middle`
+2. `x = around + (x - around) * contrast`
+3. `l = 0.2126 r + 0.7152 g + 0.0722 b`, `x = l + (x - l) * saturation`, held to 0 and 1
+4. If there is a picture, look `x` up in it, mixed between its eight neighbours.
+
+```rust
+pub struct Grade { pub shadows: [f32; 3], pub middle: [f32; 3], pub lights: [f32; 3], pub contrast: f32, pub around: f32, pub saturation: f32, pub picture: Option<Arc<Image>> }
+pub struct GradeTable { pub cells: Vec<[f32; 3]> }
+
+impl Grade { pub fn graded(&self, x: [f64; 3]) -> [f64; 3]; pub fn table(&self) -> GradeTable; }
+pub fn mixed(tables: &[(&GradeTable, f32)]) -> GradeTable;
+```
+
+- On the card: one volume picture, `Rgba16Float`, 32 a side, 262 KB, bindings 6 and 7 of the grade pass. It is read at `x * 31/32 + 0.5/32`.
+- **Fading mixes on the processor.** While looks fade, the tables are summed by weight and sent again: 262 KB a frame, and one read in the shader. So any number of fades can overlap, and turning back in a doorway does not jump. HPL fades exactly two.
+- A graded picture gets half a step of fixed noise by pixel, not by tick, before it becomes 8 bits, so dark gradients do not band.
+- `Post::active` also holds when a grade is set.
+
+**Walking from place to place.** `tickora_core::area` knows no colours, only the number of a look. `ExposureArea` gains `grade: u16`. `ExposureState` gains the weights at the start of the fade, the target and one `Fade` from 0 to 1. The weight of look `i` is `start[i] * (1 - s)`, plus `s` for the target; so the sum stays 1. When the target changes, the present weights become the start. Which area wins, and whose time counts, is as built: priority, then the first; the entered one's time.
+
+### Exposure and the white point
+
+The grade is not the place to repair exposure. For the mine:
+
+- Try a `WHITE_POINT` of 3.5 with `EXPOSURE_AT_LOW_WHITE` on the ten pictures. Parts lit between 0.05 and 0.2 stay as they are; what shines burns out at light 5.3 instead of 11.2. That is the hard lamp of the store pictures.
+- Bloom's threshold follows the white point, as [phase-8-exposure-fog-volumes.md](phase-8-exposure-fog-volumes.md) asks.
+- Each place of `places.json` gets one look; tiles are the boxes. Fades take 1.5 seconds. Start with five looks (brick, coal, lime, machine room, wet) and not nineteen.
+
+### Save, replay, picture
+
+The state above is hashed and saved. A level without a `look_area` keeps its hashes. The mine's hash changes once, together with the exposure areas planned there. A picture from a free camera uses the player's look; `look::staged` takes the settled look at its own eye.
+
+### Cost, mistakes
+
+Budget **0.2 ms** (limit 0.14); estimate 0.1: one filtered read of a small volume. On the processor, a mix of two tables is 65,000 multiplications.
+
+| Mistake | Message |
+| --- | --- |
+| Wrong size | `textures/grades/x.png is 512 by 16. A strip is 256 by 16.` |
+| No strip found | `No strip in this picture. It must be in the lower left corner, unmoved and not scaled.` |
+| Turned strip | `x.png: its blue grows downwards. Red goes right, green down, blue from tile to tile.` |
+| Missing file | `look_area "Pump room": grades/pump.grade.json is not there. The level's grade is used.` |
+
+## 4. Depth in walls
+
+### Which depth goes where
+
+| Size of the shape | Made by | Why |
+| --- | --- | --- |
+| Deeper than 2.5 cm, or wider than 4 cm | **Real shape** | Has an outline, throws a shadow, hides things |
+| 0.3 to 2.5 cm deep and narrower: joints of brick, gaps of boards, pebbles, small breaks of coal | **Relief** | Moves with the eye; as triangles it would take a corner every few millimetres |
+| Under 0.3 cm | Bumps | Only bends light |
+
+Real shape always wins at: outer corners, edges against the light, the timber's round logs, anything within 30 cm of the eye, and whatever must hide a hand or a creature.
+
+The scanned walls have a corner every 4.3 cm, from 6 cm behind the plane to 8 in front. So relief takes only what that grid cannot hold.
+
+### What others do
+
+| Way | For us |
+| --- | --- |
+| **HPL2** (`MaterialType_BasicSolid.cpp`): a height picture, `HeightMapScale`, and two methods, simple on low quality and relief above. Its shader is not in the public source | The two levels, as a setting |
+| **HPL3:** the same setting; white is the *deepest* point; a surface with holes, relief and `IsOccluder` "will NOT be displayed correctly" ([materials](https://wiki.frictionalgames.com/page/Hpl3:Engine:materials)) | The names' meaning, and its warning: no relief on cut-outs |
+| **Bevy** [`parallax_mapping.wesl`](https://github.com/bevyengine/bevy/blob/main/crates/bevy_pbr/src/render/parallax_mapping.wesl): steps along the ray, then halves the last one. Written for wgpu, and warns that Windows' shader compiler fails on a plain picture read inside the loop | **Ported** |
+| Cone stepping (GPU Gems 3) | No. A second picture for each height picture, and it must not be shrunk in the usual way |
+| Tessellation | wgpu's defaults have none |
+
+### What the maker sees
+
+Two new settings of a material: `height_picture`, and `depth` in cm (0 to 4, default 1), greyed out without a picture. In the player's menu: Depth in walls, off, simple, full.
+
+```json
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color_picture": "textures/brick.png",
+  "bumps_picture": "normals/brick.png",
+  "surface_picture": "textures/brick_surface.png",
+  "rough": 0.8,
+  "height_picture": "heights/brick.png",
+  "depth": 1.2
+}
+```
+
+**White is high,** not deep as in HPL3, because the height pictures we have come that way. The highest point lies on the mesh; everything else sinks behind it. So nothing sticks out past an outline, and stains need no change of place.
+
+**Height pictures from the scans.** `tools/surface_bake` already writes `heights/` for gravel and rock; `brick`, `boards`, `coal` and `floor_rock` are added in `large_surfaces.json`. For walls, `tools/scan_import/walls.py` must write what the shape left over: height minus its blurred copy, with the same blur that made the shape. Otherwise the same hollow is drawn twice. Values are stretched to fill 0 to 255 and the depth in cm is written into the material file.
+
+### How it works
+
+`crates/tickora-render/src/renderer/relief.rs` (new), its own shader module, because Windows' software drawing has lost its device on a larger mesh shader before. Four pipelines, built only when a material in sight has a height picture. The height is one `R8Unorm` picture with shrunk levels, binding 5 of group 1: 5.6 MB at 2048.
+
+```wgsl
+struct Slopes { u: vec3<f32>, v: vec3<f32> }
+
+fn slopes(from_eye: vec3<f32>, normal: vec3<f32>, uv: vec2<f32>) -> Slopes {
+    let across = dpdx(from_eye);
+    let down = dpdy(from_eye);
+    let uv_across = dpdx(uv);
+    let uv_down = dpdy(uv);
+    let a = cross(down, normal);
+    let b = cross(normal, across);
+    let area = dot(across, a);
+    let scale = select(1.0 / area, 0.0, abs(area) < 1e-12);
+    return Slopes((a * uv_across.x + b * uv_down.x) * scale, (a * uv_across.y + b * uv_down.y) * scale);
+}
+```
+
+`slopes` tells how the UV changes for each centimetre along the wall, so `depth` is in real centimetres for any mesh, and no tangent length is needed. `from_eye` is the place minus the eye, worked out in the vertex stage: taken from world places of 70 m, the difference of two pixels at arm's length would be mostly rounding.
+
+1. `v` is the direction from the eye, `c = max(-dot(v, normal), 0.2)`. The full step sinks by `depth`; along the wall it moves `s = (v + normal * -dot(v, normal)) * depth / c`. The 0.2 stops smearing at flat angles.
+2. `depth` is multiplied by 1 up to the first number of `RELIEF_FADE` and falls to 0 at the second. At 0 nothing is marched.
+3. The shrunk level is worked out once, before the loop, from `dpdx(uv)` and `dpdy(uv)`.
+4. Steps: from the first to the second number of `RELIEF_STEPS`, more as `c` gets smaller. Each reads with `textureSampleLevel`. Stop when the ray is below the surface, then halve.
+5. Colour, bumps, surface and glow are read at the found UV with `textureSampleGrad` and the *old* UV's changes, or lines appear where the found UV jumps.
+6. Light, shadow, contact shadow, fog and probes use the flat place. Depth is not written.
+
+The simple level reads the height once and shifts the UV by it.
+
+**Stains on relief.** A stain's pixel does the same march with the wall's UV and height, gets the same shift in centimetres, and applies it to its own UV with its own `slopes`. Without this, stains would swim over the bricks as the player walks. It is why the cut keeps the wall's UV.
+
+**Not taken:** shadows inside the relief. The lantern sits at the eye, where such shadows hide behind what casts them. If bulbs along a wall look flat, they are the next step.
+
+### Save, replay, picture
+
+None of it has state. Pictures are the same with the same tick.
+
+### Cost, mistakes
+
+Budget **1.5 ms** (limit 1.05), a wall and a floor over the whole view within 6 m, seen at a flat angle. Estimate: 29 million small reads are about 0.1 ms of the card's 277 billion a second; loops never reach that, so ten times as much, and the stains' march on top. No measurement for this card was found. **The most uncertain number on this page.**
+
+If it is over: 6 to 16 steps; fade from 400 to 600 cm; then the simple level as the default on Low.
+
+| Mistake | Message |
+| --- | --- |
+| No bumps | `material brick: relief needs a bumps_picture. It is drawn flat.` |
+| On a cut-out | `material grate: relief does not work with "cut_out". It is drawn flat.` |
+| Too deep | `material rock: depth 9 is more than 4 cm. Make such depth in the model.` |
+| Flat picture | `heights/brick.png has one height everywhere. It costs time and shows nothing.` |
+
+## 5. Dust and drips
+
+The particle file, the kind `particles` with its actions, the limits and the sorting are planned in `surfaces.md`. This section settles dust, coal dust from falls and drops, and what does not need to wait for working objects.
+
+### What others do
+
+| Way | For us |
+| --- | --- |
+| **HPL3's environment particles:** one box wrapped round the eye, all on the card, two layers; "overdraw is the main bottleneck" ([rendering](https://wiki.frictionalgames.com/page/Hpl3:Engine:rendering)) | **Taken** for dust |
+| **HPL2's** [`ParticleEmitter_UserData.cpp`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/scene/ParticleEmitter_UserData.cpp): stepped each frame, random numbers shared by all, bounces by asking for collisions | Its settings, not its stepping: a picture would depend on all frames before |
+| Fyrox, `bevy_hanabi`, Effekseer | No, for the reasons in `surfaces.md` |
+
+**Written by us:** each place comes from a seed and a time.
+
+### Dust in the beam
+
+Four settings of the level: `dust` (0 to 1, share of `DUST_COUNT`), `dust_size`, `dust_color`, `dust_drift` (cm a second).
+
+```json
+"world": { "dust": 0.8, "dust_size": 0.3, "dust_color": [0.9, 0.85, 0.75], "dust_drift": 1.5 }
+```
+
+Drawn as four corners for each of `count` copies, without any vertex buffer. In the vertex stage, for mote `i`:
+
+1. Three numbers from 0 to 1 come from an integer hash of `i` (`NOISE_FUNCTION` in `renderer/post.rs` on `overnight/surfaces`). They are its home in the box.
+2. It drifts with the wind, and sways on three sines. Time is `tick % 16384`; every speed is a whole number of rounds in that time, so the loop of four and a half minutes closes exactly and the numbers stay small.
+3. Place: `fract(home + drift - eye / box) - 0.5`, times `box`, plus the eye. `eye / box` is reduced below 1 on the processor in f64.
+4. Light at its middle: every lamp with cone, gobo and one shadow tap, and the even part of the probes (their first number). The frame group's bindings 1 to 4 must become visible to the vertex stage.
+5. If the light is under 0.0005, or `DUST_FADE` gives 0, the mote is put outside the picture and costs no pixel.
+6. It is never smaller than 1.5 pixels. If it should be, it grows to that and gives light by the ratio of the areas, so it does not flicker.
+
+Pixels add `dust_color * light * soft round spot`. It is multiplied by what the fog lets through at that distance. Nothing is covered, so no sorting is needed, and in the dark there is nothing. The far fade ends at half the box, which hides the wrap.
+
+### Coal dust from falls
+
+- `crates/tickora-particles` (new, on `tickora-core`), as planned: `file.rs`, `place.rs`. `place(emitter, seed, number, ticks)` gives place, size, colour and spin in f64. With drag `k`, pull `g` and `m = g / k`: `x = x0 + (v0 - m) * (1 - e^(-k t)) / k + m * t`; without drag, the usual parabola.
+- The processor fills a list of `Sprite` (place, size, stretch, spin, colour, `adds`, `lit`, `soft`, picture cell; 64 bytes) and sends it: at most 4,000, 256 KB.
+- In the mine nothing new is remembered: a fallen roof already counts its `ticks`, and a cracking one is a stage. The seed is the tile.
+
+| File | When | What is seen |
+| --- | --- | --- |
+| `grains.particles.json` | A roof cracks | Single grains fall, more and more |
+| `coal_fall.particles.json` | The roof falls | A burst from the floor outwards, rolling along the tunnel, thin after 4 seconds |
+
+The fog area that stands for this dust today stays, with half its density: the area gives the body, the particles the edge.
+
+```json
+{
+  "format": "tickora-particles",
+  "version": 0,
+  "emitters": [
+    {
+      "name": "cloud",
+      "burst": 60,
+      "life": [2.5, 5.0],
+      "from": { "box": [260, 260, 30] },
+      "velocity": { "least": [-160, -160, 20], "most": [160, 160, 120] },
+      "drag": 1.6,
+      "pull": -12,
+      "spin": [-15, 15],
+      "picture": "textures/particles/smoke.png",
+      "cells": [2, 2],
+      "size": [40, 140, 190],
+      "color": [[0.10, 0.09, 0.09, 0.0], [0.10, 0.09, 0.09, 0.35], [0.08, 0.08, 0.08, 0.0]],
+      "lit": true,
+      "adds": 0,
+      "soft": 40
+    }
+  ]
+}
+```
+
+### Drops
+
+A new kind, `drip`: a point under a roof. It needs no actions, so it does not wait for working objects.
+
+| Setting | Takes | Default |
+| --- | --- | --- |
+| `every` | 0.5 to 60 seconds, between two drops | 4 |
+| `uneven` | 0 to 1 | 0.5 |
+| `seed` | whole number | 0 |
+| `sound` | a sound | the engine's drip |
+| `wet` | yes, if it lands in water: a ring instead of a crown | no |
+
+```json
+{ "id": "drip-7k2m", "kind": "drip", "name": "Under the dome", "at": [4350, 1050, 366], "set": { "every": 6, "wet": true } }
+```
+
+- `tickora_core::drip::drop_at(seed, every, uneven, tick) -> Option<(u64, u32)>` gives the number of the drop on its way and its age, in whole numbers. **The sound and the picture ask the same function,** so the splash is heard when it is seen. The simulation makes the sound; drawing only looks.
+- A drop hangs and swells for 36 ticks, falls `490 * t * t` cm (from 220 cm, 40 ticks), and splashes for 15: six droplets, or a ring. Where it lands is found once, when the level loads, by a ray down.
+- It is drawn as a streak as long as its way in one tick, lit at its middle, with a strong highlight.
+- **In the mine,** `drips` in `sim/soundscape.rs` picks its puddle only when the sound plays, too late for a drop to be seen. It must pick when it starts to count, and remember the tile. That changes the mine's hash once. Then `drip_in` below 40 is a falling drop.
+
+### Save, replay, picture
+
+- Dust and drops know only the tick. In a level the tick is `moved` of `surfaces.md`, which stands still while a note stops the world; it is saved. In the mine it is the game's own tick.
+- A stored picture is frozen by its tick: the same tick, seed and eye give the same bytes on one machine. Between Windows and Linux, `exp` and sines may differ in the last digit, so pictures use the usual tolerance.
+- No particle is ever in the save or the hash.
+
+### Cost, mistakes
+
+Budget **1.5 ms** together (limit 1.05), as in `surfaces.md`: dust 0.5, falls 0.9, drops 0.1. Estimates. Dust is 12,000 corners with all lamps and few pixels; the cloud is up to eight layers over the view, 0.83 ms for memory alone. If it is over, the cloud is drawn at half size.
+
+| Mistake | Message |
+| --- | --- |
+| Drip under nothing | `drip "Under the dome": no floor within 20 m below. It is not drawn.` |
+| Drip in the rock | `drip "Under the dome" starts inside a wall.` |
+| Fade past the box | `dust: it must be gone at 200 cm, half its box, or it blinks at the edge.` |
+| Too many | `coal_fall.particles.json: 900 alive; at most 512 for one emitter.` |
+
+## Time budget
+
+GTX 1080, 1920x1080, 33.3 ms. "Measured" means on our RTX 3060, times 1.43, the worst ratio of the two cards in `phase-8-ssao.md`. **No GTX 1080 has run anything.**
+
+| Part | GTX 1080 | Limit in tests, RTX 3060 | Kind of number |
+| --- | --- | --- | --- |
+| Stains | 1.0 | 0.70 | Estimate |
+| Bounced light | 0.7 | 0.49 | Measured at 0.40, so 0.57; the rest is room for metal |
+| Grading | 0.2 | 0.14 | Estimate |
+| Depth in walls | 1.5 | 1.05 | Estimate, weak |
+| Dust, falls, drops | 1.5 | 1.05 | Estimate |
+| **These five** | **4.9** | **3.43** | |
+
+| The whole mine | Median | Slowest of 100 | Kind of number |
+| --- | --- | --- | --- |
+| The mine today, with contact shadows | 8.3 | 13.7 | Measured, with other work running |
+| One creature | 5.0 | 5.0 | Median measured; stands in for the other |
+| Surfaces of `surfaces.md` the mine uses: new light formula 2.0, cut-outs 0.5, glow 0.1, glass 1.5, reflections 0.3 | 4.4 | 4.4 | Estimates |
+| Smooth edges | 0.3 | 0.3 | Estimate, from 0.39 ms on a much older GTX 560 |
+| These five | 4.9 | 4.9 | Above |
+| **Together** | **22.9** | **28.3** | |
+| **Left of 33.3** | **10.4** | **5.0** | |
+
+What is left must carry walls of 8,000 triangles, which no row holds: a view may grow from 25,000 to 500,000 triangles, and shadows draw them again. If that takes more than 5 ms, the first to give way is relief, then the cloud at half size.
+
+Each part is measured as `surfaces.md` says: `examples/surfaces.rs --cost`, on and off in shuffled order, with `--limit`; then `effect_cost` in the mine. Stains, relief and probes share the pass of surfaces, so for them only the difference counts.
+
+## Build steps
+
+Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passes its tests and is merged. **Not** waiting for it: B1 to B3 and C1 to C4, which touch only code that is built and merged. If the first builds go badly, start with C1. Steps that change `tickora-render` go one after another. `R` is `crates/tickora-render/src`.
+
+| Step | What, and which files | What there is to see | The check that can fail |
+| --- | --- | --- | --- |
+| **A1** | **One stain on one wall.** `R/decal.rs`, `MeshInstance::marks`, the stream in `R/renderer/packed.rs`, `fs_mark_darkens`, `examples/stains.rs` | A soot mark on a bumpy brick wall under a lamp, before and after | On a corner the pieces fill the box by area within 0.1%. The back of a crate and the wall behind get none. A white wall with a 50% grey stain has half its light before the curve, bumps included. Without marks, all goldens byte for byte |
+| A2 | **A stain that covers.** Four pipelines, wall bumps under it, own bumps | Chalk, damp and a crack beside the soot | Chalk with the wall's own material and colour on it cannot be seen: within 2 of 255. Damp is darker away from the lamp and brighter in its highlight |
+| A3 | **On every level of detail, and on things that move** | A stained door that opens; a walk away from a wall | At each level, from 30 cm to 20 m and down to 5 degrees, no wall pixel shows through. A missing level is reported |
+| A4 | **By rule.** `R/marks.rs`, the file | The crushed gallery's walls: bare, then with its rules | Same seed, same bytes, on 1 and 12 threads. Adding a crate moves no other stain. All obey height, face and distance |
+| A5 | **In the mine's target corner,** then one rules file for each place. `specs/mine/look/marks/`, a new `look/marks.rs` | Camera 4; later the ten pictures | The mine's hash is unchanged. Loading takes under 1 s more. Under the limit |
+| A6 | **In levels and the editor.** Kinds `decal`, `stains`; `crates/tickora-level/src/parts.rs`; panels; agent tools | Dropping a stain, moving it, a rule's sliders | Undo restores the file. Moving a wall cuts again only what touches it |
+| **B1** | **Bounce in the mine.** `look::bake_scene`, `examples/bake_probes.rs`, the file, the near tiles | The ten pictures, flat light against baked | At every tile at most 96 are sent. The file's hash is current. Turning on the spot changes no wall's light |
+| B2 | **It follows the generator.** `Generator::level`; fake bounce lamps out | The lamps dying, in five pictures | At level 0 only lantern and ambient are left. Hash changes once, saved sessions recorded again |
+| B3 | **Gobos and new hollows.** `R/bake.rs`, boxes for the slot | A slotted lamp on a floor; the slot's back | A half covered gobo gives half the bounce within 3%. Old bakes without gobos keep their bytes |
+| B4 | **For levels.** Kind `light_box`, laying, baking in the editor, `near`, the error when packing | Before and after in the editor | An old file is named. With 200 boxes a walk shows no jump above 1 of 255 |
+| **C1** | **One grade for the picture.** `R/grade.rs`, `R/renderer/post.rs`, `Effects` | One view with five grades, side by side | A neutral grade changes no pixel by more than 1, no grade changes none. Every graded pixel is within 1 of the f64 formula, within 3 beside a clamp |
+| C2 | **White point and exposure on the ten pictures** | A sheet: 11.2 and 1.0 against 3.5 and 0.66, with the share of black | Light of 0.05 and of 0.2 stays within 2 of 255. Felipe picks |
+| C3 | **Strips.** Reading, writing, finding | A screenshot changed in paint.net, and the game with it | An unpainted strip is neutral within 1. A turned or scaled one is refused |
+| C4 | **Looks for places.** `tickora-core/src/area.rs`, the mine's five looks | A walk from coal to lime, nine frames | Weights sum to 1 at each tick, turning back never jumps. Save and load in the middle of a fade: same hash and picture |
+| C5 | **In levels and the editor.** `grade` of the world, `look_area`, the panel | Wheels moving the picture | A level without `look_area` keeps its hash |
+| **D1** | **Relief on one wall.** `R/renderer/relief.rs`, `height_picture`, `depth` | Brick, seen moving past, flat against relief, at three angles | A step of 1 cm shifts by the predicted pixels at 60 and 30 degrees. At a depth of 0 the picture is as without. `TICKORA_ADAPTER=software` passes |
+| D2 | **Stains move with it** | A chalk cross on brick, from two sides | The cross stays on its brick within 1 pixel |
+| D3 | **Height pictures from the scans.** `tools/surface_bake`, `tools/scan_import/walls.py` | Camera 4: shape only, relief only, both | What the wall's grid already has is gone from the height: their correlation is under 0.1 |
+| D4 | **Setting and limit.** Off, simple, full | The three side by side | Under the limit |
+| **E1** | **Dust.** `R/renderer/dust.rs`, bindings visible to vertices | The beam in a black tunnel, without and with | Outside the cone and in shadow byte for byte as without. Moving 10 m shows no jump. Tick 0 equals tick 16384. The same tick gives the same bytes |
+| E2 | **Particles as numbers.** `crates/tickora-particles` | A sheet of the cloud at 12 ages | Tick 600 alone equals tick 600 after 599 others |
+| E3 | **Falls in the mine.** `R/renderer/clear.rs` | A roof falling, in nine frames | No hard line at a wall. The mine's hash is unchanged |
+| E4 | **Drops.** `tickora_core::drip`, the kind, the mine's puddles | A drop from hanging to ring | The sound's tick is the tick it lands. A note that stops the world stops it |
+| E5 | **Emitters with actions,** step 13 of `surfaces.md`; panels | A steam pipe started by a function | As there |
+
+Each step ends with its picture beside the one before, opened for Felipe, and with its measured cost written here.
+
+**Tests that hold for all:** the hash of a recorded run with all five on and all five off is the same; each switch changes the picture; both systems.
+
+## To correct in other pages
+
+`surfaces.md`, by whoever edits it:
+
+| Where | Now | Should be |
+| --- | --- | --- |
+| "Decals", last paragraph | Drawn as lit meshes; "for the matte part the result is the same" | Only true with the wall's own bumps. Two ways to paint: `darkens` and `covers` |
+| Step 11 | `crates/tickora-level/src/decal.rs` | `crates/tickora-render/src/decal.rs`; the mine does not use `tickora-level` |
+| "In the renderer" | `Scene3` gains `decals`, `emitters`, `dust` | `MeshInstance::marks`; `Scene3::effects` for the rest |
+| Limits | 300 triangles, up to 2,000 by setting; 1,024 decals | 2,000 and 4,096. Dense scanned walls need it |
+| "What it will not do" | Decals do not stick to doors; no parallax | They stick to every placed mesh, not to creatures. Relief is here |
+| Material file | `drawn` has four values | Also `decal`; new members `paints`, `opacity`, `cells`, `height_picture`, `depth` |
+| Particles are lit in the vertex stage | Says nothing of the bindings | The frame group must be visible there |
+| Steps 13 to 15 | Dust waits for particles and objects step 12 | Dust, falls and `drip` wait for neither. Only the kind `particles` does |
+| Time budget | Decals 0.6 ms | 1.0 ms |
+| "Particles", why no bouncing | Drips are one of six ready emitters | Drops are a kind of their own, tied to their sound |
+
+`mine-look.md`: a frame's 96 probes are enough for one a tile; `marks.json` becomes the folder `marks/`; grading and relief have a plan, this page. `phase-8-ambient-probes.md`: a mine whose bulbs have gobos cannot be baked before B3.
+
+## Read again as an opponent
+
+| Attack | Answer |
+| --- | --- |
+| "Your stains are stickers on a bumpy wall" | True of the older plan. Hence `darkens`, and the wall's UV and tangent kept in the cut |
+| "They float when the wall gets simpler with distance" | A cut for each level |
+| "They swim on relief" | The same march, shift in centimetres |
+| "Grading in 16 cells has three points for your whole dark picture" | 32 cells in float, sliders first |
+| "Three fades at once break your two tables" | Mixed on the processor, weights sum to 1 |
+| "Your bake refuses the lamps you plan" | B3 |
+| "The drop and its sound disagree" | One function for both; in the mine the puddle is picked earlier |
+| "Relief at arm's length will boil" | `from_eye` in the vertex stage. Still to be seen in D1 |
+| "The budget only works on paper" | Yes. Each step has a limit that fails, and the order of what gives way is written |
+| "Five new effects on code that has never compiled" | B and C do not need that code; A, D and E wait for it |
+| "Dust in a mine at rest looks like snow" | Possible. `dust` is one slider, the mine starts at 0.3, and Felipe judges E1 before it goes in |
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| **Relief costs more than 1.5 ms on the old card.** The riskiest part: no measurement exists anywhere we looked, and stains repeat its march | D1 measures before D2 to D4 are begun. The look does not depend on it: walls have shape without |
+| Thousands of triangles of stains load slowly | A4 prints the time. Cut on all threads, each mesh by itself. Then keep the cuts in a file |
+| Rules make an even dirt, the same fault as before | One file for each place, and stains by hand at the ten cameras |
+| The Bunker's own values change a table here | They stand once, in `look_numbers.rs` |
+| Black walls hide all of it | C2 and the share of black decide exposure before stains are judged |
+
+## Open choices
+
+In `notes/overnight-decisions.md` under "Stains, light, grading, depth and dust". The recommended one is assumed here.
