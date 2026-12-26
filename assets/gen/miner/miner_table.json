@@ -1,0 +1,10 @@
+{
+ "pose": "table",
+ "triangles": {
+  "near": 16000,
+  "mid": 5000,
+  "far": 1500
+ },
+ "seat_m": 0.168,
+ "high_faces": 386440
+}

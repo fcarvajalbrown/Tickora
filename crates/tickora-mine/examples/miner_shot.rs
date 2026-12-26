@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Instant;
 
 use tickora_core::rng::Rng;
 use tickora_mine::component::Generator;
@@ -14,7 +15,8 @@ use tickora_render::{
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const USAGE: &str = "miner_shot [--out DIR] [--assets DIR] [--row R] [--column C] [--size WxH] [FILTER...] \
 draws the miner of assets/gen/miner in the crushed gallery, under a yellow and a blue flame, \
-from 2, 4 and 8 m, facing the eye and turned, and ten men side by side. \
+from 2, 4 and 8 m, facing the eye and turned, close by, and ten men side by side; \
+cost times a frame at 1920x1080 with no man, one and ten. \
 FILTER keeps the pictures whose name contains any of the words.";
 
 const POSES: [&str; 5] = ["wash", "slump", "table", "listen", "palm"];
@@ -22,6 +24,7 @@ const PARTS: [&str; 5] = ["skin", "shirt", "trousers", "extra", "cap"];
 const DISTANCES_CM: [f64; 3] = [200.0, 400.0, 800.0];
 const TURNS: [(&str, f64); 2] = [("front", 0.0), ("turned", 130.0)];
 const FACING: f64 = 90.0;
+const COST_FRAMES: usize = 120;
 const MID_FROM_CM: f64 = 500.0;
 const FAR_FROM_CM: f64 = 1_000.0;
 
@@ -315,6 +318,34 @@ fn main() -> Result<(), String> {
             })
             .collect();
         shoot(format!("ten_{}", flame.name), eye, flame, &men)?;
+    }
+    if wanted("cost") {
+        let eye = look::eye_at(mine.grid(), (row + 1.5, column), 0.0, -8.0);
+        for count in [0, 1, 10] {
+            let mut scene = look::staged(&mine, 0, eye, generator, false);
+            stock(&mut scene, &bodies);
+            for (index, who) in ROW.iter().take(count).enumerate() {
+                let side = (index % 5) as f64 - 2.0;
+                let [x, y, z] = feet(row - (index / 5) as f64 * 0.45);
+                stand(&mut scene, &bodies, who, [x, y + side * 62.0, z], FACING);
+            }
+            light(&mut scene, &YELLOW_FLAME);
+            let mut times = Vec::new();
+            for _ in 0..COST_FRAMES {
+                let start = Instant::now();
+                renderer.render3(
+                    &scene,
+                    &scene.camera,
+                    ViewMode::Lit,
+                    &Display::default(),
+                    1920,
+                    1080,
+                )?;
+                times.push(start.elapsed().as_secs_f64() * 1000.0);
+            }
+            times.sort_by(f64::total_cmp);
+            println!("{count:2} men  median_ms {:7.3}", times[times.len() / 2]);
+        }
     }
     Ok(())
 }

@@ -212,11 +212,11 @@ def garments(body, rig):
             weights = smooth(waist - 0.05, waist - 0.02, heights)
         pin(item, weights)
         cloth(item, rig, bending)
-    for item, thickness in ((sash, 0.012), (shoes, 0.007), (cap, 0.012), (scarf, 0.012)):
+    for item, thickness, side in ((sash, 0.032, -1.0), (shoes, 0.013, -1.0), (cap, 0.012, 1.0), (scarf, 0.022, -1.0)):
         follow(item, rig)
         solid = item.modifiers.new("solid", "SOLIDIFY")
         solid.thickness = thickness
-        solid.offset = 1.0
+        solid.offset = side
     return {"shirt": shirt, "trousers": trousers, "sash": sash, "shoes": shoes, "cap": cap, "scarf": scarf}
 
 
@@ -243,13 +243,15 @@ def settle():
         bpy.context.view_layer.update()
 
 
-def thick(item, thickness):
+def filled(item):
     made = still(item, item.name + "_still")
-    solid = made.modifiers.new("solid", "SOLIDIFY")
-    solid.thickness = thickness
-    solid.offset = 0.0
-    activate(made)
-    bpy.ops.object.modifier_apply(modifier="solid")
+    work = bmesh.new()
+    work.from_mesh(made.data)
+    bmesh.ops.holes_fill(work, edges=[edge for edge in work.edges if edge.is_boundary], sides=0)
+    bmesh.ops.triangulate(work, faces=[face for face in work.faces if len(face.verts) > 4])
+    bmesh.ops.recalc_face_normals(work, faces=work.faces[:])
+    work.to_mesh(made.data)
+    work.free()
     return made
 
 
@@ -628,7 +630,7 @@ def one(args, name):
     folder.mkdir(parents=True, exist_ok=True)
 
     skin = still(body, "skin_still")
-    shirt, trousers = thick(made["shirt"], 0.006), thick(made["trousers"], 0.007)
+    shirt, trousers = filled(made["shirt"]), filled(made["trousers"])
     sash, shoes, cap = still(made["sash"], "sash_still"), still(made["shoes"], "shoes_still"), still(made["cap"], "cap_still")
     scarf = still(made["scarf"], "scarf_still")
     for item in [body, *made.values()]:

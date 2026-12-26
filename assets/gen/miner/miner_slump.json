@@ -1,0 +1,10 @@
+{
+ "pose": "slump",
+ "triangles": {
+  "near": 16000,
+  "mid": 5000,
+  "far": 1500
+ },
+ "seat_m": 0.148,
+ "high_faces": 362588
+}

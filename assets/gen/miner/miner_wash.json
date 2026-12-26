@@ -1,0 +1,10 @@
+{
+ "pose": "wash",
+ "triangles": {
+  "near": 16000,
+  "mid": 5000,
+  "far": 1500
+ },
+ "seat_m": 0.129,
+ "high_faces": 398616
+}
