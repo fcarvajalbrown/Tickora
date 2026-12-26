@@ -54,7 +54,7 @@ Prompts, messages and notes stay in the first language inside the simulation, in
 | `fluent`, Rust | Names, plurals, genders, a file format of its own | Not taken: every text would need a name, and the maker a new format. It can stand behind `Words` later if plurals are needed |
 | `gettext`, and `rust-i18n` | The original text as the key; words built into the program at compile time | The key is taken from gettext. Building the words in would need Rust for each change |
 
-Our own code is about 200 lines in `crates/tickora-app/src/words.rs` and 250 in `crates/tickora-project/src/language_file.rs`.
+Our own code is about 260 lines without its tests in `crates/tickora-app/src/words.rs` and 260 in `crates/tickora-project/src/language_file.rs`.
 
 ## Choices left open for Felipe
 
@@ -81,3 +81,5 @@ Each is built as recommended.
 **Subtitles.** The words of a voice are texts like any other: the text of the line is the key, and `Words::of` gives its words when it is drawn. They belong in the level or in a file beside the sound, never in `languages/` alone, so that the first language is complete without a file. Then add the setting to `SHOWN_TO_THE_PLAYER` in `language_file.rs`, and a missing one is named like the rest. `voice` of a note is not heard yet and has no subtitle.
 
 **Not built.** The editor has no table of words and reads the language files only when a project is opened. The labels of meters are not asked for, because the starter does not draw them. Plurals have no rule of their own.
+
+**Not measured.** To list what is missing, a game with more than one language reads all its levels once more when it starts. A large game should measure it, and could then do it only in a debug build.
