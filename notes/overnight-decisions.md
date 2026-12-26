@@ -826,7 +826,7 @@ All open.
 
 ## Controllers and named actions (base item 8), for Felipe to confirm
 
-Answered by Felipe himself through the UI, recorded in `notes/open-questions.md`, section 6b:
+Answered by Felipe himself through the UI, and in "Answers given earlier" below:
 
 | Question | His answer |
 | --- | --- |
@@ -1009,7 +1009,7 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
 | Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 
-Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
+Answered since, in "Answered by Felipe before Hitman": the folder for settings, one program, and the slider for the angle of view.
 
 ## The two endings (open, for Felipe)
 
@@ -1220,11 +1220,32 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
 
+## Answers given earlier
+
+They stood in `notes/open-questions.md`, which now holds only what is open.
+
+| Question | His answer |
+| --- | --- |
+| Which creature hunts in the mine | All three. The Hide is small, like a bat, jumps out and startles. The others hunt with an AI like that of Alien: Isolation. The Mare is the final boss in a dreamlike ending, like that of The Bunker |
+| Do the timber props stay | Keep them, then play with them |
+| The pickaxe and the thrown coal | Both stay out |
+| What can be changed on a controller | Ready-made layouts to start from, and every button one by one. This replaces fixed layouts |
+| Walking with the stick, the page for controls, names of buttons, library | Any speed; part of the engine for every game; the names follow the device last touched; `gilrs`, and what we improve in it goes back to its project |
+| How one object acts on another without code | Scripts and graphs together (ADR 0015) |
+| How the player opens a door | "Depends on the game design. Some might need keys, others don't." How a door opens and whether it needs a key are settings of each door |
+| What a creature does at a locked door | It stops, unless the maker sets that door to break |
+| Whether the world stops while a note is read | Each game chooses, by a project setting |
+| How a key is used | By itself: with the key in the pocket, using the door unlocks it |
+| How often a save place can be used | No limit, and the maker can set a number |
+| The letter map of the cellar | "What kind of engine lets you decide levels with a text file wtf". Taken as: no letters at all, the cellar is built from placed pieces |
+
 ## The new roadmap and the README for main (open, for Felipe)
+
+The first three rows are taken as answered, because he put the new roadmap in place of the old one.
 
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
-| Version numbers in the new roadmap | new numbers in the new order, each with its old one; keep the old numbers, which then no longer rise | the first, in the draft only | `notes/roadmap-draft.md`; the design documents still use the old numbers |
+| Version numbers in the new roadmap | new numbers in the new order, each with its old one; keep the old numbers, which then no longer rise | the first. `ROADMAP.md`, the PRD and the design documents use the new numbers; accepted ADRs, research pages and other branches still have the old ones | the table at the end of `ROADMAP.md` |
 | Which looks come before the download | triangles, materials with glow, scans, detailed creatures, lamps and anti-aliasing in 0.8.0, and glass, decals, particles and mirrors in 0.16.0; all of `surfaces.md` before the download; only what is in work now | the first, so that the download does not wait for things the mine does not use | the tables 0.8.0 and 0.16.0 of the draft |
 | Grab and throw after levels that remember | after, as 0.14.0; before, because doors that follow the mouse change the objects | after, because Felipe named the first five groups | the row 0.14.0 |
 | The creature in the README for `main` | the test picture `scenarios/goldens/mine/monster/windows_dx12.png`, drawn by that code, 640x360; the new press picture, which shows a lamp shutter `main` does not have; no creature | the first | the picture table of `README.md` on `docs/readme` |

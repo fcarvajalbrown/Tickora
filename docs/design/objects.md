@@ -2,7 +2,7 @@
 
 Being built, step by step; `notes/objects-progress.md` says how far. It answers charges 1, 8 and 16 of `docs/research/engine-verdict.md`: in the editor a person can place models and lights, but nothing that works, so a level can be neither won nor lost.
 
-Decided by Felipe and fixed here: ADR 0014 (saving), ADR 0015 (functions on objects), and the answers in section 7a of `notes/open-questions.md` on doors, keys, locked doors, notes, save places and letter maps. What he has not decided is in the last section and nowhere stated as decided.
+Decided by Felipe and fixed here: ADR 0014 (saving), ADR 0015 (functions on objects), and the answers in `notes/overnight-decisions.md`, "Answers given earlier", on doors, keys, locked doors, notes, save places and letter maps. What he has not decided is in the last section and nowhere stated as decided.
 
 ## Short answer
 
