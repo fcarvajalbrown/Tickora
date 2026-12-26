@@ -14,7 +14,7 @@ It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (com
 | 4 | **Depth in walls** (relief) | Joints, chips and pebbles move as the eye moves | Middle | Port of Bevy's relief loop |
 | 5 | **Dust and drips** | The beam has air in it, a fall leaves coal dust | Middle | HPL3's box round the eye; paths from formulas |
 
-All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it, and denser walls are not in that sum.
+All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it. Denser walls and creatures of 48,000 triangles are not in that sum: with them the slowest frames come to 32 to 43 ms, see "Does it fit" in [mine-look.md](mine-look.md).
 
 **Why this order.** Felipe named flat surfaces, clean rooms, places that look the same, and wrong light.
 
@@ -660,7 +660,7 @@ GTX 1080, 1920x1080, 33.3 ms. "Measured" means on our RTX 3060, times 1.43, the 
 | **Together** | **22.9** | **28.3** | |
 | **Left of 33.3** | **10.4** | **5.0** | |
 
-What is left must carry walls of 8,000 triangles, which no row holds: a view may grow from 25,000 to 500,000 triangles, and shadows draw them again. If that takes more than 5 ms, the first to give way is relief, then the cloud at half size.
+What is left must carry walls of 8,000 triangles, which no row holds: a view grows from 25,000 to about 300,000 triangles, 550,000 at most, and contact shadows and shadow maps draw them again. The guess for that is 2 to 12 ms, and 1.5 to 2.5 for posing a creature of 48,000 triangles, so the 5.0 are probably not enough. "Does it fit" in `mine-look.md` has the sum and the order of what gives way: relief first.
 
 Each part is measured as `surfaces.md` says: `examples/surfaces.rs --cost`, on and off in shuffled order, with `--limit`; then `effect_cost` in the mine. Stains, relief and probes share the pass of surfaces, so for them only the difference counts.
 
@@ -716,7 +716,7 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | Time budget | Decals 0.6 ms | 1.0 ms |
 | "Particles", why no bouncing | Drips are one of six ready emitters | Drops are a kind of their own, tied to their sound |
 
-`mine-look.md`: a frame's 96 probes are enough for one a tile; `marks.json` becomes the folder `marks/`; grading and relief have a plan, this page. `phase-8-ambient-probes.md`: a mine whose bulbs have gobos cannot be baked before B3.
+`mine-look.md` is corrected. `phase-8-ambient-probes.md`: a mine whose bulbs have gobos cannot be baked before B3.
 
 ## Read again as an opponent
 
