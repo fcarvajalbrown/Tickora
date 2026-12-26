@@ -78,3 +78,5 @@ Linux debug on eb44377, the final code with its new Linux pictures: 2,393 passed
 The Linux release tests on eb44377 were refused by auto mode in the same way and also wait for Felipe. What was seen: when several background commands go out in one message, the first is accepted and the later ones get no verdict; sent again in the hook's form they are denied.
 
 Objects steps 14 and 15 and the mends of `notes/review-objects.md` are built, `overnight/objects` at 713ea85, by the agent's own report. Running on them: two read-only reviewers (mends; creatures) and the Linux debug tests (`work/trees/base/work/checks/linux-steps-14-15.log`). Not merged until both have reported.
+
+Linux debug on 713ea85: 332 passed, 0 failed, 1 ignored. The creature review found six faults, in `notes/review-creatures.md` on `overnight/creature-mends` (`work/trees/mends`); an agent mends five there, the sixth is Felipe's choice. The reviewer of the door and note mends still runs. Next step: when both have reported, audit, join the door mends with the creature mends, repeat the Linux tests, then merge after the publish.
