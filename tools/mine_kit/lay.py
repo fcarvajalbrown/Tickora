@@ -1,0 +1,374 @@
+import argparse
+import json
+import sys
+from pathlib import Path
+
+SIDES = ((-1, 0), (0, 1), (1, 0), (0, -1))
+CORNERS = ((-1, 1), (1, 1), (1, -1), (-1, -1))
+ROCK = "#"
+LAMP = "o"
+WEAK = "wP"
+GOLDEN = 0.6180339887
+HALF_CM = 150.0
+POST_OUT_CM = 131.0
+CAP_TOP_CM = 215.0
+LAMP_CM = 220.0
+LETTERS = "abcdefghijklmnopqrstuvwxyz"
+
+
+def letter(index):
+    return LETTERS[index]
+
+
+def chance(*key):
+    value = 0x9E3779B97F4A7C15
+    for part in key:
+        value = ((value ^ (int(part) + 0x9E3779B97F4A7C15)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+        value ^= value >> 29
+    return value
+
+
+def blocks(path):
+    found, block = [], []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            block.append(line)
+        elif block:
+            found.append(block)
+            block = []
+    return found + ([block] if block else [])
+
+
+class Mine:
+    def __init__(self, spec, root):
+        self.spec = spec
+        self.grid = blocks(root / spec["layout"])[0]
+        self.map = blocks(root / spec["map"])[0]
+        self.told = {place["letter"]: place for place in json.loads((root / spec["places"]).read_text(encoding="utf-8"))["places"]}
+        self.tiles = [(row, column) for row in range(1, 21) for column in range(len(self.grid[row])) if self.open((row, column)) and self.letter((row, column)) in spec["place"]]
+        self.runs = {letter_: sorted(tile for tile in self.tiles if self.letter(tile) == letter_) for letter_ in spec["place"]}
+
+    def cell(self, tile):
+        row, column = tile
+        inside = 0 <= row < len(self.grid) and 0 <= column < len(self.grid[row])
+        return self.grid[row][column] if inside else ROCK
+
+    def open(self, tile):
+        return self.cell(tile) != ROCK
+
+    def letter(self, tile):
+        row, column = tile
+        return self.map[row][column] if 0 <= row < len(self.map) and 0 <= column < len(self.map[row]) else ROCK
+
+    def rock_sides(self, tile):
+        return tuple(not self.open((tile[0] + row, tile[1] + column)) for row, column in SIDES)
+
+    def rock_corners(self, tile):
+        sides = self.rock_sides(tile)
+        corners = []
+        for index, (row, column) in enumerate(CORNERS):
+            beside = sides[index] or sides[(index + 1) % 4]
+            corners.append(not beside and not self.open((tile[0] + row, tile[1] + column)))
+        return tuple(corners)
+
+    def straight(self, tile):
+        return self.rock_sides(tile) in ((False, True, False, True), (True, False, True, False))
+
+    def lamp(self, tile):
+        return self.cell(tile) == LAMP
+
+    def place(self, tile):
+        return self.spec["place"][self.letter(tile)]
+
+
+def turned(values, quarter):
+    return tuple(values[(index - quarter) % 4] for index in range(4))
+
+
+def fitted(sides, corners):
+    found = min((turned(sides, -quarter), turned(corners, -quarter), quarter) for quarter in range(4))
+    return found[0], found[1], found[2] * 90.0
+
+
+def key_of(sides, corners):
+    return "".join(str(int(value)) for value in sides) + "_" + "".join(str(int(value)) for value in corners)
+
+
+def shapes_of(mine):
+    return sorted({key_of(*fitted(mine.rock_sides(tile), mine.rock_corners(tile))[:2]) for tile in mine.tiles})
+
+
+def variants(spec, key):
+    counts = spec["floors"]["variants"]
+    return counts.get(key.split("_")[0], counts["other"])
+
+
+def floor_of(mine, tile):
+    sides, corners, yaw = fitted(mine.rock_sides(tile), mine.rock_corners(tile))
+    key = key_of(sides, corners)
+    wet = mine.place(tile)["floor"]
+    index = (tile[0] + 3 * tile[1]) % variants(mine.spec, key)
+    return [f"look_floor_{wet}_{key}_{letter(index)}", 0.0, 0.0, 0.0, yaw]
+
+
+def roof_level(mine, tile):
+    place, told = mine.place(tile), mine.told[mine.letter(tile)]
+    fit = place["roof_fit"] if mine.straight(tile) else "open"
+    fits = mine.spec["roofs"]["fits"]
+    low, high = told["roof_cm"]
+    if fit != "open":
+        return fit, float(fits[fit]["level_cm"])
+    low = max(low, CAP_TOP_CM + 7.0 - fits["open"]["lowest_cm"])
+    high = max(high, low)
+    if mine.lamp(tile):
+        return fit, float(min(max(LAMP_CM, low), high))
+    step = chance(tile[0] // 2, tile[1] // 2, ord(mine.letter(tile))) % 3
+    return fit, low + (high - low) * step / 2.0
+
+
+def roof_of(mine, tile):
+    fit, level = roof_level(mine, tile)
+    kind = mine.place(tile)["roof"]
+    sides, _, yaw = fitted(mine.rock_sides(tile), (False,) * 4)
+    key = "".join(str(int(value)) for value in sides)
+    counts = mine.spec["roofs"]["variants"]
+    along = tile[0] if not mine.rock_sides(tile)[0] else tile[1]
+    index = (along + 2 * (tile[0] + tile[1])) % counts["run" if fit != "open" else "open"]
+    return [f"look_roof_{kind}_{fit}_{key}_{'lamp' if mine.lamp(tile) else letter(index)}", 0.0, 0.0, level, yaw], level
+
+
+def wall_kind(mine, tile):
+    kinds = mine.place(tile)["walls"]
+    run = mine.runs[mine.letter(tile)]
+    return kinds[min(len(kinds) - 1, run.index(tile) * len(kinds) // len(run))]
+
+
+def special(mine, tile, side):
+    for kind, places in mine.spec["special"]["walls"].items():
+        if [tile[0], tile[1], side] in places:
+            return kind
+    return None
+
+
+def walls_of(mine, tile, level):
+    entry = mine.spec["walls"]
+    order = entry["order"]
+    found = []
+    for side, rock in enumerate(mine.rock_sides(tile)):
+        if not rock:
+            continue
+        row, column = SIDES[side]
+        at = [-row * HALF_CM, column * HALF_CM]
+        yaw = (side * 90.0 + 180.0) % 360.0
+        kind = wall_kind(mine, tile)
+        index = (order["row"] * tile[0] + order["column"] * tile[1] + order["side"] * side) % entry["pieces"]
+        dense = special(mine, tile, side)
+        name = f"look_rock_{dense}_{letter(index % 2)}" if dense else f"look_wall_{kind}_{letter(index)}"
+        found.append([name, *at, 0.0, yaw])
+        if level > entry["upper"]["above_roof_cm"] and "made" not in entry["kinds"][kind]:
+            found.append([f"look_wall_{kind}_top_{letter(index % 3)}", *at, float(entry["upper"]["from_cm"]), yaw])
+    return found
+
+
+def combos(spec, kinds):
+    timber = spec["timber"]
+    failed = [(kind, index, turn) for kind in kinds if kind in timber["failed"] for index in range(timber["kinds"][kind]["variants"]) for turn in (0, 1)]
+    whole = [(kind, index, turn) for kind in kinds if kind not in timber["failed"] for index in range(timber["kinds"][kind]["variants"]) for turn in (0, 1)]
+    spread = lambda rows: [row for _, row in sorted(((at * GOLDEN) % 1.0, row) for at, row in enumerate(rows))]
+    failed, whole = spread(failed), spread(whole)
+    if not whole:
+        return failed
+    every = timber["failed_every"]
+    found, taken = [], 0
+    for at, row in enumerate(whole):
+        found.append(row)
+        if taken < len(failed) and at % (every - 1) == every - 2:
+            found.append(failed[taken])
+            taken += 1
+    return found + failed[taken:]
+
+
+def lines_of(mine):
+    found = {}
+    for tile in mine.tiles:
+        if mine.straight(tile):
+            north = not mine.rock_sides(tile)[0]
+            found.setdefault(("column", tile[1]) if north else ("row", tile[0]), []).append(tile)
+    return {line: sorted(tiles, key=lambda tile: -tile[0] if line[0] == "column" else tile[1]) for line, tiles in sorted(found.items())}
+
+
+def all_sets(mine, levels):
+    window = mine.spec["rules"]["unlike_in_a_row"] - 1
+    spacing = mine.spec["timber"]["spacing_cm"]
+    packing = mine.spec["timber"]["packing"]["heights_cm"]
+    found = {tile: [] for tile in mine.tiles}
+    for (way, _), tiles in lines_of(mine).items():
+        north = way == "column"
+        yaw = 0.0 if north else 90.0
+        before, taken = [], {}
+        for tile in tiles:
+            place = mine.letter(tile)
+            order = combos(mine.spec, mine.place(tile)["sets"])
+            for step in (-1, 0, 1):
+                if step == 0 and (mine.lamp(tile) or mine.cell(tile) in WEAK):
+                    continue
+                at = taken.get(place, chance(ord(place), 3) % len(order))
+                while order[at % len(order)] in before[-window:] and at - taken.get(place, at) < len(order):
+                    at += 1
+                taken[place] = at + 1
+                kind, index, turn = order[at % len(order)]
+                before.append((kind, index, turn))
+                where = [step * spacing, 0.0] if north else [0.0, step * spacing]
+                found[tile].append([f"look_set_{kind}_{letter(index)}", *where, 0.0, (yaw + 180.0 * turn) % 360.0])
+                gap = levels[tile] - CAP_TOP_CM - 6.0
+                fitting = [height for height in packing if height <= gap]
+                if fitting:
+                    pick = chance(tile[0], tile[1], step + 1, 13)
+                    found[tile].append([f"look_packing_{fitting[-1]}_{letter(pick % 2)}", *where, CAP_TOP_CM, (yaw + 180.0 * (pick >> 1 & 1)) % 360.0])
+    return found
+
+
+def quoins_of(mine, tile):
+    found = []
+    count = mine.spec["timber"]["quoin"]["variants"]
+    for index, rock in enumerate(mine.rock_corners(tile)):
+        if not rock:
+            continue
+        row, column = CORNERS[index]
+        pick = chance(tile[0], tile[1], index, 17)
+        found.append([f"look_quoin_{letter(pick % count)}", -row * POST_OUT_CM, column * POST_OUT_CM, 0.0, (45.0 + 90.0 * index + 180.0) % 360.0])
+    return found
+
+
+def heaps_of(mine, tile):
+    sides = mine.rock_sides(tile)
+    if sum(sides) != 3:
+        return []
+    side = (sides.index(False) + 2) % 4
+    row, column = SIDES[side]
+    pick = chance(tile[0], tile[1], 19) % mine.spec["falls"]["heap"]["variants"]
+    return [[f"look_heap_{letter(pick)}", -row * HALF_CM, column * HALF_CM, 0.0, (side * 90.0 + 180.0) % 360.0]]
+
+
+def steps_of(mine, tile, level, levels):
+    found = []
+    heights = mine.spec["roofs"]["steps_cm"]
+    for side, (row, column) in enumerate(SIDES):
+        other = (tile[0] + row, tile[1] + column)
+        drop = level - levels.get(other, level)
+        if drop < 6.0:
+            continue
+        height = next((value for value in heights if value >= drop), heights[-1])
+        pick = chance(tile[0], tile[1], side, 23) % 2
+        found.append([f"look_roof_step_{height}_{letter(pick)}", -row * HALF_CM, column * HALF_CM, level - drop, (side * 90.0 + 180.0) % 360.0])
+    return found
+
+
+def plates_of(mine, tile):
+    if not mine.place(tile).get("plates") or not mine.straight(tile):
+        return []
+    found = []
+    sides = mine.rock_sides(tile)
+    for side in (index for index, rock in enumerate(sides) if rock):
+        pick = chance(tile[0], tile[1], side, 29)
+        if pick % 3 == 0:
+            continue
+        row, column = SIDES[side]
+        along = (50.0, -50.0)[pick >> 2 & 1]
+        at = [-row * HALF_CM + (along if row == 0 else 0.0), column * HALF_CM + (along if column == 0 else 0.0)]
+        name = f"look_shale_lean_{letter((pick >> 3) % 3)}" if pick % 3 == 1 else f"look_shale_fallen_{letter((pick >> 3) % 2)}"
+        found.append([name, *at, 0.0, (side * 90.0 + 180.0) % 360.0])
+    return found
+
+
+def laid(spec, root):
+    mine = Mine(spec, root)
+    roofs = {tile: roof_of(mine, tile) for tile in mine.tiles}
+    levels = {tile: level for tile, (_, level) in roofs.items()}
+    sets = all_sets(mine, levels)
+    tiles, fallen = {}, {}
+    for tile in mine.tiles:
+        roof, level = roofs[tile]
+        pieces = [floor_of(mine, tile), roof, *walls_of(mine, tile, level), *sets[tile], *quoins_of(mine, tile), *heaps_of(mine, tile), *steps_of(mine, tile, level, levels), *plates_of(mine, tile)]
+        tiles[f"{tile[0]},{tile[1]}"] = pieces
+        if mine.cell(tile) in WEAK and mine.straight(tile):
+            pick = chance(tile[0], tile[1], 31) % spec["falls"]["fall"]["variants"]
+            fallen[f"{tile[0]},{tile[1]}"] = [[f"look_fall_{letter(pick)}", 0.0, 0.0, 0.0, 0.0 if not mine.rock_sides(tile)[0] else 90.0]]
+    lamps = {f"{tile[0]},{tile[1]}": levels[tile] for tile in mine.tiles if mine.lamp(tile)}
+    return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps}
+
+
+def text(table):
+    lines = ["{"]
+    for member in ("format", "version", "frame", "levels", "levels_cm", "lamps_cm"):
+        lines.append(f" {json.dumps(member)}: {json.dumps(table[member])},")
+    for member in ("fallen", "tiles"):
+        lines.append(f" {json.dumps(member)}: {{")
+        rows = [f"  {json.dumps(tile)}: {json.dumps(pieces)}" for tile, pieces in table[member].items()]
+        lines.append(",\n".join(rows))
+        lines.append(" }," if member == "fallen" else " }")
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def names(table):
+    return sorted({piece[0] for member in ("tiles", "fallen") for pieces in table[member].values() for piece in pieces})
+
+
+def rows_of_sets(spec, root):
+    mine = Mine(spec, root)
+    table = laid(spec, root)
+    found = {}
+    for tile in mine.tiles:
+        if not mine.straight(tile):
+            continue
+        north = not mine.rock_sides(tile)[0]
+        line = ("column", tile[1]) if north else ("row", tile[0])
+        for name, x, y, _, yaw in table["tiles"][f"{tile[0]},{tile[1]}"]:
+            if name.startswith("look_set_"):
+                along = -tile[0] * 300.0 + x if north else tile[1] * 300.0 + y
+                found.setdefault(line, []).append((along, name, yaw % 360.0 >= 180.0 if north else (yaw - 90.0) % 360.0 >= 180.0))
+    return {line: [(name, flipped) for _, name, flipped in sorted(sets)] for line, sets in found.items()}
+
+
+def alike_in_a_row(spec, root):
+    window = spec["rules"]["unlike_in_a_row"]
+    found = []
+    for line, sets in rows_of_sets(spec, root).items():
+        for start in range(len(sets)):
+            near = sets[start:start + window]
+            if len(set(near)) < len(near):
+                found.append((line, start, near))
+                break
+    return found
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Lay the pieces of the kit on the mine's map: for each tile under ground its floor, roof, walls, timber sets and the small pieces at corners, dead ends and changes of height, from the tile's shape, its neighbours, its place and its position. The same map gives the same table, byte for byte. It only says what is drawn; nothing the rules of the game read comes from it.")
+    parser.add_argument("--spec", type=Path, default=Path("specs/mine/look/kit.json"))
+    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--check", action="store_true", help="write nothing; fail if the stored table differs or two sets within ten are alike")
+    parser.add_argument("--names", action="store_true", help="print the pieces the table asks for")
+    args = parser.parse_args(argv)
+    spec = json.loads((args.root / args.spec).read_text(encoding="utf-8"))
+    table = laid(spec, args.root)
+    made = text(table)
+    path = args.root / spec["laid"]
+    if args.names:
+        print("\n".join(names(table)))
+        return 0
+    alike = alike_in_a_row(spec, args.root)
+    for line, start, near in alike:
+        print(f"{line[0]} {line[1]}: within {len(near)} sets from the {start + 1}th two are alike: {near}")
+    if args.check:
+        same = path.exists() and path.read_text(encoding="utf-8") == made
+        if not same:
+            print(f"{path} is not what the rule gives; run this tool without --check")
+        return 0 if same and not alike else 1
+    path.write_text(made, encoding="utf-8", newline="\n")
+    print(f"{len(table['tiles'])} tiles, {sum(len(pieces) for pieces in table['tiles'].values())} pieces placed, {len(names(table))} different")
+    return 1 if alike else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

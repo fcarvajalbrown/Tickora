@@ -1,0 +1,169 @@
+{
+ "out": "work/kit-out",
+ "layout": "specs/mine/layout.txt",
+ "map": "specs/mine/look/places.txt",
+ "places": "specs/mine/look/places.json",
+ "laid": "specs/mine/look/laid.json",
+ "levels": ["", "_mid", "_far"],
+ "levels_cm": [800, 1800, 3600],
+ "tile_cm": 300,
+ "walls_by": "layers",
+ "timber_by": "layers",
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10},
+ "sources": {"coal": "dark_rock", "shale": "dark_rock_02", "floor": "rocky_trail", "poles": "modular_wooden_pier/modular_wooden_pier.gltf", "poles_part": "modular_wooden_pier_poles"},
+ "pictures": {
+  "size": 1024,
+  "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07"}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}},
+  "shared": ["cutwood", "iron", "steel"]
+ },
+ "materials": {
+  "layers": {
+   "look_seam": {"layers": ["seam_coal", "seam_shale", "seam_pale"], "repeats": [2.0, 2.0, 3.0]},
+   "look_lime": {"layers": ["lime_white", "seam_shale", "floor_dirt"], "repeats": [2.0, 2.0, 3.0]},
+   "look_fault": {"layers": ["fault_pale", "fault_rust", "seam_pale"], "repeats": [1.0, 2.0, 3.0]},
+   "look_brick": {"layers": ["brick_whole", "brick_lost", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
+   "look_brick_wet": {"layers": ["brick_wet", "brick_lost_wet", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
+   "look_brick_oiled": {"layers": ["brick_oiled", "brick_lost", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
+   "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [2.0, 2.0, 1.0]},
+   "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
+  },
+  "one": {
+   "seam_coal": {"picture": "wall_coal", "color": [1.5, 1.4, 1.3], "rough": 0.8, "bumps": 1.6},
+   "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.89], "rough": 1.0},
+   "seam_pale": {"picture": "floor_rock", "color": [1.25, 1.12, 0.92], "rough": 1.0, "bumps": 0.6},
+   "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
+   "fault_pale": {"picture": "wall_shale", "color": [1.75, 1.6, 1.3], "rough": 1.0},
+   "fault_rust": {"picture": "wall_coal", "color": [3.4, 1.7, 0.95], "rough": 1.0},
+   "brick_whole": {"picture": "kit_brick", "color": [0.62, 0.5, 0.44], "rough": 1.0},
+   "brick_lost": {"picture": "kit_brick", "color": [0.3, 0.24, 0.2], "rough": 1.0, "bumps": 1.8},
+   "brick_soot": {"picture": "floor_rock", "color": [0.2, 0.19, 0.19], "rough": 1.0, "bumps": 0.5},
+   "brick_wet": {"picture": "kit_brick", "color": [0.4, 0.31, 0.27], "rough": 0.35},
+   "brick_lost_wet": {"picture": "kit_brick", "color": [0.2, 0.16, 0.14], "rough": 0.3, "bumps": 1.8},
+   "brick_oiled": {"picture": "kit_brick", "color": [0.24, 0.2, 0.18], "rough": 0.45},
+   "floor_dirt": {"picture": "floor_rock", "color": [0.2, 0.2, 0.21], "rough": 1.0, "bumps": 0.6},
+   "floor_rubble": {"picture": "floor_rock", "color": [0.55, 0.52, 0.48], "rough": 1.0, "bumps": 1.4},
+   "floor_mud": {"picture": "floor_rock", "color": [0.1, 0.09, 0.08], "rough": 0.22, "bumps": 0.25},
+   "wood_grey": {"picture": "kit_wood", "color": [0.72, 0.7, 0.66], "rough": 1.0, "bumps": 1.5, "grey": 0.75},
+   "wood_brown": {"picture": "kit_wood", "color": [0.8, 0.6, 0.44], "rough": 1.0, "bumps": 1.5},
+   "wood_black": {"picture": "kit_bark", "color": [0.2, 0.17, 0.15], "rough": 1.0, "bumps": 1.6}
+  }
+ },
+ "walls": {
+  "seed": 41,
+  "pieces": 8,
+  "order": {"row": 1, "column": 5, "side": 3},
+  "grid": {"layers": [[38, 26], [20, 20], [14, 14]], "dense": [[70, 58], [34, 29], [16, 13]]},
+  "triangles": {"layers": [2000, 800, 400], "dense": [8200, 2000, 420]},
+  "kinds": {
+   "coal_two_sides": {"material": "look_seam", "paint": "seam", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "what": "coal to the chest, the pale band, shale above"},
+   "coal_under_shale": {"material": "look_seam", "paint": "seam", "coal_top_cm": 88, "pale_cm": 20, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "what": "coal to the hip, thick shale"},
+   "coal_glitter": {"material": "look_seam", "paint": "seam", "coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7, "out_cm": 9.0, "in_cm": 8.0, "form_cm": 3.0, "most_cm": 10.0, "shine": 1.0, "what": "the face of the seam: coal to above the head, broken in cubes"},
+   "shale_low": {"material": "look_seam", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "lean_cm": 5.0, "what": "shale that presses in at the top, a foot of coal"},
+   "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "what": "rock under old white lime, flaked off low down and in the hollows"},
+   "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "what": "pale stone with rust red streaks, no coal"},
+   "brick": {"material": "look_brick", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "what": "old brick that bulges, soot high up, lost faces low down"},
+   "brick_wet": {"material": "look_brick_wet", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "wet": 0.7, "what": "the same brick where water runs down it"},
+   "brick_oiled": {"material": "look_brick_oiled", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.0, "most_cm": 5.0, "wet": 0.4, "what": "the same brick black with oil to the shoulder"},
+   "boards": {"material": "look_timber", "made": "boards", "what": "upright split boards behind the posts, gaps that are black, the lowest rotten"}
+  },
+  "upper": {"from_cm": 240, "tall_cm": 150, "above_roof_cm": 244, "what": "the upper half of the same wall, set on top where the roof is higher than the wall"}
+ },
+ "floors": {
+  "seed": 71,
+  "material": "look_floor",
+  "cells": [31, 20, 12],
+  "triangles": [2000, 800, 300],
+  "reach_cm": [0, 20, 45],
+  "rise_cm": [10, 5, 0],
+  "under_wall_cm": 10,
+  "out_cm": 4.0,
+  "in_cm": 3.0,
+  "form_cm": 1.0,
+  "trodden": 0.45,
+  "trodden_to_cm": [55, 105],
+  "most_in_middle_cm": 2.8,
+  "edge_fade_cm": 40,
+  "variants": {"0101": 4, "other": 2},
+  "kinds": {
+   "dry": {"wet": 0.0, "what": "trodden coal dirt in the middle, broken rock to the walls"},
+   "damp": {"wet": 0.35, "what": "the same with dark wet patches in the low places"},
+   "wet": {"wet": 0.8, "what": "mud that shines, for the tiles where water stands or runs"}
+  }
+ },
+ "roofs": {
+  "seed": 83,
+  "cells": [27, 17, 12],
+  "triangles": [1500, 600, 300],
+  "edge_fade_cm": [14, 34],
+  "out_cm": 3.0,
+  "in_cm": 2.5,
+  "form_cm": 1.0,
+  "caps_cm": [-100, 0, 100],
+  "cap_half_cm": [11, 23],
+  "variants": {"run": 4, "open": 3},
+  "fits": {
+   "press": {"level_cm": 216, "over_caps_cm": [-2, 1], "lowest_cm": -16, "highest_cm": 17, "what": "the roof lies on the caps and hangs between them"},
+   "rest": {"level_cm": 222, "over_caps_cm": [-6, -3], "lowest_cm": -8, "highest_cm": 14, "what": "the roof a hand above the caps"},
+   "open": {"lowest_cm": -12, "highest_cm": 18, "what": "no caps under it: crossings, bends, and roofs high above the timber"}
+  },
+  "kinds": {
+   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-9, -5, 0, 3, 7, 12, 17], "plates": [6, 5], "what": "stepped like broken slate"},
+   "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-5, -3, 0, 2, 4, 6, 9], "plates": [9, 8], "what": "coal left in the roof, broken small"},
+   "brick": {"material": "look_brick", "paint": "brick", "steps_cm": [-1, 0, 0, 1, 0, 2, 0], "plates": [3, 3], "arch_cm": 26, "what": "a low arch of brick, sooted"},
+   "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "what": "boards laid over the caps, sagging between them"}
+  },
+  "steps_cm": [12, 24, 45, 80, 150],
+  "step_triangles": [420, 180, 60]
+ },
+ "timber": {
+  "seed": 109,
+  "spacing_cm": 100,
+  "failed": ["bent_cap", "split_post"],
+  "failed_every": 3,
+  "kinds": {
+   "sound": {"variants": 3, "triangles": [1400, 500, 100], "what": "two round posts and a round cap"},
+   "leaning": {"variants": 3, "lean_deg": [5.0, 7.5, -6.0], "triangles": [1400, 500, 100], "what": "both posts lean along the gallery"},
+   "bent_cap": {"variants": 2, "bow_cm": [9.0, 6.5], "triangles": [2200, 700, 140], "what": "cap bowed down, a thin prop at each post"},
+   "split_post": {"variants": 2, "split_from_cm": [105, 80], "triangles": [2000, 700, 140], "what": "one post split from the top and wired"},
+   "doubled": {"variants": 3, "apart_cm": [34, 30, 38], "triangles": [2600, 900, 200], "what": "a second set close beside the first, of other wood"},
+   "cribbed": {"variants": 3, "triangles": [2600, 900, 180], "what": "the cap lies on two stacks of crossed short logs"},
+   "boarded": {"variants": 3, "triangles": [2400, 800, 160], "what": "split boards behind the posts and over the cap, reaching to the next set"},
+   "squared": {"variants": 5, "triangles": [900, 300, 80], "what": "sawn posts and cap, an iron strap at each joint"},
+   "new": {"variants": 5, "triangles": [1400, 500, 100], "what": "pale peeled logs with clean saw cuts"},
+   "round_logs": {"variants": 5, "triangles": [1800, 600, 120], "what": "thick logs with their bark, leaning a little"}
+  },
+  "packing": {"heights_cm": [12, 25, 40], "triangles": [300, 130, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
+  "quoin": {"variants": 3, "triangles": [700, 260, 60], "what": "a post and a heap at a corner of rock, where two walls meet"}
+ },
+ "falls": {
+  "heap": {"variants": 3, "triangles": [1800, 600, 140], "what": "rock from the roof heaped against a wall: dead ends and the foot of a fall"},
+  "fall": {"variants": 2, "triangles": [4800, 1500, 300], "what": "a gallery shut by a fall: rock to the roof, with broken timber in it"}
+ },
+ "rail": {"triangles": [1400, 400, 130], "sleepers_cm": [50, 110, 12, 7], "gauge_cm": 60, "what": "a rail worn bright on top and rusty at the sides, on sleepers half sunk in the dirt"},
+ "special": {
+  "note": "dense rock, eight thousand triangles in four pictures, for the few walls a player stands in front of",
+  "walls": {"coal_glitter": [[10, 11, 0]], "fault_stone": [], "shale_low": [[10, 7, 1], [10, 7, 3]]}
+ },
+ "place": {
+  "a": {"walls": ["brick", "coal_two_sides"], "roof": "coal", "roof_fit": "rest", "floor": "damp", "sets": ["new"]},
+  "b": {"walls": ["coal_two_sides"], "roof": "coal", "roof_fit": "rest", "floor": "dry", "sets": ["sound", "leaning"]},
+  "c": {"walls": ["limewash"], "roof": "shale", "roof_fit": "open", "floor": "damp", "sets": ["sound", "doubled"]},
+  "d": {"walls": ["coal_under_shale"], "roof": "shale", "roof_fit": "press", "floor": "dry", "sets": ["doubled", "bent_cap", "cribbed"]},
+  "e": {"walls": ["shale_low"], "roof": "shale", "roof_fit": "press", "floor": "dry", "sets": ["bent_cap", "split_post", "leaning"], "plates": true},
+  "f": {"walls": ["coal_under_shale"], "roof": "shale", "roof_fit": "open", "floor": "wet", "sets": ["round_logs", "boarded"]},
+  "g": {"walls": ["coal_two_sides"], "roof": "shale", "roof_fit": "rest", "floor": "damp", "sets": ["sound", "split_post"]},
+  "h": {"walls": ["boards"], "roof": "boards", "roof_fit": "press", "floor": "dry", "sets": ["squared", "sound"]},
+  "i": {"walls": ["coal_two_sides"], "roof": "coal", "roof_fit": "open", "floor": "damp", "sets": ["doubled", "squared"]},
+  "j": {"walls": ["brick_wet"], "roof": "brick", "roof_fit": "open", "floor": "wet", "sets": ["squared"]},
+  "k": {"walls": ["fault_stone"], "roof": "shale", "roof_fit": "open", "floor": "dry", "sets": ["leaning", "sound"]},
+  "l": {"walls": ["coal_under_shale"], "roof": "shale", "roof_fit": "rest", "floor": "dry", "sets": ["round_logs", "boarded"]},
+  "m": {"walls": ["coal_glitter"], "roof": "coal", "roof_fit": "open", "floor": "dry", "sets": ["bent_cap", "leaning", "round_logs"]},
+  "n": {"walls": ["brick_oiled"], "roof": "brick", "roof_fit": "open", "floor": "damp", "sets": ["squared"]},
+  "o": {"walls": ["brick", "coal_two_sides"], "roof": "coal", "roof_fit": "rest", "floor": "wet", "sets": ["split_post", "sound"]},
+  "p": {"walls": ["coal_glitter"], "roof": "coal", "roof_fit": "open", "floor": "damp", "sets": ["round_logs", "leaning", "cribbed"]},
+  "q": {"walls": ["coal_glitter"], "roof": "coal", "roof_fit": "press", "floor": "dry", "sets": ["split_post", "doubled"]},
+  "r": {"walls": ["coal_under_shale"], "roof": "shale", "roof_fit": "rest", "floor": "dry", "sets": ["new"]},
+  "s": {"walls": ["shale_low"], "roof": "shale", "roof_fit": "open", "floor": "damp", "sets": ["sound", "leaning"]}
+ }
+}

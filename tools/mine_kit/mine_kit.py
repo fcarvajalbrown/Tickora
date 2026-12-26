@@ -1,0 +1,217 @@
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+TOOLS = Path(__file__).resolve().parents[1]
+for tool in ("surface_bake", "scan_import", "mine_kit"):
+    sys.path.insert(0, str(TOOLS / tool))
+import corner_kit
+import glb
+import grime
+import lay
+import rock
+import scan_import
+import surface_bake
+import timber
+import walls
+import wood
+
+ALWAYS = ("look_rail", "look_jack")
+LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+ORDER = ("drawn", "layers", "smoothness", "repeats", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
+
+
+class Kit:
+    def __init__(self, spec, root, sources, shrink=scan_import.reduced):
+        self.spec, self.root, self.sources, self.shrink = spec, root, sources, shrink
+        self.known = {}
+        self.corner = json.loads((root / "specs/mine/look/corner.json").read_text(encoding="utf-8"))
+
+    def once(self, key, make):
+        if key not in self.known:
+            self.known[key] = make()
+        return self.known[key]
+
+    def heights(self):
+        told = self.spec["sources"]
+        return self.once("heights", lambda: {name: walls.relief(surface_bake.picture(self.sources / told[name], "Displacement", "L", walls.FIELD_SIZE)) for name in ("coal", "shale", "floor")})
+
+    def rock(self):
+        return self.once("rock", lambda: rock.Rock(self.spec, self.heights()))
+
+    def poles(self):
+        told = self.spec["sources"]
+        return self.once("poles", lambda: timber.Store(scan_import.islands(glb.Source(self.sources / told["poles"]).corners(told["poles_part"])), "pole", self.shrink))
+
+    def old(self):
+        def make():
+            kit = corner_kit.Kit(self.corner, self.sources, self.shrink)
+            kit.known[("height", "dark_rock_02")] = self.heights()["shale"]
+            return kit
+
+        return self.once("old", make)
+
+    def piece(self, name, level):
+        parts = name.split("_")[1:]
+        made = self.rock()
+        if parts[0] == "wall":
+            index = lay.LETTERS.index(parts[-1])
+            if parts[-2] == "top":
+                return made.wall_top("_".join(parts[1:-2]), index, level)
+            kind = "_".join(parts[1:-1])
+            if self.spec["walls"]["kinds"][kind].get("made") == "boards":
+                return wood.boards_wall(self.spec, index, level)
+            return made.wall(kind, index, level)
+        if parts[0] == "rock":
+            return made.dense("_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
+        if parts[0] == "floor":
+            return rock.floor(made, parts[1], f"{parts[2]}_{parts[3]}", lay.LETTERS.index(parts[4]), level)
+        if parts[0] == "roof" and parts[1] == "step":
+            return rock.step(made, float(parts[2]), lay.LETTERS.index(parts[3]), level)
+        if parts[0] == "roof":
+            return rock.roof(made, parts[1], parts[2], parts[3], parts[4], level)
+        if parts[0] == "set":
+            return wood.timber_set(self.spec, self.poles(), "_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
+        if parts[0] == "packing":
+            return wood.packing(self.spec, float(parts[1]), lay.LETTERS.index(parts[2]), level)
+        if parts[0] == "quoin":
+            return wood.quoin(self.spec, self.poles(), lay.LETTERS.index(parts[1]), level)
+        if parts[0] in ("heap", "fall"):
+            return rock.heap(made, lay.LETTERS.index(parts[1]), level, parts[0] == "fall")
+        if parts[0] == "shale":
+            return grime.dusty_rock("shale", corner_kit.listed(self.corner)[name][2], self.old().piece(name, level))
+        if parts[0] == "rail":
+            return wood.rail(self.spec, level)
+        if parts[0] == "jack":
+            return wood.dirty_jack(level)
+        raise ValueError(f"no piece is called {name}")
+
+
+def budget(spec, name):
+    parts = name.split("_")[1:]
+    by = spec["walls_by"]
+    if parts[0] == "wall":
+        return spec["walls"]["triangles"][by]
+    if parts[0] == "rock":
+        return spec["walls"]["triangles"]["dense"]
+    if parts[0] == "floor":
+        return spec["floors"]["triangles"]
+    if parts[0] == "roof":
+        return spec["roofs"]["step_triangles"] if parts[1] == "step" else spec["roofs"]["triangles"]
+    if parts[0] == "set":
+        return spec["timber"]["kinds"]["_".join(parts[1:-1])]["triangles"]
+    if parts[0] in ("packing", "quoin"):
+        return spec["timber"][parts[0]]["triangles"]
+    if parts[0] in ("heap", "fall"):
+        return spec["falls"][parts[0]]["triangles"]
+    if parts[0] == "shale":
+        return corner_kit.listed(json.loads(Path("specs/mine/look/corner.json").read_text(encoding="utf-8")))[name][3]
+    if parts[0] == "rail":
+        return spec["rail"]["triangles"]
+    return [2600, 700, 180]
+
+
+def wanted(spec, root):
+    return sorted({*lay.names(lay.laid(spec, root)), *ALWAYS})
+
+
+def count(made):
+    return sum(len(corners) for corners in made.values())
+
+
+def measure(spec, kit, names):
+    over = 0
+    for name in names:
+        most = budget(spec, name)
+        for level, ending in enumerate(spec["levels"]):
+            made = kit.piece(name, level)
+            triangles = count(made)
+            over += triangles > most[level]
+            print(f"{name}{ending}: {triangles} of {most[level]} triangles{' TOO MANY' if triangles > most[level] else ''}, {', '.join(sorted(made))}", flush=True)
+    return over
+
+
+def material_text(members):
+    lines = ['  "format": "tickora-material"', '  "version": 0']
+    lines += [f"  {json.dumps(name)}: {json.dumps(members[name])}" for name in ORDER if name in members]
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
+def put_material(out, name, members):
+    path = out / "materials" / f"{name}.material.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(material_text(members), encoding="utf-8", newline="\n")
+
+
+def put_pictures(spec, root, sources, surfaces, out, again):
+    told = spec["pictures"]
+    size = told["size"]
+    for name, entry in told["rock"].items():
+        if again or not (out / "textures" / f"{name}.jpg").exists():
+            given = {"rock": spec["sources"][entry["rock"]], "rock_like": entry["like"], "grid": [[spec["floors"]["cells"][0]]]}
+            scan_import.put_rock(given, root, sources, out, "rock", size, name)
+            print(f"{name}: {size} pixels", flush=True)
+    for name, entry in told["plain"].items():
+        if not again and (out / "textures" / f"{name}.jpg").exists():
+            continue
+        folder = surfaces / entry["folder"]
+        surface_bake.saved(surface_bake.picture(folder, "Color", "RGB", size), out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
+        surface_bake.saved(surface_bake.surface(surface_bake.picture(folder, "Roughness", "L", size)), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
+        surface_bake.saved(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
+        print(f"{name}: {size} pixels", flush=True)
+    for name, entry in spec["materials"]["one"].items():
+        picture = entry["picture"]
+        members = {"color": entry["color"], "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
+        put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
+    for name, entry in spec["materials"]["layers"].items():
+        put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": 0.25, "repeats": entry["repeats"]})
+
+
+def build(spec, root, sources, surfaces, out, only=None, again=False, meshes_only=False, shrink=scan_import.reduced):
+    out = corner_kit.safe_folder(root, out)
+    kit = Kit(spec, root, sources, shrink)
+    for name in wanted(spec, root):
+        if only and not any(name.startswith(start) for start in only):
+            continue
+        for level, ending in enumerate(spec["levels"]):
+            if again or not (out / "meshes" / f"{name}{ending}.glb").exists():
+                scan_import.put_mesh(out, name + ending, kit.piece(name, level))
+    if not meshes_only:
+        put_pictures(spec, root, sources, surfaces, out, again)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Make the pieces from which the whole mine is built: walls of three mixed layers for coal, shale, lime, fault stone and brick, boarded walls, floors and roofs for every shape of tile, ten kinds of timber set, packing, corner posts, heaps, falls, roof steps, the rail and the jack, each at three levels of detail, with the weights of the layers painted on their corners. Which pieces are made is what the rule in lay.py asks for. Writes GLBs, pictures and material files into a folder the game does not read. The same input gives the same bytes; a run that is stopped goes on.")
+    parser.add_argument("--spec", type=Path, default=Path("specs/mine/look/kit.json"))
+    parser.add_argument("--root", type=Path, default=Path("."))
+    parser.add_argument("--sources", type=Path, default=Path("work/models-in"), help="scanned rock and poles")
+    parser.add_argument("--surfaces", type=Path, default=Path("work/cc0"), help="plain CC0 pictures: brick, plaster, wood, bark")
+    parser.add_argument("--out", type=Path, help="defaults to the folder in the spec")
+    parser.add_argument("--only", nargs="*", help="starts of the names of the pieces to make, such as look_wall_brick")
+    parser.add_argument("--meshes-only", action="store_true", help="leave the pictures for another run")
+    parser.add_argument("--measure", action="store_true", help="write nothing; print the triangles of every piece against its limit")
+    parser.add_argument("--list", action="store_true", help="print the names of the pieces")
+    parser.add_argument("--again", action="store_true", help="also remake what is already there")
+    args = parser.parse_args(argv)
+    spec = json.loads((args.root / args.spec).read_text(encoding="utf-8"))
+    names = wanted(spec, args.root)
+    if args.list:
+        print("\n".join(names))
+        return 0
+    if args.measure:
+        chosen = [name for name in names if not args.only or any(name.startswith(start) for start in args.only)]
+        over = measure(spec, Kit(spec, args.root, args.sources), chosen)
+        print(f"{len(chosen)} pieces, {over} over their limit")
+        return 1 if over else 0
+    try:
+        build(spec, args.root, args.sources, args.surfaces, args.out or args.root / spec["out"], args.only, args.again, args.meshes_only)
+    except ValueError as problem:
+        parser.error(str(problem))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
