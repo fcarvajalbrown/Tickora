@@ -14,7 +14,7 @@
    "bends": "a loop of nine tiles, four corners",
    "wall": "brick_then_coal",
    "sets": ["new"],
-   "water": "damp",
+   "water": "puddle",
    "left_behind": ["a cap on a nail", "a broken stretcher pole", "three lanterns without oil"],
    "light": "grey light from the slot at his back, first bulb round the last corner",
    "sound": "wind through the slot, then none",
