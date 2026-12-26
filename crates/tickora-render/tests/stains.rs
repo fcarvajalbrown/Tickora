@@ -4,9 +4,9 @@ use tickora_render::decal::bumps_picture_name;
 use tickora_render::math::Vec3;
 use tickora_render::surface::{layer_name, surface_picture_name};
 use tickora_render::{
-    AdapterChoice, DecalBox, Display, Hemisphere, Image, Marks, Material, Mesh, MeshInstance,
-    NormalMap, Paints, PerspectiveCamera, PointLight, Primitive, Renderer, Rotator, Sampling,
-    Scene3, Ssao, Stain, ViewMode,
+    AdapterChoice, DecalBox, Detailed, Display, Hemisphere, Image, Marks, Material, Mesh,
+    MeshInstance, NormalMap, Paints, PerspectiveCamera, PointLight, Primitive, Renderer, Rotator,
+    Sampling, Scene3, Ssao, Stain, ViewMode,
 };
 
 const SIDE: u32 = 96;
@@ -245,6 +245,39 @@ fn a_cover_like_a_wall_of_layers_takes_its_mixed_bumps_and_cannot_be_seen() {
                 &render(&covered(bare.clone(), 1.0, opacity)),
             );
             assert!(away < 0.5, "{name} {opacity}: {away}");
+        }
+    }
+}
+
+#[test]
+fn every_level_of_detail_of_a_wall_of_layers_carries_its_stain() {
+    let ramp = |share: f32| [(share * 255.0) as u8, 255 - (share * 255.0) as u8, 0, 255];
+    let bare = painted_by_layers(scene(true, &[]), ramp);
+    let instance = &bare.instances[0];
+    let levels = Detailed::of(instance.mesh.clone()).unwrap();
+    let meshes: Vec<Arc<Mesh>> = levels.levels().map(|(mesh, _)| mesh.clone()).collect();
+    assert!(meshes.len() > 1);
+    let mut soot = stain("soot", Paints::Darkens, [300.0, 300.0, 30.0]);
+    soot.color = [0.2; 3];
+    let mut own = stain("cover", Paints::Covers, [300.0, 300.0, 30.0]);
+    own.color = [0.9, 0.1, 0.1];
+    own.opacity = 0.5;
+    for one in [soot, own] {
+        let (marks, _) = Marks::cut(&meshes, &instance.model(), &[one]);
+        let marks = marks.map(Arc::new);
+        let pictures: Vec<Image> = meshes
+            .iter()
+            .map(|mesh| {
+                let mut scene = bare.clone();
+                scene.instances[0].mesh = mesh.clone();
+                scene.instances[0].marks = marks.clone();
+                render(&scene)
+            })
+            .collect();
+        assert!(on_average(&pictures[0], &render(&bare)) > 5.0);
+        for picture in &pictures[1..] {
+            let away = on_average(&pictures[0], picture);
+            assert!(away < 0.5, "{away}");
         }
     }
 }
