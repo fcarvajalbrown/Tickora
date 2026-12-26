@@ -33,12 +33,13 @@ Seen in the contact sheets, the lantern pictures and `assets/brand/press/screens
 | Frictional made a base mesh, then went to ZBrush, and had to fit the rig of another character | [3], as a search summary | The same split of sculpture and game mesh, on the skeleton that is there |
 | Baking straight from a multiresolution modifier can give wrong results; bake from a separate sculpture | [4], as a search summary | A separate dense mesh, as today |
 
-No number was found for the triangles or textures of the Bunker's beast or of SOMA's creatures: the page of the studio that worked on the beast refuses automated reading, and three searches gave none. The four times as many searches that the rule asks for have not been run.
+No number was found for the triangles or textures of the Bunker's beast or of the creatures of SOMA and Rebirth, in twelve searches. The page of the studio that worked on the beast refuses automated reading. The nearest number is from another engine: Hunt: Showdown, with 35,000 to 70,000 triangles for its main characters from near and 25,000 to 35,000 for its common monsters [5].
 
 1. The Stalker of Resident Evil 9 as fan work: <https://80.lv/articles/how-to-make-gruesome-stalker-from-resident-evil-9>
 2. Baking normal maps: <https://www.katsbits.com/codex/bake-normal-maps>, read as a search summary
 3. Birth of a monster, part 2: <https://gamedeveloper.com/art/amnesia-the-dark-descent-birth-of-a-monster-part-2->
 4. Blender Studio, baking and exporting: <https://studio.blender.org/training/realistic-human-research/chapter/baking-and-exporting>
+5. CryEngine, character budgets: <https://www.cryengine.com/docs/static/engines/cryengine-5/categories/23756816/pages/23307976>, read as a search summary
 
 What `tickora-render` reads:
 
