@@ -6,13 +6,13 @@ use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_objects::{Kept, LampState, Scripts};
-use tickora_project::{Kinds, Project};
+use tickora_project::{Kinds, Project, Saving};
 use tickora_script::check;
 
 const LEVEL: &str = "levels/cellar.level.json";
 const SCRIPT: &str = "levels/cellar.rhai";
 const SHARED: &str = "scripts/doors.rhai";
-const SAME_SCRIPTS: u64 = 9_225_893_458_544_080_766;
+const SAME_SCRIPTS: u64 = 5_628_985_400_554_085_594;
 const DESIGN: &str = include_str!("../../../docs/design/objects.md");
 
 const TRIGGER: &str = r#"{"id": "trigger-m4kd", "kind": "trigger", "name": "Half way", "at": [600, 200, 0],
@@ -354,10 +354,29 @@ fn a_line_of_a_kind_runs_before_those_of_the_object_and_only_shared_functions() 
         game.mistakes()[0],
         "\"own\" is in no script that it may use"
     );
-    let found = check(&project, &path(LEVEL)).found;
+    let found = check(&project, &path(LEVEL), Saving::Places).found;
     assert!(
         found
             .iter()
             .any(|it| it.reason.contains("a function of a kind goes in scripts/"))
     );
+}
+
+#[test]
+fn calls_that_a_full_tick_put_off_count_as_waiting_calls() {
+    let on = r#", "on": [{"when": "started", "run": "f"}]"#;
+    let text = "fn f(me, who) {
+        for turn in 0..3 { after(0, \"f\"); }
+        let turns = 0;
+        while turns < 1000 { turns += 1; }
+    }";
+    let mut game = game(on, &[], &[(SCRIPT, text)]);
+    let mut most = 0;
+    for _ in 0..200 {
+        game.step(away(), None);
+        most = most.max(game.objects.waiting().len() + game.objects.put_off().len());
+    }
+    assert_eq!(most, 256);
+    let last = game.mistakes().pop().unwrap();
+    assert!(last.contains("256 calls are waiting already"), "{last}");
 }

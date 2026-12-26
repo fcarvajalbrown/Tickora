@@ -422,7 +422,7 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         floor_without_a_shape("mesh-a", [100, 100, 0]),
         start("start-a", 100, 100),
         r#"{"id": "door-a", "kind": "iron_door", "at": [900, 0, 0]}"#.to_string(),
-        r#"{"id": "checkpoint-a", "kind": "shrine", "at": [100, 100, 0]}"#.to_string(),
+        r#"{"id": "checkpoint-a", "kind": "shrine", "at": [220, 100, 0]}"#.to_string(),
     ];
     let objects = objects.join(",");
     write(
@@ -450,13 +450,19 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         project: Some(&root),
         start: None,
     };
-    let there = Location::new(Fx::from_int(180), Fx::from_int(100), Fx::ZERO);
+    let saves = || {
+        let cellar = Cellar::at(1, place).unwrap();
+        let mut runner = Runner::new(cellar, 1);
+        runner.step(&InputLog::new());
+        runner.sim().wanted_saves().len()
+    };
     let small = open(place).unwrap();
     let print = starter_game::level::saved_with(place);
-    assert_eq!(small.warnings, []);
-    assert!(!small.checkpoints[0].holds(there));
+    let told: Vec<String> = small.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(told, ["This level cannot be won. Place an exit."]);
+    assert_eq!(saves(), 0);
     shrine(300);
-    assert!(open(place).unwrap().checkpoints[0].holds(there));
+    assert_eq!(saves(), 1);
     assert_ne!(starter_game::level::saved_with(place), print);
     write(
         "kinds/iron_door.kind.json",

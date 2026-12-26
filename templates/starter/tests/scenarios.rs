@@ -35,6 +35,12 @@ fn a_careless_player_loses() {
 }
 
 #[test]
+fn the_small_room_is_won_with_the_key_and_lost_in_the_corner() {
+    passes("scenarios/small_room_win.json");
+    passes("scenarios/small_room_lose.json");
+}
+
+#[test]
 fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_device() {
     let scenario: Value = serde_json::from_str(include_str!("../scenarios/win.json")).unwrap();
     let seed = scenario["seed"].as_u64().unwrap_or_default();

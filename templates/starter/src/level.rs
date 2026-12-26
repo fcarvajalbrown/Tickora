@@ -5,27 +5,46 @@ use std::sync::OnceLock;
 use tickora_app::Place;
 use tickora_assets::Folder;
 use tickora_collision::ENDING;
+use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_core::path::AssetPath;
 use tickora_level::{NOTHING_ADDED, Parts, Source};
+use tickora_objects::{Objects, Setup, check};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
-use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{
-    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value, Warning, kind_file,
-    level_file, level_kinds, level_names,
+    Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile, Saving, Value, Warning,
+    WhileReading, kind_file, level_file, level_kinds, level_names, scripts_for,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
 use crate::solid::Solids;
-use crate::tuning::{START_YAW, TILE_CM, WALKER};
+use crate::sounds;
+use crate::tuning::{START_YAW, TILE_CM};
 
 const FLOOR: &str = "meshes/floor.glb";
 const A_STEP_CM: i64 = 10;
+const UNNAMED: &str = "unnamed";
+const PLAYED_AMONG_LETTERS: [&str; 4] = ["point_light", "spot_light", "save_place", "checkpoint"];
+const QUIET_AMONG_LETTERS: [&str; 12] = [
+    "enabled",
+    "times",
+    "once",
+    "sound",
+    "model",
+    "glow",
+    "lit",
+    "fade",
+    "flicker",
+    "by_hand",
+    "light_sound",
+    "out_sound",
+];
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -43,11 +62,12 @@ pub struct Plan {
     pub has_letters: bool,
     pub solids: Option<Solids>,
     pub saving: Saving,
+    pub reading: WhileReading,
     pub save_places: Vec<Location>,
     pub checkpoints: Vec<Checkpoint>,
     pub warnings: Vec<Warning>,
-    level: Level,
-    kinds: Kinds,
+    project: Project,
+    file: AssetPath,
     parts: OnceLock<Parts>,
 }
 
@@ -99,49 +119,89 @@ impl Plan {
             (None, None) => return Err("the level has no start".to_string()),
         };
         let has_letters = only(&level, "tiles")?.is_some();
+        let has_shapes = solid.is_some();
+        let is_drawn = has_letters || solid.is_none();
+        let solid = solid.or_else(|| (!has_letters).then(CollisionLevel::default));
         let (start, solids) = match solid {
             Some(solid) => {
-                let (solids, start) = Solids::new(solid, has_letters.then_some(&grid), start)?;
+                let (solids, start) =
+                    Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
                 (start, Some(solids))
             }
-            None if is_free(&grid, WALKER.half_width_cm, start.x, start.y) => {
-                (Location::new(start.x, start.y, Fx::ZERO), None)
-            }
-            None => {
-                return Err("the player starts inside a wall or beside the floor".to_string());
-            }
+            None => (Location::new(start.x, start.y, Fx::ZERO), None),
         };
         let lights = level
             .objects()
             .filter(|object| matches!(object.base_kind(&kinds), "point_light" | "spot_light"));
-        Ok(Plan {
+        let mut warnings = about_floors(&level, &kinds, only(&level, "tiles")?, has_shapes);
+        if has_letters {
+            warnings.extend(without_effect(&level, &kinds));
+        }
+        let plan = Plan {
             lamps: lights.map(place).collect(),
             has_letters,
-            warnings: about_floors(&level, &kinds, only(&level, "tiles")?, solids.is_some()),
+            warnings,
             solids,
             saving: Saving::default(),
+            reading: WhileReading::default(),
             save_places: of_base(&level, &kinds, "save_place").map(place).collect(),
-            checkpoints: checkpoints(&level, &kinds)?,
+            checkpoints: if has_letters {
+                checkpoints(&level, &kinds)?
+            } else {
+                Vec::new()
+            },
             grid,
             start,
             facing,
-            level,
-            kinds,
+            file: AssetPath::new(&level_file(UNNAMED))?,
+            project: project(
+                kinds,
+                AssetPath::new(&level_file(UNNAMED))?,
+                level,
+                Vec::new(),
+            )?,
             parts: OnceLock::new(),
-        })
+        };
+        if plan.solids.is_some() && !plan.has_letters {
+            Objects::open(&plan.setup(), &mut World::new())?;
+        }
+        Ok(plan)
+    }
+
+    pub fn level(&self) -> &Level {
+        let level = self.project.level(&self.file);
+        level.expect("a plan is made with its level")
+    }
+
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
+    pub fn file(&self) -> &AssetPath {
+        &self.file
+    }
+
+    pub fn setup(&self) -> Setup<'_> {
+        Setup {
+            level: self.level(),
+            kinds: self.project.kinds(),
+            reading: self.reading,
+            saving: self.saving,
+            sound_ticks: &sounds::ticks_of,
+        }
     }
 
     pub fn parts(&self) -> &Parts {
         self.parts.get_or_init(|| {
             let mut parts = self.source().parts();
-            let tiles = only(&self.level, "tiles").ok().flatten();
+            let tiles = only(self.level(), "tiles").ok().flatten();
             let tiles = tiles.map(|tiles| tiles.id().to_string());
             parts
                 .warnings
                 .retain(|warning| tiles.is_none() || warning.object != tiles);
             parts.warnings.extend(self.warnings.iter().cloned());
             for warning in &parts.warnings {
-                eprintln!("{}: {warning}", self.level.name);
+                eprintln!("{}: {warning}", self.level().name);
             }
             parts
         })
@@ -153,8 +213,8 @@ impl Plan {
 
     fn source(&self) -> Source<'_> {
         Source {
-            level: &self.level,
-            kinds: &self.kinds,
+            level: self.level(),
+            kinds: self.project.kinds(),
             assets: &ASSETS,
             hidden: &NOTHING_HIDDEN,
             added: &NOTHING_ADDED,
@@ -205,6 +265,63 @@ fn checkpoints(level: &Level, kinds: &Kinds) -> Result<Vec<Checkpoint>, String> 
         })
     };
     of_base(level, kinds, "checkpoint").map(read).collect()
+}
+
+fn plays_only_without_letters(object: &Object, kinds: &Kinds) -> bool {
+    let kind = kinds.get(object.kind());
+    kind.is_some_and(|kind| kind.is_working() && !PLAYED_AMONG_LETTERS.contains(&kind.base()))
+}
+
+fn quiet_parts(object: &Object, kinds: &Kinds) -> Vec<String> {
+    let base = kinds.get(object.base_kind(kinds));
+    let differs = |name: &&str| {
+        let plain = base.and_then(|kind| kind.setting(name)?.default.as_ref());
+        plain.is_some_and(|plain| object.get(kinds, name) != Some(plain))
+    };
+    let settings = QUIET_AMONG_LETTERS.into_iter().filter(differs);
+    let has_lines = object.lines(kinds).next().is_some();
+    settings
+        .chain(has_lines.then_some("on"))
+        .map(|name| format!("{name:?}"))
+        .collect()
+}
+
+fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
+    let about = |object: &Object| {
+        if plays_only_without_letters(object, kinds) {
+            return Some("does nothing here: a level drawn with letters plays only its letters, lights, save places and checkpoints".to_string());
+        }
+        let is_played = PLAYED_AMONG_LETTERS.contains(&object.base_kind(kinds));
+        let quiet = quiet_parts(object, kinds);
+        (is_played && !quiet.is_empty()).then(|| {
+            format!(
+                "is played here without its {}, which work only in a level without letters",
+                quiet.join(", ")
+            )
+        })
+    };
+    let warnings = level.objects().filter_map(|object| {
+        Some(Warning {
+            object: Some(object.id().to_string()),
+            reason: about(object)?,
+        })
+    });
+    let of_the_level = (!level.on().is_empty()).then(|| Warning {
+        object: None,
+        reason: "the functions under \"on\" of the level do not run here: a level drawn with letters runs no functions".to_string(),
+    });
+    warnings.chain(of_the_level).collect()
+}
+
+fn project(
+    kinds: Kinds,
+    file: AssetPath,
+    level: Level,
+    scripts: Vec<(AssetPath, String)>,
+) -> Result<Project, String> {
+    Project::new(kinds, [(file, level)])
+        .and_then(|project| project.with_scripts(scripts))
+        .map_err(|refusal| refusal.to_string())
 }
 
 fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, String> {
@@ -330,10 +447,9 @@ fn folder(project: Option<&Path>) -> PathBuf {
     project.map_or_else(home, Path::to_path_buf)
 }
 
-fn saving(project: Option<&Path>) -> Result<Saving, String> {
+fn about(project: Option<&Path>) -> Result<ProjectFile, String> {
     let about = ProjectFile::read(&read(project, PROJECT_FILE)?);
-    let about = about.map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
-    Ok(about.saving.unwrap_or_default())
+    about.map_err(|error| format!("{PROJECT_FILE}: {error}"))
 }
 
 fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {
@@ -375,6 +491,11 @@ pub fn saved_with(place: Place) -> Option<Vec<u8>> {
     for kind in used.into_iter().filter(|kind| engine.get(kind).is_none()) {
         bytes.extend(read(place.project, &kind_file(kind)).unwrap_or_default());
     }
+    let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file).ok()?);
+    for (file, text) in scripts {
+        bytes.extend(file.as_str().as_bytes());
+        bytes.extend(text.as_bytes());
+    }
     Some(bytes)
 }
 
@@ -385,10 +506,20 @@ pub fn open(place: Place) -> Result<Plan, String> {
     let plan = Plan::kept_in(&bytes, kinds, Some(&solids));
     let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
     plan.warnings.extend(told);
-    Ok(Plan {
-        saving: saving(place.project)?,
-        ..plan
-    })
+    let about = about(place.project)?;
+    plan.saving = about.saving.unwrap_or_default();
+    plan.reading = about.reading.unwrap_or_default();
+    let (kinds, level) = (plan.project.kinds().clone(), plan.level().clone());
+    plan.file = AssetPath::new(&file)?;
+    let (scripts, told) = scripts_for(&folder(place.project), &plan.file);
+    plan.warnings.extend(told);
+    plan.project = project(kinds, plan.file.clone(), level, scripts)?;
+    let found = check(&plan.project, &plan.file, plan.saving).found;
+    plan.warnings.extend(found.iter().map(|found| Warning {
+        object: None,
+        reason: found.to_string(),
+    }));
+    Ok(plan)
 }
 
 #[cfg(test)]

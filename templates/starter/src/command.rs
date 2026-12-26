@@ -2,6 +2,7 @@ use tickora_core::input::InputCodec;
 use tickora_mcp::game::{self, Field, Form, Words};
 
 pub const MOST_LOOK: i32 = 36_000;
+const MOST_PLACE: i32 = u16::MAX as i32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -12,6 +13,7 @@ pub enum Command {
     Use,
     Restart,
     Lean { forward: i8, right: i8 },
+    NotSaved { place: u16 },
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -34,6 +36,7 @@ impl Words for Command {
         form("use", &[]),
         form("restart", &[]),
         form("lean", &[whole("forward", 100), whole("right", 100)]),
+        form("not_saved", &[whole("place", MOST_PLACE)]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -45,6 +48,7 @@ impl Words for Command {
             Command::Use => ("use", vec![]),
             Command::Restart => ("restart", vec![]),
             Command::Lean { forward, right } => ("lean", vec![forward.into(), right.into()]),
+            Command::NotSaved { place } => ("not_saved", vec![place.into()]),
         }
     }
 
@@ -62,6 +66,9 @@ impl Words for Command {
             ("lean", &[forward, right]) => Command::Lean {
                 forward: forward as i8,
                 right: right as i8,
+            },
+            ("not_saved", &[place]) => Command::NotSaved {
+                place: u16::try_from(place).ok()?,
             },
             _ => return None,
         })

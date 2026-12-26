@@ -394,6 +394,35 @@ pub fn level_kinds(root: &Path, engine: Kinds, file: &str, level: &[u8]) -> (Kin
     (kinds, warnings)
 }
 
+fn script_text(root: &Path, file: &AssetPath) -> Result<Option<String>, String> {
+    let bytes = contents(&place(root, file)?, file)?;
+    let text = bytes.map(String::from_utf8).transpose();
+    text.map_err(|_| format!("{file} is not UTF-8 text, so it is not read"))
+}
+
+pub fn scripts_for(root: &Path, level: &AssetPath) -> (Vec<(AssetPath, String)>, Vec<Warning>) {
+    let mut warnings = Vec::new();
+    let mut faults = Vec::new();
+    let shared = files_in(root, SCRIPT_FOLDER, &[SCRIPT_ENDING], &mut warnings);
+    let shared = shared.unwrap_or_else(|reason| {
+        faults.push(reason);
+        Vec::new()
+    });
+    let mut scripts = Vec::new();
+    for file in script_of(level).into_iter().chain(shared) {
+        match script_text(root, &file) {
+            Ok(Some(text)) => scripts.push((file, text)),
+            Ok(None) => {}
+            Err(reason) => faults.push(reason),
+        }
+    }
+    warnings.extend(faults.into_iter().map(|reason| Warning {
+        object: None,
+        reason,
+    }));
+    (scripts, warnings)
+}
+
 pub fn level_names(root: &Path) -> Result<Vec<String>, String> {
     let files = files_in(root, LEVEL_FOLDER, &[LEVEL_ENDING], &mut Vec::new())?;
     Ok(files
@@ -537,14 +566,9 @@ impl ProjectFolder {
 
     fn read_scripts(&mut self, files: Vec<AssetPath>) {
         for file in files {
-            let read = place(&self.root, &file)
-                .and_then(|path| contents(&path, &file))
-                .and_then(|bytes| {
-                    String::from_utf8(bytes.unwrap_or_default())
-                        .map_err(|_| format!("{file} is not UTF-8 text, so it is not read"))
-                });
-            match read {
+            match script_text(&self.root, &file) {
                 Ok(text) => {
+                    let text = text.unwrap_or_default();
                     let is_ours = false;
                     self.scripts.insert(file, SavedScript { text, is_ours });
                 }

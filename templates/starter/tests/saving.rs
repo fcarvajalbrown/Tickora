@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
@@ -223,6 +223,7 @@ fn a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used() {
         for tick in 0..60 {
             let facing = runner.sim().player::<tickora_play::Mover>().yaw;
             if tick == 0 {
+                log.push(0, Command::Lamp);
                 log.push(
                     0,
                     Command::Look {
@@ -350,7 +351,8 @@ fn the_menu_quits() {
 }
 
 fn until_it_says(game: &mut Window, wanted: &str) -> String {
-    for _ in 0..5_000 {
+    let asked = Instant::now();
+    while asked.elapsed() < Duration::from_secs(60) {
         run(game, 1);
         if let Some(said) = game.said().filter(|said| said.contains(wanted)) {
             return said.to_string();
@@ -358,6 +360,11 @@ fn until_it_says(game: &mut Window, wanted: &str) -> String {
         std::thread::sleep(Duration::from_millis(2));
     }
     panic!("the game never said {wanted:?}, only {:?}", game.said());
+}
+
+fn words_at_the_top(game: &Window) -> usize {
+    let overlay = game.draw(640, 360).overlay;
+    overlay.iter().filter(|word| word.y1 < 360 / 4).count()
 }
 
 fn use_the_save_place(game: &mut Window) {
@@ -389,9 +396,9 @@ fn using_the_save_place_writes_a_file_that_loads_back() {
     let saves = Saves::new(&data, Window::NAME);
     use_the_save_place(&mut game);
     assert!(!saves.path(BY_HAND).exists());
-    let quiet = game.draw(640, 360).overlay.len();
+    assert_eq!(words_at_the_top(&game), 0);
     assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
-    assert!(game.draw(640, 360).overlay.len() > quiet);
+    assert!(words_at_the_top(&game) > 0);
     let save = saves.read(BY_HAND).unwrap();
     let place = Place {
         start: save.start.as_deref(),
@@ -408,13 +415,13 @@ fn a_save_that_cannot_be_written_tells_the_player_and_the_game_goes_on() {
     std::fs::write(data.join("saves"), "a file where the folder should be").unwrap();
     let mut game = window(&data);
     use_the_save_place(&mut game);
-    let quiet = game.draw(640, 360).overlay.len();
+    assert_eq!(words_at_the_top(&game), 0);
     let said = until_it_says(&mut game, "aved");
     assert!(
         said.starts_with("Not saved: ") && said.contains("hand.tksave"),
         "{said}"
     );
-    assert!(game.draw(640, 360).overlay.len() > quiet);
+    assert!(words_at_the_top(&game) > 0);
     let before = game.stage().ticks();
     run(&mut game, 5);
     assert!(game.stage().ticks() > before);
@@ -430,4 +437,79 @@ fn a_save_that_ends_while_the_game_is_paused_appears_in_the_menu() {
     key(&mut game, KeyCode::ArrowDown);
     key(&mut game, KeyCode::Enter);
     assert_eq!(game.offers(), [Pick::Open(BY_HAND.into()), Pick::Back]);
+}
+
+#[test]
+fn a_save_from_before_a_change_is_refused_in_plain_words() {
+    let data = folder("before_a_change");
+    let mut game = window(&data);
+    let runner = Runner::new(
+        Cellar::new(Arc::new(hall(true, Saving::Places)), audio_rng(1)),
+        1,
+    );
+    let origin = Origin {
+        game: Window::NAME,
+        start: None,
+        seed: 1,
+    };
+    let old = runner.save(origin, &InputLog::new()).unwrap();
+    Saves::new(&data, Window::NAME)
+        .write(BY_HAND, &old)
+        .unwrap();
+    run(&mut game, 5);
+    let before = game.stage().state_hash();
+    key(&mut game, KeyCode::Escape);
+    for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
+        assert_eq!(key(&mut game, code), Action::Stay);
+    }
+    assert_eq!(
+        game.said(),
+        Some("This save is from before the level or the game was changed, so it cannot be loaded.")
+    );
+    assert_eq!(game.stage().state_hash(), before);
+}
+
+#[test]
+fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
+    let project = folder("one_use");
+    std::fs::create_dir_all(project.join("levels")).unwrap();
+    let about = r#"{"format": "tickora-project 0", "name": "One use"}"#;
+    std::fs::write(project.join("tickora.json"), about).unwrap();
+    let level = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "mesh-a", "kind": "mesh", "at": [100, 100, 0], "set": {"mesh": "meshes/floor.glb"}},
+        {"id": "save_place-a", "kind": "save_place", "at": [180, 100, 150], "set": {"times": 1}},
+        {"id": "start-a", "kind": "start", "at": [100, 100, 0]}]}"#;
+    std::fs::write(project.join("levels/hall.level.json"), level).unwrap();
+    let data = project.join("data");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("saves"), "a file where the folder should be").unwrap();
+    let options = Options {
+        data: Some(data.clone()),
+        project: Some(project.clone()),
+        ..Options::default()
+    };
+    let mut game = Window::new(3, &options);
+    game.focus(true);
+    let offered = |game: &Window| game.stage().sim().prompt().unwrap().text.to_string();
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "save the game");
+    key(&mut game, KeyCode::KeyE);
+    let said = until_it_says(&mut game, "aved");
+    assert!(said.starts_with("Not saved: "), "{said}");
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "save the game");
+
+    std::fs::remove_file(data.join("saves")).unwrap();
+    key(&mut game, KeyCode::KeyE);
+    assert_eq!(until_it_says(&mut game, "Saved."), "Saved.");
+    run(&mut game, 5);
+    assert_eq!(offered(&game), "it has burned out");
+
+    let place = Place {
+        project: Some(&project),
+        start: None,
+    };
+    let mut replay = Runner::new(Cellar::at(3, place).unwrap(), 3);
+    replay.run(game.stage().log(), game.stage().ticks());
+    assert_eq!(replay.state_hash(), game.stage().state_hash());
 }

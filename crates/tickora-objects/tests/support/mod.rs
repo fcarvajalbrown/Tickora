@@ -5,11 +5,15 @@ use std::collections::BTreeMap;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::noise::Location;
+use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Functions, Objects, Room, Seen, Thing};
-use tickora_project::{Kinds, Level};
+use tickora_objects::way::{Person, Solids};
+use tickora_objects::{
+    Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
+};
+use tickora_physics::{BodySetup, CollisionLevel, PhysicsWorld, Placed, Placement, Shape};
+use tickora_project::{Kinds, Level, Saving, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
 
@@ -46,14 +50,26 @@ impl Functions for Closures {
 pub struct Game<F> {
     level: Level,
     kinds: Kinds,
+    reading: WhileReading,
+    saving: Saving,
     pub world: World,
     pub objects: Objects,
+    pub physics: PhysicsWorld,
     pub rng: Rng,
     pub functions: F,
     pub tick: u64,
     pub creatures: Vec<(String, Location)>,
     pub gaze: Location,
     pub is_dark: bool,
+    pub wall: Option<i32>,
+    pub solids: Option<Solids>,
+    pub is_lit: bool,
+    pub noises: Vec<Noise>,
+}
+
+pub fn sound_ticks(file: &str) -> Option<u32> {
+    let ticks = file.strip_suffix("_ticks.wav")?;
+    ticks.parse().ok()
 }
 
 pub fn at(x: i32, y: i32, z: i32) -> Location {
@@ -70,45 +86,211 @@ pub fn level_with(more: &str, objects: &[&str]) -> Level {
     Level::read(&Kinds::engine(), text.as_bytes()).unwrap()
 }
 
+pub fn stands(feet: Location) -> Standing {
+    Standing {
+        feet,
+        radius: Fx::from_int(35),
+        height: Fx::from_int(190),
+    }
+}
+
+pub fn solids(blocks: &[(Location, Location)]) -> Solids {
+    let shapes = blocks.iter().map(|(middle, half)| Placed {
+        shape: Shape::Box { half: *half },
+        place: Placement::at(*middle),
+    });
+    let rooms = vec![BodySetup::fixed(shapes.collect())];
+    Solids::new(CollisionLevel::default(), rooms, Person::default())
+}
+
+fn wall(x: i32) -> [(Location, Location); 2] {
+    [-232, 232].map(|y| (at(x, y, 150), at(5, 167, 150)))
+}
+
+pub fn four_rooms() -> Solids {
+    let mut blocks = vec![(at(600, 0, -10), at(1_000, 400, 10))];
+    for x in [0, 400, 800] {
+        blocks.extend(wall(x));
+    }
+    blocks.extend([-405, 405].map(|y| (at(600, y, 150), at(1_000, 5, 150))));
+    blocks.extend([-405, 1_605].map(|x| (at(x, 0, 150), at(5, 400, 150))));
+    solids(&blocks)
+}
+
+fn look<T>(
+    feet: Location,
+    gaze: Location,
+    creatures: &[(String, Location)],
+    (is_dark, wall): (bool, Option<i32>),
+    then: impl FnOnce(&Seen) -> T,
+) -> T {
+    let is_clear = |from: Location, to: Location| {
+        let is_before = |at: Location| wall.is_none_or(|x| at.x < Fx::from_int(x));
+        !is_dark && is_before(from) == is_before(to)
+    };
+    then(&Seen {
+        feet,
+        eye: Location::new(feet.x, feet.y, feet.z + Fx::from_int(170)),
+        gaze,
+        creatures,
+        is_clear: &is_clear,
+    })
+}
+
 impl<F: Functions> Game<F> {
     pub fn new(level: Level, functions: F) -> Game<F> {
         Game::with_kinds(level, Kinds::engine(), functions)
     }
 
     pub fn with_kinds(level: Level, kinds: Kinds, functions: F) -> Game<F> {
+        Game::open(
+            level,
+            kinds,
+            WhileReading::default(),
+            Saving::default(),
+            functions,
+        )
+    }
+
+    pub fn reading(level: Level, reading: WhileReading, functions: F) -> Game<F> {
+        Game::open(
+            level,
+            Kinds::engine(),
+            reading,
+            Saving::default(),
+            functions,
+        )
+    }
+
+    pub fn saving(level: Level, saving: Saving, functions: F) -> Game<F> {
+        let reading = WhileReading::default();
+        Game::open(level, Kinds::engine(), reading, saving, functions)
+    }
+
+    fn open(
+        level: Level,
+        kinds: Kinds,
+        reading: WhileReading,
+        saving: Saving,
+        functions: F,
+    ) -> Game<F> {
         let mut world = World::new();
-        let objects = Objects::open(&level, &kinds, &mut world).unwrap();
+        let setup = Setup {
+            level: &level,
+            kinds: &kinds,
+            reading,
+            saving,
+            sound_ticks: &sound_ticks,
+        };
+        let objects = Objects::open(&setup, &mut world).unwrap();
+        let mut physics = PhysicsWorld::new();
+        objects.place_solids(&world, &mut physics).unwrap();
         Game {
             level,
             kinds,
+            reading,
+            saving,
             world,
             objects,
+            physics,
             rng: Rng::from_seed(7),
             functions,
             tick: 0,
             creatures: Vec::new(),
             gaze: at(1, 0, 0),
             is_dark: false,
+            wall: None,
+            solids: None,
+            is_lit: false,
+            noises: Vec::new(),
         }
     }
 
+    pub fn among(mut self, solids: Solids) -> Game<F> {
+        self.solids = Some(solids);
+        self.place_among_solids();
+        self
+    }
+
+    fn place_among_solids(&mut self) {
+        let Some(solids) = &self.solids else {
+            return;
+        };
+        self.physics = solids.physics();
+        let placed = self
+            .objects
+            .place_creatures(&mut self.world, solids, 7)
+            .unwrap();
+        assert_eq!(placed, []);
+        self.objects
+            .place_solids(&self.world, &mut self.physics)
+            .unwrap();
+    }
+
+    pub fn creature(&self) -> Creature<'_> {
+        self.objects.creatures(&self.world).next().unwrap()
+    }
+
     pub fn step(&mut self, feet: Location, used: Option<&str>) {
+        self.begin(used);
+        self.go_on(feet);
+    }
+
+    pub fn press(&mut self, feet: Location) -> Option<String> {
+        self.begin(None);
+        let sight = (self.is_dark, self.wall);
+        let used = look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.use_looked_at(&mut self.world, seen)
+        });
+        self.go_on(feet);
+        used
+    }
+
+    pub fn is_player_lit(&self, feet: Location) -> bool {
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.lights_the_player(&self.world, seen)
+        })
+    }
+
+    pub fn prompt(&self, feet: Location) -> Option<(String, Prompt)> {
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.in_hand(&self.world, seen)
+        })
+    }
+
+    fn begin(&mut self, used: Option<&str>) {
         self.objects.begin_tick(self.tick);
         if let Some(id) = used {
             self.objects.use_object(&mut self.world, id);
         }
+    }
+
+    fn go_on(&mut self, feet: Location) {
         self.objects
             .run_functions(&mut self.world, &mut self.rng, &mut self.functions);
-        let is_dark = self.is_dark;
-        let eye = Location::new(feet.x, feet.y, feet.z + Fx::from_int(170));
-        let seen = Seen {
-            feet,
-            eye,
-            gaze: self.gaze,
-            creatures: &self.creatures,
-            is_clear: &|_, _| !is_dark,
-        };
-        self.objects.look_around(&mut self.world, &seen);
+        let others = self.creatures.iter().map(|(_, at)| *at);
+        let standing: Vec<Standing> = [feet].into_iter().chain(others).map(stands).collect();
+        self.objects
+            .move_things(&mut self.world, &mut self.physics, &standing)
+            .unwrap();
+        if self.solids.is_some() {
+            let prey = Prey {
+                feet,
+                is_lit: self.is_lit,
+                noises: &self.noises,
+            };
+            self.objects
+                .move_creatures(&mut self.world, &self.physics, &prey);
+            self.noises.clear();
+            let creatures = self.objects.creatures(&self.world);
+            self.creatures = creatures.map(|it| (it.id.to_string(), it.at)).collect();
+        }
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.look_around(&mut self.world, seen);
+        });
         self.tick += 1;
     }
 
@@ -132,15 +314,34 @@ impl<F: Functions> Game<F> {
         let mut parts = Parts::default();
         self.world.save(&mut parts).unwrap();
         self.objects.save(&mut parts).unwrap();
+        self.physics.save(&mut parts).unwrap();
         parts
     }
 
     pub fn load(&mut self, mut parts: Parts) -> Result<(), SaveError> {
         self.world = World::new();
-        self.objects = Objects::open(&self.level, &self.kinds, &mut self.world).unwrap();
+        let setup = Setup {
+            level: &self.level,
+            kinds: &self.kinds,
+            reading: self.reading,
+            saving: self.saving,
+            sound_ticks: &sound_ticks,
+        };
+        self.objects = Objects::open(&setup, &mut self.world).unwrap();
+        self.physics = PhysicsWorld::new();
+        self.place_among_solids();
         self.world.load(&mut parts)?;
         self.objects.load(&mut parts, &self.world)?;
+        self.physics.load(&mut parts)?;
+        self.objects
+            .place_solids(&self.world, &mut self.physics)
+            .unwrap();
         parts.finish()
+    }
+
+    pub fn heard(&self) -> Vec<&str> {
+        let heard = self.objects.sounds().iter();
+        heard.map(|sound| sound.file.as_str()).collect()
     }
 
     pub fn mistakes(&self) -> Vec<String> {

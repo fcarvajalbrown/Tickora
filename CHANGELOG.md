@@ -11,8 +11,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - The mine's lantern has a shutter: a round glow or a beam. Creatures see each by what it really lights.
 - The mine is played with a controller. No real one was tried yet.
 - `coal-mine --start dream` opens the dream at once, and `surface` and `underground` the other beginnings.
-- Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). No game runs them yet.
-- `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. No game uses it yet.
+- Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). The starter runs them in a level without letters.
+- `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. The starter uses it.
+- Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`.
+- The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
+- A placed creature reaches over a low locked door and catches who stands right behind it.
+- A scenario of a game made from the starter can name its level with `start`.
 - A project can have kinds of its own in files under `kinds/`, and a level's scripts are checked before play.
 - Three creatures in the mine, made for it (`docs/design/creatures.md`). The Stooper hunts, comes to noise and learns what you get away with. The Hide, small and hung from the roof, startles you, puts your lantern out and calls the Stooper; it cannot kill. The Blind Mare hunts by ear in the dream.
 - The dream after the lift: a last part drawn anew for each seed, with two ways past the Mare.
@@ -113,6 +117,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - A script file with an unsuitable name is a warning and no longer stops the project from opening.
 - An object added in the editor keeps the `rows` that its kind brings.
 - The check of scripts follows helper functions of any number of values, so a win or an unlock in one counts, and the second value of a helper is what its callers give. It keeps the lines of functions after a text with `${...}`.
+- Creatures placed in a level no longer get stuck at very wide doors, in closets, at crates or in a door that shut on them; a level warns where a door leaves them no room.
+- Eight creatures in a hall of 96 m cost under 1 ms a tick at the 99th percentile, where it was 26 ms.
 - A flat or open model, and one marked double sided, stops the player from both sides; he walked through it from behind. `box` and `convex` work on flat models, and a start inside a closed model is refused by name.
 - A detailed model placed many times is stored once in the collision file. Twelve statues of 180,000 triangles take about a second and 4 MB. Models over 20,000 triangles are named, and long work shows its progress.
 - A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.

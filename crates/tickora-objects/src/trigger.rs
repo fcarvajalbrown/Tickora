@@ -2,10 +2,12 @@ use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_play::Prompt;
 use tickora_project::Object;
 use tickora_script::Thing;
 
 use crate::events::hash_thing;
+use crate::hand::Offer;
 use crate::plan::Row;
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
@@ -86,6 +88,13 @@ impl TriggerPlan {
                 .met_by(seen.eye, seen.gaze, self.look_distance)
                 .is_some_and(|at| (seen.is_clear)(seen.eye, at))
     }
+}
+
+pub(crate) fn offer(plan: &TriggerPlan) -> Option<Offer> {
+    (!plan.prompt.is_empty()).then(|| Offer {
+        prompt: Prompt::offer(plan.prompt.clone()),
+        volumes: vec![plan.volume.clone()],
+    })
 }
 
 pub(crate) fn act_used(objects: &mut Objects, row: &Row, plan: &TriggerPlan) {

@@ -8,8 +8,10 @@ rust-version.workspace = true
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
+tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-physics = { version = "0.7.0", path = "../tickora-physics" }
+tickora-play = { version = "0.7.0", path = "../tickora-play" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-script = { version = "0.7.0", path = "../tickora-script" }
 

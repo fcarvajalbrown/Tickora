@@ -29,6 +29,7 @@ tickora-core = { path = "../../crates/tickora-core" }
 tickora-editor = { path = "../../crates/tickora-editor", optional = true }
 tickora-level = { path = "../../crates/tickora-level" }
 tickora-mcp = { path = "../../crates/tickora-mcp" }
+tickora-objects = { path = "../../crates/tickora-objects" }
 tickora-physics = { path = "../../crates/tickora-physics" }
 tickora-play = { path = "../../crates/tickora-play" }
 tickora-project = { path = "../../crates/tickora-project" }

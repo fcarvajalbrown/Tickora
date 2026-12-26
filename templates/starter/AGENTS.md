@@ -12,7 +12,7 @@ cargo build --release --target-dir target/mcp --bin starter-game-mcp
 
 It has its own target folder so that a running server does not lock your other builds on Windows. The server reads the code and the art when it starts: restart it after changing them. A level is read again at each `tickora_reset`.
 
-The game's tools play the first level, the one `tickora.json` names. To play another there, name it in `tickora.json`.
+The game's tools play the first level, the one `tickora.json` names. To play another there, name it in `tickora.json`. A scenario names its own with `"start": "small_room"`.
 
 To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. `README.md` lists what each object means in this game.
 
@@ -62,6 +62,7 @@ Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
 
 - `src/cellar.rs` decides the game. It uses `Fx` and integers, never floats, and the random numbers it is handed, never the clock. That is why a recorded game replays.
 - `src/look.rs` and `src/game.rs` only read the state. They may use floats.
+- `src/things.rs` plays the objects of a level without letters: doors, keys, notes, creatures, triggers and the functions beside the level. `scenarios/small_room_win.json` and `small_room_lose.json` show it. `src/look.rs` draws them, `src/page.rs` draws an open note.
 - `src/solid.rs` holds the walls and placed things of a level. It never reads the floats of a model: they are rounded once, when the `.tkc` file is made. Commit that file with its level, so that every machine plays the same.
 - All state of the game belongs in a component in `src/parts.rs`, with every field in both `hash_into` and `fields`. A field left out of `hash_into` can differ between two runs without anyone noticing.
 - At most 4 lights cast shadows, and a scene holds 16 spot lights and 16 point lights.

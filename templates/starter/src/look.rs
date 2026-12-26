@@ -1,9 +1,11 @@
 use std::sync::{Arc, LazyLock};
 
-use tickora_assets::AssetSet;
+use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_objects::Objects;
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
+use tickora_project::{ObjectId, Value};
 use tickora_render::{
     Image, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
     SpotLight,
@@ -12,8 +14,8 @@ use tickora_render::{
 use crate::assets::ASSETS;
 use crate::cellar::Cellar;
 use crate::layout::{DOOR, EXIT, STACK};
-use crate::level::Plan;
 use crate::parts::{Door, Gait, Outcome, Player};
+use crate::things::Things;
 use crate::tuning;
 
 const HEAD_CM: f64 = 172.0;
@@ -31,6 +33,7 @@ const LAMP_AT: [f64; 3] = [12.0, 26.0, -24.0];
 
 const BULB_HEIGHT_CM: f64 = 198.0;
 const STRAIGHT_DOWN: f64 = -90.0;
+const GLOW: f32 = 5.0;
 const MOST_LEVEL_LIGHTS: usize = 12;
 const LEVEL_LIGHTS_WITH_SHADOWS: usize = 2;
 
@@ -80,7 +83,8 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     let ended = cellar.player::<Player>();
     let mut at = eye.at;
     let mut facing = Rotator::new(eye.pitch, eye.yaw, 0.0);
-    if let (Outcome::Caught, Some(creature)) = (ended.outcome, eye.creature) {
+    let hunter = eye.creature.or_else(|| nearest_placed(cellar, at));
+    if let (Outcome::Caught, Some(creature)) = (ended.outcome, hunter) {
         let fallen = (f64::from(ended.ended_ticks) / 50.0).min(1.0).powi(2);
         let to = [creature[0] - at[0], creature[1] - at[1]];
         at[2] -= 95.0 * fallen;
@@ -105,10 +109,61 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     furnish(&mut scene, assets, cellar, eye.creature, tick);
     let meshes = plan.parts().meshes.iter();
     scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
+    if let Some(objects) = cellar.things().map(Things::objects) {
+        place_the_things(&mut scene, assets, cellar, objects, tick);
+    }
     light_lamp(&mut scene, cellar, tick);
-    light_level(&mut scene, assets, plan, tick);
+    light_level(&mut scene, assets, cellar, tick);
     light_exit(&mut scene, assets, cellar.grid());
     scene
+}
+
+fn nearest_placed(cellar: &Cellar, eye: [f64; 3]) -> Option<[f64; 3]> {
+    let creatures = cellar.things()?.objects().creatures(cellar.what_there_is());
+    let away = |at: &[f64; 3]| (at[0] - eye[0]).hypot(at[1] - eye[1]);
+    creatures
+        .map(|creature| place(&creature.at))
+        .min_by(|one, other| away(one).total_cmp(&away(other)))
+}
+
+fn place_the_things(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    objects: &Objects,
+    tick: u64,
+) {
+    let world = cellar.what_there_is();
+    for thing in objects.drawn(world) {
+        let mesh = AssetPath::new(&thing.file).ok();
+        let mesh = mesh.and_then(|file| assets.mesh_in(&file).ok().cloned());
+        let mut instance = MeshInstance::new(mesh.unwrap_or_else(placeholder), place(&thing.at));
+        let [pitch, yaw, roll] = thing.turn.map(Fx::to_f64);
+        instance.rotation = Rotator::new(pitch, yaw, roll);
+        if let Some(brightness) = thing.glow {
+            let color = color_of_the_light(cellar, &thing.id);
+            let brightness = GLOW * brightness.to_f64() as f32;
+            instance.color = Some(glowing(scene.ambient, color, brightness));
+        }
+        scene.instances.push(instance);
+    }
+    for creature in objects.creatures(world) {
+        let pose = Pose {
+            yaw: creature.yaw,
+            steps: f64::from(creature.steps) + creature.into_the_next_step.to_f64(),
+            reaches_out: creature.is_hunting,
+        };
+        pose_creature(scene, assets, &pose, place(&creature.at), tick);
+    }
+}
+
+fn color_of_the_light(cellar: &Cellar, id: &str) -> [f32; 3] {
+    let parts = cellar.plan().parts();
+    let points = parts.points.iter().map(|(owner, it)| (owner, it.color));
+    let spots = parts.spots.iter().map(|(owner, it)| (owner, it.color));
+    let mut lights = points.chain(spots);
+    let found = lights.find(|(owner, _)| owner.as_str() == id);
+    found.map_or([1.0; 3], |(_, color)| color)
 }
 
 pub fn without_the_roof(cellar: &Cellar, assets: &AssetSet) -> Vec<MeshInstance> {
@@ -131,8 +186,15 @@ fn furnish(
         let [x, y] = flat(&at);
         put(scene, assets, "flask", [x, y, 0.0], 30.0);
     }
-    if let Some(creature) = creature {
-        pose_creature(scene, assets, cellar, creature, tick);
+    let state = cellar.creature::<Gait>().zip(cellar.creature::<Stalker>());
+    if let Some((at, (gait, stalker))) = creature.zip(state) {
+        let length = f64::from(tuning::CREATURE.stride_cm);
+        let pose = Pose {
+            yaw: gait.yaw,
+            steps: f64::from(gait.steps) + stalker.stride.to_f64() / length,
+            reaches_out: stalker.sees_quarry,
+        };
+        pose_creature(scene, assets, &pose, at, tick);
     }
 }
 
@@ -217,24 +279,25 @@ fn hang_door(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar) {
     }
 }
 
+struct Pose {
+    yaw: i32,
+    steps: f64,
+    reaches_out: bool,
+}
+
 fn pose_creature(
     scene: &mut Scene3,
     assets: &AssetSet,
-    cellar: &Cellar,
+    pose: &Pose,
     [x, y, z]: [f64; 3],
     tick: u64,
 ) {
-    let (Some(gait), Some(stalker)) = (cellar.creature::<Gait>(), cellar.creature::<Stalker>())
-    else {
-        return;
-    };
-    let length = f64::from(tuning::CREATURE.stride_cm);
-    let through = f64::from(gait.steps) + stalker.stride.to_f64() / length;
+    let through = pose.steps;
     let step = (through * std::f64::consts::PI).sin();
     let breath = (tick as f64 / 38.0).sin();
     let twitch = (tick as f64 / 7.0).sin() * (tick as f64 / 53.0).sin().powi(9);
-    let reach = if stalker.sees_quarry { 62.0 } else { 6.0 };
-    let yaw = degrees(gait.yaw);
+    let reach = if pose.reaches_out { 62.0 } else { 6.0 };
+    let yaw = degrees(pose.yaw);
     let (sin, cos) = yaw.to_radians().sin_cos();
     let bob = 3.0 * (through * std::f64::consts::TAU).cos();
     let mut limb = |mesh: &str, [ahead, right, up]: [f64; 3], pitch: f64, roll: f64| {
@@ -298,34 +361,61 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     ));
 }
 
-fn light_level(scene: &mut Scene3, assets: &AssetSet, plan: &Plan, tick: u64) {
+fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
-    let parts = plan.parts();
-    let mut points: Vec<&PointLight> = parts.points.iter().map(|(_, light)| light).collect();
-    points.sort_by(|a, b| away(a.location).total_cmp(&away(b.location)));
-    let nearest = points.into_iter().take(MOST_LEVEL_LIGHTS);
-    scene.lights.extend(nearest.cloned());
+    let parts = cellar.plan().parts();
+    let objects = cellar.things().map(Things::objects);
+    let brightness = |id: &ObjectId| {
+        let placed = objects?.brightness(cellar.what_there_is(), id.as_str())?;
+        Some(placed.to_f64())
+    };
+    let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
+    let mut points: Vec<&(ObjectId, PointLight)> = parts.points.iter().collect();
+    points.retain(|(id, _)| is_lit(id));
+    points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
+    for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
+        let mut light = *light;
+        light.intensity *= brightness(id).unwrap_or(1.0) as f32;
+        scene.lights.push(light);
+    }
 
-    let mut spots: Vec<&SpotLight> = parts.spots.iter().map(|(_, light)| light).collect();
-    spots.sort_by(|a, b| {
+    let mut spots: Vec<&(ObjectId, SpotLight)> = parts.spots.iter().collect();
+    spots.sort_by(|(_, a), (_, b)| {
         let ([ax, ay, _], [bx, by, _]) = (a.location, b.location);
         bx.total_cmp(&ax).then(ay.total_cmp(&by))
     });
-    let mut spots: Vec<(usize, &SpotLight)> = spots.into_iter().enumerate().collect();
-    spots.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
+    let mut spots: Vec<(usize, &(ObjectId, SpotLight))> = spots.into_iter().enumerate().collect();
+    spots.sort_by(|(_, (_, a)), (_, (_, b))| away(a.location).total_cmp(&away(b.location)));
+    let (lit, dark): (Vec<_>, Vec<_>) = spots.into_iter().partition(|(_, (id, _))| is_lit(id));
+    let has_a_model = |id: &ObjectId| {
+        let kinds = cellar.plan().project().kinds();
+        let object = cellar.plan().level().object(id);
+        let model = object.and_then(|object| object.get(kinds, "model"));
+        objects.is_some() && model.is_some_and(|model| *model != Value::Text(String::new()))
+    };
+    let hangs = |light: &SpotLight, id: &ObjectId| {
+        light.rotation.pitch == STRAIGHT_DOWN && !has_a_model(id)
+    };
+    let below = |[x, y, z]: [f64; 3]| [x, y, z - BULB_HEIGHT_CM];
+    for (_, (id, light)) in dark.into_iter().take(MOST_LEVEL_LIGHTS) {
+        if hangs(light, id) {
+            put(scene, assets, "bulb", below(light.location), 0.0);
+        }
+    }
     let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
-    for (number, light) in spots.into_iter().take(MOST_LEVEL_LIGHTS) {
+    for (number, (id, light)) in lit.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = light.clone();
         light.cast_shadows &= shadows_left > 0;
         shadows_left -= usize::from(light.cast_shadows);
-        if light.rotation.pitch == STRAIGHT_DOWN {
-            let [x, y, z] = light.location;
-            let at = [x, y, z - BULB_HEIGHT_CM];
+        let placed = brightness(id).unwrap_or(1.0) as f32;
+        light.intensity *= placed;
+        if hangs(&light, id) {
+            let at = below(light.location);
             let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
             light.intensity *= bright as f32;
             put(scene, assets, "bulb", at, 0.0);
-            glow(scene, assets, "bulb_glow", at, light.color, 5.0);
+            glow(scene, assets, "bulb_glow", at, light.color, GLOW * placed);
         }
         scene.spots.push(light);
     }
@@ -336,7 +426,7 @@ fn light_exit(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
         return;
     };
     let [x, y] = flat(&grid.centre(exit));
-    glow(scene, assets, "hatch_sky", [x, y, 0.0], SKY_COLOR, 5.0);
+    glow(scene, assets, "hatch_sky", [x, y, 0.0], SKY_COLOR, GLOW);
     scene.spots.push(SpotLight {
         color: SKY_COLOR,
         intensity: SKY_LIGHT,
@@ -384,9 +474,13 @@ fn glow(
     put(scene, assets, mesh, at, 0.0);
     let ambient = scene.ambient;
     if let Some(instance) = scene.instances.last_mut() {
-        let [r, g, b] = [0, 1, 2].map(|i| color[i] * brightness / ambient[i].max(DARKEST_AMBIENT));
-        instance.color = Some([r, g, b, 1.0]);
+        instance.color = Some(glowing(ambient, color, brightness));
     }
+}
+
+fn glowing(ambient: [f32; 3], color: [f32; 3], brightness: f32) -> [f32; 4] {
+    let [r, g, b] = [0, 1, 2].map(|i| color[i] * brightness / ambient[i].max(DARKEST_AMBIENT));
+    [r, g, b, 1.0]
 }
 
 fn flicker(tick: u64, seed: u64) -> f64 {

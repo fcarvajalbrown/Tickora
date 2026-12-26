@@ -1,5 +1,5 @@
 use tickora_core::path::AssetPath;
-use tickora_project::{Kinds, Level, Project};
+use tickora_project::{Kinds, Level, Project, Saving};
 use tickora_script::{Checked, check};
 
 const LEVEL: &str = "levels/cellar.level.json";
@@ -47,6 +47,10 @@ fn cellar(trigger: &str, door: &str, more: &str) -> String {
 }
 
 fn checked(level: &str, scripts: &[(&str, &str)]) -> Checked {
+    checked_with(level, scripts, Saving::Places)
+}
+
+fn checked_with(level: &str, scripts: &[(&str, &str)], saving: Saving) -> Checked {
     let kinds = Kinds::engine();
     let level = Level::read(&kinds, level.as_bytes()).unwrap();
     let scripts = scripts
@@ -55,7 +59,7 @@ fn checked(level: &str, scripts: &[(&str, &str)]) -> Checked {
     let project = Project::new(kinds, [(path(LEVEL), level)])
         .and_then(|project| project.with_scripts(scripts))
         .unwrap();
-    check(&project, &path(LEVEL))
+    check(&project, &path(LEVEL), saving)
 }
 
 fn messages(level: &str, scripts: &[(&str, &str)]) -> Vec<String> {
@@ -324,6 +328,28 @@ fn a_level_nobody_can_win_and_a_door_nobody_can_open_are_told() {
         {"id": "spot_light-a2b3", "kind": "spot_light", "at": [0, 0, 0]},
         {"id": "save_place-a2b3", "kind": "save_place", "at": [0, 0, 0]}]}"#;
     assert_eq!(checked(lamps, &[]).found, []);
+    let letters = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "tiles-a2b3", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["SX"]}},
+        {"id": "trigger-a2b3", "kind": "trigger", "at": [0, 0, 0]}]}"#;
+    assert_eq!(checked(letters, &[]).found, []);
+}
+
+#[test]
+fn a_save_place_that_the_project_does_not_use_is_told() {
+    let level = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "checkpoint-a2b3", "kind": "checkpoint", "at": [0, 0, 0]},
+        {"id": "save_place-a2b3", "kind": "save_place", "name": "Lantern", "at": [0, 0, 0]}]}"#;
+    for (saving, expected) in [
+        (Saving::Places, None),
+        (Saving::Menu, Some("this project saves from the menu")),
+        (Saving::Automatic, Some("this project saves only by itself")),
+    ] {
+        let found = checked_with(level, &[], saving).found;
+        let said: Vec<String> = found.iter().map(ToString::to_string).collect();
+        let expected =
+            expected.map(|why| format!("\"Lantern\" (save_place-a2b3) does nothing: {why}"));
+        assert_eq!(said, Vec::from_iter(expected));
+    }
 }
 
 fn without_an_exit() -> String {
@@ -454,7 +480,7 @@ fn a_kind_runs_functions_of_the_shared_scripts_only() {
         write(SHARED, shared);
         let kinds = Kinds::engine();
         let (_, project) = tickora_project::ProjectFolder::open(&folder, kinds).unwrap();
-        let found = check(&project, &path(LEVEL)).found;
+        let found = check(&project, &path(LEVEL), Saving::Places).found;
         found.iter().map(ToString::to_string).collect()
     };
     let creak = "kinds/iron_door.kind.json: runs \"creak\", which is in levels/cellar.rhai; a function of a kind goes in scripts/";

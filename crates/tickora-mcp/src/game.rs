@@ -165,8 +165,12 @@ pub fn schema<W: Words>() -> Value {
     json!({ "oneOf": W::FORMS.iter().map(shape).collect::<Vec<_>>() })
 }
 
-pub trait Playable: Sim<Input: InputCodec + Words> + 'static {
+pub trait Playable: Sim<Input: InputCodec + Words> + Sized + 'static {
     fn start(seed: u64) -> Self;
+
+    fn start_at(_seed: u64, start: &str) -> Result<Self, String> {
+        Err(host::only_one_start(start))
+    }
 
     fn world(&self) -> &World;
 
@@ -192,6 +196,7 @@ pub trait Playable: Sim<Input: InputCodec + Words> + 'static {
 
 pub struct GameHost<P: Playable> {
     seed: u64,
+    start: Option<String>,
     runner: Runner<P>,
     log: InputLog<P::Input>,
     mixer: Mixer,
@@ -201,9 +206,14 @@ pub struct GameHost<P: Playable> {
 
 impl<P: Playable> GameHost<P> {
     pub fn new(seed: u64) -> Self {
+        GameHost::playing(P::start(seed), seed, None)
+    }
+
+    fn playing(sim: P, seed: u64, start: Option<String>) -> Self {
         GameHost {
             seed,
-            runner: Runner::new(P::start(seed), seed),
+            start,
+            runner: Runner::new(sim, seed),
             log: InputLog::new(),
             mixer: P::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
@@ -214,6 +224,13 @@ impl<P: Playable> GameHost<P> {
     pub fn sim(&self) -> &P {
         self.runner.sim()
     }
+
+    fn fresh(&self, seed: u64) -> Result<P, String> {
+        match &self.start {
+            Some(start) => P::start_at(seed, start),
+            None => Ok(P::start(seed)),
+        }
+    }
 }
 
 impl<P: Playable> Host for GameHost<P> {
@@ -223,6 +240,16 @@ impl<P: Playable> Host for GameHost<P> {
 
     fn reset(&mut self, seed: u64) {
         *self = GameHost::new(seed);
+    }
+
+    fn start_at(&mut self, start: &str) -> Result<(), String> {
+        let sim = P::start_at(self.seed, start)?;
+        *self = GameHost::playing(sim, self.seed, Some(start.to_string()));
+        Ok(())
+    }
+
+    fn start(&self) -> Option<&str> {
+        self.start.as_deref()
     }
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
@@ -252,14 +279,14 @@ impl<P: Playable> Host for GameHost<P> {
     fn save(&self, game: &str) -> Result<Save, String> {
         let origin = Origin {
             game,
-            start: None,
+            start: self.start.as_deref(),
             seed: self.seed,
         };
         host::saved(&self.runner, &self.log, origin)
     }
 
     fn load(&mut self, save: &Save) -> Result<(), String> {
-        let loaded = Runner::load(P::start(save.seed), save);
+        let loaded = Runner::load(self.fresh(save.seed)?, save);
         (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
         self.seed = save.seed;
         self.mixer = P::mixer();
@@ -319,7 +346,7 @@ impl<P: Playable> Host for GameHost<P> {
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
         self.capture.range(self.capture.first(), to)?;
-        let sim = P::start(self.seed);
+        let sim = self.fresh(self.seed)?;
         let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = P::mixer();
         for tick in self.capture.first()..to {

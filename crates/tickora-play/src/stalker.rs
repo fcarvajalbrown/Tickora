@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
@@ -80,6 +81,22 @@ pub struct Heard {
 }
 
 impl Heard {
+    pub fn loudest<'a>(
+        listener: Location,
+        hears_to: Fx,
+        noises: impl IntoIterator<Item = &'a Noise>,
+    ) -> Option<Heard> {
+        let hearing = Hearing { range: hears_to };
+        noises
+            .into_iter()
+            .filter(|noise| noise::hears(&listener, &hearing, noise))
+            .min_by_key(|noise| Reverse(noise.loudness))
+            .map(|noise| Heard {
+                at: noise.location,
+                loudness: noise.loudness,
+            })
+    }
+
     pub fn this_tick(
         world: &World,
         listener: Entity,
@@ -153,8 +170,7 @@ impl Stalker {
         let here = place.tile_of(from);
         let there = place.tile_of(quarry.at);
         let stands = grid.tile_at(from.x, from.y);
-        let distances = grid.walking_distances(here);
-        let reachable = |tile: Tile| grid.distance_in(&distances, tile).is_some();
+        let reachable = place.reached_from(here);
         let shy = shunned_light.is_some();
         let temper = if shy { tuning.shy } else { tuning.bold };
         let lit = |tile: Tile| shunned_light.is_some_and(|light| light.contains(&tile));
@@ -212,7 +228,7 @@ impl Stalker {
             }
             Mode::Patrol if cut_off && shy => self.target = home(grid, here, &dark, lure, rng),
             Mode::Patrol if cut_off => {
-                self.target = prowl(grid, here, there, tuning.prowl_picks, lure, rng);
+                self.target = prowl(place, here, there, tuning.prowl_picks, lure, rng);
             }
             _ => {}
         }
@@ -250,7 +266,7 @@ impl Stalker {
                     self.target = if shy {
                         home(grid, here, &dark, lure, rng)
                     } else {
-                        prowl(grid, here, there, tuning.prowl_picks, lure, rng)
+                        prowl(place, here, there, tuning.prowl_picks, lure, rng)
                     };
                 } else if self.timer.is_multiple_of(tuning.turn_ticks) {
                     self.facing = turned(stands, self.facing);
@@ -265,7 +281,7 @@ impl Stalker {
                     self.target = if shy {
                         skulk(grid, here, &dark, lure, rng)
                     } else {
-                        prowl(grid, here, there, tuning.prowl_picks, lure, rng)
+                        prowl(place, here, there, tuning.prowl_picks, lure, rng)
                     };
                 }
             }
@@ -412,24 +428,21 @@ pub(crate) fn pick_near(
 }
 
 fn prowl(
-    grid: &Grid,
+    place: &impl Place,
     here: Tile,
     quarry: Tile,
     picks: u32,
     lure: Option<Lure>,
     rng: &mut Rng,
 ) -> Tile {
-    let from_here = grid.walking_distances(here);
-    let choices: Vec<Tile> = grid
-        .tiles()
-        .filter(|tile| *tile != here && grid.distance_in(&from_here, *tile).is_some())
-        .collect();
+    let mut choices = place.tiles_reached_from(here);
+    choices.retain(|tile| *tile != here);
     if lure.is_some() {
-        return pick_near(grid, &choices, lure, rng).unwrap_or(here);
+        return pick_near(place.grid(), &choices, lure, rng).unwrap_or(here);
     }
-    let from_quarry = grid.walking_distances(quarry);
+    let from_quarry = place.steps_to(quarry);
     (0..picks)
         .filter_map(|_| pick(&choices, rng))
-        .min_by_key(|tile| grid.distance_in(&from_quarry, *tile).unwrap_or(u32::MAX))
+        .min_by_key(|tile| from_quarry(*tile).unwrap_or(u32::MAX))
         .unwrap_or(here)
 }

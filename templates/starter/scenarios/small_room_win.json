@@ -1,0 +1,28 @@
+{
+  "name": "take the key in the dark corner, unlock the door and climb out",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "small_room",
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 2660, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 182, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 184, "inputs": [{"type": "look", "yaw": 0, "pitch": -6500}]},
+    {"at": 185, "inputs": [{"type": "use"}]},
+    {"at": 186, "inputs": [{"type": "look", "yaw": -8960, "pitch": 6500}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 274, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 276, "inputs": [{"type": "look", "yaw": 6300, "pitch": 0}]},
+    {"at": 277, "inputs": [{"type": "use"}]},
+    {"at": 323, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 403, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 405, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 420,
+  "expect": [
+    {"at": 180, "entity": {"index": 7, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": false}},
+    {"at": 186, "entity": {"index": 5, "generation": 0}, "field": "key.state", "value": {"eq": "carried"}},
+    {"at": 277, "entity": {"index": 3, "generation": 0}, "field": "placed_door.locked", "value": {"eq": true}},
+    {"at": 278, "entity": {"index": 3, "generation": 0}, "field": "placed_door.locked", "value": {"eq": false}},
+    {"at": 405, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
+    {"at": 420, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}

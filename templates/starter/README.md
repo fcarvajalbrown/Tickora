@@ -19,7 +19,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-There are two levels: the cellar, and an empty room to build something of your own in. Nothing hunts you there.
+There are three levels: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. Its key is still drawn as a flask, because there is no model of a key yet.
 
 ```
 cargo run --release -- --start empty_room
@@ -84,13 +84,27 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `"menu"` | from the menu, at any time while he lives |
 | `"automatic"` | never himself |
 
-Checkpoints save in all three. A game saved before you changed the map or a solid thing in the level does not load, and the menu says why. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
+Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. A saved game fits only the level and the game it was made with. It does not load after you changed the map or a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new, as it did when levels without letters got doors, keys and functions. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it. The crates, barrels and walls that come from letters stop you by whole squares, as before. A level with letters and no solid `mesh` uses only those squares.
 
 In a level without letters you fall where there is no floor, and after a long fall you are back at the start.
 
-The creature sees you from far when you stand near any light of the level. A creature, a door, oil and a way out come only from letters. The game draws the 12 nearest lights of each kind, two of them with shadows.
+The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and no function runs. A save place there works without its `times`, `sound` and `enabled`, a checkpoint saves once whatever `once` says, and a light is always lit. The game names every thing and every setting that does nothing there.
+
+A level without letters plays all of these, and its functions too:
+
+| Object | In this game |
+| --- | --- |
+| `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
+| `exit` | Wins the game |
+| `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8 |
+| `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
+| `lamp_oil` | Fills the lamp |
+| `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
+| `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
+
+The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
 ## Where things are
 
@@ -98,11 +112,13 @@ The creature sees you from far when you stand near any light of the level. A cre
 | --- | --- |
 | `src/cellar.rs` | The rules: what happens in one tick |
 | `src/level.rs` | Reads a level and says what is wrong with it |
+| `src/things.rs` | Doors, keys, creatures and other placed objects, played by `tickora-objects` |
 | `src/solid.rs` | What placed things do to steps, sight and sound |
 | `src/layout.rs` | What each character of the map means |
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
+| `src/page.rs` | The sheet of paper of a note |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, pause |
 | `src/added.rs` | What the editor shows of a level beside its objects |

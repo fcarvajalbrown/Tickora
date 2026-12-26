@@ -4,8 +4,8 @@ use std::sync::Arc;
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
 use tickora_assets::AssetSet;
-use tickora_audio::component::{self as audio, Listener};
-use tickora_audio::{Block, Mixer, TakeHistory};
+use tickora_audio::component::{self as audio, Listener, SoundEmitter};
+use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -15,13 +15,17 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
+pub use tickora_objects::Wanted;
+use tickora_objects::way::{Around, Muffling};
+use tickora_objects::{Page, Placed};
 use tickora_physics::{
-    Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
 use tickora_play::{
-    Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
+    Charge, Grid, GridOccluder, Heard, Mode, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride,
+    light,
 };
 use tickora_project::Saving;
 use tickora_render::{PixelRect, Scene3};
@@ -32,10 +36,12 @@ use crate::game::{Hints, words};
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
-use crate::solid::{Around, Muffling, Solids};
+use crate::solid::Solids;
+use crate::things::{self, Things};
 use crate::{look, sounds, tuning};
 
 const TURN_PER_TICK: i32 = 500;
+const CHECKPOINT_WAITS: &str = "checkpoint_waits";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -45,12 +51,6 @@ pub enum Action {
     DoorBlocked,
     ClimbOut,
     Save,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wanted {
-    ByHand,
-    Checkpoint,
 }
 
 impl Action {
@@ -70,6 +70,7 @@ pub struct Cellar {
     plan: Arc<Plan>,
     grid: Grid,
     physics: Option<PhysicsWorld>,
+    things: Option<Things>,
     world: World,
     player: Entity,
     creature: Option<Entity>,
@@ -77,6 +78,7 @@ pub struct Cellar {
     sound_rng: Rng,
     takes: TakeHistory,
     passed: BTreeSet<String>,
+    checkpoint_waits: bool,
     wanted: Vec<Wanted>,
 }
 
@@ -136,6 +138,7 @@ impl Cellar {
             plan,
             grid,
             physics: None,
+            things: None,
             world,
             player,
             creature: creature.map(|(creature, _)| creature),
@@ -143,6 +146,7 @@ impl Cellar {
             sound_rng,
             takes: TakeHistory::new(),
             passed: BTreeSet::new(),
+            checkpoint_waits: false,
             wanted: Vec::new(),
         };
         let room = cellar.world.spawn();
@@ -163,7 +167,10 @@ impl Cellar {
         self.world.register::<CharacterMovement>();
         let movement = CharacterMovement::standing(&tuning::body(), plan.start);
         put(&mut self.world, self.player, movement);
-        self.physics = Some(solids.physics());
+        let mut physics = solids.physics();
+        let seed = self.sound_rng.raw_parts().0;
+        self.things = Things::open(&plan, &mut self.world, &mut physics, seed);
+        self.physics = Some(physics);
         self.hang_the_door();
     }
 
@@ -195,7 +202,57 @@ impl Cellar {
     }
 
     pub fn wanted_saves(&self) -> &[Wanted] {
-        &self.wanted
+        match &self.things {
+            Some(things) => things.wanted_saves(),
+            None => &self.wanted,
+        }
+    }
+
+    pub fn page(&self) -> Option<Page<'_>> {
+        self.things.as_ref()?.objects().page()
+    }
+
+    pub fn message(&self) -> Option<(&str, u64)> {
+        self.things.as_ref()?.message()
+    }
+
+    pub fn ending_text(&self) -> Option<&str> {
+        let ending = self.things.as_ref()?.ending()?;
+        Some(ending.text.as_str()).filter(|text| !text.is_empty())
+    }
+
+    pub fn what_there_is(&self) -> &World {
+        &self.world
+    }
+
+    pub fn used_places(&self) -> &[u16] {
+        self.things.as_ref().map_or(&[], Things::used_places)
+    }
+
+    pub fn things(&self) -> Option<&Things> {
+        self.things.as_ref()
+    }
+
+    pub fn prompt(&self) -> Option<Prompt> {
+        match self.things.as_ref().zip(self.physics.as_ref()) {
+            Some((things, physics)) => things.prompt(&self.world, physics, &self.looks()),
+            None => self.action().map(Action::prompt),
+        }
+    }
+
+    fn looks(&self) -> things::Player {
+        let mover = self.player::<Mover>();
+        let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        things::Player {
+            feet: *self.player(),
+            eye: self.eye(),
+            gaze: Axes::from_degrees(pitch, yaw, Fx::ZERO).forward,
+        }
+    }
+
+    fn is_reading(&self) -> bool {
+        let things = self.things.as_ref();
+        things.is_some_and(|things| things.objects().is_reading())
     }
 
     pub fn grid(&self) -> &Grid {
@@ -285,6 +342,10 @@ impl Cellar {
 
     fn play(&mut self, sound: &str, at: Location) {
         let id = sounds::BANK.id(sound).expect("the sound is in the table");
+        self.play_from_the_bank(id, at);
+    }
+
+    fn play_from_the_bank(&mut self, id: SoundId, at: Location) {
         let (world, rng) = (&mut self.world, &mut self.sound_rng);
         audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
             .expect("the sound is in the bank");
@@ -295,6 +356,43 @@ impl Cellar {
         let emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, id)
             .expect("a loop is one recording");
         put(&mut self.world, source, emitter);
+    }
+
+    fn sound_the_things(&mut self) {
+        let Some(things) = &mut self.things else {
+            return;
+        };
+        things.keep_what_is_said();
+        let begins = things.begins_to_sound();
+        let around = things.goes_on_sounding(&self.world);
+        for (id, at) in begins {
+            self.play_from_the_bank(id, at);
+        }
+        let placed = self.world.query::<Placed>().into_iter();
+        let wanted = placed.map(|(entity, placed)| {
+            let sounding = around.iter().position(|it| it.id == placed.id);
+            (entity, sounding)
+        });
+        let wanted: Vec<(Entity, Option<usize>)> = wanted.collect();
+        for (entity, sounding) in wanted {
+            let now = self.world.get::<SoundEmitter>(entity).map(|it| it.sound);
+            let Some(wanted) = sounding.map(|place| &around[place]) else {
+                if now.is_some() {
+                    self.world
+                        .remove::<SoundEmitter>(entity)
+                        .expect("Cellar::new registers every component");
+                }
+                continue;
+            };
+            put(&mut self.world, entity, wanted.at);
+            let is_missing = wanted.is_loop && now != Some(wanted.sound);
+            if is_missing || wanted.starts && !wanted.is_loop {
+                let mut emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
+                    .expect("a placed sound is one recording");
+                emitter.gain = wanted.volume;
+                put(&mut self.world, entity, emitter);
+            }
+        }
     }
 
     fn make_noise(&mut self, loudness: Fx) {
@@ -309,6 +407,9 @@ impl Cellar {
             return;
         }
         if self.outcome() != Outcome::Playing {
+            return;
+        }
+        if self.is_reading() && matches!(command, Command::Look { .. } | Command::Lamp) {
             return;
         }
         let mover = self.edit::<Mover>(self.player);
@@ -328,11 +429,22 @@ impl Cellar {
                 self.make_noise(tuning::LAMP_LOUDNESS);
             }
             Command::Use => self.use_nearby(),
+            Command::NotSaved { place } => {
+                if let Some(things) = &mut self.things {
+                    things.give_back_a_use(&mut self.world, place);
+                }
+            }
             Command::Restart => {}
         }
     }
 
     fn use_nearby(&mut self) {
+        let player = self.looks();
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) {
+            let oil = things.use_looked_at(&mut self.world, physics, &player);
+            self.edit::<Charge>(self.player).fill(oil);
+            return;
+        }
         match self.action() {
             Some(Action::TakeFlask(flask)) => {
                 self.world.despawn(flask);
@@ -367,12 +479,21 @@ impl Cellar {
 
     fn walk(&mut self) {
         let mut mover: Mover = *self.player();
+        let wanted = mover;
+        if self.is_reading() {
+            (mover.forward, mover.right, mover.lean) = (0, 0, [0, 0]);
+        }
         let stride = if self.physics.is_some() {
             self.walk_among_solids(&mut mover)
         } else {
             mover.step(&tuning::WALKER, &self.grid, *self.player())
         };
-        *self.edit(self.player) = mover;
+        *self.edit(self.player) = Mover {
+            forward: wanted.forward,
+            right: wanted.right,
+            lean: wanted.lean,
+            ..mover
+        };
         *self.edit(self.player) = stride.to;
         if stride.footfall && mover.running {
             self.play("step_run", stride.to);
@@ -486,6 +607,7 @@ impl Cellar {
             nodes: solids.nodes(shut)?,
             creature: *self.creature()?,
             player: *self.player(),
+            person: tuning::person(),
         })
     }
 
@@ -504,13 +626,49 @@ impl Cellar {
         left.clamp(-TURN_PER_TICK, TURN_PER_TICK)
     }
 
+    fn burn(&mut self) {
+        if self.lamp_shines() {
+            self.edit::<Charge>(self.player).drain(1);
+        }
+    }
+
+    fn play_things(&mut self, mut things: Things, rng: &mut Rng) -> Things {
+        let feet: Location = *self.player();
+        let physics = self.physics.as_mut().expect("things stand among solids");
+        things.run(&mut self.world, physics, feet, rng);
+        self.things = Some(things);
+        let stands_still = |cellar: &Cellar| {
+            let things = cellar.things.as_ref();
+            things.is_some_and(|things| things.objects().stands_still())
+        };
+        let goes_on = !stands_still(self);
+        if goes_on {
+            self.walk();
+            self.burn();
+        }
+        let (player, lamp_shines) = (self.looks(), self.lamp_shines());
+        let mut things = self.things.take().expect("it was put back above");
+        let physics = self.physics.as_ref().expect("things stand among solids");
+        if goes_on {
+            things.hunt(&mut self.world, physics, &player, lamp_shines);
+        } else {
+            things.hear_later(&self.world);
+        }
+        things.look_around(&mut self.world, physics, &player);
+        things
+    }
+
     fn pass_checkpoints(&mut self) {
         let at: Location = *self.player();
         let plan = self.plan.clone();
         for checkpoint in plan.checkpoints.iter().filter(|one| one.holds(at)) {
-            if self.passed.insert(checkpoint.id.clone()) {
-                self.wanted.push(Wanted::Checkpoint);
-            }
+            self.checkpoint_waits |= self.passed.insert(checkpoint.id.clone());
+        }
+        let hunter = self.creature::<Stalker>();
+        let is_hunted = hunter.is_some_and(|it| it.mode == Mode::Hunt);
+        if self.checkpoint_waits && !is_hunted {
+            self.checkpoint_waits = false;
+            self.wanted.push(Wanted::Checkpoint);
         }
     }
 
@@ -528,15 +686,28 @@ impl Sim for Cellar {
         self.wanted.clear();
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
+        if let Some(things) = &mut self.things {
+            things.begin_tick(tick);
+        }
         for event in inputs {
             self.apply(event.input);
         }
         if self.outcome() == Outcome::Playing {
-            self.walk();
-            if self.lamp_shines() {
-                self.edit::<Charge>(self.player).drain(1);
+            if let Some(things) = self.things.take() {
+                let things = self.play_things(things, rng);
+                let ending = things.ending().map(|ending| ending.won);
+                self.things = Some(things);
+                self.sound_the_things();
+                match ending {
+                    Some(true) => self.end(Outcome::Escaped, "escaped"),
+                    Some(false) => self.end(Outcome::Caught, "caught"),
+                    None => {}
+                }
+            } else {
+                self.walk();
+                self.burn();
+                self.hunt(tick, rng);
             }
-            self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.pass_checkpoints();
             } else {
@@ -563,12 +734,18 @@ impl Sim for Cellar {
         if let Some(physics) = &self.physics {
             physics.hash_into(hasher);
         }
+        if let Some(things) = &self.things {
+            things.hash_into(hasher);
+        }
         self.takes.hash_into(hasher);
         let (state, stream) = self.sound_rng.raw_parts();
         hasher.write_u64(state);
         hasher.write_u64(stream);
         for passed in &self.passed {
             hasher.write_len_prefixed(passed.as_bytes());
+        }
+        if self.checkpoint_waits {
+            hasher.write_len_prefixed(CHECKPOINT_WAITS.as_bytes());
         }
     }
 
@@ -578,7 +755,13 @@ impl Sim for Cellar {
         if let Some(physics) = &self.physics {
             physics.save(parts)?;
         }
+        if let Some(things) = &self.things {
+            things.save(parts)?;
+        }
         parts.put("sound", &(&self.takes, &self.sound_rng))?;
+        if self.checkpoint_waits {
+            parts.put(CHECKPOINT_WAITS, &true)?;
+        }
         parts.put("checkpoints", &self.passed)
     }
 
@@ -588,8 +771,13 @@ impl Sim for Cellar {
         if let Some(physics) = &mut self.physics {
             physics.load(parts)?;
         }
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) {
+            things.load(parts, &self.world, physics)?;
+        }
         (self.takes, self.sound_rng) = parts.take("sound")?;
         self.passed = parts.take("checkpoints")?;
+        let waits = parts.names().any(|name| name == CHECKPOINT_WAITS);
+        self.checkpoint_waits = waits && parts.take(CHECKPOINT_WAITS)?;
         self.wanted.clear();
         Ok(())
     }
@@ -598,6 +786,10 @@ impl Sim for Cellar {
 impl Playable for Cellar {
     fn start(seed: u64) -> Cellar {
         Cellar::at(seed, Place::default()).unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    fn start_at(seed: u64, start: &str) -> Result<Cellar, String> {
+        Cellar::at(seed, Place::named(start))
     }
 
     fn world(&self) -> &World {
@@ -633,7 +825,12 @@ impl Playable for Cellar {
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
         if let (Some(physics), Some(solids)) = (&cellar.physics, &cellar.plan.solids) {
             let shut = cellar.door::<Door>().is_some_and(|door| !door.open);
-            let muffling = Muffling::new(physics, solids.nodes(shut));
+            let muffling = Muffling::new(
+                physics,
+                solids.nodes(shut),
+                tuning::person(),
+                tuning::WALLS_MUFFLE,
+            );
             return mixer.render_occluded(&cellar.world, &muffling);
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
@@ -652,4 +849,37 @@ fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
     world
         .insert(entity, component)
         .expect("Cellar::new registers every component");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_checkpoint_among_letters_waits_until_the_hunt_is_over_also_after_a_load() {
+        let open = || Cellar::at(1, Place::default()).unwrap();
+        let mut cellar = open();
+        let plan = cellar.plan.clone();
+        let mut middles = plan.grid.tiles().map(|tile| plan.grid.centre(tile));
+        let inside = middles.find(|at| plan.checkpoints[0].holds(*at)).unwrap();
+        let (player, creature) = (cellar.player, cellar.creature.unwrap());
+        *cellar.edit::<Location>(player) = inside;
+        cellar.edit::<Stalker>(creature).mode = Mode::Hunt;
+        for _ in 0..3 {
+            cellar.pass_checkpoints();
+            assert_eq!(cellar.wanted, []);
+        }
+        let mut parts = Parts::default();
+        cellar.save_state(&mut parts).unwrap();
+        let mut loaded = open();
+        loaded.load_state(&mut parts).unwrap();
+        parts.finish().unwrap();
+        for mut cellar in [cellar, loaded] {
+            cellar.edit::<Stalker>(creature).mode = Mode::Search;
+            for _ in 0..3 {
+                cellar.pass_checkpoints();
+            }
+            assert_eq!(cellar.wanted, [Wanted::Checkpoint]);
+        }
+    }
 }

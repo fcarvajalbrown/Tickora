@@ -172,8 +172,8 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | `crates/tickora-solver`, `-physics`, `-collision` | The physics solver, bodies and the walking player, and solid shapes from a level's models |
 | `crates/rooms` | A small game on physics |
 | `crates/tickora-playtest` | Bots that play a game many times and report how it went |
-| `crates/tickora-script` | The script language for objects, its words, and the check of a level's scripts; no game uses it yet |
-| `crates/tickora-objects` | State, events and functions of placed objects: triggers, exits, and lamps lit or out so far; no game uses it yet |
+| `crates/tickora-script` | The script language for objects, its words, and the check of a level's scripts; the starter runs them |
+| `crates/tickora-objects` | State, events and functions of placed objects: doors, keys, notes, creatures, lamps, triggers, exits, sounds, oil, save places and checkpoints; the starter plays them in levels without letters |
 | `crates/tickora-editor` | The visual editor |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |

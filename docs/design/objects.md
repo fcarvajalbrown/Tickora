@@ -127,7 +127,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 **Actions every working object has:** `switch_on`, `switch_off`. Below, "common" means these two. **Reading every working object has:** `is_on`.
 
-**Use.** The player can use an object that is on, within 130 cm, no more than 30 degrees from the middle of the view, with nothing solid between. When several qualify, the one nearest the middle of the view wins, then the nearest, then the lowest id. One button, one prompt.
+**Use.** The player can use an object that is on, within 130 cm, no more than 30 degrees from the middle of the view, with nothing solid between. When several qualify, the one nearest the middle of the view wins, then the nearest, then the lowest id. One button, one prompt. The 130 cm count from the upright line between the feet and the eyes, or a key on the floor would be out of reach. Of a box the point nearest the middle of the view counts. A box that holds the eye, such as a way out around the player, gives way to everything he looks at. Nothing can be used once the game has ended.
 
 **Prompts.** An `exit` and a `trigger` have a `prompt` setting. The prompts of the other kinds are fixed words of the engine for now: a door alone has five, and another language is the work of the language files of 0.15.0.
 
@@ -181,6 +181,8 @@ An exit wins the game. Whether it can lead to another level in this work or late
 
 How a door opens and whether it needs a key are the maker's choice for each door. The engine has no rule of its own.
 
+The place of a door is the middle of its doorway, on the floor. Its front is the side its forward arrow points to, and it swings away from the front. It may be turned around its upright axis; a tilt is refused.
+
 | Setting | Takes | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | model file | needed | One leaf. Its origin is at the hinge, on the floor |
@@ -202,20 +204,22 @@ How a door opens and whether it needs a key are the maker's choice for each door
 
 | | |
 | --- | --- |
-| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a solid thing, it waits and tries again next tick |
+| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. Somebody who leans on the side it turns away from does not hold it. A slow leaf moves a loose thing aside when there is room, and waits when there is none. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. A wide leaf is checked more often still, so its tip never moves further than it is thick. Both leaves of a double door wait together. Use turns a door that waits back, or the player could be shut in with it for good |
 | Events | `opened` (starts to open), `shut` (fully closed), `unlocked`, `tried_locked`, `broken` |
 | Actions | `open`, `shut`, `toggle`, `lock`, `unlock`, common. `open` on a locked door does nothing and says so in `tickora_object_events`. `lock` on an open door locks it once it has shut |
 | Readings | `is_open` (not fully shut), `is_locked`, `is_broken` |
-| State | locked, goal, ticks of swing, ticks it has been struck, broken, ticks until the locked sound may play again |
+| State | locked, goal, ticks of swing, whether it waits for something in the way, ticks it has been struck, broken, ticks until the locked sound may play again, who is shutting it |
+| Solid | Each leaf is a box as wide and high as the opening asks and 6 cm thick, whatever the model looks like |
+| Sounds | `open_sound` and its noise when it starts to open, `shut_sound` and its noise when it is fully shut |
 | Seen and heard | The leaf swings, slow at both ends. A locked try plays its sound at most twice a second |
-| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not, "something is in the doorway". None with `events` |
+| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not. None with `events` |
 | Using it with the key | With the key in the pocket the first use unlocks and opens in one go. The player picks nothing from a list |
-| Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A door that breaks is gone and never comes back |
+| Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A function on `opened` or `broken` gets the creature as `who`. A door that breaks is gone and never comes back |
 | Without a model | The stand-in fills `width` and `height`, so the way is still blocked |
 | Editor | The leaf where it starts, and an arc on the floor for the swing. An open lock or a shut lock beside the icon |
-| Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key" |
+| Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key". "swings over all the room on one side, so a creature shut in there has no place to stand while it opens, and breaks it" (warning, when the level has a creature that can get there) |
 
-The creature stops at a locked door unless that door is set to `breaks`. A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
+The creature stops at a locked door unless that door is set to `breaks`. When it can see over the door, it comes up to it and reaches over: a player within `catches_at` of it is caught (Felipe's answer, `tile_to_reach_over_a_door` in `creature.rs`). A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
 In the first build the leaf moves on a set path and is solid. With physics step 31 it gets a real hinge and `opens_by` gets `drag`. The other settings, events and state names stay.
 
@@ -236,9 +240,11 @@ In the first build the leaf moves on a set path and is solid. With physics step 
 | Actions | `take` (gives it to the player from anywhere), common |
 | Readings | `is_carried`, `is_taken` (carried or used up) |
 | State | `lying`, `carried` or `gone` |
-| Seen and heard | It leaves the world. A line of text, "You have the cellar key", for 3 seconds |
+| Seen and heard | It leaves the world. A line of text, "You have the cellar key", for 4 seconds like every other |
 | Prompt | "take the cellar key" |
 | Creature | Hears it being taken, never touches it |
+| Reach | A box of 10 cm at its place, whatever the model looks like |
+| Switched off | It cannot be taken, and one that is carried unlocks nothing |
 | Without a model | The stand-in, 10 cm wide, so it can still be taken |
 | Editor | Key icon. The Details panel lists the doors that name it |
 | Messages | "no door uses this key" (warning) |
@@ -262,12 +268,14 @@ When physics makes it a loose thing, it returns to its first place if it is lost
 | Events | `read` (opened), `closed` |
 | Actions | `show`, common |
 | Readings | `is_read` |
-| State | read or not, gone or not. Which note is open is state of the player |
+| State | read or not, gone or not. A note that does not stay is gone when it opens; `show` still opens it. Which note is open is the part `open_note`, because the crate does not know the player's entity |
+| Several | One is open at a time. Another that is shown closes the first; with `stops` the functions wait, so notes shown by two functions follow each other |
+| At the end of the game | An ending closes the note without `closed`, and none opens after it |
 | Seen and heard | A sheet of paper over a dimmed picture, title and text, scrolled with the wheel or the arrow keys. Use closes it |
 | While open | The project decides, see below |
 | Prompt | "read the letter" |
 | Creature | Does not notice it |
-| Without a model | The stand-in, 20 cm wide |
+| Without a model | The stand-in, 20 cm wide. That is also the box that Use reaches |
 | Editor | Page icon. The text is a large box in the Details panel |
 | Messages | "its text is longer than 4,000 letters" (refused) |
 
@@ -299,15 +307,16 @@ The inventory and journal of 0.13.0 collect every note that was read, from the s
 | Events | `started`, `finished` (never for a loop) |
 | Actions | `play` (from the start), `stop`, common |
 | Readings | `is_playing` |
-| State | playing or not, ticks played |
+| State | playing or not, ticks played. One that is switched off is silent, stands still, and goes on from there |
+| `started` | Comes with the first tick that it is heard, with nobody as `who`. Played and stopped in one function, it raises nothing |
 | Creature | Goes to look when it hears one. This is how a maker lures it |
 | With a missing file | Silence. It counts as 1 second long, so `finished` still happens |
 | Editor | Speaker icon and a ring for the reach. A play button in the Details panel |
 | Messages | "loops, so \"finished\" never happens, but \"next_song\" waits for it" (warning) |
 
-Its length comes from the file in whole ticks. Changing the file can change how an old recording plays, as changing a model's collision does.
+Its length comes from the file in whole ticks, rounded up. It plays for exactly that many, and `finished` comes in the tick after the last. Played again or stopped in that very tick, it has still finished, so a function that plays it anew every time it is over hears of each end. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
 
-Today the stalker hears only noises made by the player. It needs one change: a sound object counts as somebody worth a look.
+A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 
 ### Trigger
 
@@ -356,8 +365,10 @@ A box nobody sees that notices things.
 | Events | `lit`, `put_out` |
 | Actions | `light`, `put_out`, `toggle`, common |
 | Readings | `is_lit` |
-| State | lit or not, ticks of fade |
+| State | lit or not, ticks of fade. The fade also ends while the lamp is switched off as an object |
 | Prompt | "light the lamp", "put out the lamp" |
+| Reach | A box of 20 cm at its place |
+| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
 
@@ -389,14 +400,25 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Events | `noticed` (begins to hunt), `lost`, `caught`, `woke` |
 | Actions | `wake`, `sleep`, common. A creature that is off is not in the world: not drawn, not solid, catches nobody |
 | Readings | `is_awake`, `is_hunting` |
-| State | place, facing, what it is doing, where it is going, ticks waited, its random numbers |
+| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that something held it up, the doors and points it leaves alone, how far it walked without getting on, its random numbers |
 | Seen and heard | The creature. On `caught` the game is lost, or goes back to the last save |
-| Several | Each decides in the order of the ids. They ignore each other's noises |
+| Several | Each decides in the order of the ids. They ignore each other's noises: a noise that a creature made, a door it opened or struck included, calls no creature. They walk through each other |
+| At a door | It stops where the leaf cannot reach it, opens it, and goes on when it stands open. In the way of the leaf, it steps aside first; with no room for that it breaks the door, whatever `creature` says. Held up by something in the doorway for as long as `gives_up_after`, it searches there and leaves that door alone for 10 seconds and until it has arrived somewhere |
+| At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
+| Touching a door or a loose thing | It walks out to the nearest free place on its own side |
+| Solid | A door waits for it. The player does not bump into it |
 | Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
-| Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240) |
+| Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
-It finds its way on points, never on letters. On `overnight/base` the hunter of the starter already walks on points that physics finds when the level opens (`CharacterTuning::walkable`, `Nodes` in `crates/tickora-play/src/nav.rs`). Three things still come from the drawing: where the creature starts, which squares the door closes, and that a level without letters gets no points at all. Steps 14 and 15 replace those. What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The level says so when it happens: "two floors lie above each other here; the creature uses only one".
+It finds its way on points, never on letters. As built in step 14:
+
+- The points start from each placed creature and are found once, when the level opens (`Objects::place_creatures`). Creatures that can reach each other share them.
+- They are found with every door standing open. So a door whose open leaf stands in front of another doorway closes that one, and a door that opens too little to pass leads nowhere.
+- Each door knows the points that its shut leaf covers (`Gates` in `crates/tickora-play/src/nav.rs`) and the points its leaf sweeps over. The points of a door are closed while no creature may open or break it: locked, set to `stops` and shut, or switched off and not open.
+- A door that is broken or open closes nothing.
+
+What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
 
 ### Lamp oil
 
@@ -406,7 +428,7 @@ It finds its way on points, never on letters. On `overnight/base` the hunter of 
 | `seconds` | seconds, 1 to 36,000 | 60 | Light it gives. The starter's lamp holds 60 |
 | `sound`, `loudness` | as for a key | none, 15 | |
 
-Event `taken`. Actions common. Reading `is_taken`. State: there or gone. Prompt "fill the lamp". Used up at once, never carried. More than the lamp holds is lost.
+Event `taken`. Actions common. Reading `is_taken`. State: there or gone. Prompt "fill the lamp". Used up at once, never carried. More than the lamp holds is lost. The box that Use reaches is 20 cm. The lamp belongs to the player of the game: `Objects::oil_ticks` says how much light was poured in this tick, and the game fills its `Charge` with it.
 
 ### Save place
 
@@ -427,8 +449,8 @@ Where the player saves by hand (ADR 0014). The kind exists without settings; eve
 | Prompt | "save the game", or "it has burned out" when `times` is reached |
 | When | As built: the simulation only says that a save is wanted, and the window writes it after the tick. So the save holds a finished tick. A function on `saved` runs in the next tick, and so it also runs right after that save is loaded: at the moment it holds, the function had not run yet |
 | Creature | Does not stop the player from saving. Saving while hunted is allowed, as built |
-| Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. The use stays counted, because a full disk must not change a recording |
-| Messages | "this project saves from the menu, so this place does nothing" (warning, with step 16: it needs the project file beside the level) |
+| Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. A save that fails gives its use back: the window puts "not saved" into the recorded input, so a replay does the same without asking the disk. What `saved` set off is not taken back |
+| Messages | "does nothing: this project saves from the menu", or "saves only by itself" (warnings of `check`, which is given the `saving` of the project) |
 
 ### Checkpoint
 
@@ -439,7 +461,9 @@ A box that saves by itself. The kind exists with `size`.
 | `size` | width, depth, height in cm | 300, 300, 300, as built | |
 | `once` | yes or no | yes, as built | No: at every visit |
 
-Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. Whether it saves while a creature is hunting is open question 6. Blue outline, flag icon.
+Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. It does not save while a creature is hunting (question 6, answered by Felipe). Blue outline, flag icon.
+
+As built: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit. In a level of letters the starter waits too, in `pass_checkpoints` of `cellar.rs`.
 
 ## When something happens: `on`
 
@@ -652,10 +676,11 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 | 9 | The end of the game, if any. The state is hashed. A save that was asked for is written |
 
 - Events go into one list in the order they happened. Those raised in stages 3 to 8 come by id, because the stages go by id. The next tick's stage 2 reads that list. The list is state.
+- What the player does with Use in stage 1 happens at once, but its events are new: stage 2 of the same tick passes over them and the next tick's reads them. So rule 1 holds for them too.
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
 - `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
-- While a note is open and `reading` is `stops`, only stages 1 and 9 run. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
+- While a note is open and `reading` is `stops`, only stages 1 and 9 run. Noises made in the tick in which it opened are kept, hashed and saved until it is closed, so a creature hears them then. A function that opens one ends stage 2 there; the functions after it wait in `late`. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.
 
 ## State that is hashed and saved
@@ -669,7 +694,8 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 | Used-up lines | The part `used_once` | Object id, event, function, sorted |
 | Late calls | The part `late` | What the limit of a tick put off, in order. The next tick begins with it, before the calls that are due |
 | The ending | The part `ending` | Won or lost, with its text. The first stands |
-| Note and keys | Components of the player | Which note is open. What is carried is state of the key |
+| Noises | The part `noises` | Only while an open note stops the world: what was heard just before. Otherwise empty |
+| Open note | The part `open_note` | The id of the note that is open, if any. What is carried is state of the key |
 
 - Hashed in this order each tick. All of it but the list of the last 256 traces for the agent, which is not state.
 - **Never in it:** the text of a script or graph, compiled scripts, the points the creature may walk on. They come from the files again.
@@ -743,12 +769,12 @@ On loading, the level opens, the line or call does nothing, and the message name
 | Action on `me` that not every caller has | levels/cellar.rhai line 9: "lights_out" is also run by "Half way", a trigger, which cannot "open" |
 | `on` that is not written as one | Refused like any wrong value today |
 
-As built, `tickora_script::check(project, level)` gives all of this together with the warnings of the level, and for each function who runs it.
+As built, `tickora_script::check(project, level, saving)` gives all of this together with the warnings of the level, and for each function who runs it.
 
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
 - `me` is followed through `after`, `run` and a direct call. The second value of a function that another calls directly is what the caller gives, so it counts as `who` only when every caller gives `who`. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
 - It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
-- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, directly or through other functions of any number of values, and stay silent while a script cannot be read.
+- "This level cannot be won" is never said of a level with `tiles`, whose letters may hold a way out. It and "nobody can open it" count only functions that something in the level runs, directly or through other functions of any number of values, and stay silent while a script cannot be read.
 
 While running:
 
@@ -776,7 +802,8 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 | Expressions and blocks inside each other | 32, about 8 `if` | Refused on reading, with the line |
 | Variables of one function | 256 | It is stopped |
 | Text inside a script | 4,000 bytes; ñ takes two | It is stopped |
-| Waiting calls | 256 | `after` is a mistake while running |
+| Waiting calls | 256, those that a full tick put off included | `after` is a mistake while running |
+| Functions of events that a full tick put off | 4,096, as many as a level may have lines | The newest are dropped and never run. One mistake a tick says how many and names the first |
 | Entries in the table | 256, a text up to 200 letters | `set` is a mistake while running |
 | Creatures | 8 | The ninth is refused, in a file and in the editor |
 | Text of a note | 4,000 letters | Refused |
@@ -899,8 +926,8 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 7 | 4 | **A project's own kinds.** `crates/tickora-project/src/kind_file.rs` (new), `folder.rs`; those who ask for the kind of an object in the editor, `tickora-level`, `tickora-collision` and `tickora-mcp`; the starter's `level.rs` | `iron_door` is found by editor, agent and game. With its file deleted, open and save leave the level byte for byte the same |
 | 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`, `plan.rs`, `volume.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
 | 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs`, and in `lamp.rs` a lamp that is lit or out, which its example needs; step 12 gives it a reach and a picture | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
-| 10 | 8 | **Use and prompts.** `crates/tickora-play/src/interact.rs` (text no longer fixed, choice by the middle of the view), `crates/tickora-objects/src/hand.rs`, and the caller in `crates/tickora-mine/src/power.rs` | Of two things in reach the one looked at wins; none through a wall. The replay fingerprint of the mine is unchanged |
-| 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs` | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
+| 10 | 8 | **Use and prompts.** `crates/tickora-play/src/interact.rs` (text no longer fixed; `looked_at` chooses by the middle of the view) and `crates/tickora-objects/src/hand.rs`. The mine and the starter keep `choose`, by rank and distance, so `power.rs` does not change | Of two things in reach the one looked at wins; none through a wall. The replay fingerprint of the mine is unchanged |
+| 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs`. What a creature does with a door is step 15; its state is there already | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
 | 12 | 8 | **Lights and sounds.** `lamp.rs`, `sound.rs` in the same crate | A lamp put out by a function no longer lights the player for the creature. A missing sound still finishes |
 | 13 | 10 | **Notes and lamp oil.** `note.rs`, `oil.rs` in the same crate | Each test runs with `stops` and with `goes_on`. With `stops`, 600 ticks of an open note change nothing but the tick count, and a waiting call has as many ticks left as before |
 | 14 | 11 | **Points without letters.** `Solids`, `Paths` and `Around` move from the starter's `solid.rs` to `crates/tickora-objects/src/way.rs`; `crates/tickora-play/src/nav.rs`: each door knows the points it closes | Points start from the placed creature. Of three doors, locking one closes only its own points. The letter cellar keeps its hashes. Two floors above each other give the warning |
@@ -974,7 +1001,7 @@ Each is easy to turn round before its step is built.
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first.
+Question 6 is answered: a checkpoint waits until the hunt is over. The others are not decided. The recommended answer comes first.
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |

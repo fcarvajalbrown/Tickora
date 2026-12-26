@@ -3,14 +3,25 @@ use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
+use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
-use tickora_project::{Hundredths, Kind, Kinds, Level, Line, Object, Type, Value};
+use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
 use tickora_script::{Kept, Thing};
 
+use crate::creature::{CreaturePlan, CreatureState};
+use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
-use crate::lamp::LampState;
+use crate::key::{KeyPlan, KeyState};
+use crate::lamp::{LampPlan, LampState};
+use crate::note::{NotePlan, NoteState};
+use crate::oil::{OilPlan, OilState};
+use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
+use crate::sound::{SoundPlan, SoundState};
+use crate::stages::Setup;
 use crate::trigger::{TriggerPlan, TriggerState};
+use crate::volume::Volume;
 
 pub const MOST_WORKING_OBJECTS: usize = 1_000;
 const PLACED: &str = "component placed";
@@ -38,7 +49,15 @@ pub(crate) struct Run {
 pub(crate) enum Body {
     Trigger(TriggerPlan),
     Exit(ExitPlan),
-    Lamp,
+    Door(DoorPlan),
+    Key(KeyPlan),
+    Lamp(LampPlan),
+    Sound(SoundPlan),
+    Note(NotePlan),
+    Oil(OilPlan),
+    Creature(CreaturePlan),
+    SavePlace(SavePlacePlan),
+    Checkpoint(CheckpointPlan),
     Other,
 }
 
@@ -49,6 +68,8 @@ pub(crate) struct Row {
     pub kind: Rc<Kind>,
     pub entity: Option<Entity>,
     pub body: Body,
+    pub at: Location,
+    pub turn: [Fx; 3],
     lines: Vec<Run>,
     settings: BTreeMap<String, Value>,
 }
@@ -115,7 +136,8 @@ fn read(settings: &BTreeMap<String, Value>, kind: &Kind, name: &str) -> Result<K
 }
 
 impl Row {
-    fn new(object: &Object, kind: &Rc<Kind>, kinds: &Kinds) -> Row {
+    fn new(object: &Object, kind: &Rc<Kind>, setup: &Setup) -> Row {
+        let kinds = setup.kinds;
         let settings: BTreeMap<String, Value> = kind
             .settings()
             .filter_map(|it| Some((it.name.clone(), object.get(kinds, &it.name)?.clone())))
@@ -126,6 +148,8 @@ impl Row {
             kind: Rc::clone(kind),
             entity: None,
             body: Body::Other,
+            at: Volume::place_of(object),
+            turn: object.turn.map(Hundredths::to_fx),
             lines: object
                 .lines(kinds)
                 .map(|line| run(line, kind.on().contains(line)))
@@ -135,7 +159,15 @@ impl Row {
         row.body = match kind.base() {
             "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
             "exit" => Body::Exit(ExitPlan::new(object, &row)),
-            "point_light" | "spot_light" => Body::Lamp,
+            "door" => Body::Door(DoorPlan::new(object, &row)),
+            "key" => Body::Key(KeyPlan::new(object, &row)),
+            "point_light" | "spot_light" => Body::Lamp(LampPlan::new(object, &row)),
+            "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
+            "note" => Body::Note(NotePlan::new(object, &row)),
+            "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
+            "creature" => Body::Creature(CreaturePlan::new(object, &row)),
+            "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
+            "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
             _ => Body::Other,
         };
         row
@@ -151,7 +183,15 @@ impl Row {
         match &self.body {
             Body::Trigger(_) => drop(world.insert(entity, TriggerState::default())?),
             Body::Exit(_) => drop(world.insert(entity, ExitState::new(self.flag("locked")))?),
-            Body::Lamp => drop(world.insert(entity, LampState::new(self.flag("lit")))?),
+            Body::Door(door) => drop(world.insert(entity, door.at_start(self))?),
+            Body::Key(_) => drop(world.insert(entity, KeyState::default())?),
+            Body::Lamp(lamp) => drop(world.insert(entity, lamp.at_start(self))?),
+            Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
+            Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
+            Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
+            Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
+            Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
+            Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
             Body::Other => {}
         }
         self.entity = Some(entity);
@@ -169,11 +209,33 @@ impl Row {
         }
     }
 
+    pub fn texts(&self, name: &str) -> Vec<String> {
+        match self.settings.get(name) {
+            Some(Value::Lines(lines)) => lines.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn number(&self, name: &str) -> Hundredths {
         match self.settings.get(name) {
             Some(Value::Fixed(number)) => *number,
             _ => Hundredths::ZERO,
         }
+    }
+
+    pub fn count(&self, name: &str) -> u32 {
+        match self.settings.get(name) {
+            Some(Value::Whole(count)) => u32::try_from(*count).unwrap_or_default(),
+            _ => 0,
+        }
+    }
+
+    pub fn is_above_zero(&self, name: &str) -> bool {
+        matches!(self.settings.get(name), Some(Value::Real(number)) if *number > 0.0)
+    }
+
+    pub fn share(&self, name: &str) -> Fx {
+        self.number(name).to_fx() / Fx::from_int(100)
     }
 
     pub fn size(&self) -> [Hundredths; 3] {
@@ -199,12 +261,18 @@ impl Row {
 }
 
 impl Plan {
-    pub fn open(level: &Level, kinds: &Kinds, world: &mut World) -> Result<Plan, String> {
+    pub fn open(setup: &Setup, world: &mut World) -> Result<Plan, String> {
+        let (level, kinds) = (setup.level, setup.kinds);
         world.register::<Placed>();
         world.register::<Switched>();
         world.register::<TriggerState>();
         world.register::<ExitState>();
         world.register::<LampState>();
+        world.register::<DoorState>();
+        world.register::<KeyState>();
+        world.register::<SoundState>();
+        world.register::<NoteState>();
+        world.register::<OilState>();
         let mut known: BTreeMap<&str, Rc<Kind>> = BTreeMap::new();
         let mut rows = Vec::with_capacity(level.objects().len());
         for object in level.objects() {
@@ -214,7 +282,22 @@ impl Plan {
             let kind = known
                 .entry(object.kind())
                 .or_insert_with(|| Rc::new(kind.clone()));
-            rows.push(Row::new(object, kind, kinds));
+            rows.push(Row::new(object, kind, setup));
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
+            world.register::<CreatureState>();
+        }
+        if rows
+            .iter()
+            .any(|row| matches!(row.body, Body::SavePlace(_)))
+        {
+            world.register::<SavePlaceState>();
+        }
+        if rows
+            .iter()
+            .any(|row| matches!(row.body, Body::Checkpoint(_)))
+        {
+            world.register::<CheckpointState>();
         }
         let working = rows.iter().filter(|row| row.kind.is_working()).count();
         if working > MOST_WORKING_OBJECTS {

@@ -24,7 +24,7 @@ pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
 pub use folder::{
     ProjectFile, ProjectFolder, Saving, WhileReading, level_file, level_kinds, level_name,
-    level_names, project_kinds,
+    level_names, project_kinds, scripts_for,
 };
 pub use id::ObjectId;
 pub use json::Json;

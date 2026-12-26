@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Line, Object, ObjectId, Project,
-    ProjectFolder,
+    ProjectFolder, scripts_for,
 };
 
 const LEVEL: &str = "levels/cellar.level.json";
@@ -262,4 +262,26 @@ fn a_script_file_with_an_unsuitable_name_is_told_and_the_project_opens() {
     assert_eq!(scripts, [SHARED]);
     folder.save(&project).unwrap();
     assert_eq!(scratch.files(), before);
+}
+
+#[test]
+fn a_game_reads_the_scripts_of_its_level_and_the_shared_ones() {
+    let scratch = Scratch::new("for-a-game");
+    let level = AssetPath::new(LEVEL).unwrap();
+    assert_eq!(scripts_for(&scratch.0, &level), (vec![], vec![]));
+    scratch.write(SCRIPT, LIGHTS_OUT.as_bytes());
+    scratch.write(SHARED, b"fn rattle(me, who) {}");
+    scratch.write("levels/attic.rhai", b"fn elsewhere(me, who) {}");
+    scratch.write("scripts/broken.rhai", &[0xff, 0xfe]);
+    let (scripts, warnings) = scripts_for(&scratch.0, &level);
+    let read: Vec<(&str, &str)> = scripts
+        .iter()
+        .map(|(file, text)| (file.as_str(), text.as_str()))
+        .collect();
+    assert_eq!(
+        read,
+        [(SCRIPT, LIGHTS_OUT), (SHARED, "fn rattle(me, who) {}")]
+    );
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].reason.contains("scripts/broken.rhai"));
 }

@@ -5,12 +5,14 @@ use tickora_core::ecs::World;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
-use tickora_objects::{Ending, Hands, Kept, MOST_WORKING_OBJECTS, Objects, Thing};
-use tickora_project::{Hundredths, Kinds};
+use tickora_objects::{
+    Ending, Functions, Hands, Kept, MOST_WORKING_OBJECTS, Objects, Room, Setup, Thing,
+};
+use tickora_project::{Hundredths, Kinds, Saving, WhileReading};
 
 const TICKS: u32 = 10_000;
-const SAME_SWITCHES: u64 = 10_816_660_535_838_315_459;
-const SAME_WALK: u64 = 5_672_444_020_792_520_501;
+const SAME_SWITCHES: u64 = 11_348_698_555_887_632_559;
+const SAME_WALK: u64 = 7_490_012_501_108_636_523;
 
 const FIRST: &str = r#"{"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0],
     "on": [{"when": "entered", "run": "swap"}]}"#;
@@ -50,7 +52,7 @@ fn swap() -> Closures {
 }
 
 fn hall() -> Closures {
-    let number = |room: &tickora_objects::Room, name: &str| match room.get(name) {
+    let number = |room: &Room, name: &str| match room.get(name) {
         Some(Kept::Whole(number)) => number,
         _ => 0,
     };
@@ -287,7 +289,7 @@ fn an_exit_is_tried_locked_then_wins_and_the_first_ending_stands() {
     game.step(inside(), None);
     game.step(inside(), Some("exit-a"));
     assert_eq!(game.objects.ending(), won.as_ref());
-    assert_eq!(game.objects.sounds(), ["a.wav"]);
+    assert_eq!(game.heard(), ["a.wav"]);
     game.stay(inside(), 100);
     assert_eq!(game.objects.ending(), won.as_ref());
 
@@ -336,9 +338,64 @@ fn a_level_with_too_many_working_objects_does_not_play() {
             .map(|at| format!(r#"{{"id": "trigger-{at}", "kind": "trigger", "at": [0, 0, 0]}}"#))
             .collect();
         let objects: Vec<&str> = objects.iter().map(String::as_str).collect();
-        Objects::open(&read(&objects), &Kinds::engine(), &mut World::new()).map(drop)
+        let setup = Setup {
+            level: &read(&objects),
+            kinds: &Kinds::engine(),
+            reading: WhileReading::default(),
+            saving: Saving::default(),
+            sound_ticks: &support::sound_ticks,
+        };
+        Objects::open(&setup, &mut World::new()).map(drop)
     };
     assert_eq!(open(MOST_WORKING_OBJECTS), Ok(()));
     let said = open(MOST_WORKING_OBJECTS + 1).unwrap_err();
     assert!(said.contains("holds 1001 working objects"), "{said}");
+}
+
+struct NoRoom;
+
+impl Functions for NoRoom {
+    fn has_room_in_tick(&self) -> bool {
+        false
+    }
+
+    fn knows(&self, _: &str, _: bool) -> bool {
+        true
+    }
+
+    fn run(&mut self, _: &str, _: &mut Room, _: &Thing, _: Option<&Thing>) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn events_pile_up_to_a_limit_and_the_trace_says_what_is_dropped() {
+    let lines: Vec<String> = (0..32)
+        .map(|at| {
+            format!(r#"{{"when": "entered", "run": "f{at}"}}, {{"when": "left", "run": "g{at}"}}"#)
+        })
+        .collect();
+    let lines = lines.join(",");
+    let objects: Vec<String> = (10..70)
+        .map(|at| {
+            format!(
+                r#"{{"id": "trigger-{at}", "kind": "trigger", "at": [0, 0, 0], "on": [{lines}]}}"#
+            )
+        })
+        .collect();
+    let objects: Vec<&str> = objects.iter().map(String::as_str).collect();
+    let mut game = Game::new(read(&objects), NoRoom);
+    let mut most = 0;
+    for tick in 0..20 {
+        game.step(if tick % 2 == 0 { inside() } else { outside() }, None);
+        most = most.max(game.objects.put_off().len());
+    }
+    assert_eq!(most, 4_096);
+    let first = game.objects.put_off().next().unwrap();
+    assert_eq!(first.function, "f0");
+    let mistakes = game.mistakes();
+    assert_eq!(
+        mistakes.last().unwrap(),
+        "is dropped and will not run, 1920 in all: 4096 functions of events wait already"
+    );
 }

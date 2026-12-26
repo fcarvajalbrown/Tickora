@@ -16,6 +16,7 @@ pub struct Kept {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Written {
     pub name: String,
+    pub tick: u64,
     pub result: Result<(), String>,
 }
 
@@ -47,6 +48,7 @@ fn write_the_last_of_each_name(jobs: Vec<Job>) -> Vec<Written> {
     }
     let write = |job: Job| Written {
         result: write(&job.path, &job.save),
+        tick: job.save.tick,
         name: job.name,
     };
     last.into_iter().map(write).collect()
@@ -114,7 +116,7 @@ impl Saves {
 impl Drop for Saves {
     fn drop(&mut self) {
         self.written.extend(self.writer.wait());
-        for Written { name, result } in &self.written {
+        for Written { name, result, .. } in &self.written {
             if let Err(error) = result {
                 tell(format!("{name} not saved: {error}"));
             }
@@ -167,7 +169,7 @@ mod tests {
         saves.write_behind("checkpoint", stage.to_save("toy").unwrap());
         assert!(saves.read_the_newest("checkpoint").is_err());
         let refused = saves.written().pop().unwrap();
-        assert_eq!(refused.name, "checkpoint");
+        assert_eq!((refused.name.as_str(), refused.tick), ("checkpoint", 20));
         assert!(refused.result.unwrap_err().contains("checkpoint.tksave"));
         stage.step([]);
         saves.write_behind("hand", stage.to_save("toy").unwrap());

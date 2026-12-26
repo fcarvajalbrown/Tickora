@@ -24,7 +24,7 @@
 | `director` | `Director`: counts menace, sends the hunter to an area or calls it off, and opens tricks. Numbers in `DirectorTuning`. It knows where the player is; the hunter never does |
 | `light` | Which tiles a marked lamp cell lights |
 | `charge` | `Charge`: something that drains and is refilled, with stages for warnings |
-| `interact` | `Spot`s within reach, the choice between them, and `Prompt` text with whether Use does anything |
+| `interact` | `Spot`s within reach, the choice between them by rank and distance, and `Prompt` text with whether Use does anything. `looked_at` chooses by the middle of the view instead, for rooms made of models |
 | `occlusion` | `GridOccluder`: sound is muffled by blocked sight and by how much longer the way round is |
 
 `Mover`, `Stalker` and `Charge` are ECS components, so a new game can insert them as they are. The mine keeps its own `Player`, `Lamp`, `Generator` and `Monster` components, whose names, fields and hash order are fixed by its scenarios, and converts at the call.
