@@ -41,6 +41,14 @@ enum Caller {
     Object(ObjectId),
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Runs {
+    by: BTreeSet<Caller>,
+    happens: bool,
+    me_is_unknown: bool,
+    who_is_unknown: bool,
+}
+
 enum Lookup {
     One(usize),
     Unsuitable(usize),
@@ -53,7 +61,7 @@ struct Check<'a> {
     kinds: &'a Kinds,
     own_script: Option<String>,
     functions: Vec<Function>,
-    callers: Vec<BTreeSet<Caller>>,
+    runs: Vec<Runs>,
     is_broken: bool,
     found: BTreeSet<Found>,
 }
@@ -173,6 +181,20 @@ fn unreadable(kind: &Kind, name: &str) -> Option<String> {
     })
 }
 
+impl Runs {
+    fn add_caller(&mut self, caller: Caller) {
+        self.by.insert(caller);
+        self.happens = true;
+    }
+
+    fn add(&mut self, more: Runs) {
+        self.by.extend(more.by);
+        self.happens |= more.happens;
+        self.me_is_unknown |= more.me_is_unknown;
+        self.who_is_unknown |= more.who_is_unknown;
+    }
+}
+
 impl<'a> Check<'a> {
     fn tell(&mut self, file: &str, line: Option<usize>, reason: String) {
         self.found.insert(Found {
@@ -275,7 +297,7 @@ impl<'a> Check<'a> {
             match self.find(line.run()) {
                 Ok(at) => {
                     let caller = object.map_or(Caller::Level, |it| Caller::Object(it.id().clone()));
-                    self.callers[at].insert(caller);
+                    self.runs[at].add_caller(caller);
                 }
                 Err(Some(reason)) => self.tell_owner(Some(owner), reason),
                 Err(None) => {}
@@ -293,7 +315,11 @@ impl<'a> Check<'a> {
                 );
                 self.tell(&file, None, reason);
             }
-            Ok(at) => self.callers[at].extend(id.cloned().map(Caller::Object)),
+            Ok(at) => {
+                if let Some(id) = id {
+                    self.runs[at].add_caller(Caller::Object(id.clone()));
+                }
+            }
             Err(Some(reason)) => self.tell(&file, None, reason),
             Err(None) => {}
         }
@@ -324,48 +350,89 @@ impl<'a> Check<'a> {
         }
     }
 
-    fn spread_callers(&mut self) {
-        loop {
-            let mut more: Vec<(usize, BTreeSet<Caller>)> = Vec::new();
-            for (at, function) in self.functions.iter().enumerate() {
-                for one in &function.uses {
-                    let (name, of) = match &one.what {
-                        What::Named { word, function } if word != "cancel" => {
-                            (function, &Thing::Me)
-                        }
-                        What::Call {
-                            word,
-                            given: 2,
-                            first,
-                        } => (word, first),
-                        _ => continue,
-                    };
-                    let Lookup::One(to) = self.look_up(name) else {
-                        continue;
-                    };
-                    let passed: BTreeSet<Caller> = match of {
-                        Thing::Me => self.callers[at].clone(),
-                        Thing::Object(name) => {
-                            let object = self.object(name).ok();
-                            object
-                                .map(|it| Caller::Object(it.id().clone()))
-                                .into_iter()
-                                .collect()
-                        }
-                        Thing::Level => BTreeSet::from([Caller::Level]),
-                        _ => continue,
-                    };
-                    if !passed.is_subset(&self.callers[to]) {
-                        more.push((to, passed));
+    fn called(&self, from: usize, word: &str, given: usize) -> Option<usize> {
+        let file = &self.functions[from].file;
+        let is_it = |it: &Function| it.file == *file && it.name == word && it.takes.len() == given;
+        self.functions.iter().position(is_it)
+    }
+
+    fn runs_of_an_object(&self, name: &str) -> BTreeSet<Caller> {
+        let object = self.object(name).ok();
+        let caller = object.map(|it| Caller::Object(it.id().clone()));
+        caller.into_iter().collect()
+    }
+
+    fn passed_on(&self, at: usize, one: &Use) -> Option<(usize, Runs)> {
+        let from = &self.runs[at];
+        let happens = Runs {
+            happens: from.happens,
+            ..Runs::default()
+        };
+        let with_me = |me: &Thing| match me {
+            Thing::Me => Runs {
+                by: from.by.clone(),
+                me_is_unknown: from.me_is_unknown,
+                ..happens.clone()
+            },
+            Thing::Object(name) => Runs {
+                by: self.runs_of_an_object(name),
+                ..happens.clone()
+            },
+            Thing::Level => Runs {
+                by: BTreeSet::from([Caller::Level]),
+                ..happens.clone()
+            },
+            Thing::Who => Runs {
+                me_is_unknown: from.who_is_unknown,
+                ..happens.clone()
+            },
+            _ => Runs {
+                me_is_unknown: true,
+                ..happens.clone()
+            },
+        };
+        match &one.what {
+            What::Named { word, function } if word != "cancel" => match self.look_up(function) {
+                Lookup::One(to) => {
+                    let mut runs = with_me(&Thing::Me);
+                    runs.me_is_unknown |= !self.functions[at].is_for_events();
+                    Some((to, runs))
+                }
+                _ => None,
+            },
+            What::Call {
+                word,
+                given,
+                first,
+                second,
+            } => {
+                let to = self.called(at, word, *given)?;
+                let runs = if self.functions[to].is_for_events() {
+                    Runs {
+                        who_is_unknown: from.who_is_unknown || *second != Thing::Who,
+                        ..with_me(first)
                     }
+                } else {
+                    happens
+                };
+                Some((to, runs))
+            }
+            _ => None,
+        }
+    }
+
+    fn spread_runs(&mut self) {
+        loop {
+            let mut next = self.runs.clone();
+            for (at, function) in self.functions.iter().enumerate() {
+                for (to, runs) in function.uses.iter().filter_map(|it| self.passed_on(at, it)) {
+                    next[to].add(runs);
                 }
             }
-            if more.is_empty() {
+            if next == self.runs {
                 return;
             }
-            for (to, passed) in more {
-                self.callers[to].extend(passed);
-            }
+            self.runs = next;
         }
     }
 
@@ -386,7 +453,7 @@ impl<'a> Check<'a> {
     fn check_me(&mut self, at: usize, line: Option<usize>, word: &str, given: Option<&str>) {
         let is_action = given.is_some();
         let (mut can, mut cannot) = (Vec::new(), Vec::new());
-        for caller in &self.callers[at] {
+        for caller in &self.runs[at].by {
             match self.kind_of(caller) {
                 Some(kind) if has(kind, word, is_action) => can.push(caller.clone()),
                 Some(kind) => cannot.push((caller.clone(), kind)),
@@ -485,7 +552,7 @@ impl<'a> Check<'a> {
                 kind.into_iter().collect()
             }
             Thing::Me => {
-                let callers = self.callers[at].iter();
+                let callers = self.runs[at].by.iter();
                 callers.filter_map(|it| self.kind_of(it)).collect()
             }
             _ => Vec::new(),
@@ -525,9 +592,13 @@ impl<'a> Check<'a> {
             }
         }
         let is_action = given.is_some();
+        let of = match of {
+            Thing::Who if self.runs[at].who_is_unknown => &Thing::Unknown,
+            of => of,
+        };
         let reason = match of {
             Thing::Value => Some(format!("only an object has {word:?}")),
-            Thing::Me if !self.callers[at].is_empty() => {
+            Thing::Me if !self.runs[at].by.is_empty() => {
                 return self.check_me(at, one.line, word, given.map(|_| ""));
             }
             Thing::Object(_) | Thing::Level => self.lacking(of, word, is_action),
@@ -624,15 +695,16 @@ impl<'a> Check<'a> {
 
     fn may_do(&self, wanted: &str, to: &Caller) -> bool {
         self.functions.iter().enumerate().any(|(at, function)| {
-            let callers = &self.callers[at];
-            !callers.is_empty()
+            let runs = &self.runs[at];
+            runs.happens
                 && function.uses.iter().any(|one| match &one.what {
                     What::Member {
                         of,
                         word,
                         given: Some(_),
                     } if word == wanted => match of {
-                        Thing::Me => callers.contains(to),
+                        Thing::Me => runs.me_is_unknown || runs.by.contains(to),
+                        Thing::Who => runs.who_is_unknown,
                         Thing::Level => *to == Caller::Level,
                         Thing::Object(name) => self
                             .object(name)
@@ -703,7 +775,7 @@ pub fn check(project: &Project, file: &AssetPath) -> Checked {
         kinds: project.kinds(),
         own_script: script_of(file).map(|script| script.to_string()),
         functions: Vec::new(),
-        callers: Vec::new(),
+        runs: Vec::new(),
         is_broken: false,
         found: BTreeSet::new(),
     };
@@ -723,20 +795,20 @@ pub fn check(project: &Project, file: &AssetPath) -> Checked {
             }
         }
     }
-    check.callers = vec![BTreeSet::new(); check.functions.len()];
+    check.runs = vec![Runs::default(); check.functions.len()];
     check.check_names();
     check.check_lines();
-    check.spread_callers();
+    check.spread_runs();
     if !check.is_broken {
         check.check_the_way_out();
     }
     check.check_uses();
-    let functions = check.functions.iter().zip(&check.callers);
-    let functions = functions.map(|(function, callers)| Known {
+    let functions = check.functions.iter().zip(&check.runs);
+    let functions = functions.map(|(function, runs)| Known {
         name: function.name.clone(),
         file: function.file.clone(),
         line: function.line,
-        run_by: callers.iter().map(|caller| check.shown(caller)).collect(),
+        run_by: runs.by.iter().map(|caller| check.shown(caller)).collect(),
     });
     Checked {
         functions: functions.collect(),

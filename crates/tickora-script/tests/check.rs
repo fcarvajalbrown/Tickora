@@ -326,6 +326,106 @@ fn a_level_nobody_can_win_and_a_door_nobody_can_open_are_told() {
     assert_eq!(checked(lamps, &[]).found, []);
 }
 
+fn without_an_exit() -> String {
+    let full = cellar(r#"{"when": "entered", "run": "f"}"#, "", "");
+    let start = full.find(",\n        {\"id\": \"exit").unwrap();
+    format!("{}]}}", &full[..start])
+}
+
+fn never(text: &str) -> Vec<&'static str> {
+    let found = checked(&without_an_exit(), &[(SCRIPT, text)]).found;
+    let said: Vec<String> = found.iter().map(ToString::to_string).collect();
+    ["cannot be won", "nobody can open it"]
+        .into_iter()
+        .filter(|part| said.iter().any(|it| it.contains(part)))
+        .collect()
+}
+
+#[test]
+fn a_helper_that_a_running_function_calls_wins_and_unlocks() {
+    let neither = ["cannot be won", "nobody can open it"];
+    let helpers = "fn finish() { level().win(); }
+        fn open_up() { object(\"Cellar door\").unlock(); }
+        fn both(a, b, c) { finish(); open_up(); }";
+    for (calls, wanted) in [
+        ("", &neither[..]),
+        ("finish();", &neither[1..]),
+        ("open_up();", &neither[..1]),
+        ("both(1, 2, 3);", &[]),
+    ] {
+        let text = format!("fn f(me, who) {{ {calls} }}\n{helpers}");
+        assert_eq!(never(&text), wanted, "{calls}");
+    }
+    let idle = format!("fn f(me, who) {{}} fn g(me, who) {{ both(1, 2, 3); }}\n{helpers}");
+    assert_eq!(never(&idle), neither);
+    let through =
+        format!("fn f(me, who) {{ run(\"g\"); }} fn g(me, who) {{ finish(); }}\n{helpers}");
+    assert_eq!(never(&through), neither[1..]);
+    let idle_with_a_door = "fn f(me, who) {}
+        fn g(me, who) { h(object(\"Cellar door\"), who); }
+        fn h(me, who) { me.unlock(); level().win(); }";
+    assert_eq!(never(idle_with_a_door), neither);
+}
+
+#[test]
+fn an_object_given_to_a_helper_may_be_what_it_unlocks() {
+    let win = "level().win();";
+    for helper in [
+        "link(me, object(\"Cellar door\")); } fn link(from, to) { to.unlock(); }",
+        "link(me, object(\"Cellar door\")); } fn link(from, to) { on(1, to); } fn on(a, b) { b.unlock(); }",
+        "let door = get(\"door\", 0); link(door, who); } fn link(door, by) { door.unlock(); }",
+        "let door = get(\"door\", 0); link(door); } fn link(door) { door.unlock(); }",
+    ] {
+        let text = format!("fn f(me, who) {{ {win} {helper}");
+        assert_eq!(never(&text), [""; 0], "{helper}");
+    }
+}
+
+#[test]
+fn the_second_value_of_a_helper_is_what_its_callers_give() {
+    let level = cellar(r#"{"when": "entered", "run": "f"}"#, "", "");
+    let said = |text: &str| messages(&level, &[(SCRIPT, text)]);
+    let link = "fn f(me, who) { link(me, object(\"Cellar door\")); }\nfn link(from, to) { ";
+    let good = format!("{link}to.shut(); if to.is_open {{}} }}");
+    assert_eq!(said(&good), [""; 0]);
+    let further = format!("{link}deeper(from, to); }}\nfn deeper(from, to) {{ to.shut(); }}");
+    assert_eq!(said(&further), [""; 0]);
+    let wrong = format!("{link}to.shutt(); }}");
+    assert_eq!(
+        said(&wrong),
+        ["levels/cellar.rhai line 2: no object can \"shutt\"; did you mean \"shut\"?"]
+    );
+    let strict = "fn f(me, who) { link(me, who); run(\"g\"); }\nfn link(from, to) { to.shut(); }\nfn g(me, who) { who.open(); }";
+    assert_eq!(
+        said(strict),
+        [(2, "shut"), (3, "open")].map(|(line, word)| format!(
+            "levels/cellar.rhai line {line}: who is the player, a creature or nobody, and none of them can {word:?}"
+        ))
+    );
+}
+
+#[test]
+fn functions_keep_their_lines_after_a_text_with_a_value_inside() {
+    let level = cellar(r#"{"when": "entered", "run": "lights_out"}"#, "", "");
+    for first in [
+        r#"say(`Levers: ${get("levers", 0)}`);"#,
+        r#"say(`${1}${2} and ${if me.is_on { `a ${3} b` } else { "}" }} left`);"#,
+        r#"say(`no value`);"#,
+    ] {
+        let text = format!("fn count(me, who) {{ {first} }}\n\n\n\nfn lights_out(me) {{}}\n");
+        assert_eq!(
+            messages(&level, &[(SCRIPT, &text)]),
+            [
+                "levels/cellar.rhai line 5: \"lights_out\" takes me; a function for an event takes me and who"
+            ],
+            "{first}"
+        );
+        let known = checked(&level, &[(SCRIPT, &text)]).functions;
+        let lines: Vec<Option<usize>> = known.iter().map(|it| it.line).collect();
+        assert_eq!(lines, [Some(1), Some(5)], "{first}");
+    }
+}
+
 #[test]
 fn a_kind_runs_functions_of_the_shared_scripts_only() {
     let folder = std::env::temp_dir().join(format!("tickora-check-{}", std::process::id()));
