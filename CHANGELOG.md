@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `Objects::light_at` tells a game what light the lit lamps of a level throw on a place, as red, green and blue, so that a rule can depend on it. `Shine::falls_on` is the same rule for a light the game carries itself.
 - *Creature Senses* in the editor shows how far each creature sees and hears.
 - A person in the editor and an agent work in one level at the same time. While the editor has a project open, the agent's tools change it inside the editor: each change shows at once in the 3D view, the Outliner and Details, the status bar says "Agent:" and offers Show, and both share one list of steps. The agent takes back the last step only when it made it. `docs/design/live-editing.md` has the plan and what is not built yet.
 - `tickora-link`: the local link between the editor and an agent's program, on `127.0.0.1` with a secret word in `work/editor/link.json`.

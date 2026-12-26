@@ -24,6 +24,7 @@ use crate::oil::OilState;
 use crate::plan::{Body, Plan, Row, Switched};
 use crate::points::Points;
 use crate::saving::{CheckpointState, SavePlaceState, Wanted};
+use crate::shine::{self, Shine};
 use crate::sound::{Playing, SoundState};
 use crate::table::{self, Table};
 use crate::trace::{Entry, Trace};
@@ -352,6 +353,19 @@ impl Objects {
             Body::Lamp(plan) => lamp::lights(world, row, plan, seen),
             _ => false,
         })
+    }
+
+    pub fn light_at(
+        &self,
+        world: &World,
+        at: Location,
+        is_clear: &dyn Fn(Location, Location) -> bool,
+    ) -> [Fx; 3] {
+        let lamps = self.plan.rows.iter().filter_map(|row| match &row.body {
+            Body::Lamp(plan) => Some(lamp::light_at(world, row, plan, at, is_clear)),
+            _ => None,
+        });
+        lamps.fold(Shine::DARK, shine::add)
     }
 
     pub fn brightness(&self, world: &World, id: &str) -> Option<Fx> {
