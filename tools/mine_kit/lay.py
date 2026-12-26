@@ -296,7 +296,7 @@ def laid(spec, root):
     for tile in mine.tiles:
         roof, level = roofs[tile]
         pieces = [floor_of(mine, tile), roof, *walls_of(mine, tile, level), *sets[tile], *quoins_of(mine, tile), *heaps_of(mine, tile), *steps_of(mine, tile, level, levels), *plates_of(mine, tile)]
-        tiles[f"{tile[0]},{tile[1]}"] = pieces
+        tiles[f"{tile[0]},{tile[1]}"] = pieces + spec.get("dressed", {}).get("tiles", {}).get(f"{tile[0]},{tile[1]}", [])
         if mine.cell(tile) in WEAK and mine.straight(tile):
             pick = chance(tile[0], tile[1], 31) % spec["falls"]["fall"]["variants"]
             fallen[f"{tile[0]},{tile[1]}"] = [[f"look_fall_{letter(pick)}", 0.0, 0.0, 0.0, 0.0 if not mine.rock_sides(tile)[0] else 90.0]]

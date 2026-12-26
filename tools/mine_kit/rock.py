@@ -274,9 +274,10 @@ def floor(rock, kind_name, key, index, level):
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     wet = entry["kinds"][kind_name]["wet"]
     mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
-    trodden = 1.0 - walls.eased(path + 12.0 * one, low * 0.6, high)
-    rubble = walls.eased(path + 12.0 * one, low, high + 20.0)
-    shade = (0.62 + 0.2 * rubble) * (1.0 - 0.35 * (1.0 - walls.eased(far, 0.0, 30.0))) * (1.0 - 0.35 * mud) * (1.0 + 0.25 * two)
+    ragged = path + 26.0 * one + 14.0 * two
+    trodden = 1.0 - walls.eased(ragged, low * 0.25, high + 22.0)
+    rubble = walls.eased(ragged, low * 0.5, high + 40.0)
+    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - 0.35 * mud) * (1.0 + 0.25 * two)
     paint = weights(0.7 * trodden * (1.0 - mud), 0.8 * rubble * (1.0 - mud), 0.95 * mud, shade)
     return {entry["material"]: woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
 

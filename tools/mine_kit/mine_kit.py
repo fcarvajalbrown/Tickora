@@ -13,6 +13,7 @@ import corner_kit
 import glb
 import grime
 import lay
+import road
 import rock
 import scan_import
 import surface_bake
@@ -65,7 +66,7 @@ class Kit:
                 return made.wall_top("_".join(parts[1:-2]), index, level)
             kind = "_".join(parts[1:-1])
             if self.spec["walls"]["kinds"][kind].get("made") == "boards":
-                return wood.boards_wall(self.spec, index, level)
+                return road.boards_wall(self.spec, index, level)
             return made.wall(kind, index, level)
         if parts[0] == "rock":
             return made.dense("_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
@@ -73,6 +74,8 @@ class Kit:
             return rock.floor(made, parts[1], f"{parts[2]}_{parts[3]}", lay.LETTERS.index(parts[4]), level)
         if parts[0] == "roof" and parts[1] == "step":
             return rock.step(made, float(parts[2]), lay.LETTERS.index(parts[3]), level)
+        if parts[0] == "roof" and self.spec["roofs"]["kinds"][parts[1]]["paint"] == "boards":
+            return road.lagging(self.spec, [list(self.spec["roofs"]["fits"]).index(parts[2]), int(parts[3], 2), 9 if parts[4] == "lamp" else lay.LETTERS.index(parts[4])], level)
         if parts[0] == "roof":
             return rock.roof(made, parts[1], parts[2], parts[3], parts[4], level)
         if parts[0] == "set":
@@ -85,6 +88,8 @@ class Kit:
             return rock.heap(made, lay.LETTERS.index(parts[1]), level, parts[0] == "fall")
         if parts[0] == "shale":
             return grime.dusty_rock("shale", corner_kit.listed(self.corner)[name][2], self.old().piece(name, level))
+        if parts[0] in ("road", "hung"):
+            return road.piece(self.spec, name, level)
         if parts[0] == "rail":
             return wood.rail(self.spec, level)
         if parts[0] == "jack":
@@ -199,6 +204,8 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
         members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
+    for name, members in road.PLAIN.items():
+        put_material(out, name, members)
     for name, entry in spec["materials"]["layers"].items():
         put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"]})
     stains = stains or root / told["stains"]
