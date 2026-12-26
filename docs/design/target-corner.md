@@ -212,9 +212,44 @@ Rounds two to four, each on a sheet in `work/kit-drawn/r2` to `r4`; today's view
 - Round four, what is still wrong: the wood is cleaner and paler than the tile's and has no soot under the roof; posts are all of one thickness; coal walls are grey, not black; the brick picture is red however its colour is set; roofs are flat slabs; the crib over the cage has six-sided logs; the pillars show an orange band at one height; the floor is one grey gravel everywhere. The machine, the cage's gate and the marks on the caps are today's objects and are not in these drawings.
 - What the rounds do show: the boarded road, the horse road with its lagging, the brick rooms and the crossing can be told apart at a glance, which today's views cannot.
 
-Not done:
+### Rounds five to eleven, and the kit in the game
 
-1. Rounds five and six of the drawings, and a look beside the tile in the same light. The tests ran clean before the colours of rounds two to four and the thinner packing; run them again.
-2. Views 1 and 2 are above ground, which the kit does not lay.
-3. The game does not read `laid.json`. Make `overnight/mine-new` from `overnight/joined-2` once that is green, bring these files with `git checkout overnight/mine-kit -- <file>`, never a merge, and read the table in `crates/tickora-mine/src/look/gallery.rs` behind a setting, today's look as the default. The disk had 7.3 GB free, under the 10 GB that must stay, so no build was started.
-4. Frame time, loading and memory before and after are not measured.
+**The game draws the kit.** On `overnight/mine-new` (from `overnight/joined-2`), `crates/tickora-mine/src/look/laid.rs` reads `specs/mine/look/laid.json` and, when `TICKORA_MINE_KIT` names the folder the kit was made into, `tunnel` in `look/gallery.rs` places the table's pieces in place of today's floor, roof, walls, banks, roof steps, frames and straight rail, each at the level of detail its distance asks for. Without the variable nothing changes: no file is read and the same meshes are drawn. No rule of the game and no hash is touched. Today's alcoves, bends of rail, lamps, objects and marks stay. GitHub builds it, tests it and draws the twelve views before and after on every push (`.github/workflows/mine-new.yml`, which takes the kit from the last good `art` run on `overnight/art-wood`).
+
+```
+python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+TICKORA_MINE_KIT=work/kit-out cargo run --release -p tickora-mine --example mine_shot -- --out work/kit-drawn/after
+TICKORA_MINE_KIT=work/kit-out cargo run --release -p tickora-mine --example mine_walk_cost
+python -I tools/mine_kit/pairs_sheet.py before after --out pairs.jpg
+```
+
+The folder must also hold `cutwood`, `iron`, `steel` and the materials of the old shale plates, which the corner's tools make (the `kit` job of `art.yml` copies them in).
+
+**What the rounds changed.** Round five and six were judged in Blender and made everything darker, as the planner's list asked: darker wood with soot under the roof, each set its own thickness, dark ends of logs, black coal, greyed and larger brick, roofs broken into plates with hard edges, two sizes of stone on the floor, fewer and uneven sets, packing whose logs lie close. **Then the game drew it and nearly all of it was black:** Blender's lamp is far stronger than the game's lantern, so a tone that looked pale there is dark here. Rounds seven to eleven were judged only in the game, on GitHub, and took the tones back up. From now on a tone is set in the game, never in Blender; the Blender drawing judges shape only.
+
+**One fault found on the way:** the game replaces every material whose name ends in `_wet` by a wet skin (`BY_PART` in `look/real.rs`), so the wet brick lost its layers and showed its weights as red, green and blue. Its materials are now called `look_brick_damp`, `brick_damp` and `brick_damp_lost`. A kit material must not end in `_skin`, `_belly`, `_wet` or `_eye`.
+
+**View by view, the game with the kit against today's**, from `work/kit-drawn/engine-9/pairs.jpg` and `engine-10/pairs.jpg` (640 pixels wide, GitHub's software renderer):
+
+| View | Better than today's at first sight | Why |
+| --- | --- | --- |
+| 3, long haulage | no | the tile under the eye drew no set, so nothing near catches the lantern and the coal walls stay black; today's frames read at once |
+| 4, crushed gallery | about even | round logs and a real wall of shale, but darker, and the chalk mark on the cap is gone |
+| 5, horse road | yes | logs with bark of unlike thickness, boards behind them |
+| 6, boarded road | yes | walls of boards with black gaps; no other road looks like it |
+| 7, crossroads | no | a broken roof of coal that the light does not reach; darker than today's |
+| 8, machine room | about even | a wall of old brick beside the machine, the roof lost in black |
+| 9, pillars | about even | the same room, a little darker |
+| 10, cage | about even | brick and a crib over the cap; the roof shines too blue |
+
+Near The Bunker: none yet. What is missing most is light on the surfaces, not shape: bounced light, stains, and things lying about. The walls of layers are soft from two metres (view 4 close) where today's coal glitters.
+
+**What repeats:** the three scanned poles make every round log, the one wood picture every sawn piece, one rock picture every floor; eight wall pieces a kind.
+
+Still to do, in this order:
+
+1. Light: the kit's surfaces are darker than today's in the game. Either the lantern and bulbs get stronger for the kit, or walls and roofs get lighter still. Decide with both pictures side by side at 1920x1080 on the card.
+2. View 3: a set near the eye, or the haulage among the places where three sets stand.
+3. The marks on caps and what hangs from frames stand where today's frames stood; move them to the kit's sets.
+4. Banks at the foot of walls, the fallen galleries of the table and bends of rail are not drawn from the kit.
+5. Views 1 and 2 are above ground, which the kit does not lay.
