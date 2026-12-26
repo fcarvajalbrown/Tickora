@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use egui::{Rect, RichText, ScrollArea, TextEdit, TextureHandle, Ui, vec2};
+use egui::{Rect, RichText, ScrollArea, TextEdit, TextStyle, TextureHandle, Ui, vec2};
 use tickora_app::Preview;
 use tickora_audio::Pick;
 use tickora_core::path::AssetPath;
@@ -48,6 +48,29 @@ pub(crate) fn hear(
     aloud.then(|| Preview::play(&source)).transpose()
 }
 
+pub(crate) fn room_for(ui: &Ui, value: &Value) -> f32 {
+    let sizes = look::of(ui.ctx()).sizes;
+    let file = match value {
+        Value::Text(path) => AssetPath::new(path).ok(),
+        _ => None,
+    };
+    let Some(file) = file else {
+        return sizes.least_number;
+    };
+    let font = TextStyle::Button.resolve(ui.style());
+    let color = ui.visuals().text_color();
+    let words = ui
+        .painter()
+        .layout_no_wrap(file.stem().to_string(), font, color);
+    let heard = if ends_with(&file, &SOUNDS) {
+        sizes.reset
+    } else {
+        0.0
+    };
+    let arrow = ui.spacing().icon_width + ui.spacing().icon_spacing;
+    words.size().x + arrow + 2.0 * ui.spacing().button_padding.x + heard
+}
+
 impl Files {
     pub fn take_wanted(&mut self) -> Vec<AssetPath> {
         std::mem::take(&mut self.wanted)
@@ -87,7 +110,7 @@ impl Files {
             _ if differs => RichText::new(DIFFERS),
             "" if optional => RichText::new(NONE),
             "" => RichText::new("Choose a file").color(warn),
-            path if is_there => RichText::new(path.rsplit('/').next().unwrap_or(path)),
+            _ if is_there => RichText::new(file.as_ref().map_or("", AssetPath::stem)),
             path => RichText::new(format!("{path} is not there")).color(warn),
         };
         let mut place = place;

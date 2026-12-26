@@ -17,7 +17,7 @@ use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
     target_name, title, typed, unit_text,
 };
-use crate::files::Files;
+use crate::files::{self, Files};
 use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
@@ -437,6 +437,7 @@ impl Details {
         let (numbers, before) = match entry.takes {
             Type::Color => (3, sizes.swatch + sizes.between_high),
             Type::Vector { .. } => (3, 0.0),
+            Type::Asset { .. } => (1, files::room_for(ui, &entry.value) - sizes.least_number),
             _ => (1, 0.0),
         };
         let Row {

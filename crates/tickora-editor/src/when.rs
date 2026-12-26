@@ -25,6 +25,7 @@ const FIRST_WAIT: Hundredths = Hundredths::whole(1);
 const LONGEST_WAIT: Hundredths = Hundredths::whole(3_600);
 const FIRST_WORDS: &str = "...";
 const OBJECT_SHARE: f32 = 0.55;
+const SHARE_OF_ONLY_IF: f32 = 0.2;
 const SHARE_OF_A_NAME: f32 = 0.62;
 const POINT_AT: &str = "Click it in the view";
 const REMEMBER: &str = "Remember";
@@ -1062,9 +1063,9 @@ impl Details {
             None => (left, right),
             Some(below) => {
                 words(ui, inner, "Only if", look.colors.text);
-                let deeper = inner.left() + 2.0 * sizes.between_wide;
-                let inner = below.with_min_x(deeper).with_max_x(inner.right());
-                inner.split_left_right_at_fraction(OBJECT_SHARE)
+                let object = inner.left() + inner.width() * SHARE_OF_ONLY_IF;
+                let answer = below.with_min_x(object).with_max_x(inner.right());
+                (inner.with_min_x(object), answer)
             }
         };
         if matches!(row, Row::Do { .. } | Row::OnlyIf { .. }) {
