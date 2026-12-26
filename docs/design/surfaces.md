@@ -23,12 +23,12 @@ Changes to the plan below, each with its reason. Where the two disagree, this li
 | --- | --- | --- |
 | One `shading` switch for the whole scene, `Old` or `New`, from step 3 to step 6 | Each material says which formula it takes (`Material::shading`). A material made with `Material::surface(metal, rough)`, read from a material file or from a model is new; one made from the old `specular` numbers is old | A scene can hold both, so one material can be moved at a time and every stored picture stays as it was until its material is changed. Step 6 still deletes the old one |
 | `Scene3` gains `surfaces` and `glows` | The surface picture and the glow picture of material `m` are in `Scene3::textures` under `m#surface` and `m#glow` | About ten places in other crates build a `Scene3` field by field, and every game already hands its textures on by name. Nothing outside the renderer had to learn two new tables. Turned round by adding the two tables and reading them in `record3` |
-| The material goes to the card as 48 bytes | 64 bytes: old shine, the four new numbers, glow with the cut level, and `color` | `color` multiplies the colour in the vertex stage, so it costs nothing for each pixel |
+| The material goes to the card as 48 bytes for each draw | 64 bytes inside the record of each placed mesh, which the detail work introduced (`renderer/packed.rs`, 144 bytes in all): old shine, the four new numbers, glow with the cut level, and `color` | `color` multiplies the colour in the vertex stage, so it costs nothing for each pixel |
 | A missing member of a material file takes the model's value | A file stands for the whole material | See "Material file" |
 | Roughness is held at 0.089, and the spread of normal maps is a later mend | Also, each pixel widens its highlight by how fast its normal turns across the screen (Filament's "geometric specular anti-aliasing", after Kaplanyan and Tokuyoshi), up to 0.18 | Without anti-aliasing in time, a bumpy wet rock under a lamp would sparkle from frame to frame. It is two derivatives a pixel |
 | Metal reflects the probes in the mirrored direction | As planned where a scene has probes. Without probes it reflects the flat light of the room. The direction leans to the normal as the surface gets rougher | The mine has no probes, so its metal is lit by the lamp's highlight and little else. See "What still looks false" |
 | Cut-outs have their holes in shadow maps and contact shadows | Holes in the lit pass only. A cut-out casts a whole shadow and takes no part in contact shadows | Shadow casters are still positions without UVs, as "What this needs from other work" says |
-| The share of holes is kept at each shrunk level of a cut-out's picture | Not built | Next step |
+| The share of holes is kept at each shrunk level of a cut-out's picture | Built for a cut level of 0.5, for every colour picture that has both holes and solid parts (`texture.rs`, after Castaño) | A material with another `cut_at` keeps its share only roughly |
 | Anti-aliasing has no version yet | Built as "smooth edges", off unless the scene asks | Felipe's "everything looks so lowpoly" is partly stair steps |
 
 ### Smooth edges: what was compared
@@ -496,3 +496,25 @@ Question 1 is answered. None of the others is decided. The recommended answer co
 - `research-private/` is lost, so nothing here rests on The Bunker's program beyond `docs/research/bunker-look.md`.
 - No source gives the cost of any of these parts on a GTX 1080.
 - Karis' page on phones refused the reader; its curve was read in three.js, which carries the same numbers.
+
+## Measured so far
+
+Nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
+
+## State and next step
+
+On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawing was not compiled either):
+
+- `crates/tickora-render/src/surface.rs`: `Material`, the formula in f64 with its tests, the material file.
+- `renderer/shade.rs` and `lit` in `renderer.rs`: the formula on the card, glow, cut-out. `renderer/smooth.rs`: FXAA.
+- `import.rs`, `crates/tickora-assets/src/set.rs`: model pictures and `materials/*.material.json`.
+- `crates/tickora-mine/src/look/real.rs` and two switches in `crates/coal-mine`: Real surfaces, Smooth edges.
+- `crates/tickora-render/tests/materials.rs`: the pictures compared with the f64 formula.
+
+Next step, in this order:
+
+1. `cargo check -p tickora-render --tests`, then `-p coal-mine --tests --examples`, and mend what the compiler says. Expect faults from both this work and the detail work.
+2. `cargo test -p tickora-render surface` and `--test materials`, then all of `tickora-render`, `tickora-assets`, `tickora-mine`, `coal-mine`. A stored picture that changes without its material having changed is a fault of the shader's old path, not a picture to replace.
+3. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
+4. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
+5. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).
