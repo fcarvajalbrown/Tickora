@@ -143,17 +143,15 @@ def flame(part):
 
 SHUTTER_ARC = (80.0, 280.0)
 SHUTTER_RIBS = (0.2, 0.5, 0.8)
-SHUTTER_HEIGHTS = ((0.065, 0.0030), (0.069, 0.0034), (0.073, 0.0), (0.118, 0.0), (0.163, 0.0), (0.167, 0.0030), (0.171, 0.0026))
-SHUTTER_DENTS = ((0.31, 0.105, 0.0016), (0.66, 0.14, 0.0012), (0.88, 0.09, 0.0014))
+SHUTTER_HEIGHTS = ((0.065, 0.0032), (0.072, 0.0), (0.118, 0.0), (0.164, 0.0), (0.171, 0.0028))
 
 
 def shutter(part):
-    parts = sorted({index / 12 for index in range(13)} | {rib + side * 0.022 for rib in SHUTTER_RIBS for side in (-1, 0, 1)})
+    parts = sorted({0.0, 0.35, 0.65, 1.0} | {rib + side * 0.04 for rib in SHUTTER_RIBS for side in (-1, 0, 1)})
 
-    def out(share, height, lip):
-        rib = max(0.0, 1.0 - min(abs(share - rib) for rib in SHUTTER_RIBS) / 0.022) * 0.0026
-        dent = sum(deep * math.exp(-(((share - at) / 0.09) ** 2) - ((height - up) / 0.022) ** 2) for at, up, deep in SHUTTER_DENTS)
-        return 0.0755 + rib + lip - dent
+    def out(share, lip):
+        rib = max(0.0, 1.0 - min(abs(share - rib) for rib in SHUTTER_RIBS) / 0.04) * 0.0026
+        return 0.0755 + rib + lip
 
     def point(share, radius, height):
         turn = math.radians(SHUTTER_ARC[0] + (SHUTTER_ARC[1] - SHUTTER_ARC[0]) * share)
@@ -162,20 +160,19 @@ def shutter(part):
     body, lips = [], []
     for near, far in zip(parts, parts[1:]):
         for (low, low_lip), (high, high_lip) in zip(SHUTTER_HEIGHTS, SHUTTER_HEIGHTS[1:]):
-            a, b = point(near, out(near, low, low_lip), low), point(far, out(far, low, low_lip), low)
-            c, d = point(far, out(far, high, high_lip), high), point(near, out(near, high, high_lip), high)
+            a, b = point(near, out(near, low_lip), low), point(far, out(far, low_lip), low)
+            c, d = point(far, out(far, high_lip), high), point(near, out(near, high_lip), high)
             (lips if low_lip or high_lip else body).extend([(a, b, c), (a, c, d)])
         bottom, top = SHUTTER_HEIGHTS[0], SHUTTER_HEIGHTS[-1]
         a, b = point(near, 0.0725, bottom[0]), point(far, 0.0725, bottom[0])
         c, d = point(far, 0.0725, top[0]), point(near, 0.0725, top[0])
         body.extend([(b, a, d), (b, d, c)])
-        lips.extend([(point(near, out(near, top[0], top[1]), top[0]), point(far, out(far, top[0], top[1]), top[0]), c), (point(near, out(near, top[0], top[1]), top[0]), c, d)])
-        lips.extend([(point(far, out(far, bottom[0], bottom[1]), bottom[0]), point(near, out(near, bottom[0], bottom[1]), bottom[0]), a), (point(far, out(far, bottom[0], bottom[1]), bottom[0]), a, b)])
+        lips.extend([(point(near, out(near, top[1]), top[0]), point(far, out(far, top[1]), top[0]), c), (point(near, out(near, top[1]), top[0]), c, d)])
+        lips.extend([(point(far, out(far, bottom[1]), bottom[0]), point(near, out(near, bottom[1]), bottom[0]), a), (point(far, out(far, bottom[1]), bottom[0]), a, b)])
     for share, flip in ((parts[0], False), (parts[-1], True)):
-        for (low, low_lip), (high, high_lip) in zip(SHUTTER_HEIGHTS, SHUTTER_HEIGHTS[1:]):
-            a, b = point(share, 0.0725, low), point(share, out(share, low, low_lip), low)
-            c, d = point(share, out(share, high, high_lip), high), point(share, 0.0725, high)
-            body.extend([(a, c, b), (a, d, c)] if flip else [(a, b, c), (a, c, d)])
+        foot = point(share, 0.0725, SHUTTER_HEIGHTS[0][0])
+        rim = [point(share, out(share, lip), height) for height, lip in SHUTTER_HEIGHTS] + [point(share, 0.0725, SHUTTER_HEIGHTS[-1][0])]
+        body.extend((foot, far, near) if flip else (foot, near, far) for near, far in zip(rim, rim[1:]))
     mesh = mk.Mesh()
     mesh.add("rust", body)
     mesh.add("brass", lips)
