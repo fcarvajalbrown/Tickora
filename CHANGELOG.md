@@ -152,8 +152,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
-- Games load faster. The smaller levels of each picture are made on every thread and are the same to the byte, and pictures on their way to the card are let go every 64 MB, so loading needs less memory at once (`docs/design/mine-speed.md`).
-- Meshes, stains and walls of layers no longer stop the picture when they are first seen: what they need goes to the card while loading.
+- Games load faster. The smaller levels of each picture are made on every thread and are the same to the byte, and pictures on their way to the card are let go every 64 MB. The mine loads in about 4 s in place of 8 (`docs/design/mine-speed.md`).
+- Stains and walls of layers no longer stop the picture when they are first seen: what they need goes to the card while loading.
 - A game no longer ends at once when the renderer refuses one picture. The last good picture stays, the reason goes to the log and once to the console, and the game ends only after a whole second of refused pictures.
 - The editor reads scripts, materials, models, pictures and sounds again when their files change. It read them only when it started.
 - Details in the editor shows what an object or a level runs when something happens, and names the file it is written in.
