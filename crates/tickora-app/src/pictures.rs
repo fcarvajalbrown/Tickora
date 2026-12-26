@@ -309,6 +309,7 @@ mod tests {
                 positions: vec![[0.0, -90.0, -90.0], [0.0, 90.0, -90.0], [0.0, 0.0, 90.0]],
                 normals: vec![[-1.0, 0.0, 0.0]; 3],
                 uvs: vec![[0.0; 2]; 3],
+                colors: Vec::new(),
                 indices: vec![0, 1, 2, 0, 2, 1],
                 normal_map: None,
             }],
