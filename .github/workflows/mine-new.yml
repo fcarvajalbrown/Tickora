@@ -23,7 +23,7 @@ jobs:
           cache: release
       - run: cargo fmt --check -p tickora-mine
       - name: Test the reader of the table
-        run: cargo test --release -p tickora-mine --lib look::
+        run: cargo test --release -p tickora-mine --lib "look::"
       - run: cargo clippy --release -p tickora-mine --all-targets --no-deps -- -D warnings
         if: ${{ !cancelled() }}
       - name: Fetch the kit that was last drawn
