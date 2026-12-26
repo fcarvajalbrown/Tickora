@@ -376,6 +376,14 @@ impl EditorApp {
         let does = if naming.is_a_copy() { "Save" } else { "New" };
         let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
+        if naming.is_a_copy()
+            && let Some(script) = script_of(&file)
+            && project.project().script(&script).is_some()
+        {
+            return Err(format!(
+                "{script} is already there, and this would write over it. Choose another name"
+            ));
+        }
         let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
         if naming.is_a_copy()
             && let Some(from) = script_of(&before)

@@ -169,6 +169,8 @@ pub(crate) fn add(
     let base = kinds.base_of(kind);
     let id = deeds::fresh_id(kind, level);
     let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
+    let rows = kinds.get(kind).and_then(|kind| kind.setting("rows"));
+    let needs_rows = rows.is_some_and(|rows| rows.default.is_none());
     let mut set = |name: &str, value: Value| {
         object
             .set(kinds, name, value)
@@ -179,7 +181,7 @@ pub(crate) fn add(
         set(setting, Value::Text(file.as_str().to_string()))?;
         let name = file.file_name();
         object.name = name.split('.').next().unwrap_or(name).to_string();
-    } else if base == "tiles" {
+    } else if base == "tiles" && needs_rows {
         set("rows", Value::Lines(vec![FIRST_TILES.to_string()]))?;
     }
     if base == "spot_light" {
