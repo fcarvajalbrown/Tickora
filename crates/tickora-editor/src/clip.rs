@@ -63,7 +63,7 @@ pub fn paste(
     snap: Snap,
 ) -> Result<(Deed, Selection), String> {
     let level = project.level().ok_or("No level is open")?;
-    let mut made = deeds::copies(objects, level);
+    let mut made = deeds::copies(objects, level, project.project().kinds());
     let by = match here {
         None => {
             let by = aside(&made, level, step);

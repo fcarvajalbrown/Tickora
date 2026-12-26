@@ -131,6 +131,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A door copied together with its key in the editor opens with the new key. It kept the id of the old one, so the copy never opened.
 - The Blind Mare no longer stands across a narrow gallery with her head or rump in the wall. Her body keeps along the way, and only her neck turns.
 - Save Level As in the editor refuses a name whose script is already there. It wrote over that script without asking.
 - A kind file that no longer fits an object of a level is a warning, and the project and the game open. It stopped both.

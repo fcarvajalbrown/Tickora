@@ -57,7 +57,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
     {"id": "mesh-aaah", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [900, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaaj", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaak", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1200, 300, 0], "turn": [0, 180, 0], "set": {"mesh": "meshes/wall_a.glb"}},
-    {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
+    {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "key": "key-aaaa", "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
     {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/flask.glb", "label": "door key"}},
     {"id": "exit-aaaa", "kind": "exit", "name": "Way out", "at": [1140, 300, 100]},
     {"id": "creature-aaaa", "kind": "creature", "name": "Sleeper", "at": [120, 680, 0], "turn": [0, -45, 0], "set": {"asleep": true, "alert_sound": "audio/creature_alert.wav", "breath_sound": "audio/creature_breath.wav", "step_sound": "audio/creature_step_1.wav", "step_sound_2": "audio/creature_step_2.wav", "step_sound_3": "audio/creature_step_3.wav"}},
@@ -66,12 +66,11 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 }
 ```
 
-3. Tell the door which key opens it. Select "Door key" in the Outliner: the top of Details says "Key" and its id, such as `key-x7mp`. Select "Door", write that id in its field *Key*, press Enter.
-4. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
+3. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
 
 **It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
 
-**If the door stays locked with the key in your hand**, the id in *Key* is wrong. Every paste gives each object a new id, so the door cannot know its key before you tell it.
+Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door holds the id of its key, and the top of the Details of a key says that id, such as `key-x7mp`.
 
 **If the passage stands a little beside the gap**, the old wall was still there. Ctrl+Z, delete the wall, paste again.
 
