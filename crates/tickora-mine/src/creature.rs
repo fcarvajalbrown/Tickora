@@ -17,6 +17,7 @@ pub mod hide;
 #[cfg(feature = "creature-ideas")]
 pub mod ideas;
 pub mod mare;
+pub mod passing;
 mod room;
 
 pub const MOST_TRIANGLES_NEAR: usize = 50_000;

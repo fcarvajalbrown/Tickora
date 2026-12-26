@@ -12,6 +12,7 @@ pub struct Game {
     creature: creature::Gait,
     hide: creature::hide::Gait,
     mare: creature::mare::Gait,
+    passing: creature::passing::Gait,
     ended: Option<u64>,
     started: u64,
     cans: usize,
@@ -34,12 +35,14 @@ impl Game {
         let creature = creature::Gait::new(stage.sim(), 0, previous.location);
         let hide = creature::hide::Gait::new(stage.sim(), 0, previous.location);
         let mare = creature::mare::Gait::new(stage.sim().dream(), 0, previous.location);
+        let passing = creature::passing::Gait::new(stage.sim(), 0);
         Game {
             stage,
             previous,
             creature,
             hide,
             mare,
+            passing,
             ended: None,
             started: 0,
             cans,
@@ -80,7 +83,9 @@ impl Game {
         self.hide.step(self.stage.sim(), self.stage.ticks(), at);
         let ticks = self.stage.ticks();
         self.mare.step(self.stage.sim().dream(), ticks, at);
+        self.passing.step(self.stage.sim(), ticks);
         if restarted {
+            self.passing = creature::passing::Gait::new(self.stage.sim(), ticks);
             self.previous = look::eye(self.mine());
             self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.hide = creature::hide::Gait::new(self.stage.sim(), self.stage.ticks(), at);
@@ -96,6 +101,10 @@ impl Game {
 
     pub fn hide(&self, alpha: f64) -> Option<creature::hide::Body> {
         self.hide.sample(alpha)
+    }
+
+    pub fn passing(&self, alpha: f64) -> Option<creature::mare::Body> {
+        self.passing.sample(alpha)
     }
 
     pub fn mare(&self, alpha: f64) -> Option<creature::mare::Body> {

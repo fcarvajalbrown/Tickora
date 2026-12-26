@@ -12,6 +12,7 @@ use tickora_mcp::host;
 use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
+use tickora_mine::creature::passing;
 use tickora_mine::{Command, Mine, Start, look, sounds};
 use tickora_render::{PixelRect, Scene3, Viewport};
 
@@ -281,7 +282,10 @@ impl Host for MineHost {
 
     fn scene3(&self) -> Scene3 {
         let mine = self.runner.sim();
-        look::scene3(mine, self.runner.tick(), look::eye(mine))
+        let tick = self.runner.tick();
+        let mut scene = look::scene3(mine, tick, look::eye(mine));
+        passing::join(&mut scene, passing::body_of(mine, tick));
+        scene
     }
 
     fn overlay(&self, size: (u32, u32)) -> Vec<PixelRect> {

@@ -144,6 +144,33 @@ impl Body {
         Some(Body { aside, ..body })
     }
 
+    pub fn walking_by(at: [f64; 3], heading: f64, gait: f64, tick: u64) -> Body {
+        let mut weights = [0.0; CLIPS.len()];
+        weights[WALK] = 1.0;
+        Body {
+            at,
+            heading,
+            weights,
+            gait,
+            strike: 0.0,
+            pitch: 0.0,
+            time: tick as f64,
+            bend: 0.0,
+            aside: [0.0; 2],
+            way: None,
+            caught: false,
+        }
+    }
+
+    pub fn stepping_to(self, next: Body, along: f64) -> Body {
+        let stepped = (next.gait - self.gait).rem_euclid(1.0);
+        let next = Body {
+            gait: self.gait + stepped,
+            ..next
+        };
+        self.between(next, along)
+    }
+
     pub fn posed_as(mut self, clip: &str, along: f64) -> Body {
         let clip = CLIPS
             .iter()
