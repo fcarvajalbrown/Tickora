@@ -173,7 +173,7 @@ The creature is one script of about 21,000 lines: a state machine of some 25 sta
 | Dust: a 4 m box round the eye, specks of 0.15 to 0.4 cm | Dust at each lamp, specks of 2 to 3 cm, 80 of them, plus soft clouds |
 | Decal lift 0.2 cm | 1 cm |
 | Relief of 8 to 24 steps | 2 to 14, then 3 refinements |
-| `hunter-mind.md`: presence 30 percent, longest quiet 120 s | Roughly: out for 105 to 210 s, away for 120 s in the dark and 320 s in light |
+| `hunter-mind.md`: presence 30 percent, longest quiet 120 s | By our arithmetic from the rates: it wants the player for 70 to 140 s with the generator on (spent inside the walls) and 210 to 420 s with it off, less while it is seen; then it is away for about 320 s with light and 120 s in the dark |
 | A hit shortens the next rest | A hit makes it leave, and the rest after it is tuned apart, by difficulty |
 | `frame-time.md`: one shadowed lantern and a few lamps | 43 shadowed spots in one wing, two thirds at low resolution, all fading out at 18 m |
 
