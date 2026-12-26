@@ -41,7 +41,6 @@ const TURN_DEGREES_A_PICTURE: f64 = 6.0;
 const LOOK_ASIDE_DEGREES: f64 = 55.0;
 const LOOK_ASIDE_SECONDS: f64 = 5.0;
 const PICTURES_A_SECOND: f64 = 30.0;
-const FILL_RADIUS_CM: f64 = 450.0;
 const PARTS: [&str; 11] = [
     "stains",
     "bulb-shadows",
@@ -259,7 +258,7 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
         }
         "fills" => scene
             .lights
-            .retain(|light| light.attenuation_radius != FILL_RADIUS_CM),
+            .retain(|light| light.attenuation_radius != look::FILL_RADIUS_CM),
         "bulbs" => scene.spots.truncate(1),
         "contact-shadows" => scene.ssao = Default::default(),
         "fog" => {
