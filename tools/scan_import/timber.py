@@ -13,6 +13,8 @@ SINK_CM = 6.0
 LONGEST_CM = 24.0
 FOOT_OUT_CM = 137.0
 HEAD_OUT_CM = 136.0
+PROP_FOOT_CM = 19.0
+PROP_HEAD_CM = (9.0, 123.0)
 FAR_SIDES = 6
 FAR_LEVEL = 2
 FAR_BENDS = 4
@@ -149,7 +151,7 @@ def simple_wedges(rng, part, sides, level):
     return {FRESH: np.concatenate(made)}
 
 
-def standing(store, rng, pole, side, head_cm, thick, count, level, lean_cm=0.0, bow_cm=(0.0, 0.0), out_cm=FOOT_OUT_CM):
+def standing(store, rng, pole, side, head_cm, thick, count, level, lean_cm=0.0, bow_cm=(0.0, 0.0), out_cm=FOOT_OUT_CM, head_out_cm=HEAD_OUT_CM):
     long = head_cm + SINK_CM - FOOT_CM
     made = store.pole(pole, long, thick, level, rng.uniform(0.0, 360.0), any(bow_cm))
 
@@ -157,7 +159,7 @@ def standing(store, rng, pole, side, head_cm, thick, count, level, lean_cm=0.0, 
         part = np.clip(up / long, 0.0, 1.0)
         arch = np.sin(math.pi * part)
         along = lean_cm * part + bow_cm[0] * arch
-        across = side * (out_cm + (HEAD_OUT_CM - out_cm) * part - bow_cm[1] * arch)
+        across = side * (out_cm + (head_out_cm - out_cm) * part - bow_cm[1] * arch)
         return np.stack([along, across], axis=-1)
 
     return carried(store.shut(bent(made, shift), count, level), None, (0.0, FOOT_CM, 0.0))
@@ -227,10 +229,10 @@ def bent_cap(store, rng, piece, count, level):
     made, parts = frame(store, rng, piece, count, level, rng.uniform(-1.5, 1.5), piece["bow_cm"], spare=4 * shards + 2 * thin)
     extra = []
     if thin:
-        for side in (-1.0, 1.0):
-            head = underside(made, side * 128.0)
-            prop = standing(store, rng, piece["index"], side, head - 2.0, 12.0, thin, level, out_cm=FOOT_OUT_CM + 1.0)
-            extra.append(carried(prop, None, (side * 19.0, 0.0, 0.0)))
+        for side, (_, _, post) in zip((-1.0, 1.0), parts):
+            head = underside(made, side * PROP_HEAD_CM[1])
+            prop = standing(store, rng, piece["index"], side, head, 12.0, thin, level, post["lean_cm"] - side * (PROP_FOOT_CM - PROP_HEAD_CM[0]), out_cm=FOOT_OUT_CM + 1.0, head_out_cm=PROP_HEAD_CM[1])
+            extra.append(carried(prop, None, (side * PROP_FOOT_CM, 0.0, 0.0)))
     if shards:
         for way in (-1.0, 1.0):
             extra.append(splinters(rng, shards // 2, (0.0, FREE_CM + 4.6, way * 4.0), (6.0, 1.2, 26.0), (0.0, -0.02, way), (14.0, 34.0)))

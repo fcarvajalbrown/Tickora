@@ -150,6 +150,20 @@ class CornerKitTest(unittest.TestCase):
             log = np.pi * 0.1025 ** 2 * np.ptp(centimetres(halves[0])[:, 1]) / 100.0
             self.assertGreater(sum(shapes.volume(half) for half in halves), 0.68 * log, name)
 
+    def test_the_props_beside_a_bowed_cap_stand_under_it(self):
+        for name, piece in SPEC["timber"]["pieces"].items():
+            if piece["kind"] != "bent_cap":
+                continue
+            logs = [centimetres(part) for part in scan_import.islands(self.made[name, 0]["pole"])]
+            cap = next(log for log in logs if np.ptp(log[:, 2]) > 250.0)
+            uprights = [log for log in logs if np.ptp(log[:, 1]) > 150.0]
+            self.assertEqual(len(uprights), 4, name)
+            for log in uprights:
+                head = log[log[:, 1] > log[:, 1].max() - 1.0]
+                over = cap[np.abs(cap[:, 2] - head[:, 2].mean()) < 20.0]
+                middles = [(points[:, 0].min() + points[:, 0].max()) / 2.0 for points in (head, over)]
+                self.assertLess(abs(middles[0] - middles[1]), 14.0, name)
+
     def test_the_picture_of_fresh_wood_is_not_drawn_out_to_a_line_where_a_log_is_cut_across(self):
         for corners in (shapes.wedge((20.0, 5.0, 8.0)), self.made["look_broken_cap", 0]["cutwood"], self.made["look_set_split_post_a", 0]["cutwood"]):
             points, uv = corners[..., :3], corners[..., 6:8]
