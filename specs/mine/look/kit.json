@@ -14,7 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.8}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
  },
@@ -53,10 +53,10 @@
    "floor_dirt": {"picture": "floor_rock", "color": [0.58, 0.58, 0.62], "rough": 0.7, "bumps": 0.5},
    "floor_rubble": {"picture": "floor_rock", "color": [1.0, 1.0, 1.06], "rough": 1.0, "bumps": 1.6},
    "floor_mud": {"picture": "floor_rock", "color": [0.9, 0.85, 0.9], "rough": 0.06, "bumps": 0.12},
-   "wood_limed": {"picture": "kit_wood", "tone": [130, 130, 134], "rough": 1.0, "bumps": 1.5},
-   "wood_grey": {"picture": "kit_wood", "tone": [112, 110, 106], "rough": 1.0, "bumps": 1.5},
-   "wood_brown": {"picture": "kit_wood", "tone": [88, 78, 72], "rough": 1.0, "bumps": 1.5},
-   "wood_black": {"picture": "kit_bark", "tone": [28, 25, 23], "rough": 0.5, "bumps": 1.6}
+   "wood_limed": {"picture": "kit_wood", "tone": [130, 130, 134], "rough": 1.0, "bumps": 0.8},
+   "wood_grey": {"picture": "kit_wood", "tone": [112, 110, 106], "rough": 1.0, "bumps": 0.8},
+   "wood_brown": {"picture": "kit_wood", "tone": [88, 78, 72], "rough": 1.0, "bumps": 0.8},
+   "wood_black": {"picture": "kit_bark", "tone": [28, 25, 23], "rough": 1.0, "bumps": 0.6}
   }
  },
  "walls": {
@@ -181,9 +181,9 @@
   "s": {"walls": ["shale_low"], "roof": "shale", "roof_fit": "open", "floor": "damp", "sets": ["sound", "leaning"]}
  },
  "scans": {
-  "spade": {"color": [0.6, 0.6, 0.6], "file": "rusted_spade_01/rusted_spade_01.gltf", "parts": ["rusted_spade_01"], "material": "rusted_spade_01", "size": 512, "triangles": [520, 200]},
-  "pick": {"color": [0.42, 0.4, 0.38], "file": "picke_dirty_01/picke_dirty_01.gltf", "parts": ["picke_dirty_01"], "material": "picke_dirty_01", "size": 512, "triangles": [520, 200]},
-  "sledge": {"color": [0.6, 0.6, 0.6], "file": "sledgehammer_01/sledgehammer_01.gltf", "parts": ["sledgehammer_01"], "material": "sledgehammer_01", "size": 512, "triangles": [380, 160]},
+  "spade": {"color": [0.42, 0.42, 0.42], "soil": {"grain": 1.4, "coal": 0.5}, "file": "rusted_spade_01/rusted_spade_01.gltf", "parts": ["rusted_spade_01"], "material": "rusted_spade_01", "size": 512, "triangles": [520, 200]},
+  "pick": {"color": [0.3, 0.285, 0.27], "soil": {"grain": 1.6, "coal": 0.55}, "file": "picke_dirty_01/picke_dirty_01.gltf", "parts": ["picke_dirty_01"], "material": "picke_dirty_01", "size": 512, "triangles": [520, 200]},
+  "sledge": {"color": [0.36, 0.35, 0.34], "soil": {"grain": 1.6, "coal": 0.55}, "file": "sledgehammer_01/sledgehammer_01.gltf", "parts": ["sledgehammer_01"], "material": "sledgehammer_01", "size": 512, "triangles": [380, 160]},
   "bucket": {"color": [0.55, 0.55, 0.55], "file": "wooden_bucket_01/wooden_bucket_01.gltf", "parts": ["wooden_bucket_01", "wooden_bucket_01_handle"], "material": "wooden_bucket_01", "size": 512, "triangles": [640, 260]},
   "can": {"color": [0.5, 0.5, 0.5], "file": "can_rusted/can_rusted.gltf", "parts": ["can_rusted"], "material": "can_rusted", "size": 256, "triangles": [220]},
   "lantern": {"color": [0.7, 0.7, 0.7], "file": "Lantern_01/Lantern_01.gltf", "parts": ["Lantern_01"], "material": "Lantern_01_brass", "size": 512, "triangles": [1000]}

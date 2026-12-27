@@ -111,10 +111,9 @@ def toned(corners, seed, style="old", grain=None):
         else:
             made[at, :, 6:8] = round_uv(points, middle, axes)
         made[at, :, 8:] = island_tone(rng, style, points, normals, abs(axes[0][1]) > 0.7)
-        if not flat:
-            ends = np.abs(normals @ axes[0]) > END_FACES
-            made[at, :, 10] = np.where(ends, np.maximum(made[at, :, 10], END_BLACK), made[at, :, 10])
-            made[at, :, 11] = np.where(ends, made[at, :, 11] * END_SHADE, made[at, :, 11])
+        ends = np.abs(normals @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > END_FACES
+        made[at, :, 10] = np.where(ends, np.maximum(made[at, :, 10], END_BLACK), made[at, :, 10])
+        made[at, :, 11] = np.where(ends, made[at, :, 11] * END_SHADE, made[at, :, 11])
     return made
 
 

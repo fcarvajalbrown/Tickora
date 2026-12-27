@@ -85,6 +85,11 @@ GROUND_FAR_CM = (0.0, 20.0, 45.0, 150.0)
 GROUND_HIGH_CM = (10.0, 5.0, 0.6, 0.0)
 SPLINTER_STYLES = ("old", "sawn", "old", "tarred", "new")
 RAIL_SHADE = 0.85
+HANDLED_SHADE = 0.55
+HANDLED_COAL = (0.25, 0.8)
+HANDLED_COAL_SHADE = 0.5
+HANDLED_BLOTS_CM = (14.0, 27.0, 46.0)
+HANDLED_ROWS = (4, 1, 1)
 
 
 def pick(rng, choices):
@@ -213,7 +218,7 @@ def rail_board(rng, ends, long_cm, wide_cm, thick_cm, level):
 def boards_wall(spec, index, level):
     rng = np.random.default_rng([SEED, 17, index])
     ends = np.random.default_rng([SEED, 23, index])
-    groups, along = {}, -HALF
+    groups, rails, along = {}, {}, -HALF
     rows = (3, 1, 1)[level]
     while along < HALF:
         wide = min(width(rng), HALF - along)
@@ -238,13 +243,16 @@ def boards_wall(spec, index, level):
         long = 301.0 if whole else rng.uniform(120.0, 230.0)
         rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level)
         start = -150.5 if whole or rng.uniform() < 0.5 else 150.5 - long
-        groups.setdefault(pick(rng, BOARD_STYLES), []).append(at(rail, [5.8, up, start], shapes.turn("x", 90.0 + rng.uniform(-2.2, 2.2))))
+        rails.setdefault(pick(rng, BOARD_STYLES), []).append(at(rail, [5.8, up, start], shapes.turn("x", 90.0 + rng.uniform(-2.2, 2.2))))
     if level != timber.FAR_LEVEL and rng.uniform() < 0.6:
         slipped = rail_board(rng, ends, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), level)
-        groups.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
+        rails.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
     boards = wooden(groups, [17, index])
+    first_rail = len(boards)
+    boards = np.concatenate([boards, wooden(rails, [19, index])])
     boards[..., 11] *= BOARD_SHADE
     boards = quiet(boards)
+    boards[first_rail:] = handled(boards[first_rail:], [19, index])
     boards[..., 0] = np.minimum(boards[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
     found = {TIMBER: [boards]}
     if level == timber.FAR_LEVEL:
@@ -458,16 +466,24 @@ def splinters(rng, found, along, side, level, count, reach=(8.0, 70.0)):
     join(found, TIMBER, np.concatenate(made))
 
 
+def handled(toned, key):
+    blots = grime.blotches(np.random.default_rng([SEED, 71, *key]), toned[..., :3], HANDLED_BLOTS_CM)
+    coal = HANDLED_COAL[0] + (HANDLED_COAL[1] - HANDLED_COAL[0]) * walls.eased(blots, -1.0, 1.0)
+    toned[..., 11] = np.clip(toned[..., 11] * HANDLED_SHADE * (1.0 - HANDLED_COAL_SHADE * coal), 0.03, 1.0)
+    toned[..., 10] = np.clip(np.maximum(toned[..., 10], coal), 0.03, 1.0)
+    return toned
+
+
 def fallen(rng, found, along, side, out, yaw, long, level, style="old"):
-    join(found, TIMBER, flat(rng, long, rng.uniform(11.0, 17.0), 2.4, [along, side * (138.0 - out)], yaw, style, [68, int(along) + 1000]))
+    join(found, TIMBER, handled(flat(rng, long, rng.uniform(11.0, 17.0), 2.4, [along, side * (138.0 - out)], yaw, style, [68, int(along) + 1000]), [68, int(along) + 1000]))
 
 
 def rail_on(rng, found, along, side, up, long, level, style):
-    one = wood.board(rng, long, rng.uniform(11.0, 13.5), 3.6, 1)
+    one = wood.board(rng, long, rng.uniform(11.0, 13.5), 3.6, HANDLED_ROWS[level])
     one[..., 1] -= long / 2.0 / shapes.METRE
     toned = wood.toned(at(one, [along, up, side * (BOARD_FACE_CM - 4.4)], shapes.turn("x", rng.uniform(-2.0, 2.0)) @ shapes.turn("z", 90.0 + rng.uniform(-1.6, 1.6))), [69, int(along) + 1000], style)
     toned[..., 11] *= RAIL_SHADE
-    join(found, TIMBER, toned)
+    join(found, TIMBER, handled(toned, [69, int(along) + 1000]))
 
 
 def cable_along(side, start, end, hooks, level):

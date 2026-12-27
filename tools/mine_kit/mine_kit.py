@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
@@ -24,6 +25,8 @@ import wood
 
 ALWAYS = ("look_rail", "look_jack")
 HEAP_REACH_CM = 70.0
+SOIL_SEED = 613
+SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
@@ -196,6 +199,21 @@ def toned_to(path, tone):
     return [round(float(value), 3) for value in wanted / np.maximum(mean, 1e-4)]
 
 
+def grained(picture, power):
+    light = picture @ LUMA
+    return np.clip(light / max(float(light.mean()), 1e-4), 0.0, 1.0) ** power
+
+
+def soil(path, told, seed):
+    with Image.open(path) as opened:
+        picture = np.asarray(opened.convert("RGB"), dtype=np.float32) / 255.0
+    grain = grained(picture, told["grain"])
+    across, down = np.meshgrid(np.linspace(0.0, 1.0, picture.shape[1]), np.linspace(0.0, 1.0, picture.shape[0]))
+    blots = grime.blotches(np.random.default_rng([SOIL_SEED, seed]), np.stack([across, down, np.zeros_like(across)], axis=-1), SOIL_BLOTS_CM)
+    coal = told["coal"] * walls.eased(blots, -1.0, 1.0)
+    surface_bake.saved(picture * (grain * (1.0 - coal))[..., None], path, surface_bake.COLOUR_QUALITY)
+
+
 def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     told = spec["pictures"]
     size = told["size"]
@@ -209,6 +227,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
             continue
         folder = surfaces / entry["folder"]
         color = np.asarray(surface_bake.picture(folder, "Color", "RGB", size), dtype=np.float32)
+        color = color * grained(color, entry.get("grain", 0.0))[..., None]
         grey = (color @ LUMA)[..., None]
         surface_bake.saved(grey + (color - grey) * entry.get("saturation", 1.0), out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
         least = entry.get("rough_least", 0.0)
@@ -222,11 +241,13 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
         members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
-    for name, entry in spec["scans"].items():
+    for at, (name, entry) in enumerate(spec["scans"].items()):
+        path = out / "materials" / f"{road.SCAN + name}.material.json"
         if again or not material_there(out, road.SCAN + name):
             scan_import.put_pictures(out, road.SCAN + name, glb.Source(sources / entry["file"]), entry["material"], entry["size"])
-            path = out / "materials" / f"{road.SCAN + name}.material.json"
-            material_file.write(out, road.SCAN + name, {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if key in material_file.ORDER} | {"color": entry["color"]})
+            if "soil" in entry:
+                soil(out / json.loads(path.read_text(encoding="utf-8"))["color_picture"], entry["soil"], at)
+        material_file.write(out, road.SCAN + name, {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if key in material_file.ORDER} | {"color": entry["color"]})
     for name, members in road.PLAIN.items():
         put_material(out, name, members)
     if again or not (out / "textures" / f"{road.NOTICE}.jpg").exists():
