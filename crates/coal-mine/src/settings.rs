@@ -46,8 +46,8 @@ pub enum Field {
     Volume,
     Sensitivity,
     InvertY,
-    HeadMovement,
     Run,
+    HeadMovement,
     View,
     Stats,
 }
@@ -79,8 +79,8 @@ impl Field {
         Field::Volume,
         Field::Sensitivity,
         Field::InvertY,
-        Field::HeadMovement,
         Field::Run,
+        Field::HeadMovement,
         Field::View,
         Field::Stats,
     ];
