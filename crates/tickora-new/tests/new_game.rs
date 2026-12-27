@@ -246,7 +246,7 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
         creature_behind_the_door,
     ] {
         let mut changed = shipped.clone();
-        change(changed["objects"].as_array_mut().unwrap());
+        change(&mut changed);
         fs::write(&level, serde_json::to_string_pretty(&changed).unwrap()).unwrap();
         let rules = ["test", "--release", "--offline", "-j", "4", "--test"];
         cargo(&[&rules[..], &["cellar", "--test", "window"]].concat());
@@ -256,22 +256,27 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
 const LAST_ROOM: &str = "Way out";
 
 fn is_in_the_last_room(object: &Value) -> bool {
-    object["folder"].as_str().unwrap().starts_with(LAST_ROOM)
+    object["folder"].as_str().unwrap().contains(LAST_ROOM)
+}
+
+fn objects_of(level: &mut Value) -> &mut Vec<Value> {
+    level["objects"].as_array_mut().unwrap()
 }
 
 fn named<'a>(objects: &'a mut [Value], room: &str, names: &[&str]) -> &'a mut Value {
     let mut found = objects.iter_mut().filter(|object| {
         let folder = object["folder"].as_str().unwrap();
-        folder.starts_with(room) && names.iter().any(|name| object["name"] == *name)
+        folder.contains(room) && names.iter().any(|name| object["name"] == *name)
     });
     found.next().unwrap()
 }
 
-fn crates_moved_in_the_last_room(objects: &mut Vec<Value>) {
-    named(objects, LAST_ROOM, &["Crates", "Barrels"])["at"] = json!([500, 300, 0]);
+fn crates_moved_in_the_last_room(level: &mut Value) {
+    named(objects_of(level), LAST_ROOM, &["Crates", "Barrels"])["at"] = json!([500, 300, 0]);
 }
 
-fn last_room_made_wider(objects: &mut Vec<Value>) {
+fn last_room_made_wider(level: &mut Value) {
+    let objects = objects_of(level);
     let (wall, beside) = (1_000, 900);
     let mut copies = Vec::new();
     for object in objects
@@ -296,6 +301,6 @@ fn last_room_made_wider(objects: &mut Vec<Value>) {
     objects.push(north);
 }
 
-fn creature_behind_the_door(objects: &mut Vec<Value>) {
-    named(objects, "", &["Creature"])["at"] = json!([500, 300, 0]);
+fn creature_behind_the_door(level: &mut Value) {
+    named(objects_of(level), "", &["Creature"])["at"] = json!([500, 300, 0]);
 }
