@@ -207,7 +207,7 @@ fn thinned(backups: &[(Backup, u64)], held: &BTreeSet<PathBuf>, now: u64) -> Vec
     let free = |backup: &Backup| backup.why != Why::Unsaved && !held.contains(&backup.folder);
     for (at, (backup, size)) in backups.iter().enumerate() {
         let day = backup.seconds / DAY;
-        let is_last_of_its_day = days.insert(day);
+        let is_last_of_its_day = days.insert((day, backup.why.is_of_saved_work()));
         let is_recent = (now / DAY).saturating_sub(day) < DAYS_KEPT;
         let fits = at < NEWEST_KEPT || (is_last_of_its_day && is_recent);
         if free(backup) && (!fits || bytes + size > MOST_BYTES) {
@@ -457,6 +457,23 @@ mod tests {
         assert_eq!(kept.len(), NEWEST_KEPT + DAYS_KEPT as usize - 2 + 2);
         assert!(kept.contains(&&unsaved.0) && kept.contains(&&only_copy.0));
         assert_eq!(kept[0], &all[0].0);
+    }
+
+    #[test]
+    fn work_left_unsaved_takes_no_day_from_what_was_saved() {
+        let today = 20_000 * DAY;
+        let newest = (0..NEWEST_KEPT as u64).map(|ago| at(today + 100 - ago, Why::Save));
+        let mut all: Vec<(Backup, u64)> = newest.collect();
+        let earlier = [
+            at(today - 10, Why::Left),
+            at(today - 20, Why::Save),
+            at(today - 30, Why::Left),
+            at(today - 40, Why::Save),
+        ];
+        all.extend(earlier.clone());
+        let gone = thinned(&all, &BTreeSet::new(), today);
+        let [_, _, left, saved] = earlier;
+        assert_eq!(gone, [left.0, saved.0]);
     }
 
     #[test]
