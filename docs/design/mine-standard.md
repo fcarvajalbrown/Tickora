@@ -90,6 +90,79 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The eighth part: water, things left behind, air. Does it stand now
+
+**No. Six of eight stand (a, b, c, d, g, h), as before; f is close; e does not.** The sheet is `work/kit-drawn/mine_corner_8.jpg`, beside The Bunker in `mine_corner_bunker_8.jpg` (`work/corner/final/f1`), 1920x1080, kit folder `work/kit-made-20`, kit branch `overnight/kit` 82e33adb. Every picture was looked at on the sheet; a, d, e, f and h at full size.
+
+**The planner's four points, looked at first on the seventh sheet.** All four were right.
+
+1. **Pools as flat black shapes.** Right, and the cause was not the water's own dark. Measured in d: the pool was 21 of 255 beside mud of 82. With the damp's darkening switched off it was still 28 to 48 beside 86 to 108. Half of the lit ground's brightness is its broad highlight, and still water swapped that highlight for the lamp's small disc and darkened the ground to 0.36, so only a fifth of the light was left. The outline was hard because water began within 0.04 of the mud picture's own brightness, and the damp shore was 5 to 12 cm wide.
+2. **Too tidy.** Right. The corner had ten things, each alone at a wall.
+3. **The lamp in clean air.** Right. Three causes. The road's haze was 0.0008 where the mine has 0.0018, and the seventh part cut the lamp to 0.65 of its power and 3.6 m of reach; scattered light is the lamp's light times the haze, so the cone fell to under a third of the mine's. The haze is marched only inside the shade's cone, so nothing glows round or over the dish, where The Bunker's fog box and sprites sit. And the specks were 0.12 to 0.3 cm, under a pixel beyond 2 m.
+4. **e and f.** Right for e. For f see below.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Yes | The pools are damp ground that darkens gradually; a cone of haze stands under the lamp with specks in it; a tipped can, a plank and splinters lie by the spade. The new rail is a pale arc on the south wall, at the edge of the light |
+| b. From the other end | Yes | The same; the wheel lines fade into the ground |
+| c. Close to the north wall | Yes | As before |
+| d. Down at the floor | Yes | No longer narrowly. Water with the lamp and a glow round it, ground seen through it, a wet rim; two groups of things and empty mud between. The water's bright edge is still ragged islets, and a speck near the eye is a small white triangle |
+| e. The bulb out | No | Still a ladder of pale posts in the lantern's narrow beam. One squared set of five was tarred, so no three pale sets stand in a row on the map, but in the picture every post the beam reaches still reads pale. Why was not found |
+| f. Turning to the south wall | No, close | The rail lies at 147 cm and reads as a dim board, because the light's edge is at 135 cm there. The upper two thirds are still dark boards |
+| g. Looking back west | Yes | Lamp, cone of haze and both lit walls. The haze is a grey wedge with a straight upper edge |
+| h. Coming in round the corner | Yes | The near pool is brown water with the ground under it and the lamp in it, where it was a black hole; a group lies on each side. The rock through the gap on the left is still flat |
+
+**Beside The Bunker.** The water holds: it no longer gives the corner away. The things hold as groups, but theirs are denser and lie in the way itself, and their walls carry one stain that leads the eye; ours has the red notice only. The air holds half: a cone and specks, but no glow round the lamp's head and no smoke that drifts. Numbers of a: mean 28.5, middle value 10, black 40%, saturation 0.27; The Bunker 27, 27, 32%, 0.18.
+
+**f, and what no player would miss.** The Bunker's own walls are black above the lamp's edge. A player who turns to this wall sees lit boards to the shoulder and dark ones above, as there. More light above 135 cm needs a second lamp or a lifted dark, and the dark stays dark. It is written as no because the picture is two thirds dark boards, not because a player would miss anything.
+
+### What was built
+
+| Piece | What it is | Where |
+| --- | --- | --- |
+| **Turbid water** | The ground under still water gives back 2.0 times what damp ground does, in place of 0.8: it stands in for the broad highlight the water takes away | `POOL_TURBID` in `renderer/layers.rs`, `surface.rs` |
+| **A soft water line** | Water comes in over 0.14 of the picture's brightness where it was 0.04, and turns smooth only where it is nearly full, so the rim is no white fringe | `POOL_EDGE`, `pooled` |
+| **Damp that shines more** | Damp ground is 0.45 of its roughness where it was 0.6 | `DAMP_ROUGH` |
+| **A glare round the lamp's image** | 0.025 of the spread highlight is added to the disc | `LAMP_IMAGE_GLARE` in `renderer/shade.rs` |
+| **Haze and specks** | The road's haze is the mine's 0.0018; specks are 0.15 to 0.42 cm | `OF_PLACES` in `places.rs`, `SIZE_CM` in `specks.rs` |
+| **Shore, film, ground under water** | The damp shore reaches 2.4 times as far; a thin patchy film lies in the trodden middle; the ground's own pictures stay under the water, where both were mixed half and half; a middle pool deepens from 0.4 of its radius | `shore_wide`, `film`, `wet_shade` in `ruts` of `kit.json`, `floor` in `rock.py` |
+| **Things in groups** | Splinters, two fallen boards, three bottles lying, two cans tipped: a large group by the spade, a middle one by the sledge, a small one by the pick. All from the kit's own boards and scans | `splinters`, `fallen`, `flat`, `things` in `road.py` |
+| **Posts and the rail** | `squared_a` is tarred; one pale rail, 236 cm, at 147 cm on the south wall of (1, 9) | `styles` in `kit.json`, `rail_on` |
+
+### Tried and taken out
+
+- **A glare of 0.3 and 0.04:** a white ball over the pool.
+- **Specks of 0.2 to 0.6 cm:** one near the eye was a white triangle 35 pixels wide in f.
+- **A pool that deepens from 0.15 of its radius:** the lamp's disc broke into sparks in h.
+
+### Not done, with the reason
+
+- **A smear or a run that leads the eye.** The marks are laid by rule and lot; one mark at a chosen place needs a new member in the marks file, which is a change of format.
+- **A glow round the lamp's head.** The haze follows spot lights only; the housing light is a point light.
+- **e.**
+
+### Tests
+
+`cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials`: 236, 8, 10, 3 and 3 pass. `cargo test --release -p tickora-mine`: 98 in the library and every test program pass. `cargo clippy --release -p tickora-render -p tickora-mine --all-targets -- -D warnings` and `cargo fmt --check` of both are clean. The kit's `tests.tools.test_mine_kit` and `test_corner_kit`: 39 pass. The stored pictures were not recorded again. `bake_light` was not run.
+
+### The eighteen other places
+
+Drawn once each with `work/kit-made-20`, 960x540 (`work/corner/final/places/sheet.jpg`). None is broken and no piece is missing. **The middle pools are still not good in b, f, j and o:** they are softer at the edge, but under those lamps they lie as dark patches with white shining ones beside them on a pale floor. Not mended.
+
+### Cost
+
+**No gap came: the measurement waited seven minutes for one and then ran beside 5 builds at its start and 9 at its end. The quiet measurement is still owed.** View 6, `mine_walk_cost look 1 8 90 --frames 5000`, 1920x1080, RTX 3060 (`work/corner/final/measure_1.txt`, by `work/corner/final_measure.sh`).
+
+| | This run | The seventh part, run 2 |
+| --- | --- | --- |
+| Builds running at the start and at the end | 5 and 9 | 0 and 8 |
+| Card, middle and slowest 1%, ms | 6.88 and 7.29 | 6.47 and 6.72 |
+| Processor, middle and slowest 1%, ms | 4.57 and 10.51 | 3.31 and 5.76 |
+| Sum for a GTX 1080, middle and slowest 1%, ms | 15.59 and **23.07** | 13.41 and 16.52 |
+| Pictures over 33.3 ms, of 2,500 | **3** | 0 |
+
+The card, which the other builds do not touch, takes **0.4 ms more** a picture: the haze at 0.0018 and 1,235 more triangles (100,914). The processor's time cannot be told from the other builds. The slowest 1% holds with 10.2 ms left, but three pictures were over, the slowest at 35.8 ms by the sum; whether they are the builds or this part is not known until a quiet run.
+
 ## The seventh part: the walls take the light. Does it stand now
 
 **No. Six of eight stand (a, b, c, d, g, h); f is close; e does not.** The sheet is `work/kit-drawn/mine_corner_7.jpg`, beside The Bunker in `mine_corner_bunker_7.jpg` (`work/corner/light/l6`), 1920x1080, kit folder `work/kit-made-19`, kit branch `overnight/kit` 6bec1472, unchanged. Every picture was looked at on the sheet; e, f and h at full size.
@@ -456,7 +529,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-e and the upper half of f, in the kit (`overnight/kit`): tone the posts of the boarded road so that no three in a row are pale, and lay one pale rail at eye height on the south wall of (1, 9). Then thin the middle pools where the floor is pale (b, f, o). Draw all eight with `bash work/corner/light.sh light/<name>` and the sheet with `python work/corner/night_sheet.py light/<name> 8`; the other places with `bash work/corner/places.sh light/<name>`. Keep a change only if a, b, c, d, g and h still stand.
+e: find why every post in the shut lantern's beam reads pale (draw e with each squared set alone, `mine_kit.py --again --only look_set_squared`), then tone what is found. Then the middle pools of b, f, j and o: lay them only in the boarded road, or lower `middle` where the floor is pale. Draw all eight with `bash work/corner/final.sh <name>` and the sheet with `python work/corner/night_sheet.py final/<name> 9` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-20 bash work/corner/places.sh final/<name>`. A changed piece of the kit is made again only with `bash work/corner/kit20.sh --again --meshes-only --only <start of its name>`. Keep a change only if a, b, c, d, g and h still stand.
 
 ## Open choices
 
@@ -517,3 +590,15 @@ Each was taken as the recommended option and is still Felipe's to make.
 | The view coming in round the corner | 15 degrees down, the lamp's image cut by the lower edge; 20 degrees | 20 | `H_VIEW` in `work/corner/night.sh` |
 | Light round the shut lantern | 0.6; 1.2; 1.6, for the whole mine | 0.6, as it was | `shut_round_intensity` in `look/mod.rs` |
 | Middle pools in other roads | as laid, in every straight damp road; only in the boarded road | as laid, and reported: blots in b, f and o | `middle` in `ruts` of `kit.json` on `overnight/kit` |
+| Water's body | 0.8 of damp ground, a black hole under a lamp; 2.0, turbid | 2.0 | `POOL_TURBID` in `renderer/layers.rs` and `surface.rs` |
+| The water line | within 0.04 of the picture's brightness; 0.14 | 0.14 | `POOL_EDGE`, both files |
+| Damp ground's shine | 0.6 of its roughness; 0.45 | 0.45, for every material with pools | `DAMP_ROUGH`, both files |
+| A glare round the lamp's image | none; 0.025 of the spread highlight | 0.025, on every surface that mirrors | `LAMP_IMAGE_GLARE` in `renderer/shade.rs` to 0 |
+| The boarded road's haze, again | 0.0008; the mine's 0.0018 | 0.0018 | `OF_PLACES` in `places.rs` |
+| Specks' size | 0.12 to 0.3 cm; 0.15 to 0.42, mine-wide | the second | `SIZE_CM` in `specks.rs` |
+| Shore and film | a shore of 1.7 widths and no film; 2.4 and a film of 0.2, in every floor of the kit | the second | `shore_wide`, `film` in `ruts` of `kit.json` on `overnight/kit` |
+| The ground under water | both pictures half and half; the ground's own | its own, in every floor of the kit | `floor` in `rock.py` |
+| Things in the way | all within 35 cm of a wall, as the table above says; splinters and flat boards under 3 cm high up to 95 cm out | the second, as The Bunker lays them | `splinters`, `fallen` in `things` of `road.py` |
+| The things of a tile, their limit | 4,500 triangles; 5,200 | 5,200: tile (1, 9) has 5,066 | `budget` in `mine_kit.py` |
+| The pale ladder in e | leave; `squared_a` tarred, in every place of the kit | tarred | `styles` in `timber` of `kit.json` |
+| The rail on (1, 9) | 147 cm, at eye height, above the light; 126 cm, in the light | 147, as the step asked | `rail_on` in `things` |
