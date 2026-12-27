@@ -18,7 +18,7 @@ STEPS = 120
 WINDOWS_PROGRAM = 2
 TOP_FILES = {"README.txt", "CREDITS.md", "package.json", "tickora.json"}
 FOLDER_ENDINGS = {
-    "assets": (".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg", ".wav", ".ogg", ".oga", ".mp3", ".flac", ".json", "layout.csv", "license", "license.txt", "license.md"),
+    "assets": (".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg", ".wav", ".ogg", ".oga", ".mp3", ".flac", ".json", ".tree", "layout.csv", "license", "license.txt", "license.md"),
     "levels": (".level.json", ".tkc", ".rhai"),
     "scripts": (".rhai",),
     "kinds": (".kind.json",),

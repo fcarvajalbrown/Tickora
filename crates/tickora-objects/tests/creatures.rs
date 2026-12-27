@@ -529,7 +529,8 @@ fn a_tree_from_a_file_is_followed_and_a_mistake_in_it_is_told_by_line() {
         let set = format!(r#", "tree": "{file}""#);
         let level = hunter("creature-a", [-300, 0], &set);
         let mut game = Game::new(read(&[level.as_str()]), Closures::default());
-        let placed = game.objects.place_creatures(&mut game.world, &four_rooms(), 7);
+        let solids = four_rooms();
+        let placed = game.objects.place_creatures(&mut game.world, &solids, 7);
         let warnings = placed.unwrap();
         let wanted = format!("its tree {file}, {reason}; it uses the ready-made tree meanwhile");
         assert_eq!(warnings.len(), 1, "{warnings:?}");

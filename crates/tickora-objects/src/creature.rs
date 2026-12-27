@@ -510,7 +510,6 @@ impl CreaturePlan {
             step_sounds: steps.into_iter().filter(|file| !file.is_empty()).collect(),
             hunter,
             look,
-        }|file| !file.is_empty()).collect(),
         }
     }
 

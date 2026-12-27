@@ -295,7 +295,8 @@ fn a_level_changed_since_the_save_is_refused_by_name_also_when_he_is_elsewhere()
 fn a_creature_with_the_hunters_mind_and_the_shipped_tree_hunts_in_a_level() {
     let shipped = starter_game::assets::text_of_a_tree("trees/hunter.tree");
     assert_eq!(shipped.as_deref(), Some(tickora_play::HUNTER_TREE_TEXT));
-    assert_eq!(starter_game::assets::text_of_a_tree("trees/none.tree"), None);
+    let missing = starter_game::assets::text_of_a_tree("trees/none.tree");
+    assert_eq!(missing, None);
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("hunter_mind");
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("levels")).unwrap();

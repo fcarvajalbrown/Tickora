@@ -172,8 +172,8 @@ impl Halls {
             tuning: &self.tuning,
             tree,
         };
-        let (grid, at) = (&self.grid, self.at);
-        let (report, lesson) = self.hunter.step_as(mind, grid, at, senses, brief, &mut self.rng);
+        let (grid, at, rng) = (&self.grid, self.at, &mut self.rng);
+        let (report, lesson) = self.hunter.step_as(mind, grid, at, senses, brief, rng);
         self.director.learn(&PLAN, lesson);
         self.at = report.to;
         report.caught

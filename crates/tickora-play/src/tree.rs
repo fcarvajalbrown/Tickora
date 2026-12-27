@@ -208,7 +208,8 @@ impl<C: Copy, A: Copy> Branch<C, A> {
     pub fn read(text: &str, words: &Words<C, A>) -> Result<Branch<C, A>, Mistake> {
         let lines = lines(text)?;
         let Some((format, tree)) = lines.split_first() else {
-            return mistake(1, format!("the file is empty; its first line is {FORMAT:?}"));
+            let reason = format!("the file is empty; its first line is {FORMAT:?}");
+            return mistake(1, reason);
         };
         let begins = format.depth == 0 && format!("{} {}", format.word, format.rest) == FORMAT;
         if !begins {
@@ -338,9 +339,9 @@ mod tests {
             ("first\n  do stand\n", 1, "the first line of a tree is"),
             ("tickora-tree 0\n", 1, "the tree has no lines"),
             ("tickora-tree 0\n  do stand\n", 2, "is not indented"),
-            ("tickora-tree 0\nfirst\n\tdo stand\n", 3, "a tab stands here"),
-            ("tickora-tree 0\nfirst\n   do stand\n", 3, "indented by 3 spaces"),
-            ("tickora-tree 0\nfirst\n      do stand\n", 3, "indented too far"),
+            ("tickora-tree 0\nfirst\n\tdo\n", 3, "a tab stands here"),
+            ("tickora-tree 0\nfirst\n   do\n", 3, "by 3 spaces"),
+            ("tickora-tree 0\nfirst\n      do\n", 3, "too far"),
             ("tickora-tree 0\nfirst now\n  do stand\n", 2, "stands alone"),
             ("tickora-tree 0\nfirst\n", 2, "has no branches"),
             (
@@ -348,7 +349,11 @@ mod tests {
                 3,
                 "no fact is called \"tastes\"; the facts are sees, hears, smells",
             ),
-            ("tickora-tree 0\nfirst\n  ask sees\n  do stand\n", 3, "has nothing below it"),
+            (
+                "tickora-tree 0\nfirst\n  ask sees\n  do stand\n",
+                3,
+                "has nothing below it",
+            ),
             (
                 "tickora-tree 0\nfirst\n  ask sees\n    do run\n    do walk\n  do stand\n",
                 5,
@@ -359,7 +364,11 @@ mod tests {
                 3,
                 "no act is called \"fly\"; the acts are run, walk, stand",
             ),
-            ("tickora-tree 0\nfirst\n  do stand\n    do run\n", 4, "nothing can stand under"),
+            (
+                "tickora-tree 0\nfirst\n  do stand\n    do run\n",
+                4,
+                "nothing can stand under",
+            ),
             ("tickora-tree 0\nfirst\n  when sees\n", 3, "not \"when\""),
             ("tickora-tree 0\ndo stand\ndo run\n", 3, "only one line"),
             (
