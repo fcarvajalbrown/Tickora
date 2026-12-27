@@ -1427,6 +1427,13 @@ A tick for a full level should take under 2 ms. It takes 1.2 without functions, 
 | --- | --- | --- | --- | --- |
 | What to do about functions that use up the 50,000 operations of a tick | let each word that asks or moves an object count for more operations, about 20, and lower the limit of a tick to about 15,000; only lower the limit of a tick, to about 1,700, less than one function may use today; keep the limits and accept slow ticks | not looked up | the first: the limit then follows the time, and a level that never fills a tick plays as before. The two numbers are worked out from the table, not tried; loops that join long texts would still take about 2.7 ms and need a cost of their own | put the numbers of `limits` in `crates/tickora-script/src/language.rs` back |
 
+## The hanging creature of the starter
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which model hangs in `hanging_room` | a. The one the mine shows close by, `hide.glb`, 26,208 triangles and 1.03 MB (recommended: the black patches were the inner side of the light model coming through its skin, and no picture mends that). Git already holds the file, so the repository does not grow; each new game does, by 0.8 MB. With two of them a frame takes about 1.5 to 2 ms more of the processor on this PC. b. Keep `hide_far.glb`, 2,400 triangles, with the new skin and the patches. c. Mend the light model in Blender | a | Copy `assets/gen/creatures/hide_far.glb` over `templates/starter/assets/meshes/moving/bundle.glb` |
+| How large its skin is | a. 512 pixels with 256 colours, 119 KB, like the other pictures (recommended). b. 256 pixels, as blocky as before. c. 1024 pixels, 453 KB | a | `--size` in the command in `docs/assets.md` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |

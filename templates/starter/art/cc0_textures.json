@@ -1,5 +1,21 @@
 [
  {
+  "asset": "leather_white",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/leather_white",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "c9520a3c3e532d610a0d9c4e1757ac85d94ccf3842ab6f69d9134c1229fb2777",
+  "files": [
+   "leather_white_1k_AmbientOcclusion.jpg",
+   "leather_white_1k_Color.jpg",
+   "leather_white_1k_Displacement.jpg",
+   "leather_white_1k_NormalGL.jpg",
+   "leather_white_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "medieval_blocks_02",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/medieval_blocks_02/medieval_blocks_02_diff_1k.jpg",
