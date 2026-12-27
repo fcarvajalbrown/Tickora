@@ -1,7 +1,4 @@
-import json
-
 import numpy as np
-from PIL import Image
 
 import baking
 import field
@@ -15,8 +12,10 @@ CHIMNEY_AT = (0.012, 0.485, 0.555, 0.725)
 FLAME_CM = 9.4
 FEWEST = 24
 CORD_TO = 0.84
-LAMP_GLASS, LAMP_BASE = "lightbulb_01_glass", "lightbulb_01_base"
+LAMP_BASE = "lightbulb_01_base"
 FILAMENT = 0.049
+GLASS_AT = (0.03, 0.64, 0.03, 0.47)
+HOT_SKIN = 0.0006
 SHADE, INSIDE, SOCKET, CORD = (0.52, 0.70), (0.72, 0.86), (0.885, 0.935), (0.95, 0.995)
 
 
@@ -125,18 +124,34 @@ def turned_over(corners):
     return turned
 
 
-def wire():
-    turns = np.linspace(-1.0, 1.0, 15)
-    across = 0.0105 * turns
-    high = 0.0042 * np.where(np.arange(15) % 2 == 0, 1.0, -1.0)
-    deep = 0.004 * np.cos(turns * np.pi)
-    return np.stack([across, high, deep], axis=-1)
+def pear(glass, skin=0.0):
+    points = glass[..., :3].reshape(-1, 3)
+    heights, ring = np.unique(points[:, 1].round(4), return_inverse=True)
+    radii = np.zeros(len(heights))
+    np.maximum.at(radii, ring, np.hypot(points[:, 0], points[:, 2]))
+    along = np.sin(np.linspace(-np.pi / 2, np.pi / 2, 15)) * 0.5 + 0.5
+    wanted = heights[0] + (heights[-1] - heights[0]) * along
+    return [(0.0, heights[0] - skin), *((np.interp(height, heights, radii) + skin, height) for height in wanted[1:])]
+
+
+def hot_glass(size):
+    down, across = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
+    belly = np.exp(-(((down - 0.58) / 0.34) ** 2))
+    warm = np.array([1.0, 0.80, 0.52])
+    return np.clip(baking.mixed(np.broadcast_to(warm * 0.22, (size, size, 3)), np.ones((size, size, 3)), belly), 0, 1)
 
 
 def shade():
     outer = [(0.02, 0.098), (0.045, 0.094), (0.085, 0.076), (0.13, 0.043), (0.168, 0.004), (0.172, -0.002)]
     inner = [(0.170, -0.002), (0.166, 0.003), (0.128, 0.040), (0.083, 0.072), (0.043, 0.090), (0.019, 0.094)]
-    return np.concatenate([lathe(outer, 20, (0.0, 1.0), SHADE), lathe(inner, 20, (0.0, 1.0), INSIDE)])
+    return np.concatenate([lathe(outer[::-1], 20, (0.0, 1.0), SHADE[::-1]), lathe(inner[::-1], 20, (0.0, 1.0), INSIDE[::-1])])
+
+
+def plate():
+    top = [(0.104, 0.018), (0.101, 0.019), (0.084, 0.010), (0.075, 0.006), (0.0, 0.006)]
+    under = [(0.0, 0.0), (0.073, 0.0), (0.086, 0.007), (0.102, 0.016), (0.104, 0.018)]
+    stained = INSIDE[0] + 0.85 * (INSIDE[1] - INSIDE[0])
+    return np.concatenate([lathe(top, 24, (0.0, 1.0), (INSIDE[0], stained)), lathe(under, 24, (0.0, 1.0), SHADE)])
 
 
 def lamp_pictures(entry, sources, source):
@@ -150,7 +165,7 @@ def lamp_pictures(entry, sources, source):
     wide, fine = field.cloud(points, 4.0, 3), field.cloud(points, 0.9, 13)
     orange = baking.tiled(rust, across * 3.0, down * 3.0)
     color = np.zeros((size, size, 3))
-    rough, metal, alpha = np.full((size, size), 0.6), np.zeros((size, size)), np.ones((size, size), dtype=bool)
+    rough, metal = np.full((size, size), 0.6), np.zeros((size, size))
 
     def band(at):
         return (down > at[0] - 0.012) & (down < at[1] + 0.012)
@@ -174,47 +189,34 @@ def lamp_pictures(entry, sources, source):
     color[band(CORD)] = (np.array([0.115, 0.09, 0.07]) * (weave * (0.6 + 0.8 * fine))[..., None])[band(CORD)]
     rough[band(CORD)] = 0.9
 
-    def squeezed(path, mode="RGB"):
-        with Image.open(path) as opened:
-            return np.asarray(opened.convert(mode).resize((size, half), Image.Resampling.BOX), dtype=float) / 255.0
-
-    bulb, shine = squeezed(pictures["color"]), squeezed(pictures["surface"])
+    bulb, shine = (baking.picture(pictures[role], "RGB", (size, half)).astype(float) for role in ("color", "surface"))
     glass = across[:half] < 0.675
-    stem = (across[:half] < 0.20) & (down[:half] > 0.165)
-    envelope = glass & ~stem
-    neck = np.clip((across[:half] - 0.30) / 0.36, 0, 1)
-    dust = field.cloud(points[:half], 1.6, 57)
-    ragged = field.cloud(points[:half], 0.8, 83)
-    smudges = np.maximum(neck * 1.25 + 0.5 * (ragged - 0.5), np.where(ragged > 0.46, dust * 1.55, 0.0))
-    alpha[:half] = np.where(envelope, smudges > 0.86, True)
-    color[:half] = np.where(envelope[..., None], np.array([0.12, 0.10, 0.08]) * (0.5 + ragged[..., None]), bulb * 0.8)
-    rough[:half] = np.where(envelope, 0.2, np.clip(shine[..., 1] + 0.1, 0, 1))
-    metal[:half] = np.where(envelope, 0.0, shine[..., 2] * 0.7)
+    neck = 1 - np.clip((down[:half] - GLASS_AT[2]) / (GLASS_AT[3] - GLASS_AT[2]) / 0.45, 0, 1)
+    dust = np.clip(0.55 * neck + 0.7 * (wide[:half] - 0.35) + 0.4 * (fine[:half] - 0.5), 0, 1)
+    milk = np.array([0.46, 0.44, 0.39]) * (0.85 + 0.3 * fine[:half, :, None])
+    color[:half] = np.where(glass[..., None], baking.mixed(milk, np.broadcast_to(np.array([0.13, 0.10, 0.075]), milk.shape), dust), bulb * 0.8)
+    rough[:half] = np.where(glass, 0.14 + 0.5 * dust, np.clip(shine[..., 1] + 0.1, 0, 1))
+    metal[:half] = np.where(glass, 0.0, shine[..., 2] * 0.7)
     height = np.where(down > 0.5, -0.8 * chips - 0.3 * fine, 0.0)
     bumps = baking.bumps_of(height, 1.5)
-    return color, alpha, rough, metal, bumps
+    return color, rough, metal, bumps
 
 
-def bulb(entry, sources, out):
+def hanging_lamp(entry, sources, out):
     source = glb.Source(sources / entry["model"])
-    whole = scan_import.islands(source.corners())
-    glass = turned_over(scan_import.reduced(whole[0], entry["glass_triangles"]))
-    rest = [turned_over(scan_import.reduced(island, count)) for island, count in zip(whole[1:], entry["base_triangles"])]
+    whole = [turned_over(island) for island in scan_import.islands(source.corners())]
+    glass = whole[0]
+    seen = [island for island in whole[1:] if island[..., 1].max() > glass[..., 1].max() + 0.01]
+    screw = np.concatenate([as_few(island, entry["screw_triangles"]) for island in seen])
+    bulb = lathe(pear(glass), 24, GLASS_AT[:2], GLASS_AT[3:1:-1])
     socket = lathe([(0.0165, 0.036), (0.0195, 0.038), (0.0195, 0.066), (0.016, 0.074), (0.009, 0.086), (0.0035, 0.09)], 12, (0.0, 1.0), SOCKET)
-    naked = np.concatenate([glass, *rest, socket])
-    color, alpha, rough, metal, bumps = lamp_pictures(entry, sources, source)
+    line = tube([(0.0, 0.088, 0.0), (0.001, CORD_TO * 0.5, 0.001), (0.0, CORD_TO, 0.0)], 0.0035, 6, (0.0, 1.0), CORD)
+    color, rough, metal, bumps = lamp_pictures(entry, sources, source)
     name = entry["material"]
     baking.put(out, name, color, np.ones_like(rough), rough, metal, bumps, {})
-    (out / "textures" / f"{name}.jpg").unlink()
-    seen = np.where(alpha[..., None], color, np.array([0.10, 0.085, 0.07]))
-    whole_picture = np.clip(np.concatenate([seen, alpha[..., None]], axis=-1) * 255.0 + 0.5, 0, 255).astype(np.uint8)
-    Image.fromarray(whole_picture).quantize(256, method=Image.Quantize.FASTOCTREE).convert("RGBA").save(out / "textures" / f"{name}.png", optimize=True)
-    members = json.loads((out / "materials" / f"{name}.material.json").read_text(encoding="utf-8"))
-    members = {member: value for member, value in members.items() if member not in ("format", "version")}
-    material_file.write(out, name, {**members, "drawn": "cut_out", "color_picture": f"textures/{name}.png", "cut_at": 0.5})
-    material_file.write(out, f"{name}_lit", {"glow": [1.0, 0.74, 0.42], "glow_strength": entry["glow"]})
-    filament = tube(wire(), entry["wire_mm"] / 1000.0, 5, (0.0, 1.0), (0.0, 1.0))
-    line = tube([(0.0, 0.088, 0.0), (0.001, CORD_TO * 0.5, 0.001), (0.0, CORD_TO, 0.0)], 0.0035, 6, (0.0, 1.0), CORD)
-    for given, extra in (("hanging_bulb", []), ("shaded_bulb", [shade()])):
-        baking.put_mesh(out, given, name, np.concatenate([naked, line, *extra]))
-    baking.put_mesh(out, "hanging_bulb_glow", f"{name}_lit", filament)
+    baking.put_mesh(out, "hanging_lamp", name, np.concatenate([bulb, screw, socket, line, shade()]))
+    baking.put_mesh(out, "enamel_plate", name, plate())
+    lit = f"{name}_lit"
+    surface_bake.saved(hot_glass(entry["glow_size"]), out / "textures" / f"{lit}.png", None)
+    material_file.write(out, lit, {"color_picture": f"textures/{lit}.png", "glow": [1.0, 0.92, 0.72], "glow_strength": entry["glow"], "glow_picture": f"textures/{lit}.png"})
+    baking.put_mesh(out, "hanging_lamp_glow", lit, lathe(pear(glass, HOT_SKIN), 24, (0.0, 1.0), (1.0, 0.0)))

@@ -14,32 +14,6 @@
    "piece": "barrels",
    "triangles": 528
   },
-  "bulb": {
-   "collision": "none",
-   "files": [
-    "meshes/bulb.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "iron"
-   ],
-   "name": "bulb",
-   "piece": "bulb",
-   "triangles": 56
-  },
-  "bulb_glow": {
-   "collision": "none",
-   "files": [
-    "meshes/bulb_glow.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "bulb_glow",
-   "piece": "bulb",
-   "triangles": 64
-  },
   "cabinet": {
    "collision": "none",
    "files": [
@@ -384,10 +358,6 @@
  "pieces": {
   "barrels": [
    "barrels"
-  ],
-  "bulb": [
-   "bulb_glow",
-   "bulb"
   ],
   "cabinet": [
    "cabinet"

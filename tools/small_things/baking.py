@@ -20,7 +20,7 @@ def picture(path, mode="RGB", size=None):
     with Image.open(path) as opened:
         found = opened.convert(mode)
         if size:
-            found = found.resize((size, size), Image.Resampling.BOX)
+            found = found.resize(size if isinstance(size, tuple) else (size, size), Image.Resampling.BOX)
         return np.asarray(found, dtype=np.float32) / 255.0
 
 

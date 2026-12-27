@@ -48,7 +48,6 @@ const LAMP_SPILL: f32 = 0.5;
 const LAMP_SPILL_CM: f64 = 400.0;
 const LAMP_AT: [f64; 3] = [12.0, 26.0, -24.0];
 
-const BULB_HEIGHT_CM: f64 = 198.0;
 const STRAIGHT_DOWN: f64 = -90.0;
 const GLOW: f32 = 4.0;
 const UNLIT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
@@ -56,7 +55,9 @@ const BULB_FILL: f32 = 0.06;
 const BULB_FILL_CM: f64 = 400.0;
 const BULB_FILL_FALLOFF: f32 = 1.5;
 const BULB_FILL_DROP_CM: f64 = 4.0;
-const SHADE: &str = "meshes/things/shaded_bulb.glb";
+const HANGING_LAMP: &str = "hanging_lamp";
+const ITS_GLOW: &str = "hanging_lamp_glow";
+const HANGING_LAMP_FILE: &str = "meshes/things/hanging_lamp.glb";
 const SHADE_WIDTH: f64 = 170.0;
 const SHADE_EDGE: f32 = 2.0;
 const SPOTS_OF_THE_GAME: usize = 2;
@@ -450,7 +451,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         let object = cellar.plan().level().object(id);
         object.and_then(|object| object.get(kinds, "model"))
     };
-    let shade = Value::Text(SHADE.to_string());
+    let shade = Value::Text(HANGING_LAMP_FILE.to_string());
     let has_a_shade = |id: &ObjectId| objects.is_some() && model_of(id) == Some(&shade);
     let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
@@ -482,10 +483,9 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     let hangs = |light: &SpotLight, id: &ObjectId| {
         light.rotation.pitch == STRAIGHT_DOWN && !has_a_model(id)
     };
-    let below = |[x, y, z]: [f64; 3]| [x, y, z - BULB_HEIGHT_CM];
     for (_, (id, light)) in dark.into_iter().take(MOST_LEVEL_LIGHTS) {
         if hangs(light, id) {
-            put(scene, assets, "bulb", below(light.location), 0.0);
+            put(scene, assets, HANGING_LAMP, light.location, 0.0);
         }
     }
     let room = (MAX_SPOTS - SPOTS_OF_THE_GAME).saturating_sub(scene.spots.len());
@@ -497,16 +497,15 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         light.intensity *= placed;
         light.affected_by_ssao = true;
         if hangs(&light, id) {
-            let at = below(light.location);
             let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
             light.intensity *= bright as f32;
-            put(scene, assets, "bulb", at, 0.0);
+            put(scene, assets, HANGING_LAMP, light.location, 0.0);
             let glass = GLOW * placed * bright as f32;
             glow(
                 scene,
                 assets,
-                "bulb_glow",
-                at,
+                ITS_GLOW,
+                light.location,
                 id.as_str(),
                 light.color,
                 glass,

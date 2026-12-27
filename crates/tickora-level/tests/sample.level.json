@@ -34,9 +34,9 @@
       "kind": "mesh",
       "name": "Bulb",
       "folder": "Lights",
-      "at": [60, 60, 0],
+      "at": [60, 60, 198],
       "set": {
-        "mesh": "meshes/bulb.glb"
+        "mesh": "meshes/things/hanging_lamp.glb"
       }
     },
     {

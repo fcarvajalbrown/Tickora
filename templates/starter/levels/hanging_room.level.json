@@ -280,9 +280,9 @@
         "color": [1, 0.82, 0.64],
         "fade": 0.3,
         "falloff_pow": 2.5,
-        "glow": "meshes/things/hanging_bulb_glow.glb",
+        "glow": "meshes/things/hanging_lamp_glow.glb",
         "intensity": 7,
-        "model": "meshes/things/shaded_bulb.glb"
+        "model": "meshes/things/hanging_lamp.glb"
       }
     },
     {
