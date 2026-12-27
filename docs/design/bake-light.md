@@ -74,7 +74,7 @@ In the small room the bounce is weak, because its lamp and the player's lamp rea
 | 0024, the rules of a level live in the engine | Reading the file and working out the light of a frame are in `tickora-level`. The starter only says how bright each lamp is, which moves with the rest of its rules |
 | 0025, loose files | The light is one more loose file. No pack is read yet |
 
-No new library or crate. The file is the format of `probes.rs`, with two limits raised so that each lamp can have a set: 256 sets instead of 64, and names of 96 bytes instead of 64. New are the ending `.light.tkp`, the kind `light_box`, the project command `light` and the program `bake_light`; the first two are named in the plan, step B4. Felipe has not decided on them.
+No new library or crate. The file is the format of `probes.rs`, with two limits raised so that each lamp can have a set: 256 sets instead of 64, and names of 96 bytes instead of 64. New are the ending `.light.tkp`, the kind `light_box`, the project command `light` and the program `bake_light`; the first two are named in the plan, step B4. Felipe has not decided on them; see the choices below.
 
 ## Mistakes and what is said
 
@@ -89,7 +89,18 @@ No new library or crate. The file is the format of `probes.rs`, with two limits 
 
 ## Choices left for Felipe
 
-Each is built as the first option and can be changed.
+The forms come first: they are his to decide, and the branch is not joined before he has.
+
+| New form | Built | Other options | What Amnesia does | How to undo it |
+| --- | --- | --- | --- | --- |
+| Kind `light_box` | An object a person places in the level | Boxes laid by themselves, one for each room; settings on the existing `area` | Boxes laid by hand in its editor | Remove `light_kind.rs` |
+| Its settings `size`, `bevel`, `offset` | These three | Only `size`; also a strength for each box | Has a bevel and a weight | Remove the setting in `light_kind.rs` |
+| File `levels/<name>.light.tkp` | Beside the level, kept in git, in the existing probe format | Under `assets/gen/` with the other baked files; not kept in git and baked when packing; inside the level file, against record 0006 | Baked in advance; how the file is kept was not found | `LIGHT_ENDING` and `light_of` in `light_file.rs` |
+| Limits of the probe format: 256 sets, names of 96 bytes | Raised from 64 and 64 | Keep 64, so at most 63 lamps in a level, and number the lamps | Not known | The two constants in `probes.rs` |
+| Project command `light` | A bake is a step with undo, and goes to an agent as text | Write the file at once, with no undo | Not known | Remove `Edit::Light` |
+| Program `bake_light` | In `tickora-level` | A part of the packager only | Not known | Remove the file |
+
+The rest is built as the first option and can be changed.
 
 | Choice | Built | Other options | What Amnesia does | How to undo it |
 | --- | --- | --- | --- | --- |
@@ -112,4 +123,4 @@ Each is built as the first option and can be changed.
 
 ## Next step
 
-None of this is open for the button and the command. Later: a tool with which an agent bakes in the open editor, a box laid by itself in each room, and the starter's small room baked and shown once Felipe agrees.
+Felipe decides on the forms above; until then nothing is joined. Later, if he wants it: a tool with which an agent bakes in the open editor, a box laid by itself in each room, and the starter's small room baked and shown once Felipe agrees.
