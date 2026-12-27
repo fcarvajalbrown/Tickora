@@ -62,6 +62,20 @@ A change to anything on the left makes the light old; a name, a picture's size, 
 
 In the small room the bounce is weak, because it is small and its lamp and the player's lamp reach nearly everything: a corner at eye height went from 58 to 59 of 255 in red, the edge of the ceiling rose by 2 to 5. It shows most where no lamp shines straight.
 
+## What the decision records say about it
+
+| Record | Here |
+| --- | --- |
+| 0001, hashed state | Baked light is only drawn. The simulation neither reads nor hashes it |
+| 0004, baked files in git stay small | One room is 336 bytes. `*.tkp` is binary in `.gitattributes`. The file lies beside its level, not under `assets/gen/` |
+| 0005, one list of commands | A bake is a step in the list person and agent share. An agent has no tool to start one yet; it can run `bake_light` with the editor closed |
+| 0006, one file for each level | The level is still one file, and all a person decides is in it. The light file is made from it, like the `.tkc` file, and can be deleted and baked again |
+| 0021, the open editor holds the level | It holds the light too, until Save |
+| 0024, the rules of a level live in the engine | Reading the file and working out the light of a frame are in `tickora-level`. The starter only says how bright each lamp is, which moves with the rest of its rules |
+| 0025, loose files | The light is one more loose file. No pack is read yet |
+
+No new library or crate. The file is the format of `probes.rs`, with two limits raised so that each lamp can have a set: 256 sets instead of 64, and names of 96 bytes instead of 64. New are the ending `.light.tkp`, the kind `light_box`, the project command `light` and the program `bake_light`; the first two are named in the plan, step B4. Felipe has not decided on them.
+
 ## Mistakes and what is said
 
 | Mistake | Message |

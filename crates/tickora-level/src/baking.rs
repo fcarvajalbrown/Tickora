@@ -1,7 +1,8 @@
 use std::collections::BTreeSet;
+use std::path::Path;
 
 use tickora_assets::{AssetPath, AssetSet};
-use tickora_project::{Hundredths, Kinds, LIGHT_BOX, Level, Object, ObjectId, Value};
+use tickora_project::{Hundredths, Kinds, LIGHT_BOX, Level, Object, ObjectId, Value, light_of};
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::bake::{self, Bake, Fault, LightSet, Progress};
 use tickora_render::camera::DEFAULT_FOV;
@@ -261,6 +262,18 @@ impl Baking {
 }
 
 impl BakedLight {
+    pub fn beside(folder: &Path, level: &AssetPath) -> Result<Option<BakedLight>, String> {
+        let light = light_of(level).map(|light| (folder.join(light.as_str()), light));
+        let Some((path, light)) = light.filter(|(path, _)| path.is_file()) else {
+            return Ok(None);
+        };
+        let bytes = std::fs::read(path).map_err(|error| error.to_string());
+        let read = bytes.and_then(|bytes| BakedLight::read(&bytes));
+        read.map(Some).map_err(|error| {
+            format!("{light} is not used, so the level has no bounced light: {error}")
+        })
+    }
+
     pub fn read(bytes: &[u8]) -> Result<BakedLight, String> {
         ProbeField::read(bytes).map(|field| BakedLight { field })
     }
