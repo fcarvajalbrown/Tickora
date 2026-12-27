@@ -610,6 +610,7 @@ fn save_as_copies_the_graph_of_the_level() {
     assert_eq!(written(&copy), written(drawn));
     assert_eq!(std::fs::read_to_string(&graph).unwrap(), written(drawn));
 }
+
 #[test]
 fn save_as_never_writes_over_a_script_that_is_already_there() {
     let folder = Folder::new("menus-orphan");
