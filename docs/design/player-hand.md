@@ -76,11 +76,13 @@ The hand was judged in one state, the lantern held while standing. `mine_shot --
 | Caught, crushed | `--catch`, `--crush` | A timber would have ended above the lower edge | It falls further |
 | The dream | `hands_dream_` | The same lantern and hands, the same faults | The same mendings |
 
-`--view-width` draws the widest view the settings allow (80 degrees, which is also the usual one). Windows of 9:16, 1:1, 4:3, 21:9 and 32:9 were drawn with a can, a timber, the crank, the bell and pouring. No arm is cut open by the near plane in the shapes from 9:16 to 16:9 with a can.
+`--view-width` draws the widest view the settings allow (80 degrees, which is also the usual one). Windows of 9:16, 1:1, 4:3, 21:9 and 32:9 were drawn with a can, a timber, the crank, the bell and pouring. The widest was drawn at 2048x576. In a square window the upper arm at the crank is a dark lump at the lower edge.
 
 What was done is kept beside the rules and not in them: `Mine::last_deed` is not hashed, not saved and read only by `hands.rs`.
 
 `hand_can` was made again with `bash tools/hand/build.sh arm hand_can --no-bake --skin <picture>`; the pictures of the skin are as they were. Tests in `hands.rs`: a sleeve is open only at its cuff, no part of the arm is inside the can and the hand is on all sides of its handle, a can comes from below and is poured before it goes.
+
+Each arm has 24 triangles more. The heaviest frame without the kit has about 42,970 with a can, 42,918 before, of the 43,000 the test in `look/mod.rs` allows: the next piece must take some out. The time of a frame was not measured again. Views a and h are the same to the last pixel; in c only the lower left corner changes, where the open end of the sleeve was.
 
 ### The surface buildings and the dark cut wood
 
@@ -126,7 +128,7 @@ Each was taken as the recommended option and is still Felipe's to make.
 | The lantern in view c | out and shut, as the judges saw it before (`c_wall_shut.png`); burning and open | burning and open: it shows glass, flame and light on the fingers | draw c with `lit` |
 | The bulb of a shaded lamp | 16 cm as it was; 6.6 cm under the rim | 6.6 cm, glow 2 | `SHADED_BULB` 1, `SHADED_BULB_DROP_CM` 0, `bulb` 3 |
 | How the colour grade switch is tested | at the coarse level with fewer pixels asked; at the subtle level; at the coarse level with a view of the boarded road | the coarse level, with that view | `views` in `tests/graphics.rs` |
-| The hand on the fuel can | the hand over the handle and the forearm from the right; the old fist turned about the handle; the can lower, at the end of a hanging arm | the first: The Bunker's right arm comes in from the lower right corner too (`gameplay-demo/060s.jpg`). The can stands 5 cm lower and 5 cm further off than it did | `CAN_REST`, `CAN_ARM_PITCH`, `CAN_ARM_YAW` in `hands.rs`, `hand_can` in `holds.py` |
+| The hand on the fuel can | the hand over the handle and the forearm from the right; the old fist turned about the handle; the can lower, at the end of a hanging arm | the first: The Bunker's right arm comes in from the lower right corner too (`gameplay-demo/060s.jpg`). The can stands 5 cm lower and 5 cm further off in the hand's own centimetres than it did | `CAN_REST`, `CAN_ARM_PITCH`, `CAN_ARM_YAW` in `hands.rs`, `hand_can` in `holds.py` |
 | How a thing is taken, poured and dropped | it moves in the half second of the reach; it is there or gone at once, as before | it moves. The rules still give and take it in the first tick | `last_deed` returns `None` |
 | One hand for can, timber and crank | one mesh, half open; a mesh for each | one: 0.15 MB each in git | new poses in `holds.py` |
 | The hand at a lever or a bell | reaches ahead, as it did; is led to the thing as at the crank | ahead: the rules do not say where a lever is held | - |

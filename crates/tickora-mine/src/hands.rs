@@ -38,7 +38,7 @@ const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
 const HAFT_ARM_YAW: f64 = -106.0;
-const SHOULDER: [f64; 3] = [14.0, 24.0, -42.0];
+const SHOULDER: [f64; 3] = [14.0, 28.0, -52.0];
 const HAND_AT_REST: [f64; 3] = [22.0, 26.0, -92.0];
 const ELBOW_LEANS: [f64; 3] = [-0.3, 1.0, -0.5];
 const FOREARM_CM: f64 = 35.0;
@@ -72,11 +72,10 @@ const SLEEVE: &str = "hand_sleeve";
 const SLEEVE_ELBOW: f64 = 0.75;
 const SLEEVE_BENDS_FROM: f64 = 0.4;
 const SLEEVE_LONG_CM: f64 = 28.8;
-const SLEEVE_BEYOND_CM: f64 = 36.0;
-const CAN_SLEEVE_BEYOND_CM: f64 = 10.0;
-const SLEEVE_STEPS: usize = 2;
+const SLEEVE_BEYOND_CM: f64 = 72.0;
+const CAN_SLEEVE_BEYOND_CM: f64 = 20.0;
 const UPPER_ARM_GIRTH_CM: f64 = 5.4;
-const BEHIND_THE_SHOULDER_CM: f64 = 8.0;
+const BEHIND_THE_SHOULDER_CM: f64 = 20.0;
 const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -606,36 +605,23 @@ fn leading_out_of_view(mut arm: Mesh, beyond_cm: f64) -> Mesh {
     let end = middle_of(sleeve, edge);
     let before = middle_of(sleeve, &rings[last - 4].1);
     let leads = unit([0, 1, 2].map(|i| end[i] - before[i]));
-    let mut from = edge.clone();
-    for step in 1..=SLEEVE_STEPS {
-        let share = step as f64 / SLEEVE_STEPS as f64;
-        let closed = if step == SLEEVE_STEPS { 0.0 } else { 1.0 };
-        let start = sleeve.positions.len();
-        for &vertex in edge {
-            let at = sleeve.positions[vertex].map(f64::from);
-            let moved = [0, 1, 2]
-                .map(|i| end[i] + (at[i] - end[i]) * closed + leads[i] * beyond_cm * share);
-            let uv = sleeve.uvs[vertex];
-            sleeve.positions.push(moved.map(|v| v as f32));
-            sleeve.normals.push(sleeve.normals[vertex]);
-            sleeve
-                .uvs
-                .push([uv[0], (1.0 - part + share * SLEEVE_ELBOW) as f32]);
-            if !sleeve.colors.is_empty() {
-                sleeve.colors.push(sleeve.colors[vertex]);
-            }
-            if let Some(map) = &mut sleeve.normal_map {
-                map.tangents.push(map.tangents[vertex]);
-            }
+    let start = sleeve.positions.len();
+    let point = [0, 1, 2].map(|i| (end[i] + leads[i] * beyond_cm) as f32);
+    for &vertex in edge {
+        let uv = sleeve.uvs[vertex];
+        sleeve.positions.push(point);
+        sleeve.normals.push(sleeve.normals[vertex]);
+        sleeve.uvs.push([uv[0], (1.0 - part + SLEEVE_ELBOW) as f32]);
+        if !sleeve.colors.is_empty() {
+            sleeve.colors.push(sleeve.colors[vertex]);
         }
-        let next: Vec<usize> = (start..sleeve.positions.len()).collect();
-        for (near, far) in from.windows(2).zip(next.windows(2)) {
-            for face in [[near[0], near[1], far[1]], [near[0], far[1], far[0]]] {
-                let face = facing_out(sleeve, face);
-                sleeve.indices.extend(face.map(|vertex| vertex as u32));
-            }
+        if let Some(map) = &mut sleeve.normal_map {
+            map.tangents.push(map.tangents[vertex]);
         }
-        from = next;
+    }
+    for (index, near) in edge.windows(2).enumerate() {
+        let face = facing_out(sleeve, [near[0], near[1], start + index]);
+        sleeve.indices.extend(face.map(|vertex| vertex as u32));
     }
     arm
 }
@@ -1259,7 +1245,7 @@ mod tests {
                                 && dot(up).abs() < depth * half_height;
                             assert!(
                                 !on_screen,
-                                "{} at {depth} cm, {script:?}",
+                                "{} at {depth} cm, pitch {pitch}, {script:?}",
                                 instance.mesh.name
                             );
                         }
