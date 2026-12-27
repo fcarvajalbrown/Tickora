@@ -867,6 +867,27 @@ impl ProjectFolder {
         self.may_go.extend(files);
     }
 
+    pub fn with_what_is_gone(
+        &self,
+        project: &Project,
+    ) -> Result<(Project, Vec<AssetPath>), String> {
+        let levels = self.gone(project);
+        let levels = levels.map(|file| (file.clone(), self.saved[file].level.clone()));
+        let levels: Vec<(AssetPath, Level)> = levels.collect();
+        let texts = self.scripts_gone(project);
+        let texts = texts.filter(|(_, saved)| !saved.is_ours);
+        let texts = texts.map(|(file, saved)| (file.clone(), saved.text.clone()));
+        let (texts, scripts): (Vec<_>, Vec<_>) = texts.partition(|(file, _)| is_text_file(file));
+        let files = levels.iter().map(|(file, _)| file);
+        let files = files.chain(scripts.iter().chain(&texts).map(|(file, _)| file));
+        let files = files.cloned().collect();
+        let whole = project.clone().with_levels(levels);
+        let whole = whole.and_then(|project| project.with_scripts(scripts));
+        let whole = whole.and_then(|project| project.with_texts(texts));
+        let whole = whole.map_err(|refusal| refusal.to_string())?;
+        Ok((whole, files))
+    }
+
     pub fn was_undone(&mut self, step: &Step) {
         for file in agreed_deletions(step) {
             if self.may_go.remove(&file) {

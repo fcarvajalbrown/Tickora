@@ -20,6 +20,7 @@ const HANDED_OVER: &str = "Changes from before the editor opened";
 const JOINED: &str = "An editor has this project open: changes show there at once, both share its list of steps, and tickora_save_project saves through it";
 const CLOSED: &str = "The editor was closed. This is the project as its files on disk have it; what was not saved went with the person's answer at closing";
 const CRASHED: &str = "The editor stopped without closing. Its levels as of the last call are kept here as unsaved changes, and tickora_save_project writes them";
+const NOT_GONE_YET: &str = "These were deleted or moved in the editor but had not left the disk, so they are here again; tickora_delete_file asks the person anew once an editor is open";
 const MAYBE: &str = "the editor went away before it answered, so the step may or may not have been made; look with tickora_list_objects";
 const JOINED_AGAIN: &str = "The link to the editor broke and was made again";
 const NOT_HANDED_OVER: &str =
@@ -346,6 +347,7 @@ impl OpenProject {
             } else {
                 self.dead = Some((was.file, Instant::now()));
                 self.news.push(CRASHED.to_string());
+                self.keep_what_was_not_gone_yet();
             }
             return;
         }
@@ -358,6 +360,17 @@ impl OpenProject {
             Err(why) => self
                 .news
                 .push(format!("{CLOSED}. They cannot be read: {why}")),
+        }
+    }
+
+    fn keep_what_was_not_gone_yet(&mut self) {
+        match self.folder.with_what_is_gone(&self.project) {
+            Ok((_, files)) if files.is_empty() => {}
+            Ok((project, files)) => {
+                self.project = project;
+                self.news.push(format!("{NOT_GONE_YET}: {}", list(&files)));
+            }
+            Err(why) => self.news.push(why),
         }
     }
 

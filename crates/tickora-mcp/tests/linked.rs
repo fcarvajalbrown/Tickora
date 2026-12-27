@@ -526,6 +526,43 @@ fn a_file_is_deleted_only_after_the_person_said_yes() {
 }
 
 #[test]
+fn after_a_crash_the_agent_can_save_and_an_agreed_deletion_is_asked_again() {
+    let folder = Folder::new("crash-after-yes");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let fear = json!({ "name": "fear", "set": { "label": "Fear" } });
+    agent.done("tickora_set_meter", fear);
+    let script = json!({ "level": LEVEL, "text": "fn wake_up(me, who) {}" });
+    agent.done("tickora_write_script", script);
+    agent.done("tickora_save_project", json!({}));
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    fs::copy(
+        folder.path().join(LEVEL),
+        folder.path().join(attic.as_str()),
+    )
+    .unwrap();
+    let stand = Stand::open(&folder.path());
+    let gone = [LEVEL, "levels/main.rhai", FEAR];
+    for file in [LEVEL, FEAR] {
+        let delete = json!({ "file": file, "wait_seconds": 0 });
+        let asked = agent.done("tickora_delete_file", delete.clone());
+        stand.person_answers(true);
+        let mut again = delete;
+        again["question"] = asked["question"].clone();
+        assert_eq!(agent.done("tickora_delete_file", again)["answer"], "yes");
+    }
+    let mut lamp: Value = serde_json::from_str(LAMP).unwrap();
+    lamp["level"] = json!(attic.as_str());
+    agent.done("tickora_place_object", lamp);
+    stand.crash();
+    let listed = agent.done("tickora_list_objects", json!({ "level": attic.as_str() }));
+    assert!(news(&listed).contains(&gone.join(", ")), "{listed}");
+    assert_eq!(listed["unsaved"], json!([attic.as_str()]));
+    let saved = agent.done("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([attic.as_str()]));
+    assert!(gone.iter().all(|file| folder.path().join(file).exists()));
+}
+
+#[test]
 fn a_setting_changes_only_after_the_person_said_yes_and_the_agent_waits_for_it() {
     let folder = Folder::new("asks-to-set");
     let mut agent = Agent::with_a_saved_project(&folder);
