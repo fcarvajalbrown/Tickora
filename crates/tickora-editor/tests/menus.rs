@@ -19,6 +19,7 @@ use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
 use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
+use tickora_project::graph::GraphFile;
 use tickora_project::{Hundredths, Kinds, Level, Value};
 
 const HEAD: &str = "mesh-head";
@@ -590,6 +591,25 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(!hands.objects().is_empty(), "after undo no level is shown");
 }
 
+
+#[test]
+fn save_as_copies_the_graph_of_the_level() {
+    let drawn = r#"{"format": "tickora-graph 0", "functions": {"f": {"boxes": {"wait-h6xs": {"wait": 1.5}}, "wires": {"start": "wait-h6xs"}}}}"#;
+    let written = |text: &str| GraphFile::read(text).unwrap().0.write();
+    let folder = Folder::new("menus-graph");
+    cellar::write(folder.path()).unwrap();
+    let graph = folder.file(&cellar::LEVEL.replace(".level.json", ".graph.json"));
+    std::fs::write(&graph, written(drawn)).unwrap();
+    let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
+    hands.choose(&["File", "Save Level As..."]);
+    hands.key(Modifiers::COMMAND, Key::A);
+    hands.writes("Second Try");
+    hands.key(Modifiers::NONE, Key::Enter);
+    assert!(folder.file("levels/second_try.level.json").exists());
+    let copy = std::fs::read_to_string(folder.file("levels/second_try.graph.json")).unwrap();
+    assert_eq!(written(&copy), written(drawn));
+    assert_eq!(std::fs::read_to_string(&graph).unwrap(), written(drawn));
+}
 #[test]
 fn save_as_never_writes_over_a_script_that_is_already_there() {
     let folder = Folder::new("menus-orphan");

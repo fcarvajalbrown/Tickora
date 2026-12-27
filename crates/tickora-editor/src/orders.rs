@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, graph_of, script_of};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -394,22 +394,23 @@ impl EditorApp {
         let does = if naming.is_a_copy() { "Save" } else { "New" };
         let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
+        let beside: [fn(&AssetPath) -> Option<AssetPath>; 2] = [script_of, graph_of];
+        let pairs = beside.iter().filter_map(|of| Some((of(&before)?, of(&file)?)));
+        let pairs: Vec<(AssetPath, AssetPath)> = pairs.collect();
+        let mut taken = pairs.iter().map(|(_, to)| to);
         if naming.is_a_copy()
-            && let Some(script) = script_of(&file)
-            && project.project().script(&script).is_some()
+            && let Some(taken) = taken.find(|to| project.project().script(to).is_some())
         {
             return Err(format!(
-                "{script} is already there, and this would write over it. Choose another name"
+                "{taken} is already there, and this would write over it. Choose another name"
             ));
         }
         let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
-        if naming.is_a_copy()
-            && let Some(from) = script_of(&before)
-            && let Some(to) = script_of(&file)
-            && let Some(text) = project.project().script(&from)
-        {
-            let copy = Edit::Script(Some(text.to_string()));
-            commands.push(Command::new(&to, copy));
+        for (from, to) in &pairs {
+            if naming.is_a_copy() && let Some(text) = project.project().script(from) {
+                let copy = Edit::Script(Some(text.to_string()));
+                commands.push(Command::new(to, copy));
+            }
         }
         project
             .run(Author::Person, &step, commands)
