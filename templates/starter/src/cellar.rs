@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
-use tickora_app::meters::{MeterVoice, ShownMeters};
+use tickora_app::meters::{self, ShownMeters};
 use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
@@ -143,8 +143,7 @@ impl Cellar {
         }
         if !plan.meters.is_empty() {
             world.register::<MeterStates>();
-            world.register::<ShownMeters>();
-            world.register::<MeterVoice>();
+            meters::register(&mut world);
             put(&mut world, player, MeterStates::at_start(&plan.meters));
             put(&mut world, player, ShownMeters::default());
         }
@@ -539,54 +538,18 @@ impl Cellar {
     }
 
     fn show_the_meters(&mut self) {
-        let plan = self.plan.clone();
-        if plan.meters.is_empty() {
+        let Some(states) = self.world.get::<MeterStates>(self.player).cloned() else {
             return;
-        }
-        let states = self.player::<MeterStates>().clone();
-        let shown = self.edit::<ShownMeters>(self.player);
-        for (name, _) in plan.meters.iter() {
-            if let Some(state) = states.get(name) {
-                shown.follow(name, state.value());
-            }
-        }
-        let voices = shown.voices(&plan.meters);
-        for voice in voices {
-            match self.who_voices(&voice.of) {
-                Some(entity) if voice.gain > Fx::ZERO => {
-                    self.edit::<SoundEmitter>(entity).gain = voice.gain;
-                }
-                Some(entity) => {
-                    self.world.despawn(entity);
-                }
-                None if voice.gain > Fx::ZERO => {
-                    let Some(sound) = sounds::placed(voice.file, Fx::ZERO, true) else {
-                        continue;
-                    };
-                    let mut emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, sound)
-                        .expect("a placed sound is one recording");
-                    emitter.gain = voice.gain;
-                    let entity = self.world.spawn();
-                    put(&mut self.world, entity, emitter);
-                    put(&mut self.world, entity, voice.of);
-                }
-                None => {}
-            }
-        }
-    }
-
-    fn who_voices(&self, wanted: &MeterVoice) -> Option<Entity> {
-        let voiced = self.world.query::<MeterVoice>();
-        let same = voiced.into_iter().find(|(_, of)| *of == wanted);
-        same.map(|(entity, _)| entity)
-    }
-
-    fn silence_the_meters(&mut self) {
-        let voiced = self.world.query::<MeterVoice>().into_iter();
-        let voiced: Vec<Entity> = voiced.map(|(entity, _)| entity).collect();
-        for entity in voiced {
-            self.world.despawn(entity);
-        }
+        };
+        let value = |name: &str| states.get(name).map(|state| state.value());
+        let rng = &mut self.sound_rng;
+        let emitter = |file: &str| {
+            let sound = sounds::placed(file, Fx::ZERO, true)?;
+            audio::emitter(&sounds::BANK, rng, sound).ok()
+        };
+        let meters = &self.plan.meters;
+        meters::show(&mut self.world, self.player, meters, value, emitter)
+            .expect("Cellar::new registers every component");
     }
 
     pub fn shown_meters(&self) -> Option<&ShownMeters> {
@@ -1167,7 +1130,7 @@ impl Sim for Cellar {
         } else {
             let player = self.edit::<Player>(self.player);
             player.ended_ticks = player.ended_ticks.saturating_add(1);
-            self.silence_the_meters();
+            meters::silence(&mut self.world);
         }
         if let Some(door) = self.door {
             let door = self.edit::<Door>(door);

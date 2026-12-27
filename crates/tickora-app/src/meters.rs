@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use tickora_core::ecs::{Component, FieldValue, Fields};
+use tickora_audio::SoundEmitter;
+use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_project::{Effect, Hundredths, Meter, Meters, OnScreen, Show};
@@ -175,6 +176,64 @@ impl ShownMeters {
             canvas.fill((left, top), (left + filled, bottom), faded(TEXT, opacity));
             top = bottom + thick * 2;
         }
+    }
+}
+
+pub fn register(world: &mut World) {
+    world.register::<ShownMeters>();
+    world.register::<MeterVoice>();
+}
+
+fn who_voices(world: &World, wanted: &MeterVoice) -> Option<Entity> {
+    let voiced = world.query::<MeterVoice>();
+    let same = voiced.into_iter().find(|(_, of)| *of == wanted);
+    same.map(|(entity, _)| entity)
+}
+
+pub fn show(
+    world: &mut World,
+    player: Entity,
+    meters: &Meters,
+    value: impl Fn(&str) -> Option<Hundredths>,
+    mut emitter: impl FnMut(&str) -> Option<SoundEmitter>,
+) -> Result<(), EcsError> {
+    let Some(shown) = world.get_mut::<ShownMeters>(player) else {
+        return Ok(());
+    };
+    for (name, _) in meters.iter() {
+        if let Some(value) = value(name) {
+            shown.follow(name, value);
+        }
+    }
+    for voice in shown.voices(meters) {
+        match who_voices(world, &voice.of) {
+            Some(entity) if voice.gain > Fx::ZERO => {
+                if let Some(sounding) = world.get_mut::<SoundEmitter>(entity) {
+                    sounding.gain = voice.gain;
+                }
+            }
+            Some(entity) => {
+                world.despawn(entity);
+            }
+            None if voice.gain > Fx::ZERO => {
+                if let Some(mut sounding) = emitter(voice.file) {
+                    sounding.gain = voice.gain;
+                    let entity = world.spawn();
+                    world.insert(entity, sounding)?;
+                    world.insert(entity, voice.of)?;
+                }
+            }
+            None => {}
+        }
+    }
+    Ok(())
+}
+
+pub fn silence(world: &mut World) {
+    let voiced = world.query::<MeterVoice>().into_iter();
+    let voiced: Vec<Entity> = voiced.map(|(entity, _)| entity).collect();
+    for entity in voiced {
+        world.despawn(entity);
     }
 }
 
