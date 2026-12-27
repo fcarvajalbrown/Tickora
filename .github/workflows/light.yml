@@ -45,7 +45,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           STARTER_SCREENS: ${{ github.workspace }}/target/light-pictures
-        run: cargo test --no-fail-fast -p starter-game --test light --test levels
+        run: cargo test --no-fail-fast -p starter-game --test light --test levels -- --nocapture
       - name: Time the command, and let the packager meet an old light
         if: ${{ !cancelled() }}
         run: |

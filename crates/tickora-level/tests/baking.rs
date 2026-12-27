@@ -93,7 +93,7 @@ fn a_room_of_simple_shapes_gives_the_same_file_on_every_computer_and_thread_coun
     let mut hasher = StateHasher::new();
     hasher.write_bytes(&one);
     println!("{} bytes, hash {}", one.len(), hasher.finish());
-    assert_eq!((one.len(), hasher.finish()), (0, 0));
+    assert_eq!((one.len(), hasher.finish()), (224, 2_108_888_594_406_578_274));
 }
 
 #[test]

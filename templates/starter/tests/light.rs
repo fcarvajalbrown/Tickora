@@ -1,4 +1,5 @@
 use std::fs;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use starter_game::assets::ASSETS;
@@ -18,6 +19,7 @@ const SEED: u64 = 1;
 const LEVEL: &str = "levels/small_room.level.json";
 const LIGHT: &str = "levels/small_room.light.tkp";
 const SIZE: (u32, u32) = (640, 360);
+const CELL: u32 = 40;
 const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 const CORNER: Eye = Eye {
     at: [500.0, 500.0, 160.0],
@@ -98,12 +100,29 @@ fn picture(cellar: &Cellar, eye: Eye, name: &str) -> Image {
     picture
 }
 
-fn mean(picture: &Image) -> [f64; 3] {
-    let pixels = f64::from(picture.width) * f64::from(picture.height);
-    [0, 1, 2].map(|part| {
-        let parts = picture.pixels.chunks(4).map(|pixel| f64::from(pixel[part]));
-        parts.sum::<f64>() / pixels
-    })
+fn mean(picture: &Image, columns: Range<u32>, rows: Range<u32>) -> [f64; 3] {
+    let pixels = f64::from(columns.end - columns.start) * f64::from(rows.end - rows.start);
+    let mut sum = [0.0; 3];
+    for row in rows {
+        for column in columns.clone() {
+            let start = ((row * picture.width + column) * 4) as usize;
+            for (sum, part) in sum.iter_mut().zip(&picture.pixels[start..start + 3]) {
+                *sum += f64::from(*part);
+            }
+        }
+    }
+    sum.map(|part| part / pixels)
+}
+
+fn print_brightness(name: &str, picture: &Image) {
+    println!("{name}");
+    for row in (0..picture.height).step_by(CELL as usize) {
+        let cells = (0..picture.width).step_by(CELL as usize).map(|column| {
+            let [red, _, _] = mean(picture, column..column + CELL, row..row + CELL);
+            format!("{red:4.0}")
+        });
+        println!("{}", cells.collect::<String>());
+    }
 }
 
 #[test]
@@ -115,7 +134,12 @@ fn a_baked_corner_is_brighter_and_warm_and_all_else_is_as_it_was() {
     bake(&root);
     let lit = open(&root);
     let after = picture(&lit, CORNER, "light-corner-after");
-    let [red, green, blue] = [0, 1, 2].map(|part| mean(&after)[part] - mean(&before)[part]);
+    print_brightness("before", &before);
+    print_brightness("after", &after);
+    let corner = |picture: &Image| mean(picture, 280..360, 140..220);
+    let (dark, light) = (corner(&before), corner(&after));
+    println!("corner {dark:?} {light:?}");
+    let [red, green, blue] = [0, 1, 2].map(|part| light[part] - dark[part]);
     assert!(red > 2.0, "{red} {green} {blue}");
     assert!(red > green && green > blue, "{red} {green} {blue}");
     let darker = before
