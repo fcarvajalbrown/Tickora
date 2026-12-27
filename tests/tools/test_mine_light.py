@@ -62,6 +62,13 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("GLOW_RADIUS_CM"), fill["radius"])
         self.assertEqual(self.constant("GLOW_FALLOFF"), fill["falloff_pow"])
         self.assertEqual(fill["color"], spot["color"])
+        around = self.light["bulb"]["fill_over_the_floor"]
+        self.assertEqual(self.constant("FILL_INTENSITY"), around["intensity"])
+        self.assertEqual(self.constant("FILL_RADIUS_CM"), around["radius"])
+        self.assertEqual(self.constant("FILL_FALLOFF"), around["falloff_pow"])
+        self.assertEqual(self.constant("FILL_OVER_FLOOR_CM"), around["over_floor"])
+        self.assertEqual(self.constant("FILLED_LAMPS"), around["bulbs_at_most"])
+        self.assertLessEqual(around["radius"], 450)
         self.assertTrue(spot["occlusion"])
         self.assertIn("spot.affected_by_ssao = true;", self.code)
 

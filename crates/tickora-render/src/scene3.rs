@@ -140,6 +140,8 @@ pub struct SpotLight {
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
     pub haze: f32,
+    pub shade: f32,
+    pub shade_keeps: f32,
 }
 
 impl SpotLight {
@@ -166,6 +168,8 @@ impl SpotLight {
             cast_specular: true,
             affected_by_ssao: false,
             haze: 0.0,
+            shade: 0.0,
+            shade_keeps: 0.0,
         }
     }
 
@@ -254,6 +258,12 @@ impl SpotLight {
         if !(self.haze.is_finite() && self.haze >= 0.0) {
             return Err("spot light haze must be finite and at least 0".to_string());
         }
+        if !(self.shade.is_finite() && (0.0..=1.0).contains(&self.shade)) {
+            return Err("spot light shade must be from 0 to 1".to_string());
+        }
+        if !(self.shade_keeps.is_finite() && (0.0..=1.0).contains(&self.shade_keeps)) {
+            return Err("spot light shade_keeps must be from 0 to 1".to_string());
+        }
         check_specular_color("spot light", self.specular_color)
     }
 }
@@ -281,6 +291,25 @@ pub struct MeshInstance {
     pub color: Option<[f32; 4]>,
     pub hides: Option<[Vec3; 2]>,
     pub marks: Option<Arc<Marks>>,
+    pub drawn_in: DrawnIn,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DrawnIn {
+    #[default]
+    Both,
+    Picture,
+    Shadows,
+}
+
+impl DrawnIn {
+    pub fn picture(self) -> bool {
+        self != DrawnIn::Shadows
+    }
+
+    pub fn shadows(self) -> bool {
+        self != DrawnIn::Picture
+    }
 }
 
 impl MeshInstance {
@@ -293,6 +322,7 @@ impl MeshInstance {
             color: None,
             hides: None,
             marks: None,
+            drawn_in: Default::default(),
         }
     }
 
@@ -681,8 +711,8 @@ impl Scene3 {
                         spot.attenuation_radius as f32,
                         f32::from(u8::from(spot.shape == SpotShape::Square)),
                         spot.shadow_fade,
-                        0.0,
-                        0.0,
+                        spot.shade,
+                        spot.shade_keeps,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
@@ -1071,11 +1101,12 @@ mod tests {
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
         scene.spots[0].shape = SpotShape::Square;
         scene.spots[0].shadow_fade = 0.25;
+        scene.spots[0].shade = 0.125;
         let bytes = scene
             .light_bytes(&scene.camera, ShadowQuality::High)
             .unwrap();
         let values = floats(&bytes[spots + 64..spots + SPOT_LIGHT_SIZE]);
-        assert_eq!(values[24..], [1.0, 0.25, 0.0, 0.0]);
+        assert_eq!(values[24..], [1.0, 0.25, 0.125, 0.0]);
     }
 
     #[test]

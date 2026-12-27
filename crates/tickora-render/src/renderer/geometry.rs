@@ -329,8 +329,11 @@ impl Geometry {
                 model,
                 instance: chunk.instance,
             };
-            if asked.view.reaches(&solid) {
+            if instance.drawn_in.picture() && asked.view.reaches(&solid) {
                 in_view.push(seen(*orders.entry(key).or_insert(next)));
+            }
+            if !instance.drawn_in.shadows() {
+                continue;
             }
             for (lamp, casting) in asked.lamps.iter().zip(&mut *casting) {
                 if lamp.shines_into_view && lamp.sight.reaches(&solid) {

@@ -5,7 +5,7 @@ use tickora_render::ambient::MAX_PROBES;
 use tickora_render::bake::{Bake, LightSet};
 use tickora_render::{Indirect, MeshInstance, PointLight, ProbeBox, ProbeField, Scene3, SpotLight};
 
-use super::{Eye, Frame, Sight, assets, centre, gallery, lamp_lights, roof_cm};
+use super::{Eye, Frame, Sight, assets, centre, gallery, lamp_lights, places, roof_cm, tile_under};
 use crate::grid::{Grid, Tile, VAULT};
 use crate::sim::Mine;
 
@@ -228,18 +228,19 @@ impl Bounce {
         (probes, wanted)
     }
 
-    fn levels(&self, spots: &[SpotLight], lights: &[PointLight]) -> Vec<(usize, f32)> {
+    fn levels(&self, grid: &Grid, spots: &[SpotLight], lights: &[PointLight]) -> Vec<(usize, f32)> {
         let mut levels = Vec::new();
         for (set, &(place, spot, full)) in self.bulbs.iter().enumerate() {
             let drawn = if spot {
-                let found = spots.iter().find(|spot| spot.location == place);
+                let found = spots.iter().find(|spot| spot.location[..2] == place[..2]);
                 found.map(|spot| spot.intensity)
             } else {
                 let found = lights.iter().find(|light| light.location == place);
                 found.map(|light| light.intensity)
             };
             if let Some(drawn) = drawn.filter(|drawn| *drawn > 0.0) {
-                levels.push((set, BRIGHTNESS * drawn / full));
+                let share = places::air(tile_under(grid, place[0], place[1])).bounce;
+                levels.push((set, BRIGHTNESS * share * drawn / full));
             }
         }
         levels
@@ -253,7 +254,7 @@ impl Bounce {
         spots: &[SpotLight],
         lights: &[PointLight],
     ) -> Indirect {
-        let levels = self.levels(spots, lights);
+        let levels = self.levels(grid, spots, lights);
         if levels.is_empty() {
             return Indirect::default();
         }

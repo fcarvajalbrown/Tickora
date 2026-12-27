@@ -104,17 +104,40 @@ impl Start {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tools {
     pub props: bool,
+    pub more_lamps: bool,
 }
 
+pub const MORE_LAMPS: [(usize, usize); 2] = [(3, 14), (10, 11)];
+
 impl Tools {
-    pub const ALL: Tools = Tools { props: true };
-    pub const NONE: Tools = Tools { props: false };
+    pub const ALL: Tools = Tools {
+        props: true,
+        more_lamps: false,
+    };
+    pub const NONE: Tools = Tools {
+        props: false,
+        more_lamps: false,
+    };
 
     fn without_the_rest(self, cell: char) -> char {
         match cell {
             'P' | 'T' if !self.props => '.',
             other => other,
         }
+    }
+
+    pub fn laid_out(self, layout: &str) -> String {
+        let rows = layout.lines().enumerate().map(|(row, line)| {
+            let cells = line.chars().enumerate().map(|(column, cell)| {
+                let lamp = self.more_lamps && MORE_LAMPS.contains(&(row, column));
+                match self.without_the_rest(cell) {
+                    '.' if lamp => 'o',
+                    other => other,
+                }
+            });
+            cells.chain(['\n']).collect::<String>()
+        });
+        rows.collect()
     }
 }
 
@@ -131,11 +154,7 @@ impl Grid {
     }
 
     pub fn mine_with(tools: Tools) -> Grid {
-        let layout: String = LAYOUT
-            .chars()
-            .map(|cell| tools.without_the_rest(cell))
-            .collect();
-        Grid::parse(&layout).expect("specs/mine/layout.txt is a valid mine")
+        Grid::parse(&tools.laid_out(LAYOUT)).expect("specs/mine/layout.txt is a valid mine")
     }
 
     pub fn parse(text: &str) -> Result<Grid, String> {
@@ -248,6 +267,24 @@ impl DerefMut for Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_more_bulbs_hang_only_when_their_switch_is_on() {
+        let as_it_is = Grid::mine();
+        let with_them = Grid::mine_with(Tools {
+            more_lamps: true,
+            ..Tools::ALL
+        });
+        let bulbs = |grid: &Grid| grid.marked(CEILING_LAMP).len();
+        assert_eq!(bulbs(&with_them), bulbs(&as_it_is) + MORE_LAMPS.len());
+        for (row, column) in MORE_LAMPS {
+            let tile = Tile::new(row as i32, column as i32);
+            assert!(!as_it_is.has_mark(tile, CEILING_LAMP), "{tile:?}");
+            assert!(with_them.has_mark(tile, CEILING_LAMP), "{tile:?}");
+            assert!(!as_it_is.is_rock(tile), "{tile:?}");
+        }
+        assert_eq!(Tools::ALL.laid_out(LAYOUT), LAYOUT);
+    }
 
     #[test]
     fn a_tile_centre_maps_back_to_its_tile() {

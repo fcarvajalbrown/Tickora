@@ -4,13 +4,19 @@ mod dressing;
 mod ending;
 mod events;
 mod gallery;
+mod laid;
+mod marks;
+mod places;
 mod real;
+mod specks;
 mod surface;
 mod tools;
 
 pub use bounce::Supply;
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
+pub use laid::SWITCH as KIT_SWITCH;
+pub use places::mine_wide_again;
 pub use real::{real_surface, real_surfaces};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,7 +25,7 @@ use std::sync::{Arc, OnceLock};
 use tickora_core::fx::Fx;
 use tickora_render::light::glass_share;
 use tickora_render::{
-    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
@@ -50,7 +56,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0, 0.0, 0.0],
+    color: [0.006, 0.004, 0.0015],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -64,8 +70,11 @@ const POST: Post = Post {
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
-    vignette: 0.35,
-    saturation: 0.8,
+    vignette: 0.5,
+    saturation: 0.95,
+    mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
     smooth_edges: false,
     encode: Encode::Srgb,
 };
@@ -88,7 +97,7 @@ const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 135.0;
 const LAMP_CONE_FALLOFF: f32 = 0.5;
-const LAMP_HAZE: f32 = 0.0;
+const LAMP_HAZE: f32 = 0.0018;
 const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
     ShadowResolution::High,
     ShadowResolution::Medium,
@@ -100,15 +109,26 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
-pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.15;
+const SHADED_BULB: f64 = 0.4;
+const SHADED_BULB_DROP_CM: f64 = 12.0;
+const HOUSING_DROP_CM: f64 = 19.0;
+const HOUSING_INTENSITY: f32 = 3.0;
+const HOUSING_RADIUS_CM: f64 = 22.0;
+const FILL_OVER_FLOOR_CM: f64 = 110.0;
+const FILL_INTENSITY: f32 = 0.8;
+pub const FILL_RADIUS_CM: f64 = 330.0;
+const FILL_FALLOFF: f32 = 1.7;
+const FILLED_LAMPS: usize = 4;
+const DUSTY_LAMPS: usize = 1;
+pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
+const EYE_INTENSITY: f32 = 0.09;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
     shut_intensity: 2.5,
     shut_radius_cm: 1_300.0,
-    shut_round_intensity: 0.25,
+    shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.73, 0.43],
     open_intensity: 0.8,
@@ -119,6 +139,14 @@ const LANTERN: Lantern = Lantern {
     round_falloff: 2.0,
     occluded: true,
 };
+const ARM_FROM_EYE_CM: [f64; 3] = [13.0, -6.0, -8.0];
+const ARM_LIGHT: f32 = 4.5;
+const ARM_LIGHT_OPEN: f32 = 0.2;
+const ARM_LIGHT_MOST: f32 = 0.6;
+const ARM_LEAK: f32 = 0.15;
+const ARM_LIGHT_AWAY_CM: [f64; 3] = [6.0, 6.0, 6.0];
+const ARM_LIGHT_RADIUS_CM: f64 = 30.0;
+const ARM_LIGHT_REACH_CM: f64 = 700.0;
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_FOV: f64 = 53.0;
 const OPEN_FOV: f64 = 124.0;
@@ -257,6 +285,7 @@ pub fn staged_supplied(
     });
     bounce::keep_the_glass(&mut frame.instances, &indirect);
     let daylight = surface::daylight(eye);
+    let here = places::look_at(mine.grid(), eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
     let mut scene = Scene3 {
         background: if outside {
@@ -264,8 +293,8 @@ pub fn staged_supplied(
         } else {
             [0, 0, 0, 255]
         },
-        ambient: surface::ambient(AMBIENT, daylight),
-        exposure: EXPOSURE,
+        ambient: surface::ambient(here.ambient, daylight),
+        exposure: here.exposure,
         white_point: WHITE_POINT,
         instances: frame.instances,
         lights: frame.lights,
@@ -274,14 +303,15 @@ pub fn staged_supplied(
         gobos: assets.gobos.clone(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
-        fog: surface::fog(FOG, daylight),
+        fog: surface::fog(here.fog, daylight),
         fog_areas: events::dust(mine, &seen),
         indirect,
-        post: POST,
+        post: here.post,
         ssao: CONTACT_SHADOWS,
         tick,
         ..Scene3::new(eye.camera())
     };
+    laid::dress(&mut scene);
     let monster = mine.location(mine.monster());
     let lair = mine.grid().tile_at(monster.x, monster.y);
     let casting = casting_into_view(mine.grid(), casting, &shown);
@@ -297,7 +327,67 @@ pub fn staged_supplied(
     }
     creature::passing::join(&mut scene, creature::passing::body_of(mine, tick));
     hands::add(&mut scene, mine, tick, eye, lamp_on);
+    let shut = hands::Bearer::lamp(mine).shut_part() as f32;
+    if let Some(light) = arm_light(eye, &scene.spots, lamp_on, shut) {
+        scene
+            .lights
+            .truncate(tickora_render::scene3::MAX_LIGHTS - 1);
+        scene.lights.push(light);
+    }
     scene
+}
+
+fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<PointLight> {
+    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let arm: [f64; 3] = std::array::from_fn(|i| {
+        eye.location[i]
+            + forward[i] * ARM_FROM_EYE_CM[0]
+            + right[i] * ARM_FROM_EYE_CM[1]
+            + up[i] * ARM_FROM_EYE_CM[2]
+    });
+    let lamp = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square && spot.intensity > 0.0)
+        .map(|spot| (apart(arm, spot.location), spot))
+        .filter(|(away, _)| *away < ARM_LIGHT_REACH_CM)
+        .min_by(|(one, _), (other, _)| one.total_cmp(other));
+    let (location, color, intensity) = match lamp {
+        Some((away, spot)) => {
+            let location = std::array::from_fn(|i| {
+                arm[i]
+                    + (spot.location[i] - arm[i]) / away * ARM_LIGHT_AWAY_CM[0]
+                    + right[i] * ARM_LIGHT_AWAY_CM[1]
+                    + up[i] * ARM_LIGHT_AWAY_CM[2]
+            });
+            let near = ((1.0 - away / ARM_LIGHT_REACH_CM) as f32).min(ARM_LIGHT_MOST);
+            (
+                location,
+                spot.color,
+                ARM_LIGHT
+                    * near
+                    * (spot.intensity / LAMP_INTENSITY).min(1.0)
+                    * (ARM_LIGHT_OPEN + (1.0 - ARM_LIGHT_OPEN) * shut),
+            )
+        }
+        None if lamp_on => (
+            std::array::from_fn(|i| {
+                arm[i] + right[i] * ARM_LIGHT_AWAY_CM[1] + up[i] * ARM_LIGHT_AWAY_CM[2]
+            }),
+            LANTERN.shut_colour,
+            ARM_LEAK,
+        ),
+        None => return None,
+    };
+    Some(PointLight {
+        location,
+        color,
+        intensity,
+        attenuation_radius: ARM_LIGHT_RADIUS_CM,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
+        affected_by_ssao: false,
+    })
 }
 
 pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool {
@@ -339,6 +429,7 @@ pub fn stock(scene: &mut Scene3) {
     scene
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+    laid::stock(scene);
     creature::stock(scene);
     creature::hide::stock(scene);
     creature::mare::stock(scene);
@@ -366,6 +457,28 @@ impl Frame<'_> {
         let mut instance = MeshInstance::new(mesh.clone(), location);
         instance.rotation = Rotator::new(0.0, yaw, 0.0);
         self.instances.push(instance);
+    }
+
+    fn place_with_shadow(
+        &mut self,
+        seen: &Arc<Mesh>,
+        casting: Option<&Arc<Mesh>>,
+        location: [f64; 3],
+        yaw: f64,
+    ) {
+        self.place(seen, location, yaw);
+        if casting.is_some_and(|casting| Arc::ptr_eq(seen, casting)) {
+            return;
+        }
+        if let Some(instance) = self.instances.last_mut() {
+            instance.drawn_in = DrawnIn::Picture;
+        }
+        if let Some(casting) = casting {
+            self.place(casting, location, yaw);
+            if let Some(instance) = self.instances.last_mut() {
+                instance.drawn_in = DrawnIn::Shadows;
+            }
+        }
     }
 
     fn glowing(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, color: [f32; 4]) {
@@ -402,6 +515,9 @@ impl Frame<'_> {
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
+        if let Some(sight) = self.lights.last_mut() {
+            sight.cast_specular = false;
+        }
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
             return;
@@ -415,33 +531,76 @@ impl Frame<'_> {
         let assets = self.assets;
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = roof_cm(self.grid(), tile);
+            let top = laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(self.grid(), tile));
             let power = if index < MAX_LIT_LAMPS {
                 lamp_power(generator, tile, tick) * self.supply
             } else {
                 0.0
             };
+            let air = places::air(tile);
+            let shaded = air.shade > 0.0;
             if in_view(self.grid(), &self.sight, tile) {
-                self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                if !shaded {
+                    self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                }
                 let bulb = if generator.running {
                     let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
-                    let shine = power.max(0.05) * glass_share(away);
+                    let shine = power.max(0.05) * glass_share(away) * air.bulb;
                     [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
                 };
                 self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
+                    glass.scale = SHADED_BULB;
+                    glass.location[2] -= SHADED_BULB_DROP_CM;
+                }
             }
             if power <= 0.0 {
                 continue;
             }
-            let (mut spot, glow) = lamp_lights([x, y, top], power);
-            spot.shadow_fade = lamp_shadow(self.grid(), self.eye, tile);
+            let (mut spot, mut glow) = lamp_lights([x, y, top], power);
+            spot.fov = air.fov;
+            spot.shade = air.shade;
+            spot.spot_falloff_pow = air.cone_falloff;
+            spot.shade_keeps = air.shade_keeps;
+            spot.falloff_pow = air.falloff;
+            spot.attenuation_radius = air.reach;
+            spot.intensity *= air.power;
+            spot.color = air.lamp;
+            glow.color = air.lamp;
+            glow.intensity = air.glow * power;
+            if shaded {
+                glow.location[2] = top - HOUSING_DROP_CM;
+                glow.intensity = air.housing * power;
+                glow.attenuation_radius = air.housing_reach;
+                glow.falloff_pow = 1.0;
+            }
+            let near = lamp_shadow(self.grid(), self.eye, tile);
+            spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
             spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
-            spot.haze = LAMP_HAZE;
+            spot.haze = air.haze;
             self.spots.push(spot);
-            self.lights.push(glow);
+            if glow.intensity > 0.0 {
+                self.lights.push(glow);
+            }
+            if index < DUSTY_LAMPS && apart([x, y, top], self.eye.location) < specks::REACH_CM {
+                self.instances
+                    .extend(specks::under([x, y, 0.0], tick, self.eye.location));
+            }
+            if index < FILLED_LAMPS && near > 0.0 {
+                self.lights.push(PointLight {
+                    location: [x, y, FILL_OVER_FLOOR_CM],
+                    color: air.lamp,
+                    intensity: air.fill * power * near,
+                    attenuation_radius: FILL_RADIUS_CM,
+                    falloff_pow: FILL_FALLOFF,
+                    specular_color: None,
+                    cast_specular: false,
+                    affected_by_ssao: true,
+                });
+            }
         }
     }
 
@@ -570,7 +729,7 @@ fn beam(
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
-        location: eye.location,
+        location,
         color: colour,
         intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
             * charge,
@@ -979,6 +1138,7 @@ mod tests {
     use super::*;
     use crate::grid::Start;
     use tickora_render::ShadowQuality;
+    const FRAME_TRIANGLES: usize = 42_000;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
@@ -1067,13 +1227,13 @@ mod tests {
         println!(
             "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
-        assert!(most < 25_000, "{most} triangles");
+        assert!(most < FRAME_TRIANGLES, "{most} triangles");
         assert!(
-            most_with_the_monster < 25_000 + creature::MOST_TRIANGLES_NEAR,
+            most_with_the_monster < FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR,
             "{most_with_the_monster} triangles with the monster"
         );
         assert!(
-            (1..25_000 + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
+            (1..FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
     }

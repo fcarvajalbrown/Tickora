@@ -20,13 +20,15 @@ pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 28] = [
+const KNOWN_MEMBERS: [&str; 30] = [
     "format",
     "version",
     "drawn",
     "layers",
     "smoothness",
     "repeats",
+    "pools",
+    "mirror",
     "paint",
     "color",
     "color_picture",
@@ -84,6 +86,8 @@ pub struct Material {
     pub bumps: f32,
     pub smoothness: f32,
     pub repeats: [f32; LAYERS],
+    pub pools: f32,
+    pub mirror: f32,
 }
 
 impl Default for Material {
@@ -109,6 +113,8 @@ impl Material {
         bumps: 1.0,
         smoothness: SMOOTHNESS,
         repeats: [1.0; LAYERS],
+        pools: 0.0,
+        mirror: 0.0,
     };
 
     pub const fn surface(metal: f32, rough: f32) -> Material {
@@ -142,6 +148,14 @@ impl Material {
             smoothness,
             ..self
         }
+    }
+
+    pub const fn pooled(self, pools: f32) -> Material {
+        Material { pools, ..self }
+    }
+
+    pub const fn mirroring(self, mirror: f32) -> Material {
+        Material { mirror, ..self }
     }
 
     pub fn from_old_shine(specular: [f32; 3], specular_power: f32) -> (Material, Option<String>) {
@@ -181,10 +195,16 @@ impl Material {
             ("cut_at", self.cut_at),
             ("paint", self.paint),
             ("smoothness", self.smoothness),
+            ("mirror", self.mirror),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("material {name:?} {setting} must be from 0 to 1"));
             }
+        }
+        if !(0.0..=MOST_POOLS as f32).contains(&self.pools) {
+            return Err(format!(
+                "material {name:?} pools must be from 0 to {MOST_POOLS}"
+            ));
         }
         for (setting, colour) in [("color", self.color), ("glow", self.glow)] {
             if colour.iter().any(|v| !v.is_finite() || *v < 0.0) {
@@ -220,7 +240,11 @@ impl Material {
 
     pub fn bytes(&self) -> Vec<u8> {
         let new = self.shading == Shading::New;
-        let old_shine = if new { [0.0; 4] } else { self.old_shine() };
+        let old_shine = if new {
+            [0.0, 0.0, 0.0, self.mirror]
+        } else {
+            self.old_shine()
+        };
         let surface = if new {
             self.surface_numbers()
         } else {
@@ -278,6 +302,44 @@ pub fn layer_name(material: &str, layer: usize) -> String {
 
 pub fn layer_hardness(smoothness: f32) -> f32 {
     1.0 - smoothness.clamp(LEAST_SMOOTHNESS, 1.0)
+}
+
+pub const MOST_POOLS: f64 = 4.0;
+pub const POOL_EDGE: f64 = 0.14;
+pub const POOL_ROUGH: f64 = 0.1;
+pub const POOL_REFLECTANCE: f64 = 0.02;
+pub const POOL_TURBID: f64 = 2.0;
+pub const DAMP_DARK: f64 = 0.45;
+pub const DAMP_ROUGH: f64 = 0.45;
+pub const DAMP_FULL_AT: f64 = 0.5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pool {
+    pub damp: f64,
+    pub standing: f64,
+}
+
+pub fn pool(painted: f64, pools: f64, high: f64) -> Pool {
+    let level = painted * pools;
+    let eased = |t: f64| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    Pool {
+        damp: (level / DAMP_FULL_AT).clamp(0.0, 1.0),
+        standing: eased((level - high + POOL_EDGE) / (2.0 * POOL_EDGE)),
+    }
+}
+
+impl Pool {
+    pub fn colour(&self) -> f64 {
+        (1.0 + (DAMP_DARK - 1.0) * self.damp) * (1.0 + (POOL_TURBID - 1.0) * self.standing)
+    }
+
+    pub fn rough(&self, dry: f64) -> f64 {
+        let damp = dry * (1.0 + (DAMP_ROUGH - 1.0) * self.damp);
+        damp + (POOL_ROUGH - damp) * self.standing.powi(9)
+    }
 }
 
 pub fn layer_weights(paint: [f64; LAYERS], smoothness: f32) -> [f64; LAYERS] {
@@ -652,9 +714,21 @@ impl MaterialFile {
         if let Some(smoothness) = within(&members, "smoothness", 1.0)? {
             material.smoothness = smoothness;
         }
+        if let Some(pools) = within(&members, "pools", MOST_POOLS)? {
+            material.pools = pools;
+        }
+        if let Some(mirror) = within(&members, "mirror", 1.0)? {
+            material.mirror = mirror;
+            if material.shading != Shading::New && material.drawn != Drawn::Layers {
+                notes.push(
+                    "\"mirror\" is kept but only counts with \"metal\", \"rough\" or \"shine\", or where \"drawn\" is \"layers\""
+                        .to_string(),
+                );
+            }
+        }
         material.repeats = repeats_of(&members)?;
         if material.drawn != Drawn::Layers {
-            for only in ["layers", "smoothness", "repeats"] {
+            for only in ["layers", "smoothness", "repeats", "pools"] {
                 if members.contains_key(only) {
                     notes.push(format!(
                         "{only:?} is kept but only counts where \"drawn\" is \"layers\""
@@ -743,10 +817,18 @@ impl MaterialFile {
         if mixing.repeats != [1.0; LAYERS] {
             members.insert("repeats".to_string(), colour_value(mixing.repeats));
         }
+        if mixing.pools > 0.0 {
+            members.insert("pools".to_string(), number_text(mixing.pools));
+        }
+        if mixing.mirror > 0.0 {
+            members.insert("mirror".to_string(), number_text(mixing.mirror));
+        }
         self.material = Material {
             drawn: Drawn::Layers,
             smoothness: mixing.smoothness,
             repeats: mixing.repeats,
+            pools: mixing.pools,
+            mirror: mixing.mirror,
             ..self.material
         };
         self
@@ -955,6 +1037,38 @@ mod tests {
         let brass = Material::surface(1.0, 0.0).bytes();
         let rough = f32::from_le_bytes([brass[20], brass[21], brass[22], brass[23]]);
         assert_eq!(rough, LEAST_ROUGH as f32);
+    }
+
+    #[test]
+    fn water_stands_where_the_ground_is_low_and_damp_goes_further() {
+        assert_eq!(
+            pool(0.0, 1.0, 0.5),
+            Pool {
+                damp: 0.0,
+                standing: 0.0
+            }
+        );
+        assert_eq!(pool(1.0, 0.0, 0.5).colour(), 1.0);
+        let low = pool(0.6, 1.0, 0.3);
+        let high = pool(0.6, 1.0, 0.9);
+        assert_eq!((low.standing, high.standing), (1.0, 0.0));
+        assert_eq!((low.damp, high.damp), (1.0, 1.0));
+        assert!((pool(0.6, 1.0, 0.6).standing - 0.5).abs() < 1e-12);
+        assert!((high.colour() - DAMP_DARK).abs() < 1e-12);
+        assert!((low.colour() - DAMP_DARK * POOL_TURBID).abs() < 1e-12);
+        assert!((low.rough(0.8) - POOL_ROUGH).abs() < 1e-12);
+        assert!((high.rough(0.8) - 0.8 * DAMP_ROUGH).abs() < 1e-12);
+        assert!(pool(0.1, 1.0, 0.9).damp < pool(0.2, 1.0, 0.9).damp);
+        let text = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"layers\",\"layers\":[\"a\",\"b\",\"c\"],\"pools\":0.5}";
+        assert_eq!(MaterialFile::parse(text).unwrap().material().pools, 0.5);
+        let mirroring =
+            "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":0.5}";
+        let water = MaterialFile::parse(mirroring).unwrap().material();
+        assert_eq!(water.mirror, 0.5);
+        assert_eq!(water.bytes()[12..16], 0.5f32.to_le_bytes());
+        let over = "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":1.5}";
+        assert!(MaterialFile::parse(over).is_err());
+        assert!(MaterialFile::parse(&text.replace("0.5", "4.5")).is_err());
     }
 
     #[test]

@@ -13,7 +13,7 @@ use tickora_mine::{look, sounds};
 use tickora_play::hunter::Act;
 use tickora_render::Scene3;
 
-const MOST_TRIANGLES: usize = 25_000 + creature::MOST_TRIANGLES_NEAR;
+const MOST_TRIANGLES: usize = 30_000 + creature::MOST_TRIANGLES_NEAR;
 
 struct Night {
     runner: Runner<Mine>,

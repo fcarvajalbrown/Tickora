@@ -12,7 +12,7 @@ use crate::surface::{
 };
 use crate::texture::{Content, Sampling};
 
-const NUMBERS: usize = LAYERS * 8 + 4;
+const NUMBERS: usize = LAYERS * 8 + 8;
 const PICTURES_OF_LAYERS: [u32; 3 * LAYERS] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
 const PICTURES_UNDER_A_STAIN: [u32; 3 + 2 * LAYERS] = [0, 3, 4, 9, 10, 11, 12, 13, 14];
 
@@ -35,6 +35,15 @@ fn shine_left(painted: f32, cut_at: f32) -> f32 {
 
 pub(super) const LAYERS_SHADER: &str = "
 const LEAST_WEIGHT: f32 = 2.0 / 255.0;
+const POOL_EDGE: f32 = 0.14;
+const POOL_BLUR: f32 = 0.006;
+const POOL_ROUGH: f32 = 0.1;
+const POOL_REFLECTANCE: f32 = 0.02;
+const POOL_TURBID: f32 = 2.0;
+const LEVEL: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
+const DAMP_DARK: f32 = 0.45;
+const DAMP_ROUGH: f32 = 0.45;
+const DAMP_FULL_AT: f32 = 0.5;
 
 struct Layer {
     metal_rough_shine_corners: vec4<f32>,
@@ -44,6 +53,7 @@ struct Layer {
 struct Layers {
     layers: array<Layer, 3>,
     repeats_hardness: vec4<f32>,
+    pools: vec4<f32>,
 }
 
 @group(1) @binding(5) var<uniform> layers: Layers;
@@ -107,6 +117,8 @@ struct Mixed {
     base: vec3<f32>,
     surface: vec4<f32>,
     bent: vec3<f32>,
+    high: f32,
+    still: f32,
 }
 
 fn layer_weights(paint: vec3<f32>, hardness: f32) -> vec3<f32> {
@@ -138,26 +150,66 @@ fn with_layer(
     let bump = textureSampleGrad(bumps, albedo_sampler, uv, across, down).xyz * 2.0 - 1.0;
     let numbers = layer.metal_rough_shine_corners;
     let surface = vec4<f32>(numbers.x * data.b, numbers.y * data.g, numbers.z, mix(1.0, data.r, numbers.w));
+    var high = color;
+    if layers.pools.x > 0.0 {
+        let wide_across = across + vec2<f32>(POOL_BLUR, 0.0);
+        let wide_down = down + vec2<f32>(0.0, POOL_BLUR);
+        high = textureSampleGrad(colors, albedo_sampler, uv, wide_across, wide_down).rgb;
+    }
     return Mixed(
         before.base + weight * layer.tint_bumps.rgb * pow(color, vec3<f32>(CONTENT_GAMMA)),
         before.surface + weight * surface,
         before.bent + weight * vec3<f32>(bump.xy * layer.tint_bumps.w, bump.z),
+        before.high + weight * max(high.r, max(high.g, high.b)),
+        before.still,
+    );
+}
+
+fn pooled(dry: Mixed, painted: f32) -> Mixed {
+    let level = painted * layers.pools.x;
+    let damp = saturate(level / DAMP_FULL_AT);
+    let standing = smoothstep(-POOL_EDGE, POOL_EDGE, level - dry.high);
+    let colour = mix(1.0, DAMP_DARK, damp) * mix(1.0, POOL_TURBID, standing);
+    let still = standing * standing * standing;
+    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, still * still * still);
+    return Mixed(
+        dry.base * colour,
+        vec4<f32>(
+            dry.surface.x * (1.0 - standing),
+            rough,
+            mix(dry.surface.z, POOL_REFLECTANCE, standing),
+            mix(dry.surface.w, 1.0, standing),
+        ),
+        mix(dry.bent, vec3<f32>(0.0, 0.0, 1.0), standing),
+        dry.high,
+        still,
     );
 }
 
 fn mixed_layers(input: Layered) -> Mixed {
-    let weights = layer_weights(input.paint, layers.repeats_hardness.w);
+    var weights = layer_weights(input.paint, layers.repeats_hardness.w);
+    let pools = layers.pools.x > 0.0;
+    if pools {
+        let dry = layer_weights(vec3<f32>(input.paint.xy, 0.0), layers.repeats_hardness.w);
+        weights = vec3<f32>(dry.xy / (dry.x + dry.y), 0.0);
+    }
     let step = Step(input.uv, dpdx(input.uv), dpdy(input.uv));
-    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0));
+    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0, 1.0);
     mixed = with_layer(mixed, weights.x, 0u, step, color_1, surface_1, bumps_1);
     mixed = with_layer(mixed, weights.y, 1u, step, color_2, surface_2, bumps_2);
     mixed = with_layer(mixed, weights.z, 2u, step, color_3, surface_3, bumps_3);
+    if pools {
+        mixed = pooled(mixed, input.paint.z);
+    }
     return mixed;
 }
 
 fn layered_normal(input: Layered, mixed: Mixed, geometric: vec3<f32>) -> vec3<f32> {
     let bent = input.tangent * mixed.bent.x + input.bitangent * mixed.bent.y + geometric * mixed.bent.z;
     if dot(bent, bent) > 0.000001 {
+        if layers.pools.x > 0.0 {
+            return normalize(mix(normalize(bent), LEVEL, mixed.still));
+        }
         return normalize(bent);
     }
     return geometric;
@@ -170,7 +222,7 @@ fn layered_surface(input: Layered, mixed: Mixed) -> Out {
         input.normal,
         input.uv,
         vec4<f32>(input.color, 1.0),
-        vec4<f32>(0.0),
+        vec4<f32>(0.0, 0.0, 0.0, layers.pools.y * mixed.still),
         vec4<f32>(mixed.surface.x, max(mixed.surface.y, LEAST_ROUGH), mixed.surface.z, 1.0),
         vec4<f32>(0.0),
     );
@@ -231,6 +283,7 @@ impl<'a> Layered<'a> {
         }
         numbers.extend(material.repeats);
         numbers.push(layer_hardness(material.smoothness));
+        numbers.extend([material.pools, material.mirror, 0.0, 0.0]);
         Layered {
             pictures: [named(&str::to_string), named(&surface_picture_name), bumps],
             numbers: Numbers(std::array::from_fn(|at| {

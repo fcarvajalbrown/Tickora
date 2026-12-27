@@ -27,7 +27,7 @@ pub mod texture;
 pub mod tone;
 
 pub use ambient::{Hemisphere, Indirect, Irradiance, Probe, ProbeBox};
-pub use atmosphere::{Bloom, Fog, FogArea, Post};
+pub use atmosphere::{Bloom, Fog, FogArea, Haze, Look, LookArea, Mirrors, Post};
 pub use bake::{Bake, bake};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brightened};
@@ -45,7 +45,7 @@ pub use renderer::{
     surface_size,
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
-pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
+pub use scene3::{DrawnIn, GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
 pub use skin::{Layer, SkinnedMesh};
 pub use surface::{Drawn, MaterialFile, Shading};
 pub use texture::Sampling;

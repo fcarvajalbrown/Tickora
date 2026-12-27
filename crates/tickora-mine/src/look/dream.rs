@@ -72,6 +72,9 @@ const POST: Post = Post {
     grain: 0.08,
     vignette: 0.35,
     saturation: 0.75,
+    mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
     smooth_edges: false,
     encode: Encode::Power,
 };

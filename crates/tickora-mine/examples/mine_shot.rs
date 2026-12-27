@@ -4,16 +4,18 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 Without a view it renders the standard set. \
+--unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
 --dream [NAME...] renders the dream: the cage, the stable, the chasm from its ledge, four layouts, a gangway, a bell and the gate. \
@@ -146,7 +148,12 @@ fn scene(view: &View) -> Result<Scene3, String> {
 }
 
 fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
-    let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+    let more_lamps = std::env::var_os(MORE_LAMPS).is_some_and(|set| !set.is_empty());
+    let tools = Tools {
+        more_lamps,
+        ..Tools::ALL
+    };
+    let grid = Grid::parse(&tools.laid_out(&layout_with_monster(view.monster)?))?;
     let new_game = view.light == "new";
     let start = if new_game {
         Start::Surface
@@ -156,11 +163,11 @@ fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
     let mine = staging(Mine::with_grid_from(grid, Rng::from_seed(1), start));
     let eye = look::eye_at(mine.grid(), view.at, view.yaw, view.pitch);
     let generator = Generator {
-        running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
+        running: new_game || matches!(view.light.as_str(), "lit" | "torch" | "open"),
         fuel: 1_000,
     };
-    let mine = mine.with_the_shutter(view.light != "glow");
-    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch");
+    let mine = mine.with_the_shutter(!matches!(view.light.as_str(), "glow" | "open"));
+    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch" | "open");
     Ok(look::staged(&mine, 0, eye, generator, lamp_on))
 }
 
@@ -1031,6 +1038,9 @@ fn main() -> Result<(), String> {
     let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
         args.remove(0);
         ViewMode::Wireframe
+    } else if args.first().is_some_and(|arg| arg == "--unlit") {
+        args.remove(0);
+        ViewMode::Unlit
     } else {
         ViewMode::Lit
     };

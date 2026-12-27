@@ -22,12 +22,12 @@ the first ones after a jump send meshes and find the card asleep, and no player 
 look: one place, N pictures (100), and says what the 1st, 2nd, 3rd, 10th and last cost.\n\
 parts: one place with everything, then without each thing that --without knows, N pictures (60) \
 each, the last half counted.\n\
---without leaves things out: stains, bulb-shadows, lantern-shadow, bulbs, contact-shadows, \
-fog, bounced-light, bloom, smooth-edges, slanted-filter.\n\
+--without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
+fog, bounced-light, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors.\n\
 --tile keeps looks to one tile and says what each of its four looks costs.\n\
 --rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
 The clock of the card is asked of nvidia-smi ten times a second. The sum for a GTX 1080 is card x \
-1.43 and processor x 1.25.";
+1.43 and processor x 1.25. TICKORA_MINE_KIT names the folder of the kit.";
 const CARD_OF_A_GTX_1080: f64 = 1.43;
 const PROCESSOR_OF_ITS_COMPUTER: f64 = 1.25;
 const WANTED_MS: f64 = 1000.0 / 30.0;
@@ -41,10 +41,11 @@ const TURN_DEGREES_A_PICTURE: f64 = 6.0;
 const LOOK_ASIDE_DEGREES: f64 = 55.0;
 const LOOK_ASIDE_SECONDS: f64 = 5.0;
 const PICTURES_A_SECOND: f64 = 30.0;
-const PARTS: [&str; 10] = [
+const PARTS: [&str; 15] = [
     "stains",
     "bulb-shadows",
     "lantern-shadow",
+    "fills",
     "bulbs",
     "contact-shadows",
     "fog",
@@ -52,6 +53,10 @@ const PARTS: [&str; 10] = [
     "bloom",
     "smooth-edges",
     "slanted-filter",
+    "lamp-shades",
+    "places",
+    "pools",
+    "mirrors",
 ];
 const TOLD: [usize; 5] = [1, 2, 3, 10, 30];
 
@@ -255,6 +260,9 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
             let lantern = scene.spots.iter_mut().take(1);
             lantern.for_each(|spot| spot.cast_shadows = false);
         }
+        "fills" => scene
+            .lights
+            .retain(|light| light.attenuation_radius != look::FILL_RADIUS_CM),
         "bulbs" => scene.spots.truncate(1),
         "contact-shadows" => scene.ssao = Default::default(),
         "fog" => {
@@ -266,6 +274,13 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
         "bloom" => scene.post.bloom = Default::default(),
         "smooth-edges" => scene.post.smooth_edges = false,
         "slanted-filter" => scene.sampling = Sampling::Trilinear { anisotropy: 1 },
+        "lamp-shades" => scene.spots.iter_mut().for_each(|spot| spot.shade = 0.0),
+        "places" => look::mine_wide_again(scene),
+        "pools" => scene
+            .materials
+            .values_mut()
+            .for_each(|material| material.pools = 0.0),
+        "mirrors" => scene.post.mirrors = tickora_render::Mirrors::OFF,
         _ => return Err(format!("nothing is called {name}\n{USAGE}")),
     }
     Ok(())
@@ -556,15 +571,19 @@ fn main() -> Result<(), String> {
     let held = pictures_of(&everything);
     drop(everything);
     let timed = renderer.time_effects(&mut target)?;
+    let kit = std::env::var(look::KIT_SWITCH).unwrap_or_default();
     println!(
-        "{}, {}x{}, {} tiles, without {:?}",
+        "{}, {}x{}, {} tiles, kit {}, without {:?}",
         renderer.info().name,
         options.size.0,
         options.size.1,
         tiles.len(),
+        if kit.is_empty() { "off" } else { &kit },
         options.without
     );
-    println!("loading {loading_ms:.0} ms, of which {read_ms:.0} ms reading files");
+    println!(
+        "loading {loading_ms:.0} ms, of which {read_ms:.0} ms reading files and laying stains"
+    );
     println!(
         "  sending pictures {:.0} ms, building pipelines {:.0} ms ({}), packing meshes {:.0} ms",
         sent.textures_ms, sent.pipelines_ms, sent.pipelines_created, sent.geometry_ms

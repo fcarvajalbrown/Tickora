@@ -231,5 +231,8 @@ impl Frame<'_> {
             self.place(&parts.lift, [x, y, height], yaw);
         }
         self.point([x, y, 195.0], [0.5, 0.72, 1.0], 1.0, 420.0);
+        if let Some(from_the_shaft) = self.lights.last_mut() {
+            from_the_shaft.cast_specular = false;
+        }
     }
 }

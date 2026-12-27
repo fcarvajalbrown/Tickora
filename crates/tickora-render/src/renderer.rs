@@ -24,6 +24,7 @@ mod geometry;
 mod ground;
 mod inspect;
 mod layers;
+mod mirror;
 mod packed;
 mod pages;
 mod post;
@@ -227,10 +228,22 @@ fn distance_falloff(distance: f32, radius: f32, power: f32) -> f32 {
     return raised(1.0 - distance / radius, power);
 }
 
+fn spot_form(spot: Spot, off_centre: f32) -> vec3<f32> {
+    let shade = spot.square_fade.z;
+    if shade > 0.0 {
+        if off_centre >= 1.0 {
+            return vec3<f32>(0.0);
+        }
+        let within = mix(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y), 1.0, spot.square_fade.w);
+        return vec3<f32>((1.0 - smoothstep(1.0 - shade, 1.0, off_centre)) * within);
+    }
+    return vec3<f32>(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y));
+}
+
 fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     let cos_theta = dot(from_light, spot.forward_cos_half.xyz);
     let t = saturate((1.0 - cos_theta) / (1.0 - spot.forward_cos_half.w));
-    return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, sqrt(t));
 }
 
 fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
@@ -238,7 +251,7 @@ fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0);
     }
-    return vec3<f32>(raised(1.0 - length(clip.xy / clip.w), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, length(clip.xy / clip.w));
 }
 
 fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
@@ -364,6 +377,10 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
     var light = start * corners OPEN_START;
     let mirror_light = mirror_start * corners OPEN_START;
     var specular = vec3<f32>(0.0);
+    var still = 0.0;
+    if is_surface && !shiny {
+        still = saturate(input.specular_power.w);
+    }
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
         let source = frame.lights[index];
         let to_light = source.position_radius.xyz - input.world;
@@ -378,7 +395,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         }
         if is_surface {
             specular = specular + source.specular.rgb * source.color_intensity.w * falloff
-                * highlight(shade, normal, direction, to_camera);
+                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
         }
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
@@ -418,7 +435,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         }
         if is_surface {
             specular = specular + spot.specular.rgb * spot.color_intensity.w * falloff * shape
-                * highlight(shade, normal, direction, to_camera);
+                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
         }
     }
     var colour = input.color.rgb * base * light;
@@ -429,7 +446,11 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         colour = shade.matte * light + shade.mirror * mirror_light + specular;
     }
     colour = colour + input.glow_cut.rgb * pow(skin.glowing, vec3<f32>(CONTENT_GAMMA));
-    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
+    var kept = 1.0;
+    if is_surface && !shiny {
+        kept = 1.0 - input.specular_power.w * max(shade.mirror.r, max(shade.mirror.g, shade.mirror.b));
+    }
+    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), kept);
 }
 
 @fragment
@@ -909,6 +930,7 @@ pub struct Renderer {
     mesh: MeshPipelines,
     tone: TonePipeline,
     air: air::AirPipeline,
+    mirror: OnceLock<mirror::MirrorPipeline>,
     bloom: post::BloomPipelines,
     ground: ground::GroundPipeline,
     stains: stains::Stains,
@@ -932,6 +954,7 @@ impl Renderer {
             pipeline: pipeline(&device, FORMAT, None),
             tone: tone_pipeline(&device, FORMAT),
             air: air::pipeline(&device, &mesh.frame_layout),
+            mirror: OnceLock::new(),
             bloom: post::bloom_pipelines(&device),
             ground: Default::default(),
             stains: stains::Stains::default(),
@@ -1252,7 +1275,12 @@ impl Renderer {
             self.scratch
                 .view(&self.device, scratch::Slot::Aired, (width, height))
         });
-        let shown_view = aired_view.as_ref().unwrap_or(&light_view);
+        let mirrored_view = (lit && mirror::needed(scene)).then(|| {
+            self.scratch
+                .view(&self.device, scratch::Slot::Mirrored, (width, height))
+        });
+        let lit_view = mirrored_view.as_ref().unwrap_or(&light_view);
+        let shown_view = aired_view.as_ref().unwrap_or(lit_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
             layout: &tone.layout,
@@ -1267,7 +1295,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() {
+        let depth_store = if aired_view.is_some() || mirrored_view.is_some() || ground.is_some() {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1431,6 +1459,35 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
+        if let Some(mirrored) = &mirrored_view {
+            let timed = timer.begin(encoder, Effect::Mirrors);
+            let pipeline = self.mirror.get_or_init(|| {
+                let _building = device::lock_building();
+                let start = Instant::now();
+                let built = mirror::pipeline(&self.device);
+                cost.pipelines_created += 1;
+                cost.pipelines_ms += cost::milliseconds(start);
+                built
+            });
+            let buffer = kept_uniforms.buffer(
+                &self.device,
+                &self.queue,
+                Uniform::Mirror,
+                &mirror::uniforms(scene.post.mirrors, camera, width, height),
+                cost,
+            );
+            pipeline.record(
+                &self.device,
+                encoder,
+                mirror::MirrorPass {
+                    buffer: &buffer,
+                    lit: &light_view,
+                    depth: &depth_view,
+                    output: mirrored,
+                },
+            );
+            timer.end(encoder, timed);
+        }
         if let Some(aired) = &aired_view {
             let timed = timer.begin(encoder, Effect::Fog);
             let air_buffer = kept_uniforms.buffer(
@@ -1449,7 +1506,7 @@ impl Renderer {
                     scene,
                     size: (width, height),
                     frame_group: &frame_group,
-                    lit: &light_view,
+                    lit: lit_view,
                     depth: &depth_view,
                     output: aired,
                 },

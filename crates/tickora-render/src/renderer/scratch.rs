@@ -9,6 +9,7 @@ pub(super) enum Slot {
     Light,
     Depth,
     Aired,
+    Mirrored,
     Haze,
     Normals,
     HalfDepth,
