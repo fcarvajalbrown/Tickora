@@ -32,7 +32,7 @@ pub struct Told {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Ear {
+pub struct Ear {
     tally: Arc<Tally>,
     began: Option<Instant>,
     previous: [f32; 2],
@@ -51,7 +51,7 @@ fn raise(kept: &AtomicU32, value: f32) {
 }
 
 impl Ear {
-    pub(crate) fn begin(&mut self) {
+    pub fn begin(&mut self) {
         let now = Instant::now();
         if let Some(before) = self.began.replace(now) {
             let waited = microseconds(before, now);
@@ -64,7 +64,7 @@ impl Ear {
         self.largest_step = 0.0;
     }
 
-    pub(crate) fn keep(&mut self, frame: [f32; 2]) -> [f32; 2] {
+    pub fn keep(&mut self, frame: [f32; 2]) -> [f32; 2] {
         for (sample, before) in frame.into_iter().zip(self.previous) {
             self.loudest = self.loudest.max(sample.abs());
             self.largest_step = self.largest_step.max((sample - before).abs());
@@ -74,7 +74,7 @@ impl Ear {
         [0.0; 2]
     }
 
-    pub(crate) fn end(&mut self, let_through: usize) {
+    pub fn end(&mut self, let_through: usize) {
         let tally = &*self.tally;
         let order = Ordering::Relaxed;
         if tally.blocks.fetch_add(1, order) == 0 {
