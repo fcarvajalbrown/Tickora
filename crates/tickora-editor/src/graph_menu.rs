@@ -199,7 +199,7 @@ pub fn found<'a>(offers: &'a [Offer], query: &str) -> Vec<&'a Offer> {
 
 #[cfg(test)]
 mod tests {
-    use tickora_project::{Hundredths, Object};
+    use tickora_project::{Hundredths, Object, Value};
 
     use super::*;
 
@@ -215,6 +215,10 @@ mod tests {
             let id = ObjectId::new(id).unwrap();
             let mut object = Object::new(id, kind, [Hundredths::ZERO; 3]);
             object.name = name.to_string();
+            if kind == "door" {
+                let model = Value::Text("meshes/door.glb".to_string());
+                object.set(&kinds, "model", model).unwrap();
+            }
             level.insert(&kinds, object).unwrap();
         }
         level
