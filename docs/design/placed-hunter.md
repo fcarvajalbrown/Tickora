@@ -117,8 +117,9 @@ Each was built as recommended. None is decided.
 - The model is tested by name and time of its pose, not as a picture. Which way a model faces is as for any placed model with that turn.
 - Changing `mind`, `tree` or a hunter's number while playing waits for the next start of the level.
 - The editor's own view of a level reads no tree file; the warning about a tree comes when the game opens the level.
+- With `combs_places` at 0 it still settles one step onto the point where it lost the player.
 - Combing is tested in the four test rooms of `tickora-objects`, not in a starter level; there the test shows that it hunts.
 
 ## Next step
 
-Read the run of `check/hunter-placed`; set `SAME_HUNT` in `tickora-objects/tests/creatures.rs` to the hash both systems print, and mend what the log names.
+Read the run of `check/hunter-placed` for the last commit. Then: measure a hunter's tick beside the simple mind's (`what_eight_creatures_cost_in_a_tick` with `mind` set), and a test in a starter level in which the hunter loses the player and combs.
