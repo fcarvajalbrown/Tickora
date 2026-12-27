@@ -89,7 +89,7 @@ const OF_PLACES: [(char, Air); 2] = [
             lamp: [1.0, 0.7, 0.38],
             dark: [0.005, 0.006, 0.0085],
             cone_falloff: 2.4,
-            bulb: 3.0,
+            bulb: 2.0,
             housing: 3.0,
             housing_reach: 22.0,
             haze_tint: [0.8, 0.86, 1.0],

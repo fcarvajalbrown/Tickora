@@ -109,7 +109,8 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
-const SHADED_BULB: f64 = 1.0;
+const SHADED_BULB: f64 = 0.4;
+const SHADED_BULB_DROP_CM: f64 = 12.0;
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
 const HOUSING_RADIUS_CM: f64 = 22.0;
@@ -552,6 +553,7 @@ impl Frame<'_> {
                 self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
                 if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
                     glass.scale = SHADED_BULB;
+                    glass.location[2] -= SHADED_BULB_DROP_CM;
                 }
             }
             if power <= 0.0 {
