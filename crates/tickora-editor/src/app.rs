@@ -11,7 +11,7 @@ use tickora_app::pacing::TICK_RATE;
 use tickora_app::{PadEvent, Preview};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
-use tickora_link::{Listener, Made};
+use tickora_link::{Listener, Made, Questions};
 use tickora_objects::IS_NEW;
 use tickora_project::{Author, Command, ObjectId, material_name};
 
@@ -85,6 +85,14 @@ pub(crate) enum Said {
     Failed(String),
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Played {
+    pub level: String,
+    pub ticks: u64,
+    pub kept: String,
+    pub broke: Option<String>,
+}
+
 const ANOTHER_LEVEL_WAITS: &str =
     "The game began in another level: changes here are in it from the next Play";
 
@@ -137,6 +145,9 @@ pub struct EditorApp {
     pub(crate) links_wanted: bool,
     pub(crate) link_problem: Option<String>,
     pub(crate) agent: Option<Made>,
+    pub(crate) questions: Questions,
+    pub(crate) shows_question: Option<u64>,
+    pub(crate) played: Option<Played>,
 }
 
 fn finished(
@@ -200,6 +211,9 @@ impl EditorApp {
             links_wanted: false,
             link_problem: None,
             agent: None,
+            questions: Questions::default(),
+            shows_question: None,
+            played: None,
         }
     }
 
@@ -337,6 +351,7 @@ impl EditorApp {
             self.terminals.end_with_the_project();
         }
         self.link = None;
+        self.played = None;
         self.project = project;
         self.listen();
         self.see_what_can_be_played();
@@ -481,7 +496,7 @@ impl EditorApp {
             return;
         };
         let play = play.stop(&self.context);
-        self.tell_the_end(play.ticks(), play.folder(), end);
+        self.tell_the_end(play.file().to_string(), play.ticks(), play.folder(), end);
     }
 
     fn watch_apart(&mut self, context: &Context) {
@@ -493,14 +508,23 @@ impl EditorApp {
             return;
         };
         let (ticks, folder) = (apart.ticks(), apart.folder().to_path_buf());
+        let level = apart.file().to_string();
         self.apart = None;
-        self.tell_the_end(ticks, &folder, end);
+        self.tell_the_end(level, ticks, &folder, end);
     }
 
-    fn tell_the_end(&mut self, ticks: u64, folder: &Path, end: End) {
+    fn tell_the_end(&mut self, level: String, ticks: u64, folder: &Path, end: End) {
         let seconds = ticks as f64 / TICK_RATE as f64;
-        let folder = folder.file_name().unwrap_or_default();
-        let kept = format!("{}/{}", play::KEPT_IN, folder.to_string_lossy());
+        let kept = kept_in(folder);
+        self.played = Some(Played {
+            level,
+            ticks,
+            kept: kept.clone(),
+            broke: match &end {
+                End::Stopped => None,
+                End::Broken(reason) => Some(reason.clone()),
+            },
+        });
         self.said = Some(match end {
             End::Stopped => Said::Done(format!("Played for {seconds:.1} s, kept in {kept}")),
             End::Broken(reason) => Said::Failed(format!(
@@ -699,6 +723,7 @@ impl EditorApp {
         }
         self.ask_for_a_name(ui.ctx());
         self.ask_for_a_project(ui.ctx());
+        self.ask_for_the_agent(ui.ctx());
         self.change_project(ui.ctx());
         self.change_level(ui.ctx());
         self.keep_title(ui.ctx());
@@ -883,7 +908,11 @@ impl EditorApp {
         }
     }
 
-    fn is_asking(&self) -> bool {
+    pub(crate) fn is_asking(&self) -> bool {
+        self.shows_question.is_some() || self.is_asking_for_the_person()
+    }
+
+    pub(crate) fn is_asking_for_the_person(&self) -> bool {
         self.leaving == Leaving::Asking
             || self.opening.is_some()
             || self.switching.is_some()
@@ -1458,6 +1487,11 @@ fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> O
         });
     });
     answer.or(asked.should_close().then_some(Answer::Stay))
+}
+
+pub(crate) fn kept_in(folder: &Path) -> String {
+    let folder = folder.file_name().unwrap_or_default();
+    format!("{}/{}", play::KEPT_IN, folder.to_string_lossy())
 }
 
 fn playing(play: &Play) -> String {

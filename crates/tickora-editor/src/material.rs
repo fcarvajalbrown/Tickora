@@ -452,7 +452,9 @@ impl MaterialPanel {
                 .truncate()
                 .show_ui(ui, |ui| {
                     for (file, _) in project.project().texts() {
-                        let name = material_name(file).unwrap_or(file.as_str());
+                        let Some(name) = material_name(file) else {
+                            continue;
+                        };
                         if ui.selectable_label(name == now, name).clicked() {
                             chosen = Some(file.clone());
                         }

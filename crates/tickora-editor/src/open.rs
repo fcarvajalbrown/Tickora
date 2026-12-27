@@ -5,11 +5,12 @@ use std::path::Path;
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
 use tickora_level::{Added, ProjectAssets, Source, material_texts};
-use tickora_link::Shared;
+use tickora_link::{Question, Shared};
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Author, Command, Edit, Kinds, Level, LevelError, MATERIAL_ENDING, MODELS, ObjectId, Project,
-    ProjectFolder, Refusal, SCRIPT_ENDING, Step, is_text_file, level_of,
+    Author, Command, Edit, Json, Kinds, Level, LevelError, MATERIAL_ENDING, MODELS, ObjectId,
+    Project, ProjectFile, ProjectFolder, Refusal, SCRIPT_ENDING, Step, deletion, is_text_file,
+    level_of,
 };
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
@@ -386,6 +387,61 @@ impl OpenProject {
         let saved = self.folder.save_level(&self.project, file);
         self.unsaved_files = self.folder.unsaved(&self.project);
         saved
+    }
+
+    fn settings_after(&self, set: &Json) -> Result<ProjectFile, String> {
+        let about = self.folder.about().with(set)?;
+        match &about.first_level {
+            Some(file) if self.project.level(file).is_none() => {
+                Err(format!("there is no level {file} for the game to start in"))
+            }
+            _ => Ok(about),
+        }
+    }
+
+    pub(crate) fn what_would_change(&self, about: &Question) -> Result<Vec<String>, String> {
+        match about {
+            Question::DeleteFile(file) => {
+                let commands = deletion(&self.project, file)?.into_iter();
+                Ok(commands.map(|command| command.file.to_string()).collect())
+            }
+            Question::Settings(set) => {
+                let (before, after) = (self.folder.about(), self.settings_after(set)?);
+                let told = |value: Option<Json>| {
+                    value.map_or_else(|| "the usual".to_string(), |value| value.compact())
+                };
+                let pairs = before.settings().into_iter().zip(after.settings());
+                let changes = pairs.filter(|(before, after)| before != after);
+                let lines = changes.map(|((name, before), (_, after))| {
+                    format!("{name}: from {} to {}", told(before), told(after))
+                });
+                let lines: Vec<String> = lines.collect();
+                if lines.is_empty() {
+                    return Err("the project is set like this already".to_string());
+                }
+                Ok(lines)
+            }
+        }
+    }
+
+    pub(crate) fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
+        let lines = self.what_would_change(about)?;
+        match about {
+            Question::DeleteFile(file) => {
+                let commands = deletion(&self.project, file)?;
+                let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
+                let name = format!("Delete {file}");
+                self.run(Author::Agent, &name, commands)
+                    .map_err(|refusal| refusal.to_string())?;
+                self.folder.let_go(files);
+                Ok(name)
+            }
+            Question::Settings(set) => {
+                self.folder.change_about(self.settings_after(set)?)?;
+                self.is_another();
+                Ok(format!("Set {}", lines.join(", ")))
+            }
+        }
     }
 
     fn changed(&mut self) {
