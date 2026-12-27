@@ -76,9 +76,12 @@ impl Feed {
         } else {
             self.lost += frames.len() as u64;
         }
-        let waiting = self.room - self.sends.slots();
-        let held = self.seen.held.load(Ordering::Relaxed);
-        trim_towards(self.target, held + waiting)
+        trim_towards(self.target, self.waiting())
+    }
+
+    pub fn waiting(&self) -> usize {
+        let sent = self.room - self.sends.slots();
+        self.seen.held.load(Ordering::Relaxed) + sent
     }
 
     pub fn pause(&mut self) {

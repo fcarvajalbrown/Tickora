@@ -40,6 +40,7 @@ mod starts;
 pub mod store;
 #[cfg(test)]
 mod toy;
+pub mod unheard;
 mod window;
 pub mod words;
 
