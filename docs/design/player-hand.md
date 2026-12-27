@@ -82,7 +82,7 @@ What was done is kept beside the rules and not in them: `Mine::last_deed` is not
 
 `hand_can` was made again with `bash tools/hand/build.sh arm hand_can --no-bake --skin <picture>`; the pictures of the skin are as they were. Tests in `hands.rs`: a sleeve is open only at its cuff, no part of the arm is inside the can and the hand is on all sides of its handle, a can comes from below and is poured before it goes.
 
-Each arm has 24 triangles more. The heaviest frame without the kit has about 42,970 with a can, 42,918 before, of the 43,000 the test in `look/mod.rs` allows: the next piece must take some out. The time of a frame was not measured again. Views a and h are the same to the last pixel; in c only the lower left corner changes, where the open end of the sleeve was.
+Each arm has 24 triangles more. The heaviest frame without the kit has about 42,970 with a can, 42,918 before, of the 43,000 the test in `look/mod.rs` allows: the next piece must take some out. The time of a frame was not measured again. `tickora-assets/tests/games.rs` allows a sleeve those 24 triangles beyond its file, and shows the reaching hand by stopping the generator, since pouring shows the can now. Views a and h are the same to the last pixel; in c only the lower left corner changes, where the open end of the sleeve was.
 
 ### The surface buildings and the dark cut wood
 
