@@ -90,6 +90,86 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The tenth part: the second judge's two changes
+
+A second outside judge looked at the ninth part's eight pictures blind (`work/night-look/judge2/judgement.md`), accepted the approach and named three changes. The first, hand, sleeve and lantern, is another maker's. This part carries out the other two and the eight faults of the judgement's part 3, and nothing else. **The pictures are not graded here: the judge does that, blind,** from a, c and h. The sheet is `work/kit-drawn/mine_corner_10.jpg`, beside The Bunker in `mine_corner_bunker_10.jpg` (`work/corner/std/final`), 1920x1080, kit folder `work/kit-made-22`, kit branch `overnight/kit` 6cac6b2f.
+
+### The eight faults, their causes and what mends them
+
+| Fault | Cause, found before mending | Mending | The check that fails if it comes back |
+| --- | --- | --- | --- |
+| 1. Dust as solid triangles near the eye | A speck is a lit shape of up to 0.84 cm; 20 cm from the eye it is 35 pixels wide | The cloud is cut into cells, and a cell nearer the eye than 120 cm is not drawn | `no_speck_is_drawn_nearer_the_eye_than_it_reads_as_a_dot` in `specks.rs` |
+| 2. The far gallery like a framed picture | Two causes. The road's fog had the mine's height limit, so it lay under 50 cm and a ray to the far floor crossed a quarter of it. And the lamp's light did not weaken with distance: it was whole to 360 cm and then nothing, so floor and frames stopped | The road's fog stands at every height, 0.94 at 7 m. The lamp reaches 500 cm and falls off by a power of 1.5 | None: a matter of the picture |
+| 3. Lit rock above the shade, glow over the beam | One cause: the housing light, a point light with no shadow, was raised to 4.0 over 150 cm in the ninth part and lit the roof above the dish. The glow on the beam was the bloom of that rock | 3.0 over 22 cm, as before the ninth part | `places.rs`: a place with a dish has a housing light of under 30 cm |
+| 4. The striped glow in b | Not the haze: with the haze shader as it was the glow is smooth once the bulb hangs below the dish. The stripes went with the bulb at 0.8 of its size inside the dish. What exactly made them was not parted further | The bulb at its full size, below the rim | None |
+| 5. Pale patches on beams that stay with the lamp out | Marks, not light: the rule "salt down the timber" reached 225 cm and laid pale salt on the caps' sooted sides | Salt ends at 170 cm, under the caps | None |
+| 6. Posts that glow alone | A surface, not a light: the limed sets (`squared_b`, `squared_e`, `sound_a`) had a lime of (1.9, 2.1, 3.0) beside timber of a tenth of that | Lime under coal dust, (1.0, 1.08, 1.45), in every place of the kit | None |
+| 7. Red streaks | The nail mark was one orange colour, 112/58/30, for head and run, and the rule "rust from the iron down the timber" laid rust where no iron is | The nail is dark iron, 46/36/32; the rust rule on timber is taken out | None |
+| 8. Square black holes in the floor | The sleepers' tops stood 1.4 to 2 cm over the ground and showed only where the wheel lines dip 3.5 cm, as two dark squares side by side, and as a cube in a pool | Sunk 7 cm more, out of sight | None |
+
+A bake older than the lamps was found as well, and is what took the black away: the bounce is baked for the mine without the kit, with a bare bulb that lights walls and roof, and was multiplied by the road lamp's power, 3.8 and now 5.0. The dish sends no light up. The bounce of a place now has its own share, 0.2 in the boarded road, so a dish sends back no more than a bare bulb at full supply (`places.rs` checks it).
+
+### The lamp, the air and the wood, in view a
+
+By `work/corner/std/num.py`; luma of 255 in its own boxes, which are not the judge's.
+
+| | Before | Now | Store picture 1 |
+| --- | --- | --- | --- |
+| The box round the bulb | 150 | 190 | |
+| Share of the picture at 230 or more | 0.019% | 0.071% | 0.062% |
+| Rock above the shade | 69 | 15 | |
+| The shade's line on the walls | none | on both walls, lit below | |
+| Pure black, under 4, in a and in h | 3.3% and 10.7% | 18.0% and 18.2% | 27% |
+| Lit wood on the right wall | 73/55/42 | 59/52/45 | 52/44/46 in store picture 4 |
+| Floor pool | 105/87/67 | 99/83/64 | |
+| Saturation where light falls, a, c, h | 0.26, 0.21, 0.30 | 0.20, 0.15, 0.25 | 0.17 |
+| Red over blue where light falls, a, c, h | 1.47, 1.42, 1.51 | 1.30, 1.22, 1.40 | 1.14 |
+| Mean of a, c, h | 30.1, 43.4, 40.7 | 24.3, 43.0, 36.3 | 27.0 |
+
+### What was built
+
+| Change | What it is | Where |
+| --- | --- | --- |
+| **The shade's line** | A shaded spot keeps a share of its light up to the cut, so the wall is lit below a line and dark above it; with the cone's own falloff over it the wall under the line stays weaker than the floor. The road keeps 0.035 | `shade_keeps` in `SpotLight`, `spot_form` in `light.rs`, `renderer.rs`, `bake.rs`; `shade_keeps` in `places.rs` |
+| **The lamp** | Reach 500 cm, falloff 1.5, power 5.0; the bulb at full size; the housing light small again | `reach`, `falloff`, `power`, `housing`, `housing_reach` in `places.rs`; `SHADED_BULB` in `look/mod.rs` |
+| **The air** | Fog at every height in the road, 0.94 | `fog_height_falloff`, `fog_density` in `places.rs` |
+| **The dark** | The bounce's share by place | `bounce` in `places.rs`, `levels` in `bounce.rs` |
+| **The wood** | Grey timber 112/110/106 where it was 135/125/110 and brown 88/78/72 where it was 112/76/46. The grade cools values under 0.07 where it cooled under 0.035, so the walls lose their red and the floor pool keeps it | `wood_grey`, `wood_brown` in `kit.json`; `COOL_BELOW` in `renderer/post.rs` |
+| **Board ends** | Rails and the slipped board of a boarded wall are worn shapes with ragged ends, and a broken board ends in a split of up to 9 cm, in the nearest level only. The pale rail of the south wall is old wood | `rail_board`, `split_end` in `road.py` |
+
+### Tried and taken out
+
+- **The haze's gathering summed along the ray** in place of eight samples, taken for the cause of the stripes: a picture with the old shader and the new bulb is as smooth, and a test written for it passed on the old shader too. Both are out.
+
+### Not reached, with the reason
+
+- **Nail heads as shapes.** They are the nail mark, now dark; no nail was modelled.
+- **Checks for faults 2 and 4 to 8:** each is a number in a rules file or the kit, and no test reads the picture.
+- **The cause of the stripes** is known only as far as the table says.
+- **Wood** is 59/52/45 where the judge's reference is 52/44/46: still a little warm and bright.
+- **The cost of each change apart:** see below.
+
+### Cost
+
+View 6, `mine_walk_cost look 1 8 90`, 1920x1080, RTX 3060, 2,500 pictures (`work/corner/std/cost_*.txt`, `before_quiet.txt`).
+
+| State | The card, ms | Triangles | Sum for a GTX 1080, middle and slowest 1% |
+| --- | --- | --- | --- |
+| Before, `quiet_walk_cost.exe` with kit 21, one other program running | 7.11 | 100,914 | 13.93 and 23.04 |
+| Now, no build or other program running | 6.51 | 94,417 | 12.90 and 14.66 |
+| Now, with the dust as one cloud | 6.54 | 94,689 | |
+| Now, with the lamp and fog as before | 6.52 | 94,417 | |
+
+The dust's cells and the lamp with its air each cost less than two runs differ by. The 0.6 ms saved go with 6,200 fewer triangles, the rust marks taken out and the salt off the caps; marks and kit were not measured apart. **The quiet run's slowest 1% is 14.66 ms, under 20.** `quiet_measure.sh` had written no file when this part ended.
+
+### Tests
+
+`cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials --test render3 --test atmosphere --test fog_areas --test shadows`: all pass, 236 in the library. `cargo test --release -p tickora-mine`: 99 in the library and every test program pass. `cargo clippy --release -p tickora-render -p tickora-mine -p tickora-level --all-targets -- -D warnings` and `cargo fmt --check` of the two crates are clean. `bake_light --check` says the stored bake is current: it is made for the mine without the kit, whose lamps did not change. The kit's `tests.tools.test_mine_kit` and `test_corner_kit`: 39 pass, and no piece is over its limit. **Not run:** the other crates' tests. The stored pictures were not recorded again.
+
+### The eighteen other places
+
+Drawn once each with `work/kit-made-22`, 960x540 (`work/corner/std/places/sheet.jpg`). None is broken and no piece is missing.
+
 ## The ninth part: the judge's three changes
 
 An outside judge looked at the eighth part's eight pictures blind (`work/night-look/judge/judgement.md`) and named three changes. This part carries them out and nothing else. **The pictures are not graded here: the judge does that, blind.** The sheet is `work/kit-drawn/mine_corner_9.jpg`, beside The Bunker in `mine_corner_bunker_9.jpg` (`work/corner/judge1/final`), 1920x1080, kit folder `work/kit-made-21`, kit branch `overnight/kit` 4f70e394.
@@ -595,7 +675,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-The judge looks at `work/kit-drawn/mine_corner_9.jpg` blind, a, d and h first, beside `work/night-look/judge/target_a.png`. Then, by his word: the far end (a darker floor under the next lamp, or its lamp weaker when seen from afar), the side of the arm away from the lamp, and the pale marks low on the wall beside the eye. A quiet measurement is owed. Draw all eight with `bash work/corner/judge1/draw.sh <name> abcdefgh`, which also prints view a's regions against the target; the sheet with `python work/corner/night_sheet.py judge1/<name> <number>` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-21 bash work/corner/places.sh judge1/<name>`; a changed piece of the kit with `bash work/corner/kit21.sh --again --meshes-only --only <start of its name>`.
+The judge looks at `work/kit-drawn/mine_corner_10.jpg` blind, a, c and h only, once the hand, sleeve and lantern of `overnight/hand` are in. Then, by his word: the wood's last warmth, nail heads as shapes. Draw all eight with `bash work/corner/std/build.sh && bash work/corner/std/draw.sh <name> abcdefgh`; view a's numbers with `python work/corner/std/num.py`; the sheet with `python work/corner/night_sheet.py std/<name> <number>` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-22 bash work/corner/places.sh std/<name>`; a changed piece of the kit by deleting its meshes in `work/kit-made-22` and `bash work/corner/kit22.sh`; the cost with `bash work/corner/std/cost.sh`.
 
 ## Open choices
 
@@ -679,3 +759,18 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Shadows | as lit, with saturation 0.6; cooled and unsaturated under a dark value by the grade, with saturation 0.85. HPL3 grades with a picture for a level; ours is a number | the second, in the boarded road | `cool_shadows`, `saturation` in `places.rs` |
 | Boards of a boarded wall | every board its own tone; 0.3 of the difference, 0.45 as bright, coal to 115 cm, in every boarded wall of the kit | the second | `BOARD_TONE_SPREAD`, `BOARD_DARK`, `BOARD_COAL` in `road.py` on `overnight/kit` |
 | The kit folder | `work/kit-made-20` changed in place; a copy, `work/kit-made-21`, with only the boarded walls made again | the copy | use `work/kit-made-20` |
+| The shade's line | none, the light falling to nothing at the cut; a share of the light kept up to the cut, for every shaded spot of the engine. HPL3's gobo picture draws its own edge | the second, 0.035 in the boarded road | `shade_keeps` in `places.rs` to 0 |
+| How the road's lamp weakens | whole to 360 cm, then nothing; to 500 cm by a power of 1.5, with power 5.0 | the second | `reach`, `falloff`, `power` in `places.rs` |
+| The road's fog | under 50 cm as the mine's, 1.0; at every height, 0.94 | the second | `fog_height_falloff`, `fog_density` in `places.rs` |
+| Light at a shaded bulb, again | 4.0 over 150 cm; 3.0 over 22 cm | the second: the judge saw lit rock above the dish | `housing`, `housing_reach` in `places.rs` |
+| The bulb in the dish, again | 0.8 of its size inside; full size below the rim | full size: white-hot, and the stripes in b went | `SHADED_BULB` in `look/mod.rs` |
+| The bounce under a dish | the bare bulb's bake times the lamp's power; a share by place; a bake of its own for the kit | the share, 0.2 in the boarded road | `bounce` in `places.rs` to 1 |
+| Where the grade cools | under 0.035; under 0.07, wherever cool shadows are on | the second | `COOL_BELOW` in `renderer/post.rs` |
+| Dust near the eye | drawn; not drawn within 120 cm, mine-wide | the second | `NEAREST_CM` in `specks.rs` to 0 |
+| Timber's colour | grey 135/125/110 and brown 112/76/46; 112/110/106 and 88/78/72, in every place of the kit | the second | `wood_grey`, `wood_brown` in `kit.json` on `overnight/kit` |
+| Limed sets | white, (1.9, 2.1, 3.0); under coal dust, (1.0, 1.08, 1.45), in every place of the kit | the second | `wood_limed` in `kit.json` |
+| Sleepers, a third time | 1.4 to 2 cm over the ground; sunk out of sight; taken out, which moves every thing laid after them | sunk | `SLEEPER_SUNK_CM` in `road.py` to 0 |
+| Rust and salt on timber | as the fourth part; no rust rule on timber, salt to 170 cm, a dark nail, mine-wide | the second | `mine.marks.json`; `nail` in `stains.json` |
+| Board ends | square; rails worn and ragged, broken boards split, nearest level only | the second | `RAIL_ROWS`, `SPLIT_END_CM` in `road.py` |
+| The pale rail on (1, 9) | new wood; old wood, now that the line's light falls on it | old | `rail_on` in `things` |
+| The kit folder, again | `work/kit-made-21` changed in place; a copy, `work/kit-made-22` | the copy | use `work/kit-made-21` |
