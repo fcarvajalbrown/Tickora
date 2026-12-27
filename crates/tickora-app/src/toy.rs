@@ -38,7 +38,8 @@ impl Sim for Steps {
     type Input = Push;
 
     fn step(&mut self, _: u64, _: &[InputEvent<Push>], _: &mut Rng) {
-        assert!(CELLAR.with_borrow(|text| text != BREAKS), "the floor gave way");
+        let breaks = CELLAR.with_borrow(|text| text == BREAKS);
+        assert!(!breaks, "the floor gave way");
         self.0 += 1;
     }
 
