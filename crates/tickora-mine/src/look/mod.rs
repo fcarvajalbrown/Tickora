@@ -1138,7 +1138,7 @@ mod tests {
     use super::*;
     use crate::grid::Start;
     use tickora_render::ShadowQuality;
-    const FRAME_TRIANGLES: usize = 45_000;
+    const FRAME_TRIANGLES: usize = 42_000;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
