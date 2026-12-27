@@ -28,17 +28,21 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
+const CAN_REST: [f64; 3] = [50.0, 17.0, -12.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
-const CAN_SET_DOWN: [f64; 3] = [0.0, 2.0, -45.0];
+const CAN_SET_DOWN: [f64; 3] = [-12.0, -4.0, -46.0];
+const CAN_ARM_PITCH: f64 = 46.0;
+const CAN_ARM_YAW: f64 = -18.0;
+const CAN_AT_THE_FILLER: [f64; 3] = [10.0, 12.0, 9.0];
+const CAN_POURS: f64 = 58.0;
+const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
+const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
 const HAFT_ARM_YAW: f64 = -106.0;
 const SHOULDER: [f64; 3] = [14.0, 24.0, -42.0];
 const HAND_AT_REST: [f64; 3] = [22.0, 26.0, -92.0];
 const ELBOW_LEANS: [f64; 3] = [-0.3, 1.0, -0.5];
-const FIST_CM: f64 = 16.0;
 const FOREARM_CM: f64 = 35.0;
 const UPPER_ARM_CM: f64 = 36.0;
-const ELBOW_CM: f64 = 5.0;
 pub const ARM_CM: f64 = FOREARM_CM + UPPER_ARM_CM;
 const PROP_REST: [f64; 3] = [48.0, 15.0, -12.0];
 const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
@@ -65,12 +69,31 @@ const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const SLEEVE: &str = "hand_sleeve";
+const SLEEVE_ELBOW: f64 = 0.75;
+const SLEEVE_BENDS_FROM: f64 = 0.4;
+const SLEEVE_LONG_CM: f64 = 28.8;
+const SLEEVE_BEYOND_CM: f64 = 36.0;
+const CAN_SLEEVE_BEYOND_CM: f64 = 10.0;
+const SLEEVE_STEPS: usize = 2;
+const UPPER_ARM_GIRTH_CM: f64 = 5.4;
+const BEHIND_THE_SHOULDER_CM: f64 = 8.0;
 const FALL_CM: f64 = 40.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Deed {
+    TakeTheLamp,
+    TakeTheCan,
+    Pour,
+    TakeTheProp,
+    SetTheProp,
+    DropTheProp,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
     pub lamp: [f64; 3],
     pub carrying: Option<[f64; 3]>,
+    pub pouring: f64,
     pub reaching: Option<[f64; 3]>,
     pub propping: Option<[f64; 3]>,
     pub cranking: Option<f64>,
@@ -82,6 +105,7 @@ pub trait Bearer {
     fn lamp(&self) -> &Lamp;
     fn arms(&self) -> &Brace;
     fn carries_a_prop(&self) -> bool;
+    fn deed(&self) -> Option<Deed>;
     fn grip(&self) -> Grip;
     fn station_yaw(&self) -> Option<f64>;
     fn is_rock(&self, x: Fx, y: Fx) -> bool;
@@ -102,6 +126,10 @@ impl Bearer for Mine {
 
     fn carries_a_prop(&self) -> bool {
         self.has_prop()
+    }
+
+    fn deed(&self) -> Option<Deed> {
+        self.last_deed()
     }
 
     fn grip(&self) -> Grip {
@@ -133,6 +161,10 @@ impl Bearer for Dream {
 
     fn carries_a_prop(&self) -> bool {
         false
+    }
+
+    fn deed(&self) -> Option<Deed> {
+        None
     }
 
     fn grip(&self) -> Grip {
@@ -185,20 +217,66 @@ pub fn pose(mine: &impl Bearer, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying = (player.cans > 0 && !mine.carries_a_prop()).then(|| {
-        [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach + CAN_SET_DOWN[i] * grasp)
+    let deed = mine
+        .deed()
+        .filter(|deed| player.reach > 0 || *deed == Deed::DropTheProp);
+    let done = match deed {
+        Some(Deed::DropTheProp) => hurry,
+        _ => 1.0 - f64::from(player.reach.min(REACH_TICKS)) / f64::from(REACH_TICKS),
+    };
+    let still_below = 1.0 - smooth(done / 0.8);
+    let only_can = player.cans == 1;
+    let last_poured = deed == Some(Deed::Pour) && player.cans == 0;
+    let at_the_filler = smooth(done / 0.3) * (1.0 - smooth((done - 0.7) / 0.3));
+    let (can_below, can_ahead, pouring) = match deed {
+        Some(Deed::TakeTheCan) if only_can => (still_below, [0.0; 3], 0.0),
+        Some(Deed::TakeTheCan) => (reach, [0.0; 3], 0.0),
+        Some(Deed::SetTheProp | Deed::DropTheProp) => (still_below, [0.0; 3], 0.0),
+        Some(Deed::Pour) => (
+            if last_poured {
+                smooth((done - 0.65) / 0.35)
+            } else {
+                0.0
+            },
+            CAN_AT_THE_FILLER.map(|v| v * at_the_filler),
+            CAN_POURS * at_the_filler,
+        ),
+        _ => (0.0, CAN_REACH.map(|v| v * reach), 0.0),
+    };
+    let set_down = grasp.max(can_below);
+    let carrying = ((player.cans > 0 || last_poured) && !mine.carries_a_prop()).then(|| {
+        [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_ahead[i] + CAN_SET_DOWN[i] * set_down)
     });
-    let propping = mine
-        .carries_a_prop()
-        .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
-    let busy = propping.is_none() && player.reach > 0;
+    let (prop_below, prop_reach) = match deed {
+        Some(Deed::TakeTheProp) => (still_below, 0.0),
+        Some(Deed::DropTheProp) => (1.0 - still_below, 0.0),
+        _ => (fallen, reach),
+    };
+    let falling = deed == Some(Deed::DropTheProp);
+    let propping = (mine.carries_a_prop() || falling).then(|| {
+        [0, 1, 2].map(|i| {
+            PROP_REST[i] + right[i] + PROP_REACH[i] * prop_reach + PROP_BELOW[i] * prop_below
+        })
+    });
+    let busy = propping.is_none() && player.reach > 0 && deed != Some(Deed::TakeTheLamp);
     let cranking = (propping.is_none() && grasp > 0.0).then_some(grasp);
-    let reaching = (busy && cranking.is_none() && player.cans == 0).then(|| {
-        [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i])
+    let stretched = if deed == Some(Deed::SetTheProp) {
+        still_below
+    } else {
+        reach
+    };
+    let reaching = (busy && cranking.is_none() && carrying.is_none()).then(|| {
+        [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * stretched + right[i])
     });
+    let lamp_below = if deed == Some(Deed::TakeTheLamp) {
+        still_below
+    } else {
+        0.0
+    };
     Pose {
-        lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
+        lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i] + LAMP_BELOW[i] * lamp_below),
         carrying,
+        pouring,
         propping,
         reaching,
         cranking,
@@ -292,27 +370,45 @@ struct CrankArm {
 }
 
 fn crank_arm(arm: &Mesh) -> CrankArm {
-    let sleeve: Vec<[f64; 3]> = arm
-        .primitives
-        .iter()
-        .filter(|primitive| primitive.material == SLEEVE)
-        .flat_map(|primitive| primitive.positions.iter().map(|p| p.map(f64::from)))
-        .collect();
-    let count = sleeve.len().max(1) as f64;
-    let middle = [0, 1, 2].map(|i| sleeve.iter().map(|p| p[i]).sum::<f64>() / count);
-    let forward = unit(middle.map(|v| -v));
+    let sleeve = sleeve_of(arm).expect("the arm has a sleeve");
+    let elbow = middle_of(sleeve, &ring_at(&rings(sleeve), SLEEVE_ELBOW).1);
     let bar = [0.0, 0.0, 1.0];
-    let up = across(bar, forward);
-    let axes = [forward, cross(up, forward), up];
-    let behind = sleeve.iter().map(|p| -dot(*p, forward));
-    let cuff = behind.clone().fold(f64::MAX, f64::min);
-    let end = behind.fold(FIST_CM + 1.0, f64::max);
-    let shorter = (FOREARM_CM + ELBOW_CM - FIST_CM) / (end - FIST_CM);
-    let longer = (UPPER_ARM_CM + 2.0 * ELBOW_CM) / (end - cuff).max(1.0);
-    let forearm = reshaped(arm, axes, |x| {
-        x.max(-FIST_CM) + (x + FIST_CM).min(0.0) * shorter
+    let axes = axes_along(unit(elbow.map(|v| -v)));
+    let forward = axes[0];
+    let aimed = aimed(arm, axes);
+    let longer = FOREARM_CM - dot(elbow, elbow).sqrt();
+    let forearm = resleeved(&aimed, |ring| {
+        let along = ring.part / SLEEVE_ELBOW;
+        let straight = smooth(along);
+        let cap = quarter_turn((ring.part - SLEEVE_ELBOW) / (1.0 - SLEEVE_ELBOW));
+        let on_the_way = ring.middle[0].max(-FOREARM_CM) - longer * straight;
+        Laid {
+            middle: [
+                if along < 1.0 { on_the_way } else { -FOREARM_CM } - ring.girth * cap.sin(),
+                ring.middle[1] * (1.0 - straight),
+                ring.middle[2] * (1.0 - straight),
+            ],
+            straight,
+            girth: ring.girth * cap.cos(),
+            cap: -cap,
+        }
     });
-    let mut upper = reshaped(arm, axes, |x| ELBOW_CM + (x + cuff) * longer);
+    let far = UPPER_ARM_CM + BEHIND_THE_SHOULDER_CM;
+    let mut upper = resleeved(&aimed, |ring| {
+        let front = quarter_turn(1.0 - (ring.part - 0.07) / 0.15);
+        let back = quarter_turn((ring.part - 0.92) / 0.08);
+        let along = ((ring.part - 0.22) / 0.7).clamp(0.0, 1.0);
+        Laid {
+            middle: [
+                UPPER_ARM_GIRTH_CM * (front.sin() - back.sin()) - far * along,
+                0.0,
+                0.0,
+            ],
+            straight: 1.0,
+            girth: UPPER_ARM_GIRTH_CM * front.cos() * back.cos(),
+            cap: front - back,
+        }
+    });
     upper.name = format!("{}_upper", arm.name);
     upper.primitives.retain(|part| part.material == SLEEVE);
     CrankArm {
@@ -322,13 +418,166 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
     }
 }
 
-fn reshaped(arm: &Mesh, axes: [[f64; 3]; 3], along: impl Fn(f64) -> f64) -> Mesh {
+fn axes_along(forward: [f64; 3]) -> [[f64; 3]; 3] {
+    let up = across([0.0, 0.0, 1.0], forward);
+    [forward, cross(up, forward), up]
+}
+
+fn straightened(arm: &Mesh) -> Mesh {
+    let Some(sleeve) = sleeve_of(arm) else {
+        return arm.clone();
+    };
+    let rings = rings(sleeve);
+    let [cuff, elbow] =
+        [SLEEVE_BENDS_FROM, SLEEVE_ELBOW].map(|part| middle_of(sleeve, &ring_at(&rings, part).1));
+    let axes = axes_along(unit([0, 1, 2].map(|i| cuff[i] - elbow[i])));
+    let start = axes.map(|axis| dot(axis, cuff));
+    let straight = resleeved(&aimed(arm, axes), |ring| {
+        let bent = ring.part > SLEEVE_BENDS_FROM;
+        let beyond = (ring.part - SLEEVE_BENDS_FROM) * SLEEVE_LONG_CM;
+        Laid {
+            middle: if bent {
+                [start[0] - beyond, start[1], start[2]]
+            } else {
+                ring.middle
+            },
+            straight: smooth(ring.part / SLEEVE_BENDS_FROM),
+            girth: ring.girth,
+            cap: 0.0,
+        }
+    });
+    let back = [0, 1, 2].map(|i| axes.map(|axis| axis[i]));
+    aimed(&straight, back)
+}
+
+fn quarter_turn(part: f64) -> f64 {
+    part.clamp(0.0, 1.0) * PI / 2.0
+}
+
+fn sleeve_of(arm: &Mesh) -> Option<&Primitive> {
+    arm.primitives.iter().find(|part| part.material == SLEEVE)
+}
+
+fn rings(sleeve: &Primitive) -> Vec<(f64, Vec<usize>)> {
+    let mut rings: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
+    for (vertex, uv) in sleeve.uvs.iter().enumerate() {
+        let part = 1.0 - f64::from(uv[1]);
+        rings
+            .entry((part * 5_000.0).round() as i64)
+            .or_default()
+            .push(vertex);
+    }
+    rings
+        .into_values()
+        .map(|mut ring| {
+            ring.sort_by(|a, b| sleeve.uvs[*a][0].total_cmp(&sleeve.uvs[*b][0]));
+            (1.0 - f64::from(sleeve.uvs[ring[0]][1]), ring)
+        })
+        .collect()
+}
+
+fn ring_at(rings: &[(f64, Vec<usize>)], part: f64) -> &(f64, Vec<usize>) {
+    rings
+        .iter()
+        .min_by(|(a, _), (b, _)| (a - part).abs().total_cmp(&(b - part).abs()))
+        .expect("the sleeve has rings")
+}
+
+fn middle_of(sleeve: &Primitive, ring: &[usize]) -> [f64; 3] {
+    let once: Vec<usize> = ring
+        .iter()
+        .copied()
+        .filter(|vertex| sleeve.uvs[*vertex][0] < 0.999)
+        .collect();
+    let count = once.len().max(1) as f64;
+    [0, 1, 2].map(|i| {
+        let along = once
+            .iter()
+            .map(|vertex| f64::from(sleeve.positions[*vertex][i]));
+        along.sum::<f64>() / count
+    })
+}
+
+struct Ring {
+    part: f64,
+    middle: [f64; 3],
+    girth: f64,
+}
+
+struct Laid {
+    middle: [f64; 3],
+    straight: f64,
+    girth: f64,
+    cap: f64,
+}
+
+fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
+    let mut mesh = arm.clone();
+    let Some(sleeve) = mesh
+        .primitives
+        .iter_mut()
+        .find(|part| part.material == SLEEVE)
+    else {
+        return mesh;
+    };
+    let rings = rings(sleeve);
+    let middles: Vec<[f64; 3]> = rings
+        .iter()
+        .map(|(_, ring)| middle_of(sleeve, ring))
+        .collect();
+    for (index, (part, ring)) in rings.iter().enumerate() {
+        let middle = middles[index];
+        let (before, after) = (index.max(4) - 4, (index + 4).min(rings.len() - 1));
+        let leads = unit([0, 1, 2].map(|i| middles[after][i] - middles[before][i]));
+        let from_the_middle = |vertex: usize, at: &[[f32; 3]]| {
+            [0, 1, 2].map(|i| f64::from(at[vertex][i]) - middle[i])
+        };
+        let girth = ring
+            .iter()
+            .map(|vertex| {
+                let spoke = from_the_middle(*vertex, &sleeve.positions);
+                dot(spoke, spoke).sqrt()
+            })
+            .sum::<f64>()
+            / ring.len() as f64;
+        let to = laid(&Ring {
+            part: *part,
+            middle,
+            girth,
+        });
+        let wanted = unit(
+            [0, 1, 2].map(|i| leads[i] * (1.0 - to.straight) + [-1.0, 0.0, 0.0][i] * to.straight),
+        );
+        let [now, then] = [leads, wanted].map(|along| {
+            let up = across([0.0, 0.0, 1.0], along);
+            [along, cross(up, along), up]
+        });
+        let swung = |v: [f64; 3]| turned_by(then, now.map(|axis| dot(axis, v)));
+        for &vertex in ring {
+            let spoke = swung(from_the_middle(vertex, &sleeve.positions));
+            let size = to.girth / girth.max(1e-9);
+            sleeve.positions[vertex] = [0, 1, 2].map(|i| (to.middle[i] + spoke[i] * size) as f32);
+            let normal = swung(sleeve.normals[vertex].map(f64::from));
+            let (sin, cos) = to.cap.sin_cos();
+            let ahead = [sin, 0.0, 0.0];
+            sleeve.normals[vertex] =
+                unit([0, 1, 2].map(|i| normal[i] * cos + ahead[i])).map(|v| v as f32);
+            if let Some(map) = &mut sleeve.normal_map {
+                let [x, y, z, hand] = map.tangents[vertex];
+                let [x, y, z] = swung([x, y, z].map(f64::from)).map(|v| v as f32);
+                map.tangents[vertex] = [x, y, z, hand];
+            }
+        }
+    }
+    mesh
+}
+
+fn aimed(arm: &Mesh, axes: [[f64; 3]; 3]) -> Mesh {
     let mut mesh = arm.clone();
     let aimed = |v: [f32; 3]| axes.map(|axis| dot(axis, v.map(f64::from)));
     for primitive in &mut mesh.primitives {
         for position in &mut primitive.positions {
-            let [x, y, z] = aimed(*position);
-            *position = [along(x), y, z].map(|v| v as f32);
+            *position = aimed(*position).map(|v| v as f32);
         }
         for normal in &mut primitive.normals {
             *normal = aimed(*normal).map(|v| v as f32);
@@ -341,6 +590,69 @@ fn reshaped(arm: &Mesh, axes: [[f64; 3]; 3], along: impl Fn(f64) -> f64) -> Mesh
         }
     }
     mesh
+}
+
+fn leading_out_of_view(mut arm: Mesh, beyond_cm: f64) -> Mesh {
+    let Some(sleeve) = arm
+        .primitives
+        .iter_mut()
+        .find(|part| part.material == SLEEVE)
+    else {
+        return arm;
+    };
+    let rings = rings(sleeve);
+    let last = rings.len() - 1;
+    let (part, edge) = &rings[last];
+    let end = middle_of(sleeve, edge);
+    let before = middle_of(sleeve, &rings[last - 4].1);
+    let leads = unit([0, 1, 2].map(|i| end[i] - before[i]));
+    let mut from = edge.clone();
+    for step in 1..=SLEEVE_STEPS {
+        let share = step as f64 / SLEEVE_STEPS as f64;
+        let closed = if step == SLEEVE_STEPS { 0.0 } else { 1.0 };
+        let start = sleeve.positions.len();
+        for &vertex in edge {
+            let at = sleeve.positions[vertex].map(f64::from);
+            let moved = [0, 1, 2]
+                .map(|i| end[i] + (at[i] - end[i]) * closed + leads[i] * beyond_cm * share);
+            let uv = sleeve.uvs[vertex];
+            sleeve.positions.push(moved.map(|v| v as f32));
+            sleeve.normals.push(sleeve.normals[vertex]);
+            sleeve
+                .uvs
+                .push([uv[0], (1.0 - part + share * SLEEVE_ELBOW) as f32]);
+            if !sleeve.colors.is_empty() {
+                sleeve.colors.push(sleeve.colors[vertex]);
+            }
+            if let Some(map) = &mut sleeve.normal_map {
+                map.tangents.push(map.tangents[vertex]);
+            }
+        }
+        let next: Vec<usize> = (start..sleeve.positions.len()).collect();
+        for (near, far) in from.windows(2).zip(next.windows(2)) {
+            for face in [[near[0], near[1], far[1]], [near[0], far[1], far[0]]] {
+                let face = facing_out(sleeve, face);
+                sleeve.indices.extend(face.map(|vertex| vertex as u32));
+            }
+        }
+        from = next;
+    }
+    arm
+}
+
+fn facing_out(sleeve: &Primitive, face: [usize; 3]) -> [usize; 3] {
+    let sample = [0, 1, 2].map(|corner| sleeve.indices[corner] as usize);
+    let turns = |face: [usize; 3]| {
+        let [a, b, c] = face.map(|vertex| sleeve.positions[vertex].map(f64::from));
+        let edge = |to: [f64; 3]| [0, 1, 2].map(|i| to[i] - a[i]);
+        let normal = sleeve.normals[face[0]].map(f64::from);
+        dot(cross(edge(b), edge(c)), normal) > 0.0
+    };
+    if turns(face) == turns(sample) {
+        face
+    } else {
+        [face[0], face[2], face[1]]
+    }
 }
 
 pub fn beam_origin(mine: &impl Bearer, tick: u64, eye: Eye) -> [f64; 3] {
@@ -405,6 +717,13 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
             },
         ]);
     }
+    if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
+        scene.instances.extend(carried_can().map(|mesh| {
+            let mut instance = held_at(mesh, offset, 0.0);
+            instance.rotation.roll = pose.pouring;
+            instance
+        }));
+    }
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
         let mut instance = held_at(mesh, offset, 0.0);
         instance.color = color;
@@ -431,11 +750,6 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
         place(&assets.shutter, at, Some(SHUTTER_METAL));
-    }
-    if let Some(offset) = pose.carrying {
-        for mesh in carried_can() {
-            place(mesh, offset, None);
-        }
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -514,6 +828,11 @@ fn rolled(p: [f64; 3], degrees: f64) -> [f64; 3] {
 fn pitched(p: [f64; 3], degrees: f64) -> [f64; 3] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     [p[0] * cos + p[2] * sin, p[1], p[2] * cos - p[0] * sin]
+}
+
+fn yawed(p: [f64; 3], degrees: f64) -> [f64; 3] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
 }
 
 fn tilted(p: [f64; 3]) -> [f64; 3] {
@@ -596,6 +915,11 @@ fn held(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh>
     Arc::new(mesh)
 }
 
+fn arm(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
+    let arm = Arc::unwrap_or_clone(held(set, name, turn));
+    Arc::new(leading_out_of_view(arm, SLEEVE_BEYOND_CM))
+}
+
 fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
@@ -656,7 +980,7 @@ pub(crate) fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
 }
 
 fn gripping_the_handle(p: [f64; 3]) -> [f64; 3] {
-    [p[0], -p[2], p[1]]
+    yawed(pitched([p[0], -p[2], p[1]], CAN_ARM_PITCH), CAN_ARM_YAW)
 }
 
 fn upright(p: [f64; 3]) -> [f64; 3] {
@@ -664,8 +988,7 @@ fn upright(p: [f64; 3]) -> [f64; 3] {
 }
 
 fn behind_the_haft(p: [f64; 3]) -> [f64; 3] {
-    let (sin, cos) = HAFT_ARM_YAW.to_radians().sin_cos();
-    [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
+    yawed(p, HAFT_ARM_YAW)
 }
 
 fn hugged(p: [f64; 3]) -> [f64; 3] {
@@ -693,15 +1016,18 @@ fn assets() -> &'static Assets {
         let set = AssetSet::load_what_works(&HANDS).with_normal_maps();
         let textures = set.textures.iter();
         Assets {
-            lamp_arm: held(&set, "hand_lamp", upright),
+            lamp_arm: arm(&set, "hand_lamp", upright),
             lantern: held(&set, "hand_lantern", upright),
             flame: held(&set, "hand_lamp_flame", upright),
             shutter: held(&set, "hand_lamp_shutter", upright),
-            can_arm: held(&set, "hand_can", gripping_the_handle),
+            can_arm: Arc::new(leading_out_of_view(
+                straightened(&held(&set, "hand_can", gripping_the_handle)),
+                CAN_SLEEVE_BEYOND_CM,
+            )),
             can: rig!("fuel_can", hanging_can),
-            reach_arm: held(&set, "hand_reach", open_palm),
+            reach_arm: arm(&set, "hand_reach", open_palm),
             crank_arm: crank_arm(&held(&set, "hand_can", upright)),
-            prop_arm: held(&set, "hand_can", behind_the_haft),
+            prop_arm: arm(&set, "hand_can", behind_the_haft),
             prop: rig!("prop", hugged),
             textures: textures
                 .map(|(name, texture)| (name.clone(), texture.image.clone()))
@@ -922,7 +1248,8 @@ mod tests {
                             .any(|limb| Arc::ptr_eq(&instance.mesh, limb));
                         assert!(
                             reaches_out || across < f64::from(HALF_WIDTH_CM),
-                            "{across} cm, {script:?}"
+                            "{} {across} cm, pitch {pitch}, {script:?}",
+                            instance.mesh.name
                         );
                         let dot = |axis: [f64; 3]| (0..3).map(|i| from[i] * axis[i]).sum::<f64>();
                         let depth = dot(forward);
@@ -993,6 +1320,149 @@ mod tests {
         assert_eq!(escaped.sim().outcome(), Outcome::Escaped);
         let scene = look::scene3(escaped.sim(), escaped.tick(), look::eye(escaped.sim()));
         assert!(rig_of(&scene).is_empty());
+    }
+
+    fn open_edges(sleeve: &Primitive) -> Vec<[f64; 3]> {
+        let key = |vertex: u32| {
+            sleeve.positions[vertex as usize].map(|v| (f64::from(v) * 1_000.0).round() as i64)
+        };
+        let mut edges: BTreeMap<[[i64; 3]; 2], (u32, u32)> = BTreeMap::new();
+        for face in sleeve.indices.chunks(3) {
+            for (from, to) in [(face[0], face[1]), (face[1], face[2]), (face[2], face[0])] {
+                let mut ends = [key(from), key(to)];
+                ends.sort();
+                if ends[0] != ends[1] {
+                    edges.entry(ends).or_insert((0, from)).0 += 1;
+                }
+            }
+        }
+        edges
+            .into_values()
+            .filter(|(faces, _)| *faces == 1)
+            .map(|(_, vertex)| sleeve.positions[vertex as usize].map(f64::from))
+            .collect()
+    }
+
+    #[test]
+    fn a_sleeve_is_open_only_at_its_cuff() {
+        let assets = assets();
+        for arm in [
+            &assets.lamp_arm,
+            &assets.can_arm,
+            &assets.reach_arm,
+            &assets.prop_arm,
+            &assets.crank_arm.forearm,
+        ] {
+            let sleeve = sleeve_of(arm).unwrap();
+            let cuff = middle_of(sleeve, &rings(sleeve)[0].1);
+            let open = open_edges(sleeve);
+            assert!(!open.is_empty(), "{}", arm.name);
+            for at in open {
+                let away = [0, 1, 2].map(|i| at[i] - cuff[i]);
+                assert!(dot(away, away).sqrt() < 6.0, "{}: {away:?}", arm.name);
+            }
+        }
+    }
+
+    #[test]
+    fn the_hand_holds_the_can_by_its_handle_and_no_part_of_the_arm_is_in_the_can() {
+        let [arm, can] = carried_can();
+        let points = |mesh: &Mesh| -> Vec<[f64; 3]> {
+            mesh.primitives
+                .iter()
+                .flat_map(|part| part.positions.iter().map(|p| p.map(f64::from)))
+                .collect()
+        };
+        let body: Vec<[f64; 3]> = points(can).into_iter().filter(|p| p[2] < -8.0).collect();
+        let end = |axis: usize, start: f64, of: fn(f64, f64) -> f64| {
+            body.iter().map(|p| p[axis]).fold(start, of)
+        };
+        let low = [0, 1, 2].map(|axis| end(axis, f64::MAX, f64::min));
+        let high = [0, 1, 2].map(|axis| end(axis, f64::MIN, f64::max));
+        let arm = points(arm);
+        for at in &arm {
+            let inside = (0..3).all(|axis| at[axis] > low[axis] && at[axis] < high[axis]);
+            assert!(!inside, "{at:?} is in the can, {low:?} to {high:?}");
+        }
+        let round_the_handle = |side: fn(&[f64; 3]) -> bool| {
+            arm.iter()
+                .any(|p| p[0].hypot(p[2]) < 5.0 && p[1].abs() < 5.0 && side(p))
+        };
+        assert!(round_the_handle(|p| p[2] > 1.0));
+        assert!(round_the_handle(|p| p[2] < -1.0));
+        assert!(round_the_handle(|p| p[0] > 1.0));
+    }
+
+    #[test]
+    fn a_can_comes_from_below_and_is_poured_before_it_goes() {
+        let fetch = |ticks| {
+            played(&[
+                (120, vec![turn(), walk(1)]),
+                (20, vec![walk(0)]),
+                (ticks, vec![Command::Use]),
+            ])
+        };
+        let height = |ticks| {
+            let runner = fetch(ticks);
+            pose(runner.sim(), runner.tick(), false).carrying.unwrap()[2]
+        };
+        assert!(height(1) < CAN_REST[2] - 44.0);
+        for ticks in 1..REACH_TICKS {
+            let step = height(ticks + 1) - height(ticks);
+            assert!((-1.0..7.0).contains(&step), "{ticks}: {step}");
+        }
+        assert!((height(REACH_TICKS + 1) - CAN_REST[2]).abs() < 1.0);
+        let runner = fetch(60);
+        let carrier = *runner.sim().body();
+        assert_eq!(carrier.cans, 1);
+        let at = |left: u32| {
+            let poured = Player {
+                cans: 0,
+                reach: left,
+                ..carrier
+            };
+            pose(&Holding(runner.sim(), poured), 200, false)
+        };
+        assert!(at(REACH_TICKS).pouring.abs() < 1.0);
+        assert!(at(REACH_TICKS / 2).pouring > CAN_POURS * 0.9);
+        assert!(at(1).carrying.unwrap()[2] < CAN_REST[2] - 44.0);
+        assert!(at(0).carrying.is_none());
+    }
+
+    struct Holding<'a>(&'a Mine, Player);
+
+    impl Bearer for Holding<'_> {
+        fn body(&self) -> &Player {
+            &self.1
+        }
+
+        fn lamp(&self) -> &Lamp {
+            Bearer::lamp(self.0)
+        }
+
+        fn arms(&self) -> &Brace {
+            self.0.arms()
+        }
+
+        fn carries_a_prop(&self) -> bool {
+            false
+        }
+
+        fn deed(&self) -> Option<Deed> {
+            Some(Deed::Pour)
+        }
+
+        fn grip(&self) -> Grip {
+            self.0.grip()
+        }
+
+        fn station_yaw(&self) -> Option<f64> {
+            None
+        }
+
+        fn is_rock(&self, _: Fx, _: Fx) -> bool {
+            false
+        }
     }
 
     #[test]

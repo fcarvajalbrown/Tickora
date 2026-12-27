@@ -19,7 +19,7 @@ use crate::component::{Belt, FuelCan, Generator, Hide, Lamp, Monster, Outcome, P
 use crate::dream::words::Line;
 use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
-use crate::hands::REACH_TICKS;
+use crate::hands::{Deed, GAIT_TICKS, REACH_TICKS};
 use crate::lantern::{Lantern, SHUTTER_TICKS};
 use crate::passing::Passing;
 use crate::power::{
@@ -85,6 +85,7 @@ pub struct Mine {
     takes: TakeHistory,
     scape: Soundscape,
     dream: Option<Box<Dream>>,
+    deed: Option<Deed>,
 }
 
 impl Mine {
@@ -295,6 +296,7 @@ impl Mine {
             takes: TakeHistory::new(),
             scape,
             dream: None,
+            deed: None,
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
@@ -344,6 +346,10 @@ impl Mine {
 
     pub fn door(&self) -> Option<&Door> {
         self.door.map(|door| self.get(door))
+    }
+
+    pub fn last_deed(&self) -> Option<Deed> {
+        self.deed
     }
 
     pub fn has_lamp(&self) -> bool {
@@ -558,6 +564,14 @@ impl Mine {
         let reaches = |action: Action| action.is_offered() && action != Action::Crank;
         if action.is_some_and(reaches) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
+            self.deed = match action {
+                Some(Action::TakeLamp) => Some(Deed::TakeTheLamp),
+                Some(Action::PickUp(_)) => Some(Deed::TakeTheCan),
+                Some(Action::Pour) => Some(Deed::Pour),
+                Some(Action::TakeProp(_)) => Some(Deed::TakeTheProp),
+                Some(Action::SetProp(_)) => Some(Deed::SetTheProp),
+                _ => None,
+            };
         }
         match action {
             Some(Action::TakeLamp) => {
@@ -726,6 +740,12 @@ impl Mine {
         lamp.move_the_shutter();
         let coming = self.brace().is_coming();
         self.edit::<Player>(self.player).settle_the_body(coming);
+        let player: &Player = self.get(self.player);
+        if self.deed == Some(Deed::DropTheProp)
+            && (player.hurry == GAIT_TICKS || !player.sprinting() || player.standing())
+        {
+            self.deed = None;
+        }
     }
 
     fn apply(&mut self, command: Command) {
