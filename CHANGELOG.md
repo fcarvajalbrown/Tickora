@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A game uses any TTF or OTF font: `"font": "fonts/House.ttf"` in `tickora.json`, with no build step. Letters it lacks come from the built-in font (`docs/design/fonts.md`).
+- A placed sound carries a `subtitle`, shown in the chosen language while it plays and can be heard. *Subtitles* in the settings is off, speech only, or speech and sounds.
+- *Text size* in the settings, from 100% to 160%, for menus, notes, prompts and subtitles. Long pages scroll with keys, controller and mouse wheel.
 - A game speaks several languages without Rust: one text file for each in `languages/`, chosen in Settings and kept. A text without words is shown in the first language and named in the editor's warnings and in the log. The starter has English and Spanish (`docs/design/words.md`).
 - A **Material** panel in the editor: a click on a surface or on a material opens it, sliders and pictures change it with a small lit view beside them, and the level changes while a value is dragged. New ones, copies, a material on one object only, undo, and mistakes with their line (`docs/design/materials-panel.md`). An agent does the same with `tickora_read_material` and `tickora_set_material`.
 - The player takes hold of things with his hand: `loose_thing` is picked up, turned, thrown or dragged, `drawer` and `lid` follow the mouse, and so does a door whose `opens_by` is `drag`. Things that fall or are thrown make a noise by weight, speed and material, and the creature comes to look. The starter has a workshop to try it in (`--start workshop`, `docs/making-a-game.md`).

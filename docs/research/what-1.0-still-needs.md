@@ -141,12 +141,12 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 78 | Translations | Works | One text file for each language: `starter/tests/screens.rs`: `the_language_is_changed_in_the_settings_and_kept_and_never_changes_the_hash`. The mine still keeps its words in Rust |
-| 79 | Subtitles and captions | None | |
-| 80 | Any font | Partly | One font, baked before the build by `tools/font_bake/bake_font.py` into `tickora-app/assets/type.bin`. A maker cannot name another |
+| 79 | Subtitles and captions | Works | `starter/tests/screens.rs`: `the_language_is_written_in_any_font_and_size_and_a_voice_is_read_while_it_plays`. Only a placed sound carries a text; the voice of a note is not heard yet |
+| 80 | Any font | Works | The same test; `tickora-app/src/font.rs`: `a_font_file_draws_letters_the_built_in_font_does_not_have`. One font for all languages (`docs/design/fonts.md`) |
 | 81 | European letters | Partly | The baked list is ASCII, the Spanish letters and Ø |
 | 82 | Chinese, Japanese, Korean and Arabic | None | |
 | 83 | Remap any key | Works | `starter/tests/window.rs`: `the_controls_are_changed_with_a_controller_alone_and_kept_for_the_next_start` |
-| 84 | Text size | None | |
+| 84 | Text size | Works | `tickora-app/src/sizes.rs`: `no_menu_is_cut_off_at_any_text_size` and the three after it. Not in the mine |
 | 85 | Colour-blind modes | None | |
 | 86 | Less camera shake and head movement | None | |
 | 87 | The whole world saved in one call | Works | `tickora-core/tests/save.rs`: `a_save_from_any_tick_goes_on_the_same_in_a_fresh_process`; `starter/tests/saving.rs` |
