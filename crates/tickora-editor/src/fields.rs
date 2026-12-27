@@ -90,11 +90,7 @@ pub fn title(name: &str) -> String {
 }
 
 pub fn shown_name(object: &Object) -> &str {
-    if object.name.is_empty() {
-        object.id().as_str()
-    } else {
-        &object.name
-    }
+    object.shown_name()
 }
 
 pub fn target_name(level: &Level, target: &Target) -> String {

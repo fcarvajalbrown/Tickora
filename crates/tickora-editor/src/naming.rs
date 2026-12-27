@@ -1,6 +1,6 @@
 use egui::{Context, Key, TextEdit};
 use tickora_core::path::AssetPath;
-use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use tickora_project::level_file_named;
 
 use crate::app::EditorApp;
 use crate::windows::modal;
@@ -40,15 +40,7 @@ impl Naming {
     }
 
     pub fn file(&self) -> Result<AssetPath, String> {
-        let words = self.name().split(|letter: char| !letter.is_alphanumeric());
-        let words: Vec<String> = words
-            .filter(|word| !word.is_empty())
-            .map(str::to_lowercase)
-            .collect();
-        if words.is_empty() {
-            return Err("Write a name with letters or digits".to_string());
-        }
-        AssetPath::new(&format!("{LEVEL_FOLDER}{}{LEVEL_ENDING}", words.join("_")))
+        level_file_named(self.name())
     }
 }
 

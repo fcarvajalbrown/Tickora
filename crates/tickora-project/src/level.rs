@@ -42,6 +42,14 @@ impl Object {
         Object { id, ..self.clone() }
     }
 
+    pub fn shown_name(&self) -> &str {
+        if self.name.is_empty() {
+            self.id.as_str()
+        } else {
+            &self.name
+        }
+    }
+
     pub fn id(&self) -> &ObjectId {
         &self.id
     }

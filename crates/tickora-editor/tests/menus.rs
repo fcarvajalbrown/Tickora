@@ -560,6 +560,9 @@ fn new_level_and_save_as_write_what_they_say() {
     cellar::write(folder.path()).unwrap();
     let script = cellar::LEVEL.replace(".level.json", ".rhai");
     std::fs::write(folder.file(&script), "fn f(me, who) {}").unwrap();
+    let graph = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+    let own = cellar::LEVEL.replace(".level.json", ".graph.json");
+    std::fs::write(folder.file(&own), graph).unwrap();
     let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
     let first = std::fs::read(folder.file(cellar::LEVEL)).unwrap();
     hands.editor.app_mut().select(Some(target(HEAD)));
@@ -573,6 +576,8 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(folder.file("levels/second_try.level.json").exists());
     let copy = std::fs::read_to_string(folder.file("levels/second_try.rhai")).unwrap();
     assert_eq!(copy, "fn f(me, who) {}");
+    let copy = std::fs::read_to_string(folder.file("levels/second_try.graph.json")).unwrap();
+    assert_eq!(copy, graph);
     assert_eq!(hands.objects().len(), count);
     assert_eq!(std::fs::read(folder.file(cellar::LEVEL)).unwrap(), first);
 
