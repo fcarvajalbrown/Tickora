@@ -407,7 +407,10 @@ mod tests {
         let grid = Grid::mine();
         let dish = |place: &Place| {
             let pieces = table.tiles[place].iter();
-            pieces.filter(|piece| piece.name == "look_hung_lamp_a").count() == 1
+            pieces
+                .filter(|piece| piece.name == "look_hung_lamp_a")
+                .count()
+                == 1
         };
         let mut more = 0;
         for tile in grid.tiles().filter(|tile| !grid.on_surface(*tile)) {

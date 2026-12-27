@@ -90,7 +90,13 @@ const BOARDED: Air = Air {
     fog_height_falloff: 0.0,
     bounce: 0.2,
 };
-const ROADS: Air = Air { ..BOARDED };
+const ROADS: Air = Air {
+    haze: 0.0004,
+    fog_density: MINE_WIDE.fog_density,
+    fog_end: MINE_WIDE.fog_end,
+    fog_height_falloff: MINE_WIDE.fog_height_falloff,
+    ..BOARDED
+};
 const ROADS_FROM: char = 'a';
 const ROADS_TO: char = 's';
 const OF_PLACES: [(char, Air); 2] = [
