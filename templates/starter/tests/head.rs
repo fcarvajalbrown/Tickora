@@ -37,10 +37,9 @@ fn walking_sways_the_view_as_far_as_the_setting_says_and_never_changes_the_hash(
     let (full, hash_at_full) = walks(0);
     assert_eq!([hash_at_half, hash_at_full], [hash; 2]);
     let mut deepest: f64 = 0.0;
-    for frame in 0..FRAMES {
-        let still = none[frame];
+    for ((still, half), full) in none.iter().zip(half).zip(full) {
         assert!((still - none[0]).abs() < 0.5, "{still}");
-        let [half, full] = [half[frame], full[frame]].map(|height| still - height);
+        let [half, full] = [half, full].map(|height| still - height);
         assert!((half * 2.0 - full).abs() < 1e-6, "{half} {full}");
         deepest = deepest.max(full);
     }

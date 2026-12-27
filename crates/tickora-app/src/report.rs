@@ -114,28 +114,15 @@ fn powershell(script: &str) -> Command {
 
 #[cfg(windows)]
 pub(crate) fn asked_of_the_system(script: &str) -> Option<String> {
-    use std::io::Read;
-    use std::process::Stdio;
-    use std::time::{Duration, Instant};
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     const PATIENCE: Duration = Duration::from_secs(20);
-    let mut asked = powershell(script)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let began = Instant::now();
-    while asked.try_wait().ok()?.is_none() {
-        if began.elapsed() > PATIENCE {
-            let _ = asked.kill();
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let mut said = Vec::new();
-    asked.stdout.take()?.read_to_end(&mut said).ok()?;
-    Some(String::from_utf8_lossy(&said).into_owned())
+    let mut asked = powershell(script);
+    let (answers, answered) = mpsc::channel();
+    std::thread::spawn(move || answers.send(asked.output()));
+    let said = answered.recv_timeout(PATIENCE).ok()?.ok()?;
+    Some(String::from_utf8_lossy(&said.stdout).into_owned())
 }
 
 #[cfg(windows)]
