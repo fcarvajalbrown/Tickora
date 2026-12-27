@@ -190,7 +190,7 @@ The answers page leaves these to him. Nothing is chosen here.
 - Whether the three new tools of the mine stay, once bots have shown whether they are usable.
 - Approving 1.0.0.
 
-One more came up while reading, and is his as an architecture decision: where the rules of a level live. Item 1 of the order below cannot start without his answer.
+Where the rules of a level live is decided: in the engine (ADR 0024).
 
 ## What to build, in order
 
@@ -214,7 +214,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 
 | # | Item (rows above) | Lane | After | Size | A check somebody can run |
 | --- | --- | --- | --- | --- | --- |
-| 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | Felipe's answer | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
+| 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | none | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
 | 2 | The panel that draws and edits a graph (53) | E, G | none | 4 | The door scare of `docs/design/graphs.md` is built with clicks alone and runs |
 | 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
 | 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
