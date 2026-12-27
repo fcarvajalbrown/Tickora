@@ -4,6 +4,12 @@ use std::path::{Path, PathBuf};
 const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
+const ONLY_FOR_THE_ENGINE: [&str; 4] = [
+    "tests/letters/lose.json",
+    "tests/letters/win.json",
+    "tests/old_and_new.rs",
+    "tests/wider_room.rs",
+];
 const ENGINE_CRATES: &str = "path = \"../../crates/";
 const TITLE_IN_SPANISH: &str = "Juego de Inicio";
 const LONGEST_NAME: usize = 40;
@@ -230,6 +236,12 @@ fn gather(root: &Path, inside: &Path, files: &mut Vec<(PathBuf, Vec<u8>)>) -> Re
         }
         let (path, inside) = (entry.path(), inside.join(&name));
         let kind = entry.file_type().map_err(|e| cannot("read", &path, &e))?;
+        if ONLY_FOR_THE_ENGINE
+            .iter()
+            .any(|only| inside == Path::new(only))
+        {
+            continue;
+        }
         if kind.is_dir() {
             gather(root, &inside, files)?;
         } else {
