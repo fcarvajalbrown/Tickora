@@ -1494,3 +1494,14 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 - The corner's third part, light: twelve choices (the shade as a number on the light, where it is drawn, its cone, the bulb in the dish, the housing light, air by place, the long haulage's haze, the boarded road's air, how places meet, reflections, where water stands, the dish's depth) are open in the table at the end of `docs/design/mine-standard.md`, each with its options and how to undo it.
 - **Open, eight choices, the player's hand, sleeve and lantern:** which lantern, bare hand or glove, the sleeve down or turned up, the size of the pictures, the old hand files, the glass as a cut-out, the arm darkened near a hanging lamp, a frame's triangle limit. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/player-hand.md`.
 - **Open, five more, the hand's mending:** the arm in its full colour near a hanging lamp, another name for the skin's material or a change to `real_surfaces`, the lantern open or shut in the judged view, the size of a shaded lamp's bulb, how the colour grade switch is tested. Same table.
+
+## The limit of each effect (open, for Felipe)
+
+Measured in `docs/design/mine-speed.md`. All are in `crates/tickora-mine/tests/cost.rs`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Limits of counts | a quarter to a third over today's most; tighter; none | with the kit 900 draws of 696, 250,000 triangles of 207,000, 240,000 in shadow maps of 183,000, 330 stained pieces of 255, 10 lamps of 9, 80 haze steps of 64, 32 mirror steps of 32; the mine without the kit and the dream have their own | the three `MOST_` lists |
+| Limits of times on an RTX 3060, ms | about a quarter over today's; by a budget of 33.3 ms | surfaces 11.5 of 9.3, contact shadows 0.92 of 0.73, mirrors 0.36 of 0.29, fog 0.32 of 0.25, smooth edges 0.28 of 0.21, shadow maps 0.15 of 0.10 (0.12 in a walk), bloom and grading 0.12 of 0.09 each | `MOST_MS` |
+| Where times are held | asked for by name on an RTX 3060; in every test run | asked for by name: GitHub has no card, and a test that fails by chance is worse than none | the `ignore` line |
+| Pose a creature once in a picture, about 0.8 ms for a GTX 1080 | leave it; change the call between the game and the look | left: 5 ms are free at the slowest place | nothing was built |

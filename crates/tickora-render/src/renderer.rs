@@ -1163,6 +1163,7 @@ impl Renderer {
         } else {
             3
         };
+        cost.draws = batches.iter().map(|batches| batches.len() as u32).sum();
         cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
         for (of, shadow) in cost.shadow_triangles_of.iter_mut().zip(&shadows) {
             *of = shadow
