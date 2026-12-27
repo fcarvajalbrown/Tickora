@@ -23,6 +23,8 @@ pub const FALL_TICKS: u32 = 24;
 pub const BEAM_NEAR_CM: f64 = 30.0;
 const BEAM_MIN_FORWARD_CM: f64 = 0.0;
 const ROCK_RELIEF_CM: f64 = 32.0;
+const FLAME_STEP: f64 = 0.03;
+const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
@@ -351,6 +353,26 @@ pub fn beam_origin(mine: &impl Bearer, tick: u64, eye: Eye) -> [f64; 3] {
         at[0] -= 1.0;
     }
     world(eye, at)
+}
+
+pub fn flame_place(mine: &impl Bearer, tick: u64, eye: Eye) -> [f64; 3] {
+    let mut pose = pose(mine, tick, true);
+    pose.lamp[2] += FALL_CM * fallen(mine.body(), tick);
+    let flame = [0, 1, 2].map(|i| pose.lamp[i] + FLAME_LOCAL[i]);
+    let at = |size: f64| world(eye, flame.map(|value| value * size));
+    let mut size = 1.0;
+    while size > SCALE && beside_rock(mine, at(size)) {
+        size -= FLAME_STEP;
+    }
+    at(size.max(SCALE))
+}
+
+fn beside_rock(mine: &impl Bearer, at: [f64; 3]) -> bool {
+    let beyond =
+        |value: f64, step: f64| Fx::from_int((value + step * FLAME_CLEAR_CM).floor() as i32);
+    [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+        .iter()
+        .any(|(x, y)| mine.is_rock(beyond(at[0], *x), beyond(at[1], *y)))
 }
 
 fn near_rock(mine: &impl Bearer, at: [f64; 3], eye: Eye) -> bool {
