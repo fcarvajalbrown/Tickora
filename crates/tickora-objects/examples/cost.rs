@@ -9,7 +9,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::path::AssetPath;
 use tickora_objects::waiting::MOST_WAITING;
-use tickora_objects::{Functions, MOST_WORKING_OBJECTS, Prey, Scripts, Seen};
+use tickora_objects::{Functions, MOST_WORKING_OBJECTS, Prey, Room, Scripts, Seen, Thing};
 use tickora_physics::{Channel, QueryParams};
 use tickora_project::{Kinds, MOST_CREATURES, MOST_LINES_IN_LEVEL, Project};
 
@@ -67,6 +67,37 @@ const LOADS: [Load; 4] = [
         fills_the_tick: true,
     },
 ];
+
+struct Counted {
+    scripts: Scripts,
+    ran: usize,
+}
+
+impl Functions for Counted {
+    fn begin_tick(&mut self) {
+        self.ran = 0;
+        self.scripts.begin_tick();
+    }
+
+    fn has_room_in_tick(&self) -> bool {
+        self.scripts.has_room_in_tick()
+    }
+
+    fn knows(&self, name: &str, for_a_kind: bool) -> bool {
+        self.scripts.knows(name, for_a_kind)
+    }
+
+    fn run(
+        &mut self,
+        name: &str,
+        room: &mut Room,
+        me: &Thing,
+        who: Option<&Thing>,
+    ) -> Result<(), String> {
+        self.ran += 1;
+        self.scripts.run(name, room, me, who)
+    }
+}
 
 fn spread(count: usize, index: usize) -> [i32; 2] {
     let across = (1..).find(|across| across * across >= count).unwrap();
@@ -168,7 +199,7 @@ fn join_{index}(me, who) {{ let t = "{long}"; let u = ""; loop {{ u = t + "b"; }
     text
 }
 
-fn full_level() -> Game<Scripts> {
+fn full_level() -> Game<Counted> {
     let objects = objects();
     let objects: Vec<&str> = objects.iter().map(String::as_str).collect();
     let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
@@ -187,10 +218,11 @@ fn full_level() -> Game<Scripts> {
         blocks.push((at(x + side, y, 150), at(10, 170, 150)));
         blocks.push((at(x, y + side, 150), at(170, 10, 150)));
     }
-    Game::new(level, Scripts::read(&project, &path(LEVEL))).among(solids(&blocks))
+    let scripts = Scripts::read(&project, &path(LEVEL));
+    Game::new(level, Counted { scripts, ran: 0 }).among(solids(&blocks))
 }
 
-fn play(game: &mut Game<Scripts>, tick: u64, feet: Location) -> [Duration; PARTS.len()] {
+fn play(game: &mut Game<Counted>, tick: u64, feet: Location) -> [Duration; PARTS.len()] {
     let mut parts = [Duration::ZERO; PARTS.len()];
     let mut since = Instant::now();
     let mut part = 0;
@@ -259,6 +291,7 @@ fn main() {
         let away = at(BOOTH[0] + load.steps_to[0], BOOTH[1] + load.steps_to[1], 0);
         let mut ticks = Vec::new();
         let mut put_off = 0;
+        let mut ran = 0;
         for tick in 0..SETTLING_TICKS + PROWLING_TICKS + CHASING_TICKS {
             let chasing = tick.checked_sub(SETTLING_TICKS + PROWLING_TICKS);
             if let Some(chasing) = chasing.filter(|it| it % TICKS_BETWEEN_NOISES == 0) {
@@ -272,17 +305,19 @@ fn main() {
                 assert_eq!(game.functions.has_room_in_tick(), !load.fills_the_tick);
                 assert_eq!(game.objects.waiting().len(), MOST_WAITING);
                 put_off = put_off.max(game.objects.put_off().len());
+                ran += game.functions.ran;
                 ticks.push(parts);
             }
         }
         assert!(!game.objects.has_ended());
         let sums: Vec<Duration> = ticks.iter().map(|parts| parts.iter().sum()).collect();
         whole.push(format!(
-            "| {} | {:.2} | {:.2} | {:.2} | {put_off} | {:016x} |",
+            "| {} | {:.2} | {:.2} | {:.2} | {} | {put_off} | {:016x} |",
             load.name,
             ms_at(sums.clone(), 50),
             ms_at(sums.clone(), 99),
             ms_at(sums, 100),
+            ran / ticks.len(),
             game.hash()
         ));
         let shares = (0..PARTS.len()).map(|part| {
@@ -292,8 +327,8 @@ fn main() {
         let shares: Vec<String> = shares.collect();
         apart.push(format!("| {} | {} |", load.name, shares.join(" | ")));
     }
-    println!("| Load | Median ms | p99 ms | Worst ms | Put off | Hash |");
-    println!("| --- | --- | --- | --- | --- | --- |");
+    println!("| Load | Median ms | p99 ms | Worst ms | Functions a tick | Put off | Hash |");
+    println!("| --- | --- | --- | --- | --- | --- | --- |");
     println!("{}\n", whole.join("\n"));
     println!("Median and p99 of each part, in ms:\n");
     println!("| Load | {} |", PARTS.join(" | "));
