@@ -124,7 +124,7 @@ The functions are in a file beside the level with the same name, such as `levels
 | `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
 | `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
 | `meshes/things/save_lantern.glb` | Model of a `save_place`, or a `mesh` beside one in a level with letters. It glows but lights nothing, so the creature does not see you by it |
-| `meshes/things/hanging_bulb.glb`, `hanging_bulb_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The filament is where the light is |
+| `meshes/things/hanging_bulb.glb` or `shaded_bulb.glb`, and `hanging_bulb_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The filament is where the light is |
 | `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
 | `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |
 

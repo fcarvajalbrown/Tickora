@@ -1,9 +1,0 @@
-{
-  "format": "tickora-material",
-  "version": 0,
-  "color_picture": "textures/iron_key.jpg",
-  "metal": 1.0,
-  "rough": 1.0,
-  "surface_picture": "textures/iron_key_surface.jpg",
-  "bumps_picture": "normals/iron_key.jpg"
-}

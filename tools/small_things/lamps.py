@@ -14,9 +14,9 @@ BRASS, CHIMNEY = "Lantern_01", "Lantern_01_glass"
 CHIMNEY_AT = (0.012, 0.485, 0.555, 0.725)
 FLAME_CM = 9.4
 FEWEST = 24
+CORD_TO = 0.84
 LAMP_GLASS, LAMP_BASE = "lightbulb_01_glass", "lightbulb_01_base"
 FILAMENT = 0.049
-FLOOR_TO_LIGHT = 1.98
 SHADE, INSIDE, SOCKET, CORD = (0.52, 0.70), (0.72, 0.86), (0.885, 0.935), (0.95, 0.995)
 
 
@@ -125,12 +125,6 @@ def turned_over(corners):
     return turned
 
 
-def lifted(corners, by):
-    moved = corners.copy()
-    moved[..., 1] += by
-    return moved
-
-
 def wire():
     turns = np.linspace(-1.0, 1.0, 15)
     across = 0.0105 * turns
@@ -220,7 +214,7 @@ def bulb(entry, sources, out):
     material_file.write(out, name, {**members, "drawn": "cut_out", "color_picture": f"textures/{name}.png", "cut_at": 0.5})
     material_file.write(out, f"{name}_lit", {"glow": [1.0, 0.74, 0.42], "glow_strength": entry["glow"]})
     filament = tube(wire(), entry["wire_mm"] / 1000.0, 5, (0.0, 1.0), (0.0, 1.0))
-    for given, cord, by, extra in (("hanging_bulb", 0.84, 0.0, []), ("bulb", 0.56, FLOOR_TO_LIGHT, [shade()])):
-        line = tube([(0.0, 0.088, 0.0), (0.001, 0.088 + (cord - 0.088) * 0.5, 0.001), (0.0, cord, 0.0)], 0.0035, 6, (0.0, 1.0), CORD)
-        baking.put_mesh(out, given, name, lifted(np.concatenate([naked, line, *extra]), by))
-        baking.put_mesh(out, f"{given}_glow", f"{name}_lit", lifted(filament, by))
+    line = tube([(0.0, 0.088, 0.0), (0.001, CORD_TO * 0.5, 0.001), (0.0, CORD_TO, 0.0)], 0.0035, 6, (0.0, 1.0), CORD)
+    for given, extra in (("hanging_bulb", []), ("shaded_bulb", [shade()])):
+        baking.put_mesh(out, given, name, np.concatenate([naked, line, *extra]))
+    baking.put_mesh(out, "hanging_bulb_glow", f"{name}_lit", filament)

@@ -21,7 +21,7 @@ def check(models, sources):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Make the small things a player meets at arm's length: a key and a note from nothing but CC0 surfaces, a lantern and a hanging bulb from CC0 models with fewer triangles and smaller pictures. Writes GLBs into meshes/things with their pictures and material files.")
+    parser = argparse.ArgumentParser(description="Make the small things a player meets at arm's length: a key and a note from nothing but CC0 surfaces, a lantern and a hanging bulb from CC0 models with fewer triangles and smaller pictures. Writes GLBs, pictures and material files, each into a folder things.")
     parser.add_argument("--spec", type=Path, required=True, help="things.json: triangles, picture size and sources of each thing")
     parser.add_argument("--sources", type=Path, required=True, help="folder with the downloaded models and surfaces, one folder each")
     parser.add_argument("--out", type=Path, required=True, help="assets folder of the game")

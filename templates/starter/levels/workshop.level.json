@@ -685,7 +685,7 @@
         "color": [1, 0.86, 0.68],
         "glow": "meshes/things/hanging_bulb_glow.glb",
         "intensity": 3,
-        "model": "meshes/things/hanging_bulb.glb"
+        "model": "meshes/things/shaded_bulb.glb"
       }
     },
     {
@@ -699,7 +699,7 @@
         "color": [0.7, 0.82, 1],
         "glow": "meshes/things/hanging_bulb_glow.glb",
         "intensity": 2,
-        "model": "meshes/things/hanging_bulb.glb"
+        "model": "meshes/things/shaded_bulb.glb"
       }
     },
     {
