@@ -67,6 +67,7 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | `tiles` | The map in letters, one for each level. It stays at 0, 0, 0 |
 | `start` | Where the player starts, in a level without letters |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
+| `box_shape`, `wedge_shape`, `stair_shape`, `cylinder_shape` | Simple shapes for a first rough version of a room, solid as they are seen. One with `hole` ticked is cut out of every other shape it reaches into |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |

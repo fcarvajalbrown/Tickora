@@ -176,7 +176,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Four levels in the starter with tests (`small_room`, `store_room`, `workshop`, `empty_room`) and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
-| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models, or drawn with letters |
+| 109 | Simple shapes for building rooms, with holes cut in them | Built on `overnight/room-shapes` | `tickora-editor/tests/shapes.rs`, `tickora-shapes/tests/cutting.rs`, and the starter's `a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs` |
 
 Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Dropping a file onto the editor's window does nothing: no code reads dropped files.
 

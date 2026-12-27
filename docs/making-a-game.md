@@ -36,6 +36,18 @@ The cellar is drawn with letters, and in such a level doors, keys and creatures 
 
 To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F goes to what is selected. F1 lists every key.
 
+### A room of your own from simple shapes
+
+You need no models for the first rough version of a room.
+
+1. Right click on the ground, **Add**, **Box Shape**. Under **Size** in Details type 600, 600 and 20, and set **Location** Z to -20: a floor with its top at 0.
+2. Add another box for a wall, 20 by 600 by 250. Or press the Size tool and pull a handle: that side moves in grid steps and the opposite side stays.
+3. Add a third box where the doorway should be, thicker than the wall, 100 wide and 210 high, and tick **Hole**. It is cut out of the wall.
+4. **Stair Shape** and **Wedge Shape** rise the way they face. Keep a step at 30 cm or lower, or the player cannot climb it.
+5. Put a material on a shape as in step 6. **Picture Size** says how many centimetres one picture covers.
+
+Press Play and walk through it. `docs/design/room-shapes.md` has all the settings.
+
 ## A first scare, with clicks only
 
 The player walks in, the door falls shut, the lamp goes out and something sounds. No text file is touched.
