@@ -209,7 +209,7 @@ Steps 1 to 4 are built, and their tests pass on Windows and Linux. Step 6 is bui
 | 6 | `crates/tickora-link/src/questions.rs`, `playing.rs`; `linked.rs` and `open.rs` of the editor; `deletion.rs` and `folder.rs` of `tickora-project`; `projects.rs` of `tickora-mcp` | `crates/tickora-editor/tests/asking.rs`, three of `crates/tickora-mcp/tests/linked.rs`, two of `crates/tickora-project/tests/folder.rs` |
 | 7, 8 | Not started | |
 
-Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy, `work/mcp/tickora-mine-mcp`, which `tools/mcp/install.py` builds and copies; neither has been run.
+Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy through `tools/mcp/start.py`, and `tools/mcp/hold_talk.py` holds a whole talk with it (`docs/mcp.md`).
 
 ### Next step
 

@@ -73,7 +73,7 @@ Windows first, on itch.io and GitHub.
 
 | What | Status | Where |
 | --- | --- | --- |
-| The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; not on `main`, and no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
+| The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
 | The agent can do all that a person can (objects step 23) | In Progress: 26 tools, now for items, meters, a new project, a package and Play in the editor too. None yet for a new level, a copy of one, or Play in its own window | `docs/mcp.md` |
 | Automatic backups | Not Started | `docs/design/editor.md` step 18 |
 | All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
