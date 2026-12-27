@@ -228,6 +228,10 @@ The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 p
 
 **The two limits loosened with the hand.** The dream's 80,000 triangles in `tests/dream.rs` are right: 79,413 are drawn, 12,650 of them new in the hand, and the dream's slowest 1% was 16.5 ms at most. The colour grade's switch was not: see `player-hand.md`.
 
+## A point light only where it reaches
+
+The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same picture, about 3.7 ms for a GTX 1080 by the sum. The shader had worked out the highlight of every point light at every pixel, however far. The cause, the other places and what the estimate hides are in [light-reach.md](light-reach.md). The times above are from before.
+
 ## On main: loading made faster
 
 Written on `main` for the mine without the kit and without this branch's look, and joined here as it stood there.
