@@ -31,7 +31,11 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
             let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
             loose::offer(world, row, it, is_heavy)
         }
-        Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => None,
+        Body::Sound(_)
+        | Body::Animated(_)
+        | Body::Creature(_)
+        | Body::Checkpoint(_)
+        | Body::Other => None,
     }
 }
 

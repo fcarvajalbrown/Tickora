@@ -1,10 +1,10 @@
 # What 1.0 still needs
 
-Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main` at commit 66ea6530. Written by a checker who built none of it, from the code and the tests, not from design pages or older lists.
+Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main` at commit 66ea6530. Written by a checker who built none of it, from the code and the tests, not from design pages or older lists. Rows 59, 61 and 107 were brought up to date when placed models began to move.
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **38 work for a maker without Rust, 5 work only in the mine or only from Rust, 14 work partly, 52 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **40 work for a maker without Rust, 3 work only in the mine or only from Rust, 14 work partly, 52 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (6 of 6 missing), sound beyond a mixer (3 of 5 missing, 2 partly), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -106,9 +106,9 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 59 | Characters with a skeleton from glTF | Rust only | `tickora-render/tests/skin.rs`: `a_loop_ends_where_it_starts_and_moves_in_between`. A placed model stands still. **Being built on `overnight/placed-skeletons`** |
+| 59 | Characters with a skeleton from glTF | Works | A placed `animated_mesh` plays the animations of its file, and events start, stop and hear them: `starter/tests/hanging_room.rs`: `the_bundle_shrinks_from_who_comes_near_and_calms_down_with_the_same_hash_everywhere`; dropped into the 3D view: `tickora-editor/tests/content.rs`: `a_model_with_animations_is_dropped_in_as_one_that_moves`. It is not solid, and a placed creature still wears the look of the starter |
 | 60 | FBX | None | Refused by name: `tickora-assets/tests/bad_input.rs` |
-| 61 | Blending of animations | Rust only | `tickora-render/tests/skin.rs`: `a_blend_lies_between_its_clips_and_counts_weights_against_each_other` |
+| 61 | Blending of animations | Works | The setting *Fade*: `tickora-objects/tests/animations.rs`: `one_animation_goes_over_into_the_next_and_never_jumps`. Two animations at once, for walking and turning, only from Rust (`tickora-render/tests/skin.rs`) |
 | 62 | State machines, drawn as a graph | None | |
 | 63 | Behaviour trees as a graph or as text | Rust only | A tree type and the hunter's tree as Rust constants (`tickora-play/src/tree.rs`, `hunter.rs`), used by the mine. No file, no graph |
 | 64 | A ready-made hunter with settings | Partly | A placed creature has twenty settings and the older mind (`tickora-objects/src/creature.rs` runs `Stalker`). The hunter is used only by the mine (`tickora-play/tests/hunter.rs`) |
@@ -174,7 +174,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 104 | TTF and OTF | None | See 80 |
 | 105 | CSV tables | None | The one CSV reader is for a layout of pieces (`tickora-assets/src/layout.rs`) |
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
-| 107 | A sample room per feature that is also a test | Partly | Four levels in the starter with tests (`small_room`, `store_room`, `workshop`, `empty_room`) and the game `rooms`. Not one for each feature |
+| 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
 | 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models, or drawn with letters |
 
@@ -196,7 +196,7 @@ One more came up while reading, and is his as an architecture decision: where th
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Being built now, not in the list:** skeletons on placed models (`overnight/placed-skeletons`), the look of the mine (`overnight/mine-lamps`, `overnight/kit`).
+**Being built now, not in the list:** the look of the mine (`overnight/mine-lamps`, `overnight/kit`).
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
@@ -207,7 +207,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | A | `tickora-audio` | now |
 | P | `tickora-physics` | now |
 | I | `tickora-assets/src/set.rs`, `tickora-render/src/import.rs` | now |
-| O | `tickora-objects`, `tickora-project/src/engine_kinds.rs`, `templates/starter/src` | `overnight/placed-skeletons` is merged |
+| O | `tickora-objects`, `tickora-project/src/engine_kinds.rs`, `templates/starter/src` | now |
 | E | `tickora-editor`, `tickora-level`, `tickora-mcp` | now |
 | R | `tickora-render/src/renderer` | `overnight/mine-lamps` is merged; one item at a time, as the ROADMAP says |
 | S | `tools/package`, `tickora-assets/src/pack.rs`, `.github/workflows` | now |
@@ -216,7 +216,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | --- | --- | --- | --- | --- | --- |
 | 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | Felipe's answer | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
 | 2 | The graph file and its runner (53) | G | none | 5 | A graph file opens, is saved with the same bytes, and a trigger wired in it shuts a door in the starter |
-| 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | placed skeletons | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
+| 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
 | 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
 | 6 | The meter shown: bar, screen effects, sound, a sample in the starter (39) | O, T | none | 2 | A health meter in the starter darkens the edges as it falls; a picture test sees it |
 | 7 | Simple shapes for rooms, with holes cut in them (109) | E | materials panel | 4 | A room is made of boxes in the editor, a doorway is cut, and the player walks through it |
@@ -247,7 +247,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 32 | Water and swimming (44, 45) | P, R | 20, 31 | 4 | The player swims across a flooded room and a meter for air falls under water |
 | 33 | Views of what a creature senses and plans while playing (12, 13) | E | 4 | 2 | The editor draws the hunter's target while a game plays |
 | 34 | Graphs: functions, construction scripts, debugging, menus and HUD (55 to 58) | G | 2 | 6 | The checks of steps 21.1 to 21.6 in `roadmap-draft.md` |
-| 35 | State machines as a graph (62) | G | 2, placed skeletons | 3 | A placed creature goes from walk to run by a graph |
+| 35 | State machines as a graph (62) | G | 2 | 3 | A placed creature goes from walk to run by a graph |
 | 36 | The timeline window (108) | E | 34, 35 | 3 | A camera and a sound follow two tracks in a starter level |
 | 37 | Developer console (17) | T | 27 | 2 | A key opens it in a debug build and it is absent in a package |
 | 38 | Old projects converted (21) | E | file formats at rest | 2 | A level of an older format opens, with a backup and a list |
@@ -256,7 +256,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 41 | The website, and a sample room for each feature (106, 107) | none | all along | 3 | Each feature above names a level that a test plays |
 | 42 | Steam Input and the Steam Deck (89, 95) | S | 22, a real Deck | 2 | Felipe's, with the device |
 
-Without any of the branches in flight being merged, six agents can start today without meeting: item 2 (lane G), item 8 (T), a first item of lane A (14 has a small part in T, so 15 may go first), item 11's physics half or item 30 (P), item 28 (I), and item 23 or 24 after item 3 in lane T. Lanes O, E, R and S open as their branches are merged.
+Without any of the branches in flight being merged, six agents can start today without meeting: item 2 (lane G), item 8 (T), a first item of lane A (14 has a small part in T, so 15 may go first), item 11's physics half or item 30 (P), item 28 (I), and item 23 or 24 after item 3 in lane T. Lanes E, R and S open as their branches are merged.
 
 ## Unproved
 

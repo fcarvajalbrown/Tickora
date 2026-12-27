@@ -143,7 +143,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 ## The kinds
 
-New kinds: `exit`, `door`, `key`, `note`, `sound`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
+New kinds: `exit`, `door`, `key`, `note`, `sound`, `animated_mesh`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
 
 `lamp_oil` is not on the list in the verdict, but the cellar has flasks and cannot become placed objects without it. A button or switch is not a kind of its own: it is a trigger with a prompt, placed over a model.
 
@@ -323,6 +323,53 @@ Its length comes from the file in whole ticks, rounded up. It plays for exactly 
 
 A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 
+### Animated mesh
+
+A model that moves with the animations in its file: bones, or whole parts that slide and turn. After the props of HPL2, where any entity plays the animations of its model.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | model file | needed | |
+| `scale` | number, 0.01 to 1,000 | 1 | |
+| `starts_playing` | yes or no | yes | The first animation plays from the start. If not, its moment at `starts_at` is shown |
+| `starts_at` | seconds | 0 | How far into the first animation it begins |
+| `starts_anywhere` | yes or no | yes | A loop that plays from the start begins at a moment of its own, so that two of the same do not move in step |
+| `fade` | seconds, 0 to 10 | 0.3 | Time in which one animation goes over into the next |
+| `animation` | text | empty | Name in the file. Empty is the first there |
+| `loop` | yes or no | yes | |
+| `speed` | percent, 1 to 1,000 | 100 | |
+| `mark` | seconds | 0 | A moment that is told, counted from the start of the animation. 0 is none |
+| `animation_2`, `animation_3` | text | empty | Two more animations |
+| `loop_2`, `loop_3` | yes or no | no | |
+| `speed_2`, `speed_3` | percent, 1 to 1,000 | 100 | |
+| `mark_2`, `mark_3` | seconds | 0 | |
+
+| | |
+| --- | --- |
+| Each tick | Moves the animation on by its speed, and the fade |
+| Events | `finished`, `finished_2`, `finished_3` (never for a loop), `marked`, `marked_2`, `marked_3` |
+| Actions | `play`, `play_2`, `play_3` (from the start), `stop`, common |
+| Readings | `is_playing`, `is_playing_2`, `is_playing_3` |
+| State | For the animation that plays and for each that still fades out: which one, how far in ticks, its share of the pose, whether it runs. At most four. Fixed point |
+| Playing what plays already | Changes nothing, so a loop is not thrown back to its start |
+| At its end, or stopped | Keeps the pose it has |
+| Switched off | Stands still, and goes on from there |
+| While a note stops the world | Stands still |
+| Creature, player | Walk through it. A door or an invisible solid mesh stops them |
+| Without a model, or with an unknown animation | The stand-in, or the pose of the file. The animation counts as 1 second, so `finished` still happens |
+| Editor | The model in the pose it begins with; it moves while playing |
+| Messages | "has no animation \"wave\"; it has \"walk\", \"stand\"", "has no animation, so it stands still", "its \"mark\" is at 4 seconds, but the animation ends after 1.20" (warnings). A `mesh` whose file has animations is told too |
+
+The pose is worked out for the picture and never hashed. The length comes from the file in whole ticks, and the game hands it over when it opens the level (`Setup::animation_ticks`), as it does for sounds. The state is there only in a level that has such an object, so the hashes and saves of others stay as they were.
+
+| HPL2 and Amnesia | Here |
+| --- | --- |
+| `PlayPropAnimation(prop, animation, fade, loop, callback)` in `LuxScriptHandler.cpp` | `play`, `play_2`, `play_3`. Actions take no values, so names, loop and fade are settings, and the callback is the event `finished` |
+| `iLuxProp::UpdateAnimation` in `LuxProp.cpp` calls back only for an animation that does not loop | The same |
+| `cMeshEntity::PlayFadeTo` in `MeshEntity.cpp` fades every active animation out while the new one fades in | The same, with the last four |
+| `cAnimationEvent` in `MeshEntity.cpp` fires when the time passes it, and plays a sound | One marked moment for each animation, told as an event, which can play a sound or do anything else |
+| `RandomizeAnimationStart` in `LuxProp.cpp`, on by default, begins the first animation at a random moment | `starts_anywhere`, on by default. The moment comes from the id of the object and not from chance, so it is the same in every game and in the editor |
+
 ### Trigger
 
 A box nobody sees that notices things.
@@ -414,7 +461,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
 | Touching a door or a loose thing | It walks out to the nearest free place on its own side |
 | Solid | A door waits for it. The player does not bump into it |
-| Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
+| Its look | The starter draws its own creature in every one of them. A model setting can come now that placed models move, see "Animated mesh" |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
@@ -663,6 +710,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `key` | `taken`, `used` | `take` | `is_carried`, `is_taken` |
 | `note` | `read`, `closed` | `show` | `is_read` |
 | `sound` | `started`, `finished` | `play`, `stop` | `is_playing` |
+| `animated_mesh` | `finished`, `finished_2`, `finished_3`, `marked`, `marked_2`, `marked_3` | `play`, `play_2`, `play_3`, `stop` | `is_playing`, `is_playing_2`, `is_playing_3` |
 | `trigger` | `entered`, `left`, `looked_at`, `used` | none | `is_occupied` |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
@@ -1070,6 +1118,20 @@ Each is easy to turn round before its step is built.
 | `reading` is one setting for the project | Also a setting on each note |
 | An event acts one tick later | In the same tick, with a guard against circles |
 | One file for each project kind | One file for all |
+
+### Open choices about animated meshes
+
+Built as recommended and open for Felipe. What Amnesia does is from its public source, HPL2.
+
+| Choice | Built | Other options | Why | What Amnesia does | To undo |
+| --- | --- | --- | --- | --- | --- |
+| A kind of its own, or the kind `mesh` (architecture) | A kind `animated_mesh` | `mesh` gains the settings and becomes a working object | A working `mesh` would change the hash and the saves of every level, and a level holds 1,000 working objects at most | Every entity can play the animations of its model | Rename the kind in the levels that use it; the state and the drawing stay |
+| How an action says which animation | Three numbered ones, each with settings: `play`, `play_2`, `play_3` | Actions with a value, `play("walk")`; or a list of any length | Actions take no values anywhere yet, and the editor and the agent offer these by themselves | The script names it: `PlayPropAnimation(prop, animation, fade, loop, callback)` | Add an action with a value beside them; `play` keeps its meaning |
+| Where a loop begins | At a moment made from the object's id, `starts_anywhere` on | From the seed of the game; or at `starts_at`, with the flag off | Two copies are out of step without a thought, and the same in every run and in the editor | At random, `RandomizeAnimationStart` on by default | Change the default in `animated_kind.rs` |
+| The pose after the end and after `stop` | It keeps the pose it has | Back to the pose of the file | Nothing jumps, and a lid that opened stays open | At its end the same. There is no action to stop a prop | One line in `animation.rs` |
+| How many moments are told | One for each animation, set on the object | Moments written into the model or into a file beside it | Nothing else to edit | A list for each animation, in the file of the entity | The setting stays when a list comes |
+| Whether it is solid | No | Its first pose as a solid shape; or boxes on its bones | Solid shapes that move with bones are work on physics | Bodies in the file of the entity, joined to bones | Nothing to undo |
+| A model with animations dropped into the 3D view | It becomes an `animated_mesh` | A `mesh`, with a warning, as before | The maker drops in a model that moves, and it moves. *Add > Mesh* still makes a still one, and the warning says so there | Every entity of a model with animations can play them | One function, `kind_for` in `placing.rs` |
 
 ## Open questions for Felipe
 

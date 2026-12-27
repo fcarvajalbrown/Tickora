@@ -30,7 +30,7 @@ cargo run --release --bin starter-game-mcp -- scenario --record scenarios/look.j
 cargo run --release --bin starter-game-mcp -- doctor
 ```
 
-`--record` writes the pictures of `look.json` into `work/look/`. `look_store_room.json` does the same for a walk through two levels. Without `--record` they are compared with the ones already there, which shows whether a change altered the picture.
+`--record` writes the pictures of `look.json` into `work/look/`. `look_store_room.json` does the same for a walk through two levels, and `look_hanging_room.json` for a model that moves. Without `--record` they are compared with the ones already there, which shows whether a change altered the picture.
 
 ## Inputs
 

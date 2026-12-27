@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use tickora_assets::{AssetPath, placeholder};
+use tickora_assets::{AssetPath, Pose, placeholder};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_level::{Added, Source};
@@ -15,6 +15,7 @@ fn drawn(source: Source) -> Vec<Drawn> {
         reading: WhileReading::default(),
         saving: Saving::default(),
         sound_ticks: &|_| None,
+        animation_ticks: &|_, _| None,
         nowhere: &BTreeSet::new(),
         file: "",
         items: &Items::default(),
@@ -39,6 +40,16 @@ pub(crate) fn add_placed_models(source: Source, added: &mut Added) {
             continue;
         };
         let mesh = AssetPath::new(&thing.file).and_then(|file| {
+            let poses = thing.poses.iter().map(|pose| Pose {
+                animation: &pose.animation,
+                seconds: pose.seconds(),
+                weight: pose.share.to_f32(),
+            });
+            if !thing.poses.is_empty()
+                && let Some(posed) = source.assets.posed(&file, poses)
+            {
+                return Ok(posed);
+            }
             source
                 .assets
                 .mesh_in(&file)
@@ -54,6 +65,7 @@ pub(crate) fn add_placed_models(source: Source, added: &mut Added) {
         let [pitch, yaw, roll] = thing.turn.map(Fx::to_f64);
         let mut instance = MeshInstance::new(mesh, at);
         instance.rotation = Rotator::new(pitch, yaw, roll);
+        instance.scale = thing.scale.to_f64();
         added.meshes.entry(id).or_default().push(instance);
     }
 }

@@ -75,6 +75,7 @@ fn open(reading: WhileReading) -> Table {
         reading,
         saving: Saving::Places,
         sound_ticks: &|_| None,
+        animation_ticks: &|_, _| None,
         nowhere: &Default::default(),
         file: "levels/a.level.json",
         items: &items,
