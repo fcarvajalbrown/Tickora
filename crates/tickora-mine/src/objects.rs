@@ -15,9 +15,11 @@ const DIAL_SWEEP: f64 = 60.0;
 const WHEEL_DEGREES_PER_TICK: u32 = 7;
 const RUNNING_LAMP: [f32; 4] = [0.2, 7.0, 0.9, 1.0];
 const STOPPED_LAMP: [f32; 4] = [5.0, 0.18, 0.12, 1.0];
-const PANEL_LIGHT_AHEAD_CM: f64 = 80.0;
-const PANEL_LIGHT_HEIGHT_CM: f64 = 140.0;
-const PANEL_LIGHT_RADIUS_CM: f64 = 240.0;
+const PILOT_LIGHT_CM: [f64; 3] = [10.0, -70.0, 75.0];
+const PILOT_LIGHT_RADIUS_CM: f64 = 240.0;
+const PILOT_LIGHT_FALLOFF: f32 = 2.0;
+const RUNNING_PILOT: ([f32; 3], f32) = ([0.6, 1.0, 0.7], 5.0);
+const STOPPED_PILOT: ([f32; 3], f32) = ([1.0, 0.15, 0.1], 1.5);
 
 pub const FRESH_WOOD: [f32; 4] = [2.1, 1.75, 1.25, 1.0];
 
@@ -174,18 +176,18 @@ impl Objects {
             needle_pitch(state.fuel),
         );
         let mut lamp = placed(&self.status_lamp, offset(at, yaw, STATUS_LAMP_CM), yaw, 0.0);
-        let (shine, colour, intensity) = if state.running {
-            (RUNNING_LAMP, [0.92, 0.95, 0.82], 0.45)
+        let (shine, (colour, intensity)) = if state.running {
+            (RUNNING_LAMP, RUNNING_PILOT)
         } else {
-            (STOPPED_LAMP, [1.0, 0.15, 0.1], 0.14)
+            (STOPPED_LAMP, STOPPED_PILOT)
         };
         lamp.color = Some(shine);
         let panel = PointLight {
-            location: offset(at, yaw, [0.0, -PANEL_LIGHT_AHEAD_CM, PANEL_LIGHT_HEIGHT_CM]),
+            location: offset(at, yaw, PILOT_LIGHT_CM),
             color: colour,
             intensity,
-            attenuation_radius: PANEL_LIGHT_RADIUS_CM,
-            falloff_pow: 1.0,
+            attenuation_radius: PILOT_LIGHT_RADIUS_CM,
+            falloff_pow: PILOT_LIGHT_FALLOFF,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
