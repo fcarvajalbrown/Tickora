@@ -33,7 +33,7 @@ def windows_program(subsystem):
     return bytes(data)
 
 
-GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "server": "well-mcp", "host": None, "assets": None, "project": {}, "engine": "0.7.0"}
+GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "players_folder": "The Well", "server": "well-mcp", "host": None, "assets": None, "project": {}, "engine": "0.7.0"}
 
 
 class PackageTests(unittest.TestCase):
@@ -85,15 +85,28 @@ class PackageTests(unittest.TestCase):
             package.crate_notices([crate(self.folder, "bare", "MIT")])
 
     def test_the_readme_has_the_controls_and_the_registration(self):
-        for system, program, folder in (("windows", "well.exe", "%LOCALAPPDATA%"), ("linux", "./well", "~/.local/share")):
+        for system, program, folder in (("windows", "well.exe", "%LOCALAPPDATA%\\The Well\n"), ("linux", "./well", "~/.local/share/The Well\n")):
             text = package.readme(GAME, system, {"revision": "abc"}, "Keys: W walk")
             for wanted in ("The Well", "Keys: W walk", program, folder, "well-mcp doctor", "copyright Felipe Carvajal Brown", package.ENGINE_SOURCE):
                 self.assertIn(wanted, text)
-            self.assertEqual("well.com, is only for terminals" in text, system == "windows")
+            self.assertNotIn("well.com", text)
+            self.assertEqual("well --help | more" in text, system == "windows")
             registration = text[text.index("{\n"):text.index("\n}\n") + 2]
             server = json.loads(registration)["mcpServers"]["well"]
             self.assertIn("/well-1.2.0/well-mcp", server["command"])
             self.assertEqual(server["args"], [])
+
+    def test_the_folder_of_the_player_has_the_title_without_what_a_folder_cannot_hold(self):
+        for title, wanted in (("El Chifl\u00f3n del Diablo", "El Chifl\u00f3n del Diablo"), ("Well: The Return?", "Well The Return"), (" The Well... ", "The Well"), ("..", "well")):
+            self.assertEqual(package.data_folder(GAME | {"players_folder": title}, "windows"), f"%LOCALAPPDATA%\\{wanted}")
+
+    def test_the_folder_of_the_player_stays_when_the_title_changes(self):
+        manifest = self.folder.resolve() / "Cargo.toml"
+        self.write("assets/CREDITS.md", "x")
+        for options, wanted in (({"title": "The Well"}, "The Well"), ({"title": "The Deep Well", "folder": "The Well"}, "The Well"), ({}, "Well")):
+            crate = {"name": "well", "version": "1.2.0", "id": "well", "source": None, "manifest_path": str(manifest), "metadata": {"tickora": options}, "targets": [{"name": name, "kind": ["bin"]} for name in ("well", "well-mcp")]}
+            game = package.describe(manifest, {"packages": [crate, {"name": "tickora-core", "version": "0.7.0", "source": None, "manifest_path": "core/Cargo.toml", "targets": []}]})
+            self.assertEqual(package.data_folder(game, "windows"), f"%LOCALAPPDATA%\\{wanted}")
 
     def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
         self.assertEqual(package.project_files(self.folder), {})
@@ -156,7 +169,7 @@ class PackageTests(unittest.TestCase):
 
     def test_what_does_not_belong_in_a_finished_game_is_found(self):
         right = ["README.txt", "well.exe", "well-mcp.exe", "levels/a.level.json", "scripts/a.rhai", "licences/rust/COPYRIGHT-library.html"]
-        wrong = [".git/config", "Cargo.toml", "assets/meshes/a.py", "levels/.a.level.json", "levels/notes.md", "other.exe", "scenarios/win.json", "src/main.rs", "tools/a.py"]
+        wrong = [".git/config", "Cargo.toml", "assets/meshes/a.py", "levels/.a.level.json", "levels/notes.md", "other.exe", "well.com", "scenarios/win.json", "src/main.rs", "tools/a.py"]
         self.assertEqual(smoke.stray_files([*wrong, *right], {"well.exe", "well-mcp.exe"}), sorted(wrong))
 
     def test_libraries_a_new_windows_lacks_are_found(self):

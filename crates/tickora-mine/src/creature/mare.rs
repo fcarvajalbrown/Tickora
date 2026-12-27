@@ -7,7 +7,7 @@ use tickora_render::{Image, Layer, Mesh, MeshInstance, PointLight, Rotator, Scen
 use super::room::{self, NECK_JOINTS};
 use super::{
     Detailed, Joint, TICKS_A_SECOND, apart, beam_on, material, mix, smooth, sub, towards, turn,
-    unit,
+    unit, without_a_body,
 };
 use crate::component::{Outcome, Player};
 use crate::dream::Dream;
@@ -82,6 +82,10 @@ pub struct Body {
 }
 
 impl Body {
+    fn stood(&self) -> [f64; 2] {
+        [self.at[0] + self.aside[0], self.at[1] + self.aside[1]]
+    }
+
     pub fn of(dream: &Dream, tick: u64, eye: [f64; 3]) -> Option<Body> {
         let mare = dream.mare().filter(|mare| mare.stage != Stage::Asleep)?;
         let at = dream.mare_location()?;
@@ -353,7 +357,7 @@ impl Gait {
 pub fn appear(scene: &mut Scene3, body: &Body) {
     let parts = parts();
     parts.dress(scene);
-    let stood = [body.at[0] + body.aside[0], body.at[1] + body.aside[1]];
+    let stood = body.stood();
     let mut root = Joint::ground(stood, body.heading);
     root.origin[2] = body.at[2];
     let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
@@ -364,9 +368,19 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     instance.scale = SCALE;
     instance.color = (body.backdrop == Some(Backdrop::Lamp)).then_some(SHADE);
     scene.instances.push(instance);
+    rim(scene, body);
+}
+
+pub(crate) fn stand_in(scene: &mut Scene3, body: &Body) {
+    scene.instances.push(without_a_body(MESH_NAME));
+    rim(scene, body);
+}
+
+fn rim(scene: &mut Scene3, body: &Body) {
     if body.backdrop == Some(Backdrop::Lamp) {
         return;
     }
+    let stood = body.stood();
     let chest = [stood[0], stood[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
     let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);

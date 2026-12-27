@@ -1419,6 +1419,53 @@ On GitHub, with software drawing, the test of the mine runs in the part `dream` 
 
 Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
 
+## Functions that fill a tick (open, for Felipe)
+
+A tick for a full level should take under 2 ms. It takes 1.2 without functions, 3.6 with loops that count to the limit, and 26 with 1,137 small functions, which is longer than the 16.7 ms a tick has. Numbers: `docs/design/objects.md`, Limits. Nothing was changed.
+
+| Question | Options | What Amnesia does | Recommended | How to undo |
+| --- | --- | --- | --- | --- |
+| What to do about functions that use up the 50,000 operations of a tick | let each word that asks or moves an object count for more operations, about 20, and lower the limit of a tick to about 15,000; only lower the limit of a tick, to about 1,700, less than one function may use today; keep the limits and accept slow ticks | not looked up | the first: the limit then follows the time, and a level that never fills a tick plays as before. The two numbers are worked out from the table, not tried; loops that join long texts would still take about 2.7 ms and need a cost of their own | put the numbers of `limits` in `crates/tickora-script/src/language.rs` back |
+
+## The hanging creature of the starter
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which model hangs in `hanging_room` | a. The one the mine shows close by, `hide.glb`, 26,208 triangles and 1.03 MB (recommended: the black patches were the inner side of the light model coming through its skin, and no picture mends that). Git already holds the file, so the repository does not grow; each new game does, by 0.8 MB. With two of them a frame takes about 1.5 to 2 ms more of the processor on this PC. b. Keep `hide_far.glb`, 2,400 triangles, with the new skin and the patches. c. Mend the light model in Blender | a | Copy `assets/gen/creatures/hide_far.glb` over `templates/starter/assets/meshes/moving/bundle.glb` |
+| How large its skin is | a. 512 pixels with 256 colours, 119 KB, like the other pictures (recommended). b. 256 pixels, as blocky as before. c. 1024 pixels, 453 KB | a | `--size` in the command in `docs/assets.md` |
+
+## Tools for an agent (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| When does a file the person agreed to delete leave the disk | a. When the project is saved, and undo brings it back before and after (recommended: the same as every other change). b. At once | a. The window says so | `let_go` in `folder.rs` |
+| Can a changed setting of the project be undone | a. No, it is written at once and the window says so (recommended for now: the list of steps holds levels and texts, and `tickora.json` in it is a change of structure). b. Yes, as a step like any other | a | `change_about` in `folder.rs` |
+| What the agent may delete | a. Levels, scripts, graphs, materials, items and meters (recommended: only these come back with undo). b. Models, pictures and sounds too | a | `deletion.rs` |
+| Does Play by the agent ask first | a. No, it is the Play button, and the status bar names the agent (recommended: his answer names only deleting and settings). b. Yes | a | `play_for_the_agent` in `linked.rs` |
+| Settings and deleting with no editor open | a. Refused, as the design says (recommended). b. The server asks through the agent's own program | a | `asked` in `projects.rs` |
+
+Names, small: `tickora_read_item`, `tickora_set_item`, `tickora_read_meter`, `tickora_set_meter`, `tickora_new_project`, `tickora_delete_file`, `tickora_set_project`, `tickora_play` with `do`, `tickora_package` with `jobs`; `question` and `wait_seconds` where a person or a build is waited for.
+
+## Files from outside and backups (open, for Felipe)
+
+The first option of each is the one built; the reasons and tests are in `docs/design/editor.md`, Files from outside and backups.
+
+| Question | Options | Undo |
+| --- | --- | --- |
+| How changes are noticed | a. Changed times, once a second while the editor is in use (recommended: no new library, and a game's files are few). b. The libraries `notify` and `notify-debouncer-full`, named in "What we reuse": the editor would also notice while it lies idle in the background | `watch_files` in `outside.rs` |
+| A script or material changed on both sides | a. Ask, as for a setting (recommended: neither text is lost without a word). b. The text on disk wins and Undo brings yours back, as it was before | `Joining::text` in `both.rs` |
+| One answer for all | a. One answer for everything in the question (recommended: short, and rare). b. One for each setting | `Asks::Outside` |
+| How often unsaved work is copied | a. 10 seconds after a step (recommended: little is lost, and a level is a small file). b. After each step. c. Every minute | `SECONDS_UNTIL_KEPT` |
+| How many backups stay | a. 20, then one a day for 30 days, 500 MB (recommended). b. More, for a long project without git. c. A setting in Preferences | `NEWEST_KEPT`, `DAYS_KEPT`, `MOST_BYTES` |
+| When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
+
+## Left by the check of the joined branch (open, for Felipe)
+
+| Question | Options | Now |
+| --- | --- | --- |
+| May the agent stop a game that the person started | a. Yes, `stop` is the Stop button, and the recording is kept (recommended: it goes with "Does Play by the agent ask first"). b. Only a game that the agent started | a. `play_for_the_agent` in `linked.rs` |
+| Backups after the clock of the computer was far ahead once | a. Later backups go on from the last one, so the order is right, but the times are wrong and only about the newest 20 stay (recommended: the program cannot tell which time was the wrong one, and with a clock that was set far back the other ways throw away good copies). b. Give the ones from the future a time of today when the project is opened. c. Say it in *Backups...* and let the person choose | a. `Backups::write` in `backup.rs` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
@@ -1430,6 +1477,16 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 | The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
 | Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |
 
+## One program and the player's folder (open, for Felipe)
+
+Built after his answers to 5.1, a folder with the game's name, and 5.2, one program instead of an `.exe` and a `.com` of the same name.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
+| Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
+| How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
+
 ## The corner of the boarded road
 
 - **Open, nine choices:** the eye's own light, haze under bulbs, the fill, the fog's colour, vignette and saturation, specks, light for the whole mine or one place, floor tints, things laid by hand. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/mine-standard.md`.
@@ -1437,3 +1494,25 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 - The corner's third part, light: twelve choices (the shade as a number on the light, where it is drawn, its cone, the bulb in the dish, the housing light, air by place, the long haulage's haze, the boarded road's air, how places meet, reflections, where water stands, the dish's depth) are open in the table at the end of `docs/design/mine-standard.md`, each with its options and how to undo it.
 - **Open, eight choices, the player's hand, sleeve and lantern:** which lantern, bare hand or glove, the sleeve down or turned up, the size of the pictures, the old hand files, the glass as a cut-out, the arm darkened near a hanging lamp, a frame's triangle limit. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/player-hand.md`.
 - **Open, five more, the hand's mending:** the arm in its full colour near a hanging lamp, another name for the skin's material or a change to `real_surfaces`, the lantern open or shut in the judged view, the size of a shaded lamp's bulb, how the colour grade switch is tested. Same table.
+
+## The limit of each effect (open, for Felipe)
+
+Measured in `docs/design/mine-speed.md`. All are in `crates/tickora-mine/tests/cost.rs`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Limits of counts | a quarter to a third over today's most; tighter; none | with the kit 900 draws of 696, 250,000 triangles of 207,000, 240,000 in shadow maps of 183,000, 330 stained pieces of 255, 10 lamps of 9, 80 haze steps of 64, 32 mirror steps of 32; the mine without the kit and the dream have their own | the three `MOST_` lists |
+| Limits of times on an RTX 3060, ms | about a quarter over today's; by a budget of 33.3 ms | surfaces 11.5 of 9.3, contact shadows 0.92 of 0.73, mirrors 0.36 of 0.29, fog 0.32 of 0.25, smooth edges 0.28 of 0.21, shadow maps 0.15 of 0.10 (0.12 in a walk), bloom and grading 0.12 of 0.09 each | `MOST_MS` |
+| Where times are held | asked for by name on an RTX 3060; in every test run | asked for by name: GitHub has no card, and a test that fails by chance is worse than none | the `ignore` line |
+| Pose a creature once in a picture | leave it; change the call between the game and the look | changed: about 1.1 ms for a GTX 1080 with the hunter near, the pictures are the same files | revert the `perf(mine)` commit |
+
+## The joined mine (open, for Felipe)
+
+On `overnight/mine-joined`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the kit of walls and floors reaches players. Today the game finds it only through `TICKORA_MINE_KIT`: a clone or the zip shows the old walls, floors and timber, no stains and no lamp dishes, with the new hand, air and grade | a. commit the made kit once under `assets/gen` when its look is approved, and load it without the variable (recommended: ADR 0004 keeps made files there and ADR 0025 allows loose files). It is 47 MB, 37 packed, beside 84 MB today, and every new version stays in the history. b. first make its 25 MB of meshes and 23 MB of pictures smaller, then a. c. keep it out of git, attach it to a release and put it in the zip while packaging: a clone still shows the old mine | nothing built. ADR 0004 says made files are committed and must stay small; it does not say whether 47 MB is small | none needed |
+| The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
+| What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
+| The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |

@@ -68,6 +68,6 @@
 
 **Poly Haven**
 
-- medieval_blocks_02, monastery_stone_floor, plastered_stone_wall, rough_linen, rusty_metal_04, weathered_brown_planks
+- leather_white, medieval_blocks_02, monastery_stone_floor, plastered_stone_wall, rough_linen, rusty_metal_04, weathered_brown_planks
 - CC0 1.0
 - https://polyhaven.com

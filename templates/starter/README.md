@@ -33,7 +33,7 @@ cargo run --release -- --start empty_room
 
 On Linux, sound needs the ALSA headers and `--features alsa`, and controllers need the headers of `libudev` and `--features controllers`.
 
-A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Tickora\starter-game` on Windows and `~/.local/share/tickora/starter-game` on Linux; `--data <folder>` changes that. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
+A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game` on Windows and `~/.local/share/Starter Game` on Linux; `--data <folder>` changes that. The name of that folder is `FOLDER` in `src/game.rs` and `folder` in `Cargo.toml`: leave both as they are when the title changes, or players lose sight of their saves. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
 
 ## Change it
 

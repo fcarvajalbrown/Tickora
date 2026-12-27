@@ -35,6 +35,7 @@ fn views() -> Vec<Scene3> {
         ((8, 6), 270.0),
         ((10, 11), 270.0),
         ((8, 8), 0.0),
+        ((1, 8), 90.0),
     ]
     .into_iter()
     .map(|((row, column), yaw)| {
@@ -129,7 +130,7 @@ fn epic_adds_only_real_surfaces_and_smooth_edges_and_every_switch_changes_the_pi
         }
         let level = if matches!(
             field,
-            Field::Grain | Field::Vignette | Field::ContactShadows | Field::ColourGrade
+            Field::Grain | Field::Vignette | Field::ContactShadows
         ) {
             SEEN_WHERE_SUBTLE
         } else {

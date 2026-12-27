@@ -959,6 +959,21 @@ All limits of Rhai are set by us, always. Its own defaults differ between a debu
 
 Measured once in a throwaway program on the Ryzen 5 5500 under Windows, busy with other work: 1.6 microseconds for a function with one action and one `after`, 0.21 ms for an endless loop until 10,000 operations. Step 1 measured it properly, in `docs/research/rhai-proof.md`: 1.6 microseconds for three actions, 0.3 to 0.9 ms for an endless loop, 1.5 ms for a tick filled to its limit by counting.
 
+**Step 24, measured: the 2 ms are missed when functions fill the tick.** One level with 1,000 working objects, 4,096 lines, 256 waiting calls and 8 creatures, 900 ticks, Ryzen 5 5500 under Windows. The two runs that agree, with another agent's build (four compilers) beside them:
+
+| What runs in every tick | Median ms | p99 ms | Of that p99, functions |
+| --- | --- | --- | --- |
+| No function | 0.72, 0.72 | 1.12, 1.22 | 0.02, 0.02 |
+| Five endless loops that count, 50,000 operations | 2.42, 2.54 | 3.59, 3.57 | 2.24, 2.27 |
+| Five endless loops that join long texts | 4.95, 4.93 | 10.29, 10.19 | 8.94, 8.86 |
+| 1,137 small functions of 44 operations, more waiting | 13.16, 13.13 | 26.06, 25.95 | 23.63, 23.73 |
+
+- The objects, lines, waiting calls and creatures fit. Creatures take the most of it, about 0.8 ms at p99.
+- The 50,000 operations of a tick cost the rest. A word such as `object("Lamp")` or `.shut()` counts as few operations and costs far more than a sum. The language alone takes about 7 microseconds for such a small function, measured with words that do nothing.
+- Finding an object by name walked the whole level. An index of names halved the last row, from 42 ms at p99.
+- No limit has changed. What to do is an open question in `notes/overnight-decisions.md`.
+- `cargo run --release -p tickora-objects --example cost` measures again. It counts all of a tick for the objects and its hash, but no walking player, sound or picture.
+
 A model for a door or lamp costs what a mesh costs today. Nothing here adds work for the graphics card beyond the models and lights a maker places, so the GTX 1080 rule is not touched.
 
 ## Letter maps go away

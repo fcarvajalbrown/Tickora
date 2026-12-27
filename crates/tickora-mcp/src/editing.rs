@@ -15,7 +15,7 @@ use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{materials, paths, saved, scripts};
+use crate::{carried, materials, paths, projects, saved, scripts};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -66,7 +66,7 @@ pub fn definitions() -> Vec<Value> {
     let mut tools = vec![
         tool(
             "tickora_open_project",
-            "Open a project folder to edit its levels: tickora.json and every levels/*.level.json. The other editing tools work on the open project, and nothing reaches the disk before tickora_save_project. With create, a name, a folder that has no tickora.json yet becomes a new project, with an empty level levels/main.level.json when it has none. A project with unsaved changes is only replaced with discard true, which drops them. path must be relative and stay inside the server's working directory.",
+            "Open a project folder to edit its levels: tickora.json and every levels/*.level.json. The other editing tools work on the open project, and nothing reaches the disk before tickora_save_project. With create, a name, a folder that has no tickora.json yet becomes a new project of levels without a game (tickora_new_project makes a whole one), with an empty level levels/main.level.json when it has none. A project with unsaved changes is only replaced with discard true, which drops them. path must be relative and stay inside the server's working directory.",
             json!({
                 "path": text("The project folder. Default: the working directory."),
                 "create": text("The name of a new project."),
@@ -147,13 +147,13 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_redo",
-            "Do the step again that was undone last. A new step after an undo drops what was undone.",
+            "Do the step again that was undone last. A new step after an undo drops what was undone. A deletion is not done again; tickora_delete_file asks the person anew.",
             json!({}),
             &[],
         ),
         tool(
             "tickora_save_project",
-            "Write the levels, scripts and materials that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving never deletes a file that was there before: only a script or a material that this project saved first and that was undone since is taken away again.",
+            "Write the levels, scripts, materials, items and meters that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving takes away a file that was there before only after the person agreed to tickora_delete_file; a script, material, item or meter that this project saved first and that was undone since is taken away too.",
             json!({}),
             &[],
         ),
@@ -178,6 +178,8 @@ pub fn definitions() -> Vec<Value> {
     ];
     tools.extend(scripts::definitions());
     tools.extend(materials::definitions());
+    tools.extend(carried::definitions());
+    tools.extend(projects::definitions());
     tools
 }
 
@@ -213,6 +215,8 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
         _ => {
             let answer = scripts::call(desk, name, args);
             let answer = answer.or_else(|| materials::call(desk, name, args));
+            let answer = answer.or_else(|| carried::call(desk, name, args));
+            let answer = answer.or_else(|| projects::call(desk, name, args));
             return answer.map(|answer| answer.map(plain));
         }
     })
@@ -298,7 +302,15 @@ fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let create: Option<String> = typed(args, "create")?;
     let discard: bool = typed(args, "discard")?.unwrap_or(false);
     let root = paths::folder(&path)?;
-    let open = desk.open(&path, &root, create.as_deref(), discard)?;
+    Ok(told_project(desk.open(
+        &path,
+        &root,
+        create.as_deref(),
+        discard,
+    )?))
+}
+
+pub(crate) fn told_project(open: &OpenProject) -> Value {
     let about = open.folder.about();
     let kinds = open.project.kinds();
     let mut warnings = texts(open.folder.warnings());
@@ -318,14 +330,15 @@ fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
             })
         })
         .collect();
-    Ok(json!({
-        "path": path,
+    json!({
+        "path": open.shown,
         "name": about.name,
+        "settings": open.settings(),
         "first_level": open.file(None).ok().map(|file| file.to_string()),
         "levels": levels,
         "warnings": warnings,
         "unsaved": unsaved(open),
-    }))
+    })
 }
 
 pub(crate) fn chosen(open: &OpenProject, args: &Args) -> Result<AssetPath, String> {
@@ -631,6 +644,8 @@ fn again(
         levels,
         scripts,
         materials,
+        items,
+        meters,
     } = act(open)?;
     let (done, undone) = open.steps();
     Ok(json!({
@@ -638,6 +653,8 @@ fn again(
         "levels": levels,
         "scripts": scripts,
         "materials": materials,
+        "items": items,
+        "meters": meters,
         "steps_to_undo": done,
         "steps_to_redo": undone,
         "unsaved": unsaved(open),

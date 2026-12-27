@@ -121,6 +121,113 @@ The old pictures are not wrong, they show the old light. They were not recorded 
 | When stains go to the card | all while loading, 13 MB more; when first seen, on another thread | all while loading: simple, and no stain appears late | the last loop of `stock` in `look/laid.rs` |
 | The Stooper's shadow | its full mesh, 49,176 triangles; a simpler one for shadows | its full mesh: under 0.1 ms | none needed |
 
+## The whole mine, with the lantern out, as a beam and as a glow
+
+Measured after the new light, fog, water and marks, with the kit `work/kit-made-22`, on an RTX 3060 and a Ryzen 5 5500, 1920x1080, release build, generator running. **Every place holds 33.3 ms at the slowest 1%, by the sum card x 1.43 plus processor x 1.25, unless other programs take the processor.** Other builds ran beside nearly every run; two of the 24 runs of the slowest place went over for that reason (39 and 61 ms at the slowest 1%), and one of its six earlier runs (41 ms). The card's own middle times repeated within 1% in all of them.
+
+`mine_walk_cost` now takes `--lantern out|beam|glow`, `--ground mine|yard|dream`, `--hunter` and `--dead-generator`. It also draws with every setting the game starts with. Before, smooth edges and the real surfaces were missing, about 0.35 ms of this card, so **older numbers of this page and of the corner are that much too low.**
+
+### The walk over all places
+
+The slowest 1% of every picture, sum for a GTX 1080, ms. The hunter is put 250 cm ahead in a new pose in every picture, at every step, which no player meets.
+
+| Walk | Pictures | Beam | Glow | Out |
+| --- | --- | --- | --- | --- |
+| The mine, 166 tiles | 12,540 | 15.7 | 16.4 | 14.7 |
+| The same with the hunter | 12,540 | 20.0 | 23.5, a build beside it | 19.1 |
+| The surface | 2,280 | 10.1 | 10.2 | 8.8 |
+| The same with the hunter | 2,280 | 13.6 | 14.4 | 12.0 |
+| The dream | 25,232 | 8.8 | 8.6 | not walked |
+| The same with the one that hunts there | 25,232 | 12.5 | 13.5 | not walked |
+
+### The five slowest places, long runs
+
+Hunter in view, 900 or 1,200 pictures counted after the first 300, mean and slowest 1% of the sum, ms. Each was run at least twice; the run with the lower slowest 1% is shown.
+
+| Place | Beam | Glow | Out |
+| --- | --- | --- | --- |
+| Row 7.6, column 7, looking 305 degrees: the crossing of the long haulage | 22.8 and 27.9 | 22.2 and 25.4 | 19.3 and 20.5 |
+| Row 8, column 7, north | 21.9 and 26.6 | 21.7 and 28.2 | 19.0 and 23.0 |
+| Row 13, column 7, west | 17.9 and 20.6 | 18.2 and 22.3 | 15.5 and 19.2 |
+| Row 8, column 6, west | 17.1 and 20.9 | 17.3 and 20.8 | 15.9 and 20.5 |
+| Row 1, column 15, west | 16.2 and 19.1 | 17.1 and 20.8 | 14.9 and 18.3 |
+| For comparison, the surface at row 22, column 3, north | 11.6 and 15.1 | 12.9 and 19.0 | 10.4 and 14.7 |
+| For comparison, the dream at row 25, column 6, north | 13.7 and 16.5 | 14.1 and 16.4 | 12.0 and 16.5 |
+
+The first place without the hunter: 19.3 and 22.5, 20.0 and 22.7, 17.0 and 17.8.
+
+### What they spend it on
+
+Middle values on the RTX 3060 with the open lantern, ms.
+
+| Place | Card | Surfaces | Contact shadows | Mirrors | Smooth edges | Fog | Bloom and grading | Shadow maps | Processor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Row 7.6, column 7 | 10.85 | 9.34 | 0.73 | 0.17 | 0.21 | 0.18 | 0.18 | 0.04 | 5.2 |
+| Row 8, column 7 | 9.83 | 8.25 | 0.70 | 0.29 | 0.20 | 0.18 | 0.18 | 0.04 | 5.3 |
+| Row 13, column 7 | 8.01 | 6.70 | 0.66 | 0.08 | 0.20 | 0.15 | 0.17 | 0.04 | 5.1 |
+| Row 8, column 6 | 7.77 | 6.20 | 0.71 | 0.27 | 0.21 | 0.16 | 0.18 | 0.05 | 4.8 |
+| Row 1, column 15 | 7.71 | 6.08 | 0.69 | 0.27 | 0.20 | 0.20 | 0.18 | 0.10 | 4.8 |
+
+Surfaces are 80 to 86% of the card. The open lantern costs 0.2 to 0.6 ms more than the beam, and the lantern out saves 1.0 to 1.8 ms of the beam. Of the processor's 5.2 ms at the first place, staging the scene is about 1.4, lists of meshes 2.0 to 2.5, recording and handing over 1.8. The hunter is about 1.6 ms of it: posing and packing 49,176 triangles anew.
+
+### Single slow pictures
+
+- **Nothing of the game makes them.** In all walks no picture was sent and no program of the card was built after loading. The pictures that took over 4 ms more of the processor than their neighbours were 0 to 31 in each walk, and 352 in the one with a build beside it. Not one came at the same picture in two walks of the same way, and they did the same work as their neighbours. The worst are 15 to 17 ms longer in one phase, about one turn of the Windows scheduler: another program had the core. That last step is a reading of the numbers, not a trace.
+- **The first pictures after loading** take 26 to 100 ms at the most in each walk, mostly because the card is still at 210 to 350 MHz.
+
+### Made faster
+
+| What | Before | After |
+| --- | --- | --- |
+| A mesh in a new pose is packed into room made for it at once, not into a list that grows; the picture is the same file | lists of meshes 2.60, 2.41, 2.58 ms | 2.06, 2.03, 2.23 ms |
+
+About 0.5 ms for a GTX 1080 whenever a creature is in view.
+
+### What else could be saved
+
+At row 7.6, column 7, open lantern. The gain is for a GTX 1080 when the thing is left out whole; a smaller change gains a part.
+
+| What | Gain, ms | Cost to the picture |
+| --- | --- | --- |
+| Pose the creature once in a picture. **Done**, see [below](#after-the-join-with-the-new-hand) | about 0.8 | none |
+| Bounced light | 2.4 | walls far from lamps go flat and dark |
+| Stains | 2.2 to 2.4, a part of it processor | the walls lose their marks; fewer small ones would show least |
+| The fills under bulbs | 1.7 | darker walls under lamps |
+| Contact shadows | 1.7 | corners and feet lose their dark edge |
+| All bulbs but the lantern | 1.4 | the lamps go out |
+| The lantern's shadow | 1.3 | the lantern shines through posts |
+
+### How far the conversion can be trusted
+
+No GTX 1080 has run it. 1.43 is the ratio of arithmetic, the worst of those in `phase-8-ssao.md`; 1.25 for the processor comes from a table of single thread scores against a Core i7-6700K (`physics.md`). Both are estimates. The sum also lays card and processor one after the other. At the slowest place the card could be 2.1 times slower than here, in place of 1.43, before 33.3 ms breaks. The rules of the game are not in the sum: about 0.13 ms a picture in a measured run of the game standing at the start; a hunt was not measured.
+
+### The limit
+
+`crates/tickora-mine/tests/cost.rs`:
+
+- **Counts, everywhere.** A quarter of the mine's tiles and the eight heaviest, four ways, with the hunter; the dream; six events. Draws, triangles, lamps, stained pieces, triangles and pixels of shadow maps, steps of mirrors and of haze, fog areas, KB sent, and programs built or pictures sent after loading, which must be none. The counts of a software card and of the RTX 3060 were the same. Twice the haze steps fails it. It takes 48 s here on the software card. It does not see a shader that grows dearer without counting more.
+- **Times, on an RTX 3060 only,** asked for by name: `cargo test --release -p tickora-mine --test cost -- --ignored`, with the kit. The lowest of five middle times of each effect at seven places, so a program beside it does not fail it: three runs beside builds gave the same within 1%. It fails on any other card. Twice the mirror steps fails it: 0.46 ms of 0.36.
+
+## After the join, with the new hand
+
+Measured on `overnight/mine-joined` 092eed10, which holds the new hand of 14,900 triangles, the open lantern's own spot and the round dust, with the kit `work/kit-made-23`, on the RTX 3060. Other builds ran beside.
+
+| Most in one look | Before the hand | Now | Limit |
+| --- | --- | --- | --- |
+| Kit: draws, triangles, triangles in shadow maps | 696, 207,000, 183,000 | 692, 203,182, 187,868 | 900, 250,000, 240,000, as before |
+| Without the kit: triangles, in shadow maps | not written down | 77,704, 172,630 | 85,000, 210,000, as before |
+| Dream: triangles, in shadow maps | under 21,000 and 27,000 | 28,233, 31,391 | **36,000 and 40,000**, a quarter over |
+| Surfaces, ms, lantern open | 9.3 | 9.05 | 11.5 |
+| Contact shadows, mirrors, fog, smooth edges, ms | 0.73, 0.29, 0.25, 0.2 | 0.73, 0.29, 0.22, 0.23 | as before |
+
+Every look of the mine was counted twice, with the lantern open and shut. The dream was counted with the lantern as it starts.
+
+The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 pictures counted, two runs each, sum for a GTX 1080: lantern open, mean 21.9 and 22.8, slowest 1% 25.8 and 28.7 ms; as a beam, 21.5 and 21.3, 28.9 and 27.5 ms. **It holds 33.3 ms.**
+
+**A creature is posed once.** The game asks for `scene3_to_repose`, which puts an empty mesh and the creature's lights where it stands, and then poses it at the place between two ticks. With the hunter 450 cm ahead, making the scene takes 1.2 to 1.3 ms of this processor where it took 2.1 to 2.4, about 1.1 ms for a GTX 1080's computer; from 900 cm, with the far mesh, 0.09 ms. Whole scenes are compared by tests for the hunter, the hide, the mare and her passing, and 30 pictures of `screens`, four of them with the hunter, are the same files before and after.
+
+**The two limits loosened with the hand.** The dream's 80,000 triangles in `tests/dream.rs` are right: 79,413 are drawn, 12,650 of them new in the hand, and the dream's slowest 1% was 16.5 ms at most. The colour grade's switch was not: see `player-hand.md`.
+
 ## On main: loading made faster
 
 Written on `main` for the mine without the kit and without this branch's look, and joined here as it stood there.

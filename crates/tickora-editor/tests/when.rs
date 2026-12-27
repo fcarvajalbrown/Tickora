@@ -125,6 +125,12 @@ impl Desk {
         self.window.run_steps(2);
     }
 
+    fn reads_the_files_again(&mut self) {
+        let project = self.window.state_mut().project_mut().unwrap();
+        project.read_again().unwrap();
+        self.window.run_steps(4);
+    }
+
     fn undo(&mut self) {
         self.window.key_press_modifiers(Modifiers::COMMAND, Key::Z);
         self.window.run_steps(4);
@@ -423,11 +429,13 @@ fn a_person_asks_what_is_in_the_pack_and_gives_and_takes_with_clicks() {
     assert!(desk.script().contains("if object(\"Lamp\").is_lit {"));
     desk.undo();
     assert!(!desk.sees("There is no items/fuse.item.json"));
-    std::fs::remove_file(desk.folder.file("items/fuse.item.json")).unwrap();
     desk.undo();
+    desk.undo();
+    std::fs::remove_file(desk.folder.file("items/fuse.item.json")).unwrap();
+    desk.reads_the_files_again();
     assert!(desk.sees("There is no items/fuse.item.json in this project."));
     std::fs::write(desk.folder.file("items/fuse.item.json"), "{").unwrap();
-    desk.undo();
+    desk.reads_the_files_again();
     assert!(desk.sees("items/fuse.item.json is not read"));
     assert!(desk.script().contains("if !has(\"fuse\") {"));
 }

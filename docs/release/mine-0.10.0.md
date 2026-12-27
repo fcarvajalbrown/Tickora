@@ -24,14 +24,14 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 2 | Run the debug tests on Windows and the changed crates on Linux with the shutter | `notes/creatures.md:132` (C) |
 | 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
-| 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
+| 5 | Done: the frame time with the lantern out, as a beam and as a glow, in `docs/design/mine-speed.md` | `notes/creatures.md:133` (C) |
 | 6 | **Done.** Run the package workflow for the first time | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
 | 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
 
-Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program and a settings folder with the game's name; both still have to be built. It goes to itch.io and GitHub, Windows first. It waits until the mine looks close to Amnesia: The Bunker (`ROADMAP.md`, 0.8.0).
+Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program with the game's name, no `.com` beside the `.exe`, and a settings folder with the game's name; both are built (`docs/packaging.md`). Whether the tool server stays in the player's zip is a question of its own and still open. It goes to itch.io and GitHub, Windows first. It waits until the mine looks close to Amnesia: The Bunker (`ROADMAP.md`, 0.8.0).
 
 ### Only Felipe can do
 
@@ -171,7 +171,7 @@ Things to know before you start:
 
 The game is made with Tickora, an engine that is still being built. Its visual editor is not ready yet, and this download does not have it. The code is at https://github.com/fcarvajalbrown/Tickora
 
-If something breaks, write a comment here with what you were doing. The game also writes a file called log.txt in `[%LOCALAPPDATA%\Tickora\coal-mine]`.
+If something breaks, write a comment here with what you were doing. The game also writes a file called log.txt in `[%LOCALAPPDATA%\El Chiflón del Diablo]`.
 
 **Controls:**
 
@@ -234,7 +234,7 @@ Antes de empezar:
 
 El juego está hecho con Tickora, un motor que todavía se está construyendo. Su editor visual aún no está listo y no viene en esta descarga. El código está en https://github.com/fcarvajalbrown/Tickora
 
-Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego también escribe un archivo log.txt en `[%LOCALAPPDATA%\Tickora\coal-mine]`.
+Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego también escribe un archivo log.txt en `[%LOCALAPPDATA%\El Chiflón del Diablo]`.
 
 **Controles:**
 
@@ -387,7 +387,7 @@ For makers of games:
 ### Changed
 
 - Building Tickora needs Rust 1.96 or newer.
-- A release build keeps settings and sessions in the player's data folder instead of `work/`. Files already in `work/` are still found.
+- A release build keeps settings and sessions in a folder with the game's name in the player's data folder. What older builds kept in `Tickora/<game>` is copied there once, and files in `work/` are still found.
 - The mine and its tool server have programs of their own, `coal-mine` and `tickora-mine-mcp`.
 - Sessions saved before this version do not replay to the same result.
 

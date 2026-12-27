@@ -7,6 +7,8 @@ use tickora_project::{Command, Json};
 
 use crate::VERSION;
 use crate::file::LinkFile;
+use crate::playing::{PlayOrder, Playing};
+use crate::questions::{Question, Reply};
 use crate::serve::Request;
 use crate::wire::{LONGEST_LINE, Line, member, number, object, text};
 
@@ -207,6 +209,22 @@ impl Client {
     pub fn save(&mut self) -> Result<(Vec<String>, State), Failed> {
         let answer = self.ask(&Request::Save)?;
         Ok((list(&answer, "written"), state_of(&answer)?))
+    }
+
+    pub fn ask_the_person(
+        &mut self,
+        about: &Question,
+        again: Option<u64>,
+    ) -> Result<Reply, Failed> {
+        let answer = self.ask(&Request::Ask {
+            about: about.clone(),
+            again,
+        })?;
+        Reply::read(&answer).ok_or_else(|| lost("the editor's answer has no answer"))
+    }
+
+    pub fn play(&mut self, order: PlayOrder) -> Result<Playing, Failed> {
+        Ok(Playing::read(&self.ask(&Request::Play(order))?))
     }
 }
 

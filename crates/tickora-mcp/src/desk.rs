@@ -6,28 +6,38 @@ use std::time::{Duration, Instant};
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
-use tickora_link::{Client, Content, Failed, LinkFile, State};
+use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
 use tickora_project::{
-    Author, Command, Kinds, Level, MATERIAL_ENDING, ObjectId, Project, ProjectFolder,
-    SCRIPT_ENDING, Step, project_kinds,
+    Author, Command, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING, METER_ENDING, ObjectId, Project,
+    ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away, project_kinds,
 };
 use tickora_script::wiring::keeping_names;
+
+use crate::packing::Packing;
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
 const HANDED_OVER: &str = "Changes from before the editor opened";
 const JOINED: &str = "An editor has this project open: changes show there at once, both share its list of steps, and tickora_save_project saves through it";
 const CLOSED: &str = "The editor was closed. This is the project as its files on disk have it; what was not saved went with the person's answer at closing";
 const CRASHED: &str = "The editor stopped without closing. Its levels as of the last call are kept here as unsaved changes, and tickora_save_project writes them";
+const NOT_GONE_YET: &str = "These were deleted or moved in the editor but had not left the disk, so they are here again; tickora_delete_file asks the person anew once an editor is open";
 const MAYBE: &str = "the editor went away before it answered, so the step may or may not have been made; look with tickora_list_objects";
 const JOINED_AGAIN: &str = "The link to the editor broke and was made again";
 const NOT_HANDED_OVER: &str =
     "The editor did not take your unsaved changes, so they stay here and go to it later";
+const NO_EDITOR_NOW: &str = "the editor went away before the person answered; look with tickora_list_objects and tickora_open_project what is there now";
+const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may still be starting; call tickora_play again to look";
+const STARTS_WITHIN: Duration = Duration::from_secs(45);
+const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
 const NOTHING_SEEN: u64 = u64::MAX;
 const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 #[derive(Default)]
-pub struct Desk(Option<OpenProject>);
+pub struct Desk {
+    open: Option<OpenProject>,
+    pub packings: Vec<Packing>,
+}
 
 struct Linked {
     client: Client,
@@ -52,9 +62,27 @@ pub struct Again {
     pub levels: Vec<String>,
     pub scripts: Vec<String>,
     pub materials: Vec<String>,
+    pub items: Vec<String>,
+    pub meters: Vec<String>,
 }
 
 impl Desk {
+    pub fn may_open_another(&mut self, discard: bool) -> Result<(), String> {
+        let Some(open) = self.open.as_mut().filter(|_| !discard) else {
+            return Ok(());
+        };
+        open.sync();
+        let unsaved = open.unsaved();
+        if unsaved.is_empty() || open.is_linked() {
+            return Ok(());
+        }
+        Err(format!(
+            "the open project {:?} has unsaved changes in {}; save them, or open with discard true to drop them",
+            open.shown,
+            unsaved.join(", ")
+        ))
+    }
+
     pub fn open(
         &mut self,
         shown: &str,
@@ -62,22 +90,12 @@ impl Desk {
         create: Option<&str>,
         discard: bool,
     ) -> Result<&mut OpenProject, String> {
-        if let Some(open) = self.0.as_mut().filter(|_| !discard) {
-            open.sync();
-            let unsaved = open.unsaved();
-            if !unsaved.is_empty() && !open.is_linked() {
-                return Err(format!(
-                    "the open project {:?} has unsaved changes in {}; save them, or open with discard true to drop them",
-                    open.shown,
-                    unsaved.join(", ")
-                ));
-            }
-        }
+        self.may_open_another(discard)?;
         let (folder, project) = match create {
             Some(name) => ProjectFolder::create(root, name, Kinds::engine())?,
             None => ProjectFolder::open(root, Kinds::engine())?,
         };
-        let open = self.0.insert(OpenProject {
+        let open = self.open.insert(OpenProject {
             shown: shown.to_string(),
             folder,
             project,
@@ -93,7 +111,7 @@ impl Desk {
 
     pub fn project(&mut self) -> Result<&mut OpenProject, String> {
         let open = self
-            .0
+            .open
             .as_mut()
             .ok_or_else(|| "no project is open; call tickora_open_project first".to_string())?;
         open.sync();
@@ -101,7 +119,7 @@ impl Desk {
     }
 
     pub fn news(&mut self) -> Option<(bool, Vec<String>)> {
-        let open = self.0.as_mut()?;
+        let open = self.open.as_mut()?;
         let news = std::mem::take(&mut open.news);
         (open.is_linked() || !news.is_empty()).then_some((open.is_linked(), news))
     }
@@ -133,24 +151,38 @@ fn reason(failed: Failed) -> String {
     }
 }
 
-fn again_of(step: &Step) -> Again {
-    let files = step.changes().iter().map(|change| &change.done().file);
-    let files: Vec<String> = files.map(ToString::to_string).collect();
-    let (mut materials, files): (Vec<String>, Vec<String>) = files
-        .into_iter()
-        .partition(|file| file.ends_with(MATERIAL_ENDING));
-    let (mut scripts, mut levels): (Vec<String>, Vec<String>) = files
-        .into_iter()
-        .partition(|file| file.ends_with(SCRIPT_ENDING));
+fn sorted_files(step: String, files: Vec<String>) -> Again {
+    let with = |ending: &str| {
+        let mut found: Vec<String> = files
+            .iter()
+            .filter(|file| file.ends_with(ending))
+            .cloned()
+            .collect();
+        found.dedup();
+        found
+    };
+    let (materials, items, meters) = (with(MATERIAL_ENDING), with(ITEM_ENDING), with(METER_ENDING));
+    let scripts = with(SCRIPT_ENDING);
+    let known = [&materials, &items, &meters, &scripts];
+    let mut levels = files.clone();
+    levels.retain(|file| !known.iter().any(|sort| sort.contains(file)));
     levels.dedup();
-    scripts.dedup();
-    materials.dedup();
     Again {
-        step: step.name().to_string(),
+        step,
         levels,
         scripts,
         materials,
+        items,
+        meters,
     }
+}
+
+fn again_of(step: &Step) -> Again {
+    let files = step.changes().iter().map(|change| &change.done().file);
+    sorted_files(
+        step.name().to_string(),
+        files.map(ToString::to_string).collect(),
+    )
 }
 
 impl OpenProject {
@@ -315,6 +347,7 @@ impl OpenProject {
             } else {
                 self.dead = Some((was.file, Instant::now()));
                 self.news.push(CRASHED.to_string());
+                self.keep_what_was_not_gone_yet();
             }
             return;
         }
@@ -327,6 +360,17 @@ impl OpenProject {
             Err(why) => self
                 .news
                 .push(format!("{CLOSED}. They cannot be read: {why}")),
+        }
+    }
+
+    fn keep_what_was_not_gone_yet(&mut self) {
+        match self.folder.with_what_is_gone(&self.project) {
+            Ok((_, files)) if files.is_empty() => {}
+            Ok((project, files)) => {
+                self.project = project;
+                self.news.push(format!("{NOT_GONE_YET}: {}", list(&files)));
+            }
+            Err(why) => self.news.push(why),
         }
     }
 
@@ -381,6 +425,7 @@ impl OpenProject {
 
     pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
         let Some(linked) = &mut self.link else {
+            check_takes_no_file_away(&self.project, &commands)?;
             let commands = keeping_names(&self.project, commands);
             return self
                 .project
@@ -421,12 +466,8 @@ impl OpenProject {
         match taken {
             Ok(taken) => {
                 self.sync();
-                Ok(Again {
-                    step: taken.step,
-                    levels: taken.levels,
-                    scripts: taken.scripts,
-                    materials: taken.texts,
-                })
+                let files = [taken.levels, taken.scripts, taken.texts].concat();
+                Ok(sorted_files(taken.step, files))
             }
             Err(failed) => Err(self.failed(failed)),
         }
@@ -452,6 +493,76 @@ impl OpenProject {
             }
             Err(failed) => Err(self.failed(failed)),
         }
+    }
+
+    pub fn ask_the_person(
+        &mut self,
+        about: &Question,
+        again: Option<u64>,
+        wait: Duration,
+    ) -> Result<Reply, String> {
+        let until = Instant::now() + wait;
+        let mut again = again;
+        loop {
+            let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
+            match linked.client.ask_the_person(about, again) {
+                Ok(Reply::Waiting(number)) if Instant::now() < until => {
+                    again = Some(number);
+                    std::thread::sleep(ASKS_AGAIN_AFTER);
+                }
+                Ok(reply) => {
+                    self.sync();
+                    return Ok(reply);
+                }
+                Err(Failed::Lost(_)) => {
+                    self.lost();
+                    return Err(NO_EDITOR_NOW.to_string());
+                }
+                Err(failed) => return Err(reason(failed)),
+            }
+        }
+    }
+
+    pub fn play(&mut self, order: PlayOrder) -> Result<Playing, String> {
+        let until = Instant::now() + STARTS_WITHIN;
+        let mut next = order;
+        loop {
+            let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
+            match linked.client.play(next) {
+                Ok(playing) if !playing.is_starting => {
+                    return match playing.broke {
+                        Some(why) if order == PlayOrder::Start => {
+                            Err(format!("the game did not start, or broke at once: {why}"))
+                        }
+                        _ => Ok(playing),
+                    };
+                }
+                Ok(_) => next = PlayOrder::Look,
+                Err(Failed::Busy(_)) if next != order => {}
+                Err(Failed::Lost(_)) => {
+                    self.lost();
+                    return Err(PLAY_MAYBE.to_string());
+                }
+                Err(failed) => return Err(reason(failed)),
+            }
+            if Instant::now() >= until {
+                return Err(PLAY_MAYBE.to_string());
+            }
+            std::thread::sleep(ASKS_AGAIN_AFTER);
+        }
+    }
+
+    pub fn settings(&self) -> serde_json::Value {
+        let settings = self.folder.about().settings().into_iter();
+        let text = |value: Option<tickora_project::Json>| value.map(|value| value.compact());
+        let value = |text: String| serde_json::from_str(&text).unwrap_or_default();
+        settings
+            .map(|(name, held)| {
+                let held: serde_json::Value = text(held).map(value).unwrap_or_default();
+                (name.to_string(), held)
+            })
+            .collect::<serde_json::Map<_, _>>()
+            .into()
     }
 
     pub fn source(&mut self, file: &AssetPath) -> Result<Source<'_>, String> {
@@ -512,6 +623,32 @@ mod tests {
         assert!(open.redo().is_err());
         assert_eq!(open.undo().unwrap().step, "Agent's");
         assert_eq!(open.redo().unwrap().step, "Agent's");
+    }
+
+    #[test]
+    fn alone_the_agent_takes_no_file_away_but_takes_back_its_own_new_one() {
+        let mut desk = Desk::default();
+        let nowhere = Path::new("a-folder-that-is-not-there");
+        let open = desk.open("room", nowhere, Some("Room"), false).unwrap();
+        let level = open.file(None).unwrap();
+        let script = tickora_project::script_of(&level).unwrap();
+        let fear = AssetPath::new("meters/fear.meter.json").unwrap();
+        let text = || Some("{}".to_string());
+        open.run("Write", vec![Command::new(&script, Edit::Script(text()))])
+            .unwrap();
+        open.run("Fear", vec![Command::new(&fear, Edit::Text(text()))])
+            .unwrap();
+        for (file, edit) in [
+            (&level, Edit::DeleteFile),
+            (&script, Edit::Script(None)),
+            (&fear, Edit::Text(None)),
+        ] {
+            let told = open.run("Take away", vec![Command::new(file, edit)]);
+            assert!(told.unwrap_err().contains("tickora_delete_file"));
+        }
+        assert_eq!(open.steps(), (2, 0));
+        assert_eq!(open.undo().unwrap().meters, [fear.as_str()]);
+        assert_eq!(open.project.text(&fear), None);
     }
 
     #[test]

@@ -1,11 +1,17 @@
-use egui::Context;
-use tickora_link::{Listener, Made, Opened, What, answer};
+use std::path::Path;
+
+use egui::{Context, Key};
+use tickora_link::{
+    Answered, Listener, Made, Opened, PlayOrder, Playing, Question, Request, What, answer, refused,
+};
 use tickora_project::{Author, Json, Step};
 
 use crate::acts::Act;
-use crate::app::{EditorApp, Said};
+use crate::app::{EditorApp, Played, Said, kept_in};
+use crate::look;
 use crate::orders::Order;
 use crate::selection::Selection;
+use crate::windows::modal;
 
 const TAKEN: &str = "Another editor has this project open, so an agent works with that one";
 const NO_PROJECT: &str = "the editor has no project open";
@@ -28,14 +34,6 @@ fn words(made: &Made) -> String {
     }
 }
 
-fn refused(why: &str) -> Json {
-    let members = vec![
-        ("ok".to_string(), Json::Flag(false)),
-        ("why".to_string(), Json::Text(why.to_string())),
-    ];
-    Json::Object(members)
-}
-
 impl EditorApp {
     pub fn with_link(mut self) -> EditorApp {
         self.link_agents();
@@ -51,6 +49,8 @@ impl EditorApp {
         self.link = None;
         self.link_problem = None;
         self.agent = None;
+        self.questions.forget();
+        self.shows_question = None;
         let (true, Some(project)) = (self.links_wanted, &self.project) else {
             return;
         };
@@ -63,6 +63,10 @@ impl EditorApp {
         }
     }
 
+    pub(crate) fn is_open_elsewhere(&self) -> bool {
+        self.link_problem.as_deref() == Some(TAKEN)
+    }
+
     pub fn links(&self) -> usize {
         self.link.as_ref().map_or(0, Listener::links)
     }
@@ -72,29 +76,203 @@ impl EditorApp {
     }
 
     pub(crate) fn serve_link(&mut self, context: &Context) {
-        let Some(listener) = &self.link else {
+        if std::mem::take(&mut self.starts_play) {
+            self.start_for_the_agent();
+        }
+        while let Some(asked) = self.link.as_ref().and_then(Listener::take) {
+            let reply = match &asked.request {
+                Request::Ask { about, again } => self.take_question(about, *again),
+                Request::Play(order) => self.play_for_the_agent(*order),
+                request => self.answer_the_agent(request),
+            };
+            asked.answer(reply);
+            context.request_repaint();
+        }
+    }
+
+    fn answer_the_agent(&mut self, request: &Request) -> Json {
+        let Some(project) = &mut self.project else {
+            return refused(NO_PROJECT);
+        };
+        let before = project.file().clone();
+        let (reply, made) = answer(project, request);
+        let left = *project.file() != before;
+        if let Some(made) = made {
+            self.said = Some(Said::Done(words(&made)));
+            self.agent = matches!(made.what, What::Ran | What::Redid).then_some(made);
+        }
+        if left {
+            self.change_level_from(before);
+        }
+        reply
+    }
+
+    fn take_question(&mut self, about: &Question, again: Option<u64>) -> Json {
+        let Some(project) = &self.project else {
+            return refused(NO_PROJECT);
+        };
+        let fits = |about: &Question| project.what_would_change(about).map(drop);
+        self.questions.ask(about, again, fits)
+    }
+
+    pub(crate) fn ask_for_the_agent(&mut self, context: &Context) {
+        let Some(waiting) = self.questions.first() else {
             return;
         };
-        let mut left = None;
-        while let Some(asked) = listener.take() {
-            let Some(project) = &mut self.project else {
-                asked.answer(refused(NO_PROJECT));
-                continue;
-            };
-            let before = project.file().clone();
-            let (reply, made) = answer(project, &asked.request);
-            asked.answer(reply);
-            if *project.file() != before {
-                left.get_or_insert(before);
-            }
-            if let Some(made) = made {
-                self.said = Some(Said::Done(words(&made)));
-                self.agent = matches!(made.what, What::Ran | What::Redid).then_some(made);
-                context.request_repaint();
-            }
+        if self.is_asking_for_the_person() {
+            return;
         }
-        if let Some(before) = left {
+        let is_busy = context.input(|input| input.pointer.any_down()) || self.view.is_steering();
+        if self.shows_question != Some(waiting.number) && is_busy {
+            return;
+        }
+        self.shows_question = Some(waiting.number);
+        let (about, number) = (waiting.about.clone(), waiting.number);
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let lines = project.what_would_change(&about);
+        let (asks, yes, no) = match about {
+            Question::DeleteFile(_) => ("The agent wants to delete:", "Delete", "Keep"),
+            Question::Settings(_) => (
+                "The agent wants to change the settings of the project:",
+                "Change",
+                "Leave as It Is",
+            ),
+        };
+        let mut answer = None;
+        modal(context, ("the agent asks", number)).show(context, |ui| {
+            ui.set_width(look::of(ui.ctx()).sizes.question);
+            ui.strong(asks);
+            match &lines {
+                Ok(lines) => {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                }
+                Err(reason) => {
+                    ui.label(format!("This can no longer be done: {reason}"));
+                }
+            }
+            ui.add_space(4.0);
+            ui.weak(match about {
+                Question::DeleteFile(_) => {
+                    "Undo brings it back. It leaves the disk when the project is saved."
+                }
+                Question::Settings(_) => {
+                    "This is written to tickora.json at once. Undo does not change it back."
+                }
+            });
+            ui.add_space(8.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(yes).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button(no).clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+        if context.input(|input| input.key_pressed(Key::Escape)) {
+            answer = Some(false);
+        }
+        let Some(agreed) = answer else {
+            return;
+        };
+        self.shows_question = None;
+        let before = project.file().clone();
+        let answered = if agreed {
+            match project.do_as_agreed(&about) {
+                Ok(done) => Answered::Yes(done),
+                Err(why) => Answered::Failed(why),
+            }
+        } else {
+            Answered::No
+        };
+        let left = *project.file() != before;
+        self.said = Some(match &answered {
+            Answered::Yes(done) => Said::Done(format!("Agent: {done}")),
+            Answered::No => Said::Done("The agent was told no".to_string()),
+            Answered::Failed(why) => Said::Failed(why.clone()),
+        });
+        self.questions.settle(answered);
+        if left {
             self.change_level_from(before);
+        }
+        context.request_repaint();
+    }
+
+    fn play_for_the_agent(&mut self, order: PlayOrder) -> Json {
+        match order {
+            PlayOrder::Start if self.is_asking() => {
+                return refused("a question waits for the person in the editor");
+            }
+            PlayOrder::Start if self.is_playing() => return refused("the game is running"),
+            PlayOrder::Start => {
+                if let Some(why) = &self.cannot_play {
+                    return refused(why);
+                }
+                self.starts_play = true;
+            }
+            PlayOrder::Stop if !self.is_playing() => return refused("no game is running"),
+            PlayOrder::Stop => self.stop_the_game(),
+            PlayOrder::Look => {}
+        }
+        self.how_it_plays().to_json()
+    }
+
+    fn start_for_the_agent(&mut self) {
+        if self.is_playing() {
+            return;
+        }
+        let level = self.project.as_ref().map(|it| it.file().to_string());
+        if self.start_the_game() {
+            self.said = Some(Said::Done("The agent started the game".to_string()));
+            return;
+        }
+        let why = match &self.said {
+            Some(Said::Failed(why)) => why.clone(),
+            _ => "the game did not start".to_string(),
+        };
+        self.played = Some(Played {
+            level: level.unwrap_or_default(),
+            ticks: 0,
+            kept: None,
+            broke: Some(why),
+        });
+    }
+
+    fn how_it_plays(&self) -> Playing {
+        if self.starts_play {
+            return Playing {
+                is_starting: true,
+                ..Playing::default()
+            };
+        }
+        let now = |level: &str, ticks: u64, folder: &Path| Playing {
+            is_starting: false,
+            is_playing: true,
+            level: Some(level.to_string()),
+            ticks,
+            kept: Some(kept_in(folder)),
+            broke: None,
+        };
+        if let Some(play) = self.play() {
+            return now(play.file().as_str(), play.ticks(), play.folder());
+        }
+        if let Some(apart) = self.apart() {
+            return now(apart.file().as_str(), apart.ticks(), apart.folder());
+        }
+        let Some(played) = &self.played else {
+            return Playing::default();
+        };
+        Playing {
+            is_starting: false,
+            is_playing: false,
+            level: Some(played.level.clone()),
+            ticks: played.ticks,
+            kept: played.kept.clone(),
+            broke: played.broke.clone(),
         }
     }
 

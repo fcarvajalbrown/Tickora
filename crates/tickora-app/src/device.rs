@@ -14,6 +14,7 @@ mod output {
     use crate::feed::{Feed, Playing, feed};
     use crate::report::tell;
     use crate::sound::{Resampler, Sound, played_at, spread};
+    use crate::unheard::Ear;
 
     pub struct Output<S> {
         _stream: cpal::Stream,
@@ -22,10 +23,16 @@ mod output {
         sound: Sound<S>,
         fresh: fn() -> Option<Sound<S>>,
         gain: f32,
+        device: String,
+        rate: u32,
     }
 
     impl<S> Output<S> {
-        pub fn open(sound: Sound<S>, fresh: fn() -> Option<Sound<S>>) -> Result<Self, String> {
+        pub fn open(
+            sound: Sound<S>,
+            fresh: fn() -> Option<Sound<S>>,
+            ear: Option<Ear>,
+        ) -> Result<Self, String> {
             let device = cpal::default_host()
                 .default_output_device()
                 .ok_or("no output device")?;
@@ -33,9 +40,9 @@ mod output {
             let config = supported.config();
             let (feed, playing) = feed(config.sample_rate);
             let stream = match supported.sample_format() {
-                SampleFormat::F32 => stream::<f32>(&device, config, playing),
-                SampleFormat::I16 => stream::<i16>(&device, config, playing),
-                SampleFormat::I32 => stream::<i32>(&device, config, playing),
+                SampleFormat::F32 => stream::<f32>(&device, config, playing, ear),
+                SampleFormat::I16 => stream::<i16>(&device, config, playing, ear),
+                SampleFormat::I32 => stream::<i32>(&device, config, playing, ear),
                 other => Err(format!("unsupported sample format {other}")),
             }?;
             stream.play().map_err(|e| e.to_string())?;
@@ -46,6 +53,13 @@ mod output {
                 sound,
                 fresh,
                 gain: 1.0,
+                rate: config.sample_rate,
+                device: format!(
+                    "{} channels at {} Hz as {}",
+                    config.channels,
+                    config.sample_rate,
+                    supported.sample_format()
+                ),
             })
         }
 
@@ -75,14 +89,34 @@ mod output {
         pub fn pause(&mut self) {
             self.feed.pause();
         }
+
+        pub fn device(&self) -> &str {
+            &self.device
+        }
+
+        pub fn rate(&self) -> u32 {
+            self.rate
+        }
+
+        pub fn waiting(&self) -> usize {
+            self.feed.waiting()
+        }
+
+        pub fn underruns(&self) -> u64 {
+            self.feed.underruns()
+        }
+
+        pub fn dropped(&self) -> u64 {
+            self.feed.dropped()
+        }
     }
 
     impl<S> Drop for Output<S> {
         fn drop(&mut self) {
             println!(
                 "audio: {} underruns, {} frames dropped",
-                self.feed.underruns(),
-                self.feed.dropped()
+                self.underruns(),
+                self.dropped()
             );
         }
     }
@@ -129,12 +163,31 @@ mod output {
         device: &cpal::Device,
         config: cpal::StreamConfig,
         mut playing: Playing,
+        mut ear: Option<Ear>,
     ) -> Result<cpal::Stream, String> {
         blocks_out(device, config, move |data: &mut [T], channels| {
+            fill(data, channels, &mut playing, ear.as_mut());
+        })
+    }
+
+    fn fill<T: SizedSample + FromSample<f32>>(
+        data: &mut [T],
+        channels: usize,
+        playing: &mut Playing,
+        ear: Option<&mut Ear>,
+    ) {
+        let Some(ear) = ear else {
             playing.take_what_was_sent();
             write(data, channels, || playing.pop());
             playing.tell();
-        })
+            return;
+        };
+        ear.begin();
+        playing.take_what_was_sent();
+        write(data, channels, || ear.keep(playing.pop()));
+        playing.tell();
+        let is_sound = |sample: &&T| **sample != T::EQUILIBRIUM;
+        ear.end(data.iter().filter(is_sound).count());
     }
 
     fn write<T: SizedSample + FromSample<f32>>(
@@ -181,6 +234,29 @@ mod output {
             )
             .map_err(|e| e.to_string())
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        const CHANNELS: usize = 2;
+
+        fn is_sound_in_a_block<T: SizedSample + FromSample<f32>>(ear: Option<&mut Ear>) -> bool {
+            let (mut feed, mut playing) = feed(1_000);
+            feed.push(&[[0.5, -0.5]; 80]);
+            let mut data = [T::from_sample(0.25); 60 * CHANNELS];
+            fill(&mut data, CHANNELS, &mut playing, ear);
+            data.iter().any(|sample| *sample != T::EQUILIBRIUM)
+        }
+
+        #[test]
+        fn nothing_of_what_an_ear_keeps_reaches_the_device() {
+            assert!(is_sound_in_a_block::<f32>(None));
+            assert!(!is_sound_in_a_block::<f32>(Some(&mut Ear::default())));
+            assert!(!is_sound_in_a_block::<i16>(Some(&mut Ear::default())));
+            assert!(!is_sound_in_a_block::<i32>(Some(&mut Ear::default())));
+        }
+    }
 }
 
 #[cfg(not(any(windows, all(target_os = "linux", feature = "alsa"))))]
@@ -188,6 +264,7 @@ mod output {
     use std::marker::PhantomData;
 
     use crate::sound::Sound;
+    use crate::unheard::Ear;
 
     pub struct Output<S>(PhantomData<S>);
 
@@ -204,7 +281,11 @@ mod output {
     }
 
     impl<S> Output<S> {
-        pub fn open(_sound: Sound<S>, _fresh: fn() -> Option<Sound<S>>) -> Result<Self, String> {
+        pub fn open(
+            _sound: Sound<S>,
+            _fresh: fn() -> Option<Sound<S>>,
+            _ear: Option<Ear>,
+        ) -> Result<Self, String> {
             Err("this build has no audio output (on Linux build with --features alsa)".to_string())
         }
 
@@ -213,12 +294,33 @@ mod output {
         pub fn tick(&mut self, _sim: &S, _restarted: bool) {}
 
         pub fn pause(&mut self) {}
+
+        pub fn device(&self) -> &str {
+            ""
+        }
+
+        pub fn rate(&self) -> u32 {
+            0
+        }
+
+        pub fn waiting(&self) -> usize {
+            0
+        }
+
+        pub fn underruns(&self) -> u64 {
+            0
+        }
+
+        pub fn dropped(&self) -> u64 {
+            0
+        }
     }
 }
 
+pub(crate) use output::Output;
 pub use output::Preview;
 
-pub struct Audio<S>(Option<output::Output<S>>);
+pub struct Audio<S>(Option<Output<S>>);
 
 impl<S> Audio<S> {
     pub fn set_gain(&mut self, gain: f32) {
@@ -235,7 +337,7 @@ impl<S> Audio<S> {
         let Some(sound) = fresh() else {
             return Audio(None);
         };
-        match output::Output::open(sound, fresh) {
+        match Output::open(sound, fresh, None) {
             Ok(output) => Audio(Some(output)),
             Err(error) => {
                 tell(format!(

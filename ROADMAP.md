@@ -36,13 +36,13 @@ All of it before the first download, over the whole mine, one pass after another
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
 | Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |
 | Pictures as wide as the screen, with a setting to lower them | Not Started: 2048 pixels is the limit | same, answer 4.1 |
-| Time per effect, with a limit that fails a test | In Progress: the timer is built, the limit is not | `crates/tickora-render/tests/frame_cost.rs` |
+| Time per effect, with a limit that fails a test | Complete: counts everywhere, times on an RTX 3060; the limits are open for Felipe | `crates/tickora-mine/tests/cost.rs` |
 
 ## 0.9.0: the mine played from start to end
 
 | What | Status | Where |
 | --- | --- | --- |
-| Frame time with the lantern out, as a beam and as a glow | Not Started | `docs/release/mine-0.10.0.md`, item 5 |
+| Frame time with the lantern out, as a beam and as a glow | Complete: every place holds 33.3 ms by the sum for a GTX 1080 | `docs/design/mine-speed.md` |
 | Felipe plays it in its window with headphones | Felipe: no person has played it yet | same page, step 4 |
 | 30 frames a second at 1920x1080 on a real GTX 1080 | Felipe finds the person | `docs/research/five-dollar-game.md` |
 
@@ -53,9 +53,9 @@ Windows first, on itch.io and GitHub.
 | What | Status | Where |
 | --- | --- | --- |
 | Zip built on GitHub | Done: built and played on Windows and Linux without Rust | `.github/workflows/package.yml` |
-| One program, and a settings folder with the game's name | Not Started | `docs/packaging.md` |
+| One program, and a settings folder with the game's name | Done: no `.com` beside the `.exe`; older files are copied to the new folder. The tool server in the zip is Felipe's open question | `docs/packaging.md` |
 | README and press pictures that match the published game | In Progress: the pictures need the new light | `README.md` |
-| The agent's server connects from `.mcp.json` | In Progress: it names a built copy, which `python tools/mcp/install.py` makes; not yet confirmed with a client | `docs/mcp.md` |
+| The agent's server connects from `.mcp.json` | In Progress: `tools/mcp/hold_talk.py` holds a whole talk through the entry; Felipe's next session confirms a real client | `docs/mcp.md` |
 | Build times by number of cores, on two computers, as a table for people who build from source | In Progress: this computer is timed, the laptop is missing | [docs/build-times.md](docs/build-times.md) |
 | Tag, page on itch.io, release | Felipe | `docs/release/mine-0.10.0.md` |
 
@@ -66,16 +66,16 @@ Windows first, on itch.io and GitHub.
 | Seen and heard in the game (step 18) | In Progress: works in the starter; kept pictures missing | `docs/design/objects.md` |
 | Settings for the hanging bulb and its flicker | In Progress: flicker and model are settings; the hanging is not | `notes/overnight-decisions.md`, answer 3.3 |
 | New games look like the mine, with plain letters | Not Started | same, answers 4.3 and 1.11 |
-| Limits measured with many objects; models of a key and a note (steps 24, 25) | Not Started: the key is drawn as a flask | `docs/design/objects.md` |
+| Limits measured with many objects; models of a key and a note (steps 24, 25) | In Progress: measured, over 2 ms when functions fill a tick; the key is drawn as a flask | `docs/design/objects.md` |
 | The cellar from placed pieces, letter maps gone (steps 26 to 28) | Not Started | same |
 
 ## 0.12.0: a person and an agent in one level
 
 | What | Status | Where |
 | --- | --- | --- |
-| The agent asks before it deletes files or changes project settings | Not Started; no tool of the agent does either yet | `docs/design/live-editing.md` step 6 |
-| The agent can do all that a person can (objects step 23) | In Progress: 17 tools for project files, events, scripts and materials too. None for item or meter files, a new project, a package, or Play in the editor | `docs/mcp.md` |
-| Automatic backups | Not Started | `docs/design/editor.md` step 18 |
+| The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
+| The agent can do all that a person can (objects step 23) | In Progress: 26 tools, now for items, meters, a new project, a package and Play in the editor too. None yet for a new level, a copy of one, or Play in its own window | `docs/mcp.md` |
+| Automatic backups | In Progress: built, with a test for each part of its check. Six small choices are open for Felipe | `docs/design/editor.md` step 18 |
 | All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
 
 ## 0.13.0: levels that remember
@@ -85,7 +85,7 @@ Windows first, on itch.io and GitHub.
 | Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter; "Go back further" after two deaths is missing | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
 | Inventory, combining, notes and journal | In Progress: works in every new game; groups of pages, tasks and values of the whole game are missing | same, steps 9, 10, 12, 13 |
 | Meters for health, fear, oxygen, battery | In Progress: files and rules work in the starter; no bar, no effect on the screen, no words for scripts, and no meter comes with it | same, step 11; ADR 0019 |
-| Items and meters in the editor and for an agent; limits measured | In Progress: an event can ask for, give and take an item, and a change of level is timed. No panel or tool makes an item or a meter | same, steps 15 to 17 |
+| Items and meters in the editor and for an agent; limits measured | In Progress: an event can ask for, give and take an item, and a change of level is timed. An agent makes items and meters with tools; no panel does | same, steps 15 to 17 |
 | The first part of the paid game, El Chiflón, made in the editor | Not Started | `docs/research/five-dollar-game.md` |
 
 ## 0.14.0 to 1.0.0

@@ -120,6 +120,10 @@ impl Writing {
         self.goes_to = line;
     }
 
+    pub fn is_writing(&self) -> bool {
+        self.draft.is_some()
+    }
+
     pub fn has_keyboard(&self, context: &Context) -> bool {
         context.memory(|memory| memory.has_focus(field()))
     }

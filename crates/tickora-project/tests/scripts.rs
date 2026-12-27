@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Field, Hundredths, Kinds, Level, Line, Object, ObjectId, Project,
+    Author, Command, Edit, Field, Hundredths, Keep, Kinds, Level, Line, Object, ObjectId, Project,
     ProjectFolder, scripts_for,
 };
 
@@ -286,21 +286,26 @@ fn a_game_reads_the_scripts_of_its_level_and_the_shared_ones() {
     assert!(warnings[0].reason.contains("scripts/broken.rhai"));
 }
 
+fn read_again(folder: &mut ProjectFolder, project: &mut Project) -> Result<Vec<AssetPath>, String> {
+    let outside = folder.look_outside(project);
+    folder.take_outside(project, outside, Keep::Mine)
+}
+
 #[test]
 fn a_script_changed_outside_is_read_again_and_undo_brings_the_old_one_back() {
     let scratch = Scratch::new("read-again");
     scratch.write(SHARED, b"fn rattle(me, who) {}");
     let (mut folder, mut project) = scratch.open();
-    assert_eq!(folder.read_scripts_again(&mut project), Ok(Vec::new()));
+    assert_eq!(read_again(&mut folder, &mut project), Ok(Vec::new()));
     scratch.write(SHARED, b"fn mine(me, who) {}");
-    let read = folder.read_scripts_again(&mut project);
+    let read = read_again(&mut folder, &mut project);
     assert_eq!(read, Ok(vec![path(SHARED)]));
     let shared = |project: &Project| project.script(&path(SHARED)).map(str::to_string);
     assert_eq!(shared(&project).as_deref(), Some("fn mine(me, who) {}"));
     let step = project.done().next_back().unwrap();
     assert_eq!(step.by(), Author::Outside);
     assert!(folder.unsaved(&project).is_empty());
-    assert_eq!(folder.read_scripts_again(&mut project), Ok(Vec::new()));
+    assert_eq!(read_again(&mut folder, &mut project), Ok(Vec::new()));
     project.undo().unwrap();
     assert_eq!(shared(&project).as_deref(), Some("fn rattle(me, who) {}"));
     assert_eq!(folder.unsaved(&project), [path(SHARED)]);
@@ -311,13 +316,14 @@ fn a_new_script_is_no_step_and_one_that_went_away_comes_back_with_undo() {
     let scratch = Scratch::new("new-outside");
     let (mut folder, mut project) = scratch.open();
     scratch.write(SCRIPT, LIGHTS_OUT.as_bytes());
-    let read = folder.read_scripts_again(&mut project);
+    let read = read_again(&mut folder, &mut project);
     assert_eq!(read, Ok(vec![path(SCRIPT)]));
     assert_eq!(project.script(&path(SCRIPT)), Some(LIGHTS_OUT));
     assert_eq!(project.done().len(), 0);
     assert!(folder.unsaved(&project).is_empty());
     fs::remove_file(scratch.0.join(SCRIPT)).unwrap();
-    let read = folder.read_scripts_again(&mut project);
+    assert_eq!(read_again(&mut folder, &mut project), Ok(Vec::new()));
+    let read = read_again(&mut folder, &mut project);
     assert_eq!(read, Ok(vec![path(SCRIPT)]));
     assert_eq!(project.script(&path(SCRIPT)), None);
     project.undo().unwrap();
@@ -332,7 +338,7 @@ fn a_script_not_saved_yet_stays_while_its_file_is_the_same() {
     let (mut folder, mut project) = scratch.open();
     let mine = Edit::Script(Some("fn mine(me, who) {}".to_string()));
     run(&mut project, vec![(SHARED, mine)]);
-    assert_eq!(folder.read_scripts_again(&mut project), Ok(Vec::new()));
+    assert_eq!(read_again(&mut folder, &mut project), Ok(Vec::new()));
     let kept = project.script(&path(SHARED));
     assert_eq!(kept, Some("fn mine(me, who) {}"));
 }

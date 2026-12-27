@@ -1,8 +1,11 @@
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, is_text_file,
+    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, check_takes_no_file_away,
+    is_text_file,
 };
 
+use crate::playing::PlayOrder;
+use crate::questions::Question;
 use crate::wire::{count, member, number, object, refused, text};
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
@@ -24,6 +27,8 @@ pub enum Request {
     Undo,
     Redo,
     Save,
+    Ask { about: Question, again: Option<u64> },
+    Play(PlayOrder),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,6 +61,17 @@ impl Request {
             Request::Undo => object(vec![("ask", text("undo"))]),
             Request::Redo => object(vec![("ask", text("redo"))]),
             Request::Save => object(vec![("ask", text("save"))]),
+            Request::Ask { about, again } => {
+                let again = again.map_or(Json::Null, |again| Json::Number(again.to_string()));
+                object(vec![
+                    ("ask", text("person")),
+                    ("about", about.to_json()),
+                    ("again", again),
+                ])
+            }
+            Request::Play(order) => {
+                object(vec![("ask", text("play")), ("order", text(order.name()))])
+            }
         }
     }
 
@@ -79,6 +95,17 @@ impl Request {
             "undo" => Ok(Request::Undo),
             "redo" => Ok(Request::Redo),
             "save" => Ok(Request::Save),
+            "person" => Ok(Request::Ask {
+                about: Question::read(member(json, "about").unwrap_or(&Json::Null))?,
+                again: member(json, "again").and_then(number),
+            }),
+            "play" => {
+                let order = member(json, "order").and_then(Json::text);
+                let order = order.and_then(PlayOrder::named);
+                Ok(Request::Play(
+                    order.ok_or("\"play\" needs an order: start, stop or look")?,
+                ))
+            }
             other => Err(format!("{other:?} is not something a link can ask")),
         }
     }
@@ -177,11 +204,22 @@ fn may_take(step: Option<&Step>, what: &str) -> Result<(), String> {
     }
 }
 
+fn may_redo(project: &Project) -> Result<(), String> {
+    let step = project.undone().next();
+    may_take(step, "redo")?;
+    let changes = step.into_iter().flat_map(Step::changes);
+    let commands: Vec<Command> = changes.map(|change| change.done().clone()).collect();
+    check_takes_no_file_away(project, &commands)
+}
+
 fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<Made>) {
     let commands = match Command::read_list(shared.project(), commands) {
         Ok(commands) => commands,
         Err(reason) => return (refused(&reason), None),
     };
+    if let Err(reason) = check_takes_no_file_away(shared.project(), &commands) {
+        return (refused(&reason), None);
+    }
     match shared.run(Author::Agent, name, commands) {
         Err(reason) => (refused(&reason), None),
         Ok(false) => (ok(vec![("step", Json::Null)], shared), None),
@@ -200,12 +238,12 @@ fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<M
 fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
     let what = if back { "undo" } else { "redo" };
     let project = shared.project();
-    let next = if back {
-        project.done().next_back()
+    let may = if back {
+        may_take(project.done().next_back(), what)
     } else {
-        project.undone().next()
+        may_redo(project)
     };
-    if let Err(reason) = may_take(next, what) {
+    if let Err(reason) = may {
         return (refused(&reason), None);
     }
     let taken = if back { shared.undo() } else { shared.redo() };
@@ -228,12 +266,17 @@ fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
     }
 }
 
+const NO_PERSON: &str = "nobody can be asked here";
+const NO_GAME: &str = "no game can be played here";
+
 pub fn answer(shared: &mut impl Shared, request: &Request) -> (Json, Option<Made>) {
     match request {
         Request::State { have } => (state(shared, *have), None),
         Request::Run { name, commands } => run(shared, name, commands),
         Request::Undo => take(shared, true),
         Request::Redo => take(shared, false),
+        Request::Ask { .. } => (refused(NO_PERSON), None),
+        Request::Play(_) => (refused(NO_GAME), None),
         Request::Save => match shared.save() {
             Ok(written) => {
                 let made = Made {

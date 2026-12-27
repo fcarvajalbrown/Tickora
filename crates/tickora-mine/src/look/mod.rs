@@ -30,7 +30,7 @@ use tickora_render::{
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
-use crate::creature;
+use crate::creature::{self, Poses};
 use crate::gobo;
 use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
@@ -215,21 +215,26 @@ pub fn eye(mine: &Mine) -> Eye {
 }
 
 pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
-    if let Some(asleep) = mine.dream() {
-        return dream::scene(asleep, tick, eye);
-    }
     let generator: &Generator = mine.get(mine.generator());
     scene3_supplied(mine, tick, eye, Supply::of(generator.running))
 }
 
 pub fn scene3_supplied(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    scene3_with(mine, tick, eye, supply, Poses::Drawn)
+}
+
+pub fn scene3_to_repose(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    scene3_with(mine, tick, eye, supply, Poses::LeftToTheCaller)
+}
+
+fn scene3_with(mine: &Mine, tick: u64, eye: Eye, supply: Supply, poses: Poses) -> Scene3 {
     if let Some(asleep) = mine.dream() {
-        return dream::scene(asleep, tick, eye);
+        return dream::scene(asleep, tick, eye, poses);
     }
     let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
     let eye = events::shaken(mine, tick, eye);
-    staged_supplied(mine, tick, eye, *generator, lamp.on, supply)
+    staged_with(mine, tick, eye, *generator, lamp.on, supply, poses)
 }
 
 pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: bool) -> Scene3 {
@@ -244,6 +249,18 @@ pub fn staged_supplied(
     machine: Generator,
     lamp_on: bool,
     supply: Supply,
+) -> Scene3 {
+    staged_with(mine, tick, eye, machine, lamp_on, supply, Poses::Drawn)
+}
+
+fn staged_with(
+    mine: &Mine,
+    tick: u64,
+    eye: Eye,
+    machine: Generator,
+    lamp_on: bool,
+    supply: Supply,
+    poses: Poses,
 ) -> Scene3 {
     let generator = Generator {
         running: supply.part() > 0.0,
@@ -322,16 +339,27 @@ pub fn staged_supplied(
     let lair = mine.grid().tile_at(monster.x, monster.y);
     let casting = casting_into_view(mine.grid(), casting, &shown);
     if seen.contains(&lair) && monster_shows(mine.grid(), &sight, &shown, &casting, lair) {
-        creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
+        let body = creature::Body::of(mine, tick, eye.location);
+        match poses {
+            Poses::Drawn => creature::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => creature::stand_in(&mut scene, &body),
+        }
     }
     let hanging = creature::hide::Body::of(mine, tick, eye.location).filter(|_| {
         let at = mine.hide_location();
         seen.contains(&mine.grid().tile_at(at.x, at.y))
     });
     if let Some(body) = hanging {
-        creature::hide::appear(&mut scene, &body);
+        match poses {
+            Poses::Drawn => creature::hide::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => creature::hide::stand_in(&mut scene),
+        }
     }
-    creature::passing::join(&mut scene, creature::passing::body_of(mine, tick));
+    let passing = creature::passing::body_of(mine, tick);
+    match poses {
+        Poses::Drawn => creature::passing::join(&mut scene, passing),
+        Poses::LeftToTheCaller => creature::passing::stand_in(&mut scene, passing),
+    }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     let shut = hands::Bearer::lamp(mine).shut_part() as f32;
     if let Some(light) = arm_light(eye, &scene.spots, lamp_on, shut) {

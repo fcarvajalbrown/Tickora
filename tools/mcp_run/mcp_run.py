@@ -42,7 +42,7 @@ class Server:
             raise SystemExit(json.dumps(answer))
         return answer["result"]
 
-    def call(self, name, **arguments):
+    def call(self, name, /, **arguments):
         answer = self.ask("tools/call", {"name": name, "arguments": arguments})
         return json.loads(next(part["text"] for part in answer["content"] if part["type"] == "text"))
 

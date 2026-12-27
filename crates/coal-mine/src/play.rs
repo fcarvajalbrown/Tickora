@@ -371,7 +371,7 @@ impl Play {
                     .eye(self.game.stage.alpha(), self.controls.pending_look());
                 let supply = self.game.supply();
                 let mut scene =
-                    look::scene3_supplied(self.game.mine(), self.game.ticks(), eye, supply);
+                    look::scene3_to_repose(self.game.mine(), self.game.ticks(), eye, supply);
                 let alpha = self.game.stage.alpha();
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
@@ -425,6 +425,7 @@ impl tickora_app::Game for Play {
 
     const NAME: &'static str = "coal-mine";
     const TITLE: &'static str = "EL CHIFL\u{d3}N DEL DIABLO";
+    const FOLDER: &'static str = "El Chifl\u{f3}n del Diablo";
     const HELP: &'static str = HELP;
     const HAS_MENU: bool = true;
 
@@ -682,6 +683,13 @@ mod tests {
     use tickora_mine::{Command, Language};
 
     const FRAME: Duration = Duration::from_millis(10);
+
+    #[test]
+    fn the_folder_of_the_player_has_the_title_the_package_tells_him() {
+        let packaged = format!("title = \"{}\"\n", Play::FOLDER);
+        assert!(include_str!("../Cargo.toml").contains(&packaged));
+        assert_eq!(Play::FOLDER.to_uppercase(), Play::TITLE);
+    }
 
     fn key(code: KeyCode, pressed: bool) -> KeyInput {
         KeyInput {

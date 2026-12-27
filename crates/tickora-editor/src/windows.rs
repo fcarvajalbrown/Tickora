@@ -18,6 +18,7 @@ const LOGO_MADE_SMALLER: usize = 4;
 const LOGO_HEIGHT: f32 = 56.0;
 const ABOUT_WIDTH: f32 = 480.0;
 const KEYS_WIDTH: f32 = 800.0;
+const BACKUPS_WIDTH: f32 = 560.0;
 const MOUSE_WIDTH: f32 = 480.0;
 const MARGIN: i8 = 14;
 const KEYS_COLUMN: f32 = 120.0;
@@ -28,6 +29,7 @@ pub enum Window {
     About,
     Keys,
     Preferences,
+    Backups,
 }
 
 fn smaller(image: &Image) -> ColorImage {
@@ -91,6 +93,10 @@ impl EditorApp {
                 Window::Preferences => {
                     ui.set_width(look::of(ui.ctx()).sizes.question);
                     chosen = self.preferences(ui);
+                }
+                Window::Backups => {
+                    ui.set_width(BACKUPS_WIDTH.min(room.x));
+                    chosen = self.backup_list(ui);
                 }
             }
             ui.add_space(8.0);

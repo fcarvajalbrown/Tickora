@@ -630,6 +630,7 @@ impl Stains {
                 let (Some(buffer), Some(placed)) = (&known.buffer, &known.cuts[one.number]) else {
                     continue;
                 };
+                cost.draws += 1;
                 cost.triangles += placed.count / 3;
                 ones.push(One {
                     buffer: buffer.clone(),

@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile,
-    ProjectFolder, Saving, WhileReading, level_file, level_name,
+    Author, Command, Edit, Hundredths, Json, Kinds, Level, Object, ObjectId, Project, ProjectFile,
+    ProjectFolder, Saving, WhileReading, deletion, level_file, level_name,
 };
 
 const HAND_WRITTEN: &str = r#"{"objects": [
@@ -298,4 +298,91 @@ fn a_level_is_named_by_its_file_with_its_subfolder() {
     assert_eq!(name("levels/a/hall.level.json").as_deref(), Some("a/hall"));
     assert_eq!(name("rooms/hall.level.json"), None);
     assert_eq!(level_file("a/hall"), "levels/a/hall.level.json");
+}
+
+const FUSE: &str = "items/fuse.item.json";
+const FUSE_TEXT: &str =
+    "{\n  \"format\": \"tickora-item 0\",\n  \"label\": \"fuse\",\n  \"model\": \"a.glb\"\n}\n";
+
+fn with_two_levels(scratch: &Scratch) -> (ProjectFolder, Project) {
+    scratch.write(
+        "tickora.json",
+        r#"{"format": "tickora-project 0", "name": "Game", "mine": 7}"#,
+    );
+    scratch.write("levels/cellar.level.json", HAND_WRITTEN);
+    scratch.write("levels/attic.level.json", HAND_WRITTEN);
+    scratch.write("levels/attic.rhai", "fn a(me, who) {}\n");
+    scratch.write(FUSE, FUSE_TEXT);
+    ProjectFolder::open(&scratch.game(), Kinds::engine()).unwrap()
+}
+
+#[test]
+fn a_file_leaves_the_disk_only_after_it_was_let_go_and_comes_back_with_undo() {
+    let scratch = Scratch::new("deletion");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    let attic = path("levels/attic.level.json");
+    for file in [&attic, &path(FUSE)] {
+        let commands = deletion(&project, file).unwrap();
+        project.run(Author::Agent, "Delete", commands).unwrap();
+    }
+    let refused = folder.save(&project).unwrap_err();
+    assert!(
+        refused.contains("saving does not delete files"),
+        "{refused}"
+    );
+    assert_eq!(scratch.read(FUSE), FUSE_TEXT);
+
+    folder.let_go([
+        attic.clone(),
+        path("levels/attic.rhai"),
+        path(FUSE),
+        path("levels/cellar.level.json"),
+    ]);
+    let written = folder.save(&project).unwrap();
+    assert_eq!(written.len(), 3, "{written:?}");
+    for file in ["levels/attic.level.json", "levels/attic.rhai", FUSE] {
+        assert!(!scratch.game().join(file).exists(), "{file}");
+    }
+    assert!(folder.unsaved(&project).is_empty());
+    let last = deletion(&project, &path("levels/cellar.level.json")).unwrap_err();
+    assert!(last.contains("the only level"), "{last}");
+
+    project.undo().unwrap();
+    project.undo().unwrap();
+    folder.save(&project).unwrap();
+    assert_eq!(scratch.read(FUSE), FUSE_TEXT);
+    assert!(scratch.game().join("levels/attic.level.json").exists());
+    let again = deletion(&project, &attic).unwrap();
+    project.run(Author::Agent, "Delete", again).unwrap();
+    assert!(folder.save(&project).is_err(), "one yes is for one time");
+}
+
+#[test]
+fn a_setting_changes_alone_and_never_over_another_program() {
+    let scratch = Scratch::new("settings");
+    let (mut folder, _) = with_two_levels(&scratch);
+    let set = |text: &str| Json::parse(text).unwrap();
+    let about = folder.about().with(&set(
+        r#"{"saving": "menu", "first_level": "levels/attic.level.json"}"#,
+    ));
+    folder.change_about(about.unwrap()).unwrap();
+    let (again, _) = ProjectFolder::open(&scratch.game(), Kinds::engine()).unwrap();
+    assert_eq!(again.about(), folder.about());
+    assert_eq!(again.about().saving, Some(Saving::Menu));
+    assert!(scratch.read("tickora.json").contains("\"mine\": 7"));
+    let usual = folder.about().with(&set(r#"{"saving": null}"#)).unwrap();
+    assert_eq!(usual.saving, None);
+    for bad in [
+        r#"{"mine": 8}"#,
+        r#"{"saving": "never"}"#,
+        r#"{"name": null}"#,
+        r#"{"format": "x"}"#,
+        "[]",
+    ] {
+        assert!(folder.about().with(&set(bad)).is_err(), "{bad}");
+    }
+    let other = r#"{"format": "tickora-project 0", "name": "By another"}"#;
+    scratch.write("tickora.json", other);
+    assert!(folder.change_about(usual).is_err());
+    assert_eq!(scratch.read("tickora.json"), other);
 }

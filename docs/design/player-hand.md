@@ -74,7 +74,7 @@ Judged by the maker only, beside `steam-0.jpg`, `steam-4.jpg` and `gameplay-demo
 
 Release, on this computer: `cargo fmt --check` and `cargo clippy --all-targets -D warnings` of tickora-render, tickora-mine and coal-mine are clean. `cargo test` of tickora-mine: 210 in 13 programs, all pass. tickora-render: all pass. coal-mine: all pass after one change, below. `bake_light --check`: the stored light is current. Python: `test_mine_light`, `test_mine_views`, `test_mine_look_plan` and `test_canonical_glb`, 34 pass; `test_mine_assets`, `test_check_mesh` and `test_surface_assets` could not start here, because `soundfile` and `trimesh` are not installed. Not run: the Linux build.
 
-- In `coal-mine/tests/graphics.rs` the colour grade switch is judged at the level of the other subtle switches. At the coarse level it changed 202 pixels before these mendings, of 200 asked, and 194 after.
+- In `coal-mine/tests/graphics.rs` the colour grade switch is judged at the level of the other subtle switches. At the coarse level it changed 202 pixels before these mendings, of 200 asked, and 194 after. **Mended after the join:** the switch gave the colour back and left the cool shadows of the boarded road on. It turns both off now, the test has a view of that road and asks for the coarse level again. There 97,000 of 230,400 pixels change, 3,500 before. In the other places the grade takes 5% of the colour out, 8 to 108 pixels change, and nobody sees the switch: `main` takes 20% out.
 
 - The arm's budget in `hands.rs` is 6,500 triangles where it was 1,600, and the lantern's is 8,600.
 - A frame's limit in `look/mod.rs` is 42,000 triangles where it was 25,000 before this hand (`FRAME_TRIANGLES`): the heaviest frame without the kit has 41,756 with a can carried, 84,088 with the monster in view. The dream's limit in `tests/dream.rs` is 30,000 and a creature where it was 25,000 and a creature: its heaviest view has 79,413 and failed the old one.
@@ -97,7 +97,8 @@ Each was taken as the recommended option and is still Felipe's to make.
 | How the skin escapes the creature's surface | another name for the material; `real_surfaces` leaves alone a material that has its own file, which also changes `chalk`, `nail`, `rust` and `brick_red_wet` of the kit | another name, `hand_flesh`: nothing else changes | rename it back and change `real_surfaces` |
 | The lantern in view c | out and shut, as the judges saw it before (`c_wall_shut.png`); burning and open | burning and open: it shows glass, flame and light on the fingers | draw c with `lit` |
 | The bulb of a shaded lamp | 16 cm as it was; 6.6 cm under the rim | 6.6 cm, glow 2 | `SHADED_BULB` 1, `SHADED_BULB_DROP_CM` 0, `bulb` 3 |
-| How the colour grade switch is tested | at the coarse level with fewer pixels asked; at the subtle level, as grain and vignette are | the subtle level | `Field::ColourGrade` out of the list in `tests/graphics.rs` |
+| How the colour grade switch is tested | at the coarse level with fewer pixels asked; at the subtle level; at the coarse level with a view of the boarded road | the coarse level, with that view | `views` in `tests/graphics.rs` |
+| The hand on the fuel can, found after the join | turn the arm about the handle; another pose of the mesh | nothing yet: the forearm goes down through the can, seen in the pictures `monster`, `hide-hangs` and `walk-1` | `gripping_the_handle` in `hands.rs` |
 | A frame's triangle limit without the kit | 25,000 as it was, with a hand of 2,400; close above what a frame has with this hand | 42,000, above 41,756 | `FRAME_TRIANGLES` in `look/mod.rs` and fewer triangles in `tools/hand` |
 
 ## Next step

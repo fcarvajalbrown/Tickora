@@ -84,13 +84,15 @@ class MineLightTest(unittest.TestCase):
 
     def test_the_lantern_is_the_one_written_down(self):
         lantern = self.light["lantern"]
-        for state, fov in (("shut", "TORCH_FOV"), ("open", "OPEN_FOV")):
+        falloffs = {"shut": "falloff", "open": "open_falloff"}
+        self.assertEqual(self.constant("TORCH_FOV"), lantern["shut"]["fov"])
+        self.assertEqual(self.field("LANTERN", "open_fov"), lantern["open"]["fov"])
+        for state, falloff in falloffs.items():
             written = lantern[state]
             self.assertEqual(self.field("LANTERN", f"{state}_colour"), written["color"])
             self.assertEqual(self.field("LANTERN", f"{state}_intensity"), written["intensity"])
             self.assertEqual(self.field("LANTERN", f"{state}_radius_cm"), written["radius"])
-            self.assertEqual(self.constant(fov), written["fov"])
-            self.assertEqual(self.field("LANTERN", "falloff"), written["falloff_pow"])
+            self.assertEqual(self.field("LANTERN", falloff), written["falloff_pow"])
             round_it = lantern["round"][state]
             self.assertEqual(
                 self.field("LANTERN", f"{state}_round_intensity"), round_it["intensity"]

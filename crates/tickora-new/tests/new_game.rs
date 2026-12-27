@@ -139,6 +139,27 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
 }
 
 #[test]
+fn a_new_game_names_the_folder_of_the_player_once_and_never_one_of_windows() {
+    let folder = Folder::new("players");
+    for (name, title, kept_in) in [
+        ("drowned-chapel", "Drowned Chapel", "Drowned Chapel"),
+        ("temp", "Temp", "Temp Game"),
+    ] {
+        let game = create(&engine_folder(), &folder.order(name)).unwrap();
+        let has = |file: &str, line: String| {
+            let text = fs::read_to_string(game.join(file)).unwrap();
+            assert!(text.contains(&line), "{line} is not in {file}");
+        };
+        let constant = |of: &str, is: &str| format!("const {of}: &'static str = \"{is}\";");
+        has("src/game.rs", constant("TITLE", title));
+        has("src/game.rs", constant("FOLDER", kept_in));
+        has("Cargo.toml", format!("\nfolder = \"{kept_in}\"\n"));
+        has("README.md", format!("`%LOCALAPPDATA%\\{kept_in}`"));
+        has("README.md", format!("`~/.local/share/{kept_in}`"));
+    }
+}
+
+#[test]
 fn a_game_can_take_the_engine_from_git() {
     let folder = Folder::new("git");
     let mut order = folder.order("well");
@@ -184,6 +205,8 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
         "editor",
         "--test",
         "editor",
+        "--test",
+        "agent",
         "--bins",
     ];
     cargo(&editor);

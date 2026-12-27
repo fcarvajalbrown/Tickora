@@ -300,6 +300,15 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_check",
             "tickora_read_material",
             "tickora_set_material",
+            "tickora_read_item",
+            "tickora_set_item",
+            "tickora_read_meter",
+            "tickora_set_meter",
+            "tickora_new_project",
+            "tickora_delete_file",
+            "tickora_set_project",
+            "tickora_play",
+            "tickora_package",
         ]
     );
     for tool in tools {

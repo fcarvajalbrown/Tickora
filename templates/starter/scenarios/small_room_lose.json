@@ -14,6 +14,8 @@
     {"at": 200, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.asleep", "value": {"eq": true}},
     {"at": 420, "entity": {"index": 2, "generation": 0}, "field": "placed_creature.asleep", "value": {"eq": false}},
     {"at": 1000, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}},
-    {"at": 1000, "audio": [0, 1000], "sound": "caught", "starts": {"eq": 1}}
+    {"at": 1000, "audio": [0, 1000], "sound": "caught", "starts": {"eq": 1}},
+    {"at": 1000, "state_hash": "18341496184293158803"},
+    {"at": 1000, "replay_hash": "14427018791303849274"}
   ]
 }

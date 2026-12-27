@@ -234,6 +234,12 @@ python -I tools/cc0_textures/fetch_polyhaven.py --normals --dest ../drowned-chap
 python -I tools/cc0_textures/psx_bake.py --spec ../drowned-chapel/art/psx_bake.json --root ../drowned-chapel
 ```
 
+`textures/bundle.png` is the skin of the creature that hangs in `hanging_room`. The creature tools baked it for that mesh, `meshes/moving/bundle.glb`, which is `assets/gen/creatures/hide.glb` unchanged: the light `hide_far.glb` is for a distance, and close by its inner side comes through the skin. This makes the picture small, with no black at the seams:
+
+```
+python -I tools/surface_bake/shrink_skin.py assets/gen/creatures/hide_skin.png --size 512 --colours 256 --light 1.6 --out ../drowned-chapel/assets/textures/bundle.png
+```
+
 `art/bigsoundbank.json` lists the page of each recording. Download those you use, then level them, which needs Keel:
 
 ```

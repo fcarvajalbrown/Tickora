@@ -85,6 +85,7 @@ pub(crate) struct Row {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
     pub rows: Vec<Row>,
+    named: BTreeMap<String, Vec<usize>>,
     level: Option<(Rc<Kind>, BTreeMap<String, Value>)>,
     level_lines: Vec<Run>,
 }
@@ -124,6 +125,14 @@ fn run(line: &Line, is_of_the_kind: bool) -> Run {
         once: line.once(),
         is_of_the_kind,
     }
+}
+
+fn by_name(rows: &[Row]) -> BTreeMap<String, Vec<usize>> {
+    let mut named: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (index, row) in rows.iter().enumerate() {
+        named.entry(row.name.clone()).or_default().push(index);
+    }
+    named
 }
 
 fn read(settings: &BTreeMap<String, Value>, kind: &Kind, name: &str) -> Result<Kept, String> {
@@ -374,6 +383,7 @@ impl Plan {
             Some((it.name.clone(), value.clone()))
         });
         Ok(Plan {
+            named: by_name(&rows),
             rows,
             level: Some((Rc::new(world_kind.clone()), settings.collect())),
             level_lines: level.on().iter().map(|line| run(line, false)).collect(),
@@ -389,12 +399,13 @@ impl Plan {
                 ..Row::new(object, &row.kind, setup)
             })
         };
+        let rows = self.rows.iter();
+        let rows: Vec<Row> = rows
+            .map(|row| new(row).unwrap_or_else(|| row.clone()))
+            .collect();
         Plan {
-            rows: self
-                .rows
-                .iter()
-                .map(|row| new(row).unwrap_or_else(|| row.clone()))
-                .collect(),
+            named: by_name(&rows),
+            rows,
             level: self.level.clone(),
             level_lines: setup.level.on().iter().map(|it| run(it, false)).collect(),
         }
@@ -409,11 +420,10 @@ impl Plan {
         if let Some(row) = self.row(wanted) {
             return Ok(row);
         }
-        let mut named = self.rows.iter().filter(|row| row.name == wanted);
-        match (named.next(), named.next()) {
-            (Some(row), None) => Ok(row),
-            (None, _) => Err(format!("no object is called {wanted:?}")),
-            _ => Err(format!("two objects are called {wanted:?}")),
+        match self.named.get(wanted).map(Vec::as_slice) {
+            Some([only]) => Ok(&self.rows[*only]),
+            None => Err(format!("no object is called {wanted:?}")),
+            Some(_) => Err(format!("two objects are called {wanted:?}")),
         }
     }
 

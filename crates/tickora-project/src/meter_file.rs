@@ -11,13 +11,38 @@ use crate::folder::files_described;
 use crate::json::Json;
 use crate::kind::Type;
 use crate::number::Hundredths;
+use crate::project::Project;
 use crate::read::{self, Members};
+use crate::text_file::texts_described;
 use crate::write;
 
 pub const METER_FOLDER: &str = "meters/";
 pub const METER_ENDING: &str = ".meter.json";
 pub const MOST_METERS: usize = 16;
 pub const MOST_MARKS: usize = 16;
+pub const METER_MEMBERS: [(&str, &str); 9] = [
+    ("label", "its name on the screen, needed"),
+    ("from", "its lowest number; usually 0"),
+    ("to", "its highest number; usually 100"),
+    ("starts_at", "where it begins; usually its lowest number"),
+    (
+        "moves",
+        "what moves it, by how much a second: a list of {\"while\": \"in_the_dark\", \"by\": 0.5}; while is always, in_the_dark, in_the_light, running, lamp_is_on, creature_near with \"within\" in cm, or hunted",
+    ),
+    (
+        "marks",
+        "what happens when it passes a number: a list of {\"at\": 80, \"going\": \"up\", \"run\": \"tremble\", \"once\": true}; \"ends\" with an ending in place of \"run\"",
+    ),
+    (
+        "shows",
+        "effects that grow with it: a list of {\"effect\": \"dark_edges\", \"from\": 50, \"to\": 100, \"strength\": 80}; effect is dark_edges, grain, less_colour, or sound with \"file\"",
+    ),
+    ("on_screen", "never, when_it_moves or always; usually never"),
+    (
+        "is_the_lamp",
+        "true for the one meter that is the lamp's charge",
+    ),
+];
 const MOST_MOVES: usize = 16;
 const MOST_SHOWN: usize = 16;
 const FORMAT: &str = "tickora-meter";
@@ -355,13 +380,25 @@ impl Meters {
     }
 }
 
-pub fn project_meters(root: &Path) -> (Meters, Vec<Warning>) {
-    let mut meters = Meters::default();
-    let warnings = files_described(root, METER_FOLDER, METER_ENDING, |name, bytes| {
+impl Meters {
+    fn take(&mut self, name: &str, bytes: &[u8]) -> Result<Vec<String>, String> {
         let meter = Meter::read(bytes).map_err(|error| error.to_string())?;
         let unknown = unknown_members(&meter.extra);
-        meters.add(name, meter)?;
+        self.add(name, meter)?;
         Ok(unknown)
-    });
+    }
+}
+
+pub fn project_meters(root: &Path) -> (Meters, Vec<Warning>) {
+    let mut meters = Meters::default();
+    let take = |name: &str, bytes: &[u8]| meters.take(name, bytes);
+    let warnings = files_described(root, METER_FOLDER, METER_ENDING, take);
+    (meters, warnings)
+}
+
+pub fn meters_of(project: &Project) -> (Meters, Vec<Warning>) {
+    let mut meters = Meters::default();
+    let take = |name: &str, bytes: &[u8]| meters.take(name, bytes);
+    let warnings = texts_described(project, METER_FOLDER, METER_ENDING, take);
     (meters, warnings)
 }
