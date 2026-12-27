@@ -58,16 +58,25 @@ fn put(bytes: &mut Vec<u8>, values: impl IntoIterator<Item = f32>) {
     }
 }
 
+fn put_whole<const FLOATS: usize>(bytes: &mut Vec<u8>, values: &[[f32; FLOATS]]) {
+    for value in values {
+        bytes.extend_from_slice(value.map(f32::to_le_bytes).as_flattened());
+    }
+}
+
 pub(super) fn mesh_bytes(primitive: &Primitive, lines: bool) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    put(&mut bytes, primitive.positions.iter().flatten().copied());
+    let whole = Shape::of(primitive, lines).parts(0).indices.end;
+    let mut bytes = Vec::with_capacity(whole as usize);
+    put_whole(&mut bytes, &primitive.positions);
     for at in 0..primitive.positions.len() {
-        let (normal, uv) = (primitive.normals[at], primitive.uvs[at]);
-        put(&mut bytes, normal.into_iter().chain(uv));
-        bytes.extend_from_slice(&primitive.color_at(at));
+        let ([nx, ny, nz], [u, v]) = (primitive.normals[at], primitive.uvs[at]);
+        let mut corner = [[0; 4]; SHADING_BYTES as usize / 4];
+        corner[..5].copy_from_slice(&[nx, ny, nz, u, v].map(f32::to_le_bytes));
+        corner[5] = primitive.color_at(at);
+        bytes.extend_from_slice(corner.as_flattened());
     }
     if let Some(map) = &primitive.normal_map {
-        put(&mut bytes, map.tangents.iter().flatten().copied());
+        put_whole(&mut bytes, &map.tangents);
     }
     let edges;
     let indices = if lines {
