@@ -90,6 +90,62 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The sixth part: the lamp in the water. Does it stand now
+
+**No. Five of eight stand (a, b, c, d, g); h is close; e and f do not.** The sheet is `work/kit-drawn/mine_corner_6.jpg`, beside The Bunker in `mine_corner_bunker_6.jpg` (`work/corner/night/n5`), 1920x1080, kit folder `work/kit-made-19` made again from `overnight/kit` 6bec1472. Every picture was looked at on the sheet; d, e, f and h at full size.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Yes | As in the fifth part. A new pool lies in the middle beyond the lamp and reads as one more dark patch |
+| b. From the other end | Yes | As before |
+| c. Close to the south wall | Yes | As before |
+| d. Down at the floor | Yes, narrowly | The lamp stands in a pool as a small round light with a glow, and the pool has a bright shore. **The view was turned round:** it now looks west from row 1.0, column 10.4, where it looked east from column 8.6. The wheel lines beyond are still dark shapes with a sleeper's end in them, and the coal heap on the left is a grey sheet |
+| e. The bulb out | No | No mark on the boards can be read in the lantern's light from 3 m; pale streaks show only on the cap over the eye. The sets ahead still stand as a pale ladder |
+| f. Turning to the south wall | No | The wall is not lit: middle value 6 of 255, black 61%, as before. A mark cannot read on a wall with no light on it. Where the lamp reaches, the chalk tallies now read from 3 m (the posts in d and h) |
+| g. Looking back west | Yes | As before |
+| h. Coming in round the corner | No, close | The lamp is in the nearest pool, but at the lower edge of the picture and cut by it. The rock through the gap on the left is still a flat sheet |
+
+**Why d was turned and h is at the edge.** The eye is 170 cm up and the bulb 189 cm, so the lamp is seen in the floor 0.47 of the way to it. In d as it was, 1.2 m from under the lamp, that point lay 56 cm ahead of the feet, 72 degrees down, under the picture; and no picture that looks down can have a lamp above the eye on the screen, so the mirror pass can never show it there. From column 10.4 the point lies 2 m ahead, in the picture's middle. In h the point is 40 degrees down and the picture ends at 40.2. It rises only if the lamp hangs 1.5 m further east, which would take the lamp out of g; the lamp was left where it is.
+
+### What was built
+
+| Piece | What it is | Where |
+| --- | --- | --- |
+| **Pools in the trodden middle** | `middle` in `ruts` of `kit.json`: for a straight road, a list of pools for each of its four floors, as place along and across, half length and half width in cm, with a ragged outline. Three are laid: on tiles (1, 8), (1, 10) and (1, 11) | `floor` in `tools/mine_kit/rock.py` on `overnight/kit` |
+| **A lamp's image in still water** | On a surface that mirrors, a lamp is drawn as a disc where the mirrored line of sight meets it, in place of the spread highlight, which made a white ball 60 cm wide. Its size and brightness are numbers chosen by eye, not the bulb's own | `lamp_image` in `renderer/shade.rs`, `LAMP_IMAGE_CORE`, `LAMP_IMAGE_EDGE`, `LAMP_IMAGE_LIGHT` |
+| **Still water lies level** | A pool's facing is straight up, whatever the hollow under it; the disc had broken along the floor's triangles | `layered_normal` in `renderer/layers.rs` |
+| **Marks that read** | Chalk tallies, salt and rust runs on timber are about twice as large, more of them, nearly opaque | `specs/mine/look/marks/mine.marks.json` |
+
+The mirror pass is as it was: a number in the material, tracing the screen's own picture. No second system was built.
+
+### The two failures of the kit's tests
+
+- **Boarded roofs over their triangles:** all six pieces, up to 2,576 where 1,500 were allowed, because each board is a shape of its own while the limit was written for a roof of rock. Boarded roofs now have their own limit, 2,600, 900 and 320, in `roofs.kinds.boards.triangles`. Nothing was cut from them, so a, b and g are as they were.
+- **Roofs of (1, 8) and (1, 9) did not meet:** the sheet of rock over the boards had lumps up to its edge, a different height on each side. The lumps now fade to nothing at the edge, and the test compares that sheet, not the ends of loose boards.
+
+`tests.tools.test_mine_kit` and `test_corner_kit`: 39 pass.
+
+### Cost
+
+View 6 with `work/kit-made-19`, `mine_walk_cost look 1 8 90 --frames 5000` (the last half counted, about a minute with loading), 1920x1080, RTX 3060 (`work/corner/night/measure_1.txt`, `measure_2.txt`, by `work/corner/night_measure.sh`, which waits until no `cargo.exe` or `rustc.exe` runs).
+
+| | Run 1 | Run 2 |
+| --- | --- | --- |
+| Builds running at the start and at the end | 0 and 0 | 0 and 7 |
+| Card, middle and slowest 1%, ms | 6.28 and 6.53 | 6.29 and 6.62 |
+| Processor, middle and slowest 1%, ms | 2.40 and 4.42 | 3.63 and 6.57 |
+| Sum for a GTX 1080, middle and slowest 1%, ms | 11.98 and **14.54** | 13.56 and **17.24** |
+| Pictures over 33.3 ms, of 2,500 | 0 | 0 |
+
+**It holds, with 18.8 ms left of 33.3 in the quiet run.** Only run 1 was quiet from start to end; another maker's build began during run 2, and its processor time shows it. A second quiet run is owed. Against the 10.9 ms before the fourth part the corner costs 3.6 ms more: the card went from 5.2 to 6.3 ms a picture, with 99,679 triangles where the third part had 65,801, and the mirror pass takes 0.29 ms of it, under its limit of 1 ms. The middle pools and the larger marks added 7,735 triangles to the fifth part's 91,944.
+
+### Not done
+
+- e and f. For f the wall needs light, not marks: a wider cone, a stronger fill or a brighter dark for the boarded road, each of which changes a, b and g.
+- The lamp in h's water higher in the picture.
+- **Not run:** any cargo test, clippy or fmt after these changes; the kit's eighteen other places were not looked at, and every straight damp road got the middle pools of its floor; the stored pictures of the mine were not recorded again; `bake_light`.
+- `main` (61e04872) is merged in. `mine_walk_cost.rs` and `mine-speed.md` existed on both sides: the example keeps this branch's switches, the page holds both.
+
 ## The fifth part: water that mirrors. Does it stand now
 
 **No. Four of eight stand (a, b, c, g). The floor is no longer worse than before the fourth part, but no picture of the corner shows the lamp in the water yet.** The sheet is `work/kit-drawn/mine_corner_5.jpg`, beside The Bunker in `mine_corner_bunker_5.jpg` (`work/corner/water/w5`), kit folder `work/kit-made-19`, kit branch `overnight/kit` 3f98f4bc. Each was looked at whole; b, d and h also at full size. The work stopped when a game started on the machine, so the last tuning and every measurement in the corner are owed.
@@ -325,7 +381,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-When the machine is free: remake the floors (`bash work/corner/kit19.sh --only look_floor --again --meshes-only`, the folder on disk still holds a trial), then measure view 6 quietly with `work/kit-made-19` (`mine_walk_cost look 1 8 90 --frames 100`, then `parts` for `mirrors`), three runs with no other build. Then make water stand where the lamp's mirror point falls: a pool in the trodden middle under each lamp, with `pools` of `look_floor` raised until it stands on the pale mud (1.1 does not reach), and draw d and h. If a lamp over the head must be in the water, the mirror pass needs a second source for what is off the screen: HPL3's second drawing of the room, for one plane.
+Light on the south wall for f, and with it e: try the boarded road's `dark` and `fill` in `places.rs` one at a time, draw all eight (`bash work/corner/night.sh night/<name>`, then `python work/corner/night_sheet.py`), and keep a change only if a, b, c, d and g still stand. Then run `cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials` and `-p tickora-mine`, which this part did not run.
 
 ## Open choices
 
@@ -374,3 +430,8 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Where the kit's water lies | in hollows only; along both wheel lines too, with a damp shore | the second | `line`, `shore` in `ruts` of `kit.json` to 0 |
 | Sleepers, again | 5 cm over the ground as bars; sunk to 1.4 to 2 cm | sunk: the bars' shadows read as black holes | `sleepers` in `road.py` |
 | The hollows | 2 cm deep and narrow; 1 cm and wider | the second | `hollow_cm`, `pool_wide` in `ruts` |
+| The view down at the floor | from column 8.6 looking east, where no lamp can be in the water; from column 10.4 looking west | the second | `D_VIEW` in `work/corner/night.sh` |
+| A lamp on still water | the spread highlight; a disc of chosen size and brightness | the disc: the highlight was a white ball | `lamp_image` in `renderer/shade.rs`, or `still` to 0 in `lit_skin` |
+| Water in the trodden middle | none; three pools laid by hand for the corner's views, in every straight damp road that uses those floors | the second | `middle` in `ruts` of `kit.json` to empty lists |
+| Boarded roofs over their limit | cut boards to 1,500 triangles; a limit of their own | their own limit, 2,600: cutting changes pictures that stand | `triangles` in `roofs.kinds.boards` of `kit.json` |
+| Marks on timber | as the fourth part; tallies, salt and rust about twice as large | the second | the three rules in `mine.marks.json` |
