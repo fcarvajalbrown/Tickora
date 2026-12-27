@@ -11,6 +11,7 @@ use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, 
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
+use crate::renderer::Needs;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
@@ -387,6 +388,8 @@ pub struct Scene3 {
     pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
+    pub lamp_boxes_ahead: bool,
+    pub levels_ahead: Vec<Needs>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -481,6 +484,8 @@ impl Scene3 {
             post: Post::default(),
             tick: 0,
             camera,
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -905,6 +910,8 @@ mod tests {
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 

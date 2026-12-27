@@ -470,7 +470,39 @@ impl Kept {
     }
 }
 
+pub(super) fn needed(scene: &Scene3) -> (bool, bool) {
+    let marked = scene.instances.iter().filter_map(|instance| {
+        let (_, cuts) = instance.marks.as_ref()?.of(&instance.mesh)?;
+        Some((instance, cuts))
+    });
+    let mut stains = false;
+    for (instance, cuts) in marked {
+        for cut in cuts.iter() {
+            stains = true;
+            let under = &instance.mesh.primitives[cut.primitive];
+            let covers = matches!(cut.paints, Paints::Covers);
+            if covers && matches!(Under::of(scene, under), Under::Layers(_)) {
+                return (true, true);
+            }
+        }
+    }
+    (stains, false)
+}
+
 impl Stains {
+    pub(super) fn build(
+        &self,
+        renderer: &Renderer,
+        is_over_layers: bool,
+        variant: Variant,
+        cost: &mut FrameCost,
+    ) {
+        self.built(renderer, variant, cost);
+        if is_over_layers {
+            self.over_layers(renderer, false, variant, cost);
+        }
+    }
+
     fn built(&self, renderer: &Renderer, variant: Variant, cost: &mut FrameCost) -> &Built {
         self.built[variant.index()].get_or_init(|| {
             let _building = device::lock_building();

@@ -62,6 +62,8 @@ fn near_and_far(near_first: bool) -> Scene3 {
         post: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -166,6 +168,8 @@ fn plus_y_is_screen_right_and_plus_z_is_screen_up() {
         post: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (right, _) = render(&scene([300.0, 200.0, 0.0]), ViewMode::Unlit);
     assert_eq!(pixel_at(&right, 0.8, 0.0), STONE);
@@ -201,6 +205,8 @@ fn psx_bake_texture_shows_its_texels_unlit() {
         post: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (image, _) = render(&scene, ViewMode::Unlit);
     assert_eq!(pixel_at(&image, -0.1, 0.05), [200, 40, 40, 255]);
@@ -231,6 +237,8 @@ fn lit_cube(lights: Vec<PointLight>) -> Scene3 {
         post: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -481,6 +489,8 @@ fn wall(spots: Vec<SpotLight>, lights: Vec<PointLight>) -> Scene3 {
         post: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 

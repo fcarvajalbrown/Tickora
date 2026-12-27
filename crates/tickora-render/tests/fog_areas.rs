@@ -56,6 +56,8 @@ fn scene(shade: f32, fog_areas: Vec<FogArea>) -> Scene3 {
         post: Post::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::default(), 90.0).unwrap(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 

@@ -234,3 +234,53 @@ fn a_box_with_bad_numbers_is_refused() {
     let said = scene.check(&Display::default()).unwrap_err();
     assert_eq!(said, "lamp box size must be finite and above 0");
 }
+
+fn pipelines_after(ahead: &Scene3, pictures: &[Scene3]) -> Vec<u32> {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
+    let display = Display::default();
+    renderer
+        .preload_offscreen(&mut target, ahead, &display)
+        .unwrap();
+    let mut built = |scene: &Scene3| {
+        let camera = &scene.camera;
+        renderer
+            .draw3(&mut target, scene, camera, ViewMode::Lit, &display, &[])
+            .unwrap();
+        target.cost().pipelines_created
+    };
+    pictures.iter().map(&mut built).collect()
+}
+
+#[test]
+fn a_box_met_after_the_first_picture_finds_its_pipelines_built() {
+    let foggy = |mut scene: Scene3| {
+        scene.fog.density = 1.0;
+        scene.fog.start = 0.0;
+        scene.fog.end = 1_000.0;
+        scene
+    };
+    let behind = LampBox::new([-500.0, 0.0, 50.0], [200.0; 3]);
+    let dark = lit(Vec::new(), Vec::new());
+    let boxed = lit(
+        vec![bulb(Some(everything()))],
+        vec![beam(Some(everything()))],
+    );
+    let out_of_view = lit(vec![bulb(Some(behind))], vec![beam(Some(behind))]);
+    let mut with_corners = foggy(boxed.clone());
+    with_corners.ssao = Ssao {
+        strength: 1.0,
+        ..Ssao::default()
+    };
+    let shadowed = lit(Vec::new(), vec![beam(None)]);
+    let mut announced = shadowed.clone();
+    announced.lamp_boxes_ahead = true;
+    let mut before_a_level = shadowed.clone();
+    before_a_level.levels_ahead = vec![with_corners.needs()];
+    let met = [dark.clone(), boxed.clone(), foggy(boxed.clone())];
+    assert_eq!(pipelines_after(&out_of_view, &met), [0; 3]);
+    assert_eq!(pipelines_after(&announced, &met), [0; 3]);
+    let there = [dark.clone(), with_corners];
+    assert_eq!(pipelines_after(&before_a_level, &there), [0; 2]);
+    assert!(pipelines_after(&shadowed, &[boxed])[0] > 0);
+}

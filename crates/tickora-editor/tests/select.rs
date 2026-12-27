@@ -407,6 +407,35 @@ fn a_lamp_with_a_box_has_its_box_resized_and_one_without_has_no_handle() {
 }
 
 #[test]
+fn the_wait_for_the_first_lamp_box_is_told_once() {
+    let mut desk = Desk::with(LIGHT, Tool::Move);
+    let is_told = |desk: &Desk| {
+        let texts = desk.editor.texts();
+        texts.iter().any(|it| it.text.contains("first lamp box"))
+    };
+    let boxes = |desk: &mut Desk, is_in_box| {
+        let field = Field::Setting("in_box".to_string(), Some(Value::Flag(is_in_box)));
+        let edit = Edit::Change(ObjectId::new(LIGHT).unwrap(), field);
+        let project = desk.editor.app_mut().project_mut().unwrap();
+        let command = Command::new(&project.file().clone(), edit);
+        project.run(Author::Person, "Test", vec![command]).unwrap();
+        desk.idle(1);
+    };
+    let pictures = |desk: &Desk| desk.editor.app().view().pictures();
+    let before = pictures(&desk);
+    assert!(!is_told(&desk));
+    boxes(&mut desk, true);
+    assert!(is_told(&desk));
+    assert_eq!(pictures(&desk), before);
+    desk.idle(1);
+    assert!(!is_told(&desk));
+    assert_eq!(pictures(&desk), before + 1);
+    boxes(&mut desk, false);
+    boxes(&mut desk, true);
+    assert!(!is_told(&desk));
+}
+
+#[test]
 fn escape_and_a_closed_view_drop_the_drag() {
     let mut desk = Desk::with(HEAD, Tool::Move);
     let before = desk.text();

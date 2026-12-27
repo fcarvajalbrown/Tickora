@@ -307,3 +307,15 @@ fn a_surface_seen_from_inside_its_mesh_faces_the_eye_too() {
     assert!((90.0..110.0).contains(&surface.depth), "{surface:?}");
     assert!(surface.normal[0] < -0.9, "{surface:?}");
 }
+
+#[test]
+fn a_level_with_a_lamp_box_announces_it_even_with_the_lamp_out() {
+    let mut lamp = object("point_light", "lamp", [-900, 0, 0]);
+    lamp.set(&KINDS, "lit", Value::Flag(false)).unwrap();
+    assert!(!view(&level([lamp.clone()])).scene().lamp_boxes_ahead);
+    lamp.set(&KINDS, "in_box", Value::Flag(true)).unwrap();
+    let boxed = level([lamp]);
+    let boxed = view(&boxed);
+    assert!(boxed.scene().lights.is_empty());
+    assert!(boxed.scene().needs().lamp_boxes());
+}

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tickora_project::{ObjectId, Warning};
+use tickora_project::{ObjectId, Value, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
 
 use crate::animations;
@@ -101,6 +101,12 @@ impl Source<'_> {
         parts
     }
 
+    pub fn has_lamp_boxes(self) -> bool {
+        let in_box = Some(&Value::Flag(true));
+        let mut objects = self.level.objects();
+        objects.any(|object| object.get(self.kinds, "in_box") == in_box)
+    }
+
     pub fn empty_scene(self, camera: PerspectiveCamera) -> (Scene3, Vec<Warning>) {
         let mut scene = Scene3::new(camera);
         let mut warnings = Vec::new();
@@ -120,6 +126,7 @@ impl Source<'_> {
             }
             scene.fog = Fog::default();
         }
+        scene.lamp_boxes_ahead = self.has_lamp_boxes();
         scene.materials = self.assets.materials.clone();
         scene.textures = self
             .assets

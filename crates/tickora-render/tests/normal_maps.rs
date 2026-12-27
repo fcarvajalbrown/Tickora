@@ -133,6 +133,8 @@ fn scene(mesh: Arc<Mesh>, light: [f64; 3], yaw: f64, roll: f64) -> Scene3 {
         post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], turn, 90.0).unwrap(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 

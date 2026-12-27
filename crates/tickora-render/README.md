@@ -51,6 +51,8 @@ fn main() -> Result<(), String> {
         post: Default::default(),
         tick: 0,
         camera,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let (image, off_screen) = renderer.render3(
@@ -131,7 +133,7 @@ Exposure areas live in `tickora_core::area`; copy the state's exposure and white
 
 ## Lamp boxes
 
-Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box.
+Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box. The shaders of boxes take seconds to build: set `lamp_boxes_ahead` on the scene given to `preload_window` when a box comes later, and add the `needs()` of a scene of each later level with a box to `levels_ahead`.
 
 ```rust
 use tickora_render::LampBox;
@@ -185,6 +187,8 @@ fn main() -> Result<(), String> {
         post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([-200.0, 0.0, 150.0], Rotator::default(), 90.0)?,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let boxes = vec![ProbeBox::new([0.0, 0.0, 150.0], [178.0, 178.0, 178.0], 28.0)];

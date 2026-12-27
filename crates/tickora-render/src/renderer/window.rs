@@ -679,6 +679,7 @@ impl Renderer {
                 },
             )?;
         }
+        self.build_boxed(scene, &mut painter.cost);
         for cached in painter.textures.values_mut() {
             cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
         }

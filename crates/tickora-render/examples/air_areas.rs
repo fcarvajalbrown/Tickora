@@ -165,6 +165,8 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         post: Post::default(),
         tick: 0,
         camera: stand.camera()?,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     })
 }
 

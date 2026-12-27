@@ -93,7 +93,21 @@ The last row is worth more than the box: 2.5 ms came back because a point light 
 | After, no box | 7,810 to 13,090, the same 12 pipelines in the first picture |
 | First picture with a box, when `preload` had none | 4,790 and 5,820 more, 7 pipelines |
 
-So a level without a box starts as before, and a box nobody announced stops the game for about five seconds. A driver that knows the shaders does not help: most of the time goes before them.
+So a level without a box starts as before, and the shaders of the first box take about five seconds. A driver that knows them does not help: most of the time goes before them. That is why they are built while the game loads.
+
+## Told ahead
+
+A level tells the renderer of its boxes by itself, so `preload` builds their shaders before the first picture, also when no box is in it.
+
+| Path | How the renderer knows |
+| --- | --- |
+| A level that is loaded, Play in the editor, a saved game | `Source::empty_scene` sets `Scene3::lamp_boxes_ahead` when a lamp of the level is in a box, lit or not, in view or not |
+| A lamp a script lights later | the same; a script cannot put a lamp in a box, only light one that is |
+| A level reached by an exit | the starter game's `preload` puts what each level with a box needs into `Scene3::levels_ahead`: its contact shadows, layers and stains |
+| The view of the editor | the same flag, at the first picture of a level with a box. A person who makes the first box waits once, and the view says so first |
+| A first box made in the editor while the game plays there | nothing: that game stops once, for the same few seconds |
+
+A game with a box anywhere pays those seconds at its start. The shaders of the air are always among them, though a level without fog does not need them, because a lamp with a glow may be lit later. A game not made from the starter that has exits must fill `levels_ahead` itself.
 
 59 pictures of the mine and the dream, drawn before and after, are the same files.
 
@@ -104,4 +118,4 @@ The bulbs reach 5 m, the rock between two roads is 3 m thick, and only bulbs the
 ## What it does not do
 
 - It does not know walls. A room that is not a box gets a box that fits badly.
-- A game that hands the renderer only its nearest lamps should hand `preload` one with a box, or the first box in view stops the game for about five seconds while shaders are built.
+- It does not tell of itself in a scene made by hand: without `lamp_boxes_ahead`, and with no box in the scene `preload` gets, the first box stops the game for about five seconds.

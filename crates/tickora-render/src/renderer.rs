@@ -17,6 +17,7 @@ use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
+mod ahead;
 mod air;
 mod blocks;
 mod cost;
@@ -44,6 +45,7 @@ mod uniforms;
 use uniforms::{Uniform, Uniforms};
 mod window;
 
+pub use ahead::Needs;
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
 pub use ground::Ground;
@@ -1168,6 +1170,20 @@ impl Renderer {
         Ok((image, scene.off_screen(camera, width, height)))
     }
 
+    fn air_as(&self, boxed: bool, cost: &mut FrameCost) -> &air::AirPipeline {
+        if !boxed {
+            return &self.air;
+        }
+        self.air_boxed.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = air::pipeline(&self.device, &self.mesh.frame_layout, true);
+            cost.pipelines_created += air::PIPELINES;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        })
+    }
+
     fn record3(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -1619,18 +1635,7 @@ impl Renderer {
                 &air::uniforms(scene, camera, width, height),
                 cost,
             );
-            let air = if variant.boxed {
-                self.air_boxed.get_or_init(|| {
-                    let _building = device::lock_building();
-                    let start = Instant::now();
-                    let built = air::pipeline(&self.device, &self.mesh.frame_layout, true);
-                    cost.pipelines_created += air::PIPELINES;
-                    cost.pipelines_ms += cost::milliseconds(start);
-                    built
-                })
-            } else {
-                &self.air
-            };
+            let air = self.air_as(variant.boxed, cost);
             air.record(
                 &self.device,
                 &self.scratch,
