@@ -13,6 +13,7 @@ use crate::nav::Nav;
 use crate::options::Options;
 use crate::pack_page::{Carried, Contents, PackPage};
 use crate::pad::Device;
+use crate::pictures::FONT_WITH_MANY_LETTERS;
 use crate::saves::Kept;
 use crate::screens::Look;
 use crate::settings::{Chosen, Field, TEXT_SIZES, ViewWidths};
@@ -198,9 +199,8 @@ fn what_letters_cost() {
     const TIMES: u32 = 200;
     let text = "The water came up through the floor in the night, and nobody rang the bell.";
     let text = vec![text.to_string(); 12];
-    let file = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
     let began = Instant::now();
-    let font = Font::read(file.to_vec()).unwrap();
+    let font = Font::read(FONT_WITH_MANY_LETTERS.to_vec()).unwrap();
     println!("reading the font: {:?}", began.elapsed());
     for (name, font) in [("built in", Font::built_in()), ("Inter", font)] {
         for steps in [0, TEXT_SIZES.len() - 1] {

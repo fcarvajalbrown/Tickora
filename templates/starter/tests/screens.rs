@@ -6,7 +6,7 @@ use starter_game::game::Window;
 use starter_game::{level, screens};
 use tickora_app::front::Pick;
 use tickora_app::input::HUNDREDTHS_PER_COUNT;
-use tickora_app::pictures::{hold, tap};
+use tickora_app::pictures::{FONT_WITH_MANY_LETTERS, hold, tap};
 use tickora_app::settings::{FILE, Field};
 use tickora_app::{
     Action, ButtonInput, Game, KeyCode, MouseButton, MouseScrollDelta, Names, Options, PadButton,
@@ -296,10 +296,9 @@ const HEARD: &str = "Water runs behind the wall.";
 
 fn a_copy_that_speaks(name: &str) -> PathBuf {
     let root = a_copy_in_spanish_too(name);
-    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/inter");
     std::fs::create_dir_all(root.join("fonts")).unwrap();
     let file = "Inter-Medium.ttf";
-    std::fs::copy(fonts.join(file), root.join("fonts").join(file)).unwrap();
+    std::fs::write(root.join("fonts").join(file), FONT_WITH_MANY_LETTERS).unwrap();
     let about = std::fs::read_to_string(root.join("tickora.json")).unwrap();
     let named = format!("{IN_ANY_LETTERS}\", \"font\": \"fonts/{file}");
     std::fs::write(

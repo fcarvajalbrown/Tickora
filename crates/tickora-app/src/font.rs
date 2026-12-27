@@ -5,6 +5,8 @@ use std::sync::{LazyLock, Mutex, PoisonError, RwLock};
 
 use crate::canvas::Canvas;
 use crate::outlines::{Heights, Outlines};
+#[cfg(test)]
+use crate::pictures::FONT_WITH_MANY_LETTERS;
 
 const BAKED: &[u8] = include_bytes!("../assets/type.bin");
 const FALLBACK: char = '?';
@@ -367,8 +369,7 @@ pub fn fitted(wanted: u32, text: &str, tracking: u32, room: u32) -> &'static Fac
 
 #[cfg(test)]
 pub(crate) fn a_font_with_many_letters() -> &'static Font {
-    let inter = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
-    Font::read(inter.to_vec()).expect("the engine's own files are fonts")
+    Font::read(FONT_WITH_MANY_LETTERS.to_vec()).expect("the engine's own files are fonts")
 }
 
 #[cfg(test)]
@@ -448,8 +449,7 @@ mod tests {
     #[test]
     fn a_letter_the_font_lacks_is_the_built_in_one_on_the_same_line() {
         let inter = a_font_with_many_letters().face(46);
-        let bytes = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
-        let outlines = skrifa::Font::new(bytes.to_vec(), 0).unwrap();
+        let outlines = skrifa::Font::new(FONT_WITH_MANY_LETTERS.to_vec(), 0).unwrap();
         let without = Face::drawn_by(Outlines::new(&outlines, 46), face(46));
         let known = &without.drawn.as_ref().unwrap().known;
         known.write().unwrap().insert('A', None);
@@ -474,7 +474,7 @@ mod tests {
         for bytes in [&b""[..], b"hello", b"\0\x01\0\0\0\x01"] {
             assert!(Font::read(bytes.to_vec()).is_err());
         }
-        let whole = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
+        let whole = FONT_WITH_MANY_LETTERS;
         for part in [12, 300, whole.len() / 2] {
             if let Ok(font) = Font::read(whole[..part].to_vec()) {
                 picture(font.face(28), OTHER_LETTERS);
