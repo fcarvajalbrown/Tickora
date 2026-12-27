@@ -34,7 +34,7 @@ All of it before the first download, over the whole mine, one pass after another
 | Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
 | Varied shapes and tunnels, clutter | In Progress: new walls on `overnight/kit` | `docs/design/mine-look.md` |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
-| Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |
+| Lamps that do not shine through walls: a box around the lamp | In Progress: built and measured on `overnight/lamp-box`. The names of its settings are open for Felipe; no lamp of the mine or the starter has one | `docs/design/lamp-box.md` |
 | Pictures as wide as the screen, with a setting to lower them | Not Started: 2048 pixels is the limit | same, answer 4.1 |
 | Time per effect, with a limit that fails a test | Complete: counts everywhere, times on an RTX 3060; the limits are open for Felipe | `crates/tickora-mine/tests/cost.rs` |
 
