@@ -117,6 +117,19 @@ Music that follows the creatures is a text file in `assets/music`, named by the 
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
+## Small things to place
+
+| File in `assets/` | How to place it |
+| --- | --- |
+| `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
+| `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
+| `meshes/things/save_lantern.glb` | Model of a `save_place`, or a `mesh` beside one in a level with letters. It glows but lights nothing, so the creature does not see you by it |
+| `meshes/things/hanging_bulb.glb`, `hanging_bulb_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The filament is where the light is |
+| `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
+| `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |
+
+No level plays these five sounds yet. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
+
 ## Where things are
 
 | File | Holds |

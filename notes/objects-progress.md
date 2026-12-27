@@ -72,7 +72,7 @@ Built in `crates/tickora-objects/src/saving.rs`, with its tests in `tests/saving
 - A level without letters whose floors have no shape gets walls and ground from its squares once a door, key or other thing is placed in it.
 - Finding the points of the creatures is done again at every restart (R), inside that tick. It was not measured.
 
-Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room name the flask as their model until step 25 makes theirs.
+Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room have models of their own since step 25.
 
 ## Checks of steps 16 and 17
 

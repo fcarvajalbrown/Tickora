@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- The starter has models of a rusty key, a handwritten note, a lit lantern where the player saves and a hanging bulb with a filament, and sounds of a locked door, a lock turning, a key, paper and a match for saving. `tools/small_things` makes the models (`docs/assets.md`).
 - A game speaks several languages without Rust: one text file for each in `languages/`, chosen in Settings and kept. A text without words is shown in the first language and named in the editor's warnings and in the log. The starter has English and Spanish (`docs/design/words.md`).
 - A **Material** panel in the editor: a click on a surface or on a material opens it, sliders and pictures change it with a small lit view beside them, and the level changes while a value is dragged. New ones, copies, a material on one object only, undo, and mistakes with their line (`docs/design/materials-panel.md`). An agent does the same with `tickora_read_material` and `tickora_set_material`.
 - Graphs, without their panel yet: a function can be a text file of boxes and wires beside the level, such as `levels/graph_room.graph.json` in the starter. It does, asks, checks, sets, waits, says, runs and cancels, with the same events, actions, limits and checks as a script, and each can run the other. A save made while a box waits goes on from that box (`docs/design/graphs.md`).
