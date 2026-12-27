@@ -601,6 +601,7 @@ fn told(taken: &[Taken]) {
         let name = format!("  {}", effect.name());
         row(&name, taken, |one| one.passes()[at]);
     }
+    row("draws", taken, |one| f64::from(one.cost.draws));
     row("triangles", taken, |one| f64::from(one.cost.triangles));
     row("triangles in shadows", taken, |one| {
         f64::from(one.cost.shadow_triangles)
