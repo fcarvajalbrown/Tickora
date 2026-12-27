@@ -3,7 +3,7 @@ name: package
 on:
   workflow_dispatch:
   push:
-    branches: [overnight/packages]
+    branches: ["package/**"]
 
 permissions:
   contents: read

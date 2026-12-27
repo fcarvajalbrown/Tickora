@@ -19,11 +19,14 @@ WINDOWS_PROGRAM = 2
 TOP_FILES = {"README.txt", "CREDITS.md", "package.json", "tickora.json"}
 FOLDER_ENDINGS = {
     "assets": (".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg", ".wav", ".ogg", ".oga", ".mp3", ".flac", ".json", ".tree", "layout.csv", "license", "license.txt", "license.md"),
-    "levels": (".level.json", ".tkc", ".rhai"),
+    "levels": (".level.json", ".tkc", ".rhai", ".graph.json"),
     "scripts": (".rhai",),
+    "graphs": (".graph.json",),
     "kinds": (".kind.json",),
     "items": (".item.json",),
     "meters": (".meter.json",),
+    "languages": (".json",),
+    "fonts": (".ttf", ".otf", ".txt"),
     "licences": ("",),
 }
 NOT_ON_A_NEW_WINDOWS = (b"vcruntime140", b"msvcp140", b"libgcc_s", b"libstdc++", b"libwinpthread")

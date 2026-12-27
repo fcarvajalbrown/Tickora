@@ -1,4 +1,5 @@
 use crate::animated_kind::animated_mesh;
+use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
@@ -160,6 +161,13 @@ fn world() -> Result<Kind, String> {
             Unit::None,
             Value::Real(1.0),
             "Strength of the colours; 0 is grey",
+        )?
+        .has(
+            "music",
+            Type::asset_or_none(&MUSIC_FILES),
+            Unit::None,
+            nothing(),
+            "Music in layers that follows the creatures of the level, a text file in assets/music",
         )?
         .event(
             "started",
@@ -333,7 +341,7 @@ pub(crate) fn between(min: f64, max: f64) -> Type {
     }
 }
 
-fn percent(max: f64) -> Type {
+pub(crate) fn percent(max: f64) -> Type {
     between(0.0, max)
 }
 
@@ -353,14 +361,14 @@ fn sound_or_none() -> Type {
     Type::asset_or_none(&SOUNDS)
 }
 
-fn box_size() -> Type {
+pub(crate) fn box_size() -> Type {
     Type::Vector {
         min: Hundredths::SMALLEST,
         max: Hundredths::MAX,
     }
 }
 
-fn box_of(width: i16, depth: i16, height: i16) -> Value {
+pub(crate) fn box_of(width: i16, depth: i16, height: i16) -> Value {
     Value::Vector([width, depth, height].map(Hundredths::whole))
 }
 
@@ -812,6 +820,20 @@ fn sound() -> Result<Kind, String> {
             Unit::None,
             Value::Flag(false),
             "Whether it plays from the start",
+        )?
+        .has(
+            "subtitle",
+            Type::Text,
+            Unit::None,
+            nothing(),
+            "The words the player reads while it plays",
+        )?
+        .has(
+            "speech",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "Whether somebody speaks; off is a sound, read only by players who ask for it",
         )?
         .event("started", "It began to play")?
         .event("finished", "It played to its end; never for a loop")?
@@ -1320,6 +1342,93 @@ fn decal() -> Result<Kind, String> {
         )
 }
 
+fn shape(name: &str, help: &str, size: [i16; 3]) -> Result<Kind, String> {
+    let [length, width, height] = size;
+    let side = Type::Vector {
+        min: Hundredths::whole(1),
+        max: Hundredths::whole(10_000),
+    };
+    let picture = Type::Fixed {
+        min: Hundredths::whole(1),
+        max: Hundredths::whole(10_000),
+    };
+    Kind::new(name, help)
+        .has(
+            "size",
+            side,
+            Unit::Centimetres,
+            box_of(length, width, height),
+            "Length, width and height; its place is the middle of its underside",
+        )?
+        .has(
+            "hole",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it is a hole: not solid, and cut out of every other shape it reaches into",
+        )?
+        .has(
+            "material",
+            Type::asset_or_none(&[MATERIAL_ENDING]),
+            Unit::None,
+            nothing(),
+            "What its surface is made of; a hole without one shows the material of what it cuts",
+        )?
+        .has(
+            "picture_size",
+            picture,
+            Unit::Centimetres,
+            cm(200),
+            "How wide the picture of its material is on the surface, however large the shape is",
+        )?
+        .has(
+            "collision_profile",
+            Type::choice(&COLLISION_PROFILES),
+            Unit::None,
+            word(COLLISION_PROFILES[0]),
+            "What it stops: everything, characters only, or everything but sight and sound",
+        )?
+        .has(
+            "physical_material",
+            Type::choice(&PHYSICAL_MATERIALS),
+            Unit::None,
+            word(PHYSICAL_MATERIALS[0]),
+            "What it is made of, for grip, bounce and sound",
+        )
+}
+
+fn stair_shape() -> Result<Kind, String> {
+    let steps = Type::Whole { min: 1, max: 100 };
+    shape(
+        "stair_shape",
+        "Stairs that rise the way the object faces",
+        [300, 120, 200],
+    )?
+    .has(
+        "steps",
+        steps,
+        Unit::None,
+        Value::Whole(10),
+        "How many steps share its length and height",
+    )
+}
+
+fn cylinder_shape() -> Result<Kind, String> {
+    let sides = Type::Whole { min: 3, max: 64 };
+    shape(
+        "cylinder_shape",
+        "A round pillar, or a round hole",
+        [100, 100, 250],
+    )?
+    .has(
+        "sides",
+        sides,
+        Unit::None,
+        Value::Whole(24),
+        "How many flat sides it has",
+    )
+}
+
 pub(crate) fn all() -> Result<Kinds, String> {
     let mut kinds = Kinds::new(world()?);
     let scale = Type::Fixed {
@@ -1376,6 +1485,18 @@ pub(crate) fn all() -> Result<Kinds, String> {
         animated_mesh()?,
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
+        shape(
+            "box_shape",
+            "A box, for walls, floors and doorways",
+            [200, 200, 200],
+        )?,
+        shape(
+            "wedge_shape",
+            "A slope that rises the way the object faces",
+            [200, 100, 100],
+        )?,
+        stair_shape()?,
+        cylinder_shape()?,
         decal()?,
         Kind::new("area", "A box that a game can ask about").has(
             "size",
@@ -1394,6 +1515,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         note()?,
         sound()?,
         trigger()?,
+        echo_zone()?,
         creature()?,
         lamp_oil()?,
         item()?,

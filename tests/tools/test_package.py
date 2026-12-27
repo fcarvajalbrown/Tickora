@@ -97,10 +97,10 @@ class PackageTests(unittest.TestCase):
 
     def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
         self.assertEqual(package.project_files(self.folder), {})
-        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/hall.rhai", "scripts/doors.rhai", "scripts/tool.py", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "levels/notes.txt", "work/old.level.json"):
+        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "scripts/tool.py", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json", "fonts/House.ttf", "fonts/OFL.txt", "fonts/House.fnt", "levels/notes.txt", "work/old.level.json"):
             self.write(name, "{}")
         found = package.project_files(self.folder)
-        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc", "levels/hall.rhai", "scripts/doors.rhai", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json"])
+        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json", "fonts/House.ttf", "fonts/OFL.txt"])
         readme = lambda project: package.readme(GAME | {"project": project}, "linux", {"revision": "abc"}, "")
         self.assertIn('"levels"', readme(found))
         self.assertIn('"scripts"', readme(found))
@@ -108,9 +108,9 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn('"levels"', readme({}))
 
     def test_only_assets_the_engine_reads_go_with_a_game(self):
-        kept = ["audio/deep/drip.OGG", "audio/manifest.json", "manifest.json", "materials/rock.material.json", "meshes/bell.bin", "meshes/bell.gltf", "meshes/LICENSE.txt", "normals/rock.png"]
+        kept = ["audio/deep/drip.OGG", "audio/manifest.json", "manifest.json", "materials/rock.material.json", "meshes/bell.bin", "meshes/bell.gltf", "meshes/LICENSE.txt", "music/deep/well.music.json", "normals/rock.png"]
         asked = "voices/words.csv"
-        left = ["CREDITS.md.bak", "audio/mix.py", "gobos/bars.xcf", "meshes/.old/bell.glb", "meshes/bell.blend", "notes.txt", "plans/map.png"]
+        left = ["CREDITS.md.bak", "audio/mix.py", "gobos/bars.xcf", "meshes/.old/bell.glb", "meshes/bell.blend", "music/plans.json", "notes.txt", "plans/map.png"]
         for name in [*kept, asked, *left, "CREDITS.md"]:
             self.write(f"assets/{name}", "x")
         assets = self.folder / "assets"
@@ -122,16 +122,19 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(smoke.stray_files(names, set(), [f"assets/{asked}"]), [])
 
     def test_a_file_a_level_or_an_item_names_and_the_game_lacks_is_told(self):
-        level = {"objects": [{"set": {"mesh": "meshes/wall.glb", "words": "audio/ is a folder", "open_sound": "audio/creak.wav"}}]}
+        level = {"world": {"music": "music/lost.music.json"}, "objects": [{"set": {"mesh": "meshes/wall.glb", "words": "audio/ is a folder", "open_sound": "audio/creak.wav"}}]}
         files = {
             "tickora.json": {"first_level": "levels/hall.level.json"},
             "levels/well.level.json": level,
             "items/fuse.item.json": {"model": "meshes/fuse.glb"},
+            "assets/music/well.music.json": {"layers": [{"sound": "audio/low.ogg"}, {"sound": "audio/drums.ogg"}]},
         }
-        files = {name: json.dumps(said).encode() for name, said in files.items()} | {"assets/meshes/wall.glb": b""}
+        files = {name: json.dumps(said).encode() for name, said in files.items()} | {"assets/meshes/wall.glb": b"", "assets/audio/low.ogg": b""}
         self.assertEqual(package.missing_files(files), [
+            "assets/audio/drums.ogg, named in assets/music/well.music.json",
             "assets/meshes/fuse.glb, named in items/fuse.item.json",
             "assets/audio/creak.wav, named in levels/well.level.json",
+            "assets/music/lost.music.json, named in levels/well.level.json",
             "levels/hall.level.json, named in tickora.json",
         ])
         with self.assertRaises(package.PackageError):

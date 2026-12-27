@@ -356,6 +356,8 @@ Rows, places, using, dropping, keys and the screen are as in the plan. What had 
 | Rows | Broken by the window to the width of the sheet, in the font and size the player chose |
 | Pages | A row that is only `[new_page]` starts a new sheet, as in Amnesia. A sheet that is too full scrolls |
 
+**Built in another way:** the key is the text itself, not its place. `words.md` says how and why, and lists it as a choice left open. What follows is the older plan.
+
 A language file, as step 16.6 plans it, one for each language, `languages/es.json`:
 
 ```json

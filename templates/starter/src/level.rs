@@ -2,8 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use tickora_app::Place;
+use tickora_app::words::letters_without_a_picture;
+use tickora_app::{Font, Place};
 use tickora_assets::Folder;
+use tickora_audio::Score;
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -20,14 +22,16 @@ use tickora_project::ways::{
     without_effect as useless, wrong_way,
 };
 use tickora_project::{
-    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, Saving, Value,
-    Warning, WhileReading, item_file, kind_file, level_file, level_kinds, level_names, meter_file,
-    project_items, project_meters, scripts_for,
+    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
+    Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
+    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
+    scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
+use crate::screens;
 use crate::solid::Solids;
 use crate::sounds;
 use crate::tuning::{START_YAW, TILE_CM};
@@ -269,6 +273,14 @@ impl Plan {
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
+        }
+    }
+
+    pub fn music(&self) -> Option<&'static Arc<Score>> {
+        let kind = self.project.kinds().world();
+        match self.level().world().get(kind, "music")? {
+            Value::Text(file) => sounds::music(file),
+            _ => None,
         }
     }
 
@@ -545,6 +557,51 @@ fn about(project: Option<&Path>) -> Result<ProjectFile, String> {
 pub fn name_of_the_game(project: Option<&Path>) -> Option<String> {
     let about = about(project).ok()?;
     Some(about.name).filter(|name| !name.is_empty())
+}
+
+pub fn font(project: Option<&Path>) -> (&'static Font, Vec<String>) {
+    let Some(file) = about(project).ok().and_then(|about| about.font) else {
+        return (Font::built_in(), Vec::new());
+    };
+    let read = std::fs::read(folder(project).join(file.as_str()));
+    let read = read.map_err(|error| format!("cannot be read: {error}"));
+    match read.and_then(Font::read) {
+        Ok(font) => (font, Vec::new()),
+        Err(reason) => (Font::built_in(), vec![format!("{file} {reason}")]),
+    }
+}
+
+pub fn languages(project: Option<&Path>) -> (Vec<tickora_app::Language>, Vec<String>) {
+    let root = folder(project);
+    let Ok(about) = about(project) else {
+        return (Vec::new(), Vec::new());
+    };
+    let (languages, told) = project_languages(&root, &about);
+    if languages.is_empty() {
+        return (Vec::new(), told.iter().map(ToString::to_string).collect());
+    }
+    let mut mistakes: Vec<String> = told.iter().map(ToString::to_string).collect();
+    match ProjectFolder::open(&root, Kinds::engine()) {
+        Ok((_, project)) => {
+            let texts = texts_of_the_game(&about, &project, &project_items(&root).0);
+            mistakes.extend(missing_words(&languages, &texts, &screens::words()));
+        }
+        Err(reason) => mistakes.push(reason),
+    }
+    let languages: Vec<_> = languages.into_iter().map(shown_in_the_settings).collect();
+    let (font, _) = font(project);
+    let of_a_language = |language| letters_without_a_picture(language, font);
+    let without_a_picture = languages.iter().flat_map(of_a_language);
+    mistakes.extend(without_a_picture);
+    (languages, mistakes)
+}
+
+fn shown_in_the_settings(language: tickora_project::Language) -> tickora_app::Language {
+    tickora_app::Language {
+        code: language.code,
+        name: language.name,
+        words: language.words,
+    }
 }
 
 fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {

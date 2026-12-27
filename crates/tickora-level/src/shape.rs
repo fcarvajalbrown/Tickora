@@ -4,10 +4,11 @@ use std::sync::Arc;
 use tickora_project::{Hundredths, Object, ObjectId, Value};
 use tickora_render::MeshInstance;
 use tickora_render::math::{Mat4, Vec3};
+use tickora_shapes::{Shape, Shapes};
 
 use crate::objects;
 use crate::ray::{Ray, along};
-use crate::view::{Part, Source, part};
+use crate::view::{Part, Source, part, part_among};
 
 const FEELERS: [[f64; 2]; 5] = [
     [0.0, 0.0],
@@ -23,7 +24,7 @@ const FLOOR_SLACK_CM: f64 = 0.001;
 fn area_size(object: &Object, source: Source) -> Option<Vec3> {
     if !matches!(
         object.base_kind(source.kinds),
-        "area" | "checkpoint" | "decal" | "exit" | "trigger"
+        "area" | "checkpoint" | "decal" | "echo_zone" | "exit" | "trigger"
     ) {
         return None;
     }
@@ -54,6 +55,17 @@ fn placed(model: &Mat4, [x, y, z]: Vec3) -> Vec3 {
 }
 
 pub fn corners(object: &Object, source: Source) -> Option<[Vec3; 8]> {
+    if let Some(shape) = Shape::of(object, source.kinds) {
+        let [length, width, height] = shape.size.map(Hundredths::to_f64);
+        let low = [-length / 2.0, -width / 2.0, 0.0];
+        let axes = objects::turn(object).axes();
+        let around = box_corners(low, [length / 2.0, width / 2.0, height]);
+        return Some(around.map(|corner| {
+            (0..3).fold(objects::place(object), |at, axis| {
+                along(at, axes[axis], corner[axis])
+            })
+        }));
+    }
     if let Some(size) = area_size(object, source) {
         let axes = objects::turn(object).axes();
         let half = size.map(|side| side / 2.0);
@@ -172,12 +184,13 @@ impl<'a> Source<'a> {
     }
 
     fn floors(&self) -> Vec<Floor<'a>> {
+        let shapes = Shapes::read(self.level, self.kinds);
         let mut known = BTreeMap::new();
         self.level
             .objects()
             .filter(|object| !self.hidden.contains(object.id()))
             .flat_map(|object| {
-                let own = match part(object, *self) {
+                let own = match part_among(object, *self, &shapes) {
                     Ok(Part::Mesh(instance)) => Some(instance),
                     _ => None,
                 };

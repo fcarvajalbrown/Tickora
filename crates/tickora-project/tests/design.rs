@@ -95,6 +95,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Sound\n", vec!["sound"]),
         ("### Animated mesh\n", vec!["animated_mesh"]),
         ("### Trigger\n", vec!["trigger"]),
+        ("### Echo zone\n", vec!["echo_zone"]),
         (
             "### Lights with a state\n",
             vec!["point_light", "spot_light"],

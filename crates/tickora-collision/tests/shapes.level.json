@@ -1,0 +1,52 @@
+{
+  "format": "tickora-level 0",
+  "name": "Rough room",
+  "objects": [
+    {
+      "id": "box_shape-door",
+      "kind": "box_shape",
+      "at": [0, 50, 0],
+      "set": { "size": [60, 100, 210], "hole": true }
+    },
+    {
+      "id": "box_shape-floor",
+      "kind": "box_shape",
+      "at": [0, 0, -20],
+      "set": { "size": [1000, 1000, 20], "physical_material": "stone" }
+    },
+    {
+      "id": "box_shape-slant",
+      "kind": "box_shape",
+      "at": [-20, 180, 90],
+      "turn": [17.3, 31.7, -8.45],
+      "set": { "size": [140, 55, 61.37], "hole": true }
+    },
+    {
+      "id": "box_shape-wall",
+      "kind": "box_shape",
+      "at": [0, 0, 0],
+      "set": { "size": [20, 600, 280] }
+    },
+    {
+      "id": "cylinder_shape-pipe",
+      "kind": "cylinder_shape",
+      "at": [-60, -200, 170],
+      "turn": [-90, 0, 0],
+      "set": { "size": [44.4, 44.4, 150], "sides": 12, "hole": true }
+    },
+    {
+      "id": "stair_shape-up",
+      "kind": "stair_shape",
+      "at": [350, -250, 0],
+      "turn": [0, 30, 0],
+      "set": { "size": [240, 100, 160], "steps": 8 }
+    },
+    {
+      "id": "wedge_shape-ramp",
+      "kind": "wedge_shape",
+      "at": [350, 250, 0],
+      "turn": [0, -20, 0],
+      "set": { "size": [220, 120, 70] }
+    }
+  ]
+}

@@ -109,7 +109,12 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
     assert!(found.len() > 20);
     for (path, text) in &found {
         let lock = path.ends_with("Cargo.lock");
-        for old in ["starter-game", "starter_game", "Starter Game"] {
+        for old in [
+            "starter-game",
+            "starter_game",
+            "Starter Game",
+            "Juego de Inicio",
+        ] {
             assert!(lock || !text.contains(old), "{old} in {}", path.display());
             assert!(!path.to_string_lossy().contains(old));
         }
@@ -127,6 +132,8 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
         "{project}"
     );
     assert!(game.join("levels/empty_room.level.json").is_file());
+    let spanish = fs::read_to_string(game.join("languages/es.json")).unwrap();
+    assert!(spanish.contains("\"Drowned Chapel\": \"Drowned Chapel\""));
     assert!(game.join(".gitignore").is_file() && game.join(".mcp.json").is_file());
     assert!(!game.join("work").exists() && !game.join("target").exists());
 }

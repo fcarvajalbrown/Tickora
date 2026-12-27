@@ -1,15 +1,17 @@
+use std::borrow::Cow;
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
 use tickora_render::{Display, tone};
 
 use crate::canvas::Canvas;
-use crate::font;
+use crate::font::{Face, Font, Letters};
 use crate::game::Preferences;
 use crate::options::Options;
-use crate::paint::Metrics;
 use crate::report;
-use crate::screens::{Columns, Hit, Knob, Look};
+use crate::screens::{Columns, Hit, Knob, Look, rows_in_sight};
 use crate::store::{self, Stored, flag, listed, turned, within};
+use crate::words::{Language, Words};
 
 pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
@@ -19,6 +21,9 @@ pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
 const SENSITIVITY_STEP: f64 = 0.1;
 const GAMMA_STEP: f64 = 0.1;
 const VIEW_WIDTH_STEP: i32 = 2;
+const LEAST_PANEL: i32 = 5;
+const LONGEST_CODE: usize = 40;
+pub const TEXT_SIZES: [u32; 4] = [100, 120, 140, 160];
 const MARKS: [&str; 2] = ["faint", "clear"];
 
 pub fn gamma(brightness: i32) -> f32 {
@@ -53,10 +58,13 @@ pub enum Field {
     FrameLimit,
     Sensitivity,
     InvertY,
+    Subtitles,
+    TextSize,
+    Language,
 }
 
 impl Field {
-    pub const ALL: [Field; 8] = [
+    pub const ALL: [Field; 11] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -65,12 +73,19 @@ impl Field {
         Field::FrameLimit,
         Field::Sensitivity,
         Field::InvertY,
+        Field::Subtitles,
+        Field::TextSize,
+        Field::Language,
     ];
 
     pub fn is_slider(self) -> bool {
         matches!(
             self,
-            Field::Volume | Field::Brightness | Field::ViewWidth | Field::Sensitivity
+            Field::Volume
+                | Field::Brightness
+                | Field::ViewWidth
+                | Field::Sensitivity
+                | Field::TextSize
         )
     }
 
@@ -84,11 +99,54 @@ impl Field {
             Field::FrameLimit => "Frame limit",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
+            Field::Subtitles => "Subtitles",
+            Field::TextSize => "Text size",
+            Field::Language => "Language",
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Subtitles {
+    Off,
+    #[default]
+    Speech,
+    SpeechAndSounds,
+}
+
+impl Subtitles {
+    pub const ALL: [Subtitles; 3] = [
+        Subtitles::Off,
+        Subtitles::Speech,
+        Subtitles::SpeechAndSounds,
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Subtitles::Off => "off",
+            Subtitles::Speech => "speech",
+            Subtitles::SpeechAndSounds => "speech_and_sounds",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Subtitles::Off => "Off",
+            Subtitles::Speech => "Speech",
+            Subtitles::SpeechAndSounds => "Speech and sounds",
+        }
+    }
+
+    pub fn shows(self, is_speech: bool) -> bool {
+        match self {
+            Subtitles::Off => false,
+            Subtitles::Speech => is_speech,
+            Subtitles::SpeechAndSounds => true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub volume: u32,
     pub brightness: i32,
@@ -98,6 +156,9 @@ pub struct Settings {
     pub frame_limit: u32,
     pub sensitivity: f64,
     pub invert_y: bool,
+    pub subtitles: Subtitles,
+    pub text_size: u32,
+    pub language: Option<String>,
 }
 
 impl Default for Settings {
@@ -111,6 +172,9 @@ impl Default for Settings {
             frame_limit: 0,
             sensitivity: 1.0,
             invert_y: false,
+            subtitles: Subtitles::default(),
+            text_size: TEXT_SIZES[0],
+            language: None,
         }
     }
 }
@@ -118,7 +182,7 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nsubtitles={}\ntext_size={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
@@ -126,9 +190,14 @@ impl Stored for Settings {
             self.frame_limit,
             self.sensitivity,
             self.invert_y,
+            self.subtitles.name(),
+            self.text_size,
         );
         if let Some(width) = self.view_width {
             text += &format!("view_width={width}\n");
+        }
+        if let Some(language) = &self.language {
+            text += &format!("language={language}\n");
         }
         text
     }
@@ -142,15 +211,36 @@ impl Stored for Settings {
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
+            "subtitles" => {
+                let known = Subtitles::ALL.into_iter().find(|it| it.name() == value);
+                self.subtitles = known.unwrap_or(self.subtitles);
+                known.is_some()
+            }
+            "text_size" => listed(value, &TEXT_SIZES, &mut self.text_size),
             "view_width" => {
                 let mut width = 0;
                 let is_read = within(value, 1, 179, &mut width);
                 self.view_width = is_read.then_some(width).or(self.view_width);
                 is_read
             }
+            "language" => {
+                let is_read = is_a_code(value);
+                self.language = is_read.then(|| value.to_string()).or(self.language.take());
+                is_read
+            }
             _ => false,
         }
     }
+}
+
+fn size_step(size: u32) -> usize {
+    let known = TEXT_SIZES.iter().position(|it| *it == size);
+    known.unwrap_or(0)
+}
+
+fn is_a_code(text: &str) -> bool {
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '_';
+    !text.is_empty() && text.len() <= LONGEST_CODE && text.chars().all(is_plain)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,6 +257,9 @@ pub struct Chosen {
     file: Option<PathBuf>,
     sensitivity_of_the_start: Option<f64>,
     is_windowed: bool,
+    languages: Vec<Language>,
+    words: Words,
+    font: &'static Font,
 }
 
 impl Chosen {
@@ -186,11 +279,48 @@ impl Chosen {
             file,
             sensitivity_of_the_start: options.sensitivity,
             is_windowed: options.size.is_some(),
+            languages: Vec::new(),
+            words: Words::default(),
+            font: Font::built_in(),
         }
     }
 
+    pub fn with_font(self, font: &'static Font) -> Chosen {
+        Chosen { font, ..self }
+    }
+
+    pub fn letters(&self) -> Letters {
+        Letters::new(self.font, size_step(self.kept.text_size))
+    }
+
+    pub fn with_languages(mut self, languages: Vec<Language>) -> Chosen {
+        self.languages = languages;
+        self.speak();
+        self
+    }
+
+    fn speak(&mut self) {
+        self.words = Words::new(&self.languages, self.language());
+    }
+
+    fn language(&self) -> usize {
+        let code = self.kept.language.as_ref();
+        let mut languages = self.languages.iter();
+        languages
+            .position(|language| Some(&language.code) == code)
+            .unwrap_or(0)
+    }
+
+    pub fn words(&self) -> &Words {
+        &self.words
+    }
+
+    pub fn offers(&self, field: Field) -> bool {
+        field != Field::Language || self.languages.len() > 1
+    }
+
     pub fn now(&self) -> Settings {
-        let kept = self.kept;
+        let kept = self.kept.clone();
         Settings {
             sensitivity: self.sensitivity_of_the_start.unwrap_or(kept.sensitivity),
             fullscreen: kept.fullscreen && !self.is_windowed,
@@ -222,6 +352,9 @@ impl Chosen {
 
     pub fn turn(&mut self, field: Field, direction: i32) {
         let now = self.now();
+        let codes: Vec<&String> = self.languages.iter().map(|it| &it.code).collect();
+        let language = codes.get(self.language()).copied();
+        let language = language.map(|language| turned(&codes, language, direction).clone());
         let kept = &mut self.kept;
         match field {
             Field::Volume => {
@@ -249,6 +382,17 @@ impl Chosen {
                 self.sensitivity_of_the_start = None;
             }
             Field::InvertY => kept.invert_y = !kept.invert_y,
+            Field::Subtitles => {
+                kept.subtitles = turned(&Subtitles::ALL, kept.subtitles, direction);
+            }
+            Field::TextSize => {
+                let next = size_step(kept.text_size).saturating_add_signed(direction as isize);
+                kept.text_size = TEXT_SIZES[next.min(TEXT_SIZES.len() - 1)];
+            }
+            Field::Language => kept.language = language.or(kept.language.take()),
+        }
+        if field == Field::Language {
+            self.speak();
         }
         if let Some(file) = &self.file
             && let Err(error) = store::save(file, &self.kept)
@@ -259,7 +403,10 @@ impl Chosen {
 
     pub fn shown(&self, field: Field) -> String {
         let now = self.now();
-        let switch = |on: bool| if on { "On" } else { "Off" }.to_string();
+        let switch = |on: bool| {
+            let word = if on { "On" } else { "Off" };
+            self.words.of(word).into_owned()
+        };
         match field {
             Field::Volume => now.volume.to_string(),
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
@@ -270,6 +417,12 @@ impl Chosen {
             Field::FrameLimit => now.frame_limit.to_string(),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
+            Field::Subtitles => self.words.of(now.subtitles.label()).into_owned(),
+            Field::TextSize => format!("{}%", now.text_size),
+            Field::Language => {
+                let language = self.languages.get(self.language());
+                language.map_or(String::new(), |language| language.name.clone())
+            }
         }
     }
 
@@ -284,6 +437,9 @@ impl Chosen {
                 Some(share_of(self.view_width().into(), range))
             }
             Field::Sensitivity => Some(share_of(now.sensitivity, SENSITIVITY)),
+            Field::TextSize => {
+                Some(size_step(now.text_size) as f64 / (TEXT_SIZES.len() - 1) as f64)
+            }
             _ => None,
         }
     }
@@ -294,43 +450,72 @@ impl Chosen {
         look: &Look,
         fields: &[Field],
         selected: usize,
+        scrolled: &Cell<usize>,
     ) -> Vec<Hit> {
-        let metrics = Metrics::new(canvas.width, canvas.height);
+        let metrics = canvas.metrics();
         let (width, height) = (canvas.width as i32, canvas.height as i32);
-        let face = font::face(metrics.small);
+        let labels = fields.iter().map(|field| self.words.of(field.label()));
+        let labels: Vec<Cow<str>> = labels.collect();
+        let widest = |face: &Face| {
+            let widths = labels.iter().map(|label| face.width(label, 0) as i32);
+            widths.max().unwrap_or(0)
+        };
+        let face = metrics.between((metrics.usual().small, metrics.small), |face| {
+            let small = face.size as i32;
+            let taken = metrics.margin + widest(face) + small * 14 + metrics.margin / 2;
+            width - taken > small * LEAST_PANEL
+        });
+        let metrics = metrics.with_small(face);
         let small = face.size as i32;
-        let labels = fields.iter().map(|field| face.width(field.label(), 0));
-        let widest = labels.max().unwrap_or(0) as i32;
+        let room = width - metrics.margin * 3 / 2 - small * 12;
+        let room = u32::try_from(room).unwrap_or(0);
         let columns = Columns {
             label: metrics.margin,
-            value: metrics.margin + widest + small * 2,
+            value: metrics.margin + widest(face).min(room as i32) + small * 2,
             group: small * 10,
         };
         let top = height * 24 / 100;
-        let step = (small * 7 / 4).min(height * 46 / 100 / fields.len().max(1) as i32);
+        let usual_step = |share: i32| {
+            let share = height * share / 100 / fields.len().max(1) as i32;
+            (small * 7 / 4).min(share)
+        };
+        let (step, seen) = if metrics.letters.is_larger() {
+            let step = usual_step(56).max(small * 5 / 4);
+            let fits = usize::try_from(height * 56 / 100 / step).unwrap_or(0);
+            (step, rows_in_sight(fields.len(), fits, selected, scrolled))
+        } else {
+            (usual_step(46), 0..fields.len())
+        };
+        let rows = seen.len() as i32;
         let mut hits = Vec::new();
-        for (index, field) in fields.iter().enumerate() {
+        look.scroll_bar(canvas, &metrics, (top, step), fields.len(), &seen);
+        for (place, index) in (0..).zip(seen) {
+            let field = &fields[index];
+            let label = face.shortened(&labels[index], room);
+            canvas.cut += usize::from(label != labels[index]);
             let value = self.shown(*field);
             let knob = Knob {
-                label: field.label(),
+                label: &label,
                 value: &value,
                 filled: self.filled(*field),
             };
-            let y = top + index as i32 * step;
+            let y = top + place * step;
             let row = (index, index == selected);
             look.knob(canvas, &metrics, columns, (y, step), row, &knob, &mut hits);
         }
         let is_brightness = fields.get(selected) == Some(&Field::Brightness);
         let left = columns.value + columns.group + small * 2;
         let room = width - metrics.margin / 2 - left;
-        if is_brightness && room > small * 5 {
+        if is_brightness && room > small * LEAST_PANEL {
             let panel = (left, top, room.min(small * 12), small * 7);
-            let shown = (gamma(self.kept.brightness), MARKS);
+            let [dark, light] = MARKS.map(|mark| self.words.of(mark));
+            let shown = (gamma(self.kept.brightness), [&*dark, &*light]);
             look.calibration_panel(canvas, &metrics, shown, panel);
         }
-        let back = top + fields.len() as i32 * step + metrics.body as i32 / 2;
+        let back = top + rows * step + metrics.body as i32 / 2;
         let is_back = (selected == fields.len()).then_some(0);
-        look.column(canvas, &metrics, &["Back"], is_back, back, &mut hits);
+        let word = self.words.of("Back");
+        look.column(canvas, &metrics, &[&*word], is_back, back, &mut hits);
         if let Some(hit) = hits.last_mut() {
             hit.index = fields.len();
         }
@@ -341,6 +526,7 @@ impl Chosen {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::words::an_empty_and_a_long_language;
 
     const WIDTHS: ViewWidths = ViewWidths {
         least: 60,
@@ -358,10 +544,13 @@ mod tests {
             size: Some((640, 360)),
             ..Options::default()
         };
-        let mut chosen = Chosen::open(&options, WIDTHS);
+        let open = |options: &Options| {
+            Chosen::open(options, WIDTHS).with_languages(an_empty_and_a_long_language())
+        };
+        let mut chosen = open(&options);
         let before = Field::ALL.map(|field| chosen.shown(field));
         for field in Field::ALL {
-            chosen.turn(field, -1);
+            chosen.turn(field, if field == Field::TextSize { 1 } else { -1 });
         }
         let after = Field::ALL.map(|field| chosen.shown(field));
         assert!(
@@ -374,8 +563,10 @@ mod tests {
             data: Some(data.clone()),
             ..Options::default()
         };
-        let again = Chosen::open(&again, WIDTHS);
+        let again = open(&again);
         assert_eq!(Field::ALL.map(|field| again.shown(field)), after);
+        assert_eq!(again.shown(Field::Language), "The language long");
+        assert_eq!(again.words().of("Volume"), "Volume Volume");
         assert_eq!(again.shown(Field::Sensitivity), "2.9");
         std::fs::remove_dir_all(&data).unwrap();
     }
@@ -388,6 +579,7 @@ mod tests {
             (Field::Brightness, ["-5", "+5"]),
             (Field::ViewWidth, ["60", "100"]),
             (Field::Sensitivity, ["0.1", "5.0"]),
+            (Field::TextSize, ["100%", "160%"]),
         ] {
             for (direction, end) in [-1, 1].into_iter().zip(ends) {
                 (0..80).for_each(|_| chosen.turn(field, direction));
@@ -399,8 +591,22 @@ mod tests {
     }
 
     #[test]
+    fn a_language_that_is_gone_gives_the_first_one_and_is_not_forgotten() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        assert!(chosen.kept.read("language", "elvish"));
+        assert!(!chosen.kept.read("language", "../elvish"));
+        let chosen = chosen.with_languages(an_empty_and_a_long_language());
+        assert_eq!(chosen.shown(Field::Language), "The language en");
+        assert!(chosen.kept.to_text().contains("language=elvish\n"));
+        assert!(chosen.offers(Field::Language));
+        assert!(!Chosen::open(&Options::default(), WIDTHS).offers(Field::Language));
+    }
+
+    #[test]
     fn every_row_stays_in_the_picture() {
         let chosen = Chosen::open(&Options::default(), WIDTHS);
+        let mut chosen = chosen.with_languages(an_empty_and_a_long_language());
+        chosen.turn(Field::Language, -1);
         for (width, height) in [
             (320, 240),
             (640, 360),
@@ -410,7 +616,13 @@ mod tests {
         ] {
             for selected in 0..=Field::ALL.len() {
                 let mut canvas = Canvas::new(width, height);
-                let hits = chosen.draw(&mut canvas, &Look::PLAIN, &Field::ALL, selected);
+                let hits = chosen.draw(
+                    &mut canvas,
+                    &Look::PLAIN,
+                    &Field::ALL,
+                    selected,
+                    &Cell::default(),
+                );
                 assert_eq!(canvas.spilled, 0, "{width}x{height} {selected}");
                 assert_eq!(hits.last().unwrap().index, Field::ALL.len());
             }

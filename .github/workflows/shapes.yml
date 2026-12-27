@@ -1,0 +1,43 @@
+name: shapes
+
+on:
+  push:
+    branches: ["shapes/**"]
+    paths: [".github/workflows/shapes.yml", "crates/**", "templates/**", "Cargo.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: shapes
+  cancel-in-progress: true
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  shapes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: debug
+      - run: cargo fmt --check
+      - name: Cut, build and draw the shapes
+        if: ${{ !cancelled() }}
+        run: cargo test --no-fail-fast -p tickora-shapes -p tickora-collision -p tickora-level
+      - name: Place the shapes with clicks
+        if: ${{ !cancelled() }}
+        env:
+          TICKORA_EDITOR_PICTURES: ${{ github.workspace }}/target/shape-pictures
+        run: |
+          mkdir -p "$TICKORA_EDITOR_PICTURES"
+          cargo test --no-fail-fast -p tickora-editor --test shapes --test menus
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: shape-pictures
+          path: target/shape-pictures

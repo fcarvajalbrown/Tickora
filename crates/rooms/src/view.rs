@@ -25,6 +25,21 @@ impl Player {
         self.pitch = (self.pitch + pitch).clamp(-MOST_PITCH, MOST_PITCH);
     }
 
+    pub fn yaw_degrees(&self) -> Fx {
+        Fx::from_ratio(self.yaw.into(), 100)
+    }
+
+    pub fn pitch_degrees(&self) -> Fx {
+        Fx::from_ratio(self.pitch.into(), 100)
+    }
+
+    pub fn look_to(&mut self, yaw: Fx, pitch: Fx) {
+        let half = Fx::from_ratio(1, 2);
+        let hundredths = |degrees: Fx| (degrees * Fx::from_int(100) + half).floor_to_int() as i32;
+        self.yaw = hundredths(yaw).rem_euclid(FULL_TURN);
+        self.pitch = hundredths(pitch).clamp(-MOST_PITCH, MOST_PITCH);
+    }
+
     pub fn input(&self) -> CharacterInput {
         CharacterInput {
             forward: self.forward,

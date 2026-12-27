@@ -36,6 +36,18 @@ The cellar is drawn with letters, and in such a level doors, keys and creatures 
 
 To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F goes to what is selected. F1 lists every key.
 
+### A room of your own from simple shapes
+
+You need no models for the first rough version of a room.
+
+1. Right click on the ground, **Add**, **Box Shape**. Under **Size** in Details type 600, 600 and 20, and set **Location** Z to -20: a floor with its top at 0.
+2. Add another box for a wall, 20 by 600 by 250. Or press the Size tool and pull a handle: that side moves in grid steps and the opposite side stays.
+3. Add a third box where the doorway should be, thicker than the wall, 100 wide and 210 high, and tick **Hole**. It is cut out of the wall.
+4. **Stair Shape** and **Wedge Shape** rise the way they face. Keep a step at 30 cm or lower, or the player cannot climb it.
+5. Put a material on a shape as in step 6. **Picture Size** says how many centimetres one picture covers.
+
+Press Play and walk through it. `docs/design/room-shapes.md` has all the settings.
+
 ## A first scare, with clicks only
 
 The player walks in, the door falls shut, the lamp goes out and something sounds. No text file is touched.
@@ -258,6 +270,30 @@ What the title says is `"name"` in `tickora.json`. Whether the pause offers *Sav
 | Colours, which settings are offered, how wide the view can be | `src/screens.rs` |
 | Keys and buttons at the start | `KEYS` and `LAYOUTS` of `Key` in `src/game.rs` |
 | A screen of your own | Draw it in `write` of `src/game.rs`; `tickora_app::list_page` is a list with actions |
+
+### Other languages
+
+Your game speaks English and Spanish, and *Language* in its settings changes it at once. The words are in `languages/es.json`: on the left the text as your level, script or item has it, on the right what is shown.
+
+1. Write the words of your own texts there, such as `"It is still good.": "Todavía sirve."`. A note has one entry for each row.
+2. For another language, copy the file to a new name, such as `languages/fr.json`, change `"name"` to what the player should read, and translate the right side.
+
+**It worked when** the new language can be chosen in Settings.
+
+**If a text stays in English**, start the game in a terminal: it prints a list such as `languages/es.json has no words for "It is still good."`. The editor counts the same among its warnings. A text has to be the same on both sides, with its full stop.
+
+To keep to one language, delete `languages/es.json`, and *Language* is gone from the settings. [words.md](design/words.md) has the rest.
+
+### Your own font
+
+1. Put a `.ttf` or `.otf` file in a folder `fonts/` of your game.
+2. Add `"font": "fonts/House.ttf"` to `tickora.json`, with the name of your file.
+
+**It worked when** the title is written in it. Letters the font does not have come from the built-in one.
+
+### Subtitles
+
+Select a placed sound and write what is said into *Subtitle*. For a sound that nobody speaks, such as water, turn *Speech* off: its text is then shown only to players who choose *Speech and sounds* in the settings. [fonts.md](design/fonts.md) has the rest.
 
 To begin in a level without the editor, name it:
 

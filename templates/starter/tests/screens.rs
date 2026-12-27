@@ -3,13 +3,14 @@ use std::time::Duration;
 
 use starter_game::cellar::Cellar;
 use starter_game::game::Window;
+use starter_game::{level, screens};
 use tickora_app::front::Pick;
 use tickora_app::input::HUNDREDTHS_PER_COUNT;
-use tickora_app::pictures::{hold, tap};
+use tickora_app::pictures::{FONT_WITH_MANY_LETTERS, hold, tap};
 use tickora_app::settings::{FILE, Field};
 use tickora_app::{
     Action, ButtonInput, Game, KeyCode, MouseButton, MouseScrollDelta, Names, Options, PadButton,
-    PadEvent, Place, Running,
+    PadEvent, Place, Running, Words,
 };
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
@@ -161,10 +162,14 @@ impl Bot {
     }
 
     fn picture(&mut self, name: &str) {
-        let picture = self.running.draw(SIZE.0, SIZE.1);
+        self.picture_of(name, SIZE);
+    }
+
+    fn picture_of(&mut self, name: &str, size: (u32, u32)) {
+        let picture = self.running.draw(size.0, size.1);
         self.pictures += 1;
         if let Some((renderer, folder)) = &self.renderer {
-            let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
+            let mut target = renderer.offscreen(size.0, size.1).unwrap();
             let (scene, camera) = (&picture.scene, &picture.scene.camera);
             let (view, display) = (picture.view, &picture.display);
             renderer
@@ -219,6 +224,221 @@ fn options(root: &Path) -> Options {
         data: Some(root.join("data")),
         ..Options::default()
     }
+}
+
+fn a_copy_in_spanish_too(name: &str) -> PathBuf {
+    let root = copy_of_the_starter(name);
+    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("languages");
+    std::fs::create_dir_all(root.join("languages")).unwrap();
+    std::fs::copy(from.join("es.json"), root.join("languages/es.json")).unwrap();
+    let about = std::fs::read_to_string(root.join("tickora.json")).unwrap();
+    let about = about.replace("The Store Room", "Starter Game");
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    root
+}
+
+fn language(bot: &Bot) -> String {
+    bot.game().front().settings.shown(Field::Language)
+}
+
+fn reads_the_note(bot: &mut Bot, options: &Options, pictures: &str) -> u64 {
+    bot.presses(&[KeyCode::Enter]);
+    bot.walks_to(NOTE, 110.0);
+    bot.picture(&format!("prompt_{pictures}"));
+    bot.uses("read the letter");
+    bot.picture(&format!("note_{pictures}"));
+    bot.presses(&[KeyCode::KeyE, KeyCode::Tab]);
+    bot.picture(&format!("pack_{pictures}"));
+    bot.presses(&[KeyCode::Tab, KeyCode::KeyJ]);
+    bot.picture(&format!("journal_{pictures}"));
+    bot.presses(&[KeyCode::KeyJ]);
+    bot.replays(options)
+}
+
+#[test]
+fn the_language_is_changed_in_the_settings_and_kept_and_never_changes_the_hash() {
+    use KeyCode::{ArrowDown, ArrowRight, ArrowUp, Enter, Escape};
+    let root = a_copy_in_spanish_too("in_spanish");
+    let options = options(&root);
+    let mut bot = Bot::new(&options);
+    assert_eq!(language(&bot), "English");
+    let title = |bot: &mut Bot| bot.running.draw(SIZE.0, SIZE.1).overlay;
+    let in_english = title(&mut bot);
+    let hash_in_english = reads_the_note(&mut bot, &options, "in_english");
+    drop(bot);
+
+    let mut bot = Bot::new(&options);
+    bot.presses(&[ArrowDown, ArrowDown, Enter, ArrowUp, ArrowUp, ArrowRight]);
+    assert_eq!(language(&bot), "Espa\u{f1}ol");
+    bot.picture("settings_in_spanish");
+    bot.presses(&[Escape, ArrowDown, Enter]);
+    bot.picture("controls_in_spanish");
+    bot.presses(&[Escape, ArrowUp, ArrowUp, ArrowUp]);
+    bot.picture("title_in_spanish");
+    let in_spanish = title(&mut bot);
+    assert_ne!(in_spanish, in_english);
+    drop(bot);
+
+    let mut bot = Bot::new(&options);
+    assert_eq!(language(&bot), "Espa\u{f1}ol");
+    assert_eq!(title(&mut bot), in_spanish);
+    let words = bot.game().front().words();
+    assert_eq!(words.of("Settings"), "Ajustes");
+    assert_eq!(words.of("take the door key"), "tomar la llave de la puerta");
+    let hash_in_spanish = reads_the_note(&mut bot, &options, "in_spanish");
+    assert_eq!(hash_in_spanish, hash_in_english);
+    assert_eq!(bot.game().front().words().missed(), [""; 0]);
+}
+
+const IN_ANY_LETTERS: &str = "\u{c5}ngstr\u{f6}m, o\u{f9}, \u{141}\u{f3}d\u{17a}, \u{395}\u{3bb}\u{3bb}\u{3ac}\u{3b4}\u{3b1}, \u{41f}\u{440}\u{438}\u{432}\u{435}\u{442}";
+const SAID: &str = "Do not come down here. The lamp is all that is left.";
+const HEARD: &str = "Water runs behind the wall.";
+
+fn a_copy_that_speaks(name: &str) -> PathBuf {
+    let root = a_copy_in_spanish_too(name);
+    std::fs::create_dir_all(root.join("fonts")).unwrap();
+    let file = "Inter-Medium.ttf";
+    std::fs::write(root.join("fonts").join(file), FONT_WITH_MANY_LETTERS).unwrap();
+    let about = std::fs::read_to_string(root.join("tickora.json")).unwrap();
+    let named = format!("{IN_ANY_LETTERS}\", \"font\": \"fonts/{file}");
+    std::fs::write(
+        root.join("tickora.json"),
+        about.replace("Starter Game", &named),
+    )
+    .unwrap();
+    let level = root.join("levels/small_room.level.json");
+    let text = std::fs::read_to_string(&level).unwrap();
+    let sound = |id: &str, more: &str| {
+        format!(
+            r#"{{"id": "{id}", "kind": "sound", "at": [100, 100, 100], "set": {{"sound": "audio/cellar.wav", "starts_playing": true, {more}}}}},"#
+        )
+    };
+    let voice = sound(
+        "sound-voice",
+        &format!(r#""reach": 0, "subtitle": "{SAID}""#),
+    );
+    let water = sound(
+        "sound-water",
+        &format!(r#""reach": 0, "speech": false, "subtitle": "{HEARD}""#),
+    );
+    let objects = "\"objects\": [";
+    assert!(text.contains(objects));
+    let text = text.replacen(objects, &format!("{objects}{voice}{water}"), 1);
+    std::fs::write(&level, text).unwrap();
+    let spanish = root.join("languages/es.json");
+    let text = std::fs::read_to_string(&spanish).unwrap();
+    let words = "\"words\": {";
+    let more = format!(
+        "{words}\"{SAID}\": \"No bajes. La l\u{e1}mpara es todo lo que queda.\", \"{HEARD}\": \"Corre agua detr\u{e1}s del muro.\","
+    );
+    std::fs::write(&spanish, text.replacen(words, &more, 1)).unwrap();
+    root
+}
+
+#[test]
+fn the_language_is_written_in_any_font_and_size_and_a_voice_is_read_while_it_plays() {
+    const LARGE: (u32, u32) = (1280, 720);
+    let root = a_copy_that_speaks("any_font");
+    let (font, mistakes) = level::font(Some(&root));
+    assert_eq!(mistakes, [""; 0]);
+    assert!(IN_ANY_LETTERS.chars().all(|letter| font.has(letter)));
+    let options = options(&root);
+    let mut bot = Bot::new(&options);
+    bot.picture_of("title_in_any_letters", LARGE);
+    let turn = |bot: &mut Bot, field: Field, times: i32| {
+        for _ in 0..times {
+            bot.running.game_mut().front_mut().settings.turn(field, 1);
+        }
+    };
+    bot.presses(&[KeyCode::Enter]);
+    bot.wait(20);
+    let subtitles = bot.cellar().subtitles();
+    let read: Vec<(&str, bool)> = subtitles
+        .iter()
+        .map(|it| (it.text.as_str(), it.is_speech))
+        .collect();
+    assert_eq!(read, [(SAID, true), (HEARD, false)]);
+    let overlay = |bot: &mut Bot| bot.running.draw(LARGE.0, LARGE.1).overlay.len();
+    let speech = overlay(&mut bot);
+    bot.picture_of("a_voice_is_read", LARGE);
+    turn(&mut bot, Field::Subtitles, 1);
+    let both = overlay(&mut bot);
+    bot.picture_of("sounds_are_read_too", LARGE);
+    turn(&mut bot, Field::Subtitles, 1);
+    let off = overlay(&mut bot);
+    assert!(off < speech && speech < both, "{off} {speech} {both}");
+    turn(&mut bot, Field::Subtitles, 1);
+    turn(&mut bot, Field::Language, 1);
+    turn(&mut bot, Field::TextSize, 3);
+    bot.picture_of("a_voice_in_spanish_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape]);
+    bot.picture_of("pause_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::ArrowDown, KeyCode::ArrowDown, KeyCode::ArrowDown]);
+    bot.presses(&[KeyCode::Enter]);
+    bot.picture_of("settings_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape, KeyCode::ArrowDown, KeyCode::Enter]);
+    bot.picture_of("controls_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape, KeyCode::Escape]);
+    bot.walks_to(NOTE, 110.0);
+    bot.uses("read the letter");
+    bot.picture_of("note_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::KeyE]);
+    for _ in 0..200 {
+        if bot.cellar().subtitles().is_empty() {
+            break;
+        }
+        bot.wait(10);
+    }
+    assert_eq!(bot.cellar().subtitles(), []);
+    bot.replays(&options);
+}
+
+#[test]
+fn a_font_that_cannot_be_used_is_named_and_the_built_in_one_is_shown() {
+    let root = a_copy_that_speaks("no_font");
+    std::fs::write(root.join("fonts/Inter-Medium.ttf"), "nothing").unwrap();
+    let (font, mistakes) = level::font(Some(&root));
+    assert!(std::ptr::eq(font, tickora_app::Font::built_in()));
+    assert_eq!(
+        mistakes,
+        ["fonts/Inter-Medium.ttf is not a TTF or OTF font"]
+    );
+    std::fs::remove_file(root.join("fonts/Inter-Medium.ttf")).unwrap();
+    let (_, mistakes) = level::font(Some(&root));
+    assert!(mistakes[0].starts_with("fonts/Inter-Medium.ttf cannot be read"));
+}
+
+#[test]
+fn a_missing_word_is_shown_in_the_first_language_and_named_and_a_language_is_one_file() {
+    const TEXT: &str = "The key is in the dark corner.";
+    let root = a_copy_in_spanish_too("one_word_less");
+    let (languages, before) = level::languages(Some(&root));
+    let names: Vec<&str> = languages.iter().map(|it| it.name.as_str()).collect();
+    assert_eq!(names, ["English", "Espa\u{f1}ol"]);
+    let words = screens::words();
+    let mut words = words.iter();
+    assert_eq!(
+        words.find(|text| !languages[1].words.contains_key(*text)),
+        None
+    );
+
+    let file = root.join("languages/es.json");
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, text.replace(TEXT, "Nobody says this.")).unwrap();
+    let (languages, mut after) = level::languages(Some(&root));
+    after.retain(|mistake| !before.contains(mistake));
+    let named = format!("languages/es.json has no words for {TEXT:?}");
+    assert_eq!(after, [named]);
+    let words = Words::new(&languages, 1);
+    assert_eq!(words.of(TEXT), TEXT);
+    assert_eq!(words.missed(), [TEXT]);
+
+    let french = r#"{"format": "tickora-words 0", "name": "Fran\u00e7ais", "words": {}}"#;
+    std::fs::write(root.join("languages/fr.json"), french).unwrap();
+    let mut bot = Bot::new(&options(&root));
+    bot.presses(&[KeyCode::ArrowDown, KeyCode::ArrowDown, KeyCode::Enter]);
+    bot.presses(&[KeyCode::ArrowUp, KeyCode::ArrowUp, KeyCode::ArrowLeft]);
+    assert_eq!(language(&bot), "Fran\u{e7}ais");
 }
 
 #[test]

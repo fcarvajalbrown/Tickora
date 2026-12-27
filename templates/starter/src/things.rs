@@ -35,6 +35,12 @@ pub struct Things {
     message: Option<(String, u64)>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Subtitle {
+    pub text: String,
+    pub is_speech: bool,
+}
+
 pub struct Around {
     pub id: String,
     pub sound: SoundId,
@@ -193,6 +199,17 @@ impl Things {
                     heard.at,
                     heard.strength,
                 ))
+            })
+            .collect()
+    }
+
+    pub fn subtitles(&self, world: &World, ear: Location) -> Vec<Subtitle> {
+        let stands_still = self.objects.stands_still();
+        let read = self.objects.playing(world);
+        read.filter(|it| (it.is_loop || !stands_still) && it.is_read_at(ear))
+            .map(|it| Subtitle {
+                text: it.subtitle.to_string(),
+                is_speech: it.is_speech,
             })
             .collect()
     }

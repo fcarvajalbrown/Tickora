@@ -1,8 +1,9 @@
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+use tickora_assets::AssetPath;
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SoundId,
+    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, Score, SoundBank, SoundDef, SoundId,
     SubmixId, Variation,
 };
 use tickora_core::fx::Fx;
@@ -23,6 +24,7 @@ const ONCE: [(&str, i32); 9] = [
     ("caught", EVERYWHERE),
     ("escaped", EVERYWHERE),
 ];
+const MADE_BY_THE_PLAYER: [&str; 3] = ["step_walk", "step_run", "lamp"];
 const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
 const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
 
@@ -114,7 +116,15 @@ fn add(
         attenuation,
         submix: SubmixId::MASTER,
     };
-    bank.add(name, sound).map(|_| ())
+    let id = bank.add(name, sound)?;
+    if MADE_BY_THE_PLAYER.contains(&name) {
+        bank.set_echo(id, Fx::ONE);
+    }
+    Ok(())
+}
+
+pub fn music(file: &str) -> Option<&'static Arc<Score>> {
+    ASSETS.music.get(&AssetPath::new(file).ok()?)
 }
 
 pub fn ticks_of(file: &str) -> Option<u32> {

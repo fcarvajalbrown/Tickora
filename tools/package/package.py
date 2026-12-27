@@ -23,9 +23,9 @@ WINDOWS_PROGRAM = 2
 PICTURES = ("png", "jpg", "jpeg")
 SOUNDS = ("wav", "ogg", "oga", "mp3", "flac", "json")
 MODELS = ("glb", "gltf", "bin", *PICTURES)
-ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "trees": ("tree",)}
+ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "music": ("music.json",), "trees": ("tree",)}
 ASSET_TABLES = ("manifest.json", "layout.csv")
-PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai"), "scripts": (".rhai",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",)}
+PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",), "fonts": (".ttf", ".otf", ".txt")}
 PROJECT_FILE = "tickora.json"
 NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
 ENGINE_SOURCE = "https://github.com/fcarvajalbrown/Tickora"
@@ -137,10 +137,14 @@ def texts_in(value):
             yield from texts_in(inner)
 
 
+def names_other_files(name):
+    return name.endswith(".json") and (is_project_file(name) or name.startswith("assets/music/"))
+
+
 def missing_files(files):
     missing = []
     for name, data in sorted(files.items()):
-        if name.startswith("assets/") or not is_project_file(name) or not name.endswith(".json"):
+        if not names_other_files(name):
             continue
         try:
             said = json.loads(data)
@@ -290,7 +294,7 @@ def readme(game, system, about, help_text):
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
     which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
-    more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
+    more = "".join(f", \"{inside}\"" for inside in ("fonts", "graphs", "items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 

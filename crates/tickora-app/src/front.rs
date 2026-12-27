@@ -1,14 +1,16 @@
+use std::cell::Cell;
+
 use crate::bindings::Press;
 use crate::canvas::Canvas;
-use crate::font;
 use crate::list_page::Row;
-use crate::nav::{Nav, nav, stepped};
+use crate::nav::{Nav, nav, scrolled, stepped};
 use crate::pacing::TICK_RATE;
-use crate::paint::{Metrics, shadowed};
+use crate::paint::shadowed;
 use crate::saves::Kept;
-use crate::screens::{Hit, Look, clock};
+use crate::screens::{Hit, List, Look, clock};
 use crate::settings::{Chosen, Field};
 use crate::sheet::wrapped;
+use crate::words::{self, Words};
 
 pub const BY_HAND: &str = "hand";
 pub const CHECKPOINT: &str = "checkpoint";
@@ -56,6 +58,7 @@ pub struct Front {
     page: Page,
     selected: usize,
     under: usize,
+    scrolled: Cell<usize>,
     kept: Vec<Kept>,
     newest: Option<String>,
 }
@@ -75,15 +78,19 @@ fn offer(label: &str, pick: Pick, usable: bool) -> Offer {
     }
 }
 
-fn described(kept: &Kept) -> Offer {
+fn described(kept: &Kept, words: &Words) -> Offer {
     let kind = if kept.name == CHECKPOINT {
         "Checkpoint"
     } else {
         "Saved by you"
     };
+    let kind = words.of(kind);
     let state = match &kept.ticks {
-        Ok(ticks) => format!("{} played", clock(ticks / TICK_RATE as u64)),
-        Err(_) => "cannot be loaded".to_string(),
+        Ok(ticks) => {
+            let played = clock(ticks / TICK_RATE as u64);
+            words.filled(words::PLAYED, &[&played])
+        }
+        Err(_) => words.of("cannot be loaded").into_owned(),
     };
     let pick = Pick::Open(kept.name.clone());
     offer(&format!("{kind}, {state}"), pick, kept.ticks.is_ok())
@@ -99,6 +106,7 @@ impl Front {
             page: Page::First,
             selected: 0,
             under: 0,
+            scrolled: Cell::default(),
             kept: Vec::new(),
             newest: None,
         }
@@ -107,6 +115,7 @@ impl Front {
     fn turn_to(&mut self, page: Page) {
         self.under = self.selected;
         (self.page, self.selected, self.notice) = (page, 0, None);
+        self.scrolled.set(0);
     }
 
     pub fn open(&mut self, kept: Vec<Kept>) {
@@ -141,7 +150,23 @@ impl Front {
         was_deeper || self.is_title
     }
 
+    pub fn words(&self) -> &Words {
+        self.settings.words()
+    }
+
+    fn fields(&self) -> Vec<Field> {
+        let fields = self.fields.iter().copied();
+        fields
+            .filter(|field| self.settings.offers(*field))
+            .collect()
+    }
+
+    fn offer(&self, label: &str, pick: Pick, usable: bool) -> Offer {
+        offer(&self.words().of(label), pick, usable)
+    }
+
     fn first_page(&self, now: Situation) -> Vec<Offer> {
+        let offer = |label, pick, usable| self.offer(label, pick, usable);
         let load = offer("Load", Pick::Load, !self.kept.is_empty());
         let mut rows = Vec::new();
         if self.is_title {
@@ -168,12 +193,14 @@ impl Front {
     }
 
     fn rows(&self, now: Situation) -> Vec<Offer> {
+        let offer = |label, pick, usable| self.offer(label, pick, usable);
+        let described = |kept| described(kept, self.words());
         let back = offer("Back", Pick::Back, true);
         match &self.page {
             Page::First => self.first_page(now),
             Page::Saves => self.kept.iter().map(described).chain([back]).collect(),
             Page::Settings => {
-                let fields = self.fields.iter();
+                let fields = self.fields().into_iter();
                 let fields = fields.map(|field| offer(field.label(), Pick::Settings, true));
                 fields.chain([back]).collect()
             }
@@ -219,7 +246,7 @@ impl Front {
     }
 
     fn turn(&mut self, direction: i32, sliders_too: bool) {
-        let field = self.fields.get(self.selected).copied();
+        let field = self.fields().get(self.selected).copied();
         if let Some(field) = field.filter(|field| sliders_too || !field.is_slider()) {
             self.settings.turn(field, direction);
         }
@@ -243,9 +270,15 @@ impl Front {
     }
 
     fn hit(&self, at: (f64, f64), size: (u32, u32), now: Situation) -> Option<Hit> {
-        let mut dry = Canvas::dry(size.0, size.1);
+        let mut dry = Canvas::dry(size.0, size.1).with(self.settings.letters());
         let hits = self.draw(&mut dry, &Look::PLAIN, "", now);
         hits.into_iter().find(|hit| hit.contains(at.0, at.1))
+    }
+
+    pub fn scroll(&mut self, nav: Nav, now: Situation) {
+        let last = self.rows(now).len().saturating_sub(1);
+        let next = scrolled(self.selected, nav);
+        self.selected = next.min(last);
     }
 
     pub fn point(&mut self, at: (f64, f64), size: (u32, u32), now: Situation) {
@@ -267,16 +300,19 @@ impl Front {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, look: &Look, title: &str, now: Situation) -> Vec<Hit> {
-        let metrics = Metrics::new(canvas.width, canvas.height);
+        let metrics = canvas.metrics();
         let height = canvas.height as i32;
-        let small = font::face(metrics.small);
+        let small = metrics.face(metrics.small);
         let room = canvas.width - 2 * metrics.margin as u32;
         let mut hits = Vec::new();
         canvas.veil([0, 0, 0, 85]);
         canvas.shade_left(0.75, 210.0);
         if self.page == Page::Settings {
-            look.heading(canvas, &metrics, "SETTINGS", height * 10 / 100);
-            return self.settings.draw(canvas, look, self.fields, self.selected);
+            let heading = self.words().of("SETTINGS");
+            look.heading(canvas, &metrics, &heading, height * 10 / 100);
+            let fields = self.fields();
+            let settings = &self.settings;
+            return settings.draw(canvas, look, &fields, self.selected, &self.scrolled);
         }
         let (heading, top) = match &self.page {
             Page::First if self.is_title => (title, 38),
@@ -287,31 +323,60 @@ impl Front {
             Page::Ask(Pick::MainMenu) => ("LEAVE FOR THE MENU?", 52),
             Page::Ask(_) => ("START AGAIN?", 52),
         };
+        let translated = self.words().of(heading);
+        let heading = &*translated;
         if self.is_title && self.page == Page::First {
-            let face = font::fitted(metrics.title, heading, metrics.title / 12, room);
+            let face = metrics.fitted(metrics.title, heading, metrics.title / 12, room);
             let at = (metrics.margin, height * 14 / 100);
             shadowed(canvas, face, heading, at, face.size / 12, look.text);
         } else {
             let y = if top > 50 { 30 } else { 9 };
             look.heading(canvas, &metrics, heading, height * y / 100);
         }
+        let mut top = height * top / 100;
         if let Page::Ask(_) = &self.page {
             let y = height * 42 / 100;
-            for (line, text) in (0..).zip(wrapped(small, LOST, room)) {
+            let lost = self.words().of(LOST);
+            for (line, text) in (0..).zip(wrapped(small, &lost, room)) {
                 let at = (metrics.margin, y + line * small.line as i32);
                 shadowed(canvas, small, &text, at, 0, look.dim);
+                top = top.max(at.1 + small.line as i32 * 3 / 2);
             }
         }
         let rows: Vec<Row> = self.rows(now).into_iter().map(|offer| offer.row).collect();
-        let span = (height * top / 100, height * 91 / 100);
-        look.rows(canvas, &metrics, &rows, self.selected, span, &mut hits);
-        if let Some(notice) = &self.notice {
-            let notice = font::fitted(metrics.small, notice, 0, room).shortened(notice, room);
-            let face = font::fitted(metrics.small, &notice, 0, room);
-            let at = (metrics.margin, height * 93 / 100);
-            shadowed(canvas, face, &notice, at, 0, look.text);
-        }
+        let bottom = self.draw_notice(canvas, look);
+        let list = List {
+            span: (top, bottom),
+            in_sight: rows.len(),
+            scrolled: &self.scrolled,
+        };
+        look.rows(canvas, &metrics, &rows, self.selected, list, &mut hits);
         hits
+    }
+
+    fn draw_notice(&self, canvas: &mut Canvas, look: &Look) -> i32 {
+        let metrics = canvas.metrics();
+        let height = canvas.height as i32;
+        let usual_bottom = height * 91 / 100;
+        let Some(notice) = &self.notice else {
+            return usual_bottom;
+        };
+        let notice = self.words().of(notice).into_owned();
+        let room = canvas.width - 2 * metrics.margin as u32;
+        let (left, y) = (metrics.margin, height * 93 / 100);
+        if !metrics.letters.is_larger() {
+            let (face, notice) = canvas.fitted(metrics.small, &notice, room);
+            shadowed(canvas, face, &notice, (left, y), 0, look.text);
+            return usual_bottom;
+        }
+        let face = metrics.face(metrics.small);
+        let line = face.line as i32;
+        let lines = wrapped(face, &notice, room);
+        let top = y - line * (lines.len() as i32 - 1);
+        for (row, text) in (0..).zip(&lines) {
+            shadowed(canvas, face, text, (left, top + row * line), 0, look.text);
+        }
+        usual_bottom.min(top - line / 2)
     }
 }
 
@@ -322,6 +387,7 @@ mod tests {
     use super::*;
     use crate::options::Options;
     use crate::settings::ViewWidths;
+    use crate::words::an_empty_and_a_long_language;
 
     const SIZE: (u32, u32) = (1280, 720);
     const PLAYING: Situation = Situation {
@@ -342,6 +408,14 @@ mod tests {
             most: 100,
         };
         Front::new(Chosen::open(&Options::default(), widths), &Field::ALL)
+    }
+
+    fn front_in(language: i32) -> Front {
+        let mut front = front();
+        let languages = an_empty_and_a_long_language();
+        front.settings = front.settings.with_languages(languages);
+        front.settings.turn(Field::Language, language);
+        front
     }
 
     fn kept(name: &str) -> Kept {
@@ -421,7 +495,10 @@ mod tests {
 
     #[test]
     fn every_page_stays_in_every_picture_and_every_row_can_be_clicked() {
-        for (width, height) in [(320, 240), (640, 360), (1280, 720), (720, 1280)] {
+        const NOTICE: &str = "A long notice about what went wrong. ";
+        let sizes = [(320, 240), (640, 360), (1280, 720), (720, 1280)];
+        let in_languages = |language| sizes.map(|size| (language, size));
+        for (language, (width, height)) in [0, 1, 2].into_iter().flat_map(in_languages) {
             for is_title in [true, false] {
                 for page in [
                     Page::First,
@@ -431,16 +508,19 @@ mod tests {
                     Page::Ask(Pick::MainMenu),
                     Page::Ask(Pick::Restart),
                 ] {
-                    let mut front = front();
+                    let mut front = front_in(language);
                     let saves = vec![kept(BY_HAND), kept(CHECKPOINT)];
                     front.open(saves);
                     front.newest = Some(BY_HAND.to_string());
                     (front.is_title, front.page) = (is_title, page);
-                    front.notice = Some("A long notice about what went wrong. ".repeat(6));
+                    front.notice = Some(NOTICE.repeat(6));
                     let mut canvas = Canvas::new(width, height);
                     let name = "THE LONG NAME OF A GAME";
                     let hits = front.draw(&mut canvas, &Look::PLAIN, name, PLAYING);
-                    let place = format!("{width}x{height} {is_title} {:?}", front.page);
+                    let place = format!("{language} {width}x{height} {is_title} {:?}", front.page);
+                    let mut not_listed = front.words().not_listed();
+                    not_listed.retain(|text| text != name && !text.starts_with(NOTICE));
+                    assert_eq!(not_listed, [""; 0], "{place}");
                     assert_eq!(canvas.spilled, 0, "{place}");
                     for row in 0..front.rows(PLAYING).len() {
                         assert!(hits.iter().any(|hit| hit.index == row), "{place} {row}");

@@ -63,11 +63,13 @@ pub trait Hands: 'static {
     fn give(&mut self, item: &str, count: u32) -> Result<u32, String>;
     fn take_away(&mut self, item: &str, count: u32) -> Result<u32, String>;
     fn dice(&mut self, sides: u32) -> u32;
+    fn object_by_id(&mut self, id: &str) -> Result<Thing, String>;
+    fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String>;
 }
 
 type Outcome<T> = Result<T, Box<EvalAltResult>>;
 
-const NOBODY: &str = "who is nobody here, so there is nothing to ask or tell";
+pub(crate) const NOBODY: &str = "who is nobody here, so there is nothing to ask or tell";
 
 fn told<T>(answer: Result<T, String>) -> Outcome<T> {
     answer.map_err(|reason| EvalAltResult::ErrorRuntime(reason.into(), rhai::Position::NONE).into())

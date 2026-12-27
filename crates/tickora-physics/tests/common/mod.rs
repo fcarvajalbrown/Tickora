@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod walking;
+
 use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;

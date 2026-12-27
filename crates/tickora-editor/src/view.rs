@@ -160,7 +160,7 @@ impl Drag {
         let does = match (self.copying, self.motion) {
             (true, _) => "Copy",
             (false, Motion::Spin { .. }) => "Turn",
-            (false, Motion::Grow(_) | Motion::Stretch { .. }) => "Size",
+            (false, Motion::Grow(_) | Motion::Stretch { .. } | Motion::Pull { .. }) => "Size",
             (false, Motion::Still | Motion::Slide(_)) => "Move",
         };
         Deed {

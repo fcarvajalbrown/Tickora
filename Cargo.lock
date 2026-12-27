@@ -3393,6 +3393,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtrb"
+version = "0.3.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "342e1478a6e1c839e7405033eabfdc954d4d5dabd39f34e83420a43a95acfb04"
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4009,9 +4015,12 @@ dependencies = [
 name = "tickora-app"
 version = "0.7.0"
 dependencies = [
+ "ab_glyph_rasterizer",
  "cpal",
  "gilrs",
+ "rtrb",
  "serde",
+ "skrifa",
  "tickora-audio",
  "tickora-core",
  "tickora-play",
@@ -4050,6 +4059,7 @@ dependencies = [
  "tickora-physics",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4089,6 +4099,7 @@ dependencies = [
  "tickora-project",
  "tickora-render",
  "tickora-script",
+ "tickora-shapes",
  "win32job",
  "winresource",
 ]
@@ -4102,6 +4113,7 @@ dependencies = [
  "tickora-core",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4236,6 +4248,15 @@ dependencies = [
  "rust_decimal",
  "serde",
  "tickora-core",
+ "tickora-project",
+]
+
+[[package]]
+name = "tickora-shapes"
+version = "0.7.0"
+dependencies = [
+ "tickora-core",
+ "tickora-physics",
  "tickora-project",
 ]
 

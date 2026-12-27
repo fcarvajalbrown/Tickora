@@ -5,6 +5,7 @@ mod image;
 mod json;
 pub mod layout;
 mod moving;
+pub mod music;
 pub mod pack;
 pub mod placeholder;
 pub mod set;

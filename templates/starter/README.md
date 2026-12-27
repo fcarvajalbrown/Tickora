@@ -67,6 +67,7 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | `tiles` | The map in letters, one for each level. It stays at 0, 0, 0 |
 | `start` | Where the player starts, in a level without letters |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
+| `box_shape`, `wedge_shape`, `stair_shape`, `cylinder_shape` | Simple shapes for a first rough version of a room, solid as they are seen. One with `hole` ticked is cut out of every other shape it reaches into |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
@@ -110,7 +111,10 @@ A level without letters plays all of these, and its functions too. The *Add* men
 | `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
+| `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
+
+Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
@@ -128,6 +132,7 @@ The functions are in a file beside the level with the same name, such as `levels
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |
 | `items/` | What can be carried, one file each |
+| `languages/` | The words of every other language, one file each. What is missing is printed when the game starts |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, and which screen is open |
 | `src/added.rs` | What the editor shows of a level beside its objects |

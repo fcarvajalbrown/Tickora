@@ -8,6 +8,7 @@ use tickora_assets::{AssetError, AssetPath, AssetSource, Found, read_model};
 use tickora_core::hash::StateHasher;
 use tickora_physics::CollisionLevel;
 use tickora_project::{Kinds, Level, Object, Value};
+use tickora_shapes::{Form, Shape};
 
 use crate::{build_telling, text};
 
@@ -86,8 +87,38 @@ impl SolidFile {
 }
 
 pub fn is_solid(object: &Object, kinds: &Kinds) -> bool {
+    is_a_solid_model(object, kinds) || Shape::of(object, kinds).is_some_and(|shape| !shape.hole)
+}
+
+fn is_a_solid_model(object: &Object, kinds: &Kinds) -> bool {
     object.base_kind(kinds) == "mesh"
         && text(object, kinds, "collision").is_ok_and(|way| way != "none")
+}
+
+fn write_the_shapes(hasher: &mut StateHasher, level: &Level, kinds: &Kinds) {
+    for object in level.objects() {
+        let Some(shape) = Shape::of(object, kinds) else {
+            continue;
+        };
+        let words = [object.id().as_str(), object.name.as_str()];
+        let settings = ["collision_profile", "physical_material"];
+        let settings = settings.map(|name| text(object, kinds, name).unwrap_or_default());
+        for word in words.into_iter().chain(settings) {
+            hasher.write_len_prefixed(word.as_bytes());
+        }
+        let (form, parts) = match shape.form {
+            Form::Box => (0, 0),
+            Form::Wedge => (1, 0),
+            Form::Stairs { steps } => (2, steps),
+            Form::Cylinder { sides } => (3, sides),
+        };
+        hasher.write_u32(form);
+        hasher.write_u32(parts);
+        hasher.write_bool(shape.hole);
+        for part in shape.size.iter().chain(&object.at).chain(&object.turn) {
+            hasher.write_i64(part.count());
+        }
+    }
 }
 
 pub fn has_solids(level: &Level, kinds: &Kinds) -> bool {
@@ -110,7 +141,10 @@ pub fn stamp(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> u64 {
     let mut hasher = StateHasher::new();
     hasher.write_u32(BUILDER);
     let mut models: Vec<&str> = Vec::new();
-    for object in level.objects().filter(|object| is_solid(object, kinds)) {
+    for object in level
+        .objects()
+        .filter(|object| is_a_solid_model(object, kinds))
+    {
         for word in [object.id().as_str(), object.name.as_str()] {
             hasher.write_len_prefixed(word.as_bytes());
         }
@@ -126,6 +160,7 @@ pub fn stamp(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> u64 {
         }
         models.extend(text(object, kinds, "mesh"));
     }
+    write_the_shapes(&mut hasher, level, kinds);
     models.sort_unstable();
     models.dedup();
     let recorder = Recorder {

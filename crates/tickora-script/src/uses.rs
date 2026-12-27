@@ -4,8 +4,10 @@ use rhai::{
     AST, ASTNode, Engine, Expr, FnCallExpr, Position, Stmt, Token, TokenIterator, TokenizerControl,
 };
 
-use crate::Language;
+use tickora_project::is_graph;
+
 use crate::check::Found;
+use crate::{Language, graph_uses};
 
 const PARAMETERS_OF_AN_EVENT: usize = 2;
 
@@ -46,6 +48,7 @@ pub(crate) enum What {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Use {
     pub line: Option<usize>,
+    pub at: Option<String>,
     pub what: What,
 }
 
@@ -111,6 +114,7 @@ impl Body {
     fn found(&mut self, at: Position, what: What) {
         self.uses.push(Use {
             line: at.line(),
+            at: None,
             what,
         });
     }
@@ -308,17 +312,23 @@ pub(crate) fn functions(
     language: &Language,
     file: &str,
     text: &str,
-) -> Result<Vec<Function>, Found> {
+) -> Result<Vec<Function>, Box<Found>> {
+    if is_graph(file) {
+        return graph_uses::functions(file, text, None).map(|read| read.functions);
+    }
     let refused = |mistake: crate::Mistake| Found {
         file: Some(file.to_string()),
         line: mistake.line,
+        at_box: None,
         object: None,
         reason: format!(
             "{}. None of its functions run until this is mended",
             mistake.reason
         ),
     };
-    let tree = language.parse(file, text).map_err(refused)?;
+    let tree = language
+        .parse(file, text)
+        .map_err(|mistake| Box::new(refused(mistake)))?;
     let places = places(language.engine(), text);
     let mut functions: Vec<Function> = Vec::new();
     for known in tree.iter_functions() {
