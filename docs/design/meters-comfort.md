@@ -17,7 +17,7 @@ The `shows` list of a meter file changes the picture and the sound. Each entry g
 - What is shown follows the meter: a twentieth of what is missing in each tick. A bandage that gives 60 at once changes the picture over about a second.
 - The sound is an emitter in the world of the game. It is saved, replayed and in the hash. It stops when the game ends.
 - `on_screen` draws a thin bar without a word at the top left: `never` (the default), `when_it_moves` (for a second and a half after it moved, then it fades) or `always`.
-- The code is `tickora_app::meters`: `ShownMeters` is a component of the player, `felt` gives the effects, `voices` the sounds, `draw` the bars. The starter uses it in `look.rs`, `cellar.rs` and `game.rs`. A game with no file in `meters/` has no such component, so its hashes stay.
+- The code is `tickora_app::meters`: `ShownMeters` is a component of the player, `felt` gives the effects, `show` follows the meters and starts and stops the sounds, `draw` the bars. The starter uses it in `look.rs`, `cellar.rs` and `game.rs`. A game with no file in `meters/` has no such component, so its hashes stay.
 - A level whose map is made of letters does not move meters, as before.
 
 The sample is `templates/starter/samples/fear`, a dark room with one meter. From the folder of the game: `cargo run --release -- --project samples/fear`, then F puts the lamp out.
@@ -84,6 +84,25 @@ Read in the public source of Amnesia: The Dark Descent.
 | `cLuxEffect_ShakeScreen`, `LuxEffectHandler.cpp` | A shake that grows, holds and fades | The same three times. Ours swings in waves, not by chance, so a picture can be drawn again |
 | `LuxMainMenu_Options.cpp` | No setting for head movement and none for colour blindness | Both are ours. The Bunker offers less camera motion |
 
+## Against the accepted records
+
+- **0001:** what is shown of a meter is in the hash, and is made of whole numbers and `Fx`. The numbers for the picture are read from it and never written back.
+- **0019:** a meter is still one small text file, and its format is unchanged.
+- **0024:** what a meter shows and plays, the sway, the shake, the settings and the crash folder are in crates. The starter only hands over its values and its sounds. A project folder without Rust, such as the sample, has all of it.
+- **Crashes, in `engine-1.0-answers.md`:** a folder with log, facts about the computer and session, and nothing is sent.
+- **No new library and no new file format.** `tickora-app` now uses `tickora-project`, a crate of ours, to read meters. New places for files, not in any record: `samples/` in the starter and `crashes/` in the data folder. The first is an open choice below.
+
+## Forms that wait for Felipe
+
+The features are in his answers for 1.0; how they look in files is not. This branch is not joined before he has chosen. It also changes the renderer, and the look of the mine has that turn.
+
+| Form | Built | Other options |
+| --- | --- | --- |
+| `shows` in a meter file | The list the file had already, now with its effects: one entry for each effect, with `from`, `to`, `strength` | One fixed look for each kind of meter, nothing to set / A script or graph sets the effects |
+| The sample | A small project, `samples/fear`, beside the levels of the starter | A meter in the starter itself, with new hashes for every level / Only a page in the guide |
+| What a crash folder holds | `log.txt`, `computer.txt`, `session.tkil` and `session.txt`, in `crashes/<second>/` | One archive to send / The last picture as well / Only the log and the session |
+| `--limit` | An option in milliseconds beside `--measure` | A number in `tickora.json` / A field of a scenario |
+
 ## Choices taken, still open
 
 Each was built as the first option. None is an architecture decision.
@@ -106,6 +125,16 @@ Each was built as the first option. None is an architecture decision.
 - **Meters:** no new step. Dark edges, grain and less colour use the grading that a level with any of them has already; a level without them changes from the plain end step to that one while an effect is above 0.
 - **Colour-blind mode:** one more pass over the picture, one read of a pixel, two powers and a table. Off, which is the default, it does not exist: no pass, no texture, no pipeline.
 - **Head movement:** nothing on the graphics card.
+
+Measured in the dark room at 1920x1080 on an RTX 3060, release build, the median of nine frames, timed on the card, while other work was running on the computer:
+
+| | The end steps together |
+| --- | --- |
+| Colour-blind mode off | 1.05 ms |
+| Protanopia, deuteranopia or tritanopia | 1.66 ms, so 0.6 ms more |
+| Fear at its most, mode off | 1.08 ms, so 0.03 ms more |
+
+**Not measured on a GTX 1080**, the card that counts, nor in the mine. The time of whole frames went up and down by more than these steps cost, so it says nothing here.
 
 `tests/meters.rs` of the starter writes `what_it_costs.txt` beside its pictures.
 
