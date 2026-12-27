@@ -17,7 +17,7 @@ use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_link::{Client, Failed, Found, PlayOrder, Question, Reply};
-use tickora_project::{Author, Json, Saving};
+use tickora_project::{Author, Backup, Backups, Command, Edit, Field, Json, Saving, Why};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
 
@@ -25,6 +25,11 @@ const ITEM: &str = "items/fuse.item.json";
 const FUSE: &str = r#"{"format": "tickora-item 0", "label": "fuse", "model": "a.glb"}"#;
 const ATTIC: &str = "levels/attic.level.json";
 const PATIENCE: Duration = Duration::from_secs(60);
+const UNTIL_WORK_IS_KEPT: usize = 120;
+const THREE_LOOKS_AT_THE_DISK: usize = 40;
+const FILES: &str = "Another program changed what you changed too. Which one stays?";
+const OFFER: &str = "Bring back what was not saved?";
+const DELETES: &str = "The agent wants to delete:";
 
 static GRAPHICS: LazyLock<GraphicsDevice> =
     LazyLock::new(|| GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap());
@@ -45,6 +50,26 @@ impl Desk {
         std::fs::create_dir_all(folder.file("items")).unwrap();
         std::fs::write(folder.file(ITEM), FUSE).unwrap();
         std::fs::copy(folder.file(cellar::LEVEL), folder.file(ATTIC)).unwrap();
+        Desk::open(folder)
+    }
+
+    fn with_backups(name: &str) -> Desk {
+        Desk::new(name).keeping_backups()
+    }
+
+    fn keeping_backups(mut self) -> Desk {
+        self.editor.app_mut().keep_backups();
+        self.idle(4);
+        self
+    }
+
+    fn killed_and_opened_again(self) -> Desk {
+        let Desk { editor, folder } = self;
+        drop(editor);
+        Desk::open(folder).keeping_backups()
+    }
+
+    fn open(folder: Folder) -> Desk {
         let project = OpenProject::open(folder.path()).unwrap();
         let game = LinkedGame::new::<Walker>(folder.path());
         let size = (1280, 720);
@@ -139,6 +164,11 @@ impl Desk {
         let done = self.project().project().done();
         done.map(|step| (step.by(), step.name().to_string()))
             .collect()
+    }
+
+    fn backups(&self, why: Why) -> Vec<Backup> {
+        let all = Backups::open(self.folder.path()).unwrap().all().unwrap();
+        all.into_iter().filter(|it| it.why() == why).collect()
     }
 
     fn is_on_disk(&self, file: &str) -> bool {
@@ -266,4 +296,105 @@ fn the_agent_presses_play_and_stop() {
     assert!(desk.editor.app().play().is_none());
     let kept = desk.folder.file(&ended.kept.unwrap());
     assert!(kept.join(SESSION).is_file());
+}
+
+#[test]
+fn an_agreed_deletion_that_leaves_the_disk_is_no_news_and_is_not_offered_back() {
+    let mut desk = Desk::with_backups("asking-backup");
+    let mut client = desk.link();
+    let fuse = about(ITEM);
+    desk.asks(&mut client, &fuse, None);
+    desk.idle(3);
+    desk.press("Delete");
+    let name = format!("Delete {ITEM}");
+    let yes = desk.asks(&mut client, &fuse, Some(1));
+    assert_eq!(yes, Reply::Yes(name.clone()));
+    desk.idle(UNTIL_WORK_IS_KEPT);
+    desk.key(Key::S, Modifiers::COMMAND);
+    assert!(!desk.is_on_disk(ITEM));
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(!desk.sees(FILES));
+    assert_eq!(desk.steps(), [(Author::Agent, name)]);
+    assert!(!desk.project().has_unsaved_changes());
+    let first = desk.backups(Why::Opened)[0].read_files().unwrap();
+    let copy = (AssetPath::new(ITEM).unwrap(), FUSE.as_bytes().to_vec());
+    assert!(first.contains(&copy), "a copy of what is gone is kept");
+
+    let mut desk = desk.killed_and_opened_again();
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(!desk.sees(OFFER) && !desk.sees(FILES));
+    assert!(desk.steps().is_empty() && !desk.is_on_disk(ITEM));
+}
+
+#[test]
+fn an_agreed_setting_is_not_read_again_as_a_change_from_outside() {
+    let mut desk = Desk::with_backups("asking-set-backup");
+    let mut client = desk.link();
+    let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
+    desk.asks(&mut client, &menu, None);
+    desk.idle(3);
+    desk.press("Change");
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(!desk.sees(FILES) && !desk.sees("Read tickora.json again"));
+    assert!(desk.backups(Why::Outside).is_empty());
+}
+
+#[test]
+fn the_question_of_the_agent_waits_behind_the_one_about_files() {
+    let mut desk = Desk::with_backups("asking-both");
+    let mut client = desk.link();
+    let level = desk.project().file().clone();
+    let on_disk = desk.folder.file(level.as_str());
+    let before = std::fs::read_to_string(&on_disk).unwrap();
+    let first = desk.project().level().unwrap().objects().next().unwrap();
+    let (id, old) = (first.id().clone(), first.name.clone());
+    let rename = Edit::Change(id, Field::Name("Mine".to_string()));
+    let commands = vec![Command::new(&level, rename)];
+    desk.project()
+        .run(Author::Person, "Rename", commands)
+        .unwrap();
+    let theirs = before.replacen(&format!("\"{old}\""), "\"Theirs\"", 1);
+    assert_ne!(theirs, before);
+    std::fs::write(&on_disk, theirs).unwrap();
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.sees(FILES));
+
+    let asked = desk.asks(&mut client, &about(ITEM), None);
+    assert_eq!(asked, Reply::Waiting(1));
+    desk.idle(3);
+    assert!(desk.sees(FILES) && !desk.sees(DELETES));
+    let played = desk.while_asked(|| client.play(PlayOrder::Start));
+    assert!(matches!(played, Err(Failed::Refused(_))));
+    desk.press("Decide Later");
+    assert!(desk.sees(DELETES) && !desk.sees(FILES));
+    desk.press("Keep");
+    assert_eq!(desk.asks(&mut client, &about(ITEM), Some(1)), Reply::No);
+}
+
+#[test]
+fn play_by_the_agent_makes_the_same_backup_as_the_button() {
+    let mut kept = Vec::new();
+    for by_the_agent in [true, false] {
+        let mut desk = Desk::with_backups("asking-play-backup");
+        let level = desk.project().file().clone();
+        let first = desk.project().level().unwrap().objects().next().unwrap();
+        let rename = Edit::Change(first.id().clone(), Field::Name("Mine".to_string()));
+        let commands = vec![Command::new(&level, rename)];
+        desk.project()
+            .run(Author::Person, "Rename", commands)
+            .unwrap();
+        if by_the_agent {
+            let mut client = desk.link();
+            desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+        } else {
+            desk.key(Key::P, Modifiers::ALT);
+        }
+        desk.idle(2);
+        assert!(desk.editor.app().play().is_some());
+        let backups = desk.backups(Why::Play);
+        assert_eq!(backups.len(), 1);
+        kept.push(backups[0].read_files().unwrap());
+    }
+    assert_eq!(kept[0], kept[1]);
+    assert_eq!(kept[0][0].0.as_str(), cellar::LEVEL);
 }
