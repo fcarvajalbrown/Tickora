@@ -68,9 +68,6 @@ fn the_ladder_the_lift_and_the_crates_can_be_used_in_one_walk() {
     walk.rest(60);
     let after = body_at(&walk, 2)[0];
     assert!(before - after > 20.0, "{before} {after}");
-    println!("replay {}", walk.runner.replay_hash().hash);
-    println!("state {}", walk.runner.state_hash());
-    println!("ticks {}", walk.runner.tick());
 }
 
 #[test]

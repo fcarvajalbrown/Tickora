@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built, and so are steps 22 to 26 and 28: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are steps 22 to 26 and 28: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. GitHub runs every test on Windows and Linux. Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
@@ -194,6 +194,8 @@ Creatures use the same code with their own size, mass and limits.
 - Order of a tick: `Lift::drive`, `PhysicsWorld::step`, the player's step or the climb, then `press_down` and `push_what_is_ahead`, whose forces count in the next tick.
 - Bullet's character controller and the Rust crate `rapier3d` were not used: HPL2 had each rule, and both use floats.
 - `rooms` has a second level, `climbs` (`--start climbs`), so `rooms.level.json` and its hashes stay as they are.
+
+**What proves it:** `tests/climbing.rs` and `tests/riding.rs` in `tickora-physics`, each with a hash that is the same on both systems, and `scenarios/climbs.json` and `tests/climbs.rs` in `rooms`. Nobody has looked at pictures of `climbs` or felt the climbing by hand.
 
 **Cost.** On a GitHub Linux machine, three runs each, `loose_things_cost` before and after: the same hashes and the same 0.27 ms median for 50 things all thrown up every second, 0.45 to 0.48 ms at the 99th percentile. With the player among 50 things and a lift, `cargo run --release -p tickora-physics --example riding_cost`: 0.007 ms median and 0.044 ms at the 99th percentile when he only walks around them, 0.018 and 0.088 ms when he pushes and stands on them, because more of them are awake.
 

@@ -1,0 +1,42 @@
+{
+  "name": "climb the ladder, ride the lift down and push the light crate",
+  "host": "rooms",
+  "seed": 1,
+  "start": "climbs",
+  "inputs": [
+    {"at": 0, "inputs": [{"pitch":0,"type":"look","yaw":-2000}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 89, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 109, "inputs": [{"pitch":0,"type":"look","yaw":6558}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 131, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 151, "inputs": [{"pitch":-3000,"type":"look","yaw":-6558}, {"type":"use"}]},
+    {"at": 186, "inputs": [{"forward":1,"right":0,"type":"move"}]},
+    {"at": 286, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 306, "inputs": [{"pitch":0,"type":"look","yaw":4500}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 328, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 348, "inputs": [{"pitch":0,"type":"look","yaw":6332}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 391, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 411, "inputs": [{"pitch":0,"type":"look","yaw":-1832}, {"type":"use"}]},
+    {"at": 711, "inputs": [{"pitch":0,"type":"look","yaw":9239}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 745, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 765, "inputs": [{"pitch":0,"type":"look","yaw":-9239}, {"type":"use"}]},
+    {"at": 1065, "inputs": [{"pitch":0,"type":"look","yaw":12123}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 1090, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 1110, "inputs": [{"pitch":0,"type":"look","yaw":-1964}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 1146, "inputs": [{"forward":0,"right":0,"type":"move"}]},
+    {"at": 1166, "inputs": [{"pitch":0,"type":"look","yaw":-1159}, {"forward":1,"right":0,"type":"move"}]},
+    {"at": 1226, "inputs": [{"forward":0,"right":0,"type":"move"}]}
+  ],
+  "run_to": 1286,
+  "expect": [
+    {"at": 186, "entity": {"index": 0, "generation": 0}, "field": "climbing.is_climbing", "value": {"eq": true}},
+    {"at": 306, "entity": {"index": 0, "generation": 0}, "field": "climbing.is_climbing", "value": {"eq": false}},
+    {"at": 306, "entity": {"index": 0, "generation": 0}, "field": "location.z", "value": {"approx": 150, "tol": 0.2}},
+    {"at": 711, "entity": {"index": 4, "generation": 0}, "field": "body.z", "value": {"approx": 90, "tol": 0.1}},
+    {"at": 850, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": true}},
+    {"at": 1065, "entity": {"index": 0, "generation": 0}, "field": "location.z", "value": {"approx": 10, "tol": 0.2}},
+    {"at": 1166, "entity": {"index": 3, "generation": 0}, "field": "body.x", "value": {"approx": 250, "tol": 1}},
+    {"at": 1286, "entity": {"index": 3, "generation": 0}, "field": "body.x", "value": {"max": 230}},
+    {"at": 1286, "state_hash": "4513894060182311759"},
+    {"at": 1286, "replay_hash": "11453847035418177236"}
+  ]
+}
