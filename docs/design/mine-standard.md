@@ -90,6 +90,89 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The thirteenth part: the light of every road
+
+The first pass of the plan below: light, rules 1 to 4, over all roads at once. Walls, floor and things were left. **The pictures are not graded here.** Before beside after on `work/night-look/roads-light.jpg` (40 pairs, 960x540: the eighteen places, the corner's eight, four with the generator off, ten more at crossings and looking back); six at 1920x1080 in `work/night-look/roads`; the plan from above in `work/corner/light/plan.png`. Kit folder `work/kit-made-24` as it was: no mesh was made again, only the laying table changed. Kit branch `overnight/kit` ad379b58.
+
+### What a lamp means in play, and what was left for it
+
+A bulb is a cell `o` of `specs/mine/layout.txt`, 22 under ground. The generator switches all of them (`lamps_powered`). While it runs, the tiles within 450 cm of a bulb (`power::lit_tiles`) are shunned by the creature, nothing that hangs is placed there, and a player standing there counts as lit and seen; `under_a_lamp` is hashed. So no cell of the map was changed, no bulb moved along a road, none added to the rules. Three things were done to the picture alone, and only with the kit:
+
+- every bulb of the map hangs as the corner's shaded lamp, where it hung;
+- under a roof higher than 222 cm the lamp hangs at 216 cm on its cable, so that it shows under the caps from along the road (13 of the 22 hung at 234 to 260 cm);
+- four lamps hang in the picture only (`more` in `hung` of `kit.json`). They go out with the generator, but the creature does not shun them and a player under one does not count as lit. Open row.
+
+### The plan
+
+Somebody lit this mine: a lamp where roads cross, at the foot of the way down, by the generator, by the lift's road, and one to each long straight; between them dark, 9 to 15 m from pool to pool, so that from under one lamp the next shows far off along the road.
+
+| Lamp | Why |
+| --- | --- |
+| (1, 9), (1, 14) | the boarded road, the corner: as accepted, not touched |
+| (3, 7), (11, 7), (19, 7) | the long north road, one at each third; (19, 7) is seen from the haulage's crossing |
+| (17, 4), (17, 8), (17, 12) | the long haulage, a lamp every 12 m, each seen from the last |
+| (11, 2), (15, 2) | the west road |
+| (6, 6), (8, 4), (13, 8), (15, 11) | cross roads, near their junction with the north road |
+| (5, 13), (8, 14), (11, 14) | the middle roads round the lair and the generator |
+| (3, 16), (3, 21) | the road to the lift; (3, 21) is the nearest to the cage |
+| (6, 20), (12, 17), (13, 19) | the east workings |
+| (20, 3), picture only | the foot of the way down, where a new game under ground starts: seen from (20, 7) and down column 3 |
+| (3, 12), picture only | the crossing of the lift's road with the road south: the place i had no light |
+| (8, 16), picture only | the crossing of four roads: l and s had no light in sight |
+| (10, 11), picture only | by the generator |
+
+Dark on purpose: column 2 between rows 3 and 8; the north road between its three lamps, where the far pool leads; rows 13 and 14 west of (13, 8), the place d; column 16 between the crossing and row 13; column 20 south of (8, 20); the dead ends with the fuel cans. From every crossing at least one lamp or its pool is in sight; `plan.png` draws a line between two lamps that see each other.
+
+### What was built
+
+| What | Where |
+| --- | --- |
+| A shaded lamp at every bulb and at the four more, its cable towards a rock wall, at most 216 cm high under a high roof | `hung` in `kit.json`, `laid` and `cable_yaw` in `lay.py`, on `overnight/kit` |
+| With the kit, every place from a to s but the boarded road takes that road's lamp and air (shade 0.14, cone 150 degrees, power 5, reach 500 cm, colour (1.0, 0.7, 0.38), no glow above the dish, cool shadows, saturation 0.85, the cold dark) with two changes: the mine's own fog, which ends at 22 m where the road's ends at 7 m, so that a pool 9 to 18 m off shows; and haze 0.0004 where the road has 0.0009, since under the stronger haze a picture taken from inside the cone was grey from edge to edge (middle value 34, with 0.0004 it is 23) | `ROADS` in `look/places.rs` |
+| The lamps of the picture are drawn and lit as bulbs | `lamps_by_distance` in `look/mod.rs` |
+| A bulb's glass in the beam of the lantern is dimmed by the light the beam throws on it. The glass is drawn by a tint over lit glass, up to 240 times, so the lantern's beam made every bulb it met an orange ball several times its size: this was the "bare bulb" of k, o, p and q, whose pictures are drawn with the lantern lit | `lit_by`, `GLASS_IN_A_BEAM` in `look/mod.rs` |
+
+Without the kit nothing changes: no lamp is shaded, none is added, the air is as it was. The boarded road's own numbers were not touched, and its eight views are the same picture as before, pixel for pixel (`work/corner/light/v5` against `work/corner/light/before`).
+
+### Tried and taken out
+
+| Tried | Outcome |
+| --- | --- |
+| The boarded road's fog (7 m) in every road | far pools at 9 m were nearly gone; the mine's fog is kept |
+| A cold dark twice as strong, (0.010, 0.012, 0.017), to bring the black of views between lamps down | true black fell from 78% to 74% in one view; to reach a half would take five times as much, and that is the grey the pass was to remove. Taken out |
+
+### Not reached, with the reason
+
+- **True black between lamps is over a half.** With the lantern shut and not shining, standing between two lamps: `t01_cross_north` 78%, `t02_cross_west` 74%, `t04_south` 84%, `t06_cross16` 66%, `t08_generator` 78%, `t09_back3` 72%, `t10_start` 80% of the picture below 8 of 255 (before: 76, 78, 84, 93, 90, 72 and 86%). Rule 2 asks for a third to a half. Standing near a lamp it holds. Open row.
+- **Under a lamp the arm is the palest thing** (a, i, m, s): `ARM_LIGHT` is mine-wide and was left.
+- **The far bulb is small.** At 12 m and more a bulb is two to four pixels at 960x540, with its pool below; rule 1 asks for several pixels. `bulb` in `ROADS` would widen it by bloom.
+- **The mine's own cable** (`cable_lamp` of `look/dressing.rs`) still climbs to the roof where a lamp now hangs lower.
+- **The bounce** (`specs/mine/look/light.json`) knows the 22 bulbs at their old height and not the four more; `bake_light --check` still passes because no bulb of the map changed. Under a dish its share is 0.2.
+- **No box round a lamp**: only the five nearest lamps cast shadows, the others shine through rock. That is built on `overnight/lamp-box`. Places that need it, where a lamp's 5 m reaches a road behind rock: (3, 12) into rows 1 and 5; (1, 14) and (5, 13) into row 3; (6, 6) into row 8; (8, 4) into row 6; (8, 14) and (8, 16) into each other's road and column 16; (10, 11) into row 8; (11, 14) into columns 13 and 16; (13, 8) into the north road and row 15; (15, 11) into row 17; (17, 4), (17, 8), (17, 12) into rows 15 and 16 and columns 3 and 7; (19, 7) into row 20.
+
+### Cost
+
+`mine_walk_cost look`, 1920x1080, RTX 3060, kit 24, generator running and lantern lit, 400 pictures and the last half counted; the sum for a GTX 1080 is card x 1.43 and processor x 1.25 (`work/corner/light/cost_before.txt`, `cost_after.txt`). Three builds of other makers ran when the run before began and none when it ended; none ran during the run after. **The hunter was not in view**: the tool on this branch cannot place it, so the 27.9 ms of `tests/cost.rs` was not measured again.
+
+| Place (row, column, degrees) | Card, middle, ms: before, after | Sum for a GTX 1080, middle: before, after | The same, slowest 1%: before, after |
+| --- | --- | --- | --- |
+| 7.6, 7, 305, the slowest | 9.29, 9.54 | 18.2, 20.2 | 24.6, 28.3 |
+| 20, 3, 90, a new lamp | 5.42, 6.26 | 11.6, 12.1 | 18.6, 14.2 |
+| 8, 16, 270, a new lamp | 4.29, 5.75 | 11.0, 12.6 | 15.2, 17.6 |
+| 3, 12, 90, a new lamp | 5.87, 6.78 | 14.6, 15.4 | 23.0, 23.7 |
+| 10, 11.4, 270, the generator | 2.67, 3.41 | 6.7, 8.3 | 13.0, 14.4 |
+| 8, 14, 270, m | 5.59, 5.80 | 12.3, 13.1 | 21.8, 21.5 |
+
+The card pays 0.2 to 1.5 ms for the new lamps and their haze; the slowest 1% moves with the processor, 7.0 to 11.4 ms in both runs, which other programs took. Every place stays under 33.3 ms. No renderer code changed.
+
+### Tests
+
+`cargo test --release -p tickora-mine`: 214 in 14 programs, all pass, two of them new. They run without the kit, so the pinned hashes and the bot playtests are as they were. `cargo clippy --release -p tickora-mine --all-targets -- -D warnings` and `cargo fmt --check` are clean. The kit's `test_mine_kit` and `test_corner_kit`: 39 run, all pass, one skipped; `lay.py --check` passes. **Not run:** the other crates' tests, `bake_light --check`, the Linux build, `tests/cost.rs` of `overnight/mine-joined`, which is not on this branch. The stored pictures were not recorded again; every one drawn with the kit and a lamp in it changes.
+
+### The worst places
+
+Not graded; these are the ones a judge should look at first: m (8, 14), a (20, 3), i (3, 12) and s (8, 16), taken from right under a lamp, with a pale arm and thin grey air; the generator (`t08_generator`), whose machine stays nearly black beside its pool; `t01_cross_north` and `t10_start`, where the far pool is small and three quarters of the picture is black; b and q, whose walls are pale plaster and a white panel in the lamp's light, which is the next pass.
+
 ## The twelfth part: the wood and the bare pieces
 
 The fourth judge accepted the corner as the standard (`work/night-look/judge5/judgement.md`) and named what is shared by every road and must be mended before the standard is carried on. This part mends the wood and the bare pale pieces. **The pictures are not graded here.** They are in `work/corner/wood/now` (all eight, 1920x1080) and `work/corner/wood/places` (the eighteen places, 960x540), before beside now on `work/night-look/wood.jpg`. Kit folder `work/kit-made-24`, kit branch `overnight/kit` 4bc66025. The light was not touched.
@@ -859,7 +942,7 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The light pass over the whole mine, after the table of the twelfth part. Left from that part: the saw-toothed shadow on can and cuff, the sleeve's weave, the straight edge of the far floor, the paired wet patches, the pick's handle that seems to stand in the can. Draw with `bash work/corner/wood/build.sh && bash work/corner/wood/draw.sh <name> abcdefgh`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-24 bash work/corner/wood/places.sh <name>`; a changed piece of the kit by deleting its meshes, or for a picture its file in `textures`, in `work/kit-made-24` and `bash work/corner/wood/kit24.sh`.
+The wood and walls pass over the whole mine, pass 2 of the plan in the twelfth part: boards between sets in a, the pale plaster of b and the white panel of q, which the shaded lamps now light. From the light pass these are left: true black over a half between lamps, the pale arm under a lamp, the small far bulb, the mine's own cable to the roof, the bounce of the four lamps of the picture, and the box round a lamp. Draw every place with `bash work/corner/light/shots.sh <name>` (`p` the eighteen, `c` the corner, `g` the generator off, `t` ten more) after `bash work/corner/light/build.sh`; the laying table with `python tools/mine_kit/lay.py` on `overnight/kit`, copied to `specs/mine/look/laid.json` here.
 
 ## Open choices
 
@@ -981,3 +1064,11 @@ Each was taken as the recommended option and is still Felipe's to make.
 | The old `timber` of the mine without the kit and of the surface buildings | roughness 0.72; 0.9 as the kit's | left at 0.72: not looked at closely enough to change | `timber` in `look/real.rs` |
 | Black in view a | 52% below 8 of 255, over rule 2's half; a little more fill; rule 2 widened | left, and reported: the light was not to be touched | `FILL_INTENSITY`, or the rule |
 | The kit folder, a fourth time | `work/kit-made-23` changed in place; a copy, `work/kit-made-24`, every mesh made again | the copy | use `work/kit-made-23` |
+| Lamps that the rules of play do not know | none: a, i, l and s stay without light; four in the picture only, at (20, 3), (3, 12), (8, 16) and (10, 11), which go out with the generator but which the creature does not shun and under which a player does not count as lit; four new cells `o` in the map, which changes where the creature goes, where things hang, the hashes and the bot playtests | the second: the rules of play were not to change | `more` in `hung` of `kit.json` on `overnight/kit` to an empty list, then `lay.py` |
+| The height of a hung lamp | at the roof, 234 to 260 cm in 13 places, hidden behind the caps from along the road; at 216 cm on its cable | the second | `roof_up_to_cm` in `hung` to 300 |
+| The lamp and air of the other roads | each place its own; the boarded road's for every place from a to s, with the kit | the second | `ROADS_TO` in `look/places.rs` below `ROADS_FROM` |
+| The fog of the other roads | the boarded road's, 7 m; the mine's, 22 m | the mine's: a far pool must show | `fog_end`, `fog_density`, `fog_height_falloff` in `ROADS` |
+| The haze of the other roads | 0.0009 as the boarded road; 0.0004 | 0.0004: from inside the cone the picture was grey | `haze` in `ROADS` |
+| A bulb in the lantern's beam | as lit, an orange ball; dimmed by ten times the beam's light on it, mine-wide and in the boarded road with the lantern lit; a glass that glows by itself, which needs a member in the renderer | the second | `GLASS_IN_A_BEAM` in `look/mod.rs` to 0 |
+| True black between lamps | 64 to 84% with the lantern not shining, over rule 2's half; a stronger cold dark, which greys the roads; the rule read as holding near a lamp only | left, and reported | `dark` in `ROADS` |
+| The arm under a lamp | pale as it is; a weaker `ARM_LIGHT` under a shaded lamp | left: it is mine-wide and touches the corner | `ARM_LIGHT` in `look/mod.rs` |
