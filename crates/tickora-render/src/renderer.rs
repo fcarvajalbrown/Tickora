@@ -24,6 +24,8 @@ mod geometry;
 mod ground;
 mod inspect;
 mod layers;
+#[cfg(test)]
+mod light_work;
 mod mirror;
 mod packed;
 mod pages;
@@ -385,17 +387,19 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         let source = frame.lights[index];
         let to_light = source.position_radius.xyz - input.world;
         let distance = length(to_light);
-        let direction = to_light / max(distance, 0.0001);
-        let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x) OPEN_POINT;
-        let lambert = max(dot(normal, direction), 0.0);
-        light = light + source.color_intensity.rgb * source.color_intensity.w * lambert * falloff;
-        if shiny {
-            let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
-            specular = specular + source.specular.rgb * source.color_intensity.w * shine * highlight;
-        }
-        if is_surface {
-            specular = specular + source.specular.rgb * source.color_intensity.w * falloff
-                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
+        if distance < source.position_radius.w {
+            let direction = to_light / max(distance, 0.0001);
+            let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x) OPEN_POINT;
+            let lambert = max(dot(normal, direction), 0.0);
+            light = light + source.color_intensity.rgb * source.color_intensity.w * lambert * falloff;
+            if shiny {
+                let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
+                specular = specular + source.specular.rgb * source.color_intensity.w * shine * highlight;
+            }
+            if is_surface {
+                specular = specular + source.specular.rgb * source.color_intensity.w * falloff
+                    * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
+            }
         }
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
@@ -419,7 +423,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         if all(shape <= vec3<f32>(0.0)) {
             continue;
         }
-        if spot.shadow_layer_side_texel_far.x >= 0.0 {
+        if spot.shadow_layer_side_texel_far.x >= 0.0 && (shiny || lambert > 0.0) {
             let shadow = spot_shadow(spot, input.world, geometric);
             if spot.square_fade.y < 1.0 {
                 shape = shape * mix(1.0, shadow, spot.square_fade.y);

@@ -41,6 +41,10 @@ pub struct PointLight {
     pub affected_by_ssao: bool,
 }
 
+fn reach_of(radius: f64, intensity: f32) -> f32 {
+    if intensity > 0.0 { radius as f32 } else { 0.0 }
+}
+
 fn specular_of(color: [f32; 3], specular_color: Option<[f32; 3]>, cast_specular: bool) -> [f32; 3] {
     match (cast_specular, specular_color) {
         (false, _) => [0.0; 3],
@@ -652,7 +656,7 @@ impl Scene3 {
                         light.location[0] as f32,
                         light.location[1] as f32,
                         light.location[2] as f32,
-                        light.attenuation_radius as f32,
+                        reach_of(light.attenuation_radius, light.intensity),
                         light.color[0],
                         light.color[1],
                         light.color[2],
@@ -688,7 +692,7 @@ impl Scene3 {
                         spot.location[0] as f32,
                         spot.location[1] as f32,
                         spot.location[2] as f32,
-                        spot.attenuation_radius as f32,
+                        reach_of(spot.attenuation_radius, spot.intensity),
                         spot.color[0],
                         spot.color[1],
                         spot.color[2],
