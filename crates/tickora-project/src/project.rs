@@ -91,7 +91,7 @@ impl Project {
         kinds: Kinds,
         levels: impl IntoIterator<Item = (AssetPath, Level)>,
     ) -> Result<Project, Refusal> {
-        let mut project = Project {
+        let project = Project {
             kinds,
             levels: BTreeMap::new(),
             scripts: BTreeMap::new(),
@@ -100,15 +100,22 @@ impl Project {
             now: 0,
             steps_kept: STEPS_KEPT,
         };
+        project.with_levels(levels)
+    }
+
+    pub(crate) fn with_levels(
+        mut self,
+        levels: impl IntoIterator<Item = (AssetPath, Level)>,
+    ) -> Result<Project, Refusal> {
         for (position, (file, level)) in levels.into_iter().enumerate() {
             let command = Command::new(&file, Edit::CreateFile(level));
-            project.change(command).map_err(|error| Refusal {
+            self.change(command).map_err(|error| Refusal {
                 position,
                 file,
                 error,
             })?;
         }
-        Ok(project)
+        Ok(self)
     }
 
     pub fn with_scripts(

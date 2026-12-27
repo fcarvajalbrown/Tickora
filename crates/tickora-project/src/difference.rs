@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use crate::command::{Edit, Field};
+use crate::id::ObjectId;
 use crate::kind::Value;
 use crate::level::{Level, Object};
 use crate::settings::Settings;
@@ -26,7 +27,7 @@ fn settings(from: &Settings, to: &Settings) -> Vec<(String, Option<Value>)> {
         .collect()
 }
 
-fn fields(from: &Object, to: &Object) -> Vec<Field> {
+pub(crate) fn fields(from: &Object, to: &Object) -> Vec<Field> {
     let mut fields = Vec::new();
     if from.name != to.name {
         fields.push(Field::Name(to.name.clone()));
@@ -88,4 +89,21 @@ impl Level {
         }
         edits
     }
+}
+
+pub(crate) fn whole_difference(from: &Level, to: &Level) -> Vec<Edit> {
+    if from.extra != to.extra {
+        return vec![Edit::DeleteFile, Edit::CreateFile(to.clone())];
+    }
+    let is_unlike = |id: &ObjectId| match (from.object(id), to.object(id)) {
+        (Some(old), Some(new)) => old.kind() == new.kind() && old.extra != new.extra,
+        _ => false,
+    };
+    let mut edits = from.difference(to);
+    edits.retain(|edit| !matches!(edit, Edit::Change(id, _) if is_unlike(id)));
+    for object in to.objects().filter(|object| is_unlike(object.id())) {
+        edits.push(Edit::Delete(object.id().clone()));
+        edits.push(Edit::Create(object.clone()));
+    }
+    edits
 }
