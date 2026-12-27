@@ -1,0 +1,22 @@
+{
+ "kit_brick": {
+  "from": "cc0/castle_brick_07/castle_brick_07_1k_Displacement.jpg", "size": 1024, "shape_share": 0.05,
+  "depth": {"brick_whole": 1.5, "brick_red": 1.5, "brick_red_wet": 1.5, "brick_oiled": 1.5, "brick_damp": 1.5, "brick_yellow": 1.5}
+ },
+ "kit_lime": {
+  "from": "cc0/white_plaster_rough_01/white_plaster_rough_01_1k_Displacement.jpg", "size": 1024, "shape_share": 0.0,
+  "depth": {"plaster_pale": 0.4, "plaster_damp": 0.4}
+ },
+ "wall_coal": {
+  "from": "models-in/dark_rock/dark_rock_2k_Displacement.jpg", "size": 1024, "shape_share": 0.04,
+  "depth": {"seam_coal": 2.5, "wall_coal": 2.5}
+ },
+ "wall_shale": {
+  "from": "models-in/dark_rock_02/dark_rock_02_2k_Displacement.jpg", "size": 1024, "shape_share": 0.04,
+  "depth": {"seam_shale": 2.0, "wall_shale": 2.0}
+ },
+ "floor_rock": {
+  "from": "models-in/rocky_trail/rocky_trail_2k_Displacement.jpg", "size": 1024, "shape_share": 0.0,
+  "depth": {"floor_rock": 2.0, "brick_soot": 0.8}
+ }
+}
