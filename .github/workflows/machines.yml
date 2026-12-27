@@ -47,7 +47,7 @@ jobs:
         run: |
           cargo test -p starter-game --test machine_room -- --nocapture
           cd templates/starter
-          cargo run -p starter-game --bin starter-game-mcp -- scenario scenarios/look_machine_room.json || true
+          cargo run -p starter-game --bin starter-game-mcp -- scenario --record scenarios/look_machine_room.json || true
       - name: Keep what was made
         if: ${{ !cancelled() }}
         run: |
@@ -60,5 +60,5 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: machine-room
-          path: templates/work/look
+          path: templates/starter/work/look
           if-no-files-found: ignore
