@@ -5,11 +5,11 @@ use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
-use tickora_mine::creature::passing;
+use tickora_mine::creature::{mare, passing};
 use tickora_mine::hide::{self, CALM_TICKS};
 use tickora_mine::movement::distance;
 use tickora_mine::passing::{CROSSES_TILES, HOOVES_AFTER_TICKS, HOOVES_LAST_TICKS, Stage};
-use tickora_mine::{Command, Grid, Mine, Mode, Monster, Outcome, Player, Tile, sounds};
+use tickora_mine::{Command, Grid, Mine, Mode, Monster, Outcome, Player, Tile, look, sounds};
 
 const CROSSROADS: &str = "############\n#....####.L#\n#.##.####.##\n#S...G.....#\n#.##.####.##\n#....####..#\n##########.#\n##########M#\n############\n";
 const EAST: Command = Command::Look {
@@ -243,4 +243,27 @@ fn a_game_saved_at_any_moment_of_the_fright_goes_on_the_same() {
     }
     let last = stages.last().unwrap().1;
     assert!(stages.len() >= 7 && last == Stage::Gone, "{stages:?}");
+}
+
+#[test]
+fn a_scene_left_to_be_reposed_shows_her_passing_as_the_posed_one_does() {
+    let mut game = Game::of(whole_mine_at(8, 2).with_the_mare_due());
+    game.press(&[EAST]);
+    game.press(&[Command::Lamp]);
+    for tick in 0..20 {
+        game.press(&[]);
+        let mine = game.mine();
+        let body = passing::body_of(mine, tick);
+        assert!(body.is_some());
+        let eye = look::eye(mine);
+        let posed = look::scene3_supplied(mine, tick, eye, look::Supply::of(true));
+        let mut left = look::scene3_to_repose(mine, tick, eye, look::Supply::of(true));
+        assert_ne!(posed, left);
+        mare::repose(&mut left, None);
+        passing::join(&mut left, body);
+        let mut reposed = posed;
+        mare::repose(&mut reposed, None);
+        passing::join(&mut reposed, body);
+        assert!(left == reposed, "tick {tick}");
+    }
 }

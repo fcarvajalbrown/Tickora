@@ -11,7 +11,7 @@ use tickora_render::{
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
 use super::{CONTACT_SHADOWS, Eye, Lantern, SAMPLING, Sight, assets, share_maps};
 use crate::component::Outcome;
-use crate::creature::mare;
+use crate::creature::{Poses, mare};
 use crate::dream::component::{Bell, Gangway};
 use crate::dream::place::{
     GALLERY_ROWS, GATE_LEVEL, LEVEL_CM, Link, Node, Pillar, STALL_ROWS, TILE_CM,
@@ -824,7 +824,7 @@ fn murk() -> FogArea {
     murk
 }
 
-pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
+pub fn scene(dream: &Dream, tick: u64, eye: Eye, poses: Poses) -> Scene3 {
     if let Some(since) = dream.shows_the_last_picture(tick) {
         return super::ending::scene(dream.beast_fell(), since, tick);
     }
@@ -882,7 +882,10 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
         }
     }
     if let Some(body) = her {
-        mare::appear(&mut scene, &body);
+        match poses {
+            Poses::Drawn => mare::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => mare::stand_in(&mut scene, &body),
+        }
     }
     lantern(&mut scene, dream, tick, eye);
     scene
