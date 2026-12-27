@@ -53,6 +53,15 @@ A change to anything on the left makes the light old; a name, a picture's size, 
 - `ProbeField::near` takes the 96 nearest boxes, and the farthest tenth of the reach fades, so none blinks out.
 - The packager runs the command with `--check` when a level has a light box or a light file, and stops with its words.
 
+## What it costs, and what it gives
+
+| | Measured |
+| --- | --- |
+| Baking the small room of the starter, 8 by 8 metres, one box and one lamp | 0.007 to 0.009 s on GitHub's Linux machine, the same with 1 and 4 threads; the file has 336 bytes |
+| Drawing 96 boxes at 1920x1080 | 0.40 ms on an RTX 3060, about 0.57 ms on a GTX 1080 by the ratio 1.43. Measured before, for the mine; not again for a level |
+
+In the small room the bounce is weak, because it is small and its lamp and the player's lamp reach nearly everything: a corner at eye height went from 58 to 59 of 255 in red, the edge of the ceiling rose by 2 to 5. It shows most where no lamp shines straight.
+
 ## Mistakes and what is said
 
 | Mistake | Message |
