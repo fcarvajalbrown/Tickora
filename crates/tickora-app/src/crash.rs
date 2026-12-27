@@ -205,7 +205,7 @@ mod tests {
                 r#"cannot read "C:\\Users\\Somebody Else\\x.txt""#,
                 r#"cannot read "C:\\Users\\~\\x.txt""#,
             ),
-            ("at /home/builder/.cargo/x.rs:3", "at /home/~/.cargo/x.rs:3"),
+            ("at /home/builder/x.rs:3", "at /home/~/x.rs:3"),
             ("/home/arojas: is full", "/home/~: is full"),
             (r"D:\games\AROJAS\saves", r"D:\games\~\saves"),
             ("/mnt/arojas\nnext", "/mnt/~\nnext"),
@@ -246,7 +246,8 @@ mod tests {
             assert!(!line.ends_with(UNKNOWN), "{about}");
         }
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 4);
-        assert_eq!(keep(&data, "toy", "", 7).unwrap(), data.join(FOLDER).join("8"));
+        let next = keep(&data, "toy", "", 7).unwrap();
+        assert_eq!(next, data.join(FOLDER).join("8"));
         fs::remove_dir_all(&data).unwrap();
     }
 }

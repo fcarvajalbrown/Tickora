@@ -233,7 +233,8 @@ fn a_colour_blind_player_sees_the_afraid_picture_helped_and_its_cost_is_written_
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let mut target = renderer.offscreen(FULL_HD.0, FULL_HD.1).unwrap();
     renderer.time_effects(&mut target).unwrap();
-    let mut told = format!("{} at 1920x1080, median ms of a frame\n", renderer.info().name);
+    let card = &renderer.info().name;
+    let mut told = format!("{card} at 1920x1080, median ms of a frame\n");
     for (name, scene) in [("calm", &calm), ("afraid", &afraid)] {
         for colour_blind in ColourBlind::ALL {
             let display = Display {

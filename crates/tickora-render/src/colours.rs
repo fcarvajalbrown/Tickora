@@ -76,8 +76,8 @@ mod tests {
     use super::*;
 
     fn close(found: Light, wanted: Light) {
-        for (found_one, wanted_one) in found.iter().zip(wanted) {
-            assert!((found_one - wanted_one).abs() < 1e-5, "{found:?} {wanted:?}");
+        for (is, should) in found.iter().zip(wanted) {
+            assert!((is - should).abs() < 1e-5, "{found:?} {wanted:?}");
         }
     }
 
