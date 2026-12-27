@@ -1,10 +1,10 @@
 # What 1.0 still needs
 
-Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main` at commit 66ea6530. Written by a checker who built none of it, from the code and the tests, not from design pages or older lists. Rows 59, 61 and 107 were brought up to date when placed models began to move. Rows 73 and 74 were brought up to date when echo zones and music in layers were built.
+Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eight moved after 1.0, and its true state on `main` at commit 66ea6530. Written by a checker who built none of it, from the code and the tests, not from design pages or older lists. Rows 59, 61 and 107 were brought up to date when placed models began to move. Rows 73 and 74 were brought up to date when echo zones and music in layers were built. Rows 23, 31, 32 and 51 were brought up to date when ladders, lifts, levers and wheels became kinds.
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 5 work only in the mine or only from Rust, 15 work partly, 47 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **46 work for a maker without Rust, 3 work only in the mine or only from Rust, 15 work partly, 45 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -53,7 +53,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 22 | Scripts on objects (ADR 0015) | Works | By clicks: `tickora-editor/tests/when.rs`: `a_person_makes_a_trigger_shut_a_door_put_out_a_lamp_and_play_a_sound`. As text: `starter/tests/things.rs`: `starting_again_runs_what_started_runs_and_can_be_saved` |
-| 23 | Area: climb | Rust only | `tickora-physics/tests/climbing.rs`; a ladder and a ledge in `rooms` (`rooms/tests/climbs.rs`). No kind to place in the editor |
+| 23 | Area: climb | Works | The kinds `ladder` and `ledge`: `starter/tests/machine_room.rs`; `tickora-physics/tests/climbing.rs`; a ladder and a ledge in `rooms` (`rooms/tests/climbs.rs`). |
 | 24 | Area: stick | None | |
 | 25 | Area: zoom | None | |
 | 26 | Area: hiding spot | None | |
@@ -61,8 +61,8 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 28 | Area: checkpoint | Works | `starter/tests/saving.rs`: `a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used` |
 | 29 | Doors | Works | `starter/tests/things.rs`: `the_door_does_not_open_without_the_key`; `tickora-objects/tests/doors.rs` |
 | 30 | Drawers, and lids | Works | `starter/tests/workshop.rs`: `a_crate_before_the_door_a_drawer_and_a_thrown_stone_that_calls_the_creature` |
-| 31 | Levers | None | |
-| 32 | Wheels | None | The mine's hand crank is Rust of its own (`tickora-play/src/crank.rs`) and is no wheel that follows the mouse |
+| 31 | Levers | Works | `tickora-objects/tests/machines.rs`, `starter/tests/machine_room.rs` |
+| 32 | Wheels | Works | `tickora-objects/tests/machines.rs`: `a_valve_of_two_turns_opens_against_the_clock_and_stops_at_both_ends`; `starter/tests/machine_room.rs` |
 | 33 | Lamps | Works | `starter/tests/shown.rs`: `a_bulb_that_is_put_out_stops_glowing_and_lighting` |
 | 34 | Notes | Works | `starter/tests/things.rs`: `the_player_stands_still_while_he_reads`; `tickora-objects/tests/notes.rs` |
 | 35 | Pickups: keys, items, lamp oil, loose things | Works | `starter/tests/things.rs`: `a_flask_fills_the_lamp_and_a_checkpoint_and_a_save_place_save` |
@@ -86,7 +86,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 48 | Jumping and crouching | Rust only | `rooms/tests/walk.rs`: `the_round_goes_up_the_stair_down_the_drop_and_back_through_the_passage`. The starter sets the jump to zero in `src/tuning.rs` |
 | 49 | Grab, drag and throw | Works | `starter/tests/workshop.rs`: `the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it` |
 | 50 | Noise from impacts, heard by creatures | Works | `starter/tests/workshop.rs`, first test; `tickora-objects/tests/holding.rs`: `a_crate_is_picked_up_carried_and_thrown_and_its_blow_is_heard` |
-| 51 | Pushing by walking, standing and riding on things, lifts | Rust only | `tickora-physics/tests/riding.rs`; crates and a lift in `rooms` (`rooms/tests/climbs.rs`). The starter does not switch it on, and no lift can be placed |
+| 51 | Pushing by walking, standing and riding on things, lifts | Works | The kind `lift` and `pushes_things` of a level: `starter/tests/machine_room.rs`; `tickora-physics/tests/riding.rs`; crates and a lift in `rooms` (`rooms/tests/climbs.rs`). |
 | 52 | Carts and trolleys | None | |
 
 Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.

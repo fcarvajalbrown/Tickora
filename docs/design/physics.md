@@ -179,7 +179,7 @@ Creatures use the same code with their own size, mass and limits.
 
 **As built in step 25** (`crates/rooms`): a crooked hall, a stair of 25 cm steps and a ramp of 30 degrees to a ledge 150 cm high, a doorway, a drop into a second room, and a passage 130 cm high back. The game reads `levels/rooms.tkc`, which is committed, and a test fails when it no longer belongs to the level. `scenarios/round.json` goes round once and holds the state and replay hashes from Windows.
 
-**As built in steps 26 and 28** (`climb.rs`, `riding.rs` and `pushing.rs` in `crates/tickora-physics/src/character/`, and `lift.rs`): points 7 to 10 above. All of it is off in `CharacterTuning::default()`, so the starter, new games and creatures walk as before and keep their hashes; `among_loose_things()` turns riding, weight and pushing on.
+**As built in steps 26 and 28** (`climb.rs`, `riding.rs` and `pushing.rs` in `crates/tickora-physics/src/character/`, and `lift.rs`): points 7 to 10 above. All of it is off in `CharacterTuning::default()`, so creatures and older levels walk as before and keep their hashes; `among_loose_things()` turns riding, weight and pushing on, and in the starter the level's `pushes_things` does.
 
 | Part | From HPL2 | What was taken, and what is different |
 | --- | --- | --- |
@@ -202,12 +202,37 @@ Creatures use the same code with their own size, mass and limits.
 
 **Not built:** the player does not turn with a turning floor; a lift does not stop for a crate or a creature under it; things below 30 cm are stepped on and not pushed; creatures do not climb.
 
-**What the next job needs,** placing them in the editor and the starter:
+**As built for makers:** the kinds `ladder`, `ledge`, `lift`, `lever` and `wheel` in `crates/tickora-project/src/machine_kinds.rs`, with `climb.rs`, `lift.rs` and `crank.rs` in `crates/tickora-objects/src`. Settings, events, actions and readings are in `objects.md`. The starter shows all five in `levels/machine_room.level.json` (`--start machine_room`).
 
-- Kinds `ladder` (place at the foot, turn towards the wall, width, height), `climb` (the same, and the place he is carried to) and `lift` (model, low and high place, speed, gain, how it is called), giving a `ClimbArea` and a `Lift` with a `Kinematic` body. `crates/rooms/src/climbs.rs` shows the numbers and `rooms.rs` the calls.
-- Events for a script: taken, let go, reached the top; sent, arrived, blocked. Sounds for each rung (`ClimbStep::at_a_rung`) and for the lift.
-- `Lift::drive` before the solver, `not_in_his_way` of the hand in the query of pushing and climbing, and letting go of what is held before a ladder is taken.
-- `among_loose_things()` in the starter changes the hashes of levels with loose things, so new recordings.
+| Part | From HPL2 | What was taken, and what is different |
+| --- | --- | --- |
+| Lever | `LuxProp_Lever.cpp` | It moves by itself to an end when let go, counts as there within 5 degrees, can stick at the pulled end, and says so when it is tried while stuck. Different: two ends and no middle, and without a spring it goes to the nearer end, where HPL2 goes to the goal that was set |
+| Wheel | `LuxProp_Wheel.cpp` | Turns are added up beyond one, both ends stop it, within 5 degrees counts as the end, and it can be told to turn itself. Different: its limits are not worked out for a joint each tick, since it has none |
+| Turning a wheel by hand | `LuxPlayerState_InteractWheel.cpp` | The last ten movements of the mouse say which way round the hand goes; a hand that goes straight turns nothing. Different: ticks in which the mouse stands still are not among the ten |
+| Lift | `LuxProp_MoveObject.cpp` | Two places and a share between them. A wheel sets the share, as HPL2's connections do |
+
+- The player's step in a game: `Objects::drive_lifts` before `PhysicsWorld::step`, then `Objects::climb`, and only when that says no, the walk. `begin_climb` lets go of what is held. `cellar.rs` of the starter shows it.
+- `pushes_things` of the level turns on pushing, weight and riding for the player. Riding is also on in every level with a lift, because a lift is of no use without it.
+- State: `crank`, `lift` and `lift_ride` are components of the objects and are registered only in levels that have them. The climb is part of the objects, as what is held is, hashed and saved only while it lasts. A lift's share of the way is hashed only when a wheel gives it. All older recordings keep their hashes.
+- While the game plays, sizes of ladders and ledges, their place, the speed and call of a lift, `springs_back`, `sticks`, the locked text and every `loudness` act at once. What says where a part ends or begins waits for the next Play, and Details names it.
+
+**What proves it:** `crates/tickora-objects/tests/machines.rs`, each kind alone, with saves halfway; `templates/starter/tests/machine_room.rs`, a bot that wins with all five, saves at every moment that matters, and pushes a crate only where the level says so; `scenarios/machine_room.json`, one hash on both systems. Nobody has felt them by hand.
+
+**Not built:** a lift does not stop for a crate or a creature in its way; creatures use none of the five; a wheel drives one thing; nothing that falls meets a lever or a wheel; a wheel that drives a door turns freely when something blocks the door, which follows once it is free; the starter has no jump and no crouch, so a ladder is left with the key of use.
+
+**Open choices about machines, for Felipe.** The first option of each is built.
+
+| Choice | Options | Why this one, and what Amnesia does | Undo |
+| --- | --- | --- | --- |
+| Levers and wheels as bodies | a turn that is counted, with no body; a body on a hinge, as doors | Only the hand moves them, they cost no physics, several turns need no trick and they save as a number. Amnesia: a body on a hinge | `crank.rs`; `HungPlan` is there for a hinge |
+| How a wheel is turned | the mouse in circles; from side to side | Amnesia: circles | `CrankPlan::turn` |
+| Which way opens | against the clock; with it | As taps and valves do. Amnesia: each model decides | `along` in `CrankPlan::wheel` |
+| A lever let go halfway | to the nearer end; stays where it is; to its rest | It is never between the two for a graph. Amnesia: back to its middle, or an end that is set | `rests_at` in `crank.rs` |
+| Starting a lift | a press on its platform, or events only; events only | It works as soon as it is placed. Amnesia: only through a script or a lever | default of `called_by` |
+| A door with a wheel | only the wheel moves it, and creatures stop at it; the hand and creatures may too | Two things that pull at one door need a rule for who wins. Amnesia: the connection moves it, other ways stay open | `DoorPlan::follow` |
+| Pushing and weight | a setting of the level, off where nothing is written and on in new levels; always on | Older levels keep their recordings. Amnesia: always on | default of `pushes_things`, `new_level` in the editor's `orders.rs` |
+| Riding where that setting is off | on when the level has a lift; off | A lift would leave him behind | `body` in `cellar.rs` |
+| Words before them | "climb", "pull", "turn", "start the lift", "it does not move"; a hand in the picture | As for the things above. Amnesia: a hand | `offer` in the three files |
 
 **Open choices, for Felipe.** The first option of each is built.
 
@@ -224,7 +249,7 @@ Creatures use the same code with their own size, mass and limits.
 
 **As built in the starter** (`templates/starter/src/solid.rs`): a level with at least one solid mesh runs on physics; a level of letters alone runs on tiles as before, with the same hashes.
 
-- The player is the walker of step 24, 60 cm wide and at full speed at once, so both kinds of level feel alike. No jumping and no crouching.
+- The player is the walker of step 24, 60 cm wide and at full speed at once, so both kinds of level feel alike. No jumping and no crouching. Ladders, ledges and lifts are there for levels that place them.
 - The letters become boxes: rock and the shut door stop everything, crates and barrels stop only bodies.
 - Whoever falls until the speed limit is put back at the start.
 - The creature walks on points that `CharacterTuning::walkable` finds when the level opens. From where it starts, the body tries each neighbouring square of 40 cm, up to 10 cm beside its middle, and keeps it when it can walk there and back from every neighbour already kept. This is the idea of the path nodes below, made at the start and not in a file. A gap of 85 cm is found for a body of 70.
@@ -309,7 +334,7 @@ HPL2 keeps several of its numbers in a settings file of the game that is not in 
 
 At 30 pictures a second two ticks run for each, so 50 moving things take about 1.7 ms of the 33.3 on the older processor, by the factor of "Time limits". The room of this measurement is made of boxes; a level of many triangles costs more and was not measured.
 
-**Not there yet:** the player does not push a loose thing by walking into it (step 28); nothing scrapes; levers and wheels; the distance of a held thing has no button on a controller, only the wheel of the mouse; a thing pulled out of the hand by a creature; a lock on a drawer or a lid. Nobody has played it by hand: every proof is a bot, a test or a picture.
+**Not there yet:** nothing scrapes; the distance of a held thing has no button on a controller, only the wheel of the mouse; a thing pulled out of the hand by a creature; a lock on a drawer or a lid. Nobody has played it by hand: every proof is a bot, a test or a picture.
 
 **Changed while the game plays:** `can_be_held` and `loudness` of a loose thing, `loudness` of a drawer and a lid, and of a door to drag all that a door takes. What makes the body or its hinge waits for the next Play, and Details names it: `acts_at_once` and `needs_another_body` in `changing.rs`.
 

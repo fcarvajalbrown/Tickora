@@ -226,6 +226,17 @@ Under *When Something Happens* these can start something: `grabbed`, `let_go`, `
 
 Leave room: a crate in a doorway keeps the player and the creature out, and nothing the player needs should lie where he can shut himself in.
 
+### Ladders, ledges, lifts, levers and wheels
+
+Play the example first: `cargo run --release -- --start machine_room`. No script and no Rust is needed for any of these but the call from a lever to a lift, which is one line under *When Something Happens*.
+
+1. **A ladder.** *Add*, *Ladder*, at the foot of a wall. Turn its arrow towards the wall and set `height` to the floor above. Without a model it still works. **A ledge** is placed the same way, for an edge the player pulls himself up to. *Areas and triggers* in the view menu draws both.
+2. **A lift.** *Add*, *Lift*, and its platform. `size` is what one stands on, `moves` how far it goes: along its arrow, to the right, up. A press on the platform starts it. With `called_by` set to `events` only something else does.
+3. **A lever.** *Add*, *Lever*, and the handle, standing up, its arrow towards the player. Under *When Something Happens* choose `pulled`, then the lift and `go_up`. `springs_back` makes it a switch that returns, `sticks` one that is pulled once.
+4. **A wheel.** *Add*, *Wheel*, its arrow towards the player. `turns` says how many it takes. Choose a door or a lift in `drives`, and it follows the wheel: half turned is half open. The player holds the wheel and moves the mouse in circles.
+
+`pushes_things` in the settings of the level lets the player push loose things by walking into them and weigh on what he stands on. New levels have it on.
+
 ### The pack, the journal and the title
 
 Your game has them already. Tab opens the pack, J the journal, Esc the pause, and a game begins at its title.
