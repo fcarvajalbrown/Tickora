@@ -78,8 +78,7 @@ impl Lamp {
         Lamp {
             sight: Sight::through(&projection).behind(screens),
             location: spot.location,
-            shines_into_view: camera.meets(&corners)
-                && spot.kept_in.is_none_or(|lamp_box| camera.sees(&lamp_box)),
+            shines_into_view: camera.meets(&corners),
             lit: spot.kept_in.and_then(|lamp_box| {
                 Solid::around(lamp_box.corners().into_iter().chain([spot.location]))
             }),

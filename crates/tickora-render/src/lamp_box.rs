@@ -113,7 +113,19 @@ impl Scene3 {
         scene
     }
 
-    pub fn lamp_box_bytes(&self, is_seen: impl Fn(&LampBox) -> bool) -> Vec<u8> {
+    pub(crate) fn with_lamps_seen(&self, is_seen: impl Fn(&LampBox) -> bool) -> Option<Scene3> {
+        let stays = |kept_in: &Option<LampBox>| kept_in.as_ref().is_none_or(&is_seen);
+        let all_stay = self.lights.iter().all(|light| stays(&light.kept_in))
+            && self.spots.iter().all(|spot| stays(&spot.kept_in));
+        (!all_stay).then(|| {
+            let mut scene = self.clone();
+            scene.lights.retain(|light| stays(&light.kept_in));
+            scene.spots.retain(|spot| stays(&spot.kept_in));
+            scene
+        })
+    }
+
+    pub fn lamp_box_bytes(&self) -> Vec<u8> {
         let mut boxed = 0_u32;
         let mut floats = vec![0.0_f32; (MAX_LIGHTS + MAX_SPOTS) * BOX_FLOATS];
         let points = self.lights.iter().map(|light| light.kept_in).enumerate();
@@ -124,10 +136,8 @@ impl Scene3 {
                 continue;
             };
             boxed |= 1 << slot;
-            if is_seen(&lamp_box) {
-                let start = slot * BOX_FLOATS;
-                floats[start..start + BOX_FLOATS].copy_from_slice(&lamp_box.floats());
-            }
+            let start = slot * BOX_FLOATS;
+            floats[start..start + BOX_FLOATS].copy_from_slice(&lamp_box.floats());
         }
         let head = [boxed, 0, 0, 0].into_iter().flat_map(u32::to_le_bytes);
         head.chain(floats.into_iter().flat_map(f32::to_le_bytes))

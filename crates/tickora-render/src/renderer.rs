@@ -1188,6 +1188,10 @@ impl Renderer {
             cost,
         } = frame;
         let recording = Instant::now();
+        scene.check_lights()?;
+        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
+        let with_lamps_seen = scene.with_lamps_seen(|lamp_box| view.sees(lamp_box));
+        let scene = with_lamps_seen.as_ref().unwrap_or(scene);
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
             geometry,
@@ -1217,6 +1221,7 @@ impl Renderer {
             .flat_map(|value| value.to_le_bytes())
             .collect();
         uniforms.extend(scene.light_bytes(camera, display.shadow_quality)?);
+        uniforms.extend(scene.lamp_box_bytes());
         let start = Instant::now();
         let gobo_view = self.gobo_view(kept_gobos, scene, cost)?;
         cost.textures_ms += cost::milliseconds(start);
@@ -1233,8 +1238,6 @@ impl Renderer {
             .iter()
             .map(|group| layers::material(scene, group, view_mode))
             .collect();
-        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
-        uniforms.extend(scene.lamp_box_bytes(|lamp_box| view.sees(lamp_box)));
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()
