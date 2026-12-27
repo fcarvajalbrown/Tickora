@@ -998,7 +998,7 @@ Levels are built from placed pieces, as in Amnesia. No new level, kind or messag
 
 Then a second change shows what the engine can do, since every new project begins here: the door is locked and its key lies elsewhere, a note says where, one lamp goes out by a function on a trigger, a save place stands near the start and a checkpoint lies behind the door.
 
-The models and sounds for that are made (step 25): `key`, `note`, `save_lantern`, `hanging_bulb`, `shaded_bulb` and `hanging_bulb_glow` in `meshes/things`, the last three with their origin at the light, and `door_locked`, `lock_turn`, `key`, `paper` and `save` in `audio`.
+The models and sounds for that are made (step 25): `key`, `note`, `save_lantern`, `hanging_lamp` and `hanging_lamp_glow` in `meshes/things`, the last two with their origin at the light, and `door_locked`, `lock_turn`, `key`, `paper` and `save` in `audio`.
 
 ## Levels that exist already
 

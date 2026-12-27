@@ -1474,9 +1474,11 @@ The first option of each is the one built; the reasons and tests are in `docs/de
 | A new sound file changes the replay hash of old recordings, because sounds are numbered by the alphabet and the number is hashed | a. Hash the name of a sound in place of its number, once, with new hashes (recommended: every maker who adds a sound meets this). b. Leave it | b. The five new ones are numbered last in the starter, `NUMBERED_LAST` in `src/sounds.rs`, so no hash changed | That constant and the line that sorts by it |
 | Whether the save lantern lights the room | a. It only glows (recommended for now: a light there would let the creature see the player from far, which changes the cellar). b. A weak light with it | a | Add a `point_light` at the lantern in `cellar.level.json` |
 | Saving in the cellar is silent, because a level with letters ignores the `sound` of a `save_place` | a. Wait until the cellar is made of placed pieces, step 26 (recommended). b. Play it from `cellar.rs` now | a | Does not apply |
-| The glass of the bulb | a. Smudges cut out, filament bare to the eye (taken: the filament shows). b. A solid white bulb without a filament. Better than both once glass is drawn, step 9 of `docs/design/surfaces.md` | a | `lamp_pictures` in `tools/small_things/lamps.py` |
-| The bulbs of the cellar are still the old ones, because `look.rs` draws them by name and other tests of the engine measure the old shape | a. Draw `shaded_bulb` and `hanging_bulb_glow` at the light itself in `look.rs` (recommended: the first level a new game shows would have the filament too). b. Wait until the cellar is made of placed pieces, step 26 | b, because `look.rs` was being changed by somebody else | Does not apply |
-| What key and note lie on | a. A board under the key and a post behind the note (recommended: both were placed in the air, 5 cm over the floor and 13 cm off the wall, and may not move). b. Move them and record the hashes again | a | `mesh-c5ut` and `mesh-p5st` in `small_room.level.json`, `mesh-p5st` in `graph_room.level.json` |
+| The glass of the bulb | a. Milky glass, dusty when it is off and white-hot when it is lit (recommended until clear glass is drawn, step 9 of `docs/design/surfaces.md`). b. Smudges cut out with a bare filament: it read as shards. c. The old eight-sided white bulb | a | `lamp_pictures`, `pear` and `hot_glass` in `tools/small_things/lamps.py` |
+| Which lamp hangs in the starter | a. One in every level, the cellar too: a bulb under a green enamel shade, white inside, rusty at the rim (recommended: the shade shows where the light comes from and why the ceiling is dark). b. The dark iron cone with a small bulb. c. A bare bulb without a shade | a. The other two and the old `bulb` are gone; a level's own lamp points straight down and has no model, or names `meshes/things/hanging_lamp.glb` | `HANGING_LAMP` in `src/look.rs`, `model` and `glow` in `levels/` |
+| What key and note lie on | a. A board and an enamel plate under the key and a post behind the note (recommended: both were placed in the air, 5 cm over the floor and 13 cm off the wall, and may not move). b. Move them and record the hashes again | a | `mesh-c5ut`, `mesh-c7pl` and `mesh-p5st` in `small_room.level.json`, `mesh-p5st` in `graph_room.level.json` |
+| How the key is found in a dark room | a. It lies on a white enamel plate, the palest thing on the floor from 2 m on (recommended: the old iron key stays dark and reads against it). b. A pale, shining key on the bare board: seen from 1 m, not from 2. c. A lamp beside it: the creature would see the player there, and the hashes change | a | Take `mesh-c7pl` out of `small_room.level.json` |
+| How strong the save lantern glows | a. 15 in place of 9, because the new light is half as bright and it has to be found across the cellar (recommended). b. 30: it covers its own shape from near | a | `glow` of `save_lantern` in `templates/starter/art/things.json` |
 
 ## Answered by Felipe before he went to sleep
 
@@ -1501,7 +1503,7 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 
 ## How a new game looks (open, for Felipe)
 
-Decided by him: like the mine with the effects on, and plain letters. The rows are choices made while building it. `cargo run --release -p starter-game --example places -- draw FOLDER` draws the five places, `-- time` measures them.
+Decided by him: like the mine with the effects on, and plain letters. The rows are choices made while building it. `cargo run --release -p starter-game --example places -- draw FOLDER` draws eleven places, `-- time` measures them.
 
 | Question | Options | Taken | How to undo |
 | --- | --- | --- | --- |

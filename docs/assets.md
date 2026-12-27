@@ -147,7 +147,7 @@ Two known problems with the mine's sources:
 
 ## Small things held close
 
-`tools/small_things` makes what a player looks at from arm's length: for the starter a key, a note, a lantern and a hanging bulb. `templates/starter/art/things.json` holds triangles, picture size and sources. The key is a distance field cut into triangles, its rust and bumps painted from two CC0 surfaces; the note is a folded sheet with strokes that are no letters; the lantern and the bulb are CC0 models with fewer triangles. It needs `pymeshlab`. The surfaces and models are listed in `cc0_textures.json` and `cc0_models.json` beside it; fetch both into one folder:
+`tools/small_things` makes what a player looks at from arm's length: for the starter a key, a note, a lantern, a hanging lamp and an enamel plate. `templates/starter/art/things.json` holds triangles, picture size and sources. The key is a distance field cut into triangles, its rust and bumps painted from two CC0 surfaces; the note is a folded sheet with strokes that are no letters; the lantern is a CC0 model with fewer triangles; the lamp has the bulb of another under a turned shade, whose picture the plate shares. It needs `pymeshlab`. The surfaces and models are listed in `cc0_textures.json` and `cc0_models.json` beside it; fetch both into one folder:
 
 ```
 python -I tools/cc0_models/fetch_polyhaven_model.py Lantern_01 lightbulb_01 --dest work/things
@@ -156,7 +156,7 @@ python -I tools/cc0_textures/fetch_ambientcg.py Paper003 --dest work/things --ma
 python -I tools/small_things/small_things.py --spec templates/starter/art/things.json --sources work/things --out templates/starter/assets
 ```
 
-Clear glass is not drawn yet, so the glass of the bulb is only its smudges, cut out, and the chimney of the lantern is painted.
+Clear glass is not drawn yet, so the bulb is milky glass, white-hot when it is lit, and the chimney of the lantern is painted.
 
 ## Sounds
 
