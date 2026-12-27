@@ -8,6 +8,7 @@ use wgpu::util::DeviceExt;
 use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::Post;
 use crate::camera::{OrthoCamera, PerspectiveCamera};
+use crate::colours::ColourBlind;
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
@@ -18,6 +19,7 @@ use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
 mod blocks;
+mod colour_blind;
 mod cost;
 mod device;
 mod geometry;
@@ -714,6 +716,7 @@ struct TonePipeline {
     grade: post::GradePipeline,
     format: wgpu::TextureFormat,
     smooth: OnceLock<smooth::SmoothPipeline>,
+    colour_blind: OnceLock<colour_blind::ColourBlindPipeline>,
 }
 
 struct LitPipelines {
@@ -893,6 +896,7 @@ pub struct AdapterInfo {
     pub name: String,
     pub backend: String,
     pub device_type: String,
+    pub driver: String,
 }
 
 impl AdapterInfo {
@@ -1479,7 +1483,23 @@ impl Renderer {
             },
             ..scene.post
         };
-        let shown = output;
+        let helping = (display.colour_blind != ColourBlind::Off).then(|| {
+            let pipeline = tone.colour_blind.get_or_init(|| {
+                let _building = device::lock_building();
+                let start = Instant::now();
+                let built = colour_blind::pipeline(&self.device, tone.format);
+                cost.pipelines_created += 1;
+                cost.pipelines_ms += cost::milliseconds(start);
+                built
+            });
+            let slot = scratch::Slot::Seen(tone.format);
+            (
+                pipeline,
+                self.scratch.view(&self.device, slot, (width, height)),
+            )
+        });
+        let screen = output;
+        let shown = helping.as_ref().map_or(screen, |(_, seen)| seen);
         let output = smoothing.as_ref().map_or(shown, |(_, toned)| toned);
         if lit && scene.post.active() {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
@@ -1555,7 +1575,22 @@ impl Renderer {
             );
             timer.end(encoder, timed);
         }
-        let output = shown;
+        if let Some((pipeline, seen)) = &helping {
+            let timed = timer.begin(encoder, Effect::Grade);
+            pipeline.record(
+                &mut post::Recording {
+                    device: &self.device,
+                    queue: &self.queue,
+                    uniforms: kept_uniforms,
+                    cost,
+                },
+                encoder,
+                display.colour_blind,
+                (seen, screen),
+            );
+            timer.end(encoder, timed);
+        }
+        let output = screen;
         if let Some(ground) = ground {
             self.ground.record(
                 &self.device,
@@ -2441,6 +2476,7 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
         grade: post::grade_pipeline(device, format),
         format,
         smooth: OnceLock::new(),
+        colour_blind: OnceLock::new(),
     }
 }
 
@@ -2544,6 +2580,7 @@ mod tests {
             name: "x".to_string(),
             backend: "dx12".to_string(),
             device_type: "cpu".to_string(),
+            driver: String::new(),
         };
         assert_eq!(info.bucket(), format!("{}_dx12", std::env::consts::OS));
     }

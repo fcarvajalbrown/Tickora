@@ -1,3 +1,4 @@
+use crate::colours::ColourBlind;
 use crate::light::ShadowQuality;
 
 pub const CONTENT_GAMMA: f64 = 2.2;
@@ -9,6 +10,7 @@ pub const DEFAULT_WHITE_POINT: f64 = 11.2;
 pub struct Display {
     pub gamma: f32,
     pub shadow_quality: ShadowQuality,
+    pub colour_blind: ColourBlind,
 }
 
 impl Default for Display {
@@ -16,6 +18,7 @@ impl Default for Display {
         Display {
             gamma: DEFAULT_GAMMA as f32,
             shadow_quality: ShadowQuality::default(),
+            colour_blind: ColourBlind::default(),
         }
     }
 }
