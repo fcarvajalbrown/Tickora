@@ -46,14 +46,6 @@ impl Metrics {
         self.letters.font().fitted(wanted, text, tracking, room)
     }
 
-    pub fn canvas(&self) -> Canvas {
-        Canvas::new(self.width, self.height).with(self.letters)
-    }
-
-    pub fn dry_canvas(&self) -> Canvas {
-        Canvas::dry(self.width, self.height).with(self.letters)
-    }
-
     pub fn usual(&self) -> Metrics {
         let letters = Letters::new(self.letters.font(), 0);
         Metrics::of((self.width, self.height), letters)
