@@ -109,7 +109,7 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
-const SHADED_BULB: f64 = 0.8;
+const SHADED_BULB: f64 = 1.0;
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
 const HOUSING_RADIUS_CM: f64 = 22.0;
@@ -561,6 +561,8 @@ impl Frame<'_> {
             spot.fov = air.fov;
             spot.shade = air.shade;
             spot.spot_falloff_pow = air.cone_falloff;
+            spot.shade_keeps = air.shade_keeps;
+            spot.falloff_pow = air.falloff;
             spot.attenuation_radius = air.reach;
             spot.intensity *= air.power;
             spot.color = air.lamp;
@@ -582,7 +584,8 @@ impl Frame<'_> {
                 self.lights.push(glow);
             }
             if index < DUSTY_LAMPS && apart([x, y, top], self.eye.location) < specks::REACH_CM {
-                self.instances.extend(specks::under([x, y, 0.0], tick));
+                self.instances
+                    .extend(specks::under([x, y, 0.0], tick, self.eye.location));
             }
             if index < FILLED_LAMPS && near > 0.0 {
                 self.lights.push(PointLight {

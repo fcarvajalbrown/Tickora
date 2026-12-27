@@ -430,6 +430,7 @@ struct Cone {
     cos_half: f64,
     falloff_pow: f64,
     shade: f64,
+    shade_keeps: f64,
     near_plane: f64,
     square: Option<Square>,
 }
@@ -506,6 +507,7 @@ impl Source {
                 cos_half: sin_cos_degrees(light.fov / 2.0).1,
                 falloff_pow: f64::from(light.spot_falloff_pow),
                 shade: f64::from(light.shade),
+                shade_keeps: f64::from(light.shade_keeps),
                 near_plane: light.near_plane,
                 square: (light.shape == SpotShape::Square).then(|| Square::of(light)),
             }),
@@ -537,12 +539,7 @@ impl Source {
                 if edge >= 1.0 {
                     return 0.0;
                 }
-                let form = match cone.shade > 0.0 {
-                    true => {
-                        light::shade_cut(edge, cone.shade) * power(1.0 - edge, cone.falloff_pow)
-                    }
-                    false => power(1.0 - edge, cone.falloff_pow),
-                };
+                let form = light::spot_form(edge, cone.falloff_pow, cone.shade, cone.shade_keeps);
                 (form, cone.near_plane / cos_theta)
             }
         };

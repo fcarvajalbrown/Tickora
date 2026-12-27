@@ -532,7 +532,9 @@ fn spot_light(spot: &SpotLight, point: [f64; 3], gobo: [f64; 3]) -> [f64; 3] {
     };
     let shape = match (&spot.gobo, spot.shape) {
         (Some(_), _) => gobo,
-        (None, _) if shade > 0.0 => [light::spot_form(off_centre, power, shade); 3],
+        (None, _) if shade > 0.0 => {
+            [light::spot_form(off_centre, power, shade, f64::from(spot.shade_keeps)); 3]
+        }
         (None, SpotShape::Cone) => [light::spot_cone(cos_theta, spot.fov, power); 3],
         (None, SpotShape::Square) => [light::spot_square(&spot.view_projection(), point, power); 3],
     };
@@ -630,6 +632,30 @@ fn a_shade_cuts_the_light_of_a_spot_with_a_drawn_edge() {
         let (x, y) = pixel_of(0.8, 0.05);
         assert_eq!(shaded.pixel(x, y), dark.pixel(x, y), "{shape:?}");
     }
+    let mut kept = spot_at_eye();
+    kept.shape = SpotShape::Square;
+    kept.shade = 0.2;
+    kept.spot_falloff_pow = 3.0;
+    let weak = render_lit(&wall(vec![kept.clone()], Vec::new()));
+    kept.shade_keeps = 0.3;
+    let lined = render_lit(&wall(vec![kept.clone()], Vec::new()));
+    for (ndc_x, ndc_y) in [(0.0, 0.05), (0.35, 0.05), (0.5, -0.2)] {
+        let pixel = pixel_of(ndc_x, ndc_y);
+        expect_pixel(
+            &lined,
+            pixel,
+            spot_light(&kept, wall_point(pixel), [1.0; 3]),
+        );
+    }
+    let (x, y) = pixel_of(0.5, 0.05);
+    assert!(luma(lined.pixel(x, y)) > luma(weak.pixel(x, y)));
+    let mut wrong = spot_at_eye();
+    wrong.shade_keeps = 1.5;
+    assert!(
+        wall(vec![wrong], Vec::new())
+            .check(&Display::default())
+            .is_err()
+    );
     let mut wrong = spot_at_eye();
     wrong.shade = 1.5;
     assert!(

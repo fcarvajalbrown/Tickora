@@ -229,7 +229,7 @@
    "paints": "covers",
    "opacity": 0.95,
    "rough": 0.85,
-   "color": [112, 58, 30],
+   "color": [46, 36, 32],
    "rule": "boards and rails of timbered walls, upright within 6 degrees, the head at the top and its rust below it",
    "hand": "where a rail crosses a board",
    "pieces": [

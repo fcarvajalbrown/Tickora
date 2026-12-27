@@ -78,7 +78,7 @@ const D: f32 = 0.20;
 const E: f32 = 0.02;
 const F: f32 = 0.30;
 
-const COOL_BELOW: vec2<f32> = vec2<f32>(0.008, 0.035);
+const COOL_BELOW: vec2<f32> = vec2<f32>(0.012, 0.07);
 const COOL_SHADOW: vec3<f32> = vec3<f32>(0.93, 1.0, 1.12);
 
 struct Grade {
