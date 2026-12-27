@@ -357,11 +357,6 @@ pub(crate) fn share_of(world: &World, plan: &Plan, wheel: &str) -> Option<Fx> {
     Some(crank.share(world.get::<CrankState>(row.entity?)?))
 }
 
-pub(crate) fn is_locked(world: &World, row: &Row) -> bool {
-    let state = row.entity.and_then(|it| world.get::<CrankState>(it));
-    state.is_none_or(|state| state.locked)
-}
-
 pub(crate) fn offer(world: &World, row: &Row, plan: &CrankPlan) -> Option<Offer> {
     let state = world.get::<CrankState>(row.entity?)?;
     let prompt = if state.locked {

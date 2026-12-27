@@ -55,7 +55,7 @@ jobs:
           git config user.name "Felipe Carvajal"
           git config user.email "fcarvajalbrown@protonmail.com"
           git add -A crates templates/starter
-          git diff --cached --quiet || { git commit -qm "chore(starter): what the machine room's tools made" && git pull -q --rebase && git push -q origin HEAD:overnight/machines; }
+          git diff --cached --quiet || { git commit -qm "chore(starter): what the machine room's tools made" && git pull -q --rebase --autostash && git push -q origin HEAD:overnight/machines; }
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:

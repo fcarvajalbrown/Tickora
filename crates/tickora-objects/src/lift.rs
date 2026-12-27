@@ -106,12 +106,10 @@ impl LiftPlan {
     }
 
     pub fn at_start(&self) -> Lift {
-        Lift {
-            goes_up: self.starts_up,
-            speed: self.speed,
-            gain: self.gain,
-            ..Lift::between(self.low.at, self.high)
-        }
+        let mut lift = Lift::between(self.low.at, self.high);
+        lift.goes_up = self.starts_up;
+        (lift.speed, lift.gain) = (self.speed, self.gain);
+        lift
     }
 
     pub fn pose_at_start(&self) -> Pose {
