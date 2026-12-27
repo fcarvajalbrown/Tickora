@@ -51,7 +51,7 @@ const OF_PLACES: [(char, Air); 2] = [
     (
         BOARDED_ROAD,
         Air {
-            haze: 0.0008,
+            haze: 0.0018,
             fill: 0.35,
             glow: 0.0,
             shade: 0.14,

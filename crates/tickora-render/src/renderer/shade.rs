@@ -73,6 +73,7 @@ const MOST_LIGHT: f32 = 60000.0;
 const LAMP_IMAGE_CORE: f32 = 0.00006;
 const LAMP_IMAGE_EDGE: f32 = 0.00013;
 const LAMP_IMAGE_LIGHT: f32 = 60.0;
+const LAMP_IMAGE_GLARE: f32 = 0.025;
 
 struct Shade {
     f0: vec3<f32>,
@@ -147,7 +148,7 @@ fn lamp_image(shade: Shade, normal: vec3<f32>, direction: vec3<f32>, to_camera: 
     let disc = 1.0 - smoothstep(LAMP_IMAGE_CORE, LAMP_IMAGE_EDGE, away);
     let rim = 1.0 - shade.facing;
     let fresnel = shade.f0 + (1.0 - shade.f0) * rim * rim * rim * rim * rim;
-    return fresnel * (disc * LAMP_IMAGE_LIGHT);
+    return fresnel * (disc * LAMP_IMAGE_LIGHT) + LAMP_IMAGE_GLARE * highlight(shade, normal, direction, to_camera);
 }
 
 fn mirrored_direction(normal: vec3<f32>, to_camera: vec3<f32>, rough: f32) -> vec3<f32> {

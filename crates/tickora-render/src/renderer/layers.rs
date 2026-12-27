@@ -35,14 +35,14 @@ fn shine_left(painted: f32, cut_at: f32) -> f32 {
 
 pub(super) const LAYERS_SHADER: &str = "
 const LEAST_WEIGHT: f32 = 2.0 / 255.0;
-const POOL_EDGE: f32 = 0.04;
+const POOL_EDGE: f32 = 0.14;
 const POOL_BLUR: f32 = 0.006;
 const POOL_ROUGH: f32 = 0.1;
 const POOL_REFLECTANCE: f32 = 0.02;
-const POOL_DARK: f32 = 0.8;
+const POOL_TURBID: f32 = 2.0;
 const LEVEL: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
 const DAMP_DARK: f32 = 0.45;
-const DAMP_ROUGH: f32 = 0.6;
+const DAMP_ROUGH: f32 = 0.45;
 const DAMP_FULL_AT: f32 = 0.5;
 
 struct Layer {
@@ -169,8 +169,9 @@ fn pooled(dry: Mixed, painted: f32) -> Mixed {
     let level = painted * layers.pools.x;
     let damp = saturate(level / DAMP_FULL_AT);
     let standing = smoothstep(-POOL_EDGE, POOL_EDGE, level - dry.high);
-    let colour = mix(1.0, DAMP_DARK, damp) * mix(1.0, POOL_DARK, standing);
-    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, standing * standing * standing);
+    let colour = mix(1.0, DAMP_DARK, damp) * mix(1.0, POOL_TURBID, standing);
+    let still = standing * standing * standing;
+    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, still * still * still);
     return Mixed(
         dry.base * colour,
         vec4<f32>(
@@ -181,7 +182,7 @@ fn pooled(dry: Mixed, painted: f32) -> Mixed {
         ),
         mix(dry.bent, vec3<f32>(0.0, 0.0, 1.0), standing),
         dry.high,
-        standing * standing * standing,
+        still,
     );
 }
 

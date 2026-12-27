@@ -5,7 +5,7 @@ use tickora_render::{DrawnIn, Mesh, MeshInstance, Primitive};
 pub(super) const REACH_CM: f64 = 1_000.0;
 const SPECKS: u32 = 120;
 const BOX_CM: [f32; 2] = [240.0, 240.0];
-const SIZE_CM: [f32; 2] = [0.12, 0.3];
+const SIZE_CM: [f32; 2] = [0.15, 0.42];
 const COLOUR: [f32; 4] = [0.55, 0.5, 0.42, 1.0];
 const FALL_CM_A_TICK: f64 = 0.035;
 const SWAY_CM: f64 = 3.0;

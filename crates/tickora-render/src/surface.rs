@@ -305,12 +305,12 @@ pub fn layer_hardness(smoothness: f32) -> f32 {
 }
 
 pub const MOST_POOLS: f64 = 4.0;
-pub const POOL_EDGE: f64 = 0.04;
+pub const POOL_EDGE: f64 = 0.14;
 pub const POOL_ROUGH: f64 = 0.1;
 pub const POOL_REFLECTANCE: f64 = 0.02;
-pub const POOL_DARK: f64 = 0.8;
+pub const POOL_TURBID: f64 = 2.0;
 pub const DAMP_DARK: f64 = 0.45;
-pub const DAMP_ROUGH: f64 = 0.6;
+pub const DAMP_ROUGH: f64 = 0.45;
 pub const DAMP_FULL_AT: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -333,12 +333,12 @@ pub fn pool(painted: f64, pools: f64, high: f64) -> Pool {
 
 impl Pool {
     pub fn colour(&self) -> f64 {
-        (1.0 + (DAMP_DARK - 1.0) * self.damp) * (1.0 + (POOL_DARK - 1.0) * self.standing)
+        (1.0 + (DAMP_DARK - 1.0) * self.damp) * (1.0 + (POOL_TURBID - 1.0) * self.standing)
     }
 
     pub fn rough(&self, dry: f64) -> f64 {
         let damp = dry * (1.0 + (DAMP_ROUGH - 1.0) * self.damp);
-        damp + (POOL_ROUGH - damp) * self.standing.powi(3)
+        damp + (POOL_ROUGH - damp) * self.standing.powi(9)
     }
 }
 
@@ -1055,7 +1055,7 @@ mod tests {
         assert_eq!((low.damp, high.damp), (1.0, 1.0));
         assert!((pool(0.6, 1.0, 0.6).standing - 0.5).abs() < 1e-12);
         assert!((high.colour() - DAMP_DARK).abs() < 1e-12);
-        assert!((low.colour() - DAMP_DARK * POOL_DARK).abs() < 1e-12);
+        assert!((low.colour() - DAMP_DARK * POOL_TURBID).abs() < 1e-12);
         assert!((low.rough(0.8) - POOL_ROUGH).abs() < 1e-12);
         assert!((high.rough(0.8) - 0.8 * DAMP_ROUGH).abs() < 1e-12);
         assert!(pool(0.1, 1.0, 0.9).damp < pool(0.2, 1.0, 0.9).damp);
