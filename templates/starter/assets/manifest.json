@@ -300,6 +300,19 @@
    "piece": "stone",
    "triangles": 12
   },
+  "wall": {
+   "collision": "none",
+   "files": [
+    "meshes/wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall",
+   "piece": "wall",
+   "triangles": 128
+  },
   "wall_a": {
    "collision": "none",
    "files": [
@@ -327,6 +340,19 @@
    "piece": "wall_b",
    "triangles": 168
   },
+  "wall_buttress": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_buttress.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_buttress",
+   "piece": "wall_buttress",
+   "triangles": 152
+  },
   "wall_c": {
    "collision": "none",
    "files": [
@@ -339,6 +365,20 @@
    "name": "wall_c",
    "piece": "wall_c",
    "triangles": 140
+  },
+  "wall_pipe": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_pipe.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rock"
+   ],
+   "name": "wall_pipe",
+   "piece": "wall_pipe",
+   "triangles": 180
   },
   "wide_door": {
    "collision": "none",
@@ -420,14 +460,23 @@
   "stone": [
    "stone"
   ],
+  "wall": [
+   "wall"
+  ],
   "wall_a": [
    "wall_a"
   ],
   "wall_b": [
    "wall_b"
   ],
+  "wall_buttress": [
+   "wall_buttress"
+  ],
   "wall_c": [
    "wall_c"
+  ],
+  "wall_pipe": [
+   "wall_pipe"
   ],
   "wide_door": [
    "wide_door"
