@@ -24,7 +24,7 @@ const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 const CORNER: Eye = Eye {
     at: [500.0, 500.0, 160.0],
     yaw: 45.0,
-    pitch: 0.0,
+    pitch: 12.0,
     creature: None,
 };
 const BEYOND_THE_DOOR: Eye = Eye {
@@ -78,6 +78,15 @@ fn open(root: &Path) -> Cellar {
     Cellar::at(SEED, place).unwrap_or_else(|error| panic!("{error}"))
 }
 
+fn with_the_lamp_out(root: &Path) -> Runner<Cellar> {
+    let mut game = Runner::new(open(root), SEED);
+    let mut log = InputLog::new();
+    log.push(0, Command::Lamp);
+    game.step(&log);
+    assert!(!game.sim().lamp_shines());
+    game
+}
+
 fn picture(cellar: &Cellar, eye: Eye, name: &str) -> Image {
     let scene = look::scene(cellar, 0, eye);
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
@@ -128,15 +137,15 @@ fn print_brightness(name: &str, picture: &Image) {
 #[test]
 fn a_baked_corner_is_brighter_and_warm_and_all_else_is_as_it_was() {
     let root = project("baked-light");
-    let dark = open(&root);
-    let before = picture(&dark, CORNER, "light-corner-before");
-    let beyond = picture(&dark, BEYOND_THE_DOOR, "light-beyond-before");
+    let dark = with_the_lamp_out(&root);
+    let before = picture(dark.sim(), CORNER, "light-corner-before");
+    let beyond = picture(dark.sim(), BEYOND_THE_DOOR, "light-beyond-before");
     bake(&root);
-    let lit = open(&root);
-    let after = picture(&lit, CORNER, "light-corner-after");
+    let lit = with_the_lamp_out(&root);
+    let after = picture(lit.sim(), CORNER, "light-corner-after");
     print_brightness("before", &before);
     print_brightness("after", &after);
-    let corner = |picture: &Image| mean(picture, 280..360, 140..220);
+    let corner = |picture: &Image| mean(picture, 280..360, 100..160);
     let (dark, light) = (corner(&before), corner(&after));
     println!("corner {dark:?} {light:?}");
     let [red, green, blue] = [0, 1, 2].map(|part| light[part] - dark[part]);
@@ -148,7 +157,7 @@ fn a_baked_corner_is_brighter_and_warm_and_all_else_is_as_it_was() {
         .zip(&after.pixels)
         .filter(|(before, after)| after < before);
     assert_eq!(darker.count(), 0);
-    assert!(beyond == picture(&lit, BEYOND_THE_DOOR, "light-beyond-after"));
+    assert!(beyond == picture(lit.sim(), BEYOND_THE_DOOR, "light-beyond-after"));
 }
 
 #[test]
