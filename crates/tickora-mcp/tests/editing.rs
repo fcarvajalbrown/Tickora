@@ -611,6 +611,54 @@ fn an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound_with_the_checks_of_a_pe
 }
 
 #[test]
+fn an_agent_mends_a_graph_whose_wire_is_missing_and_undo_brings_the_fault_back() {
+    let folder = Folder::new("graphs");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let mut place = |kind: &str, name: &str, set: Value| {
+        let wanted = json!({ "kind": kind, "name": name, "at": [0, 0, 0], "set": set });
+        editor.id_of("tickora_place_object", wanted)
+    };
+    let door = place("door", "Cellar door", json!({ "model": "meshes/door.glb" }));
+    let lamp = place("point_light", "Lamp", json!({}));
+    let graph = json!({ "graph": true });
+    assert_eq!(editor.done("tickora_read_script", graph.clone())["text"], Value::Null);
+    let drawn = |wires: Value| {
+        let boxes = json!({
+            "do-k3f9": { "do": "put_out", "object": lamp },
+            "do-m2pq": { "do": "shut", "object": door },
+            "wait-h6xs": { "wait": 1.5 },
+        });
+        json!({ "boxes": boxes, "wires": wires }).to_string()
+    };
+    let wires = |editor: &mut Editor| {
+        let read = editor.done("tickora_read_script", json!({ "graph": true }));
+        assert_eq!(read["file"], "levels/main.graph.json");
+        let file: Value = serde_json::from_str(read["text"].as_str().unwrap()).unwrap();
+        file["functions"]["scare"]["wires"].clone()
+    };
+    let broken = json!({ "graph": true, "text": "{" });
+    let broken = editor.refused("tickora_write_script", broken);
+    assert!(broken.starts_with("levels/main.graph.json"), "{broken}");
+    let faulty = json!({ "start": "do-k3f9", "do-k3f9": "wait-h6xs" });
+    let write = json!({ "graph": true, "function": "scare", "text": drawn(faulty.clone()) });
+    let written = editor.done("tickora_write_script", write);
+    assert_eq!(written["step"], "Write scare in levels/main.graph.json");
+    assert_eq!(wires(&mut editor), faulty);
+    let mended = json!({ "start": "do-k3f9", "do-k3f9": "wait-h6xs", "wait-h6xs": "do-m2pq" });
+    let write = json!({ "graph": true, "function": "scare", "text": drawn(mended.clone()) });
+    editor.done("tickora_write_script", write);
+    assert_eq!(wires(&mut editor), mended);
+    let whole = editor.done("tickora_read_script", graph)["text"].clone();
+    editor.done("tickora_undo", json!({}));
+    assert_eq!(wires(&mut editor), faulty);
+    let write = json!({ "graph": true, "text": whole });
+    let written = editor.done("tickora_write_script", write);
+    assert_eq!(written["step"], "Write levels/main.graph.json");
+    assert_eq!(wires(&mut editor), mended);
+}
+
+#[test]
 fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
     let folder = Folder::new("two-levels");
     let level = |objects: &str| {

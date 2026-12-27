@@ -1,6 +1,9 @@
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
-use tickora_project::{Command, Edit, Hundredths, Type, missing_item, project_items, script_of};
+use tickora_project::graph::GraphFile;
+use tickora_project::{
+    Command, Edit, Hundredths, Type, graph_of, missing_item, project_items, script_of,
+};
 use tickora_script::check;
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{Change, Owner, Steps, Wiring, called};
@@ -55,8 +58,11 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_read_script",
-            "Read the script of a level, the text file beside it with the functions its objects run. text is null while there is none.",
-            json!({ "level": level }),
+            "Read the script of a level, the text file beside it with the functions its objects run, or with graph its graph file, where functions are boxes and wires. text is null while there is none.",
+            json!({
+                "level": level,
+                "graph": { "type": "boolean", "default": false, "description": "Read the graph file in place of the script." },
+            }),
             &[],
         ),
         tool(
@@ -65,7 +71,8 @@ pub fn definitions() -> Vec<Value> {
             json!({
                 "level": level,
                 "text": text("The whole script, or the function from its fn to its closing brace."),
-                "function": text("Replace or add only this function, which takes me and who."),
+                "function": text("Replace or add only this function, which takes me and who. With graph, text is then the function alone: an object with boxes and wires."),
+                "graph": { "type": "boolean", "default": false, "description": "Write the graph file of the level in place of its script. A graph that cannot be read is refused with the reason and its box." },
             }),
             &["text"],
         ),
@@ -280,17 +287,72 @@ fn script_file(level: &AssetPath) -> Result<AssetPath, String> {
     script_of(level).ok_or_else(|| format!("{level} can have no script"))
 }
 
+fn graph_file(level: &AssetPath) -> Result<AssetPath, String> {
+    graph_of(level).ok_or_else(|| format!("{level} can have no graph"))
+}
+
 fn read_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level"])?;
+    only(args, &["level", "graph"])?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
-    let script = script_file(&file)?;
+    let draws: Option<bool> = typed(args, "graph")?;
+    let script = match draws {
+        Some(true) => graph_file(&file)?,
+        _ => script_file(&file)?,
+    };
     let text = open.project.script(&script);
     Ok(json!({ "level": file.as_str(), "file": script.as_str(), "text": text }))
 }
 
+fn write_graph(desk: &mut Desk, args: &Args) -> Result<Value, String> {
+    let open = desk.project()?;
+    let file = chosen(open, args)?;
+    let graph = graph_file(&file)?;
+    let text: String = required(args, "text")?;
+    let function: Option<String> = typed(args, "function")?;
+    let read = |text: &str| match GraphFile::read(text) {
+        Ok((read, _)) => Ok(read),
+        Err(reason) => Err(format!("{graph}: {reason}")),
+    };
+    let whole = match &function {
+        Some(name) => {
+            let alone = json!(name);
+            let alone =
+                format!(r#"{{"format": "tickora-graph 0", "functions": {{{alone}: {text}}}}}"#);
+            let mut alone = read(&alone)?;
+            let mut whole = match open.project.script(&graph) {
+                Some(before) => read(before)?,
+                None => GraphFile::default(),
+            };
+            let drawn = alone.functions.remove(name);
+            let drawn = drawn.ok_or_else(|| format!("{name:?} is no name for a function"))?;
+            whole.places.remove(name);
+            whole.functions.insert(name.clone(), drawn);
+            whole
+        }
+        None => read(&text)?,
+    };
+    let step = match &function {
+        Some(name) => format!("Write {name} in {graph}"),
+        None => format!("Write {graph}"),
+    };
+    let commands = vec![Command::new(&graph, Edit::Script(Some(whole.write())))];
+    let changed = open.run(&step, commands)?;
+    Ok(json!({
+        "step": changed.then_some(step),
+        "level": file.as_str(),
+        "file": graph.as_str(),
+        "mistakes": mistakes(open, &file),
+        "unsaved": unsaved(open),
+    }))
+}
+
 fn write_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "text", "function"])?;
+    only(args, &["level", "text", "function", "graph"])?;
+    let draws: Option<bool> = typed(args, "graph")?;
+    if draws == Some(true) {
+        return write_graph(desk, args);
+    }
     let open = desk.project()?;
     let file = chosen(open, args)?;
     let script = script_file(&file)?;
