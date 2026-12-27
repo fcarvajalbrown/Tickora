@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use tickora_project::{
     Kinds, Language, ProjectFile, ProjectFolder, language_file, missing_words, project_languages,
-    texts_in_a_script,
+    texts_in_a_graph, texts_in_a_script,
 };
 
 const LEVEL: &str = r#"{"format": "tickora-level 0", "objects": [
@@ -161,4 +161,14 @@ fn only_whole_texts_that_a_script_says_are_found() {
     let script = "say( \"One\\n\" ); essay(\"Two\"); say(\"Three\" + 3); say(`Four`); say(\"\");\nx.say(\"Five\")";
     let found: Vec<String> = texts_in_a_script(script).into_iter().collect();
     assert_eq!(found, ["Five", "One\n"]);
+}
+
+#[test]
+fn the_texts_that_a_graph_says_are_found_and_a_broken_graph_gives_none() {
+    let graph = r#"{"format": "tickora-graph 0", "functions": {"f": {
+        "boxes": {"say-a2b3": {"say": "It is locked."}, "wait-h6xs": {"wait": 1.5}},
+        "wires": {"start": "say-a2b3", "say-a2b3": "wait-h6xs"}}}}"#;
+    let found: Vec<String> = texts_in_a_graph(graph).into_iter().collect();
+    assert_eq!(found, ["It is locked."]);
+    assert!(texts_in_a_graph("{").is_empty());
 }
