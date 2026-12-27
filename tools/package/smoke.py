@@ -112,7 +112,7 @@ class Smoke:
         self.environment = player_environment(self.home)
         ending = ".exe" if WINDOWS else ""
         self.server = next(p for p in self.game.iterdir() if p.name.endswith(f"-mcp{ending}"))
-        self.programs = [self.game / f"{self.about['game']}{end}" for end in ((".exe", ".com") if WINDOWS else ("",))]
+        self.program = self.game / f"{self.about['game']}{ending}"
 
     def run(self, program, *arguments, wanted=0, said=None):
         done = subprocess.run([str(program), *map(str, arguments)], cwd=self.elsewhere, env=self.environment, input=said, capture_output=True, encoding="utf-8", timeout=600)
@@ -123,25 +123,24 @@ class Smoke:
         for name in ("README.txt", "CREDITS.md", "licences/crates.txt", "licences/tickora/LICENSE", "licences/tickora/LICENSE-SMALL-STUDIO.md", "licences/rust/COPYRIGHT-library.html", "licences/fonts/special-elite.txt"):
             check((self.game / name).is_file(), f"{name} is missing")
         found = snapshot(self.game)
-        programs = (*self.programs, self.server)
+        programs = (self.program, self.server)
         strays = stray_files(found, {p.name for p in programs}, self.about.get("also", []))
         check(not strays, "\n".join(["these do not belong in a finished game:", *strays]))
         if WINDOWS:
-            check(subsystem(self.programs[0]) == WINDOWS_PROGRAM, "the game would open a console window")
+            check(subsystem(self.program) == WINDOWS_PROGRAM, "the game would open a console window")
             for program in programs:
                 needed = extra_libraries(program.read_bytes())
                 check(not needed, f"{program.name} needs {', '.join(needed)}, which a new Windows does not have")
         else:
-            linked = self.run(Path("/usr/bin/ldd"), self.programs[0]).stdout
+            linked = self.run(Path("/usr/bin/ldd"), self.program).stdout
             check("not found" not in linked, linked)
             check("libasound" in linked, "the Linux game was built without sound")
         return f"{len(found)} files, and nothing that does not belong"
 
     def help(self):
-        for program in self.programs:
-            check("--replay" in self.run(program, "--help").stdout, f"{program.name} --help printed nothing")
-            wrong = self.run(program, "--nonsense", wanted=2).stderr
-            check("--nonsense" in wrong, f"{program.name} did not say what was wrong")
+        check("--replay" in self.run(self.program, "--help").stdout, "--help printed nothing")
+        wrong = self.run(self.program, "--nonsense", wanted=2).stderr
+        check("--nonsense" in wrong, "the game did not say what was wrong")
         return "printed"
 
     def doctor(self):
@@ -152,7 +151,7 @@ class Smoke:
         return report["adapter"]["name"]
 
     def measure(self, seconds):
-        said = self.run(self.programs[-1], "--headless", "--mute", "--measure", seconds, "--windowed-size", "640x360").stdout
+        said = self.run(self.program, "--headless", "--mute", "--measure", seconds, "--windowed-size", "640x360").stdout
         median = re.search(r"^median_ms: (\S+)$", said, re.MULTILINE)
         check(median, said)
         return f"median {median[1]} ms at 640x360"
@@ -171,17 +170,29 @@ class Smoke:
     def replay(self):
         session = self.elsewhere / "smoke.tkil"
         self.call([("tickora_step", {"ticks": STEPS}), ("tickora_save_log", {"path": session.name})])
-        for program in self.programs:
-            said = self.run(program, "--replay", session.name).stdout.splitlines()
-            check(said[0].endswith(f"ticks: {STEPS}") and said[-1] == "match", "\n".join(said))
-        root = self.home if WINDOWS else self.home / ".local/share"
-        kept = root / ("Tickora" if WINDOWS else "tickora") / self.about["game"] / "sessions"
-        kept.mkdir(parents=True)
-        for file in (session, session.with_suffix(".txt")):
-            file.rename(kept / file.name)
-        self.run(self.programs[-1], "--replay", session.name)
-        self.run(self.programs[-1], "--replay", "none.tkil", wanted=2)
+        said = self.run(self.program, "--replay", session.name).stdout.splitlines()
+        check(said[0].endswith(f"ticks: {STEPS}") and said[-1] == "match", "\n".join(said))
+        self.moved_in(session)
+        self.run(self.program, "--replay", "none.tkil", wanted=2)
         return f"{STEPS} ticks match, by path and from the player's folder"
+
+    def moved_in(self, session):
+        root = self.home if WINDOWS else self.home / ".local/share"
+        engine = root / ("Tickora" if WINDOWS else "tickora")
+        old = engine / self.about["game"]
+        (old / "sessions").mkdir(parents=True)
+        (old / "settings.txt").write_text("volume=3\n", encoding="utf-8")
+        for file in (session, session.with_suffix(".txt")):
+            file.rename(old / "sessions" / file.name)
+        others = {folder.name for folder in root.iterdir()}
+        before = snapshot(old)
+        self.run(self.program, "--replay", session.name)
+        made = [folder for folder in root.iterdir() if folder.name not in others]
+        check(len(made) == 1, f"the player's folder is not one but {[folder.name for folder in made]}")
+        check(snapshot(made[0]) == before == snapshot(old), "what the player had is not in both folders")
+        told = (self.game / "README.txt").read_text(encoding="utf-8")
+        shown = f"%LOCALAPPDATA%\\{made[0].name}" if WINDOWS else f"~/.local/share/{made[0].name}"
+        check(f"are in {shown}\n" in told, f"README.txt does not name {shown}")
 
     def record(self, scenarios, folder):
         kept = folder / self.about["game"]
@@ -199,7 +210,7 @@ class Smoke:
         check(found, f"no recording of {self.about['game']} in {folder}")
         told = [f"{len(found)} recordings"]
         for file in found:
-            said = self.run(self.programs[-1], "--replay", file.resolve()).stdout.splitlines()
+            said = self.run(self.program, "--replay", file.resolve()).stdout.splitlines()
             check(said[-1] == "match" and not any("has changed" in line for line in said), "\n".join([file.name, *said]))
             state = next(line.split()[-1] for line in said if line.startswith("state_hash:"))
             told.append(f"  {file.stem}: {said[0].split()[-1]} ticks, state {state}, match")

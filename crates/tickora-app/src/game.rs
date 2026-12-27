@@ -98,6 +98,7 @@ pub trait Game: Sized {
 
     const NAME: &'static str;
     const TITLE: &'static str;
+    const FOLDER: &'static str = Self::TITLE;
     const HELP: &'static str = "";
     const HAS_MENU: bool = false;
     const HAS_PROJECT: bool = false;

@@ -151,7 +151,7 @@ A controller works too, and `--help` lists its buttons. Nobody has tried a real 
 
 The demo is there to show the engine, so its settings let you switch shadows, contact shadows, normal maps, specular, fog, bloom and the other effects one by one. An Engine tab changes between lit, unlit and wireframe views and shows frame time, triangles, lights and the state hash while you play.
 
-Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows and `~/.local/share/tickora/coal-mine` on Linux. `--replay` plays one again without a window and checks that it ends in the same state, and `--help` lists the other options.
+Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Windows and `~/.local/share/El Chiflón del Diablo` on Linux. `--replay` plays one again without a window and checks that it ends in the same state, and `--help` lists the other options.
 
 ## The starter game
 
