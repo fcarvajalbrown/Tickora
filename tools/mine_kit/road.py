@@ -27,6 +27,10 @@ PLAIN = {GLOSS: {"color": [1.0, 1.0, 1.0], "rough": 0.16}, DULL: {"color": [1.0,
 HALF = 150.0
 BOARD_STYLES = (("sawn", 0.17), ("old", 0.52), ("tarred", 0.26), ("new", 0.05))
 BOARD_SHADE = 0.8
+BOARD_TONE_SPREAD = 0.3
+BOARD_DARK = 0.45
+BOARD_COAL_TO_CM = (8.0, 115.0)
+BOARD_COAL = 0.5
 SLEEPER_SHADE = 0.8
 LAGGING_STYLES = (("old", 0.55), ("tarred", 0.3), ("sawn", 0.15))
 WIDTHS_CM = ((8.0, 13.0, 0.28), (14.0, 22.0, 0.47), (23.0, 31.0, 0.25))
@@ -145,6 +149,18 @@ def rock_back(rng, level):
     return sheet(points, np.stack([z, y], axis=-1) / 300.0, paint, (1.0, 0.0, 0.0))
 
 
+def quiet(boards):
+    shade = boards[..., 11]
+    middle = float(np.median(shade))
+    coal = BOARD_COAL * (1.0 - walls.eased(boards[..., 1] * shapes.METRE, *BOARD_COAL_TO_CM))
+    boards[..., 11] = np.clip((middle + (shade - middle) * BOARD_TONE_SPREAD) * BOARD_DARK * (1.0 - coal), 0.03, 1.0)
+    for picture in (8, 9):
+        share = float(np.median(boards[..., picture]))
+        boards[..., picture] = np.clip(share + (boards[..., picture] - share) * BOARD_TONE_SPREAD, 0.03, 1.0)
+    boards[..., 10] = np.clip(np.maximum(boards[..., 10], coal), 0.03, 1.0)
+    return boards
+
+
 def boards_wall(spec, index, level):
     rng = np.random.default_rng([SEED, 17, index])
     groups, along = {}, -HALF
@@ -176,6 +192,7 @@ def boards_wall(spec, index, level):
         groups.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
     boards = wooden(groups, [17, index])
     boards[..., 11] *= BOARD_SHADE
+    boards = quiet(boards)
     boards[..., 0] = np.minimum(boards[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
     found = {TIMBER: [boards]}
     if level == timber.FAR_LEVEL:
