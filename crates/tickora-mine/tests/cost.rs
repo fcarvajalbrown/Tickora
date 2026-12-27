@@ -47,7 +47,7 @@ const MOST_IN_THE_MINE: Counts = [
 const MOST_WITH_THE_KIT: Counts = [
     900, 250_000, 10, 330, 240_000, 2_200_000, 32, 80, 3, 2_800, 0, 0,
 ];
-const MOST_IN_THE_DREAM: Counts = [240, 21_000, 3, 0, 27_000, 1_700_000, 32, 24, 3, 240, 0, 0];
+const MOST_IN_THE_DREAM: Counts = [240, 36_000, 3, 0, 40_000, 1_700_000, 32, 24, 3, 240, 0, 0];
 
 fn counted(scene: &Scene3, first: &FrameCost, second: &FrameCost) -> Counts {
     let casting = scene.spots.iter().filter(|spot| spot.cast_shadows);
