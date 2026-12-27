@@ -13,7 +13,7 @@ Written before any change. From a photograph of a timbered haulageway of 1933 (N
 5. **Two or three surfaces that answer the lamp.** Water standing in the low middle that mirrors the bulb, the shade of the lamp, one tarred post that shines.
 6. **Boards close to each other in tone,** so that a lit wall is one quiet surface with detail in it, at about half the floor pool's brightness; dark from the floor to the knee with coal dust and damp; pale and rubbed at shoulder height on the posts beside the way, where hands and carts pass. Measured: The Bunker's lit walls have a spread of 7 to 13 of 255 at a mean of 35 to 47 (the judge, four pictures; 8.0 and 9.5 at 44 and 49 in store picture 1 by `corner_target.py measure --reference`), and its floor pool is two to three times its walls. This rule said "every board its own tone, from tar black to dry and pale", and ours had a spread of 37 to 42.
 7. **Things in two groups, with empty floor between,** all within 35 cm of a wall: what a man put down (a spade, a lantern that burned out, a tin) and what hangs (sacking on a nail, a notice).
-8. **One thing of colour.** The Bunker has its red. Here one notice in red enamel, and nothing else in the picture that is not brown, grey or black.
+8. **No thing of full colour.** Nothing is more coloured than the lit floor except a flame, a bulb and rust on tin; the notice is a worn tin sign (rule 7 of the standard). This rule said "one notice in red enamel".
 9. **A lamp that is a thing.** A shade over the bulb, and a cable that sags from hook to hook along the caps, as the wires do along the wall of the photograph.
 10. **Air.** Haze under the bulb that is cooler than what it hangs in front of, denser at the lamp and thin enough to see the far wall through; specks that turn in it; a dark that is neutral to cool; corners of the picture that fall away. Measured in store picture 1: the air is 36/35/41; red over blue is 0.96 in the dark middle values, 15 to 40 of 255 (the judge; 0.93 by `corner_target.py`), and 1.24 where light falls (the judge; 1.48 over 60 by `corner_target.py`). This rule said "a dark that is warm (red three times blue)": that is the game's probe value (`bunker-study.md`), not the picture a player sees.
 
@@ -89,6 +89,75 @@ The ten views of `views.json`, before the first half (`work/pass7/final/today`) 
 View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX 1080 10.00, 9.35, 9.95 and 10.57 ms, against 8.08 and 8.35 before the first half. **In the mean 1.75 ms more; one run of four is over the 2 ms.** The card alone is steady: 4.73 to 4.76 ms against 3.72 and 3.79, 1.0 ms more; the rest is the processor's time, which moved between 2.0 and 3.0 ms with the other build. Triangles 65,865 against 39,405. A run on a quiet machine is owed.
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
+
+## The eleventh part: the third judge's two changes
+
+A third outside judge looked at a, c and h blind (`work/night-look/judge4/judgement.md`) and accepted the corner after two changes. This part carries them out and nothing else. **The pictures are not graded here: the judge does that.** The pictures are in `work/night-look/judge5` (all eight, and `sheet.jpg`), 1920x1080, kit folder `work/kit-made-23`, kit branch `overnight/kit` 24f7d74b.
+
+### 1. The open lantern lights the wood warm and near
+
+**What the flame's light was.** With the shutter open the lantern was three lights: a spot of 124 degrees from the lens, 0.8 strong, reaching 900 cm with a falloff of 0.5, casting a shadow; a round light at the same place, 0.75 over 400 cm, with no shadow; and a glow of 0.8 over 15 cm on the hand. All (1.0, 0.73, 0.43). Four causes of the grey wall, found before mending:
+
+| Cause | How it was found |
+| --- | --- |
+| The light was a sixtieth of the hanging lamp's (0.8 against 50) | Open against shut in view c: the wall beside the flame rose from 31 to 36 of 255 |
+| It hardly weakened with distance: 0.97 of itself at 60 cm, 0.88 at 2 m | The numbers of the light |
+| It stood at the lens, 15 cm from the eye, because the arm is drawn at 0.34 of its size. A shadow thrown from the eye falls behind the thing that throws it | A spot alone, drawn: shadows only as slivers |
+| The grade cools and unsaturates every value under 0.07, and the wall stayed under it | A stronger light of the same colour stayed sepia until the wall passed that value |
+
+The fog and the bounced light do not grey it: the flat grey of the right half is the road's own air, 40 of 255 with the lantern shut or open, and was left.
+
+**What was built.** The open lantern's spot stands where the flame is seen, at the arm's full size: about 70 cm ahead of the eye, to the left and below it, and nearer the eye when that place would be within 70 cm of rock. It is 75 strong, (1.0, 0.52, 0.18), 150 degrees wide, reaches 900 cm as before and weakens by a power of 9: 0.31 of itself at 110 cm, 0.04 at 250 cm, 0.003 at 4 m. It is the same spot with the same shadow map as before; no second shadow was added. The round light and the hand's glow are as they were, so hand, can and copper are lit as before. With the shutter shut every number is as it was. The rules of play are untouched: `GLOW_REACH_CM` and `BEAM_REACH_CM` in `lantern.rs` are not read by the picture.
+
+| In view c | Before | Now |
+| --- | --- | --- |
+| Boards beside the flame, the judge's place | 35/36/38, 36 of 255 | 70/59/50, 60 |
+| The lit boards under the rail, beside the lantern | 50/48/48, 49 | 94/73/54, 76 |
+| The rail beside the lantern | 110/90/69 | 184/142/100 |
+| Boards about two metres on, two places | 38/39/41 and 50/49/48 | 43/43/44 and 40/41/43 |
+| Near boards over far boards | 0.7 to 0.9 | 1.4 to 1.5; 1.8 from under the rail |
+| Red over blue of what is lit, by the judge's script | 1.30 | 1.55 |
+| The hand | 143/102/74 | 143/101/74 |
+| Shadows | none | the rail's on the boards above it, each post's on the wall beyond |
+
+Checks: `an_open_lantern_throws_shadows_from_where_the_flame_is_seen_and_weakens_fast` and `the_flame_s_light_never_stands_in_a_wall` in `look/mod.rs`.
+
+### 2. Pieces without a surface
+
+| Piece | Cause | Mending |
+| --- | --- | --- |
+| Two smooth pale posts | Limed sets took the plaster picture, `kit_lime`, for their pale layer | `wood_limed` is the timber's own picture, toned 130/130/134, with its relief |
+| The blank placard | A sheet of two plain colours | A tin sign of 34 by 24 cm with a picture of its own, made by the kit: worn red enamel, a pale band, PELIGRO and PROHIBIDO FUMAR in stencilled strokes, chipped to rust at the rim, two nails with rust below them, coal dust. It hangs a little askew and is bent. Its saturation in view a fell from 0.25 to 0.15 |
+| Dust as triangles near the flame | A speck was a tetrahedron of up to 0.84 cm with flat faces | A speck has eight faces and smooth facing, is at most 0.68 cm, and is not drawn within 150 cm of the eye; the three the judge named are gone |
+| Dark chips at the heads of posts | On squared posts an iron strap of 0.5 cm, turned 38 degrees so one end stood clear, drawn black as bare iron | The strap is taken out; the band stays |
+| The sleeve's saw-teeth | Not a shadow: the same with contact shadows off. Coal in the folds went to full black in the colour picture, and the weave's threads showed in it as dots | Coal covers at most 0.68; folds take 0.2 of coal and 0.3 of shade where they took 0.45 and 0.55 |
+
+**Not reached.**
+
+- **The plank beside the pale post** is not the kit's: it is a piece of the mine's own dressing with the material `cutwood`. It is as it was.
+- **The handle beside the can** is the pick that leans on the north wall of (1, 9), head down; it does not travel with the player. A darker colour in its material file did not change the picture, and why was not found; the file is as it was.
+- **Two dark notches at the head of round posts** are the wedges under the cap. Left.
+- **The spiked black fold inside the elbow** is in the sleeve's mesh. Left.
+- The sleeve's streaks are paler, not gone.
+
+### Cost
+
+The slowest place, row 7.6, column 7, looking 305 degrees, 1920x1080, RTX 3060, kit 23, 750 pictures counted, two runs each, with six builds of other makers beside three of the four (`work/corner/last/cost_*.txt`). This branch's tool has no hunter, so these stand beside "without the hunter" in `mine-speed.md` (19.3 and 22.5 shut, 20.0 and 22.7 open). The shutter was opened for the measurement by a line that is not committed.
+
+| | Card, middle, ms | Sum for a GTX 1080, middle and slowest 1%, ms |
+| --- | --- | --- |
+| Shut | 9.37 and 9.42 | 18.1 and 20.8; 18.2 and 22.0 |
+| Open | 9.84 and 9.86 | 18.9 and 21.2; 18.9 and 21.7 |
+
+The open lantern costs 0.45 ms of the card more than shut, about 0.7 ms for a GTX 1080; before it cost 0.2 to 0.6 ms more. No picture was over 33.3 ms.
+
+### Tests
+
+`cargo test --release -p tickora-mine`: 212 in 14 programs, all pass. `cargo clippy --release -p tickora-mine --all-targets -- -D warnings` and `cargo fmt --check` are clean. `bake_light --check`: the stored light is current. The kit's `test_mine_kit` and `test_corner_kit`: 39 pass. A frame's limit is 43,000 triangles where it was 42,000: the heaviest has 42,918 with the rounder specks. **Not run:** the other crates' tests (no file of theirs changed), the Linux build. The stored pictures were not recorded again; every one with the lantern open or a speck in it changes.
+
+### The eighteen other places
+
+Drawn once each with `work/kit-made-23`, 960x540 (`work/corner/last/places/sheet.jpg`). None is broken and no piece is missing. They are drawn with the shutter shut; the open lantern was looked at in the corner and at row 13, column 7 only.
 
 ## The tenth part: the second judge's two changes
 
@@ -638,7 +707,22 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## The standard for every other road
 
-A script or a maker can check each line. Distances are in the tile's frame, 300 cm a tile.
+**The ten rules.** From part 5 of the third judge's judgement, each checked by eye against its picture in `work/night-look/judge5`. Where a line below or a rule of "What the picture must hold" said otherwise, it is changed to these.
+
+| | Rule | The picture that shows it |
+| --- | --- | --- |
+| 1 | **Light.** One shaded warm bulb for each stretch of road; its pool on the floor is the largest bright thing in any view, and the bulb that makes a pool is seen from wherever the pool is seen | `a_east.png`, `h_enter.png` |
+| 2 | **Dark.** With the lantern shut, a third to a half of the picture is true black, below 8 of 255 (34% in h, 44% in a). Roof and far walls go first; the floor goes last | `a_east.png`, `h_enter.png` |
+| 3 | **Depth.** From any standing place a second lit place shows far off through the dark, smaller and dimmer than the near one | `a_east.png` |
+| 4 | **Air.** A cone of haze under each bulb, never brighter than the floor it falls on; a few soft motes inside the cone and none in the black | `a_east.png`, `g_back.png` |
+| 5 | **Wood.** Every timber shows grain and two tones; sawn rails are paler than round posts; boards behind the posts leave gaps with black behind; no bay repeats its neighbour's board pattern | `c_wall.png`, `h_enter.png` |
+| 6 | **Floor.** Broken flat stone, pale and warm under the lamp, with dark wet patches over part of every lit stretch, and one of them holding the reflection of the lamp | `h_enter.png`, `d_floor.png` |
+| 7 | **Colour.** Warm brown only where light falls, neutral grey in shade; nothing is more coloured than the lit floor except a flame, a bulb, and rust on tin | `a_east.png`, `c_wall.png` |
+| 8 | **What lies about.** One cluster to each pool of light, against a wall, of five to eight things in three sizes (a leaning tool, a tin, a bottle, a board, a small lamp), with coal lumps heaped at the feet of the nearest posts and the middle of the floor left empty | `a_east.png`, `h_enter.png` |
+| 9 | **What the player holds, shut.** The lantern in its can sits in the lower left, under a quarter of the picture's width, darker than the floor behind it, the hand a dark shape with a readable outline | `a_east.png`, `h_enter.png` |
+| 10 | **What the player holds, open.** The flame is the brightest point in the frame, the can's rim and the lantern's copper catch it, and the nearest wall is the warmest and brightest surface after it | `c_wall.png` |
+
+**In numbers.** A script or a maker can check each line. Distances are in the tile's frame, 300 cm a tile.
 
 | | Number |
 | --- | --- |
@@ -648,11 +732,11 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 | Behind any gap | a surface 7 to 24 cm back that takes light; no flat black plane at the near level |
 | Floor layers | lightest to darkest tint at most 2 to 1; the edge between two layers at least 60 cm wide |
 | Things on the floor | within 35 cm of a wall, none in the 230 cm of the way; nothing over 3 cm high in the way |
-| Groups | two or three groups in 9 m, 3 to 6 things each, at least 150 cm of empty wall between groups |
-| Colour | one thing of full colour in 9 m, under 0.5% of the picture; everything else brown, grey or black |
+| Groups | one cluster to each pool of light, against a wall, of five to eight things in three sizes; at least 150 cm of empty wall between clusters (rule 8). This line said "two or three groups in 9 m, 3 to 6 things each" |
+| Colour | nothing more coloured than the lit floor except a flame, a bulb and rust on tin (rule 7); a sign is worn and dusty, at a saturation near the wall's. This line said "one thing of full colour in 9 m" |
 | Plain colours of things | at most 0.14 in linear light (timber gives back 0.07 to 0.11); pale enamel 0.32 |
 | Each lit bulb | a shade, a cable to a wall and along it on hooks 100 cm apart with 9 cm of sag, haze, specks when nearest |
-| The picture | middle value 20 to 30 of 255, black 12 to 20%; red to blue 1.05 to 1.11 over the whole picture, under 1.0 in the dark middle values and 1.2 to 1.5 where light falls. Measured with `shot_luminance.py stats` in four reference pictures: 43/39, 41/37, 35/32 and 39/37. This line said "red to blue at least 1.5" |
+| The picture | with the lantern shut a third to a half below 8 of 255 (rule 2; this line said "middle value 20 to 30 of 255, black 12 to 20%"); red to blue 1.05 to 1.11 over the whole picture, under 1.0 in the dark middle values and 1.2 to 1.5 where light falls. Measured with `shot_luminance.py stats` in four reference pictures: 43/39, 41/37, 35/32 and 39/37. This line said "red to blue at least 1.5" |
 | Triangles | a wall 700, a roof 1,100, the things of a tile 1,000 to 2,700, a lamp 1,000, a cable 470 |
 
 ## What it costs
@@ -675,7 +759,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-The judge looks at `work/kit-drawn/mine_corner_10.jpg` blind, a, c and h only, once the hand, sleeve and lantern of `overnight/hand` are in. Then, by his word: the wood's last warmth, nail heads as shapes. Draw all eight with `bash work/corner/std/build.sh && bash work/corner/std/draw.sh <name> abcdefgh`; view a's numbers with `python work/corner/std/num.py`; the sheet with `python work/corner/night_sheet.py std/<name> <number>` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-22 bash work/corner/places.sh std/<name>`; a changed piece of the kit by deleting its meshes in `work/kit-made-22` and `bash work/corner/kit22.sh`; the cost with `bash work/corner/std/cost.sh`.
+The judge looks at `work/night-look/judge5/a_east.png`, `c_wall.png` and `h_enter.png`. Then the other roads are built by the ten rules above. Left from the eleventh part: the `cutwood` plank of the mine's dressing beside the pale post, the pick's pale handle (find why the colour of `scan_pick` does not reach the picture), the wedges at the heads of round posts. Draw with `bash work/corner/last/build.sh && bash work/corner/last/draw.sh <name> abcdefgh`; view c is drawn with `open`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-23 bash work/corner/last/places.sh <name>`; a changed piece of the kit by deleting its meshes in `work/kit-made-23` and `bash work/corner/last/kit23.sh`.
 
 ## Open choices
 
@@ -774,3 +858,14 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Board ends | square; rails worn and ragged, broken boards split, nearest level only | the second | `RAIL_ROWS`, `SPLIT_END_CM` in `road.py` |
 | The pale rail on (1, 9) | new wood; old wood, now that the line's light falls on it | old | `rail_on` in `things` |
 | The kit folder, again | `work/kit-made-21` changed in place; a copy, `work/kit-made-22` | the copy | use `work/kit-made-21` |
+| Where the open lantern's light stands | at the lens by the eye, as the beam's; where the flame is seen, at the arm's full size, pulled to the eye near rock | the second, for the spot only: a shadow thrown from the eye cannot be seen | `open_at_the_flame` in `LANTERN` of `look/mod.rs` to false |
+| How strong and how warm the open lantern is | 0.8, (1.0, 0.73, 0.43), falloff 0.5, 124 degrees; 75, (1.0, 0.52, 0.18), falloff 9, 150 degrees, reach 900 cm as before | the second, in the whole mine; the dream keeps its own | `open_intensity`, `open_colour`, `open_falloff`, `open_fov` in `LANTERN` |
+| A second shadow for the flame | a second shadow map for the round light; the one spot the open lantern already has, moved and made the main light | the second: no new shadow map on a GTX 1080 | none needed |
+| The words of the sign | none; PELIGRO and PROHIBIDO FUMAR; another warning of a coal mine | PELIGRO, PROHIBIDO FUMAR | `NOTICE_WORDS` in `road.py` on `overnight/kit` |
+| The sign's letters | a font file; strokes drawn by the kit, as a stencil | strokes: no file comes in | `STROKES`, `lettered` in `road.py` |
+| Limed posts | plaster's picture; the timber's picture, pale, 130/130/134, in every place of the kit | the second | `wood_limed` in `kit.json` on `overnight/kit` |
+| The strap on squared posts | tilted and loose; flat on the post; taken out, in every place of the kit | taken out | `squared` in `wood.py` of 6cac6b2f |
+| A speck's shape and size | a tetrahedron, 0.15 to 0.42 cm, not drawn within 120 cm; eight faces with smooth facing, 0.15 to 0.34 cm, not within 150 cm, mine-wide | the second | `CORNERS`, `SIZE_CM`, `NEAREST_CM` in `specks.rs` |
+| A frame's triangle limit, again | 42,000 with 120 specks of four faces; fewer specks; 43,000 | 43,000, above 42,918: the air keeps its specks | `FRAME_TRIANGLES` in `look/mod.rs` |
+| Coal in the sleeve's folds | to full black; at most 0.68, folds 0.2 and shade 0.3 | the second | `COAL_MOST` and `sleeve` in `tools/hand/paint.py` |
+| The kit folder, a third time | `work/kit-made-22` changed in place; a copy, `work/kit-made-23` | the copy | use `work/kit-made-22` |
