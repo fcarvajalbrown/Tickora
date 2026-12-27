@@ -1569,6 +1569,8 @@ On `overnight/maker-tools`, which joins `overnight/cellar-pieces` and `overnight
 
 What a solid frame would change: `is_solid`, `stamp` and `parts_of` in `crates/tickora-collision` read only objects built on `mesh`; a door with a `frame` would add the parts of that model at the place of the door. No level in this repository sets `frame`, so with a stamp that counts only doors that have one, no `.tkc` here changes. In a maker's level that sets it, the `.tkc` is made again, and since the print of the solid level is part of the hashed state, its recordings and saves no longer fit. A frame narrower than its passage can also close the way for the creature. Putting the starter's frame into its door would be one object less in the doorway and new recordings.
 
-The oil room again, through the tools: 3 changes in place of 16. Four walls moved, ten pieces copied, door and frame copied. `templates/starter/tests/agent.rs` makes them.
+The oil room again, through the tools: 3 changes in place of 16. Four walls moved, ten pieces copied, door and frame copied. `templates/starter/tests/agent.rs` makes them. The tests of the cellar pass on the result, once `tests/cellar.rs` opened every door: it opened only the first by id, so a second door made it fail or not by chance.
+
+When several tests start the editor at once on a busy PC, its first picture of the 352 pieces took longer than the 8 seconds the link waits, and the agent was told that the editor is busy. The tests now draw one picture before the agent comes. With a real window an agent could meet the same in the first seconds; it links again at a later call.
 
 The agent's picture of a level showed no door leaves because the code that draws the models of placed things was in `tickora-editor` alone, and the server drew a level with nothing added. It is in `tickora-level` now and both call it. The rooms of a map in letters still come only from the game's own editor.
