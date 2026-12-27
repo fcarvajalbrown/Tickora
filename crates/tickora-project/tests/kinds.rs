@@ -351,7 +351,7 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("sound", "", kind("sound")),
         ("lamp_oil", "", kind("lamp_oil")),
         ("trigger", r#""size": 3"#, kind("trigger")),
-        ("echo_zone", "", kind("echo_zone")),
+        ("echo_zone", r#""ring": "long""#, kind("echo_zone")),
         ("exit", r#""ending": 3"#, kind("exit")),
         ("creature", r#""asleep": "deeply""#, kind("creature")),
         ("point_light", r#""model": "lamp""#, setting("model")),
