@@ -60,7 +60,7 @@ A change to anything on the left makes the light old; a name, a picture's size, 
 | Baking the small room of the starter, 8 by 8 metres, one box and one lamp | 0.007 to 0.009 s on GitHub's Linux machine, the same with 1 and 4 threads; the file has 336 bytes |
 | Drawing 96 boxes at 1920x1080 | 0.40 ms on an RTX 3060, about 0.57 ms on a GTX 1080 by the ratio 1.43. Measured before, for the mine; not again for a level |
 
-In the small room the bounce is weak, because it is small and its lamp and the player's lamp reach nearly everything: a corner at eye height went from 58 to 59 of 255 in red, the edge of the ceiling rose by 2 to 5. It shows most where no lamp shines straight.
+In the small room the bounce is weak, because its lamp and the player's lamp reach nearly everything. With the player's lamp lit, a corner at eye height went from 58 to 59 of 255 in red. With it out, the corner of the ceiling went from 47 to 52, and in every colour by less than in red. It shows most where no lamp shines straight: in a room lit by one spot the walls outside its beam rise from black.
 
 ## What the decision records say about it
 
@@ -110,3 +110,6 @@ Each is built as the first option and can be changed.
 - Two boxes in rooms with a wall thinner than 20 cm between them leak into each other. A smaller `bevel` stops it.
 - Changes of the light file while the game plays show at the next Play.
 
+## Next step
+
+None of this is open for the button and the command. Later: a tool with which an agent bakes in the open editor, a box laid by itself in each room, and the starter's small room baked and shown once Felipe agrees.
