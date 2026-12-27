@@ -402,7 +402,7 @@ mod tests {
     }
 
     #[test]
-    fn every_bulb_of_the_map_hangs_as_a_shaded_lamp_and_the_few_more_stand_on_plain_floor() {
+    fn every_bulb_of_the_map_hangs_as_a_shaded_lamp_and_no_lamp_hangs_elsewhere() {
         let table = read(TABLE, stub).unwrap();
         let grid = Grid::mine();
         let dish = |place: &Place| {
@@ -412,21 +412,18 @@ mod tests {
                 .count()
                 == 1
         };
-        let mut more = 0;
         for tile in grid.tiles().filter(|tile| !grid.on_surface(*tile)) {
             let place = (tile.row, tile.column);
             let bulb = grid.cell(tile) == b'o';
             match table.lamps_cm.get(&place) {
                 Some(top) => {
+                    assert!(bulb, "{place:?}");
                     assert!(dish(&place), "{place:?}");
                     assert!((200.0..=222.0).contains(top), "{place:?} {top}");
-                    assert!(bulb || grid.cell(tile) == b'.', "{place:?}");
-                    more += usize::from(!bulb);
                 }
                 None => assert!(!bulb, "{place:?}"),
             }
         }
-        assert_eq!(more, 4);
     }
 
     #[test]
