@@ -8,6 +8,7 @@ use crate::text_file::MATERIAL_ENDING;
 pub const MODELS: [&str; 2] = [".glb", ".gltf"];
 pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
 pub const MOST_CREATURES: usize = 8;
+pub const TREE_ENDING: &str = ".tree";
 pub const LONGEST_NOTE: usize = 4_000;
 const SMALLEST_REAL: f64 = 0.001;
 const BIGGEST_REAL: f64 = 1_000_000.0;
@@ -1019,6 +1020,121 @@ fn creature() -> Result<Kind, String> {
         Unit::None,
         nothing(),
         "A third of its steps",
+    )?
+    .has(
+        "mind",
+        Type::choice(&["simple", "hunter"]),
+        Unit::None,
+        word("simple"),
+        "simple: it hunts what it sees and stands a while where it lost the player. hunter: it notices by degrees, combs where it lost him and moves on; the settings below are the hunter's",
+    )?
+    .has(
+        "notices_after",
+        between(0.0, 60.0),
+        Unit::Seconds,
+        amount(0.5),
+        "How long the hunter has to see the player before it hunts him",
+    )?
+    .has(
+        "notices_at_once_within",
+        far(),
+        Unit::Centimetres,
+        amount(500.0),
+        "Nearer than this the hunter needs no time to notice him",
+    )?
+    .has(
+        "hunts_noise_within",
+        far(),
+        Unit::Centimetres,
+        amount(0.0),
+        "A noise nearer than this makes the hunter hunt at once; 0 is never",
+    )?
+    .has(
+        "when_lost",
+        Type::choice(&["combs", "looks_around", "leaves"]),
+        Unit::None,
+        word("combs"),
+        "What the hunter does where it lost the player. combs: looks around, then searches places nearby. looks_around: only looks around. leaves: walks far away",
+    )?
+    .has(
+        "combs_places",
+        Type::Whole { min: 0, max: 20 },
+        Unit::None,
+        Value::Whole(3),
+        "How many places nearby the hunter searches when it combs",
+    )?
+    .has(
+        "combs_within",
+        far(),
+        Unit::Centimetres,
+        amount(1_800.0),
+        "How far from where it lost the player those places lie",
+    )?
+    .has(
+        "listens_for",
+        between(0.0, 60.0),
+        Unit::Seconds,
+        amount(1.5),
+        "How long the hunter stands and listens at each of those places",
+    )?
+    .has(
+        "moves_on_after",
+        between(0.0, 3_600.0),
+        Unit::Seconds,
+        amount(30.0),
+        "How long the hunter stays around one place before it walks far away; 0 is for ever",
+    )?
+    .has(
+        "tree",
+        Type::asset_or_none(&[TREE_ENDING]),
+        Unit::None,
+        nothing(),
+        "The hunter's behaviour tree, a text file in the assets folder; empty is the ready-made one",
+    )?
+    .has(
+        "model",
+        model_or_none(),
+        Unit::None,
+        nothing(),
+        "A model that moves, drawn where the creature is; empty leaves its look to the game",
+    )?
+    .has(
+        "scale",
+        Type::Fixed {
+            min: Hundredths::SMALLEST,
+            max: Hundredths::whole(1_000),
+        },
+        Unit::None,
+        amount(1.0),
+        "Size of the model compared with the model as it was made",
+    )?
+    .has(
+        "still_animation",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Name of the animation in the model while it stands; empty is none",
+    )?
+    .has(
+        "prowl_animation",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Name of the animation in the model while it walks around; empty is none",
+    )?
+    .has(
+        "search_animation",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Name of the animation in the model while it goes to look or searches; empty is none",
+    )?
+    .has(
+        "hunt_animation",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Name of the animation in the model while it hunts; empty is none",
     )?
     .event("noticed", "It began to hunt")?
     .event("lost", "It gave up the hunt")?

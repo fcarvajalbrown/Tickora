@@ -447,6 +447,19 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `ending` | text | It found you. | |
 | `alert_sound`, `breath_sound`, `caught_sound` | sound file | none | |
 | `step_sound`, `step_sound_2`, `step_sound_3` | sound file | none | One at random each step |
+| `mind` | `simple` or `hunter` | `simple` | Which mind it has. `simple` hunts what it sees and stands a while where it lost the player. `hunter` notices by degrees, combs and moves on, after its tree; see `placed-hunter.md`. The rows from here to `tree` are the hunter's |
+| `notices_after` | seconds, 0 to 60 | 0.5 | How long the hunter has to see the player before it hunts him |
+| `notices_at_once_within` | cm, 0 to 100,000 | 500 | Nearer than this it needs no time |
+| `hunts_noise_within` | cm, 0 to 100,000 | 0 | A noise nearer than this makes it hunt at once. 0 is never |
+| `when_lost` | `combs`, `looks_around` or `leaves` | `combs` | Where it lost the player: it looks around and then searches places nearby, or only looks around, or walks far away |
+| `combs_places` | whole number, 0 to 20 | 3 | Places nearby that it searches |
+| `combs_within` | cm, 0 to 100,000 | 1,800 | How far from where it lost him those places lie |
+| `listens_for` | seconds, 0 to 60 | 1.5 | Standing and listening at each of them |
+| `moves_on_after` | seconds, 0 to 3,600 | 30 | Staying around one place before it walks far away. 0 is for ever |
+| `tree` | tree file | none | The hunter's tree as text, `assets/trees/hunter.tree` to copy. Empty is the ready-made one |
+| `model` | model file | none | A model that moves, drawn where the creature is. Empty leaves its look to the game |
+| `scale` | 0.01 to 1,000 | 1 | Size of the model |
+| `still_animation`, `prowl_animation`, `search_animation`, `hunt_animation` | text | empty | Names of animations in the model: standing, walking around, going to look and searching, hunting. Empty is none |
 
 | | |
 | --- | --- |
@@ -454,14 +467,14 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | Events | `noticed` (begins to hunt), `lost`, `caught`, `woke` |
 | Actions | `wake`, `sleep`, common. A creature that is off is not in the world: not drawn, not solid, catches nobody |
 | Readings | `is_awake`, `is_hunting` |
-| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that something held it up, the doors and points it leaves alone, how far it walked without getting on, its random numbers |
+| State | place, facing, steps, asleep, what it is doing, where it is going, ticks waited, ticks that something held it up, the doors and points it leaves alone, how far it walked without getting on, its random numbers. A hunter also: how sure it is that it sees the player, places left to comb, where it lost him, how long it has stayed around one place |
 | Seen and heard | The creature. On `caught` the game is lost, or goes back to the last save |
 | Several | Each decides in the order of the ids. They ignore each other's noises: a noise that a creature made, a door it opened or struck included, calls no creature. They walk through each other |
 | At a door | It stops where the leaf cannot reach it, opens it, and goes on when it stands open. In the way of the leaf, it steps aside first; with no room for that it breaks the door, whatever `creature` says. Held up by something in the doorway for as long as `gives_up_after`, it searches there and leaves that door alone for 10 seconds and until it has arrived somewhere |
 | At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
 | Touching a door or a loose thing | It walks out to the nearest free place on its own side |
 | Solid | A door waits for it. The player does not bump into it |
-| Its look | The starter draws its own creature in every one of them. A model setting can come now that placed models move, see "Animated mesh" |
+| Its look | With `model`, that model, with the animation of what it does: a walk keeps time with its steps, and standing loops. One animation changes into the next at once. Without it the starter draws its own creature |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
