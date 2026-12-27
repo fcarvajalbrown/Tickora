@@ -1,7 +1,7 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
-const NEWER_THAN_THE_PINNED_BYTES: [&str; 13] = [
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 14] = [
     "material",
     "collision",
     "collision_profile",
