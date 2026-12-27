@@ -1419,6 +1419,13 @@ On GitHub, with software drawing, the test of the mine runs in the part `dream` 
 
 Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
 
+## The hanging creature of the starter
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which model hangs in `hanging_room` | a. The one the mine shows close by, `hide.glb`, 26,208 triangles and 1.03 MB (recommended: the black patches were the inner side of the light model coming through its skin, and no picture mends that). Git already holds the file, so the repository does not grow; each new game does, by 0.8 MB. With two of them a frame takes about 1.5 to 2 ms more of the processor on this PC. b. Keep `hide_far.glb`, 2,400 triangles, with the new skin and the patches. c. Mend the light model in Blender | a | Copy `assets/gen/creatures/hide_far.glb` over `templates/starter/assets/meshes/moving/bundle.glb` |
+| How large its skin is | a. 512 pixels with 256 colours, 119 KB, like the other pictures (recommended). b. 256 pixels, as blocky as before. c. 1024 pixels, 453 KB | a | `--size` in the command in `docs/assets.md` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |

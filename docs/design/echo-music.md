@@ -57,6 +57,17 @@ There are two echoes in a mixer. On the way into another zone one fades out whil
 
 **Threads.** The mixer, the echo and the music run in the game thread, one block for each tick. Their buffers are made when the mixer is made and do not grow. The audio thread only took finished frames before, but it took a lock for each one. Now it reads them from a queue without locks (`crates/tickora-app/src/feed.rs`, with `rtrb`), and everything it uses is as large as it can get from the start.
 
+**On a real sound card.** `cargo run --release -p tickora-app --example sound_card -- templates/starter/assets/audio 60` plays recordings of the starter to the default device through the same code as a game, and nothing is heard: the audio thread measures each frame after the queue and writes silence in its place (`crates/tickora-app/src/unheard.rs`). It covers a pause, a restart and a game that stands still for 2 seconds. On one Windows PC (48,000 Hz, blocks of 480 to 1,056 frames), against the code with the lock (71a80970):
+
+| | Queue: underruns, frames dropped | Lock: underruns, frames dropped |
+| --- | --- | --- |
+| 60 seconds, PC otherwise idle | 0, 0 | 0, 0 |
+| 60 seconds beside a build with 12 jobs, both at once, first run | 3, 0 | 5, 0 |
+| The same, second run | 0, 135 | 1, 0 |
+| 2 seconds of standing still, idle | 1, 480 | 1, 164 |
+
+The underruns beside a build come from the game thread being late by more than the 50 ms that wait, so both have them. Sound is back within 50 ms after a pause and 29 ms after a restart. After standing still it is back at once, with 40 to 57 ms waiting 5 seconds later.
+
 ## What it costs
 
 One echo, whatever the size or the number of zones in the level. Nothing outside every zone once the last echo has faded. Two echoes while one fades into another. About 130 KB for each echo.
