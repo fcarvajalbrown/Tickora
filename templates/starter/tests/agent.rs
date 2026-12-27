@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use starter_game::added;
 use starter_game::game::Window;
 use starter_game::level::home;
+use tickora_core::path::AssetPath;
 use tickora_editor::egui::{Event, Modifiers, PointerButton};
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
@@ -20,6 +21,7 @@ const SIZE: (u32, u32) = (960, 540);
 const PATIENCE: Duration = Duration::from_secs(120);
 const NOT_COPIED: [&str; 3] = ["target", "work", ".git"];
 const FUSE: &str = "items/spare_fuse.item.json";
+const ROOM: &str = "levels/small_room.level.json";
 const FEAR: &str = "meters/dread.meter.json";
 
 struct Copy(PathBuf);
@@ -138,7 +140,8 @@ fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
     let game = Copy(std::env::temp_dir().join(name));
     copy_all(&home(), &game.0);
     let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
-    let project = OpenProject::open(&game.0).unwrap();
+    let mut project = OpenProject::open(&game.0).unwrap();
+    project.show_level(&AssetPath::new(ROOM).unwrap()).unwrap();
     let linked = LinkedGame::new::<Window>(&game.0).adding(added::to_the_level);
     let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
         .unwrap()
@@ -156,7 +159,9 @@ fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
     let dread = json!({ "label": "Dread", "moves": [{ "while": "always", "by": 1 }] });
     let set = json!({ "name": "dread", "set": dread });
     both.call("tickora_set_meter", set);
-    let place = json!({ "kind": "item", "at": [300, 300, 80], "set": { "item": "spare_fuse" } });
+    let place = json!({
+        "level": ROOM, "kind": "item", "at": [150, 400, 5], "set": { "item": "spare_fuse" },
+    });
     let placed = both.call("tickora_place_object", place);
     let id = placed["object"]["id"].as_str().unwrap().to_string();
 
@@ -170,8 +175,8 @@ fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
     assert_eq!(ended["broke"], Value::Null);
     let kept = game.0.join(ended["kept"].as_str().unwrap());
     assert!(kept.join(FUSE).is_file() && kept.join(FEAR).is_file());
-    let level = ended["level"].as_str().unwrap();
-    assert!(fs::read_to_string(kept.join(level)).unwrap().contains(&id));
+    assert_eq!(ended["level"], ROOM);
+    assert!(fs::read_to_string(kept.join(ROOM)).unwrap().contains(&id));
     assert!(!game.0.join(FUSE).exists(), "nothing was saved yet");
 
     both.call("tickora_save_project", json!({}));
