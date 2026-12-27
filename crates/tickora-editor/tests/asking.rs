@@ -4,6 +4,7 @@ mod common;
 #[path = "common/walker.rs"]
 mod walker;
 
+use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -90,6 +91,13 @@ impl Desk {
         texts.iter().any(|text| text.text.contains(words))
     }
 
+    fn keeps_a_picture(&self, name: &str) {
+        let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../work/live");
+        std::fs::create_dir_all(&folder).unwrap();
+        let picture = self.editor.picture().unwrap().to_png().unwrap();
+        std::fs::write(folder.join(name), picture).unwrap();
+    }
+
     fn click(&mut self, at: Pos2) {
         self.editor.frame(vec![Event::PointerMoved(at)]);
         for pressed in [true, false] {
@@ -147,6 +155,7 @@ fn nothing_is_deleted_before_the_person_says_yes_and_undo_brings_it_back() {
     assert_eq!(first, Reply::Waiting(1));
     desk.idle(3);
     assert!(desk.sees("The agent wants to delete:") && desk.sees(ITEM));
+    desk.keeps_a_picture("4-asks-to-delete.png");
     desk.click(pos2(5.0, 400.0));
     desk.key(Key::Enter, Modifiers::NONE);
     assert_eq!(desk.asks(&mut client, &fuse, Some(1)), Reply::Waiting(1));
@@ -214,6 +223,7 @@ fn a_setting_waits_for_the_person_too() {
         assert_eq!(asked, Reply::Waiting(number));
         desk.idle(3);
         assert!(desk.sees("saving: from the usual to \"menu\""));
+        desk.keeps_a_picture("5-asks-to-set.png");
         let now = std::fs::read(desk.folder.file("tickora.json")).unwrap();
         assert_eq!(now, before);
         desk.press(button);
