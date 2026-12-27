@@ -2,8 +2,18 @@
   "format": "tickora-level 0",
   "name": "Small room",
   "world": {
-    "ambient": [0.02, 0.022, 0.025],
-    "exposure": 1.5
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
+    "fog_end": 2200,
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
   },
   "objects": [
     {
@@ -707,7 +717,10 @@
       "set": {
         "attenuation_radius": 900,
         "color": [1, 0.86, 0.68],
-        "intensity": 3.5
+        "falloff_pow": 2.5,
+        "glow": "meshes/hanging_lamp_glow.glb",
+        "intensity": 7,
+        "model": "meshes/hanging_lamp.glb"
       }
     },
     {

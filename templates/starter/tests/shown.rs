@@ -109,15 +109,19 @@ fn a_locked_door_a_key_and_a_sleeper_are_drawn_and_the_message_fades() {
 fn a_bulb_that_is_put_out_stops_glowing_and_lighting() {
     let mut play = Play::new();
     play.wait(1);
-    let lights = |play: &Play| {
+    let shown = |play: &Play| {
         let scene = look::scene(play.cellar(), 0, look::eye(play.cellar()));
-        scene.lights.len() + scene.spots.len()
+        let shines = |material: &String| scene.materials[material].glow != [0.0; 3];
+        let parts = scene.instances.iter().flat_map(|it| &it.mesh.primitives);
+        let own = parts.map(|part| &part.material);
+        let glowing = own.filter(|own| scene.materials.contains_key(*own) && shines(own));
+        (scene.lights.len(), scene.spots.len(), glowing.count())
     };
-    let before = (lights(&play), play.yaws_of("bulb_glow").len());
+    let (points, spots, glowing) = shown(&play);
+    assert_eq!(glowing, 1);
     play.takes_the_key();
     play.wait(60);
-    assert_eq!(lights(&play) + 1, before.0);
-    assert_eq!(play.yaws_of("bulb_glow").len(), before.1.saturating_sub(1));
+    assert_eq!(shown(&play), (points - 1, spots - 1, 0));
 }
 
 #[test]
