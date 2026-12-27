@@ -36,6 +36,7 @@ pub enum Failed {
 pub struct Content {
     pub levels: Vec<(AssetPath, String)>,
     pub scripts: Vec<(AssetPath, String)>,
+    pub texts: Vec<(AssetPath, String)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -52,6 +53,7 @@ pub struct Taken {
     pub step: String,
     pub levels: Vec<String>,
     pub scripts: Vec<String>,
+    pub texts: Vec<String>,
     pub state: State,
 }
 
@@ -90,7 +92,11 @@ fn state_of(json: &Json) -> Result<State, Failed> {
     let count = |name: &str| member(json, name).and_then(number);
     let revision = count("revision").ok_or_else(|| lost("the editor's answer has no revision"))?;
     let content = match (contents(json, "levels"), contents(json, "scripts")) {
-        (Some(levels), Some(scripts)) => Some(Content { levels, scripts }),
+        (Some(levels), Some(scripts)) => Some(Content {
+            levels,
+            scripts,
+            texts: contents(json, "texts").unwrap_or_default(),
+        }),
         _ => None,
     };
     Ok(State {
@@ -185,6 +191,7 @@ impl Client {
             step: step.to_string(),
             levels: list(&answer, "levels"),
             scripts: list(&answer, "scripts"),
+            texts: list(&answer, "texts"),
             state: state_of(&answer)?,
         })
     }

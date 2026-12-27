@@ -9,6 +9,7 @@ pub enum Panel {
     ContentBrowser,
     Terminal,
     Script,
+    Material,
 }
 
 impl Panel {
@@ -20,7 +21,7 @@ impl Panel {
         Panel::Terminal,
     ];
 
-    pub const ON_REQUEST: [Panel; 1] = [Panel::Script];
+    pub const ON_REQUEST: [Panel; 2] = [Panel::Script, Panel::Material];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -30,6 +31,7 @@ impl Panel {
             Panel::ContentBrowser => "Content Browser",
             Panel::Terminal => "Terminal",
             Panel::Script => "Script",
+            Panel::Material => "Material",
         }
     }
 
@@ -41,6 +43,7 @@ impl Panel {
             Panel::ContentBrowser => "No project is open",
             Panel::Terminal => "No terminal is running",
             Panel::Script => "No level is open",
+            Panel::Material => "No project is open",
         }
     }
 
@@ -49,6 +52,7 @@ impl Panel {
             Panel::Viewport | Panel::ContentBrowser | Panel::Terminal => None,
             Panel::Outliner => Some(Panel::Details),
             Panel::Details => Some(Panel::Outliner),
+            Panel::Material => Some(Panel::Details),
             Panel::Script => Some(Panel::Terminal),
         }
     }

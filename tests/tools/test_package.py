@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import struct
 import sys
 import tarfile
@@ -105,6 +106,83 @@ class PackageTests(unittest.TestCase):
         self.assertIn('"scripts"', readme(found))
         self.assertNotIn('"scripts"', readme({"levels/hall.level.json": None}))
         self.assertNotIn('"levels"', readme({}))
+
+    def test_only_assets_the_engine_reads_go_with_a_game(self):
+        kept = ["audio/deep/drip.OGG", "audio/manifest.json", "manifest.json", "materials/rock.material.json", "meshes/bell.bin", "meshes/bell.gltf", "meshes/LICENSE.txt", "normals/rock.png"]
+        asked = "voices/words.csv"
+        left = ["CREDITS.md.bak", "audio/mix.py", "gobos/bars.xcf", "meshes/.old/bell.glb", "meshes/bell.blend", "notes.txt", "plans/map.png"]
+        for name in [*kept, asked, *left, "CREDITS.md"]:
+            self.write(f"assets/{name}", "x")
+        assets = self.folder / "assets"
+        found, out = package.asset_files(assets, assets / "CREDITS.md", ["voices/*.csv"])
+        self.assertEqual(sorted(found), sorted([*kept, asked]))
+        self.assertEqual(out, sorted(left))
+        names = [f"assets/{name}" for name in found]
+        self.assertEqual(smoke.stray_files(names, set()), [f"assets/{asked}"])
+        self.assertEqual(smoke.stray_files(names, set(), [f"assets/{asked}"]), [])
+
+    def test_a_file_a_level_or_an_item_names_and_the_game_lacks_is_told(self):
+        level = {"objects": [{"set": {"mesh": "meshes/wall.glb", "words": "audio/ is a folder", "open_sound": "audio/creak.wav"}}]}
+        files = {
+            "tickora.json": {"first_level": "levels/hall.level.json"},
+            "levels/well.level.json": level,
+            "items/fuse.item.json": {"model": "meshes/fuse.glb"},
+        }
+        files = {name: json.dumps(said).encode() for name, said in files.items()} | {"assets/meshes/wall.glb": b""}
+        self.assertEqual(package.missing_files(files), [
+            "assets/meshes/fuse.glb, named in items/fuse.item.json",
+            "assets/audio/creak.wav, named in levels/well.level.json",
+            "levels/hall.level.json, named in tickora.json",
+        ])
+        with self.assertRaises(package.PackageError):
+            package.missing_files({"levels/well.level.json": b"{"})
+
+    def test_the_starter_has_all_it_names_and_nothing_that_stays_home(self):
+        folder = REPO / "templates" / "starter"
+        assets, left_out = package.asset_files(folder / "assets", folder / "assets/CREDITS.md")
+        project = package.project_files(folder)
+        files = {f"assets/{name}": path.read_bytes() for name, path in assets.items()} | {name: path.read_bytes() for name, path in project.items()}
+        self.assertEqual(left_out, [])
+        self.assertEqual(package.missing_files(files), [])
+        self.assertEqual(smoke.stray_files(files, set()), [])
+        for inside in ("levels", "items", "assets/meshes", "assets/textures", "assets/normals", "assets/audio"):
+            self.assertTrue(any(name.startswith(f"{inside}/") for name in files), inside)
+        for ending in (".level.json", ".tkc", ".rhai"):
+            here = {p.relative_to(folder).as_posix() for p in (folder / "levels").rglob(f"*{ending}")}
+            self.assertTrue(here and here <= files.keys(), ending)
+
+    def test_what_does_not_belong_in_a_finished_game_is_found(self):
+        right = ["README.txt", "well.exe", "well-mcp.exe", "levels/a.level.json", "scripts/a.rhai", "licences/rust/COPYRIGHT-library.html"]
+        wrong = [".git/config", "Cargo.toml", "assets/meshes/a.py", "levels/.a.level.json", "levels/notes.md", "other.exe", "scenarios/win.json", "src/main.rs", "tools/a.py"]
+        self.assertEqual(smoke.stray_files([*wrong, *right], {"well.exe", "well-mcp.exe"}), sorted(wrong))
+
+    def test_libraries_a_new_windows_lacks_are_found(self):
+        self.assertEqual(smoke.extra_libraries(b"\0KERNEL32.dll\0ucrtbase.dll\0vcruntime140\0"), [])
+        self.assertEqual(smoke.extra_libraries(b"\0VCRUNTIME140_1.dll\0libgcc_s_seh-1.dll\0"), ["vcruntime140", "libgcc_s"])
+
+    def test_a_scenario_becomes_calls_of_the_tool_server(self):
+        walk, stop = [{"type": "move"}], [{"type": "stop"}]
+        scenario = {"seed": 4, "start": "hall", "inputs": [{"at": 0, "inputs": walk}, {"at": 9, "inputs": stop}], "run_to": 20}
+        self.assertEqual(smoke.scenario_calls(scenario, "a.tkil"), [
+            ("tickora_reset", {"seed": 4, "start": "hall"}),
+            ("tickora_step", {"ticks": 9, "inputs": walk}),
+            ("tickora_step", {"ticks": 11, "inputs": stop}),
+            ("tickora_save_log", {"path": "a.tkil"}),
+        ])
+        late = smoke.scenario_calls({"seed": 4, "inputs": [{"at": 5, "inputs": walk}], "run_to": 6}, "a.tkil")
+        self.assertEqual(late[1:3], [("tickora_step", {"ticks": 5}), ("tickora_step", {"ticks": 1, "inputs": walk})])
+
+    def test_every_font_baked_into_a_game_has_its_notice(self):
+        baker = (REPO / "tools/font_bake/bake_font.py").read_text(encoding="utf-8")
+        baked = set(re.findall(r"assets/fonts/([a-z-]+)", baker))
+        self.assertTrue(baked)
+        self.assertEqual({f"fonts/{name}.txt" for name in baked}, set(package.font_notices()))
+
+    def test_the_sizes_name_the_largest_first(self):
+        files = {"assets/audio/a.wav": bytes(3_000_000), "assets/manifest.json": b"", "levels/a.level.json": bytes(10_000), "well.exe": bytes(9_000_000)}
+        rows = [line.split(" MB  ") for line in package.size_table(files, 5_000_000).splitlines()]
+        self.assertEqual([name for _, name in rows], ["archive", "unpacked", "well.exe", "assets/audio", "levels", "assets"])
+        self.assertEqual(float(rows[1][0]), 12.01)
 
     def test_archives_have_the_same_bytes_each_time_and_keep_what_can_run(self):
         files = {"b": (b"run", True), "a/c.txt": (b"read", False)}

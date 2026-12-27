@@ -95,6 +95,10 @@ impl Canvas {
         self.surface.size()
     }
 
+    pub fn pictures_sent(&self) -> u32 {
+        self.surface.cost().textures_uploaded
+    }
+
     pub fn preload(&mut self, everything: &Picture) -> Result<(), String> {
         let Picture { scene, display, .. } = everything;
         self.renderer

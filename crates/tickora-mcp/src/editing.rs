@@ -15,7 +15,7 @@ use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{paths, saved, scripts};
+use crate::{materials, paths, saved, scripts};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -153,7 +153,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_save_project",
-            "Write the levels and scripts that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving never deletes a file that was there before: only a script that this project saved first and that was undone since is taken away again.",
+            "Write the levels, scripts and materials that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving never deletes a file that was there before: only a script or a material that this project saved first and that was undone since is taken away again.",
             json!({}),
             &[],
         ),
@@ -177,6 +177,7 @@ pub fn definitions() -> Vec<Value> {
         ),
     ];
     tools.extend(scripts::definitions());
+    tools.extend(materials::definitions());
     tools
 }
 
@@ -209,7 +210,11 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
         "tickora_redo" => again(desk, args, OpenProject::redo).map(plain),
         "tickora_save_project" => save(desk, args).map(plain),
         "tickora_level_picture" => picture(desk, args),
-        _ => return scripts::call(desk, name, args).map(|answer| answer.map(plain)),
+        _ => {
+            let answer = scripts::call(desk, name, args);
+            let answer = answer.or_else(|| materials::call(desk, name, args));
+            return answer.map(|answer| answer.map(plain));
+        }
     })
 }
 
@@ -625,12 +630,14 @@ fn again(
         step,
         levels,
         scripts,
+        materials,
     } = act(open)?;
     let (done, undone) = open.steps();
     Ok(json!({
         "step": step,
         "levels": levels,
         "scripts": scripts,
+        "materials": materials,
         "steps_to_undo": done,
         "steps_to_redo": undone,
         "unsaved": unsaved(open),
