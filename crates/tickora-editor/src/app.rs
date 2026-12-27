@@ -26,6 +26,7 @@ use crate::facts::Facts;
 use crate::fields::{Target, title};
 use crate::files::hear;
 use crate::game::LinkedGame;
+use crate::graph::GraphPanel;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look::{self, ThemeFile};
@@ -101,6 +102,7 @@ pub struct EditorApp {
     pub(crate) details: Details,
     pub(crate) browser: Browser,
     pub(crate) material: MaterialPanel,
+    pub(crate) graph: GraphPanel,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -164,6 +166,7 @@ impl EditorApp {
             details: Details::default(),
             browser: Browser::default(),
             material: MaterialPanel::default(),
+            graph: GraphPanel::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -342,6 +345,7 @@ impl EditorApp {
         self.see_what_can_be_played();
         self.browser.forget_project();
         self.material.forget_project();
+        self.graph.forget();
         self.view.forget_project();
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
@@ -525,6 +529,14 @@ impl EditorApp {
         context.request_repaint();
     }
 
+    pub fn graph(&self) -> &GraphPanel {
+        &self.graph
+    }
+
+    pub fn graph_mut(&mut self) -> &mut GraphPanel {
+        &mut self.graph
+    }
+
     pub fn material(&self) -> &MaterialPanel {
         &self.material
     }
@@ -666,6 +678,7 @@ impl EditorApp {
             details: &mut self.details,
             browser: &mut self.browser,
             material: &mut self.material,
+            graph: &mut self.graph,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -786,6 +799,12 @@ impl EditorApp {
     }
 
     fn settle(&mut self, context: &Context) {
+        if let Some(name) = self.details.opens_graph.take() {
+            self.graph.show_function(None, &name);
+            self.open(Panel::Graph);
+            self.bring_forward(Panel::Graph);
+            context.request_repaint();
+        }
         if std::mem::take(&mut self.details.opens_script) {
             self.open(Panel::Script);
             self.bring_forward(Panel::Script);
@@ -797,11 +816,20 @@ impl EditorApp {
         let before = (project.revision(), project.previews());
         self.details.pick(context, project, &mut self.selection);
         self.details.end(context, project);
+        if let Some(drawing) = self.details.draws.take() {
+            match crate::when::draw(project, drawing) {
+                Ok(name) => self.details.opens_graph = Some(name),
+                Err(reason) => self.details.refuse(reason),
+            }
+            context.request_repaint();
+        }
+        self.graph.settle(context, project);
         if project.revision() != before.0 {
             let step = project.project().done().next_back();
             self.said = step.map(|step| Said::Done(step.name().to_string()));
         }
-        if let Some(target) = self.details.goes_to.take() {
+        let wanted = self.details.goes_to.take();
+        if let Some(target) = wanted.or_else(|| self.graph.goes_to.take()) {
             self.selection = Selection::only(Some(target));
             context.request_repaint();
         }
@@ -906,6 +934,7 @@ impl EditorApp {
         let in_browser = self.browser.has_keyboard();
         let is_picking = self.details.picking.is_some();
         let in_script = self.details.script.has_keyboard(context);
+        let in_graph = self.is_open(Panel::Graph) && self.graph.has_keyboard();
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
         let alone = context.input(|input| input.modifiers.is_none());
         let may_stop = plays_here && escape_is_free && alone && !writing;
@@ -914,6 +943,7 @@ impl EditorApp {
                 && (act != Act::Stop || may_stop)
                 && (!writing || act.works_while_writing() || (in_script && act.is_of_history()))
                 && (!in_browser || act.works_in_the_browser())
+                && (!in_graph || act.works_in_the_browser())
                 && (act != Act::SelectNothing || (escape_is_free && !plays_here))
         })
     }

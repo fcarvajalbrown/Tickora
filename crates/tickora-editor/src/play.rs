@@ -15,6 +15,7 @@ use tickora_app::{
 use tickora_core::path::AssetPath;
 use tickora_objects::{Waits, taken_while_playing, waiting};
 use tickora_project::project::LEVEL_FOLDER;
+use tickora_project::graph::GraphFile;
 use tickora_project::{Level, level_name, script_of};
 use tickora_script::rows::Script;
 
@@ -77,6 +78,7 @@ struct InGame {
     revision: u64,
     level: Level,
     script: Option<String>,
+    graphs: Vec<String>,
     waits: Vec<Waits>,
 }
 
@@ -161,6 +163,16 @@ fn script_text(project: &OpenProject, level: &AssetPath) -> Option<String> {
     Some(script.to_string())
 }
 
+fn graph_texts(project: &OpenProject) -> Vec<String> {
+    let graphs = project.project().graphs();
+    graphs
+        .map(|(file, text)| match GraphFile::read(text) {
+            Ok((graph, _)) => format!("{file}\n{}", graph.written_without_places()),
+            Err(_) => format!("{file}\n{text}"),
+        })
+        .collect()
+}
+
 fn check_script(level: &AssetPath, text: Option<&String>) -> Result<(), String> {
     let (Some(file), Some(text)) = (script_of(level), text) else {
         return Ok(());
@@ -182,8 +194,10 @@ impl Play {
             return None;
         }
         let script = script_text(project, &self.file);
+        let graphs = graph_texts(project);
         let (level, waits) = taken_while_playing(&in_game.level, wanted, kinds);
-        let is_same = level == in_game.level && script == in_game.script;
+        let is_same =
+            level == in_game.level && script == in_game.script && graphs == in_game.graphs;
         let told = if is_same {
             Ok(())
         } else {
@@ -192,7 +206,10 @@ impl Play {
         let in_game = self.in_game.as_mut()?;
         in_game.revision = project.revision();
         match &told {
-            Ok(()) => (in_game.level, in_game.script, in_game.waits) = (level, script, waits),
+            Ok(()) => {
+                (in_game.level, in_game.script, in_game.waits) = (level, script, waits);
+                in_game.graphs = graphs;
+            }
             Err(_) => in_game.waits = waiting(&in_game.level, wanted, kinds),
         }
         let is_news = !is_same && self.follows != told;
@@ -270,6 +287,7 @@ impl Play {
                 revision: project.revision(),
                 level: level.clone(),
                 script: script_text(project, project.file()),
+                graphs: graph_texts(project),
                 waits: Vec::new(),
             }),
             follows: Ok(()),

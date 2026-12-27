@@ -10,6 +10,7 @@ pub enum Panel {
     Terminal,
     Script,
     Material,
+    Graph,
 }
 
 impl Panel {
@@ -21,7 +22,7 @@ impl Panel {
         Panel::Terminal,
     ];
 
-    pub const ON_REQUEST: [Panel; 2] = [Panel::Script, Panel::Material];
+    pub const ON_REQUEST: [Panel; 3] = [Panel::Script, Panel::Material, Panel::Graph];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -32,6 +33,7 @@ impl Panel {
             Panel::Terminal => "Terminal",
             Panel::Script => "Script",
             Panel::Material => "Material",
+            Panel::Graph => "Graph",
         }
     }
 
@@ -42,14 +44,14 @@ impl Panel {
             Panel::Details => "Nothing is selected",
             Panel::ContentBrowser => "No project is open",
             Panel::Terminal => "No terminal is running",
-            Panel::Script => "No level is open",
+            Panel::Script | Panel::Graph => "No level is open",
             Panel::Material => "No project is open",
         }
     }
 
     pub(crate) fn neighbour(self) -> Option<Panel> {
         match self {
-            Panel::Viewport | Panel::ContentBrowser | Panel::Terminal => None,
+            Panel::Viewport | Panel::ContentBrowser | Panel::Terminal | Panel::Graph => None,
             Panel::Outliner => Some(Panel::Details),
             Panel::Details => Some(Panel::Outliner),
             Panel::Material => Some(Panel::Details),

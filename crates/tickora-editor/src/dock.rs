@@ -8,6 +8,7 @@ use egui_dock::{
 
 use crate::browser::Browser;
 use crate::details::Details;
+use crate::graph::GraphPanel;
 use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::material::MaterialPanel;
@@ -32,6 +33,7 @@ pub struct Panels<'a> {
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
     pub material: &'a mut MaterialPanel,
+    pub graph: &'a mut GraphPanel,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -78,6 +80,7 @@ impl TabViewer for Panels<'_> {
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
             (Panel::Material, Some(project)) => self.material.show(ui, project, self.selection),
+            (Panel::Graph, Some(project)) => self.graph.show(ui, project, self.selection),
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);
@@ -89,7 +92,8 @@ impl TabViewer for Panels<'_> {
     }
 
     fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
-        matches!(panel, Panel::Viewport | Panel::Terminal | Panel::Script).then(|| {
+        let bare = [Panel::Viewport, Panel::Terminal, Panel::Script, Panel::Graph];
+        bare.contains(panel).then(|| {
             let mut style = style.clone();
             style.tab_body.inner_margin = Margin::ZERO;
             style

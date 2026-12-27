@@ -27,7 +27,7 @@ use crate::open::OpenProject;
 use crate::picking::Picking;
 use crate::selection::Selection;
 use crate::several::{DIFFERS, Shared, carried, value_of};
-use crate::when::{self, Asked, Wired};
+use crate::when::{self, Asked, Drawing, Wired};
 use crate::writing::Writing;
 
 const LABEL_SHARE: f32 = 0.36;
@@ -93,6 +93,9 @@ pub struct Details {
     pub(crate) script: Writing,
     pub(crate) files: Files,
     pub(crate) opens_script: bool,
+    pub(crate) draws: Option<Drawing>,
+    pub(crate) opens_graph: Option<String>,
+    pub(crate) graph_name: String,
 }
 
 impl Typing {

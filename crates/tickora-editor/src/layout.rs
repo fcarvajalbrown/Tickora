@@ -267,6 +267,7 @@ impl Layout {
                 Some((Split::SideBySide, TERMINAL_FROM))
             }
             Panel::ContentBrowser => Some((Split::Stacked, LOWER_ROW_FROM)),
+            Panel::Graph => Some((Split::Stacked, GRAPH_FROM)),
             _ => None,
         };
         if let (Some((split, share)), Some(docked)) = (after_the_view, &mut self.docked)
@@ -291,7 +292,7 @@ impl Layout {
                 (Some(rest), Panel::Terminal | Panel::Script) => {
                     Area::split(Split::SideBySide, TERMINAL_FROM, rest, new)
                 }
-                (Some(rest), Panel::ContentBrowser) => {
+                (Some(rest), Panel::ContentBrowser | Panel::Graph) => {
                     Area::split(Split::Stacked, LOWER_ROW_FROM, rest, new)
                 }
             });
