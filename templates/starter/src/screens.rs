@@ -18,6 +18,8 @@ pub const SETTINGS: &[Field] = &[
     Field::FrameLimit,
     Field::Sensitivity,
     Field::InvertY,
+    Field::HeadMovement,
+    Field::ColourBlind,
     Field::Subtitles,
     Field::TextSize,
     Field::Language,

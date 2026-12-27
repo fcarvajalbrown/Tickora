@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-use tickora_render::{Display, tone};
+use tickora_render::{ColourBlind, Display, tone};
 
 use crate::canvas::Canvas;
 use crate::font::{Face, Font, Letters};
@@ -16,6 +16,7 @@ use crate::words::{Language, Words};
 pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
 pub const VOLUME_STEPS: u32 = 10;
+pub const HEAD_STEPS: u32 = 10;
 pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
 pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
 const SENSITIVITY_STEP: f64 = 0.1;
@@ -33,6 +34,10 @@ pub fn gamma(brightness: i32) -> f32 {
 pub fn gain(volume: u32) -> f32 {
     let fraction = volume as f32 / VOLUME_STEPS as f32;
     fraction * fraction
+}
+
+pub fn head_movement(steps: u32) -> f64 {
+    f64::from(steps) / f64::from(HEAD_STEPS)
 }
 
 pub fn next_view_width(now: i32, direction: i32, (least, most): (i32, i32)) -> i32 {
@@ -58,13 +63,15 @@ pub enum Field {
     FrameLimit,
     Sensitivity,
     InvertY,
+    HeadMovement,
+    ColourBlind,
     Subtitles,
     TextSize,
     Language,
 }
 
 impl Field {
-    pub const ALL: [Field; 11] = [
+    pub const ALL: [Field; 13] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
@@ -73,6 +80,8 @@ impl Field {
         Field::FrameLimit,
         Field::Sensitivity,
         Field::InvertY,
+        Field::HeadMovement,
+        Field::ColourBlind,
         Field::Subtitles,
         Field::TextSize,
         Field::Language,
@@ -85,6 +94,7 @@ impl Field {
                 | Field::Brightness
                 | Field::ViewWidth
                 | Field::Sensitivity
+                | Field::HeadMovement
                 | Field::TextSize
         )
     }
@@ -99,6 +109,8 @@ impl Field {
             Field::FrameLimit => "Frame limit",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
+            Field::HeadMovement => "Head movement",
+            Field::ColourBlind => "Colour-blind mode",
             Field::Subtitles => "Subtitles",
             Field::TextSize => "Text size",
             Field::Language => "Language",
@@ -156,6 +168,8 @@ pub struct Settings {
     pub frame_limit: u32,
     pub sensitivity: f64,
     pub invert_y: bool,
+    pub head_movement: u32,
+    pub colour_blind: ColourBlind,
     pub subtitles: Subtitles,
     pub text_size: u32,
     pub language: Option<String>,
@@ -172,6 +186,8 @@ impl Default for Settings {
             frame_limit: 0,
             sensitivity: 1.0,
             invert_y: false,
+            head_movement: HEAD_STEPS,
+            colour_blind: ColourBlind::default(),
             subtitles: Subtitles::default(),
             text_size: TEXT_SIZES[0],
             language: None,
@@ -182,7 +198,7 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nsubtitles={}\ntext_size={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\nhead_bob={}\ncolour_blind={}\nsubtitles={}\ntext_size={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
@@ -190,6 +206,8 @@ impl Stored for Settings {
             self.frame_limit,
             self.sensitivity,
             self.invert_y,
+            self.head_movement,
+            colour_blind_name(self.colour_blind),
             self.subtitles.name(),
             self.text_size,
         );
@@ -211,6 +229,13 @@ impl Stored for Settings {
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
+            "head_bob" => within(value, 0, HEAD_STEPS, &mut self.head_movement),
+            "colour_blind" => {
+                let mut kinds = ColourBlind::ALL.into_iter();
+                let known = kinds.find(|it| colour_blind_name(*it) == value);
+                self.colour_blind = known.unwrap_or(self.colour_blind);
+                known.is_some()
+            }
             "subtitles" => {
                 let known = Subtitles::ALL.into_iter().find(|it| it.name() == value);
                 self.subtitles = known.unwrap_or(self.subtitles);
@@ -230,6 +255,24 @@ impl Stored for Settings {
             }
             _ => false,
         }
+    }
+}
+
+fn colour_blind_name(kind: ColourBlind) -> &'static str {
+    match kind {
+        ColourBlind::Off => "off",
+        ColourBlind::Protanopia => "protanopia",
+        ColourBlind::Deuteranopia => "deuteranopia",
+        ColourBlind::Tritanopia => "tritanopia",
+    }
+}
+
+fn colour_blind_label(kind: ColourBlind) -> &'static str {
+    match kind {
+        ColourBlind::Off => "Off",
+        ColourBlind::Protanopia => "Protanopia",
+        ColourBlind::Deuteranopia => "Deuteranopia",
+        ColourBlind::Tritanopia => "Tritanopia",
     }
 }
 
@@ -336,8 +379,13 @@ impl Chosen {
     pub fn display(&self) -> Display {
         Display {
             gamma: gamma(self.kept.brightness),
+            colour_blind: self.kept.colour_blind,
             ..Display::default()
         }
+    }
+
+    pub fn head_movement(&self) -> f64 {
+        head_movement(self.kept.head_movement)
     }
 
     pub fn preferences(&self) -> Preferences {
@@ -382,6 +430,13 @@ impl Chosen {
                 self.sensitivity_of_the_start = None;
             }
             Field::InvertY => kept.invert_y = !kept.invert_y,
+            Field::HeadMovement => {
+                let next = kept.head_movement.saturating_add_signed(direction);
+                kept.head_movement = next.min(HEAD_STEPS);
+            }
+            Field::ColourBlind => {
+                kept.colour_blind = turned(&ColourBlind::ALL, kept.colour_blind, direction);
+            }
             Field::Subtitles => {
                 kept.subtitles = turned(&Subtitles::ALL, kept.subtitles, direction);
             }
@@ -417,6 +472,11 @@ impl Chosen {
             Field::FrameLimit => now.frame_limit.to_string(),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
+            Field::HeadMovement => now.head_movement.to_string(),
+            Field::ColourBlind => {
+                let label = colour_blind_label(now.colour_blind);
+                self.words.of(label).into_owned()
+            }
             Field::Subtitles => self.words.of(now.subtitles.label()).into_owned(),
             Field::TextSize => format!("{}%", now.text_size),
             Field::Language => {
@@ -437,6 +497,7 @@ impl Chosen {
                 Some(share_of(self.view_width().into(), range))
             }
             Field::Sensitivity => Some(share_of(now.sensitivity, SENSITIVITY)),
+            Field::HeadMovement => Some(head_movement(now.head_movement)),
             Field::TextSize => {
                 Some(size_step(now.text_size) as f64 / (TEXT_SIZES.len() - 1) as f64)
             }
@@ -579,6 +640,7 @@ mod tests {
             (Field::Brightness, ["-5", "+5"]),
             (Field::ViewWidth, ["60", "100"]),
             (Field::Sensitivity, ["0.1", "5.0"]),
+            (Field::HeadMovement, ["0", "10"]),
             (Field::TextSize, ["100%", "160%"]),
         ] {
             for (direction, end) in [-1, 1].into_iter().zip(ends) {
@@ -588,6 +650,22 @@ mod tests {
                 assert_eq!(filled, f64::from(direction.max(0)));
             }
         }
+    }
+
+    #[test]
+    fn head_movement_and_the_colour_blind_mode_reach_the_picture_and_the_view() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        assert_eq!(chosen.head_movement(), 1.0);
+        assert_eq!(chosen.display(), Display::default());
+        assert!(chosen.kept.read("head_bob", "0"));
+        assert!(!chosen.kept.read("head_bob", "11"));
+        assert_eq!(chosen.head_movement(), 0.0);
+        for kind in ColourBlind::ALL {
+            assert_eq!(chosen.display().colour_blind, kind);
+            chosen.turn(Field::ColourBlind, 1);
+        }
+        assert!(!chosen.kept.read("colour_blind", "none of them"));
+        assert_eq!(chosen.shown(Field::ColourBlind), "Off");
     }
 
     #[test]

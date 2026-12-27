@@ -6,6 +6,7 @@ use tickora_app::canvas::Canvas;
 use tickora_app::controls_page::Said;
 use tickora_app::front::{BY_HAND, CHECKPOINT, Front, Pick, SAVES, Situation};
 use tickora_app::game::menu_key;
+use tickora_app::head::{Head, Walked};
 use tickora_app::input::{Held, MouseLook};
 use tickora_app::journal_page::{JournalPage, Turned};
 use tickora_app::nav::{Nav, nav};
@@ -41,6 +42,7 @@ use crate::{level, look};
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
 const MOST_SUBTITLES: usize = 3;
+const LEAST_STEP_CM: f64 = 0.1;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,6 +206,7 @@ pub struct Window {
     controls_file: Option<PathBuf>,
     page: Option<ControlsPage>,
     look: MouseLook,
+    head: Head,
     walking: (i8, i8),
     lean: [i8; 2],
     running: bool,
@@ -282,6 +285,7 @@ impl Game for Window {
             controls_file,
             page: None,
             look: MouseLook::new(options.sensitivity.unwrap_or(1.0)),
+            head: Head::default(),
             walking: (0, 0),
             lean: [0, 0],
             running: false,
@@ -574,7 +578,9 @@ impl Game for Window {
         let restarted = restarted || leaves;
         if restarted {
             self.before = places(self.stage.sim());
+            self.head = Head::default();
         }
+        self.head.tick(walked(self.stage.sim(), self.before.0));
         self.follow_the_screen();
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
@@ -590,6 +596,9 @@ impl Game for Window {
         let part = self.stage.alpha();
         let mut eye = look::eye(cellar);
         eye.at = look::between(self.before.0, player, part);
+        eye.movement = self.front.settings.head_movement();
+        let sway = self.head.aside_and_up(part, eye.movement);
+        eye.at = look::beside(eye.at, eye.yaw, sway);
         let creature = self.before.1.zip(creature);
         eye.creature = creature.map(|(before, now)| look::between(before, now, part));
         if cellar.outcome() == Outcome::Playing {
@@ -958,6 +967,7 @@ impl Window {
         self.lean = mover.lean;
         self.before = places(cellar);
         self.held.release_all();
+        self.head = Head::default();
         self.look.take();
         self.pressed.clear();
         self.uses_unsaved.clear();
@@ -1081,6 +1091,9 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         draw_all(canvas, &read_out(cellar, hints, height));
         return;
     }
+    if let Some(shown) = cellar.shown_meters() {
+        shown.draw(canvas, &cellar.plan().meters);
+    }
     let mut said = said_while_playing(cellar, (tick, began), hints, (height, line));
     said.extend(read_out(cellar, hints, height));
     draw_all(canvas, &said);
@@ -1194,6 +1207,22 @@ fn with_the_letter<T>(
         text: &text,
         letters,
     }))
+}
+
+fn walked(cellar: &Cellar, before: [f64; 3]) -> Walked {
+    let mover = cellar.player::<Mover>();
+    let now = look::place(&cellar.eye());
+    let length = if mover.running {
+        WALKER.run_stride_cm
+    } else {
+        WALKER.walk_stride_cm
+    };
+    Walked {
+        is_moving: (now[0] - before[0]).hypot(now[1] - before[1]) > LEAST_STEP_CM,
+        is_running: mover.running,
+        stride: mover.stride.to_f64(),
+        length: length.into(),
+    }
 }
 
 fn places(cellar: &Cellar) -> Positions {

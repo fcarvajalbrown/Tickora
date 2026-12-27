@@ -1,5 +1,6 @@
 use std::sync::{Arc, LazyLock};
 
+use tickora_app::head::Shake;
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
@@ -22,6 +23,13 @@ const HEAD_CM: f64 = 172.0;
 pub const FIELD_OF_VIEW: f64 = 78.0;
 const BACKGROUND: [u8; 4] = [1, 1, 2, 255];
 const DARKEST_AMBIENT: f32 = 1e-6;
+const CAUGHT_LEANS: f64 = 24.0;
+const CAUGHT_SHAKES: Shake = Shake {
+    size: 3.0,
+    grows: 0.05,
+    holds: 0.15,
+    fades: 0.6,
+};
 
 const LAMP_COLOR: [f32; 3] = [1.0, 0.62, 0.3];
 const LAMP_BEAM: f32 = 9.0;
@@ -66,6 +74,7 @@ pub struct Eye {
     pub yaw: f64,
     pub pitch: f64,
     pub creature: Option<[f64; 3]>,
+    pub movement: f64,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -75,6 +84,7 @@ pub fn eye(cellar: &Cellar) -> Eye {
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
         creature: cellar.creature().map(place),
+        movement: 1.0,
     }
 }
 
@@ -94,8 +104,12 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
                 .to_degrees()
                 * fallen,
             to[1].atan2(to[0]).to_degrees(),
-            24.0 * fallen,
+            CAUGHT_LEANS * fallen * eye.movement,
         );
+        let since = f64::from(ended.ended_ticks) / f64::from(tuning::TICKS_PER_SECOND);
+        for (axis, by) in at.iter_mut().zip(CAUGHT_SHAKES.at(since)) {
+            *axis += by * eye.movement;
+        }
     }
     let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
     let plan = cellar.plan();
@@ -115,6 +129,9 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     light_lamp(&mut scene, cellar, tick);
     light_level(&mut scene, assets, cellar, tick);
     light_exit(&mut scene, assets, cellar.grid());
+    if let Some(shown) = cellar.shown_meters() {
+        shown.felt(&plan.meters).change(&mut scene.post);
+    }
     scene
 }
 
@@ -510,6 +527,11 @@ pub fn flat(at: &Location) -> [f64; 2] {
 
 pub fn place(at: &Location) -> [f64; 3] {
     [at.x, at.y, at.z].map(Fx::to_f64)
+}
+
+pub fn beside([x, y, z]: [f64; 3], yaw: f64, [aside, up]: [f64; 2]) -> [f64; 3] {
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    [x - sin * aside, y + cos * aside, z + up]
 }
 
 pub fn between(from: [f64; 3], to: [f64; 3], part: f64) -> [f64; 3] {

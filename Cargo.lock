@@ -4024,6 +4024,7 @@ dependencies = [
  "tickora-audio",
  "tickora-core",
  "tickora-play",
+ "tickora-project",
  "tickora-render",
  "winit",
 ]

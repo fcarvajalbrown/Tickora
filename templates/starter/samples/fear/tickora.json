@@ -1,0 +1,5 @@
+{
+  "format": "tickora-project 0",
+  "name": "Fear of the dark",
+  "first_level": "levels/dark_room.level.json"
+}
