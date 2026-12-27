@@ -1446,6 +1446,19 @@ A tick for a full level should take under 2 ms. It takes 1.2 without functions, 
 
 Names, small: `tickora_read_item`, `tickora_set_item`, `tickora_read_meter`, `tickora_set_meter`, `tickora_new_project`, `tickora_delete_file`, `tickora_set_project`, `tickora_play` with `do`, `tickora_package` with `jobs`; `question` and `wait_seconds` where a person or a build is waited for.
 
+## Files from outside and backups (open, for Felipe)
+
+The first option of each is the one built; the reasons and tests are in `docs/design/editor.md`, Files from outside and backups.
+
+| Question | Options | Undo |
+| --- | --- | --- |
+| How changes are noticed | a. Changed times, once a second while the editor is in use (recommended: no new library, and a game's files are few). b. The libraries `notify` and `notify-debouncer-full`, named in "What we reuse": the editor would also notice while it lies idle in the background | `watch_files` in `outside.rs` |
+| A script or material changed on both sides | a. Ask, as for a setting (recommended: neither text is lost without a word). b. The text on disk wins and Undo brings yours back, as it was before | `Joining::text` in `both.rs` |
+| One answer for all | a. One answer for everything in the question (recommended: short, and rare). b. One for each setting | `Asks::Outside` |
+| How often unsaved work is copied | a. 10 seconds after a step (recommended: little is lost, and a level is a small file). b. After each step. c. Every minute | `SECONDS_UNTIL_KEPT` |
+| How many backups stay | a. 20, then one a day for 30 days, 500 MB (recommended). b. More, for a long project without git. c. A setting in Preferences | `NEWEST_KEPT`, `DAYS_KEPT`, `MOST_BYTES` |
+| When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
