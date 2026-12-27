@@ -213,11 +213,21 @@
       "id": "mesh-c5ut",
       "kind": "mesh",
       "name": "Offcut under the key",
-      "at": [650, 650, 0],
+      "at": [650, 650, -0.6],
       "turn": [0, 25, 0],
       "set": {
         "collision": "none",
         "mesh": "meshes/offcut.glb"
+      }
+    },
+    {
+      "id": "mesh-c7pl",
+      "kind": "mesh",
+      "name": "Plate under the key",
+      "at": [650, 650, 4.4],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/things/enamel_plate.glb"
       }
     },
     {
