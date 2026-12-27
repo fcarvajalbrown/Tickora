@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use tickora_project::{ObjectId, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
+use tickora_shapes::Shapes;
 
 use crate::decals;
 use crate::objects::{self, Table};
-use crate::view::{Part, Source, part};
+use crate::view::{Part, Source, part_among};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parts {
@@ -46,6 +47,7 @@ impl Source<'_> {
     pub fn parts(self) -> Parts {
         let mut parts = Parts::default();
         let mut decals = Vec::new();
+        let shapes = Shapes::read(self.level, self.kinds);
         for object in self.level.objects() {
             if self.hidden.contains(object.id()) {
                 continue;
@@ -60,7 +62,7 @@ impl Source<'_> {
                     continue;
                 }
             }
-            let part = part(object, self).unwrap_or_else(|reason| {
+            let part = part_among(object, self, &shapes).unwrap_or_else(|reason| {
                 parts.warnings.push(about(Some(id), reason));
                 Part::Nothing
             });
