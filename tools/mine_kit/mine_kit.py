@@ -28,6 +28,7 @@ HEAP_REACH_CM = 70.0
 SOIL_SEED = 613
 SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+FLAKE_SEED = 733
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
 
@@ -218,6 +219,42 @@ def soil(path, told, seed):
     surface_bake.saved(picture * (grain * (1.0 - coal))[..., None], path, surface_bake.COLOUR_QUALITY)
 
 
+def waves(rng, size, longest, shortest):
+    across = np.fft.fftfreq(size, 1.0 / size)
+    turns = np.hypot(*np.meshgrid(across, across))
+    kept = (turns >= size / longest) & (turns <= size / shortest)
+    field = np.fft.ifft2(np.fft.fft2(rng.normal(size=(size, size))) * kept / np.maximum(turns, 1.0)).real
+    return field / max(float(field.std()), 1e-9)
+
+
+def flaked(told, out, size):
+    def read(folder, name):
+        with Image.open(out / folder / f"{name}.jpg") as opened:
+            return np.asarray(opened.convert("RGB"), dtype=np.float64) / 255.0
+
+    rng = np.random.default_rng([FLAKE_SEED, size])
+    pixel = size / told["across_cm"]
+    low, high = told["patches_cm"]
+    field = waves(rng, size, high * pixel, low * pixel) + told["ragged"] * waves(rng, size, told["ragged_cm"][1] * pixel, told["ragged_cm"][0] * pixel)
+    level = np.quantile(field, 1.0 - told["gone"])
+    gone = np.clip((field - level) / told["edge"] + 0.5, 0.0, 1.0)
+    over = read("textures", told["over"]) ** surface_bake.DECODE * np.array(told["over_color"])
+    under = read("textures", told["under"]) ** surface_bake.DECODE
+    under = under * (np.array(told["under_tone"]) / 255.0) ** surface_bake.DECODE / np.maximum(under.mean(axis=(0, 1)), 1e-4)
+    thick = max(1, round(told["thick_cm"] * pixel))
+    shadow = np.max([np.roll(1.0 - gone, drop, axis=0) for drop in range(1, 2 * thick + 1)], axis=0) * gone
+    lip = np.max([np.roll(gone, -rise, axis=0) for rise in range(1, thick + 1)], axis=0) * (1.0 - gone)
+    color = (over * (1.0 + told["lip"] * lip[..., None]) * (1.0 - gone[..., None]) + under * gone[..., None]) * (1.0 - told["rim"] * shadow[..., None])
+    surface_bake.saved(color ** (1.0 / surface_bake.DECODE), out / "textures" / f"{told['name']}.jpg", surface_bake.COLOUR_QUALITY)
+    lie = (read("normals", told["over"]) * (1.0 - gone[..., None]) + read("normals", told["under"]) * gone[..., None]) * 2.0 - 1.0
+    soft = np.fft.ifft2(np.fft.fft2(1.0 - gone) * np.exp(-0.5 * (np.hypot(*np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size))) * 2.0 * np.pi * 0.8) ** 2)).real
+    step = told["step"] * thick
+    lie[..., 0] -= step * (np.roll(soft, -1, axis=1) - np.roll(soft, 1, axis=1)) / 2.0
+    lie[..., 1] += step * (np.roll(soft, -1, axis=0) - np.roll(soft, 1, axis=0)) / 2.0
+    lie = lie / np.maximum(np.linalg.norm(lie, axis=-1, keepdims=True), 1e-6)
+    surface_bake.saved(lie * 0.5 + 0.5, out / "normals" / f"{told['name']}.jpg", surface_bake.BUMP_QUALITY)
+
+
 def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     told = spec["pictures"]
     size = told["size"]
@@ -240,10 +277,14 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         surface_bake.saved(surface_bake.surface(rough), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
         surface_bake.saved(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
         print(f"{name}: {size} pixels", flush=True)
+    for name, entry in told.get("flaked", {}).items():
+        if again or not (out / "textures" / f"{name}.jpg").exists():
+            flaked({**entry, "name": name}, out, size)
+            print(f"{name}: {size} pixels", flush=True)
     for name, entry in spec["materials"]["one"].items():
         picture = entry["picture"]
         color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
-        members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
+        members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{entry.get('surface', picture)}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
     for at, (name, entry) in enumerate(spec["scans"].items()):
         path = out / "materials" / f"{road.SCAN + name}.material.json"

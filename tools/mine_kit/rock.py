@@ -39,8 +39,6 @@ BED_UNEVEN = 0.45
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
-LIME_FLAKES_CM = (7.0, 13.0, 23.0)
-LIME_FLAKED = 0.8
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
@@ -147,8 +145,7 @@ def lime_paint(kind, key, points, normals, lines, inside):
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     top = kind["lime_to_cm"]
-    flakes = noise([*key, 9], at, LIME_FLAKES_CM) * inside
-    lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 2.0, 5.0)) * (1.0 - 0.85 * walls.eased(three, 0.45, 0.95)) * (1.0 - LIME_FLAKED * walls.eased(flakes, 0.15, 0.5))
+    lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 2.0, 5.0)) * (1.0 - 0.85 * walls.eased(three, 0.45, 0.95))
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
     foot = 1.0 - walls.eased(up + 14.0 * one, 14.0, 44.0)
     smoke = walls.eased(up + 16.0 * three, *LIME_SOOT_FROM_CM)
@@ -259,7 +256,12 @@ class Rock:
         entry, _ = wall_entry({**self.spec, "walls_by": "dense"}, kind_name)
         fields = self.once(("dense", kind_name), lambda: walls.depth_fields(entry, {rock: self.heights[rock] for rock in walls.ROCKS}))
         places = self.once(("dense places", kind_name), lambda: walls.borders(entry, fields[0]))
-        return grime.dusty_rock("wall", index, walls.wall(entry, entry["kinds"][kind_name], fields[level], places, index, *entry["grid"][level]))
+        made = grime.dusty_rock("wall", index, walls.wall(entry, entry["kinds"][kind_name], fields[level], places, index, *entry["grid"][level]))
+        for old, (new, repeats) in self.spec["special"].get("stone", {}).get(kind_name, {}).items():
+            if old in made:
+                made[new] = made.pop(old).copy()
+                made[new][..., 6:8] *= repeats
+        return made
 
     def ground_field(self, entry, level):
         return self.once(("ground", entry["seed"], level), lambda: walls.depth_field(entry, self.heights["floor"], TILE / entry["cells"][level]))
