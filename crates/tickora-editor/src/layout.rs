@@ -16,6 +16,7 @@ const SMALLEST_WINDOW_SIDE: f32 = 200.0;
 const RIGHT_COLUMN_FROM: f32 = 0.8;
 const TERMINAL_FROM: f32 = 0.57;
 const LOWER_ROW_FROM: f32 = 0.77;
+const GRAPH_FROM: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
