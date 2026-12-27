@@ -26,6 +26,8 @@
     {"at": 1094, "entity": {"index": 2, "generation": 0}, "field": "door.open", "value": {"eq": true}},
     {"at": 1154, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}},
     {"at": 1154, "audio": [0, 1154], "sound": "door_open", "starts": {"eq": 1}},
-    {"at": 1154, "audio": [0, 1154], "sound": "step_walk", "starts": {"min": 20}}
+    {"at": 1154, "audio": [0, 1154], "sound": "step_walk", "starts": {"min": 20}},
+    {"at": 1154, "state_hash": "10822267129859232627"},
+    {"at": 1154, "replay_hash": "1933466511532487688"}
   ]
 }

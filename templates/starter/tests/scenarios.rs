@@ -8,9 +8,23 @@ use starter_game::parts::Outcome;
 use tickora_app::session::Summary;
 use tickora_app::{Device, Game, Names, Options, Place};
 use tickora_core::input::InputLog;
+use tickora_mcp::scenario::{self, Check};
 use tickora_mcp::shot::{self, Shot};
 use tickora_mcp::{GameHost, Host};
 use tickora_render::Viewport;
+
+const WITH_PINNED_ENDS: [&str; 10] = [
+    "door_scare",
+    "look",
+    "look_hanging_room",
+    "look_store_room",
+    "look_workshop",
+    "lose",
+    "small_room_lose",
+    "small_room_win",
+    "win",
+    "workshop",
+];
 
 fn passes(scenario: &str) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -22,6 +36,30 @@ fn passes(scenario: &str) {
     let report = String::from_utf8_lossy(&run.stdout);
     let errors = String::from_utf8_lossy(&run.stderr);
     assert!(run.status.success(), "{report}{errors}");
+}
+
+#[test]
+fn all_ten_scenarios_end_in_their_pinned_hashes() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("scenarios");
+    let mut wrong = Vec::new();
+    for name in WITH_PINNED_ENDS {
+        let mut played = scenario::load(&folder.join(format!("{name}.json"))).unwrap();
+        let last = played.run_to;
+        played.expect.retain(|it| {
+            it.at == last && matches!(it.check, Check::StateHash(_) | Check::ReplayHash(_))
+        });
+        let mut host = GameHost::<Cellar>::new(played.seed);
+        let end = scenario::run(&mut host, &played).unwrap();
+        let ends = [
+            Check::StateHash(end.state_hash),
+            Check::ReplayHash(end.replay_hash),
+        ];
+        let is_pinned = |end: &Check| played.expect.iter().any(|it| it.check == *end);
+        if !end.passed || !ends.iter().all(is_pinned) {
+            wrong.push(format!("{name} at {last}: {ends:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
