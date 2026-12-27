@@ -40,7 +40,7 @@ Both kinds of light have them. A level that sets none is the same file, with the
 
 **How to lay one.** Put each side in the middle of a wall or beyond it, and keep `box_fade` under the part of the box that is inside the wall: a side flush with the plaster would darken the plaster. In a doorway the light goes out within the thickness of the wall. A lamp whose light should fall through a door onto the next floor needs shadows, not a box, or a box that reaches past the door.
 
-**In the editor** the numbers are in Details, the box is outlined while its lamp is selected, and the *Size* tool pulls its sides. It is moved by `box_offset`, not by a handle. An agent sets the same five by the tools it has for every setting.
+**In the editor** `in_box` is in Details, and the other four show once it is on, the box is outlined while its lamp is selected, and the *Size* tool pulls its sides. It is moved by `box_offset`, not by a handle. An agent sets the same five by the tools it has for every setting.
 
 **A creature** does not see a player as lit by a lamp whose box he stands outside. That is worked out in whole numbers in `tickora-objects/src/lamp.rs`, and only for lamps with a box.
 
@@ -81,7 +81,7 @@ A box costs about 0.09 ms for a lamp that fills the screen, and pays for itself 
 | --- | --- |
 | Before this change | 9.71 to 9.84 |
 | After, no box | 9.72 to 9.83 |
-| After, every bulb, fill and glow in a box just wider than its reach | 7.20 |
+| After, every bulb, fill and glow in a box just wider than its reach | 7.20 to 7.23, the same picture in every pixel |
 
 The last row is worth more than the box: 2.5 ms came back because a point light with a box is left out where it does not reach. Without one the shader works out its highlight at every pixel, however far. Leaving it out for every lamp is a small change of its own; it was not made here, because pictures without a box had to stay the same.
 
