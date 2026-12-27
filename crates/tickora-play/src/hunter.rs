@@ -10,7 +10,7 @@ use crate::grid::{Grid, Tile};
 use crate::mover::{approach, distance, footfall};
 use crate::place::{Place, advance_through};
 use crate::stalker::{Lure, Mode, Report, Senses, StalkerTuning, pick_near, sees, turned};
-use crate::tree::Node;
+use crate::tree::{Branch, Mistake, Node, Words};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Burden {
@@ -119,6 +119,63 @@ pub const HUNTER_TREE: Node<Fact, Act> = Node::First(&[
     ),
     Node::Do(Act::Prowl),
 ]);
+
+pub const HUNTER_TREE_TEXT: &str = include_str!("hunter.tree");
+
+pub const FACTS_OF_A_TREE: [(&str, Fact); 9] = [
+    ("notices", Fact::Notices),
+    ("hears_it_near", Fact::HearsItNear),
+    ("on_its_trail", Fact::OnItsTrail),
+    ("has_heard", Fact::HasHeard),
+    ("stayed_too_long", Fact::StayedTooLong),
+    ("called_off", Fact::CalledOff),
+    ("has_lost_it", Fact::HasLostIt),
+    ("sent", Fact::Sent),
+    ("lies_in_wait", Fact::LiesInWait),
+];
+
+pub const ACTS_OF_A_TREE: [(&str, Act); 9] = [
+    ("prowl", Act::Prowl),
+    ("sweep", Act::Sweep),
+    ("lurk", Act::Lurk),
+    ("withdraw", Act::Withdraw),
+    ("leave", Act::Leave),
+    ("answer", Act::Answer),
+    ("comb", Act::Comb),
+    ("track", Act::Track),
+    ("chase", Act::Chase),
+];
+
+pub const WORDS_OF_A_TREE: Words<Fact, Act> = Words {
+    facts: &FACTS_OF_A_TREE,
+    acts: &ACTS_OF_A_TREE,
+};
+
+pub fn read_tree(text: &str) -> Result<Branch<Fact, Act>, Mistake> {
+    Branch::read(text, &WORDS_OF_A_TREE)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Tree<'a> {
+    ReadyMade,
+    Read(&'a Branch<Fact, Act>),
+}
+
+impl Tree<'_> {
+    fn choose(self, holds: &impl Fn(Fact) -> bool) -> Act {
+        let chosen = match self {
+            Tree::ReadyMade => HUNTER_TREE.choose(holds),
+            Tree::Read(tree) => tree.choose(holds),
+        };
+        chosen.unwrap_or_default()
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Mind<'a> {
+    pub tuning: &'a HunterTuning,
+    pub tree: Tree<'a>,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Brief<'a> {
@@ -287,6 +344,20 @@ impl Hunter {
         brief: Brief,
         rng: &mut Rng,
     ) -> (Report, Lesson) {
+        let tree = Tree::ReadyMade;
+        self.step_as(Mind { tuning, tree }, place, from, senses, brief, rng)
+    }
+
+    pub fn step_as(
+        &mut self,
+        mind: Mind,
+        place: &impl Place,
+        from: Location,
+        senses: Senses,
+        brief: Brief,
+        rng: &mut Rng,
+    ) -> (Report, Lesson) {
+        let tuning = mind.tuning;
         if self.is_burdened() {
             let report = self.bear_the_roof(tuning, place, from, senses);
             return (report, Lesson::default());
@@ -356,9 +427,7 @@ impl Hunter {
             Fact::Sent => matches!(brief.order, Some(Order::Sweep(_))),
             Fact::LiesInWait => self.waits,
         };
-        let act = HUNTER_TREE
-            .choose(&holds)
-            .expect("the hunter's tree ends in a leaf without a condition");
+        let act = mind.tree.choose(&holds);
         if before.mode() == Mode::Hunt && act.mode() != Mode::Hunt {
             lesson.shaken_at = Some(here);
         }

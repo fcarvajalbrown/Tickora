@@ -5,10 +5,11 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
+use tickora_play::hunter::WORDS_OF_A_TREE;
 use tickora_play::{
-    Act, Area, Brief, Burden, Cell, Director, DirectorTuning, Grid, Heard, Hunter, HunterTuning,
-    Legend, Lesson, Mode, Order, Pace, Quarry, Scene, Senses, StalkerTuning, Temper, Tile, Trick,
-    Tricks,
+    Act, Area, Branch, Brief, Burden, Cell, Director, DirectorTuning, Fact, Grid, HUNTER_TREE,
+    HUNTER_TREE_TEXT, Heard, Hunter, HunterTuning, Legend, Lesson, Mind, Mode, Order, Pace, Quarry,
+    Scene, Senses, StalkerTuning, Temper, Tile, Tree, Trick, Tricks, read_tree,
 };
 
 const CELLS: [Cell; 2] = [Cell::wall(b'#'), Cell::open(b'.')];
@@ -101,6 +102,7 @@ struct Halls {
     noise: Option<Heard>,
     lamplight: Option<BTreeSet<Tile>>,
     milestone: bool,
+    tree: Option<Branch<Fact, Act>>,
     rng: Rng,
 }
 
@@ -119,6 +121,7 @@ impl Halls {
             noise: None,
             lamplight: None,
             milestone: false,
+            tree: None,
             rng: Rng::from_seed(5),
         }
     }
@@ -164,14 +167,13 @@ impl Halls {
             tricks,
             clear: &[LIFT],
         };
-        let (report, lesson) = self.hunter.step(
-            &self.tuning,
-            &self.grid,
-            self.at,
-            senses,
-            brief,
-            &mut self.rng,
-        );
+        let tree = self.tree.as_ref().map_or(Tree::ReadyMade, Tree::Read);
+        let mind = Mind {
+            tuning: &self.tuning,
+            tree,
+        };
+        let (grid, at) = (&self.grid, self.at);
+        let (report, lesson) = self.hunter.step_as(mind, grid, at, senses, brief, &mut self.rng);
         self.director.learn(&PLAN, lesson);
         self.at = report.to;
         report.caught
@@ -423,6 +425,60 @@ fn it_combs_only_once_it_has_learned_to() {
 }
 
 #[test]
+fn the_ready_made_tree_reads_the_same_as_text_and_in_rust() {
+    let in_rust = Branch::of(&HUNTER_TREE);
+    assert_eq!(read_tree(HUNTER_TREE_TEXT), Ok(in_rust.clone()));
+    assert_eq!(in_rust.write(&WORDS_OF_A_TREE), HUNTER_TREE_TEXT);
+    let play = |tree: Option<Branch<Fact, Act>>| {
+        let mut halls = Halls::new(FAR, LOFT);
+        halls.tree = tree;
+        let mut hasher = StateHasher::new();
+        for tick in 0..4_000 {
+            halls.lit = tick % 900 > 500;
+            halls.step();
+            hasher.write_u64(halls.hash());
+        }
+        hasher.finish()
+    };
+    assert_eq!(play(read_tree(HUNTER_TREE_TEXT).ok()), play(None));
+}
+
+#[test]
+fn a_tree_that_a_maker_changed_changes_what_the_hunter_does() {
+    let never_combs = HUNTER_TREE_TEXT.replace("  ask has_lost_it\n    do comb\n", "");
+    let never_combs = read_tree(&never_combs).unwrap();
+    let combed = |tree: Option<Branch<Fact, Act>>| {
+        let tricks = Tricks::NONE.with(Trick::Comb);
+        let mut halls = Halls::new(Tile::new(1, 1), Tile::new(1, 7));
+        halls.tree = tree;
+        halls.hunter.facing = Tile::new(1, 2);
+        halls.lit = true;
+        while halls.hunter.mode() != Mode::Hunt {
+            halls.follow(None, tricks);
+            halls.hunter.facing = Tile::new(1, 2);
+        }
+        halls.quarry = halls.grid.centre(LIFT);
+        halls.lit = false;
+        let mut ticks = 0;
+        for _ in 0..4_000 {
+            halls.follow(None, tricks);
+            ticks += u32::from(halls.hunter.act == Act::Comb);
+        }
+        ticks
+    };
+    assert!(combed(None) > 100);
+    assert_eq!(combed(Some(never_combs)), 0);
+}
+
+#[test]
+fn a_mistake_in_a_hunters_tree_names_the_line_and_the_words_it_knows() {
+    let text = HUNTER_TREE_TEXT.replace("do comb", "do search");
+    let found = read_tree(&text).unwrap_err().to_string();
+    assert!(found.starts_with("line 17: no act is called \"search\"; the acts are prowl, "));
+    assert!(found.ends_with(", comb, track, chase"), "{found}");
+}
+
+#[test]
 fn it_leaves_every_place_in_time_unless_it_senses_the_quarry() {
     let all = Trick::ALL.into_iter().fold(Tricks::NONE, Tricks::with);
     for seed in 0..40 {
@@ -478,4 +534,10 @@ fn in_lamplight_quiet_noise_is_ignored_and_prowling_keeps_to_the_dark() {
     halls.noise = noise_at(&halls.grid, Tile::new(1, 8), 2);
     halls.follow(None, Tricks::NONE);
     assert_eq!(halls.hunter.act, Act::Answer);
+}
+
+#[test]
+fn the_starter_ships_the_ready_made_tree_for_a_maker_to_copy() {
+    let shipped = include_str!("../../../templates/starter/assets/trees/hunter.tree");
+    assert_eq!(shipped, HUNTER_TREE_TEXT);
 }

@@ -28,7 +28,10 @@ pub use director::{Area, Director, DirectorTuning, Lesson, Order, Pace, Scene, T
 pub use door::{Door, DoorTuning};
 pub use grid::{Cell, Floor, Grid, Legend, Tile};
 pub use hoist::{Hoist, HoistReport, HoistTuning};
-pub use hunter::{Act, Brief, Burden, HUNTER_TREE, Hunter, HunterTuning};
+pub use hunter::{
+    Act, Brief, Burden, Fact, HUNTER_TREE, HUNTER_TREE_TEXT, Hunter, HunterTuning, Mind, Tree,
+    read_tree,
+};
 pub use interact::{Prompt, Spot, View};
 pub use load::Load;
 pub use mover::{Mover, MoverTuning, Stride};
@@ -39,3 +42,4 @@ pub use stalker::{Heard, Mode, Quarry, Report, Senses, Stalker, StalkerTuning, T
 pub use station::{Brace, Stance, StationTuning};
 pub use timeline::Timeline;
 pub use toss::{Toss, TossReport, TossTuning};
+pub use tree::{Branch, Mistake};
