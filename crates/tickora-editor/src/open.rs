@@ -6,7 +6,7 @@ use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
 use tickora_level::{Added, ProjectAssets, Source, material_texts};
 use tickora_link::{Question, Shared};
-use tickora_project::folder::ASSET_FOLDER;
+use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
     Author, Backup, Backups, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
     MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
@@ -470,7 +470,10 @@ impl OpenProject {
                 Ok(name)
             }
             Question::Settings(set) => {
-                self.folder.change_about(self.settings_after(set)?)?;
+                let after = self.settings_after(set)?;
+                let before = self.folder.on_disk(&AssetPath::new(PROJECT_FILE));
+                self.back_up(Why::Save, before);
+                self.folder.change_about(after)?;
                 self.is_another();
                 Ok(format!("Set {}", lines.join(", ")))
             }

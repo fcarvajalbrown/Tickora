@@ -371,6 +371,29 @@ fn an_agreed_setting_is_not_read_again_as_a_change_from_outside() {
 }
 
 #[test]
+fn each_setting_that_an_agent_changes_has_a_copy_of_the_one_before() {
+    let mut desk = Desk::with_backups("asking-set-twice");
+    let mut client = desk.link();
+    let mut before = Vec::new();
+    for (number, saving) in [(1, "menu"), (2, "automatic")] {
+        before.push(std::fs::read(desk.folder.file("tickora.json")).unwrap());
+        let set = Json::parse(&format!(r#"{{"saving": "{saving}"}}"#)).unwrap();
+        desk.asks(&mut client, &Question::Settings(set.clone()), None);
+        desk.idle(3);
+        desk.press("Change");
+        let yes = desk.asks(&mut client, &Question::Settings(set), Some(number));
+        assert!(matches!(yes, Reply::Yes(_)), "{yes:?}");
+    }
+    let settings = AssetPath::new("tickora.json").unwrap();
+    let kept = [Why::Opened, Why::Save].map(|why| {
+        let files = desk.backups(why)[0].read_files().unwrap();
+        files.into_iter().find(|(file, _)| *file == settings)
+    });
+    let kept: Vec<Vec<u8>> = kept.into_iter().flatten().map(|(_, bytes)| bytes).collect();
+    assert_eq!(kept, before);
+}
+
+#[test]
 fn the_question_of_the_agent_waits_behind_the_one_about_files() {
     let mut desk = Desk::with_backups("asking-both");
     let mut client = desk.link();
