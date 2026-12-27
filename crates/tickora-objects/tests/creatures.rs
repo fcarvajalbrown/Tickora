@@ -411,20 +411,23 @@ fn doors_moved_at_random_never_meet_a_creature_and_none_goes_through_a_shut_one(
 #[test]
 #[ignore = "a measurement, not a check"]
 fn what_eight_creatures_cost_in_a_tick() {
-    let mut level = vec![door("door-a", 0, ""), door("door-b", 400, "")];
-    level.extend((0..8).map(|index| {
-        let place = [[-300, 200, 600, 1_000][index % 4], 150 * (index as i32 / 4)];
-        creature(&format!("creature-{index}"), place, "")
-    }));
-    let mut game = open(&level);
-    let started = std::time::Instant::now();
-    for tick in 0..2_000 {
-        if tick % 300 == 0 {
-            game.noises.push(Noise::new(at(1_200, 0, 0), Fx::ONE));
+    for mind in ["simple", "hunter"] {
+        let set = format!(r#", "mind": "{mind}""#);
+        let mut level = vec![door("door-a", 0, ""), door("door-b", 400, "")];
+        level.extend((0..8).map(|index| {
+            let place = [[-300, 200, 600, 1_000][index % 4], 150 * (index as i32 / 4)];
+            creature(&format!("creature-{index}"), place, &set)
+        }));
+        let mut game = open(&level);
+        let started = std::time::Instant::now();
+        for tick in 0..2_000 {
+            if tick % 300 == 0 {
+                game.noises.push(Noise::new(at(1_200, 0, 0), Fx::ONE));
+            }
+            game.step(at(20_000, 0, 0), None);
         }
-        game.step(at(20_000, 0, 0), None);
+        println!("{mind}: {:?} a tick", started.elapsed() / 2_000);
     }
-    println!("{:?} a tick", started.elapsed() / 2_000);
 }
 
 fn hunter(id: &str, place: [i32; 2], set: &str) -> String {
