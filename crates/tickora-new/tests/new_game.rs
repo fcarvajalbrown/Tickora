@@ -184,6 +184,8 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
         "editor",
         "--test",
         "editor",
+        "--test",
+        "agent",
         "--bins",
     ];
     cargo(&editor);

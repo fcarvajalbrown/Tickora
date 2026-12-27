@@ -1,6 +1,8 @@
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
-use tickora_project::{Command, Edit, Hundredths, Type, missing_item, project_items, script_of};
+use tickora_project::{
+    Command, Edit, Hundredths, Type, item_file, items_of, missing_item, project_items, script_of,
+};
 use tickora_script::check;
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{Change, Owner, Steps, Wiring, called};
@@ -144,6 +146,22 @@ fn whom_from(open: &OpenProject, file: &AssetPath, step: &Args) -> Result<Whom, 
     })
 }
 
+fn no_such_item(open: &OpenProject, item: &str) -> Option<String> {
+    let (items, _) = items_of(&open.project);
+    if items.get(item).is_some() {
+        return None;
+    }
+    let (on_disk, warnings) = project_items(open.folder.root());
+    let is_deleted = || {
+        let mut gone = open.folder.texts_gone(&open.project).into_iter();
+        gone.any(|file| file.as_str() == item_file(item))
+    };
+    if on_disk.get(item).is_some() && is_deleted() {
+        return missing_item(&items, &[], item);
+    }
+    missing_item(&on_disk, &warnings, item)
+}
+
 fn test_from(open: &OpenProject, file: &AssetPath, test: &Args) -> Result<Test, String> {
     let is = !typed(test, "not")?.unwrap_or(false);
     let fact = if test.contains_key("remembered") {
@@ -152,8 +170,7 @@ fn test_from(open: &OpenProject, file: &AssetPath, test: &Args) -> Result<Test, 
     } else if test.contains_key("has") {
         only(test, &["has", "least", "not"])?;
         let item: String = required(test, "has")?;
-        let (items, warnings) = project_items(open.folder.root());
-        if let Some(reason) = missing_item(&items, &warnings, &item) {
+        if let Some(reason) = no_such_item(open, &item) {
             return Err(reason);
         }
         let least = typed(test, "least")?.unwrap_or(1).max(1);

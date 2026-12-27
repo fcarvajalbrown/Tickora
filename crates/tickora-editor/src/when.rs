@@ -8,7 +8,7 @@ use egui::{
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value, Warning, Word, a,
-    missing_item, project_items,
+    items_of, missing_item,
 };
 use tickora_script::rows::{Fact, Row, Test, Whom};
 use tickora_script::wiring::{self, Change, Happening, Owner, Steps, Wiring};
@@ -286,7 +286,7 @@ impl Wired {
         let (level, file) = (project.level()?, project.file());
         let wiring = Wiring::of(project.project(), file)?;
         let me = owner(chosen);
-        let (items, unread) = project_items(project.folder().root());
+        let (items, unread) = items_of(project.project());
         let happenings = wiring.happenings(&me).into_iter().map(|happening| {
             let rows = match (&happening.steps, happening.place) {
                 (Steps::Rows(rows), Some(_)) => rows.as_slice(),

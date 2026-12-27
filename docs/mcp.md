@@ -1,6 +1,6 @@
 # The MCP server
 
-Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 31 tools: 14 play, look at, listen to and save a running game, and 17 work on the files of a project. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
+Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. Both have the same 40 tools: 14 play, look at, listen to and save a running game, and 26 work on a project: its files, its settings, Play in the editor and its package. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
 
 ## Build once, then register the binary
 
@@ -76,7 +76,7 @@ A server registered from the copy in `work/mcp` leaves `target/` free, and build
 
 To join two levels, an agent places an `arrival` in one and, in the other, an `exit` whose `set` has `leads_to`, the file of that level, and `arrives_at`, the name of the arrival. `tickora_list_objects` gives the files of all levels under `levels`, and `"kind": "arrival"` lists the arrivals. A way that leads nowhere stands in its `warnings`, with the reason.
 
-The tools that build levels (`tickora_open_project` to `tickora_level_picture`, and the four under "What happens in a level") work in two ways, and the agent calls them the same way in both.
+The tools that build levels (`tickora_open_project` to `tickora_level_picture`, those under "What happens in a level" and those for items and meters) work in two ways, and the agent calls them the same way in both.
 
 - **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`.
 - **The Tickora editor has it open:** the server finds `work/editor/link.json` in the project and passes every change on to the editor. The person sees it at once, both share one list of steps, and `tickora_save_project` saves through the editor. `tickora_undo` takes back the last step only when the agent made it; after a step of the person it answers with that step's name and changes nothing.
@@ -99,6 +99,28 @@ The link is on `127.0.0.1` only and needs the secret word from `link.json`, whic
 | `tickora_read_material`, `tickora_set_material` | The materials of the project and every value one can hold; new ones, copies and changed values, each one step |
 
 A function that is more than a list of steps is told without `do`, and `tickora_set_event` refuses to replace it. A new name for an object, by either tool or person, is followed in the script of its level in the same step.
+
+## Items, meters and whole projects
+
+| Tool | What it does | Without an editor |
+| --- | --- | --- |
+| `tickora_read_item`, `tickora_set_item` | The items of the project and every value one can hold; a new one, or changed values, each one step | The same |
+| `tickora_read_meter`, `tickora_set_meter` | The same for meters, such as fear or air | The same |
+| `tickora_new_project` | A whole new game from the engine's starter, through the same code as *New Project* in the editor, and opened in the server. It is on the disk at once. An editor that is open keeps its own project | The same |
+| `tickora_delete_file` | Deletes a level with its script and graph, or one script, graph, material, item or meter. The person is asked first | Refused |
+| `tickora_set_project` | Changes settings in `tickora.json`: name, first level, saving, reading, language. The person is asked first. `tickora_open_project` tells how they are set | Refused |
+| `tickora_play` | `{"do": "start"}` presses Play in the editor on the level it shows, `stop` ends it, `look` tells whether it runs, its ticks and where the recording is | Refused; the game's own server plays it with `tickora_step` |
+| `tickora_package` | Runs `tools/package/package.py` on the open project ([packaging.md](packaging.md)). It takes minutes: `state` is `building` until it is `done`, and a second call looks again | The same |
+
+A refusal says what the agent can do in its place.
+
+**How the person is asked.** The editor shows a window that names every file or setting, with *Delete* and *Keep*, or *Change* and *Leave as It Is*. Esc is a no; Enter and a click beside the window are nothing. The tool waits up to `wait_seconds` (20 unless told otherwise, 50 at most) and answers `yes`, `no` or `waiting`. After `waiting`, call it again with the same arguments and the number in `question`. What cannot be done, such as deleting the only level, is refused without asking.
+
+After a yes, a deleted file is one step of the agent that anyone can undo, and it leaves the disk when the project is saved. A setting is written at once and is no step: undo does not take it back.
+
+`tickora_new_project` and `tickora_package` need the folder of the engine on the same computer. They look for it in the `Cargo.toml` of the game, above the server's program and above its working directory. A package needs Rust and Python too, and what it prints is kept in `work/package/` of the game. When the server is stopped while a package is built, the build goes on to its end by itself.
+
+`python tools/mcp_run/new_game.py <built tickora-mcp>` walks the whole path: a new game, an item, a meter, a placed thing, saved, packed, unpacked, and played by the server in the package.
 
 ## Doctor
 
@@ -142,7 +164,9 @@ The schemas are in `crates/tickora-mcp/src/schemas.rs`. They list every field a 
 `crates/tickora-mcp/tests/hardening.rs` and `crates/tickora-mine-mcp/tests/hardening.rs` start the built binaries in a temporary folder:
 
 - A handshake in both eras: open, list the tools, call one, stop, with a time limit.
-- Real results from every tool, checked against the schemas the server lists.
+- Real results from every tool that needs neither an editor nor a build, checked against the schemas the server lists.
 - Malformed messages and arguments from a seeded generator, among them broken JSON, wrong types, extreme numbers, hostile paths and damaged session files. After each one the server must still answer a ping, and nothing may be written outside its folder.
+
+The tools that need an editor are tested in `crates/tickora-mcp/tests/linked.rs`, and with the real editor in `crates/tickora-editor/tests/asking.rs` and `templates/starter/tests/agent.rs`.
 
 `TICKORA_FUZZ_SEED=<number>` moves the generator to other seeds. A failure prints the seed, the case and the message that caused it.

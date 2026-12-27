@@ -2,6 +2,7 @@
 
 pub mod animated_kind;
 pub mod command;
+mod deletion;
 mod described;
 mod difference;
 mod echo_kind;
@@ -33,18 +34,19 @@ mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
 pub use command::{Command, Edit, Field, Refusal};
+pub use deletion::{check_takes_no_file_away, deletion};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
 pub use folder::{
-    ProjectFile, ProjectFolder, Saving, WhileReading, level_file, level_kinds, level_name,
-    level_names, project_kinds, scripts_for,
+    PROJECT_FILE, PROJECT_SETTINGS, ProjectFile, ProjectFolder, Saving, WhileReading, level_file,
+    level_kinds, level_name, level_names, project_kinds, scripts_for,
 };
 pub use graph::{GRAPH_ENDING, GRAPH_FOLDER, GraphFile};
 pub use id::ObjectId;
 pub use item_file::{
-    Gives, ITEM_ENDING, ITEM_FOLDER, Item, Items, MOST_IN_A_PLACE, Pair, item_file, missing_item,
-    project_items,
+    Gives, ITEM_ENDING, ITEM_FOLDER, ITEM_MEMBERS, Item, Items, MOST_IN_A_PLACE, Pair, item_file,
+    items_of, missing_item, project_items,
 };
 pub use json::Json;
 pub use kind::{
@@ -59,8 +61,8 @@ pub use language_file::{
 pub use level::{Level, Object};
 pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
 pub use meter_file::{
-    Effect, Going, METER_ENDING, METER_FOLDER, Mark, Meter, Meters, Move, OnScreen, Show, Then,
-    While, meter_file, project_meters,
+    Effect, Going, METER_ENDING, METER_FOLDER, METER_MEMBERS, Mark, Meter, Meters, Move, OnScreen,
+    Show, Then, While, meter_file, meters_of, project_meters,
 };
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};

@@ -16,6 +16,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - **Models that move.** An *Animated Mesh* in a level plays the animations in its GLB or glTF file, once or in a loop; a model with animations that is dragged into the 3D view becomes one. One animation fades into the next. Events and scripts play and stop them and are told of a marked moment and of the end. No Rust. The starter shows it in `levels/hanging_room.level.json`.
 - A **Script** panel in the editor with colours, the line of a mistake, and undo together with the level.
 - Sounds and models in Details are chosen from lists, where a sound can be heard and a model seen.
+- An agent makes items and meters (`tickora_set_item`, `tickora_set_meter`), a whole new game (`tickora_new_project`) and its package (`tickora_package`), and presses Play in the open editor (`tickora_play`). Items and meters are in the same list of steps as levels, for undo and saving, and what is not saved yet is in the next Play (`docs/mcp.md`).
+- An agent can delete a file (`tickora_delete_file`) or change a setting of the project (`tickora_set_project`) only after the person said yes in a window of the editor. With no editor open both are refused.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
 - A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.

@@ -1434,6 +1434,18 @@ A tick for a full level should take under 2 ms. It takes 1.2 without functions, 
 | Which model hangs in `hanging_room` | a. The one the mine shows close by, `hide.glb`, 26,208 triangles and 1.03 MB (recommended: the black patches were the inner side of the light model coming through its skin, and no picture mends that). Git already holds the file, so the repository does not grow; each new game does, by 0.8 MB. With two of them a frame takes about 1.5 to 2 ms more of the processor on this PC. b. Keep `hide_far.glb`, 2,400 triangles, with the new skin and the patches. c. Mend the light model in Blender | a | Copy `assets/gen/creatures/hide_far.glb` over `templates/starter/assets/meshes/moving/bundle.glb` |
 | How large its skin is | a. 512 pixels with 256 colours, 119 KB, like the other pictures (recommended). b. 256 pixels, as blocky as before. c. 1024 pixels, 453 KB | a | `--size` in the command in `docs/assets.md` |
 
+## Tools for an agent (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| When does a file the person agreed to delete leave the disk | a. When the project is saved, and undo brings it back before and after (recommended: the same as every other change). b. At once | a. The window says so | `let_go` in `folder.rs` |
+| Can a changed setting of the project be undone | a. No, it is written at once and the window says so (recommended for now: the list of steps holds levels and texts, and `tickora.json` in it is a change of structure). b. Yes, as a step like any other | a | `change_about` in `folder.rs` |
+| What the agent may delete | a. Levels, scripts, graphs, materials, items and meters (recommended: only these come back with undo). b. Models, pictures and sounds too | a | `deletion.rs` |
+| Does Play by the agent ask first | a. No, it is the Play button, and the status bar names the agent (recommended: his answer names only deleting and settings). b. Yes | a | `play_for_the_agent` in `linked.rs` |
+| Settings and deleting with no editor open | a. Refused, as the design says (recommended). b. The server asks through the agent's own program | a | `asked` in `projects.rs` |
+
+Names, small: `tickora_read_item`, `tickora_set_item`, `tickora_read_meter`, `tickora_set_meter`, `tickora_new_project`, `tickora_delete_file`, `tickora_set_project`, `tickora_play` with `do`, `tickora_package` with `jobs`; `question` and `wait_seconds` where a person or a build is waited for.
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
