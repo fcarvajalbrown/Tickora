@@ -820,6 +820,20 @@ fn sound() -> Result<Kind, String> {
             Value::Flag(false),
             "Whether it plays from the start",
         )?
+        .has(
+            "subtitle",
+            Type::Text,
+            Unit::None,
+            nothing(),
+            "The words the player reads while it plays",
+        )?
+        .has(
+            "speech",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "Whether somebody speaks; off is a sound, read only by players who ask for it",
+        )?
         .event("started", "It began to play")?
         .event("finished", "It played to its end; never for a loop")?
         .action("play", "Plays it from its start")?

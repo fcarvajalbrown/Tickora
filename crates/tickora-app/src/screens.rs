@@ -1,11 +1,16 @@
+use std::cell::Cell;
+use std::ops::Range;
+
 use tickora_render::tone;
 
 use crate::canvas::Canvas;
-use crate::font::{self, Face};
+use crate::font::Face;
 use crate::list_page::Row;
 use crate::paint::{DIM, Metrics, TEXT, faded, shadowed};
 
 const BAR_CELLS: i32 = 10;
+const WIDEST_NUMBER: &str = "0.0";
+const BAR_OF_A_LIST: [u8; 4] = [204, 198, 184, 40];
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
 
@@ -54,6 +59,13 @@ impl<T> Hit<T> {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct List<'a> {
+    pub span: (i32, i32),
+    pub in_sight: usize,
+    pub scrolled: &'a Cell<usize>,
+}
+
 pub struct Knob<'a> {
     pub label: &'a str,
     pub value: &'a str,
@@ -85,7 +97,7 @@ impl Look {
         top: i32,
         hits: &mut Vec<Hit<T>>,
     ) {
-        let face = font::face(metrics.body);
+        let face = metrics.face(metrics.body);
         let tracking = face.size / 14;
         let step = (face.size * 7 / 4) as i32;
         let widths = labels.iter().map(|label| face.width(label, tracking));
@@ -112,35 +124,77 @@ impl Look {
         metrics: &Metrics,
         rows: &[Row],
         selected: usize,
-        (top, bottom): (i32, i32),
+        List {
+            span: (top, bottom),
+            in_sight,
+            scrolled,
+        }: List,
         hits: &mut Vec<Hit<T>>,
     ) {
-        let face = font::face(metrics.body);
-        let step = (face.size * 7 / 4) as i32;
-        let fits = usize::try_from((bottom - top) / step).unwrap_or(0);
         let room = canvas.width * 54 / 100 - metrics.margin as u32 / 2;
-        let tracking = |text: &str| face.size / 14 * text.chars().count() as u32;
-        for (place, index) in (0..).zip(window_of(rows.len(), fits, selected)) {
+        let across = |face: &Face, text: &str| face.width(text, face.size / 14);
+        let step_of = |face: &Face| {
+            let step = (face.size * 7 / 4) as i32;
+            if metrics.letters.is_larger() {
+                let share = (bottom - top) / rows.len().max(1) as i32;
+                step.min(share.max((face.size * 5 / 4) as i32))
+            } else {
+                step
+            }
+        };
+        let fits = |face: &Face| usize::try_from((bottom - top) / step_of(face)).unwrap_or(0);
+        let face = metrics.between((metrics.usual().body, metrics.body), |face| {
+            let is_wide_enough = rows.iter().all(|row| across(face, &row.label) <= room);
+            is_wide_enough && fits(face) >= rows.len().min(in_sight)
+        });
+        let metrics = &metrics.with_body(face);
+        let step = step_of(face);
+        let seen = rows_in_sight(rows.len(), fits(face), selected, scrolled);
+        self.scroll_bar(canvas, metrics, (top, step), rows.len(), &seen);
+        for (place, index) in (0..).zip(seen) {
             let row = &rows[index];
             let look = Look {
                 text: if row.usable { self.text } else { self.dim },
                 chosen: if row.usable { self.chosen } else { self.dim },
                 ..*self
             };
-            let room = room.saturating_sub(tracking(&row.label));
-            let label = face.shortened(&row.label, room);
+            let tracking = face.size / 14 * row.label.chars().count() as u32;
+            let label = face.shortened(&row.label, room.saturating_sub(tracking));
+            canvas.cut += usize::from(label != row.label);
             let is_chosen = (index == selected).then_some(0);
             let y = top + place * step;
             look.column(canvas, metrics, &[&label], is_chosen, y, hits);
             if let Some(hit) = hits.last_mut() {
                 hit.index = index;
+                hit.from.1 = y - (step - face.cap as i32) / 2;
+                hit.to.1 = hit.from.1 + step;
             }
         }
     }
 
+    pub fn scroll_bar(
+        &self,
+        canvas: &mut Canvas,
+        metrics: &Metrics,
+        (top, step): (i32, i32),
+        rows: usize,
+        seen: &Range<usize>,
+    ) {
+        if seen.len() >= rows {
+            return;
+        }
+        let line = (metrics.height / 240).max(2) as i32;
+        let x = metrics.margin / 4;
+        let height = seen.len() as i32 * step;
+        let at = |row: usize| top + height * row as i32 / rows as i32;
+        canvas.fill((x, top), (x + line, top + height), BAR_OF_A_LIST);
+        let (from, to) = (at(seen.start), at(seen.end));
+        canvas.fill((x, from), (x + line, to), self.dim);
+    }
+
     pub fn heading(&self, canvas: &mut Canvas, metrics: &Metrics, text: &str, y: i32) {
         let room = canvas.width - 2 * metrics.margin as u32;
-        let face = font::fitted(metrics.heading, text, metrics.heading / 10, room);
+        let face = metrics.fitted(metrics.heading, text, metrics.heading / 10, room);
         let at = (metrics.margin, y);
         shadowed(canvas, face, text, at, face.size / 10, self.text);
     }
@@ -156,7 +210,7 @@ impl Look {
         knob: &Knob,
         hits: &mut Vec<Hit<T>>,
     ) {
-        let face = font::face(metrics.small);
+        let face = metrics.face(metrics.small);
         let body = face.size as i32;
         let Columns {
             label: label_x,
@@ -172,7 +226,7 @@ impl Look {
         face.draw(canvas, "<", (value_x, y), 0, soft);
         let close = value_x + group - face.width(">", 0) as i32;
         face.draw(canvas, ">", (close, y), 0, soft);
-        self.value(canvas, face, (value_x, y), group, knob, color);
+        self.value(canvas, metrics, (value_x, y), group, knob, color);
         let above = (step - face.cap as i32) / 2;
         let (from, to) = (y - above, y - above + step);
         for (left, right, turn) in [
@@ -191,23 +245,29 @@ impl Look {
     fn value(
         &self,
         canvas: &mut Canvas,
-        face: &Face,
+        metrics: &Metrics,
         (x, y): (i32, i32),
         group: i32,
         knob: &Knob,
         color: [u8; 4],
     ) {
+        let face = metrics.face(metrics.small);
         let inner = x + face.size as i32 * 3 / 2;
         let inner_width = group - face.size as i32 * 3;
         let Some(filled) = knob.filled else {
-            let face = font::fitted(face.size, knob.value, 0, inner_width as u32);
+            let face = metrics.fitted(face.size, knob.value, 0, inner_width as u32);
             let text_width = face.width(knob.value, 0) as i32;
             let at = inner + (inner_width - text_width) / 2;
             shadowed(canvas, face, knob.value, (at, y), 0, color);
             return;
         };
         let text_width = face.width(knob.value, 0) as i32;
-        let slot = face.width("0.0", 0) as i32;
+        let slot = face.width(WIDEST_NUMBER, 0) as i32;
+        let slot = if knob.value.len() > WIDEST_NUMBER.len() {
+            text_width
+        } else {
+            slot
+        };
         let bar = inner_width - slot - face.size as i32 / 2;
         let cell = (bar / BAR_CELLS).max(2);
         let gap = (cell / 4).max(1);
@@ -249,7 +309,7 @@ impl Look {
                 (centre + side / 2, top + side),
                 [byte, byte, byte, 255],
             );
-            let face = font::fitted(metrics.small, caption, 0, width as u32 * 9 / 20);
+            let face = metrics.fitted(metrics.small, caption, 0, width as u32 * 9 / 20);
             let at = centre - face.width(caption, 0) as i32 / 2;
             face.draw(canvas, caption, (at, y + height * 74 / 100), 0, self.dim);
         }
@@ -267,9 +327,19 @@ pub fn clock(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-pub fn window_of(rows: usize, fits: usize, selected: usize) -> std::ops::Range<usize> {
-    let fits = fits.max(1).min(rows);
-    let from = (selected + 1).saturating_sub(fits).min(rows - fits);
+pub fn rows_in_sight(
+    rows: usize,
+    fits: usize,
+    selected: usize,
+    scrolled: &Cell<usize>,
+) -> Range<usize> {
+    let Some(last) = rows.checked_sub(1) else {
+        return 0..0;
+    };
+    let (fits, selected) = (fits.clamp(1, rows), selected.min(last));
+    let least = (selected + 1).saturating_sub(fits);
+    let from = scrolled.get().clamp(least, selected).min(rows - fits);
+    scrolled.set(from);
     from..from + fits
 }
 
@@ -282,12 +352,23 @@ mod tests {
         for rows in 0..12 {
             for fits in 1..6 {
                 for selected in 0..rows {
-                    let seen = window_of(rows, fits, selected);
+                    let seen = rows_in_sight(rows, fits, selected, &Cell::new(0));
                     assert!(seen.contains(&selected) && seen.end <= rows);
                     assert_eq!(seen.len(), fits.min(rows));
                 }
             }
         }
-        assert_eq!(window_of(0, 4, 0), 0..0);
+        assert_eq!(rows_in_sight(0, 4, 0, &Cell::new(3)), 0..0);
+    }
+
+    #[test]
+    fn a_list_does_not_move_under_the_pointer() {
+        let scrolled = Cell::new(0);
+        assert_eq!(rows_in_sight(12, 5, 9, &scrolled), 5..10);
+        for pointed in 5..10 {
+            assert_eq!(rows_in_sight(12, 5, pointed, &scrolled), 5..10);
+        }
+        assert_eq!(rows_in_sight(12, 5, 3, &scrolled), 3..8);
+        assert_eq!(rows_in_sight(12, 5, 99, &scrolled), 7..12);
     }
 }

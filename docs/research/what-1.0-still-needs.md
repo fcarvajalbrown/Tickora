@@ -4,9 +4,9 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **43 work for a maker without Rust, 5 work only in the mine or only from Rust, 15 work partly, 46 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **48 work for a maker without Rust, 5 work only in the mine or only from Rust, 13 work partly, 43 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (3 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,500 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -141,12 +141,12 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 78 | Translations | Works | One text file for each language: `starter/tests/screens.rs`: `the_language_is_changed_in_the_settings_and_kept_and_never_changes_the_hash`. The mine still keeps its words in Rust |
-| 79 | Subtitles and captions | None | |
-| 80 | Any font | Partly | One font, baked before the build by `tools/font_bake/bake_font.py` into `tickora-app/assets/type.bin`. A maker cannot name another |
-| 81 | European letters | Partly | The baked list is ASCII, the Spanish letters and Ø |
+| 79 | Subtitles and captions | Works | `starter/tests/screens.rs`: `the_language_is_written_in_any_font_and_size_and_a_voice_is_read_while_it_plays`. Only a placed sound carries a text; the voice of a note is not heard yet |
+| 80 | Any font | Works | The same test; `tickora-app/src/font.rs`: `a_font_file_draws_letters_the_built_in_font_does_not_have`. One font for all languages (`docs/design/fonts.md`) |
+| 81 | European letters | Works | The same tests, with "Ångström, où, Łódź, Ελλάδα, Привет", when the font of the game has them. The built-in font has ASCII, the Spanish letters and Ø |
 | 82 | Chinese, Japanese, Korean and Arabic | None | |
 | 83 | Remap any key | Works | `starter/tests/window.rs`: `the_controls_are_changed_with_a_controller_alone_and_kept_for_the_next_start` |
-| 84 | Text size | None | |
+| 84 | Text size | Works | `tickora-app/src/sizes.rs`: `no_menu_is_cut_off_at_any_text_size` and the three after it. Not in the mine |
 | 85 | Colour-blind modes | None | |
 | 86 | Less camera shake and head movement | None | |
 | 87 | The whole world saved in one call | Works | `tickora-core/tests/save.rs`: `a_save_from_any_tick_goes_on_the_same_in_a_fresh_process`; `starter/tests/saving.rs` |
@@ -171,7 +171,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 101 | OBJ | None | Refused by name |
 | 102 | PNG and JPG | Works | `tickora-render/tests/import.rs`: `a_picture_inside_the_file_comes_with_the_mesh` |
 | 103 | WAV, OGG, MP3 and FLAC | Works | `tickora-audio/tests/import.rs`: `ogg_mp3_and_flac_become_48_khz_stereo_with_each_tone_on_its_side` |
-| 104 | TTF and OTF | None | See 80 |
+| 104 | TTF and OTF | Works | See 80 |
 | 105 | CSV tables | None | The one CSV reader is for a layout of pieces (`tickora-assets/src/layout.rs`) |
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
@@ -219,9 +219,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
 | 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
 | 6 | The meter shown: bar, screen effects, sound, a sample in the starter (39) | O, T | none | 2 | A health meter in the starter darkens the edges as it falls; a picture test sees it |
-| 8 | Any font from a TTF or OTF, all European letters (80, 81, 104) | T | none | 2 | A font file named in `tickora.json` draws "Ångström, où, Łódź" in the title |
-| 9 | Subtitles and captions (79) | T | 8 | 2 | A placed sound with a line shows it while it plays, in the chosen language |
-| 10 | Text size, colour-blind modes, less shake (84, 85, 86) | T | 8 | 2 | Three new settings in the starter, each changing a stored picture |
+| 10 | Colour-blind modes, less shake (85, 86) | T | none | 1 | Two new settings in the starter, each changing a stored picture |
 | 11 | Climb areas and ladders (23) | P, O | 5 | 2 | The check of step 26 in `docs/design/physics.md`: up, down, from above, blocked halfway |
 | 12 | Hiding spots, no-go areas and path nodes by hand (26, 27, 37) | O | 4 | 2 | A creature never enters a no-go box and does not find a player in a hiding spot it has not seen him enter |
 | 13 | Breakables (36) | O, P | 5 | 2 | A thrown bottle breaks, is heard, and stays broken after a load |
