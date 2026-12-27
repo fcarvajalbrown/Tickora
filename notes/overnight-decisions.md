@@ -1516,3 +1516,20 @@ Decided by him: like the mine with the effects on, and plain letters. The rows a
 | A new level made in the editor | a. It keeps the plain defaults of `world`, and the starter's README says to copy the cellar's (recommended for now). b. Other defaults in the engine: every level that leaves them out changes | a. | Nothing to undo |
 
 Frame time on the RTX 3060 at 1920x1080, median of 300 frames, in ms, `main` and then the look with the small things: start 2.9 and 4.0, hall 3.4 and 4.6, way out 2.6 and 3.7, lantern 2.7 and 3.9, small room 1.8 and 3.9, key 1.3 and 3.5, note 0.9 and 2.9, workshop 1.3 and 3.6. Other builds ran on the machine. Times 1.43 that is at most 6.5 ms on a GTX 1080, where 33 are allowed; no GTX 1080 has run it. The look and the small things make a new game 1.6 MB larger, from 7.9 to 9.4 MB, most of it the pictures of the small things and five sounds.
+
+## The cellar from placed pieces (open, for Felipe)
+
+Step 26 of `docs/design/objects.md`, on `overnight/cellar-pieces`. The old cellar stays in `templates/starter/tests/letters` until he has looked at the new one. Pictures: `work/night-look/cellar.jpg`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Key and note in the cellar | a. With step 28, where the door gets its lock (recommended). b. Now, with an open door, so the key would open nothing. c. Now with a locked door: the winning way changes in the same step | a. The task named both a key and a note and "plays as before"; the cellar never had either, and the design puts them in step 28 | Not looked at | Nothing to undo |
+| Size of a piece | a. 2 m, the pieces the starter had (recommended: one size to learn, any room can be built). b. Also 4 m walls and floors: fewer objects, but two sizes to fit together | a. | Finished models on a grid, about 1,000 in a level | Nothing to undo |
+| Pinholes along floor and ceiling | a. New walls with a thin strip behind (recommended). b. The old walls: single dark pixels, as every other room has today. c. Mend `wall_a`, `wall_b` and `wall_c`: every other room gets it too, and its solid file and old saves change | a. | Not known | `mesh` of the walls in the level |
+| Where the ceilings are in the list | a. One folder `Ceilings` with a folder for each room (recommended: one click opens all rooms from above). b. Inside each room: eight clicks | a. | Not known | `folder` in the level |
+| Which way the door swings | a. Away from the player who comes to it (recommended: it never stops at him). b. Towards him, as the letters drew it | a. | Not looked at | `turn` of the door, 180 |
+| The game that `win.json` and `look.json` record | a. Another seed, 2 in place of 1 (recommended: the way and the walk stay the same). b. Seed 1 with another way or a pause | a. The creature now walks between points 40 cm apart and not from square to square, so with seed 1 it comes into the corridor at that moment. Over 200 seeds the same walk escapes 50 times, 59 times in the old cellar | - | `seed` in both files |
+| The first two sentences on the screen | a. A function of the level says them, `levels/cellar.rhai` (recommended: a maker changes them without Rust). b. Rust code for every level with an exit | a. They show one after the other and not together | Not looked at | The `on` of the level |
+| Daylight under the hatch | a. A light like any other, so the creature sees a player who stands in it (recommended). b. Not seen, as before: needs a setting that lights do not have | a. | Not looked at | Nothing to undo |
+
+Missing settings and tools that were felt: an agent cannot copy an object or move several in one step; the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; an agent's picture of a level does not show door leaves; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.

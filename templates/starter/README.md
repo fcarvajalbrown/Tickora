@@ -39,7 +39,7 @@ A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game
 
 Start with these two files. Neither needs you to understand the rest.
 
-**`levels/cellar.level.json`** is the cellar: 352 objects, each with a name, in one folder for each room. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
+**`levels/cellar.level.json`** is the cellar: 352 objects, each with a name, in one folder for each room, the ceilings apart. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
 
 | Model in `assets/meshes` | What it is |
 | --- | --- |
@@ -48,7 +48,7 @@ Start with these two files. Neither needs you to understand the rest.
 | `doorway.glb` | The frame of a door, across a passage 2 m wide. The door itself is an object of its own, at the same place |
 | `hatch.glb`, `ladder.glb` | The way out, in place of a ceiling |
 
-Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the `Ceiling` folder of each room in the Outliner.
+Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the folder `Ceilings` in the Outliner.
 
 To make a room 2 m wider, select the walls of one side and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
 
