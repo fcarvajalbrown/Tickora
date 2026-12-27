@@ -989,3 +989,19 @@ fn an_agent_makes_a_whole_new_game_and_furnishes_it() {
     let told = editor.refused("tickora_package", json!({}));
     assert!(told.contains("tickora_save_project first"), "{told}");
 }
+
+#[test]
+fn a_level_taken_back_after_it_was_saved_goes_with_the_next_save() {
+    let folder = Folder::new("saved-and-back");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let made = editor.done("tickora_new_level", json!({ "name": "Zone" }));
+    let zone = folder.path().join(made["level"].as_str().unwrap());
+    editor.done("tickora_save_project", json!({}));
+    assert!(zone.exists());
+    editor.done("tickora_undo", json!({}));
+    editor.done("tickora_set_level", json!({ "name": "Hall" }));
+    let saved = editor.done("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([LEVEL, made["level"]]));
+    assert!(!zone.exists());
+}

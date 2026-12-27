@@ -551,7 +551,9 @@ fn an_agent_plays_a_level_that_is_not_shown_in_a_window_after_a_yes_and_stops_it
     )
     .unwrap();
     desk.project().read_again().unwrap();
-    desk.editor.app_mut().link_agents();
+    let app = desk.editor.app_mut();
+    app.let_agents_ask_again_after(Duration::ZERO);
+    app.link_agents();
     let Found::Linked(mut client) = Client::find(desk.folder.path()) else {
         panic!("the editor does not listen");
     };
@@ -566,7 +568,7 @@ fn an_agent_plays_a_level_that_is_not_shown_in_a_window_after_a_yes_and_stops_it
     ] {
         let asked = desk.while_asked(|| client.ask_the_person(&about, None).unwrap());
         assert_eq!(asked, Reply::Waiting(number));
-        desk.idle(3);
+        desk.idle(12);
         desk.says("The agent wants to play the game in its own window:");
         desk.says(attic.as_str());
         assert!(!desk.is_apart());

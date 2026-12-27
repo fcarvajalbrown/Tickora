@@ -150,6 +150,7 @@ pub struct EditorApp {
     pub(crate) questions: Questions,
     pub(crate) shows_question: Option<u64>,
     pub(crate) played: Option<Played>,
+    pub(crate) answered_at: f64,
     pub(crate) starts_play: bool,
 }
 
@@ -218,6 +219,7 @@ impl EditorApp {
             questions: Questions::default(),
             shows_question: None,
             played: None,
+            answered_at: f64::NEG_INFINITY,
             starts_play: false,
         }
     }

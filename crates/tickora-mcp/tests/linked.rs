@@ -36,6 +36,9 @@ impl Stage {
     fn does(&mut self, about: &Question) -> Result<String, String> {
         self.revision += 1;
         match about {
+            Question::DeleteFile(file) if self.folder.is_only_on_the_disk(&self.project, file) => {
+                self.folder.let_go([file.clone()]);
+            }
             Question::DeleteFile(file) => {
                 let commands = deletion(&self.project, file)?;
                 let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
@@ -109,7 +112,7 @@ impl Stand {
             folder,
             project,
             revision: 0,
-            questions: Questions::default(),
+            questions: Questions::resting(Duration::ZERO),
             game: Playing::default(),
         }));
         let Opened::Listening(listener) = Listener::open(root, || {}).unwrap() else {
@@ -712,4 +715,92 @@ fn a_new_level_a_copy_and_copied_objects_are_steps_of_the_agent_in_the_editor() 
         "tickora_read_script",
         json!({ "file": "scripts/doors.rhai" }),
     );
+}
+
+#[test]
+fn a_saved_level_that_is_taken_back_goes_unless_the_person_saved_work_into_it() {
+    let folder = Folder::new("back-linked");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let zone = AssetPath::new("levels/zone.level.json").unwrap();
+    let there = || folder.path().join(zone.as_str()).exists();
+    let new = json!({ "name": "Zone" });
+    agent.done("tickora_new_level", new.clone());
+    agent.done("tickora_save_project", json!({}));
+    agent.done("tickora_undo", json!({}));
+    agent.done("tickora_save_project", json!({}));
+    assert!(!there());
+
+    agent.done("tickora_new_level", new);
+    let work = Command::new(&zone, Edit::NameLevel("Mine".to_string()));
+    let run = |command: &Command| {
+        let mut stage = stand.stage.lock().unwrap();
+        stage.run(Author::Person, "Work", vec![command.clone()])
+    };
+    run(&work).unwrap();
+    agent.done("tickora_save_project", json!({}));
+    stand.person_undoes();
+    agent.done("tickora_undo", json!({}));
+    let told = agent.refused("tickora_save_project", json!({}));
+    assert!(told.contains("tickora_delete_file"), "{told}");
+    assert!(there());
+    let mut delete = json!({ "file": zone.as_str(), "wait_seconds": 0 });
+    let asked = agent.done("tickora_delete_file", delete.clone());
+    assert_eq!(asked["answer"], "waiting");
+    stand.person_answers(true);
+    delete["question"] = asked["question"].clone();
+    assert_eq!(agent.done("tickora_delete_file", delete)["answer"], "yes");
+    agent.done("tickora_save_project", json!({}));
+    assert!(!there());
+}
+
+#[test]
+fn after_a_crash_a_level_that_was_taken_back_is_there_again_and_saving_works() {
+    let folder = Folder::new("back-crash");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    agent.done("tickora_new_level", json!({ "name": "Zone" }));
+    agent.done("tickora_save_project", json!({}));
+    agent.done("tickora_undo", json!({}));
+    let (lamp, _) = agent.places_a_lamp();
+    stand.crash();
+    let zone = "levels/zone.level.json";
+    let (_, listed) = agent.ids();
+    assert!(news(&listed).contains(zone), "{listed}");
+    assert_eq!(listed["levels"], json!([LEVEL, zone]));
+    agent.done("tickora_save_project", json!({}));
+    assert!(on_disk(&folder).contains(&lamp));
+    assert!(folder.path().join(zone).exists());
+}
+
+#[test]
+fn a_copied_level_that_the_editor_does_not_take_leaves_the_script_of_the_person_alone() {
+    let folder = Folder::new("not-taken");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let mine = json!({ "level": LEVEL, "text": "fn agents(me, who) {}" });
+    agent.done("tickora_write_script", mine);
+    agent.done("tickora_save_project", json!({}));
+    let copy = json!({ "name": "Zone", "copy_of": LEVEL });
+    agent.done("tickora_new_level", copy);
+    let stand = Stand::open(&folder.path());
+    let zone = AssetPath::new("levels/zone.level.json").unwrap();
+    let script = AssetPath::new("levels/zone.rhai").unwrap();
+    let text = "fn persons(me, who) {}";
+    let level = Edit::CreateFile(tickora_project::Level::new("Zone"));
+    let commands = vec![
+        Command::new(&zone, level),
+        Command::new(&script, Edit::Script(Some(text.to_string()))),
+    ];
+    let made = {
+        let mut stage = stand.stage.lock().unwrap();
+        stage.run(Author::Person, "New level", commands)
+    };
+    assert_eq!(made, Ok(true));
+    let (_, listed) = agent.ids();
+    assert!(
+        news(&listed).contains("its level was not taken"),
+        "{listed}"
+    );
+    let stage = stand.stage.lock().unwrap();
+    assert_eq!(stage.project.script(&script), Some(text));
 }

@@ -272,3 +272,54 @@ fn an_editor_that_was_not_asked_to_keeps_no_backup() {
     hands.moves(egui::Pos2::ZERO + vec2(5.0, 5.0));
     assert!(!folder.file(BACKUP_FOLDER).exists());
 }
+
+#[test]
+fn a_saved_level_taken_back_is_in_the_backup_before_it_leaves_and_redo_brings_it_back() {
+    let (folder, mut hands) = room("backups-taken-back");
+    hands.choose(&["File", "Save Level As..."]);
+    hands.key(Modifiers::COMMAND, Key::A);
+    hands.writes("Attic");
+    hands.key(Modifiers::NONE, Key::Enter);
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    let bytes = std::fs::read(folder.file(attic.as_str())).unwrap();
+    hands.key(Modifiers::COMMAND, Key::Z);
+    rename(&mut hands, MINE);
+    hands.key(Modifiers::COMMAND, Key::S);
+    assert!(!folder.file(attic.as_str()).exists());
+    assert_eq!(on_disk(&folder).objects().next().unwrap().name, MINE);
+    let all = Backups::open(folder.path()).unwrap().all().unwrap();
+    let copy = (attic.clone(), bytes.clone());
+    let is_kept =
+        |backup: &Backup| backup.why() == Why::Save && backup.read_files().unwrap().contains(&copy);
+    assert!(all.iter().any(is_kept));
+
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    let new = tickora_project::new_level(project.project(), "Yard").unwrap();
+    project.run(Author::Agent, &new.step, new.commands).unwrap();
+    project.save().unwrap();
+    let yard = std::fs::read(folder.file(new.file.as_str())).unwrap();
+    project.undo().unwrap();
+    project.save().unwrap();
+    assert!(!folder.file(new.file.as_str()).exists());
+    project.redo().unwrap();
+    project.save().unwrap();
+    assert_eq!(std::fs::read(folder.file(new.file.as_str())).unwrap(), yard);
+}
+
+#[test]
+fn undoing_a_shared_graph_leaves_the_level_on_the_screen() {
+    let (folder, mut hands) = room("backups-shared-graph");
+    let attic = AssetPath::new("levels/zone.level.json").unwrap();
+    std::fs::copy(folder.file(cellar::LEVEL), folder.file(attic.as_str())).unwrap();
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    project.read_again().unwrap();
+    project.show_level(&attic).unwrap();
+    let graph = AssetPath::new("graphs/doors.graph.json").unwrap();
+    let text = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+    let write = Command::new(&graph, Edit::Script(Some(text.to_string())));
+    project.run(Author::Agent, "Write", vec![write]).unwrap();
+    project.undo().unwrap();
+    assert_eq!(*project.file(), attic);
+    project.redo().unwrap();
+    assert_eq!(*project.file(), attic);
+}

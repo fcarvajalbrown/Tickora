@@ -10,7 +10,7 @@ use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Questi
 use tickora_project::{
     Author, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING,
     METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away,
-    project_kinds,
+    level_of, project_kinds,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -287,10 +287,20 @@ impl OpenProject {
             Err(Failed::Refused(_)) => {}
         }
         let mut refused = Vec::new();
+        let mut kept_out = BTreeSet::new();
         for command in &mine {
+            if level_of(&command.file).is_some_and(|level| kept_out.contains(&level)) {
+                refused.push(format!("{}: its level was not taken", command.file));
+                continue;
+            }
             match client.run(HANDED_OVER, std::slice::from_ref(command)) {
                 Ok(_) => {}
-                Err(Failed::Refused(why)) => refused.push(why),
+                Err(Failed::Refused(why)) => {
+                    if matches!(command.edit, Edit::CreateFile(_)) {
+                        kept_out.insert(command.file.clone());
+                    }
+                    refused.push(why);
+                }
                 Err(Failed::Lost(why) | Failed::Busy(why)) => {
                     self.news.push(format!("{NOT_HANDED_OVER}: {why}"));
                     return false;

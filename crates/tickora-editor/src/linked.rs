@@ -1,8 +1,10 @@
 use std::path::Path;
+use std::time::Duration;
 
-use egui::{Context, Key};
+use egui::{Button, Context, Key};
 use tickora_link::{
-    Answered, Listener, Made, Opened, PlayOrder, Playing, Question, Request, What, answer, refused,
+    Answered, Listener, Made, Opened, PlayOrder, Playing, Question, Questions, Request, What,
+    answer, refused,
 };
 use tickora_project::{Author, Json, Step};
 
@@ -14,6 +16,7 @@ use crate::play::seed_from_the_clock;
 use crate::selection::Selection;
 use crate::windows::modal;
 
+const APART_SECONDS: f64 = 0.5;
 const TAKEN: &str = "Another editor has this project open, so an agent works with that one";
 const RUNNING: &str = "the game is running";
 const STARTED_APART: &str = "Play in its own window";
@@ -41,6 +44,10 @@ impl EditorApp {
     pub fn with_link(mut self) -> EditorApp {
         self.link_agents();
         self
+    }
+
+    pub fn let_agents_ask_again_after(&mut self, rests: Duration) {
+        self.questions = Questions::resting(rests);
     }
 
     pub fn link_agents(&mut self) {
@@ -135,6 +142,8 @@ impl EditorApp {
 
     fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
         if let Question::PlayInWindow(level) = about {
+            let project = self.project.as_ref().ok_or(NO_PROJECT)?;
+            project.what_would_change(about)?;
             self.play_level_apart(level.as_ref(), seed_from_the_clock(), Author::Agent)?;
             return Ok(STARTED_APART.to_string());
         }
@@ -153,6 +162,12 @@ impl EditorApp {
         if self.shows_question != Some(waiting.number) && is_busy {
             return;
         }
+        let now = context.input(|input| input.time);
+        let left = APART_SECONDS - (now - self.answered_at);
+        if self.shows_question.is_none() && left > 0.0 {
+            context.request_repaint_after(Duration::from_secs_f64(left));
+            return;
+        }
         self.shows_question = Some(waiting.number);
         let (about, number) = (waiting.about.clone(), waiting.number);
         let Some(project) = &self.project else {
@@ -160,6 +175,8 @@ impl EditorApp {
         };
         let shown = project.file().clone();
         let lines = project.what_would_change(&about);
+        let is_left =
+            matches!(&about, Question::DeleteFile(file) if project.is_only_on_the_disk(file));
         let (asks, yes, no) = match about {
             Question::DeleteFile(_) => ("The agent wants to delete:", "Delete", "Keep"),
             Question::Settings(_) => (
@@ -189,6 +206,9 @@ impl EditorApp {
             }
             ui.add_space(4.0);
             ui.weak(match about {
+                Question::DeleteFile(_) if is_left => {
+                    "It is no longer in the project. It leaves the disk when the project is saved."
+                }
                 Question::DeleteFile(_) => {
                     "Undo brings it back. It leaves the disk when the project is saved."
                 }
@@ -201,7 +221,7 @@ impl EditorApp {
             });
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
-                if ui.button(yes).clicked() {
+                if ui.add_enabled(lines.is_ok(), Button::new(yes)).clicked() {
                     answer = Some(true);
                 }
                 if ui.button(no).clicked() {
@@ -216,6 +236,7 @@ impl EditorApp {
             return;
         };
         self.shows_question = None;
+        self.answered_at = now;
         let answered = if agreed {
             match self.do_as_agreed(&about) {
                 Ok(done) => Answered::Yes(done),

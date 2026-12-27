@@ -1,10 +1,12 @@
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_project::Json;
 
 use crate::wire::{count, member, object, refused, text};
 
+pub const RESTS_AFTER_NO: Duration = Duration::from_secs(120);
 const MOST_WAITING: usize = 8;
 const MOST_ANSWERS_KEPT: usize = 32;
 
@@ -35,14 +37,27 @@ pub struct Waiting {
     pub about: Question,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Questions {
+    rests_after_no: Duration,
+    refused: Vec<(Question, Instant)>,
     asked: u64,
     waiting: VecDeque<Waiting>,
     answered: VecDeque<(Waiting, Answered)>,
 }
 
+impl Default for Questions {
+    fn default() -> Questions {
+        Questions::resting(RESTS_AFTER_NO)
+    }
+}
+
 impl Question {
+    fn is_like(&self, other: &Question) -> bool {
+        let is_play = |it: &Question| matches!(it, Question::PlayInWindow(_));
+        self == other || (is_play(self) && is_play(other))
+    }
+
     pub(crate) fn to_json(&self) -> Json {
         match self {
             Question::DeleteFile(file) => object(vec![("delete_file", text(file.as_str()))]),
@@ -116,6 +131,24 @@ fn still_waiting(number: u64) -> Json {
 }
 
 impl Questions {
+    pub fn resting(rests_after_no: Duration) -> Questions {
+        Questions {
+            rests_after_no,
+            refused: Vec::new(),
+            asked: 0,
+            waiting: VecDeque::new(),
+            answered: VecDeque::new(),
+        }
+    }
+
+    fn rests_for(&mut self, about: &Question) -> Option<Duration> {
+        let rests = self.rests_after_no;
+        self.refused.retain(|(_, at)| at.elapsed() < rests);
+        let mut refused = self.refused.iter();
+        let (_, at) = refused.find(|(known, _)| known.is_like(about))?;
+        Some(rests.saturating_sub(at.elapsed()))
+    }
+
     pub fn ask(
         &mut self,
         about: &Question,
@@ -138,6 +171,12 @@ impl Questions {
         if let Some(known) = self.waiting.iter().find(|known| known.about == *about) {
             return still_waiting(known.number);
         }
+        if let Some(left) = self.rests_for(about) {
+            return refused(&format!(
+                "the person said no to this a moment ago; do not ask again before {} seconds have passed, and then only with a new reason",
+                left.as_secs() + 1
+            ));
+        }
         if self.waiting.len() >= MOST_WAITING {
             return refused("too many questions wait for the person; ask again later");
         }
@@ -157,9 +196,21 @@ impl Questions {
     }
 
     pub fn settle(&mut self, answer: Answered) {
-        if let Some(first) = self.waiting.pop_front() {
-            self.answered.push_back((first, answer));
+        let Some(first) = self.waiting.pop_front() else {
+            return;
+        };
+        if answer == Answered::No {
+            let about = first.about.clone();
+            let waiting = std::mem::take(&mut self.waiting).into_iter();
+            let (alike, others): (VecDeque<_>, VecDeque<_>) =
+                waiting.partition(|it| it.about.is_like(&about));
+            self.waiting = others;
+            let alike = alike.into_iter().map(|it| (it, Answered::No));
+            self.answered.extend(alike);
+            self.refused.retain(|(known, _)| !known.is_like(&about));
+            self.refused.push((about, Instant::now()));
         }
+        self.answered.push_back((first, answer));
         while self.answered.len() > MOST_ANSWERS_KEPT {
             self.answered.pop_front();
         }
@@ -168,6 +219,7 @@ impl Questions {
     pub fn forget(&mut self) {
         self.waiting.clear();
         self.answered.clear();
+        self.refused.clear();
     }
 }
 
@@ -185,7 +237,7 @@ mod tests {
 
     #[test]
     fn an_answer_belongs_to_the_question_that_was_asked() {
-        let mut questions = Questions::default();
+        let mut questions = Questions::resting(Duration::ZERO);
         let (one, two) = (about("items/a.item.json"), about("items/b.item.json"));
         let fits = |_: &Question| Ok(());
         assert_eq!(
@@ -214,6 +266,37 @@ mod tests {
         questions.forget();
         assert_eq!(told(&questions.ask(&two, Some(2), fits)), None);
         assert!(questions.first().is_none());
+    }
+
+    #[test]
+    fn a_no_holds_for_a_while_and_for_each_level_to_play() {
+        let level = |name: &str| {
+            let file = AssetPath::new(&format!("levels/{name}.level.json"));
+            Question::PlayInWindow(Some(file.unwrap()))
+        };
+        let fits = |_: &Question| Ok(());
+        let mut questions = Questions::resting(Duration::from_secs(60));
+        questions.ask(&level("a"), None, fits);
+        questions.ask(&about("items/a.item.json"), None, fits);
+        questions.ask(&level("b"), None, fits);
+        questions.settle(Answered::No);
+        assert_eq!(
+            told(&questions.ask(&level("b"), Some(3), fits)),
+            Some(Reply::No)
+        );
+        assert_eq!(questions.first().map(|it| it.number), Some(2));
+        let again = questions.ask(&level("c"), None, fits);
+        let why = member(&again, "why").and_then(Json::text).unwrap();
+        assert!(
+            why.contains("said no") && why.contains("60 seconds"),
+            "{why}"
+        );
+        questions.settle(Answered::Yes(String::new()));
+        let other = about("items/a.item.json");
+        assert_eq!(
+            told(&questions.ask(&other, None, fits)),
+            Some(Reply::Waiting(4))
+        );
     }
 
     #[test]
