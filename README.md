@@ -157,7 +157,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Wi
 
 ![A stone cellar with a ladder in a shaft of pale light from a hatch](assets/brand/press/screens/starter-game.jpg)
 
-`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. The map is in a level file, `levels/cellar.level.json`, where each character is a 2 m square, and the speeds and distances are in one file, `src/tuning.rs`. Four more levels are made of placed objects: an empty room to build in, a small room you win with a key, the store room next to it, and a workshop with things to pick up, drag and throw. The game comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
+`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. Its level file, `levels/cellar.level.json`, holds walls, floors, lamps and the door as objects that you move in the editor, and the speeds and distances are in one file, `src/tuning.rs`. Four more levels: an empty room to build in, a small room you win with a key, the store room next to it, and a workshop with things to pick up, drag and throw. The game comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
 
 ## Limits
 

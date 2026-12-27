@@ -23,7 +23,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-There are three levels: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. Its key is still drawn as a flask, because there is no model of a key yet.
+Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. Its key is still drawn as a flask, because there is no model of a key yet.
 
 ```
 cargo run --release -- --start empty_room
@@ -39,37 +39,36 @@ A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game
 
 Start with these two files. Neither needs you to understand the rest.
 
-**`levels/cellar.level.json`** is the cellar. Its object of the kind `tiles` holds the map in `rows`, one character for each 2 m square:
+**`levels/cellar.level.json`** is the cellar: 352 objects, each with a name, in one folder for each room. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
 
-| Character | Means |
+| Model in `assets/meshes` | What it is |
 | --- | --- |
-| `#` | rock |
-| `.` | floor |
-| `S` | where the player starts, one |
-| `M` | where the creature starts, one |
-| `D` | the shut door, one, with rock on two opposite sides |
-| `E` | the hatch out, one |
-| `o` | a flask of lamp oil |
-| `x` | crates or barrels, which block the way but not the view |
+| `floor.glb`, `ceiling.glb` | 2 m by 2 m. Their place is the middle |
+| `wall.glb`, `wall_pipe.glb`, `wall_buttress.glb` | 2 m of wall, 2.5 m high. The place is the middle of its foot, and the arrow points into the room |
+| `doorway.glb` | The frame of a door, across a passage 2 m wide. The door itself is an object of its own, at the same place |
+| `hatch.glb`, `ladder.glb` | The way out, in place of a ceiling |
 
-The lamps are the other objects, of the kind `spot_light`, and `world` holds the fog and the faint light everywhere. Places are in centimetres. The lower left corner of the map is 0, 0; the first number grows towards the top row, the second to the right. "Levels" below has the rest.
+Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the `Ceiling` folder of each room in the Outliner.
+
+To make a room 2 m wider, select the walls of one side and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
+
+`levels/cellar.rhai` has the two sentences at the beginning.
 
 **`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns, how far each noise carries, how fast the creature is and how far it sees.
 
-`cargo test --release` then says whether the map can still be won: the door must stand between `S` and `E`, and with it open both `E` and `M` must have a way to `S`. The creature may start behind the door. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, so a new map or a new speed usually needs new ones.
+`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, so a changed room or a new speed usually needs new ones.
 
 ## Levels
 
-Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. One in a subfolder has the folder in its name: `--start deep/pit` is `levels/deep/pit.level.json`. `tickora.json` names the one the game begins with. `cargo editor` shows the rooms, the door, the oil and the creature that the `rows` of the cellar stand for, without ceilings so you can look in, and opens it without its lights because it is dark; Alt+4 shows them. That comes from `src/added.rs`. `tickora-editor` alone does not know this game and shows only the lamps.
+Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. One in a subfolder has the folder in its name: `--start deep/pit` is `levels/deep/pit.level.json`. `tickora.json` names the one the game begins with. The cellar is dark: Alt+3 in the editor shows a level without its lights, Alt+4 with them.
 
 | Object | In this game |
 | --- | --- |
-| `tiles` | The map in letters, one for each level. It stays at 0, 0, 0 |
-| `start` | Where the player starts, in a level without letters |
+| `start` | Where the player starts |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
-| `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
-| `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
+| `save_place` | Where the player can save with E, within 1.3 m and while he looks at it. It shows nothing itself, so put it at something he can see |
+| `checkpoint` | A box that saves the first time the player walks in. `size` is the whole box, around its middle |
 | `point_light` | A light with nothing to be seen around it. With the model `meshes/things/hanging_lamp.glb` and the glow `meshes/things/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
@@ -90,13 +89,13 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 
 Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. A saved game fits only the level and the game it was made with. It does not load after you changed the map or a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new, as it did when levels without letters got doors, keys and functions. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
-The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it. The crates, barrels and walls that come from letters stop you by whole squares, as before. A level with letters and no solid `mesh` uses only those squares.
+The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it.
 
-In a level without letters you fall where there is no floor, and after a long fall you are back at the start.
+You fall where there is no floor, and after a long fall you are back at the start.
 
-The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and no function runs. A save place there works without its `times`, `sound` and `enabled`, a checkpoint saves once whatever `once` says, and a light is always lit. The game names every thing and every setting that does nothing there.
+The creature sees you from far when you stand near any light of the level.
 
-A level without letters plays all of these, and its functions too. The *Add* menu of the editor lists them all; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
+A level plays all of these, and its functions too. The *Add* menu of the editor lists them all; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
 
 | Object | In this game |
 | --- | --- |
@@ -111,7 +110,7 @@ A level without letters plays all of these, and its functions too. The *Add* men
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
-| `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
+| `save_place`, `checkpoint` | As above |
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
@@ -129,7 +128,7 @@ What is the same in every level is in `src/look.rs`: smooth pictures, contact sh
 | --- | --- |
 | `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
 | `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
-| `meshes/things/save_lantern.glb` | Model of a `save_place`, or a `mesh` beside one in a level with letters. It glows but lights nothing, so the creature does not see you by it |
+| `meshes/things/save_lantern.glb` | Model of a `save_place`. It glows but lights nothing, so the creature does not see you by it |
 | `meshes/things/hanging_lamp.glb` and `hanging_lamp_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The bulb is where the light is |
 | `meshes/things/enamel_plate.glb` | A `mesh` for a small dark thing to lie on, 0.6 cm above its origin, so that it is seen from across a room |
 | `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
@@ -145,7 +144,7 @@ No level plays these five sounds yet. A sound that plays is part of the state, s
 | `src/level.rs` | Reads a level and says what is wrong with it |
 | `src/things.rs` | Doors, keys, creatures and other placed objects, played by `tickora-objects` |
 | `src/solid.rs` | What placed things do to steps, sight and sound |
-| `src/layout.rs` | What each character of the map means |
+| `src/layout.rs`, `src/added.rs`, `tests/letters` | The cellar as it was before, drawn with letters. Only tests use it, and it will go |
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
@@ -154,7 +153,6 @@ No level plays these five sounds yet. A sound that plays is part of the state, s
 | `languages/` | The words of every other language, one file each. What is missing is printed when the game starts |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, and which screen is open |
-| `src/added.rs` | What the editor shows of a level beside its objects |
 | `src/bin/starter-game-editor.rs` | The editor with this game in it |
 | `src/bin/starter-game-mcp.rs` | The tool server and the scenario runner |
 | `levels/`, `tickora.json` | The levels, and which one comes first |

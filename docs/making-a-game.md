@@ -26,7 +26,7 @@ The first command writes the folder `drowned-chapel` beside the engine's. The la
 
 ## 2. Take the empty room as your own
 
-The cellar is drawn with letters, and in such a level doors, keys and creatures that you place do nothing. Start from the empty room instead.
+The cellar is a finished level of 352 objects. Start from the empty room instead: it is easier to see what you did.
 
 1. *File > Open Level > levels/empty_room.level.json*.
 2. *File > Save Level As...*, name it `Flooded room`, press Enter.

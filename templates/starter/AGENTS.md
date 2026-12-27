@@ -43,26 +43,26 @@ cargo run --release --bin starter-game-mcp -- doctor
 | `{"type":"use"}` | whatever the prompt offers |
 | `{"type":"restart"}` | start again |
 
-Walking crosses one square in 50 ticks, running in 25. Yaw 0 looks towards the top of the map, 9000 towards the right. The player starts at yaw 15000.
+Walking goes 2 m in 50 ticks, running in 25. Yaw 0 looks towards the top of the map, 9000 towards the right. The player starts at yaw 15000.
 
 ## State worth asserting
 
-Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
+Entity 0 is the player. The objects of the level that act come after it in the order of their ids: in the cellar the creature is 3 and the door 4, all generation 0.
 
 | Field | Values |
 | --- | --- |
 | `player.outcome` | `playing`, `escaped`, `caught` |
 | `lamp.on`, `charge.left` | the switch, and ticks of light left |
-| `stalker.mode` | `patrol`, `investigate`, `hunt`, `search` |
-| `stalker.sees_quarry` | whether it sees the player now |
-| `door.open` | true or false |
-| `character.blocked_by`, `character.on_ground` | what stops the player, and whether he stands. Only in a level with a solid `mesh` |
+| `placed_creature.mode` | `patrol`, `investigate`, `hunt`, `search` |
+| `placed_creature.sees_quarry` | whether it sees the player now |
+| `placed_door.opening` | true once it was opened, false when it is shut |
+| `character.blocked_by`, `character.on_ground` | what stops the player, and whether he stands |
 
 ## Rules that keep it working
 
 - `src/cellar.rs` decides the game. It uses `Fx` and integers, never floats, and the random numbers it is handed, never the clock. That is why a recorded game replays.
 - `src/look.rs` and `src/game.rs` only read the state. They may use floats.
-- `src/things.rs` plays the objects of a level without letters: doors, keys, notes, creatures, triggers and the functions beside the level. `scenarios/small_room_win.json` and `small_room_lose.json` show it. `src/look.rs` draws them, `tickora-app` draws the note, pack, journal, title and settings; `src/screens.rs` has their colours.
+- `src/things.rs` plays the objects of a level: doors, keys, notes, creatures, triggers and the functions beside the level. `scenarios/small_room_win.json` and `small_room_lose.json` show it. `src/look.rs` draws them, `tickora-app` draws the note, pack, journal, title and settings; `src/screens.rs` has their colours.
 - What is open on the screen is state, so it is recorded: the inputs `pack`, `journal`, `page`, `close`, `use_item`, `combine` and `drop`. They count rows from 0. Which row is chosen, the title, the pause and the settings belong to the window and never reach the simulation. `tests/screens.rs` goes through all of them.
 - The hand: `use` takes hold of what `prompt` offers and `let_go` drops it. While a thing is held, `throw`, `turn` and `farther` move it; while a door, drawer or lid is held, `look` moves that and not the view. `scenarios/workshop.json` carries, pulls and throws; `tests/workshop.rs` is the bot that made it.
 - A game of several levels is one recording. `Cellar::go_to_another_level` puts the level away and takes the other out; `tests/store_room.rs` goes there and back, `tests/follower.rs` is followed. What the player carries is a component of the player, never of a level.
@@ -73,7 +73,7 @@ Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
 
 ## Adding something
 
-To add a thing the player can use, follow the oil flask through the code: a character in `src/layout.rs`, a component in `src/parts.rs`, spawned in `Cellar::new`, offered in `Cellar::action`, done in `Cellar::use_nearby`, drawn in `look::scene`.
+To add a thing the player can use, place an object that acts: an `item`, a `key`, a `trigger` or another kind, with a function for what happens. `README.md` lists them.
 
 To add a sound, put a WAV, OGG, MP3 or FLAC in `assets/audio/` and add a row in `src/sounds.rs`. To add a model, put a GLB or glTF in `assets/meshes/` and place it in a level. No list needs editing. The doctor names files that cannot be used. Files `name_1`, `name_2` are takes of one sound.
 
