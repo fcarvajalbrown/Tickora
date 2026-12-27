@@ -338,7 +338,9 @@ fn he_pushes_a_crate_only_where_the_level_says_so() {
         bot.goes_forward();
         bot.wait(90);
         let after = at(&bot);
-        let far = (after.x - before.x).to_f64().hypot((after.y - before.y).to_f64());
+        let far = (after.x - before.x)
+            .to_f64()
+            .hypot((after.y - before.y).to_f64());
         assert_eq!(far > 5.0, moved, "{far} cm where pushing is {pushes}");
     }
 }

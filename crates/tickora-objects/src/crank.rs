@@ -491,7 +491,7 @@ pub(crate) fn answer(plan: &CrankPlan, state: &CrankState, reading: &str) -> Kep
         _ => {
             let percent = plan.share(state) * Fx::from_int(100);
             Kept::Whole((percent + Fx::from_ratio(1, 2)).floor_to_int())
-        },
+        }
     }
 }
 

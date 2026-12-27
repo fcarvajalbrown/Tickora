@@ -46,7 +46,11 @@ fn climbed(kind: Kind, width: f64, height: f64) -> Result<Kind, String> {
         .event("taken", "The player took hold of it")?
         .event("let_go", "The player let go before he was up")?
         .event("reached_top", "The player came up over the edge")?
-        .reading("is_climbed", Answers::YesOrNo, "Whether the player is on it")?;
+        .reading(
+            "is_climbed",
+            Answers::YesOrNo,
+            "Whether the player is on it",
+        )?;
     loudness(
         kind,
         10.0,

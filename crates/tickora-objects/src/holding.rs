@@ -47,7 +47,10 @@ const WEIGHT_IN_FULL: Fx = Fx::from_int(3);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Grip {
     Loose(Hold),
-    Hung { speed: Fx, farthest: Fx },
+    Hung {
+        speed: Fx,
+        farthest: Fx,
+    },
     Round {
         speed: Fx,
         farthest: Fx,

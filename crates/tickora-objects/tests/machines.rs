@@ -10,7 +10,7 @@ use tickora_objects::{
     taken_while_playing,
 };
 use tickora_physics::{
-    Axes, Body, CharacterInput, CharacterMovement, CharacterTuning, Channel, Eye, Passenger,
+    Axes, Body, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger,
     QueryParams,
 };
 use tickora_project::{Hundredths, Kinds, ObjectId, Value};
@@ -134,7 +134,9 @@ impl Man {
             movement: &self.movement,
             feet: self.feet,
         };
-        objects.drive_lifts(world, physics, Some(passenger)).unwrap();
+        objects
+            .drive_lifts(world, physics, Some(passenger))
+            .unwrap();
         physics.step();
         let input = CharacterInput {
             forward: self.walks,
@@ -330,7 +332,10 @@ fn a_lever_is_pulled_by_hand_and_goes_to_the_nearer_end() {
     assert_eq!(man.reads("lever-a", "is_pulled"), Kept::Flag(true));
     man.acts("lever-a", "push_back");
     man.stays(60);
-    assert_eq!(man.told[2..], ["grabbed", "pulled", "let_go", "pushed_back"]);
+    assert_eq!(
+        man.told[2..],
+        ["grabbed", "pulled", "let_go", "pushed_back"]
+    );
     assert_eq!(man.heard, ["clack.wav", "click.wav"]);
 }
 
@@ -351,7 +356,10 @@ fn a_lever_springs_back_or_sticks_or_does_not_move() {
     let locked = LEVER.replace(r#""set": {"#, r#""set": {"locked": true, "#);
     let mut man = man(&[&locked], at(0, 0, 0), false);
     man.pitch = -15;
-    assert_eq!(man.looks_at().unwrap().1, Prompt::notice("it does not move"));
+    assert_eq!(
+        man.looks_at().unwrap().1,
+        Prompt::notice("it does not move")
+    );
     man.uses();
     assert_eq!(man.game.objects.said(), Some("It will not move."));
     assert_eq!(man.game.objects.in_his_hand(), None);
@@ -422,7 +430,10 @@ fn a_door_stands_as_far_open_as_its_wheel_is_turned() {
     man.acts("door-a", "unlock");
     man.stays(60);
     assert_eq!(door(&man).swing, 40);
-    let doors = man.told.iter().filter(|it| ["opened", "shut"].contains(&it.as_str()));
+    let doors = man
+        .told
+        .iter()
+        .filter(|it| ["opened", "shut"].contains(&it.as_str()));
     assert_eq!(doors.collect::<Vec<_>>(), ["opened", "shut", "opened"]);
 }
 

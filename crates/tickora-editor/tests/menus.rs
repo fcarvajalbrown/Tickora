@@ -588,7 +588,11 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(!folder.file("levels/attic.level.json").exists());
     let written = |hands: &Hands| {
         let level = hands.app().project().unwrap().level().unwrap();
-        level.world().written().map(|(name, _)| name.to_string()).collect::<Vec<_>>()
+        level
+            .world()
+            .written()
+            .map(|(name, _)| name.to_string())
+            .collect::<Vec<_>>()
     };
     assert_eq!(written(&hands), ["pushes_things"]);
     hands.key(Modifiers::COMMAND, Key::N);

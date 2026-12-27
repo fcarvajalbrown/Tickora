@@ -197,9 +197,7 @@ pub(crate) fn act(
 pub(crate) fn answer(world: &World, row: &Row, reading: &str) -> Option<bool> {
     let state = world.get::<LiftState>(row.entity?)?;
     let lift = world.get::<Lift>(row.entity?)?;
-    let is_far = lift
-        .share
-        .map_or(lift.goes_up, |share| share == Fx::ONE);
+    let is_far = lift.share.map_or(lift.goes_up, |share| share == Fx::ONE);
     Some(match reading {
         "is_moving" => state.moves && !state.is_blocked,
         "is_blocked" => state.is_blocked,
@@ -255,7 +253,11 @@ fn drive(
         return Ok(());
     };
     let before = state.clone();
-    state.ticks = if moves { before.ticks.saturating_add(1) } else { 0 };
+    state.ticks = if moves {
+        before.ticks.saturating_add(1)
+    } else {
+        0
+    };
     (state.moves, state.is_blocked) = (moves, is_blocked);
     state.ticks_free = if is_blocked {
         0
@@ -290,7 +292,9 @@ fn drive(
 impl Objects {
     pub fn has_lifts(&self) -> bool {
         let plan = self.plan();
-        plan.rows.iter().any(|row| matches!(row.body, Body::Lift(_)))
+        plan.rows
+            .iter()
+            .any(|row| matches!(row.body, Body::Lift(_)))
     }
 
     pub fn drive_lifts(
