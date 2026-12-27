@@ -136,6 +136,7 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
 
 const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
+const BRACE: &str = "brace_";
 
 struct Piece {
     mesh: Arc<Mesh>,
@@ -144,6 +145,7 @@ struct Piece {
     drawn_within: f64,
     shades: bool,
     soiled: bool,
+    brace: bool,
 }
 
 pub(super) struct Dressing {
@@ -319,6 +321,7 @@ impl Plan<'_> {
             drawn_within,
             shades: drawn_within > DEBRIS_CM,
             soiled: SOILED_PIECES.iter().any(|start| name.starts_with(start)),
+            brace: name.starts_with(BRACE),
         };
         self.pieces.entry(tile).or_default().push(piece);
     }
@@ -534,6 +537,7 @@ impl Plan<'_> {
             drawn_within: ALWAYS_CM,
             shades: false,
             soiled: false,
+            brace: false,
         });
     }
 
@@ -707,10 +711,12 @@ impl Frame<'_> {
         let above = self
             .grid()
             .on_surface(super::tile_under(self.grid(), eye[0], eye[1]));
-        let in_the_kit = laid::kit().is_some_and(|kit| kit.pieces(tile).is_some());
+        let laid = laid::kit().and_then(|kit| kit.pieces(tile));
+        let in_the_kit = laid.is_some();
+        let bare_rock = laid.is_some_and(|laid| !laid.iter().any(laid::Piece::is_timbered));
         for piece in pieces {
             let wanted = in_view || piece.shades && !above;
-            if !wanted || distance > piece.drawn_within {
+            if !wanted || distance > piece.drawn_within || piece.brace && bare_rock {
                 continue;
             }
             let mut instance = MeshInstance::new(piece.mesh.clone(), piece.location);
