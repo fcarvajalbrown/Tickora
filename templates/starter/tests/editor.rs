@@ -8,6 +8,7 @@ use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::home;
 use starter_game::look::{flat, place};
+use starter_game::tuning::WALKER;
 use tickora_app::session::{self, Summary};
 use tickora_app::{Game, KeyCode, KeyInput, Options, Place, Running};
 use tickora_core::input::InputLog;
@@ -532,8 +533,9 @@ fn a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs() {
     type_numbers(&mut editor, "Size", [20, 700, 250]);
     type_numbers(&mut editor, "Location", [400, 400, 0]);
 
+    let stops_at = 390.0 - f64::from(WALKER.half_width_cm);
     let [at_the_wall, height] = farthest_and_highest(&mut editor);
-    assert!((340.0..360.0).contains(&at_the_wall), "{at_the_wall}");
+    assert!((at_the_wall - stops_at).abs() < 1.0, "{at_the_wall}");
     assert!(height < 10.0, "{height}");
 
     let door = add_shape(&mut editor, "Box Shape", [250.0, 400.0, 0.0]);
@@ -548,7 +550,7 @@ fn a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs() {
     type_numbers(&mut editor, "Location", [400, 600, 0]);
     let [beside_the_door, _] = farthest_and_highest(&mut editor);
     assert!(
-        (340.0..360.0).contains(&beside_the_door),
+        (beside_the_door - stops_at).abs() < 1.0,
         "{beside_the_door}"
     );
 }
