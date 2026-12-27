@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 3 work only in the mine or only from Rust, 15 work partly, 49 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 5 work only in the mine or only from Rust, 15 work partly, 47 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -53,7 +53,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 22 | Scripts on objects (ADR 0015) | Works | By clicks: `tickora-editor/tests/when.rs`: `a_person_makes_a_trigger_shut_a_door_put_out_a_lamp_and_play_a_sound`. As text: `starter/tests/things.rs`: `starting_again_runs_what_started_runs_and_can_be_saved` |
-| 23 | Area: climb | None | Step 26 of `docs/design/physics.md`; there is no `climb.rs` |
+| 23 | Area: climb | Rust only | `tickora-physics/tests/climbing.rs`; a ladder and a ledge in `rooms` (`rooms/tests/climbs.rs`). No kind to place in the editor |
 | 24 | Area: stick | None | |
 | 25 | Area: zoom | None | |
 | 26 | Area: hiding spot | None | |
@@ -86,7 +86,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 48 | Jumping and crouching | Rust only | `rooms/tests/walk.rs`: `the_round_goes_up_the_stair_down_the_drop_and_back_through_the_passage`. The starter sets the jump to zero in `src/tuning.rs` |
 | 49 | Grab, drag and throw | Works | `starter/tests/workshop.rs`: `the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it` |
 | 50 | Noise from impacts, heard by creatures | Works | `starter/tests/workshop.rs`, first test; `tickora-objects/tests/holding.rs`: `a_crate_is_picked_up_carried_and_thrown_and_its_blow_is_heard` |
-| 51 | Pushing by walking, standing and riding on things, lifts | None | Step 28 of the design; no `riding.rs` or `pushing.rs` |
+| 51 | Pushing by walking, standing and riding on things, lifts | Rust only | `tickora-physics/tests/riding.rs`; crates and a lift in `rooms` (`rooms/tests/climbs.rs`). The starter does not switch it on, and no lift can be placed |
 | 52 | Carts and trolleys | None | |
 
 Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
