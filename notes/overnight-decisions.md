@@ -1459,6 +1459,13 @@ The first option of each is the one built; the reasons and tests are in `docs/de
 | How many backups stay | a. 20, then one a day for 30 days, 500 MB (recommended). b. More, for a long project without git. c. A setting in Preferences | `NEWEST_KEPT`, `DAYS_KEPT`, `MOST_BYTES` |
 | When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
 
+## Left by the check of the joined branch (open, for Felipe)
+
+| Question | Options | Now |
+| --- | --- | --- |
+| May the agent stop a game that the person started | a. Yes, `stop` is the Stop button, and the recording is kept (recommended: it goes with "Does Play by the agent ask first"). b. Only a game that the agent started | a. `play_for_the_agent` in `linked.rs` |
+| Backups after the clock of the computer was far ahead once | a. Later backups go on from the last one, so the order is right, but the times are wrong and only about the newest 20 stay (recommended: the program cannot tell which time was the wrong one, and with a clock that was set far back the other ways throw away good copies). b. Give the ones from the future a time of today when the project is opened. c. Say it in *Backups...* and let the person choose | a. `Backups::write` in `backup.rs` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
