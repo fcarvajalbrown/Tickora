@@ -7,33 +7,64 @@ use tickora_app::Place;
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const USAGE: &str = "places (draw DIR | time [ROUNDS]) [WIDTH HEIGHT]\n\
-Five places of the starter with the lamp lit, drawn without a window. \
+Eleven places of the starter with the lamp lit, drawn without a window. \
 draw writes one picture of each; time prints the median and the 99th percentile of a frame of each.";
 const USUAL: (u32, u32) = (1920, 1080);
 const WARMING_FRAMES: usize = 40;
 const HELD_FRAMES: usize = 60;
 const EYES_CM: f64 = 165.0;
 
-const PLACES: [(&str, &str, [f64; 2], f64, f64); 5] = [
-    ("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
-    ("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
-    ("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
-    ("small_room", "small_room", [120.0, 180.0], 50.0, -4.0),
-    ("workshop", "workshop", [110.0, 340.0], -50.0, -14.0),
+struct View {
+    name: &'static str,
+    level: &'static str,
+    at: [f64; 2],
+    yaw: f64,
+    pitch: f64,
+}
+
+const fn view(
+    name: &'static str,
+    level: &'static str,
+    at: [f64; 2],
+    yaw: f64,
+    pitch: f64,
+) -> View {
+    View {
+        name,
+        level,
+        at,
+        yaw,
+        pitch,
+    }
+}
+
+const PLACES: [View; 11] = [
+    view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
+    view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
+    view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
+    view("lantern", "cellar", [2_540.0, 560.0], -159.0, -6.0),
+    view("lantern_near", "cellar", [2_040.0, 420.0], -138.0, -28.0),
+    view("small_room", "small_room", [120.0, 180.0], 50.0, -4.0),
+    view("key", "small_room", [490.0, 500.0], 43.0, -36.0),
+    view("key_near", "small_room", [600.0, 604.0], 43.0, -66.0),
+    view("note", "small_room", [150.0, 440.0], 163.0, -14.0),
+    view("lamp", "small_room", [460.0, 330.0], 130.0, 14.0),
+    view("workshop", "workshop", [110.0, 340.0], -50.0, -14.0),
 ];
 
 fn scenes() -> Result<Vec<(&'static str, Scene3)>, String> {
     PLACES
         .into_iter()
-        .map(|(name, level, [x, y], yaw, pitch)| {
-            let cellar = Cellar::at(1, Place::named(level))?;
+        .map(|view| {
+            let cellar = Cellar::at(1, Place::named(view.level))?;
+            let [x, y] = view.at;
             let eye = Eye {
                 at: [x, y, EYES_CM],
-                yaw,
-                pitch,
+                yaw: view.yaw,
+                pitch: view.pitch,
                 creature: None,
             };
-            Ok((name, look::scene(&cellar, 0, eye)))
+            Ok((view.name, look::scene(&cellar, 0, eye)))
         })
         .collect()
 }
@@ -74,7 +105,7 @@ fn time(renderer: &Renderer, rounds: usize, (width, height): (u32, u32)) -> Resu
         let meshes = scene.instances.iter();
         let triangles: usize = meshes.map(|it| it.mesh.triangle_count()).sum();
         println!(
-            "{name:<10} median_ms {:6.3}  p99_ms {:6.3}  triangles {triangles}",
+            "{name:<12} median_ms {:6.3}  p99_ms {:6.3}  triangles {triangles}",
             times[times.len() / 2],
             times[(times.len() - 1) * 99 / 100],
         );
