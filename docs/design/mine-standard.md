@@ -90,6 +90,64 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The sixteenth part: the arm in the flame's light, and two of the judge's three mends
+
+After the judgement in `work/night-look/roads3/judgement.md`. **The pictures are not graded here.** The same thirteen at 1920x1080 in `work/night-look/roads4`; before beside now, with the lantern open at nine more places, on `work/night-look/roads-walls-2.jpg`. Kit folder `work/kit-made-27`, kit branch `overnight/kit` aeb3920c. `overnight/hands-all` 7b347e32 is joined. No renderer code, no lamp, no floor, no thing, no rule of play and no hash was touched. **The pale stone is not mended**: what was found about it is under "Next step".
+
+### Why the arm was black
+
+Nothing of the flame lit the arm. In `c_wall` the arm is lit by the hanging lamp, 30 cm from the eye: that lamp alone gives sleeve 84, hand 112, can 54 of 255 (drawn without the arm's own light), 85, 113, 56 with it. The lights of the scene were printed at the corner and in road e: the same in both, the hand's glow 0.8 over 15 cm and the arm's own light 0.54 over 30 cm, against a lamp of 50. The join of the third judge's lantern reached every road: its spot of 75 stands where the flame is seen, 70 cm ahead, while the arm is drawn at 0.34 of its size 15 to 25 cm from the eye, behind that spot. No road has settings of its own for the arm.
+
+**Built.** With the shutter open the hand's glow is 36 strong over 16 cm and stands before the hand, 13 cm towards the eye, 19 to the left and 27 above the flame in the arm's own centimetres (`flame_on_the_hand`, `BARE_FLAME_*` in `hands.rs`). It fades back to the old glow as a hanging lamp lights the arm itself (`LAMP_OUTSHINES_THE_FLAME`: 4 of the lamp's light at the hand; under a lamp it is 4.5 to 4.75, 120 cm away it is 0), and with the shutter as it closes. A light at the flame's own place was drawn first: it lights the underside of sleeve and hand and leaves the back of the hand at 21. `hands::add` draws the arm in the dream and above ground too, so the same holds there; **no picture of either was drawn.**
+
+| Place, lantern open | Sleeve, hand, can before | Now |
+| --- | --- | --- |
+| The six `open_` pictures | 13 to 32, 20 to 38, 15 to 30 | 55 to 74, 116 to 120, 50 to 57 |
+| d (13, 4), e (11.6, 7), g (3, 5), i (3, 12), k (5, 10), m (8, 12) | 11 to 25, 19 to 24, 13 to 21 | 54 to 66, 116 to 117, 50 to 53 |
+| Under a lamp: m (8, 14), p (12, 17), s (6, 20) | 95 to 103, 120, 106 | the same |
+| `c_wall` | 85, 113, 56 | the same, to the last pixel |
+| Road e, shutter shut | 31, 35, 22 | the same |
+
+Measured in three boxes of the 1920x1080 picture: sleeve 180-420 by 640-800, hand 540-650 by 470-560, can 480-720 by 880-1010; they give 89, 113, 59 for the judge's `c_wall` where he has 89, 117, 52.
+
+**Under a lamp overhead** (`roads2/m_8_14.png`, shutter shut: 97, 123, 40) the arm is lit by the lamp itself: 94, 119, 39 without the arm's own light. It is the same light as in the accepted `c_wall`. Left; open row.
+
+### The three mends
+
+| The judge's change | Before | Now |
+| --- | --- | --- |
+| 1. Pale stone at the lantern | detail 0.152 in `open_c_old_lime` 1080-1560 by 500-900, 0.107 in `open_e_poles` 600-1100 by 540-700, against 0.230 for the boards of `c_wall` | **Not mended.** 0.152 and 0.098 |
+| 2. The flat strip under the roof | The mine's own cable of flat pieces (`dress_cable_*`), drawn along the way from the generator to the start and to the cage, beside the kit's cable on its knobs | Not drawn on a tile the kit lays (`cable` in `look/dressing.rs`). Gone with its shadow in `open_a` and `open_o` |
+| 3. Poles that float | Poles broke at 50 cm from the marks where posts stand, ended short when "broken", and lay with their middle 2 cm behind the wall's plane, so the rock, which comes out to 10 cm, swallowed all but stubs | Each pole runs from stake to stake, 5 to 9 cm past it, on five stakes at 0, 100 and 146 cm either way, the inner three behind the posts of a set; none ends short; a slipped one drops in the wall's plane. The shale behind them is a wall kind of its own, cut back 7 cm (`shale_held`, `back_cm`). A test holds every end within 16 cm behind a stake at all three distances |
+
+The wall of the judge's picture, (10, 7), is one of two dense walls of 8,200 triangles. It stays and has no lagging now: poles in front of it would lie in its rock, and a wall of three layers in its place costs the card 0.24 ms at the slowest place. `open_e_poles` therefore shows bare rock, with the poles on the next tile. Open row.
+
+The rings on that rock are not in its pictures. They are the open lantern's shadow, thrown by pole ends and by lumps of the wall 60 cm from the flame. With the stubs gone two remain, on the dense wall. The renderer was not touched.
+
+**Of the small ones: none.** The two bare planks, the coal's shine and the rock at the corner's entrance are as they were.
+
+### The corner
+
+`ca_east` and `cc_wall` are the same to the last pixel as before this part, drawn with the same binary and kit. `ch_enter` is the same to the last pixel as `roads3/ch_enter.png`.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, each run twice.
+
+| State | Card, middle, ms | Card, slowest 1% |
+| --- | --- | --- |
+| Before the join, kit 26 | 9.64, 9.65 | 9.90, 9.89 |
+| Joined, kit 26 | 9.65, 9.66 | 9.92, 9.91 |
+| With the flame on the hand and without the flat cable, kit 26 | 9.66 | 9.89 |
+| With a wall of three layers at (10, 7), kit 27 | 9.89, 9.89 | 10.13, 10.11 |
+| Now: the dense wall kept, kit 27 | 9.68, 9.68 | 9.93, 9.92 |
+
+The last pair was run while five build processes of other makers ran; the others with none. Triangles 223,023 where they were 222,999, draws 554, pictures on the card 531 MB. The kit folder is 50 MB by `du` where kit 26 is 49: 24 new wall files.
+
+### Tests
+
+Release, on this computer: `cargo fmt --check` and `cargo clippy --all-targets -D warnings` of tickora-mine, tickora-render and coal-mine are clean; `cargo test -p tickora-mine`: 223 pass, one ignored, none fail. The kit's `test_mine_kit.py`, 17, pass and `lay.py --check` passes. The run of `check/hands-all` 7b347e32 failed in `every_mine_scenario_has_its_expected_outcome` only, in three jobs; its Windows release job was cancelled. **Not run here:** the other crates' tests, `bake_light --check`. The stored pictures were not recorded again.
+
 ## The fifteenth part: wood and walls of every road
 
 Pass 6 and 7 of the level (architecture from a small kit, then breaking repetition), over all roads at once, after the judgement in `work/night-look/roads/judgement.md`. **The pictures are not graded here.** Before beside now on `work/night-look/roads-walls.jpg` (the same forty places, 960x540); thirteen at 1920x1080 in `work/night-look/roads3`, six of them with the lantern open close to a wall. Kit folder `work/kit-made-26`, kit branch `overnight/kit` 154afa70. No renderer code, no lamp, no floor, no thing and no rule of play was touched.
@@ -1090,7 +1148,16 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-Floor and things, side by side, passes 3 and 4 of the plan in the twelfth part, on kit 26. Before them, or beside them: a quiet run of `bash work/corner/walls/cost.sh work/corner/walls/bin/mine_walk_cost.exe now_hunter kit-made-26 --hunter` with no build running, for the slowest 1% at (7.6, 7, 305). Left from this part: a sharp edge for flaked lime, a nail or strap on posts, a cracked cap, planks and pipe stubs on bare rock, and the open rows below. Draw every place with `bash work/corner/walls/shots.sh <name>` after `bash work/corner/walls/build.sh`.
+**The pale stone, the first of the judge's three changes.** Found, not built:
+
+- The picture is soft in itself and small for the wall. `wall_shale` comes from `dark_rock_02`, whose detail is 0.160 at its full 2,048 pixels and 0.142 at the kit's 1,024. It lies twice on a tile, 6.8 pixels a centimetre; at 60 cm one pixel of the screen is 0.09 cm, so it is drawn 1.6 times its size. `fault_pale` lies once, 3.4 pixels a centimetre. It is not stretched: both ways run by the same measure.
+- The lime's own colour has grain (0.354) but its relief picture has none (0.033), and `lime_white` sets no `bumps`. Its edge is the paint on the wall's corners, 8 cm apart, sharpened by the layers' hardness of 0.55 and no further: the layers are mixed by that paint alone, never by a picture.
+- A source that holds: `rock_face_03` in `work/cc0`, 0.184 at 1,024, with chips and fine cracks, already in `assets/gen/mine/CREDITS.md`. Three times on a tile it is 10 pixels a centimetre.
+- The rock behind the boards of the corner is `look_seam` (`rock_back` in `road.py`). Views a, c and h stay only if `look_seam`, `seam_shale` and their pictures stay, so the roads need layer materials of their own: one for e and s, `look_lime` and `look_fault` with the new stone in place of `seam_shale` and `fault_pale`.
+- Flakes with an edge and a thickness need a picture: lime with holes that show the same stone at the same three repeats, a dark rim under each edge and a step in the relief picture; then `LIME_FLAKED` in `rock.py` goes. The surface picture of `kit_lime` can be shared.
+- Room: the kit is 50 MB of 52. Check `ca_east`, `cc_wall` and `ch_enter` pixel by pixel after every change, and the card's time at (7.6, 7, 305): the dense wall of (10, 7) is in that view.
+
+Scratch files, scripts and the binaries of each state: `work/corner/walls2` (`build.sh`, `kit.sh`, `shots.sh`, `sheet.py`, `m.py` for the arm's boxes and the detail of a crop). After the stone: floor and things, passes 3 and 4 of the plan in the twelfth part.
 
 ## Open choices
 
@@ -1229,6 +1296,12 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Sets before bare rock | lagging behind every set; bare in d, g, i, k, m, o, p, q, s, where the seam itself is the wall | bare there: lagging in a, r, b, e only. A player tells roads apart by it | `place` in `lagging` of `kit.json` |
 | Lime in the meal place l | lime in the white gallery only, as `mine-look.md` says; l limed too, where men sat | l limed: it parts l from f, which shared wall and timber | `place.l.walls` to `coal_under_shale` |
 | The lamps' cable on the walls | on every road; on b, c, f, i, k, m, o; none | the seven: the roads that lead between lamps | `places` in `line` |
+| How the flame lights the hand | a light before the hand, 36 over 16 cm, that gives way to a hanging lamp overhead; a light at the flame's own place, which leaves the back of the hand black; the same light always, which changes view c | the first | `BARE_FLAME_INTENSITY` to `GLOW_INTENSITY` and `BARE_FLAME_FROM_FLAME` to `GLOW_FROM_FLAME` in `hands.rs` |
+| The arm under a lamp overhead | as it is, lit by the lamp as in the accepted `c_wall`; darker, which needs the lamp or the renderer changed | as it is | - |
+| The mine's own flat cable | not drawn on a tile of the kit; the kit's cable on knobs along the whole way from the generator, also in roads the plan leaves without one | not drawn. Road a and others off the seven have no cable now | `cable` in `look/dressing.rs` |
+| What holds pole lagging | five stakes, poles from stake to stake, the shale cut back 7 cm behind them; poles moved out before the rock, which the posts and the wall's reach of 10.1 cm forbid | the first. A broken pole is left out, where it was a stub | `pole_lagging` in `wood.py`, `shale_held` in `kit.json` |
+| The dense wall of (10, 7) | kept, bare of lagging, 9.68 ms at the slowest place; a wall of three layers with poles, 9.89 ms | kept | `special` in `kit.json`: `shale_low` to an empty list |
+| Triangles of lagging at the middle distance | 340; 380, since five stakes need it | 380 | `lagging` in `kit.json` and three sides for a pole |
 | The rock behind the boarded road's boards | as it was, soft; in beds at the entrance's piece only; in beds behind every board wall | every wall: the entrance's piece stands at (1, 9) too, so one piece alone changes the corner as well. All eight views change a little | `BACK_BEDS_CM` in `road.py` to empty |
 | Sets at the pools | the road's own kinds; seven mended kinds at every bulb, pale new logs among them | the seven. `mine-look.md` keeps new wood for the timber store | `pools` in `timber` of `kit.json` |
 | Braces on bare rock | drawn as before; not drawn; moved to timbered walls | not drawn on rock | `bare_rock` in `look/dressing.rs` |
