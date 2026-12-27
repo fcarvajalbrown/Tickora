@@ -368,6 +368,7 @@ impl OpenProject {
     pub fn undo(&mut self) -> Option<&Step> {
         self.stop_preview();
         let step = self.project.undo()?;
+        self.folder.was_undone(step);
         let files = step
             .changes()
             .iter()
@@ -381,6 +382,7 @@ impl OpenProject {
     pub fn redo(&mut self) -> Option<&Step> {
         self.stop_preview();
         let step = self.project.redo()?;
+        self.folder.was_redone(step);
         let files = step
             .changes()
             .iter()

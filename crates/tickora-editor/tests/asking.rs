@@ -17,7 +17,7 @@ use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_link::{Client, Failed, Found, PlayOrder, Question, Reply};
-use tickora_project::{Author, Backup, Backups, Command, Edit, Field, Json, Saving, Why};
+use tickora_project::{Author, Backup, Backups, Command, Edit, Field, Json, Level, Saving, Why};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
 
@@ -220,6 +220,37 @@ fn nothing_is_deleted_before_the_person_says_yes_and_undo_brings_it_back() {
     desk.project().save().unwrap();
     let back = std::fs::read_to_string(desk.folder.file(ITEM)).unwrap();
     assert_eq!(back, FUSE);
+}
+
+#[test]
+fn a_yes_ends_when_the_person_takes_the_deletion_back() {
+    let mut desk = Desk::new("asking-again");
+    let mut client = desk.link();
+    let new = "levels/new.level.json";
+    let create = Command::new(
+        &AssetPath::new(new).unwrap(),
+        Edit::CreateFile(Level::new("New")),
+    );
+    desk.while_asked(|| client.run("New", &[create]).unwrap());
+    desk.while_asked(|| client.save().unwrap());
+    desk.asks(&mut client, &about(new), None);
+    desk.idle(3);
+    desk.press("Delete");
+    desk.key(Key::Z, Modifiers::COMMAND);
+
+    let Err(Failed::Refused(why)) = desk.while_asked(|| client.redo()) else {
+        panic!("the agent did it again");
+    };
+    assert!(why.contains("tickora_delete_file"), "{why}");
+    desk.while_asked(|| client.undo().unwrap());
+    let saved = desk.while_asked(|| client.save());
+    assert!(matches!(saved, Err(Failed::Refused(_))), "{saved:?}");
+    assert!(desk.is_on_disk(new));
+
+    desk.project().redo().unwrap();
+    desk.project().redo().unwrap();
+    desk.project().save().unwrap();
+    assert!(!desk.is_on_disk(new), "the person's own redo still counts");
 }
 
 #[test]

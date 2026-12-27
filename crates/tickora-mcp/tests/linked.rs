@@ -510,9 +510,15 @@ fn a_file_is_deleted_only_after_the_person_said_yes() {
     assert_eq!(yes["answer"], "yes");
     assert_eq!(yes["unsaved"], json!([FEAR]));
     assert!(there());
-    let undone = agent.done("tickora_undo", json!({}));
-    assert_eq!(undone["meters"], json!([FEAR]));
-    agent.done("tickora_redo", json!({}));
+    stand.person_undoes();
+    let refused = agent.refused("tickora_redo", json!({}));
+    assert!(refused.contains("tickora_delete_file"), "{refused}");
+    agent.done("tickora_save_project", json!({}));
+    assert!(there() && stand.steps().is_empty());
+
+    let asked = agent.done("tickora_delete_file", delete(Value::Null));
+    stand.person_answers(true);
+    agent.done("tickora_delete_file", delete(asked["question"].clone()));
     agent.done("tickora_save_project", json!({}));
     assert!(!there());
     let unknown = agent.refused("tickora_delete_file", delete(json!(99)));

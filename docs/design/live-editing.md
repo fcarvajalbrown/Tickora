@@ -92,7 +92,7 @@ The editor reads the link on its own thread and makes the change on its main thr
 
 - One list, as today: `Project` already stores the author of each step.
 - **The person** undoes and redoes whatever is next, whoever made it.
-- **The agent** undoes the last step only if the agent made it, and redoes the next undone step only if it is its own. Otherwise the tool answers with the name of the step in the way and changes nothing. The check moves from the server into `tickora-link`, so the editor decides.
+- **The agent** undoes the last step only if the agent made it, and redoes the next undone step only if it is its own and takes no file away. Otherwise the tool answers with the name of the step in the way and changes nothing. The check moves from the server into `tickora-link`, so the editor decides.
 - If the person has worked since, the agent cannot undo. It can still put things right with a new step (move the object back, delete it), which the person can undo like any other.
 - A new step by either author drops the undone steps of both, as in HPL2 and as today.
 
@@ -131,7 +131,7 @@ Deleting a file and changing `tickora.json` ask the person first (Felipe's answe
 - **A deleted file is a step.** It is the agent's, both can undo it, and saving takes the file from the disk. Saving still refuses to delete a file that nobody agreed to.
 - **A setting is no step.** The list of steps holds levels and texts, not `tickora.json`. The window says that undo does not take it back.
 - **One window at a time,** never during a drag, and never over another question of the editor. The game in the view waits behind it.
-- **A yes belongs to one question.** Asking for the same file again shows the window again. If a person undoes an agreed deletion, the agent may still do its own step again, as with every step.
+- **A yes belongs to one question.** Asking for the same file again shows the window again. An agreed deletion that was undone needs a new question: `tickora_redo` refuses it and names `tickora_delete_file`, and saving no longer takes the file away. The person's own redo does the deletion again. Files that another program took away are steps "From outside" and a backup is brought back as a step of the person, so the agent does neither again.
 
 ## Security of the link
 

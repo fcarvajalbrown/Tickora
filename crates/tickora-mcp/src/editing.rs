@@ -147,7 +147,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_redo",
-            "Do the step again that was undone last. A new step after an undo drops what was undone.",
+            "Do the step again that was undone last. A new step after an undo drops what was undone. A deletion is not done again; tickora_delete_file asks the person anew.",
             json!({}),
             &[],
         ),

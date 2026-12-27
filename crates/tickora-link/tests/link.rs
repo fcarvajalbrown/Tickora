@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_link::{Client, Failed, Found, LinkFile, Listener, Made, Opened, Shared, What, answer};
+use tickora_link::{
+    Client, Failed, Found, LinkFile, Listener, Made, Opened, Request, Shared, What, answer,
+};
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, Project,
 };
@@ -389,6 +391,30 @@ fn each_side_goes_on_when_the_other_goes_away() {
     drop(listener);
     assert!(matches!(client.state(None), Err(Failed::Lost(_))));
     assert!(matches!(Client::find(folder.path()), Found::Nothing));
+}
+
+#[test]
+fn an_agent_does_no_step_again_that_takes_a_file_away() {
+    let script = AssetPath::new("levels/cellar.rhai").unwrap();
+    let mut desk = desk();
+    let write = Command::new(&script, Edit::Script(Some("fn a(me, who) {}".to_string())));
+    desk.run(Author::Person, "Write", vec![write]).unwrap();
+    for (by, why) in [
+        (Author::Agent, "tickora_delete_file"),
+        (Author::Outside, "only a person may"),
+        (Author::Person, "only a person may"),
+    ] {
+        let delete = Command::new(&script, Edit::Script(None));
+        desk.run(by, "Delete", vec![delete]).unwrap();
+        assert!(desk.undo());
+        let (told, made) = answer(&mut desk, &Request::Redo);
+        assert!(told.compact().contains(why), "{by:?}: {}", told.compact());
+        assert_eq!(made, None);
+        assert!(desk.project.script(&script).is_some());
+        assert!(desk.redo(), "a person still may");
+        assert!(desk.project.script(&script).is_none());
+        assert!(desk.undo());
+    }
 }
 
 #[test]

@@ -204,6 +204,14 @@ fn may_take(step: Option<&Step>, what: &str) -> Result<(), String> {
     }
 }
 
+fn may_redo(project: &Project) -> Result<(), String> {
+    let step = project.undone().next();
+    may_take(step, "redo")?;
+    let changes = step.into_iter().flat_map(Step::changes);
+    let commands: Vec<Command> = changes.map(|change| change.done().clone()).collect();
+    check_takes_no_file_away(project, &commands)
+}
+
 fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<Made>) {
     let commands = match Command::read_list(shared.project(), commands) {
         Ok(commands) => commands,
@@ -230,12 +238,12 @@ fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<M
 fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
     let what = if back { "undo" } else { "redo" };
     let project = shared.project();
-    let next = if back {
-        project.done().next_back()
+    let may = if back {
+        may_take(project.done().next_back(), what)
     } else {
-        project.undone().next()
+        may_redo(project)
     };
-    if let Err(reason) = may_take(next, what) {
+    if let Err(reason) = may {
         return (refused(&reason), None);
     }
     let taken = if back { shared.undo() } else { shared.redo() };

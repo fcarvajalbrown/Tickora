@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
+use crate::deletion::agreed_deletions;
 use crate::described::plain as plain_name;
 use crate::error::{LevelError, Warning};
 use crate::graph::{GRAPH_ENDING, GRAPH_FOLDER};
@@ -20,7 +21,7 @@ use crate::level::Level;
 use crate::member_text::{members, with_member, without_member};
 use crate::meter_file::{meter_file, meters_of};
 use crate::outside::{Stamp, stamp};
-use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
+use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
 use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
@@ -139,6 +140,7 @@ pub struct ProjectFolder {
     pub(crate) stamps: BTreeMap<AssetPath, Stamp>,
     pub(crate) doubts: BTreeMap<AssetPath, Option<Vec<u8>>>,
     may_go: BTreeSet<AssetPath>,
+    taken_back: BTreeSet<AssetPath>,
     warnings: Vec<Warning>,
     lasting_warnings: usize,
 }
@@ -612,6 +614,7 @@ impl ProjectFolder {
             stamps: BTreeMap::new(),
             doubts: BTreeMap::new(),
             may_go: BTreeSet::new(),
+            taken_back: BTreeSet::new(),
             warnings: Vec::new(),
             lasting_warnings: 0,
         }
@@ -862,6 +865,22 @@ impl ProjectFolder {
 
     pub fn let_go(&mut self, files: impl IntoIterator<Item = AssetPath>) {
         self.may_go.extend(files);
+    }
+
+    pub fn was_undone(&mut self, step: &Step) {
+        for file in agreed_deletions(step) {
+            if self.may_go.remove(&file) {
+                self.taken_back.insert(file);
+            }
+        }
+    }
+
+    pub fn was_redone(&mut self, step: &Step) {
+        for file in agreed_deletions(step) {
+            if self.taken_back.remove(&file) {
+                self.may_go.insert(file);
+            }
+        }
     }
 
     pub fn change_about(&mut self, about: ProjectFile) -> Result<(), String> {
