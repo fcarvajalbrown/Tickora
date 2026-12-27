@@ -11,13 +11,14 @@ use crate::command::{Command, Edit};
 use crate::described::plain as plain_name;
 use crate::error::{LevelError, Warning};
 use crate::graph::{GRAPH_ENDING, GRAPH_FOLDER};
-use crate::item_file::{item_file, project_items};
+use crate::item_file::{item_file, items_of};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
-use crate::meter_file::{meter_file, project_meters};
+use crate::member_text::{members, with_member, without_member};
+use crate::meter_file::{meter_file, meters_of};
 use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
@@ -26,6 +27,22 @@ use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
 pub const ASSET_FOLDER: &str = "assets";
+pub const PROJECT_SETTINGS: [(&str, &str); 5] = [
+    ("name", "the name of the game"),
+    (
+        "first_level",
+        "the level file the game starts in, such as \"levels/cellar.level.json\"",
+    ),
+    ("saving", "places, menu or automatic; usually places"),
+    (
+        "reading",
+        "whether the game stops or goes_on while a note is read; usually stops",
+    ),
+    (
+        "language",
+        "the language the texts of the levels are written in, such as \"en\"",
+    ),
+];
 const FORMAT: &str = "tickora-project";
 const VERSION: u32 = 0;
 const FIRST_LEVEL: &str = "main";
@@ -117,6 +134,7 @@ pub struct ProjectFolder {
     saved: BTreeMap<AssetPath, Saved>,
     scripts: BTreeMap<AssetPath, SavedScript>,
     kind_files: KindFiles,
+    may_go: BTreeSet<AssetPath>,
     warnings: Vec<Warning>,
 }
 
@@ -126,7 +144,7 @@ enum Content<'a> {
     About(String),
     Level(&'a Level),
     Script(&'a str),
-    NoScript,
+    Gone,
 }
 
 struct Pending<'a> {
@@ -183,6 +201,42 @@ impl ProjectFile {
             language,
             extra: members.rest(),
         })
+    }
+
+    pub fn with(&self, set: &Json) -> Result<ProjectFile, String> {
+        let Json::Object(set) = set else {
+            return Err("the settings of a project are an object".to_string());
+        };
+        let known = PROJECT_SETTINGS.map(|(name, _)| name);
+        let mut text = self.write();
+        for (name, value) in set {
+            if !known.contains(&name.as_str()) {
+                return Err(format!(
+                    "a project has no setting {name:?}; it has {}",
+                    known.join(", ")
+                ));
+            }
+            let changed = match value {
+                Json::Null => without_member(&text, name),
+                value => with_member(&text, name, value),
+            };
+            text = changed.map_err(|mistake| mistake.reason)?;
+        }
+        let about = ProjectFile::read(text.as_bytes()).map_err(|error| error.to_string())?;
+        if about.name.is_empty() {
+            return Err("a project needs a name".to_string());
+        }
+        Ok(about)
+    }
+
+    pub fn settings(&self) -> Vec<(&'static str, Option<Json>)> {
+        let written = members(&self.write()).unwrap_or_default();
+        let value = |name: &str| {
+            let held = written.iter().find(|held| held.name == name);
+            held.map(|held| held.value.clone())
+        };
+        let known = PROJECT_SETTINGS.iter();
+        known.map(|(name, _)| (*name, value(name))).collect()
     }
 
     pub fn write(&self) -> String {
@@ -555,6 +609,7 @@ impl ProjectFolder {
             saved: BTreeMap::new(),
             scripts: BTreeMap::new(),
             kind_files: KindFiles::new(),
+            may_go: BTreeSet::new(),
             warnings: Vec::new(),
         }
     }
@@ -652,7 +707,7 @@ impl ProjectFolder {
         if languages.is_empty() {
             return;
         }
-        let (items, _) = project_items(&self.root);
+        let (items, _) = items_of(project);
         let texts = texts_of_the_game(&self.about, project, &items);
         for reason in missing_words(&languages, &texts, &BTreeSet::new()) {
             self.warn(reason);
@@ -853,10 +908,32 @@ impl ProjectFolder {
         commands
     }
 
+    pub fn let_go(&mut self, files: impl IntoIterator<Item = AssetPath>) {
+        self.may_go.extend(files);
+    }
+
+    pub fn change_about(&mut self, about: ProjectFile) -> Result<(), String> {
+        if !self.about_is_new {
+            let file = plain(PROJECT_FILE);
+            let path = place(&self.root, &file)?;
+            let found = contents(&path, &file)?.unwrap_or_default();
+            if ProjectFile::read(&found).ok().as_ref() != Some(&self.about) {
+                return Err(format!(
+                    "nothing is changed: another program changed {file} since the project was opened"
+                ));
+            }
+            write_whole(&path, about.write().as_bytes())
+                .map_err(|error| format!("{file} cannot be written: {error}"))?;
+        }
+        self.about = about;
+        Ok(())
+    }
+
     pub fn save(&mut self, project: &Project) -> Result<Vec<AssetPath>, String> {
         let scripts = self.scripts_gone(project);
         let scripts = scripts.filter(|(_, saved)| !saved.is_ours);
-        let mut gone = self.gone(project).chain(scripts.map(|(file, _)| file));
+        let gone = self.gone(project).chain(scripts.map(|(file, _)| file));
+        let mut gone = gone.filter(|file| !self.may_go.contains(*file));
         if let Some(file) = gone.next() {
             return Err(format!(
                 "nothing is saved: {file} was deleted or moved, and saving does not delete files"
@@ -894,8 +971,13 @@ impl ProjectFolder {
             pending.push(self.pending(plain(PROJECT_FILE), Content::About(self.about.write()))?);
         }
         for (file, saved) in self.scripts_gone(project) {
-            if is_wanted(file) && saved.is_ours {
-                pending.push(self.pending(file.clone(), Content::NoScript)?);
+            if is_wanted(file) && (saved.is_ours || self.may_go.contains(file)) {
+                pending.push(self.pending(file.clone(), Content::Gone)?);
+            }
+        }
+        for file in self.gone(project) {
+            if is_wanted(file) && self.may_go.contains(file) {
+                pending.push(self.pending(file.clone(), Content::Gone)?);
             }
         }
         let mut written = Vec::with_capacity(pending.len());
@@ -907,7 +989,7 @@ impl ProjectFolder {
         } in pending
         {
             let done = match content {
-                Content::NoScript => remove(&path),
+                Content::Gone => remove(&path),
                 _ => write_whole(&path, &bytes),
             };
             done.map_err(|error| half_saved(&file, &error, &written))?;
@@ -923,8 +1005,10 @@ impl ProjectFolder {
                     let saved = SavedScript { text, is_ours };
                     self.scripts.insert(file.clone(), saved);
                 }
-                Content::NoScript => {
+                Content::Gone => {
+                    self.saved.remove(&file);
                     self.scripts.remove(&file);
+                    self.may_go.remove(&file);
                 }
             }
             written.push(file);
@@ -944,10 +1028,10 @@ impl ProjectFolder {
         let texts = texts.map(|(file, text)| (file, text.into_bytes()));
         let kinds = self.kind_files.iter();
         let kinds = kinds.map(|(file, bytes)| (file.clone(), bytes.clone()));
-        let (items, _) = project_items(&self.root);
+        let (items, _) = items_of(project);
         let items = items.iter();
         let items = items.map(|(name, item)| (plain(&item_file(name)), item.write()));
-        let (meters, _) = project_meters(&self.root);
+        let (meters, _) = meters_of(project);
         let meters = meters.iter();
         let meters = meters.map(|(name, meter)| (plain(&meter_file(name)), meter.write()));
         let carried = items.chain(meters);
@@ -966,14 +1050,14 @@ impl ProjectFolder {
             Content::About(text) => text.clone().into_bytes(),
             Content::Level(level) => level.write().into_bytes(),
             Content::Script(text) => text.as_bytes().to_vec(),
-            Content::NoScript => Vec::new(),
+            Content::Gone => Vec::new(),
         };
         let level = self.saved.get(&file).map(|saved| saved.bytes.as_slice());
         let script = self.scripts.get(&file).map(|saved| saved.text.as_bytes());
         let known = level.or(script);
         let found = contents(&path, &file)?;
         let is_done = match &content {
-            Content::NoScript => found.is_none(),
+            Content::Gone => found.is_none(),
             _ => found.as_ref() == Some(&bytes),
         };
         if found.as_deref() != known && !is_done {
