@@ -20,7 +20,9 @@ has_passed() {
 
 here="$(git rev-parse HEAD)"
 ! has_passed "$here" || answer false "$here has passed already, on another branch"
-git fetch -q --no-tags --depth=1 origin "$base" || answer true "cannot fetch $base: every job runs"
+depth=()
+[ -z "${GITHUB_ACTIONS:-}" ] || depth=(--depth=1)
+git fetch -q --no-tags "${depth[@]}" origin "$base" || answer true "cannot fetch $base: every job runs"
 sha="$(git rev-parse FETCH_HEAD)"
 has_passed "$sha" || answer true "$sha has no passed run: every job runs"
 changed="$(git diff --name-only --no-renames "$sha" HEAD)" || answer true "cannot compare with $sha: every job runs"
