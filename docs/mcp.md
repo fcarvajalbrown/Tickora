@@ -78,7 +78,7 @@ To join two levels, an agent places an `arrival` in one and, in the other, an `e
 
 The tools that build levels (`tickora_open_project` to `tickora_level_picture`, those under "What happens in a level" and those for items and meters) work in two ways, and the agent calls them the same way in both.
 
-- **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`.
+- **No editor has the project open:** the server holds the project itself. Nothing reaches the disk before `tickora_save_project`. Before it writes over a file, the server keeps the old one in `work/editor/backups`, with the same code and limits as the editor, and the editor lists it under *File > Backups...*. If that fails, the files are saved all the same and `warnings` says so.
 - **The Tickora editor has it open:** the server finds `work/editor/link.json` in the project and passes every change on to the editor. The person sees it at once, both share one list of steps, and `tickora_save_project` saves through the editor. `tickora_undo` takes back the last step only when the agent made it; after a step of the person it answers with that step's name and changes nothing.
 
 | Tool | What it does |
@@ -90,7 +90,7 @@ The tools that build levels (`tickora_open_project` to `tickora_level_picture`, 
 
 When `tickora.json` names no `first_level`, the game starts in the first level by name, so a new level can take that place, made by a person or an agent. `tickora_open_project` tells it as `first_level`. Every game from the starter names one.
 
-**Taking a level back.** A level, script, graph, material, item or meter that was made and saved since the project was opened leaves the disk again when its making is undone and the project is saved; redo and saving bring it back. A backup of it is made before when the editor saves. Its solid shapes, `<name>.tkc`, stay: the game wrote them and makes them again when they do not fit. Nothing is saved, and the reason and the way out are told, when the file was there before, another program changed it, a person saved work into what the agent made, or `tickora.json` names it as the first level. Then redo brings it back, or `tickora_delete_file` asks the person, or somebody deletes the file itself.
+**Taking a level back.** A level, script, graph, material, item or meter that was made and saved since the project was opened leaves the disk again when its making is undone and the project is saved; redo and saving bring it back. A backup of it is made before, by the editor or the server that saves. Its solid shapes, `<name>.tkc`, stay: the game wrote them and makes them again when they do not fit. Nothing is saved, and the reason and the way out are told, when the file was there before, another program changed it, a person saved work into what the agent made, or `tickora.json` names it as the first level. Then redo brings it back, or `tickora_delete_file` asks the person, or somebody deletes the file itself.
 
 **Several objects at once.** `ids` lists them; `in_folder` means every object in a folder of the list and in the folders inside it. What a person does with several chosen is one step here too, and one `tickora_undo` takes it back:
 
@@ -107,10 +107,13 @@ When `tickora.json` names no `first_level`, the game starts in the first level b
 - **Nothing snaps.** The numbers are taken as they are. In the editor the last chosen object goes to the grid and the others keep their distance to it.
 - **Nothing belongs to another object.** Objects have no parents, so nothing moves along that was not named: a door and its frame are two ids. A door keeps its key when either moves. After a delete, whatever pointed to a deleted object still names it, as in the editor, and `mistakes` says where.
 - **Nothing in the editor locks an object,** and one the person has hidden is changed all the same.
-- Deleting several objects asks nobody, as deleting one does not: the level stays and undo brings them back. Only files ask.
+- Deleting several objects asks nobody, as deleting one does not. Only files ask. **Undo brings them back only for a while:** the agent's list of steps goes when the server ends or an editor opens the project, and the editor's list goes when it closes. After that a saved deletion comes back from a backup, *File > Backups...* in the editor.
+- A copy or a deletion that leaves the level without a start, or with two, is told in `mistakes`: a game does not open it.
 - The answer shows the first 100 objects under `objects` and the number of all under `total`. A copy shows them all.
 
 All of these are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
+
+`tickora_save_project` names in `warnings` each level that has less than half the objects it was last saved with, with both numbers, with or without an editor.
 
 A result holds `editor` when there is something to say: `linked` is true while an editor holds the project, and `news` says in words when an editor joined, was closed, or stopped without closing.
 

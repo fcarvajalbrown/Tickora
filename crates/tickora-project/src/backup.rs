@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use tickora_core::path::AssetPath;
 
-use crate::folder::{contents, place, plain};
+use crate::folder::{ProjectFolder, contents, place, plain};
 use crate::outside::{Copied, watched_files};
 
 pub const BACKUP_FOLDER: &str = "work/editor/backups";
@@ -328,6 +328,14 @@ impl Backups {
         }
         self.thin()?;
         Ok(Some(backup))
+    }
+
+    pub fn keep_before_saving(
+        &mut self,
+        folder: &ProjectFolder,
+        files: &[AssetPath],
+    ) -> Result<Option<Backup>, String> {
+        self.keep(Why::Save, folder.on_disk(files))
     }
 
     fn keep_work(&self, why: Why, work: &[Copied]) -> Result<Backup, String> {

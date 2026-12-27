@@ -14,6 +14,7 @@ use crate::tools::{Args, DEFAULT_QUERY_LIMIT, only, typed};
 
 const PICK_ONE_WAY: &str =
     "say which objects with one of id, ids or in_folder: a folder with all that is inside it";
+const START: &str = "start";
 const FAR_AWAY: &str = "That is too far away";
 const FOR_ONE_OBJECT: [(&str, &str); 2] = [
     ("name", "each object has a name of its own"),
@@ -58,13 +59,35 @@ impl Chosen {
     pub fn folder_of(&self, object: &Object, wanted: &str) -> String {
         let inside = self.in_folder.as_deref();
         let inside = inside.and_then(|folder| object.folder.strip_prefix(folder));
-        let whole = format!("{wanted}{}", inside.unwrap_or_default());
+        let whole = format!(
+            "{}{}",
+            wanted.trim_end_matches('/'),
+            inside.unwrap_or_default()
+        );
         whole.trim_start_matches('/').to_string()
     }
 
     fn is_several(&self) -> bool {
         self.objects.len() > 1
     }
+}
+
+pub(crate) fn starts(level: &Level) -> usize {
+    level.objects().filter(|it| it.kind() == START).count()
+}
+
+pub(crate) fn mistakes(open: &OpenProject, file: &AssetPath, had_starts: usize) -> Vec<String> {
+    let mut mistakes = scripts::mistakes(open, file);
+    let starts = open.project.level(file).map_or(had_starts, starts);
+    if starts != had_starts && starts != 1 {
+        mistakes.push(match starts {
+            0 => {
+                "the level has no start any more, and a game cannot open it without one".to_string()
+            }
+            starts => format!("the level has {starts} starts, and a game opens it only with one"),
+        });
+    }
+    mistakes
 }
 
 fn named_in(level: &Level, ids: &[String]) -> Result<Vec<Object>, String> {
@@ -369,12 +392,13 @@ pub(crate) fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let open = desk.project()?;
     let file = crate::editing::chosen(open, args)?;
     let chosen = Chosen::from(open.level(&file)?, args)?;
+    let had_starts = starts(open.level(&file)?);
     let step = format!("Delete {}", chosen.shown());
     let ids = chosen.objects.iter().map(|object| object.id().clone());
     let commands = ids.map(|id| Command::new(&file, Edit::Delete(id)));
     open.run(&step, commands.collect())?;
     let mut told = step_result(open, &file, Some(&step), None);
     told["total"] = json!(chosen.objects.len());
-    told["mistakes"] = json!(scripts::mistakes(open, &file));
+    told["mistakes"] = json!(mistakes(open, &file, had_starts));
     Ok(told)
 }

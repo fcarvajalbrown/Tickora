@@ -826,7 +826,10 @@ fn taken_step() -> Value {
 }
 
 fn saved_project() -> Value {
-    object(json!({ "path": text(), "written": list(text()) }), &[])
+    object(
+        json!({ "path": text(), "written": list(text()), "warnings": list(text()) }),
+        &[],
+    )
 }
 
 fn level_picture() -> Value {

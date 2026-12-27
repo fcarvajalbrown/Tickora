@@ -11,7 +11,7 @@ use tickora_project::{
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
 
-use crate::desk::{Again, Desk, OpenProject};
+use crate::desk::{Again, Desk, OpenProject, Saved};
 use crate::several::Chosen;
 use crate::shot::{self, Shot, View};
 use crate::tools::{
@@ -196,7 +196,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_save_project",
-            "Write the levels, scripts, materials, items and meters that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving takes away a file that was there before only after the person agreed to tickora_delete_file; a script, material, item or meter that this project saved first and that was undone since is taken away too.",
+            "Write the levels, scripts, materials, items and meters that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving takes away a file that was there before only after the person agreed to tickora_delete_file; a script, material, item or meter that this project saved first and that was undone since is taken away too. The files written over are kept first in work/editor/backups, which File > Backups in the editor lists and brings back. warnings names each level that has less than half the objects it was last saved with, and says when no backup could be made.",
             json!({}),
             &[],
         ),
@@ -660,6 +660,7 @@ fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let objects = &chosen.objects;
     let into = open.project.level(&to).ok_or("there is no such level")?;
     let mut made = copies(objects, into, open.project.kinds(), &mut open.rng);
+    let had_starts = several::starts(into);
     let by = match place_from(args, "move_by")? {
         Some(by) => by.map(Hundredths::to_f64),
         None => {
@@ -685,7 +686,7 @@ fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         "step": step,
         "level": to.as_str(),
         "objects": told,
-        "mistakes": scripts::mistakes(open, &to),
+        "mistakes": several::mistakes(open, &to, had_starts),
         "unsaved": unsaved(open),
     }))
 }
@@ -722,8 +723,8 @@ fn again(
 fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &[])?;
     let open = desk.project()?;
-    let written = open.save()?;
-    Ok(json!({ "path": open.shown, "written": written }))
+    let Saved { written, warnings } = open.save()?;
+    Ok(json!({ "path": open.shown, "written": written, "warnings": warnings }))
 }
 
 fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
