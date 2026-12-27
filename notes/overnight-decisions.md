@@ -1429,3 +1429,13 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 | The preview of the crushed gallery | "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2": shapes stand, wood much darker, coal dust and soot, before anything goes into the game |
 | The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
 | Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |
+
+## One program and the player's folder (open, for Felipe)
+
+Built after his answers to 5.1, a folder with the game's name, and 5.2, one program instead of an `.exe` and a `.com` of the same name.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
+| Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
+| How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
