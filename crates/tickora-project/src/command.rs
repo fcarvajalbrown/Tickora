@@ -65,7 +65,7 @@ impl Command {
 }
 
 impl Object {
-    fn swap(&mut self, field: Field) -> Field {
+    pub(crate) fn swap(&mut self, field: Field) -> Field {
         match field {
             Field::Name(name) => Field::Name(std::mem::replace(&mut self.name, name)),
             Field::Folder(folder) => Field::Folder(std::mem::replace(&mut self.folder, folder)),

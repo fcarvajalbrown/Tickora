@@ -8,9 +8,9 @@ use tickora_level::{Added, ProjectAssets, Source, material_texts};
 use tickora_link::{Question, Shared};
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Author, Command, Edit, Json, Kinds, Level, LevelError, MATERIAL_ENDING, MODELS, ObjectId,
-    Project, ProjectFile, ProjectFolder, Refusal, SCRIPT_ENDING, Step, deletion, is_text_file,
-    level_of,
+    Author, Backup, Backups, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
+    MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
+    SCRIPT_ENDING, Step, Why, deletion, is_text_file, level_of,
 };
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
@@ -37,6 +37,9 @@ pub struct OpenProject {
     added_at: Option<(u64, u64)>,
     assets_read: u64,
     mistakes: OnceCell<Vec<String>>,
+    unreadable: Vec<String>,
+    backups: Option<Backups>,
+    backup_problem: Option<String>,
 }
 
 impl OpenProject {
@@ -68,6 +71,9 @@ impl OpenProject {
             added_at: None,
             assets_read: 0,
             mistakes: OnceCell::new(),
+            unreadable: Vec::new(),
+            backups: None,
+            backup_problem: None,
         })
     }
 
@@ -108,10 +114,27 @@ impl OpenProject {
         self.assets_read
     }
 
+    pub fn look_outside(&mut self) -> Outside {
+        let outside = self.folder.look_outside(&self.project);
+        self.unreadable = outside.unreadable().to_vec();
+        outside
+    }
+
     pub fn read_again(&mut self) -> Result<Option<String>, String> {
+        self.look_outside();
+        let seen_twice = self.look_outside().without_clashes();
+        self.take_outside(seen_twice, Keep::Mine)
+    }
+
+    pub fn take_outside(&mut self, outside: Outside, keep: Keep) -> Result<Option<String>, String> {
+        if !outside.is_empty() {
+            let before = self.folder.on_disk(outside.files());
+            self.back_up(Why::Outside, before);
+            self.keep_unsaved_work();
+        }
         let mut read = Vec::new();
-        let texts = self.folder.read_scripts_again(&mut self.project);
-        for file in texts.iter().flatten() {
+        let taken = self.folder.take_outside(&mut self.project, outside, keep);
+        for file in taken.iter().flatten() {
             read.push(file.to_string());
         }
         self.wear();
@@ -121,9 +144,12 @@ impl OpenProject {
         }
         if !read.is_empty() {
             self.stop_preview();
+            if self.level().is_none() {
+                self.show_what_changed(vec![self.file.clone()]);
+            }
             self.changed();
         }
-        texts?;
+        taken?;
         Ok((!read.is_empty()).then(|| read.join(" and ")))
     }
 
@@ -314,6 +340,7 @@ impl OpenProject {
             .chain(folder)
             .chain(ways)
             .chain(mistakes)
+            .chain(self.unreadable.iter().cloned())
     }
 
     pub fn run(
@@ -378,14 +405,18 @@ impl OpenProject {
     }
 
     pub fn save(&mut self) -> Result<Vec<AssetPath>, String> {
+        self.back_up_what_is_written_over();
         let saved = self.folder.save(&self.project);
         self.unsaved_files = self.folder.unsaved(&self.project);
+        self.keep_unsaved_work();
         saved
     }
 
     pub fn save_level(&mut self, file: &AssetPath) -> Result<(), String> {
+        self.back_up_what_is_written_over();
         let saved = self.folder.save_level(&self.project, file);
         self.unsaved_files = self.folder.unsaved(&self.project);
+        self.keep_unsaved_work();
         saved
     }
 
@@ -453,6 +484,104 @@ impl OpenProject {
 }
 
 impl OpenProject {
+    pub fn keep_backups(&mut self) {
+        match Backups::open(self.folder.root()) {
+            Ok(backups) => {
+                self.backups = Some(backups);
+                self.back_up(Why::Opened, self.folder.all_on_disk());
+            }
+            Err(reason) => self.backup_problem = Some(reason),
+        }
+    }
+
+    pub fn backups(&self) -> Option<&Backups> {
+        self.backups.as_ref()
+    }
+
+    pub fn backup_problem(&self) -> Option<&str> {
+        self.backup_problem.as_deref()
+    }
+
+    fn with_backups(&mut self, does: impl FnOnce(&mut Backups) -> Result<(), String>) {
+        if let Some(backups) = &mut self.backups {
+            self.backup_problem = does(backups).err();
+        }
+    }
+
+    fn back_up(&mut self, why: Why, files: Vec<(AssetPath, Vec<u8>)>) {
+        self.with_backups(|backups| backups.keep(why, files).map(drop));
+    }
+
+    fn back_up_what_is_written_over(&mut self) {
+        if self.backups.is_some() {
+            let files = self.folder.on_disk(&self.unsaved_files);
+            self.back_up(Why::Save, files);
+        }
+    }
+
+    pub fn back_up_before_play(&mut self) {
+        if self.backups.is_some() {
+            self.keep_unsaved_work();
+            let files = self.folder.as_they_are(&self.project);
+            if self.backup_problem.is_none() {
+                self.back_up(Why::Play, files);
+            }
+        }
+    }
+
+    pub fn keep_unsaved_work(&mut self) {
+        if self.backups.is_some() {
+            let work = self.folder.unsaved_work(&self.project);
+            self.with_backups(|backups| backups.keep_unsaved(&work));
+        }
+    }
+
+    pub fn leave_unsaved_work(&mut self) {
+        if self.backups.is_some() {
+            let work = self.folder.unsaved_work(&self.project);
+            self.with_backups(|backups| backups.leave_unsaved(&work));
+        }
+    }
+
+    fn copies(&self, backup: &Backup) -> Result<Vec<Copied>, String> {
+        if matches!(backup.why(), Why::Left | Why::Unsaved) {
+            return backup.unsaved_work();
+        }
+        let here: BTreeMap<AssetPath, Vec<u8>> =
+            self.folder.as_they_are(&self.project).into_iter().collect();
+        let files = backup.read_files()?.into_iter();
+        let copies = files.map(|(file, now)| Copied {
+            before: here.get(&file).cloned(),
+            file,
+            now,
+        });
+        Ok(copies.collect())
+    }
+
+    pub fn plan_to_bring_back(&self, backup: &Backup, keep: Keep) -> Result<Plan, String> {
+        let copies = self.copies(backup)?;
+        self.folder.plan_to_bring_back(&self.project, &copies, keep)
+    }
+
+    pub fn bring_back(&mut self, backup: &Backup, keep: Keep) -> Result<bool, String> {
+        let plan = self.plan_to_bring_back(backup, keep)?;
+        self.keep_unsaved_work();
+        let files = self.folder.as_they_are(&self.project);
+        self.back_up(Why::BringBack, files);
+        if let Some(reason) = &self.backup_problem {
+            return Err(format!("nothing is brought back: {reason}"));
+        }
+        self.stop_preview();
+        let back = self
+            .folder
+            .bring_back(&mut self.project, plan, "Bring back a backup");
+        if self.level().is_none() {
+            self.show_what_changed(vec![self.file.clone()]);
+        }
+        self.changed();
+        back
+    }
+
     fn unseen(&mut self, takes: fn(&mut OpenProject) -> bool) -> bool {
         let shown = self.file.clone();
         let took = takes(self);

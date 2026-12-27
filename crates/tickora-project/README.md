@@ -56,6 +56,8 @@ Each `Step` has its name, who made it, and for every change the command and the 
 
 - It saves nothing when another program changed one of those files in the meantime.
 - It never deletes a file that was there when the project was opened: a level or script that was deleted or moved makes it refuse. A script that this project saved first, and that was undone since, is taken away again.
+- `look_outside` finds what another program changed since, and `take_outside` makes it one step. Where the same setting has an unsaved change, `Outside::clashes` holds both and the caller says which one stays.
+- `Backups` keeps dated copies of the files that changed in `work/editor/backups/`, and `bring_back` turns one into a step.
 - Links that leave the folder are not followed. `warnings` lists the ones it skipped.
 
 ## Kinds of a project

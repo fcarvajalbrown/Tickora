@@ -63,6 +63,10 @@ impl EditorApp {
         }
     }
 
+    pub(crate) fn is_open_elsewhere(&self) -> bool {
+        self.link_problem.as_deref() == Some(TAKEN)
+    }
+
     pub fn links(&self) -> usize {
         self.link.as_ref().map_or(0, Listener::links)
     }

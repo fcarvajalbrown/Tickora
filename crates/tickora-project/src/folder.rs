@@ -19,7 +19,8 @@ use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
 use crate::member_text::{members, with_member, without_member};
 use crate::meter_file::{meter_file, meters_of};
-use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
+use crate::outside::{Stamp, stamp};
+use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
 use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
@@ -113,29 +114,33 @@ pub struct ProjectFile {
 }
 
 #[derive(Clone, Debug)]
-struct Saved {
-    bytes: Vec<u8>,
-    level: Level,
+pub(crate) struct Saved {
+    pub bytes: Vec<u8>,
+    pub level: Level,
 }
 
 const SHARED: [(&str, &str); 2] = [(SCRIPT_FOLDER, SCRIPT_ENDING), (GRAPH_FOLDER, GRAPH_ENDING)];
 
 #[derive(Clone, Debug)]
-struct SavedScript {
-    text: String,
-    is_ours: bool,
+pub(crate) struct SavedScript {
+    pub text: String,
+    pub is_ours: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct ProjectFolder {
-    root: PathBuf,
-    about: ProjectFile,
+    pub(crate) root: PathBuf,
+    pub(crate) about: ProjectFile,
     about_is_new: bool,
-    saved: BTreeMap<AssetPath, Saved>,
-    scripts: BTreeMap<AssetPath, SavedScript>,
+    pub(crate) saved: BTreeMap<AssetPath, Saved>,
+    pub(crate) scripts: BTreeMap<AssetPath, SavedScript>,
     kind_files: KindFiles,
+    pub(crate) others: BTreeMap<AssetPath, Vec<u8>>,
+    pub(crate) stamps: BTreeMap<AssetPath, Stamp>,
+    pub(crate) doubts: BTreeMap<AssetPath, Option<Vec<u8>>>,
     may_go: BTreeSet<AssetPath>,
     warnings: Vec<Warning>,
+    lasting_warnings: usize,
 }
 
 type KindFiles = BTreeMap<AssetPath, Vec<u8>>;
@@ -259,11 +264,11 @@ impl ProjectFile {
     }
 }
 
-fn plain(text: &str) -> AssetPath {
+pub(crate) fn plain(text: &str) -> AssetPath {
     AssetPath::new(text).expect("the engine's own file names are valid")
 }
 
-fn place(root: &Path, file: &AssetPath) -> Result<PathBuf, String> {
+pub(crate) fn place(root: &Path, file: &AssetPath) -> Result<PathBuf, String> {
     let failed = |error: std::io::Error| format!("{file} cannot be reached: {error}");
     let path = root.join(file.as_str());
     let root = match root.canonicalize() {
@@ -285,7 +290,7 @@ fn place(root: &Path, file: &AssetPath) -> Result<PathBuf, String> {
     Err(format!("{file} is a link that leaves the project folder"))
 }
 
-fn contents(path: &Path, file: &AssetPath) -> Result<Option<Vec<u8>>, String> {
+pub(crate) fn contents(path: &Path, file: &AssetPath) -> Result<Option<Vec<u8>>, String> {
     match fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
@@ -293,7 +298,7 @@ fn contents(path: &Path, file: &AssetPath) -> Result<Option<Vec<u8>>, String> {
     }
 }
 
-fn find_files(
+pub(crate) fn find_files(
     folder: &Path,
     shown: &str,
     endings: &[&str],
@@ -331,7 +336,7 @@ fn find_files(
     Ok(())
 }
 
-fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
@@ -376,7 +381,7 @@ pub fn level_name(file: &AssetPath) -> Option<&str> {
         .strip_suffix(LEVEL_ENDING)
 }
 
-fn files_in(
+pub(crate) fn files_in(
     root: &Path,
     folder: &str,
     endings: &[&str],
@@ -502,7 +507,7 @@ fn script_text(root: &Path, file: &AssetPath) -> Result<Option<String>, String> 
     text.map_err(|_| format!("{file} is not UTF-8 text, so it is not read"))
 }
 
-fn whole_text(file: &AssetPath, text: Option<String>) -> Edit {
+pub(crate) fn whole_text(file: &AssetPath, text: Option<String>) -> Edit {
     if is_text_file(file) {
         Edit::Text(text)
     } else {
@@ -566,15 +571,9 @@ impl ProjectFolder {
         let about = ProjectFile::read(&bytes).map_err(|error| format!("{file}: {error}"))?;
         let mut folder = ProjectFolder::around(root, about, false);
         let project = folder.read_levels(kinds)?;
-        folder.look_for_missing_words(&project);
-        if let Some(first) = &folder.about.first_level
-            && project.level(first).is_none()
-        {
-            folder.warnings.push(Warning {
-                object: None,
-                reason: format!("{PROJECT_FILE} starts with {first}, which is not there"),
-            });
-        }
+        folder.remember_the_others();
+        folder.lasting_warnings = folder.warnings.len();
+        folder.look_at_the_words_again(&project);
         Ok((folder, project))
     }
 
@@ -609,8 +608,12 @@ impl ProjectFolder {
             saved: BTreeMap::new(),
             scripts: BTreeMap::new(),
             kind_files: KindFiles::new(),
+            others: BTreeMap::new(),
+            stamps: BTreeMap::new(),
+            doubts: BTreeMap::new(),
             may_go: BTreeSet::new(),
             warnings: Vec::new(),
+            lasting_warnings: 0,
         }
     }
 
@@ -701,6 +704,26 @@ impl ProjectFolder {
             .map_err(|refusal| refusal.to_string())
     }
 
+    pub(crate) fn warn_from_now_on(&mut self, reason: String) {
+        self.warnings.truncate(self.lasting_warnings);
+        if self.warnings.iter().all(|known| known.reason != reason) {
+            self.warn(reason);
+        }
+        self.lasting_warnings = self.warnings.len();
+    }
+
+    pub(crate) fn look_at_the_words_again(&mut self, project: &Project) {
+        self.warnings.truncate(self.lasting_warnings);
+        self.look_for_missing_words(project);
+        if let Some(first) = &self.about.first_level
+            && project.level(first).is_none()
+        {
+            self.warn(format!(
+                "{PROJECT_FILE} starts with {first}, which is not there"
+            ));
+        }
+    }
+
     fn look_for_missing_words(&mut self, project: &Project) {
         let (languages, told) = project_languages(&self.root, &self.about);
         self.warnings.extend(told);
@@ -739,77 +762,6 @@ impl ProjectFolder {
                 Err(reason) => self.warn(reason),
             }
         }
-    }
-
-    fn scripts_changed_outside(&self, project: &Project) -> Vec<(AssetPath, Option<String>)> {
-        let mut files = Vec::new();
-        let beside = [SCRIPT_ENDING, GRAPH_ENDING].map(|ending| (LEVEL_FOLDER, ending));
-        for (folder, ending) in beside.into_iter().chain(SHARED) {
-            match files_in(&self.root, folder, &[ending], &mut Vec::new()) {
-                Ok(found) => files.extend(found),
-                Err(_) => return Vec::new(),
-            }
-        }
-        let has_a_level = |script: &AssetPath| {
-            level_of(script).is_some_and(|level| project.level(&level).is_some())
-        };
-        let (mut files, _) = script::readable(files, has_a_level);
-        files.extend(text_files(&self.root));
-        let known = self.scripts.keys();
-        let gone: Vec<AssetPath> = known.filter(|it| !files.contains(it)).cloned().collect();
-        files.extend(gone);
-        let on_disk = files.into_iter().filter_map(|file| {
-            let text = script_text(&self.root, &file).ok()?;
-            Some((file, text))
-        });
-        on_disk
-            .filter(|(file, text)| {
-                let known = self.scripts.get(file).map(|saved| &saved.text);
-                known != text.as_ref()
-            })
-            .collect()
-    }
-
-    pub fn read_scripts_again(&mut self, project: &mut Project) -> Result<Vec<AssetPath>, String> {
-        let found = self.scripts_changed_outside(project);
-        let mut new = Vec::new();
-        let mut changed = Vec::new();
-        for (file, text) in found.iter().cloned() {
-            let was_there = self.scripts.contains_key(&file) || text_of(project, &file).is_some();
-            match text {
-                Some(text) if !was_there => new.push((file, text)),
-                text => changed.push(Command::new(&file, whole_text(&file, text))),
-            }
-        }
-        if !new.is_empty() {
-            let (texts, scripts): (Vec<_>, Vec<_>) =
-                new.into_iter().partition(|(file, _)| is_text_file(file));
-            let with_new = project
-                .clone()
-                .with_scripts(scripts)
-                .and_then(|project| project.with_texts(texts));
-            *project = with_new.map_err(|refusal| refusal.to_string())?;
-        }
-        let files: Vec<AssetPath> = found.iter().map(|(file, _)| file.clone()).collect();
-        if !changed.is_empty() {
-            let names: Vec<&str> = changed.iter().map(|it| it.file.as_str()).collect();
-            let name = format!("Read {} again", names.join(" and "));
-            project
-                .run(Author::Outside, &name, changed)
-                .map_err(|refusal| refusal.to_string())?;
-        }
-        for (file, text) in found {
-            match text {
-                Some(text) => {
-                    let is_ours = false;
-                    self.scripts.insert(file, SavedScript { text, is_ours });
-                }
-                None => {
-                    self.scripts.remove(&file);
-                }
-            }
-        }
-        Ok(files)
     }
 
     pub fn root(&self) -> &Path {
@@ -922,8 +874,13 @@ impl ProjectFolder {
                     "nothing is changed: another program changed {file} since the project was opened"
                 ));
             }
-            write_whole(&path, about.write().as_bytes())
+            let bytes = about.write().into_bytes();
+            write_whole(&path, &bytes)
                 .map_err(|error| format!("{file} cannot be written: {error}"))?;
+            if let Some(stamp) = stamp(&path) {
+                self.stamps.insert(file.clone(), stamp);
+            }
+            self.others.insert(file, bytes);
         }
         self.about = about;
         Ok(())
@@ -993,8 +950,15 @@ impl ProjectFolder {
                 _ => write_whole(&path, &bytes),
             };
             done.map_err(|error| half_saved(&file, &error, &written))?;
+            match stamp(&path) {
+                Some(stamp) => self.stamps.insert(file.clone(), stamp),
+                None => self.stamps.remove(&file),
+            };
             match content {
-                Content::About(_) => self.about_is_new = false,
+                Content::About(_) => {
+                    self.about_is_new = false;
+                    self.others.insert(file.clone(), bytes);
+                }
                 Content::Level(level) => {
                     let level = level.clone();
                     self.saved.insert(file.clone(), Saved { bytes, level });

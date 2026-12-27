@@ -1,6 +1,8 @@
 #![doc = include_str!("../README.md")]
 
 pub mod animated_kind;
+pub mod backup;
+mod both;
 pub mod command;
 mod deletion;
 mod described;
@@ -21,6 +23,7 @@ pub mod line;
 pub mod member_text;
 pub mod meter_file;
 pub mod number;
+pub mod outside;
 pub mod project;
 mod read;
 pub mod script;
@@ -33,6 +36,8 @@ mod wire;
 mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
+pub use backup::{BACKUP_FOLDER, Backup, Backups, Why};
+pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};
 pub use deletion::{check_takes_no_file_away, deletion};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
@@ -65,6 +70,7 @@ pub use meter_file::{
     Show, Then, While, meter_file, meters_of, project_meters,
 };
 pub use number::Hundredths;
+pub use outside::{Copied, Outside, Plan};
 pub use project::{Author, Change, Project, Step};
 pub use script::{
     SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,
