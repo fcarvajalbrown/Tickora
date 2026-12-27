@@ -120,6 +120,12 @@ impl OpenProject {
         outside
     }
 
+    pub fn read_again(&mut self) -> Result<Option<String>, String> {
+        self.look_outside();
+        let seen_twice = self.look_outside().without_clashes();
+        self.take_outside(seen_twice, Keep::Mine)
+    }
+
     pub fn take_outside(&mut self, outside: Outside, keep: Keep) -> Result<Option<String>, String> {
         if !outside.is_empty() {
             let before = self.folder.on_disk(outside.files());
