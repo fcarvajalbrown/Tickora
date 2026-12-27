@@ -314,11 +314,10 @@ def squared(store, rng, piece, count, level):
         post = shapes.moved(post, shapes.turn("z", lean) @ shapes.turn("y", rng.uniform(-6.0, 6.0)), np.array([0.0, -3.0, side * (POST_OUT_CM - 1.0)]) / shapes.METRE)
         wood.append(post)
         if level != timber.FAR_LEVEL:
-            strap = prism(4.5, side_cm + 1.4, 0.5)
-            strap = shapes.moved(strap, shapes.turn("x", -side * 38.0), np.array([side_cm * 0.52 * rng.choice((-1.0, 1.0)), FREE_CM - 14.0, side * (POST_OUT_CM - 9.0)]) / shapes.METRE)
+            rng.choice((-1.0, 1.0))
             band = prism(side_cm * 2.3, 4.5, 0.5)
             band = shapes.moved(band, None, np.array([side_cm * 0.53, FREE_CM - side_cm * 0.9, side * (POST_OUT_CM - 1.0)]) / shapes.METRE)
-            iron += [strap, band]
+            iron.append(band)
     made = {store.picture: np.concatenate(wood)}
     if iron:
         made[timber.IRON] = np.concatenate(iron)

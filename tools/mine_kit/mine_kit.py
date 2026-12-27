@@ -229,6 +229,9 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
             material_file.write(out, road.SCAN + name, {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if key in material_file.ORDER} | {"color": entry["color"]})
     for name, members in road.PLAIN.items():
         put_material(out, name, members)
+    if again or not (out / "textures" / f"{road.NOTICE}.jpg").exists():
+        surface_bake.saved(road.notice_picture(), out / "textures" / f"{road.NOTICE}.jpg", surface_bake.COLOUR_QUALITY)
+    put_material(out, road.NOTICE, road.NOTICE_MEMBERS)
     for name, entry in spec["materials"]["layers"].items():
         put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"], **{member: entry[member] for member in ("pools", "mirror") if member in entry}})
     stains = stains or root / told["stains"]

@@ -21,9 +21,34 @@ FLOOR = "look_floor"
 IRON = "iron"
 GLOSS = "road_gloss"
 DULL = "road_dull"
+NOTICE = "road_notice"
 SCAN = "scan_"
 BOARD_FACE_CM = 138.5
 PLAIN = {GLOSS: {"color": [1.0, 1.0, 1.0], "rough": 0.16}, DULL: {"color": [1.0, 1.0, 1.0], "rough": 0.95}}
+NOTICE_CM = (34.0, 24.0)
+NOTICE_PIXELS_A_CM = 15
+NOTICE_WORDS = ("PELIGRO", "PROHIBIDO FUMAR")
+NOTICE_RED = (96, 38, 30)
+NOTICE_WHITE = (172, 165, 144)
+NOTICE_INK = (52, 22, 18)
+NOTICE_RUST = (112, 74, 50)
+NOTICE_MEMBERS = {"color": [1.0, 1.0, 1.0], "color_picture": f"textures/{NOTICE}.jpg", "rough": 0.6}
+STROKES = {
+    "A": (((0, 6), (0, 1), (1, 0), (3, 0), (4, 1), (4, 6)), ((0, 3), (4, 3))),
+    "B": (((0, 3), (3, 3), (4, 2), (4, 1), (3, 0), (0, 0), (0, 6), (3, 6), (4, 5), (4, 4), (3, 3)),),
+    "D": (((0, 0), (3, 0), (4, 1), (4, 5), (3, 6), (0, 6), (0, 0)),),
+    "E": (((4, 0), (0, 0), (0, 6), (4, 6)), ((0, 3), (3, 3))),
+    "F": (((4, 0), (0, 0), (0, 6)), ((0, 3), (3, 3))),
+    "G": (((4, 1), (3, 0), (1, 0), (0, 1), (0, 5), (1, 6), (3, 6), (4, 5), (4, 3), (2, 3)),),
+    "H": (((0, 0), (0, 6)), ((4, 0), (4, 6)), ((0, 3), (4, 3))),
+    "I": (((2, 0), (2, 6)),),
+    "L": (((0, 0), (0, 6), (4, 6)),),
+    "M": (((0, 6), (0, 0), (2, 3), (4, 0), (4, 6)),),
+    "O": (((1, 0), (3, 0), (4, 1), (4, 5), (3, 6), (1, 6), (0, 5), (0, 1), (1, 0)),),
+    "P": (((0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)),),
+    "R": (((0, 6), (0, 0), (3, 0), (4, 1), (4, 2), (3, 3), (0, 3)), ((2, 3), (4, 6))),
+    "U": (((0, 0), (0, 5), (1, 6), (3, 6), (4, 5), (4, 0)),),
+}
 HALF = 150.0
 BOARD_STYLES = (("sawn", 0.17), ("old", 0.52), ("tarred", 0.26), ("new", 0.05))
 BOARD_SHADE = 0.8
@@ -330,17 +355,63 @@ def bottle(rng, found, place, yaw, level):
     join(found, GLOSS, tinted(made, GLASS, 1.0, rng, 0.0, 0.35))
 
 
+def lettered(draw, words, left, top, wide, high, ink, thick):
+    step = wide / (len(words) * 6.0 - 2.0)
+    for place, letter in enumerate(words):
+        for stroke in STROKES.get(letter, ()):
+            points = [(left + (place * 6.0 + x) * step, top + y * high / 6.0) for x, y in stroke]
+            draw.line(points, fill=ink, width=thick, joint="curve")
+            for x, y in (points[0], points[-1]):
+                draw.ellipse((x - thick / 2.0, y - thick / 2.0, x + thick / 2.0, y + thick / 2.0), fill=ink)
+
+
+def cloud(rng, size, cells):
+    from PIL import Image
+
+    small = Image.fromarray(rng.integers(0, 256, (cells * size[1] // size[0] + 2, cells + 2), dtype=np.uint8))
+    return np.asarray(small.resize(size, Image.BICUBIC), dtype=np.float64) / 255.0
+
+
+def notice_picture():
+    from PIL import Image, ImageDraw, ImageFilter
+
+    wide, high = (round(value * NOTICE_PIXELS_A_CM) for value in NOTICE_CM)
+    rng = np.random.default_rng([SEED, 97])
+    image = Image.new("RGB", (wide, high), NOTICE_RED)
+    draw = ImageDraw.Draw(image)
+    edge = round(0.9 * NOTICE_PIXELS_A_CM)
+    draw.rectangle((edge, edge, wide - edge, high - edge), outline=NOTICE_WHITE, width=round(0.25 * NOTICE_PIXELS_A_CM))
+    lettered(draw, NOTICE_WORDS[0], wide * 0.2, high * 0.14, wide * 0.6, high * 0.25, NOTICE_WHITE, round(0.62 * NOTICE_PIXELS_A_CM))
+    draw.rectangle((wide * 0.08, high * 0.5, wide * 0.92, high * 0.84), fill=NOTICE_WHITE)
+    lettered(draw, NOTICE_WORDS[1], wide * 0.115, high * 0.58, wide * 0.77, high * 0.18, NOTICE_INK, round(0.36 * NOTICE_PIXELS_A_CM))
+    paint = np.asarray(image.filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float64) / 255.0
+    x, y = np.meshgrid(np.linspace(-1.0, 1.0, wide), np.linspace(-1.0, 1.0, high))
+    rim = np.maximum(np.abs(x), np.abs(y)) ** 6
+    worn = cloud(rng, (wide, high), 9) * 0.6 + cloud(rng, (wide, high), 31) * 0.4
+    chipped = np.clip((worn + 0.45 * rim - 0.8) / 0.05, 0.0, 1.0)
+    rust = np.asarray(NOTICE_RUST) / 255.0 * (0.55 + 0.6 * cloud(rng, (wide, high), 60))[..., None]
+    paint = paint + (rust - paint) * chipped[..., None]
+    for at in ((0.07, 0.1), (0.93, 0.1)):
+        away = np.hypot((x + 1.0) / 2.0 - at[0], ((y + 1.0) / 2.0 - at[1]) * high / wide)
+        run = np.exp(-(((x + 1.0) / 2.0 - at[0]) / 0.012) ** 2) * np.clip(((y + 1.0) / 2.0 - at[1]) * 3.0, 0.0, 1.0) * np.clip(1.6 - ((y + 1.0) / 2.0 - at[1]) * 2.2, 0.0, 1.0)
+        paint = paint + (rust - paint) * np.clip(0.7 * run, 0.0, 1.0)[..., None]
+        paint = paint * (1.0 - 0.85 * (away < 0.012))[..., None]
+    dust = 0.52 + 0.3 * cloud(rng, (wide, high), 5) - 0.16 * np.clip(y, 0.0, 1.0) - 0.1 * cloud(rng, (wide, high), 80)
+    streaks = 1.0 - 0.25 * cloud(rng, (wide, 8), 70).mean(axis=0, keepdims=True) * np.clip(y + 0.6, 0.0, 1.0)
+    return np.clip(paint * dust[..., None] * streaks[..., None], 0.0, 1.0)
+
+
 def notice(rng, found, along, side, up, level):
     out = 150.0 - 11.4
-    x, y = grid_of(np.linspace(-17.0, 17.0, (9, 4, 2)[level]), np.linspace(-12.0, 12.0, (7, 3, 2)[level]))
-    points = np.stack([along + x, up + y, np.full_like(x, side * out)], axis=-1)
-    made = sheet(points, np.stack([x, y], axis=-1) / 40.0, np.zeros((*x.shape, 0)), (0.0, 0.0, -side))
-    inside = (np.abs(made[..., 0] * shapes.METRE - along) < 11.5) & (np.abs(made[..., 1] * shapes.METRE - up) < 4.2)
-    band = inside.all(axis=1, keepdims=True)
-    color = np.where(band[..., None], np.asarray(ENAMEL_WHITE), np.asarray(ENAMEL_RED))
-    join(found, GLOSS, tinted(made, color, 0.9, rng, 0.28, 0.4))
-
-
+    half = (NOTICE_CM[0] / 2.0, NOTICE_CM[1] / 2.0)
+    x, y = grid_of(np.linspace(-half[0], half[0], (5, 3, 2)[level]), np.linspace(-half[1], half[1], (4, 3, 2)[level]))
+    bent = 0.5 * np.sin(x * 0.21 + 1.0) * np.cos(y * 0.17)
+    lean = shapes.turn("z", 2.6)[:2, :2]
+    turned = np.stack([x, y], axis=-1) @ lean.T
+    points = np.stack([along + turned[..., 0], up + turned[..., 1], side * (out + bent)], axis=-1)
+    uv = np.stack([0.5 - side * x / NOTICE_CM[0], 0.5 - y / NOTICE_CM[1]], axis=-1)
+    made = sheet(points, uv, np.zeros((*x.shape, 0)), (0.0, 0.0, -side))
+    join(found, NOTICE, tinted(made, (1.0, 1.0, 1.0), 0.45))
 def rope(rng, found, along, side, up, level):
     count = (40, 18, 8)[level]
     turns = 3.2
