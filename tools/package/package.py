@@ -14,7 +14,6 @@ import zipfile
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2]
-RELAY = "console-relay"
 LICENCE_FILE = re.compile(r"(un)?licen[sc]e|copying|copyright|notice", re.IGNORECASE)
 APACHE = ENGINE / "assets/fonts/special-elite/LICENSE.txt"
 FONT_NOTES = {"special-elite": "Special Elite by Brian J. Bonislawsky, Astigmatic (http://www.astigmatic.com), Apache License 2.0. The game holds it as pictures of its letters, drawn from the original file."}
@@ -28,6 +27,7 @@ ASSET_TABLES = ("manifest.json", "layout.csv")
 PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
 PROJECT_FILE = "tickora.json"
 NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
+NOT_IN_A_FOLDER_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f]')
 ENGINE_SOURCE = "https://github.com/fcarvajalbrown/Tickora"
 RULE = "\n" + "-" * 78 + "\n"
 
@@ -282,17 +282,21 @@ def font_notices():
     return files
 
 
+def data_folder(game, system):
+    name = NOT_IN_A_FOLDER_NAME.sub("", game["title"]).rstrip(". ").lstrip() or game["name"]
+    return f"%LOCALAPPDATA%\\{name}" if system == "windows" else f"~/.local/share/{name}"
+
+
 def readme(game, system, about, help_text):
     windows = system == "windows"
     program = f"{game['name']}.exe" if windows else f"./{game['name']}"
     typed = f".\\{game['name']}" if windows else f"./{game['name']}"
     server = f".\\{game['server']}" if windows else f"./{game['server']}"
-    data = f"%LOCALAPPDATA%\\Tickora\\{game['name']}" if windows else f"~/.local/share/tickora/{game['name']}"
+    data = data_folder(game, system)
     needs = "64-bit Windows 10 or newer and a graphics card with a DirectX 12 driver" if windows else "64-bit Linux with X11 or Wayland, a graphics card with a Vulkan driver, ALSA (the package libasound2 or alsa-lib) and libudev (the package libudev1 or systemd-libs)"
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
-    terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
-    which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
+    terminal = f"Typed in a terminal, the answer to an option shows in a small window. To read it in the terminal, send it on: \"{typed} --help | more\"." if windows else "All options work in a terminal."
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
     more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
@@ -304,7 +308,7 @@ START
 
 Unpack the whole archive, then open {program}.
 It needs {needs}.
-{which}{beside}
+{beside}
 CONTROLS AND OPTIONS
 
 {help_text.strip()}
@@ -371,8 +375,6 @@ def built_programs(game, target, features, build_folder, jobs, manifest):
     ending = ".exe" if system == "windows" else ""
     programs = {name + ending: made[name].read_bytes() for name in (game["name"], game["server"])}
     if system == "windows":
-        relay = cargo_build(["--manifest-path", ENGINE / "Cargo.toml", "-p", RELAY], game, target, build_folder, jobs)
-        programs[f"{game['name']}.com"] = relay[RELAY].read_bytes()
         programs[f"{game['name']}.exe"] = with_subsystem(programs[f"{game['name']}.exe"], WINDOWS_PROGRAM)
     for name, data in programs.items():
         leaks = find_leaks(data, [folder for folder, _ in private_folders(game)])

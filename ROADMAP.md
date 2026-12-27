@@ -53,9 +53,9 @@ Windows first, on itch.io and GitHub.
 | What | Status | Where |
 | --- | --- | --- |
 | Zip built on GitHub | Done: built and played on Windows and Linux without Rust | `.github/workflows/package.yml` |
-| One program, and a settings folder with the game's name | Not Started | `docs/packaging.md` |
+| One program, and a settings folder with the game's name | Done: no `.com` beside the `.exe`; older files are copied to the new folder. The tool server in the zip is Felipe's open question | `docs/packaging.md` |
 | README and press pictures that match the published game | In Progress: the pictures need the new light | `README.md` |
-| The agent's server connects from `.mcp.json` | In Progress: it names a built copy, which `python tools/mcp/install.py` makes; not yet confirmed with a client | `docs/mcp.md` |
+| The agent's server connects from `.mcp.json` | In Progress: `tools/mcp/check.py` holds a whole talk through the entry; Felipe's next session confirms a real client | `docs/mcp.md` |
 | Build times by number of cores, on two computers, as a table for people who build from source | In Progress: this computer is timed, the laptop is missing | [docs/build-times.md](docs/build-times.md) |
 | Tag, page on itch.io, release | Felipe | `docs/release/mine-0.10.0.md` |
 

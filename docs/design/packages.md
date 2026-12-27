@@ -21,7 +21,7 @@ Loose files are also what lets players make custom stories, which Tickora wants.
 
 A game whose files lie in folders, such as the starter:
 
-- the game, its tool server and, on Windows, the `.com` for terminals
+- the game and its tool server. One program has the game's name: a second one for terminals, a `.com`, was in the archive before, and Windows can show both under the same name
 - `tickora.json`, `levels/` with their scripts and solid shapes, `scripts/`, `kinds/`, `items/`, `meters/`
 - from `assets/`, only what the engine reads: models, pictures, materials, sounds and their lists
 - `CREDITS.md`, `README.txt`, `licences/` and `package.json`

@@ -14,8 +14,7 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 
 | File | What it is |
 | --- | --- |
-| `<game>.exe`, or `<game>` on Linux | The game. On Windows it opens no console window |
-| `<game>.com`, Windows only | The game for a terminal. `.\<game> --help` finds it before the `.exe`, waits for the game, prints what it says and passes on its exit code. It has no icon of its own, and opening it with the mouse shows a console window, so `README.txt` tells the player which of the two is the game |
+| `<game>.exe`, or `<game>` on Linux | The game. On Windows it opens no console window, and the answer to an option typed in a terminal shows in a small window; `.\<game> --help \| more` prints it in the terminal |
 | the tool server | The MCP server and scenario runner of the game |
 | `README.txt` | How to start, the game's own `--help`, where its files are, how to register the server |
 | `CREDITS.md` | The makers of the sounds and pictures |
@@ -67,10 +66,14 @@ A release build keeps settings, sessions and `log.txt` in the player's data fold
 
 | System | Folder |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\Tickora\<game>` |
-| Linux | `$XDG_DATA_HOME/tickora/<game>`, normally `~/.local/share/tickora/<game>` |
+| Windows | `%LOCALAPPDATA%\<title>` |
+| Linux | `$XDG_DATA_HOME/<title>`, normally `~/.local/share/<title>` |
+
+The folder has the name the player knows: `Game::FOLDER`, which is the title unless the game says otherwise, without the characters a folder cannot have. It must agree with `title` in `Cargo.toml`, which `README.txt` tells the player; `smoke.py` checks it.
 
 `--data <folder>` puts them elsewhere. A debug build uses `work/` in the working directory, and so does a release build when the system names no such folder.
+
+Older builds used `Tickora/<game>` in the same place. When the new folder is not there yet, everything in the old one is copied to it, with the times of the files, and the old folder is never changed. If the copy fails, the game goes on in the old folder and tries again at the next start. `log.txt` says which of the two happened.
 
 Files an older build left in `work/` are still found: settings are read from `work/settings.txt` until the new folder has its own, and `--replay <name>.tkil` looks in the data folder and then in `work/sessions/`.
 

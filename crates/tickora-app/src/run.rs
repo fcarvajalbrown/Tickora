@@ -44,7 +44,7 @@ pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
     }
     let mut options = options;
     if let Some(path) = &options.replay {
-        let default = || data::folder(G::NAME);
+        let default = || data::home(G::NAME, G::FOLDER).folder;
         let folder = options.data.clone().unwrap_or_else(default);
         let path = session_file::<G>(path, &folder);
         if options.measure.is_none() {
@@ -92,8 +92,11 @@ fn session_file<G: Game>(path: &Path, folder: &Path) -> PathBuf {
 }
 
 fn play_and_report<G: Game>(mut options: Options) -> u8 {
-    if !options.headless {
-        options.data.get_or_insert_with(|| data::folder(G::NAME));
+    let mut news = None;
+    if !options.headless && options.data.is_none() {
+        let home = data::home(G::NAME, G::FOLDER);
+        options.data = Some(home.folder);
+        news = home.news;
     }
     let log = options.data.as_deref().and_then(report::open);
     report::note(format!(
@@ -101,6 +104,9 @@ fn play_and_report<G: Game>(mut options: Options) -> u8 {
         G::NAME,
         env!("CARGO_PKG_VERSION")
     ));
+    if let Some(news) = news {
+        report::note(news);
+    }
     let print = panic::take_hook();
     let place = Arc::new(Mutex::new(String::new()));
     let seen = place.clone();
