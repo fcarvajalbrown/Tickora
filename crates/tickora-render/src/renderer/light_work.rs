@@ -86,6 +86,7 @@ fn work_of_each_pixel(scene: &Scene3) -> Vec<Work> {
             .light_bytes(&scene.camera, ShadowQuality::default())
             .unwrap(),
     );
+    frame.resize(FRAME_UNIFORM_SIZE as usize, 0);
     let uniform = |contents: &[u8]| {
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("tickora light work"),
