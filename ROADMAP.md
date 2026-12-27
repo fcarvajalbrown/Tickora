@@ -75,7 +75,7 @@ Windows first, on itch.io and GitHub.
 | --- | --- | --- |
 | The agent asks before it deletes files or changes project settings | Not Started; no tool of the agent does either yet | `docs/design/live-editing.md` step 6 |
 | The agent can do all that a person can (objects step 23) | In Progress: 17 tools for project files, events, scripts and materials too. None for item or meter files, a new project, a package, or Play in the editor | `docs/mcp.md` |
-| Automatic backups | Not Started | `docs/design/editor.md` step 18 |
+| Automatic backups | In Progress: built, with a test for each part of its check; not on `main` yet. Six small choices are open for Felipe | `docs/design/editor.md` step 18 |
 | All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
 
 ## 0.13.0: levels that remember

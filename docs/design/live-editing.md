@@ -84,7 +84,7 @@ The editor reads the link on its own thread and makes the change on its main thr
 - **Ids are made by the server** from its copy. If the same id was made on both sides in the same moment, which needs the same four random letters, the command is refused and the agent has to place the object again.
 - **A whole tool call is one step,** as today: if one part is refused, nothing changes.
 - **Saving** is done by the editor, for both. The file on disk then matches what the editor knows, so the editor no longer meets "another program changed" because of its own agent.
-- **A file changed by yet another program** (a text editor, git) is still refused at saving and not overwritten. Turning such a change into a step is step 18 of the editor design and not part of this work.
+- **A file changed by yet another program** (a text editor, git) becomes a step "From outside", and the person is asked when the same setting also has an unsaved change ([editor.md](editor.md#files-from-outside-and-backups)). An agent that saves before the editor has seen such a change is still refused, and nothing is overwritten.
 
 ## Undo across two authors
 
@@ -106,10 +106,10 @@ The editor reads the link on its own thread and makes the change on its main thr
 | The editor crashes | `link.json` is still there but nobody answers. The server keeps its copy of the levels as its own project: everything either author had done up to the agent's last call is in it, unsaved. The agent can save it, unless a person saved the same file after the agent's last call: then saving is refused and the file stays | The undo list, and what the person did after the agent's last call |
 | An editor opens the project while the server has unsaved changes of its own (from working alone, or kept after a crash) | The server compares its levels with the files on disk and sends the difference as one step, "Changes from before the editor opened". Parts that no longer fit are refused and reported | Nothing |
 | The editor went away and another opened before the agent's next call | The server cannot tell a crash from a closing here. It takes it for a closing, opens the files and links to the new editor | After a crash, the copy of the unsaved levels |
-| Another program, or the agent itself, writes a script or an asset while the editor is open | The editor reads it again. A changed script is one step "From outside" in the shared list, so the agent cannot undo its own step before it | Nothing |
+| Another program, or the agent itself, writes a level, a script or an asset while the editor is open | The editor reads it again. A changed level or script is one step "From outside" in the shared list, so the agent cannot undo its own step before it | Nothing |
 | A second editor opens the same project | It finds a live link, does not listen, and says so in the status bar | Nothing; the agent stays with the first |
 
-A crash of the editor still loses the person's newest work. A journal of steps on disk, written by the editor and read back when it starts, would close that gap for both authors; it is the last build step below.
+A crash of the editor loses at most the last 10 seconds of either author: unsaved work is copied to `work/editor/backups/` and offered when the editor opens again. The list of steps is lost. A journal of steps on disk would keep that too; it is build step 7 below.
 
 ## What the person sees
 
@@ -197,7 +197,8 @@ Steps 1 to 4 are built, and their tests pass on Windows and Linux.
 | 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
 | 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, seven tests with the built server and a stand-in editor |
 | 5 | Not started: the built server against the editor's own harness in one test | |
-| 6, 7, 8 | Not started | |
+| 6, 7 | Not started. For 7, unsaved work comes back as one step, not step by step | |
+| 8 | `outside.rs` and `both.rs` in `tickora-project`, `outside.rs` in `tickora-editor` | `tests/outside.rs` in the first, `tests/backups.rs` in the second |
 
 Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy, `work/mcp/tickora-mine-mcp`, which `tools/mcp/install.py` builds and copies; neither has been run.
 
