@@ -1419,6 +1419,14 @@ On GitHub, with software drawing, the test of the mine runs in the part `dream` 
 
 Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
 
+## Functions that fill a tick (open, for Felipe)
+
+A tick for a full level should take under 2 ms. It takes 1.2 without functions, 3.6 with loops that count to the limit, and 26 with 1,137 small functions, which is longer than the 16.7 ms a tick has. Numbers: `docs/design/objects.md`, Limits. Nothing was changed.
+
+| Question | Options | What Amnesia does | Recommended | How to undo |
+| --- | --- | --- | --- | --- |
+| What to do about functions that use up the 50,000 operations of a tick | let each word that asks or moves an object count for more operations, about 20, and lower the limit of a tick to about 15,000; only lower the limit of a tick, to about 1,700, less than one function may use today; keep the limits and accept slow ticks | not looked up | the first: the limit then follows the time, and a level that never fills a tick plays as before. The two numbers are worked out from the table, not tried; loops that join long texts would still take about 2.7 ms and need a cost of their own | put the numbers of `limits` in `crates/tickora-script/src/language.rs` back |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |

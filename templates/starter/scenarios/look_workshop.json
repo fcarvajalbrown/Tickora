@@ -77,6 +77,8 @@
     {"at": 353, "screenshot": "../work/look/07_drawer_open", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 480, "screenshot": "../work/look/08_stone_held", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 491, "screenshot": "../work/look/09_stone_flies", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 528, "screenshot": "../work/look/10_it_comes", "width": 960, "height": 540, "tolerance": "low"}
+    {"at": 528, "screenshot": "../work/look/10_it_comes", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 529, "state_hash": "16452801073361593982"},
+    {"at": 529, "replay_hash": "2101946106359632336"}
   ]
 }
