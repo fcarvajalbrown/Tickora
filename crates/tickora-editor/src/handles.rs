@@ -1,6 +1,7 @@
 use egui::{Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
 use tickora_level::Ray;
 use tickora_level::ray::{along, dot, minus};
+use tickora_level::turning::{RING_PLANES, WORLD_AXES, turned};
 use tickora_project::{Edit, Field, Hundredths, Kinds, Object, Value};
 use tickora_render::Rotator;
 use tickora_render::math::Vec3;
@@ -19,8 +20,6 @@ const RING_STEPS: usize = 64;
 const BEHIND: f64 = -0.25;
 const FARTHEST_CM: f64 = 1e6;
 const SMALLEST_FACTOR: f64 = 0.001;
-const RING_PLANES: [[usize; 2]; 3] = [[2, 1], [0, 2], [0, 1]];
-const WORLD: [Vec3; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grip {
@@ -62,24 +61,6 @@ fn place(object: &Object) -> Vec3 {
 fn axes(object: &Object) -> [Vec3; 3] {
     let [pitch, yaw, roll] = object.turn.map(Hundredths::to_f64);
     Rotator::new(pitch, yaw, roll).axes()
-}
-
-pub fn rotator([forward, right, up]: [Vec3; 3]) -> Rotator {
-    let flat = forward[0].hypot(forward[1]);
-    let pitch = forward[2].atan2(flat);
-    let (yaw, roll) = if flat > 1e-9 {
-        (forward[1].atan2(forward[0]), (-right[2]).atan2(up[2]))
-    } else {
-        ((-right[0]).atan2(right[1]), 0.0)
-    };
-    Rotator::new(pitch.to_degrees(), yaw.to_degrees(), roll.to_degrees())
-}
-
-fn spun(vector: Vec3, [from, to]: [Vec3; 2], degrees: f64) -> Vec3 {
-    let (sin, cos) = degrees.to_radians().sin_cos();
-    let (one, other) = (dot(vector, from), dot(vector, to));
-    let turned = along(vector, from, one * cos - other * sin - one);
-    along(turned, to, one * sin + other * cos - other)
 }
 
 fn size_of<'a>(object: &'a Object, kinds: &'a Kinds) -> Option<(&'static str, &'a Value)> {
@@ -130,7 +111,7 @@ impl Handle {
         let main = objects.last()?;
         let mut handle = Handle {
             origin: place(main),
-            axes: WORLD,
+            axes: WORLD_AXES,
             tool: tools.tool,
             of_world: tools.axes == Axes::World && tools.tool != Tool::Size,
             sides: false,
@@ -442,15 +423,8 @@ impl Handle {
             Motion::Slide(by) => vec![Field::At(stored(along(place(object), by, 1.0)))],
             Motion::Spin { degrees: 0.0, .. } => Vec::new(),
             Motion::Spin { ring, degrees } => {
-                let plane = RING_PLANES[ring].map(|axis| self.axes[axis]);
-                let turned = axes(object).map(|axis| spun(axis, plane, degrees));
-                let Rotator { pitch, yaw, roll } = rotator(turned);
-                let from_middle = minus(place(object), self.origin);
-                let at = along(self.origin, spun(from_middle, plane, degrees), 1.0);
-                vec![
-                    Field::At(stored(at)),
-                    Field::Turn(stored([pitch, yaw, roll])),
-                ]
+                let [at, turn] = turned(object, self.origin, self.axes, ring, degrees);
+                vec![Field::At(stored(at)), Field::Turn(stored(turn))]
             }
             Motion::Grow(factor) => resized(object, kinds, |_, size, fixed| {
                 let snap = if fixed { tools.scale } else { tools.place };
@@ -526,39 +500,4 @@ fn resized(object: &Object, kinds: &Kinds, wanted: impl Fn(usize, f64, bool) -> 
     };
     let field = |value| Field::Setting(name.to_string(), Some(value));
     value.map(field).into_iter().collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_rotator_comes_back_from_its_axes_also_straight_up() {
-        for pitch in [-90.0, -89.0, -20.0, 0.0, 45.0, 90.0] {
-            for yaw in [-170.0, 0.0, 35.5, 180.0] {
-                for roll in [-150.0, 0.0, 15.0] {
-                    let axes = Rotator::new(pitch, yaw, roll).axes();
-                    let back = rotator(axes).axes();
-                    for (one, other) in axes.iter().flatten().zip(back.iter().flatten()) {
-                        assert!((one - other).abs() < 1e-9, "{pitch} {yaw} {roll}");
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn each_ring_adds_to_its_own_angle() {
-        for (ring, wanted) in [
-            (0, [0.0, 0.0, 30.0]),
-            (1, [30.0, 0.0, 0.0]),
-            (2, [0.0, 30.0, 0.0]),
-        ] {
-            let plane = RING_PLANES[ring].map(|axis| WORLD[axis]);
-            let Rotator { pitch, yaw, roll } = rotator(WORLD.map(|axis| spun(axis, plane, 30.0)));
-            for (found, wanted) in [pitch, yaw, roll].iter().zip(wanted) {
-                assert!((found - wanted).abs() < 1e-9, "ring {ring}: {found}");
-            }
-        }
-    }
 }

@@ -599,7 +599,9 @@ fn kinds() -> Value {
 
 fn level_step() -> Value {
     let mut changed = nullable(level_object());
-    changed["description"] = json!("The object as it is now; null after a delete.");
+    changed["description"] = json!("The object as it is now; null after a delete and for several.");
+    let mut objects = list(level_object());
+    objects["description"] = json!("The first 100 of several, as they are now.");
     let mut step = nullable(text());
     step["description"] = json!("The name of the step; null when nothing changed.");
     object(
@@ -607,9 +609,13 @@ fn level_step() -> Value {
             "step": step,
             "level": text(),
             "object": changed,
+            "objects": objects,
+            "total": count(),
+            "truncated": flag(),
+            "mistakes": list(text()),
             "unsaved": list(text()),
         }),
-        &[],
+        &["objects", "total", "truncated", "mistakes"],
     )
 }
 

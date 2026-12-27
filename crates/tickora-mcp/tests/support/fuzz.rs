@@ -187,7 +187,11 @@ fn fitting(rng: &mut Rng, key: &str, schema: &Value) -> Value {
         "kind" => return json!(pick(rng, &KINDS)),
         "id" => return json!(pick(rng, &IDS)),
         "set" => return settings(rng),
-        "at" | "turn" => return json!([rng.below(500), rng.below(500), 0.5]),
+        "ids" => return json!([pick(rng, &IDS), pick(rng, &IDS)]),
+        "in_folder" => return json!(pick(rng, &["Lights", "Lights/", "Light", ""])),
+        "at" | "turn" | "move_by" | "turn_by" | "about" => {
+            return json!([rng.below(500), rng.below(500), 0.5]);
+        }
         "camera" => return json!(pick(rng, &TEXTS)),
         _ => {}
     }
@@ -280,6 +284,12 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         arguments = json!({ "id": id });
         if name == "tickora_set_object" {
             arguments["name"] = json!(pick(rng, &TEXTS));
+        }
+        if rng.chance(1, 2) {
+            arguments = json!({ "ids": [id, pick(rng, &IDS[..3])] });
+            if name == "tickora_set_object" {
+                arguments["move_by"] = json!([number(rng), 0, 0]);
+            }
         }
     }
     if name == "tickora_copy_objects" && rng.chance(1, 2) {

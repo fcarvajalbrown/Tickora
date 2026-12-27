@@ -4107,6 +4107,7 @@ dependencies = [
  "serde_json",
  "tickora-assets",
  "tickora-core",
+ "tickora-objects",
  "tickora-project",
  "tickora-render",
 ]

@@ -86,12 +86,31 @@ The tools that build levels (`tickora_open_project` to `tickora_level_picture`, 
 | `tickora_new_level` | `{"name": "Coal store"}` adds an empty level, `levels/coal_store.level.json`, as *New Level* in the editor does. With `copy_of`, a level file, it begins as a copy of that level with its script and graph, as *Save Level As* does, but is not on the disk before `tickora_save_project`. A name that is taken is refused. A copy is refused too when a script or graph of that name was left behind; an empty level takes such a script or graph as its own |
 | `tickora_copy_objects` | Copies the objects in `ids` inside their level, or `to` another one, as *Duplicate* and *Paste* do: new ids, the next number in a name that is taken, and a door copied with its key opens with the copy. They stand where the first ones are, 10 cm aside where one stands already, or moved by `move_by` |
 | `tickora_set_object` with `"drop_to_floor": true` | Lets an object down to the surface below it, as *Drop to Floor* does |
+| `tickora_set_object`, `tickora_copy_objects` and `tickora_delete_object` with `ids` or `in_folder` | One change to several objects, as one step, see below |
 
 When `tickora.json` names no `first_level`, the game starts in the first level by name, so a new level can take that place, made by a person or an agent. `tickora_open_project` tells it as `first_level`. Every game from the starter names one.
 
 **Taking a level back.** A level, script, graph, material, item or meter that was made and saved since the project was opened leaves the disk again when its making is undone and the project is saved; redo and saving bring it back. A backup of it is made before when the editor saves. Its solid shapes, `<name>.tkc`, stay: the game wrote them and makes them again when they do not fit. Nothing is saved, and the reason and the way out are told, when the file was there before, another program changed it, a person saved work into what the agent made, or `tickora.json` names it as the first level. Then redo brings it back, or `tickora_delete_file` asks the person, or somebody deletes the file itself.
 
-All three are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
+**Several objects at once.** `ids` lists them; `in_folder` means every object in a folder of the list and in the folders inside it. What a person does with several chosen is one step here too, and one `tickora_undo` takes it back:
+
+| Wanted | Arguments |
+| --- | --- |
+| Move them together | `"move_by": [0, 200, 0]`. The distances between them stay |
+| Turn them together | `"turn_by": [0, 90, 0]`, one of pitch, yaw and roll at a time, about the axes of the level. They turn about the last object in `ids`, as with the rings of the editor, or about the point in `about`; with `in_folder` that point is needed. Turned first, then moved |
+| Line them up | `"at": [null, null, 0]`: null leaves a part as it is. Three numbers are refused, because all would stand in one place |
+| The same setting | `"set": {"intensity": 3}`. Every object must have it; null gives the default back |
+| Another folder | `"folder": "House/Cellar"`. With `in_folder` the folders inside keep their names below the new one, for `tickora_copy_objects` too |
+| Down to the floor | `"drop_to_floor": true`, the lowest first, so a pile stays a pile |
+
+- **All or nothing.** An id that is not there, a setting one object does not have, a turn its kind does not allow or no floor below it: the object is named and nothing changes. A name and `on` belong to one object and are refused for several.
+- **Nothing snaps.** The numbers are taken as they are. In the editor the last chosen object goes to the grid and the others keep their distance to it.
+- **Nothing belongs to another object.** Objects have no parents, so nothing moves along that was not named: a door and its frame are two ids. A door keeps its key when either moves. After a delete, whatever pointed to a deleted object still names it, as in the editor, and `mistakes` says where.
+- **Nothing in the editor locks an object,** and one the person has hidden is changed all the same.
+- Deleting several objects asks nobody, as deleting one does not: the level stays and undo brings them back. Only files ask.
+- The answer shows the first 100 objects under `objects` and the number of all under `total`. A copy shows them all.
+
+All of these are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
 
 A result holds `editor` when there is something to say: `linked` is true while an editor holds the project, and `news` says in words when an editor joined, was closed, or stopped without closing.
 
@@ -144,7 +163,7 @@ The menus and panels of the editor beside the tools, item by item. What is not i
 | --- | --- |
 | *Open Project*, *Open Recent*, *Open Level*, selecting, *Hide*, *Go To*, layout, Preferences | Not wanted: the person's own view. Every tool takes the level it works in |
 | *Backups...*: see older copies and bring one back | Missing. It writes over the work of both, so it needs a question that shows what would change |
-| One change to many objects, by Details, *Delete*, *Cut*, *Snap to Grid* or *Reset Turn and Size* | One call and one step for each object |
+| *Snap to Grid* for several objects | One call for each object. *Reset Turn and Size* is `"turn": [0, 0, 0]` with `"set": {"scale": null}` |
 | *Lit Wireframe*, *Triangles*, *Light Only*, *Culling*, *Graphics Cost*, *Collision*, *Triggers*, *Creature Senses* | `tickora_level_picture` has lit, unlit and wireframe. The others are drawn by code inside the editor |
 | Lists of the models, pictures and sounds a setting can hold, with a look or a listen | `tickora_describe_kind` tells the endings; the agent lists the folder `assets/` with its own file tools |
 | Keys and mouse in a Play of the editor | The game's own server plays with `tickora_step` |

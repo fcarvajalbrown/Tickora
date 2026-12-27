@@ -5,7 +5,9 @@ use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
+use tickora_level::{
+    Added, NOTHING_ADDED, ProjectAssets, Source, add_placed_models, material_texts,
+};
 use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
 use tickora_project::{
     Author, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING,
@@ -53,6 +55,7 @@ pub struct OpenProject {
     pub project: Project,
     pub rng: Rng,
     assets: ProjectAssets,
+    added: Added,
     link: Option<Linked>,
     dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
@@ -103,6 +106,7 @@ impl Desk {
             project,
             rng: Rng::from_seed(RandomState::new().build_hasher().finish()),
             assets: ProjectAssets::default(),
+            added: Added::default(),
             link: None,
             dead: None,
             news: Vec::new(),
@@ -586,16 +590,16 @@ impl OpenProject {
     }
 
     pub fn source(&mut self, file: &AssetPath) -> Result<Source<'_>, String> {
-        let root = self.folder.root();
-        self.assets
-            .wear(root, material_texts(&self.folder, &self.project));
-        self.assets.refresh(root);
+        self.refresh_assets();
+        let level = self
+            .project
+            .level(file)
+            .ok_or_else(|| format!("there is no level {file}"))?;
+        let bare = bare_source(level, self.project.kinds(), &self.assets);
+        self.added = placed_models(bare);
         Ok(Source {
-            level: self.level(file)?,
-            kinds: self.project.kinds(),
-            assets: self.assets.set(),
-            hidden: &NOTHING_HIDDEN,
-            added: &NOTHING_ADDED,
+            added: &self.added,
+            ..bare
         })
     }
 
@@ -603,23 +607,46 @@ impl OpenProject {
         &mut self,
         file: &AssetPath,
         after: Vec<Edit>,
-        id: &ObjectId,
-    ) -> Result<[Hundredths; 3], String> {
+        ids: &[ObjectId],
+    ) -> Result<Vec<(ObjectId, [Hundredths; 3])>, String> {
         let level = self.project.preview(file, after);
         let level = level.map_err(|error| error.to_string())?;
+        self.refresh_assets();
+        let bare = bare_source(&level, self.project.kinds(), &self.assets);
+        let added = placed_models(bare);
         let source = Source {
-            level: &level,
-            ..self.source(file)?
+            added: &added,
+            ..bare
         };
-        let place = source.dropped(std::slice::from_ref(id)).pop();
-        place
-            .map(|(_, at)| at)
-            .ok_or_else(|| format!("there is no surface below {id}"))
+        Ok(source.dropped(ids))
+    }
+
+    fn refresh_assets(&mut self) {
+        let root = self.folder.root();
+        self.assets
+            .wear(root, material_texts(&self.folder, &self.project));
+        self.assets.refresh(root);
     }
 
     pub fn asset_warnings(&self) -> impl Iterator<Item = String> {
         self.assets.warnings()
     }
+}
+
+fn bare_source<'a>(level: &'a Level, kinds: &'a Kinds, assets: &'a ProjectAssets) -> Source<'a> {
+    Source {
+        level,
+        kinds,
+        assets: assets.set(),
+        hidden: &NOTHING_HIDDEN,
+        added: &NOTHING_ADDED,
+    }
+}
+
+fn placed_models(source: Source) -> Added {
+    let mut added = Added::default();
+    add_placed_models(source, &mut added);
+    added
 }
 
 fn nothing(what: &str) -> String {

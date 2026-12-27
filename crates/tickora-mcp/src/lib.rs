@@ -22,6 +22,7 @@ pub mod schemas;
 pub mod scripts;
 pub mod server;
 pub mod session;
+mod several;
 pub mod shot;
 pub mod tools;
 

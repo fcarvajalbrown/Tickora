@@ -1536,7 +1536,7 @@ Frame time on the RTX 3060 at 1920x1080 in fourteen places, median: the slowest 
 
 An agent widened the oil room by 2 m and put a door in its passage: 16 changes, 4 walls moved, 10 pieces and 2 parts of a door placed. The tests of the cellar passed on the result. In the editor several pieces are chosen and moved at once; no person has timed it.
 
-Missing settings and tools that were felt: an agent cannot copy an object or move several in one step; the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; an agent's picture of a level does not show door leaves; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
+Missing settings and tools that were felt: the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
 
 ## Levels and Play in a window for an agent (open, for Felipe)
 
@@ -1553,3 +1553,22 @@ Missing settings and tools that were felt: an agent cannot copy an object or mov
 | Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
 
 Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.
+
+## One change to many objects by an agent (open, for Felipe)
+
+On `overnight/maker-tools`, which joins `overnight/cellar-pieces` and `overnight/agent-levels`. "Amnesia" is its public level editor, `HPL2/tools/editors/common/EditorSelection.cpp`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The point several objects turn about | a. The last one in the list, as our editor does with the last one chosen, or a point the agent gives (recommended: person and agent get the same). b. The middle of all of them, in the editor too | a. For a folder the point must be given, because a folder has no last one | The middle of the box around them | `Shift::from` in `several.rs` of `tickora-mcp` |
+| Snapping | a. None, the numbers are taken as they are (recommended: an agent knows the numbers it wants). b. The first one to the grid, as when a person drags | a | A switch for its grid | A `snap` in the same place |
+| Deleting many objects | a. No question, as for one object (recommended: the level stays and one undo brings all back). b. Ask above a number, such as 50. c. Ask when a level would be empty | a | Not looked at | A question as `tickora_delete_file` asks it, in `delete` of `several.rs` |
+| Folders inside a folder that is moved to another name | a. They keep their names below the new one (recommended: a room keeps its floor and walls apart). b. All go into the one new folder, as Details in the editor does for several objects | a. Only with `in_folder`; with a list all go into the one folder. The editor cannot do this yet | Not looked at | `folder_of` in `several.rs` |
+| All of `at` for several objects | a. Refused, as they would stand in one place (recommended). b. Allowed, as Details allows it | a | Not looked at | `check_fits_several` in `several.rs` |
+| The frame of a door is drawn but not solid | a. Make it solid for every door that names one (recommended, not built). b. A setting on the door, off at first. c. Leave it: the frame stays a mesh of its own, as in the starter | c for now, because it was only to be looked at | Not looked at | Nothing to undo |
+
+What a solid frame would change: `is_solid`, `stamp` and `parts_of` in `crates/tickora-collision` read only objects built on `mesh`; a door with a `frame` would add the parts of that model at the place of the door. No level in this repository sets `frame`, so with a stamp that counts only doors that have one, no `.tkc` here changes. In a maker's level that sets it, the `.tkc` is made again, and since the print of the solid level is part of the hashed state, its recordings and saves no longer fit. A frame narrower than its passage can also close the way for the creature. Putting the starter's frame into its door would be one object less in the doorway and new recordings.
+
+The oil room again, through the tools: 3 changes in place of 16. Four walls moved, ten pieces copied, door and frame copied. `templates/starter/tests/agent.rs` makes them.
+
+The agent's picture of a level showed no door leaves because the code that draws the models of placed things was in `tickora-editor` alone, and the server drew a level with nothing added. It is in `tickora-level` now and both call it. The rooms of a map in letters still come only from the game's own editor.

@@ -8,12 +8,15 @@ use serde_json::{Value, json};
 use starter_game::added;
 use starter_game::game::Window;
 use starter_game::level::home;
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_editor::egui::{Event, Modifiers, PointerButton};
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
+use tickora_physics::{Channel, Placement, QueryParams, Shape};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_starter-game-mcp");
@@ -24,6 +27,8 @@ const PATIENCE: Duration = Duration::from_secs(120);
 const NOT_COPIED: [&str; 3] = ["target", "work", ".git"];
 const EMPTY_ROOM: &str = "levels/empty_room.level.json";
 const COAL_STORE: &str = "levels/coal_store.level.json";
+const CELLAR: &str = "levels/cellar.level.json";
+const EVERY_OBJECT: u32 = 1_000;
 const FUSE: &str = "items/spare_fuse.item.json";
 const ROOM: &str = "levels/small_room.level.json";
 const FEAR: &str = "meters/dread.meter.json";
@@ -354,4 +359,98 @@ fn with_the_editor_open_the_second_level_is_joined_walked_and_played_in_a_window
         (&json!(false), &Value::Null)
     );
     assert_eq!(ended["level"], COAL_STORE);
+}
+
+fn standing(call: &mut dyn FnMut(&str, Value) -> Value, place: &str, y: f64) -> Vec<Value> {
+    let asked = json!({ "level": CELLAR, "folder": place, "limit": EVERY_OBJECT });
+    let listed = call("tickora_list_objects", asked);
+    let objects = listed["objects"].as_array().unwrap().iter();
+    let row = objects.filter(|object| object["kind"] == "mesh" && object["at"][1] == y);
+    row.map(|object| object["id"].clone()).collect()
+}
+
+fn widens_the_oil_room_and_gives_its_passage_a_door(
+    call: &mut dyn FnMut(&str, Value) -> Value,
+) -> Vec<Value> {
+    call("tickora_open_project", json!({}));
+    let far_wall = standing(call, "Oil room/Walls", 3000.0);
+    let row = [
+        standing(call, "Oil room/Floor", 2900.0),
+        standing(call, "Oil room/Walls", 2900.0),
+        standing(call, "Ceilings/Oil room", 2900.0),
+    ]
+    .concat();
+    let asked = json!({ "level": CELLAR, "folder": "Doorway" });
+    let doorway = call("tickora_list_objects", asked);
+    let doorway = doorway["objects"].as_array().unwrap().iter();
+    let door: Vec<Value> = doorway
+        .filter(|object| object["folder"] == "Doorway")
+        .map(|object| object["id"].clone())
+        .collect();
+    assert_eq!(door.len(), 2);
+    assert_eq!((far_wall.len(), row.len()), (4, 10));
+    [
+        (
+            "tickora_set_object",
+            json!({ "level": CELLAR, "ids": far_wall, "move_by": [0, 200, 0] }),
+        ),
+        (
+            "tickora_copy_objects",
+            json!({ "level": CELLAR, "ids": row, "move_by": [0, 200, 0] }),
+        ),
+        (
+            "tickora_copy_objects",
+            json!({
+                "level": CELLAR, "ids": door, "move_by": [1000, 1800, 0], "folder": "Oil room",
+            }),
+        ),
+    ]
+    .map(|(tool, arguments)| call(tool, arguments))
+    .to_vec()
+}
+
+#[test]
+fn an_agent_widens_a_room_and_gives_it_a_door_in_three_changes() {
+    let game = a_copy_of_the_game("wider-room");
+    let before = fs::read_to_string(game.0.join(CELLAR)).unwrap();
+    let mut agent = Agent::start(&game.0);
+    let mut call = |tool: &str, arguments: Value| agent.call(tool, arguments);
+    let steps = widens_the_oil_room_and_gives_its_passage_a_door(&mut call);
+    let names: Vec<&Value> = steps.iter().map(|told| &told["step"]).collect();
+    assert_eq!(
+        names,
+        ["Move 4 objects", "Copy 10 objects", "Copy 2 objects"]
+    );
+    assert_eq!(steps[2]["mistakes"], json!([]));
+    call("tickora_save_project", json!({}));
+
+    call("tickora_reset", json!({ "seed": 1, "start": "cellar" }));
+    let doors = call("tickora_query", json!({ "components": ["placed_door"] }));
+    assert_eq!(doors["total"], 2);
+    let level = fs::read(game.0.join(CELLAR)).unwrap();
+    let kinds = tickora_project::Kinds::engine();
+    let level = tickora_project::Level::read(&kinds, &level).unwrap();
+    let plan = starter_game::level::Plan::of(level, kinds, None).unwrap();
+    let physics = plan.solids.as_ref().unwrap().physics();
+    let looks = QueryParams::on(Channel::Characters);
+    let meets = |from: [i32; 3], to: [i32; 3]| {
+        let [from, to] = [from, to]
+            .map(|[x, y, z]| Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z)));
+        let ball = Shape::Sphere {
+            radius: Fx::from_int(5),
+        };
+        let met = physics.sweep(&ball, Placement::at(from), to, &looks);
+        met.unwrap().is_some()
+    };
+    for x in [1900, 2100, 2300, 2500] {
+        assert!(meets([x, 3100, 100], [x, 3100, -50]), "no floor at {x}");
+        assert!(!meets([x, 2950, 100], [x, 3150, 100]), "a wall at {x}");
+        assert!(meets([x, 3150, 100], [x, 3250, 100]), "no wall at {x}");
+    }
+
+    for _ in 0..3 {
+        call("tickora_undo", json!({}));
+    }
+    call("tickora_save_project", json!({}));
+    assert_eq!(fs::read_to_string(game.0.join(CELLAR)).unwrap(), before);
 }

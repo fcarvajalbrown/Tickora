@@ -1,4 +1,3 @@
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
@@ -13,11 +12,12 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
 
 use crate::desk::{Again, Desk, OpenProject};
+use crate::several::Chosen;
 use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{carried, materials, paths, projects, saved, scripts};
+use crate::{carried, materials, paths, projects, saved, scripts, several};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -64,6 +64,19 @@ pub fn definitions() -> Vec<Value> {
         })
     };
     let id = text("The id of an object, as tickora_list_objects gives it.");
+    let ids = json!({
+        "type": "array", "items": { "type": "string" }, "minItems": 1,
+        "description": "The ids of several objects.",
+    });
+    let in_folder = text(
+        "Instead of ids: every object in this folder of the list and in the folders inside it.",
+    );
+    let parts = |about: &str| {
+        json!({
+            "type": "array", "items": { "type": ["number", "null"] }, "minItems": 3, "maxItems": 3,
+            "description": about,
+        })
+    };
     let size = json!({ "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE });
     let mut tools = vec![
         tool(
@@ -111,19 +124,24 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_set_object",
-            "Change an object: its name, folder, place, turn, settings or what it runs. Everything in one call is one step; if one part is refused, nothing changes. A setting given as null goes back to its default.",
+            "Change one object with id, or several at once with ids or in_folder: place, turn, settings, folder; for one object also its name and what it runs. Everything in one call is one step that one tickora_undo takes back; if one part does not fit one object, nothing changes and the object is named. Several objects are moved and turned together, as when a person selects them in the editor: move_by keeps the distances between them, turn_by turns them about one point. Nothing snaps to a grid. An object that points to another one, such as a door to its key, still does. A setting given as null goes back to its default.",
             json!({
                 "level": level,
                 "id": id,
-                "at": at,
-                "turn": turn,
-                "drop_to_floor": { "type": "boolean", "default": false, "description": "Let it down to the surface below it, after the other changes." },
+                "ids": ids,
+                "in_folder": in_folder,
+                "at": parts("Place [x, y, z] in centimetres: X forward, Y right, Z up. null leaves a part as it is: [null, null, 0] puts several objects on one height."),
+                "turn": parts("[pitch, yaw, roll] in degrees; null leaves a part as it is."),
+                "move_by": three("Move each by [x, y, z] in centimetres."),
+                "turn_by": three("Turn all together by [pitch, yaw, roll] in degrees about the axes of the level, only one of them not 0. Their places turn too. Comes before move_by."),
+                "about": three("The point [x, y, z] that turn_by turns about. Default: the place of the last object in ids; in_folder needs it."),
+                "drop_to_floor": { "type": "boolean", "default": false, "description": "Let each down to the surface below it, the lowest first, after the other changes." },
                 "name": { "type": "string" },
-                "folder": { "type": "string" },
-                "set": { "type": "object", "description": "Settings of its kind by name." },
+                "folder": text("Put it in this folder of the list, such as \"Lights/Upstairs\"; \"\" is none. With in_folder, the folders inside that one keep their names below the new one."),
+                "set": { "type": "object", "description": "Settings by name. Every object must have them." },
                 "on": on("the kind"),
             }),
-            &["id"],
+            &[],
         ),
         tool(
             "tickora_set_level",
@@ -147,20 +165,22 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_copy_objects",
-            "Copy objects as one step that can be undone, as Duplicate and as Copy and Paste in the editor do. The copies get new ids, and the next number in their names; a door copied together with its key opens with the copy of it. They stand where the first ones are, or 10 cm aside where one stands already. mistakes tells what the check of their level finds afterwards, such as a function that is not in its script.",
+            "Copy objects as one step that can be undone, as Duplicate and as Copy and Paste in the editor do. Say which with ids or in_folder. The copies get new ids, and the next number in their names; a door copied together with its key opens with the copy of it. They stand where the first ones are, or 10 cm aside where one stands already. mistakes tells what the check of their level finds afterwards, such as a function that is not in its script.",
             json!({
                 "level": level,
-                "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "The ids of the objects." },
+                "ids": ids,
+                "in_folder": in_folder,
                 "to": text("The level file the copies go into. Default: the same level."),
                 "move_by": three("[x, y, z] in centimetres from the first ones, instead."),
+                "folder": text("The folder the copies go into. Default: that of the first ones. With in_folder, the folders inside that one keep their names below the new one."),
             }),
-            &["ids"],
+            &[],
         ),
         tool(
             "tickora_delete_object",
-            "Delete an object from a level, as one step that can be undone.",
-            json!({ "level": level, "id": id }),
-            &["id"],
+            "Delete one object with id, or several with ids or in_folder, as one step that can be undone. What pointed to a deleted object still names it, as after Delete in the editor, and mistakes tells where. The script of the level stays.",
+            json!({ "level": level, "id": id, "ids": ids, "in_folder": in_folder }),
+            &[],
         ),
         tool(
             "tickora_undo",
@@ -228,11 +248,11 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
         "tickora_list_objects" => objects(desk, args).map(plain),
         "tickora_describe_kind" => describe(desk, args).map(plain),
         "tickora_place_object" => place(desk, args).map(plain),
-        "tickora_set_object" => set_object(desk, args).map(plain),
+        "tickora_set_object" => several::set(desk, args).map(plain),
         "tickora_set_level" => set_level(desk, args).map(plain),
         "tickora_new_level" => new_level(desk, args).map(plain),
         "tickora_copy_objects" => copy_objects(desk, args).map(plain),
-        "tickora_delete_object" => delete(desk, args).map(plain),
+        "tickora_delete_object" => several::delete(desk, args).map(plain),
         "tickora_undo" => again(desk, args, OpenProject::undo).map(plain),
         "tickora_redo" => again(desk, args, OpenProject::redo).map(plain),
         "tickora_save_project" => save(desk, args).map(plain),
@@ -251,7 +271,7 @@ pub(crate) fn to_json(value: &Value) -> Result<Json, String> {
     Json::parse(&value.to_string()).map_err(|fault| fault.reason)
 }
 
-fn from_json(json: &Json) -> Value {
+pub(crate) fn from_json(json: &Json) -> Value {
     match json {
         Json::Null => Value::Null,
         Json::Flag(flag) => Value::Bool(*flag),
@@ -267,7 +287,7 @@ fn from_json(json: &Json) -> Value {
     }
 }
 
-fn place_from(args: &Args, key: &str) -> Result<Option<[Hundredths; 3]>, String> {
+pub(crate) fn place_from(args: &Args, key: &str) -> Result<Option<[Hundredths; 3]>, String> {
     let anywhere = Type::Vector {
         min: Hundredths::MIN,
         max: Hundredths::MAX,
@@ -282,7 +302,7 @@ fn place_from(args: &Args, key: &str) -> Result<Option<[Hundredths; 3]>, String>
     }
 }
 
-fn settings_from(
+pub(crate) fn settings_from(
     args: &Args,
     kind: &Kind,
 ) -> Result<Vec<(String, Option<tickora_project::Value>)>, String> {
@@ -296,14 +316,14 @@ fn settings_from(
         .collect()
 }
 
-fn lines_from(args: &Args) -> Result<Option<Vec<Line>>, String> {
+pub(crate) fn lines_from(args: &Args) -> Result<Option<Vec<Line>>, String> {
     let Some(value) = args.get("on") else {
         return Ok(None);
     };
     Line::read_list(&to_json(value)?).map(Some)
 }
 
-fn kind_named<'a>(kinds: &'a Kinds, name: &str) -> Result<&'a Kind, String> {
+pub(crate) fn kind_named<'a>(kinds: &'a Kinds, name: &str) -> Result<&'a Kind, String> {
     kinds.get(name).ok_or_else(|| {
         let known: Vec<&str> = kinds.iter().map(Kind::name).collect();
         format!(
@@ -371,7 +391,7 @@ pub(crate) fn chosen(open: &OpenProject, args: &Args) -> Result<AssetPath, Strin
     open.file(wanted.as_deref())
 }
 
-fn is_in(folder: &str, wanted: &str) -> bool {
+pub(crate) fn is_in(folder: &str, wanted: &str) -> bool {
     folder
         .strip_prefix(wanted)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
@@ -507,7 +527,7 @@ fn describe(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(json!({ "kinds": [told] }))
 }
 
-fn step_result(
+pub(crate) fn step_result(
     open: &OpenProject,
     file: &AssetPath,
     step: Option<&str>,
@@ -573,7 +593,6 @@ fn run_changes(
     file: &AssetPath,
     of: &str,
     changes: Vec<(String, Edit)>,
-    id: Option<&ObjectId>,
 ) -> Result<Value, String> {
     if changes.is_empty() {
         return Err("there is nothing to change: give at least one new value".to_string());
@@ -586,65 +605,8 @@ fn run_changes(
         open,
         file,
         changed.then_some(step.as_str()),
-        id,
+        None,
     ))
-}
-
-fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(
-        args,
-        &[
-            "level",
-            "id",
-            "at",
-            "turn",
-            "drop_to_floor",
-            "name",
-            "folder",
-            "set",
-            "on",
-        ],
-    )?;
-    let open = desk.project()?;
-    let file = chosen(open, args)?;
-    let level = open.level(&file)?;
-    let id = known_object(level, args)?;
-    let kind = level.object(&id).map(Object::kind).unwrap_or_default();
-    let mut fields: Vec<(String, Field)> = Vec::new();
-    if let Some(name) = typed(args, "name")? {
-        fields.push(("name".to_string(), Field::Name(name)));
-    }
-    if let Some(folder) = typed(args, "folder")? {
-        fields.push(("folder".to_string(), Field::Folder(folder)));
-    }
-    if let Some(at) = place_from(args, "at")? {
-        fields.push(("at".to_string(), Field::At(at)));
-    }
-    if let Some(turn) = place_from(args, "turn")? {
-        fields.push(("turn".to_string(), Field::Turn(turn)));
-    }
-    if args.contains_key("set") {
-        let settings = settings_from(args, kind_named(open.project.kinds(), kind)?)?;
-        fields.extend(
-            settings
-                .into_iter()
-                .map(|(name, value)| (name.clone(), Field::Setting(name, value))),
-        );
-    }
-    if let Some(lines) = lines_from(args)? {
-        fields.push(("on".to_string(), Field::On(lines)));
-    }
-    let mut changes: Vec<(String, Edit)> = fields
-        .into_iter()
-        .map(|(name, field)| (name, Edit::Change(id.clone(), field)))
-        .collect();
-    if typed(args, "drop_to_floor")?.unwrap_or(false) {
-        let edits = changes.iter().map(|(_, edit)| edit.clone()).collect();
-        let at = open.dropped(&file, edits, &id)?;
-        let drop = Edit::Change(id.clone(), Field::At(at));
-        changes.push(("drop_to_floor".to_string(), drop));
-    }
-    run_changes(open, &file, id.as_str(), changes, Some(&id))
 }
 
 fn set_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -662,7 +624,7 @@ fn set_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         changes.push(("on".to_string(), Edit::On(lines)));
     }
     let of = file.to_string();
-    run_changes(open, &file, &of, changes, None)
+    run_changes(open, &file, &of, changes)
 }
 
 fn new_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -683,22 +645,21 @@ fn new_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "ids", "to", "move_by"])?;
+    only(
+        args,
+        &["level", "ids", "in_folder", "to", "move_by", "folder"],
+    )?;
     let open = desk.project()?;
     let from = chosen(open, args)?;
     let to = match typed::<String>(args, "to")? {
         Some(to) => open.file(Some(&to))?,
         None => from.clone(),
     };
-    let ids: BTreeSet<String> = required(args, "ids")?;
-    let level = open.level(&from)?;
-    let objects = ids.iter().map(|id| object_named(level, id).cloned());
-    let objects = objects.collect::<Result<Vec<Object>, String>>()?;
-    if objects.is_empty() {
-        return Err("ids names no object".to_string());
-    }
+    let chosen = Chosen::from(open.level(&from)?, args)?;
+    let folder: Option<String> = typed(args, "folder")?;
+    let objects = &chosen.objects;
     let into = open.project.level(&to).ok_or("there is no such level")?;
-    let mut made = copies(&objects, into, open.project.kinds(), &mut open.rng);
+    let mut made = copies(objects, into, open.project.kinds(), &mut open.rng);
     let by = match place_from(args, "move_by")? {
         Some(by) => by.map(Hundredths::to_f64),
         None => {
@@ -707,7 +668,12 @@ fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         }
     };
     moved(&mut made, by)?;
-    let step = named("Copy", &objects);
+    if let Some(folder) = folder {
+        for copy in &mut made {
+            copy.folder = chosen.folder_of(copy, &folder);
+        }
+    }
+    let step = named("Copy", objects);
     let new: Vec<ObjectId> = made.iter().map(|copy| copy.id().clone()).collect();
     let commands = made.into_iter();
     let commands = commands.map(|copy| Command::new(&to, Edit::Create(copy)));
@@ -722,16 +688,6 @@ fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         "mistakes": scripts::mistakes(open, &to),
         "unsaved": unsaved(open),
     }))
-}
-
-fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "id"])?;
-    let open = desk.project()?;
-    let file = chosen(open, args)?;
-    let id = known_object(open.level(&file)?, args)?;
-    let step = format!("Delete {id}");
-    open.run(&step, vec![Command::new(&file, Edit::Delete(id))])?;
-    Ok(step_result(open, &file, Some(&step), None))
 }
 
 fn again(

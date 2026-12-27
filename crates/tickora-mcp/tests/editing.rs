@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use support::{Client, Era, Folder};
 use tickora_assets::{AssetPath, AssetSet};
 use tickora_level::Lens;
+use tickora_project::Hundredths;
 use tickora_render::{Camera, MeshInstance, Rotator};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
@@ -1004,4 +1005,239 @@ fn a_level_taken_back_after_it_was_saved_goes_with_the_next_save() {
     let saved = editor.done("tickora_save_project", json!({}));
     assert_eq!(saved["written"], json!([LEVEL, made["level"]]));
     assert!(!zone.exists());
+}
+
+fn placed(editor: &mut Editor, kind: &str, at: [i32; 3], more: Value) -> String {
+    let mut place = json!({ "kind": kind, "at": at });
+    for (key, value) in more.as_object().unwrap() {
+        place[key] = value.clone();
+    }
+    editor.id_of("tickora_place_object", place)
+}
+
+fn row_of_lamps(editor: &mut Editor) -> [String; 3] {
+    [(0, "Hall"), (200, "Hall/Far"), (400, "Hallway")].map(|(x, folder)| {
+        placed(
+            editor,
+            "point_light",
+            [x, 0, 100],
+            json!({ "folder": folder }),
+        )
+    })
+}
+
+fn each(editor: &mut Editor, ids: &[String], key: &str) -> Vec<Value> {
+    let listed = editor.done("tickora_list_objects", json!({}));
+    let objects = listed["objects"].as_array().unwrap();
+    let find = |id: &String| objects.iter().find(|object| object["id"] == json!(id));
+    ids.iter()
+        .map(|id| find(id).unwrap()[key].clone())
+        .collect()
+}
+
+#[test]
+fn several_objects_move_turn_and_change_as_one_step() {
+    let folder = Folder::new("several");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let lamps = row_of_lamps(&mut editor);
+    let undone = |editor: &mut Editor, step: &str| {
+        assert_eq!(editor.done("tickora_undo", json!({}))["step"], step);
+        assert_eq!(each(editor, &lamps, "at")[1], json!([200, 0, 100]));
+    };
+
+    let shift = json!({ "ids": lamps, "move_by": [0, 50, -10] });
+    let told = editor.done("tickora_set_object", shift);
+    assert_eq!(
+        (&told["step"], &told["object"], &told["total"]),
+        (&json!("Move 3 objects"), &Value::Null, &json!(3))
+    );
+    let places = json!([[0, 50, 90], [200, 50, 90], [400, 50, 90]]);
+    assert_eq!(json!(each(&mut editor, &lamps, "at")), places);
+    undone(&mut editor, "Move 3 objects");
+
+    let turn = json!({ "ids": lamps, "turn_by": [0, 90, 0], "move_by": [0, 0, 5] });
+    let told = editor.done("tickora_set_object", turn);
+    let turned = &told["objects"];
+    assert_eq!(turned[2]["at"], json!([400, 0, 105]));
+    assert_eq!(turned[0]["at"], json!([400, -400, 105]));
+    assert_eq!(turned[0]["turn"], json!([0, 90, 0]));
+    undone(&mut editor, "Set move_by, turn_by of 3 objects");
+
+    let about = json!({ "in_folder": "Hall", "turn_by": [0, 180, 0], "about": [100, 0, 0] });
+    editor.done("tickora_set_object", about);
+    let places = json!([[200, 0, 100], [0, 0, 100], [400, 0, 100]]);
+    assert_eq!(json!(each(&mut editor, &lamps, "at")), places);
+    undone(&mut editor, "Turn 2 objects");
+
+    let change = json!({
+        "in_folder": "Hall", "folder": "House/Cellar", "at": [null, 7, null], "set": { "intensity": 3 },
+    });
+    editor.done("tickora_set_object", change);
+    let folders = json!(["House/Cellar", "House/Cellar/Far", "Hallway"]);
+    assert_eq!(json!(each(&mut editor, &lamps, "folder")), folders);
+    assert_eq!(each(&mut editor, &lamps, "at")[1], json!([200, 7, 100]));
+    let bright = each(&mut editor, &lamps, "set");
+    assert_eq!(
+        (&bright[1]["intensity"], &bright[2]),
+        (&json!(3), &Value::Null)
+    );
+    undone(&mut editor, "Set folder, at, intensity of 2 objects");
+
+    let copy = json!({ "in_folder": "Hall", "move_by": [0, 300, 0], "folder": "Attic" });
+    let told = editor.done("tickora_copy_objects", copy);
+    let copies = told["objects"].as_array().unwrap();
+    let mut folders: Vec<&str> = copies
+        .iter()
+        .map(|it| it["folder"].as_str().unwrap())
+        .collect();
+    folders.sort_unstable();
+    assert_eq!(folders, ["Attic", "Attic/Far"]);
+    undone(&mut editor, "Copy 2 objects");
+
+    let told = editor.done("tickora_delete_object", json!({ "in_folder": "Hall/" }));
+    assert_eq!(
+        (&told["step"], &told["total"]),
+        (&json!("Delete 2 objects"), &json!(2))
+    );
+    assert_eq!(editor.done("tickora_list_objects", json!({}))["total"], 1);
+    undone(&mut editor, "Delete 2 objects");
+}
+
+#[test]
+fn one_object_that_does_not_fit_is_named_and_nothing_changes() {
+    let folder = Folder::new("several-refused");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let [lamp, other, _] = row_of_lamps(&mut editor);
+    let model = json!({ "model": "meshes/a.glb" });
+    let key = placed(&mut editor, "key", [0, 0, 50], json!({ "set": model }));
+    let door = json!({ "model": "meshes/a.glb", "key": key });
+    let door = placed(&mut editor, "door", [0, 300, 0], json!({ "set": door }));
+    let before = editor.done("tickora_list_objects", json!({}));
+    let both = json!([lamp, door]);
+    let far = Hundredths::MAX.to_f64();
+    for (tool, arguments, told) in [
+        (
+            "tickora_set_object",
+            json!({ "ids": [lamp, "door-gone"], "move_by": [1, 0, 0] }),
+            "door-gone",
+        ),
+        (
+            "tickora_copy_objects",
+            json!({ "ids": [lamp, "door-gone"] }),
+            "door-gone",
+        ),
+        (
+            "tickora_delete_object",
+            json!({ "ids": [lamp, "door-gone"] }),
+            "door-gone",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "set": { "intensity": 3 } }),
+            door.as_str(),
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "turn_by": [30, 0, 0] }),
+            door.as_str(),
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": [lamp, other], "move_by": [far, 0, 0] }),
+            other.as_str(),
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "drop_to_floor": true }),
+            "no surface below",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "name": "Same" }),
+            "one object",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "at": [1, 2, 3] }),
+            "in one place",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "turn_by": [0, 5, 5] }),
+            "one way at a time",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "turn_by": [0, 5, 0], "turn": [0, 0, 0] }),
+            "cannot go",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both, "about": [0, 0, 0] }),
+            "goes with turn_by",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "ids": both }),
+            "nothing to change",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "in_folder": "Hall", "turn_by": [0, 5, 0] }),
+            "in about",
+        ),
+        (
+            "tickora_set_object",
+            json!({ "in_folder": "Hal", "move_by": [1, 0, 0] }),
+            "no folder",
+        ),
+        (
+            "tickora_delete_object",
+            json!({ "in_folder": "" }),
+            "names no folder",
+        ),
+        (
+            "tickora_delete_object",
+            json!({ "id": lamp, "in_folder": "Hall" }),
+            "one of id",
+        ),
+        ("tickora_delete_object", json!({}), "one of id"),
+    ] {
+        let reason = editor.refused(tool, arguments.clone());
+        assert!(reason.contains(told), "{arguments}: {reason}");
+        assert_eq!(editor.done("tickora_list_objects", json!({})), before);
+    }
+
+    let told = editor.done("tickora_delete_object", json!({ "ids": [key, lamp, key] }));
+    assert_eq!(told["total"], 2);
+    let mistakes = told["mistakes"].to_string();
+    assert!(
+        mistakes.contains(&door) && mistakes.contains(&key),
+        "{told}"
+    );
+    editor.done("tickora_undo", json!({}));
+    assert_eq!(editor.done("tickora_list_objects", json!({})), before);
+}
+
+#[test]
+fn the_picture_of_a_level_shows_the_leaves_of_a_door() {
+    let folder = Folder::new("door-leaves");
+    copy_all(
+        &repository("templates/starter/assets"),
+        &folder.path().join("assets"),
+    );
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let shot = json!({ "camera": "perspective -300 0 120 0 0 0 80", "width": 160, "height": 90 });
+    let before = editor.done("tickora_level_picture", shot.clone());
+    let leaves = json!({ "model": "meshes/door_leaf.glb", "leaves": "both" });
+    placed(&mut editor, "door", [0, 0, 0], json!({ "set": leaves }));
+    let after = editor.done("tickora_level_picture", shot);
+    assert_ne!(before["pixel_hash"], after["pixel_hash"]);
+    assert_eq!(
+        (&after["marks"], &after["warnings"]),
+        (&json!([]), &json!([]))
+    );
 }

@@ -210,6 +210,7 @@ Steps 1 to 4 are built, and their tests pass on Windows and Linux. Step 6 is bui
 | 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, seven tests with the built server and a stand-in editor |
 | 5, in part | The built server of the starter against the editor's own harness: item, meter, placing, Play, deleting. No pictures yet | `templates/starter/tests/agent.rs` |
 | Levels, copies and Play in its own window | `new_level.rs` and `copies.rs` of `tickora-project`, used by the menus of the editor and by `editing.rs` of `tickora-mcp`; `apart.rs` and `linked.rs` of the editor | `crates/tickora-mcp/tests/editing.rs` and `linked.rs`, `crates/tickora-editor/tests/apart.rs`, `templates/starter/tests/agent.rs` |
+| One change to several objects | `several.rs` of `tickora-mcp`; the turning in `turning.rs` of `tickora-level`, shared with the rings of the editor | `crates/tickora-mcp/tests/editing.rs`, `templates/starter/tests/agent.rs` |
 | 6 | `crates/tickora-link/src/questions.rs`, `playing.rs`; `linked.rs` and `open.rs` of the editor; `deletion.rs` and `folder.rs` of `tickora-project`; `projects.rs` of `tickora-mcp` | `crates/tickora-editor/tests/asking.rs`, three of `crates/tickora-mcp/tests/linked.rs`, two of `crates/tickora-project/tests/folder.rs` |
 | 7 | Not started. Unsaved work comes back as one step, not step by step | |
 | 8 | `outside.rs` and `both.rs` in `tickora-project`, `outside.rs` in `tickora-editor` | `tests/outside.rs` in the first, `tests/backups.rs` in the second |

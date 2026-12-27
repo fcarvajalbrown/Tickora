@@ -3,10 +3,12 @@ use std::collections::BTreeSet;
 use tickora_assets::{AssetPath, Pose, placeholder};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
-use tickora_level::{Added, Source};
 use tickora_objects::{Drawn, Objects, Setup};
 use tickora_project::{Items, ObjectId, Saving, Warning, WhileReading};
 use tickora_render::{MeshInstance, Rotator};
+
+use crate::parts::Added;
+use crate::view::Source;
 
 fn drawn(source: Source) -> Vec<Drawn> {
     let setup = Setup {
@@ -34,7 +36,7 @@ fn about(id: &str, reason: String) -> Warning {
     }
 }
 
-pub(crate) fn add_placed_models(source: Source, added: &mut Added) {
+pub fn add_placed_models(source: Source, added: &mut Added) {
     for thing in drawn(source).iter().filter(|thing| thing.glow.is_none()) {
         let Ok(id) = ObjectId::new(&thing.id) else {
             continue;
@@ -72,11 +74,11 @@ pub(crate) fn add_placed_models(source: Source, added: &mut Added) {
 
 #[cfg(test)]
 mod tests {
-    use tickora_level::{Lens, LevelView, NOTHING_ADDED, ProjectAssets};
     use tickora_project::{Hundredths, Kinds, Level, Object, Value};
     use tickora_render::PerspectiveCamera;
 
     use super::*;
+    use crate::{Lens, LevelView, NOTHING_ADDED, ProjectAssets};
 
     fn object(id: &str, setting: &str, value: Value, kinds: &Kinds) -> Object {
         let kind = id.split('-').next().unwrap();

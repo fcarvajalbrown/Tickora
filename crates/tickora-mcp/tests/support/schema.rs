@@ -321,6 +321,12 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
                 "tickora_copy_objects",
                 json!({ "ids": [id], "move_by": [0, 0, 5] }),
             ),
+            (
+                "tickora_set_object",
+                json!({ "ids": [id], "move_by": [0, 0, 5] }),
+            ),
+            ("tickora_delete_object", json!({ "ids": [id] })),
+            ("tickora_undo", json!({})),
             ("tickora_delete_object", json!({ "id": id })),
             ("tickora_save_project", json!({})),
         ] {
