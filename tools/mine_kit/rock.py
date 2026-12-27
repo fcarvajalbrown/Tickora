@@ -46,6 +46,10 @@ WET_RUNS_CM = (11.0, 19.0, 37.0)
 WET_FROM = (0.7, 1.15)
 WET_COAL = 0.7
 WET_SHADE = 0.3
+BANK_ALONG_CM = (35.0, 60.0, 110.0)
+BANK_LUMPS_CM = (18.0, 27.0, 40.0)
+UNLIKE_CM = (70.0, 115.0)
+STRAIGHT = "0101"
 
 
 def noise(key, points, sizes_cm=BLOTCHES_CM):
@@ -342,14 +346,25 @@ def floor(rock, kind_name, key, index, level):
     relief = with_borders(rock, entry, level, own, edges, entry["edge_fade_cm"])
     far, path = to_rock(sides, corners, x, z), to_path(sides, x, z)
     wander = FOOT_WANDER_CM * walls.form(entry["seed"] + 50 + index, x * 2.0, z * 0.5) * part
-    rise = np.interp(far - wander, entry["reach_cm"], entry["rise_cm"])
+    kind = entry["kinds"][kind_name]
+    ground = np.stack([x, np.zeros_like(x), z], axis=-1) / shapes.METRE
+    bank = kind.get("bank")
+    if bank:
+        tall = 1.0 + (np.interp(noise([*seed, 21], ground, BANK_ALONG_CM), [-1.2, 1.2], bank["tall"]) - 1.0) * part
+        wide = 1.0 + (np.interp(noise([*seed, 22], ground, BANK_ALONG_CM), [-1.2, 1.2], bank["wide"]) - 1.0) * part
+        rise = np.interp((far - wander) / wide, entry["reach_cm"], entry["rise_cm"]) * tall
+        rise = rise + bank["lumps_cm"] * noise([*seed, 23], ground, BANK_LUMPS_CM) * walls.eased(rise, 0.5, 4.0) * part
+        heaped = walls.eased(rise, 0.3, 2.5)
+    else:
+        rise = np.interp(far - wander, entry["reach_cm"], entry["rise_cm"])
+        heaped = 0.0
     low, high = entry["trodden_to_cm"]
     rough = entry["trodden"] + (1.0 - entry["trodden"]) * walls.eased(path, low, high)
     relief = relief * rough
     relief = np.where(path < high, np.minimum(relief, entry["most_in_middle_cm"]), relief)
     ruts = entry["ruts"]
     flat = np.stack([x, np.zeros_like(x), z], axis=-1) / shapes.METRE
-    held = part * walls.eased(noise([*seed, 7], flat), -0.9, 0.1)
+    held = part * walls.eased(noise([*seed, 7], flat), -0.9, 0.1) * kind.get("ruts", 1.0)
     step = TILE / (entry["cells"][0] - 2)
     gauge = (round(ruts["half_gauge_cm"] / step - 0.5) + 0.5) * step
     beside = path - gauge - ruts["wander_cm"] * walls.form(entry["seed"] + 70 + index, x, z + HALF) * part
@@ -359,29 +374,47 @@ def floor(rock, kind_name, key, index, level):
     hollow = walls.eased(low, 0.55, 1.2) * np.exp(-((beside / (ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
     around = walls.eased(low, 0.1, 0.8) * np.exp(-((beside / (ruts["shore_wide"] * ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
     wobble = noise([*seed, 9], flat)
-    for along, across, long, wide in ruts["middle"].get(key.split("_")[0], [[]] * (index + 1))[index]:
+    ditch, channel = 0.0, 0.0
+    if "unlike" in kind:
+        one_side = walls.eased(noise([*seed, 12], flat, UNLIKE_CM), *kind["unlike"])
+        hollow, around = hollow * one_side, around * one_side
+        rut_water = walls.eased(noise([*seed, 14], flat, UNLIKE_CM), *kind["unlike"])
+    else:
+        rut_water = 1.0
+    if "patches" in kind:
+        told = kind["patches"]
+        lying = walls.eased(noise([*seed, 13], flat, told["sizes_cm"]) + 0.5 * wobble, *told["from"]) * part * (1.0 - walls.eased(path, told["to_cm"], told["to_cm"] + 30.0))
+        hollow, around = np.maximum(hollow, lying), np.maximum(around, walls.eased(lying, 0.0, 0.5))
+    if "drain" in kind and key.startswith(STRAIGHT):
+        told = kind["drain"]
+        beside_wall = z - told["at_cm"] - told["wander_cm"] * walls.form(entry["seed"] + 90 + index, x, z + HALF) * part
+        channel = np.exp(-((beside_wall / told["wide_cm"]) ** 2))
+        around = np.maximum(around, np.exp(-((beside_wall / (2.2 * told["wide_cm"])) ** 2)))
+        ditch = told["deep_cm"] * channel * part
+    for along, across, long, wide in ruts["middle"].get(key.split("_")[0], [[]] * (index + 1))[index] if kind.get("middle", True) else []:
         out = np.hypot((x - along) / long, (z - across) / wide) + MIDDLE_WOBBLE * wobble
         hollow = np.maximum(hollow, (1.0 - walls.eased(out, 0.4, 1.0)) * part)
         around = np.maximum(around, (1.0 - walls.eased(out, 0.8, 0.8 + 0.5 * ruts["shore_wide"])) * part)
-    height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow
+    height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow - ditch
+    hollow = np.maximum(hollow, channel)
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     points = np.stack([x, height, z], axis=-1)
     normals = glb.unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
     at = points / shapes.METRE
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
-    wet = entry["kinds"][kind_name]["wet"]
+    wet = kind["wet"]
     mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
     soaked = min(1.0, ruts["soak"] * wet)
-    stands = ruts["water"] * soaked * np.maximum(walls.eased(hollow, 0.25, 0.9), ruts["line"] * walls.eased(rut, 0.2, 0.6))
-    shore = soaked * ruts["shore"] * np.maximum(around, walls.eased(rut, 0.0, 0.3))
+    stands = ruts["water"] * kind.get("stands", 1.0) * soaked * np.maximum(walls.eased(hollow, 0.25, 0.9), kind.get("line", ruts["line"]) * rut_water * walls.eased(rut, 0.2, 0.6))
+    shore = soaked * ruts["shore"] * np.maximum(around, rut_water * walls.eased(rut, 0.0, 0.3))
     film = soaked * ruts["film"] * (1.0 - walls.eased(path, low * 0.5, high)) * walls.eased(one, -0.7, 0.5)
     mud = np.maximum(np.maximum(np.maximum(ruts["damp"] * mud, film), stands), shore)
     ragged = path + 26.0 * one + 14.0 * two
-    trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut)
-    rubble = walls.eased(ragged, low * 0.5, high + 40.0)
-    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - ruts["wet_shade"] * mud) * (1.0 + 0.25 * two)
+    trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut) * kind.get("trodden", 1.0)
+    rubble = np.maximum(np.maximum(walls.eased(ragged, low * 0.5, high + 40.0), heaped), kind.get("strewn", 0.0) * walls.eased(one - two, 0.2, 0.9))
+    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - kind.get("wet_shade", ruts["wet_shade"]) * mud) * (1.0 + 0.25 * two) * kind.get("shade", 1.0) * (1.0 - kind.get("bank_shade", 0.0) * heaped)
     paint = weights(0.7 * trodden, 0.8 * rubble, 0.95 * mud, shade)
-    return {entry["material"]: woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
+    return {kind.get("material", entry["material"]): woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
 
 
 def plates(entry, kind, seed, x, z, fade):
