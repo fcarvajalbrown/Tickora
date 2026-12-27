@@ -8,7 +8,7 @@ use tickora_core::rng::Rng;
 use tickora_physics::{BodySetup, CharacterInput, CharacterTuning, Lift, PhysicsWorld, Placed};
 
 const LIFT: u32 = 50;
-const HASH_OF_THE_YARD: u64 = 7_761_903_401_273_242_307;
+const HASH_OF_THE_YARD: u64 = 6_244_395_973_948_745_539;
 
 fn boxed(half: Location, mass: i32) -> BodySetup {
     let shape = block(

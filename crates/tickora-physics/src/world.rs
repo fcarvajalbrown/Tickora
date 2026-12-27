@@ -5,8 +5,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_solver::body::{
-    body_apply_mass_from_shapes, body_get_angular_velocity, body_get_linear_velocity, body_get_local_center,
-    body_get_local_rotational_inertia, body_get_transform, body_is_awake,
+    body_apply_mass_from_shapes, body_get_angular_velocity, body_get_linear_velocity,
+    body_get_local_center, body_get_local_rotational_inertia, body_get_transform, body_is_awake,
     body_set_angular_velocity, body_set_linear_velocity, body_set_mass_data, create_body,
     destroy_body,
 };
