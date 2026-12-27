@@ -2,8 +2,8 @@ use tickora_render::{Fog, Haze, Look, LookArea, Post, Scene3};
 
 use super::{
     AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, HOUSING_INTENSITY,
-    HOUSING_RADIUS_CM, LAMP_COLOUR, LAMP_CONE_FALLOFF, LAMP_FOV, LAMP_HAZE, LAMP_RADIUS_CM, POST,
-    TILE, centre, laid, tile_under,
+    HOUSING_RADIUS_CM, LAMP_COLOUR, LAMP_CONE_FALLOFF, LAMP_FALLOFF, LAMP_FOV, LAMP_HAZE,
+    LAMP_RADIUS_CM, POST, TILE, centre, laid, tile_under,
 };
 use crate::grid::{Grid, Tile};
 
@@ -34,6 +34,10 @@ pub(super) struct Air {
     pub haze_tint: [f32; 3],
     pub haze_near: f32,
     pub cool_shadows: f32,
+    pub falloff: f32,
+    pub shade_keeps: f32,
+    pub fog_height_falloff: f32,
+    pub bounce: f32,
 }
 
 const MINE_WIDE: Air = Air {
@@ -56,6 +60,10 @@ const MINE_WIDE: Air = Air {
     haze_tint: Haze::PLAIN.tint,
     haze_near: Haze::PLAIN.near_cm,
     cool_shadows: POST.cool_shadows,
+    falloff: LAMP_FALLOFF,
+    shade_keeps: 0.0,
+    fog_height_falloff: FOG.height_falloff,
+    bounce: 1.0,
 };
 const OF_PLACES: [(char, Air); 2] = [
     (
@@ -73,20 +81,24 @@ const OF_PLACES: [(char, Air); 2] = [
             glow: 0.0,
             shade: 0.14,
             fov: 150.0,
-            reach: 360.0,
-            power: 3.8,
+            reach: 500.0,
+            power: 5.0,
             saturation: 0.85,
-            fog_density: 1.0,
+            fog_density: 0.94,
             fog_end: 700.0,
             lamp: [1.0, 0.7, 0.38],
             dark: [0.005, 0.006, 0.0085],
             cone_falloff: 2.4,
             bulb: 3.0,
-            housing: 4.0,
-            housing_reach: 150.0,
+            housing: 3.0,
+            housing_reach: 22.0,
             haze_tint: [0.8, 0.86, 1.0],
             haze_near: 55.0,
             cool_shadows: 1.0,
+            falloff: 1.5,
+            shade_keeps: 0.035,
+            fog_height_falloff: 0.0,
+            bounce: 0.2,
         },
     ),
 ];
@@ -108,6 +120,9 @@ pub(super) fn air(tile: Tile) -> Air {
         air.glow = MINE_WIDE.glow;
         air.lamp = MINE_WIDE.lamp;
         air.cone_falloff = MINE_WIDE.cone_falloff;
+        air.falloff = MINE_WIDE.falloff;
+        air.shade_keeps = MINE_WIDE.shade_keeps;
+        air.bounce = MINE_WIDE.bounce;
         air.bulb = MINE_WIDE.bulb;
     }
     air
@@ -127,6 +142,7 @@ fn look_of(air: &Air) -> Look {
         fog: Fog {
             density: air.fog_density,
             end: air.fog_end,
+            height_falloff: air.fog_height_falloff,
             ..FOG
         },
         post: Post {
@@ -172,6 +188,7 @@ pub fn mine_wide_again(scene: &mut Scene3) {
     scene.post.haze = wide.post.haze;
     scene.fog.end = wide.fog.end;
     scene.fog.density = wide.fog.density;
+    scene.fog.height_falloff = wide.fog.height_falloff;
     for spot in &mut scene.spots {
         if spot.haze > 0.0 && spot.haze != super::TORCH_HAZE as f32 {
             spot.haze = LAMP_HAZE;
@@ -211,6 +228,15 @@ mod tests {
             assert!(air.fill <= MINE_WIDE.fill && air.haze <= MINE_WIDE.haze);
             assert!(air.fov < 180.0 && air.reach <= MINE_WIDE.reach && air.power > 0.0);
             assert!(air.cone_falloff > 0.0 && air.cool_shadows <= 1.0);
+            assert!(
+                air.bounce * air.power <= 1.0,
+                "a dish sends no more back than a bare bulb"
+            );
+            assert!(
+                air.shade == 0.0 || air.housing_reach < 30.0,
+                "no light above a dish"
+            );
+            assert!(air.shade == 0.0 || (air.shade_keeps > 0.0 && air.shade_keeps < 0.2));
         }
     }
 

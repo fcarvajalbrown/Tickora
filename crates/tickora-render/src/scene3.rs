@@ -141,6 +141,7 @@ pub struct SpotLight {
     pub affected_by_ssao: bool,
     pub haze: f32,
     pub shade: f32,
+    pub shade_keeps: f32,
 }
 
 impl SpotLight {
@@ -168,6 +169,7 @@ impl SpotLight {
             affected_by_ssao: false,
             haze: 0.0,
             shade: 0.0,
+            shade_keeps: 0.0,
         }
     }
 
@@ -258,6 +260,9 @@ impl SpotLight {
         }
         if !(self.shade.is_finite() && (0.0..=1.0).contains(&self.shade)) {
             return Err("spot light shade must be from 0 to 1".to_string());
+        }
+        if !(self.shade_keeps.is_finite() && (0.0..=1.0).contains(&self.shade_keeps)) {
+            return Err("spot light shade_keeps must be from 0 to 1".to_string());
         }
         check_specular_color("spot light", self.specular_color)
     }
@@ -707,7 +712,7 @@ impl Scene3 {
                         f32::from(u8::from(spot.shape == SpotShape::Square)),
                         spot.shadow_fade,
                         spot.shade,
-                        0.0,
+                        spot.shade_keeps,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
