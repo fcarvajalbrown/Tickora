@@ -150,6 +150,7 @@ pub struct EditorApp {
     pub(crate) questions: Questions,
     pub(crate) shows_question: Option<u64>,
     pub(crate) played: Option<Played>,
+    pub(crate) answered_at: f64,
     pub(crate) starts_play: bool,
 }
 
@@ -218,6 +219,7 @@ impl EditorApp {
             questions: Questions::default(),
             shows_question: None,
             played: None,
+            answered_at: f64::NEG_INFINITY,
             starts_play: false,
         }
     }
@@ -480,9 +482,19 @@ impl EditorApp {
     }
 
     pub fn play_apart_from(&mut self, seed: u64) -> Result<(), String> {
+        self.play_level_apart(None, seed, Author::Person)
+    }
+
+    pub(crate) fn play_level_apart(
+        &mut self,
+        level: Option<&AssetPath>,
+        seed: u64,
+        by: Author,
+    ) -> Result<(), String> {
         let shown = self.shown_apart;
         let (game, project) = self.what_to_play()?;
-        self.apart = Some(Apart::begin(game, project, seed, shown)?);
+        let file = level.unwrap_or(project.file());
+        self.apart = Some(Apart::begin(game, project, file, seed, by, shown)?);
         self.said = None;
         Ok(())
     }
@@ -1538,8 +1550,12 @@ fn playing_apart(apart: &Apart) -> String {
     if apart.is_ending() {
         return format!("Ending {file}");
     }
+    let who = match apart.by() {
+        Author::Agent => "The agent started ",
+        _ => "Playing ",
+    };
     format!(
-        "Playing {file} in its own window. The Stop button ends it. \
+        "{who}{file} in its own window. The Stop button ends it. \
          Changes to the level show at the next Play"
     )
 }

@@ -1537,3 +1537,19 @@ Frame time on the RTX 3060 at 1920x1080 in fourteen places, median: the slowest 
 An agent widened the oil room by 2 m and put a door in its passage: 16 changes, 4 walls moved, 10 pieces and 2 parts of a door placed. The tests of the cellar passed on the result. In the editor several pieces are chosen and moved at once; no person has timed it.
 
 Missing settings and tools that were felt: an agent cannot copy an object or move several in one step; the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; an agent's picture of a level does not show door leaves; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
+
+## Levels and Play in a window for an agent (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| Does Play in its own window by the agent ask first | a. Yes, each time, as for settings (recommended: a window on your screen is another matter than Play in the 3D view, and it can come while you type). b. No, as Play in the 3D view. c. Once for each time the editor is open | a | `play` in `projects.rs` and `ask_for_the_agent` in `linked.rs` |
+| Where that window opens | a. Without the keyboard and not full screen; the game waits for a click (recommended: nothing you type goes into the game). b. In front and active after your yes | a. On Linux the desktop decides about the keyboard | `--in-background` in `apart.rs` |
+| May the agent play a level the editor does not show | a. Yes in its own window, no in the 3D view, which stays yours (recommended). b. In both | a | `level` in `play` of `projects.rs` |
+| A copy of a level by the agent | a. A step that is saved with the project, as all its changes (recommended). b. On the disk at once, as *Save Level As* | a | `new_level` in `editing.rs` |
+| A new level that becomes the first by name, in a project whose `tickora.json` names none | a. It is told and nothing more, as for a person (recommended: every game from the starter names its first level). b. Ask, as for the setting. c. *New Level* writes the first level down | a | The words in `editing.rs` |
+| How long a no of the person holds | a. Two minutes for the same question, and for Play in a window whatever the level (recommended: long enough not to be nagged, short enough when you change your mind and tell the agent). b. Until the editor closes. c. Not at all, as before | a | `RESTS_AFTER_NO` in `questions.rs` |
+| A level the agent made, with saved work of a person in it, is taken back | a. The file stays, nothing is saved until somebody decides, and the message says how (recommended: work is never lost in silence). b. All else is saved and the file stays as a level. c. It goes, with a backup | a | `may_be_taken_back` in `origin.rs` |
+| The solid shapes (`.tkc`) of a level that goes | a. They stay, the game wrote them (recommended: harmless, and the project never knew them). b. They go too | a | `docs/mcp.md` |
+| Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
+
+Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.

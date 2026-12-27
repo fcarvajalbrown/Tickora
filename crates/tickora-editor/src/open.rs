@@ -10,7 +10,7 @@ use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
     Author, Backup, Backups, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
     MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
-    SCRIPT_ENDING, Step, Why, deletion, is_text_file, level_of,
+    SCRIPT_ENDING, Step, Why, deletion, is_graph, is_text_file, level_of,
 };
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
@@ -241,9 +241,9 @@ impl OpenProject {
     fn show_what_changed(&mut self, files: Vec<AssetPath>) {
         let there = |file: &AssetPath| self.project.level(file).is_some();
         let of_scripts: Vec<AssetPath> = files.iter().filter_map(level_of).collect();
-        let only_scripts = files
-            .iter()
-            .all(|file| file.as_str().ends_with(SCRIPT_ENDING) || is_text_file(file));
+        let only_scripts = files.iter().all(|file| {
+            file.as_str().ends_with(SCRIPT_ENDING) || is_graph(file.as_str()) || is_text_file(file)
+        });
         let files = [files, of_scripts].concat();
         let stays = files.contains(&self.file) || (only_scripts && !files.iter().any(there));
         if stays && there(&self.file) {
@@ -422,6 +422,10 @@ impl OpenProject {
         saved
     }
 
+    pub(crate) fn is_only_on_the_disk(&self, file: &AssetPath) -> bool {
+        self.folder.is_only_on_the_disk(&self.project, file)
+    }
+
     fn settings_after(&self, set: &Json) -> Result<ProjectFile, String> {
         let about = self.folder.about().with(set)?;
         match &about.first_level {
@@ -434,6 +438,9 @@ impl OpenProject {
 
     pub(crate) fn what_would_change(&self, about: &Question) -> Result<Vec<String>, String> {
         match about {
+            Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
+                Ok(vec![file.to_string()])
+            }
             Question::DeleteFile(file) => {
                 let commands = deletion(&self.project, file)?.into_iter();
                 Ok(commands.map(|command| command.file.to_string()).collect())
@@ -454,12 +461,23 @@ impl OpenProject {
                 }
                 Ok(lines)
             }
+            Question::PlayInWindow(level) => {
+                let file = level.as_ref().unwrap_or(&self.file);
+                match self.project.level(file) {
+                    Some(_) => Ok(vec![file.to_string()]),
+                    None => Err(format!("there is no level {file}")),
+                }
+            }
         }
     }
 
     pub(crate) fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
         let lines = self.what_would_change(about)?;
         match about {
+            Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
+                self.folder.let_go([file.clone()]);
+                Ok(format!("Delete {file}"))
+            }
             Question::DeleteFile(file) => {
                 let commands = deletion(&self.project, file)?;
                 let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
@@ -477,6 +495,7 @@ impl OpenProject {
                 self.is_another();
                 Ok(format!("Set {}", lines.join(", ")))
             }
+            Question::PlayInWindow(_) => Err("a project does not play itself".to_string()),
         }
     }
 

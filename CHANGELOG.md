@@ -21,6 +21,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - A **Script** panel in the editor with colours, the line of a mistake, and undo together with the level.
 - Sounds and models in Details are chosen from lists, where a sound can be heard and a model seen.
 - An agent makes items and meters (`tickora_set_item`, `tickora_set_meter`), a whole new game (`tickora_new_project`) and its package (`tickora_package`), and presses Play in the open editor (`tickora_play`). Items and meters are in the same list of steps as levels, for undo and saving, and what is not saved yet is in the next Play (`docs/mcp.md`).
+- An agent makes a new level or a copy of one (`tickora_new_level`), copies objects inside a level or into another (`tickora_copy_objects`), lets one down to the floor, and reads and writes shared scripts and graphs. It plays a level in a window of its own after the person said yes in the editor; that window does not take the keyboard. `--in-background` does the same for a game started by hand (`docs/mcp.md`).
 - An agent can delete a file (`tickora_delete_file`) or change a setting of the project (`tickora_set_project`) only after the person said yes in a window of the editor. With no editor open both are refused.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
@@ -173,6 +174,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A new level that was saved and then undone no longer stops every later save of the project. Its file goes with the next save, and Redo brings it back. When it has to stay, the message says why and what to do.
+- *Save Level As* in the editor copies the graph of the level too. The copy named functions that it did not have.
+- With the editor open, an agent's program knows the graphs of the project. It took their functions for missing.
 - Games load faster. The smaller levels of each picture are made on every thread and are the same to the byte, and pictures on their way to the card are let go every 64 MB. The mine loads in about 4 s in place of 8 (`docs/design/mine-speed.md`).
 - Stains and walls of layers no longer stop the picture when they are first seen: what they need goes to the card while loading.
 - A game no longer ends at once when the renderer refuses one picture. The last good picture stays, the reason goes to the log and once to the console, and the game ends only after a whole second of refused pictures.

@@ -75,7 +75,9 @@ impl Desk {
         let size = (1280, 720);
         let editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), size);
         let mut editor = editor.unwrap().with_game(Some(game));
-        editor.app_mut().link_agents();
+        let app = editor.app_mut();
+        app.let_agents_ask_again_after(Duration::ZERO);
+        app.link_agents();
         let mut desk = Desk { editor, folder };
         desk.idle(4);
         desk
@@ -232,6 +234,9 @@ fn a_yes_ends_when_the_person_takes_the_deletion_back() {
         Edit::CreateFile(Level::new("New")),
     );
     desk.while_asked(|| client.run("New", &[create]).unwrap());
+    let name = Edit::NameLevel("Mine".to_string());
+    let work = vec![Command::new(&AssetPath::new(new).unwrap(), name)];
+    desk.project().run(Author::Person, "Work", work).unwrap();
     desk.while_asked(|| client.save().unwrap());
     desk.asks(&mut client, &about(new), None);
     desk.idle(3);
@@ -242,13 +247,15 @@ fn a_yes_ends_when_the_person_takes_the_deletion_back() {
         panic!("the agent did it again");
     };
     assert!(why.contains("tickora_delete_file"), "{why}");
+    desk.project().undo().unwrap();
     desk.while_asked(|| client.undo().unwrap());
     let saved = desk.while_asked(|| client.save());
     assert!(matches!(saved, Err(Failed::Refused(_))), "{saved:?}");
     assert!(desk.is_on_disk(new));
 
-    desk.project().redo().unwrap();
-    desk.project().redo().unwrap();
+    for _ in 0..3 {
+        desk.project().redo().unwrap();
+    }
     desk.project().save().unwrap();
     assert!(!desk.is_on_disk(new), "the person's own redo still counts");
 }
@@ -451,4 +458,72 @@ fn play_by_the_agent_makes_the_same_backup_as_the_button() {
     }
     assert_eq!(kept[0], kept[1]);
     assert_eq!(kept[0][0].0.as_str(), cellar::LEVEL);
+}
+
+#[test]
+fn a_double_click_on_one_question_does_not_answer_the_next() {
+    let mut desk = Desk::new("asking-double");
+    let mut client = desk.link();
+    let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
+    desk.asks(&mut client, &about(ITEM), None);
+    desk.asks(&mut client, &menu, None);
+    desk.idle(3);
+    let texts = desk.editor.texts();
+    let yes = texts
+        .iter()
+        .rev()
+        .find(|text| text.text == "Delete")
+        .unwrap();
+    let at = yes.place.center();
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    desk.editor.frame(vec![Event::PointerMoved(at)]);
+    for pressed in [true, false, true, false] {
+        desk.editor.frame(vec![press(pressed)]);
+    }
+    assert!(!desk.sees("The agent wants to change"));
+    desk.idle(12);
+    assert!(desk.sees("The agent wants to change"));
+    assert_eq!(desk.asks(&mut client, &menu, Some(2)), Reply::Waiting(2));
+    assert_eq!(desk.project().folder().about().saving, None);
+}
+
+#[test]
+fn after_a_no_the_same_is_not_asked_again_for_a_while() {
+    let mut desk = Desk::new("asking-rest");
+    let app = desk.editor.app_mut();
+    app.let_agents_ask_again_after(Duration::from_secs(60));
+    let mut client = desk.link();
+    desk.asks(&mut client, &about(ITEM), None);
+    desk.idle(3);
+    desk.press("Keep");
+    let again = desk.while_asked(|| client.ask_the_person(&about(ITEM), None));
+    let Err(Failed::Refused(why)) = again else {
+        panic!("{again:?}");
+    };
+    assert!(why.contains("said no"), "{why}");
+    assert!(!desk.sees(DELETES));
+}
+
+#[test]
+fn a_level_that_went_away_while_the_question_waits_cannot_be_played() {
+    let mut desk = Desk::new("asking-gone");
+    let mut client = desk.link();
+    let zone = AssetPath::new("levels/zone.level.json").unwrap();
+    let new = Command::new(&zone, Edit::CreateFile(Level::new("Zone")));
+    desk.while_asked(|| client.run("New", &[new]).unwrap());
+    let play = Question::PlayInWindow(Some(zone));
+    desk.asks(&mut client, &play, None);
+    desk.while_asked(|| client.undo().unwrap());
+    desk.idle(3);
+    assert!(desk.sees("This can no longer be done"));
+    desk.press("Play");
+    assert_eq!(desk.asks(&mut client, &play, Some(1)), Reply::Waiting(1));
+    assert!(desk.editor.app().apart().is_none());
+    desk.press("Not Now");
+    assert_eq!(desk.asks(&mut client, &play, Some(1)), Reply::No);
 }

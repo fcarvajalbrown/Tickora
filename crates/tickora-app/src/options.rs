@@ -17,6 +17,8 @@ const PROJECT_HELP: &str =
 const REST_HELP: &str =
     "  --sensitivity F          mouse sensitivity multiplier (default: the saved setting, or 1)
   --windowed-size WxH      window of this size, not fullscreen (default 1280x720)
+  --in-background          open the window without taking the keyboard; the game waits for
+                           a click on it
   --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
   --headless               no window, no audio: with --measure draw offscreen, with --ticks
@@ -56,6 +58,7 @@ pub struct Options {
     pub sensitivity: Option<f64>,
     pub size: Option<(u32, u32)>,
     pub skip_menu: bool,
+    pub in_background: bool,
     pub mute: bool,
     pub measure: Option<f64>,
     pub headless: bool,
@@ -98,6 +101,7 @@ pub fn parse(
             "--ticks" => options.ticks = Some(ticks(&value()?)?),
             "--record" => options.record = Some(PathBuf::from(value()?)),
             "--until-input-ends" => options.until_input_ends = true,
+            "--in-background" => options.in_background = true,
             "--mute" => options.mute = true,
             "--headless" => options.headless = true,
             "--help" => options.help = true,
@@ -184,7 +188,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --record c.tkil --until-input-ends --data b --skip-menu --help",
+            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --in-background --mute --measure 10 --headless --record c.tkil --until-input-ends --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -196,6 +200,7 @@ mod tests {
                 sensitivity: Some(1.5),
                 size: Some((800, 600)),
                 skip_menu: true,
+                in_background: true,
                 mute: true,
                 measure: Some(10.0),
                 headless: true,

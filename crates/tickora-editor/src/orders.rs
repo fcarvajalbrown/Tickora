@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Backup, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_project::{
+    Author, Backup, COPIED_ASIDE_CM, NewLevel, Object, ObjectId, Value, copied_level, new_level,
+};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -21,7 +23,6 @@ use crate::shades::Shade;
 use crate::tools::Tool;
 use crate::windows::Window;
 
-const COPIED_ASIDE_CM: f64 = 10.0;
 const FRAMES_A_PASTE_MAY_TAKE: u64 = 30;
 const NO_PROJECT: &str = "No project is open";
 pub(crate) const GAME_FILLS_THE_VIEW: &str = "The game fills the view until it stops";
@@ -393,34 +394,16 @@ impl EditorApp {
 
     pub(crate) fn name_level(&mut self, naming: &Naming) -> Result<(), String> {
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
-        let file = naming.file()?;
-        let level = if naming.is_a_copy() {
-            let mut level = project.level().ok_or("No level is open")?.clone();
-            level.name = naming.name().to_string();
-            level
-        } else {
-            Level::new(naming.name())
-        };
-        let does = if naming.is_a_copy() { "Save" } else { "New" };
-        let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
-        if naming.is_a_copy()
-            && let Some(script) = script_of(&file)
-            && project.project().script(&script).is_some()
-        {
-            return Err(format!(
-                "{script} is already there, and this would write over it. Choose another name"
-            ));
-        }
-        let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
-        if naming.is_a_copy()
-            && let Some(from) = script_of(&before)
-            && let Some(to) = script_of(&file)
-            && let Some(text) = project.project().script(&from)
-        {
-            let copy = Edit::Script(Some(text.to_string()));
-            commands.push(Command::new(&to, copy));
-        }
+        let NewLevel {
+            file,
+            step,
+            commands,
+        } = if naming.is_a_copy() {
+            copied_level(project.project(), &before, naming.name())?
+        } else {
+            new_level(project.project(), naming.name())?
+        };
         project
             .run(Author::Person, &step, commands)
             .map_err(|refusal| refusal.to_string())?;

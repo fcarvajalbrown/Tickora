@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Hundredths, Json, Kinds, Level, Object, ObjectId, Project, ProjectFile,
-    ProjectFolder, Saving, WhileReading, deletion, level_file, level_name,
+    Author, Command, Edit, Hundredths, Json, Keep, Kinds, Level, Object, ObjectId, Project,
+    ProjectFile, ProjectFolder, Saving, WhileReading, copied_level, deletion, level_file,
+    level_name,
 };
 
 const HAND_WRITTEN: &str = r#"{"objects": [
@@ -385,4 +386,214 @@ fn a_setting_changes_alone_and_never_over_another_program() {
     scratch.write("tickora.json", other);
     assert!(folder.change_about(usual).is_err());
     assert_eq!(scratch.read("tickora.json"), other);
+}
+
+const STORE: &str = "levels/store.level.json";
+const STORE_SCRIPT: &str = "levels/store.rhai";
+const STORE_GRAPH: &str = "levels/store.graph.json";
+const GRAPH_TEXT: &str = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+
+fn rename(project: &mut Project, by: Author, file: &str, name: &str) {
+    let edit = Edit::NameLevel(name.to_string());
+    let commands = vec![Command::new(&path(file), edit)];
+    project.run(by, "Rename", commands).unwrap();
+}
+
+fn makes_the_store(project: &mut Project, by: Author) {
+    let made = copied_level(project, &path("levels/attic.level.json"), "Store").unwrap();
+    let mut commands = made.commands;
+    let graph = Edit::Script(Some(GRAPH_TEXT.to_string()));
+    commands.push(Command::new(&path(STORE_GRAPH), graph));
+    project.run(by, &made.step, commands).unwrap();
+}
+
+fn undo(folder: &mut ProjectFolder, project: &mut Project) {
+    folder.was_undone(project.undo().unwrap());
+}
+
+fn are_there(scratch: &Scratch) -> [bool; 3] {
+    [STORE, STORE_SCRIPT, STORE_GRAPH].map(|file| scratch.game().join(file).exists())
+}
+
+#[test]
+fn a_level_that_was_made_saved_and_taken_back_goes_with_the_next_save_and_comes_back_whole() {
+    for by in [Author::Person, Author::Agent] {
+        let scratch = Scratch::new("taken-back");
+        let (mut folder, mut project) = with_two_levels(&scratch);
+        makes_the_store(&mut project, by);
+        folder.save(&project).unwrap();
+        let texts = [STORE, STORE_SCRIPT, STORE_GRAPH].map(|file| scratch.read(file));
+        scratch.write("levels/store.tkc", "made by the game");
+        undo(&mut folder, &mut project);
+        rename(
+            &mut project,
+            Author::Person,
+            "levels/attic.level.json",
+            "Mine",
+        );
+        project.undo().unwrap();
+        project.redo().unwrap();
+        folder.save(&project).unwrap();
+        assert_eq!(are_there(&scratch), [false; 3], "{by:?}");
+        assert!(scratch.read("levels/attic.level.json").contains("Mine"));
+        assert!(scratch.game().join("levels/store.tkc").exists());
+        assert!(folder.unsaved(&project).is_empty());
+
+        makes_the_store(&mut project, by);
+        folder.save(&project).unwrap();
+        undo(&mut folder, &mut project);
+        folder.save(&project).unwrap();
+        folder.was_redone(project.redo().unwrap());
+        folder.save(&project).unwrap();
+        let back = [STORE, STORE_SCRIPT, STORE_GRAPH].map(|file| scratch.read(file));
+        assert_eq!(back, texts);
+        undo(&mut folder, &mut project);
+        folder.save(&project).unwrap();
+        assert_eq!(are_there(&scratch), [false; 3]);
+    }
+}
+
+#[test]
+fn a_level_of_the_agent_that_holds_saved_work_of_a_person_stays_and_the_way_out_is_told() {
+    for (file, edit) in [
+        (STORE, Edit::NameLevel("Mine".to_string())),
+        (
+            STORE_SCRIPT,
+            Edit::Script(Some("fn b(me, who) {}".to_string())),
+        ),
+    ] {
+        let scratch = Scratch::new("others-work");
+        let (mut folder, mut project) = with_two_levels(&scratch);
+        makes_the_store(&mut project, Author::Agent);
+        folder.save(&project).unwrap();
+        let work = vec![Command::new(&path(file), edit)];
+        project.run(Author::Person, "Work", work).unwrap();
+        folder.save(&project).unwrap();
+        undo(&mut folder, &mut project);
+        undo(&mut folder, &mut project);
+        let told = folder.save(&project).unwrap_err();
+        for words in [
+            STORE,
+            "work of somebody else",
+            "Redo",
+            "delete the file itself",
+            "tickora_delete_file",
+        ] {
+            assert!(told.contains(words), "{told}");
+        }
+        assert_eq!(are_there(&scratch), [true; 3]);
+
+        project.redo().unwrap();
+        folder.save(&project).unwrap();
+        undo(&mut folder, &mut project);
+        folder.save(&project).unwrap();
+        assert_eq!(are_there(&scratch), [false; 3], "his work was not in it");
+    }
+}
+
+#[test]
+fn work_of_a_person_that_was_never_saved_does_not_hold_the_level_of_the_agent() {
+    let scratch = Scratch::new("unsaved-work");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    makes_the_store(&mut project, Author::Agent);
+    folder.save(&project).unwrap();
+    rename(&mut project, Author::Person, STORE, "Mine");
+    undo(&mut folder, &mut project);
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    assert_eq!(are_there(&scratch), [false; 3]);
+}
+
+#[test]
+fn deleting_the_file_by_hand_or_agreeing_to_it_ends_the_refusal() {
+    for by_hand in [true, false] {
+        let scratch = Scratch::new("way-out");
+        let (mut folder, mut project) = with_two_levels(&scratch);
+        makes_the_store(&mut project, Author::Agent);
+        rename(&mut project, Author::Person, STORE, "Mine");
+        folder.save(&project).unwrap();
+        undo(&mut folder, &mut project);
+        undo(&mut folder, &mut project);
+        folder.save(&project).unwrap_err();
+        assert!(folder.is_only_on_the_disk(&project, &path(STORE)));
+        if by_hand {
+            fs::remove_file(scratch.game().join(STORE)).unwrap();
+        } else {
+            folder.let_go([path(STORE)]);
+        }
+        folder.save(&project).unwrap();
+        assert_eq!(are_there(&scratch), [false; 3]);
+        assert!(!folder.is_only_on_the_disk(&project, &path(STORE)));
+    }
+}
+
+#[test]
+fn a_level_that_was_there_or_was_changed_outside_is_not_taken() {
+    let scratch = Scratch::new("not-ours");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    makes_the_store(&mut project, Author::Agent);
+    folder.save(&project).unwrap();
+    let theirs = scratch.read(STORE).replace("Store", "Theirs");
+    scratch.write(STORE, &theirs);
+    undo(&mut folder, &mut project);
+    let told = folder.save(&project).unwrap_err();
+    assert!(told.contains("another program changed"), "{told}");
+    assert_eq!(scratch.read(STORE), theirs);
+    folder.look_outside(&project);
+    let outside = folder.look_outside(&project);
+    assert_eq!(outside.clashes().len(), 1, "the person is asked");
+    let (mut asked, mut answered) = (folder.clone(), project.clone());
+    asked
+        .take_outside(&mut answered, outside.clone(), Keep::Theirs)
+        .unwrap();
+    assert_eq!(answered.level(&path(STORE)).unwrap().name, "Theirs");
+    folder
+        .take_outside(&mut project, outside, Keep::Mine)
+        .unwrap();
+    let told = folder.save(&project).unwrap_err();
+    assert!(told.contains("it was there before"), "{told}");
+    assert_eq!(scratch.read(STORE), theirs);
+
+    let (mut folder, mut project) = ProjectFolder::open(&scratch.game(), Kinds::engine()).unwrap();
+    let gone = vec![Command::new(&path(STORE), Edit::DeleteFile)];
+    project.run(Author::Person, "Delete", gone).unwrap();
+    let told = folder.save(&project).unwrap_err();
+    assert!(told.contains("it was there before"), "{told}");
+}
+
+#[test]
+fn a_file_with_the_same_bytes_that_was_there_already_is_not_ours() {
+    let scratch = Scratch::new("same-bytes");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    makes_the_store(&mut project, Author::Agent);
+    let same = project.level(&path(STORE)).unwrap().write();
+    scratch.write(STORE, &same);
+    folder.save(&project).unwrap();
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap_err();
+    assert_eq!(scratch.read(STORE), same);
+}
+
+#[test]
+fn the_level_the_game_starts_in_stays_until_another_is_named() {
+    let scratch = Scratch::new("starts-in");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    makes_the_store(&mut project, Author::Agent);
+    folder.save(&project).unwrap();
+    let starts_in = |folder: &mut ProjectFolder, file: &str| {
+        let set = Json::parse(&format!(r#"{{"first_level": "{file}"}}"#)).unwrap();
+        let about = folder.about().with(&set).unwrap();
+        folder.change_about(about).unwrap();
+    };
+    starts_in(&mut folder, STORE);
+    undo(&mut folder, &mut project);
+    let told = folder.save(&project).unwrap_err();
+    assert!(
+        told.contains("the game starts in") && told.contains("Name another first_level"),
+        "{told}"
+    );
+    assert_eq!(are_there(&scratch), [true; 3]);
+    starts_in(&mut folder, "levels/attic.level.json");
+    folder.save(&project).unwrap();
+    assert_eq!(are_there(&scratch), [false; 3]);
 }

@@ -1,7 +1,7 @@
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, check_takes_no_file_away,
-    is_text_file,
+    is_graph, is_text_file,
 };
 
 use crate::playing::PlayOrder;
@@ -140,7 +140,7 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
     let project = shared.project();
     let levels = project.levels().map(|(file, level)| (file, level.write()));
     let scripts = project
-        .scripts()
+        .functions()
         .map(|(file, script)| (file, script.to_string()));
     let whole = project.texts().map(|(file, text)| (file, text.to_string()));
     ok(
@@ -184,7 +184,7 @@ fn step_json(step: &Step) -> Vec<(&'static str, Json)> {
     let (whole, all): (Vec<AssetPath>, Vec<AssetPath>) = all.into_iter().partition(is_text_file);
     let (scripts, levels): (Vec<AssetPath>, Vec<AssetPath>) = all
         .into_iter()
-        .partition(|file| file.as_str().ends_with(SCRIPT_ENDING));
+        .partition(|file| file.as_str().ends_with(SCRIPT_ENDING) || is_graph(file.as_str()));
     vec![
         ("step", text(step.name())),
         ("levels", files(levels)),

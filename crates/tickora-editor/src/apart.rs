@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use tickora_app::session::{Summary, sidecar};
 use tickora_core::path::AssetPath;
+use tickora_project::Author;
 
 use crate::game::LinkedGame;
 use crate::open::OpenProject;
@@ -25,13 +26,14 @@ pub enum Shown {
 pub struct Apart {
     child: Child,
     leash: Option<ChildStdin>,
+    by: Author,
     file: AssetPath,
     folder: PathBuf,
     asked_to_end: Option<Instant>,
     was_killed: bool,
 }
 
-fn command(program: &Path, handover: &Handover, seed: u64, shown: Shown) -> Command {
+fn command(program: &Path, handover: &Handover, seed: u64, by: Author, shown: Shown) -> Command {
     let mut command = Command::new(program);
     command
         .arg(AS_THE_GAME)
@@ -46,6 +48,9 @@ fn command(program: &Path, handover: &Handover, seed: u64, shown: Shown) -> Comm
         .arg("--record")
         .arg(handover.folder.join(SESSION))
         .arg("--until-input-ends");
+    if by == Author::Agent {
+        command.arg("--in-background");
+    }
     if let Shown::Unseen { ticks } = shown {
         command
             .arg("--headless")
@@ -81,15 +86,17 @@ impl Apart {
     pub(crate) fn begin(
         game: &LinkedGame,
         project: &OpenProject,
+        file: &AssetPath,
         seed: u64,
+        by: Author,
         shown: Shown,
     ) -> Result<Apart, String> {
-        let handover = Handover::write(project)?;
+        let handover = Handover::write(project, file)?;
         let program = game.program();
         let failed =
             |error: std::io::Error| format!("{} cannot be started: {error}", program.display());
         let output = File::create(handover.folder.join(OUTPUT)).map_err(failed)?;
-        let mut command = command(program, &handover, seed, shown);
+        let mut command = command(program, &handover, seed, by, shown);
         without_a_console(&mut command);
         let mut child = command
             .stdin(Stdio::piped())
@@ -100,11 +107,16 @@ impl Apart {
         Ok(Apart {
             leash: child.stdin.take(),
             child,
+            by,
             file: handover.file,
             folder: handover.folder,
             asked_to_end: None,
             was_killed: false,
         })
+    }
+
+    pub fn by(&self) -> Author {
+        self.by
     }
 
     pub fn file(&self) -> &AssetPath {
@@ -173,20 +185,20 @@ impl Drop for Apart {
 mod tests {
     use super::*;
 
-    fn given(shown: Shown) -> Vec<String> {
+    fn given(by: Author, shown: Shown) -> Vec<String> {
         let handover = Handover {
             file: AssetPath::new("levels/hall.level.json").unwrap(),
             start: "hall".to_string(),
             folder: PathBuf::from("a b"),
         };
-        let command = command(Path::new("game"), &handover, 7, shown);
+        let command = command(Path::new("game"), &handover, 7, by, shown);
         let words = command.get_args().map(|word| word.to_str().unwrap());
         words.map(|word| word.replace('\\', "/")).collect()
     }
 
     #[test]
     fn a_window_is_asked_for_only_by_leaving_headless_out() {
-        let window = given(Shown::InAWindow);
+        let window = given(Author::Person, Shown::InAWindow);
         let expected = [
             "--game",
             "--project",
@@ -202,15 +214,27 @@ mod tests {
             "--until-input-ends",
         ];
         assert_eq!(window, expected);
-        let unseen = given(Shown::Unseen { ticks: 90 });
+        let unseen = given(Author::Person, Shown::Unseen { ticks: 90 });
         assert_eq!(unseen[..window.len()], window);
         assert_eq!(unseen[window.len()..], ["--headless", "--ticks", "90"]);
+        let by_the_agent = given(Author::Agent, Shown::InAWindow);
+        assert_eq!(by_the_agent[..window.len()], window);
+        assert_eq!(by_the_agent[window.len()..], ["--in-background"]);
         let offers = tickora_app::options::Offers {
             menu: false,
             project: true,
         };
-        let options = tickora_app::options::parse(window.into_iter().skip(1), offers).unwrap();
-        assert!(!options.headless && options.until_input_ends && options.seed == Some(7));
+        let read = |words: Vec<String>| {
+            tickora_app::options::parse(words.into_iter().skip(1), offers).unwrap()
+        };
+        assert!(read(by_the_agent).in_background);
+        let options = read(window);
+        assert!(
+            !options.in_background
+                && !options.headless
+                && options.until_input_ends
+                && options.seed == Some(7)
+        );
     }
 
     #[test]

@@ -62,6 +62,7 @@ pub struct App<G: Game> {
     refusals: Refusals,
     controllers: Controllers,
     leash: Leash,
+    waits_behind: bool,
     graphics: Option<Graphics>,
     pub error: Option<String>,
 }
@@ -73,6 +74,7 @@ impl<G: Game> App<G> {
         note(format!("session {}", path.display()));
         running.game_mut().stage_mut().record_to(path);
         running.open_sound();
+        let waits_behind = options.in_background;
         Ok(App {
             options,
             running,
@@ -82,6 +84,7 @@ impl<G: Game> App<G> {
             refusals: Refusals::default(),
             controllers: Controllers::open(),
             leash,
+            waits_behind,
             graphics: None,
             error: None,
         })
@@ -93,6 +96,7 @@ impl<G: Game> App<G> {
             .with_title(G::TITLE)
             .with_window_icon(icon())
             .with_inner_size(PhysicalSize::new(width, height))
+            .with_active(!self.waits_behind)
             .with_fullscreen(self.fullscreen());
         let window = Arc::new(
             event_loop
@@ -164,6 +168,9 @@ impl<G: Game> App<G> {
         self.last = Instant::now();
         let action = self.running.focus(focused);
         self.hold(action);
+        if focused && std::mem::take(&mut self.waits_behind) {
+            self.apply();
+        }
     }
 
     fn hold(&mut self, action: Action) {
@@ -196,11 +203,8 @@ impl<G: Game> App<G> {
     }
 
     fn fullscreen(&self) -> Option<Fullscreen> {
-        self.running
-            .game()
-            .preferences()
-            .fullscreen
-            .then_some(Fullscreen::Borderless(None))
+        let wants_it = self.running.game().preferences().fullscreen;
+        (wants_it && !self.waits_behind).then_some(Fullscreen::Borderless(None))
     }
 
     fn vsync(&self) -> bool {
