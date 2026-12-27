@@ -279,6 +279,28 @@ fn walks_from_one_level_to_the_other(call: &mut dyn FnMut(&str, Value) -> Value)
     assert!(x >= 600.0 && y == 300.0, "{x} {y}");
 }
 
+fn takes_a_level_back_after_the_walk(call: &mut dyn FnMut(&str, Value) -> Value, game: &Path) {
+    let made = call(
+        "tickora_new_level",
+        json!({ "name": "Trial", "copy_of": COAL_STORE }),
+    );
+    let trial = made["level"].as_str().unwrap();
+    call("tickora_save_project", json!({}));
+    let start = json!({ "seed": 1, "start": "trial" });
+    call("tickora_reset", start);
+    let walk = json!([{ "type": "move", "forward": 1, "right": 0 }]);
+    call("tickora_step", json!({ "ticks": 20, "inputs": walk }));
+    call("tickora_undo", json!({}));
+    call(
+        "tickora_set_level",
+        json!({ "level": COAL_STORE, "name": "Coal cellar" }),
+    );
+    let saved = call("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([COAL_STORE, trial]));
+    assert!(!game.join(trial).exists() && game.join(COAL_STORE).exists());
+    call("tickora_reset", json!({ "seed": 1, "start": "coal_store" }));
+}
+
 #[test]
 fn an_agent_alone_makes_a_second_level_and_walks_into_it() {
     let game = a_copy_of_the_game("two-levels");
@@ -286,6 +308,7 @@ fn an_agent_alone_makes_a_second_level_and_walks_into_it() {
     let mut call = |tool: &str, arguments: Value| agent.call(tool, arguments);
     makes_a_second_level_and_joins_it(&mut call);
     walks_from_one_level_to_the_other(&mut call);
+    takes_a_level_back_after_the_walk(&mut call, &game.0);
 }
 
 #[test]
@@ -307,6 +330,7 @@ fn with_the_editor_open_the_second_level_is_joined_walked_and_played_in_a_window
     let mut call = |tool: &str, arguments: Value| both.call(tool, arguments);
     makes_a_second_level_and_joins_it(&mut call);
     walks_from_one_level_to_the_other(&mut call);
+    takes_a_level_back_after_the_walk(&mut call, &game.0);
 
     let mut play = json!({ "do": "start", "in": "window", "level": COAL_STORE, "wait_seconds": 0 });
     let asked = both.call("tickora_play", play.clone());
