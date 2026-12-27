@@ -13,10 +13,10 @@ use egui::{
 };
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
+use tickora_app::BoxesRun;
 use tickora_core::path::AssetPath;
 use tickora_editor::app::EditorApp;
 use tickora_editor::fields::Target;
-use tickora_app::BoxesRun;
 use tickora_editor::graph::{GraphPanel, HEAD, LIT_FOR};
 use tickora_editor::graph_edits;
 use tickora_editor::layout::{Area, Layout, LayoutFile, Split};
@@ -529,7 +529,10 @@ fn a_box_that_ran_is_lit_for_half_a_second_and_a_wait_shows_what_is_left() {
             .collect(),
     };
     let mut panel = GraphPanel::default();
-    panel.take_run(Some(run(&["do-k3f9", "wait-h6xs"], &[("wait-h6xs", 90)])), 10.0);
+    panel.take_run(
+        Some(run(&["do-k3f9", "wait-h6xs"], &[("wait-h6xs", 90)])),
+        10.0,
+    );
     assert!(panel.is_lit(SCARE, "do-k3f9") && panel.is_lit(SCARE, "wait-h6xs"));
     assert!(!panel.is_lit(SCARE, "do-m2pq") && !panel.is_lit("other", "do-k3f9"));
     assert_eq!(panel.ticks_left(SCARE, "wait-h6xs"), Some(90));

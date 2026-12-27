@@ -395,7 +395,9 @@ impl EditorApp {
         let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
         let beside: [fn(&AssetPath) -> Option<AssetPath>; 2] = [script_of, graph_of];
-        let pairs = beside.iter().filter_map(|of| Some((of(&before)?, of(&file)?)));
+        let pairs = beside
+            .iter()
+            .filter_map(|of| Some((of(&before)?, of(&file)?)));
         let pairs: Vec<(AssetPath, AssetPath)> = pairs.collect();
         let mut taken = pairs.iter().map(|(_, to)| to);
         if naming.is_a_copy()
@@ -407,7 +409,9 @@ impl EditorApp {
         }
         let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
         for (from, to) in &pairs {
-            if naming.is_a_copy() && let Some(text) = project.project().script(from) {
+            if naming.is_a_copy()
+                && let Some(text) = project.project().script(from)
+            {
                 let copy = Edit::Script(Some(text.to_string()));
                 commands.push(Command::new(to, copy));
             }

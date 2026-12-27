@@ -216,7 +216,10 @@ pub fn texts_in_a_graph(graph: &str) -> BTreeSet<String> {
     let Ok((file, _)) = GraphFile::read(graph) else {
         return texts;
     };
-    let boxes = file.functions.values().flat_map(|function| function.boxes.values());
+    let boxes = file
+        .functions
+        .values()
+        .flat_map(|function| function.boxes.values());
     for one in boxes {
         if let Step::Say(said) = &one.step {
             add(&mut texts, said);

@@ -591,7 +591,6 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(!hands.objects().is_empty(), "after undo no level is shown");
 }
 
-
 #[test]
 fn save_as_copies_the_graph_of_the_level() {
     let drawn = r#"{"format": "tickora-graph 0", "functions": {"f": {"boxes": {"wait-h6xs": {"wait": 1.5}}, "wires": {"start": "wait-h6xs"}}}}"#;

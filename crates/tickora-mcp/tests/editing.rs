@@ -622,7 +622,10 @@ fn an_agent_mends_a_graph_whose_wire_is_missing_and_undo_brings_the_fault_back()
     let door = place("door", "Cellar door", json!({ "model": "meshes/door.glb" }));
     let lamp = place("point_light", "Lamp", json!({}));
     let graph = json!({ "graph": true });
-    assert_eq!(editor.done("tickora_read_script", graph.clone())["text"], Value::Null);
+    assert_eq!(
+        editor.done("tickora_read_script", graph.clone())["text"],
+        Value::Null
+    );
     let drawn = |wires: Value| {
         let boxes = json!({
             "do-k3f9": { "do": "put_out", "object": lamp },
@@ -634,7 +637,8 @@ fn an_agent_mends_a_graph_whose_wire_is_missing_and_undo_brings_the_fault_back()
     let wires = |editor: &mut Editor| {
         let read = editor.done("tickora_read_script", json!({ "graph": true }));
         assert_eq!(read["file"], "levels/main.graph.json");
-        let file: Value = serde_json::from_str(read["text"].as_str().unwrap()).unwrap();
+        let text = read["text"].as_str().unwrap();
+        let file: Value = serde_json::from_str(text).unwrap();
         file["functions"]["scare"]["wires"].clone()
     };
     let broken = json!({ "graph": true, "text": "{" });

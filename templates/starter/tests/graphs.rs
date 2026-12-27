@@ -70,9 +70,27 @@ fn walked(changed: Option<&Path>) -> (Vec<(u64, String)>, Vec<u32>) {
     let home = home();
     let mut runner = Runner::new(Cellar::at(1, room(&home)).unwrap(), 1);
     let mut log: InputLog<Input> = InputLog::new();
-    log.push(60, Input::Look { yaw: 2660, pitch: 0 });
-    log.push(60, Input::Move { forward: 1, right: 0 });
-    log.push(182, Input::Move { forward: 0, right: 0 });
+    log.push(
+        60,
+        Input::Look {
+            yaw: 2660,
+            pitch: 0,
+        },
+    );
+    log.push(
+        60,
+        Input::Move {
+            forward: 1,
+            right: 0,
+        },
+    );
+    log.push(
+        182,
+        Input::Move {
+            forward: 0,
+            right: 0,
+        },
+    );
     let (mut ran, mut left) = (Vec::new(), Vec::new());
     for tick in 0..300 {
         runner.step(&log);
@@ -92,17 +110,26 @@ fn walked(changed: Option<&Path>) -> (Vec<(u64, String)>, Vec<u32>) {
 #[test]
 fn the_boxes_that_ran_are_told_and_a_wait_changed_while_playing_counts_the_next_time() {
     let order = ["do-k3f9", "wait-h6xs", "do-m2pq", "ask-w3np", "do-c8rt"];
-    let ids = |ran: &[(u64, String)]| -> Vec<String> {
-        ran.iter().map(|(_, id)| id.clone()).collect()
-    };
+    let ids =
+        |ran: &[(u64, String)]| -> Vec<String> { ran.iter().map(|(_, id)| id.clone()).collect() };
     let (ran, left) = walked(None);
     assert_eq!(ids(&ran), order);
     assert_eq!((ran[1].0, ran[4].0), (ran[0].0, ran[2].0));
     assert_eq!(ran[2].0 - ran[0].0, 90);
-    assert!(left.iter().max().is_some_and(|most| (88..=90).contains(most)), "{left:?}");
+    assert!(
+        left.iter()
+            .max()
+            .is_some_and(|most| (88..=90).contains(most)),
+        "{left:?}"
+    );
     let shorter = with_a_wait_of("graph-changed", "0.5");
     let (ran, left) = walked(Some(&shorter));
     assert_eq!(ids(&ran), order);
     assert_eq!(ran[2].0 - ran[0].0, 30);
-    assert!(left.iter().max().is_some_and(|most| (28..=30).contains(most)), "{left:?}");
+    assert!(
+        left.iter()
+            .max()
+            .is_some_and(|most| (28..=30).contains(most)),
+        "{left:?}"
+    );
 }
