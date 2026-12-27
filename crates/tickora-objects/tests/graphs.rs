@@ -115,8 +115,11 @@ fn a_graph_puts_the_lamp_out_waits_and_shuts_the_door_as_the_script_does() {
         assert_eq!(game.mistakes(), [""; 0]);
         let lamps = game.world.query::<LampState>();
         assert!(!lamps[0].1.lit);
-        let mut trace = game.objects.trace();
-        assert!(trace.any(|it| it.tick == 191 && it.object == "door-n7qe" && it.what == "shut"));
+        let is_shut = {
+            let mut trace = game.objects.trace();
+            trace.any(|it| it.tick == 191 && it.object == "door-n7qe" && it.what == "shut")
+        };
+        assert!(is_shut);
         let ran: Vec<u64> = game.ran().iter().map(|(tick, _)| *tick).collect();
         assert_eq!(ran, [101, 191]);
         assert_eq!(kept(game, "slams"), Some(Kept::Whole(1)));
