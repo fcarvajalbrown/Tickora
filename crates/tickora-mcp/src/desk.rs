@@ -35,7 +35,7 @@ static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 #[derive(Default)]
 pub struct Desk {
     open: Option<OpenProject>,
-    pub packing: Option<Packing>,
+    pub packings: Vec<Packing>,
 }
 
 struct Linked {

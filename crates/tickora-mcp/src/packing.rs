@@ -31,7 +31,7 @@ impl Packing {
         let errors = File::create(log(root, "errors.txt")).map_err(failed)?;
         let mut command = Command::new(PYTHON);
         command
-            .arg("-I")
+            .args(["-I"])
             .arg(engine.join("tools/package/package.py"))
             .arg(root)
             .current_dir(root)
@@ -52,6 +52,10 @@ impl Packing {
 
     pub fn is_of(&self, root: &Path) -> bool {
         self.root == root
+    }
+
+    pub fn is_running(&mut self) -> bool {
+        matches!(self.program.try_wait(), Ok(None))
     }
 
     pub fn wait(&mut self, wait: Duration) -> Result<Option<(String, String)>, String> {

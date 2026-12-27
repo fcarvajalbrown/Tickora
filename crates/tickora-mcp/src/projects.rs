@@ -196,8 +196,8 @@ fn package(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let open = desk.project()?;
     let root = std::path::absolute(open.folder.root()).map_err(|error| error.to_string())?;
     let left = unsaved(open);
-    if !desk.packing.as_ref().is_some_and(|it| it.is_of(&root)) {
-        if desk.packing.is_some() {
+    if !desk.packings.iter().any(|it| it.is_of(&root)) {
+        if desk.packings.iter_mut().any(Packing::is_running) {
             return Err("another game is still being packed".to_string());
         }
         if !root.join("Cargo.toml").is_file() {
@@ -209,12 +209,13 @@ fn package(desk: &mut Desk, args: &Args) -> Result<Value, String> {
                 left.join(", ")
             ));
         }
-        desk.packing = Some(Packing::start(&engine::of(&root)?, &root, jobs)?);
+        let started = Packing::start(&engine::of(&root)?, &root, jobs)?;
+        desk.packings.push(started);
     }
-    let packing = desk.packing.as_mut().ok_or("nothing is being packed")?;
-    let told = packing.wait(wait);
+    let packing = desk.packings.iter_mut().find(|it| it.is_of(&root));
+    let told = packing.ok_or("nothing is being packed")?.wait(wait);
     if !matches!(told, Ok(None)) {
-        desk.packing = None;
+        desk.packings.retain(|it| !it.is_of(&root));
     }
     Ok(match told? {
         None => json!({ "state": "building", "archive": null, "told": null }),

@@ -118,7 +118,7 @@ A refusal says what the agent can do in its place.
 
 After a yes, a deleted file is one step of the agent that anyone can undo, and it leaves the disk when the project is saved. A setting is written at once and is no step: undo does not take it back.
 
-`tickora_new_project` and `tickora_package` need the folder of the engine on the same computer. They look for it in the `Cargo.toml` of the game, above the server's program and above its working directory. A package needs Rust and Python too, and what it prints is kept in `work/package/` of the game. When the server is stopped while a package is built, the build goes on to its end by itself.
+`tickora_new_project` and `tickora_package` need the folder of the engine on the same computer. They look for it in the `Cargo.toml` of the game, above the server's program and above its working directory. A package needs Rust and Python too, and what it prints is kept in `work/package/` of the game. One game is packed at a time; the end of one is told when its project is open and `tickora_package` is called again, also after another game was packed. When the server is stopped while a package is built, the build goes on to its end by itself.
 
 `python tools/mcp_run/new_game.py <built tickora-mcp>` walks the whole path: a new game, an item, a meter, a placed thing, saved, packed, unpacked, and played by the server in the package.
 
