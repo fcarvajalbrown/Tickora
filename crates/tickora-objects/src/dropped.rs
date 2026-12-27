@@ -127,6 +127,8 @@ impl Objects {
                 at: one.at,
                 turn: [Fx::ZERO; 3],
                 glow: None,
+                scale: Fx::ONE,
+                poses: Vec::new(),
             })
         })
     }

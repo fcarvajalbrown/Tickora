@@ -338,6 +338,7 @@ fn changed(hand: &mut Hand, was: &str, wanted: &str) -> Vec<String> {
         reading: WhileReading::default(),
         saving: Saving::default(),
         sound_ticks: &|_| None,
+        animation_ticks: &|_, _| None,
         nowhere: &BTreeSet::new(),
         file: "",
         items: &Items::default(),
