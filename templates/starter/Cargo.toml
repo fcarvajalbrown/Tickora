@@ -16,6 +16,10 @@ name = "starter-game-editor"
 required-features = ["editor"]
 
 [[test]]
+name = "agent"
+required-features = ["editor"]
+
+[[test]]
 name = "editor"
 required-features = ["editor"]
 

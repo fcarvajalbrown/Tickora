@@ -1,0 +1,188 @@
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use starter_game::added;
+use starter_game::game::Window;
+use starter_game::level::home;
+use tickora_editor::egui::{Event, Modifiers, PointerButton};
+use tickora_editor::game::LinkedGame;
+use tickora_editor::layout::LayoutFile;
+use tickora_editor::open::OpenProject;
+use tickora_editor::picture::Screenless;
+use tickora_render::{AdapterChoice, GraphicsDevice};
+
+const SERVER: &str = env!("CARGO_BIN_EXE_starter-game-mcp");
+const SIZE: (u32, u32) = (960, 540);
+const PATIENCE: Duration = Duration::from_secs(120);
+const NOT_COPIED: [&str; 3] = ["target", "work", ".git"];
+const FUSE: &str = "items/spare_fuse.item.json";
+const FEAR: &str = "meters/dread.meter.json";
+
+struct Copy(PathBuf);
+
+impl Drop for Copy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap().flatten() {
+        let (name, path) = (entry.file_name(), entry.path());
+        if NOT_COPIED.iter().any(|skipped| name == *skipped) {
+            continue;
+        }
+        if path.is_dir() {
+            copy_all(&path, &to.join(name));
+        } else {
+            fs::copy(&path, to.join(name)).unwrap();
+        }
+    }
+}
+
+struct Agent {
+    server: Child,
+    asks: ChildStdin,
+    answers: BufReader<ChildStdout>,
+}
+
+impl Agent {
+    fn start(folder: &Path) -> Agent {
+        let mut server = Command::new(SERVER)
+            .current_dir(folder)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let asks = server.stdin.take().unwrap();
+        let answers = BufReader::new(server.stdout.take().unwrap());
+        Agent {
+            server,
+            asks,
+            answers,
+        }
+    }
+
+    fn call(&mut self, tool: &str, arguments: Value) -> Value {
+        let meta = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "0" },
+            "io.modelcontextprotocol/clientCapabilities": {},
+        });
+        let params = json!({ "name": tool, "arguments": arguments, "_meta": meta });
+        let line = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params });
+        writeln!(self.asks, "{line}").unwrap();
+        self.asks.flush().unwrap();
+        let mut answer = String::new();
+        self.answers.read_line(&mut answer).unwrap();
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        assert_eq!(answer["result"]["isError"], false, "{tool}: {answer}");
+        answer["result"]["structuredContent"].clone()
+    }
+}
+
+impl Drop for Agent {
+    fn drop(&mut self) {
+        let _ = self.server.kill();
+        let _ = self.server.wait();
+    }
+}
+
+struct Both {
+    editor: Screenless,
+    agent: Agent,
+}
+
+impl Both {
+    fn call(&mut self, tool: &str, arguments: Value) -> Value {
+        let (editor, agent) = (&mut self.editor, &mut self.agent);
+        std::thread::scope(|scope| {
+            let asking = scope.spawn(|| agent.call(tool, arguments));
+            let began = Instant::now();
+            while !asking.is_finished() {
+                assert!(began.elapsed() < PATIENCE, "{tool} hangs");
+                editor.frame(Vec::new());
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            asking.join().unwrap()
+        })
+    }
+
+    fn person_presses(&mut self, words: &str) {
+        for _ in 0..3 {
+            self.editor.frame(Vec::new());
+        }
+        let texts = self.editor.texts();
+        let button = texts.iter().rev().find(|text| text.text == words);
+        let at = button.unwrap().place.center();
+        self.editor.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            self.editor.frame(vec![Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+    }
+}
+
+#[test]
+fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
+    let name = format!("starter-game-agent-{}", std::process::id());
+    let game = Copy(std::env::temp_dir().join(name));
+    copy_all(&home(), &game.0);
+    let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let project = OpenProject::open(&game.0).unwrap();
+    let linked = LinkedGame::new::<Window>(&game.0).adding(added::to_the_level);
+    let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
+        .unwrap()
+        .with_game(Some(linked));
+    editor.app_mut().link_agents();
+    let agent = Agent::start(&game.0);
+    let mut both = Both { editor, agent };
+
+    let opened = both.call("tickora_open_project", json!({}));
+    assert_eq!(opened["editor"]["linked"], true, "{opened}");
+    let fuse = json!({ "label": "spare fuse", "model": "meshes/flask.glb" });
+    let set = json!({ "name": "spare_fuse", "set": fuse });
+    let made = both.call("tickora_set_item", set);
+    assert_eq!(made["warnings"], json!([]));
+    let dread = json!({ "label": "Dread", "moves": [{ "while": "always", "by": 1 }] });
+    let set = json!({ "name": "dread", "set": dread });
+    both.call("tickora_set_meter", set);
+    let place = json!({ "kind": "item", "at": [300, 300, 80], "set": { "item": "spare_fuse" } });
+    let placed = both.call("tickora_place_object", place);
+    let id = placed["object"]["id"].as_str().unwrap().to_string();
+
+    let playing = both.call("tickora_play", json!({ "do": "start" }));
+    assert_eq!(playing["playing"], true);
+    for _ in 0..30 {
+        both.editor.frame(Vec::new());
+    }
+    let ended = both.call("tickora_play", json!({ "do": "stop" }));
+    assert!(ended["ticks"].as_u64().unwrap() > 0, "{ended}");
+    assert_eq!(ended["broke"], Value::Null);
+    let kept = game.0.join(ended["kept"].as_str().unwrap());
+    assert!(kept.join(FUSE).is_file() && kept.join(FEAR).is_file());
+    let level = ended["level"].as_str().unwrap();
+    assert!(fs::read_to_string(kept.join(level)).unwrap().contains(&id));
+    assert!(!game.0.join(FUSE).exists(), "nothing was saved yet");
+
+    both.call("tickora_save_project", json!({}));
+    assert!(game.0.join(FUSE).is_file());
+    let mut delete = json!({ "file": FUSE, "wait_seconds": 0 });
+    let asked = both.call("tickora_delete_file", delete.clone());
+    assert_eq!(asked["answer"], "waiting");
+    both.person_presses("Delete");
+    delete["question"] = asked["question"].clone();
+    let told = both.call("tickora_delete_file", delete);
+    assert_eq!(told["answer"], "yes");
+    both.call("tickora_save_project", json!({}));
+    assert!(!game.0.join(FUSE).exists());
+}
