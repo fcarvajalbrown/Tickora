@@ -59,7 +59,7 @@ fn ceiling_lamp(at: [f64; 3], kept_in: Option<LampBox>) -> SpotLight {
         fov: 170.0,
         spot_falloff_pow: 0.4,
         cast_shadows: false,
-        haze: 0.03,
+        haze: 0.008,
         kept_in,
         ..lamp(at, WARM, 9.0, 1_100.0)
     }

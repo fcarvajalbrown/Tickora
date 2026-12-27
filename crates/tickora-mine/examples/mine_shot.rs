@@ -4,15 +4,18 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
+use tickora_mine::grid::TILE_CM;
 use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
-use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
+use tickora_render::{AdapterChoice, Display, LampBox, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
+const BOX_INTO_ROCK_CM: f64 = 60.0;
 const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+--lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
@@ -113,6 +116,57 @@ fn parse(args: &[String]) -> Result<View, String> {
             _ => None,
         },
     })
+}
+
+struct BoxedLamp {
+    lamp: Tile,
+    from: Tile,
+    to: Tile,
+}
+
+impl BoxedLamp {
+    fn parse(numbers: &[String]) -> Result<BoxedLamp, String> {
+        let numbers: Vec<i32> = numbers
+            .iter()
+            .map(|number| number.parse().map_err(|_| USAGE.to_string()))
+            .collect::<Result<_, _>>()?;
+        let tile = |at: usize| Tile::new(numbers[at], numbers[at + 1]);
+        Ok(BoxedLamp {
+            lamp: tile(0),
+            from: tile(2),
+            to: tile(4),
+        })
+    }
+
+    fn keep_in(&self, scene: &mut Scene3) -> Result<(), String> {
+        let grid = Grid::parse(LAYOUT)?;
+        let half = f64::from(TILE_CM) / 2.0;
+        let middle = |tile: Tile| {
+            let at = grid.centre(tile);
+            [at.x.to_f64(), at.y.to_f64()]
+        };
+        let ([lamp_x, lamp_y], from, to) = (middle(self.lamp), middle(self.from), middle(self.to));
+        let hangs_there =
+            |[x, y, _]: [f64; 3]| (x - lamp_x).abs() < half && (y - lamp_y).abs() < half;
+        let reach = half + BOX_INTO_ROCK_CM;
+        let low = |axis: usize| from[axis].min(to[axis]) - reach;
+        let high = |axis: usize| from[axis].max(to[axis]) + reach;
+        let kept_in = Some(LampBox::between(
+            [low(0), low(1), -100.0],
+            [high(0), high(1), 500.0],
+        ));
+        for spot in &mut scene.spots {
+            if hangs_there(spot.location) && spot.rotation.pitch == -90.0 {
+                spot.kept_in = kept_in;
+            }
+        }
+        for light in &mut scene.lights {
+            if hangs_there(light.location) && light.color != look::EYE_COLOUR {
+                light.kept_in = kept_in;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn parse_size(text: &str) -> Result<(u32, u32), String> {
@@ -1058,6 +1112,11 @@ fn main() -> Result<(), String> {
             .ok_or(USAGE)?;
         args.drain(..2);
     }
+    let mut lamp_box = None;
+    if args.first().is_some_and(|arg| arg == "--lamp-box") {
+        lamp_box = Some(BoxedLamp::parse(args.get(1..7).ok_or(USAGE)?)?);
+        args.drain(..7);
+    }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
@@ -1140,6 +1199,9 @@ fn main() -> Result<(), String> {
             if light.color == look::EYE_COLOUR {
                 light.intensity *= eye_light;
             }
+        }
+        if let Some(boxed) = &lamp_box {
+            boxed.keep_in(&mut scene)?;
         }
         look::real_surfaces(&mut scene.materials);
         scene.post.smooth_edges = true;

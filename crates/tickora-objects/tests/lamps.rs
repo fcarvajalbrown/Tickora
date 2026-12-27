@@ -108,6 +108,24 @@ fn light_ends_at_its_reach_at_a_wall_and_at_the_edge_of_its_cone() {
 }
 
 #[test]
+fn a_lamp_in_a_box_lights_nobody_beyond_it() {
+    let boxed = r#""attenuation_radius": 500, "in_box": true, "box_size": [400, 200, 300]"#;
+    let straight = game(&[&lamp("point_light", boxed)]);
+    assert!(straight.is_player_lit(at(190, 0, 0)));
+    assert!(!straight.is_player_lit(at(210, 0, 0)));
+    assert!(!straight.is_player_lit(at(0, 110, 0)));
+    let moved = format!(r#"{boxed}, "box_offset": [150, 0, 0]"#);
+    let moved = game(&[&lamp("point_light", &moved)]);
+    assert!(moved.is_player_lit(at(340, 0, 0)));
+    assert!(!moved.is_player_lit(at(-60, 0, 0)));
+    let turned = game(&[&lamp("point_light", &format!(r#"{boxed}, "box_turn": 90"#))]);
+    assert!(turned.is_player_lit(at(0, 190, 0)));
+    assert!(!turned.is_player_lit(at(190, 0, 0)));
+    let off = boxed.replace("true", "false");
+    assert!(game(&[&lamp("point_light", &off)]).is_player_lit(at(210, 0, 0)));
+}
+
+#[test]
 fn a_lamp_fades_in_the_picture_and_counts_as_out_at_once() {
     let mut game = game(&[&lamp("point_light", r#""fade": 0.5"#), TRIGGER]);
     assert_eq!(brightness(&game), Fx::ONE);

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::fields::Target;
-use tickora_editor::handles::{Grip, Handle};
+use tickora_editor::handles::{Grip, Handle, can_be_sized};
 use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
@@ -379,6 +379,31 @@ fn a_mesh_grows_evenly_and_an_area_on_the_side_that_is_pulled() {
     let kinds = desk.project().project().kinds();
     let size = Value::Vector(hundredths([200.0, 100.0, 140.0]));
     assert_eq!(desk.object(AREA).get(kinds, "size"), Some(&size));
+}
+
+#[test]
+fn a_lamp_with_a_box_has_its_box_resized_and_one_without_has_no_handle() {
+    let mut desk = Desk::with(LIGHT, Tool::Size);
+    let kinds = desk.project().project().kinds().clone();
+    assert!(!can_be_sized(&desk.object(LIGHT), &kinds));
+    let id = ObjectId::new(LIGHT).unwrap();
+    let set = |name: &str, value| {
+        let field = Field::Setting(name.to_string(), Some(value));
+        Edit::Change(id.clone(), field)
+    };
+    let size = hundredths([120.0, 100.0, 80.0]);
+    let edits = vec![
+        set("in_box", Value::Flag(true)),
+        set("box_size", Value::Vector(size)),
+    ];
+    desk.runs(edits);
+    desk.editor.app_mut().tools_mut().place.on = true;
+    desk.idle(1);
+    let (from, out) = desk.grab(LIGHT, 1);
+    desk.drag(from, desk.along(LIGHT, 1, out + 21.0));
+    let taller = Value::Vector(hundredths([120.0, 140.0, 80.0]));
+    let lamp = desk.object(LIGHT);
+    assert_eq!(lamp.get(&kinds, "box_size"), Some(&taller));
 }
 
 #[test]
