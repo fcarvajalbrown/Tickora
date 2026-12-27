@@ -85,6 +85,16 @@ A box costs about 0.09 ms for a lamp that fills the screen, and pays for itself 
 
 The last row is worth more than the box: 2.5 ms came back because a point light with a box is left out where it does not reach. Without one the shader works out its highlight at every pixel, however far. Leaving it out for every lamp is a small change of its own; it was not made here, because pictures without a box had to stay the same.
 
+**Building the shaders**, each time with shaders the driver had never seen, RTX 3060, DX12, a view of the mine. `Renderer::new` and the first picture together, three runs each:
+
+| | ms |
+| --- | --- |
+| Before this change | 9,010 to 11,390 |
+| After, no box | 7,810 to 13,090, the same 12 pipelines in the first picture |
+| First picture with a box, when `preload` had none | 4,790 and 5,820 more, 7 pipelines |
+
+So a level without a box starts as before, and a box nobody announced stops the game for about five seconds. A driver that knows the shaders does not help: most of the time goes before them.
+
 59 pictures of the mine and the dream, drawn before and after, are the same files.
 
 ## In the mine
@@ -94,4 +104,4 @@ The bulbs reach 5 m, the rock between two roads is 3 m thick, and only bulbs the
 ## What it does not do
 
 - It does not know walls. A room that is not a box gets a box that fits badly.
-- A game that hands the renderer only its nearest lamps should hand `preload` one with a box, or the first box in view makes the picture wait while shaders are built.
+- A game that hands the renderer only its nearest lamps should hand `preload` one with a box, or the first box in view stops the game for about five seconds while shaders are built.
