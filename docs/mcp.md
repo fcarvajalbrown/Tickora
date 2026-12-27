@@ -87,6 +87,8 @@ The tools that build levels (`tickora_open_project` to `tickora_level_picture`, 
 | `tickora_copy_objects` | Copies the objects in `ids` inside their level, or `to` another one, as *Duplicate* and *Paste* do: new ids, the next number in a name that is taken, and a door copied with its key opens with the copy. They stand where the first ones are, 10 cm aside where one stands already, or moved by `move_by` |
 | `tickora_set_object` with `"drop_to_floor": true` | Lets an object down to the surface below it, as *Drop to Floor* does |
 
+When `tickora.json` names no `first_level`, the game starts in the first level by name, so a new level can take that place, made by a person or an agent. `tickora_open_project` tells it as `first_level`. Every game from the starter names one.
+
 All three are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
 
 A result holds `editor` when there is something to say: `linked` is true while an editor holds the project, and `news` says in words when an editor joined, was closed, or stopped without closing.

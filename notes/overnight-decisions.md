@@ -1495,6 +1495,7 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 | Where that window opens | a. Without the keyboard and not full screen; the game waits for a click (recommended: nothing you type goes into the game). b. In front and active after your yes | a. On Linux the desktop decides about the keyboard | `--in-background` in `apart.rs` |
 | May the agent play a level the editor does not show | a. Yes in its own window, no in the 3D view, which stays yours (recommended). b. In both | a | `level` in `play` of `projects.rs` |
 | A copy of a level by the agent | a. A step that is saved with the project, as all its changes (recommended). b. On the disk at once, as *Save Level As* | a | `new_level` in `editing.rs` |
+| A new level that becomes the first by name, in a project whose `tickora.json` names none | a. It is told and nothing more, as for a person (recommended: every game from the starter names its first level). b. Ask, as for the setting. c. *New Level* writes the first level down | a | The words in `editing.rs` |
 | Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
 
 Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.
