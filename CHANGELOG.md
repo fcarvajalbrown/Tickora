@@ -146,6 +146,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- A new game looks like the coal mine: smooth pictures instead of blocky ones, contact shadows, smooth edges, fog, bloom and the grade of the mine, lamps on wires that cast shadows, a patterned lamp beam, darker wood, and one material file for each surface. Its rules and recordings are the same.
 - The light of the mine: lamps with an edge, up to five of them with shadows, a warmer lantern, and black that is black. A game can use the same with `SpotShape::Square`, `SpotLight::shadow_fade` and `Encode::Srgb`; without them its pictures stay as they were. Six spot lights can cast shadows in a picture, where it was four.
 - The mine's three monsters have detailed skin, faces, hands and claws, with up to 50,000 triangles from near and a lighter mesh from afar. How they move, hear and hunt is the same.
 - A mesh placed many times is on the graphics card once, and so is a picture that several materials use. What neither the camera nor a lamp reaches is not drawn, and the shadows of a lamp are drawn again only when the lamp or something in its light changed.
