@@ -14,8 +14,8 @@ use tickora_app::{
 };
 use tickora_core::path::AssetPath;
 use tickora_objects::{Waits, taken_while_playing, waiting};
-use tickora_project::project::LEVEL_FOLDER;
 use tickora_project::graph::GraphFile;
+use tickora_project::project::LEVEL_FOLDER;
 use tickora_project::{Level, level_name, script_of};
 use tickora_script::rows::Script;
 

@@ -96,7 +96,7 @@ pub fn ways() -> &'static [(Is, &'static str)] {
 
 pub fn way(is: Is) -> &'static str {
     let known = WAYS.iter().find(|(known, _)| *known == is);
-    known.map_or("is", |(_, words)| words)
+    known.map_or("is", |(_, words)| *words)
 }
 
 pub fn source(key: &str) -> &str {
@@ -185,9 +185,10 @@ pub fn shown(step: &Step, slot: Slot) -> String {
         (Step::Wait(seconds), Slot::Seconds) => seconds.to_string(),
         (Step::Say(said), Slot::Said) => said.clone(),
         (Step::Run(function) | Step::Cancel(function), Slot::Function) => function.clone(),
-        (Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. }, Slot::Name) => {
-            name.clone()
-        }
+        (
+            Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. },
+            Slot::Name,
+        ) => name.clone(),
         (Step::Check { is, .. }, Slot::Is) => way(*is).to_string(),
         (
             Step::Ask {
@@ -240,7 +241,10 @@ pub fn put(step: &Step, slot: Slot, text: &str) -> Result<Step, String> {
             }
             *function = text.trim().to_string();
         }
-        (Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. }, Slot::Name) => {
+        (
+            Step::Check { name, .. } | Step::Set { name, .. } | Step::Add { name, .. },
+            Slot::Name,
+        ) => {
             *name = kept_name(text)?;
         }
         (Step::Check { is, to, .. }, Slot::Is) => {
@@ -362,10 +366,11 @@ fn near(at: [i64; 2]) -> [i64; 2] {
 }
 
 fn fresh(step: &Step, function: &Function, also: &BTreeSet<String>, rng: &mut Rng) -> String {
-    let taken = |id: &ObjectId| {
-        function.boxes.contains_key(id.as_str()) || also.contains(id.as_str())
-    };
-    ObjectId::fresh(step.kind(), rng, taken).as_str().to_string()
+    let taken =
+        |id: &ObjectId| function.boxes.contains_key(id.as_str()) || also.contains(id.as_str());
+    ObjectId::fresh(step.kind(), rng, taken)
+        .as_str()
+        .to_string()
 }
 
 fn check_wire(function: &Function, from: &str, to: &str) -> Result<(), String> {
@@ -529,7 +534,9 @@ pub fn apply(
                 return Err(format!("A function has up to {MOST_BOXES} boxes"));
             }
             let id = fresh(step, function, &BTreeSet::new(), rng);
-            function.boxes.insert(id.clone(), GraphBox::from(step.clone()));
+            function
+                .boxes
+                .insert(id.clone(), GraphBox::from(step.clone()));
             if let Some(from) = from {
                 check_wire(function, from, &id)?;
                 function.wires.insert(from.clone(), id.clone());
@@ -633,7 +640,9 @@ mod tests {
         let mut file = scare();
         let function = file.functions.get_mut(NAME).unwrap();
         function.wires.remove("ask-w3np.no");
-        function.wires.insert("start".to_string(), "do-c8rt".to_string());
+        function
+            .wires
+            .insert("start".to_string(), "do-c8rt".to_string());
         let places = placed(&file, NAME);
         let spots: BTreeSet<[i64; 2]> = places.values().copied().collect();
         assert_eq!(spots.len(), 5);

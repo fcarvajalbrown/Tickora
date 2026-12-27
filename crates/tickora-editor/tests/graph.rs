@@ -8,8 +8,8 @@ use std::time::Instant;
 use common::Folder;
 use egui::accesskit::Role;
 use egui::{
-    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect,
-    TouchPhase, vec2,
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase,
+    vec2,
 };
 use egui_kittest::kittest::Queryable;
 use egui_kittest::{Harness, Node};
@@ -65,7 +65,11 @@ fn level() -> Level {
         ("point_light-w8de", "Corridor lamp", None),
         (DOOR, "Cellar door", Some(("model", "meshes/door.glb"))),
         ("creature-s7ep", "Creature", None),
-        ("sound-v5kd", "Whisper", Some(("sound", "audio/whisper.wav"))),
+        (
+            "sound-v5kd",
+            "Whisper",
+            Some(("sound", "audio/whisper.wav")),
+        ),
     ]
     .into_iter()
     .enumerate()
@@ -325,7 +329,12 @@ fn a_person_draws_the_door_scare_with_clicks_and_keys_alone() {
     let start = desk.rect("Box Start").min;
     let at = |x: f32, y: f32| start + vec2(x, y + HEAD / 2.0) * zoom;
     desk.pick("Exit of Start", at(200.0, 0.0), "lamp put", LAMP_OUT);
-    desk.pick(&format!("Exit of {LAMP_OUT}"), at(420.0, 0.0), "wait", "Wait");
+    desk.pick(
+        &format!("Exit of {LAMP_OUT}"),
+        at(420.0, 0.0),
+        "wait",
+        "Wait",
+    );
     desk.write("Wait: seconds", "1.5");
     desk.key(Modifiers::NONE, Key::Enter);
     desk.pick("Exit of Wait", at(620.0, 0.0), "door shut", DOOR_SHUT);
@@ -406,7 +415,10 @@ fn a_wire_a_cut_a_move_of_three_and_a_delete_are_each_one_step_of_undo() {
     assert_eq!(desk.text().unwrap(), first);
     let from = desk.rect("Exit of Start").center();
     desk.drag(from, desk.head("Wait"));
-    assert!(desk.wires().contains(&("start".to_string(), "wait-h6xs".to_string())));
+    assert!(
+        desk.wires()
+            .contains(&("start".to_string(), "wait-h6xs".to_string()))
+    );
     assert_eq!(desk.wires().len(), 5);
     desk.undo();
     desk.click_at(desk.head("Wait"), Modifiers::NONE);
@@ -482,7 +494,10 @@ fn boxes_are_copied_pasted_and_doubled_and_a_field_keeps_its_keys() {
     assert_eq!(desk.steps(), ["Change a Box of door_scare"]);
     desk.click_at(desk.head("Wait"), Modifiers::NONE);
     desk.key(Modifiers::NONE, Key::Home);
-    assert!(desk.rect("Graph ground").contains_rect(desk.rect(&format!("Box {WHISPER}"))));
+    assert!(
+        desk.rect("Graph ground")
+            .contains_rect(desk.rect(&format!("Box {WHISPER}")))
+    );
 }
 
 #[test]
@@ -495,7 +510,10 @@ fn a_box_whose_object_is_gone_says_so_and_undo_clears_it() {
     desk.window.run_steps(4);
     let told = desk.panel().mistakes_of("do-m2pq").join(" ");
     assert!(told.contains(DOOR), "{told}");
-    desk.click_at(desk.rect("Graph ground").left_top() + vec2(20.0, 20.0), Modifiers::NONE);
+    desk.click_at(
+        desk.rect("Graph ground").left_top() + vec2(20.0, 20.0),
+        Modifiers::NONE,
+    );
     desk.undo();
     assert!(desk.panel().mistakes_of("do-m2pq").is_empty());
 }

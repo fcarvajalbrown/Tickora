@@ -3,9 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, Hasher};
 
 use egui::{
-    Align2, Area, Context, Event, FontId, Frame, Id, Key, Modifiers, Order,
-    PointerButton, Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder,
-    Vec2, vec2,
+    Align2, Area, Context, Event, FontId, Frame, Id, Key, Modifiers, Order, PointerButton, Pos2,
+    Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, vec2,
 };
 use tickora_app::BoxesRun;
 use tickora_core::path::AssetPath;
@@ -86,6 +85,7 @@ struct Lens {
 }
 
 type Read = (u64, AssetPath, Result<GraphFile, String>);
+type Names = Vec<(AssetPath, Vec<String>)>;
 
 #[derive(Default)]
 pub struct GraphPanel {
@@ -105,7 +105,7 @@ pub struct GraphPanel {
     refused: Option<String>,
     has_keys: bool,
     read: Option<Read>,
-    names: Option<(u64, Vec<(AssetPath, Vec<String>)>)>,
+    names: Option<(u64, Names)>,
     wrong: Option<(u64, Vec<Wrong>)>,
     pub(crate) goes_to: Option<Target>,
     lit: Vec<(String, String, f64)>,
@@ -334,11 +334,11 @@ impl GraphPanel {
         project.revision() != before
     }
 
-    fn files(&mut self, project: &OpenProject, own: &AssetPath) -> Vec<(AssetPath, Vec<String>)> {
+    fn files(&mut self, project: &OpenProject, own: &AssetPath) -> Names {
         let at = project.revision();
         if !self.names.as_ref().is_some_and(|(known, _)| *known == at) {
             let graphs = project.project().graphs();
-            let mut files: Vec<(AssetPath, Vec<String>)> = graphs
+            let mut files: Names = graphs
                 .filter(|(file, _)| *file == own || is_shared(file.as_str()))
                 .map(|(file, text)| {
                     let names = read(Some(text))
@@ -409,9 +409,16 @@ impl GraphPanel {
         ui.scope_builder(UiBuilder::new().max_rect(list.shrink(6.0)), |ui| {
             self.list(ui, &own, &path, &files);
         });
-        let known = |name: &String| graph.as_ref().is_ok_and(|it| it.functions.contains_key(name));
+        let known = |name: &String| {
+            graph
+                .as_ref()
+                .is_ok_and(|it| it.functions.contains_key(name))
+        };
         if !self.function.as_ref().is_some_and(known) {
-            let first = graph.as_ref().ok().and_then(|it| it.functions.keys().next());
+            let first = graph
+                .as_ref()
+                .ok()
+                .and_then(|it| it.functions.keys().next());
             self.function = first.cloned();
             self.chosen.clear();
             self.fits = true;
@@ -498,7 +505,9 @@ impl GraphPanel {
             return;
         };
         let around = |one: &Seen| Rect::from_min_size(one.at.to_pos2(), one.size);
-        let all = seen.iter().fold(around(first), |all, one| all.union(around(one)));
+        let all = seen
+            .iter()
+            .fold(around(first), |all, one| all.union(around(one)));
         if seen.len() == 1 {
             self.zoom = 1.0;
             self.pan = vec2(ROOM_AROUND, ground.height() * 0.4) - all.min.to_vec2();
@@ -740,7 +749,12 @@ impl GraphPanel {
                 if entry.secondary_clicked() {
                     self.ask(path, name, Act::CutInto(one.id.clone()));
                 }
-                painter.circle(at, PIN * self.zoom, colors.field, Stroke::new(1.5, colors.text));
+                painter.circle(
+                    at,
+                    PIN * self.zoom,
+                    colors.field,
+                    Stroke::new(1.5, colors.text),
+                );
             }
             for exit in graph_edits::exits(one.step.as_ref()) {
                 let key = graph_edits::key(&one.id, exit);
@@ -828,7 +842,15 @@ impl GraphPanel {
         self.offer(ui, project, selection, path, name, functions);
     }
 
-    fn fields(&mut self, ui: &mut Ui, path: &AssetPath, name: &str, one: &Seen, step: &Step, rect: Rect) {
+    fn fields(
+        &mut self,
+        ui: &mut Ui,
+        path: &AssetPath,
+        name: &str,
+        one: &Seen,
+        step: &Step,
+        rect: Rect,
+    ) {
         let look = look::of(ui.ctx());
         let zoom = self.zoom;
         let small = FontId::proportional(SMALL_SIZE * zoom);
@@ -929,10 +951,10 @@ impl GraphPanel {
             return;
         }
         let (mut copies, mut cuts, mut pasted) = (false, false, None);
-        let pressed = |held: Modifiers, key: Key| {
-            ui.input_mut(|input| input.consume_key(held, key))
-        };
-        let deletes = pressed(Modifiers::NONE, Key::Delete) || pressed(Modifiers::NONE, Key::Backspace);
+        let pressed =
+            |held: Modifiers, key: Key| ui.input_mut(|input| input.consume_key(held, key));
+        let deletes =
+            pressed(Modifiers::NONE, Key::Delete) || pressed(Modifiers::NONE, Key::Backspace);
         let doubles = pressed(Modifiers::COMMAND, Key::D);
         copies |= pressed(Modifiers::COMMAND, Key::C);
         cuts |= pressed(Modifiers::COMMAND, Key::X);
@@ -953,7 +975,12 @@ impl GraphPanel {
                 }
             }
         });
-        let boxes: BTreeSet<String> = self.chosen.iter().filter(|id| *id != START).cloned().collect();
+        let boxes: BTreeSet<String> = self
+            .chosen
+            .iter()
+            .filter(|id| *id != START)
+            .cloned()
+            .collect();
         let text = graph_edits::copy(graph, name, &boxes);
         if let (true, Some(text)) = (copies || cuts, &text) {
             ui.ctx().copy_text(text.clone());
@@ -969,7 +996,9 @@ impl GraphPanel {
         }
         if let Some(text) = pasted {
             let over = ui.input(|input| input.pointer.hover_pos());
-            let at = over.filter(|at| ground.contains(*at)).unwrap_or(ground.center());
+            let at = over
+                .filter(|at| ground.contains(*at))
+                .unwrap_or(ground.center());
             let at = snapped(lens.back(at));
             self.ask(path, name, Act::Paste { text, at });
         }

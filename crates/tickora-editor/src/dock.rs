@@ -92,7 +92,12 @@ impl TabViewer for Panels<'_> {
     }
 
     fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
-        let bare = [Panel::Viewport, Panel::Terminal, Panel::Script, Panel::Graph];
+        let bare = [
+            Panel::Viewport,
+            Panel::Terminal,
+            Panel::Script,
+            Panel::Graph,
+        ];
         bare.contains(panel).then(|| {
             let mut style = style.clone();
             style.tab_body.inner_margin = Margin::ZERO;

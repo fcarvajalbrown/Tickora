@@ -9,8 +9,8 @@ use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_project::graph::GraphFile;
 use tickora_project::{
-    Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value, Warning, Word, a,
-    Author, Command, Edit, graph_of, missing_item, project_items, script_of,
+    Author, Command, Edit, Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value,
+    Warning, Word, a, graph_of, missing_item, project_items, script_of,
 };
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
 use tickora_script::wiring::{self, Change, Happening, Owner, Steps, Wiring};

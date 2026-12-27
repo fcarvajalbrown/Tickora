@@ -254,6 +254,10 @@ mod tests {
         let names = |step: &Step| object_of(step).map(str::to_string);
         let objects: Vec<String> = all.iter().filter_map(|it| names(&it.step)).collect();
         assert!(!objects.is_empty());
-        assert!(objects.iter().all(|it| [ME, WHO, LEVEL].contains(&it.as_str())));
+        assert!(
+            objects
+                .iter()
+                .all(|it| [ME, WHO, LEVEL].contains(&it.as_str()))
+        );
     }
 }

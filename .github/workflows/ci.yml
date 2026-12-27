@@ -14,21 +14,6 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
-  formatted:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - run: cargo fmt
-      - run: git diff > formatted.patch
-      - uses: actions/upload-artifact@v4
-        with:
-          name: formatted
-          path: formatted.patch
-
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
