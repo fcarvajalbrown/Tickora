@@ -50,7 +50,9 @@ fn material(object: &Object, source: Source) -> Result<Option<String>, String> {
     let name = path.as_ref().and_then(material_name);
     match name.filter(|name| source.assets.materials.contains_key(*name)) {
         Some(name) => Ok(Some(name.to_string())),
-        None => Err(format!("is drawn without its material: {file} is not there")),
+        None => Err(format!(
+            "is drawn without its material: {file} is not there"
+        )),
     }
 }
 
@@ -98,7 +100,11 @@ fn mesh(
         let (part, _) = parts.entry(&worn.material).or_insert_with(|| {
             let part = Primitive {
                 material: worn.material.clone(),
-                base_color: if worn.material == NAME { BARE } else { [1.0; 4] },
+                base_color: if worn.material == NAME {
+                    BARE
+                } else {
+                    [1.0; 4]
+                },
                 positions: Vec::new(),
                 normals: Vec::new(),
                 uvs: Vec::new(),

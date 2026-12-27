@@ -149,7 +149,10 @@ fn a_hole_shows_its_own_material_or_that_of_the_wall() {
         assert_eq!(parts.without_mesh.len(), 1);
         let mesh = &parts.meshes[0].1.mesh;
         let count = |part: &Primitive| (part.material.clone(), part.indices.len() / 3);
-        mesh.primitives.iter().map(count).collect::<BTreeMap<_, _>>()
+        mesh.primitives
+            .iter()
+            .map(count)
+            .collect::<BTreeMap<_, _>>()
     };
     let same = shown(None);
     assert_eq!(same.keys().collect::<Vec<_>>(), ["brick"]);

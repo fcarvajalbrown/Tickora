@@ -141,9 +141,10 @@ fn a_doorway_goes_through_a_wall_also_when_its_faces_lie_in_the_faces_of_the_wal
         let wanted = 20.0 * (400.0 * 250.0 - 90.0 * high);
         assert!(is_near(volume(&solid), wanted), "{thick} {sunk}");
         assert!(close_all_round(&solid), "{thick} {sunk}");
-        let has_a_sill = solid.faces.iter().any(|face| {
-            face.by.is_some() && face.normal[2] > 0.5
-        });
+        let has_a_sill = solid
+            .faces
+            .iter()
+            .any(|face| face.by.is_some() && face.normal[2] > 0.5);
         assert!(!has_a_sill, "a sill is left: {thick} {sunk}");
         let lintel = solid.faces.iter().filter(|face| face.by.is_some());
         assert_eq!(lintel.count(), 3, "{thick} {sunk}");
@@ -207,8 +208,15 @@ fn a_wall_and_its_door_turned_together_stay_as_clean_as_straight_ones() {
         room.hole("box_shape-door", at, [90.0, 20.0, 210.0]).turn = turn;
         let solid = room.solid("box_shape-wall");
         let wanted = 20.0 * (400.0 * 250.0 - 90.0 * 210.0);
-        assert!((volume(&solid) - wanted).abs() < 50.0, "{yaw}: {}", volume(&solid));
-        assert_eq!(solid.faces.iter().filter(|face| face.by.is_some()).count(), 3);
+        assert!(
+            (volume(&solid) - wanted).abs() < 50.0,
+            "{yaw}: {}",
+            volume(&solid)
+        );
+        assert_eq!(
+            solid.faces.iter().filter(|face| face.by.is_some()).count(),
+            3
+        );
         assert!(close_all_round(&solid), "{yaw}");
     }
 }
@@ -221,7 +229,11 @@ fn a_shape_that_a_hole_swallows_is_gone_and_a_hole_is_never_solid() {
     assert!(room.solid("box_shape-crate").is_cut_away());
     let hole = ObjectId::new("box_shape-hole").unwrap();
     let shapes = Shapes::read(&room.0, &KINDS);
-    assert!(shapes.solid(room.0.object(&hole).unwrap(), &KINDS).is_none());
+    assert!(
+        shapes
+            .solid(room.0.object(&hole).unwrap(), &KINDS)
+            .is_none()
+    );
 }
 
 fn depth(shape: &Shape, at: [f64; 3]) -> f64 {
@@ -281,7 +293,11 @@ fn put_by_chance(room: &mut Room, rng: &mut Rng, id: &str, is_hole: bool) {
     let step = if rng.chance(3, 4) { 10.0 } else { 0.37 };
     let at = [0; 3].map(|_| pick(rng, -8, 8, step));
     let size = [0; 3].map(|_| pick(rng, 1, 20, step) + 1.0);
-    let size = if step == 10.0 { size.map(|side| side - 1.0) } else { size };
+    let size = if step == 10.0 {
+        size.map(|side| side - 1.0)
+    } else {
+        size
+    };
     let turn = match rng.below(4) {
         0 | 1 => [0.0, f64::from(rng.below(4)) * 90.0, 0.0],
         2 => [0.0, 30.0, 0.0],
@@ -340,7 +356,11 @@ fn shapes_cut_by_chance_are_closed_and_hold_what_they_should() {
             let wanted = own_depth > 0.0 && in_a_hole < 0.0;
             let found = times_around(&solid, wide(local));
             let is_right = (found - f64::from(u8::from(wanted))).abs() < 0.01;
-            assert!(is_right, "round {round}: {found} at {at:?}\n{}", room.0.write());
+            assert!(
+                is_right,
+                "round {round}: {found} at {at:?}\n{}",
+                room.0.write()
+            );
             asked += 1;
         }
     }
@@ -365,8 +385,13 @@ fn a_picture_lies_straight_on_every_side_and_runs_round_a_pillar() {
     right(&round);
     let sides: Vec<_> = round.faces.iter().filter(|face| face.is_rolled).collect();
     let across = |face: &tickora_shapes::Face| {
-        let along = face.corners.iter().map(|at| dot(wide(*at), face.along) + face.start);
-        along.fold([f64::MAX, f64::MIN], |[low, high], at| [low.min(at), high.max(at)])
+        let along = face
+            .corners
+            .iter()
+            .map(|at| dot(wide(*at), face.along) + face.start);
+        along.fold([f64::MAX, f64::MIN], |[low, high], at| {
+            [low.min(at), high.max(at)]
+        })
     };
     for pair in sides.windows(2) {
         assert!((across(pair[0])[0] - across(pair[1])[1]).abs() < 1e-6);

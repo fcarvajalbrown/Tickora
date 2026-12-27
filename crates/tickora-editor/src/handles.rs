@@ -228,7 +228,11 @@ impl Handle {
                     }));
                 }
                 Tool::Size => {
-                    let ways: &[f64] = if self.one_by_one { &[1.0, -1.0] } else { &[1.0] };
+                    let ways: &[f64] = if self.one_by_one {
+                        &[1.0, -1.0]
+                    } else {
+                        &[1.0]
+                    };
                     parts.extend(ways.iter().filter_map(|way| {
                         let [from, to] = self.arm(sight, axis, *way)?;
                         Some(Part {

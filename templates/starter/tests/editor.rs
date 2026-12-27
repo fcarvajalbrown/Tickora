@@ -547,5 +547,8 @@ fn a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs() {
 
     type_numbers(&mut editor, "Location", [400, 600, 0]);
     let [beside_the_door, _] = farthest_and_highest(&mut editor);
-    assert!((340.0..360.0).contains(&beside_the_door), "{beside_the_door}");
+    assert!(
+        (340.0..360.0).contains(&beside_the_door),
+        "{beside_the_door}"
+    );
 }

@@ -87,11 +87,7 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
     part_among(object, source, &Shapes::read(source.level, source.kinds))
 }
 
-pub(crate) fn part_among(
-    object: &Object,
-    source: Source,
-    shapes: &Shapes,
-) -> Result<Part, String> {
+pub(crate) fn part_among(object: &Object, source: Source, shapes: &Shapes) -> Result<Part, String> {
     let Some(kind) = source.kinds.get(object.kind()) else {
         return Err(format!(
             "is not drawn: the kind {:?} is not known here",
@@ -140,7 +136,12 @@ impl LevelView {
             .filter_map(|id| source.level.object(id))
             .filter_map(|object| {
                 let kind = object.base_kind(source.kinds);
-                Mark::new(&lens, object, kind, shapes::mark_place(object, source.kinds))
+                Mark::new(
+                    &lens,
+                    object,
+                    kind,
+                    shapes::mark_place(object, source.kinds),
+                )
             })
             .collect();
         let has_letters = source.level.objects().any(|it| it.kind() == "tiles");

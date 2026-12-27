@@ -219,7 +219,11 @@ fn a_wall_gets_its_size_in_numbers_a_doorway_and_a_material_and_is_saved_as_text
     assert_eq!(hands.app().view().warnings(), []);
 
     hands.editor.app_mut().select(Some(target(&wall)));
-    hands.editor.app_mut().browser_mut().go_to("assets/materials");
+    hands
+        .editor
+        .app_mut()
+        .browser_mut()
+        .go_to("assets/materials");
     hands.idle(4);
     let brick = hands.find("brick").center();
     hands.click(brick);
@@ -233,7 +237,11 @@ fn a_wall_gets_its_size_in_numbers_a_doorway_and_a_material_and_is_saved_as_text
     hands.key(Modifiers::COMMAND, Key::S);
     let saved = std::fs::read_to_string(folder.file(cellar::LEVEL)).unwrap();
     assert_eq!(saved, text(&hands));
-    for words in ["\"size\": [60, 100, 210]", "\"hole\": true", "\"kind\": \"box_shape\""] {
+    for words in [
+        "\"size\": [60, 100, 210]",
+        "\"hole\": true",
+        "\"kind\": \"box_shape\"",
+    ] {
         assert!(saved.contains(words), "{words} in {saved}");
     }
     let read = Level::read(&kinds, saved.as_bytes()).unwrap();

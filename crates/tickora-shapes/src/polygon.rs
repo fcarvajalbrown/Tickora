@@ -45,7 +45,10 @@ fn bound(axis: usize, sign: i64) -> Plane {
 impl Polygon {
     fn all_of(plane: Plane) -> Polygon {
         let size = plane.normal.map(i64::abs);
-        let main = (0..3).fold(0, |most, axis| if size[axis] > size[most] { axis } else { most });
+        let main = (0..3).fold(
+            0,
+            |most, axis| if size[axis] > size[most] { axis } else { most },
+        );
         let (a, b) = ((main + 1) % 3, (main + 2) % 3);
         let mut edges = [bound(b, -1), bound(a, 1), bound(b, 1), bound(a, -1)];
         if plane.normal[main] < 0 {
@@ -147,7 +150,9 @@ pub(crate) fn all_without(from: Vec<Polygon>, cell: &[Plane], beside: Beside) ->
 pub(crate) fn faces(cell: &[Plane]) -> Vec<Polygon> {
     let others = |own: usize| {
         let planes = cell.iter().enumerate();
-        planes.filter(move |(at, _)| *at != own).map(|(_, plane)| *plane)
+        planes
+            .filter(move |(at, _)| *at != own)
+            .map(|(_, plane)| *plane)
     };
     cell.iter()
         .enumerate()

@@ -8,7 +8,7 @@ use tickora_physics::{Channel, PhysicsWorld, Placement, QueryParams, Shape};
 use tickora_project::{Kinds, Level};
 
 const ROOM: &str = include_str!("shapes.level.json");
-const SOLID_ROOM: u64 = 0;
+const SOLID_ROOM: u64 = 13_832_931_412_124_494_901;
 
 fn assets() -> Folder {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/render_fixtures");

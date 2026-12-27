@@ -79,13 +79,14 @@ pub(crate) fn meet(a: &Plane, b: &Plane, c: &Plane) -> Point {
         (b.away, cross(c.normal, a.normal)),
         (c.away, cross(a.normal, b.normal)),
     ];
-    let under: i128 = (0..3)
-        .map(|k| i128::from(a.normal[k]) * ways[0].1[k])
-        .sum();
+    let under: i128 = (0..3).map(|k| i128::from(a.normal[k]) * ways[0].1[k]).sum();
     debug_assert!(under != 0, "three planes of a corner meet in one point");
     let sign = if under < 0 { -1 } else { 1 };
     let over = [0, 1, 2].map(|k| {
-        let sum: i128 = ways.iter().map(|(away, way)| i128::from(*away) * way[k]).sum();
+        let sum: i128 = ways
+            .iter()
+            .map(|(away, way)| i128::from(*away) * way[k])
+            .sum();
         sum * sign
     });
     Point {
