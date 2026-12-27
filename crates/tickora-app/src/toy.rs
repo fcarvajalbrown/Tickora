@@ -19,6 +19,8 @@ thread_local! {
     pub static CELLAR: RefCell<String> = const { RefCell::new(String::new()) };
 }
 
+pub const BREAKS: &str = "it breaks";
+
 #[derive(Debug, PartialEq)]
 pub struct Steps(pub usize);
 
@@ -36,6 +38,7 @@ impl Sim for Steps {
     type Input = Push;
 
     fn step(&mut self, _: u64, _: &[InputEvent<Push>], _: &mut Rng) {
+        assert!(CELLAR.with_borrow(|text| text != BREAKS), "the floor gave way");
         self.0 += 1;
     }
 

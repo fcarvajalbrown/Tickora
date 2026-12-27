@@ -12,7 +12,7 @@ use crate::leash::Leash;
 use crate::options::{self, Offers, Options};
 use crate::pacing::TICK_RATE;
 use crate::session::{self, Summary, said};
-use crate::{data, measure, report, starts, window};
+use crate::{crash, data, measure, report, starts, window};
 
 const TICK: Duration = Duration::from_nanos(1_000_000_000 / TICK_RATE as u64);
 
@@ -57,11 +57,16 @@ pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
     }
     if let (Some(seconds), true) = (options.measure, options.headless) {
         let measured = measure_headless::<G>(&options, seconds);
-        return finish::<G>(
-            measured
-                .map(|told| (if told.mismatch { FAILED } else { DONE }, told.text))
-                .map_err(|error| (FAILED, error)),
-        );
+        return match measured {
+            Ok(told) => {
+                let is_wrong = told.mismatch || told.too_slow.is_some();
+                let code = if is_wrong { FAILED } else { DONE };
+                finish::<G>(Ok((code, told.text)));
+                told.too_slow.into_iter().for_each(report::tell);
+                code
+            }
+            Err(error) => finish::<G>(Err((FAILED, error))),
+        };
     }
     play_and_report::<G>(options)
 }
@@ -95,7 +100,8 @@ fn play_and_report<G: Game>(mut options: Options) -> u8 {
     if !options.headless {
         options.data.get_or_insert_with(|| data::folder(G::NAME));
     }
-    let log = options.data.as_deref().and_then(report::open);
+    let data = options.data.clone();
+    let log = data.as_deref().and_then(report::open);
     report::note(format!(
         "{} on Tickora {}",
         G::NAME,
@@ -113,14 +119,19 @@ fn play_and_report<G: Game>(mut options: Options) -> u8 {
     }));
     let played = panic::catch_unwind(AssertUnwindSafe(|| play::<G>(options)));
     let error = match played {
-        Ok(Ok(())) => return DONE,
+        Ok(Ok(code)) => return code,
         Ok(Err(error)) => error,
         Err(panic) => {
             let place = place.lock().unwrap_or_else(PoisonError::into_inner);
             format!("The game had to stop.\nDetails: {}{place}", said(&*panic))
         }
     };
-    report::failed(G::TITLE, &error, log.as_deref());
+    let kept = data.map(|data| crash::keep(&data, G::NAME, &error, unix_seconds()));
+    let kept = kept.transpose().unwrap_or_else(|reason| {
+        report::note(format!("no crash folder: {reason}"));
+        None
+    });
+    report::failed(G::TITLE, &error, kept.or(log).as_deref());
     FAILED
 }
 
@@ -132,7 +143,16 @@ fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<measure:
     measure::headless::<G>(options, seconds, choice)
 }
 
-fn play<G: Game>(options: Options) -> Result<(), String> {
+fn since_1970() -> Duration {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.unwrap_or_default()
+}
+
+fn unix_seconds() -> u64 {
+    since_1970().as_secs()
+}
+
+fn play<G: Game>(options: Options) -> Result<u8, String> {
     let leash = if options.until_input_ends {
         Leash::on_the_input()
     } else {
@@ -141,21 +161,24 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     if let Some(ticks) = options.ticks {
         let summary = play_unseen::<G>(&options, ticks, &leash)?;
         report::answer(G::TITLE, &summary.to_text());
-        return Ok(());
+        return Ok(DONE);
     }
-    let clock = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
+    let clock = since_1970();
     let seed = options.seed.unwrap_or(clock.as_nanos() as u64);
     let folder = options.data.clone().unwrap_or_default();
     let path = recorded_to(&options, &folder.join(G::SESSIONS), clock.as_secs());
     let event_loop = EventLoop::new().map_err(report::no_desktop)?;
     let mut app = window::App::<G>::new(options, seed, path, leash)?;
     let ran = event_loop.run_app(&mut app);
-    let error = app.error.take();
+    let (error, too_slow) = (app.error.take(), app.too_slow.take());
     drop(app);
     ran.map_err(|e| format!("the window system failed: {e}"))?;
-    error.map_or(Ok(()), Err)
+    if let Some(error) = error {
+        return Err(error);
+    }
+    let code = if too_slow.is_some() { FAILED } else { DONE };
+    too_slow.into_iter().for_each(report::tell);
+    Ok(code)
 }
 
 fn recorded_to(options: &Options, sessions: &Path, unix_seconds: u64) -> PathBuf {
@@ -230,7 +253,8 @@ fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::toy::{CELLAR, Toy};
+    use crate::report::tests::alone_with_the_log;
+    use crate::toy::{BREAKS, CELLAR, Push, Toy};
 
     #[test]
     fn a_panic_is_reported_in_its_own_words() {
@@ -262,6 +286,45 @@ mod tests {
         let (code, text) = replay::<Toy>(&path, None).unwrap();
         assert_eq!(code, DONE, "{text}");
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_that_breaks_leaves_a_folder_whose_session_breaks_again() {
+        let _alone = alone_with_the_log();
+        let data = std::env::temp_dir().join(format!("tickora-broken-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&data);
+        CELLAR.set(BREAKS.to_string());
+        let session = data.join("sessions").join("1.tkil");
+        let words = "--headless --ticks 30 --start cellar --data";
+        let words = words.split_whitespace().map(str::to_string);
+        let named = |path: &Path| path.to_string_lossy().into_owned();
+        let places = [named(&data), "--record".to_string(), named(&session)];
+        assert_eq!(run_from::<Toy>(words.chain(places)), FAILED);
+        let left = std::fs::read_dir(data.join(crash::FOLDER)).unwrap();
+        let left: Vec<PathBuf> = left.map(|one| one.unwrap().path()).collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let log = std::fs::read_to_string(left[0].join(report::LOG)).unwrap();
+        assert!(log.contains("The game had to stop."), "{log}");
+        assert!(log.contains("the floor gave way"), "{log}");
+        let kept = left[0].join(crash::SESSION);
+        let (_, saved) = session::load::<Push>(&kept).unwrap();
+        assert_eq!(saved.broke.as_deref(), Some("the floor gave way"));
+        let (code, text) = replay::<Toy>(&kept, None).unwrap();
+        assert_eq!(code, DONE, "{text}");
+        CELLAR.set(String::new());
+        report::close();
+        std::fs::remove_dir_all(&data).unwrap();
+    }
+
+    #[test]
+    fn a_measured_game_above_its_limit_ends_with_an_error() {
+        let measured = |limit: &str| {
+            let words = "--headless --measure 0.2 --windowed-size 320x240 --limit";
+            let words = words.split_whitespace().chain([limit]);
+            run_from::<Toy>(words.map(str::to_string))
+        };
+        assert_eq!(measured("86400"), DONE);
+        assert_eq!(measured("0.000001"), FAILED);
     }
 
     #[test]

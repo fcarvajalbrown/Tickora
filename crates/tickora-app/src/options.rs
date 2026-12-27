@@ -19,6 +19,8 @@ const REST_HELP: &str =
   --windowed-size WxH      window of this size, not fullscreen (default 1280x720)
   --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
+  --limit MILLISECONDS     with --measure: end with an error when the slowest 1% of the frames
+                           take longer than this
   --headless               no window, no audio: with --measure draw offscreen, with --ticks
                            play without drawing
   --ticks N                with --headless: play N ticks, 60 a second, with no keys and print
@@ -58,6 +60,7 @@ pub struct Options {
     pub skip_menu: bool,
     pub mute: bool,
     pub measure: Option<f64>,
+    pub limit: Option<f64>,
     pub headless: bool,
     pub ticks: Option<u64>,
     pub record: Option<PathBuf>,
@@ -91,6 +94,7 @@ pub fn parse(
             "--project" if offers.project => options.project = Some(PathBuf::from(value()?)),
             "--sensitivity" => options.sensitivity = Some(positive(&name, &value()?)?),
             "--measure" => options.measure = Some(positive(&name, &value()?)?),
+            "--limit" => options.limit = Some(positive(&name, &value()?)?),
             "--windowed-size" => options.size = Some(size(&value()?)?),
             "--skip-menu" if offers.menu => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
@@ -109,6 +113,9 @@ pub fn parse(
     }
     if options.ticks.is_some() && !options.headless {
         return Err("--ticks only goes with --headless".to_string());
+    }
+    if options.limit.is_some() && options.measure.is_none() {
+        return Err("--limit only goes with --measure".to_string());
     }
     if options.replay.is_some() && options.measure.is_some() {
         if !options.headless {
@@ -184,7 +191,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --record c.tkil --until-input-ends --data b --skip-menu --help",
+            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --limit 33.3 --headless --record c.tkil --until-input-ends --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -198,6 +205,7 @@ mod tests {
                 skip_menu: true,
                 mute: true,
                 measure: Some(10.0),
+                limit: Some(33.3),
                 headless: true,
                 ticks: None,
                 record: Some(PathBuf::from("c.tkil")),
@@ -273,6 +281,8 @@ mod tests {
             "--project",
             "--seed -1",
             "--measure 0",
+            "--limit 20",
+            "--measure 5 --limit 0",
             "--headless",
             "--ticks 5",
             "--headless --ticks 0",

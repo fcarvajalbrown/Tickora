@@ -4,6 +4,7 @@ pub mod bindings;
 pub mod canvas;
 mod controllers;
 pub mod controls_page;
+pub mod crash;
 pub mod data;
 mod device;
 pub mod feed;

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
@@ -11,7 +12,9 @@ use tickora_core::sim::{Origin, Runner};
 use tickora_mcp::Playable;
 use tickora_objects::MeterStates;
 use tickora_project::project_meters;
-use tickora_render::{AdapterChoice, Display, PixelRect, Post, Renderer, ViewMode};
+use tickora_render::{
+    AdapterChoice, ColourBlind, Display, Effect, PixelRect, Post, Renderer, ViewMode,
+};
 
 const SEED: u64 = 1;
 const SAMPLE: &str = "samples/fear";
@@ -207,4 +210,64 @@ fn the_sample_is_read_without_a_warning_and_no_level_of_the_starter_has_a_meter(
     assert!(starter.shown_meters().is_none());
     let scene = look::scene(&starter, 0, look::eye(&starter));
     assert_eq!(effects(&scene.post), UNTOUCHED);
+}
+
+#[test]
+fn a_colour_blind_player_sees_the_afraid_picture_helped_and_its_cost_is_written_down() {
+    const FULL_HD: (u32, u32) = (1920, 1080);
+    const FRAMES: usize = 9;
+    let Some(folder) = std::env::var_os(PICTURES).map(PathBuf::from) else {
+        return;
+    };
+    std::fs::create_dir_all(&folder).unwrap();
+    let mut play = Play::new(&sample());
+    play.switches_the_lamp();
+    for _ in 0..500 {
+        play.step();
+    }
+    play.switches_the_lamp();
+    play.step();
+    let afraid = play.cellar().picture(play.runner.tick());
+    let mut calm = afraid.clone();
+    calm.post = Post::default();
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(FULL_HD.0, FULL_HD.1).unwrap();
+    renderer.time_effects(&mut target).unwrap();
+    let mut told = format!("{} at 1920x1080, median ms of a frame\n", renderer.info().name);
+    for (name, scene) in [("calm", &calm), ("afraid", &afraid)] {
+        for colour_blind in ColourBlind::ALL {
+            let display = Display {
+                colour_blind,
+                ..Display::default()
+            };
+            let mut whole = Vec::new();
+            let mut graded = Vec::new();
+            for _ in 0..FRAMES {
+                let began = Instant::now();
+                renderer
+                    .draw3(
+                        &mut target,
+                        scene,
+                        &scene.camera,
+                        ViewMode::Lit,
+                        &display,
+                        &[],
+                    )
+                    .unwrap();
+                whole.push(began.elapsed().as_secs_f64() * 1000.0);
+                let effects = target.cost().effects;
+                graded.extend(effects.map(|cost| cost.milliseconds(Effect::Grade)));
+            }
+            let median = |mut times: Vec<f64>| {
+                times.sort_by(f64::total_cmp);
+                times.get(times.len() / 2).copied()
+            };
+            let (whole, graded) = (median(whole), median(graded));
+            told += &format!("{name}, {colour_blind:?}: frame {whole:?}, end steps {graded:?}\n");
+            let image = renderer.read_offscreen(&target).unwrap();
+            let file = folder.join(format!("{name}_{colour_blind:?}.png").to_lowercase());
+            std::fs::write(file, image.to_png().unwrap()).unwrap();
+        }
+    }
+    std::fs::write(folder.join("what_it_costs.txt"), told).unwrap();
 }

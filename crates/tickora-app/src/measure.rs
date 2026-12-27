@@ -201,9 +201,18 @@ pub fn report(info: &AdapterInfo, size: (u32, u32), milliseconds: &[f64]) -> Str
     text
 }
 
+pub fn too_slow(milliseconds: &[f64], limit: Option<f64>) -> Option<String> {
+    let slowest = stats(milliseconds)?.p99;
+    let limit = limit.filter(|limit| slowest > *limit)?;
+    Some(format!(
+        "Too slow: the slowest 1% of the frames take {slowest:.3} ms or more, above the limit of {limit} ms"
+    ))
+}
+
 pub struct Measured {
     pub text: String,
     pub mismatch: bool,
+    pub too_slow: Option<String>,
 }
 
 fn follow<G: Game>(path: &Path, options: &Options) -> Result<(G, Summary), String> {
@@ -294,7 +303,11 @@ pub fn headless<G: Game>(
         mismatch = differs;
     }
     text.push_str(&breakdown(&frames));
-    Ok(Measured { text, mismatch })
+    Ok(Measured {
+        text,
+        mismatch,
+        too_slow: too_slow(&milliseconds, options.limit),
+    })
 }
 
 #[cfg(test)]
@@ -350,6 +363,19 @@ mod tests {
         assert!(changed.mismatch, "{}", changed.text);
         assert!(changed.text.contains("replay_hashes: MISMATCH"));
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn only_a_slowest_part_above_the_limit_is_too_slow() {
+        let mut times = vec![10.0; 99];
+        times.push(500.0);
+        assert_eq!(too_slow(&times, Some(10.0)), None);
+        times.push(500.0);
+        assert_eq!(too_slow(&times, None), None);
+        let told = too_slow(&times, Some(33.3)).unwrap();
+        assert!(told.contains("take 500.000 ms"), "{told}");
+        assert!(told.contains("limit of 33.3 ms"), "{told}");
+        assert_eq!(too_slow(&[], Some(1.0)), None);
     }
 
     #[test]

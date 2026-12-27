@@ -8,6 +8,7 @@ use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::Scene3;
 use winit::keyboard::KeyCode;
 
+use crate::crash;
 use crate::game::{Action, KeyInput, Preferences};
 use crate::pacing::Pacer;
 use crate::pad::{Device, Sticks};
@@ -152,6 +153,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             let folder = record.path().parent().unwrap_or(Path::new(""));
             let next = number(record.path()).map_or(0, |number: u64| number + 1);
             let path = session::new_path(folder, next);
+            crash::recorded_to(&path);
             record.go_on_in(path);
         }
         self.restart_clock();
@@ -349,6 +351,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     }
 
     fn record_with(&mut self, recorder: Recorder) {
+        crash::recorded_to(recorder.path());
         self.record = Some(recorder);
         self.save();
     }
