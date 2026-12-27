@@ -70,7 +70,7 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
-| `point_light` | A light with nothing to be seen around it |
+| `point_light` | A light with nothing to be seen around it. With the model `meshes/hanging_lamp.glb` and the glow `meshes/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
 
@@ -116,6 +116,12 @@ A level without letters plays all of these, and its functions too. The *Add* men
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
+
+## How it looks
+
+The game is drawn with the light of the engine's coal mine: mostly dark, and what is lit is worth looking at. A new level starts without it. Copy the `world` of `levels/cellar.level.json` into it: exposure, fog, bloom, grain, darker corners and weaker colours.
+
+What is the same in every level is in `src/look.rs`: smooth pictures, contact shadows, smooth edges, the beam of the lamp and the faint light at the eye. The pattern of the beam is `assets/gobos/lamp.png`; without that file the beam is plain. How metallic, rough and shiny a surface is stands in `assets/materials/`, one file each.
 
 ## Where things are
 

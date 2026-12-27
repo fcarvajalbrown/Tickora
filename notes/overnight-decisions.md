@@ -1486,3 +1486,19 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 | The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
 | Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
 | How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
+
+## How a new game looks (open, for Felipe)
+
+Decided by him: like the mine with the effects on, and plain letters. The rows are choices made while building it. `cargo run --release -p starter-game --example places -- draw FOLDER` draws the five places, `-- time` measures them.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| The plain letters | a. Wait for `overnight/ci-once`, where a game names its font file, then use Inter, which the editor has (recommended). b. A second baked font of about 1 MB and a switch in `tickora-app` now | a. `main` has one baked font for every game, the typewriter. New games keep it until then | Nothing to undo |
+| How strong the player's lamp is | a. A little stronger than the mine's: beam 3.2 in place of 2.5, round light 0.5 in place of 0.25, because no lamp or arm is seen in the hand (recommended). b. The mine's numbers | a. | `LAMP_BEAM` and `LAMP_SPILL` in `templates/starter/src/look.rs` |
+| The light a bulb throws on the ceiling | a. 6 percent of its strength, twice the mine's, in place of bounced light, which only the mine has baked (recommended). b. The mine's 3 percent | a. | `BULB_FILL` in the same file |
+| Lamps in the levels without letters | a. They stay `point_light`, get a lamp as their model, and `look.rs` draws that model as a shaded lamp with shadows (recommended: no recording changes). b. Make them `spot_light`: the editor would show the same, but the hash of every recording there changes. c. Bare points without shadows, as before | a. The editor's 3D view shows a point light until Play | Take `model` and `glow` out of the lamps in `levels/` |
+| Size of the pictures | a. 256 pixels for 2 m, smoothed; twice as sharp as the mine's rock (recommended: a new game stays small). b. 512: sharper close to a wall, about 1 to 2 MB more, estimated | a. | `size` in `templates/starter/art/psx_bake.json`, then `psx_bake.py` |
+| Colour of the wood and stone | a. Wood much greyer, stone greyer and lighter, near the mine's (recommended). b. The orange wood | a. | `tint` and `saturation` in the same file |
+| A new level made in the editor | a. It keeps the plain defaults of `world`, and the starter's README says to copy the cellar's (recommended for now). b. Other defaults in the engine: every level that leaves them out changes | a. | Nothing to undo |
+
+Frame time on the RTX 3060 at 1920x1080, median of 300 frames, in ms, before and after: start 2.6 and 3.9, hall 3.2 and 4.3, way out 2.4 and 3.6, small room 1.7 and 3.6, workshop 1.3 and 3.4. Times 1.43 that is at most 6.2 ms on a GTX 1080, where 33 are allowed; no GTX 1080 has run it. A new game grows by 54 KB, from 6.93 to 6.98 MB.

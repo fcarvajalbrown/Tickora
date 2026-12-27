@@ -2,16 +2,18 @@
   "format": "tickora-level 0",
   "name": "Cellar",
   "world": {
-    "ambient": [0.0022, 0.0026, 0.0032],
-    "bloom_strength": 0.6,
-    "bloom_threshold": 3,
-    "exposure": 1.5,
-    "fog_color": [0.0035, 0.004, 0.0045],
-    "fog_density": 0.9,
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
     "fog_end": 2200,
-    "grain": 0.05,
-    "saturation": 0.85,
-    "vignette": 0.45
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
   },
   "objects": [
     {
@@ -39,14 +41,13 @@
       "at": [1300, 1900, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 640,
         "cast_shadows": true,
-        "color": [1, 0.72, 0.4],
-        "falloff_pow": 1.6,
-        "fov": 138,
-        "haze": 0.03,
-        "intensity": 4.6,
-        "shadow_resolution": "medium"
+        "color": [1, 0.92, 0.72],
+        "falloff_pow": 0.5,
+        "fov": 135,
+        "intensity": 10,
+        "shadow_resolution": "medium",
+        "spot_falloff_pow": 0.5
       }
     },
     {
@@ -57,14 +58,13 @@
       "at": [2100, 2700, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 640,
         "cast_shadows": true,
-        "color": [1, 0.72, 0.4],
-        "falloff_pow": 1.6,
-        "fov": 138,
-        "haze": 0.03,
-        "intensity": 4.6,
-        "shadow_resolution": "medium"
+        "color": [1, 0.92, 0.72],
+        "falloff_pow": 0.5,
+        "fov": 135,
+        "intensity": 10,
+        "shadow_resolution": "medium",
+        "spot_falloff_pow": 0.5
       }
     },
     {

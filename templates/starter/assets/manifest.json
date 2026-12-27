@@ -1,30 +1,4 @@
 {
- "materials": {
-  "bone": {
-   "specular": 0.05,
-   "specular_power": 0.5
-  },
-  "hide": {
-   "specular": 0.12,
-   "specular_power": 0.6
-  },
-  "iron": {
-   "specular": 0.16,
-   "specular_power": 0.5
-  },
-  "rock": {
-   "specular": 0.03,
-   "specular_power": 0.4
-  },
-  "slate": {
-   "specular": 0.11,
-   "specular_power": 0.55
-  },
-  "timber": {
-   "specular": 0.015,
-   "specular_power": 0.3
-  }
- },
  "meshes": {
   "barrels": {
    "collision": "none",
@@ -258,6 +232,32 @@
    "piece": "floor",
    "triangles": 12
   },
+  "hanging_lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/hanging_lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "hanging_lamp",
+   "piece": "hanging_lamp",
+   "triangles": 56
+  },
+  "hanging_lamp_glow": {
+   "collision": "none",
+   "files": [
+    "meshes/hanging_lamp_glow.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "hanging_lamp_glow",
+   "piece": "hanging_lamp",
+   "triangles": 64
+  },
   "hatch": {
    "collision": "none",
    "files": [
@@ -429,6 +429,10 @@
   ],
   "floor": [
    "floor"
+  ],
+  "hanging_lamp": [
+   "hanging_lamp_glow",
+   "hanging_lamp"
   ],
   "hatch": [
    "hatch",

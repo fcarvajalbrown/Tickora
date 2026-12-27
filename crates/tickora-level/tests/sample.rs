@@ -203,6 +203,8 @@ fn a_click_in_the_middle_of_each_object_finds_its_id() {
 #[test]
 fn hiding_an_object_changes_only_its_area() {
     let mut level = sample();
+    let bright = Value::Color([0.06; 3]);
+    level.set_world(&KINDS, "ambient", bright).unwrap();
     let lamp = ObjectId::new("spot_light-blb3").unwrap();
     let off = Value::Flag(false);
     let spot = level.object_mut(&lamp).unwrap();

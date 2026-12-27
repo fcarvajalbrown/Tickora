@@ -333,7 +333,7 @@ fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
     let shadows = scene.spots.iter().filter(|spot| spot.cast_shadows).count();
     assert_eq!(
         (scene.spots.len(), scene.lights.len(), shadows),
-        (13, 13, 3)
+        (13, 16, 3)
     );
     let farthest = |x: f64| x <= 210.0;
     assert!(

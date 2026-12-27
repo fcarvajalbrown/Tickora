@@ -25,8 +25,9 @@ const WRITTEN: &str = "{\n    \"format\": \"tickora-material\",\n    \"version\"
 fn room(name: &str, rock: Option<&str>) -> (Folder, Hands) {
     let folder = Folder::new(name);
     cellar::write(folder.path()).unwrap();
+    std::fs::remove_dir_all(folder.file(FOLDER)).unwrap();
+    std::fs::create_dir_all(folder.file(FOLDER)).unwrap();
     if let Some(rock) = rock {
-        std::fs::create_dir_all(folder.file(FOLDER)).unwrap();
         std::fs::write(folder.file(ROCK), rock).unwrap();
     }
     let hands = Hands::with(Some(folder.path()), SettingsFile::default(), SIZE);
