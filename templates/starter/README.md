@@ -112,6 +112,7 @@ A level without letters plays all of these, and its functions too. The *Add* men
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
+| `light_box` | Laid around a room, it holds the light that floor and walls throw back, once you choose *Bake Light* in the editor. The game reads it from `levels/<name>.light.tkp`, and it goes out with its lamp |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.

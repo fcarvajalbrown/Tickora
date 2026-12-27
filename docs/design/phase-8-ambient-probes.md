@@ -195,12 +195,12 @@ Step 6 of [bunker-look-order.md](bunker-look-order.md). Where this section and t
 - **Why a set for each lamp, where The Bunker has one for an area.** In the mine a lamp flickers by itself, only the nine nearest are lit, and a bulb can die. With one set the roof over a dead bulb would stay lit. The game multiplies each set by what its lamp gives in that frame, so bounced light never outlives its lamp.
 - **The square form of a spot** is baked as the renderer draws it (`Square` in `bake.rs`, against `light::spot_square`).
 - **A surface's own colour** (`Material::color`) now darkens what it throws back.
-- **The file is format 2.** A set stores only the probes it lights, each with its number, so 24 sets over 166 boxes take 45 KB and not 430 KB. `ProbeField::without_faint` drops probes a set lights by less than a given value. A file holds up to 64 sets. `ProbeField::lit` sums sets by number, for a game that does it every frame.
+- **The file is format 2.** A set stores only the probes it lights, each with its number, so 24 sets over 166 boxes take 45 KB and not 430 KB. `ProbeField::without_faint` drops probes a set lights by less than a given value. A file holds up to 256 sets. `ProbeField::lit` sums sets by number, for a game that does it every frame.
 - **`BAKER_VERSION` is 2,** because of the colour and the square form.
 
 **Leaks.** Nothing was added to the shader. A box ends 37.5 cm inside the rock, the rock between two galleries is at least 300 cm, and `boxes_meet_only_where_the_galleries_meet` in `crates/tickora-mine/tests/bounce.rs` fails if two boxes ever overlap across a corner of rock. In the bake every lamp is blocked by walls. What is not solved: a door or a fallen roof that closes a gallery after the bake (see "Known faults" in the order).
 
-**The command.** `cargo run --release -p tickora-mine --example bake_light` bakes the mine and writes `assets/gen/mine/light/mine.tkp`; `--check` says whether the file is current, `--threads N` changes nothing in the bytes. A game written in Rust does the same with three calls: build a `Scene3` of what stands still, lay its `ProbeBox`es, call `bake_field`. A level made in the editor cannot be baked yet: the kind `light_box` and the editor's button are step B4 of [bunker-air.md](bunker-air.md).
+**The command.** `cargo run --release -p tickora-mine --example bake_light` bakes the mine and writes `assets/gen/mine/light/mine.tkp`; `--check` says whether the file is current, `--threads N` changes nothing in the bytes. A game written in Rust does the same with three calls: build a `Scene3` of what stands still, lay its `ProbeBox`es, call `bake_field`. A level made in the editor is baked with its light boxes: [bake-light.md](bake-light.md).
 
 | Measured | |
 | --- | --- |
