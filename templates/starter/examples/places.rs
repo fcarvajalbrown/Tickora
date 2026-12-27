@@ -22,13 +22,7 @@ struct View {
     pitch: f64,
 }
 
-const fn view(
-    name: &'static str,
-    level: &'static str,
-    at: [f64; 2],
-    yaw: f64,
-    pitch: f64,
-) -> View {
+const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, pitch: f64) -> View {
     View {
         name,
         level,
