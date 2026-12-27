@@ -13,7 +13,7 @@ const LEVEL: &str = "levels/cellar.level.json";
 const SCRIPT: &str = "levels/cellar.rhai";
 const GRAPH: &str = "levels/cellar.graph.json";
 const SHARED: &str = "graphs/doors.graph.json";
-const SAME_GRAPHS: u64 = 0;
+const SAME_GRAPHS: u64 = 405_855_086_520_284_454;
 
 const TRIGGER: &str = r#"{"id": "trigger-m4kd", "kind": "trigger", "name": "Half way", "at": [600, 200, 0],
     "on": [{"when": "entered", "run": "lights_out", "once": true}]}"#;
