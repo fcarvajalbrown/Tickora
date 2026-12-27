@@ -12,7 +12,7 @@ const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
 const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
@@ -163,11 +163,11 @@ fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
     let mine = staging(Mine::with_grid_from(grid, Rng::from_seed(1), start));
     let eye = look::eye_at(mine.grid(), view.at, view.yaw, view.pitch);
     let generator = Generator {
-        running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
+        running: new_game || matches!(view.light.as_str(), "lit" | "torch" | "open"),
         fuel: 1_000,
     };
-    let mine = mine.with_the_shutter(view.light != "glow");
-    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch");
+    let mine = mine.with_the_shutter(!matches!(view.light.as_str(), "glow" | "open"));
+    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch" | "open");
     Ok(look::staged(&mine, 0, eye, generator, lamp_on))
 }
 
