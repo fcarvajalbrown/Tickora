@@ -109,6 +109,7 @@ impl Play {
         Display {
             gamma: settings.gamma(),
             shadow_quality: settings.graphics.shadow_filter,
+            relief: settings.graphics.relief,
         }
     }
 
