@@ -758,7 +758,7 @@ fn an_agent_copies_objects_into_another_level_and_drops_one_to_the_floor() {
     let told = editor.refused("tickora_copy_objects", json!({ "ids": [] }));
     assert!(told.contains("names no object"), "{told}");
 
-    let drop = json!({ "level": LEVEL, "id": key, "drop_to_floor": true });
+    let drop = json!({ "level": LEVEL, "id": key, "at": [900, 0, 80], "drop_to_floor": true });
     let told = editor.refused("tickora_set_object", drop);
     assert!(told.contains("no surface below"), "{told}");
 }
@@ -1230,7 +1230,7 @@ fn the_picture_of_a_level_shows_the_leaves_of_a_door() {
     );
     let mut editor = Editor::start(&folder.path());
     editor.done("tickora_open_project", json!({ "create": "House" }));
-    let shot = json!({ "camera": "perspective -300 0 120 0 0 0 80", "width": 160, "height": 90 });
+    let shot = json!({ "camera": "perspective -300 0 120 0 0 0 80", "view_mode": "unlit", "width": 160, "height": 90 });
     let before = editor.done("tickora_level_picture", shot.clone());
     let leaves = json!({ "model": "meshes/door_leaf.glb", "leaves": "both" });
     placed(&mut editor, "door", [0, 0, 0], json!({ "set": leaves }));
