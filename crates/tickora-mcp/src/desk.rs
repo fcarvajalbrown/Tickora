@@ -8,8 +8,9 @@ use tickora_core::rng::Rng;
 use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
 use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
 use tickora_project::{
-    Author, Command, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING, METER_ENDING, ObjectId, Project,
-    ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away, project_kinds,
+    Author, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING,
+    METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away,
+    project_kinds,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -27,6 +28,7 @@ const NOT_HANDED_OVER: &str =
     "The editor did not take your unsaved changes, so they stay here and go to it later";
 const NO_EDITOR_NOW: &str = "the editor went away before the person answered; look with tickora_list_objects and tickora_open_project what is there now";
 const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may still be starting; call tickora_play again to look";
+const STOP_MAYBE: &str = "the game has not ended yet; call tickora_play again to look";
 const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
 const NOTHING_SEEN: u64 = u64::MAX;
@@ -162,7 +164,7 @@ fn sorted_files(step: String, files: Vec<String>) -> Again {
         found
     };
     let (materials, items, meters) = (with(MATERIAL_ENDING), with(ITEM_ENDING), with(METER_ENDING));
-    let scripts = with(SCRIPT_ENDING);
+    let scripts = [with(SCRIPT_ENDING), with(GRAPH_ENDING)].concat();
     let known = [&materials, &items, &meters, &scripts];
     let mut levels = files.clone();
     levels.retain(|file| !known.iter().any(|sort| sort.contains(file)));
@@ -525,11 +527,19 @@ impl OpenProject {
 
     pub fn play(&mut self, order: PlayOrder) -> Result<Playing, String> {
         let until = Instant::now() + STARTS_WITHIN;
+        let maybe = if order == PlayOrder::Stop {
+            STOP_MAYBE
+        } else {
+            PLAY_MAYBE
+        };
+        let is_on_its_way = |playing: &Playing| {
+            playing.is_starting || (order == PlayOrder::Stop && playing.is_playing)
+        };
         let mut next = order;
         loop {
             let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
             match linked.client.play(next) {
-                Ok(playing) if !playing.is_starting => {
+                Ok(playing) if !is_on_its_way(&playing) => {
                     return match playing.broke {
                         Some(why) if order == PlayOrder::Start => {
                             Err(format!("the game did not start, or broke at once: {why}"))
@@ -541,12 +551,12 @@ impl OpenProject {
                 Err(Failed::Busy(_)) if next != order => {}
                 Err(Failed::Lost(_)) => {
                     self.lost();
-                    return Err(PLAY_MAYBE.to_string());
+                    return Err(maybe.to_string());
                 }
                 Err(failed) => return Err(reason(failed)),
             }
             if Instant::now() >= until {
-                return Err(PLAY_MAYBE.to_string());
+                return Err(maybe.to_string());
             }
             std::thread::sleep(ASKS_AGAIN_AFTER);
         }
@@ -579,6 +589,24 @@ impl OpenProject {
         })
     }
 
+    pub fn dropped(
+        &mut self,
+        file: &AssetPath,
+        after: Vec<Edit>,
+        id: &ObjectId,
+    ) -> Result<[Hundredths; 3], String> {
+        let level = self.project.preview(file, after);
+        let level = level.map_err(|error| error.to_string())?;
+        let source = Source {
+            level: &level,
+            ..self.source(file)?
+        };
+        let place = source.dropped(std::slice::from_ref(id)).pop();
+        place
+            .map(|(_, at)| at)
+            .ok_or_else(|| format!("there is no surface below {id}"))
+    }
+
     pub fn asset_warnings(&self) -> impl Iterator<Item = String> {
         self.assets.warnings()
     }
@@ -602,7 +630,6 @@ fn may_take(step: Option<&Step>, what: &str) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tickora_project::Edit;
 
     #[test]
     fn the_agent_takes_back_only_its_own_last_step() {

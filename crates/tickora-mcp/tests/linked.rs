@@ -47,6 +47,14 @@ impl Stage {
                 let about = self.folder.about().with(set)?;
                 self.folder.change_about(about)?;
             }
+            Question::PlayInWindow(level) => {
+                self.game = Playing {
+                    is_playing: true,
+                    is_in_window: true,
+                    level: level.as_ref().map(ToString::to_string),
+                    ..Playing::default()
+                };
+            }
         }
         Ok("Done".to_string())
     }
@@ -604,6 +612,104 @@ fn an_agent_starts_looks_at_and_stops_play_in_the_editor() {
         let told = agent.done("tickora_play", json!({ "do": order }));
         assert_eq!(told["playing"], plays, "{order}");
     }
+    for arguments in [
+        json!({ "do": "stop", "in": "window" }),
+        json!({ "do": "start", "level": LEVEL }),
+        json!({ "do": "start", "in": "view", "question": 1 }),
+        json!({ "do": "start", "in": "bed" }),
+        json!({ "do": "start", "in": "window", "level": "levels/no.level.json" }),
+    ] {
+        agent.refused("tickora_play", arguments);
+    }
     let wrong = agent.refused("tickora_play", json!({ "do": "dance" }));
     assert!(wrong.contains("start, stop or look"), "{wrong}");
+}
+
+#[test]
+fn an_agent_plays_in_a_window_only_after_the_person_said_yes_and_stops_it() {
+    let folder = Folder::new("plays-apart");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let mut start = json!({ "do": "start", "in": "window", "level": LEVEL, "wait_seconds": 0 });
+    for agrees in [false, true] {
+        let asked = agent.done("tickora_play", start.clone());
+        assert_eq!(
+            (&asked["answer"], &asked["playing"], &asked["in"]),
+            (&json!("waiting"), &json!(false), &Value::Null)
+        );
+        stand.person_answers(agrees);
+        start["question"] = asked["question"].clone();
+        let told = agent.done("tickora_play", start.clone());
+        assert_eq!(told["answer"], if agrees { "yes" } else { "no" });
+        assert_eq!(told["playing"], agrees);
+        start.as_object_mut().unwrap().remove("question");
+    }
+    let looked = agent.done("tickora_play", json!({}));
+    assert_eq!(
+        (&looked["in"], &looked["level"]),
+        (&json!("window"), &json!(LEVEL))
+    );
+    assert!(looked.get("answer").is_none());
+    let ended = agent.done("tickora_play", json!({ "do": "stop" }));
+    assert_eq!(
+        (&ended["playing"], &ended["in"]),
+        (&json!(false), &Value::Null)
+    );
+}
+
+#[test]
+fn a_new_level_a_copy_and_copied_objects_are_steps_of_the_agent_in_the_editor() {
+    let folder = Folder::new("levels-linked");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    let store = "levels/coal_store.level.json";
+    agent.done("tickora_new_level", json!({ "name": "Coal store" }));
+    agent.done(
+        "tickora_copy_objects",
+        json!({ "level": LEVEL, "ids": [lamp], "to": store }),
+    );
+    let graph = "levels/coal_store.graph.json";
+    let text = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+    let write = json!({ "level": store, "file": graph, "text": text });
+    let written = agent.done("tickora_write_script", write);
+    let copy = json!({ "name": "Attic", "copy_of": store });
+    let made = agent.done("tickora_new_level", copy.clone());
+    assert_eq!(made["editor"]["linked"], true);
+    let steps = stand.steps();
+    assert!(steps.iter().all(|(by, _)| *by == Author::Agent));
+    let names: Vec<&str> = steps.iter().map(|(_, name)| name.as_str()).collect();
+    assert_eq!(
+        names[1..],
+        [
+            "New level Coal store",
+            "Copy Lamp",
+            written["step"].as_str().unwrap(),
+            "Save level Attic"
+        ]
+    );
+    let listed = agent.done(
+        "tickora_list_objects",
+        json!({ "level": "levels/attic.level.json" }),
+    );
+    assert_eq!(listed["objects"][0]["name"], "Lamp");
+    let copied = json!({ "file": "levels/attic.graph.json" });
+    let copied = agent.done("tickora_read_script", copied);
+    assert_eq!(copied["text"], text);
+    assert!(
+        agent
+            .refused("tickora_new_level", copy)
+            .contains("already there")
+    );
+    stand.person_undoes();
+    let listed = agent.done("tickora_list_objects", json!({}));
+    assert_eq!(listed["levels"], json!([store, LEVEL]));
+    let saved = agent.done("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([graph, store, LEVEL]));
+    let shared = json!({ "file": "scripts/doors.rhai", "text": "fn slam() {}" });
+    agent.done("tickora_write_script", shared);
+    agent.done(
+        "tickora_read_script",
+        json!({ "file": "scripts/doors.rhai" }),
+    );
 }

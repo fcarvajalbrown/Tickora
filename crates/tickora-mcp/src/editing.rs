@@ -1,11 +1,13 @@
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, start_camera};
 use tickora_project::{
-    Answers, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line, Object, ObjectId,
-    Reading, Setting, Type, Unit, Warning, Word,
+    Answers, COPIED_ASIDE_CM, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
+    NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning, Word, aside, copied_level,
+    copies, moved, named,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
@@ -115,6 +117,7 @@ pub fn definitions() -> Vec<Value> {
                 "id": id,
                 "at": at,
                 "turn": turn,
+                "drop_to_floor": { "type": "boolean", "default": false, "description": "Let it down to the surface below it, after the other changes." },
                 "name": { "type": "string" },
                 "folder": { "type": "string" },
                 "set": { "type": "object", "description": "Settings of its kind by name." },
@@ -132,6 +135,26 @@ pub fn definitions() -> Vec<Value> {
                 "on": on("the kind \"world\""),
             }),
             &[],
+        ),
+        tool(
+            "tickora_new_level",
+            "Add a level to the project as one step that can be undone, as New Level in the editor does, or as Save Level As with copy_of: then it begins with everything the other level has, its script and graph too. The file is made from the name: \"Coal store\" becomes levels/coal_store.level.json. A name that is taken is refused. Nothing is on the disk before tickora_save_project. A new level is empty: give it a start, a floor and lamps, and join it to another with an exit there and an arrival here.",
+            json!({
+                "name": text("The name of the level, for people."),
+                "copy_of": text("Begin as a copy of this level file, such as \"levels/cellar.level.json\"."),
+            }),
+            &["name"],
+        ),
+        tool(
+            "tickora_copy_objects",
+            "Copy objects as one step that can be undone, as Duplicate and as Copy and Paste in the editor do. The copies get new ids, and the next number in their names; a door copied together with its key opens with the copy of it. They stand where the first ones are, or 10 cm aside where one stands already. mistakes tells what the check of their level finds afterwards, such as a function that is not in its script.",
+            json!({
+                "level": level,
+                "ids": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "The ids of the objects." },
+                "to": text("The level file the copies go into. Default: the same level."),
+                "move_by": three("[x, y, z] in centimetres from the first ones, instead."),
+            }),
+            &["ids"],
         ),
         tool(
             "tickora_delete_object",
@@ -207,6 +230,8 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
         "tickora_place_object" => place(desk, args).map(plain),
         "tickora_set_object" => set_object(desk, args).map(plain),
         "tickora_set_level" => set_level(desk, args).map(plain),
+        "tickora_new_level" => new_level(desk, args).map(plain),
+        "tickora_copy_objects" => copy_objects(desk, args).map(plain),
         "tickora_delete_object" => delete(desk, args).map(plain),
         "tickora_undo" => again(desk, args, OpenProject::undo).map(plain),
         "tickora_redo" => again(desk, args, OpenProject::redo).map(plain),
@@ -535,10 +560,12 @@ fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 
 pub(crate) fn known_object(level: &Level, args: &Args) -> Result<ObjectId, String> {
     let text: String = required(args, "id")?;
-    ObjectId::new(&text)
-        .ok()
-        .filter(|id| level.object(id).is_some())
-        .ok_or_else(|| format!("there is no object {text:?} in this level"))
+    object_named(level, &text).map(|object| object.id().clone())
+}
+
+fn object_named<'a>(level: &'a Level, id: &str) -> Result<&'a Object, String> {
+    let object = ObjectId::new(id).ok().and_then(|id| level.object(&id));
+    object.ok_or_else(|| format!("there is no object {id:?} in this level"))
 }
 
 fn run_changes(
@@ -566,7 +593,17 @@ fn run_changes(
 fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(
         args,
-        &["level", "id", "at", "turn", "name", "folder", "set", "on"],
+        &[
+            "level",
+            "id",
+            "at",
+            "turn",
+            "drop_to_floor",
+            "name",
+            "folder",
+            "set",
+            "on",
+        ],
     )?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
@@ -597,10 +634,16 @@ fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     if let Some(lines) = lines_from(args)? {
         fields.push(("on".to_string(), Field::On(lines)));
     }
-    let changes = fields
+    let mut changes: Vec<(String, Edit)> = fields
         .into_iter()
         .map(|(name, field)| (name, Edit::Change(id.clone(), field)))
         .collect();
+    if typed(args, "drop_to_floor")?.unwrap_or(false) {
+        let edits = changes.iter().map(|(_, edit)| edit.clone()).collect();
+        let at = open.dropped(&file, edits, &id)?;
+        let drop = Edit::Change(id.clone(), Field::At(at));
+        changes.push(("drop_to_floor".to_string(), drop));
+    }
     run_changes(open, &file, id.as_str(), changes, Some(&id))
 }
 
@@ -620,6 +663,65 @@ fn set_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     }
     let of = file.to_string();
     run_changes(open, &file, &of, changes, None)
+}
+
+fn new_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
+    only(args, &["name", "copy_of"])?;
+    let open = desk.project()?;
+    let name: String = required(args, "name")?;
+    let copy_of: Option<String> = typed(args, "copy_of")?;
+    let NewLevel {
+        file,
+        step,
+        commands,
+    } = match copy_of {
+        Some(from) => copied_level(&open.project, &open.file(Some(&from))?, &name)?,
+        None => tickora_project::new_level(&open.project, &name)?,
+    };
+    open.run(&step, commands)?;
+    Ok(step_result(open, &file, Some(&step), None))
+}
+
+fn copy_objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
+    only(args, &["level", "ids", "to", "move_by"])?;
+    let open = desk.project()?;
+    let from = chosen(open, args)?;
+    let to = match typed::<String>(args, "to")? {
+        Some(to) => open.file(Some(&to))?,
+        None => from.clone(),
+    };
+    let ids: BTreeSet<String> = required(args, "ids")?;
+    let level = open.level(&from)?;
+    let objects = ids.iter().map(|id| object_named(level, id).cloned());
+    let objects = objects.collect::<Result<Vec<Object>, String>>()?;
+    if objects.is_empty() {
+        return Err("ids names no object".to_string());
+    }
+    let into = open.project.level(&to).ok_or("there is no such level")?;
+    let mut made = copies(&objects, into, open.project.kinds(), &mut open.rng);
+    let by = match place_from(args, "move_by")? {
+        Some(by) => by.map(Hundredths::to_f64),
+        None => {
+            let by = aside(&made, into, COPIED_ASIDE_CM);
+            [by, by, 0.0]
+        }
+    };
+    moved(&mut made, by)?;
+    let step = named("Copy", &objects);
+    let new: Vec<ObjectId> = made.iter().map(|copy| copy.id().clone()).collect();
+    let commands = made.into_iter();
+    let commands = commands.map(|copy| Command::new(&to, Edit::Create(copy)));
+    open.run(&step, commands.collect())?;
+    let level = open.level(&to)?;
+    let told = new.iter().filter_map(|id| level.object(id));
+    let told: Vec<Value> = told.map(|object| from_json(&object.to_json())).collect();
+    Ok(json!({
+        "step": step,
+        "level": to.as_str(),
+        "objects": told,
+        "mistakes": scripts::mistakes(open, &to),
+        "unsaved": unsaved(open),
+    }))
 }
 
 fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
