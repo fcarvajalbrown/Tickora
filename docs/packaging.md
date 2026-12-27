@@ -79,3 +79,5 @@ The tool server only reads files inside the folder it is started in. To hand it 
 ## When something goes wrong
 
 The game writes each problem to `log.txt`, which starts again with each run. When it cannot start or has to stop, it says why in plain words: in the terminal if there is one, otherwise in a message box. Windows shows it through PowerShell, Linux through zenity, kdialog or xmessage, whichever is installed. A missing sound device is only noted, and the game plays on.
+
+Each such stop leaves a new folder in `crashes/` beside it, with the log, the session so far, and `computer.txt`: graphics card, driver, system, processor and memory. No path in it holds the name of the user, and nothing is sent. A player who wants to help sends you that folder.

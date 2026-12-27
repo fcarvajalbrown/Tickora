@@ -6,6 +6,11 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A meter shows: its file darkens the edges, adds grain, takes colour away and plays a sound as it moves, smoothly, and draws a bar only if asked to. The starter has a sample, `--project samples/fear` (`docs/design/meters-comfort.md`).
+- *Head movement* in the settings, from 0 to 10, for the sway of walking, shake and the lean of the view. In the mine it steadies the view under a falling roof.
+- *Colour-blind mode* in the settings: protanopia, deuteranopia and tritanopia, as the last step of the picture. Off, it costs nothing.
+- A game that stops by a fault leaves one folder in `crashes/` with its log, its session and the facts about the computer, without the name of the user. Nothing is sent.
+- `--limit MILLISECONDS` with `--measure` ends with an error when the slowest 1% of the frames take longer.
 - A game uses any TTF or OTF font: `"font": "fonts/House.ttf"` in `tickora.json`, with no build step. Letters it lacks come from the built-in font (`docs/design/fonts.md`).
 - A placed sound carries a `subtitle`, shown in the chosen language while it plays and can be heard. *Subtitles* in the settings is off, speech only, or speech and sounds.
 - *Text size* in the settings, from 100% to 160%, for menus, notes, prompts and subtitles. Long pages scroll with keys, controller and mouse wheel.
