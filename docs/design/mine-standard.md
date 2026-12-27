@@ -11,11 +11,11 @@ Written before any change. From a photograph of a timbered haulageway of 1933 (N
 3. **A roof of lagging.** Split boards over the caps, sagging, black with soot over the bulb, never one grey plate.
 4. **A floor with a middle and two sides.** Trodden and damp where one walks; fines and spilled coal heaped against the walls; sleepers half sunk across it; and no edge between them that a ruler drew.
 5. **Two or three surfaces that answer the lamp.** Water standing in the low middle that mirrors the bulb, the shade of the lamp, one tarred post that shines.
-6. **Every board its own tone,** from tar black to dry and pale; dark from the floor to the knee with coal dust and damp; pale and rubbed at shoulder height on the posts beside the way, where hands and carts pass.
+6. **Boards close to each other in tone,** so that a lit wall is one quiet surface with detail in it, at about half the floor pool's brightness; dark from the floor to the knee with coal dust and damp; pale and rubbed at shoulder height on the posts beside the way, where hands and carts pass. Measured: The Bunker's lit walls have a spread of 7 to 13 of 255 at a mean of 35 to 47 (the judge, four pictures; 8.0 and 9.5 at 44 and 49 in store picture 1 by `corner_target.py measure --reference`), and its floor pool is two to three times its walls. This rule said "every board its own tone, from tar black to dry and pale", and ours had a spread of 37 to 42.
 7. **Things in two groups, with empty floor between,** all within 35 cm of a wall: what a man put down (a spade, a lantern that burned out, a tin) and what hangs (sacking on a nail, a notice).
 8. **One thing of colour.** The Bunker has its red. Here one notice in red enamel, and nothing else in the picture that is not brown, grey or black.
 9. **A lamp that is a thing.** A shade over the bulb, and a cable that sags from hook to hook along the caps, as the wires do along the wall of the photograph.
-10. **Air.** A cone of haze under the bulb, specks that turn in it, a dark that is warm (red three times blue), and corners of the picture that fall away.
+10. **Air.** Haze under the bulb that is cooler than what it hangs in front of, denser at the lamp and thin enough to see the far wall through; specks that turn in it; a dark that is neutral to cool; corners of the picture that fall away. Measured in store picture 1: the air is 36/35/41; red over blue is 0.96 in the dark middle values, 15 to 40 of 255 (the judge; 0.93 by `corner_target.py`), and 1.24 where light falls (the judge; 1.48 over 60 by `corner_target.py`). This rule said "a dark that is warm (red three times blue)": that is the game's probe value (`bunker-study.md`), not the picture a player sees.
 
 ## Does it stand
 
@@ -89,6 +89,72 @@ The ten views of `views.json`, before the first half (`work/pass7/final/today`) 
 View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX 1080 10.00, 9.35, 9.95 and 10.57 ms, against 8.08 and 8.35 before the first half. **In the mean 1.75 ms more; one run of four is over the 2 ms.** The card alone is steady: 4.73 to 4.76 ms against 3.72 and 3.79, 1.0 ms more; the rest is the processor's time, which moved between 2.0 and 3.0 ms with the other build. Triangles 65,865 against 39,405. A run on a quiet machine is owed.
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
+
+## The ninth part: the judge's three changes
+
+An outside judge looked at the eighth part's eight pictures blind (`work/night-look/judge/judgement.md`) and named three changes. This part carries them out and nothing else. **The pictures are not graded here: the judge does that, blind.** The sheet is `work/kit-drawn/mine_corner_9.jpg`, beside The Bunker in `mine_corner_bunker_9.jpg` (`work/corner/judge1/final`), 1920x1080, kit folder `work/kit-made-21`, kit branch `overnight/kit` 4f70e394.
+
+### The painted target
+
+`work/night-look/judge/target_a.png`: the eighth part's view a painted over by `tools/corner_target/corner_target.py paint` (masks, curves, gradients, blur; the drawing is as it was), beside store picture 1 in grey and in colour in `target_a_beside.png`, its numbers in `target_a.json`. It is a plan of values, and Felipe may change it. `corner_target.py measure --arm target_a_arm.png <picture>` gives the same regions for any later view a. All values are luma of 255, by the tool's own boxes, which are not the judge's.
+
+| Region | Before | Target | Now |
+| --- | --- | --- | --- |
+| Floor pool, brightness and colour | 67.4, 72/67/60 | 90.8, 114/84/63 | 79.8, 92/77/59 |
+| Lit wall on the right, brightness and spread | 78.9 and 37.0 | 44.7 and 12.5 | 54.5 and 23.9 |
+| Lit wall low on the left, brightness and spread | 73.7 and 41.7 | 38.3 and 11.4 | 72.6 and 43.1 |
+| Wall under the shade line | 91.0 | 53.3 | 35.3 |
+| Walls over floor | 1.13 | 0.46 | 0.8 |
+| Bulb, the box round it | 103.3 | 151.0 | 148.4 |
+| Ring round the lamp, 100 and 150 pixels out | 11.4 and 6.9 | 39.6 and 29.3 | 34.6 and 33.9 |
+| Air in the middle, brightness and colour | 47.9, 50/48/43 | 35.6, 36/35/39 | 32.1, 32/32/33 |
+| Far end | 67.3 | 30.1 | 48.7 |
+| Arm and lantern, brightness, spread, share under 6 | 5.0, 12.8, 86.0% | 30.5, 13.1, 0.3% | 15.3, 14.6, 33.7% |
+| Red over blue, dark middle values and light | 1.37 and 1.29 | 1.08 and 1.6 | 0.97 and 1.69 |
+| The picture, mean and share under 4 | 28.6 and 19.1% | 27.7 and 7.6% | 30.3 and 3.6% |
+
+### What was built
+
+| Change | What it is | Where |
+| --- | --- | --- |
+| **1. The arm has form** | The arm was black because no light reached it: it is drawn a few centimetres from the eye, above the shaded lamp's cone, and the fill under the lamp ends 3.3 m away. One small light now stands by the arm on the side of the nearest lit lamp, in that lamp's colour, weaker with distance and with the lantern open; with no lamp lit, a faint one in the lantern's colour. The Bunker has two small fill lights round the hand (`bunker-study.md`). The flame's own glow on the open hand is 0.8 where it was 1.9, and the lamp arm is tinted with grime | `arm_light`, `ARM_LIGHT` in `look/mod.rs`; `GLOW_INTENSITY`, `ARM_GRIME` in `hands.rs` |
+| **2. The lamp is a lamp** | The bulb's glass shines three times as strong, so it is the brightest point and blooms. The housing light reaches 150 cm where it reached 22, so the roof round the lamp is lifted. Haze gathers at the lamp (it thins with the square of the distance past 55 cm), takes a cool tint (0.8, 0.86, 1.0), has a soft rim under a shade in place of the ruled edge, is 0.0009 where it was 0.0018, and is dimmed by the fog in front of it. The road's fog ends at 7 m where it ended at 22 | `Haze` in `Post` (`atmosphere.rs`), `gathered`, `haze_under_a_shade` in `renderer/air.rs`; `OF_PLACES` in `places.rs` |
+| **3. The walls give way to the floor** | Inside a shade the light now falls off by the cone's own curve, so it is strongest on the floor under the lamp and weak at the cut: no bright rim. The road's lamp is 3.8 strong and (1.0, 0.7, 0.38), with a falloff of 2.4. Boards of a boarded wall keep 0.3 of their difference in tone, are 0.45 as bright, and are black with coal from the floor to 115 cm. A grade cools and unsaturates the dark values, and the road's saturation is 0.85 where it was 0.6, so the lit floor is yellow and the shadows are not red | `spot_form` in `light.rs`, `renderer.rs`, `bake.rs`; `cool_shadows` in `Post`, `renderer/post.rs`; `quiet` in `tools/mine_kit/road.py` |
+
+### Tried and taken out
+
+- **The arm's light where a hand of real size would be,** 38 cm from the eye with a reach of 80 cm: it lit the cap overhead and not the arm, which is drawn at a third of its size close to the eye.
+- **Less light round the shut lantern,** 0.45 over 2.5 m where it is 0.6 over 4 m, to darken the walls beside the eye: the wall did not change, and every other place of the mine lost 3 to 5 of 255 in its mean.
+- **Fog that ends at 5 m:** the floor pool fell from 72 to 54.
+- **Saturation 0.6 with a warmer lamp:** the floor stayed grey.
+
+### Not reached, with the reason
+
+- **The low wall on the left** is as bright and as striped as before. What is pale there is chalk and salt marks and the gaps between boards, not the boards' tone; marks were not to be touched.
+- **The walls over the floor** are at 0.8 where the target is 0.46. A wall's foot and the floor beside it get the same light from a lamp overhead; only darker boards part them.
+- **The far end** is 48.7 where the target is 30.1: the next lamp's lit floor still shows as a dim arch. Its haze is dimmed by fog now, its floor is not dark enough.
+- **The arm** is at 15.3 where the target is 30.5, and 33.7% of it is still under 6: the side away from the lamp.
+- **Pure black fell** from 19.1% to 3.6% of the picture, against the judge's word to leave it. The arm was 9.5 points of it; the rest is the roof lifted round the lamp and the haze.
+
+### Cost
+
+View 6, `mine_walk_cost look 1 8 90`, 1920x1080, RTX 3060, the card's time, which other builds do not touch (`work/corner/judge1/measure_*.txt`). Before: 6.90 ms (quiet at its start, `measure_base.txt`, sum for a GTX 1080 13.59 ms, slowest 1% 14.35 ms). With all three: 7.07 ms.
+
+| Change | The card, ms |
+| --- | --- |
+| 1. The arm's light | 0.13 (7.07 against 6.94 without it) |
+| 2. The lamp | under what two runs differ by (6.94 against 6.94 without it) |
+| 3. The walls | 0.05 (6.94 against 6.90) |
+
+The run with all three stood beside 15 builds of other makers: its sum for a GTX 1080 was 17.08 ms in the middle and 26.63 ms in the slowest 1%, 8 of 2,500 pictures over 33.3 ms. That is the processor beside those builds and cannot be told from this part. **The quiet measurement is still owed.** These runs were made while the shut lantern's round light was 2.5 m; it is 4 m again.
+
+### Tests
+
+`cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials --test render3 --test atmosphere --test fog_areas`: 236, 3, 8, 10, 10, 25, 10 and 10 pass. `cargo test --release -p tickora-mine`: 98 in the library and every test program pass. `cargo clippy --release -p tickora-render -p tickora-mine -p tickora-level --all-targets -- -D warnings` and `cargo fmt --check` of the three are clean. The kit's `tests.tools.test_mine_kit` and `test_corner_kit`: 39 pass. Four tests were changed with the rules they check: a shade's light now falls off inside the cone (`light.rs`, `tests/render3.rs`), and the road's lamp is stronger than the mine's and its saturation is 0.85 (`places.rs`). **Not run:** the other crates' tests, `bake_light`, and `tools/corner_target` has no test. The stored pictures were not recorded again.
+
+### The eighteen other places
+
+Drawn once each with `work/kit-made-21`, generator on and lantern lit, 960x540 (`work/corner/judge1/places/sheet.jpg`). None is broken and no piece is missing. Each is about 1 of 255 darker in its mean than in the eighth part (0.3 to 2.0), and the arm and the lantern read in all of them. The middle pools of b, f, j and o are as they were.
 
 ## The eighth part: water, things left behind, air. Does it stand now
 
@@ -506,7 +572,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 | Colour | one thing of full colour in 9 m, under 0.5% of the picture; everything else brown, grey or black |
 | Plain colours of things | at most 0.14 in linear light (timber gives back 0.07 to 0.11); pale enamel 0.32 |
 | Each lit bulb | a shade, a cable to a wall and along it on hooks 100 cm apart with 9 cm of sag, haze, specks when nearest |
-| The picture | middle value 20 to 30 of 255, black 12 to 20%, red to blue at least 1.5 |
+| The picture | middle value 20 to 30 of 255, black 12 to 20%; red to blue 1.05 to 1.11 over the whole picture, under 1.0 in the dark middle values and 1.2 to 1.5 where light falls. Measured with `shot_luminance.py stats` in four reference pictures: 43/39, 41/37, 35/32 and 39/37. This line said "red to blue at least 1.5" |
 | Triangles | a wall 700, a roof 1,100, the things of a tile 1,000 to 2,700, a lamp 1,000, a cable 470 |
 
 ## What it costs
@@ -529,7 +595,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-e: find why every post in the shut lantern's beam reads pale (draw e with each squared set alone, `mine_kit.py --again --only look_set_squared`), then tone what is found. Then the middle pools of b, f, j and o: lay them only in the boarded road, or lower `middle` where the floor is pale. Draw all eight with `bash work/corner/final.sh <name>` and the sheet with `python work/corner/night_sheet.py final/<name> 9` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-20 bash work/corner/places.sh final/<name>`. A changed piece of the kit is made again only with `bash work/corner/kit20.sh --again --meshes-only --only <start of its name>`. Keep a change only if a, b, c, d, g and h still stand.
+The judge looks at `work/kit-drawn/mine_corner_9.jpg` blind, a, d and h first, beside `work/night-look/judge/target_a.png`. Then, by his word: the far end (a darker floor under the next lamp, or its lamp weaker when seen from afar), the side of the arm away from the lamp, and the pale marks low on the wall beside the eye. A quiet measurement is owed. Draw all eight with `bash work/corner/judge1/draw.sh <name> abcdefgh`, which also prints view a's regions against the target; the sheet with `python work/corner/night_sheet.py judge1/<name> <number>` from `work/corner`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-21 bash work/corner/places.sh judge1/<name>`; a changed piece of the kit with `bash work/corner/kit21.sh --again --meshes-only --only <start of its name>`.
 
 ## Open choices
 
@@ -602,3 +668,14 @@ Each was taken as the recommended option and is still Felipe's to make.
 | The things of a tile, their limit | 4,500 triangles; 5,200 | 5,200: tile (1, 9) has 5,066 | `budget` in `mine_kit.py` |
 | The pale ladder in e | leave; `squared_a` tarred, in every place of the kit | tarred | `styles` in `timber` of `kit.json` |
 | The rail on (1, 9) | 147 cm, at eye height, above the light; 126 cm, in the light | 147, as the step asked | `rail_on` in `things` |
+| The painted target | none; view a painted over by a script to stand beside store picture 1 | the second, as the judge advised. It is a plan of values and Felipe's to change | `corner_target.py paint`, its numbers at the top of the file |
+| How the arm gets light | none, a black shape under a shaded lamp; one small light by the arm from the nearest lit lamp's side, in every place; the bounce baked with the kit's lamps. The Bunker has two small fill lights round the hand | the second | `ARM_LIGHT` and `ARM_LEAK` in `look/mod.rs` to 0 |
+| The open hand | the flame's glow 1.9 and clean skin; 0.8 and a grime tint on the lamp arm | the second | `GLOW_INTENSITY`, `ARM_GRIME` in `hands.rs` |
+| Light inside a shade | whole up to the cut; falling off by the cone's curve, for every shaded spot of the engine. HPL3's gobo picture carries its own falloff | the second. A falloff near 0 leaves the light whole | `cone_falloff` in `places.rs` to 0.01 |
+| The boarded road's lamp, again | 0.65 and (1.0, 0.84, 0.6); 3.8, (1.0, 0.7, 0.38) and a falloff of 2.4 | the second: the judge's floor pool is 119/88/66 | `power`, `lamp`, `cone_falloff` in `places.rs` |
+| Haze at a lamp | even along the cone, in the lamp's colour, with the shade's ruled edge; gathered at the lamp, tinted, soft at the rim, dimmed by fog. The soft rim and the fog hold for every hazy spot of the engine | the second, with the road at 0.0009, 55 cm and (0.8, 0.86, 1.0) | `Haze::PLAIN` in the road's `Post`; `haze` in `places.rs` |
+| The glow round the lamp | the housing light 3.0 over 22 cm; 4.0 over 150 cm and the glass three times as strong; glow billboards as HPL3, which the renderer cannot draw | the second | `housing`, `housing_reach`, `bulb` in `places.rs` |
+| The boarded road's fog | ends at 22 m, 0.85; ends at 7 m, 1.0 | the second | `fog_end`, `fog_density` in `places.rs` |
+| Shadows | as lit, with saturation 0.6; cooled and unsaturated under a dark value by the grade, with saturation 0.85. HPL3 grades with a picture for a level; ours is a number | the second, in the boarded road | `cool_shadows`, `saturation` in `places.rs` |
+| Boards of a boarded wall | every board its own tone; 0.3 of the difference, 0.45 as bright, coal to 115 cm, in every boarded wall of the kit | the second | `BOARD_TONE_SPREAD`, `BOARD_DARK`, `BOARD_COAL` in `road.py` on `overnight/kit` |
+| The kit folder | `work/kit-made-20` changed in place; a copy, `work/kit-made-21`, with only the boarded walls made again | the copy | use `work/kit-made-20` |

@@ -209,9 +209,8 @@ mod tests {
         for (_, air) in OF_PLACES {
             assert!(look_of(&air).check().is_ok());
             assert!(air.fill <= MINE_WIDE.fill && air.haze <= MINE_WIDE.haze);
-            assert!(
-                air.fov < 180.0 && air.reach <= MINE_WIDE.reach && air.power <= MINE_WIDE.power
-            );
+            assert!(air.fov < 180.0 && air.reach <= MINE_WIDE.reach && air.power > 0.0);
+            assert!(air.cone_falloff > 0.0 && air.cool_shadows <= 1.0);
         }
     }
 
@@ -222,7 +221,8 @@ mod tests {
         let at = |row: f64, column: f64| look_at(grid, eye_at(grid, (row, column), 90.0, 0.0));
         assert_eq!(at(17.0, 4.0), mine_wide());
         assert_eq!(at(10.0, 11.0), mine_wide());
-        assert_eq!(at(1.0, 9.0).post.saturation, 0.6);
+        assert_eq!(at(1.0, 9.0).post.saturation, 0.85);
+        assert_eq!(at(1.0, 9.0).post.cool_shadows, 1.0);
         let coming = [(3.0, 7.0), (2.4, 7.0), (2.0, 7.0), (1.6, 7.0), (1.0, 7.0)]
             .map(|(row, column)| at(row, column).post.saturation);
         assert!(

@@ -427,10 +427,14 @@ mod tests {
     }
 
     #[test]
-    fn a_shade_leaves_the_light_whole_and_cuts_it_within_its_edge() {
+    fn a_shade_cuts_within_its_edge_and_the_cone_falls_off_inside_it() {
         for off_centre in [0.0, 0.4, 0.75] {
             assert_eq!(shade_cut(off_centre, 0.25), 1.0);
-            assert_eq!(spot_form(off_centre, 3.0, 0.25), 1.0);
+            assert_eq!(spot_form(off_centre, 0.0, 0.25), 1.0);
+            assert!(close(
+                spot_form(off_centre, 3.0, 0.25),
+                (1.0 - off_centre).powi(3)
+            ));
         }
         assert!(close(shade_cut(0.875, 0.25), 0.5));
         assert!(shade_cut(0.8, 0.25) > shade_cut(0.95, 0.25));

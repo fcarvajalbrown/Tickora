@@ -611,6 +611,7 @@ fn a_shade_cuts_the_light_of_a_spot_with_a_drawn_edge() {
         assert_eq!(spot.shade, 0.0);
         let plain = render_lit(&wall(vec![spot.clone()], Vec::new()));
         spot.shade = 0.2;
+        spot.spot_falloff_pow = 0.01;
         let shaded = render_lit(&wall(vec![spot.clone()], Vec::new()));
         let dark = render_lit(&wall(Vec::new(), Vec::new()));
         for (ndc_x, ndc_y) in [(0.0, 0.05), (0.2, 0.05), (-0.35, 0.3), (0.5, -0.2)] {
