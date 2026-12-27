@@ -409,6 +409,7 @@ fn rim(scene: &mut Scene3, body: &Body) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }

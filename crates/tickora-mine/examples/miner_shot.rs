@@ -307,6 +307,7 @@ fn light(scene: &mut Scene3) {
         specular_color: None,
         cast_specular: false,
         affected_by_ssao: false,
+        kept_in: None,
     });
 }
 

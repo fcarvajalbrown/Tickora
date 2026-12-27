@@ -9,6 +9,7 @@ pub mod detail;
 pub mod golden;
 pub mod image;
 pub mod import;
+pub mod lamp_box;
 pub mod light;
 pub mod look_numbers;
 pub mod marks;
@@ -35,14 +36,15 @@ pub use decal::{DecalBox, DecalLook, Marks, Paints, Stain};
 pub use detail::{DetailView, Detailed};
 pub use image::Image;
 pub use import::{CollisionKind, CollisionPiece, Imported, import};
+pub use lamp_box::LampBox;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};
 pub use renderer::{
     AdapterChoice, AdapterInfo, CULLS, Effect, EffectCost, FrameCost, GraphicsDevice, Ground,
-    Inspector, Lines, OffscreenSurface, Presented, Renderer, WindowSurface, layer_color, skipped,
-    surface_size,
+    Inspector, Lines, Needs, OffscreenSurface, Presented, Renderer, WindowSurface, layer_color,
+    skipped, surface_size,
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{DrawnIn, GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};

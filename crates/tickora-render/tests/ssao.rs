@@ -207,6 +207,7 @@ fn bulb(affected_by_ssao: bool) -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao,
+        kept_in: None,
     }
 }
 

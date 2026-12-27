@@ -151,6 +151,7 @@ impl Canvas {
         let (width, height) = self.surface.size();
         let camera = shot.camera;
         let level = LevelView::new(source, Lens::new(camera, width, height));
+        self.renderer.build_lamp_boxes_ahead(level.scene());
         if shot.shade == Shade::Cost {
             self.draw_the_cost(&level, &camera)?;
         } else {

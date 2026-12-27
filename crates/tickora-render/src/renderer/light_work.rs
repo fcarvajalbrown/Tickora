@@ -1,6 +1,7 @@
 use super::*;
 use crate::ambient::Indirect;
 use crate::camera::Rotator;
+use crate::lamp_box::LampBox;
 use crate::light::ShadowQuality;
 use crate::scene3::{MAX_LIGHTS, MAX_SPOTS, PointLight, SpotLight};
 
@@ -52,10 +53,10 @@ struct Work {
     shadow_lookups: u8,
 }
 
-fn counting_shader() -> String {
+fn counting_shader(variant: Variant) -> String {
     let source = COUNTED
         .into_iter()
-        .fold(mesh_shader(false), |source, (function, count)| {
+        .fold(mesh_shader(variant), |source, (function, count)| {
             let at = source.find(function).expect("a counted function is gone");
             let body = at + source[at..].find("{\n").unwrap() + 2;
             let (head, rest) = source.split_at(body);
@@ -68,9 +69,13 @@ fn counting_shader() -> String {
 fn work_of_each_pixel(scene: &Scene3) -> Vec<Work> {
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let device = &renderer.device;
+    let variant = Variant {
+        occluded: false,
+        boxed: scene.has_lamp_boxes(),
+    };
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora light work"),
-        source: wgpu::ShaderSource::Wgsl(counting_shader().into()),
+        source: wgpu::ShaderSource::Wgsl(counting_shader(variant).into()),
     });
     let frame_layout = &renderer.mesh.frame_layout;
     let pipeline = fullscreen_pipeline(
@@ -86,6 +91,7 @@ fn work_of_each_pixel(scene: &Scene3) -> Vec<Work> {
             .light_bytes(&scene.camera, ShadowQuality::default())
             .unwrap(),
     );
+    frame.extend(scene.lamp_box_bytes());
     frame.resize(FRAME_UNIFORM_SIZE as usize, 0);
     let uniform = |contents: &[u8]| {
         device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -178,6 +184,7 @@ fn point_light(location: [f64; 3]) -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 
@@ -271,4 +278,38 @@ fn a_lamp_that_is_out_is_worked_out_nowhere() {
     scene.spots[0].intensity = 0.0;
     let work = work_of_each_pixel(&scene);
     assert!(work.iter().all(|work| *work == Work::default()));
+}
+
+#[test]
+fn a_boxed_lamp_is_worked_out_only_where_both_its_box_and_its_reach_hold_the_pixel() {
+    let above = [640.0, 0.0, LAMP_HEIGHT_CM];
+    let side = 675.0;
+    let kept_in = Some(LampBox {
+        fade: 0.0,
+        ..LampBox::between([-1_000.0, -300.0, -300.0], [side, 300.0, 300.0])
+    });
+    let mut scene = room();
+    scene.lights = vec![PointLight {
+        kept_in,
+        ..point_light(above)
+    }];
+    scene.spots = vec![SpotLight {
+        kept_in,
+        ..spot_light(above, -90.0)
+    }];
+    let work = work_of_each_pixel(&scene);
+    let cone = LAMP_HEIGHT_CM * 40.0_f64.to_radians().tan();
+    for (pixel, work) in work.iter().enumerate() {
+        let along = pixel as f64 * CM_A_PIXEL;
+        let boxed = along < side;
+        let reached = u8::from(boxed && within(pixel, above, REACH_CM));
+        let in_cone = u8::from(boxed && (along - above[0]).abs() < cone);
+        let wanted = Work {
+            falloffs: 2 * reached,
+            highlights: reached + in_cone,
+            shadow_lookups: in_cone,
+        };
+        assert_eq!(*work, wanted, "pixel {pixel}");
+    }
+    assert!(within(68, above, REACH_CM) && work[68] == Work::default());
 }

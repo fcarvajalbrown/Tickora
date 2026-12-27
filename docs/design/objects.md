@@ -444,7 +444,7 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | State | lit or not, ticks of fade. The fade also ends while the lamp is switched off as an object |
 | Prompt | "light the lamp", "put out the lamp" |
 | Reach | A box of 20 cm at its place |
-| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
+| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between, and inside its box when `in_box` is on ([lamp-box.md](lamp-box.md)). A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
 

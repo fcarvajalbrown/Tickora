@@ -6,10 +6,12 @@ use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::decal::Marks;
 use crate::image::Image;
+use crate::lamp_box::LampBox;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
+use crate::renderer::Needs;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
@@ -39,6 +41,7 @@ pub struct PointLight {
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
+    pub kept_in: Option<LampBox>,
 }
 
 fn reach_of(radius: f64, intensity: f32) -> f32 {
@@ -90,7 +93,8 @@ impl PointLight {
         if self.falloff_pow <= 0.0 {
             return Err("point light falloff_pow must be above 0".to_string());
         }
-        check_specular_color("point light", self.specular_color)
+        check_specular_color("point light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 
     pub fn falloff(&self, distance: f64) -> f64 {
@@ -146,6 +150,7 @@ pub struct SpotLight {
     pub haze: f32,
     pub shade: f32,
     pub shade_keeps: f32,
+    pub kept_in: Option<LampBox>,
 }
 
 impl SpotLight {
@@ -174,6 +179,7 @@ impl SpotLight {
             haze: 0.0,
             shade: 0.0,
             shade_keeps: 0.0,
+            kept_in: None,
         }
     }
 
@@ -268,7 +274,8 @@ impl SpotLight {
         if !(self.shade_keeps.is_finite() && (0.0..=1.0).contains(&self.shade_keeps)) {
             return Err("spot light shade_keeps must be from 0 to 1".to_string());
         }
-        check_specular_color("spot light", self.specular_color)
+        check_specular_color("spot light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 }
 
@@ -385,6 +392,8 @@ pub struct Scene3 {
     pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
+    pub lamp_boxes_ahead: bool,
+    pub levels_ahead: Vec<Needs>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -479,6 +488,8 @@ impl Scene3 {
             post: Post::default(),
             tick: 0,
             camera,
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -903,6 +914,8 @@ mod tests {
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -1004,6 +1017,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         }
     }
 
@@ -1052,6 +1066,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
         let mut lamp = SpotLight::new([5.0, 6.0, 7.0], Rotator::new(-90.0, 0.0, 0.0));
         lamp.color = [0.0, 1.0, 0.5];

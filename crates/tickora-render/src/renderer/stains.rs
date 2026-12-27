@@ -7,7 +7,7 @@ use super::cost::{self, FrameCost};
 use super::layers::{self, LAYERS_SHADER, Layered};
 use super::sight::{Sight, Solid};
 use super::stream::Stream;
-use super::{DEPTH_FORMAT, LIGHT_FORMAT, Renderer, TRIANGLES, TextureOf, device, shade};
+use super::{DEPTH_FORMAT, LIGHT_FORMAT, Renderer, TRIANGLES, TextureOf, Variant, device, shade};
 use crate::decal::{Corner, Cut, Marks, Paints, bumps_picture_name};
 use crate::image::Image;
 use crate::math::{Mat4, Vec3};
@@ -269,9 +269,8 @@ struct Shelf {
 }
 
 pub(super) struct Stains {
-    open: OnceLock<Built>,
-    occluded: OnceLock<Built>,
-    over_layers: [OnceLock<OverLayers>; 2],
+    built: [OnceLock<Built>; Variant::COUNT],
+    over_layers: [OnceLock<OverLayers>; Variant::COUNT],
     shelf: Mutex<Shelf>,
     flat: Arc<Image>,
 }
@@ -279,8 +278,7 @@ pub(super) struct Stains {
 impl Default for Stains {
     fn default() -> Self {
         Stains {
-            open: OnceLock::new(),
-            occluded: OnceLock::new(),
+            built: Default::default(),
             over_layers: Default::default(),
             shelf: Mutex::new(Shelf {
                 kept: HashMap::new(),
@@ -472,13 +470,44 @@ impl Kept {
     }
 }
 
+pub(super) fn needed(scene: &Scene3) -> (bool, bool) {
+    let marked = scene.instances.iter().filter_map(|instance| {
+        let (_, cuts) = instance.marks.as_ref()?.of(&instance.mesh)?;
+        Some((instance, cuts))
+    });
+    let mut stains = false;
+    for (instance, cuts) in marked {
+        for cut in cuts.iter() {
+            stains = true;
+            let under = &instance.mesh.primitives[cut.primitive];
+            let covers = matches!(cut.paints, Paints::Covers);
+            if covers && matches!(Under::of(scene, under), Under::Layers(_)) {
+                return (true, true);
+            }
+        }
+    }
+    (stains, false)
+}
+
 impl Stains {
-    fn built(&self, renderer: &Renderer, occluded: bool, cost: &mut FrameCost) -> &Built {
-        let slot = if occluded { &self.occluded } else { &self.open };
-        slot.get_or_init(|| {
+    pub(super) fn build(
+        &self,
+        renderer: &Renderer,
+        is_over_layers: bool,
+        variant: Variant,
+        cost: &mut FrameCost,
+    ) {
+        self.built(renderer, variant, cost);
+        if is_over_layers {
+            self.over_layers(renderer, false, variant, cost);
+        }
+    }
+
+    fn built(&self, renderer: &Renderer, variant: Variant, cost: &mut FrameCost) -> &Built {
+        self.built[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let built = build(renderer, occluded);
+            let built = build(renderer, variant);
             cost.pipelines_created += 3;
             cost.pipelines_ms += cost::milliseconds(start);
             built
@@ -489,13 +518,13 @@ impl Stains {
         &self,
         renderer: &Renderer,
         probed: bool,
-        occluded: bool,
+        variant: Variant,
         cost: &mut FrameCost,
     ) -> &wgpu::RenderPipeline {
-        let both = self.over_layers[usize::from(occluded)].get_or_init(|| {
+        let both = self.over_layers[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let built = build_over_layers(renderer, occluded);
+            let built = build_over_layers(renderer, variant);
             cost.pipelines_created += 2;
             cost.pipelines_ms += cost::milliseconds(start);
             built
@@ -512,7 +541,7 @@ impl Stains {
         renderer: &Renderer,
         scene: &Scene3,
         view: &Sight,
-        occluded: bool,
+        variant: Variant,
         texture_of: &mut TextureOf<'_>,
         cost: &mut FrameCost,
     ) -> Result<Option<Gathered>, String> {
@@ -594,9 +623,9 @@ impl Stains {
         if textures.is_empty() {
             return Ok(None);
         }
-        let built = self.built(renderer, occluded, cost);
+        let built = self.built(renderer, variant, cost);
         if unders.iter().any(|under| matches!(under, Under::Layers(_))) {
-            self.over_layers(renderer, probed, occluded, cost);
+            self.over_layers(renderer, probed, variant, cost);
         }
         if wanted.is_empty() {
             return Ok(None);
@@ -643,7 +672,7 @@ impl Stains {
             let pipeline = match run[0].cut.paints {
                 Paints::Darkens => &built.darkens,
                 Paints::Covers => match unders[run[0].under] {
-                    Under::Layers(_) => self.over_layers(renderer, probed, occluded, cost),
+                    Under::Layers(_) => self.over_layers(renderer, probed, variant, cost),
                     Under::Flat | Under::Bumps(_) => covers,
                 },
             };
@@ -662,7 +691,7 @@ impl Stains {
 
 fn parts(
     renderer: &Renderer,
-    occluded: bool,
+    variant: Variant,
     pictures: &wgpu::BindGroupLayout,
     shaders: &[&str],
 ) -> (wgpu::ShaderModule, wgpu::PipelineLayout) {
@@ -670,14 +699,14 @@ fn parts(
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora stains"),
         source: wgpu::ShaderSource::Wgsl(
-            [super::mesh_shader(occluded), shaders.concat()]
+            [super::mesh_shader(variant), shaders.concat()]
                 .concat()
                 .into(),
         ),
     });
     let mesh = &renderer.mesh;
     let mut groups = vec![Some(&mesh.frame_layout), Some(pictures)];
-    if occluded {
+    if variant.occluded {
         groups.push(Some(&mesh.occluded.openness_layout));
     }
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -688,10 +717,10 @@ fn parts(
     (module, layout)
 }
 
-fn build_over_layers(renderer: &Renderer, occluded: bool) -> OverLayers {
+fn build_over_layers(renderer: &Renderer, variant: Variant) -> OverLayers {
     let pictures = &renderer.mesh.layered.stain_layout;
     let shaders = [LAYERS_SHADER, STAIN_SHADER, LAYERED_STAIN_SHADER];
-    let (module, layout) = parts(renderer, occluded, pictures, &shaders);
+    let (module, layout) = parts(renderer, variant, pictures, &shaders);
     let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
     let made = |fragment| pipeline(&renderer.device, &module, &layout, fragment, over);
     OverLayers {
@@ -700,9 +729,9 @@ fn build_over_layers(renderer: &Renderer, occluded: bool) -> OverLayers {
     }
 }
 
-fn build(renderer: &Renderer, occluded: bool) -> Built {
+fn build(renderer: &Renderer, variant: Variant) -> Built {
     let pictures = &renderer.mesh.bumped_texture_layout;
-    let (module, layout) = parts(renderer, occluded, pictures, &[STAIN_SHADER]);
+    let (module, layout) = parts(renderer, variant, pictures, &[STAIN_SHADER]);
     let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
     let made = |fragment, blend| pipeline(&renderer.device, &module, &layout, fragment, blend);
     Built {

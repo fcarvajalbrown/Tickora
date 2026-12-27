@@ -59,6 +59,7 @@ const CLOSEST_TO_A_SHAPE_CM: f64 = 60.0;
 const CLOSEST_TO_A_PLACE_CM: f64 = 200.0;
 const CLOSEST_TO_A_LEVEL_CM: f64 = 300.0;
 const LONGEST_STEP_SECONDS: f32 = 0.1;
+const FIRST_LAMP_BOX: &str = "Getting the first lamp box ready. This takes a few seconds, once.";
 pub(crate) const WHOLE_PICTURE: Rect = Rect {
     min: pos2(0.0, 0.0),
     max: pos2(1.0, 1.0),
@@ -112,6 +113,14 @@ pub(crate) struct Desk<'a> {
     pub invites: Option<&'a str>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum LampBoxes {
+    #[default]
+    Unmet,
+    Announced,
+    Ready,
+}
+
 #[derive(Default)]
 pub struct View {
     graphics: Option<Graphics>,
@@ -127,6 +136,7 @@ pub struct View {
     seen_from: Option<PerspectiveCamera>,
     drawings: Drawings,
     problem: Option<String>,
+    lamp_boxes: LampBoxes,
     level: Option<LevelView>,
     icons: Vec<Icon>,
     links: Links,
@@ -368,6 +378,12 @@ impl View {
             }
             (None, None) => {}
         }
+        if self.lamp_boxes == LampBoxes::Announced {
+            ui.painter()
+                .rect_filled(place, 0.0, ui.visuals().panel_fill);
+            ui.centered_and_justified(|ui| ui.label(FIRST_LAMP_BOX));
+            ui.ctx().request_repaint();
+        }
     }
 
     fn look(
@@ -391,6 +407,14 @@ impl View {
         };
         if self.looked == Some(wanted) {
             return;
+        }
+        let has_boxes = || project.source().is_some_and(Source::has_lamp_boxes);
+        if self.lamp_boxes == LampBoxes::Unmet && has_boxes() {
+            self.lamp_boxes = LampBoxes::Announced;
+            return;
+        }
+        if self.lamp_boxes == LampBoxes::Announced {
+            self.lamp_boxes = LampBoxes::Ready;
         }
         self.looked = Some(wanted);
         self.seen_from = match (tools.shade, self.seen_from) {

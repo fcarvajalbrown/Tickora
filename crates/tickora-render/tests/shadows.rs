@@ -116,6 +116,8 @@ fn scene(plates: &[Plate], spots: Vec<SpotLight>, camera: PerspectiveCamera) -> 
         post: Default::default(),
         tick: 0,
         camera,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -548,6 +550,7 @@ fn lamp() -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 

@@ -1,0 +1,138 @@
+use std::path::PathBuf;
+
+use starter_game::cellar::Cellar;
+use starter_game::command::Command;
+use starter_game::game::Window;
+use tickora_app::{Options, Place, Running};
+use tickora_core::input::InputLog;
+use tickora_core::sim::Runner;
+use tickora_mcp::Playable;
+use tickora_render::{AdapterChoice, Display, OffscreenSurface, Renderer, Scene3, ViewMode};
+
+const SEED: u64 = 1;
+const SIZE: (u32, u32) = (320, 180);
+const SECOND_LEVEL: &str = "levels/two.level.json";
+const FOG: &str = r#", "world": {"fog_density": 0.5, "fog_start": 0, "fog_end": 2000}"#;
+
+fn lamp(settings: &str) -> String {
+    format!(
+        r#"{{"id": "point_light-a", "kind": "point_light", "name": "Bulb", "at": [700, 300, 200], "set": {{"attenuation_radius": 500{settings}}}}}"#
+    )
+}
+
+fn project(name: &str, levels: &[(&str, &str, String)]) -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let floors = [100, 300, 500, 700].map(|x| {
+        format!(
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 300, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+        )
+    });
+    let start = r#"{"id": "start-a", "kind": "start", "at": [500, 300, 0]}"#;
+    for (level, on, more) in levels {
+        let text = format!(
+            r#"{{"format": "tickora-level 0"{on}, "objects": [{}, {start}, {more}]}}"#,
+            floors.join(",")
+        );
+        std::fs::write(root.join(format!("levels/{level}.level.json")), text).unwrap();
+    }
+    let about = r#"{"format": "tickora-project 0", "name": "Boxes"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    root
+}
+
+struct Screen {
+    renderer: Renderer,
+    target: OffscreenSurface,
+    runner: Runner<Cellar>,
+    log: InputLog<Command>,
+}
+
+impl Screen {
+    fn open(root: &std::path::Path) -> Screen {
+        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
+        let options = Options {
+            project: Some(root.to_path_buf()),
+            start: Some("one".to_string()),
+            skip_menu: true,
+            ..Options::default()
+        };
+        let mut game = Running::<Window>::start(SEED, &options).unwrap();
+        let everything = game.everything(SIZE.0, SIZE.1);
+        renderer
+            .preload_offscreen(&mut target, &everything.scene, &everything.display)
+            .unwrap();
+        let place = Place {
+            project: Some(root),
+            start: Some("one"),
+        };
+        Screen {
+            renderer,
+            target,
+            runner: Runner::new(Cellar::at(SEED, place).unwrap(), SEED),
+            log: InputLog::new(),
+        }
+    }
+
+    fn wait(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.runner.step(&self.log);
+        }
+    }
+
+    fn scene(&self) -> Scene3 {
+        self.runner.sim().picture(self.runner.tick())
+    }
+
+    fn pipelines_built(&mut self) -> u32 {
+        let scene = self.scene();
+        self.renderer
+            .draw3(
+                &mut self.target,
+                &scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                &[],
+            )
+            .unwrap();
+        self.target.cost().pipelines_created
+    }
+}
+
+#[test]
+fn a_boxed_lamp_that_a_script_lights_builds_no_pipeline() {
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let dark = lamp(r#", "lit": false, "in_box": true"#);
+    let root = project("a_box_by_script", &[("one", on, dark)]);
+    let script = r#"
+fn begin(me, who) { after(1, "light"); }
+fn light(me, who) { object("Bulb").light(); }
+"#;
+    std::fs::write(root.join("levels/one.rhai"), script).unwrap();
+    let mut screen = Screen::open(&root);
+    assert!(!screen.scene().has_lamp_boxes());
+    assert_eq!(screen.pipelines_built(), 0);
+    screen.wait(120);
+    assert!(screen.scene().has_lamp_boxes());
+    assert_eq!(screen.pipelines_built(), 0);
+}
+
+#[test]
+fn a_boxed_lamp_behind_an_exit_builds_no_pipeline() {
+    let exit = r#"{"id": "exit-a", "kind": "exit", "at": [560, 300, 150], "set": {"leads_to": "levels/two.level.json"}}"#;
+    let levels = [
+        ("one", "", exit.to_string()),
+        ("two", FOG, lamp(r#", "in_box": true"#)),
+    ];
+    let mut screen = Screen::open(&project("a_box_behind_an_exit", &levels));
+    assert_eq!(screen.pipelines_built(), 0);
+    screen.log.push(screen.runner.tick(), Command::Use);
+    screen.wait(2);
+    assert_eq!(screen.runner.sim().plan().file().as_str(), SECOND_LEVEL);
+    assert!(screen.scene().has_lamp_boxes());
+    assert!(screen.scene().fog.active());
+    assert_eq!(screen.pipelines_built(), 0);
+}

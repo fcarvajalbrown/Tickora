@@ -159,6 +159,7 @@ impl Game for LookAround {
                 specular_color: None,
                 cast_specular: true,
                 affected_by_ssao: false,
+                kept_in: None,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),

@@ -420,6 +420,7 @@ fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<
         specular_color: None,
         cast_specular: false,
         affected_by_ssao: false,
+        kept_in: None,
     })
 }
 
@@ -542,6 +543,7 @@ impl Frame<'_> {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
+            kept_in: None,
         });
     }
 
@@ -632,6 +634,7 @@ impl Frame<'_> {
                     specular_color: None,
                     cast_specular: false,
                     affected_by_ssao: true,
+                    kept_in: None,
                 });
             }
         }
@@ -722,6 +725,7 @@ fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     };
     (spot, glow)
 }
@@ -777,6 +781,7 @@ fn beam(
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     };
     (beam, glow)
 }

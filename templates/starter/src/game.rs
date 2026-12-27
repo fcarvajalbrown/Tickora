@@ -25,6 +25,7 @@ use tickora_mcp::Playable;
 use tickora_objects::OnScreen;
 use tickora_play::Mover;
 use tickora_project::Saving;
+use tickora_render::Scene3;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
@@ -587,6 +588,13 @@ impl Game for Window {
             display: self.front.settings.display(),
             ..Picture::new(scene, canvas.rects)
         }
+    }
+
+    fn preload(&self, scene: &mut Scene3) {
+        let elsewhere = self.stage.sim().elsewhere_with_lamp_boxes();
+        scene.levels_ahead = elsewhere
+            .map(|cellar| look::scene(&cellar, 0, look::eye(&cellar)).needs())
+            .collect();
     }
 
     fn sound() -> Option<Sound<Cellar>> {

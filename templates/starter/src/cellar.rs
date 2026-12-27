@@ -954,6 +954,14 @@ impl Cellar {
         Ok((is_return, met))
     }
 
+    pub fn elsewhere_with_lamp_boxes(&self) -> impl Iterator<Item = Cellar> {
+        let others = self.levels.all();
+        let others = others.filter(|plan| plan.file() != self.plan.file());
+        let boxed = others.filter(|plan| plan.has_lamp_boxes());
+        boxed
+            .map(|plan| Cellar::in_level(self.levels.clone(), plan.clone(), self.sound_rng.clone()))
+    }
+
     fn at_the_start(&self) -> Arrival {
         Arrival {
             at: self.plan.start,

@@ -1516,3 +1516,16 @@ On `overnight/mine-joined`.
 | The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
 | What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
 | The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
+
+## The lamp box (open, for Felipe)
+
+His answer 4.2 was a box around the lamp that its light cannot leave. The box is built on `overnight/lamp-box`, `docs/design/lamp-box.md`. These are the choices he has not made. The first is the form of level files, so it is his before a release.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The names in level files, on `point_light` and `spot_light` | `in_box`, `box_size`, `box_offset`, `box_turn`, `box_fade` (recommended: plain, they sort together, and `size` and `offset` are the words of the boxes that exist); the same words without `box_`, which would make a lamp look like it has a size; a placed object of its own that lamps name, as in The Bunker | the first | rename in `engine_kinds.rs`, `tickora-level/src/objects.rs`, `tickora-objects/src/lamp.rs` and `changing.rs`, `tickora-editor/src/handles.rs`; no level of ours uses them yet |
+| Which way the box lies | along the level, with a turn of its own (recommended: The Bunker does so, and a ceiling lamp points down); turned with the lamp | along the level | `kept_in` in `tickora-level/src/objects.rs` and `lamp_box` in `tickora-objects/src/lamp.rs` |
+| Its edge | soft, inside the box, 20 cm unless set; hard, as in The Bunker | soft | default of `box_fade` to 0 |
+| A creature's rule for a player who stands in light | a lamp in a box lights nobody beyond it (recommended: else a player in a dark doorway is seen as lit); the box is only picture | the first, in whole numbers. Levels without a box keep their state hash | the first lines of `reaches` in `tickora-objects/src/lamp.rs` |
+| A box that keeps light out of a place, which one level of The Bunker has twice | later, when a level needs it (recommended); now | not built | none needed |
+| When the shaders of boxes are built | while the game loads, when any level it can reach has a box (recommended: about five seconds at the start, no stop later); at the first box in view, which stops the game; behind a loading picture at each exit, which does not exist yet | the first | `lamp_boxes_ahead` in `tickora-level/src/parts.rs` and `preload` in `templates/starter/src/game.rs` |

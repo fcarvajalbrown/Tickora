@@ -51,6 +51,8 @@ fn main() -> Result<(), String> {
         post: Default::default(),
         tick: 0,
         camera,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let (image, off_screen) = renderer.render3(
@@ -129,6 +131,20 @@ assert!((halfway - 0.4).abs() < 1e-6);
 
 Exposure areas live in `tickora_core::area`; copy the state's exposure and white point into the scene each frame. `cargo run --release -p tickora-render --example air_areas` draws both in a small building, and `--cost 2000` times the pass.
 
+## Lamp boxes
+
+Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box. The shaders of boxes take seconds to build: set `lamp_boxes_ahead` on the scene given to `preload_window` when a box comes later, and add the `needs()` of a scene of each later level with a box to `levels_ahead`.
+
+```rust
+use tickora_render::LampBox;
+
+let room = LampBox::between([0.0, 0.0, -10.0], [600.0, 400.0, 310.0]);
+assert_eq!(room.share([300.0, 200.0, 150.0]), 1.0);
+assert_eq!(room.share([601.0, 200.0, 150.0]), 0.0);
+```
+
+A lamp whose box is out of view is left out of the picture. A scene without a box draws as if there were none. `cargo run --release -p tickora-render --example lamp_box` draws two rooms without a box, with a hard edge and with a soft one, and `--cost 600` times it.
+
 ## Hemisphere light and probes
 
 `Scene3::indirect` holds light that comes from every side. A `Hemisphere` blends a ground and a sky colour by where a surface faces, as HPL3 does. A `Probe` is a box with baked bounced light, and boxes that overlap blend. A frame holds up to `MAX_PROBES`, and `indirect.enabled = false` switches everything off, with the same picture as a scene without it.
@@ -171,6 +187,8 @@ fn main() -> Result<(), String> {
         post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([-200.0, 0.0, 150.0], Rotator::default(), 90.0)?,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let boxes = vec![ProbeBox::new([0.0, 0.0, 150.0], [178.0, 178.0, 178.0], 28.0)];

@@ -57,6 +57,8 @@ fn scene(instances: Vec<MeshInstance>) -> Scene3 {
         post: Post::default(),
         tick: 0,
         camera: camera(0.0),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -104,6 +106,7 @@ fn furnished() -> Scene3 {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     });
     scene
 }

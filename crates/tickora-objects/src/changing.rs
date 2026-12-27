@@ -5,13 +5,18 @@ use tickora_project::{ANIMATED_MESH, Kinds, Level, Object, ObjectId, Value};
 use crate::plan::Plan;
 use crate::stages::{Objects, Setup};
 
-const OF_EVERY_LIGHT: [&str; 7] = [
+const OF_EVERY_LIGHT: [&str; 12] = [
     "attenuation_radius",
+    "box_fade",
+    "box_offset",
+    "box_size",
+    "box_turn",
     "by_hand",
     "color",
     "fade",
     "flicker",
     "fov",
+    "in_box",
     "intensity",
 ];
 const OF_EVERY_ANIMATED_MESH: [&str; 14] = [

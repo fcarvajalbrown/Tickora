@@ -663,19 +663,23 @@ impl Renderer {
             width,
             height,
         );
-        self.paint(
-            painter,
-            &hidden.create_view(&wgpu::TextureViewDescriptor::default()),
-            (width, height),
-            View {
-                scene,
-                camera: &scene.camera,
-                view_mode: ViewMode::Lit,
-                display,
-                overlay: &[],
-                ground: None,
-            },
-        )?;
+        let without_boxes = scene.has_lamp_boxes().then(|| scene.without_lamp_boxes());
+        for scene in without_boxes.iter().chain([scene]) {
+            self.paint(
+                painter,
+                &hidden.create_view(&wgpu::TextureViewDescriptor::default()),
+                (width, height),
+                View {
+                    scene,
+                    camera: &scene.camera,
+                    view_mode: ViewMode::Lit,
+                    display,
+                    overlay: &[],
+                    ground: None,
+                },
+            )?;
+        }
+        self.build_boxed(scene, &mut painter.cost);
         for cached in painter.textures.values_mut() {
             cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
         }

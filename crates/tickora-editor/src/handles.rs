@@ -1,6 +1,6 @@
 use egui::{Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
-use tickora_level::Ray;
 use tickora_level::ray::{along, dot, minus};
+use tickora_level::{Ray, lamp_box};
 use tickora_project::{Edit, Field, Hundredths, Kinds, Object, Value};
 use tickora_render::Rotator;
 use tickora_render::math::Vec3;
@@ -84,7 +84,9 @@ fn spun(vector: Vec3, [from, to]: [Vec3; 2], degrees: f64) -> Vec3 {
 
 fn size_of<'a>(object: &'a Object, kinds: &'a Kinds) -> Option<(&'static str, &'a Value)> {
     let scale = object.get(kinds, "scale").map(|value| ("scale", value));
-    let size = object.get(kinds, "size").map(|value| ("size", value));
+    let is_in_box = object.get(kinds, "in_box") == Some(&Value::Flag(true));
+    let name = if is_in_box { "box_size" } else { "size" };
+    let size = object.get(kinds, name).map(|value| (name, value));
     scale
         .filter(|(_, value)| matches!(value, Value::Fixed(_)))
         .or(size.filter(|(_, value)| matches!(value, Value::Vector(_))))
@@ -149,6 +151,10 @@ impl Handle {
                 return None;
             }
             handle.sides = sizes.iter().all(|size| matches!(size, Value::Vector(_)));
+            if let Some(lamp_box) = lamp_box(main, kinds) {
+                handle.origin = lamp_box.middle;
+                handle.axes = Rotator::new(0.0, lamp_box.yaw, 0.0).axes();
+            }
         }
         Some(handle)
     }

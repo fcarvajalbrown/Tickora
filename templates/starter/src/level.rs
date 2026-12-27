@@ -114,6 +114,10 @@ impl Levels {
         &self.first
     }
 
+    pub fn all(&self) -> impl Iterator<Item = &Arc<Plan>> {
+        std::iter::once(&self.first).chain(self.others.values())
+    }
+
     pub fn get(&self, file: &str) -> Option<&Arc<Plan>> {
         if self.first.file.as_str() == file {
             return Some(&self.first);
@@ -306,6 +310,10 @@ impl Plan {
             }
             parts
         })
+    }
+
+    pub fn has_lamp_boxes(&self) -> bool {
+        self.source().has_lamp_boxes()
     }
 
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
