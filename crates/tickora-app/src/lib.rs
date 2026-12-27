@@ -41,6 +41,7 @@ pub mod store;
 #[cfg(test)]
 mod toy;
 mod window;
+pub mod words;
 
 pub use bindings::Controls;
 pub use controllers::Controllers;
@@ -56,3 +57,4 @@ pub use sound::Sound;
 pub use stage::Stage;
 pub use winit::event::{MouseButton, MouseScrollDelta};
 pub use winit::keyboard::KeyCode;
+pub use words::{Language, Words};

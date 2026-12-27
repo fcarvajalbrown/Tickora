@@ -26,6 +26,8 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_read_script" => linkable(script()),
         "tickora_write_script" => linkable(script_step()),
         "tickora_check" => linkable(checked()),
+        "tickora_read_material" => linkable(material()),
+        "tickora_set_material" => linkable(material_step()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
         "tickora_level_picture" => linkable(level_picture()),
@@ -659,6 +661,33 @@ fn script_step() -> Value {
     )
 }
 
+fn material() -> Value {
+    let properties = json!({
+        "materials": list(text()),
+        "values": { "type": "object" },
+        "file": text(),
+        "text": text(),
+        "mistakes": list(text()),
+        "notes": list(text()),
+    });
+    let optional = ["materials", "values", "file", "text", "mistakes", "notes"];
+    object(properties, &optional)
+}
+
+fn material_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "file": text(),
+            "text": text(),
+            "mistakes": list(text()),
+            "notes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
 fn checked() -> Value {
     let function = object(
         json!({
@@ -681,6 +710,7 @@ fn taken_step() -> Value {
             "step": text(),
             "levels": list(text()),
             "scripts": list(text()),
+            "materials": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),

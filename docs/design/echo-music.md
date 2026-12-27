@@ -107,7 +107,7 @@ They measure the sound that comes out of the mixer.
 | `templates/starter/tests/things.rs` | Steps of the player ring once he is in a zone, while the state of the game keeps the same hash with and without the echo |
 | `crates/tickora-app/src/feed.rs` | The queue sounds like the ring it feeds; nothing of the audio thread grows |
 
-`cargo run --release -p tickora-audio --example echo_and_music -- templates/starter/assets/audio <folder>` writes four recordings to listen to and prints the measured rings and costs. The workflow `sound samples` does the same on GitHub.
+`cargo run --release -p tickora-audio --example echo_and_music -- templates/starter/assets/audio <folder>` writes four recordings to listen to and prints the measured rings and costs. The workflow `sound samples` does the same on GitHub, for every push to a branch `sound/...`.
 
 ## Open choices for Felipe
 
@@ -127,7 +127,7 @@ Built as the first option of each. None is an ADR.
 
 - Nobody has listened yet. The numbers are right; whether a room sounds like a room is for ears.
 - The coal mine is unchanged: it names no zone and no music.
-- No level of the starter has a zone or music, because no music has been chosen. Its pinned hashes stay as they are.
+- No level of the starter has a zone or music. A zone is an object with a state, so it would change the pinned hashes of `store_room` and `hanging_room`; and no music has been chosen.
 - Music is kept in memory as whole samples: 8 bytes for each sample in stereo, so one layer of 3 minutes takes about 70 MB. Reading it from the disk while it plays is the next step if long pieces are wanted.
 - MP3 files often begin and end with a little silence, which would be heard at the loop. It was not measured here; WAV or FLAC is the safe choice for a layer.
 - Levels drawn with letters play music but no zones, as they play no other placed objects of this sort.

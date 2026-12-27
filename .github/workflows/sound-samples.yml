@@ -3,7 +3,7 @@ name: sound samples
 on:
   workflow_dispatch:
   push:
-    branches: ["check/echo-music"]
+    branches: ["sound/**"]
 
 permissions:
   contents: read
@@ -19,11 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: What the formatter would change
-        if: runner.os == 'Linux'
-        run: cargo fmt --check || true
       - name: Write the samples and measure them
         shell: bash
         run: |

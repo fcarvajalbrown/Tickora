@@ -223,7 +223,7 @@ fn a_kind_file_with_a_mistake_is_told_and_the_project_opens() {
         ),
         (
             kind("").replace("\"door\"", "\"dor\""),
-            "found \"dor\"; there are area, arrival, checkpoint, creature, decal, door, drawer, echo_zone, exit",
+            "found \"dor\"; there are animated_mesh, area, arrival, checkpoint, creature, decal, door, drawer, echo_zone, exit",
         ),
         (
             kind(r#", "set": {"swing_time": 90}"#),
@@ -350,6 +350,7 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("note", "", kind("note")),
         ("sound", "", kind("sound")),
         ("lamp_oil", "", kind("lamp_oil")),
+        ("animated_mesh", "", kind("animated_mesh")),
         ("trigger", r#""size": 3"#, kind("trigger")),
         ("echo_zone", r#""ring": "long""#, kind("echo_zone")),
         ("exit", r#""ending": 3"#, kind("exit")),

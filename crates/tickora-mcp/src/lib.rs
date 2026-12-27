@@ -9,6 +9,7 @@ pub mod hearing;
 pub mod host;
 pub mod jsonrpc;
 pub mod lighting;
+pub mod materials;
 pub mod paths;
 pub mod registry;
 pub mod saved;

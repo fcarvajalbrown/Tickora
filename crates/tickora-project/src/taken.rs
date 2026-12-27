@@ -2,7 +2,8 @@ use crate::json::Json;
 use crate::kind::Kinds;
 use crate::read::Members;
 
-const NEW_KINDS: [&str; 15] = [
+const NEW_KINDS: [&str; 16] = [
+    "animated_mesh",
     "arrival",
     "creature",
     "decal",

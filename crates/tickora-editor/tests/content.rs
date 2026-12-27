@@ -278,6 +278,47 @@ fn a_carried_mesh_goes_in_steps_and_stays_where_it_is_held() {
 }
 
 #[test]
+fn a_model_with_animations_is_dropped_in_as_one_that_moves() {
+    let mut desk = Desk::at("content-moving", "assets/meshes/moving");
+    let before = desk.objects();
+    let floor = desk.sees([0.0, 0.0, 0.0]);
+    let met = surface(&desk, floor);
+    desk.carry("bundle", floor);
+    let held = |desk: &Desk| {
+        let level = desk.project().source().unwrap().level;
+        let mut objects = level.objects();
+        let new = objects.find(|object| !before.iter().any(|old| old.id() == object.id()));
+        place(new.unwrap())
+    };
+    let first = held(&desk);
+    for _ in 0..4 {
+        desk.point(floor);
+        assert_eq!(held(&desk), first);
+    }
+    desk.button(floor, false);
+    desk.idle(3);
+    let new = desk.new_objects(&before);
+    let [new] = &new[..] else {
+        panic!("{new:?}");
+    };
+    assert_eq!(
+        (desk.steps(), new.kind(), new.name.as_str()),
+        (1, "animated_mesh", "bundle")
+    );
+    assert!(new.id().as_str().starts_with("animated_mesh-"));
+    assert_eq!(place(new), first);
+    let kinds = desk.project().project().kinds();
+    let mesh = Value::Text("meshes/moving/bundle.glb".to_string());
+    assert_eq!(new.get(kinds, "mesh"), Some(&mesh));
+    assert!((first[0] - met.point[0]).abs() <= 5.01 && (first[1] - met.point[1]).abs() <= 5.01);
+    let source = desk.project().source().unwrap();
+    let (low, high) = source.extent(new.id()).unwrap();
+    assert!(low[2] < high[2], "it is drawn: {low:?} {high:?}");
+    desk.editor.app_mut().project_mut().unwrap().undo().unwrap();
+    assert_eq!(desk.objects(), before);
+}
+
+#[test]
 fn a_mesh_dropped_on_a_wall_touches_it_from_the_front() {
     let mut desk = Desk::at("content-wall", "assets/meshes");
     let before = desk.objects();

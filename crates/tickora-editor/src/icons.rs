@@ -45,6 +45,7 @@ pub const CLOSE: &str = sign::X;
 pub fn of_kind(kind: &str) -> &'static str {
     match kind {
         "mesh" => sign::CUBE,
+        "animated_mesh" => sign::PERSON_SIMPLE_WALK,
         "point_light" => sign::LIGHTBULB,
         "spot_light" => sign::LAMP_PENDANT,
         "decal" => sign::DROP,
@@ -77,6 +78,7 @@ pub fn of_file(sort: Sort) -> &'static str {
         Sort::Level => sign::MAP_TRIFOLD,
         Sort::Mesh => sign::CUBE,
         Sort::Texture => sign::IMAGE,
+        Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
     }
 }

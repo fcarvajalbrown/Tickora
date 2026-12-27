@@ -1,8 +1,10 @@
+use crate::animated_kind::animated_mesh;
 use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
 use crate::number::Hundredths;
+use crate::text_file::MATERIAL_ENDING;
 
 pub const MODELS: [&str; 2] = [".glb", ".gltf"];
 pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
@@ -1236,6 +1238,13 @@ pub(crate) fn all() -> Result<Kinds, String> {
                 "Size compared with the model as it was made",
             )?
             .has(
+                "material",
+                Type::asset_or_none(&[MATERIAL_ENDING]),
+                Unit::None,
+                nothing(),
+                "What its whole surface is made of, in place of the materials of the model",
+            )?
+            .has(
                 "collision",
                 Type::choice(&COLLISIONS),
                 Unit::None,
@@ -1256,6 +1265,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
                 Value::Text(PHYSICAL_MATERIALS[0].to_string()),
                 "What it is made of, for grip, bounce and sound",
             )?,
+        animated_mesh()?,
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
         decal()?,

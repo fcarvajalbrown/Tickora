@@ -288,6 +288,16 @@ pub fn layer_weights(paint: [f64; LAYERS], smoothness: f32) -> [f64; LAYERS] {
     kept.map(|part| part / sum)
 }
 
+pub const KEPT_MEMBERS: [&str; 5] = ["two_sided", "clear", "bend", "reflection", "specular"];
+
+pub fn known_members() -> impl Iterator<Item = &'static str> {
+    KNOWN_MEMBERS.into_iter()
+}
+
+pub fn is_known_member(name: &str) -> bool {
+    KNOWN_MEMBERS.contains(&name)
+}
+
 fn is_repeat(value: f64) -> bool {
     value > 0.0 && value <= MOST_REPEATS
 }

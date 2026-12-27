@@ -90,7 +90,7 @@ const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objec
   {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
 const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
 
-const EDITING_TOOLS: [&str; 15] = [
+const EDITING_TOOLS: [&str; 17] = [
     "tickora_open_project",
     "tickora_list_objects",
     "tickora_describe_kind",
@@ -106,6 +106,8 @@ const EDITING_TOOLS: [&str; 15] = [
     "tickora_read_script",
     "tickora_write_script",
     "tickora_check",
+    "tickora_read_material",
+    "tickora_set_material",
 ];
 
 const SHORT_RUN: u32 = 40;
