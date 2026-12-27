@@ -27,6 +27,9 @@ required-features = ["editor"]
 name = "wiring"
 required-features = ["editor"]
 
+[package.metadata.tickora]
+folder = "Starter Game"
+
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 tickora-app = { path = "../../crates/tickora-app" }

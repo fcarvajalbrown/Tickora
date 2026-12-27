@@ -80,10 +80,12 @@ def describe(manifest, metadata):
     credits = folder / options.get("credits", "assets/CREDITS.md")
     if not credits.is_file():
         raise PackageError(f"no credits at {credits}")
+    title = options.get("title", game["name"].replace("-", " ").title())
     return {
         "name": game["name"],
         "version": game["version"],
-        "title": options.get("title", game["name"].replace("-", " ").title()),
+        "title": title,
+        "players_folder": options.get("folder", title),
         "id": game["id"],
         "server": server,
         "server_package": owner["name"],
@@ -283,7 +285,7 @@ def font_notices():
 
 
 def data_folder(game, system):
-    name = NOT_IN_A_FOLDER_NAME.sub("", game["title"]).rstrip(". ").lstrip() or game["name"]
+    name = NOT_IN_A_FOLDER_NAME.sub("", game["players_folder"]).rstrip(". ").lstrip() or game["name"]
     return f"%LOCALAPPDATA%\\{name}" if system == "windows" else f"~/.local/share/{name}"
 
 

@@ -150,7 +150,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
-- A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name.
+- A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name, and `tickora-new` writes it into a new game once, so that a later title does not lose the saves.
 - A packaged game for Windows has one program with its name. The `.com` for terminals is gone; the answer to an option typed in a terminal shows in a small window.
 - `.mcp.json` starts the tool server through `tools/mcp/start.py`, which says what to run when the server is not built yet. `tools/mcp/hold_talk.py` holds a whole talk with it.
 - The light of the mine: lamps with an edge, up to five of them with shadows, a warmer lantern, and black that is black. A game can use the same with `SpotShape::Square`, `SpotLight::shadow_fade` and `Encode::Srgb`; without them its pictures stay as they were. Six spot lights can cast shadows in a picture, where it was four.

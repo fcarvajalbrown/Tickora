@@ -33,7 +33,7 @@ def windows_program(subsystem):
     return bytes(data)
 
 
-GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "server": "well-mcp", "host": None, "assets": None, "project": {}, "engine": "0.7.0"}
+GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "players_folder": "The Well", "server": "well-mcp", "host": None, "assets": None, "project": {}, "engine": "0.7.0"}
 
 
 class PackageTests(unittest.TestCase):
@@ -98,7 +98,15 @@ class PackageTests(unittest.TestCase):
 
     def test_the_folder_of_the_player_has_the_title_without_what_a_folder_cannot_hold(self):
         for title, wanted in (("El Chifl\u00f3n del Diablo", "El Chifl\u00f3n del Diablo"), ("Well: The Return?", "Well The Return"), (" The Well... ", "The Well"), ("..", "well")):
-            self.assertEqual(package.data_folder(GAME | {"title": title}, "windows"), f"%LOCALAPPDATA%\\{wanted}")
+            self.assertEqual(package.data_folder(GAME | {"players_folder": title}, "windows"), f"%LOCALAPPDATA%\\{wanted}")
+
+    def test_the_folder_of_the_player_stays_when_the_title_changes(self):
+        manifest = self.folder.resolve() / "Cargo.toml"
+        self.write("assets/CREDITS.md", "x")
+        for options, wanted in (({"title": "The Well"}, "The Well"), ({"title": "The Deep Well", "folder": "The Well"}, "The Well"), ({}, "Well")):
+            crate = {"name": "well", "version": "1.2.0", "id": "well", "source": None, "manifest_path": str(manifest), "metadata": {"tickora": options}, "targets": [{"name": name, "kind": ["bin"]} for name in ("well", "well-mcp")]}
+            game = package.describe(manifest, {"packages": [crate, {"name": "tickora-core", "version": "0.7.0", "source": None, "manifest_path": "core/Cargo.toml", "targets": []}]})
+            self.assertEqual(package.data_folder(game, "windows"), f"%LOCALAPPDATA%\\{wanted}")
 
     def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
         self.assertEqual(package.project_files(self.folder), {})
