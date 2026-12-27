@@ -31,7 +31,7 @@ impl Packing {
         let errors = File::create(log(root, "errors.txt")).map_err(failed)?;
         let mut command = Command::new(PYTHON);
         command
-            .args(["-I"])
+            .args(["-I", "-X", "utf8"])
             .arg(engine.join("tools/package/package.py"))
             .arg(root)
             .current_dir(root)

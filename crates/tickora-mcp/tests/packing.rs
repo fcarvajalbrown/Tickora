@@ -9,8 +9,8 @@ use support::{Client, Era, Folder};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
 const ENDS_WITHIN: Duration = Duration::from_secs(30);
-const FIRST: &str = "first";
-const SECOND: &str = "second";
+const WITH_AN_ACCENT: &str = "Chifl\u{f3}n";
+const IN_OTHER_LETTERS: &str = "\u{428}\u{430}\u{445}\u{442}\u{430}";
 const PACKS_WHEN_TOLD: &str = r#"
 import pathlib, sys, time
 game = pathlib.Path(sys.argv[1])
@@ -76,7 +76,7 @@ fn a_finished_package_waits_for_its_own_game_and_holds_up_no_other() {
     let folder = Folder::new("packs-two");
     imitated_engine(&folder.path());
     let mut agent = Agent(Client::start(SERVER, &[], &folder.path()));
-    let games = [FIRST, SECOND];
+    let games = [WITH_AN_ACCENT, IN_OTHER_LETTERS];
     let inside = |game: &str, file: &str| folder.path().join(game).join(file);
     for game in games {
         let create = json!({ "path": game, "create": "Well" });
