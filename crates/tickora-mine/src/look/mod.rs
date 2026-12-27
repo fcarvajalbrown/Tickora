@@ -887,7 +887,7 @@ fn lamp_shadow(grid: &Grid, eye: Eye, lamp: Tile) -> f32 {
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
     let mut lamps: Vec<(f64, Tile)> = seen
         .iter()
-        .filter(|tile| grid.cell(**tile) == b'o')
+        .filter(|tile| grid.cell(**tile) == b'o' || laid::lamp_cm(**tile).is_some())
         .map(|&tile| {
             let [x, y] = centre(grid, tile);
             let distance = (x - eye.location[0]).hypot(y - eye.location[1]);

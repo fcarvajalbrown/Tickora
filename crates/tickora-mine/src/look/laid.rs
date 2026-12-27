@@ -402,6 +402,31 @@ mod tests {
     }
 
     #[test]
+    fn every_bulb_of_the_map_hangs_as_a_shaded_lamp_and_the_few_more_stand_on_plain_floor() {
+        let table = read(TABLE, stub).unwrap();
+        let grid = Grid::mine();
+        let dish = |place: &Place| {
+            let pieces = table.tiles[place].iter();
+            pieces.filter(|piece| piece.name == "look_hung_lamp_a").count() == 1
+        };
+        let mut more = 0;
+        for tile in grid.tiles().filter(|tile| !grid.on_surface(*tile)) {
+            let place = (tile.row, tile.column);
+            let bulb = grid.cell(tile) == b'o';
+            match table.lamps_cm.get(&place) {
+                Some(top) => {
+                    assert!(dish(&place), "{place:?}");
+                    assert!((200.0..=222.0).contains(top), "{place:?} {top}");
+                    assert!(bulb || grid.cell(tile) == b'.', "{place:?}");
+                    more += usize::from(!bulb);
+                }
+                None => assert!(!bulb, "{place:?}"),
+            }
+        }
+        assert_eq!(more, 4);
+    }
+
+    #[test]
     fn a_text_that_is_no_table_says_why() {
         assert!(read("{", stub).is_err());
         assert!(read("{\"format\":\"other\",\"version\":0}", stub).is_err());
