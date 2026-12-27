@@ -28,7 +28,7 @@
     {"at": 790, "screenshot": "../work/look/door", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 855, "screenshot": "../work/look/open", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 983, "screenshot": "../work/look/exit", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 1043, "state_hash": "1755558828122188864"},
-    {"at": 1043, "replay_hash": "10670326612193524572"}
+    {"at": 1043, "state_hash": "42117809741914714"},
+    {"at": 1043, "replay_hash": "13827321007385336112"}
   ]
 }

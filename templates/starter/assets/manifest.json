@@ -311,7 +311,7 @@
    ],
    "name": "wall",
    "piece": "wall",
-   "triangles": 128
+   "triangles": 140
   },
   "wall_a": {
    "collision": "none",
@@ -351,7 +351,7 @@
    ],
    "name": "wall_buttress",
    "piece": "wall_buttress",
-   "triangles": 152
+   "triangles": 164
   },
   "wall_c": {
    "collision": "none",
@@ -378,7 +378,7 @@
    ],
    "name": "wall_pipe",
    "piece": "wall_pipe",
-   "triangles": 180
+   "triangles": 192
   },
   "wide_door": {
    "collision": "none",

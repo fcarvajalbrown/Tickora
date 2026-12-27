@@ -108,7 +108,7 @@
       "id": "mesh-2baf",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2100, 300, 0],
       "set": {
         "collision": "box",
@@ -131,7 +131,7 @@
       "id": "mesh-2p52",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1300, 300, 0],
       "set": {
         "collision": "box",
@@ -293,7 +293,7 @@
       "id": "mesh-3syq",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 1500, 0],
       "set": {
         "collision": "box",
@@ -351,7 +351,7 @@
       "id": "mesh-4ndx",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1500, 500, 0],
       "set": {
         "collision": "box",
@@ -385,7 +385,7 @@
       "id": "mesh-4sut",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [300, 500, 0],
       "set": {
         "collision": "box",
@@ -408,7 +408,7 @@
       "id": "mesh-55z8",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2300, 500, 0],
       "set": {
         "collision": "box",
@@ -431,7 +431,7 @@
       "id": "mesh-5atq",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [1900, 500, 0],
       "set": {
         "collision": "box",
@@ -466,7 +466,7 @@
       "id": "mesh-5qq5",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1300, 1300, 0],
       "set": {
         "collision": "box",
@@ -511,7 +511,7 @@
       "id": "mesh-663n",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1300, 2300, 0],
       "set": {
         "collision": "box",
@@ -532,7 +532,7 @@
       "id": "mesh-6j3y",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [1900, 2900, 0],
       "set": {
         "collision": "box",
@@ -566,7 +566,7 @@
       "id": "mesh-6npw",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [1900, 2100, 0],
       "set": {
         "collision": "box",
@@ -601,7 +601,7 @@
       "id": "mesh-6vnj",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2300, 700, 0],
       "set": {
         "collision": "box",
@@ -647,7 +647,7 @@
       "id": "mesh-78wx",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [500, 900, 0],
       "set": {
         "collision": "box",
@@ -670,7 +670,7 @@
       "id": "mesh-7amu",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1300, 1500, 0],
       "set": {
         "collision": "box",
@@ -715,7 +715,7 @@
       "id": "mesh-7u7z",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2300, 2700, 0],
       "set": {
         "collision": "box",
@@ -726,7 +726,7 @@
       "id": "mesh-7x54",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2500, 2900, 0],
       "set": {
         "collision": "box",
@@ -759,7 +759,7 @@
       "id": "mesh-88wa",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [500, 700, 0],
       "set": {
         "collision": "box",
@@ -782,7 +782,7 @@
       "id": "mesh-8fnk",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2500, 300, 0],
       "set": {
         "collision": "box",
@@ -873,7 +873,7 @@
       "id": "mesh-8z3v",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1500, 900, 0],
       "set": {
         "collision": "box",
@@ -884,7 +884,7 @@
       "id": "mesh-9668",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2500, 700, 0],
       "set": {
         "collision": "box",
@@ -895,7 +895,7 @@
       "id": "mesh-98g3",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [900, 2100, 0],
       "set": {
         "collision": "box",
@@ -906,7 +906,7 @@
       "id": "mesh-9a6r",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2100, 2500, 0],
       "set": {
         "collision": "box",
@@ -962,7 +962,7 @@
       "id": "mesh-9ysq",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2100, 2700, 0],
       "set": {
         "collision": "box",
@@ -1007,7 +1007,7 @@
       "id": "mesh-abvf",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [1700, 2100, 0],
       "set": {
         "collision": "box",
@@ -1018,7 +1018,7 @@
       "id": "mesh-ap7b",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1500, 2100, 0],
       "set": {
         "collision": "box",
@@ -1052,7 +1052,7 @@
       "id": "mesh-azbg",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [900, 500, 0],
       "set": {
         "collision": "box",
@@ -1063,7 +1063,7 @@
       "id": "mesh-azqp",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1100, 2900, 0],
       "set": {
         "collision": "box",
@@ -1085,7 +1085,7 @@
       "id": "mesh-b8hd",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1100, 1500, 0],
       "set": {
         "collision": "box",
@@ -1119,7 +1119,7 @@
       "id": "mesh-bfmb",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1700, 1500, 0],
       "set": {
         "collision": "box",
@@ -1154,7 +1154,7 @@
       "id": "mesh-bgsm",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Doorway/Ceiling",
+      "folder": "Ceilings/Doorway",
       "at": [700, 900, 0],
       "set": {
         "collision": "box",
@@ -1245,7 +1245,7 @@
       "id": "mesh-cfh8",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2300, 2100, 0],
       "set": {
         "collision": "box",
@@ -1290,7 +1290,7 @@
       "id": "mesh-cm2h",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [900, 2500, 0],
       "set": {
         "collision": "box",
@@ -1373,7 +1373,7 @@
       "id": "mesh-czat",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2100, 500, 0],
       "set": {
         "collision": "box",
@@ -1419,7 +1419,7 @@
       "id": "mesh-d7sz",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [1900, 2700, 0],
       "set": {
         "collision": "box",
@@ -1442,7 +1442,7 @@
       "id": "mesh-d8qe",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [900, 1700, 0],
       "set": {
         "collision": "box",
@@ -1464,7 +1464,7 @@
       "id": "mesh-dc3e",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [500, 500, 0],
       "set": {
         "collision": "box",
@@ -1498,7 +1498,7 @@
       "id": "mesh-dema",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1500, 300, 0],
       "set": {
         "collision": "box",
@@ -1544,7 +1544,7 @@
       "id": "mesh-dmfg",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [1900, 700, 0],
       "set": {
         "collision": "box",
@@ -1597,7 +1597,7 @@
       "id": "mesh-dx34",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1500, 2500, 0],
       "set": {
         "collision": "box",
@@ -1608,7 +1608,7 @@
       "id": "mesh-dxyu",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 2100, 0],
       "set": {
         "collision": "box",
@@ -1676,7 +1676,7 @@
       "id": "mesh-efnb",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1500, 1100, 0],
       "set": {
         "collision": "box",
@@ -1687,7 +1687,7 @@
       "id": "mesh-efxa",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [900, 2700, 0],
       "set": {
         "collision": "box",
@@ -1698,7 +1698,7 @@
       "id": "mesh-emb6",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1300, 1700, 0],
       "set": {
         "collision": "box",
@@ -1709,7 +1709,7 @@
       "id": "mesh-er3z",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2500, 2500, 0],
       "set": {
         "collision": "box",
@@ -1720,7 +1720,7 @@
       "id": "mesh-eugv",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [900, 2300, 0],
       "set": {
         "collision": "box",
@@ -1731,7 +1731,7 @@
       "id": "mesh-ewfn",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 1500, 0],
       "set": {
         "collision": "box",
@@ -1754,7 +1754,7 @@
       "id": "mesh-f4yf",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1500, 2700, 0],
       "set": {
         "collision": "box",
@@ -1777,7 +1777,7 @@
       "id": "mesh-f8dn",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 1700, 0],
       "set": {
         "collision": "box",
@@ -1947,7 +1947,7 @@
       "id": "mesh-h3mt",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2100, 2900, 0],
       "set": {
         "collision": "box",
@@ -1969,7 +1969,7 @@
       "id": "mesh-havt",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1500, 700, 0],
       "set": {
         "collision": "box",
@@ -2015,7 +2015,7 @@
       "id": "mesh-hfkh",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [900, 900, 0],
       "set": {
         "collision": "box",
@@ -2026,7 +2026,7 @@
       "id": "mesh-hh7u",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [1700, 1100, 0],
       "set": {
         "collision": "box",
@@ -2037,7 +2037,7 @@
       "id": "mesh-hk5f",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2300, 2900, 0],
       "set": {
         "collision": "box",
@@ -2222,7 +2222,7 @@
       "id": "mesh-kaye",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1700, 2700, 0],
       "set": {
         "collision": "box",
@@ -2268,7 +2268,7 @@
       "id": "mesh-kq9h",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1500, 2900, 0],
       "set": {
         "collision": "box",
@@ -2302,7 +2302,7 @@
       "id": "mesh-majr",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 1100, 0],
       "set": {
         "collision": "box",
@@ -2350,7 +2350,7 @@
       "id": "mesh-mte9",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1100, 2100, 0],
       "set": {
         "collision": "box",
@@ -2361,7 +2361,7 @@
       "id": "mesh-n2mz",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [500, 300, 0],
       "set": {
         "collision": "box",
@@ -2383,7 +2383,7 @@
       "id": "mesh-n3r2",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2500, 2700, 0],
       "set": {
         "collision": "box",
@@ -2418,7 +2418,7 @@
       "id": "mesh-nbnt",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1300, 2700, 0],
       "set": {
         "collision": "box",
@@ -2429,7 +2429,7 @@
       "id": "mesh-nc5g",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1100, 1300, 0],
       "set": {
         "collision": "box",
@@ -2497,7 +2497,7 @@
       "id": "mesh-nrct",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 1300, 0],
       "set": {
         "collision": "box",
@@ -2588,7 +2588,7 @@
       "id": "mesh-pbvm",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2100, 700, 0],
       "set": {
         "collision": "box",
@@ -2634,7 +2634,7 @@
       "id": "mesh-pm6q",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1300, 2500, 0],
       "set": {
         "collision": "box",
@@ -2645,7 +2645,7 @@
       "id": "mesh-prwm",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [1900, 2500, 0],
       "set": {
         "collision": "box",
@@ -2771,7 +2771,7 @@
       "id": "mesh-qnq6",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1100, 2500, 0],
       "set": {
         "collision": "box",
@@ -2794,7 +2794,7 @@
       "id": "mesh-qs7h",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [900, 700, 0],
       "set": {
         "collision": "box",
@@ -2805,7 +2805,7 @@
       "id": "mesh-qwey",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1300, 2900, 0],
       "set": {
         "collision": "box",
@@ -2828,7 +2828,7 @@
       "id": "mesh-qxmr",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [900, 1500, 0],
       "set": {
         "collision": "box",
@@ -2884,7 +2884,7 @@
       "id": "mesh-rgm4",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 1900, 0],
       "set": {
         "collision": "box",
@@ -2895,7 +2895,7 @@
       "id": "mesh-rrd5",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 2100, 0],
       "set": {
         "collision": "box",
@@ -2941,7 +2941,7 @@
       "id": "mesh-sfrw",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2500, 500, 0],
       "set": {
         "collision": "box",
@@ -2952,7 +2952,7 @@
       "id": "mesh-skpp",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [900, 300, 0],
       "set": {
         "collision": "box",
@@ -3009,7 +3009,7 @@
       "id": "mesh-swa3",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [300, 900, 0],
       "set": {
         "collision": "box",
@@ -3031,7 +3031,7 @@
       "id": "mesh-t56k",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Oil room/Ceiling",
+      "folder": "Ceilings/Oil room",
       "at": [2300, 2500, 0],
       "set": {
         "collision": "box",
@@ -3054,7 +3054,7 @@
       "id": "mesh-tfaz",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 2300, 0],
       "set": {
         "collision": "box",
@@ -3077,7 +3077,7 @@
       "id": "mesh-thmm",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [1300, 2100, 0],
       "set": {
         "collision": "box",
@@ -3133,7 +3133,7 @@
       "id": "mesh-tzgd",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1500, 1700, 0],
       "set": {
         "collision": "box",
@@ -3167,7 +3167,7 @@
       "id": "mesh-u432",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1100, 900, 0],
       "set": {
         "collision": "box",
@@ -3178,7 +3178,7 @@
       "id": "mesh-u4gj",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1500, 1500, 0],
       "set": {
         "collision": "box",
@@ -3329,7 +3329,7 @@
       "id": "mesh-vaez",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2100, 900, 0],
       "set": {
         "collision": "box",
@@ -3376,7 +3376,7 @@
       "id": "mesh-vcwq",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 1300, 0],
       "set": {
         "collision": "box",
@@ -3399,7 +3399,7 @@
       "id": "mesh-vgsg",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [1900, 300, 0],
       "set": {
         "collision": "box",
@@ -3455,7 +3455,7 @@
       "id": "mesh-vyqe",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1100, 1700, 0],
       "set": {
         "collision": "box",
@@ -3478,7 +3478,7 @@
       "id": "mesh-w8m7",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1300, 900, 0],
       "set": {
         "collision": "box",
@@ -3489,7 +3489,7 @@
       "id": "mesh-w8sr",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Way out/Ceiling",
+      "folder": "Ceilings/Way out",
       "at": [300, 700, 0],
       "set": {
         "collision": "box",
@@ -3500,7 +3500,7 @@
       "id": "mesh-wc4v",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Pillar room/Ceiling",
+      "folder": "Ceilings/Pillar room",
       "at": [900, 2900, 0],
       "set": {
         "collision": "box",
@@ -3523,7 +3523,7 @@
       "id": "mesh-wxf9",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [900, 1300, 0],
       "set": {
         "collision": "box",
@@ -3675,7 +3675,7 @@
       "id": "mesh-y6ke",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [1900, 1100, 0],
       "set": {
         "collision": "box",
@@ -3686,7 +3686,7 @@
       "id": "mesh-y6ue",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1100, 300, 0],
       "set": {
         "collision": "box",
@@ -3697,7 +3697,7 @@
       "id": "mesh-y98j",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "West passage/Ceiling",
+      "folder": "Ceilings/West passage",
       "at": [1300, 1100, 0],
       "set": {
         "collision": "box",
@@ -3743,7 +3743,7 @@
       "id": "mesh-ym2x",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1700, 1700, 0],
       "set": {
         "collision": "box",
@@ -3766,7 +3766,7 @@
       "id": "mesh-yp4s",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2300, 1100, 0],
       "set": {
         "collision": "box",
@@ -3789,7 +3789,7 @@
       "id": "mesh-z2d3",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Middle room/Ceiling",
+      "folder": "Ceilings/Middle room",
       "at": [1300, 1900, 0],
       "set": {
         "collision": "box",
@@ -3833,7 +3833,7 @@
       "id": "mesh-zahv",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Start room/Ceiling",
+      "folder": "Ceilings/Start room",
       "at": [2300, 300, 0],
       "set": {
         "collision": "box",
@@ -3939,7 +3939,7 @@
       "id": "mesh-zsbw",
       "kind": "mesh",
       "name": "Ceiling",
-      "folder": "Ring passage/Ceiling",
+      "folder": "Ceilings/Ring passage",
       "at": [2500, 1100, 0],
       "set": {
         "collision": "box",
