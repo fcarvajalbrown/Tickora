@@ -804,3 +804,28 @@ fn a_copied_level_that_the_editor_does_not_take_leaves_the_script_of_the_person_
     let stage = stand.stage.lock().unwrap();
     assert_eq!(stage.project.script(&script), Some(text));
 }
+
+#[test]
+fn several_objects_change_in_the_editor_as_one_step_and_not_after_the_person_deleted_one() {
+    let folder = Folder::new("several-linked");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let lamps = [agent.places_a_lamp().0, agent.places_a_lamp().0];
+    let moved = json!({ "ids": lamps, "move_by": [0, 0, 20], "set": { "intensity": 3 } });
+    let told = agent.done("tickora_set_object", moved.clone());
+    assert_eq!(told["total"], 2);
+    let name = "Set move_by, intensity of 2 objects".to_string();
+    assert_eq!(stand.steps()[2..], [(Author::Agent, name)]);
+
+    let gone = ObjectId::new(&lamps[1]).unwrap();
+    stand.person("Delete the lamp", Edit::Delete(gone));
+    let why = agent.refused("tickora_set_object", moved);
+    assert!(why.contains(&lamps[1]), "{why}");
+    assert_eq!(stand.steps().len(), 4);
+    let (_, listed) = agent.ids();
+    assert_eq!(listed["objects"][0]["at"], json!([300, 0, 170]));
+
+    let kept = json!({ "ids": [lamps[0]] });
+    assert_eq!(agent.done("tickora_delete_object", kept)["total"], 1);
+    assert!(!stand.has(&lamps[0]));
+}

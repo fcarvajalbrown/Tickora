@@ -154,6 +154,7 @@ fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
     let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
         .unwrap()
         .with_game(Some(linked));
+    editor.frame(Vec::new());
     editor.app_mut().link_agents();
     let agent = Agent::start(&game.0);
     let mut both = Both { editor, agent };
@@ -329,6 +330,7 @@ fn with_the_editor_open_the_second_level_is_joined_walked_and_played_in_a_window
         .unwrap()
         .with_game(Some(linked))
         .with_play_apart(NEVER_DONE);
+    editor.frame(Vec::new());
     editor.app_mut().link_agents();
     let agent = Agent::start(&game.0);
     let mut both = Both { editor, agent };
