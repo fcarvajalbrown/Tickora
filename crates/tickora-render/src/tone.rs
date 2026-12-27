@@ -1,4 +1,5 @@
 use crate::light::ShadowQuality;
+use crate::relief::Relief;
 
 pub const CONTENT_GAMMA: f64 = 2.2;
 pub const DEFAULT_GAMMA: f64 = 2.2;
@@ -9,6 +10,7 @@ pub const DEFAULT_WHITE_POINT: f64 = 11.2;
 pub struct Display {
     pub gamma: f32,
     pub shadow_quality: ShadowQuality,
+    pub relief: Relief,
 }
 
 impl Default for Display {
@@ -16,6 +18,7 @@ impl Default for Display {
         Display {
             gamma: DEFAULT_GAMMA as f32,
             shadow_quality: ShadowQuality::default(),
+            relief: Relief::default(),
         }
     }
 }

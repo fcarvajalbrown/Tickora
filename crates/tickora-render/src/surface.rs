@@ -6,9 +6,12 @@ pub const LEAST_ROUGH: f64 = 0.089;
 pub const MOST_SPREAD: f64 = 0.18;
 pub const MOST_GLOW_STRENGTH: f64 = 100.0;
 pub const MOST_BUMPS: f64 = 4.0;
+pub const MOST_DEPTH_CM: f64 = 4.0;
+pub const DEPTH_CM: f32 = 1.0;
 pub const SURFACE_MARK: &str = "#surface";
 pub const GLOW_MARK: &str = "#glow";
 pub const BUMPS_MARK: &str = "#bumps";
+pub const HEIGHT_MARK: &str = "#height";
 pub const LAYER_MARK: &str = "#layer";
 pub const LAYERS: usize = 3;
 pub const SMOOTHNESS: f32 = 0.25;
@@ -20,7 +23,7 @@ pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 30] = [
+const KNOWN_MEMBERS: [&str; 32] = [
     "format",
     "version",
     "drawn",
@@ -39,6 +42,8 @@ const KNOWN_MEMBERS: [&str; 30] = [
     "corners",
     "bumps_picture",
     "bumps",
+    "height_picture",
+    "depth",
     "glow",
     "glow_strength",
     "glow_picture",
@@ -84,6 +89,7 @@ pub struct Material {
     pub cut_at: f32,
     pub paint: f32,
     pub bumps: f32,
+    pub depth: f32,
     pub smoothness: f32,
     pub repeats: [f32; LAYERS],
     pub pools: f32,
@@ -111,6 +117,7 @@ impl Material {
         cut_at: 0.5,
         paint: 1.0,
         bumps: 1.0,
+        depth: DEPTH_CM,
         smoothness: SMOOTHNESS,
         repeats: [1.0; LAYERS],
         pools: 0.0,
@@ -218,6 +225,11 @@ impl Material {
                 "material {name:?} bumps must be from 0 to {MOST_BUMPS}"
             ));
         }
+        if !(0.0..=MOST_DEPTH_CM as f32).contains(&self.depth) {
+            return Err(format!(
+                "material {name:?} depth must be from 0 to {MOST_DEPTH_CM} cm"
+            ));
+        }
         if !self
             .repeats
             .iter()
@@ -294,6 +306,10 @@ pub fn glow_picture_name(material: &str) -> String {
 
 pub fn bumps_picture_name(material: &str) -> String {
     format!("{material}{BUMPS_MARK}")
+}
+
+pub fn height_picture_name(material: &str) -> String {
+    format!("{material}{HEIGHT_MARK}")
 }
 
 pub fn layer_name(material: &str, layer: usize) -> String {
@@ -481,17 +497,25 @@ pub enum Slot {
     Color,
     Surface,
     Bumps,
+    Height,
     Glow,
 }
 
 impl Slot {
-    pub const ALL: [Slot; 4] = [Slot::Color, Slot::Surface, Slot::Bumps, Slot::Glow];
+    pub const ALL: [Slot; 5] = [
+        Slot::Color,
+        Slot::Surface,
+        Slot::Bumps,
+        Slot::Height,
+        Slot::Glow,
+    ];
 
     pub fn member(self) -> &'static str {
         match self {
             Slot::Color => "color_picture",
             Slot::Surface => "surface_picture",
             Slot::Bumps => "bumps_picture",
+            Slot::Height => "height_picture",
             Slot::Glow => "glow_picture",
         }
     }
@@ -520,6 +544,36 @@ fn within(members: &Map<String, Value>, name: &str, most: f64) -> Result<Option<
             Some(number) if (0.0..=most).contains(&number) => Ok(Some(number as f32)),
             _ => Err(format!("{name:?} should be a number from 0 to {most}")),
         },
+    }
+}
+
+fn depth_of(members: &Map<String, Value>) -> Result<f32, String> {
+    let deeper = members
+        .get("depth")
+        .and_then(Value::as_f64)
+        .filter(|depth| *depth > MOST_DEPTH_CM);
+    if let Some(depth) = deeper {
+        return Err(format!(
+            "\"depth\" is {depth}, more than {MOST_DEPTH_CM} cm. Make such depth in the model"
+        ));
+    }
+    Ok(within(members, "depth", MOST_DEPTH_CM)?.unwrap_or(DEPTH_CM))
+}
+
+fn why_flat(members: &Map<String, Value>) -> Option<&'static str> {
+    if !members.contains_key(Slot::Height.member()) {
+        return None;
+    }
+    match members.get("drawn").and_then(Value::as_str) {
+        Some("cut_out") => Some("is drawn flat: \"height_picture\" does not work with \"cut_out\""),
+        Some("layers") => Some(
+            "is drawn without its own \"height_picture\": each of its three layers has one of its own",
+        ),
+        Some("decal") => Some("is drawn flat: a stain takes the depth of the wall under it"),
+        _ if !members.contains_key(Slot::Bumps.member()) => Some(
+            "is drawn flat where the model has no bumps: \"height_picture\" needs a \"bumps_picture\"",
+        ),
+        _ => None,
     }
 }
 
@@ -755,6 +809,8 @@ impl MaterialFile {
             }
         }
         material.bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
+        material.depth = depth_of(&members)?;
+        notes.extend(why_flat(&members).map(str::to_string));
         DecalLook::read(&members, material.bumps)?;
         for later in ["two_sided", "clear", "bend", "reflection"] {
             if members.contains_key(later) {

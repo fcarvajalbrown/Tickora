@@ -30,6 +30,7 @@ mod mirror;
 mod packed;
 mod pages;
 mod post;
+mod relief;
 mod scratch;
 mod shade;
 mod shelf;
@@ -751,6 +752,7 @@ struct MeshPipelines {
     probed: LitPipelines,
     occluded: OccludedPipelines,
     layered: layers::LayeredPipelines,
+    relief: relief::ReliefPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
@@ -840,6 +842,7 @@ struct Draw {
     bumped: bool,
     cut_out: bool,
     layered: bool,
+    raised: Option<wgpu::RenderPipeline>,
 }
 
 struct ShadowDraw {
@@ -1181,21 +1184,41 @@ impl Renderer {
         };
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for ((group, batches), material) in groups.iter().zip(batches).zip(&materials) {
-            let pictures = layers::pictures(scene, group, material, view_mode);
+            let pictures = layers::pictures(scene, group, material, view_mode, display.relief);
             let started = Instant::now();
             let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
+            let layered = pictures.layered.is_some();
+            let raised = pictures.is_raised().then(|| {
+                let asked = relief::Asked {
+                    level: display.relief,
+                    layered,
+                    probed,
+                    occluded: occlusion.is_some(),
+                };
+                self.mesh.raised(&self.device, asked, cost).clone()
+            });
             draws.push(Draw {
                 batches,
                 textures,
                 bumped: pictures.normal.is_some(),
                 cut_out: pictures.cut_out,
-                layered: pictures.layered.is_some(),
+                layered,
+                raised,
             });
         }
         let stained = if lit {
-            self.stains
-                .gather(self, scene, &view, occlusion.is_some(), texture_of, cost)?
+            self.stains.gather(
+                self,
+                stains::Seen {
+                    scene,
+                    view: &view,
+                    occluded: occlusion.is_some(),
+                    level: display.relief,
+                },
+                texture_of,
+                cost,
+            )?
         } else {
             None
         };
@@ -1223,10 +1246,13 @@ impl Renderer {
             })
             .collect();
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
-        let layered_pipeline = draws.iter().any(|draw| draw.layered).then(|| {
-            self.mesh
-                .layered(&self.device, probed, occlusion.is_some(), cost)
-        });
+        let layered_pipeline = draws
+            .iter()
+            .any(|draw| draw.layered && draw.raised.is_none())
+            .then(|| {
+                self.mesh
+                    .layered(&self.device, probed, occlusion.is_some(), cost)
+            });
         let frame_buffer =
             kept_uniforms.buffer(&self.device, &self.queue, Uniform::Frame, &uniforms, cost);
         let indirect_buffer = kept_uniforms.buffer(
@@ -1440,11 +1466,12 @@ impl Renderer {
                 pass.set_bind_group(2, group, &[]);
             }
             for draw in &draws {
-                pass.set_pipeline(match layered_pipeline.filter(|_| draw.layered) {
+                let flat = match layered_pipeline.filter(|_| draw.layered) {
                     Some(layered) => layered,
                     None if draw.bumped => &lighting.bumped,
                     None => pipeline,
-                });
+                };
+                pass.set_pipeline(draw.raised.as_ref().unwrap_or(flat));
                 pass.set_bind_group(1, &draw.textures, &[]);
                 let Some(places) = &places else {
                     continue;
@@ -1711,7 +1738,7 @@ impl Renderer {
                 .and_then(Option::as_ref)
                 .map(|picture| &picture.view)
         };
-        let [colour, normal, surface, glow] = [0, 1, 2, 3].map(view);
+        let [colour, normal, surface, glow, height] = [0, 1, 2, 3, 4].map(view);
         let sampler = match pictures.is_empty() {
             true => self.sampler(Sampling::Nearest),
             false => self.sampler(sampling),
@@ -1742,6 +1769,13 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(view),
             });
         }
+        if let Some(view) = height {
+            layout = &self.mesh.relief.one;
+            entries.push(wgpu::BindGroupEntry {
+                binding: relief::HEIGHTS[0],
+                resource: wgpu::BindingResource::TextureView(view),
+            });
+        }
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora surface"),
             layout,
@@ -1768,6 +1802,13 @@ impl Renderer {
                 (chain.len() as u32, pixels)
             }
         };
+        let (format, pixels) = match content {
+            Content::Height => (
+                wgpu::TextureFormat::R8Unorm,
+                pixels.iter().step_by(4).copied().collect(),
+            ),
+            _ => (FORMAT, pixels),
+        };
         let view = self
             .device
             .create_texture_with_data(
@@ -1782,7 +1823,7 @@ impl Renderer {
                     mip_level_count: levels,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
-                    format: FORMAT,
+                    format,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
                 },
@@ -2294,21 +2335,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             texture_entry(4),
         ],
     });
-    let bumped_texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("tickora albedo and normal map"),
-        entries: &[
-            texture_entry(0),
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            texture_entry(2),
-            texture_entry(3),
-            texture_entry(4),
-        ],
-    });
+    let bumped_texture_layout = shade::bumped_layout(device, &[]);
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("tickora nearest repeat"),
         address_mode_u: wgpu::AddressMode::Repeat,
@@ -2352,6 +2379,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             built: OnceLock::new(),
         },
         layered: layers::LayeredPipelines::new(device),
+        relief: relief::ReliefPipelines::new(device),
         triangles: unlit(TRIANGLES),
         lines: unlit(LINES),
         bumped_texture_layout,

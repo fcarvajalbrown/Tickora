@@ -18,6 +18,7 @@ pub mod mesh;
 pub mod occlusion;
 mod portable;
 pub mod probes;
+pub mod relief;
 pub mod renderer;
 pub mod scene;
 pub mod scene3;
@@ -39,6 +40,7 @@ pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};
+pub use relief::Relief;
 pub use renderer::{
     AdapterChoice, AdapterInfo, CULLS, Effect, EffectCost, FrameCost, GraphicsDevice, Ground,
     Inspector, Lines, OffscreenSurface, Presented, Renderer, WindowSurface, layer_color, skipped,
