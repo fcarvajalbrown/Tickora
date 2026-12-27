@@ -1532,4 +1532,8 @@ Step 26 of `docs/design/objects.md`, on `overnight/cellar-pieces`. The old cella
 | The first two sentences on the screen | a. A function of the level says them, `levels/cellar.rhai` (recommended: a maker changes them without Rust). b. Rust code for every level with an exit | a. They show one after the other and not together | Not looked at | The `on` of the level |
 | Daylight under the hatch | a. A light like any other, so the creature sees a player who stands in it (recommended). b. Not seen, as before: needs a setting that lights do not have | a. | Not looked at | Nothing to undo |
 
+Frame time on the RTX 3060 at 1920x1080 in fourteen places, median: the slowest place was 5.0 ms (middle room) and is 4.9 ms (oil room), at most 7.0 ms on a GTX 1080 by the factor 1.43; no GTX 1080 has run it. A tick was 0.003 ms and is 0.11 ms, 0.26 ms at the 99th percentile, because the walls are now shapes of the physics. A new game grows from 9.4 to 10.3 MB, most of it `levels/cellar.tkc`.
+
+An agent widened the oil room by 2 m and put a door in its passage: 16 changes, 4 walls moved, 10 pieces and 2 parts of a door placed. The tests of the cellar passed on the result. In the editor several pieces are chosen and moved at once; no person has timed it.
+
 Missing settings and tools that were felt: an agent cannot copy an object or move several in one step; the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; an agent's picture of a level does not show door leaves; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
