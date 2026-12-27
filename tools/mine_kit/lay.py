@@ -167,7 +167,33 @@ def walls_of(mine, tile, level):
         found.append([name, *at, 0.0, yaw])
         if level > entry["upper"]["above_roof_cm"] and "made" not in entry["kinds"][kind]:
             found.append([f"look_wall_{kind}_top_{letter(index % 3)}", *at, float(entry["upper"]["from_cm"]), yaw])
+        lagged = mine.spec.get("lagging", {}).get("place", {}).get(mine.letter(tile))
+        if lagged and mine.straight(tile) and chance(tile[0], tile[1], side, 43) % 100 < lagged["share"]:
+            found.append([f"look_lagging_{lagged['style']}_{letter(chance(tile[0], tile[1], side, 47) % mine.spec['lagging']['variants'])}", *at, 0.0, yaw])
+        if side == line_side(mine, tile):
+            found.append([f"look_line_{letter(chance(tile[0], tile[1], 53) % mine.spec['line']['variants'])}", *at, 0.0, yaw])
     return found
+
+
+def line_side(mine, tile):
+    told = mine.spec.get("line", {})
+    if mine.letter(tile) not in told.get("places", ""):
+        return None
+    rock = mine.rock_sides(tile)
+    return next((side for side in told["sides"] if rock[side]), None)
+
+
+def nudged(mine, tile, step, yaw):
+    told = mine.spec["timber"].get("nudge")
+    if not told or mine.letter(tile) in told["not_in"]:
+        return yaw
+    roll = chance(tile[0], tile[1], step + 1, 67) % 2001 / 1000.0 - 1.0
+    return round((yaw + roll * told["yaw_deg"]) % 360.0, 1)
+
+
+def at_a_pool(mine, tile):
+    told = mine.spec["timber"].get("pools")
+    return bool(told) and mine.lamp(tile) and mine.letter(tile) not in told["not_in"]
 
 
 def combos(spec, kinds):
@@ -215,22 +241,30 @@ def all_sets(mine, levels):
         for tile in tiles:
             place = mine.letter(tile)
             order = combos(mine.spec, mine.place(tile)["sets"])
-            for step in stands(mine, tile):
+            mended = combos(mine.spec, mine.spec["timber"]["pools"]["kinds"]) if at_a_pool(mine, tile) else None
+            for step in stands(mine, tile) if mended is None else (-1, 1):
                 if step == 0 and (mine.lamp(tile) or mine.cell(tile) in WEAK):
                     continue
-                at = taken.get(place, chance(ord(place), 3) % len(order))
-                while order[at % len(order)] in before[-window:] and at - taken.get(place, at) < len(order):
-                    at += 1
-                taken[place] = at + 1
-                kind, index, turn = order[at % len(order)]
+                if mended is None:
+                    at = taken.get(place, chance(ord(place), 3) % len(order))
+                    while order[at % len(order)] in before[-window:] and at - taken.get(place, at) < len(order):
+                        at += 1
+                    taken[place] = at + 1
+                    kind, index, turn = order[at % len(order)]
+                else:
+                    at = chance(tile[0], tile[1], step + 1, 41) % len(mended)
+                    while mended[at % len(mended)] in before[-window:] and at < 3 * len(mended):
+                        at += 1
+                    kind, index, turn = mended[at % len(mended)]
                 before.append((kind, index, turn))
                 where = [step * spacing, 0.0] if north else [0.0, step * spacing]
-                found[tile].append([f"look_set_{kind}_{letter(index)}", *where, 0.0, (yaw + 180.0 * turn) % 360.0])
+                set_yaw = nudged(mine, tile, step, (yaw + 180.0 * turn) % 360.0)
+                found[tile].append([f"look_set_{kind}_{letter(index)}", *where, 0.0, set_yaw])
                 gap = levels[tile] - CAP_TOP_CM - 6.0
                 fitting = [height for height in packing if height <= gap]
                 if fitting:
                     pick = chance(tile[0], tile[1], step + 1, 13)
-                    found[tile].append([f"look_packing_{fitting[-1]}_{letter(pick % 2)}", *where, CAP_TOP_CM, (yaw + 180.0 * (pick >> 1 & 1)) % 360.0])
+                    found[tile].append([f"look_packing_{fitting[-1]}_{letter(pick % 2)}", *where, CAP_TOP_CM, round((set_yaw + 180.0 * turn + 180.0 * (pick >> 1 & 1)) % 360.0, 1)])
     return found
 
 
@@ -352,7 +386,7 @@ def rows_of_sets(spec, root):
         for name, x, y, _, yaw in table["tiles"][f"{tile[0]},{tile[1]}"]:
             if name.startswith("look_set_"):
                 along = -tile[0] * 300.0 + x if north else tile[1] * 300.0 + y
-                found.setdefault(line, []).append((along, name, yaw % 360.0 >= 180.0 if north else (yaw - 90.0) % 360.0 >= 180.0))
+                found.setdefault(line, []).append((along, name, (yaw + 90.0) % 360.0 >= 180.0 if north else yaw % 360.0 >= 180.0))
     return {line: [(name, flipped) for _, name, flipped in sorted(sets)] for line, sets in found.items()}
 
 

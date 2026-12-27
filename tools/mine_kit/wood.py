@@ -36,6 +36,7 @@ FREE_CM = timber.FREE_CM
 REACH_CM = timber.REACH_CM
 RAIL_CM = (4.2, 7.0)
 BOARD_THICK_CM = 2.6
+LAG_STAKE_CM = 7.0
 END_FACES = 0.8
 END_SHADE = 0.45
 END_BLACK = 0.8
@@ -412,6 +413,47 @@ def boards_wall(spec, index, level):
     back = np.array([[-7.0, -4.0, -150.0], [-7.0, 252.0, -150.0], [-7.0, 252.0, 150.0], [-7.0, -4.0, 150.0]]) / shapes.METRE
     dark = np.concatenate([back[[[0, 1, 2], [0, 2, 3]]], np.broadcast_to([1.0, 0.0, 0.0], (2, 3, 3)), np.zeros((2, 3, 2)), np.broadcast_to([0.03, 0.03, 1.0, 0.03], (2, 3, 4))], axis=-1)
     return {TIMBER: np.concatenate([wood, dark])}
+
+
+def lagging_wall(spec, style, index, level):
+    told = spec["lagging"]["styles"][style]
+    rng = np.random.default_rng([SEED, 43, list(spec["lagging"]["styles"]).index(style), index])
+    reach = spec["rules"]["wall_reach_cm"]
+    made, up = [], rng.uniform(*told["foot_cm"])
+    top = rng.uniform(*told["top_cm"])
+    far = level == timber.FAR_LEVEL
+    while up < top:
+        tall = rng.uniform(*told["wide_cm"]) * (2.0 if far else 1.0)
+        start = -150.5
+        while start < 150.0:
+            long = min(float(rng.choice(told["long_cm"])), 150.5 - start)
+            roll = rng.uniform()
+            thick_cm = BOARD_THICK_CM * rng.uniform(0.8, 1.45)
+            if roll >= told["lost"] and long > 20.0:
+                short = rng.uniform(8.0, 0.45 * long) if roll > 1.0 - told["broken"] and not far else 0.0
+                tilt = rng.uniform(-1.6, 1.6) + (rng.uniform(4.0, 9.0) * rng.choice((-1.0, 1.0)) if rng.uniform() < told["slipped"] and not far else 0.0)
+                out = reach - LAG_STAKE_CM - thick_cm / 2.0 - rng.uniform(0.0, 1.2)
+                if told.get("round"):
+                    one = lying(log(rng, long - short + 3.0, tall * 0.8, (5, 4, 3)[level]), "z", (out - 1.0, up + tall / 2.0, start + (long - short) / 2.0), tilt, long - short + 3.0)
+                else:
+                    one = board(rng, long - short + 3.0, thick_cm, tall, (2, 1, 1)[level])
+                    one = shapes.moved(one, shapes.turn("x", 90.0 + tilt), np.array([out, up + tall / 2.0, start - 1.5]) / shapes.METRE)
+                made.append(one)
+            start += long
+        up += tall + rng.uniform(*told["gap_cm"]) * (2.0 if far else 1.0)
+    stakes = sorted(rng.choice(3, 3 if far else rng.choice((2, 3)), replace=False))
+    for place in stakes:
+        tall = min(top + rng.uniform(6.0, 30.0), 214.0)
+        stake = log(rng, tall, LAG_STAKE_CM * rng.uniform(0.85, 1.1), (6, 4, 3)[level])
+        made.append(shapes.moved(stake, shapes.turn("x", rng.uniform(-3.0, 3.0)), np.array([reach - LAG_STAKE_CM * 0.56, -2.0, (place - 1) * 100.0 + rng.uniform(-9.0, 9.0)]) / shapes.METRE))
+    boards = toned(np.concatenate(made), [43, index], told["wood"])
+    height = boards[..., 1] * shapes.METRE
+    coal = told["coal"] * (1.0 - walls.eased(height, 8.0, 75.0))
+    boards[..., 10] = np.clip(np.maximum(boards[..., 10], coal), 0.03, 1.0)
+    boards[..., 11] = np.clip(boards[..., 11] * told["shade"] * (1.0 - 0.7 * coal), 0.03, 1.0)
+    boards[..., 0] = np.minimum(boards[..., 0], reach / shapes.METRE)
+    boards[..., 1] = np.maximum(boards[..., 1], 0.0)
+    return {TIMBER: boards}
 
 
 def rail(spec, level):

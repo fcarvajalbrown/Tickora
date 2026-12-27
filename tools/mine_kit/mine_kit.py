@@ -100,7 +100,9 @@ class Kit:
             return rock.heap(made, lay.LETTERS.index(parts[1]), level, parts[0] == "fall")
         if parts[0] == "shale":
             return grime.dusty_rock("shale", corner_kit.listed(self.corner)[name][2], self.old().piece(name, level))
-        if parts[0] in ("road", "hung"):
+        if parts[0] == "lagging":
+            return wood.lagging_wall(self.spec, "_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
+        if parts[0] in ("road", "hung", "line"):
             return road.piece(self.spec, name, level, self.scan)
         if parts[0] == "rail":
             return wood.rail(self.spec, level)
@@ -132,6 +134,8 @@ def budget(spec, name):
         return corner_kit.listed(json.loads(Path("specs/mine/look/corner.json").read_text(encoding="utf-8")))[name][3]
     if parts[0] == "rail":
         return spec["rail"]["triangles"]
+    if parts[0] in ("lagging", "line"):
+        return spec[parts[0]]["triangles"]
     return [5200, 1000, 300]
 
 

@@ -67,6 +67,13 @@ LOST = 0.1
 BROKEN = 0.1
 ROTTEN = 0.09
 BACK_CM = (-7.0, -24.0)
+BACK_BEDS_CM = (31.0, 58.0, 93.0, 127.0, 156.0, 188.0)
+BACK_DEPTHS_CM = (0.0, 4.5, 1.5, 7.0, 2.0, 5.5, 0.0)
+BACK_LIP_CM = 1.6
+BACK_PICTURE_CM = 150.0
+PORCELAIN = (0.3, 0.29, 0.26)
+HOOK_IRON = (0.06, 0.05, 0.045)
+LINE_OUT_CM = 6.5
 LAGGING_OVER_CM = 9.0
 SMALL_FROM_LEVEL = 2
 SECTIONS = (12, 8, 5)
@@ -173,14 +180,34 @@ def wooden(groups, key):
 
 
 def rock_back(rng, level):
-    z, y = grid_of(np.linspace(-HALF, HALF, (9, 5, 3)[level]), np.linspace(-4.0, 252.0, (6, 4, 3)[level]))
+    heights = np.linspace(-4.0, 252.0, (9, 4, 3)[level])
+    lips = [] if level else [bed for bed in BACK_BEDS_CM]
+    heights = np.array(sorted([*heights, *lips, *[bed + BACK_LIP_CM for bed in lips]]))
+    z, y = grid_of(np.linspace(-HALF, HALF, (17, 5, 3)[level]), heights)
     points = np.stack([np.zeros_like(z), y, z], axis=-1)
     lumps = blots(rng, points / shapes.METRE, (18.0, 31.0, 55.0, 90.0))
     points[..., 0] = BACK_CM[0] + (BACK_CM[1] - BACK_CM[0]) * walls.eased(lumps, -1.0, 1.2)
     shale = walls.eased(blots(rng, points / shapes.METRE, (40.0, 70.0)), 0.1, 1.0)
     shade = 0.55 * (1.0 - 0.5 * walls.eased(lumps, -0.2, 1.2))
-    paint = np.stack([0.75 * (1.0 - shale), 0.7 * shale, np.zeros_like(shale), shade], axis=-1)
-    return sheet(points, np.stack([z, y], axis=-1) / 300.0, paint, (1.0, 0.0, 0.0))
+    dust = np.zeros_like(shade)
+    if lips:
+        band = np.searchsorted(np.array(lips) + BACK_LIP_CM / 2.0, y)
+        deep = np.array(BACK_DEPTHS_CM)[band] * (1.0 + 0.4 * np.sin(z / 47.0 + 1.7 * band))
+        points[..., 0] -= deep
+        proud = np.array(BACK_DEPTHS_CM)[band] < 3.0
+        shale = np.where(proud, np.maximum(shale, 0.75), 0.35 * shale)
+        for bed in lips:
+            under = np.isclose(y, bed)
+            over = np.isclose(y, bed + BACK_LIP_CM)
+            step = np.where(over, deep, 0.0).sum(axis=1, keepdims=True) - np.where(under, deep, 0.0).sum(axis=1, keepdims=True)
+            dust = np.where(under, np.clip(step / 4.0, 0.0, 1.0) * 0.6, dust)
+            shade = np.where(over, shade * (1.0 - 0.5 * np.clip(step / 4.0, 0.0, 1.0)), shade)
+            shade = np.where(under, shade * (1.0 - 0.5 * np.clip(-step / 4.0, 0.0, 1.0)), shade)
+    paint = np.stack([0.75 * (1.0 - shale), 0.7 * shale, dust, shade], axis=-1)
+    made = sheet(points, np.stack([z, y], axis=-1) / (300.0 if level else BACK_PICTURE_CM), paint, (1.0, 0.0, 0.0))
+    if lips:
+        made[..., 3:6] = glb.unit(made[..., 3:6] * 0.35 + shapes.flat_normals(made[..., :3])[:, None, :] * 0.65)
+    return made
 
 
 def quiet(boards):
@@ -578,9 +605,43 @@ def things(spec, index, level, scans):
     return joined(found)
 
 
+def wall_line(spec, index, level):
+    told = spec["line"]
+    rng = np.random.default_rng([SEED, 79, index])
+    high = told["high_cm"] + rng.uniform(-4.0, 4.0)
+    stops = [-HALF, -100.0 + rng.uniform(-12.0, 12.0), rng.uniform(-14.0, 14.0), 100.0 + rng.uniform(-12.0, 12.0), HALF]
+    path = []
+    for near, far in zip(stops, stops[1:]):
+        sag = rng.uniform(*told["sag_cm"]) * (far - near) / 100.0
+        for part in np.linspace(0.0, 1.0, (6, 4, 2)[level])[:-1]:
+            path.append([LINE_OUT_CM, high - sag * math.sin(math.pi * part), near + (far - near) * part])
+    path.append([LINE_OUT_CM, high, HALF])
+    found = {}
+    join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.55, rng, 0.0, 0.2))
+    if index % 3 == 1 and level < SMALL_FROM_LEVEL:
+        second = [[LINE_OUT_CM - 1.0, up - told["second_cm"] - 2.0 * math.sin(along / 31.0), along] for _, up, along in path]
+        join(found, GLOSS, tinted(rod(second, told["thick_cm"] * 0.6, 3), CABLE, 0.45, rng, 0.0, 0.2))
+    if level < SMALL_FROM_LEVEL:
+        for along in stops[1:-1]:
+            pin = rod([[-2.0, high + 1.0, along], [LINE_OUT_CM - 1.5, high + 1.0, along]], 0.5, 4)
+            knob = at(spun([(0.0, 0.0), (1.9, 0.3), (2.3, 1.6), (1.4, 2.4), (2.1, 3.3), (1.6, 4.4), (0.0, 4.6)], (6, 4)[level]), [LINE_OUT_CM, high - 1.6, along])
+            join(found, GLOSS, tinted(pin, HOOK_IRON, 0.7, rng, 0.5, 0.2))
+            join(found, GLOSS, tinted(knob, PORCELAIN, 0.9, rng, 0.0, 0.45))
+    if index % 4 == 2 and level == 0:
+        drop = rng.uniform(-60.0, 60.0)
+        loose = [[LINE_OUT_CM - 0.5 * part, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
+        join(found, GLOSS, tinted(rod(loose, told["thick_cm"] * 0.7, 3), CABLE, 0.45, rng, 0.0, 0.2))
+    made = joined(found)
+    for corners in made.values():
+        corners[..., 0] = np.minimum(corners[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
+    return made
+
+
 def piece(spec, name, level, scans):
     parts = name.split("_")[1:]
     index = ord(parts[-1]) - ord("a")
+    if parts[0] == "line":
+        return wall_line(spec, index, level)
     if parts[:2] == ["road", "things"]:
         return things(spec, index, level, scans)
     if parts[:2] == ["hung", "lamp"]:
