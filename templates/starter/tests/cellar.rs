@@ -67,14 +67,15 @@ fn ways(plan: &Plan) -> Nodes {
     objects.points(&world, &creature).unwrap().clone()
 }
 
-fn with_the_door_open(plan: &Plan) -> Plan {
+fn with_the_doors_open(plan: &Plan) -> Plan {
     let mut level = plan.level().clone();
-    let door = of_kind(plan, "door").next().unwrap().id().clone();
     let kinds = plan.project().kinds();
-    let mut open = level.object(&door).unwrap().clone();
-    open.set(kinds, "starts_open", Value::Flag(true)).unwrap();
-    level.remove(&door);
-    level.insert(kinds, open).unwrap();
+    for door in of_kind(plan, "door") {
+        let mut open = door.clone();
+        open.set(kinds, "starts_open", Value::Flag(true)).unwrap();
+        level.remove(door.id());
+        level.insert(kinds, open).unwrap();
+    }
     Plan::of(level, kinds.clone(), None).unwrap()
 }
 
@@ -93,14 +94,14 @@ fn the_cellar_can_be_won_and_the_door_is_in_the_way() {
     let exit = Location::new(exit.x, exit.y, Fx::ZERO);
     let shut = ways(&plan);
     assert!(joined(&shut, creature, start) != joined(&shut, creature, exit));
-    let open = ways(&with_the_door_open(&plan));
+    let open = ways(&with_the_doors_open(&plan));
     assert!(joined(&open, creature, start) && joined(&open, creature, exit));
 }
 
 #[test]
 fn the_creature_reaches_every_room_and_leaves_no_floor() {
     let plan = cellar();
-    let nodes = ways(&with_the_door_open(&plan));
+    let nodes = ways(&with_the_doors_open(&plan));
     let floors = floors(&plan);
     let within = |floor: &Object, point: &Location| {
         let middle = at(floor);
@@ -190,7 +191,7 @@ impl Walker {
     fn new() -> Walker {
         let cellar = Cellar::start(SEED);
         Walker {
-            ways: ways(&with_the_door_open(cellar.plan())),
+            ways: ways(&with_the_doors_open(cellar.plan())),
             runner: Runner::new(cellar, SEED),
             log: InputLog::new(),
             saves: Vec::new(),
