@@ -376,6 +376,10 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
     var light = start * corners OPEN_START;
     let mirror_light = mirror_start * corners OPEN_START;
     var specular = vec3<f32>(0.0);
+    var still = 0.0;
+    if is_surface && !shiny {
+        still = saturate(input.specular_power.w);
+    }
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
         let source = frame.lights[index];
         let to_light = source.position_radius.xyz - input.world;
@@ -390,7 +394,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         }
         if is_surface {
             specular = specular + source.specular.rgb * source.color_intensity.w * falloff
-                * highlight(shade, normal, direction, to_camera);
+                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
         }
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
@@ -430,7 +434,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         }
         if is_surface {
             specular = specular + spot.specular.rgb * spot.color_intensity.w * falloff * shape
-                * highlight(shade, normal, direction, to_camera);
+                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
         }
     }
     var colour = input.color.rgb * base * light;

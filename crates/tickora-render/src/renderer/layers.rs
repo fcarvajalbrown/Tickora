@@ -40,6 +40,7 @@ const POOL_BLUR: f32 = 0.006;
 const POOL_ROUGH: f32 = 0.1;
 const POOL_REFLECTANCE: f32 = 0.02;
 const POOL_DARK: f32 = 0.8;
+const LEVEL: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
 const DAMP_DARK: f32 = 0.45;
 const DAMP_ROUGH: f32 = 0.6;
 const DAMP_FULL_AT: f32 = 0.5;
@@ -205,6 +206,9 @@ fn mixed_layers(input: Layered) -> Mixed {
 fn layered_normal(input: Layered, mixed: Mixed, geometric: vec3<f32>) -> vec3<f32> {
     let bent = input.tangent * mixed.bent.x + input.bitangent * mixed.bent.y + geometric * mixed.bent.z;
     if dot(bent, bent) > 0.000001 {
+        if layers.pools.x > 0.0 {
+            return normalize(mix(normalize(bent), LEVEL, mixed.still));
+        }
         return normalize(bent);
     }
     return geometric;
