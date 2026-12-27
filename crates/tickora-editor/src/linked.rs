@@ -7,7 +7,7 @@ use tickora_link::{
 use tickora_project::{Author, Json, Step};
 
 use crate::acts::Act;
-use crate::app::{EditorApp, Said, kept_in};
+use crate::app::{EditorApp, Played, Said, kept_in};
 use crate::look;
 use crate::orders::Order;
 use crate::selection::Selection;
@@ -72,6 +72,9 @@ impl EditorApp {
     }
 
     pub(crate) fn serve_link(&mut self, context: &Context) {
+        if std::mem::take(&mut self.starts_play) {
+            self.start_for_the_agent();
+        }
         while let Some(asked) = self.link.as_ref().and_then(Listener::take) {
             let reply = match &asked.request {
                 Request::Ask { about, again } => self.take_question(about, *again),
@@ -200,15 +203,12 @@ impl EditorApp {
             PlayOrder::Start if self.is_asking() => {
                 return refused("a question waits for the person in the editor");
             }
+            PlayOrder::Start if self.is_playing() => return refused("the game is running"),
             PlayOrder::Start => {
-                if !self.start_the_game() {
-                    let why = match &self.said {
-                        Some(Said::Failed(why)) => why.as_str(),
-                        _ => "the game did not start",
-                    };
+                if let Some(why) = &self.cannot_play {
                     return refused(why);
                 }
-                self.said = Some(Said::Done("The agent started the game".to_string()));
+                self.starts_play = true;
             }
             PlayOrder::Stop if !self.is_playing() => return refused("no game is running"),
             PlayOrder::Stop => self.stop_the_game(),
@@ -217,8 +217,36 @@ impl EditorApp {
         self.how_it_plays().to_json()
     }
 
+    fn start_for_the_agent(&mut self) {
+        if self.is_playing() {
+            return;
+        }
+        let level = self.project.as_ref().map(|it| it.file().to_string());
+        if self.start_the_game() {
+            self.said = Some(Said::Done("The agent started the game".to_string()));
+            return;
+        }
+        let why = match &self.said {
+            Some(Said::Failed(why)) => why.clone(),
+            _ => "the game did not start".to_string(),
+        };
+        self.played = Some(Played {
+            level: level.unwrap_or_default(),
+            ticks: 0,
+            kept: None,
+            broke: Some(why),
+        });
+    }
+
     fn how_it_plays(&self) -> Playing {
+        if self.starts_play {
+            return Playing {
+                is_starting: true,
+                ..Playing::default()
+            };
+        }
         let now = |level: &str, ticks: u64, folder: &Path| Playing {
+            is_starting: false,
             is_playing: true,
             level: Some(level.to_string()),
             ticks,
@@ -235,10 +263,11 @@ impl EditorApp {
             return Playing::default();
         };
         Playing {
+            is_starting: false,
             is_playing: false,
             level: Some(played.level.clone()),
             ticks: played.ticks,
-            kept: Some(played.kept.clone()),
+            kept: played.kept.clone(),
             broke: played.broke.clone(),
         }
     }

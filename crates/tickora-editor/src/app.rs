@@ -89,7 +89,7 @@ pub(crate) enum Said {
 pub(crate) struct Played {
     pub level: String,
     pub ticks: u64,
-    pub kept: String,
+    pub kept: Option<String>,
     pub broke: Option<String>,
 }
 
@@ -148,6 +148,7 @@ pub struct EditorApp {
     pub(crate) questions: Questions,
     pub(crate) shows_question: Option<u64>,
     pub(crate) played: Option<Played>,
+    pub(crate) starts_play: bool,
 }
 
 fn finished(
@@ -214,6 +215,7 @@ impl EditorApp {
             questions: Questions::default(),
             shows_question: None,
             played: None,
+            starts_play: false,
         }
     }
 
@@ -352,6 +354,7 @@ impl EditorApp {
         }
         self.link = None;
         self.played = None;
+        self.starts_play = false;
         self.project = project;
         self.listen();
         self.see_what_can_be_played();
@@ -519,7 +522,7 @@ impl EditorApp {
         self.played = Some(Played {
             level,
             ticks,
-            kept: kept.clone(),
+            kept: Some(kept.clone()),
             broke: match &end {
                 End::Stopped => None,
                 End::Broken(reason) => Some(reason.clone()),

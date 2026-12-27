@@ -250,7 +250,10 @@ fn the_agent_presses_play_and_stop() {
     let mut client = desk.link();
     let refused = desk.while_asked(|| client.play(PlayOrder::Stop));
     assert!(matches!(refused, Err(Failed::Refused(_))));
-    let began = desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+    let asked = desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+    assert!(asked.is_starting && !asked.is_playing);
+    desk.idle(1);
+    let began = desk.while_asked(|| client.play(PlayOrder::Look).unwrap());
     assert!(began.is_playing && desk.editor.app().play().is_some());
     assert_eq!(began.level.as_deref(), Some(cellar::LEVEL));
     let twice = desk.while_asked(|| client.play(PlayOrder::Start));

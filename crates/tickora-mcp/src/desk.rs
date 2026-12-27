@@ -9,7 +9,7 @@ use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
 use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
 use tickora_project::{
     Author, Command, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING, METER_ENDING, ObjectId, Project,
-    ProjectFolder, SCRIPT_ENDING, Step, project_kinds,
+    ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away, project_kinds,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -26,6 +26,7 @@ const NOT_HANDED_OVER: &str =
     "The editor did not take your unsaved changes, so they stay here and go to it later";
 const NO_EDITOR_NOW: &str = "the editor went away before the person answered; look with tickora_list_objects and tickora_open_project what is there now";
 const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may still be starting; call tickora_play again to look";
+const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
 const NOTHING_SEEN: u64 = u64::MAX;
 const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
@@ -411,6 +412,7 @@ impl OpenProject {
 
     pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
         let Some(linked) = &mut self.link else {
+            check_takes_no_file_away(&self.project, &commands)?;
             let commands = keeping_names(&self.project, commands);
             return self
                 .project
@@ -509,14 +511,31 @@ impl OpenProject {
     }
 
     pub fn play(&mut self, order: PlayOrder) -> Result<Playing, String> {
-        let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
-        match linked.client.play(order) {
-            Ok(playing) => Ok(playing),
-            Err(Failed::Lost(_)) => {
-                self.lost();
-                Err(PLAY_MAYBE.to_string())
+        let until = Instant::now() + STARTS_WITHIN;
+        let mut next = order;
+        loop {
+            let linked = self.link.as_mut().ok_or(NO_EDITOR_NOW)?;
+            match linked.client.play(next) {
+                Ok(playing) if !playing.is_starting => {
+                    return match playing.broke {
+                        Some(why) if order == PlayOrder::Start => {
+                            Err(format!("the game did not start, or broke at once: {why}"))
+                        }
+                        _ => Ok(playing),
+                    };
+                }
+                Ok(_) => next = PlayOrder::Look,
+                Err(Failed::Busy(_)) if next != order => {}
+                Err(Failed::Lost(_)) => {
+                    self.lost();
+                    return Err(PLAY_MAYBE.to_string());
+                }
+                Err(failed) => return Err(reason(failed)),
             }
-            Err(failed) => Err(reason(failed)),
+            if Instant::now() >= until {
+                return Err(PLAY_MAYBE.to_string());
+            }
+            std::thread::sleep(ASKS_AGAIN_AFTER);
         }
     }
 
@@ -591,6 +610,32 @@ mod tests {
         assert!(open.redo().is_err());
         assert_eq!(open.undo().unwrap().step, "Agent's");
         assert_eq!(open.redo().unwrap().step, "Agent's");
+    }
+
+    #[test]
+    fn alone_the_agent_takes_no_file_away_but_takes_back_its_own_new_one() {
+        let mut desk = Desk::default();
+        let nowhere = Path::new("a-folder-that-is-not-there");
+        let open = desk.open("room", nowhere, Some("Room"), false).unwrap();
+        let level = open.file(None).unwrap();
+        let script = tickora_project::script_of(&level).unwrap();
+        let fear = AssetPath::new("meters/fear.meter.json").unwrap();
+        let text = || Some("{}".to_string());
+        open.run("Write", vec![Command::new(&script, Edit::Script(text()))])
+            .unwrap();
+        open.run("Fear", vec![Command::new(&fear, Edit::Text(text()))])
+            .unwrap();
+        for (file, edit) in [
+            (&level, Edit::DeleteFile),
+            (&script, Edit::Script(None)),
+            (&fear, Edit::Text(None)),
+        ] {
+            let told = open.run("Take away", vec![Command::new(file, edit)]);
+            assert!(told.unwrap_err().contains("tickora_delete_file"));
+        }
+        assert_eq!(open.steps(), (2, 0));
+        assert_eq!(open.undo().unwrap().meters, [fear.as_str()]);
+        assert_eq!(open.project.text(&fear), None);
     }
 
     #[test]

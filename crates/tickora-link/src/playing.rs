@@ -11,6 +11,7 @@ pub enum PlayOrder {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Playing {
+    pub is_starting: bool,
     pub is_playing: bool,
     pub level: Option<String>,
     pub ticks: u64,
@@ -41,6 +42,7 @@ impl Playing {
         let maybe = |value: &Option<String>| value.as_deref().map_or(Json::Null, text);
         object(vec![
             ("ok", Json::Flag(true)),
+            ("starting", Json::Flag(self.is_starting)),
             ("playing", Json::Flag(self.is_playing)),
             ("level", maybe(&self.level)),
             ("ticks", count(usize::try_from(self.ticks).unwrap_or(0))),
@@ -52,6 +54,7 @@ impl Playing {
     pub(crate) fn read(json: &Json) -> Playing {
         let maybe = |name: &str| member(json, name).and_then(Json::text).map(str::to_string);
         Playing {
+            is_starting: member(json, "starting") == Some(&Json::Flag(true)),
             is_playing: member(json, "playing") == Some(&Json::Flag(true)),
             level: maybe("level"),
             ticks: member(json, "ticks").and_then(number).unwrap_or(0),
