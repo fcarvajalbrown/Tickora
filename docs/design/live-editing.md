@@ -71,7 +71,7 @@ The editor needs no part of `tickora-mcp`. Both use a new crate, `tickora-link`,
 | `undo`, `redo` | the step taken back or done again, or why not |
 | `save` | the files written, or why none |
 | `person`: a file to delete or settings to change, and the number of an earlier question | yes, no, or that it waits and under which number |
-| `play`: start, stop or look | whether a game runs, in which level, for how many ticks, and where it is kept |
+| `play`: start, stop or look. A start is answered before the game begins, because that can take longer than a link waits; the server then looks until it runs | whether a game runs, in which level, for how many ticks, and where it is kept |
 
 A level travels as the same text that is saved to disk, and a command as JSON with the same words as a level file (`crates/tickora-project/src/wire.rs`). So the link carries nothing that the level format does not already define.
 
@@ -127,6 +127,7 @@ A crash of the editor still loses the person's newest work. A journal of steps o
 Deleting a file and changing `tickora.json` ask the person first (Felipe's answer). The editor shows the question in a window, and the tool answers yes, no, or "still waiting" with a number to ask again; with no editor open both are refused.
 
 - **The editor does it, not the server.** The link carries the question. On a yes the editor makes the change itself, from the project as it is at that moment, so no answer can be made up on the way.
+- **The editor holds the rule.** A list of commands from an agent that deletes or moves a level, or takes away a script, graph, material, item or meter that is there, is refused as a whole, whatever program sent it. The server without an editor refuses the same. Making a level where one is already was refused before. An agent still takes back its own new file with undo. It may also empty a file by editing it, such as a script without text or a level without objects: the file stays, and undo brings the contents back.
 - **A deleted file is a step.** It is the agent's, both can undo it, and saving takes the file from the disk. Saving still refuses to delete a file that nobody agreed to.
 - **A setting is no step.** The list of steps holds levels and texts, not `tickora.json`. The window says that undo does not take it back.
 - **One window at a time,** never during a drag, and never over another question of the editor. The game in the view waits behind it.

@@ -1,6 +1,7 @@
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, is_text_file,
+    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, check_takes_no_file_away,
+    is_text_file,
 };
 
 use crate::playing::PlayOrder;
@@ -208,6 +209,9 @@ fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<M
         Ok(commands) => commands,
         Err(reason) => return (refused(&reason), None),
     };
+    if let Err(reason) = check_takes_no_file_away(shared.project(), &commands) {
+        return (refused(&reason), None);
+    }
     match shared.run(Author::Agent, name, commands) {
         Err(reason) => (refused(&reason), None),
         Ok(false) => (ok(vec![("step", Json::Null)], shared), None),

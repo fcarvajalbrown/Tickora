@@ -25,3 +25,19 @@ pub fn deletion(project: &Project, file: &AssetPath) -> Result<Vec<Command>, Str
         "{file} is no level, script, graph, material, item or meter of this project"
     ))
 }
+
+pub fn check_takes_no_file_away(project: &Project, commands: &[Command]) -> Result<(), String> {
+    let takes = |command: &&Command| match &command.edit {
+        Edit::DeleteFile | Edit::MoveFile(_) => project.level(&command.file).is_some(),
+        Edit::Script(None) => project.script(&command.file).is_some(),
+        Edit::Text(None) => project.text(&command.file).is_some(),
+        _ => false,
+    };
+    match commands.iter().find(takes) {
+        None => Ok(()),
+        Some(command) => Err(format!(
+            "this would take {} away, and an agent may do that only after the person agreed: use tickora_delete_file, which asks. Nothing was changed",
+            command.file
+        )),
+    }
+}

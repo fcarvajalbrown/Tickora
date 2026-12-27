@@ -34,7 +34,7 @@ mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
 pub use command::{Command, Edit, Field, Refusal};
-pub use deletion::deletion;
+pub use deletion::{check_takes_no_file_away, deletion};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
