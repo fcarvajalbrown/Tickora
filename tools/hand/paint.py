@@ -9,9 +9,10 @@ from PIL import Image
 from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds
 
 COAL = np.array((0.012, 0.012, 0.013))
-SKIN = np.array((0.085, 0.051, 0.037))
+SKIN = np.array((0.064, 0.038, 0.028))
+DULL = {"hand_skin": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.26, 0.2, 0.16))
-LINEN = np.array((0.045, 0.04, 0.034))
+LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
 THREAD_M = 0.0015
 
@@ -99,7 +100,7 @@ def write(path, values, quality):
 
 def material(path, name, told=None):
     told = told or {"color": [1.0, 1.0, 1.0], "color_picture": f"textures/{name}.jpg", "metal": 1.0, "rough": 1.0, "surface_picture": f"textures/{name}_surface.jpg", "bumps_picture": f"normals/{name}.jpg"}
-    told = {"format": "tickora-material", "version": 0, **told}
+    told = {"format": "tickora-material", "version": 0, **told, **DULL.get(name, {})}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(told, indent=2) + "\n", encoding="utf-8")
 
@@ -183,7 +184,7 @@ def skin(made, out, quality):
     tone = tone * (1 - 0.75 * smooth(0.3, 0.9, nails)[:, None]) + NAIL * 0.75 * smooth(0.3, 0.9, nails)[:, None]
     tone = tone * (1 - 0.9 * coal[:, None]) + COAL * 0.9 * coal[:, None]
     tone = tone * (0.5 + 0.5 * shade[inside])[:, None]
-    rough = 0.82 - 0.08 * smooth(0.4, 0.7, cloudy(points, (60, 60, 60), 23, 2)) + 0.22 * coal - 0.22 * smooth(0.5, 0.9, nails) * (1 - coal)
+    rough = 0.97 - 0.03 * smooth(0.4, 0.7, cloudy(points, (60, 60, 60), 23, 2)) + 0.03 * coal - 0.3 * smooth(0.5, 0.9, nails) * (1 - coal)
     colour = np.zeros((size, size, 3))
     colour[inside] = encoded(tone)
     surface = np.zeros((size, size, 3))
