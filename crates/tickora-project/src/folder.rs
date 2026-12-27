@@ -15,9 +15,10 @@ use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::level::Level;
 use crate::meter_file::{meter_file, project_meters};
-use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project};
+use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
+use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
 use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
@@ -433,6 +434,27 @@ fn script_text(root: &Path, file: &AssetPath) -> Result<Option<String>, String> 
     text.map_err(|_| format!("{file} is not UTF-8 text, so it is not read"))
 }
 
+fn whole_text(file: &AssetPath, text: Option<String>) -> Edit {
+    if is_text_file(file) {
+        Edit::Text(text)
+    } else {
+        Edit::Script(text)
+    }
+}
+
+fn text_files(root: &Path) -> Vec<AssetPath> {
+    let mut kept: Vec<AssetPath> = Vec::new();
+    for (folder, ending) in TEXT_FILES {
+        let found = files_in(root, folder, &[ending], &mut Vec::new());
+        for file in found.unwrap_or_default() {
+            if is_text_file(&file) && check_not_taken(&file, kept.iter()).is_ok() {
+                kept.push(file);
+            }
+        }
+    }
+    kept
+}
+
 pub fn scripts_for(root: &Path, level: &AssetPath) -> (Vec<(AssetPath, String)>, Vec<Warning>) {
     let mut warnings = Vec::new();
     let mut faults = Vec::new();
@@ -576,10 +598,31 @@ impl ProjectFolder {
             }
         }
         self.read_scripts(scripts);
-        let texts = self.scripts.iter();
-        let texts = texts.map(|(file, saved)| (file.clone(), saved.text.clone()));
-        project
+        let texts = self.saved_texts();
+        let project = project
             .with_scripts(texts)
+            .map_err(|refusal| refusal.to_string())?;
+        self.read_text_files(project)
+    }
+
+    fn saved_texts(&self) -> Vec<(AssetPath, String)> {
+        let texts = self.scripts.iter();
+        texts
+            .map(|(file, saved)| (file.clone(), saved.text.clone()))
+            .collect()
+    }
+
+    fn read_text_files(&mut self, project: Project) -> Result<Project, String> {
+        for file in text_files(&self.root) {
+            if let Ok(Some(text)) = script_text(&self.root, &file) {
+                let is_ours = false;
+                self.scripts.insert(file, SavedScript { text, is_ours });
+            }
+        }
+        let mut texts = self.saved_texts();
+        texts.retain(|(file, _)| is_text_file(file));
+        project
+            .with_texts(texts)
             .map_err(|refusal| refusal.to_string())
     }
 
@@ -622,6 +665,7 @@ impl ProjectFolder {
             level_of(script).is_some_and(|level| project.level(&level).is_some())
         };
         let (mut files, _) = script::readable(files, has_a_level);
+        files.extend(text_files(&self.root));
         let known = self.scripts.keys();
         let gone: Vec<AssetPath> = known.filter(|it| !files.contains(it)).cloned().collect();
         files.extend(gone);
@@ -642,14 +686,19 @@ impl ProjectFolder {
         let mut new = Vec::new();
         let mut changed = Vec::new();
         for (file, text) in found.iter().cloned() {
-            let was_there = self.scripts.contains_key(&file) || project.script(&file).is_some();
+            let was_there = self.scripts.contains_key(&file) || text_of(project, &file).is_some();
             match text {
                 Some(text) if !was_there => new.push((file, text)),
-                text => changed.push(Command::new(&file, Edit::Script(text))),
+                text => changed.push(Command::new(&file, whole_text(&file, text))),
             }
         }
         if !new.is_empty() {
-            let with_new = project.clone().with_scripts(new);
+            let (texts, scripts): (Vec<_>, Vec<_>) =
+                new.into_iter().partition(|(file, _)| is_text_file(file));
+            let with_new = project
+                .clone()
+                .with_scripts(scripts)
+                .and_then(|project| project.with_texts(texts));
             *project = with_new.map_err(|refusal| refusal.to_string())?;
         }
         let files: Vec<AssetPath> = found.iter().map(|(file, _)| file.clone()).collect();
@@ -718,7 +767,14 @@ impl ProjectFolder {
     ) -> impl Iterator<Item = (&'a AssetPath, &'a SavedScript)> {
         self.scripts
             .iter()
-            .filter(|(file, _)| project.script(file).is_none())
+            .filter(|(file, _)| text_of(project, file).is_none())
+    }
+
+    pub fn texts_gone(&self, project: &Project) -> Vec<AssetPath> {
+        self.scripts_gone(project)
+            .map(|(file, _)| file.clone())
+            .filter(is_text_file)
+            .collect()
     }
 
     pub fn unsaved(&self, project: &Project) -> Vec<AssetPath> {
@@ -727,8 +783,7 @@ impl ProjectFolder {
             .levels()
             .filter(|(file, level)| self.differs(file, level))
             .map(|(file, _)| file);
-        let scripts = project
-            .scripts()
+        let scripts = all_texts(project)
             .filter(|(file, text)| self.script_differs(file, text))
             .map(|(file, _)| file);
         let no_scripts = self.scripts_gone(project).map(|(file, _)| file);
@@ -754,11 +809,11 @@ impl ProjectFolder {
             }
         }
         for (file, _) in self.scripts_gone(project) {
-            commands.push(Command::new(file, Edit::Script(None)));
+            commands.push(Command::new(file, whole_text(file, None)));
         }
-        for (file, text) in project.scripts() {
+        for (file, text) in all_texts(project) {
             if self.script_differs(file, text) {
-                commands.push(Command::new(file, Edit::Script(Some(text.to_string()))));
+                commands.push(Command::new(file, whole_text(file, Some(text.to_string()))));
             }
         }
         commands
@@ -791,7 +846,7 @@ impl ProjectFolder {
         is_wanted: impl Fn(&AssetPath) -> bool,
     ) -> Result<Vec<AssetPath>, String> {
         let mut pending = Vec::new();
-        for (file, text) in project.scripts() {
+        for (file, text) in all_texts(project) {
             if is_wanted(file) && self.script_differs(file, text) {
                 pending.push(self.pending(file.clone(), Content::Script(text))?);
             }

@@ -1,5 +1,6 @@
 mod check;
 mod collision;
+mod moving;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use crate::image::Image;
 use crate::mesh::{
     Mesh, NormalMap, Primitive, gltf_direction_to_unreal, gltf_to_unreal, vertex_tangents,
 };
+use crate::skin::SkinnedMesh;
 use crate::surface::{self, Material as Surface};
 use crate::texture::Content;
 
@@ -56,6 +58,7 @@ pub struct Imported {
     pub dropped: Vec<String>,
     pub collision: Vec<CollisionPiece>,
     pub both_sides: bool,
+    pub moving: Option<SkinnedMesh>,
 }
 
 pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String> {
@@ -84,7 +87,8 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         both_sides: false,
     };
     let primitives = reader.scene(&document)?;
-    reader.look_for_the_rest(&document);
+    let moving = reader.moving(name, &document);
+    reader.look_for_the_rest(&document, moving.is_some());
     let finite = primitives.iter().all(|primitive| {
         let points = primitive.positions.iter().chain(&primitive.normals);
         points.flatten().all(|value| value.is_finite())
@@ -108,6 +112,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         dropped: reader.dropped,
         collision: reader.collision,
         both_sides: reader.both_sides,
+        moving,
     })
 }
 
@@ -390,11 +395,7 @@ impl<'a> Reader<'a> {
             .ok_or_else(|| format!("the collision shape {name:?} has no corners"))
     }
 
-    fn bones(&mut self, skin: &gltf::Skin, places: &[Matrix]) -> Vec<Matrix> {
-        note(
-            &mut self.dropped,
-            "has a skeleton, which is not used; the model stands still in the pose it was saved in",
-        );
+    fn bones(&self, skin: &gltf::Skin, places: &[Matrix]) -> Vec<Matrix> {
         let reader = skin.reader(|buffer| self.data(&buffer));
         let mut undo = reader
             .read_inverse_bind_matrices()
@@ -410,9 +411,16 @@ impl<'a> Reader<'a> {
             .collect()
     }
 
-    fn look_for_the_rest(&mut self, document: &Document) {
+    fn look_for_the_rest(&mut self, document: &Document, moves: bool) {
         let dropped = &mut self.dropped;
+        if !moves && document.skins().len() > 0 {
+            note(
+                dropped,
+                "has a skeleton, which is not used; the model stands still in the pose it was saved in",
+            );
+        }
         match document.animations().len() {
+            _ if moves => {}
             0 => {}
             1 => note(dropped, "has an animation, which is not played"),
             count => note(

@@ -93,6 +93,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Key\n", vec!["key"]),
         ("### Note\n", vec!["note"]),
         ("### Sound\n", vec!["sound"]),
+        ("### Animated mesh\n", vec!["animated_mesh"]),
         ("### Trigger\n", vec!["trigger"]),
         (
             "### Lights with a state\n",

@@ -135,24 +135,47 @@ fn it_wakes(me, who) {
 
 Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function that says more than steps can, such as a sum, is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
+### Something that moves
+
+A model whose file holds animations moves where you place it. It needs no script, and no bones either: a lid that turns is enough. In Blender, give each animation a name and export as GLB.
+
+1. Drag `bundle` from `assets/meshes/moving` in the Content Browser into the 3D view, or *Add > Animated Mesh > meshes/moving/bundle.glb*, and move it up under the ceiling. Set *Scale* to 0.4. In *Animation* write `hang`. Name it `Bundle`.
+2. Press Play. It breathes there.
+3. In *Animation 2* write `shrink`. That one plays once.
+4. *Add > Trigger* on the floor below it. *+ Add an event*, *Entered*, *+ Do something*, *Bundle > Play 2*.
+5. Select `Bundle`. *+ Add an event*, *Finished 2*, *+ Do something*, *Bundle > Play*.
+6. Press Play and walk under it.
+
+**It worked when** the bundle pulls itself together as you come, and then goes back to hanging, without a jump.
+
+| Setting | What it does |
+| --- | --- |
+| *Animation*, *Animation 2*, *Animation 3* | The names in the file. Empty in the first is the one that comes first there |
+| *Loop* | Whether it starts again when it ends. The first does unless you change it, the others do not |
+| *Speed* | In percent |
+| *Mark* | A moment in seconds at which *Marked* happens: a foot comes down, a hand reaches the lamp |
+| *Starts Playing*, *Starts At* | Whether the first plays from the start, and how far in it begins. A lever waits with *Starts Playing* off |
+| *Starts Anywhere* | Copies of one model are not in step. Switch it off when two should be |
+| *Fade* | Seconds in which one goes over into the next. 0 is at once |
+
+In a script the same is `object("Bundle").play_2()`, `.stop()` and `object("Bundle").is_playing`.
+
+**If it stands still**, rest the mouse on the warnings in the status bar. They name an animation that is not in the file, and which there are, and a model that was added as a *Mesh*, which never moves. A model with animations that you drag in becomes an *Animated Mesh* by itself.
+
+You walk through it. Put a *Mesh* or a door where the player has to stop. `levels/hanging_room.level.json` is this scene, finished, with a lamp that goes out at a marked moment.
+
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
+1. Click a wall, then click it again. The panel **Material** opens beside Details. The walls use the material `rock`.
+2. If it says that the surface has no file yet, press *Make Its Material*. The walls look nearly as before: the file begins with the surface they had.
+3. Drag *Color Green* up or *Color Red* down, and drag *Roughness* to about 0.3. The walls change while you drag, and so does the ball in the small view.
+4. Press Ctrl+S. It writes `assets/materials/rock.material.json`, a text file you can also change by hand.
 
-```json
-{
-  "format": "tickora-material",
-  "version": 0,
-  "color": [0.5, 0.75, 0.55],
-  "rough": 0.3
-}
-```
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
-**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
+This changes everything made of `rock`, the walls of the other levels too. **For one wall that differs**, press *Copy*, give the copy a name, press *Create*, choose the wall and press *Put on Wall*. *Take Off* gives the wall its old surface back.
 
-**If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
-
-This changes everything made of `rock`, the walls of the other levels too. For one wall that differs, place a wall model of your own whose material has another name. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
+A picture of your own goes into `assets/textures`; then choose it under *Color Picture*. If a file you wrote by hand has a mistake, the panel shows the line. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, [materials-panel.md](design/materials-panel.md) what the panel does, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
 
 ## 7. A second level
 
@@ -187,7 +210,7 @@ Play the example first: `cargo run --release -- --start workshop`. Hold the left
 
 **A thing that can be picked up:**
 
-1. In the editor, choose *Add*, then `loose_thing`, and its model. The origin of the model is the middle of its underside.
+1. In the editor, choose *Add*, then *Loose Thing*, and its model. The origin of the model is the middle of its underside.
 2. In Details, set `size` to the depth, width and height of the model, and `shape` to `box`, `barrel` or `ball`. This outline is what falls and rolls.
 3. Set `weight` in kilograms. Up to 35 the player carries it, slower from 10 on; above 35 he drags it. A light thing flies far, a heavy one falls at his feet.
 4. Set `physical_material`, and a sound under `hit_sound`. A second one under `hard_hit_sound` is played for hard blows. The harder, heavier and more ringing the blow, the louder it is, and the creature comes to look. `loudness` 0 makes it silent for the creature.
@@ -270,6 +293,20 @@ python -I tools/package/package.py ../drowned-chapel
 ```
 
 **It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
+
+It also prints how large the game is and what takes the room, and which files in `assets` it left out because the engine does not read them.
+
+**If it says "the game names files it does not have"**, a level or an item asks for a model or a sound that is gone. The line names both. Bring the file back or choose another in the editor.
+
+4. Try it as a player would. This unpacks the archive elsewhere and plays it without a window:
+
+```
+python -I tools/package/smoke.py ../drowned-chapel/target/package/<the archive>
+```
+
+**It worked when** the last line is `passed`. Then unpack it yourself on another computer and play it: only a person can say whether the window opens and the sound is heard.
+
+The archive is for the system you made it on. A Windows game is made on Windows, a Linux game on Linux.
 
 **If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 

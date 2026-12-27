@@ -139,6 +139,20 @@ pub(crate) fn under<'a>(
     hits
 }
 
+pub(crate) fn material<'a>(
+    lens: &Lens,
+    pixel: [f64; 2],
+    meshes: impl Iterator<Item = &'a MeshInstance>,
+) -> Option<String> {
+    let ray = lens.ray(pixel);
+    let met = meshes.filter_map(|instance| {
+        ray.seen_from(instance)
+            .meets_part(&instance.mesh, NEAR_PLANE)
+    });
+    let nearest = met.min_by(|(one, _), (other, _)| one.total_cmp(other));
+    nearest.map(|(_, name)| name.to_string())
+}
+
 pub(crate) fn surface<'a>(
     lens: &Lens,
     pixel: [f64; 2],

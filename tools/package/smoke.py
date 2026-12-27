@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -11,9 +12,21 @@ import zipfile
 from pathlib import Path
 
 WINDOWS = sys.platform == "win32"
+SYSTEM = "windows" if WINDOWS else "linux"
 KEPT = ("SystemRoot", "ComSpec", "TEMP", "TMP", "TICKORA_ADAPTER", "VK_DRIVER_FILES", "VK_ICD_FILENAMES", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR")
 STEPS = 120
 WINDOWS_PROGRAM = 2
+TOP_FILES = {"README.txt", "CREDITS.md", "package.json", "tickora.json"}
+FOLDER_ENDINGS = {
+    "assets": (".glb", ".gltf", ".bin", ".png", ".jpg", ".jpeg", ".wav", ".ogg", ".oga", ".mp3", ".flac", ".json", "layout.csv", "license", "license.txt", "license.md"),
+    "levels": (".level.json", ".tkc", ".rhai"),
+    "scripts": (".rhai",),
+    "kinds": (".kind.json",),
+    "items": (".item.json",),
+    "meters": (".meter.json",),
+    "licences": ("",),
+}
+NOT_ON_A_NEW_WINDOWS = (b"vcruntime140", b"msvcp140", b"libgcc_s", b"libstdc++", b"libwinpthread")
 
 
 class SmokeError(Exception):
@@ -49,8 +62,39 @@ def subsystem(program):
     return struct.unpack_from("<H", data, struct.unpack_from("<I", data, 0x3C)[0] + 24 + 68)[0]
 
 
+def extra_libraries(data):
+    data = data.lower()
+    return [name.decode() for name in NOT_ON_A_NEW_WINDOWS if re.search(re.escape(name) + rb"[\w.-]*\.dll", data)]
+
+
 def snapshot(folder):
     return {p.relative_to(folder).as_posix(): p.stat().st_size for p in folder.rglob("*") if p.is_file()}
+
+
+def stray_files(names, programs, also=()):
+    strays = []
+    for name in names:
+        inside, _, rest = name.partition("/")
+        known = name.lower().endswith(FOLDER_ENDINGS.get(inside, ())) if rest else name in TOP_FILES or name in programs
+        hidden = any(part.startswith(".") for part in name.split("/"))
+        if name not in also and (hidden or not known):
+            strays.append(name)
+    return sorted(strays)
+
+
+def scenario_calls(scenario, log):
+    restart = {name: scenario[name] for name in ("seed", "start") if name in scenario}
+    calls, tick, waiting = [("tickora_reset", restart)], 0, None
+    for batch in [*scenario.get("inputs", []), {"at": scenario["run_to"], "inputs": None}]:
+        if batch["at"] > tick:
+            calls.append(("tickora_step", {"ticks": batch["at"] - tick, **({"inputs": waiting} if waiting else {})}))
+        tick, waiting = batch["at"], batch["inputs"]
+    return [*calls, ("tickora_save_log", {"path": log})]
+
+
+def makers_tools(start):
+    tools = [name for name in ("cargo", "rustc") if shutil.which(name)]
+    return tools + [str(folder) for folder in (start, *start.parents) if (folder / "Cargo.toml").is_file()]
 
 
 class Smoke:
@@ -76,13 +120,20 @@ class Smoke:
     def files(self):
         for name in ("README.txt", "CREDITS.md", "licences/crates.txt", "licences/tickora/LICENSE", "licences/tickora/LICENSE-SMALL-STUDIO.md", "licences/rust/COPYRIGHT-library.html", "licences/fonts/special-elite.txt"):
             check((self.game / name).is_file(), f"{name} is missing")
+        found = snapshot(self.game)
+        programs = (*self.programs, self.server)
+        strays = stray_files(found, {p.name for p in programs}, self.about.get("also", []))
+        check(not strays, "\n".join(["these do not belong in a finished game:", *strays]))
         if WINDOWS:
             check(subsystem(self.programs[0]) == WINDOWS_PROGRAM, "the game would open a console window")
+            for program in programs:
+                needed = extra_libraries(program.read_bytes())
+                check(not needed, f"{program.name} needs {', '.join(needed)}, which a new Windows does not have")
         else:
             linked = self.run(Path("/usr/bin/ldd"), self.programs[0]).stdout
             check("not found" not in linked, linked)
             check("libasound" in linked, "the Linux game was built without sound")
-        return f"{len(snapshot(self.game))} files"
+        return f"{len(found)} files, and nothing that does not belong"
 
     def help(self):
         for program in self.programs:
@@ -104,20 +155,20 @@ class Smoke:
         check(median, said)
         return f"median {median[1]} ms at 640x360"
 
-    def session(self):
-        calls = [("tickora_step", {"ticks": STEPS}), ("tickora_save_log", {"path": "smoke.tkil"})]
+    def call(self, calls, host=None):
         hello = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "1"}}
         messages = [{"id": 0, "method": "initialize", "params": hello}, {"method": "notifications/initialized"}]
         messages += [{"id": number, "method": "tools/call", "params": {"name": name, "arguments": arguments}} for number, (name, arguments) in enumerate(calls, 1)]
         said = "".join(json.dumps({"jsonrpc": "2.0", **message}) + "\n" for message in messages)
-        host = ("--host", self.about["host"]) if "host" in self.about else ()
-        answers = [json.loads(line) for line in self.run(self.server, *host, said=said).stdout.splitlines()]
+        host = host or self.about.get("host")
+        answers = [json.loads(line) for line in self.run(self.server, *(("--host", host) if host else ()), said=said).stdout.splitlines()]
+        check(len(answers) == len(calls) + 1, f"{len(answers)} answers to {len(calls) + 1} calls")
         for answer in answers:
             check("error" not in answer and not answer["result"].get("isError"), json.dumps(answer))
-        return self.elsewhere / "smoke.tkil"
 
     def replay(self):
-        session = self.session()
+        session = self.elsewhere / "smoke.tkil"
+        self.call([("tickora_step", {"ticks": STEPS}), ("tickora_save_log", {"path": session.name})])
         for program in self.programs:
             said = self.run(program, "--replay", session.name).stdout.splitlines()
             check(said[0].endswith(f"ticks: {STEPS}") and said[-1] == "match", "\n".join(said))
@@ -130,17 +181,50 @@ class Smoke:
         self.run(self.programs[-1], "--replay", "none.tkil", wanted=2)
         return f"{STEPS} ticks match, by path and from the player's folder"
 
+    def record(self, scenarios, folder):
+        kept = folder / self.about["game"]
+        kept.mkdir(parents=True, exist_ok=True)
+        for file in scenarios:
+            scenario = json.loads(file.read_text(encoding="utf-8"))
+            log = self.elsewhere / f"{SYSTEM}-{file.stem}.tkil"
+            self.call(scenario_calls(scenario, log.name), scenario.get("host"))
+            for made in (log, log.with_suffix(".txt")):
+                (kept / made.name).write_bytes(made.read_bytes())
+        return f"{len(scenarios)} scenarios"
+
+    def compare(self, folder):
+        found = sorted(folder.glob(f"**/{self.about['game']}/*.tkil"))
+        check(found, f"no recording of {self.about['game']} in {folder}")
+        told = [f"{len(found)} recordings"]
+        for file in found:
+            said = self.run(self.programs[-1], "--replay", file.resolve()).stdout.splitlines()
+            check(said[-1] == "match" and not any("has changed" in line for line in said), "\n".join([file.name, *said]))
+            state = next(line.split()[-1] for line in said if line.startswith("state_hash:"))
+            told.append(f"  {file.stem}: {said[0].split()[-1]} ticks, state {state}, match")
+        return "\n".join(told)
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Unpack a packaged game into a temporary folder and run its programs from another one, with no window and no sound.")
     parser.add_argument("archive", type=Path)
     parser.add_argument("--seconds", type=float, default=2.0, help="how long to measure")
+    parser.add_argument("--record", type=Path, nargs="+", default=[], metavar="SCENARIO", help="only play these scenario files with the packaged tool server and keep the sessions in the folder of --recordings")
+    parser.add_argument("--recordings", type=Path, help="folder with sessions that the packaged game must replay to the same hashes")
+    parser.add_argument("--clean", action="store_true", help="refuse a computer with Rust, or a folder inside a Rust project")
     args = parser.parse_args(argv)
+    if args.record and not args.recordings:
+        parser.error("--record needs --recordings, the folder to keep the sessions in")
     with tempfile.TemporaryDirectory(prefix="tickora-smoke-") as folder:
-        smoke = Smoke(args.archive, Path(folder))
-        before = snapshot(smoke.game)
-        steps = {"files": smoke.files, "help": smoke.help, "doctor": smoke.doctor, "measure": lambda: smoke.measure(args.seconds), "replay": smoke.replay}
         try:
+            tools = makers_tools(Path.cwd()) if args.clean else []
+            check(not tools, f"this is not a player's computer: {', '.join(tools)}")
+            smoke = Smoke(args.archive, Path(folder))
+            before = snapshot(smoke.game)
+            steps = {"files": smoke.files, "help": smoke.help, "doctor": smoke.doctor, "measure": lambda: smoke.measure(args.seconds), "replay": smoke.replay}
+            if args.record:
+                steps = {"recorded": lambda: smoke.record(args.record, args.recordings)}
+            elif args.recordings:
+                steps["recordings"] = lambda: smoke.compare(args.recordings)
             for name, step in steps.items():
                 print(f"{name}: {step()}", flush=True)
             check(snapshot(smoke.game) == before, "the programs changed the folder they were unpacked in")
