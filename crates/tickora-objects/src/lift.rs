@@ -304,7 +304,8 @@ impl Objects {
         let plan = self.plan();
         for row in &plan.rows {
             if let Body::Lift(lift) = &row.body {
-                drive(self, (world, physics), &plan, row, lift, passenger)?;
+                let open = (&mut *world, &mut *physics);
+                drive(self, open, &plan, row, lift, passenger)?;
             }
         }
         Ok(())
