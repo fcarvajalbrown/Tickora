@@ -645,6 +645,7 @@ fn even_light(scene: &mut Scene3, at: [f64; 2]) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }

@@ -43,6 +43,7 @@ fn glow(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Poi
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 

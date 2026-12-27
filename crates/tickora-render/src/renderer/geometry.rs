@@ -55,6 +55,7 @@ pub(super) struct Lamp {
     pub location: Vec3,
     pub projection: Mat4,
     pub shines_into_view: bool,
+    pub lit: Option<Solid>,
     pub map: Map,
 }
 
@@ -77,7 +78,11 @@ impl Lamp {
         Lamp {
             sight: Sight::through(&projection).behind(screens),
             location: spot.location,
-            shines_into_view: camera.meets(&corners),
+            shines_into_view: camera.meets(&corners)
+                && spot.kept_in.is_none_or(|lamp_box| camera.sees(&lamp_box)),
+            lit: spot.kept_in.and_then(|lamp_box| {
+                Solid::around(lamp_box.corners().into_iter().chain([spot.location]))
+            }),
             projection,
             map,
         }
@@ -336,7 +341,10 @@ impl Geometry {
                 continue;
             }
             for (lamp, casting) in asked.lamps.iter().zip(&mut *casting) {
-                if lamp.shines_into_view && lamp.sight.reaches(&solid) {
+                if lamp.shines_into_view
+                    && lamp.lit.is_none_or(|lit| lit.touches(&solid))
+                    && lamp.sight.reaches(&solid)
+                {
                     casting.push(seen(entry.id));
                 }
             }

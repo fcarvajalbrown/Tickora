@@ -80,6 +80,7 @@ fn point(told: &Value, color: [f32; 3], falloff: &Value, at: Vec3) -> PointLight
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -169,6 +170,7 @@ fn light_as_published(scene: &mut Scene3) {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     };
     scene.spots = vec![
         SpotLight {

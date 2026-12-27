@@ -465,6 +465,7 @@ fn point(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Po
         specular_color: None,
         cast_specular: false,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 

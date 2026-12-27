@@ -104,6 +104,7 @@ fn furnished() -> Scene3 {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     });
     scene
 }

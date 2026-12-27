@@ -119,6 +119,7 @@ fn scene(mesh: Arc<Mesh>, light: [f64; 3], yaw: f64, roll: f64) -> Scene3 {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         }],
         spots: Vec::new(),
         textures: BTreeMap::new(),

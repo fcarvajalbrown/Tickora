@@ -1,5 +1,7 @@
 use super::scratch::{Scratch, Slot};
-use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry};
+use super::{
+    LIGHT_FORMAT, Variant, filled, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry,
+};
 use crate::atmosphere::{HAZE_STEPS, MAX_FOG_AREAS, farthest_first};
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::light::CM_PER_M;
@@ -141,7 +143,8 @@ fn gathered(distance: f32) -> f32 {
     return share * share;
 }
 
-fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
+AIR_BOX_FUNCTIONS
+fn scattered(spot: Spot, AIR_BOX_SLOT direction: vec3<f32>, reach: f32) -> vec3<f32> {
     let eye = air.eye_near.xyz;
     let radius = spot.position_radius.w;
     let offset = eye - spot.position_radius.xyz;
@@ -156,6 +159,7 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
     }
     var span = vec2<f32>(max(-b - sqrt(discriminant), 0.0), far);
     span = cone_span(spot, eye, direction, span);
+    AIR_BOX_SPAN
     if min(span.y, reach) <= span.x {
         return vec3<f32>(0.0);
     }
@@ -197,7 +201,7 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
                 shape = shape * shadow;
             }
         }
-        let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x);
+        let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x) AIR_BOX_DIMS;
         sum = sum + shape * falloff * gathered(distance) * length_inside;
     }
     return sum * clear * spot.color_intensity.rgb * spot.color_intensity.w * air.haze_tint_near.rgb;
@@ -231,7 +235,7 @@ fn fs_haze(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
         let strength = air.haze[index / 4u][index % 4u];
         if strength > 0.0 {
-            sum = sum + scattered(frame.spots[index], seen.direction, seen.reach) * strength;
+            sum = sum + scattered(frame.spots[index], AIR_BOX_INDEX seen.direction, seen.reach) * strength;
         }
     }
     return vec4<f32>(sum, seen.reach);
@@ -317,6 +321,42 @@ fn fs_air_areas(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
 }
 ";
 
+const BOX_SPAN: &str = "
+fn box_span(slot: u32, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32>) -> vec2<f32> {
+    let lamp_box = frame.boxes[slot];
+    let place = vec4<f32>(origin, 1.0);
+    let start = vec3<f32>(dot(lamp_box.row_x, place), dot(lamp_box.row_y, place), dot(lamp_box.row_z, place));
+    let way = vec3<f32>(
+        dot(lamp_box.row_x.xyz, direction),
+        dot(lamp_box.row_y.xyz, direction),
+        dot(lamp_box.row_z.xyz, direction),
+    );
+    let facing = select(vec3<f32>(LEAST_SLOPE), vec3<f32>(-LEAST_SLOPE), way < vec3<f32>(0.0));
+    let slope = select(way, facing, abs(way) < vec3<f32>(LEAST_SLOPE));
+    let one = (-lamp_box.half.xyz - start) / slope;
+    let other = (lamp_box.half.xyz - start) / slope;
+    let low = min(one, other);
+    let high = max(one, other);
+    return vec2<f32>(
+        max(span.x, max(low.x, max(low.y, low.z))),
+        min(span.y, min(high.x, min(high.y, high.z))),
+    );
+}
+";
+
+const WHERE_BOXES_GO: [(&str, &str); 5] = [
+    ("AIR_BOX_FUNCTIONS", BOX_SPAN),
+    ("AIR_BOX_SLOT", "slot: u32,"),
+    (
+        "AIR_BOX_SPAN",
+        "if is_boxed(slot) { span = box_span(slot, eye, direction, span); }",
+    ),
+    ("AIR_BOX_DIMS", "* kept_of(slot, point)"),
+    ("AIR_BOX_INDEX", "SPOT_SLOTS + index,"),
+];
+
+pub(super) const PIPELINES: u32 = 3;
+
 pub(super) struct AirPipeline {
     haze: wgpu::RenderPipeline,
     haze_layout: wgpu::BindGroupLayout,
@@ -337,10 +377,19 @@ pub(super) fn needed(scene: &Scene3) -> bool {
     scene.fog.active() || hazy(scene) || misty(scene)
 }
 
-pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> AirPipeline {
+pub(super) fn pipeline(
+    device: &wgpu::Device,
+    frame_layout: &wgpu::BindGroupLayout,
+    boxed: bool,
+) -> AirPipeline {
+    let variant = Variant {
+        boxed,
+        ..Variant::PLAIN
+    };
+    let air = filled(AIR_SHADER.to_string(), &WHERE_BOXES_GO, boxed);
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora air"),
-        source: wgpu::ShaderSource::Wgsl([mesh_shader(false).as_str(), AIR_SHADER].concat().into()),
+        source: wgpu::ShaderSource::Wgsl([mesh_shader(variant), air].concat().into()),
     });
     let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
         binding,

@@ -357,6 +357,7 @@ pub fn point_lights() -> Vec<PointLight> {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     })
     .collect()
 }

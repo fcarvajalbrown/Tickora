@@ -658,6 +658,7 @@ pub fn vault(mouth: [f64; 2], run: &[[f64; 2]], yaw: f64, power: f32, lamps_lit:
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
+            kept_in: None,
         });
     }
     vault

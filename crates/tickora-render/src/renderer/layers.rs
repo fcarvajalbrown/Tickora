@@ -3,7 +3,9 @@ use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
-use super::{FrameCost, MeshPipelines, Renderer, Surfaced, TRIANGLES, cost, device, shade, shelf};
+use super::{
+    FrameCost, MeshPipelines, Renderer, Surfaced, TRIANGLES, Variant, cost, device, shade, shelf,
+};
 use crate::image::Image;
 use crate::scene::ViewMode;
 use crate::scene3::{Group, Material, Scene3};
@@ -378,8 +380,8 @@ struct BothLayered {
 pub(super) struct LayeredPipelines {
     texture_layout: wgpu::BindGroupLayout,
     pub stain_layout: wgpu::BindGroupLayout,
-    modules: [OnceLock<wgpu::ShaderModule>; 2],
-    pipelines: [OnceLock<BothLayered>; 2],
+    modules: [OnceLock<wgpu::ShaderModule>; Variant::COUNT],
+    pipelines: [OnceLock<BothLayered>; Variant::COUNT],
 }
 
 impl LayeredPipelines {
@@ -414,24 +416,24 @@ impl MeshPipelines {
         &self,
         device: &wgpu::Device,
         probed: bool,
-        occluded: bool,
+        variant: Variant,
         cost: &mut FrameCost,
     ) -> &wgpu::RenderPipeline {
-        let both = self.layered.pipelines[usize::from(occluded)].get_or_init(|| {
+        let both = self.layered.pipelines[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let module = self.layered.modules[usize::from(occluded)].get_or_init(|| {
+            let module = self.layered.modules[variant.index()].get_or_init(|| {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("tickora layers"),
                     source: wgpu::ShaderSource::Wgsl(
-                        [&super::mesh_shader(occluded), LAYERS_SHADER]
+                        [&super::mesh_shader(variant), LAYERS_SHADER]
                             .concat()
                             .into(),
                     ),
                 })
             });
             let mut groups = vec![&self.frame_layout, &self.layered.texture_layout];
-            if occluded {
+            if variant.occluded {
                 groups.push(&self.occluded.openness_layout);
             }
             let made = |fragment| {

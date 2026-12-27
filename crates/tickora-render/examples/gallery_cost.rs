@@ -423,6 +423,7 @@ fn glow(location: [f64; 3], intensity: f32, attenuation_radius: f64) -> PointLig
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
