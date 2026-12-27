@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::noise::Location;
+use tickora_core::noise::{Hearing, Location, Noise, hears};
 use tickora_project::Object;
 
 use crate::plan::Row;
@@ -11,6 +11,7 @@ use crate::volume::Volume;
 use crate::waiting::TICKS_PER_SECOND;
 
 const TICKS_OF_A_MISSING_SOUND: u32 = TICKS_PER_SECOND as u32;
+const TICKS_A_LOOP_IS_READ: u32 = 5 * TICKS_PER_SECOND as u32;
 const TICKS_BETWEEN_NOISES: u32 = TICKS_PER_SECOND as u32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +29,8 @@ pub(crate) struct SoundPlan {
     is_loop: bool,
     loudness: Fx,
     length: u32,
+    subtitle: String,
+    is_speech: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,6 +42,18 @@ pub struct Playing<'a> {
     pub reach: Fx,
     pub is_loop: bool,
     pub ticks_played: u32,
+    pub subtitle: &'a str,
+    pub is_speech: bool,
+}
+
+impl Playing<'_> {
+    pub fn is_read_at(&self, ear: Location) -> bool {
+        let reach = Hearing { range: self.reach };
+        let sound = Noise::new(self.at, Fx::ONE);
+        let is_near = self.reach == Fx::ZERO || hears(&ear, &reach, &sound);
+        let is_fresh = !self.is_loop || self.ticks_played <= TICKS_A_LOOP_IS_READ;
+        !self.subtitle.is_empty() && is_near && is_fresh
+    }
 }
 
 impl Component for SoundState {
@@ -78,6 +93,8 @@ impl SoundPlan {
             length: sound_ticks(&file)
                 .unwrap_or(TICKS_OF_A_MISSING_SOUND)
                 .max(1),
+            subtitle: row.text("subtitle"),
+            is_speech: row.flag("speech"),
             file,
         }
     }
@@ -104,6 +121,8 @@ pub(crate) fn playing<'a>(world: &World, row: &'a Row, plan: &'a SoundPlan) -> O
         reach: plan.reach,
         is_loop: plan.is_loop,
         ticks_played: state.ticks_played,
+        subtitle: &plan.subtitle,
+        is_speech: plan.is_speech,
     })
 }
 

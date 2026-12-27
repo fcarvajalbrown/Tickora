@@ -20,7 +20,7 @@ const VERSION: u32 = 0;
 const SAY: &str = "say";
 const COMMENT: &str = "//";
 const NEW_PAGE: &str = "[new_page]";
-const SHOWN_TO_THE_PLAYER: [(&str, &str); 10] = [
+const SHOWN_TO_THE_PLAYER: [(&str, &str); 11] = [
     ("creature", "ending"),
     ("door", "locked_text"),
     ("exit", "ending"),
@@ -29,6 +29,7 @@ const SHOWN_TO_THE_PLAYER: [(&str, &str); 10] = [
     ("key", "label"),
     ("note", "text"),
     ("note", "title"),
+    ("sound", "subtitle"),
     ("trigger", "message"),
     ("trigger", "prompt"),
 ];

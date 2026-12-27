@@ -294,6 +294,17 @@ Your game speaks English and Spanish, and *Language* in its settings changes it 
 
 To keep to one language, delete `languages/es.json`, and *Language* is gone from the settings. [words.md](design/words.md) has the rest.
 
+### Your own font
+
+1. Put a `.ttf` or `.otf` file in a folder `fonts/` of your game.
+2. Add `"font": "fonts/House.ttf"` to `tickora.json`, with the name of your file.
+
+**It worked when** the title is written in it. Letters the font does not have come from the built-in one.
+
+### Subtitles
+
+Select a placed sound and write what is said into *Subtitle*. For a sound that nobody speaks, such as water, turn *Speech* off: its text is then shown only to players who choose *Speech and sounds* in the settings. [fonts.md](design/fonts.md) has the rest.
+
 To begin in a level without the editor, name it:
 
 ```

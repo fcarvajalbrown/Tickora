@@ -25,7 +25,7 @@ SOUNDS = ("wav", "ogg", "oga", "mp3", "flac", "json")
 MODELS = ("glb", "gltf", "bin", *PICTURES)
 ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "music": ("music.json",)}
 ASSET_TABLES = ("manifest.json", "layout.csv")
-PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".light.tkp", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
+PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".light.tkp", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",), "fonts": (".ttf", ".otf", ".txt")}
 PROJECT_FILE = "tickora.json"
 LIGHT_BOX = "light_box"
 LIGHT_ENDING = ".light.tkp"
@@ -309,7 +309,7 @@ def readme(game, system, about, help_text):
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
     which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
-    more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
+    more = "".join(f", \"{inside}\"" for inside in ("fonts", "graphs", "items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 

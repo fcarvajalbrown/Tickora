@@ -11,6 +11,8 @@ use crate::running::Running;
 
 const TICK: Duration = Duration::from_nanos((1_000_000_000 / TICK_RATE) as u64 + 1);
 const SAME_COLOUR: u8 = 2;
+pub const FONT_WITH_MANY_LETTERS: &[u8] =
+    include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Showing {

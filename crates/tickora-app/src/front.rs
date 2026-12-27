@@ -1,12 +1,13 @@
+use std::cell::Cell;
+
 use crate::bindings::Press;
 use crate::canvas::Canvas;
-use crate::font;
 use crate::list_page::Row;
-use crate::nav::{Nav, nav, stepped};
+use crate::nav::{Nav, nav, scrolled, stepped};
 use crate::pacing::TICK_RATE;
-use crate::paint::{Metrics, shadowed};
+use crate::paint::shadowed;
 use crate::saves::Kept;
-use crate::screens::{Hit, Look, clock};
+use crate::screens::{Hit, List, Look, clock};
 use crate::settings::{Chosen, Field};
 use crate::sheet::wrapped;
 use crate::words::{self, Words};
@@ -57,6 +58,7 @@ pub struct Front {
     page: Page,
     selected: usize,
     under: usize,
+    scrolled: Cell<usize>,
     kept: Vec<Kept>,
     newest: Option<String>,
 }
@@ -104,6 +106,7 @@ impl Front {
             page: Page::First,
             selected: 0,
             under: 0,
+            scrolled: Cell::default(),
             kept: Vec::new(),
             newest: None,
         }
@@ -112,6 +115,7 @@ impl Front {
     fn turn_to(&mut self, page: Page) {
         self.under = self.selected;
         (self.page, self.selected, self.notice) = (page, 0, None);
+        self.scrolled.set(0);
     }
 
     pub fn open(&mut self, kept: Vec<Kept>) {
@@ -266,9 +270,15 @@ impl Front {
     }
 
     fn hit(&self, at: (f64, f64), size: (u32, u32), now: Situation) -> Option<Hit> {
-        let mut dry = Canvas::dry(size.0, size.1);
+        let mut dry = Canvas::dry(size.0, size.1).with(self.settings.letters());
         let hits = self.draw(&mut dry, &Look::PLAIN, "", now);
         hits.into_iter().find(|hit| hit.contains(at.0, at.1))
+    }
+
+    pub fn scroll(&mut self, nav: Nav, now: Situation) {
+        let last = self.rows(now).len().saturating_sub(1);
+        let next = scrolled(self.selected, nav);
+        self.selected = next.min(last);
     }
 
     pub fn point(&mut self, at: (f64, f64), size: (u32, u32), now: Situation) {
@@ -290,9 +300,9 @@ impl Front {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, look: &Look, title: &str, now: Situation) -> Vec<Hit> {
-        let metrics = Metrics::new(canvas.width, canvas.height);
+        let metrics = canvas.metrics();
         let height = canvas.height as i32;
-        let small = font::face(metrics.small);
+        let small = metrics.face(metrics.small);
         let room = canvas.width - 2 * metrics.margin as u32;
         let mut hits = Vec::new();
         canvas.veil([0, 0, 0, 85]);
@@ -301,7 +311,8 @@ impl Front {
             let heading = self.words().of("SETTINGS");
             look.heading(canvas, &metrics, &heading, height * 10 / 100);
             let fields = self.fields();
-            return self.settings.draw(canvas, look, &fields, self.selected);
+            let settings = &self.settings;
+            return settings.draw(canvas, look, &fields, self.selected, &self.scrolled);
         }
         let (heading, top) = match &self.page {
             Page::First if self.is_title => (title, 38),
@@ -315,32 +326,57 @@ impl Front {
         let translated = self.words().of(heading);
         let heading = &*translated;
         if self.is_title && self.page == Page::First {
-            let face = font::fitted(metrics.title, heading, metrics.title / 12, room);
+            let face = metrics.fitted(metrics.title, heading, metrics.title / 12, room);
             let at = (metrics.margin, height * 14 / 100);
             shadowed(canvas, face, heading, at, face.size / 12, look.text);
         } else {
             let y = if top > 50 { 30 } else { 9 };
             look.heading(canvas, &metrics, heading, height * y / 100);
         }
+        let mut top = height * top / 100;
         if let Page::Ask(_) = &self.page {
             let y = height * 42 / 100;
             let lost = self.words().of(LOST);
             for (line, text) in (0..).zip(wrapped(small, &lost, room)) {
                 let at = (metrics.margin, y + line * small.line as i32);
                 shadowed(canvas, small, &text, at, 0, look.dim);
+                top = top.max(at.1 + small.line as i32 * 3 / 2);
             }
         }
         let rows: Vec<Row> = self.rows(now).into_iter().map(|offer| offer.row).collect();
-        let span = (height * top / 100, height * 91 / 100);
-        look.rows(canvas, &metrics, &rows, self.selected, span, &mut hits);
-        if let Some(notice) = &self.notice {
-            let notice = self.words().of(notice);
-            let notice = font::fitted(metrics.small, &notice, 0, room).shortened(&notice, room);
-            let face = font::fitted(metrics.small, &notice, 0, room);
-            let at = (metrics.margin, height * 93 / 100);
-            shadowed(canvas, face, &notice, at, 0, look.text);
-        }
+        let bottom = self.draw_notice(canvas, look);
+        let list = List {
+            span: (top, bottom),
+            in_sight: rows.len(),
+            scrolled: &self.scrolled,
+        };
+        look.rows(canvas, &metrics, &rows, self.selected, list, &mut hits);
         hits
+    }
+
+    fn draw_notice(&self, canvas: &mut Canvas, look: &Look) -> i32 {
+        let metrics = canvas.metrics();
+        let height = canvas.height as i32;
+        let usual_bottom = height * 91 / 100;
+        let Some(notice) = &self.notice else {
+            return usual_bottom;
+        };
+        let notice = self.words().of(notice).into_owned();
+        let room = canvas.width - 2 * metrics.margin as u32;
+        let (left, y) = (metrics.margin, height * 93 / 100);
+        if !metrics.letters.is_larger() {
+            let (face, notice) = canvas.fitted(metrics.small, &notice, room);
+            shadowed(canvas, face, &notice, (left, y), 0, look.text);
+            return usual_bottom;
+        }
+        let face = metrics.face(metrics.small);
+        let line = face.line as i32;
+        let lines = wrapped(face, &notice, room);
+        let top = y - line * (lines.len() as i32 - 1);
+        for (row, text) in (0..).zip(&lines) {
+            shadowed(canvas, face, text, (left, top + row * line), 0, look.text);
+        }
+        usual_bottom.min(top - line / 2)
     }
 }
 

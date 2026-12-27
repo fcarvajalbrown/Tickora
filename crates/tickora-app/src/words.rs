@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::font;
+use crate::font::Font;
 use crate::report::note;
 use crate::sheet::NEW_PAGE;
 
@@ -65,9 +65,13 @@ pub const SHOWN: &[&str] = &[
     "Save",
     "Saved by you",
     "Settings",
+    "Speech",
+    "Speech and sounds",
     "Start again",
     "Stick dead zone",
     "Stick look speed",
+    "Subtitles",
+    "Text size",
     "Use",
     "VSync",
     "Volume",
@@ -257,11 +261,10 @@ impl Words {
     }
 }
 
-pub fn letters_without_a_picture(language: &Language) -> Vec<String> {
-    let face = font::face(0);
+pub fn letters_without_a_picture(language: &Language, font: &Font) -> Vec<String> {
     let words = language.words.values().chain([&language.name]);
     let told = words.filter_map(|words| {
-        let letter = words.chars().find(|letter| !face.has(*letter))?;
+        let letter = words.chars().find(|letter| !font.has(*letter))?;
         Some(format!(
             "{}: the font has no {letter:?}, so {words:?} is shown with a question mark",
             language.name
@@ -288,6 +291,9 @@ pub(crate) fn an_empty_and_a_long_language() -> Vec<Language> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::font::a_font_with_many_letters;
+
+    const GREEK: &[(&str, &str)] = &[("a", "\u{3b1}")];
 
     fn language(name: &str, words: &[(&str, &str)]) -> Language {
         let words = words.iter();
@@ -354,9 +360,11 @@ mod tests {
 
     #[test]
     fn a_letter_the_font_lacks_is_named() {
-        let told = letters_without_a_picture(&language("Greek", &[("a", "\u{3b1}")]));
+        let told = letters_without_a_picture(&language("Greek", GREEK), Font::built_in());
         assert_eq!(told.len(), 1);
         assert!(told[0].contains('\u{3b1}'), "{told:?}");
-        assert!(letters_without_a_picture(&two()[1]).is_empty());
+        assert!(letters_without_a_picture(&two()[1], Font::built_in()).is_empty());
+        let font = a_font_with_many_letters();
+        assert!(letters_without_a_picture(&language("Greek", GREEK), font).is_empty());
     }
 }

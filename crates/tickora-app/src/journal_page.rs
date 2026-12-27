@@ -1,4 +1,5 @@
 use crate::canvas::Canvas;
+use crate::font::Letters;
 use crate::list_page::{ListPage, Row, Shown};
 use crate::nav::Nav;
 use crate::screens::{Hit, Look};
@@ -38,8 +39,9 @@ fn with_shown<T>(titles: &[String], words: &Words, then: impl FnOnce(&Shown) -> 
 }
 
 impl JournalPage {
-    pub fn speak(&mut self, words: &Words) {
+    pub fn speak(&mut self, words: &Words, letters: Letters) {
         self.words = words.clone();
+        self.list.letters = letters;
     }
 
     pub fn at_the_newest(pages: usize) -> JournalPage {
@@ -100,7 +102,7 @@ mod tests {
         assert_eq!(JournalPage::default().hear(Nav::Pick, &[]), None);
         for language in 0..3 {
             let words = Words::new(&an_empty_and_a_long_language(), language);
-            page.speak(&words);
+            page.speak(&words, Letters::default());
             for titles in [&titles[..], &[]] {
                 let mut canvas = Canvas::new(640, 360);
                 page.draw(&mut canvas, &Look::PLAIN, titles);

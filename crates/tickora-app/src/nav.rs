@@ -41,3 +41,11 @@ pub fn stepped(selected: usize, nav: Nav, count: usize) -> usize {
         _ => selected,
     }
 }
+
+pub fn scrolled(selected: usize, nav: Nav) -> usize {
+    match nav {
+        Nav::Up => selected.saturating_sub(1),
+        Nav::Down => selected + 1,
+        _ => selected,
+    }
+}
