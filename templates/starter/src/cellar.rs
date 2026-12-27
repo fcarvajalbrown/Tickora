@@ -23,8 +23,8 @@ use tickora_objects::{
     Words, place_to_drop,
 };
 use tickora_physics::{
-    Axes, Channel, CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Eye,
-    Passenger, PhysicsWorld, QueryParams, Struck,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger,
+    PhysicsWorld, QueryParams, Struck,
 };
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
@@ -655,18 +655,9 @@ impl Cellar {
     }
 
     fn body(&self) -> CharacterTuning {
-        let body = tuning::body();
         let things = self.things.as_ref();
-        if self.plan.pushes_things() {
-            body.among_loose_things()
-        } else if things.is_some_and(|things| things.objects().has_lifts()) {
-            CharacterTuning {
-                rides: true,
-                ..body
-            }
-        } else {
-            body
-        }
+        let body = tuning::body();
+        things.map_or(body, |things| things.objects().his_body(body))
     }
 
     fn climbs_or_lets_go(&mut self, player: &things::Player) -> bool {
@@ -674,10 +665,6 @@ impl Cellar {
         let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) else {
             return false;
         };
-        if things.objects().is_climbing() {
-            things.objects_mut().let_go_of_the_climb();
-            return true;
-        }
         let movement = self.world.get::<CharacterMovement>(self.player);
         let Some(mut movement) = movement.copied() else {
             return false;
@@ -771,22 +758,11 @@ impl Cellar {
         }
     }
 
-    fn turn_to_what_he_climbs(&self, mover: &mut Mover) {
-        let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
-        let things = self.things.as_ref();
-        let view = things.and_then(|things| things.objects().climb_view(yaw, pitch));
-        if let Some((to_yaw, to_pitch)) = view {
-            let hundredths = |turn: Fx| (turn * Fx::from_int(100)).floor_to_int() as i32;
-            mover.turn(
-                &tuning::WALKER,
-                hundredths(to_yaw - yaw),
-                hundredths(to_pitch - pitch),
-            );
-        }
-    }
-
     fn walk_among_solids(&mut self, mover: &mut Mover) -> Stride {
-        self.turn_to_what_he_climbs(mover);
+        if let Some(things) = &self.things {
+            let objects = things.objects();
+            objects.turn_to_what_he_climbs(&tuning::WALKER, mover);
+        }
         let mut movement: CharacterMovement = *self.player();
         let mut feet: Location = *self.player();
         let body = self.body();
@@ -829,25 +805,15 @@ impl Cellar {
                 .expect("a lift keeps its body");
         }
         physics.step();
-        let slowed = objects.as_ref();
-        let slowed = slowed.map_or(body, |it| it.slowed(physics, body, walk.wanted));
-        let passes = objects.as_ref();
-        let passes = passes.map_or_else(Vec::new, |it| it.not_in_his_way(&self.world));
-        let on = QueryParams {
-            channel: Channel::Characters,
-            ignore: &passes,
-        };
-        let climbs = objects.as_mut().is_some_and(|objects| {
-            let him = (&mut movement, &mut feet);
-            objects.climb(&self.world, physics, &body, him, &input)
-        });
-        let step = if climbs {
-            CharacterStep::default()
-        } else {
-            let step = movement.step(physics, &slowed, &mut feet, &input, &on);
-            movement.press_down(physics, &body, feet, &step);
-            movement.push_what_is_ahead(physics, &body, feet, &input, &on);
-            step
+        let step = match &mut objects {
+            Some(objects) => {
+                let him = (&mut movement, &mut feet);
+                objects.move_the_player(&self.world, physics, &body, him, &input)
+            }
+            None => {
+                let on = QueryParams::on(Channel::Characters);
+                movement.step(physics, &body, &mut feet, &input, &on)
+            }
         };
         if let Some(objects) = &mut objects {
             objects

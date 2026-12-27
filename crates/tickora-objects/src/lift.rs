@@ -214,6 +214,8 @@ pub(crate) fn playing<'a>(world: &World, row: &'a Row, plan: &'a LiftPlan) -> Op
         file: &plan.moving_sound,
         at: pose.place.at,
         volume: Fx::ONE,
+        subtitle: "",
+        is_speech: false,
         reach: HEARD_TO,
         is_loop: true,
         ticks_played: state.ticks,

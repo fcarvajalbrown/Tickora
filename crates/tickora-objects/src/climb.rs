@@ -4,11 +4,11 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, Climb, ClimbArea,
-    ClimbTuning, ClimbWay, Climbing, PhysicsWorld, QueryParams, Surroundings,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Climb,
+    ClimbArea, ClimbTuning, ClimbWay, Climbing, PhysicsWorld, QueryParams, Surroundings,
 };
-use tickora_play::Prompt;
-use tickora_script::Thing;
+use tickora_play::{Mover, MoverTuning, Prompt};
+use tickora_script::{Kept, Thing};
 
 use crate::events::hash_text;
 use crate::hand::Offer;
@@ -18,6 +18,7 @@ use crate::volume::Volume;
 
 const THICKNESS: Fx = Fx::from_int(10);
 const CLIMBS: &str = "climbs";
+const PUSHES_THINGS: &str = "pushes_things";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Climbed {
@@ -94,11 +95,80 @@ impl Objects {
         self.climbed().map(|it| it.id.as_str())
     }
 
-    pub fn climb_view(&self, yaw: Fx, pitch: Fx) -> Option<(Fx, Fx)> {
-        self.climbed().map(|it| it.climb.view(yaw, pitch))
+    pub fn turn_to_what_he_climbs(&self, tuning: &MoverTuning, mover: &mut Mover) {
+        let Some(climbed) = self.climbed() else {
+            return;
+        };
+        let [yaw, pitch] = [mover.yaw, mover.pitch].map(|turn| Fx::from_ratio(turn.into(), 100));
+        let (to_yaw, to_pitch) = climbed.climb.view(yaw, pitch);
+        let hundredths = |turn: Fx| (turn * Fx::from_int(100)).floor_to_int() as i32;
+        mover.turn(
+            tuning,
+            hundredths(to_yaw - yaw),
+            hundredths(to_pitch - pitch),
+        );
     }
 
-    pub fn begin_climb(
+    pub fn his_body(&self, body: CharacterTuning) -> CharacterTuning {
+        let pushes = self.plan().setting(&Thing::Level, PUSHES_THINGS);
+        if pushes == Ok(Kept::Flag(true)) {
+            body.among_loose_things()
+        } else if self.has_lifts() {
+            CharacterTuning {
+                rides: true,
+                ..body
+            }
+        } else {
+            body
+        }
+    }
+
+    pub fn climb_or_let_go(
+        &mut self,
+        (world, physics): (&mut World, &mut PhysicsWorld),
+        looked_at: Option<&str>,
+        body: &CharacterTuning,
+        movement: &mut CharacterMovement,
+        feet: Location,
+    ) -> bool {
+        if self.is_climbing() {
+            self.let_go_of_the_climb();
+            return true;
+        }
+        looked_at.is_some_and(|id| self.begin_climb((world, physics), id, body, movement, feet))
+    }
+
+    pub fn move_the_player(
+        &mut self,
+        world: &World,
+        physics: &mut PhysicsWorld,
+        body: &CharacterTuning,
+        (movement, feet): (&mut CharacterMovement, &mut Location),
+        input: &CharacterInput,
+    ) -> CharacterStep {
+        if self.climb(world, physics, body, (&mut *movement, &mut *feet), input) {
+            return CharacterStep::default();
+        }
+        let wanted = input.direction();
+        let speed = if input.running {
+            body.run_speed
+        } else {
+            body.walk_speed
+        };
+        let wanted = Location::new(wanted.x * speed, wanted.y * speed, Fx::ZERO);
+        let slowed = self.slowed(physics, *body, wanted);
+        let passes = self.not_in_his_way(world);
+        let on = QueryParams {
+            channel: Channel::Characters,
+            ignore: &passes,
+        };
+        let step = movement.step(physics, &slowed, feet, input, &on);
+        movement.press_down(physics, body, *feet, &step);
+        movement.push_what_is_ahead(physics, body, *feet, input, &on);
+        step
+    }
+
+    fn begin_climb(
         &mut self,
         (world, physics): (&mut World, &mut PhysicsWorld),
         id: &str,
@@ -145,7 +215,7 @@ impl Objects {
         }
     }
 
-    pub fn climb(
+    fn climb(
         &mut self,
         world: &World,
         physics: &PhysicsWorld,

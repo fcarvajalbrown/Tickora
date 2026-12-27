@@ -211,14 +211,27 @@ Creatures use the same code with their own size, mass and limits.
 | Turning a wheel by hand | `LuxPlayerState_InteractWheel.cpp` | The last ten movements of the mouse say which way round the hand goes; a hand that goes straight turns nothing. Different: ticks in which the mouse stands still are not among the ten |
 | Lift | `LuxProp_MoveObject.cpp` | Two places and a share between them. A wheel sets the share, as HPL2's connections do |
 
-- The player's step in a game: `Objects::drive_lifts` before `PhysicsWorld::step`, then `Objects::climb`, and only when that says no, the walk. `begin_climb` lets go of what is held. `cellar.rs` of the starter shows it.
+- The player's step in a game: `Objects::drive_lifts` before `PhysicsWorld::step`, then `Objects::move_the_player`, which climbs or walks and pushes. `climb_or_let_go` answers the key of use and lets go of what is held, `his_body` reads the level's setting. All of it is in the engine (ADR 0024); `cellar.rs` of the starter only calls it.
 - `pushes_things` of the level turns on pushing, weight and riding for the player. Riding is also on in every level with a lift, because a lift is of no use without it.
 - State: `crank`, `lift` and `lift_ride` are components of the objects and are registered only in levels that have them. The climb is part of the objects, as what is held is, hashed and saved only while it lasts. A lift's share of the way is hashed only when a wheel gives it. All older recordings keep their hashes.
 - While the game plays, sizes of ladders and ledges, their place, the speed and call of a lift, `springs_back`, `sticks`, the locked text and every `loudness` act at once. What says where a part ends or begins waits for the next Play, and Details names it.
 
-**What proves it:** `crates/tickora-objects/tests/machines.rs`, each kind alone, with saves halfway; `templates/starter/tests/machine_room.rs`, a bot that wins with all five, saves at every moment that matters, and pushes a crate only where the level says so; `scenarios/machine_room.json`, one hash on both systems. The pictures of `scenarios/look_machine_room.json` were drawn on GitHub and nobody has looked at them; nobody has felt the machines by hand.
+**What proves it:** `crates/tickora-objects/tests/machines.rs`, each kind alone, with saves halfway; `templates/starter/tests/machine_room.rs`, a bot that wins with all five, saves at every moment that matters, and pushes a crate only where the level says so; `scenarios/machine_room.json`, one hash on both systems. The pictures of `scenarios/look_machine_room.json` were looked at once by the agent that made the room, not by Felipe; nobody has felt the machines by hand.
 
 **Not built:** a lift does not stop for a crate or a creature in its way; creatures use none of the five; a wheel drives one thing; nothing that falls meets a lever or a wheel; a wheel that drives a door turns freely when something blocks the door, which follows once it is free; the starter has no jump and no crouch, so a ladder is left with the key of use.
+
+**Forms that are Felipe's to decide.** Built and tested, not to be joined before he has answered. Every name below is written in level files, so a later change breaks levels already made.
+
+| Form | As built | Other options |
+| --- | --- | --- |
+| Kinds | five: `ladder`, `ledge`, `lift`, `lever`, `wheel` | `ladder` and `ledge` as one kind with a choice; `lever` and `wheel` as one; `lift` as a general moving thing |
+| Setting of the level | `pushes_things`, one switch for pushing, weight and riding | a switch for each; no switch, always on |
+| Settings of ladder and ledge | `model`, `width`, `height`, `sound`, `loudness`; ladder `rung_sound`; ledge `depth` | the size read from the model; one sound for all ladders of a game |
+| Settings of the lift | `model`, `size`, `moves`, `called_by`, `speed`, `gain`, `starts_up`, `start_sound`, `moving_sound`, `stop_sound`, `loudness` | the far end as a placed point instead of `moves`; several stops |
+| Settings of lever and wheel | `model`, `frame`, `size`, `locked`, `locked_text`, `locked_sound`, `loudness`; lever `turns_by`, `starts_pulled`, `springs_back`, `sticks`, `pull_sound`, `back_sound`; wheel `turns`, `starts_at`, `drives`, `turn_sound`, `end_sound` | `drives` on the door or lift instead of on the wheel, or only through a script |
+| Events | ladder, ledge: `taken`, `let_go`, `reached_top`; lift: `sent`, `arrived`, `blocked`; lever, wheel: `grabbed`, `let_go`, `tried_locked`; lever: `pulled`, `pushed_back`; wheel: `turned` (each quarter turn), `fully_open`, `fully_shut` | `arrived` split into up and down; `turned` at every tenth instead of quarter turns |
+| Actions | lift: `go_up`, `go_down`, `toggle`; lever, wheel: `lock`, `unlock`; lever: `pull`, `push_back`; wheel: `open`, `shut` | `call` is a reserved word in Rhai, so the lift has `toggle`; a wheel turned to a given share |
+| Readings | `is_climbed`; `is_up`, `is_moving`, `is_blocked`; `is_held`, `is_locked`; `is_pulled`; `is_open`, `is_shut`, `percent_open` | fewer: only what an event does not already tell |
 
 **Open choices about machines, for Felipe.** The first option of each is built.
 
@@ -231,7 +244,7 @@ Creatures use the same code with their own size, mass and limits.
 | Starting a lift | a press on its platform, or events only; events only | It works as soon as it is placed. Amnesia: only through a script or a lever | default of `called_by` |
 | A door with a wheel | only the wheel moves it, and creatures stop at it; the hand and creatures may too | Two things that pull at one door need a rule for who wins. Amnesia: the connection moves it, other ways stay open | `DoorPlan::follow` |
 | Pushing and weight | a setting of the level, off where nothing is written and on in new levels; always on | Older levels keep their recordings. Amnesia: always on | default of `pushes_things`, `new_level` in the editor's `orders.rs` |
-| Riding where that setting is off | on when the level has a lift; off | A lift would leave him behind | `body` in `cellar.rs` |
+| Riding where that setting is off | on when the level has a lift; off | A lift would leave him behind | `his_body` in `climb.rs` |
 | Words before them | "climb", "pull", "turn", "start the lift", "it does not move"; a hand in the picture | As for the things above. Amnesia: a hand | `offer` in the three files |
 
 **Open choices, for Felipe.** The first option of each is built.
@@ -282,8 +295,8 @@ Creatures use the same code with their own size, mass and limits.
 | --- | --- | --- |
 | Door | Hinge (revolute) with limits and motor | Shuts itself when let go within 10 degrees of closed: its limit drops to 2 degrees until used again. Can be locked |
 | Drawer | Slider (prismatic) with limits and motor | The drawer is one body of thin boxes, so things in it move along |
-| Lever | Hinge with a spring to its rest place | Can stick at an end; reports `min`, `middle`, `max` |
-| Wheel (valve) | Hinge with motor, no limits in the joint | The joint reports only half a turn each way, so we add up the turns and stop the motor at the ends |
+| Lever | Hinge with a spring to its rest place | Can stick at an end; reports `min`, `middle`, `max`. Built without a body, an open choice below step 28 |
+| Wheel (valve) | Hinge with motor, no limits in the joint | The joint reports only half a turn each way, so we add up the turns and stop the motor at the ends. Built without a body, as the lever |
 
 - **The frame is its own static body and the door hangs on it.** Joined bodies ignore each other, so door and frame never jam. Hung on the level itself, a door would pass through walls.
 - While held, look input sets the motor's speed and the view stands still. The torque has a limit, so a crate can hold a door shut. Gravity is off for the door. At a limit it stops and does not bounce.

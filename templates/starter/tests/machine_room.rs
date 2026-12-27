@@ -173,8 +173,8 @@ impl Bot {
     }
 
     fn calls_the_lift(&mut self) {
-        self.walks_to(80.0, 715.0);
-        self.looks_at(16.0, 720.0, 530.0);
+        self.walks_to(110.0, 715.0);
+        self.looks_at(26.0, 720.0, 530.0);
         self.wait(2);
         self.shows("03_the_lever");
         self.says(Command::Use);
@@ -205,8 +205,8 @@ impl Bot {
     }
 
     fn opens_the_gate(&mut self) {
-        self.walks_to(90.0, 1_105.0);
-        self.looks_at(24.0, 1_110.0, 115.0);
+        self.walks_to(110.0, 1_105.0);
+        self.looks_at(32.0, 1_110.0, 115.0);
         self.wait(2);
         self.shows("06_the_valve");
         self.says(Command::Use);

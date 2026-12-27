@@ -192,11 +192,10 @@ impl Things {
         movement: &mut CharacterMovement,
     ) -> bool {
         let looked_at = player.sees(physics, &[], |seen| self.objects.in_hand(world, seen));
-        looked_at.is_some_and(|(id, _)| {
-            let here = (world, physics);
-            self.objects
-                .begin_climb(here, &id, body, movement, player.feet)
-        })
+        let looked_at = looked_at.map(|(id, _)| id);
+        let here = (world, physics);
+        self.objects
+            .climb_or_let_go(here, looked_at.as_deref(), body, movement, player.feet)
     }
 
     pub fn grab(&mut self, world: &mut World, physics: &mut PhysicsWorld, player: &Player) -> bool {

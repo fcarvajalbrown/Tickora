@@ -10,8 +10,7 @@ use tickora_objects::{
     taken_while_playing,
 };
 use tickora_physics::{
-    Axes, Body, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger,
-    QueryParams,
+    Axes, Body, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger,
 };
 use tickora_project::{Hundredths, Kinds, ObjectId, Value};
 
@@ -87,9 +86,9 @@ impl Man {
         let game = &mut self.game;
         let (world, physics) = (&mut game.world, &mut game.physics);
         let objects = &mut game.objects;
-        let climbs = objects.begin_climb(
+        let climbs = objects.climb_or_let_go(
             (&mut *world, &mut *physics),
-            &id,
+            Some(&id),
             &body(),
             &mut self.movement,
             self.feet,
@@ -144,12 +143,7 @@ impl Man {
             ..CharacterInput::default()
         };
         let him = (&mut self.movement, &mut self.feet);
-        if !objects.climb(world, physics, &body, him, &input) {
-            let on = QueryParams::on(Channel::Characters);
-            let feet = &mut self.feet;
-            let step = self.movement.step(physics, &body, feet, &input, &on);
-            self.movement.press_down(physics, &body, self.feet, &step);
-        }
+        objects.move_the_player(world, physics, &body, him, &input);
         objects
             .after_physics(world, physics, &body, self.feet)
             .unwrap();
