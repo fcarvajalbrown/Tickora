@@ -12,6 +12,7 @@ const MOST_ANSWERS_KEPT: usize = 32;
 pub enum Question {
     DeleteFile(AssetPath),
     Settings(Json),
+    PlayInWindow(Option<AssetPath>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +47,12 @@ impl Question {
         match self {
             Question::DeleteFile(file) => object(vec![("delete_file", text(file.as_str()))]),
             Question::Settings(set) => object(vec![("settings", set.clone())]),
+            Question::PlayInWindow(level) => {
+                let level = level
+                    .as_ref()
+                    .map_or(Json::Null, |file| text(file.as_str()));
+                object(vec![("play_in_window", level)])
+            }
         }
     }
 
@@ -53,9 +60,16 @@ impl Question {
         if let Some(file) = member(json, "delete_file").and_then(Json::text) {
             return Ok(Question::DeleteFile(AssetPath::new(file)?));
         }
-        match member(json, "settings") {
-            Some(set) => Ok(Question::Settings(set.clone())),
-            None => Err("a question is about \"delete_file\" or \"settings\"".to_string()),
+        if let Some(set) = member(json, "settings") {
+            return Ok(Question::Settings(set.clone()));
+        }
+        match member(json, "play_in_window") {
+            Some(Json::Null) => Ok(Question::PlayInWindow(None)),
+            Some(Json::Text(file)) => Ok(Question::PlayInWindow(Some(AssetPath::new(file)?))),
+            _ => Err(
+                "a question is about \"delete_file\", \"settings\" or \"play_in_window\""
+                    .to_string(),
+            ),
         }
     }
 }
@@ -200,6 +214,20 @@ mod tests {
         questions.forget();
         assert_eq!(told(&questions.ask(&two, Some(2), fits)), None);
         assert!(questions.first().is_none());
+    }
+
+    #[test]
+    fn a_question_reads_back_as_it_was_written() {
+        let attic = AssetPath::new("levels/attic.level.json").unwrap();
+        for about in [
+            about("items/a.item.json"),
+            Question::Settings(object(vec![("saving", text("menu"))])),
+            Question::PlayInWindow(None),
+            Question::PlayInWindow(Some(attic)),
+        ] {
+            assert_eq!(Question::read(&about.to_json()), Ok(about));
+        }
+        assert!(Question::read(&object(vec![("play_in_window", count(1))])).is_err());
     }
 
     #[test]

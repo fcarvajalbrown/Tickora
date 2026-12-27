@@ -26,6 +26,7 @@ use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_editor::terminal::Terminals;
 use tickora_editor::terminal::shells::{Shells, local};
+use tickora_link::{Client, Failed, Found, PlayOrder, Question, Reply};
 use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::{
@@ -519,7 +520,85 @@ macro_rules! checks {
     ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
 }
 
-const CHECKS: [Check; 14] = checks![
+impl Desk {
+    fn while_asked<T: Send>(&mut self, asks: impl FnOnce() -> T + Send) -> T {
+        std::thread::scope(|scope| {
+            let asking = scope.spawn(asks);
+            let began = Instant::now();
+            while !asking.is_finished() {
+                assert!(began.elapsed() < PATIENCE, "the link hangs");
+                self.idle(1);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            asking.join().unwrap()
+        })
+    }
+
+    fn press(&mut self, words: &str) {
+        let texts = self.editor.texts();
+        let button = texts.iter().rev().find(|text| text.text == words);
+        self.click(button.unwrap().place.center());
+        self.idle(2);
+    }
+}
+
+fn an_agent_plays_a_level_that_is_not_shown_in_a_window_after_a_yes_and_stops_it() {
+    let mut desk = Desk::new("apart-agent", NEVER_DONE);
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    std::fs::copy(
+        desk.folder.file(cellar::LEVEL),
+        desk.folder.file(attic.as_str()),
+    )
+    .unwrap();
+    desk.project().read_again().unwrap();
+    desk.editor.app_mut().link_agents();
+    let Found::Linked(mut client) = Client::find(desk.folder.path()) else {
+        panic!("the editor does not listen");
+    };
+    let nowhere = AssetPath::new("levels/no.level.json").unwrap();
+    let nowhere = Question::PlayInWindow(Some(nowhere));
+    let refused = desk.while_asked(|| client.ask_the_person(&nowhere, None));
+    assert!(matches!(refused, Err(Failed::Refused(_))));
+    let about = Question::PlayInWindow(Some(attic.clone()));
+    for (number, button, answer) in [
+        (1, "Not Now", Reply::No),
+        (2, "Play", Reply::Yes("Play in its own window".to_string())),
+    ] {
+        let asked = desk.while_asked(|| client.ask_the_person(&about, None).unwrap());
+        assert_eq!(asked, Reply::Waiting(number));
+        desk.idle(3);
+        desk.says("The agent wants to play the game in its own window:");
+        desk.says(attic.as_str());
+        assert!(!desk.is_apart());
+        desk.press(button);
+        let told = desk.while_asked(|| client.ask_the_person(&about, Some(number)).unwrap());
+        assert_eq!(told, answer);
+    }
+    desk.idle(2);
+    desk.says("The agent started levels/attic.level.json in its own window");
+    assert_eq!(desk.project().file().as_str(), cellar::LEVEL);
+    let apart = desk.editor.app().apart().unwrap();
+    assert_eq!((apart.file(), apart.by()), (&attic, Author::Agent));
+    let refused = desk.while_asked(|| client.ask_the_person(&about, None));
+    assert!(matches!(refused, Err(Failed::Refused(_))), "{refused:?}");
+    desk.wait_for_the_session();
+    let looked = desk.while_asked(|| client.play(PlayOrder::Look).unwrap());
+    assert!(looked.is_playing && looked.is_in_window);
+    desk.while_asked(|| client.play(PlayOrder::Stop).unwrap());
+    desk.wait_for_the_end();
+    let ended = desk.while_asked(|| client.play(PlayOrder::Look).unwrap());
+    assert!(!ended.is_playing && !ended.is_in_window && ended.broke.is_none());
+    assert_eq!(ended.level.as_deref(), Some(attic.as_str()));
+    assert!(
+        desk.folder
+            .file(&ended.kept.unwrap())
+            .join(SESSION)
+            .is_file()
+    );
+}
+
+const CHECKS: [Check; 15] = checks![
+    an_agent_plays_a_level_that_is_not_shown_in_a_window_after_a_yes_and_stops_it,
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
     keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the_second_process,
     a_game_that_broke_in_the_view_breaks_again_when_replayed,

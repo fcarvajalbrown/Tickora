@@ -454,6 +454,13 @@ impl OpenProject {
                 }
                 Ok(lines)
             }
+            Question::PlayInWindow(level) => {
+                let file = level.as_ref().unwrap_or(&self.file);
+                match self.project.level(file) {
+                    Some(_) => Ok(vec![file.to_string()]),
+                    None => Err(format!("there is no level {file}")),
+                }
+            }
         }
     }
 
@@ -477,6 +484,7 @@ impl OpenProject {
                 self.is_another();
                 Ok(format!("Set {}", lines.join(", ")))
             }
+            Question::PlayInWindow(_) => Err("a project does not play itself".to_string()),
         }
     }
 

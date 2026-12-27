@@ -10,10 +10,13 @@ use crate::acts::Act;
 use crate::app::{EditorApp, Played, Said, kept_in};
 use crate::look;
 use crate::orders::Order;
+use crate::play::seed_from_the_clock;
 use crate::selection::Selection;
 use crate::windows::modal;
 
 const TAKEN: &str = "Another editor has this project open, so an agent works with that one";
+const RUNNING: &str = "the game is running";
+const STARTED_APART: &str = "Play in its own window";
 const NO_PROJECT: &str = "the editor has no project open";
 
 pub(crate) fn named(step: &Step) -> String {
@@ -111,8 +114,32 @@ impl EditorApp {
         let Some(project) = &self.project else {
             return refused(NO_PROJECT);
         };
-        let fits = |about: &Question| project.what_would_change(about).map(drop);
+        let can_play = match about {
+            Question::PlayInWindow(_) => self.can_play_apart(),
+            _ => Ok(()),
+        };
+        let fits = |about: &Question| {
+            can_play?;
+            project.what_would_change(about).map(drop)
+        };
         self.questions.ask(about, again, fits)
+    }
+
+    fn can_play_apart(&self) -> Result<(), String> {
+        match &self.cannot_play {
+            Some(why) => Err(why.clone()),
+            None if self.is_playing() || self.starts_play => Err(RUNNING.to_string()),
+            None => Ok(()),
+        }
+    }
+
+    fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
+        if let Question::PlayInWindow(level) = about {
+            self.play_level_apart(level.as_ref(), seed_from_the_clock(), Author::Agent)?;
+            return Ok(STARTED_APART.to_string());
+        }
+        let project = self.project.as_mut().ok_or(NO_PROJECT)?;
+        project.do_as_agreed(about)
     }
 
     pub(crate) fn ask_for_the_agent(&mut self, context: &Context) {
@@ -128,9 +155,10 @@ impl EditorApp {
         }
         self.shows_question = Some(waiting.number);
         let (about, number) = (waiting.about.clone(), waiting.number);
-        let Some(project) = &mut self.project else {
+        let Some(project) = &self.project else {
             return;
         };
+        let shown = project.file().clone();
         let lines = project.what_would_change(&about);
         let (asks, yes, no) = match about {
             Question::DeleteFile(_) => ("The agent wants to delete:", "Delete", "Keep"),
@@ -138,6 +166,11 @@ impl EditorApp {
                 "The agent wants to change the settings of the project:",
                 "Change",
                 "Leave as It Is",
+            ),
+            Question::PlayInWindow(_) => (
+                "The agent wants to play the game in its own window:",
+                "Play",
+                "Not Now",
             ),
         };
         let mut answer = None;
@@ -162,6 +195,9 @@ impl EditorApp {
                 Question::Settings(_) => {
                     "This is written to tickora.json at once. Undo does not change it back."
                 }
+                Question::PlayInWindow(_) => {
+                    "The window does not take the keyboard. The game waits in it until you click it."
+                }
             });
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
@@ -180,24 +216,26 @@ impl EditorApp {
             return;
         };
         self.shows_question = None;
-        let before = project.file().clone();
         let answered = if agreed {
-            match project.do_as_agreed(&about) {
+            match self.do_as_agreed(&about) {
                 Ok(done) => Answered::Yes(done),
                 Err(why) => Answered::Failed(why),
             }
         } else {
             Answered::No
         };
-        let left = *project.file() != before;
-        self.said = Some(match &answered {
-            Answered::Yes(done) => Said::Done(format!("Agent: {done}")),
-            Answered::No => Said::Done("The agent was told no".to_string()),
-            Answered::Failed(why) => Said::Failed(why.clone()),
-        });
+        let now = self.project.as_ref().map(|project| project.file());
+        let left = now.is_some_and(|now| *now != shown);
+        let plays = matches!(about, Question::PlayInWindow(_));
+        self.said = match &answered {
+            Answered::Yes(_) if plays => None,
+            Answered::Yes(done) => Some(Said::Done(format!("Agent: {done}"))),
+            Answered::No => Some(Said::Done("The agent was told no".to_string())),
+            Answered::Failed(why) => Some(Said::Failed(why.clone())),
+        };
         self.questions.settle(answered);
         if left {
-            self.change_level_from(before);
+            self.change_level_from(shown);
         }
         context.request_repaint();
     }
@@ -207,7 +245,7 @@ impl EditorApp {
             PlayOrder::Start if self.is_asking() => {
                 return refused("a question waits for the person in the editor");
             }
-            PlayOrder::Start if self.is_playing() => return refused("the game is running"),
+            PlayOrder::Start if self.is_playing() => return refused(RUNNING),
             PlayOrder::Start => {
                 if let Some(why) = &self.cannot_play {
                     return refused(why);
@@ -250,29 +288,30 @@ impl EditorApp {
             };
         }
         let now = |level: &str, ticks: u64, folder: &Path| Playing {
-            is_starting: false,
             is_playing: true,
             level: Some(level.to_string()),
             ticks,
             kept: Some(kept_in(folder)),
-            broke: None,
+            ..Playing::default()
         };
         if let Some(play) = self.play() {
             return now(play.file().as_str(), play.ticks(), play.folder());
         }
         if let Some(apart) = self.apart() {
-            return now(apart.file().as_str(), apart.ticks(), apart.folder());
+            return Playing {
+                is_in_window: true,
+                ..now(apart.file().as_str(), apart.ticks(), apart.folder())
+            };
         }
         let Some(played) = &self.played else {
             return Playing::default();
         };
         Playing {
-            is_starting: false,
-            is_playing: false,
             level: Some(played.level.clone()),
             ticks: played.ticks,
             kept: played.kept.clone(),
             broke: played.broke.clone(),
+            ..Playing::default()
         }
     }
 

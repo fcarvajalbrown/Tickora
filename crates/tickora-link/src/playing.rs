@@ -13,6 +13,7 @@ pub enum PlayOrder {
 pub struct Playing {
     pub is_starting: bool,
     pub is_playing: bool,
+    pub is_in_window: bool,
     pub level: Option<String>,
     pub ticks: u64,
     pub kept: Option<String>,
@@ -44,6 +45,7 @@ impl Playing {
             ("ok", Json::Flag(true)),
             ("starting", Json::Flag(self.is_starting)),
             ("playing", Json::Flag(self.is_playing)),
+            ("in_window", Json::Flag(self.is_in_window)),
             ("level", maybe(&self.level)),
             ("ticks", count(usize::try_from(self.ticks).unwrap_or(0))),
             ("kept", maybe(&self.kept)),
@@ -56,6 +58,7 @@ impl Playing {
         Playing {
             is_starting: member(json, "starting") == Some(&Json::Flag(true)),
             is_playing: member(json, "playing") == Some(&Json::Flag(true)),
+            is_in_window: member(json, "in_window") == Some(&Json::Flag(true)),
             level: maybe("level"),
             ticks: member(json, "ticks").and_then(number).unwrap_or(0),
             kept: maybe("kept"),
