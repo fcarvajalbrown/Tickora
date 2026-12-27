@@ -57,6 +57,8 @@ pub enum Key {
     Restart,
     Pack,
     Journal,
+    Throw,
+    Turn,
 }
 
 impl Act for Key {
@@ -71,6 +73,8 @@ impl Act for Key {
         Key::Restart,
         Key::Pack,
         Key::Journal,
+        Key::Throw,
+        Key::Turn,
     ];
     const KEYS: &'static [(Key, Press)] = &[
         (Key::Forward, Press::Key(KeyCode::KeyW)),
@@ -83,6 +87,9 @@ impl Act for Key {
         (Key::Restart, Press::Key(KeyCode::KeyR)),
         (Key::Pack, Press::Key(KeyCode::Tab)),
         (Key::Journal, Press::Key(KeyCode::KeyJ)),
+        (Key::Use, Press::Mouse(MouseButton::Left)),
+        (Key::Throw, Press::Mouse(MouseButton::Right)),
+        (Key::Turn, Press::Key(KeyCode::KeyQ)),
     ];
     const LAYOUTS: &'static [Layout<Key>] = &[
         (
@@ -93,6 +100,8 @@ impl Act for Key {
                 (Key::Use, PadButton::South),
                 (Key::Pack, PadButton::Select),
                 (Key::Journal, PadButton::North),
+                (Key::Throw, PadButton::RightTrigger),
+                (Key::Turn, PadButton::LeftShoulder),
             ],
         ),
         (
@@ -103,6 +112,8 @@ impl Act for Key {
                 (Key::Use, PadButton::RightTrigger),
                 (Key::Pack, PadButton::Select),
                 (Key::Journal, PadButton::North),
+                (Key::Throw, PadButton::RightShoulder),
+                (Key::Turn, PadButton::West),
             ],
         ),
     ];
@@ -119,6 +130,8 @@ impl Act for Key {
             Key::Restart => "restart",
             Key::Pack => "pack",
             Key::Journal => "journal",
+            Key::Throw => "throw",
+            Key::Turn => "turn",
         }
     }
 
@@ -134,6 +147,8 @@ impl Act for Key {
             Key::Restart => "Start again",
             Key::Pack => "Pack",
             Key::Journal => "Journal",
+            Key::Throw => "Throw what you hold",
+            Key::Turn => "Turn what you hold",
         }
     }
 }
@@ -215,7 +230,7 @@ impl Game for Window {
     const TITLE: &'static str = "Starter Game";
     const HAS_MENU: bool = true;
     const HAS_PROJECT: bool = true;
-    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
+    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E or left button use and hold, right button throw, Q turn what you hold, wheel nearer or farther, Tab pack, J journal, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
@@ -344,6 +359,9 @@ impl Game for Window {
             self.read_on(nav);
         } else if self.is_on_screen() {
             self.moved_on_the_screen(nav);
+        } else if self.stage.sim().holds().is_some() {
+            let notches = if down > 0.0 { -1 } else { 1 };
+            self.pressed.push(Command::Farther { notches });
         }
     }
 
@@ -494,6 +512,10 @@ impl Game for Window {
         } else {
             [0, 0]
         };
+        let holds = self.stage.sim().holds().is_some();
+        if holds && down(Key::Use) == 0 && !self.is_on_screen() {
+            commands.push(Command::LetGo);
+        }
         let running = down(Key::Run) > 0;
         self.sprinting &= lean != [0, 0];
         let running = running || self.sprinting;
@@ -512,7 +534,12 @@ impl Game for Window {
             commands.push(Command::Run(running));
         }
         if let Some((yaw, pitch)) = self.look.take() {
-            commands.push(Command::Look { yaw, pitch });
+            let turns = self.controls.is_down(&self.held, Key::Turn);
+            commands.push(if turns && self.stage.sim().holds().is_some() {
+                Command::Turn { yaw, pitch }
+            } else {
+                Command::Look { yaw, pitch }
+            });
         }
         self.before = places(self.stage.sim());
         let leaves = self.is_loading();
@@ -739,6 +766,7 @@ impl Window {
             Key::Pack if has_ended => Some(Command::Restart),
             Key::Pack => Some(Command::Pack),
             Key::Journal => Some(Command::Journal),
+            Key::Throw if self.stage.sim().holds().is_some() => Some(Command::Throw),
             _ => None,
         });
     }

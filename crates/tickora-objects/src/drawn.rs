@@ -4,6 +4,7 @@ use tickora_core::noise::Location;
 
 use crate::animation::AnimationState;
 use crate::door::DoorState;
+use crate::hung::HungState;
 use crate::key::KeyState;
 use crate::note::NoteState;
 use crate::oil::OilState;
@@ -54,7 +55,8 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
         Body::Door(door) => {
             let state = world.get::<DoorState>(entity)?;
             let frame = standing(row, "frame");
-            let leaves = door.leaves_to_draw(state).map(|(at, yaw)| Drawn {
+            let hung = world.get::<HungState>(entity);
+            let leaves = door.leaves_to_draw(state, hung).map(|(at, yaw)| Drawn {
                 at,
                 turn: [Fx::ZERO, yaw, Fx::ZERO],
                 ..model()
@@ -75,6 +77,22 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
                 scale: row.number("scale").to_fx(),
                 poses: plan.poses(world.get::<AnimationState>(entity)?),
                 ..standing(row, "mesh")
+            }]);
+        }
+        Body::Hung(hung) => {
+            let place = hung.place(world.get::<HungState>(entity)?);
+            return Some(vec![Drawn {
+                at: place.at,
+                turn: place.turn.to_degrees(),
+                ..model()
+            }]);
+        }
+        Body::Loose(_) => {
+            let place = world.get::<tickora_physics::Body>(entity)?.place;
+            return Some(vec![Drawn {
+                at: place.at,
+                turn: place.turn.to_degrees(),
+                ..model()
             }]);
         }
         Body::Key(_) => *world.get::<KeyState>(entity)? == KeyState::Lying,

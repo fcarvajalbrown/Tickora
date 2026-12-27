@@ -1,3 +1,4 @@
+use tickora_core::path::AssetPath;
 use tickora_project::json::Json;
 use tickora_project::settings::Settings;
 use tickora_project::{
@@ -39,6 +40,7 @@ pub fn plays(level: &Level, kind: &str, setting: &str) -> bool {
 pub enum Target {
     World,
     Object(ObjectId),
+    Material(AssetPath),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -98,6 +100,7 @@ pub fn shown_name(object: &Object) -> &str {
 pub fn target_name(level: &Level, target: &Target) -> String {
     match target {
         Target::World => level.name.clone(),
+        Target::Material(file) => file.to_string(),
         Target::Object(id) => level
             .object(id)
             .map_or_else(|| id.to_string(), |object| shown_name(object).to_string()),
@@ -106,6 +109,7 @@ pub fn target_name(level: &Level, target: &Target) -> String {
 
 pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Section>> {
     match target {
+        Target::Material(_) => None,
         Target::World => Some(vec![
             general("The level", vec![name(&level.name)]),
             settings(level, Some(kinds.world()), "world", level.world()),
@@ -257,6 +261,7 @@ pub fn edit(target: &Target, slot: &Slot, value: Option<Value>) -> Result<Edit, 
         (Target::World, Slot::Name) => return Ok(Edit::NameLevel(text(value)?)),
         (Target::World, Slot::Setting(name)) => return Ok(Edit::World(name.clone(), value)),
         (Target::World, _) => return Err("a level has no place".to_string()),
+        (Target::Material(_), _) => return Err("is a value of a material".to_string()),
         (Target::Object(id), _) => id.clone(),
     };
     let field = match slot {

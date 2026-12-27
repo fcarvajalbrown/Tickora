@@ -93,6 +93,13 @@ impl Shared {
         Some(shared)
     }
 
+    pub fn alone(sections: &[Section]) -> Shared {
+        Shared {
+            sections: sections.to_vec(),
+            ..Shared::default()
+        }
+    }
+
     pub fn differs(&self, slot: &Slot, part: usize) -> bool {
         self.differing.contains(&(slot.clone(), part))
     }

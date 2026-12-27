@@ -139,7 +139,7 @@ Select the trigger again: these two functions are simple enough that Details sho
 
 A model whose file holds animations moves where you place it. It needs no script, and no bones either: a lid that turns is enough. In Blender, give each animation a name and export as GLB.
 
-1. *Add > Animated Mesh > meshes/moving/bundle.glb*, and drag it up under the ceiling. Set *Scale* to 0.4. In *Animation* write `hang`. Name it `Bundle`.
+1. Drag `bundle` from `assets/meshes/moving` in the Content Browser into the 3D view, or *Add > Animated Mesh > meshes/moving/bundle.glb*, and move it up under the ceiling. Set *Scale* to 0.4. In *Animation* write `hang`. Name it `Bundle`.
 2. Press Play. It breathes there.
 3. In *Animation 2* write `shrink`. That one plays once.
 4. *Add > Trigger* on the floor below it. *+ Add an event*, *Entered*, *+ Do something*, *Bundle > Play 2*.
@@ -160,28 +160,22 @@ A model whose file holds animations moves where you place it. It needs no script
 
 In a script the same is `object("Bundle").play_2()`, `.stop()` and `object("Bundle").is_playing`.
 
-**If it stands still**, rest the mouse on the warnings in the status bar. They name an animation that is not in the file, and which there are, and a model that was placed as a *Mesh*, which never moves.
+**If it stands still**, rest the mouse on the warnings in the status bar. They name an animation that is not in the file, and which there are, and a model that was added as a *Mesh*, which never moves. A model with animations that you drag in becomes an *Animated Mesh* by itself.
 
 You walk through it. Put a *Mesh* or a door where the player has to stop. `levels/hanging_room.level.json` is this scene, finished, with a lamp that goes out at a marked moment.
 
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
+1. Click a wall, then click it again. The panel **Material** opens beside Details. The walls use the material `rock`.
+2. If it says that the surface has no file yet, press *Make Its Material*. The walls look nearly as before: the file begins with the surface they had.
+3. Drag *Color Green* up or *Color Red* down, and drag *Roughness* to about 0.3. The walls change while you drag, and so does the ball in the small view.
+4. Press Ctrl+S. It writes `assets/materials/rock.material.json`, a text file you can also change by hand.
 
-```json
-{
-  "format": "tickora-material",
-  "version": 0,
-  "color": [0.5, 0.75, 0.55],
-  "rough": 0.3
-}
-```
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
-**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
+This changes everything made of `rock`, the walls of the other levels too. **For one wall that differs**, press *Copy*, give the copy a name, press *Create*, choose the wall and press *Put on Wall*. *Take Off* gives the wall its old surface back.
 
-**If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
-
-This changes everything made of `rock`, the walls of the other levels too. For one wall that differs, place a wall model of your own whose material has another name. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
+A picture of your own goes into `assets/textures`; then choose it under *Color Picture*. If a file you wrote by hand has a mistake, the panel shows the line. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, [materials-panel.md](design/materials-panel.md) what the panel does, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
 
 ## 7. A second level
 
@@ -209,6 +203,28 @@ This changes everything made of `rock`, the walls of the other levels too. For o
 **To be followed**, give a creature in each of the two levels the same name under *Comes Along*. They are then one creature. If it hunts you when you leave, you hear its steps behind the door, and then it is there. Where no creature of that name stands, it cannot come. *Followed* of the exit switches it off for one door, such as a ladder.
 
 `levels/small_room.level.json` and `levels/store_room.level.json` are joined in this way; play them with `--start small_room`.
+
+### Things to pick up, a drawer, a lid and a door to pull
+
+Play the example first: `cargo run --release -- --start workshop`. Hold the left mouse button or E to take hold of a thing and let go to drop it. The right button throws it, the wheel moves it nearer or farther, and Q with the mouse turns it.
+
+**A thing that can be picked up:**
+
+1. In the editor, choose *Add*, then *Loose Thing*, and its model. The origin of the model is the middle of its underside.
+2. In Details, set `size` to the depth, width and height of the model, and `shape` to `box`, `barrel` or `ball`. This outline is what falls and rolls.
+3. Set `weight` in kilograms. Up to 35 the player carries it, slower from 10 on; above 35 he drags it. A light thing flies far, a heavy one falls at his feet.
+4. Set `physical_material`, and a sound under `hit_sound`. A second one under `hard_hit_sound` is played for hard blows. The harder, heavier and more ringing the blow, the louder it is, and the creature comes to look. `loudness` 0 makes it silent for the creature.
+5. Place it a little above the floor or on another thing. Nothing else is needed: no script, no code.
+
+```json
+{"id": "loose_thing-aaaa", "kind": "loose_thing", "name": "Crate", "at": [300, 300, 1], "set": {"model": "meshes/loose_crate.glb", "size": [40, 40, 40], "weight": 9, "physical_material": "wood", "hit_sound": "audio/thud_soft.wav", "hard_hit_sound": "audio/thud_hard.wav"}}
+```
+
+**A drawer** is the kind `drawer`. It slides out along its arrow by `opens_to`. The cabinet around it is an ordinary mesh. A loose thing placed inside the drawer moves along with it. **A lid** is the kind `lid`: its place is the edge with the hinge, and it falls shut when it is let go too early. **A door** follows the hand when `opens_by` is `drag`; it needs one leaf, so `leaves` is `left` or `right`.
+
+Under *When Something Happens* these can start something: `grabbed`, `let_go`, `thrown`, `hit_hard`, `opened`, `shut`.
+
+Leave room: a crate in a doorway keeps the player and the creature out, and nothing the player needs should lie where he can shut himself in.
 
 ### The pack, the journal and the title
 
@@ -277,6 +293,20 @@ python -I tools/package/package.py ../drowned-chapel
 ```
 
 **It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
+
+It also prints how large the game is and what takes the room, and which files in `assets` it left out because the engine does not read them.
+
+**If it says "the game names files it does not have"**, a level or an item asks for a model or a sound that is gone. The line names both. Bring the file back or choose another in the editor.
+
+4. Try it as a player would. This unpacks the archive elsewhere and plays it without a window:
+
+```
+python -I tools/package/smoke.py ../drowned-chapel/target/package/<the archive>
+```
+
+**It worked when** the last line is `passed`. Then unpack it yourself on another computer and play it: only a person can say whether the window opens and the sound is heard.
+
+The archive is for the system you made it on. A Windows game is made on Windows, a Linux game on Linux.
 
 **If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 

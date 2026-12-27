@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, overnight/placed-skeletons, overnight/editor-events-2, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/game-screens]
+    branches: [main, "check/**"]
   pull_request:
 
 permissions:
@@ -136,9 +136,6 @@ jobs:
           rm -rf target/ci-shots/scenarios/goldens
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
           cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json target/ci-shots/scenarios/mine-dream.json
-          (cd templates/starter && cargo run -q --release --bin starter-game-mcp -- scenario --record scenarios/look_hanging_room.json)
-          mkdir -p target/ci-shots/scenarios/goldens/starter
-          cp -r templates/starter/work/look/. target/ci-shots/scenarios/goldens/starter/
       - name: Upload scenario screenshots
         if: always()
         uses: actions/upload-artifact@v4

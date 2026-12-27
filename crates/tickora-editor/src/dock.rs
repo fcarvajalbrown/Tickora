@@ -10,6 +10,7 @@ use crate::browser::Browser;
 use crate::details::Details;
 use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
+use crate::material::MaterialPanel;
 use crate::open::OpenProject;
 use crate::orders::Order;
 use crate::outliner::Outliner;
@@ -30,6 +31,7 @@ pub struct Panels<'a> {
     pub view: &'a mut View,
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
+    pub material: &'a mut MaterialPanel,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -75,6 +77,7 @@ impl TabViewer for Panels<'_> {
                 }
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
+            (Panel::Material, Some(project)) => self.material.show(ui, project, self.selection),
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);

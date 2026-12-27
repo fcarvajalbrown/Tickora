@@ -129,3 +129,27 @@ fn what_the_running_game_cannot_take_is_named_and_left_as_it_was() {
     let nothing_taken = waiting(&level, &wanted, &kinds);
     assert_eq!(nothing_taken[0].what.len(), 3);
 }
+
+#[test]
+fn an_animated_mesh_takes_how_it_plays_at_once_and_names_what_waits() {
+    let kinds = Kinds::engine();
+    let puppet = |set: &str, x: i32| {
+        format!(
+            r#"{{"id": "animated_mesh-aaaa", "kind": "animated_mesh", "at": [{x}, 0, 0], "set": {{{set}}}}}"#
+        )
+    };
+    let level = level_with("", &[&puppet(r#""mesh": "a.glb""#, 0)]);
+    let set = r#""mesh": "b.glb", "animation": "walk", "speed": 50, "loop": false, "starts_at": 2"#;
+    let wanted = level_with("", &[&puppet(set, 100)]);
+    let (taken, found) = taken_while_playing(&level, &wanted, &kinds);
+    let what = ["mesh", "starts_at"].map(str::to_string).to_vec();
+    let object = Some(id("animated_mesh-aaaa"));
+    assert_eq!(found, [Waits { object, what }]);
+    let puppet = taken.object(&id("animated_mesh-aaaa")).unwrap();
+    assert_eq!(puppet.at[0], Hundredths::whole(100));
+    let walk = Value::Text("walk".to_string());
+    assert_eq!(puppet.get(&kinds, "animation"), Some(&walk));
+    assert_eq!(puppet.get(&kinds, "loop"), Some(&Value::Flag(false)));
+    let half = Value::Fixed(Hundredths::whole(50));
+    assert_eq!(puppet.get(&kinds, "speed"), Some(&half));
+}

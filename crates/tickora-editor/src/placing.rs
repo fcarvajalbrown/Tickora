@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{LevelView, Source, Surface, along, corners, dot};
-use tickora_project::{Edit, Hundredths, Kind, Object, ObjectId, Setting, Type, Value};
+use tickora_project::{
+    ANIMATED_MESH, Edit, Hundredths, Kind, Object, ObjectId, Setting, Type, Value,
+};
 
 use crate::content::{ContentFile, Sort};
 use crate::deeds::{self, Deed};
@@ -30,9 +32,27 @@ pub(crate) struct Placing {
     pub placed: Result<Object, String>,
 }
 
+fn kind_for(file: &ContentFile, source: Source) -> &'static str {
+    let moves = |inside: AssetPath| source.assets.moving_in(&inside).is_some();
+    if file.in_assets().is_some_and(moves) {
+        ANIMATED_MESH
+    } else {
+        KIND
+    }
+}
+
+fn of_the_model(id: &ObjectId, kind: &str, mesh: &Value, source: Source) -> Result<Object, String> {
+    let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
+    object
+        .set(source.kinds, "mesh", mesh.clone())
+        .map_err(|error| error.to_string())?;
+    Ok(object)
+}
+
 impl Placing {
     pub fn new(carried: Arc<Carried>, project: &OpenProject) -> Option<Placing> {
-        let id = deeds::fresh_id(KIND, project.level()?);
+        let source = project.source()?;
+        let id = deeds::fresh_id(kind_for(&carried.file, source), project.level()?);
         Some(Placing {
             carried,
             id,
@@ -74,16 +94,14 @@ impl Placing {
                     file.path
                 )
             })?;
-        let mut object = Object::new(self.id.clone(), KIND, [Hundredths::ZERO; 3]);
-        object.name = file.name.clone();
         let mesh = Value::Text(inside.as_str().to_string());
-        object
-            .set(source.kinds, "mesh", mesh)
-            .map_err(|error| error.to_string())?;
+        let standing = of_the_model(&self.id, KIND, &mesh, source)?;
         let place = match view.surface_under(pixel, Some(&self.id)) {
-            Some(surface) => resting(&object, source, surface, snap),
-            None => on_open_ground(&object, source, open_air(sight, pixel), snap),
+            Some(surface) => resting(&standing, source, surface, snap),
+            None => on_open_ground(&standing, source, open_air(sight, pixel), snap),
         };
+        let mut object = of_the_model(&self.id, kind_for(file, source), &mesh, source)?;
+        object.name = file.name.clone();
         for (part, wanted) in object.at.iter_mut().zip(place) {
             *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
         }
@@ -198,7 +216,7 @@ pub(crate) fn add(
         let needed = kinds.get(kind).and_then(needed_file);
         let (setting, _) = needed.ok_or_else(|| format!("{} takes no file", title(kind)))?;
         set(setting, Value::Text(file.as_str().to_string()))?;
-        if matches!(base, "mesh" | "prefab") {
+        if matches!(base, "mesh" | "prefab" | ANIMATED_MESH) {
             let name = file.file_name();
             object.name = name.split('.').next().unwrap_or(name).to_string();
         }

@@ -40,6 +40,7 @@ A change goes to the game in the 3D view as soon as it is made. `taken_while_pla
 | Steps, events, names, scripts | New objects, and objects of another kind |
 | Prompts, messages, what a note says, the key of a door | How a thing starts: lit, locked, open, asleep, switched on |
 | Speed of a door, colour and strength of a lamp, loudness, reach, the senses and speeds of a creature | Models, sound files, sizes of solid things |
+| Whether a loose thing can be held: the player lets go of it at once when it no longer can | Shape, size, weight and material of a loose thing; weight and travel of a drawer or a lid; whether a door is dragged |
 | Place and size of what has no body: triggers, ways out, checkpoints, sounds | Place of everything else; the settings of the world |
 
 Details names what waits for the selected object. A script that cannot be read changes nothing: the game goes on with the last good one, and Details says so with the line. The recording of such a session is marked with the tick of the first change, and `--replay` says that only what came before gives the same. A game takes part by writing `Game::change`; the starter does. One that does not is told to start again. *Play in Window* takes changes at its next start. In a game of several levels the running game takes the changes of the level it was started in; when the player is in another one, they are there when he comes back.

@@ -65,6 +65,9 @@ pub fn of_kind(kind: &str) -> &'static str {
         "trigger" => sign::TARGET,
         "creature" => sign::GHOST,
         "lamp_oil" => sign::DROP,
+        "loose_thing" => sign::HAND_GRABBING,
+        "drawer" => sign::TRAY,
+        "lid" => sign::TREASURE_CHEST,
         _ => sign::QUESTION,
     }
 }
@@ -74,6 +77,7 @@ pub fn of_file(sort: Sort) -> &'static str {
         Sort::Level => sign::MAP_TRIFOLD,
         Sort::Mesh => sign::CUBE,
         Sort::Texture => sign::IMAGE,
+        Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
     }
 }

@@ -270,5 +270,69 @@
   "lufs_after": -32.0,
   "peak_dbfs": -7.8,
   "sha256": "0df39ed5946256034d72b1a4aaa44678a123fc32f0bb4765709e431737533664"
+ },
+ "thud_hard": {
+  "file": "thud_hard.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "thud_hard"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.8,
+  "lufs_before": -20.89,
+  "gain_db": -0.11,
+  "lufs_after": -21.0,
+  "peak_dbfs": -1.11,
+  "sha256": "24b1134a2d9da980c30f7b7f8319e637d0a5eeb78605f009b013061bafc9d10a"
+ },
+ "thud_soft": {
+  "file": "thud_soft.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "thud_soft"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -8,
+  "seconds": 0.5,
+  "lufs_before": -19.89,
+  "gain_db": -6.11,
+  "lufs_after": -26.0,
+  "peak_dbfs": -7.11,
+  "sha256": "2d9c1ea2d537539e1d4948e748fb5e95fc4d357f37690dc658618b205d9a8a38"
+ },
+ "thud_stone": {
+  "file": "thud_stone.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "thud_stone"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -5,
+  "seconds": 0.6,
+  "lufs_before": -22.18,
+  "gain_db": -0.82,
+  "lufs_after": -23.0,
+  "peak_dbfs": -1.82,
+  "sha256": "9b76aabbc76006b2a087ed4f58ae582914ff1dd34c3cbf693db0fd263861263e"
+ },
+ "wood_slide": {
+  "file": "wood_slide.wav",
+  "source": {
+   "synth": "art/synth_hits.json",
+   "id": "wood_slide"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -10,
+  "seconds": 0.7,
+  "lufs_before": -19.81,
+  "gain_db": -8.19,
+  "lufs_after": -28.0,
+  "peak_dbfs": -9.19,
+  "sha256": "1e0eeec0c285ed7c79a746b14581aab84cdb37738c569ac08f38b53d504896ac"
  }
 }

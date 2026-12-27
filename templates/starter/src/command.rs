@@ -4,6 +4,7 @@ use tickora_mcp::game::{self, Field, Form, Words};
 pub const MOST_LOOK: i32 = 36_000;
 const MOST_PLACE: i32 = u16::MAX as i32;
 const MOST_ROW: i32 = 1_000;
+const MOST_NOTCHES: i32 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -22,6 +23,10 @@ pub enum Command {
     UseItem(u16),
     Combine { row: u16, with: u16 },
     Drop(u16),
+    LetGo,
+    Throw,
+    Turn { yaw: i32, pitch: i32 },
+    Farther { notches: i32 },
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -55,6 +60,13 @@ impl Words for Command {
             &[whole("row", MOST_ROW), whole("with", MOST_ROW)],
         ),
         form("drop", &[whole("row", MOST_ROW)]),
+        form("let_go", &[]),
+        form("throw", &[]),
+        form(
+            "turn",
+            &[whole("yaw", MOST_LOOK), whole("pitch", MOST_LOOK)],
+        ),
+        form("farther", &[whole("notches", MOST_NOTCHES)]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -74,6 +86,10 @@ impl Words for Command {
             Command::UseItem(row) => ("use_item", vec![row.into()]),
             Command::Combine { row, with } => ("combine", vec![row.into(), with.into()]),
             Command::Drop(row) => ("drop", vec![row.into()]),
+            Command::LetGo => ("let_go", vec![]),
+            Command::Throw => ("throw", vec![]),
+            Command::Turn { yaw, pitch } => ("turn", vec![yaw, pitch]),
+            Command::Farther { notches } => ("farther", vec![notches]),
         }
     }
 
@@ -105,6 +121,10 @@ impl Words for Command {
                 with: u16::try_from(with).ok()?,
             },
             ("drop", &[row]) => Command::Drop(u16::try_from(row).ok()?),
+            ("let_go", []) => Command::LetGo,
+            ("throw", []) => Command::Throw,
+            ("turn", &[yaw, pitch]) => Command::Turn { yaw, pitch },
+            ("farther", &[notches]) => Command::Farther { notches },
             _ => return None,
         })
     }
