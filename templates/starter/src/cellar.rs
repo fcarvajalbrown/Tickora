@@ -1256,7 +1256,12 @@ mod tests {
 
     #[test]
     fn a_checkpoint_among_letters_waits_until_the_hunt_is_over_also_after_a_load() {
-        let open = || Cellar::at(1, Place::default()).unwrap();
+        let folder = level::home().join("tests/letters");
+        let letters = Place {
+            project: Some(&folder),
+            start: None,
+        };
+        let open = || Cellar::at(1, letters).unwrap();
         let mut cellar = open();
         let plan = cellar.plan.clone();
         let mut middles = plan.grid.tiles().map(|tile| plan.grid.centre(tile));

@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use serde_json::{Value, json};
 use tickora_new::{Engine, Order, check_name, create, engine_folder, title};
 
 struct Folder(PathBuf);
@@ -237,21 +238,64 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
     }
     assert_eq!(drawn.len(), pictures);
     assert!(drawn.iter().all(|bytes| *bytes > 20_000), "{drawn:?}");
-    let layout = game.join("levels/cellar.level.json");
-    let shipped = fs::read_to_string(&layout).unwrap();
-    let hall = "#....#x.x#..M..#";
-    let behind_the_door = [(hall, "#....#x.x#.....#"), ("#..x.#", "#M.x.#")];
-    for edits in [
-        &[("#..x.#", "#x...#")][..],
-        &[("#..x.##", "#..x..#")],
-        &behind_the_door,
+    let level = game.join("levels/cellar.level.json");
+    let shipped: Value = serde_json::from_slice(&fs::read(&level).unwrap()).unwrap();
+    for change in [
+        crates_moved_in_the_last_room,
+        last_room_made_wider,
+        creature_behind_the_door,
     ] {
-        let edited = edits.iter().fold(shipped.clone(), |map, (from, to)| {
-            assert_eq!(map.matches(from).count(), 1, "{from}");
-            map.replacen(from, to, 1)
-        });
-        fs::write(&layout, edited).unwrap();
+        let mut changed = shipped.clone();
+        change(changed["objects"].as_array_mut().unwrap());
+        fs::write(&level, serde_json::to_string_pretty(&changed).unwrap()).unwrap();
         let rules = ["test", "--release", "--offline", "-j", "4", "--test"];
-        cargo(&[&rules[..], &["rules", "--test", "window"]].concat());
+        cargo(&[&rules[..], &["cellar", "--test", "window"]].concat());
     }
+}
+
+const LAST_ROOM: &str = "Way out";
+
+fn is_in_the_last_room(object: &Value) -> bool {
+    object["folder"].as_str().unwrap().starts_with(LAST_ROOM)
+}
+
+fn named<'a>(objects: &'a mut [Value], room: &str, names: &[&str]) -> &'a mut Value {
+    let mut found = objects.iter_mut().filter(|object| {
+        let folder = object["folder"].as_str().unwrap();
+        folder.starts_with(room) && names.iter().any(|name| object["name"] == *name)
+    });
+    found.next().unwrap()
+}
+
+fn crates_moved_in_the_last_room(objects: &mut Vec<Value>) {
+    named(objects, LAST_ROOM, &["Crates", "Barrels"])["at"] = json!([500, 300, 0]);
+}
+
+fn last_room_made_wider(objects: &mut Vec<Value>) {
+    let (wall, beside) = (1_000, 900);
+    let mut copies = Vec::new();
+    for object in objects
+        .iter_mut()
+        .filter(|object| is_in_the_last_room(object))
+    {
+        if object["at"][1] == json!(wall) {
+            object["at"][1] = json!(wall + 200);
+        } else if object["at"][1] == json!(beside) {
+            let mut copy = object.clone();
+            copy["at"][1] = json!(beside + 200);
+            copy["id"] = json!(format!("mesh-wide{}", copies.len()));
+            copies.push(copy);
+        }
+    }
+    assert_eq!(copies.len(), 5, "{copies:?}");
+    let mut north = named(&mut copies, LAST_ROOM, &["South wall"]).clone();
+    north["at"] = json!([600, beside + 200, 0]);
+    north["turn"] = json!([0, 180, 0]);
+    north["id"] = json!("mesh-widenorth");
+    objects.extend(copies);
+    objects.push(north);
+}
+
+fn creature_behind_the_door(objects: &mut Vec<Value>) {
+    named(objects, "", &["Creature"])["at"] = json!([500, 300, 0]);
 }

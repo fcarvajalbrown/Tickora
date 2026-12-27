@@ -59,10 +59,11 @@ fn keys_walk_switch_the_lamp_and_start_again() {
 fn a_paused_game_stands_still_and_says_so() {
     let mut game = Window::new(3, &at_once());
     game.focus(true);
-    let opening = game.draw(640, 360).overlay.len();
+    run(&mut game, 5);
+    let (opening, ticks) = (game.draw(640, 360).overlay.len(), game.stage().ticks());
     key(&mut game, KeyCode::Escape, true);
     run(&mut game, 60);
-    assert_eq!(game.stage().ticks(), 0);
+    assert_eq!(game.stage().ticks(), ticks);
     let paused = game.draw(640, 360).overlay.len();
     assert!(opening > 0 && paused > 0 && paused != opening);
 }

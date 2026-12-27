@@ -7,7 +7,7 @@ use tickora_app::Place;
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const USAGE: &str = "places (draw DIR | time [ROUNDS]) [WIDTH HEIGHT]\n\
-Eleven places of the starter with the lamp lit, drawn without a window. \
+Twenty places of the starter with the lamp lit, drawn without a window. \
 draw writes one picture of each; time prints the median and the 99th percentile of a frame of each.";
 const USUAL: (u32, u32) = (1920, 1080);
 const WARMING_FRAMES: usize = 40;
@@ -32,12 +32,21 @@ const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, p
     }
 }
 
-const PLACES: [View; 11] = [
+const PLACES: [View; 20] = [
     view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
     view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
     view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
     view("lantern", "cellar", [2_540.0, 560.0], -159.0, -6.0),
     view("lantern_near", "cellar", [2_040.0, 420.0], -138.0, -28.0),
+    view("ring", "cellar", [2_100.0, 1_060.0], 0.0, -10.0),
+    view("ring_corner", "cellar", [2_500.0, 1_900.0], 180.0, -6.0),
+    view("oil", "cellar", [2_330.0, 2_540.0], 128.0, -20.0),
+    view("oil_room", "cellar", [2_540.0, 2_860.0], -140.0, -4.0),
+    view("middle_room", "cellar", [930.0, 1_500.0], 20.0, 2.0),
+    view("pillars", "cellar", [1_330.0, 2_860.0], -150.0, -8.0),
+    view("west", "cellar", [900.0, 340.0], 30.0, -6.0),
+    view("door", "cellar", [1_120.0, 900.0], 180.0, -4.0),
+    view("hatch", "cellar", [520.0, 640.0], -120.0, 16.0),
     view("small_room", "small_room", [120.0, 180.0], 50.0, -4.0),
     view("key", "small_room", [490.0, 500.0], 43.0, -36.0),
     view("key_near", "small_room", [600.0, 604.0], 43.0, -66.0),

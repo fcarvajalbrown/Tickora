@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Map, Value, json};
-use starter_game::cellar::{Action as Near, Cellar};
+use starter_game::cellar::Cellar;
 use starter_game::game::Window;
 use starter_game::parts::Outcome;
 use tickora_app::session::Summary;
@@ -94,7 +94,9 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
             .collect();
         host.step(&now).unwrap();
         shown.push(host.overlay((640, 360)));
-        if at_the_door.is_none() && host.sim().action() == Some(Near::OpenDoor) {
+        let prompt = host.sim().prompt();
+        let offers_the_door = prompt.is_some_and(|prompt| prompt.text == "open the door");
+        if at_the_door.is_none() && offers_the_door {
             let picture = |overlay| {
                 let shot = Shot {
                     overlay,

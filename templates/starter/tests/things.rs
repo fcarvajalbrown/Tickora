@@ -1,6 +1,9 @@
+mod letters;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use letters::the_old_cellar;
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::level::{self, Plan};
@@ -345,7 +348,7 @@ fn a_door_works_on_floors_without_a_shape_too() {
 
 #[test]
 fn letters_say_that_other_things_do_nothing_among_them() {
-    let plan = level::open(Place::default()).unwrap();
+    let plan = level::open(the_old_cellar()).unwrap();
     assert!(plan.warnings.is_empty());
     let mut level = plan.level().clone();
     let id = tickora_project::ObjectId::new("sound-a").unwrap();

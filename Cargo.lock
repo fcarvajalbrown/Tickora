@@ -4170,6 +4170,9 @@ dependencies = [
 [[package]]
 name = "tickora-new"
 version = "0.7.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "tickora-objects"

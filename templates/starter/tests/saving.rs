@@ -1,8 +1,11 @@
+mod letters;
+
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use letters::the_old_cellar;
 use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::game::Window;
@@ -185,7 +188,7 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
         let other = Cellar::new(Arc::new(to), audio_rng(1));
         Runner::load(other, &save).err().unwrap().to_string()
     };
-    let cellar = || level::open(Place::default()).unwrap();
+    let cellar = || level::open(the_old_cellar()).unwrap();
     let map = refused(cellar(), hall(false, Saving::Places));
     assert!(map.contains("the map has changed"), "{map}");
     let solids = refused(hall(false, Saving::Places), hall(true, Saving::Places));
@@ -193,8 +196,8 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
 }
 
 #[test]
-fn the_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
-    let plan = level::open(Place::default()).unwrap();
+fn the_old_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
+    let plan = level::open(the_old_cellar()).unwrap();
     assert_eq!(plan.saving, Saving::Places);
     assert_eq!((plan.save_places.len(), plan.checkpoints.len()), (1, 1));
     let free: Vec<Location> = plan
@@ -382,7 +385,7 @@ fn words_at_the_top(game: &Window) -> usize {
 fn use_the_save_place(game: &mut Window) {
     let facing = Command::Look {
         yaw: 3_000,
-        pitch: 0,
+        pitch: -4_400,
     };
     game.stage_mut().step([facing]);
     let press = |game: &mut Window, code, pressed| {
@@ -396,7 +399,8 @@ fn use_the_save_place(game: &mut Window) {
     press(game, KeyCode::KeyW, true);
     run(game, 130);
     press(game, KeyCode::KeyW, false);
-    assert_eq!(game.stage().sim().action(), Some(Near::Save));
+    let prompt = game.stage().sim().prompt().unwrap();
+    assert_eq!(prompt.text, "save the game");
     assert_eq!(game.said(), None);
     press(game, KeyCode::KeyE, true);
 }
