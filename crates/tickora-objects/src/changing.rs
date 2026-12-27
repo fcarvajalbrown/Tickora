@@ -44,7 +44,7 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
         "key" => &["label", "loudness", "used_up"],
         "loose_thing" => &["can_be_held", "loudness"],
         "note" => &["stays", "text", "title"],
-        "sound" => &["loop", "loudness", "reach", "volume"],
+        "sound" => &["loop", "loudness", "reach", "speech", "subtitle", "volume"],
         "trigger" => &[
             "look_distance",
             "look_time",

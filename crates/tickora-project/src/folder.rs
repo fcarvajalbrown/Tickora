@@ -25,6 +25,8 @@ use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
 pub const ASSET_FOLDER: &str = "assets";
+pub const FONT_FOLDER: &str = "fonts/";
+const FONT_ENDINGS: [&str; 2] = [".ttf", ".otf"];
 const FORMAT: &str = "tickora-project";
 const VERSION: u32 = 0;
 const FIRST_LEVEL: &str = "main";
@@ -91,6 +93,7 @@ pub struct ProjectFile {
     pub saving: Option<Saving>,
     pub reading: Option<WhileReading>,
     pub language: Option<String>,
+    pub font: Option<AssetPath>,
     extra: BTreeMap<String, Json>,
 }
 
@@ -172,12 +175,17 @@ impl ProjectFile {
             "" => None,
             code => Some(plain_name("language", code)?),
         };
+        let font = match members.text("font")? {
+            "" => None,
+            text => Some(font_file(text).map_err(|reason| format!("\"font\": {reason}"))?),
+        };
         Ok(ProjectFile {
             name,
             first_level,
             saving,
             reading,
             language,
+            font,
             extra: members.rest(),
         })
     }
@@ -198,8 +206,22 @@ impl ProjectFile {
         if let Some(language) = &self.language {
             members.add_text("language", language);
         }
+        if let Some(font) = &self.font {
+            members.add_text("font", font.as_str());
+        }
         members.finish(&self.extra).print()
     }
+}
+
+fn font_file(text: &str) -> Result<AssetPath, String> {
+    let file = AssetPath::new(text).map_err(|reason| reason.to_string())?;
+    let is_a_font = FONT_ENDINGS.iter().any(|ending| text.ends_with(ending));
+    if !text.starts_with(FONT_FOLDER) || !is_a_font {
+        return Err(format!(
+            "{text} is not a .ttf or .otf file in {FONT_FOLDER}"
+        ));
+    }
+    Ok(file)
 }
 
 fn plain(text: &str) -> AssetPath {

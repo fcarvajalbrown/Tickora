@@ -25,6 +25,7 @@ FOLDER_ENDINGS = {
     "items": (".item.json",),
     "meters": (".meter.json",),
     "languages": (".json",),
+    "fonts": (".ttf", ".otf", ".txt"),
     "licences": ("",),
 }
 NOT_ON_A_NEW_WINDOWS = (b"vcruntime140", b"msvcp140", b"libgcc_s", b"libstdc++", b"libwinpthread")

@@ -1,16 +1,22 @@
+use std::cell::Cell;
+use std::ops::Range;
+
 use winit::keyboard::KeyCode;
 
 use crate::bindings::{Act, Controls, Press};
 use crate::canvas::Canvas;
-use crate::font;
+use crate::font::{Face, Letters};
+use crate::nav::{Nav, scrolled};
 use crate::pad::{Device, Names, PadButton};
 use crate::paint::{DIM, Metrics, TEXT, centred, shadowed};
+use crate::screens::{Look, rows_in_sight};
 use crate::store::Stored;
 use crate::words::{self, Words};
 
 const EXTRA_ROWS: usize = 5;
 const STEP: i32 = 5;
 const SPEED_STEP: i32 = 10;
+const ROWS_IN_SIGHT: i32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Said {
@@ -35,6 +41,15 @@ pub struct ControlsPage {
     waiting: bool,
     notice: Option<String>,
     words: Words,
+    letters: Letters,
+    scrolled: Cell<usize>,
+}
+
+struct Layout {
+    face: &'static Face,
+    line: i32,
+    top: i32,
+    seen: Range<usize>,
 }
 
 fn rows<A: Act>() -> Vec<Row<A>> {
@@ -50,9 +65,10 @@ fn rows<A: Act>() -> Vec<Row<A>> {
 }
 
 impl ControlsPage {
-    pub fn speaking(words: &Words) -> ControlsPage {
+    pub fn speaking(words: &Words, letters: Letters) -> ControlsPage {
         ControlsPage {
             words: words.clone(),
+            letters,
             ..ControlsPage::default()
         }
     }
@@ -176,34 +192,55 @@ impl ControlsPage {
         }
     }
 
-    fn line<A: Act>(metrics: &Metrics) -> i32 {
-        let room = metrics.height as i32 * 70 / 100 / rows::<A>().len() as i32;
-        (font::face(metrics.small).line as i32 * 5 / 4).min(room)
-    }
-
-    fn top<A: Act>(metrics: &Metrics, row: usize) -> i32 {
-        let whole = rows::<A>().len() as i32 * ControlsPage::line::<A>(metrics);
+    fn layout<A: Act>(&self, metrics: &Metrics) -> Layout {
         let height = metrics.height as i32;
-        let top = ((height - whole) / 2).max(height * 17 / 100);
-        top + row as i32 * ControlsPage::line::<A>(metrics)
+        let rows = rows::<A>().len();
+        let room = height * 70 / 100;
+        let usual_line = |face: &Face| (face.line as i32 * 5 / 4).min(room / rows as i32);
+        let least = metrics.usual().small;
+        let face = metrics.between((least, metrics.small), |face| {
+            room / usual_line(face).max(face.line as i32) >= ROWS_IN_SIGHT.min(rows as i32)
+        });
+        let (line, seen) = if metrics.letters.is_larger() {
+            let line = usual_line(face).max(face.line as i32);
+            let fits = usize::try_from(room / line).unwrap_or(0);
+            let seen = rows_in_sight(rows, fits, self.selected, &self.scrolled);
+            (line, seen)
+        } else {
+            (usual_line(face), 0..rows)
+        };
+        let whole = seen.len() as i32 * line;
+        Layout {
+            face,
+            line,
+            top: ((height - whole) / 2).max(height * 17 / 100),
+            seen,
+        }
     }
 
-    fn row_at<A: Act>(y: f64, size: (u32, u32)) -> Option<usize> {
-        let metrics = Metrics::new(size.0, size.1);
-        (0..rows::<A>().len()).find(|row| {
-            let from = f64::from(ControlsPage::top::<A>(&metrics, *row));
-            (from..from + f64::from(ControlsPage::line::<A>(&metrics))).contains(&y)
-        })
+    fn row_at<A: Act>(&self, y: f64, size: (u32, u32)) -> Option<usize> {
+        let layout = self.layout::<A>(&Metrics::of(size, self.letters));
+        let inside = y - f64::from(layout.top);
+        let row = (inside / f64::from(layout.line.max(1))).floor();
+        let row = (row >= 0.0).then_some(layout.seen.start + row as usize)?;
+        layout.seen.contains(&row).then_some(row)
     }
 
     pub fn point<A: Act>(&mut self, y: f64, size: (u32, u32)) {
-        if let (false, Some(row)) = (self.waiting, ControlsPage::row_at::<A>(y, size)) {
+        if let (false, Some(row)) = (self.waiting, self.row_at::<A>(y, size)) {
             self.selected = row;
         }
     }
 
+    pub fn scroll<A: Act>(&mut self, nav: Nav) {
+        if !self.waiting {
+            let last = rows::<A>().len() - 1;
+            self.selected = scrolled(self.selected, nav).min(last);
+        }
+    }
+
     pub fn click<A: Act>(&mut self, y: f64, size: (u32, u32), controls: &mut Controls<A>) -> Said {
-        let Some(row) = ControlsPage::row_at::<A>(y, size) else {
+        let Some(row) = self.row_at::<A>(y, size) else {
             return Said::Stay;
         };
         self.selected = row;
@@ -211,16 +248,30 @@ impl ControlsPage {
     }
 
     pub fn draw<A: Act>(&self, canvas: &mut Canvas, controls: &Controls<A>, device: Device) {
-        let metrics = Metrics::new(canvas.width, canvas.height);
-        let (heading, small) = (font::face(metrics.heading), font::face(metrics.small));
+        let metrics = canvas.metrics();
+        let layout = self.layout::<A>(&metrics);
+        let small = layout.face;
         let names = match device {
             Device::Pad(names) => names,
             Device::Keys => Names::Xbox,
         };
         let (width, height) = (canvas.width as i32, canvas.height as i32);
         let word = |text: &str| self.words.of(text).into_owned();
-        centred(canvas, heading, &word("CONTROLS"), height / 12, 0, TEXT);
-        for (place, row) in rows::<A>().into_iter().enumerate() {
+        let margins = canvas.width * 9 / 10;
+        let (heading, title) = canvas.fitted(metrics.heading, &word("CONTROLS"), margins);
+        centred(canvas, heading, &title, height / 12, 0, TEXT);
+        let from = (layout.top, layout.line);
+        let look = Look::PLAIN;
+        look.scroll_bar(canvas, &metrics, from, rows::<A>().len(), &layout.seen);
+        let columns = if metrics.letters.is_larger() {
+            [width * 8 / 100, width * 46 / 100, width * 70 / 100]
+        } else {
+            [width / 5, width / 2, width * 7 / 10]
+        };
+        let gap = small.size as i32 / 2;
+        let shown = rows::<A>().into_iter().enumerate();
+        let shown = shown.filter(|(place, _)| layout.seen.contains(place));
+        for (place, row) in shown {
             let selected = place == self.selected;
             let words: [String; 3] = match row {
                 Row::Act(act) if selected && self.waiting => [
@@ -251,18 +302,22 @@ impl ControlsPage {
                 Row::Back => [word("Back"), String::new(), String::new()],
             };
             let color = if selected { TEXT } else { DIM };
-            let y = ControlsPage::top::<A>(&metrics, place);
-            let columns = [width / 5, width / 2, width * 7 / 10];
-            for (text, x) in words.iter().zip(columns) {
-                shadowed(canvas, small, text, (x, y), 0, color);
+            let y = layout.top + (place - layout.seen.start) as i32 * layout.line;
+            for (column, text) in words.iter().enumerate() {
+                let mut after = (column + 1..3).filter(|after| !words[*after].is_empty());
+                let end = after.next().map_or(width * 97 / 100, |after| columns[after] - gap);
+                let room = u32::try_from(end - columns[column]).unwrap_or(0);
+                let (face, text) = canvas.fitted(small.size, text, room);
+                shadowed(canvas, face, &text, (columns[column], y), 0, color);
             }
             if selected {
-                let x = width / 5 - small.width(">  ", 0) as i32;
+                let x = columns[0] - small.width(">  ", 0) as i32;
                 shadowed(canvas, small, ">", (x, y), 0, color);
             }
         }
         if let Some(notice) = &self.notice {
-            centred(canvas, small, notice, height * 9 / 10, 0, TEXT);
+            let (face, notice) = canvas.fitted(small.size, notice, margins);
+            centred(canvas, face, &notice, height * 9 / 10, 0, TEXT);
         }
     }
 }
@@ -326,7 +381,7 @@ mod tests {
     fn every_word_of_the_page_is_listed() {
         let words = Words::new(&an_empty_and_a_long_language(), 1);
         let mut controls = Controls::<Deed>::default();
-        let mut page = ControlsPage::speaking(&words);
+        let mut page = ControlsPage::speaking(&words, Letters::default());
         let mut canvas = Canvas::new(SIZE.0, SIZE.1);
         page.draw(&mut canvas, &controls, Device::Keys);
         key(&mut page, &mut controls, KeyCode::Enter);
@@ -349,8 +404,8 @@ mod tests {
             page.draw(&mut canvas, &controls, Device::Keys);
             assert!(canvas.spilled == 0 && !canvas.rects.is_empty(), "{size:?}");
         }
-        let last = ControlsPage::top::<Deed>(&Metrics::new(SIZE.0, SIZE.1), 7);
-        let y = f64::from(last) + 2.0;
+        let layout = page.layout::<Deed>(&Metrics::new(SIZE.0, SIZE.1));
+        let y = f64::from(layout.top + 7 * layout.line) + 2.0;
         assert_eq!(page.click(y, SIZE, &mut controls), Said::Back);
         assert_eq!(page.click(1.0, SIZE, &mut controls), Said::Stay);
     }

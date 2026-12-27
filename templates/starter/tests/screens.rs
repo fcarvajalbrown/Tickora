@@ -162,10 +162,14 @@ impl Bot {
     }
 
     fn picture(&mut self, name: &str) {
-        let picture = self.running.draw(SIZE.0, SIZE.1);
+        self.picture_of(name, SIZE);
+    }
+
+    fn picture_of(&mut self, name: &str, size: (u32, u32)) {
+        let picture = self.running.draw(size.0, size.1);
         self.pictures += 1;
         if let Some((renderer, folder)) = &self.renderer {
-            let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
+            let mut target = renderer.offscreen(size.0, size.1).unwrap();
             let (scene, camera) = (&picture.scene, &picture.scene.camera);
             let (view, display) = (picture.view, &picture.display);
             renderer
@@ -284,6 +288,118 @@ fn the_language_is_changed_in_the_settings_and_kept_and_never_changes_the_hash()
     let hash_in_spanish = reads_the_note(&mut bot, &options, "in_spanish");
     assert_eq!(hash_in_spanish, hash_in_english);
     assert_eq!(bot.game().front().words().missed(), [""; 0]);
+}
+
+const IN_ANY_LETTERS: &str = "\u{c5}ngstr\u{f6}m, o\u{f9}, \u{141}\u{f3}d\u{17a}, \u{395}\u{3bb}\u{3bb}\u{3ac}\u{3b4}\u{3b1}, \u{41f}\u{440}\u{438}\u{432}\u{435}\u{442}";
+const SAID: &str = "Do not come down here. The lamp is all that is left.";
+const HEARD: &str = "Water runs behind the wall.";
+
+fn a_copy_that_speaks(name: &str) -> PathBuf {
+    let root = a_copy_in_spanish_too(name);
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/inter");
+    std::fs::create_dir_all(root.join("fonts")).unwrap();
+    let file = "Inter-Medium.ttf";
+    std::fs::copy(fonts.join(file), root.join("fonts").join(file)).unwrap();
+    let about = std::fs::read_to_string(root.join("tickora.json")).unwrap();
+    let named = format!("{IN_ANY_LETTERS}\", \"font\": \"fonts/{file}");
+    std::fs::write(root.join("tickora.json"), about.replace("Starter Game", &named)).unwrap();
+    let level = root.join("levels/small_room.level.json");
+    let text = std::fs::read_to_string(&level).unwrap();
+    let sound = |id: &str, more: &str| {
+        format!(
+            r#"{{"id": "{id}", "kind": "sound", "at": [100, 100, 100], "set": {{"sound": "audio/cellar.wav", "starts_playing": true, {more}}}}},"#
+        )
+    };
+    let voice = sound("sound-voice", &format!(r#""reach": 0, "subtitle": "{SAID}""#));
+    let water = sound(
+        "sound-water",
+        &format!(r#""reach": 0, "speech": false, "subtitle": "{HEARD}""#),
+    );
+    let objects = "\"objects\": [";
+    assert!(text.contains(objects));
+    let text = text.replacen(objects, &format!("{objects}{voice}{water}"), 1);
+    std::fs::write(&level, text).unwrap();
+    let spanish = root.join("languages/es.json");
+    let text = std::fs::read_to_string(&spanish).unwrap();
+    let words = "\"words\": {";
+    let more = format!(
+        "{words}\"{SAID}\": \"No bajes. La l\u{e1}mpara es todo lo que queda.\", \"{HEARD}\": \"Corre agua detr\u{e1}s del muro.\","
+    );
+    std::fs::write(&spanish, text.replacen(words, &more, 1)).unwrap();
+    root
+}
+
+#[test]
+fn the_language_is_written_in_any_font_and_size_and_a_voice_is_read_while_it_plays() {
+    const LARGE: (u32, u32) = (1280, 720);
+    let root = a_copy_that_speaks("any_font");
+    let (font, mistakes) = level::font(Some(&root));
+    assert_eq!(mistakes, [""; 0]);
+    assert!(IN_ANY_LETTERS.chars().all(|letter| font.has(letter)));
+    let options = options(&root);
+    let mut bot = Bot::new(&options);
+    bot.picture_of("title_in_any_letters", LARGE);
+    let turn = |bot: &mut Bot, field: Field, times: i32| {
+        for _ in 0..times {
+            bot.running.game_mut().front_mut().settings.turn(field, 1);
+        }
+    };
+    bot.presses(&[KeyCode::Enter]);
+    bot.wait(20);
+    let subtitles = bot.cellar().subtitles();
+    let read: Vec<(&str, bool)> = subtitles
+        .iter()
+        .map(|it| (it.text.as_str(), it.is_speech))
+        .collect();
+    assert_eq!(read, [(SAID, true), (HEARD, false)]);
+    let overlay = |bot: &mut Bot| bot.running.draw(LARGE.0, LARGE.1).overlay.len();
+    let speech = overlay(&mut bot);
+    bot.picture_of("a_voice_is_read", LARGE);
+    turn(&mut bot, Field::Subtitles, 1);
+    let both = overlay(&mut bot);
+    bot.picture_of("sounds_are_read_too", LARGE);
+    turn(&mut bot, Field::Subtitles, 1);
+    let off = overlay(&mut bot);
+    assert!(off < speech && speech < both, "{off} {speech} {both}");
+    turn(&mut bot, Field::Subtitles, 1);
+    turn(&mut bot, Field::Language, 1);
+    turn(&mut bot, Field::TextSize, 3);
+    bot.picture_of("a_voice_in_spanish_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape]);
+    bot.picture_of("pause_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::ArrowDown, KeyCode::ArrowDown, KeyCode::ArrowDown]);
+    bot.presses(&[KeyCode::Enter]);
+    bot.picture_of("settings_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape, KeyCode::ArrowDown, KeyCode::Enter]);
+    bot.picture_of("controls_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::Escape, KeyCode::Escape]);
+    bot.walks_to(NOTE, 110.0);
+    bot.uses("read the letter");
+    bot.picture_of("note_at_the_largest_size", LARGE);
+    bot.presses(&[KeyCode::KeyE]);
+    for _ in 0..200 {
+        if bot.cellar().subtitles().is_empty() {
+            break;
+        }
+        bot.wait(10);
+    }
+    assert_eq!(bot.cellar().subtitles(), []);
+    bot.replays(&options);
+}
+
+#[test]
+fn a_font_that_cannot_be_used_is_named_and_the_built_in_one_is_shown() {
+    let root = a_copy_that_speaks("no_font");
+    std::fs::write(root.join("fonts/Inter-Medium.ttf"), "nothing").unwrap();
+    let (font, mistakes) = level::font(Some(&root));
+    assert!(std::ptr::eq(font, tickora_app::Font::built_in()));
+    assert_eq!(
+        mistakes,
+        ["fonts/Inter-Medium.ttf is not a TTF or OTF font"]
+    );
+    std::fs::remove_file(root.join("fonts/Inter-Medium.ttf")).unwrap();
+    let (_, mistakes) = level::font(Some(&root));
+    assert!(mistakes[0].starts_with("fonts/Inter-Medium.ttf cannot be read"));
 }
 
 #[test]

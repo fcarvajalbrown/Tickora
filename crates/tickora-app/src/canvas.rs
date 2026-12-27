@@ -1,5 +1,8 @@
 use tickora_render::PixelRect;
 
+use crate::font::{Face, Letters};
+use crate::paint::Metrics;
+
 #[derive(Debug, Default)]
 pub struct Canvas {
     pub width: u32,
@@ -7,6 +10,8 @@ pub struct Canvas {
     pub dry: bool,
     pub outlined: bool,
     pub spilled: usize,
+    pub cut: usize,
+    pub letters: Letters,
     pub rects: Vec<PixelRect>,
 }
 
@@ -18,6 +23,8 @@ impl Canvas {
             dry: false,
             outlined: false,
             spilled: 0,
+            cut: 0,
+            letters: Letters::default(),
             rects: Vec::new(),
         }
     }
@@ -27,6 +34,21 @@ impl Canvas {
             dry: true,
             ..Canvas::new(width, height)
         }
+    }
+
+    pub fn with(self, letters: Letters) -> Self {
+        Canvas { letters, ..self }
+    }
+
+    pub fn metrics(&self) -> Metrics {
+        Metrics::of((self.width, self.height), self.letters)
+    }
+
+    pub fn fitted(&mut self, wanted: u32, text: &str, room: u32) -> (&'static Face, String) {
+        let face = self.letters.font().fitted(wanted, text, 0, room);
+        let shown = face.shortened(text, room);
+        self.cut += usize::from(shown != text);
+        (face, shown)
     }
 
     pub fn fill(&mut self, from: (i32, i32), to: (i32, i32), color: [u8; 4]) {

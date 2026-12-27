@@ -4009,9 +4009,11 @@ dependencies = [
 name = "tickora-app"
 version = "0.7.0"
 dependencies = [
+ "ab_glyph_rasterizer",
  "cpal",
  "gilrs",
  "serde",
+ "skrifa",
  "tickora-audio",
  "tickora-core",
  "tickora-play",

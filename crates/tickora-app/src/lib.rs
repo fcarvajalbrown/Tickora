@@ -17,6 +17,7 @@ pub mod measure;
 pub mod menu;
 pub mod nav;
 pub mod options;
+mod outlines;
 pub mod pacing;
 pub mod pack_page;
 pub mod pad;
@@ -34,7 +35,10 @@ pub mod session;
 pub mod settings;
 pub mod sheet;
 pub mod sound;
+pub mod stack;
 pub mod stage;
+#[cfg(test)]
+mod sizes;
 mod starts;
 pub mod store;
 #[cfg(test)]
@@ -56,4 +60,6 @@ pub use sound::Sound;
 pub use stage::Stage;
 pub use winit::event::{MouseButton, MouseScrollDelta};
 pub use winit::keyboard::KeyCode;
+pub use font::{Font, Letters};
+pub use settings::Subtitles;
 pub use words::{Language, Words};
