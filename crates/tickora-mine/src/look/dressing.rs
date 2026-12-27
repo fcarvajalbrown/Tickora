@@ -134,12 +134,16 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "shovel",
 ];
 
+const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
+const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
+
 struct Piece {
     mesh: Arc<Mesh>,
     location: [f64; 3],
     yaw: f64,
     drawn_within: f64,
     shades: bool,
+    soiled: bool,
 }
 
 pub(super) struct Dressing {
@@ -314,6 +318,7 @@ impl Plan<'_> {
             yaw,
             drawn_within,
             shades: drawn_within > DEBRIS_CM,
+            soiled: SOILED_PIECES.iter().any(|start| name.starts_with(start)),
         };
         self.pieces.entry(tile).or_default().push(piece);
     }
@@ -528,6 +533,7 @@ impl Plan<'_> {
             yaw,
             drawn_within: ALWAYS_CM,
             shades: false,
+            soiled: false,
         });
     }
 
@@ -701,6 +707,7 @@ impl Frame<'_> {
         let above = self
             .grid()
             .on_surface(super::tile_under(self.grid(), eye[0], eye[1]));
+        let in_the_kit = laid::kit().is_some_and(|kit| kit.pieces(tile).is_some());
         for piece in pieces {
             let wanted = in_view || piece.shades && !above;
             if !wanted || distance > piece.drawn_within {
@@ -708,6 +715,7 @@ impl Frame<'_> {
             }
             let mut instance = MeshInstance::new(piece.mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
+            instance.color = (piece.soiled && in_the_kit).then_some(SOILED);
             self.instances.push(instance);
         }
     }
