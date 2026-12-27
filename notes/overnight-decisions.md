@@ -1486,3 +1486,15 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 | The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
 | Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
 | How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
+
+## Levels and Play in a window for an agent (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| Does Play in its own window by the agent ask first | a. Yes, each time, as for settings (recommended: a window on your screen is another matter than Play in the 3D view, and it can come while you type). b. No, as Play in the 3D view. c. Once for each time the editor is open | a | `play` in `projects.rs` and `ask_for_the_agent` in `linked.rs` |
+| Where that window opens | a. Without the keyboard and not full screen; the game waits for a click (recommended: nothing you type goes into the game). b. In front and active after your yes | a. On Linux the desktop decides about the keyboard | `--in-background` in `apart.rs` |
+| May the agent play a level the editor does not show | a. Yes in its own window, no in the 3D view, which stays yours (recommended). b. In both | a | `level` in `play` of `projects.rs` |
+| A copy of a level by the agent | a. A step that is saved with the project, as all its changes (recommended). b. On the disk at once, as *Save Level As* | a | `new_level` in `editing.rs` |
+| Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
+
+Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.

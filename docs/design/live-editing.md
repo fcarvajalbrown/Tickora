@@ -66,11 +66,11 @@ The editor needs no part of `tickora-mcp`. Both use a new crate, `tickora-link`,
 
 | The server asks | The editor answers |
 | --- | --- |
-| `state`, with the number of the copy it has | "the same", or every level and script as text; always the unsaved files, how many steps can be undone and redone, and the number of this copy |
+| `state`, with the number of the copy it has | "the same", or every level, script and graph as text; always the unsaved files, how many steps can be undone and redone, and the number of this copy |
 | `run`: a name and a list of commands | the step that was made, or why nothing was changed |
 | `undo`, `redo` | the step taken back or done again, or why not |
 | `save` | the files written, or why none |
-| `person`: a file to delete or settings to change, and the number of an earlier question | yes, no, or that it waits and under which number |
+| `person`: a file to delete, settings to change or a level to play in its own window, and the number of an earlier question | yes, no, or that it waits and under which number |
 | `play`: start, stop or look. A start is answered before the game begins, because that can take longer than a link waits; the server then looks until it runs | whether a game runs, in which level, for how many ticks, and where it is kept |
 
 A level travels as the same text that is saved to disk, and a command as JSON with the same words as a level file (`crates/tickora-project/src/wire.rs`). So the link carries nothing that the level format does not already define.
@@ -130,6 +130,7 @@ Deleting a file and changing `tickora.json` ask the person first (Felipe's answe
 - **The editor holds the rule.** A list of commands from an agent that deletes or moves a level, or takes away a script, graph, material, item or meter that is there, is refused as a whole, whatever program sent it. The server without an editor refuses the same. Making a level where one is already was refused before. An agent still takes back its own new file with undo. It may also empty a file by editing it, such as a script without text or a level without objects: the file stays, and undo brings the contents back.
 - **A deleted file is a step.** It is the agent's, both can undo it, and saving takes the file from the disk. Saving still refuses to delete a file that nobody agreed to.
 - **A setting is no step.** The list of steps holds levels and texts, not `tickora.json`. The window says that undo does not take it back.
+- **Play in its own window is asked too.** A window on the person's screen is another matter than Play in the 3D view, which starts without a question. After the yes the editor starts the game with `--in-background`: the window is not active, and not full screen at first. An open choice, in `notes/overnight-decisions.md`.
 - **One window at a time,** never during a drag, and never over another question of the editor. The game in the view waits behind it.
 - **A yes belongs to one question.** Asking for the same file again shows the window again. An agreed deletion that was undone needs a new question: `tickora_redo` refuses it and names `tickora_delete_file`, and saving no longer takes the file away. The person's own redo does the deletion again. Files that another program took away are steps "From outside" and a backup is brought back as a step of the person, so the agent does neither again.
 
@@ -140,7 +141,7 @@ Wanted: only this computer, only this user, no way in for a web page.
 - **Only this computer:** the editor binds `127.0.0.1` and nothing else.
 - **No way in for a web page:** the link is not HTTP, and the first line must hold the secret, 32 random bytes from the system. A page can send bytes to a local port, but cannot read `link.json`, and learns nothing: before the secret is right the editor sends nothing back and closes. The first line may be at most 4,096 bytes and must arrive within 2 seconds. The secret is compared without stopping at the first wrong letter. At most 8 links are open at once.
 - **Only this user:** on Linux `link.json` is made readable by its owner alone. On Windows it has the rights of the project's folder, so another account of the same PC that may read the project could read the secret; see the open decisions.
-- **What a link can do at most:** make commands on levels and scripts of the open project, undo its own last step, ask the editor to save, ask the person a question, and press Play and Stop. It cannot run another program, name a file that is not a level, script, graph, material, item or meter, or reach another project. Every command goes through the same checks as a click.
+- **What a link can do at most:** make commands on levels and scripts of the open project, undo its own last step, ask the editor to save, ask the person a question, and press Play and Stop; Play in its own window only after a yes. It cannot run another program, name a file that is not a level, script, graph, material, item or meter, or reach another project. Every command goes through the same checks as a click.
 - The secret is new each time the editor opens a project, and the file is removed when the editor closes.
 
 ## Limits
@@ -206,6 +207,7 @@ Steps 1 to 4 are built, and their tests pass on Windows and Linux. Step 6 is bui
 | 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
 | 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, seven tests with the built server and a stand-in editor |
 | 5, in part | The built server of the starter against the editor's own harness: item, meter, placing, Play, deleting. No pictures yet | `templates/starter/tests/agent.rs` |
+| Levels, copies and Play in its own window | `new_level.rs` and `copies.rs` of `tickora-project`, used by the menus of the editor and by `editing.rs` of `tickora-mcp`; `apart.rs` and `linked.rs` of the editor | `crates/tickora-mcp/tests/editing.rs` and `linked.rs`, `crates/tickora-editor/tests/apart.rs`, `templates/starter/tests/agent.rs` |
 | 6 | `crates/tickora-link/src/questions.rs`, `playing.rs`; `linked.rs` and `open.rs` of the editor; `deletion.rs` and `folder.rs` of `tickora-project`; `projects.rs` of `tickora-mcp` | `crates/tickora-editor/tests/asking.rs`, three of `crates/tickora-mcp/tests/linked.rs`, two of `crates/tickora-project/tests/folder.rs` |
 | 7 | Not started. Unsaved work comes back as one step, not step by step | |
 | 8 | `outside.rs` and `both.rs` in `tickora-project`, `outside.rs` in `tickora-editor` | `tests/outside.rs` in the first, `tests/backups.rs` in the second |
