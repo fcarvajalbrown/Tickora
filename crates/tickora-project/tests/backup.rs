@@ -229,6 +229,32 @@ fn thinning_takes_only_old_backups_and_nothing_a_person_put_there() {
     assert_eq!(scratch.read(SCRIPT), "first");
 }
 
+#[test]
+#[cfg(windows)]
+fn an_old_backup_that_another_program_holds_stops_no_new_one() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let scratch = Scratch::new("held");
+    let old = |day: usize| {
+        let name = format!("{BACKUP_FOLDER}/2020-01-{day:02}_10-00-00_before-saving/{SCRIPT}");
+        scratch.0.join(name)
+    };
+    for day in 1..=25 {
+        fs::create_dir_all(old(day).parent().unwrap()).unwrap();
+        fs::write(old(day), format!("{day}")).unwrap();
+    }
+    let held = fs::File::options().read(true).share_mode(0).open(old(1));
+    let held = held.unwrap();
+    let (folder, _, mut backups) = scratch.open();
+    let kept = backups.keep(Why::BringBack, folder.all_on_disk());
+    assert!(kept.unwrap().is_some());
+    assert!(old(1).exists() && !old(2).exists());
+    drop(held);
+    scratch.write(SCRIPT, "second");
+    let (folder, _, mut backups) = scratch.open();
+    backups.keep(Why::Save, folder.all_on_disk()).unwrap();
+    assert!(!old(1).exists());
+}
+
 fn big_level(name: &str) -> Level {
     let kinds = Kinds::engine();
     let mut level = Level::new(name);

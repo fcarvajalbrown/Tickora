@@ -396,7 +396,7 @@ impl Backups {
             })
             .collect();
         for backup in thinned(&all, &held, now()) {
-            self.remove(&backup)?;
+            let _ = self.remove(&backup);
         }
         for half in self.names()? {
             let name = half.file_name().and_then(|name| name.to_str());
