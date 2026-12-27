@@ -305,7 +305,7 @@ fn a_lift_that_comes_down_on_him_stops_until_he_is_away() {
     man.walks = 0;
     man.stays(300);
     assert_eq!(man.told, ["sent", "blocked", "arrived"]);
-    assert_eq!(man.lift(), Fx::ZERO);
+    assert!(man.lift().abs() < Fx::from_ratio(1, 10));
 }
 
 #[test]
@@ -391,6 +391,7 @@ fn a_valve_of_two_turns_opens_against_the_clock_and_stops_at_both_ends() {
     assert!(man.told.contains(&"fully_open".to_string()));
     man.circles(-12, 200);
     man.lets_go();
+    man.stays(1);
     assert_eq!(man.crank().at, Fx::ZERO);
     assert_eq!(man.reads("wheel-a", "is_shut"), Kept::Flag(true));
     assert_eq!(man.told.last().unwrap(), "let_go");

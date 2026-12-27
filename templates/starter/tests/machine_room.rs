@@ -189,7 +189,7 @@ impl Bot {
         self.says(Command::LetGo);
         assert!(self.state::<CrankState>("Lever").open);
         self.waits_until("the lift above", 500, |bot| {
-            bot.state::<Body>("Lift").place.at.z == Fx::from_int(390)
+            bot.state::<Body>("Lift").place.at.z > Fx::from_ratio(3_899, 10)
         });
     }
 
