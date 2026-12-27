@@ -41,6 +41,7 @@ pub(crate) struct LampPlan {
     may_put_out: bool,
     shine: Shine,
     volume: Volume,
+    kept_in: Option<Volume>,
     light_sound: String,
     out_sound: String,
 }
@@ -59,6 +60,19 @@ impl Component for LampState {
             ("fade", FieldValue::Int(self.fade.into())),
         ]
     }
+}
+
+fn lamp_box(lamp: Location, row: &Row) -> Volume {
+    let [x, y, z] = row.vector("box_offset").map(Hundredths::to_fx);
+    let half = row
+        .vector("box_size")
+        .map(|side| side.to_fx() / Fx::from_int(2));
+    let turn = row.number("box_turn").to_fx();
+    Volume::around(
+        Location::new(lamp.x + x, lamp.y + y, lamp.z + z),
+        Axes::from_degrees(Fx::ZERO, turn, Fx::ZERO),
+        Location::new(half[0], half[1], half[2]),
+    )
 }
 
 impl LampPlan {
@@ -86,6 +100,7 @@ impl LampPlan {
             may_light: by_hand != "nobody",
             may_put_out: by_hand == "both",
             volume: Volume::new(object, [Hundredths::whole(SIDE_CM); 3]),
+            kept_in: row.flag("in_box").then(|| lamp_box(at, row)),
             light_sound: row.text("light_sound"),
             out_sound: row.text("out_sound"),
         }
@@ -100,6 +115,9 @@ impl LampPlan {
     }
 
     fn reaches(&self, at: Location) -> bool {
+        if self.kept_in.as_ref().is_some_and(|it| !it.contains(at)) {
+            return false;
+        }
         let raw = |to: Fx, from: Fx| i128::from(to.raw()) - i128::from(from.raw());
         let away = [
             raw(at.x, self.at.x),
