@@ -38,6 +38,8 @@ pub(super) struct Air {
     pub shade_keeps: f32,
     pub fog_height_falloff: f32,
     pub bounce: f32,
+    pub haze_by_distance: [(f64, f32); 4],
+    pub glint: f32,
 }
 
 const MINE_WIDE: Air = Air {
@@ -64,6 +66,8 @@ const MINE_WIDE: Air = Air {
     shade_keeps: 0.0,
     fog_height_falloff: FOG.height_falloff,
     bounce: 1.0,
+    haze_by_distance: [(0.0, 1.0); 4],
+    glint: 0.0,
 };
 const BOARDED: Air = Air {
     haze: 0.0009,
@@ -89,9 +93,13 @@ const BOARDED: Air = Air {
     shade_keeps: 0.035,
     fog_height_falloff: 0.0,
     bounce: 0.2,
+    haze_by_distance: [(0.0, 1.0); 4],
+    glint: 0.0,
 };
 const ROADS: Air = Air {
     haze: 0.0004,
+    glint: 1.0,
+    haze_by_distance: [(60.0, 0.0), (220.0, 1.0), (450.0, 1.0), (1_000.0, 0.0)],
     fog_density: MINE_WIDE.fog_density,
     fog_end: MINE_WIDE.fog_end,
     fog_height_falloff: MINE_WIDE.fog_height_falloff,
