@@ -714,7 +714,7 @@ fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
         .hypot(to[2] - from[2])
 }
 
-fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
+pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
     let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
     let away = apart(beam.location, at).max(1.0);
     let [forward, _, _] = beam.rotation.axes();

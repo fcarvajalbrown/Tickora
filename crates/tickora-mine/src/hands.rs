@@ -5,7 +5,10 @@ use std::sync::{Arc, OnceLock};
 use tickora_assets::{AssetSet, Embedded};
 use tickora_core::fx::Fx;
 use tickora_render::scene3::MAX_LIGHTS;
-use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3};
+use tickora_render::{
+    Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3, SpotLight,
+    SpotShape,
+};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::dream::Dream;
@@ -56,6 +59,10 @@ const BEAM_LOCAL: [f64; 3] = [10.0, 0.4, 9.6];
 const GLOW_FROM_FLAME: [f64; 3] = [-11.0, 9.0, 15.0];
 const GLOW_INTENSITY: f32 = 0.8;
 const GLOW_RADIUS_CM: f64 = 15.0;
+const BARE_FLAME_FROM_FLAME: [f64; 3] = [-13.0, 19.0, 27.0];
+const BARE_FLAME_INTENSITY: f32 = 36.0;
+const BARE_FLAME_RADIUS_CM: f64 = 16.0;
+const LAMP_OUTSHINES_THE_FLAME: f32 = 4.0;
 const FLAME_LIT: [f32; 4] = [12.0, 7.0, 2.2, 1.0];
 const FLAME_OUT: [f32; 4] = [0.02, 0.015, 0.01, 1.0];
 const LAMP_ROLL: f64 = 12.0;
@@ -744,20 +751,50 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         scene.instances.extend(arm_at_the_crank(mine, eye, reach));
     }
     if shining {
-        let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
         let player = mine.body();
         let fading = 1.0 - fallen(player, tick) as f32;
         scene.lights.truncate(MAX_LIGHTS - 1);
-        scene.lights.push(PointLight {
-            location: world(eye, glow),
-            color: [1.0, 0.8, 0.52],
-            intensity: GLOW_INTENSITY * brightness * fading,
-            attenuation_radius: GLOW_RADIUS_CM,
-            falloff_pow: 1.0,
-            specular_color: None,
-            cast_specular: true,
-            affected_by_ssao: false,
+        scene.lights.push(flame_on_the_hand(
+            eye,
+            pose.lamp,
+            &scene.spots,
+            mine.lamp().shut_part(),
+            brightness * fading,
+        ));
+    }
+}
+
+fn flame_on_the_hand(
+    eye: Eye,
+    lamp: [f64; 3],
+    spots: &[SpotLight],
+    shut: f64,
+    brightness: f32,
+) -> PointLight {
+    let from_flame = |part: f64| {
+        let local: [f64; 3] = std::array::from_fn(|i| {
+            let away = GLOW_FROM_FLAME[i] + (BARE_FLAME_FROM_FLAME[i] - GLOW_FROM_FLAME[i]) * part;
+            (lamp[i] + FLAME_LOCAL[i] + away) * SCALE
         });
+        world(eye, local)
+    };
+    let overhead = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square)
+        .map(|spot| crate::look::lit_by(spot, from_flame(0.0)))
+        .fold(0.0, f32::max);
+    let open = 1.0 - smooth(shut) as f32;
+    let bare = open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0);
+    PointLight {
+        location: from_flame(f64::from(bare)),
+        color: [1.0, 0.8, 0.52],
+        intensity: (GLOW_INTENSITY + (BARE_FLAME_INTENSITY - GLOW_INTENSITY) * bare) * brightness,
+        attenuation_radius: GLOW_RADIUS_CM
+            + (BARE_FLAME_RADIUS_CM - GLOW_RADIUS_CM) * f64::from(bare),
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: true,
+        affected_by_ssao: false,
     }
 }
 
@@ -1263,6 +1300,47 @@ mod tests {
             look::scene3(runner.sim(), runner.tick(), look::eye(runner.sim()))
         };
         assert_eq!(draw(&a), draw(&b));
+    }
+
+    #[test]
+    fn an_open_flame_lights_the_hand_unless_a_lamp_overhead_does_and_a_shut_one_never() {
+        let eye = Eye {
+            location: [600.0, 900.0, 170.0],
+            yaw: 40.0,
+            pitch: -6.0,
+        };
+        let shut = flame_on_the_hand(eye, LAMP_REST, &[], 1.0, 1.0);
+        let open = flame_on_the_hand(eye, LAMP_REST, &[], 0.0, 1.0);
+        assert_eq!(shut.intensity, GLOW_INTENSITY);
+        assert_eq!(shut.attenuation_radius, GLOW_RADIUS_CM);
+        assert_eq!(open.intensity, BARE_FLAME_INTENSITY);
+        assert_eq!(open.attenuation_radius, BARE_FLAME_RADIUS_CM);
+        assert_ne!(open.location, shut.location);
+        let half = flame_on_the_hand(eye, LAMP_REST, &[], 0.5, 1.0);
+        assert!(half.intensity > shut.intensity && half.intensity < open.intensity);
+        let low = flame_on_the_hand(eye, LAMP_REST, &[], 0.0, 0.25);
+        assert_eq!(low.intensity, BARE_FLAME_INTENSITY * 0.25);
+        let [x, y, z] = shut.location;
+        let mut overhead = SpotLight::new([x, y, z + 20.0], Rotator::new(-90.0, 0.0, 0.0));
+        overhead.shape = SpotShape::Square;
+        overhead.intensity = 50.0;
+        overhead.attenuation_radius = 500.0;
+        overhead.fov = 150.0;
+        assert_eq!(
+            flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
+            shut
+        );
+        overhead.location[0] += 300.0;
+        assert_eq!(
+            flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
+            open
+        );
+        overhead.shape = SpotShape::Cone;
+        overhead.location[0] = x;
+        assert_eq!(
+            flame_on_the_hand(eye, LAMP_REST, &[overhead], 0.0, 1.0),
+            open
+        );
     }
 
     #[test]
