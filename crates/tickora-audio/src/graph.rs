@@ -94,6 +94,16 @@ impl MixGraph {
         self.gains.get(id.0 as usize).copied()
     }
 
+    pub fn gain_to_master(&self, id: SubmixId) -> Fx {
+        let mut at = id.0 as usize;
+        let mut gain = Fx::ONE;
+        while let Some(parent) = self.parents.get(at).copied().flatten() {
+            gain *= self.gains[at];
+            at = parent;
+        }
+        gain
+    }
+
     pub(crate) fn children_first(&self) -> impl Iterator<Item = (usize, usize, Fx)> + '_ {
         self.children_first.iter().map(|&index| {
             (
@@ -138,6 +148,19 @@ mod tests {
         assert_eq!(graph.id("sfx"), Some(SubmixId(3)));
         let order: Vec<(usize, usize)> = graph.children_first().map(|(c, p, _)| (c, p)).collect();
         assert_eq!(order, [(2, 3), (1, 0), (3, 0)]);
+    }
+
+    #[test]
+    fn the_way_to_the_master_multiplies_every_gain_but_the_masters() {
+        let half = |name: &str, parent: &str| SubmixDef {
+            gain: Fx::from_ratio(1, 2),
+            ..def(name, parent)
+        };
+        let submixes = [half("steps", "sfx"), half("sfx", "master")];
+        let graph = MixGraph::new(Fx::from_int(3), &submixes).unwrap();
+        let steps = graph.id("steps").unwrap();
+        assert_eq!(graph.gain_to_master(steps), Fx::from_ratio(1, 4));
+        assert_eq!(graph.gain_to_master(SubmixId::MASTER), Fx::ONE);
     }
 
     #[test]

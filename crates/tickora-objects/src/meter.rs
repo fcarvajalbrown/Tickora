@@ -1,11 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use tickora_core::ecs::{Component, FieldValue, Fields};
+use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::hash::StateHasher;
-use tickora_project::{Going, Hundredths, Mark, Meter, Meters, Then};
+use tickora_core::noise::Location;
+use tickora_play::mover::distance;
+use tickora_project::{Going, Hundredths, Mark, Meter, Meters, Move, Then, While};
 
 use crate::events::hash_text;
+use crate::stages::Objects;
 use crate::waiting::TICKS_PER_SECOND;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,6 +123,57 @@ impl Component for MeterStates {
             .map(|(name, state)| format!("{name} {}", state.value()))
             .collect();
         vec![("values", FieldValue::Text(shown.join(", ")))]
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Doing {
+    pub feet: Location,
+    pub is_lit: bool,
+    pub is_running: bool,
+    pub lamp_is_on: bool,
+}
+
+impl Objects {
+    fn holds(&self, world: &World, it: &Move, doing: &Doing) -> bool {
+        match it.when {
+            While::Always => true,
+            While::InTheDark => !doing.is_lit,
+            While::InTheLight => doing.is_lit,
+            While::Running => doing.is_running,
+            While::LampIsOn => doing.lamp_is_on,
+            While::CreatureNear => {
+                let within = it.within.to_fx();
+                let mut creatures = self.creatures(world);
+                creatures.any(|creature| distance(creature.at, doing.feet) <= within)
+            }
+            While::Hunted => self.is_hunted(world),
+        }
+    }
+
+    pub fn move_meters(&mut self, world: &mut World, meters: &Meters, doing: &Doing) {
+        if meters.is_empty() || self.stands_still() || self.has_ended() {
+            return;
+        }
+        let mut reached = Vec::new();
+        for (name, meter) in meters.iter() {
+            let moves = meter.moves.iter();
+            let by = moves
+                .filter(|it| self.holds(world, it, doing))
+                .map(|it| it.by.count())
+                .sum();
+            for (_, states) in world.query_mut::<MeterStates>() {
+                if let Some(state) = states.get_mut(name) {
+                    reached.extend(state.change(meter, by));
+                }
+            }
+        }
+        for then in reached {
+            match then {
+                Then::Ends(text) => self.end(false, &text),
+                Then::Run(function) => self.run_next_tick(&function),
+            }
+        }
     }
 }
 

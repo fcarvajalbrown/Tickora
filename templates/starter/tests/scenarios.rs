@@ -71,12 +71,19 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
     assert_ne!(text, alone);
     assert_eq!(host.sim().outcome(), Outcome::Escaped);
 
-    let mut game = Window::new(seed, &Options::default());
+    let mut game = Window::new(
+        seed,
+        &Options {
+            skip_menu: true,
+            ..Options::default()
+        },
+    );
     let log = InputLog::from_bytes(&host.input_log()).unwrap();
     let summary = Summary {
         seed,
         start: None,
         broke: None,
+        changed: None,
         level: None,
         ticks,
         state_hash: host.state_hash(),

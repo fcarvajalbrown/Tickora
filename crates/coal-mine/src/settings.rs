@@ -1,23 +1,17 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
+pub use tickora_app::settings::{BRIGHTNESS, FILE, FRAME_LIMITS, SENSITIVITY, VOLUME_STEPS};
+use tickora_app::settings::{gain, gamma, next_sensitivity, next_view_width, share_of};
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
 use tickora_mine::{Language, Words, look};
-use tickora_render::{ShadowQuality, ViewMode, tone};
+use tickora_render::{ShadowQuality, ViewMode};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
 
-pub const FILE: &str = "settings.txt";
-pub const BRIGHTNESS: (i32, i32) = (-5, 5);
-pub const VOLUME_STEPS: u32 = 10;
 pub const HEAD_BOB_STEPS: u32 = 10;
 pub const VIEW_WIDTH: (i32, i32) = (60, look::FOV as i32);
-const VIEW_WIDTH_STEP: i32 = 2;
-pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
-const SENSITIVITY_STEP: f64 = 0.1;
-const GAMMA_STEP: f64 = 0.1;
-pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
 const SHADOW_FILTERS: [ShadowQuality; 3] = [
     ShadowQuality::Low,
     ShadowQuality::Medium,
@@ -289,12 +283,11 @@ impl Default for Settings {
 
 impl Settings {
     pub fn gamma(&self) -> f32 {
-        (tone::DEFAULT_GAMMA + GAMMA_STEP * f64::from(self.brightness)) as f32
+        gamma(self.brightness)
     }
 
     pub fn gain(&self) -> f32 {
-        let fraction = self.volume as f32 / VOLUME_STEPS as f32;
-        fraction * fraction
+        gain(self.volume)
     }
 
     pub fn head_bob_strength(&self) -> f64 {
@@ -313,8 +306,7 @@ impl Settings {
     pub fn adjust(&mut self, field: Field, direction: i32) {
         match field {
             Field::ViewWidth => {
-                self.view_width = (self.view_width + direction * VIEW_WIDTH_STEP)
-                    .clamp(VIEW_WIDTH.0, VIEW_WIDTH.1);
+                self.view_width = next_view_width(self.view_width, direction, VIEW_WIDTH);
             }
             Field::Brightness => {
                 self.brightness = (self.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
@@ -326,9 +318,7 @@ impl Settings {
                     .min(VOLUME_STEPS);
             }
             Field::Sensitivity => {
-                let steps = (self.sensitivity / SENSITIVITY_STEP).round() + f64::from(direction);
-                self.sensitivity = ((steps * SENSITIVITY_STEP * 10.0).round() / 10.0)
-                    .clamp(SENSITIVITY.0, SENSITIVITY.1);
+                self.sensitivity = next_sensitivity(self.sensitivity, direction);
             }
             Field::InvertY => self.invert_y = !self.invert_y,
             Field::Run => self.run_toggle = !self.run_toggle,
@@ -430,10 +420,7 @@ impl Settings {
                 f64::from(self.brightness - BRIGHTNESS.0) / f64::from(BRIGHTNESS.1 - BRIGHTNESS.0),
             ),
             Field::Volume => Some(f64::from(self.volume) / f64::from(VOLUME_STEPS)),
-            Field::Sensitivity => Some(
-                ((self.sensitivity - SENSITIVITY.0) / (SENSITIVITY.1 - SENSITIVITY.0))
-                    .clamp(0.0, 1.0),
-            ),
+            Field::Sensitivity => Some(share_of(self.sensitivity, SENSITIVITY)),
             _ => None,
         }
     }

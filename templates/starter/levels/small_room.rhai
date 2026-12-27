@@ -6,3 +6,13 @@ fn darkness(me, who) {
 fn it_wakes(me, who) {
     object("Sleeper").wake();
 }
+
+fn fill_the_lamp(me, who) {
+    if object("Ceiling lamp").is_lit {
+        say("The lamp burns already.");
+        return;
+    }
+    object("Ceiling lamp").light();
+    take_away("oil_flask", 1);
+    give("empty_flask", 1);
+}

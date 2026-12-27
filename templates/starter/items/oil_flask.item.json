@@ -1,0 +1,9 @@
+{
+  "format": "tickora-item 0",
+  "label": "flask of oil",
+  "text": "Enough to light one lamp again.",
+  "model": "meshes/flask.glb",
+  "at_most": 3,
+  "run": "fill_the_lamp",
+  "sound": "audio/lamp.wav"
+}

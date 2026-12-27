@@ -10,7 +10,7 @@ Decided by Felipe:
 - A checkpoint waits until a hunt is over, the one at a crossing too.
 - A creature reaches a player over a low locked door.
 
-Everything else here is a choice that is still open. All are listed in `notes/overnight-decisions.md`, "Many levels, one game".
+Everything else here is a choice that is still open. Those met while building are under "Choices left open" at the end, the others in `notes/overnight-decisions.md`, "Many levels, one game".
 
 ## Short answer
 
@@ -356,6 +356,8 @@ Rows, places, using, dropping, keys and the screen are as in the plan. What had 
 | Rows | Broken by the window to the width of the sheet, in the font and size the player chose |
 | Pages | A row that is only `[new_page]` starts a new sheet, as in Amnesia. A sheet that is too full scrolls |
 
+**Built in another way:** the key is the text itself, not its place. `words.md` says how and why, and lists it as a choice left open. What follows is the older plan.
+
 A language file, as step 16.6 plans it, one for each language, `languages/es.json`:
 
 ```json
@@ -449,30 +451,74 @@ What an unfriendly reader found in the first draft, and what became of it.
 | Follower on its way, save and load on every tick | Another hash |
 | A recording made in Spanish, replayed in English | Another hash |
 
-## What is written ahead
+## What is built
 
-This code is built, and its tests pass on Windows and Linux. No game uses it yet.
+Built and tested in `tickora-project`, `tickora-objects`, `tickora-app` and the starter:
 
-| Step | File | New or changed | Its tests |
-| --- | --- | --- | --- |
-| R1 | `crates/tickora-core/src/ecs/store.rs` | changed: `take_out`, `insert_at`, `save_one`, `lift`, `put_in` | in the file |
-| R1 | `crates/tickora-core/src/ecs/world.rs`, `mod.rs` | changed: `Seats`, `World::lift`, `World::put_in` | `crates/tickora-core/tests/lift.rs`, new |
-| R2 | `crates/tickora-project/src/item_file.rs` | new | `crates/tickora-project/tests/items.rs`, new |
-| R3 | `crates/tickora-project/src/meter_file.rs` | new | `crates/tickora-project/tests/meters.rs`, new |
-| R2, R3 | `crates/tickora-project/src/described.rs`; `folder.rs`, `lib.rs` | new; changed: `files_described`, the names given out | the two above |
-| R9, the rules | `crates/tickora-objects/src/pack.rs` | new | `crates/tickora-objects/tests/pack.rs`, new |
-| R11, the rules | `crates/tickora-objects/src/meter.rs` | new | in the file |
-| R17b, the rules | `crates/tickora-objects/src/following.rs` | new | in the file |
-| R5 | `crates/tickora-objects/src/away.rs` | new | `crates/tickora-objects/tests/away.rs`, new |
-| | `crates/tickora-objects/src/lib.rs` | changed: the four modules | |
+| Part | Where | Tests |
+| --- | --- | --- |
+| An `exit` with `leads_to`, `arrives_at`, `followed` and the action `leave`; the kind `arrival`; `entered` and `left` of the level; plain words for a way to nowhere | `tickora-project`: `engine_kinds.rs`, `ways.rs` | `tests/ways.rs` |
+| The crossing: noted in one tick, done in the next, after the functions on `used` and `left` | `tickora-objects`: `exit.rs`, `crossing.rs`, `stages.rs`; the starter's `cellar.rs` | `tests/crossing.rs` |
+| Levels put away with their prints, in the hash and in a save | `shelf.rs`, `away.rs` | `tests/crossing.rs`, the starter's `tests/store_room.rs` |
+| Pack, pages read and meters of the player, in every level; the kind `item`; a door that `opens_with` an item | `item.rs`, `journal.rs`, `meter.rs` | the starter's `tests/carried.rs` |
+| A creature that comes along while it hunts, heard before it is there; nobody behind the door | `coming.rs`, `following.rs` | the starter's `tests/follower.rs` |
+| Use, combine, drop, read again; what is open on the screen; `has`, `count_of`, `give`, `take_away` | `tickora-objects`: `carry.rs`, `dropped.rs`; `tickora-script`: `words.rs` | `tests/carry.rs` |
+| Title, pause, saves, settings, pack, journal, sheets of a letter, by keys, mouse and controller | `tickora-app`: `front.rs`, `settings.rs`, `pack_page.rs`, `journal_page.rs`, `sheet.rs`, `screens.rs`; the starter's `screens.rs` and `game.rs` | the starter's `tests/screens.rs` |
+| "Loading", drawn before the long tick; no tick caught up after it | `tickora-app`: `game.rs`, `stage.rs` | `running.rs` |
+| The lists for level and arrival in Details | `tickora-editor`: `leads.rs`, and the two lines in `details.rs` that call it | `tests/details.rs` |
 
-**Missing in these steps, on purpose:**
+**Not built:** groups and marks for new pages, the voice of a page read again, a limit of places set by the maker, item names in scripts checked before play, what a meter shows on the screen, words of a script for meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, "Go back further", joints in the print, loading ahead.
 
-- R2 and R3: an open project does not hold items and meters yet, so there are no commands with undo. A copy of a project and a package leave `items/` and `meters/` behind, and the fingerprint of a recording does not know them.
-- R5: joints are not in the print, and what has to fit is found only when a level is taken out, not when a save is opened.
-- R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything. `WayOut` refuses every way over 60 seconds, also that of a calm creature, which this page lets take as long as it needs. With `comes_after` and a way of 1 second or less the door is not heard.
-- R6: `CharacterMovement` of the player names the body he stands on and the one that blocks him (`floor`, `blocked_by`), by their number in the level he leaves. `World::lift` takes them along as they are. The crossing has to clear them before he is put in, and nothing checks it yet.
-- R6: `World::put_in` does not know whether it is given the player. The crossing has to give it the first entity, in every world.
-- Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word.
+## Choices left open
 
-**Next step:** R4.
+Each was taken by the recommended way, so that work could go on. None is decided.
+
+| # | Question | Taken, and why | Others | To undo |
+| --- | --- | --- | --- | --- |
+| 1 | What is new in the hash and in a save? | The crossing, the levels put away, who is where, and pack, pages and meters are hashed and saved **only when there are any**. So a game of one level keeps its hashes and its old saves | Always hashed: simpler, and every old save is refused | `Shelf::hash_into`, `Objects::hash_into`, `Cellar::in_level` |
+| 2 | A level behind an exit is missing or cannot be read | The game is played, the warning is told at the start, and the exit is like a locked one. A maker can try a half-finished game | Refuse to start | `know_where_the_exits_lead` in the starter's `level.rs` |
+| 3 | When are the other levels read? | All that can be reached are opened when the game starts, so a door is quick and a step never reads the disk. The start takes longer with each level | Only the bytes at the start, each level built when it is entered | `open_all` in the starter's `level.rs` |
+| 4 | Does a level keep an own copy of what a creature did on its way out? | No: the doors it went through look untouched when the player comes back | Opened on return, after the prints were compared | nothing to undo |
+| 5 | How dark, how long? | 0.3 seconds to black, half a second back to light. Amnesia takes 1.5 and HPL3 1 second | Longer hides more and tires sooner | `DARK_AFTER` in `stage.rs`, `LIGHT_AGAIN_TICKS` in the starter's `game.rs` |
+| 6 | Which sound is heard in the new level? | That of the arrival, or that of the exit when the arrival has none, because the sound of the old level ends with it | Both | `arrive` in the starter's `cellar.rs` |
+| 7 | Which level does "Start again" begin? | The first level of the game, as the plan says | The level he is in | `Command::Restart` in `cellar.rs` |
+| 8 | A checkpoint on arrival | Yes, unless the project saves only from the menu; it waits for the end of a hunt | Only where the maker placed one | `saves` in `go_to_another_level` |
+| 9 | A key | It opens doors of its own level only, also when the player comes back with it. For another level there is `opens_with` and an item | Keys work everywhere | nothing to undo |
+
+### Choices about the screens
+
+Taken by the recommended way as well. None is decided. Amnesia's public source was read first: its inventory stops the world, one double click uses a thing, dragging one onto another combines them, and nothing can be dropped.
+
+| # | Question | Taken, and why | Others | To undo |
+| --- | --- | --- | --- | --- |
+| 10 | **Architecture.** Is an open pack or journal part of the simulation? | Yes, as an open note is: a recording has it, an agent sees it, and `reading` decides whether the world stops. It is hashed and saved only while open | The window stops the game, as in Amnesia; then an agent and a recording know nothing of it | `on_screen` in `stages.rs`, and seven commands at the end of the starter's `Command` |
+| 11 | What does the chosen row belong to? | The window. Moving through a list changes no hash | State, so that an agent sees the choice | `Hints` in the starter's `game.rs` |
+| 12 | A list of words or pictures? | Words, as planned; pictures need art for each item | A picture of the model beside the list | `pack_page.rs` |
+| 13 | How is a thing used and combined? | Choose a row, then Use, Combine, Drop or Close. The same for keys, mouse and controller | Double click and dragging, as in Amnesia | `pack_page.rs` |
+| 14 | Using an item with a function | Closes the pack, so that what happens is seen | It stays open and the function waits | `use_carried` in `carry.rs` |
+| 15 | How many are dropped? | One, 70 cm ahead, or at his feet if a wall is there. It lies still | The whole row; a loose body | `drop_carried`, `place_to_drop` |
+| 16 | The View button | Opens the pack; at the end it starts again. R stays | Start again on the button, the pack elsewhere | `LAYOUTS` in the starter's `game.rs` |
+| 17 | Leaving a run | Start again, Main menu and Quit ask once, as in the mine | Quit at once, as before | `Page::Ask` in `front.rs` |
+| 18 | Continue on the title | Goes on from the newest of the two saves; not shown without one | Always the checkpoint | `Saves::newest` |
+| 19 | Does a new game begin at its title? | Yes. With `--start`, `--seed` or `--skip-menu`, and in the editor, it begins at once | Only when switched on in `tickora.json` | `HAS_MENU` and `opened` in the starter's `game.rs` |
+| 20 | What does the starter carry? | A flask of oil that lights a lamp again and an empty one, both in the store room, because the only small model is a flask | Nothing, and an empty pack | `items/`, `store_room.level.json` |
+| 21 | Items in a level drawn with letters | None: its player has no pack, so its recordings keep their hashes | A pack there too | `in_level` in the starter's `cellar.rs` |
+| 22 | Giving and taking away in the event lists of the editor | The kind `item` has the actions `give` and `take_away`, beside `take`, so the lists and an agent's tools offer them for a placed item. `has` is a question, and the lists hold no questions yet | Rows of their own that name any item, also one that lies nowhere; that is work in the editor | the two actions in `engine_kinds.rs` |
+
+## What a change of level costs
+
+Measured with `what_a_change_of_level_costs` in the starter's `tests/store_room.rs`, release build, 1920x1080, on the development machine and not on a weak one. "Large" is two levels of 1,600 floors, 200 crates, 200 lamps and a creature.
+
+| | Starter | Large |
+| --- | --- | --- |
+| Opening both levels at the start of the game | 121 ms | 1,830 ms |
+| The tick of the change | 1.3 to 2.0 ms | 26 to 32 ms |
+| The first picture of the new level | 5 to 11 ms | 3 to 5 ms |
+| A usual picture | 4 ms | 3 ms |
+| A save of both | 10 KB | 33 KB |
+
+The limit in the plan is 250 ms for the tick. Before the ways of the creatures were kept with the level, the tick of the large one took 1,100 ms. "Loading" is on the screen for all of it, whatever it takes. In both, the levels use the same few models, so a level with models of its own will take longer over its first picture; that is not measured. The renderer had drawn the first level before.
+
+## Next step
+
+What a meter shows on the screen, with a bar and the effects of `shows` (step 11 of the plan), then `meter` and `move_meter` for scripts, and item names in scripts checked before play. After that a scene with models of its own on each side, to measure the first picture.

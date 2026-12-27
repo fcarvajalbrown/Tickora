@@ -1,17 +1,18 @@
 use tickora_core::ecs::World;
+use tickora_physics::{GrabTuning, Way};
 use tickora_play::interact::{Prompt, View, looked_at};
 
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
-use crate::{door, exit, key, lamp, note, oil, saving, trigger};
+use crate::{door, exit, hung, item, key, lamp, loose, note, oil, saving, trigger};
 
 pub(crate) struct Offer {
     pub prompt: Prompt,
     pub volumes: Vec<Volume>,
 }
 
-fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
+fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
     if !row.is_on(world) {
         return None;
     }
@@ -22,23 +23,32 @@ fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
         Body::Key(key) => key::offer(world, row, key),
         Body::Lamp(lamp) => lamp::offer(world, row, lamp),
         Body::Note(note) => note::offer(world, row, note),
+        Body::Item(item) => item::offer(objects, world, row, item),
         Body::Oil(oil) => oil::offer(world, row, oil),
         Body::SavePlace(place) => saving::offer(world, row, place),
-        Body::Sound(_) | Body::Creature(_) | Body::Checkpoint(_) | Body::Other => None,
+        Body::Hung(hung) => hung::offer(world, row, hung),
+        Body::Loose(it) => {
+            let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
+            loose::offer(world, row, it, is_heavy)
+        }
+        Body::Sound(_)
+        | Body::Animated(_)
+        | Body::Creature(_)
+        | Body::Checkpoint(_)
+        | Body::Other => None,
     }
 }
 
 impl Objects {
     pub fn in_hand(&self, world: &World, seen: &Seen) -> Option<(String, Prompt)> {
-        if self.has_ended() || self.is_reading() {
+        if self.has_ended() || self.is_reading() || self.in_his_hand().is_some() {
             return None;
         }
         let plan = self.plan();
-        let offers: Vec<(&Row, Offer)> = plan
-            .rows
-            .iter()
-            .filter_map(|row| Some((row, offer(world, &plan, row)?)))
-            .collect();
+        let placed = plan.rows.iter();
+        let placed =
+            placed.filter_map(|row| Some((row.id.clone(), offer(self, world, &plan, row)?)));
+        let offers: Vec<(String, Offer)> = placed.chain(self.offers_of_dropped()).collect();
         let (eye, gaze) = (seen.eye, seen.gaze);
         let points = offers.iter().enumerate().flat_map(|(index, (_, offer))| {
             let volumes = offer.volumes.iter();
@@ -52,11 +62,14 @@ impl Objects {
             gaze,
             is_clear: seen.is_clear,
         };
-        let (row, offer) = &offers[looked_at(&view, points)?];
-        Some((row.id.clone(), offer.prompt.clone()))
+        let (id, offer) = &offers[looked_at(&view, points)?];
+        Some((id.clone(), offer.prompt.clone()))
     }
 
     pub fn use_looked_at(&mut self, world: &mut World, seen: &Seen) -> Option<String> {
+        if self.close_the_screen() {
+            return None;
+        }
         let open = self.page().map(|page| page.id.to_string());
         let id = match open {
             Some(id) => id,

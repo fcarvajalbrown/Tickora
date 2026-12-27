@@ -9,6 +9,7 @@ use winit::keyboard::KeyCode;
 use crate::input::Held;
 use crate::pad::{Device, Names, PadButton};
 use crate::store::{Stored, within};
+use crate::words::Words;
 
 pub const FILE: &str = "controls.txt";
 const DEAD_ZONE: u32 = 20;
@@ -27,6 +28,8 @@ pub trait Act: Copy + Debug + PartialEq + 'static {
 
     fn label(self) -> &'static str;
 }
+
+const NOT_SET: &str = "not set";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Press {
@@ -163,7 +166,15 @@ impl<A: Act> Controls<A> {
             Device::Pad(names) => (true, names),
         };
         let press = self.of(act).find(|press| press.is_pad() == on_pad);
-        press.map_or("not set".to_string(), |press| press.shown(names))
+        press.map_or(NOT_SET.to_string(), |press| press.shown(names))
+    }
+
+    pub fn shown_in(&self, act: A, device: Device, words: &Words) -> String {
+        let shown = self.shown(act, device);
+        if shown == NOT_SET {
+            return words.of(NOT_SET).into_owned();
+        }
+        shown
     }
 
     pub fn change(&mut self, act: A, press: Press) -> Result<Option<A>, String> {

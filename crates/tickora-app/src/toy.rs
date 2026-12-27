@@ -61,6 +61,7 @@ pub struct Toy {
     pub wheel: WheelSteps,
     pub pads: Vec<PadInput>,
     pub paints: fn(u64, &mut Scene3),
+    pub loads_after: Option<u64>,
 }
 
 impl Game for Toy {
@@ -107,6 +108,7 @@ impl Game for Toy {
             wheel: WheelSteps::new(20.0),
             pads: Vec::new(),
             paints: |_, _| {},
+            loads_after: None,
         }
     }
 
@@ -158,6 +160,10 @@ impl Game for Toy {
             self.stage.pause();
         }
         false
+    }
+
+    fn is_loading(&self) -> bool {
+        self.loads_after == Some(self.stage.ticks())
     }
 
     fn draw(&self, _: u32, _: u32) -> Picture {

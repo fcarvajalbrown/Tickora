@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use tickora_project::{ObjectId, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
 
+use crate::animations;
 use crate::decals;
 use crate::objects::{self, Table};
 use crate::view::{Part, Source, part};
@@ -51,11 +52,17 @@ impl Source<'_> {
                 continue;
             }
             let id = object.id();
+            let reasons = animations::about(object, self).into_iter();
+            let reasons = reasons.map(|reason| about(Some(id), reason));
+            parts.warnings.extend(reasons);
             let added = self.added.meshes_of(id);
             if !added.is_empty() {
                 let added = added.iter().map(|instance| (id.clone(), instance.clone()));
                 parts.meshes.extend(added);
-                continue;
+                let base = object.base_kind(self.kinds);
+                if !matches!(base, "point_light" | "spot_light") {
+                    continue;
+                }
             }
             let part = part(object, self).unwrap_or_else(|reason| {
                 parts.warnings.push(about(Some(id), reason));

@@ -504,3 +504,189 @@ fn an_agent_finds_and_places_a_kind_of_the_project() {
     assert!(id.starts_with("iron_door-"));
     assert!(editor.0.finish().success());
 }
+
+#[test]
+fn an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound_with_the_checks_of_a_person() {
+    let folder = Folder::new("events");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let mut place = |kind: &str, name: &str, set: Value| {
+        let wanted = json!({ "kind": kind, "name": name, "at": [0, 0, 0], "set": set });
+        editor.id_of("tickora_place_object", wanted)
+    };
+    let trigger = place("trigger", "Half way", json!({}));
+    let door = place("door", "Cellar door", json!({ "model": "meshes/door.glb" }));
+    let lamp = place("point_light", "Lamp", json!({}));
+    place("sound", "Bang", json!({ "sound": "audio/bang.wav" }));
+    let steps = json!([
+        { "object": door, "action": "shut" },
+        { "wait": 0.5 },
+        { "object": "Lamp", "action": "put_out" },
+        { "object": "Bang", "action": "play" },
+    ]);
+    let event = json!({ "id": trigger, "when": "entered", "once": true, "do": steps });
+    let done = editor.done("tickora_set_event", event);
+    let told = &done["events"][0]["do"];
+    assert_eq!(
+        told[0],
+        json!({ "object": "Cellar door", "action": "shut" })
+    );
+    assert_eq!(told[1], json!({ "wait": 0.5 }));
+    assert_eq!(told.as_array().unwrap().len(), 4);
+    let checked = editor.done("tickora_check", json!({}));
+    let mistakes = checked["mistakes"].to_string();
+    assert!(!mistakes.contains("Half way"), "{mistakes}");
+    assert_eq!(checked["functions"][0]["run_by"], json!(["\"Half way\""]));
+
+    let mut refused = |when: &str, step: Value| {
+        let event = json!({ "id": trigger, "when": when, "do": [step] });
+        editor.refused("tickora_set_event", event)
+    };
+    let gone = refused("left", json!({ "object": "Lamb", "action": "put_out" }));
+    assert!(
+        gone.contains("Nothing in this level is called \"Lamb\""),
+        "{gone}"
+    );
+    let cannot = refused("left", json!({ "object": "Lamp", "action": "shut" }));
+    assert!(cannot.contains("cannot shut"), "{cannot}");
+    let never = refused("opened", json!({ "say": "No." }));
+    assert!(never.contains("which a trigger does not have"), "{never}");
+
+    let careful = json!([
+        {
+            "only_if": { "object": "Lamp", "reads": "is_lit", "not": true },
+            "otherwise": [{ "say": "Too bright." }],
+        },
+        { "remember": "the dark" },
+        { "only_if": { "remembered": "the dark" } },
+        { "object": "Cellar door", "action": "open" },
+    ]);
+    let event = json!({ "id": trigger, "when": "left", "do": careful });
+    let done = editor.done("tickora_set_event", event);
+    assert_eq!(done["events"][1]["do"], careful);
+    let items = folder.path().join("items");
+    fs::create_dir_all(&items).unwrap();
+    let fuse = r#"{"format": "tickora-item 0", "label": "fuse", "model": "meshes/fuse.glb"}"#;
+    fs::write(items.join("fuse.item.json"), fuse).unwrap();
+    let pack = json!([
+        { "only_if": { "has": "fuse" } },
+        { "only_if": { "has": "fuse", "least": 3, "not": true } },
+    ]);
+    let event = json!({ "id": trigger, "when": "left", "do": pack });
+    let done = editor.done("tickora_set_event", event);
+    assert_eq!(done["events"][1]["do"], pack);
+    let unknown = json!([{ "only_if": { "has": "rope" } }]);
+    let event = json!({ "id": trigger, "when": "left", "do": unknown });
+    let unknown = editor.refused("tickora_set_event", event);
+    assert!(unknown.contains("no items/rope.item.json"), "{unknown}");
+    editor.done("tickora_undo", json!({}));
+    let deep = json!({ "only_if": { "remembered": "a" }, "otherwise": [{ "wait": 1 }] });
+    let deep = editor.refused(
+        "tickora_set_event",
+        json!({ "id": trigger, "when": "left", "do": [deep] }),
+    );
+    assert!(deep.contains("can hold no wait"), "{deep}");
+    editor.done("tickora_undo", json!({}));
+
+    editor.done(
+        "tickora_set_object",
+        json!({ "id": lamp, "name": "Old lamp" }),
+    );
+    let script = editor.done("tickora_read_script", json!({}));
+    let text = script["text"].as_str().unwrap();
+    assert!(text.contains("object(\"Old lamp\").put_out()"), "{text}");
+    let broken = json!({ "text": "fn half_way_entered(me, who) {" });
+    let broken = editor.refused("tickora_write_script", broken);
+    assert!(broken.starts_with("levels/main.rhai line 1"), "{broken}");
+    let function = "fn half_way_entered(me, who) { object(\"Nobody\").shut(); }";
+    let write = json!({ "function": "half_way_entered", "text": function });
+    let written = editor.done("tickora_write_script", write);
+    let mistakes = written["mistakes"].to_string();
+    assert!(mistakes.contains("no object is called"), "{mistakes}");
+    editor.done("tickora_undo", json!({}));
+    let remove = json!({ "id": trigger, "when": "entered", "remove": true });
+    let removed = editor.done("tickora_set_event", remove);
+    assert_eq!(removed["events"], json!([]));
+    assert_eq!(editor.done("tickora_read_script", json!({}))["text"], "");
+}
+
+#[test]
+fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
+    let folder = Folder::new("two-levels");
+    let level = |objects: &str| {
+        format!(r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{objects}]}}"#)
+    };
+    fs::create_dir_all(folder.path().join("levels")).unwrap();
+    for (file, text) in [
+        (
+            "tickora.json",
+            r#"{"format": "tickora-project 0", "name": "House"}"#.to_string(),
+        ),
+        (LEVEL, level("")),
+        ("levels/attic.level.json", level("")),
+    ] {
+        fs::write(folder.path().join(file), text).unwrap();
+    }
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({}));
+    let way = json!({ "leads_to": "levels/attic.level.json", "arrives_at": "Top" });
+    editor.id_of(
+        "tickora_place_object",
+        json!({ "level": LEVEL, "kind": "exit", "at": [0, 0, 0], "set": way }),
+    );
+    let exits = json!({ "level": LEVEL, "kind": "exit" });
+    let told = editor.done("tickora_list_objects", exits.clone());
+    assert_eq!(told["levels"], json!(["levels/attic.level.json", LEVEL]));
+    let warning = told["warnings"][0].as_str().unwrap();
+    assert!(
+        warning.contains("attic has no arrival with that name; it has none"),
+        "{warning}"
+    );
+    editor.id_of(
+        "tickora_place_object",
+        json!({ "level": "levels/attic.level.json", "kind": "arrival", "name": "Top", "at": [0, 0, 0] }),
+    );
+    let told = editor.done("tickora_list_objects", exits);
+    assert_eq!(told["warnings"], json!([]));
+    assert!(editor.0.finish().success());
+}
+
+#[test]
+fn an_agent_makes_a_material_and_puts_it_on_a_wall() {
+    let folder = Folder::new("materials");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Room" }));
+    let known = editor.done("tickora_read_material", json!({}));
+    assert_eq!(known["materials"], json!([]));
+    assert!(known["values"]["rough"].as_str().unwrap().contains("chalk"));
+    let red = json!({ "name": "red", "set": { "color": [1, 0, 0], "rough": 0.3 } });
+    let made = editor.done("tickora_set_material", red);
+    assert_eq!(made["step"], "New material red");
+    let wrong = json!({ "name": "red", "set": { "rough": 3 } });
+    let wrong = editor.refused("tickora_set_material", wrong);
+    assert!(wrong.starts_with("line 5: \"rough\""), "{wrong}");
+    let unknown = json!({ "name": "red", "set": { "wet": 1 } });
+    let unknown = editor.refused("tickora_set_material", unknown);
+    assert!(unknown.contains("a material has no \"wet\""), "{unknown}");
+    let copy = json!({ "name": "dark_red", "copy_of": "red", "set": { "color": [0.2, 0, 0] } });
+    let copy = editor.done("tickora_set_material", copy);
+    assert!(
+        copy["text"].as_str().unwrap().contains("\"rough\": 0.3"),
+        "{copy}"
+    );
+    let undone = editor.done("tickora_undo", json!({}));
+    assert_eq!(
+        undone["materials"],
+        json!(["assets/materials/dark_red.material.json"])
+    );
+    editor.done("tickora_save_project", json!({}));
+    let file = folder.path().join("assets/materials/red.material.json");
+    let written = fs::read_to_string(file).unwrap();
+    assert_eq!(Some(written.as_str()), made["text"].as_str());
+    assert!(
+        !folder
+            .path()
+            .join("assets/materials/dark_red.material.json")
+            .exists()
+    );
+}

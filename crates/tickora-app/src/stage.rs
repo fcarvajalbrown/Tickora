@@ -16,6 +16,7 @@ use crate::recorder::Recorder;
 use crate::session::{self, Summary};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
+pub const DARK_AFTER: Duration = Duration::from_millis(300);
 
 pub struct Stage<S: Sim<Input: InputCodec>> {
     seed: u64,
@@ -23,6 +24,7 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     level: Option<u64>,
     runner: Runner<S>,
     broke: Option<String>,
+    changed: Option<u64>,
     log: InputLog<S::Input>,
     encoded: Vec<u8>,
     pacer: Pacer,
@@ -38,6 +40,8 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     adapter: String,
     device: Device,
     sticks: Sticks,
+    leaving_for: Duration,
+    has_just_loaded: bool,
     pub preferences: Preferences,
 }
 
@@ -49,6 +53,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             level: None,
             runner: Runner::new(sim, seed),
             broke: None,
+            changed: None,
             log: InputLog::new(),
             encoded: Vec::new(),
             pacer: Pacer::default(),
@@ -64,6 +69,8 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             adapter: String::new(),
             device: Device::default(),
             sticks: Sticks::default(),
+            leaving_for: Duration::ZERO,
+            has_just_loaded: false,
             preferences: Preferences::default(),
         }
     }
@@ -83,6 +90,14 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 
     pub fn sim(&self) -> &S {
         self.runner.sim()
+    }
+
+    pub fn sim_mut(&mut self) -> &mut S {
+        self.runner.sim_mut()
+    }
+
+    pub(crate) fn was_changed(&mut self) {
+        self.changed.get_or_insert(self.runner.tick());
     }
 
     pub fn seed(&self) -> u64 {
@@ -105,6 +120,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         Summary {
             level: self.level,
             broke: self.broke.clone(),
+            changed: self.changed,
             ..Summary::of(&self.runner, self.seed, self.start())
         }
     }
@@ -124,6 +140,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         self.save();
         self.runner = runner;
         self.broke = None;
+        self.changed = self.changed.map(|_| 0);
         self.take_log(log);
         self.seed = save.seed;
         if self.start != save.start {
@@ -202,6 +219,30 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 
     pub fn restart_clock(&mut self) {
         self.pacer = Pacer::default();
+        self.leaving_for = Duration::ZERO;
+    }
+
+    pub fn darkness(&self) -> f64 {
+        (self.leaving_for.as_secs_f64() / DARK_AFTER.as_secs_f64()).min(1.0)
+    }
+
+    pub(crate) fn has_shown_the_dark(&mut self, elapsed: Duration) -> bool {
+        let is_dark = self.leaving_for >= DARK_AFTER;
+        self.leaving_for += elapsed;
+        is_dark
+    }
+
+    pub(crate) fn has_loaded(&mut self) {
+        self.restart_clock();
+        self.has_just_loaded = true;
+    }
+
+    pub(crate) fn played_for(&mut self, elapsed: Duration) -> Duration {
+        if std::mem::take(&mut self.has_just_loaded) {
+            Duration::ZERO
+        } else {
+            elapsed
+        }
     }
 
     pub fn size(&self) -> (u32, u32) {

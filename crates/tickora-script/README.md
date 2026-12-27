@@ -16,6 +16,8 @@ let answer = language.run("greet", Dynamic::UNIT, Dynamic::UNIT).unwrap();
 assert_eq!(answer.to_string(), "1.5");
 ```
 
+`rows` reads a function as a list of steps and writes it back, and leaves alone what a list cannot say. `wiring` changes what happens to an object, line and function together, for the editor and for agents, and keeps a script pointing at an object that gets another name.
+
 Numbers are whole or decimal, never floats. `number` turns them into `Hundredths` and `Fx` with the rounding of a level file. All limits are in `limits` and are the same in debug and release. A new word that costs more than a few operations has to be paid for, as `run` is.
 
 - `cargo test -p tickora-script` runs 100,000 calculations and 1,000 functions and compares one hash. Changing the version of Rhai or a limit changes that hash and makes old recordings invalid.

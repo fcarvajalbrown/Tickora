@@ -17,6 +17,7 @@ pub enum Reason {
 pub struct Mistake {
     pub file: String,
     pub line: Option<usize>,
+    pub at: Option<String>,
     pub function: String,
     pub reason: Reason,
 }
@@ -26,6 +27,7 @@ impl Mistake {
         let mut mistake = Mistake {
             file: file.to_string(),
             line: None,
+            at: None,
             function: function.to_string(),
             reason: Reason::TooDeep,
         };
@@ -85,7 +87,11 @@ impl fmt::Display for Mistake {
         if let Some(line) = self.line {
             write!(f, " line {line}")?;
         }
-        write!(f, ", \"{}\": {}", self.function, self.reason)
+        write!(f, ", \"{}\"", self.function)?;
+        if let Some(at) = &self.at {
+            write!(f, ", box {at}")?;
+        }
+        write!(f, ": {}", self.reason)
     }
 }
 

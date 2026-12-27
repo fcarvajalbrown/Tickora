@@ -1,14 +1,18 @@
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, ProjectAssets, Source};
+use tickora_level::{Added, ProjectAssets, Source, material_texts};
 use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
-    Author, Command, Edit, Kinds, Level, LevelError, MODELS, ObjectId, Project, ProjectFolder,
-    Refusal, SCRIPT_ENDING, Step, level_of,
+    Author, Command, Edit, Kinds, Level, LevelError, MATERIAL_ENDING, MODELS, ObjectId, Project,
+    ProjectFolder, Refusal, SCRIPT_ENDING, Step, is_text_file, level_of,
 };
+use tickora_script::check;
+use tickora_script::wiring::keeping_names;
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -23,12 +27,15 @@ pub struct OpenProject {
     file: AssetPath,
     revision: u64,
     preview: Option<Level>,
+    text_preview: Option<(AssetPath, String)>,
+    worn: Texts,
     previews: u64,
     unsaved_files: Vec<AssetPath>,
     hidden: BTreeMap<AssetPath, BTreeSet<ObjectId>>,
     added: Added,
     added_at: Option<(u64, u64)>,
     assets_read: u64,
+    mistakes: OnceCell<Vec<String>>,
 }
 
 impl OpenProject {
@@ -40,6 +47,8 @@ impl OpenProject {
             .cloned()
             .ok_or_else(|| format!("{} has no levels", root.display()))?;
         let mut assets = ProjectAssets::default();
+        let worn = material_texts(&folder, &project);
+        assets.wear(root, worn.clone());
         assets.refresh(root);
         let unsaved_files = folder.unsaved(&project);
         Ok(OpenProject {
@@ -49,12 +58,15 @@ impl OpenProject {
             file,
             revision: 0,
             preview: None,
+            text_preview: None,
+            worn,
             previews: 0,
             unsaved_files,
             hidden: BTreeMap::new(),
             added: Added::default(),
             added_at: None,
             assets_read: 0,
+            mistakes: OnceCell::new(),
         })
     }
 
@@ -68,6 +80,11 @@ impl OpenProject {
 
     pub fn file(&self) -> &AssetPath {
         &self.file
+    }
+
+    fn is_another(&mut self) {
+        self.revision += 1;
+        self.mistakes = OnceCell::new();
     }
 
     pub fn revision(&self) -> u64 {
@@ -92,20 +109,65 @@ impl OpenProject {
 
     pub fn read_again(&mut self) -> Result<Option<String>, String> {
         let mut read = Vec::new();
+        let texts = self.folder.read_scripts_again(&mut self.project);
+        for file in texts.iter().flatten() {
+            read.push(file.to_string());
+        }
+        self.wear();
         if self.assets.refresh(self.folder.root()) {
             self.assets_read += 1;
-            read.push("the assets".to_string());
-        }
-        let scripts = self.folder.read_scripts_again(&mut self.project);
-        for file in scripts.iter().flatten() {
-            read.push(file.to_string());
+            read.insert(0, "the assets".to_string());
         }
         if !read.is_empty() {
             self.stop_preview();
             self.changed();
         }
-        scripts?;
+        texts?;
         Ok((!read.is_empty()).then(|| read.join(" and ")))
+    }
+
+    fn wear(&mut self) {
+        let texts = material_texts(&self.folder, &self.project);
+        self.assets.wear(self.folder.root(), texts.clone());
+        if texts != self.worn {
+            self.worn = texts;
+            self.assets_read += 1;
+        }
+    }
+
+    pub fn text(&self, file: &AssetPath) -> Option<&str> {
+        let shown = self.text_preview.as_ref().filter(|(it, _)| it == file);
+        let shown = shown.map(|(_, text)| text.as_str());
+        shown.or_else(|| self.project.text(file))
+    }
+
+    pub fn preview_text(&mut self, file: &AssetPath, text: String) {
+        let wanted = Some((file.clone(), text));
+        if self.text_preview == wanted {
+            return;
+        }
+        self.text_preview = wanted;
+        self.wear_the_preview();
+    }
+
+    pub fn stop_text_preview(&mut self) {
+        if self.text_preview.take().is_some() {
+            self.wear_the_preview();
+        }
+    }
+
+    fn wear_the_preview(&mut self) {
+        let mut texts = material_texts(&self.folder, &self.project);
+        if let Some((file, text)) = &self.text_preview {
+            let inside = file.as_str().strip_prefix(ASSET_FOLDER);
+            let inside = inside.and_then(|it| it.strip_prefix('/'));
+            if let Some(Ok(inside)) = inside.map(AssetPath::new) {
+                texts.insert(inside, Some(text.clone()));
+            }
+        }
+        if self.assets.wear(self.folder.root(), texts) {
+            self.previews += 1;
+        }
     }
 
     pub fn files_to_add(&self, endings: &[String]) -> Vec<AssetPath> {
@@ -115,16 +177,22 @@ impl OpenProject {
             let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
             AssetPath::new(&parts?.join("/")).ok()
         };
+        let texts = material_texts(&self.folder, &self.project);
         let files = self.assets.files().iter();
         let files = files.filter_map(|file| inside(&file.path));
-        files
+        let files = files.filter(|file| !file.as_str().ends_with(MATERIAL_ENDING));
+        let texts = texts.iter().filter(|(_, text)| text.is_some());
+        let mut files: Vec<AssetPath> = files
+            .chain(texts.map(|(file, _)| file.clone()))
             .filter(|file| {
                 endings
                     .iter()
                     .any(|it| file.as_str().ends_with(it.as_str()))
             })
             .filter(|file| !is_a_model(file) || self.assets.set().mesh_in(file).is_ok())
-            .collect()
+            .collect();
+        files.sort();
+        files
     }
 
     pub fn is_unsaved(&self, file: &AssetPath) -> bool {
@@ -138,7 +206,7 @@ impl OpenProject {
         if *file != self.file {
             self.stop_preview();
             self.file = file.clone();
-            self.revision += 1;
+            self.is_another();
         }
         Ok(())
     }
@@ -148,7 +216,7 @@ impl OpenProject {
         let of_scripts: Vec<AssetPath> = files.iter().filter_map(level_of).collect();
         let only_scripts = files
             .iter()
-            .all(|file| file.as_str().ends_with(SCRIPT_ENDING));
+            .all(|file| file.as_str().ends_with(SCRIPT_ENDING) || is_text_file(file));
         let files = [files, of_scripts].concat();
         let stays = files.contains(&self.file) || (only_scripts && !files.iter().any(there));
         if stays && there(&self.file) {
@@ -224,9 +292,27 @@ impl OpenProject {
         self.added_at = Some(now);
     }
 
+    fn mistakes(&self) -> &[String] {
+        self.mistakes.get_or_init(|| {
+            let saving = self.folder.about().saving.unwrap_or_default();
+            let checked = check(&self.project, &self.file, saving);
+            checked.found.iter().map(ToString::to_string).collect()
+        })
+    }
+
     pub fn warnings(&self) -> impl Iterator<Item = String> {
         let folder = self.folder.warnings().iter().map(ToString::to_string);
-        self.assets.warnings().chain(folder)
+        let mistakes = self.mistakes().iter().cloned();
+        let files = self.project.levels().map(|(file, _)| file);
+        let ways = files.flat_map(|file| {
+            let warnings = self.project.way_warnings(file).into_iter();
+            warnings.map(move |warning| format!("{file}: {warning}"))
+        });
+        self.assets
+            .warnings()
+            .chain(folder)
+            .chain(ways)
+            .chain(mistakes)
     }
 
     pub fn run(
@@ -235,6 +321,7 @@ impl OpenProject {
         name: &str,
         commands: Vec<Command>,
     ) -> Result<Option<&Step>, Refusal> {
+        let commands = keeping_names(&self.project, commands);
         let ran = self
             .project
             .run(by, name, commands)
@@ -302,7 +389,9 @@ impl OpenProject {
     }
 
     fn changed(&mut self) {
-        self.revision += 1;
+        self.text_preview = None;
+        self.wear();
+        self.is_another();
         self.unsaved_files = self.folder.unsaved(&self.project);
     }
 }
@@ -313,7 +402,7 @@ impl OpenProject {
         let took = takes(self);
         if took && self.project.level(&shown).is_some() && self.file != shown {
             self.file = shown;
-            self.revision += 1;
+            self.is_another();
         }
         took
     }

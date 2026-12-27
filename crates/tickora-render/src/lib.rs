@@ -12,6 +12,7 @@ pub mod import;
 pub mod light;
 pub mod look_numbers;
 pub mod marks;
+pub mod material_members;
 pub mod math;
 pub mod mesh;
 pub mod occlusion;

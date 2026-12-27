@@ -45,7 +45,8 @@ fn cli(args: &[&str]) -> (i32, String) {
         .unwrap();
     (
         output.status.code().unwrap(),
-        String::from_utf8(output.stdout).unwrap() + &String::from_utf8(output.stderr).unwrap(),
+        String::from_utf8(output.stdout).unwrap()
+            + String::from_utf8(output.stderr).unwrap().as_str(),
     )
 }
 

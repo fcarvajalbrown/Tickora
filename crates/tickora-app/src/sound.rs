@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
-use tickora_audio::{Block, Mixer};
+use tickora_audio::format::FULL_SCALE;
+use tickora_audio::{Block, Mixer, Source};
 
 pub const TARGET_MILLISECONDS: u32 = 50;
 pub const LIMIT_MILLISECONDS: u32 = 80;
@@ -91,7 +92,27 @@ pub struct Ring {
     dropped: u64,
 }
 
+pub fn trim_towards(target: usize, frames: usize) -> i64 {
+    let off = frames as i64 - target as i64;
+    (off * TRIM_PER_TARGET_OFF / target.max(1) as i64).clamp(-MOST_TRIM, MOST_TRIM)
+}
+
 impl Ring {
+    pub fn with_room(rate: u32, frames: usize) -> Self {
+        Ring {
+            frames: VecDeque::with_capacity(frames),
+            ..Ring::new(rate)
+        }
+    }
+
+    pub fn target(&self) -> usize {
+        self.target
+    }
+
+    pub fn room(&self) -> usize {
+        self.frames.capacity()
+    }
+
     pub fn new(rate: u32) -> Self {
         let frames =
             |milliseconds: u32| (u64::from(rate) * u64::from(milliseconds) / 1000) as usize;
@@ -125,8 +146,7 @@ impl Ring {
     }
 
     pub fn trim(&self) -> i64 {
-        let off = self.frames.len() as i64 - self.target as i64;
-        (off * TRIM_PER_TARGET_OFF / self.target.max(1) as i64).clamp(-MOST_TRIM, MOST_TRIM)
+        trim_towards(self.target, self.frames.len())
     }
 
     pub fn push(&mut self, frames: &[[f32; 2]]) {
@@ -192,6 +212,25 @@ impl Ring {
     }
 }
 
+pub fn played_at(source: &Source, rate: u32) -> Option<Vec<[f32; 2]>> {
+    let (samples, own_rate) = source.pcm(0)?;
+    let [left, right] = source.sides(0)?;
+    let step = f64::from(own_rate) / f64::from(rate.max(1));
+    let count = (samples.len() as f64 / step).ceil() as usize;
+    let at = |side: &[i32], place: f64| {
+        let before = place as usize;
+        let sample = |at: usize| side.get(at).copied().unwrap_or(0) as f64;
+        let share = place - before as f64;
+        let mixed = sample(before) * (1.0 - share) + sample(before + 1) * share;
+        (mixed / f64::from(FULL_SCALE)) as f32
+    };
+    let frames = (0..count).map(|frame| {
+        let place = frame as f64 * step;
+        [at(left, place), at(right, place)]
+    });
+    Some(frames.collect())
+}
+
 pub fn spread(frame: [f32; 2], channel: usize, channels: usize) -> f32 {
     match (channels, channel) {
         (1, _) => (frame[0] + frame[1]) / 2.0,
@@ -217,6 +256,19 @@ mod tests {
             .windows(2)
             .map(|pair| (pair[1] - pair[0]).abs())
             .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn a_recording_is_as_long_and_as_loud_at_another_rate() {
+        let samples: Vec<i32> = vec![FULL_SCALE / 2; 100];
+        let source = Source::Pcm {
+            samples: samples.into(),
+            rate: 24_000,
+        };
+        let frames = played_at(&source, 48_000).unwrap();
+        assert_eq!(frames.len(), 200);
+        assert!(frames[..198].iter().all(|frame| *frame == [0.5, 0.5]));
+        assert_eq!(played_at(&Source::Noise, 48_000), None);
     }
 
     #[test]

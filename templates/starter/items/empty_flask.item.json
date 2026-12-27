@@ -1,0 +1,8 @@
+{
+  "format": "tickora-item 0",
+  "label": "empty flask",
+  "text": "It rings when it is put down.",
+  "model": "meshes/flask.glb",
+  "at_most": 3,
+  "loudness": 40
+}

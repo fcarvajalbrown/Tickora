@@ -417,7 +417,7 @@ pub const ACTS: [Known; 49] = {
             View,
             Project,
             "Triggers",
-            "Outline areas, triggers, checkpoints and exits",
+            "Outline areas, triggers, checkpoints, echo zones and exits",
         ),
         known(
             A::Senses,
@@ -487,7 +487,11 @@ impl Act {
     }
 
     pub fn works_in_the_browser(self) -> bool {
-        self.works_while_writing() || matches!(self, Act::Undo | Act::Redo | Act::RedoToo)
+        self.works_while_writing() || self.is_of_history()
+    }
+
+    pub fn is_of_history(self) -> bool {
+        matches!(self, Act::Undo | Act::Redo | Act::RedoToo)
     }
 }
 

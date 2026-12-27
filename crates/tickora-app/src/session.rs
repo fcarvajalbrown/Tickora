@@ -18,6 +18,7 @@ pub struct Summary {
     pub state_hash: u64,
     pub replay_hash: u64,
     pub broke: Option<String>,
+    pub changed: Option<u64>,
 }
 
 impl Summary {
@@ -30,6 +31,7 @@ impl Summary {
             state_hash: runner.state_hash(),
             replay_hash: runner.replay_hash().hash,
             broke: None,
+            changed: None,
         }
     }
 
@@ -45,8 +47,11 @@ impl Summary {
             .broke
             .as_ref()
             .map_or(String::new(), |reason| format!("broke={reason}\n"));
+        let changed = self
+            .changed
+            .map_or(String::new(), |tick| format!("changed={tick}\n"));
         format!(
-            "seed={}\n{start}{level}ticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n{broke}",
+            "seed={}\n{start}{level}ticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n{broke}{changed}",
             self.seed, self.ticks, self.state_hash, self.replay_hash
         )
     }
@@ -74,6 +79,10 @@ impl Summary {
             state_hash: number("state_hash", 16)?,
             replay_hash: number("replay_hash", 16)?,
             broke: value("broke").ok().map(str::to_string),
+            changed: value("changed")
+                .is_ok()
+                .then(|| number("changed", 10))
+                .transpose()?,
         })
     }
 }
@@ -189,6 +198,9 @@ mod tests {
         assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
         summary.broke = Some(String::new());
         assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+        summary.changed = Some(300);
+        assert!(summary.to_text().ends_with("changed=300\n"));
+        assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
         let broken = summary.to_text().replace("level=0", "level=x");
         assert!(Summary::parse(&broken).unwrap_err().contains("level"));
     }
@@ -213,6 +225,7 @@ mod tests {
                 state_hash: 0,
                 replay_hash: 0,
                 broke: None,
+                changed: None,
             },
         )
         .unwrap();

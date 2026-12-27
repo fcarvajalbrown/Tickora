@@ -1,7 +1,8 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
-const NEWER_THAN_THE_PINNED_BYTES: [&str; 12] = [
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 14] = [
+    "material",
     "collision",
     "collision_profile",
     "physical_material",
@@ -14,7 +15,13 @@ const NEWER_THAN_THE_PINNED_BYTES: [&str; 12] = [
     "by_hand",
     "light_sound",
     "out_sound",
+    "music",
 ];
+
+fn is_as_old_as_the_pinned_bytes(setting: &&Setting) -> bool {
+    !NEWER_THAN_THE_PINNED_BYTES.contains(&&*setting.name)
+}
+
 const KINDS_OF_THE_PINNED_BYTES: [&str; 7] = [
     "area",
     "mesh",
@@ -118,6 +125,7 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
             pick(rng, &["meshes/wall_a", "señal", "a b"]),
             endings[0]
         )),
+        Type::Level => Value::Text(pick(rng, &["", "levels/attic.level.json"]).to_string()),
         Type::Object { kinds, .. } => Value::Text(format!("{}-{}", kinds[0], rng.below(100))),
     }
 }
@@ -134,9 +142,9 @@ pub fn fill(kinds: &Kinds, kind: &Kind, rng: &mut Rng, object: &mut Object) {
     if rng.chance(1, 2) {
         object.turn = place(rng);
     }
-    let pinned = |setting: &&Setting| !NEWER_THAN_THE_PINNED_BYTES.contains(&&*setting.name);
     let is_needed = |setting: &&Setting| setting.default.is_none();
-    for setting in kind.settings().filter(|it| is_needed(it) || pinned(it)) {
+    let is_filled = |it: &&Setting| is_needed(it) || is_as_old_as_the_pinned_bytes(it);
+    for setting in kind.settings().filter(is_filled) {
         if setting.default.is_none() || rng.chance(1, 2) {
             let value = value(rng, &setting.takes);
             object.set(kinds, &setting.name, value).unwrap();
@@ -146,7 +154,8 @@ pub fn fill(kinds: &Kinds, kind: &Kind, rng: &mut Rng, object: &mut Object) {
 
 pub fn random_level(kinds: &Kinds, rng: &mut Rng, most_objects: u32) -> Level {
     let mut level = Level::new(pick(rng, &NAMES));
-    for setting in kinds.world().settings() {
+    let world = kinds.world().settings();
+    for setting in world.filter(is_as_old_as_the_pinned_bytes) {
         if rng.chance(1, 3) {
             let value = value(rng, &setting.takes);
             level.set_world(kinds, &setting.name, value).unwrap();

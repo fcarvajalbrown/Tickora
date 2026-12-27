@@ -1,6 +1,6 @@
 # Making a game
 
-This page takes you from a copy of the engine to a small room that can be won and lost, and then to a folder you can give to someone. You place things in the editor and write one script of ten lines. No Rust.
+This page takes you from a copy of the engine to a small room that can be won and lost, and then to a folder you can give to someone. You place things in the editor and say with clicks what happens. A script is only needed for more than that. No Rust.
 
 You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
 
@@ -36,6 +36,27 @@ The cellar is drawn with letters, and in such a level doors, keys and creatures 
 
 To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F goes to what is selected. F1 lists every key.
 
+## A first scare, with clicks only
+
+The player walks in, the door falls shut, the lamp goes out and something sounds. No text file is touched.
+
+What you add lands where the middle of the 3D view looks, or under the mouse with a right click on that place.
+
+1. Look at the floor two metres from where the player starts. *Add > Trigger*. An orange box shows: nobody sees it in the game, and it notices who walks into it. Press F2 and name it `Trap`.
+2. *Add > Door > meshes/door_leaf.glb*, on the floor elsewhere in the room. In Details, name it `Door` and tick *Starts Open*. The lamp called `Light` is there already.
+3. *Add > Sound > audio/lamp.wav*, anywhere. Name it `Bang`.
+4. Select `Trap`. In Details, under **When Something Happens**, press **+ Add an event** and choose *Entered*. Tick *Only the first time*.
+5. Press **+ Do something**, then *Door > Shut*. Again **+ Do something**, *Light > Put Out*. Again, *Bang > Play*.
+6. Press Play and walk into the box.
+
+**It worked when** the door swings shut, the room goes dark and the sound plays as you walk in. In the 3D view, a dashed line goes from the selected trigger to each thing it changes, with what it does written on it.
+
+![The trigger Trap in the editor, with its steps in Details and a line to each thing it changes](design/editor-events.png)
+
+The steps run from top to bottom. *Wait* puts off all that stands below it, *Show words* shows the player a line for 4 seconds, and *The player* ends the game. *Only if* lets what stands below it happen only when a lamp is lit, a door is shut, the player has the key, carries an item, or something happened before, and *If not, do* says what is done instead. Both lists of a step can be changed, the cross-hair beside the first takes a click on the thing itself, where it stands, the small arrow moves it up and the cross removes it. Select the door, and *Changed By* says who moves it; a click there goes to it. Ctrl+Z takes back one change at a time. All this can be changed while the game plays in the 3D view: it acts at once, and Details names what waits for the next Play.
+
+**If a step is yellow**, what it names is no longer in the level, and the words under it say so. Choose another in its list. A new name for an object is followed by itself.
+
 ## 3. A door with a key, a way out, a creature and a trigger
 
 *Add* in the right-click menu lists all of these. A door, a key, a note, lamp oil and a sound ask for their file first, and the rest is set in Details. To save you some clicks, paste them this time. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
@@ -70,7 +91,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 
 **It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
 
-Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door holds the id of its key, and the top of the Details of a key says that id, such as `key-x7mp`.
+Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door lists the keys of the level by name.
 
 **If the passage stands a little beside the gap**, the old wall was still there. Ctrl+Z, delete the wall, paste again.
 
@@ -88,7 +109,7 @@ Every paste gives each object a new id. A door that is copied together with its 
 
 ## 5. A script
 
-The trigger already runs a function called `darkness` when the player enters. Now write it.
+The trigger already runs steps called `darkness` when the player enters, and Details says that they are in no script yet. *Start them here* begins them with clicks, as in the first scare. This time write them as text, which can also count. *Window > Script* shows it in the editor, with colours and the line of a mistake.
 
 1. Press Ctrl+S.
 2. In a text program, make the file `levels/flooded_room.rhai`, beside the level and with the same name:
@@ -110,28 +131,51 @@ fn it_wakes(me, who) {
 
 **It worked when** both lamps go out, the line shows for 4 seconds, and then the creature wakes. F lights your own lamp, E on the door still gets you out, and if it catches you the end screen says "It found you."
 
-**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs counts from the next Play.
+**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs in the 3D view acts at once, unless it has a mistake.
 
-The last lines in the Details of the trigger say what it runs: "Entered" and "runs darkness, once". You read it there and change it in the level file, under `on` of the trigger, with the editor closed. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function that says more than steps can, such as a sum, is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+
+### Something that moves
+
+A model whose file holds animations moves where you place it. It needs no script, and no bones either: a lid that turns is enough. In Blender, give each animation a name and export as GLB.
+
+1. Drag `bundle` from `assets/meshes/moving` in the Content Browser into the 3D view, or *Add > Animated Mesh > meshes/moving/bundle.glb*, and move it up under the ceiling. Set *Scale* to 0.4. In *Animation* write `hang`. Name it `Bundle`.
+2. Press Play. It breathes there.
+3. In *Animation 2* write `shrink`. That one plays once.
+4. *Add > Trigger* on the floor below it. *+ Add an event*, *Entered*, *+ Do something*, *Bundle > Play 2*.
+5. Select `Bundle`. *+ Add an event*, *Finished 2*, *+ Do something*, *Bundle > Play*.
+6. Press Play and walk under it.
+
+**It worked when** the bundle pulls itself together as you come, and then goes back to hanging, without a jump.
+
+| Setting | What it does |
+| --- | --- |
+| *Animation*, *Animation 2*, *Animation 3* | The names in the file. Empty in the first is the one that comes first there |
+| *Loop* | Whether it starts again when it ends. The first does unless you change it, the others do not |
+| *Speed* | In percent |
+| *Mark* | A moment in seconds at which *Marked* happens: a foot comes down, a hand reaches the lamp |
+| *Starts Playing*, *Starts At* | Whether the first plays from the start, and how far in it begins. A lever waits with *Starts Playing* off |
+| *Starts Anywhere* | Copies of one model are not in step. Switch it off when two should be |
+| *Fade* | Seconds in which one goes over into the next. 0 is at once |
+
+In a script the same is `object("Bundle").play_2()`, `.stop()` and `object("Bundle").is_playing`.
+
+**If it stands still**, rest the mouse on the warnings in the status bar. They name an animation that is not in the file, and which there are, and a model that was added as a *Mesh*, which never moves. A model with animations that you drag in becomes an *Animated Mesh* by itself.
+
+You walk through it. Put a *Mesh* or a door where the player has to stop. `levels/hanging_room.level.json` is this scene, finished, with a lamp that goes out at a marked moment.
 
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
+1. Click a wall, then click it again. The panel **Material** opens beside Details. The walls use the material `rock`.
+2. If it says that the surface has no file yet, press *Make Its Material*. The walls look nearly as before: the file begins with the surface they had.
+3. Drag *Color Green* up or *Color Red* down, and drag *Roughness* to about 0.3. The walls change while you drag, and so does the ball in the small view.
+4. Press Ctrl+S. It writes `assets/materials/rock.material.json`, a text file you can also change by hand.
 
-```json
-{
-  "format": "tickora-material",
-  "version": 0,
-  "color": [0.5, 0.75, 0.55],
-  "rough": 0.3
-}
-```
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
-**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
+This changes everything made of `rock`, the walls of the other levels too. **For one wall that differs**, press *Copy*, give the copy a name, press *Create*, choose the wall and press *Put on Wall*. *Take Off* gives the wall its old surface back.
 
-**If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
-
-This changes everything made of `rock`, the walls of the other levels too. For one wall that differs, place a wall model of your own whose material has another name. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
+A picture of your own goes into `assets/textures`; then choose it under *Color Picture*. If a file you wrote by hand has a mistake, the panel shows the line. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, [materials-panel.md](design/materials-panel.md) what the panel does, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
 
 ## 7. A second level
 
@@ -143,7 +187,92 @@ This changes everything made of `rock`, the walls of the other levels too. For o
 
 **If you began with *New Level...*** instead, the level is empty and the game cannot play it before it has a *Start* from the *Add* menu and a floor.
 
-An exit ends the game; it does not lead to another level. To begin in a level without the editor, name it:
+### A door between the two
+
+1. In `Dry room`, right-click the floor where the player should come in, *Add > Arrival*. Name it `From the flooded room`. Its arrow says where he looks. Ctrl+S.
+2. Open `flooded_room`. Select "Way out". In Details, *Leads To* is a list of your levels: choose `dry_room`. *Arrives At* is a list of the arrivals there: choose `From the flooded room`.
+3. For the way back, place an arrival in `flooded_room` and an exit in `Dry room` that leads to it. Ctrl+S in both.
+4. Play `flooded_room` and leave through the passage.
+
+**It worked when** the picture goes dark, says "Loading", and you stand in the other room. Go back: the doors stand as you left them, what you took is gone, a lamp that was out is still out. A level you are not in stands still, its waiting functions too.
+
+**If the exit says "It will not open."**, it leads nowhere. The status bar of the editor counts it as a warning, and the warning says why: no such level, or no arrival with that name and which there are.
+
+**To take something along**, make an item: `items/fuse.item.json` with `{"format": "tickora-item 0", "label": "fuse", "model": "meshes/flask.glb"}`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. [The pack](#the-pack-the-journal-and-the-title) shows what is carried.
+
+**To be followed**, give a creature in each of the two levels the same name under *Comes Along*. They are then one creature. If it hunts you when you leave, you hear its steps behind the door, and then it is there. Where no creature of that name stands, it cannot come. *Followed* of the exit switches it off for one door, such as a ladder.
+
+`levels/small_room.level.json` and `levels/store_room.level.json` are joined in this way; play them with `--start small_room`.
+
+### Things to pick up, a drawer, a lid and a door to pull
+
+Play the example first: `cargo run --release -- --start workshop`. Hold the left mouse button or E to take hold of a thing and let go to drop it. The right button throws it, the wheel moves it nearer or farther, and Q with the mouse turns it.
+
+**A thing that can be picked up:**
+
+1. In the editor, choose *Add*, then *Loose Thing*, and its model. The origin of the model is the middle of its underside.
+2. In Details, set `size` to the depth, width and height of the model, and `shape` to `box`, `barrel` or `ball`. This outline is what falls and rolls.
+3. Set `weight` in kilograms. Up to 35 the player carries it, slower from 10 on; above 35 he drags it. A light thing flies far, a heavy one falls at his feet.
+4. Set `physical_material`, and a sound under `hit_sound`. A second one under `hard_hit_sound` is played for hard blows. The harder, heavier and more ringing the blow, the louder it is, and the creature comes to look. `loudness` 0 makes it silent for the creature.
+5. Place it a little above the floor or on another thing. Nothing else is needed: no script, no code.
+
+```json
+{"id": "loose_thing-aaaa", "kind": "loose_thing", "name": "Crate", "at": [300, 300, 1], "set": {"model": "meshes/loose_crate.glb", "size": [40, 40, 40], "weight": 9, "physical_material": "wood", "hit_sound": "audio/thud_soft.wav", "hard_hit_sound": "audio/thud_hard.wav"}}
+```
+
+**A drawer** is the kind `drawer`. It slides out along its arrow by `opens_to`. The cabinet around it is an ordinary mesh. A loose thing placed inside the drawer moves along with it. **A lid** is the kind `lid`: its place is the edge with the hinge, and it falls shut when it is let go too early. **A door** follows the hand when `opens_by` is `drag`; it needs one leaf, so `leaves` is `left` or `right`.
+
+Under *When Something Happens* these can start something: `grabbed`, `let_go`, `thrown`, `hit_hard`, `opened`, `shut`.
+
+Leave room: a crate in a doorway keeps the player and the creature out, and nothing the player needs should lie where he can shut himself in.
+
+### The pack, the journal and the title
+
+Your game has them already. Tab opens the pack, J the journal, Esc the pause, and a game begins at its title.
+
+1. In `items/fuse.item.json` add `"text": "It is still good."`, which is shown under the list, and `"at_most": 3`.
+2. To make it usable, add `"run": "try_the_fuse"` and write the function in the script of the level. Using it closes the pack and runs it:
+
+```rust
+fn try_the_fuse(me, who) {
+    if has("fuse") {
+        take_away("fuse", 1);
+        say("It fits.");
+    }
+}
+```
+
+3. `"made_from": [{"of": ["wire", "glass"]}]` lets the player combine two other items into it. `"can_drop": false` keeps him from putting it down.
+4. Place a *Note*. A row of its text that is only `[new_page]` starts a new sheet. Once read, it stays in the journal.
+
+**It worked when** Play shows the fuse in the pack, and Enter on *Use* says "It fits."
+
+**If Use is grey**, the item has neither `run` nor `gives`. Then it is only for doors and for combining.
+
+What the title says is `"name"` in `tickora.json`. Whether the pause offers *Save* is `"saving": "menu"` there. Colours and the list of settings are in `src/screens.rs`, a short file of Rust: take a line out of `SETTINGS` and that setting is gone.
+
+| To change | Where |
+| --- | --- |
+| The name on the title | `name` in `tickora.json` |
+| Whether time stands still while the pack or a note is open | `"reading": "stops"` or `"goes_on"` in `tickora.json` |
+| Colours, which settings are offered, how wide the view can be | `src/screens.rs` |
+| Keys and buttons at the start | `KEYS` and `LAYOUTS` of `Key` in `src/game.rs` |
+| A screen of your own | Draw it in `write` of `src/game.rs`; `tickora_app::list_page` is a list with actions |
+
+### Other languages
+
+Your game speaks English and Spanish, and *Language* in its settings changes it at once. The words are in `languages/es.json`: on the left the text as your level, script or item has it, on the right what is shown.
+
+1. Write the words of your own texts there, such as `"It is still good.": "Todavía sirve."`. A note has one entry for each row.
+2. For another language, copy the file to a new name, such as `languages/fr.json`, change `"name"` to what the player should read, and translate the right side.
+
+**It worked when** the new language can be chosen in Settings.
+
+**If a text stays in English**, start the game in a terminal: it prints a list such as `languages/es.json has no words for "It is still good."`. The editor counts the same among its warnings. A text has to be the same on both sides, with its full stop.
+
+To keep to one language, delete `languages/es.json`, and *Language* is gone from the settings. [words.md](design/words.md) has the rest.
+
+To begin in a level without the editor, name it:
 
 ```
 cargo run --release -- --start dry_room
@@ -164,7 +293,7 @@ cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 
 **If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The agent can also set `on`. It writes script files itself, and the editor reads them by itself. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
+The agent can also say what happens, with `tickora_set_event`, and you see its steps in Details as if you had chosen them. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
 ## 9. Make the folder to share
 
@@ -177,6 +306,20 @@ python -I tools/package/package.py ../drowned-chapel
 ```
 
 **It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
+
+It also prints how large the game is and what takes the room, and which files in `assets` it left out because the engine does not read them.
+
+**If it says "the game names files it does not have"**, a level or an item asks for a model or a sound that is gone. The line names both. Bring the file back or choose another in the editor.
+
+4. Try it as a player would. This unpacks the archive elsewhere and plays it without a window:
+
+```
+python -I tools/package/smoke.py ../drowned-chapel/target/package/<the archive>
+```
+
+**It worked when** the last line is `passed`. Then unpack it yourself on another computer and play it: only a person can say whether the window opens and the sound is heard.
+
+The archive is for the system you made it on. A Windows game is made on Windows, a Linux game on Linux.
 
 **If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 

@@ -67,5 +67,5 @@ fn a_material_is_drawn_as_soon_as_its_file_is_there() {
     hands.idle(FRAMES_IN_A_SECOND);
     assert!(rock(&hands).is_some() && rock(&hands) != before);
     assert!(hands.app().view().pictures() > pictures);
-    assert!(hands.shows("Read the assets again"));
+    assert!(hands.shows("Read assets/materials/rock.material.json again"));
 }

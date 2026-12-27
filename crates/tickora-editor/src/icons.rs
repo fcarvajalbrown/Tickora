@@ -37,20 +37,38 @@ pub const FOLDER: &str = sign::FOLDER;
 pub const OPEN_FOLDER: &str = sign::FOLDER_OPEN;
 pub const TERMINAL: &str = sign::TERMINAL;
 pub const ADD: &str = sign::PLUS;
+pub const HEAR: &str = sign::SPEAKER_HIGH;
+pub const POINT_AT: &str = sign::CROSSHAIR_SIMPLE;
+pub const EARLIER: &str = sign::CARET_UP;
 pub const CLOSE: &str = sign::X;
 
 pub fn of_kind(kind: &str) -> &'static str {
     match kind {
         "mesh" => sign::CUBE,
+        "animated_mesh" => sign::PERSON_SIMPLE_WALK,
         "point_light" => sign::LIGHTBULB,
         "spot_light" => sign::LAMP_PENDANT,
         "decal" => sign::DROP,
         "area" => sign::BOUNDING_BOX,
         "start" => sign::FLAG,
+        "exit" => sign::SIGN_OUT,
+        "arrival" => sign::SIGN_IN,
         "save_place" => sign::FLOPPY_DISK,
         "checkpoint" => sign::FLAG_CHECKERED,
         "tiles" => sign::SQUARES_FOUR,
         "prefab" => sign::PACKAGE,
+        "item" => sign::BACKPACK,
+        "door" => sign::DOOR,
+        "key" => sign::KEY,
+        "note" => sign::NOTE,
+        "sound" => sign::SPEAKER_HIGH,
+        "trigger" => sign::TARGET,
+        "echo_zone" => sign::BROADCAST,
+        "creature" => sign::GHOST,
+        "lamp_oil" => sign::DROP,
+        "loose_thing" => sign::HAND_GRABBING,
+        "drawer" => sign::TRAY,
+        "lid" => sign::TREASURE_CHEST,
         _ => sign::QUESTION,
     }
 }
@@ -60,6 +78,7 @@ pub fn of_file(sort: Sort) -> &'static str {
         Sort::Level => sign::MAP_TRIFOLD,
         Sort::Mesh => sign::CUBE,
         Sort::Texture => sign::IMAGE,
+        Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
     }
 }

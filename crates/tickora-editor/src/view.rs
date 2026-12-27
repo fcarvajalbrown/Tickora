@@ -19,11 +19,13 @@ use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::legend;
+use crate::links::{self, Links};
 use crate::look;
 use crate::marks::{Drawings, Marks};
 use crate::moves::{Buttons, Way};
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
+use crate::picking;
 use crate::placing::{Carried, Placing, open_air};
 use crate::selection::Selection;
 use crate::shades::{self, Shade};
@@ -107,6 +109,7 @@ pub(crate) struct Desk<'a> {
     pub project: &'a OpenProject,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
+    pub invites: Option<&'a str>,
 }
 
 #[derive(Default)]
@@ -119,12 +122,14 @@ pub struct View {
     strayed: bool,
     asked: Option<Asked>,
     asked_at: Option<Pos2>,
+    surface_of: Option<String>,
     looked: Option<Looked>,
     seen_from: Option<PerspectiveCamera>,
     drawings: Drawings,
     problem: Option<String>,
     level: Option<LevelView>,
     icons: Vec<Icon>,
+    links: Links,
     drag: Option<Drag>,
     placing: Option<Placing>,
     deed: Option<Deed>,
@@ -201,6 +206,10 @@ impl View {
         Some(surface.unwrap_or_else(|| open_air(&sight, pixel)))
     }
 
+    pub(crate) fn take_surface(&mut self) -> Option<String> {
+        self.surface_of.take()
+    }
+
     pub(crate) fn take_question(&mut self) -> Option<Asked> {
         self.asked.take()
     }
@@ -234,6 +243,10 @@ impl View {
 
     pub fn pictures(&self) -> u64 {
         self.pictures
+    }
+
+    pub fn pictures_sent(&self) -> u32 {
+        self.canvas.as_ref().map_or(0, Canvas::pictures_sent)
     }
 
     pub fn place(&self) -> Option<Rect> {
@@ -602,6 +615,7 @@ impl View {
         let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
         let handle = match &self.drag {
             Some(drag) => Some(drag.handle.moved(drag.motion)),
+            None if desk.invites.is_some() => None,
             None => Handle::of(&objects, desk.tools, kinds, look.handles),
         };
         let painter = ui.painter().with_clip_rect(sight.place);
@@ -623,6 +637,9 @@ impl View {
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
+        let labels = self
+            .links
+            .draw(&painter, &sight, project, source, desk.selection);
         let measured = self.canvas.as_ref().and_then(Canvas::measured);
         let mut rows = shades::legend(desk.tools.shade, measured);
         rows.extend(self.drawings.legend(desk.tools.marks));
@@ -633,6 +650,11 @@ impl View {
         overlay::draw_boxes(&painter, &sight, source, placed);
         if let Some(handle) = &handle {
             handle.draw(&sight, &painter, hot, self.drag.is_some());
+        }
+        let covered = handle.map(|handle| handle.covers(&sight));
+        links::write(&painter, &labels, covered, sight.place);
+        if let Some(says) = desk.invites {
+            picking::invite(&painter, says, sight.place);
         }
         self.says = match (&self.drag, objects.last()) {
             (Some(drag), main) => Some(drag.handle.says(drag.motion, main.copied(), kinds)),
@@ -729,6 +751,7 @@ impl View {
         let objects = deeds::chosen(desk.selection, level);
         let borrowed: Vec<&Object> = objects.iter().collect();
         let handle = Handle::of(&borrowed, desk.tools, kinds, look::of(ui.ctx()).handles);
+        let handle = handle.filter(|_| desk.invites.is_none());
         let grip_at = |at: Pos2| {
             let handle = handle.as_ref()?;
             Some((*handle, handle.grip_at(sight, at)?))
@@ -778,6 +801,14 @@ impl View {
             let target = self
                 .shown_at(sight.pixel(at), desk.tools)
                 .map(Target::Object);
+            if let Some(Target::Object(id)) = &target
+                && desk.invites.is_none()
+                && modifiers.is_none()
+                && desk.selection.is_only(id)
+            {
+                let level = self.level.as_ref();
+                self.surface_of = level.and_then(|level| level.material_under(sight.pixel(at), id));
+            }
             match target {
                 Some(target) if modifiers.command => desk.selection.toggle(target),
                 Some(target) if modifiers.shift => desk.selection.add(target),

@@ -243,9 +243,9 @@ fn a_value_that_is_refused_changes_nothing_and_says_why() {
         assert_eq!(desk.text(), before);
     }
     desk.choose("Bulb");
-    desk.enter(Role::TextInput, "Mesh", "bulb.png");
+    desk.enter(Role::SpinButton, "Scale", "big");
     desk.window
-        .get_by_label_contains("Mesh should end with .glb");
+        .get_by_label_contains("Scale should be a number");
     assert!(desk.steps().is_empty());
     desk.enter(Role::SpinButton, "Scale", "2");
     assert!(desk.window.query_by_label_contains("Not changed").is_none());
@@ -274,6 +274,7 @@ fn every_type_of_setting_has_a_control_that_works() {
     desk.find(Role::TreeItem, "Cold");
 
     desk.choose("Lamp under the bulb");
+    desk.click(Role::Button, "When Something Happens");
     desk.click(Role::ComboBox, "Shadow Resolution");
     desk.window.get_by_label("Low").click();
     desk.window.run_steps(4);
@@ -663,17 +664,41 @@ fn undo_takes_back_a_line_and_its_function_and_keeps_the_level_that_is_shown() {
 }
 
 #[test]
-fn details_show_what_an_object_runs_and_the_file_it_is_written_in() {
-    let mut desk = Desk::with_lamp("runs");
-    let level = desk.project().file().clone();
-    let lamp = ObjectId::new(LAMP).unwrap();
-    let line = Line::new("put_out", "it_is_dark", true).unwrap();
-    let command = Command::new(&level, Edit::Change(lamp, Field::On(vec![line])));
-    let project = desk.window.state_mut().project_mut().unwrap();
-    project.run(Author::Person, "Dark", vec![command]).unwrap();
+fn an_exit_is_given_its_level_and_its_arrival_from_lists() {
+    const EXIT: &str = "exit-way1";
+    let folder = Folder::new("details-leads");
+    cellar::write(folder.path()).unwrap();
+    let level = |objects: &str| {
+        format!(r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{objects}]}}"#)
+    };
+    let write = |file: &str, text: String| std::fs::write(folder.file(file), text).unwrap();
+    write(
+        cellar::LEVEL,
+        level(r#"{"id": "exit-way1", "kind": "exit", "name": "Way", "at": [0, 0, 0]}"#),
+    );
+    write(
+        "levels/attic.level.json",
+        level(
+            r#"{"id": "arrival-a", "kind": "arrival", "name": "Top of the stairs", "at": [0, 0, 0]},
+               {"id": "arrival-b", "kind": "arrival", "at": [0, 0, 0]}"#,
+        ),
+    );
+    let mut desk = Desk::opened(folder);
+    desk.choose("Way");
+    desk.click(Role::ComboBox, "Leads To");
+    desk.window.get_by_label("attic").click();
     desk.window.run_steps(4);
-    desk.window.get_by_label("Put Out");
-    desk.window.get_by_label("runs it_is_dark, once");
-    let file = format!("Written under \"on\" in {}", cellar::LEVEL);
-    desk.window.get_by_label(&file);
+    let text = |text: &str| Value::Text(text.to_string());
+    assert_eq!(
+        desk.setting(EXIT, "leads_to"),
+        text("levels/attic.level.json")
+    );
+    desk.click(Role::ComboBox, "Arrives At");
+    assert!(desk.window.query_by_label("arrival-b").is_some());
+    desk.window.get_by_label("Top of the stairs").click();
+    desk.window.run_steps(4);
+    assert_eq!(desk.setting(EXIT, "arrives_at"), text("Top of the stairs"));
+    assert_eq!(desk.project().warnings().count(), 0);
+    desk.press(Modifiers::COMMAND, Key::Z);
+    assert_eq!(desk.setting(EXIT, "arrives_at"), text(""));
 }

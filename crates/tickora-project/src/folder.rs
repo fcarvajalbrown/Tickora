@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs;
@@ -8,14 +8,20 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
+use crate::described::plain as plain_name;
 use crate::error::{LevelError, Warning};
+use crate::graph::{GRAPH_ENDING, GRAPH_FOLDER};
+use crate::item_file::{item_file, project_items};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
+use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
-use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project};
+use crate::meter_file::{meter_file, project_meters};
+use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::read;
-use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
+use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
+use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
 use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
@@ -85,6 +91,7 @@ pub struct ProjectFile {
     pub first_level: Option<AssetPath>,
     pub saving: Option<Saving>,
     pub reading: Option<WhileReading>,
+    pub language: Option<String>,
     extra: BTreeMap<String, Json>,
 }
 
@@ -93,6 +100,8 @@ struct Saved {
     bytes: Vec<u8>,
     level: Level,
 }
+
+const SHARED: [(&str, &str); 2] = [(SCRIPT_FOLDER, SCRIPT_ENDING), (GRAPH_FOLDER, GRAPH_ENDING)];
 
 #[derive(Clone, Debug)]
 struct SavedScript {
@@ -162,11 +171,16 @@ impl ProjectFile {
             "" => None,
             text => Some(WhileReading::read(text)?),
         };
+        let language = match members.text("language")? {
+            "" => None,
+            code => Some(plain_name("language", code)?),
+        };
         Ok(ProjectFile {
             name,
             first_level,
             saving,
             reading,
+            language,
             extra: members.rest(),
         })
     }
@@ -183,6 +197,9 @@ impl ProjectFile {
         }
         if let Some(reading) = self.reading {
             members.add_text("reading", reading.name());
+        }
+        if let Some(language) = &self.language {
+            members.add_text("language", language);
         }
         members.finish(&self.extra).print()
     }
@@ -431,16 +448,40 @@ fn script_text(root: &Path, file: &AssetPath) -> Result<Option<String>, String> 
     text.map_err(|_| format!("{file} is not UTF-8 text, so it is not read"))
 }
 
+fn whole_text(file: &AssetPath, text: Option<String>) -> Edit {
+    if is_text_file(file) {
+        Edit::Text(text)
+    } else {
+        Edit::Script(text)
+    }
+}
+
+fn text_files(root: &Path) -> Vec<AssetPath> {
+    let mut kept: Vec<AssetPath> = Vec::new();
+    for (folder, ending) in TEXT_FILES {
+        let found = files_in(root, folder, &[ending], &mut Vec::new());
+        for file in found.unwrap_or_default() {
+            if is_text_file(&file) && check_not_taken(&file, kept.iter()).is_ok() {
+                kept.push(file);
+            }
+        }
+    }
+    kept
+}
+
 pub fn scripts_for(root: &Path, level: &AssetPath) -> (Vec<(AssetPath, String)>, Vec<Warning>) {
     let mut warnings = Vec::new();
     let mut faults = Vec::new();
-    let shared = files_in(root, SCRIPT_FOLDER, &[SCRIPT_ENDING], &mut warnings);
-    let shared = shared.unwrap_or_else(|reason| {
-        faults.push(reason);
-        Vec::new()
-    });
+    let mut shared = Vec::new();
+    for (folder, ending) in SHARED {
+        match files_in(root, folder, &[ending], &mut warnings) {
+            Ok(found) => shared.extend(found),
+            Err(reason) => faults.push(reason),
+        }
+    }
+    let own = script_of(level).into_iter().chain(graph_of(level));
     let mut scripts = Vec::new();
-    for file in script_of(level).into_iter().chain(shared) {
+    for file in own.chain(shared) {
         match script_text(root, &file) {
             Ok(Some(text)) => scripts.push((file, text)),
             Ok(None) => {}
@@ -471,6 +512,7 @@ impl ProjectFolder {
         let about = ProjectFile::read(&bytes).map_err(|error| format!("{file}: {error}"))?;
         let mut folder = ProjectFolder::around(root, about, false);
         let project = folder.read_levels(kinds)?;
+        folder.look_for_missing_words(&project);
         if let Some(first) = &folder.about.first_level
             && project.level(first).is_none()
         {
@@ -519,11 +561,11 @@ impl ProjectFolder {
 
     fn read_levels(&mut self, engine: Kinds) -> Result<Project, String> {
         let mut kinds = self.read_kinds(engine.clone());
-        let endings = [LEVEL_ENDING, SCRIPT_ENDING];
+        let endings = [LEVEL_ENDING, SCRIPT_ENDING, GRAPH_ENDING];
         let files = files_in(&self.root, LEVEL_FOLDER, &endings, &mut self.warnings)?;
-        let (mut scripts, files): (Vec<AssetPath>, Vec<AssetPath>) = files
+        let (files, mut scripts): (Vec<AssetPath>, Vec<AssetPath>) = files
             .into_iter()
-            .partition(|file| file.as_str().ends_with(SCRIPT_ENDING));
+            .partition(|file| file.as_str().ends_with(LEVEL_ENDING));
         let mut faults = Vec::new();
         let mut found = Vec::new();
         for file in files {
@@ -550,14 +592,11 @@ impl ProjectFolder {
             .iter()
             .map(|(file, saved)| (file.clone(), saved.level.clone()));
         let project = Project::new(kinds, levels).map_err(|refusal| refusal.to_string())?;
-        match files_in(
-            &self.root,
-            SCRIPT_FOLDER,
-            &[SCRIPT_ENDING],
-            &mut self.warnings,
-        ) {
-            Ok(shared) => scripts.extend(shared),
-            Err(reason) => self.warn(reason),
+        for (folder, ending) in SHARED {
+            match files_in(&self.root, folder, &[ending], &mut self.warnings) {
+                Ok(shared) => scripts.extend(shared),
+                Err(reason) => self.warn(reason),
+            }
         }
         let has_a_level = |script: &AssetPath| {
             level_of(script).is_some_and(|level| project.level(&level).is_some())
@@ -568,17 +607,56 @@ impl ProjectFolder {
         }
         for script in &scripts {
             if script.as_str().starts_with(LEVEL_FOLDER) && !has_a_level(script) {
+                let shared = if script::is_graph(script.as_str()) {
+                    GRAPH_FOLDER
+                } else {
+                    SCRIPT_FOLDER
+                };
                 self.warn(format!(
-                    "{script} belongs to no level; functions for every level go in {SCRIPT_FOLDER}"
+                    "{script} belongs to no level; functions for every level go in {shared}"
                 ));
             }
         }
         self.read_scripts(scripts);
-        let texts = self.scripts.iter();
-        let texts = texts.map(|(file, saved)| (file.clone(), saved.text.clone()));
-        project
+        let texts = self.saved_texts();
+        let project = project
             .with_scripts(texts)
+            .map_err(|refusal| refusal.to_string())?;
+        self.read_text_files(project)
+    }
+
+    fn saved_texts(&self) -> Vec<(AssetPath, String)> {
+        let texts = self.scripts.iter();
+        texts
+            .map(|(file, saved)| (file.clone(), saved.text.clone()))
+            .collect()
+    }
+
+    fn read_text_files(&mut self, project: Project) -> Result<Project, String> {
+        for file in text_files(&self.root) {
+            if let Ok(Some(text)) = script_text(&self.root, &file) {
+                let is_ours = false;
+                self.scripts.insert(file, SavedScript { text, is_ours });
+            }
+        }
+        let mut texts = self.saved_texts();
+        texts.retain(|(file, _)| is_text_file(file));
+        project
+            .with_texts(texts)
             .map_err(|refusal| refusal.to_string())
+    }
+
+    fn look_for_missing_words(&mut self, project: &Project) {
+        let (languages, told) = project_languages(&self.root, &self.about);
+        self.warnings.extend(told);
+        if languages.is_empty() {
+            return;
+        }
+        let (items, _) = project_items(&self.root);
+        let texts = texts_of_the_game(&self.about, project, &items);
+        for reason in missing_words(&languages, &texts, &BTreeSet::new()) {
+            self.warn(reason);
+        }
     }
 
     fn read_kinds(&mut self, kinds: Kinds) -> Kinds {
@@ -610,8 +688,9 @@ impl ProjectFolder {
 
     fn scripts_changed_outside(&self, project: &Project) -> Vec<(AssetPath, Option<String>)> {
         let mut files = Vec::new();
-        for folder in [LEVEL_FOLDER, SCRIPT_FOLDER] {
-            match files_in(&self.root, folder, &[SCRIPT_ENDING], &mut Vec::new()) {
+        let beside = [SCRIPT_ENDING, GRAPH_ENDING].map(|ending| (LEVEL_FOLDER, ending));
+        for (folder, ending) in beside.into_iter().chain(SHARED) {
+            match files_in(&self.root, folder, &[ending], &mut Vec::new()) {
                 Ok(found) => files.extend(found),
                 Err(_) => return Vec::new(),
             }
@@ -620,6 +699,7 @@ impl ProjectFolder {
             level_of(script).is_some_and(|level| project.level(&level).is_some())
         };
         let (mut files, _) = script::readable(files, has_a_level);
+        files.extend(text_files(&self.root));
         let known = self.scripts.keys();
         let gone: Vec<AssetPath> = known.filter(|it| !files.contains(it)).cloned().collect();
         files.extend(gone);
@@ -640,14 +720,19 @@ impl ProjectFolder {
         let mut new = Vec::new();
         let mut changed = Vec::new();
         for (file, text) in found.iter().cloned() {
-            let was_there = self.scripts.contains_key(&file) || project.script(&file).is_some();
+            let was_there = self.scripts.contains_key(&file) || text_of(project, &file).is_some();
             match text {
                 Some(text) if !was_there => new.push((file, text)),
-                text => changed.push(Command::new(&file, Edit::Script(text))),
+                text => changed.push(Command::new(&file, whole_text(&file, text))),
             }
         }
         if !new.is_empty() {
-            let with_new = project.clone().with_scripts(new);
+            let (texts, scripts): (Vec<_>, Vec<_>) =
+                new.into_iter().partition(|(file, _)| is_text_file(file));
+            let with_new = project
+                .clone()
+                .with_scripts(scripts)
+                .and_then(|project| project.with_texts(texts));
             *project = with_new.map_err(|refusal| refusal.to_string())?;
         }
         let files: Vec<AssetPath> = found.iter().map(|(file, _)| file.clone()).collect();
@@ -716,7 +801,14 @@ impl ProjectFolder {
     ) -> impl Iterator<Item = (&'a AssetPath, &'a SavedScript)> {
         self.scripts
             .iter()
-            .filter(|(file, _)| project.script(file).is_none())
+            .filter(|(file, _)| text_of(project, file).is_none())
+    }
+
+    pub fn texts_gone(&self, project: &Project) -> Vec<AssetPath> {
+        self.scripts_gone(project)
+            .map(|(file, _)| file.clone())
+            .filter(is_text_file)
+            .collect()
     }
 
     pub fn unsaved(&self, project: &Project) -> Vec<AssetPath> {
@@ -725,8 +817,7 @@ impl ProjectFolder {
             .levels()
             .filter(|(file, level)| self.differs(file, level))
             .map(|(file, _)| file);
-        let scripts = project
-            .scripts()
+        let scripts = all_texts(project)
             .filter(|(file, text)| self.script_differs(file, text))
             .map(|(file, _)| file);
         let no_scripts = self.scripts_gone(project).map(|(file, _)| file);
@@ -752,11 +843,11 @@ impl ProjectFolder {
             }
         }
         for (file, _) in self.scripts_gone(project) {
-            commands.push(Command::new(file, Edit::Script(None)));
+            commands.push(Command::new(file, whole_text(file, None)));
         }
-        for (file, text) in project.scripts() {
+        for (file, text) in all_texts(project) {
             if self.script_differs(file, text) {
-                commands.push(Command::new(file, Edit::Script(Some(text.to_string()))));
+                commands.push(Command::new(file, whole_text(file, Some(text.to_string()))));
             }
         }
         commands
@@ -776,9 +867,9 @@ impl ProjectFolder {
     }
 
     pub fn save_level(&mut self, project: &Project, file: &AssetPath) -> Result<(), String> {
-        let script = script_of(file);
+        let beside = [script_of(file), graph_of(file)];
         self.write_files(project, |other| {
-            other == file || Some(other) == script.as_ref()
+            other == file || beside.iter().flatten().any(|it| it == other)
         })
         .map(|_| ())
     }
@@ -789,7 +880,7 @@ impl ProjectFolder {
         is_wanted: impl Fn(&AssetPath) -> bool,
     ) -> Result<Vec<AssetPath>, String> {
         let mut pending = Vec::new();
-        for (file, text) in project.scripts() {
+        for (file, text) in all_texts(project) {
             if is_wanted(file) && self.script_differs(file, text) {
                 pending.push(self.pending(file.clone(), Content::Script(text))?);
             }
@@ -847,13 +938,21 @@ impl ProjectFolder {
             .levels()
             .map(|(file, level)| (file.clone(), level.write()));
         let scripts = project
-            .scripts()
+            .functions()
             .map(|(file, text)| (file.clone(), text.to_string()));
         let texts = std::iter::once(about).chain(levels).chain(scripts);
         let texts = texts.map(|(file, text)| (file, text.into_bytes()));
         let kinds = self.kind_files.iter();
         let kinds = kinds.map(|(file, bytes)| (file.clone(), bytes.clone()));
-        for (file, bytes) in texts.chain(kinds) {
+        let (items, _) = project_items(&self.root);
+        let items = items.iter();
+        let items = items.map(|(name, item)| (plain(&item_file(name)), item.write()));
+        let (meters, _) = project_meters(&self.root);
+        let meters = meters.iter();
+        let meters = meters.map(|(name, meter)| (plain(&meter_file(name)), meter.write()));
+        let carried = items.chain(meters);
+        let carried = carried.map(|(file, text)| (file, text.into_bytes()));
+        for (file, bytes) in texts.chain(kinds).chain(carried) {
             let path = place(root, &file)?;
             write_whole(&path, &bytes)
                 .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;

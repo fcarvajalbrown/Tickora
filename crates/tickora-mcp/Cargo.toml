@@ -16,6 +16,7 @@ tickora-level = { version = "0.7.0", path = "../tickora-level" }
 tickora-link = { version = "0.7.0", path = "../tickora-link" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
+tickora-script = { version = "0.7.0", path = "../tickora-script" }
 
 [build-dependencies]
 winresource = "0.1.34"

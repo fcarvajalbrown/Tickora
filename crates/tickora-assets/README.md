@@ -21,6 +21,7 @@ assert!(from_folder.mesh("room").is_ok());
 | `meshes/*.glb`, `*.gltf` | you, or `tools/interior_kit` | `meshes`, by file name |
 | `textures/*.png`, `*.jpg` | you, or `tools/cc0_textures/psx_bake.py` | `textures`, by file name |
 | `audio/*.wav`, `*.ogg`, `*.mp3`, `*.flac` | you, or `tools/audio_bake` | `sounds`, by file name |
+| `music/**/*.music.json` | you | `music`, by path: layers of sounds that follow the creatures ([echo-music.md](../../docs/design/echo-music.md)) |
 | `manifest.json` | `tools/interior_kit` | `pieces` and `materials`, extra values for the meshes |
 | `textures/materials.json` | `tools/cc0_textures/psx_bake.py` | extra values for the textures |
 | `materials/**/*.material.json` | you, or `tools/surface_bake/material_file.py` | one material each, with its pictures; it counts before the two tables |

@@ -60,6 +60,9 @@ impl Mesh {
         if !imported.pictures.is_empty() {
             return Err("holds its own colour pictures; read it with import".to_string());
         }
+        if imported.moving.is_some() {
+            return Err("has a skeleton or animations; read it with import".to_string());
+        }
         match imported.faults.into_iter().chain(imported.dropped).next() {
             Some(reason) => Err(reason),
             None => Ok(imported.mesh),

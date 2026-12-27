@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -13,7 +13,7 @@ use tickora_objects::{
     Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
 };
 use tickora_physics::{BodySetup, CollisionLevel, PhysicsWorld, Placed, Placement, Shape};
-use tickora_project::{Kinds, Level, Saving, WhileReading};
+use tickora_project::{Items, Kinds, Level, Saving, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
 
@@ -69,6 +69,11 @@ pub struct Game<F> {
 
 pub fn sound_ticks(file: &str) -> Option<u32> {
     let ticks = file.strip_suffix("_ticks.wav")?;
+    ticks.parse().ok()
+}
+
+pub fn animation_ticks(_: &str, animation: &str) -> Option<u32> {
+    let ticks = animation.strip_suffix("_ticks")?;
     ticks.parse().ok()
 }
 
@@ -181,6 +186,10 @@ impl<F: Functions> Game<F> {
             reading,
             saving,
             sound_ticks: &sound_ticks,
+            animation_ticks: &animation_ticks,
+            nowhere: &BTreeSet::new(),
+            file: "",
+            items: &Items::default(),
         };
         let objects = Objects::open(&setup, &mut world).unwrap();
         let mut physics = PhysicsWorld::new();
@@ -326,6 +335,10 @@ impl<F: Functions> Game<F> {
             reading: self.reading,
             saving: self.saving,
             sound_ticks: &sound_ticks,
+            animation_ticks: &animation_ticks,
+            nowhere: &BTreeSet::new(),
+            file: "",
+            items: &Items::default(),
         };
         self.objects = Objects::open(&setup, &mut self.world).unwrap();
         self.physics = PhysicsWorld::new();

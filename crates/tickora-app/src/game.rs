@@ -122,6 +122,10 @@ pub trait Game: Sized {
 
     fn new(seed: u64, options: &Options) -> Self;
 
+    fn change(&mut self, _place: Place) -> Result<(), String> {
+        Err(format!("{} takes changes when it starts", Self::TITLE))
+    }
+
     fn stage(&self) -> &Stage<Self::Sim>;
 
     fn stage_mut(&mut self) -> &mut Stage<Self::Sim>;
@@ -193,6 +197,10 @@ pub trait Game: Sized {
         None
     }
 
+    fn is_loading(&self) -> bool {
+        false
+    }
+
     fn preload(&self, _scene: &mut Scene3) {}
 
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
@@ -223,8 +231,20 @@ pub fn advance<G: Game>(game: &mut G, elapsed: Duration, mut on_tick: impl FnMut
     if !game.running() {
         return;
     }
+    let elapsed = game.stage_mut().played_for(elapsed);
+    if game.is_loading() {
+        if game.stage_mut().has_shown_the_dark(elapsed) {
+            let restarted = game.tick();
+            on_tick(game.stage().sim(), restarted);
+            game.stage_mut().has_loaded();
+        }
+        return;
+    }
     for _ in 0..game.stage_mut().ticks_due(elapsed) {
         let restarted = game.tick();
         on_tick(game.stage().sim(), restarted);
+        if game.is_loading() {
+            break;
+        }
     }
 }

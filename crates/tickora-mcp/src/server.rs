@@ -290,11 +290,12 @@ mod tests {
             1,
             "initialize",
             json!({ "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "t", "version": "0" } }),
-        ) + &request(
+        ) + request(
             2,
             "initialize",
             json!({ "protocolVersion": "1999-01-01", "capabilities": {} }),
-        )));
+        )
+        .as_str()));
         assert_eq!(replies[0]["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(replies[0]["result"]["serverInfo"]["name"], "tickora-mcp");
         assert!(replies[0]["result"].get("resultType").is_none());
@@ -306,7 +307,7 @@ mod tests {
         let replies = run(
             &(request(1, "initialize", json!({ "protocolVersion": "2025-11-25" }))
                 + "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n"
-                + &request(2, "nope", json!({}))),
+                + request(2, "nope", json!({})).as_str()),
         );
         assert_eq!(replies.len(), 2);
         assert_eq!(replies[1]["error"]["code"], METHOD_NOT_FOUND);

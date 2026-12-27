@@ -137,7 +137,22 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
     let missing = KINDS.iter().map(|kind| kind.name());
     let missing: Vec<&str> = missing.filter(|kind| !kinds.contains(kind)).collect();
     let not_shown_yet = [
-        "creature", "decal", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
+        "animated_mesh",
+        "arrival",
+        "creature",
+        "decal",
+        "door",
+        "drawer",
+        "echo_zone",
+        "exit",
+        "item",
+        "key",
+        "lamp_oil",
+        "lid",
+        "loose_thing",
+        "note",
+        "sound",
+        "trigger",
     ];
     assert_eq!(missing, not_shown_yet);
 }

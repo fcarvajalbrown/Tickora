@@ -53,6 +53,10 @@ impl Command {
                 let script = script.as_deref().map_or(Json::Null, text);
                 ("script", vec![("text", script)])
             }
+            Edit::Text(whole) => {
+                let whole = whole.as_deref().map_or(Json::Null, text);
+                ("text_file", vec![("text", whole)])
+            }
             Edit::NameLevel(name) => ("name_level", vec![("name", text(name))]),
             Edit::World(name, value) => (
                 "world",
@@ -148,11 +152,18 @@ fn read_command(
         }
         "delete_file" => Edit::DeleteFile,
         "move_file" => Edit::MoveFile(AssetPath::new(need_text(&mut members, "to")?)?),
-        "script" => match members.need("text")? {
-            Json::Null => Edit::Script(None),
-            Json::Text(script) => Edit::Script(Some(script.clone())),
-            other => return Err(format!("\"text\" should be text, found {}", other.what())),
-        },
+        "script" | "text_file" => {
+            let whole = match members.need("text")? {
+                Json::Null => None,
+                Json::Text(whole) => Some(whole.clone()),
+                other => return Err(format!("\"text\" should be text, found {}", other.what())),
+            };
+            if word == "script" {
+                Edit::Script(whole)
+            } else {
+                Edit::Text(whole)
+            }
+        }
         "name_level" => Edit::NameLevel(need_text(&mut members, "name")?.to_string()),
         "world" => {
             let name = need_text(&mut members, "setting")?;

@@ -321,6 +321,16 @@ impl Items {
     }
 }
 
+pub fn missing_item(items: &Items, warnings: &[Warning], name: &str) -> Option<String> {
+    if items.get(name).is_some() {
+        return None;
+    }
+    let file = item_file(name);
+    let unread = warnings.iter().find(|it| it.reason.starts_with(&file));
+    let reason = unread.map(|it| it.reason.clone());
+    Some(reason.unwrap_or_else(|| format!("There is no {file} in this project")))
+}
+
 pub fn project_items(root: &Path) -> (Items, Vec<Warning>) {
     let mut items = Items::default();
     let warnings = files_described(root, ITEM_FOLDER, ITEM_ENDING, |name, bytes| {

@@ -144,6 +144,7 @@ pub struct SoundDef {
 pub struct SoundBank {
     names: Vec<String>,
     defs: Vec<SoundDef>,
+    echoes: Vec<Fx>,
 }
 
 impl SoundBank {
@@ -157,6 +158,10 @@ impl SoundBank {
         }
         validate(name, &def)?;
         let id = SoundId(u32::try_from(self.defs.len()).map_err(|_| "sound bank is full")?);
+        self.echoes.push(match def.attenuation {
+            Attenuation::None => Fx::ZERO,
+            Attenuation::Linear { .. } => Fx::ONE,
+        });
         self.names.push(name.to_string());
         self.defs.push(def);
         Ok(id)
@@ -167,6 +172,16 @@ impl SoundBank {
             .iter()
             .position(|known| known == name)
             .map(|index| SoundId(index as u32))
+    }
+
+    pub fn set_echo(&mut self, id: SoundId, share: Fx) {
+        if let Some(echo) = self.echoes.get_mut(id.0 as usize) {
+            *echo = share.clamp(Fx::ZERO, Fx::ONE);
+        }
+    }
+
+    pub fn echo(&self, id: SoundId) -> Fx {
+        self.echoes.get(id.0 as usize).copied().unwrap_or(Fx::ZERO)
     }
 
     pub fn get(&self, id: SoundId) -> Option<&SoundDef> {

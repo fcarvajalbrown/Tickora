@@ -7,7 +7,7 @@ use crate::error::LevelError;
 use crate::id::LEVEL;
 use crate::kind::Kinds;
 use crate::level::Level;
-use crate::{line, script};
+use crate::{line, script, text_file};
 
 pub const LEVEL_FOLDER: &str = "levels/";
 pub const LEVEL_ENDING: &str = ".level.json";
@@ -39,6 +39,7 @@ pub struct Project {
     kinds: Kinds,
     levels: BTreeMap<AssetPath, Level>,
     scripts: BTreeMap<AssetPath, String>,
+    texts: BTreeMap<AssetPath, String>,
     timeline: VecDeque<Step>,
     now: usize,
     steps_kept: usize,
@@ -68,7 +69,7 @@ impl Step {
     }
 }
 
-fn check_name(file: &AssetPath) -> Result<(), String> {
+pub(crate) fn check_name(file: &AssetPath) -> Result<(), String> {
     let good = file.as_str().starts_with(LEVEL_FOLDER)
         && !file.folder().to_lowercase().contains(LEVEL_ENDING)
         && file
@@ -94,6 +95,7 @@ impl Project {
             kinds,
             levels: BTreeMap::new(),
             scripts: BTreeMap::new(),
+            texts: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: STEPS_KEPT,
@@ -124,14 +126,47 @@ impl Project {
         Ok(self)
     }
 
+    pub fn with_texts(
+        mut self,
+        texts: impl IntoIterator<Item = (AssetPath, String)>,
+    ) -> Result<Project, Refusal> {
+        for (position, (file, text)) in texts.into_iter().enumerate() {
+            let command = Command::new(&file, Edit::Text(Some(text)));
+            self.change(command).map_err(|error| Refusal {
+                position,
+                file,
+                error,
+            })?;
+        }
+        Ok(self)
+    }
+
+    pub fn text(&self, file: &AssetPath) -> Option<&str> {
+        self.texts.get(file).map(String::as_str)
+    }
+
+    pub fn texts(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
+        self.texts.iter().map(|(file, text)| (file, text.as_str()))
+    }
+
     pub fn script(&self, file: &AssetPath) -> Option<&str> {
         self.scripts.get(file).map(String::as_str)
     }
 
-    pub fn scripts(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
+    pub fn functions(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
         self.scripts
             .iter()
             .map(|(file, text)| (file, text.as_str()))
+    }
+
+    pub fn scripts(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
+        self.functions()
+            .filter(|(file, _)| !script::is_graph(file.as_str()))
+    }
+
+    pub fn graphs(&self) -> impl Iterator<Item = (&AssetPath, &str)> {
+        self.functions()
+            .filter(|(file, _)| script::is_graph(file.as_str()))
     }
 
     pub fn kinds(&self) -> &Kinds {
@@ -207,6 +242,7 @@ impl Project {
             kinds: self.kinds.clone(),
             levels: BTreeMap::from([(file.clone(), level)]),
             scripts: BTreeMap::new(),
+            texts: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: 0,
@@ -280,6 +316,13 @@ impl Project {
                     check_not_taken(&file, self.scripts.keys())?;
                 }
                 Edit::Script(text)
+            }
+            Edit::Text(text) => {
+                text_file::check_name(&file).map_err(LevelError::new)?;
+                if text.is_some() && !self.texts.contains_key(&file) {
+                    check_not_taken(&file, self.texts.keys())?;
+                }
+                Edit::Text(text)
             }
             Edit::World(name, value) => {
                 let world = self.need(&file)?.world();
@@ -367,6 +410,10 @@ impl Project {
             Edit::Script(text) => Edit::Script(match text {
                 Some(text) => self.scripts.insert(file.clone(), text),
                 None => self.scripts.remove(&file),
+            }),
+            Edit::Text(text) => Edit::Text(match text {
+                Some(text) => self.texts.insert(file.clone(), text),
+                None => self.texts.remove(&file),
             }),
             inside => self
                 .levels

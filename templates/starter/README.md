@@ -12,8 +12,12 @@ cargo run --release
 | Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
 | E | A | Open or shut the door, take the lamp oil, save, climb out |
 | F | X | Lamp on or off |
-| R | View | Start again |
-| Esc | Menu | Menu: go on, load, controls, quit. Arrows and Enter, the controller, or the mouse |
+| Tab | View | Pack: look at what you carry, use, combine or drop it |
+| J | Y | Journal: every note you found, to be read again |
+| R | View, at the end | Start again |
+| Esc | Menu | Pause: go on, load, settings, controls, start again, main menu, quit. Arrows and Enter, the controller, or the mouse |
+
+A game begins at its title. Given `--start`, `--seed` or `--skip-menu`, it begins at once. Settings are kept in `settings.txt` of the folder below. `src/screens.rs` holds the colours of all screens and which settings are offered. The store room behind the small room has two things to carry.
 
 The menu's "Controls" page changes every key and button, except Esc and the controller's Menu button, and has two ready layouts for a controller. The words on the screen name the keys or the buttons of what you touched last. Changes are kept in `controls.txt` of the folder below. To add an action, add it to `Key` in `src/game.rs`.
 
@@ -97,12 +101,19 @@ A level without letters plays all of these, and its functions too. The *Add* men
 | Object | In this game |
 | --- | --- |
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
-| `exit` | Wins the game |
-| `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8 |
+| `exit` | Wins the game, or leads to the `arrival` of another level when `leads_to` names one. `levels/small_room.level.json` and `store_room.level.json` are joined like this |
+| `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. There is no picture of the pack yet |
+| `animated_mesh` | A model that moves with the animations in its file. You walk through it. `levels/hanging_room.level.json` has two: `--start hanging_room`, and walk under the nearer one. Its model is the far mesh of the bat of the engine's mine, made with `tools/creatures` there |
+| `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8. Two with the same `comes_along` in two levels are one, which follows you through the door |
+| `loose_thing` | Hold E or the left button to take hold of it, let go to drop it. The right button throws, the wheel moves it nearer or farther, Q with the mouse turns it. A heavy one is dragged. `levels/workshop.level.json` has crates and stones |
+| `drawer`, `lid`, a `door` with `opens_by` `drag` | Held in the same way; the mouse and your steps move them |
 | `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
+| `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, and a checkpoint may be turned |
+
+Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
 The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
@@ -118,9 +129,11 @@ The functions are in a file beside the level with the same name, such as `levels
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
-| `src/page.rs` | The sheet of paper of a note |
+| `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |
+| `items/` | What can be carried, one file each |
+| `languages/` | The words of every other language, one file each. What is missing is printed when the game starts |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
-| `src/game.rs` | Keys, text on the screen, pause |
+| `src/game.rs` | Keys, text on the screen, and which screen is open |
 | `src/added.rs` | What the editor shows of a level beside its objects |
 | `src/bin/starter-game-editor.rs` | The editor with this game in it |
 | `src/bin/starter-game-mcp.rs` | The tool server and the scenario runner |

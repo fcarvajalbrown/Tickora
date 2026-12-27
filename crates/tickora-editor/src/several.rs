@@ -66,7 +66,6 @@ impl Shared {
         }
         for section in &mut shared.sections {
             section.unknown.clear();
-            section.runs.clear();
             section.entries.retain(|entry| entry.slot != Slot::Name);
         }
         for other in others {
@@ -92,6 +91,13 @@ impl Shared {
             .sections
             .retain(|section| !section.entries.is_empty());
         Some(shared)
+    }
+
+    pub fn alone(sections: &[Section]) -> Shared {
+        Shared {
+            sections: sections.to_vec(),
+            ..Shared::default()
+        }
     }
 
     pub fn differs(&self, slot: &Slot, part: usize) -> bool {

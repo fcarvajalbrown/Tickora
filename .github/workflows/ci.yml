@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/mine-speed, overnight/mine-lamps]
+    branches: [main, "check/**"]
   pull_request:
 
 permissions:
@@ -122,10 +122,22 @@ jobs:
         shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
-          cargo test --release -p starter-game --features editor --test editor
+          cargo test --release -p starter-game --features editor --test editor --test wiring
       - name: Create a new game, build it, play it and take its picture
         if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-new -- --ignored
+      - name: Take pictures of the starter in two languages
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          STARTER_SCREENS: ${{ github.workspace }}/target/ci-languages
+        run: cargo test --release -p starter-game --test screens the_language
+      - name: Upload the pictures in two languages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starter-languages-${{ runner.os }}
+          path: target/ci-languages
       - name: Render scenario screenshots
         if: always()
         shell: bash
@@ -136,6 +148,9 @@ jobs:
           rm -rf target/ci-shots/scenarios/goldens
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
           cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json target/ci-shots/scenarios/mine-dream.json
+          (cd templates/starter && cargo run -q --release --bin starter-game-mcp -- scenario --record scenarios/look_hanging_room.json)
+          mkdir -p target/ci-shots/scenarios/goldens/starter
+          cp -r templates/starter/work/look/. target/ci-shots/scenarios/goldens/starter/
       - name: Upload scenario screenshots
         if: always()
         uses: actions/upload-artifact@v4

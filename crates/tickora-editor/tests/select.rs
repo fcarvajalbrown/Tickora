@@ -417,7 +417,7 @@ fn dragging_with_alt_leaves_the_object_and_moves_a_copy() {
     let copy = desk.object(id.as_str());
     assert!((copy.at[0].to_f64() + 20.0).abs() < 0.05);
     assert_eq!((copy.turn, copy.settings()), (first.turn, first.settings()));
-    assert_eq!(desk.steps(), ["Copy Head"]);
+    assert_eq!(desk.steps(), ["Copy Head 2"]);
 }
 
 #[test]

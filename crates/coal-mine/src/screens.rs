@@ -2,10 +2,12 @@ use tickora_app::canvas::Canvas;
 use tickora_app::font::{self, Face};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::{Readout, ReadoutWords};
+use tickora_app::screens::{self, Columns, Knob, Look};
+pub use tickora_app::screens::{DARK_MARK, LIGHT_MARK, calibration, clock};
 use tickora_app::{Device, Names, PadButton};
 use tickora_mine::words::Ending;
 use tickora_mine::{Language, Outcome, Words};
-use tickora_render::{ViewMode, tone};
+use tickora_render::ViewMode;
 
 use crate::hud;
 use crate::input::TAB_BUTTONS;
@@ -13,9 +15,9 @@ use crate::menu::{Ask, Item, Page, Tab, View};
 use crate::settings::{Field, Settings};
 
 pub const TITLE: [&str; 2] = ["EL CHIFL\u{d3}N", "DEL DIABLO"];
-pub const AMBER: [u8; 4] = [218, 172, 74, 255];
+pub const AMBER: [u8; 4] = Look::PLAIN.chosen;
 const RED: [u8; 4] = [164, 62, 48, 255];
-const RULE: [u8; 4] = [92, 86, 76, 255];
+const RULE: [u8; 4] = Look::PLAIN.rule;
 pub const BLACKOUT_TICKS: u64 = 60;
 pub const END_TEXT_TICKS: u64 = 45;
 const END_FADE_TICKS: u64 = 30;
@@ -23,10 +25,6 @@ const DAWN_TICKS: u64 = 90;
 const TITLE_AT: u64 = 180;
 const LINES_AT: [u64; 2] = [270, 390];
 const SUMMARY_AT: u64 = 540;
-const BAR_CELLS: i32 = 10;
-pub const DARK_MARK: f64 = 0.002;
-pub const LIGHT_MARK: f64 = 0.025;
-
 pub const CONTROLS: [(Words, Words); 10] = [
     (Words::same("W A S D"), Words::new("Walk", "Caminar")),
     (Words::same("Mouse"), Words::new("Look", "Mirar")),
@@ -161,27 +159,11 @@ pub fn readout_words(language: Language) -> ReadoutWords {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hit {
-    pub from: (i32, i32),
-    pub to: (i32, i32),
-    pub index: usize,
-    pub step: Option<i32>,
-    pub tab: Option<Tab>,
-}
+pub type Hit = screens::Hit<Tab>;
 
 impl Info<'_> {
     fn say(&self, words: Words) -> &'static str {
         words.within(self.settings.language)
-    }
-}
-
-impl Hit {
-    pub fn contains(&self, x: f64, y: f64) -> bool {
-        x >= f64::from(self.from.0)
-            && x < f64::from(self.to.0)
-            && y >= f64::from(self.from.1)
-            && y < f64::from(self.to.1)
     }
 }
 
@@ -204,13 +186,6 @@ pub struct Info<'a> {
     pub ending: Option<Ending>,
     pub device: Device,
     pub readout: Option<&'a Readout>,
-}
-
-pub fn calibration(gamma: f32) -> [u8; 2] {
-    [DARK_MARK, LIGHT_MARK].map(|linear| {
-        let mapped = tone::tone_map(linear, tone::DEFAULT_EXPOSURE, tone::DEFAULT_WHITE_POINT);
-        tone::encode_byte(mapped, f64::from(gamma))
-    })
 }
 
 pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
@@ -246,14 +221,6 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
     hits
 }
 
-fn marker(canvas: &mut Canvas, metrics: &Metrics, (x, y): (i32, i32), cap: u32) {
-    let line = (metrics.height / 360).max(1) as i32;
-    let middle = y + cap as i32 / 2;
-    let length = metrics.body as i32 * 3 / 4;
-    let end = x - metrics.body as i32 / 2;
-    canvas.fill((end - length, middle), (end, middle + line), AMBER);
-}
-
 fn column(
     canvas: &mut Canvas,
     info: &Info,
@@ -262,40 +229,9 @@ fn column(
     top: i32,
     hits: &mut Vec<Hit>,
 ) {
-    let face = font::face(metrics.body);
-    let tracking = face.size / 14;
-    let step = (face.size * 7 / 4) as i32;
-    let widest = items
-        .iter()
-        .map(|item| face.width(info.say(item.label()), tracking))
-        .max()
-        .unwrap_or(0) as i32;
-    let x = metrics.margin;
-    let pad = metrics.body as i32;
-    for (index, item) in items.iter().enumerate() {
-        let y = top + index as i32 * step;
-        let chosen = index == info.selected;
-        if chosen {
-            marker(canvas, metrics, (x, y), face.cap);
-        }
-        let color = if chosen { AMBER } else { TEXT };
-        shadowed(
-            canvas,
-            face,
-            info.say(item.label()),
-            (x, y),
-            tracking,
-            color,
-        );
-        let above = (step - face.cap as i32) / 2;
-        hits.push(Hit {
-            from: (x - pad, y - above),
-            to: (x + widest + pad, y - above + step),
-            index,
-            step: None,
-            tab: None,
-        });
-    }
+    let labels: Vec<&str> = items.iter().map(|item| info.say(item.label())).collect();
+    let selected = Some(info.selected);
+    Look::PLAIN.column(canvas, metrics, &labels, selected, top, hits);
 }
 
 fn title_face(metrics: &Metrics, room: u32) -> &'static Face {
@@ -361,16 +297,7 @@ fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
 }
 
 fn heading(canvas: &mut Canvas, metrics: &Metrics, text: &str, y: i32) {
-    let room = canvas.width - 2 * metrics.margin as u32;
-    let face = font::fitted(metrics.heading, text, metrics.heading / 10, room);
-    shadowed(
-        canvas,
-        face,
-        text,
-        (metrics.margin, y),
-        face.size / 10,
-        TEXT,
-    );
+    Look::PLAIN.heading(canvas, metrics, text, y);
 }
 
 fn back(canvas: &mut Canvas, info: &Info, metrics: &Metrics, y: i32, hits: &mut Vec<Hit>) {
@@ -488,41 +415,21 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
     let step = (body * 7 / 4).min(room / fields.len().max(1) as i32);
     let top = height * 26 / 100;
     let above = (step - face.cap as i32) / 2;
+    let look = Look::PLAIN;
+    let columns = Columns {
+        label: label_x,
+        value: value_x,
+        group,
+    };
     for (index, &field) in fields.iter().enumerate() {
         let y = top + index as i32 * step;
-        let chosen = index == info.selected;
-        let color = if chosen { AMBER } else { TEXT };
-        let soft = if chosen { AMBER } else { DIM };
-        if chosen {
-            marker(canvas, metrics, (label_x, y), face.cap);
-        }
-        shadowed(
-            canvas,
-            face,
-            info.say(field.label()),
-            (label_x, y),
-            0,
-            color,
-        );
-        face.draw(canvas, "<", (value_x, y), 0, soft);
-        let close = value_x + group - face.width(">", 0) as i32;
-        face.draw(canvas, ">", (close, y), 0, soft);
-        value(canvas, info, field, face, (value_x, y), group, color);
-        let (from, to) = (y - above, y - above + step);
-        for (left, right, turn) in [
-            (label_x - body, value_x - body / 2, None),
-            (value_x - body / 2, value_x + body * 3 / 2, Some(-1)),
-            (value_x + body * 3 / 2, close - body, None),
-            (close - body, value_x + group + body / 2, Some(1)),
-        ] {
-            hits.push(Hit {
-                from: (left, from),
-                to: (right, to),
-                index,
-                step: turn,
-                tab: None,
-            });
-        }
+        let knob = Knob {
+            label: info.say(field.label()),
+            value: &info.settings.value_text(field),
+            filled: info.settings.filled(field),
+        };
+        let row = (index, index == info.selected);
+        look.knob(canvas, metrics, columns, (y, step), row, &knob, hits);
     }
     let rows_end = top + fields.len() as i32 * step;
     let mut back_y = rows_end + metrics.body as i32 / 2;
@@ -533,7 +440,8 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
             back_y = rows_end + box_height + step / 3;
             (value_x, rows_end, group, box_height)
         };
-        calibration_panel(canvas, info, metrics, panel);
+        let shown = (info.settings.gamma(), MARKS.map(|mark| info.say(mark)));
+        look.calibration_panel(canvas, metrics, shown, panel);
     }
     if tab == Tab::Engine {
         let rows = info
@@ -565,76 +473,6 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         let line = font::fitted(metrics.small, info.say(field.help()), 0, room);
         let y = height - line.line as i32 - line.size as i32 / 4;
         shadowed(canvas, line, info.say(field.help()), (label_x, y), 0, DIM);
-    }
-}
-
-fn value(
-    canvas: &mut Canvas,
-    info: &Info,
-    field: Field,
-    face: &Face,
-    (x, y): (i32, i32),
-    group: i32,
-    color: [u8; 4],
-) {
-    let text = info.settings.value_text(field);
-    let text_width = face.width(&text, 0) as i32;
-    let inner = x + face.size as i32 * 3 / 2;
-    let inner_width = group - face.size as i32 * 3;
-    let Some(filled) = info.settings.filled(field) else {
-        let face = font::fitted(face.size, &text, 0, inner_width as u32);
-        let text_width = face.width(&text, 0) as i32;
-        let at = inner + (inner_width - text_width) / 2;
-        shadowed(canvas, face, &text, (at, y), 0, color);
-        return;
-    };
-    let slot = face.width("0.0", 0) as i32;
-    let bar = inner_width - slot - face.size as i32 / 2;
-    let cell = (bar / BAR_CELLS).max(2);
-    let gap = (cell / 4).max(1);
-    let lit = (filled * f64::from(BAR_CELLS)).round() as i32;
-    for index in 0..BAR_CELLS {
-        let left = inner + index * cell;
-        let tone = if index < lit {
-            color
-        } else {
-            faded(RULE, 0.55)
-        };
-        canvas.fill((left, y), (left + cell - gap, y + face.cap as i32), tone);
-    }
-    let at = inner + inner_width - text_width;
-    shadowed(canvas, face, &text, (at, y), 0, color);
-}
-
-fn calibration_panel(
-    canvas: &mut Canvas,
-    info: &Info,
-    metrics: &Metrics,
-    (x, y, width, height): (i32, i32, i32, i32),
-) {
-    let line = (metrics.height / 720).max(1) as i32;
-    canvas.fill(
-        (x - line, y - line),
-        (x + width + line, y + height + line),
-        faded(RULE, 0.7),
-    );
-    canvas.fill((x, y), (x + width, y + height), [0, 0, 0, 255]);
-    let side = height * 34 / 100;
-    for (index, (byte, caption)) in calibration(info.settings.gamma())
-        .into_iter()
-        .zip(MARKS.map(|mark| info.say(mark)))
-        .enumerate()
-    {
-        let centre = x + width * (2 * index as i32 + 1) / 4 + width / 24 * (1 - 2 * index as i32);
-        let top = y + height * 22 / 100;
-        canvas.fill(
-            (centre - side / 2, top),
-            (centre + side / 2, top + side),
-            [byte, byte, byte, 255],
-        );
-        let face = font::fitted(metrics.small, caption, 0, width as u32 * 9 / 20);
-        let at = centre - face.width(caption, 0) as i32 / 2;
-        face.draw(canvas, caption, (at, y + height * 74 / 100), 0, DIM);
     }
 }
 
@@ -723,10 +561,6 @@ fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: 
         height * 55 / 100,
         hits,
     );
-}
-
-pub fn clock(seconds: u64) -> String {
-    format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 pub fn ending(outcome: Outcome) -> (Words, Words) {
@@ -925,7 +759,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
         let x = (width - text_width) / 2;
         let chosen = index == info.selected;
         if chosen {
-            marker(canvas, metrics, (x, y), face.cap);
+            Look::PLAIN.marker(canvas, metrics, (x, y), face.cap);
         }
         let color = if chosen { AMBER } else { TEXT };
         shadowed(

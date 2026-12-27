@@ -3,6 +3,7 @@ use tickora_solver::body::get_body_sim;
 use tickora_solver::contact::{Contact, ContactCache, ContactGeometry};
 use tickora_solver::core::NULL_INDEX;
 use tickora_solver::id::BodyId;
+use tickora_solver::joint::{JointSim, JointUnion, get_joint_full_id, get_joint_sim_ref};
 use tickora_solver::math_functions::{Quat, Vec3};
 use tickora_solver::real::Real;
 use tickora_solver::solver_set::AWAKE_SET;
@@ -38,6 +39,29 @@ fn cache(hasher: &mut StateHasher, cache: &ContactCache) {
             hasher.write_bytes(&simplex.index_a);
             hasher.write_bytes(&simplex.index_b);
         }
+    }
+}
+
+fn joint(hasher: &mut StateHasher, joint: &JointSim) {
+    match &joint.union_ {
+        JointUnion::Revolute(it) => {
+            vector(hasher, it.linear_impulse);
+            reals(hasher, [it.perp_impulse.x, it.perp_impulse.y]);
+            reals(hasher, [it.motor_impulse, it.lower_impulse]);
+            reals(hasher, [it.upper_impulse, it.max_motor_torque]);
+            reals(hasher, [it.motor_speed, it.lower_angle, it.upper_angle]);
+        }
+        JointUnion::Prismatic(it) => {
+            vector(hasher, it.angular_impulse);
+            reals(hasher, [it.perp_impulse.x, it.perp_impulse.y]);
+            reals(hasher, [it.motor_impulse, it.lower_impulse]);
+            reals(hasher, [it.upper_impulse, it.max_motor_force]);
+            reals(
+                hasher,
+                [it.motor_speed, it.lower_translation, it.upper_translation],
+            );
+        }
+        _ => {}
     }
 }
 
@@ -141,6 +165,11 @@ impl PhysicsWorld {
         let alive = |contact: &&Contact| contact.contact_id != NULL_INDEX;
         for one in self.solver.contacts.iter().filter(alive) {
             contact(hasher, one);
+        }
+        for (entity, hung) in &self.hung {
+            hasher.write_u32(entity.index());
+            let id = get_joint_full_id(&self.solver, hung.joint);
+            joint(hasher, get_joint_sim_ref(&self.solver, id));
         }
     }
 

@@ -4,8 +4,8 @@ use std::time::Duration;
 use starter_game::cellar::Cellar;
 use starter_game::game::{Key, Window};
 use starter_game::parts::Lamp;
-use starter_game::pause::Pick;
 use tickora_app::bindings::Press;
+use tickora_app::front::Pick;
 use tickora_app::pad::Axis;
 use tickora_app::session;
 use tickora_app::{
@@ -15,6 +15,13 @@ use tickora_app::{
 use tickora_core::noise::Location;
 use tickora_play::Mover;
 use tickora_play::mover::distance;
+
+fn at_once() -> Options {
+    Options {
+        skip_menu: true,
+        ..Options::default()
+    }
+}
 
 fn key(game: &mut Window, code: KeyCode, pressed: bool) {
     game.key(KeyInput {
@@ -33,7 +40,7 @@ fn run(game: &mut Window, frames: u32) {
 
 #[test]
 fn keys_walk_switch_the_lamp_and_start_again() {
-    let mut game = Window::new(3, &Options::default());
+    let mut game = Window::new(3, &at_once());
     game.focus(true);
     let start: Location = *game.stage().sim().player();
     key(&mut game, KeyCode::KeyF, true);
@@ -50,7 +57,7 @@ fn keys_walk_switch_the_lamp_and_start_again() {
 
 #[test]
 fn a_paused_game_stands_still_and_says_so() {
-    let mut game = Window::new(3, &Options::default());
+    let mut game = Window::new(3, &at_once());
     game.focus(true);
     let opening = game.draw(640, 360).overlay.len();
     key(&mut game, KeyCode::Escape, true);
@@ -61,10 +68,7 @@ fn a_paused_game_stands_still_and_says_so() {
 }
 
 fn plugged(data: Option<PathBuf>) -> Running<Window> {
-    let options = Options {
-        data,
-        ..Options::default()
-    };
+    let options = Options { data, ..at_once() };
     let mut running = Running::<Window>::start(3, &options).unwrap();
     running.focus(true);
     running.hold_mouse(true);

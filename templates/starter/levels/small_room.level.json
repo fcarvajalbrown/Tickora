@@ -7,6 +7,16 @@
   },
   "objects": [
     {
+      "id": "arrival-st5b",
+      "kind": "arrival",
+      "name": "From the store room",
+      "at": [100, 80, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "sound": "audio/door_close.wav"
+      }
+    },
+    {
       "id": "creature-s7ep",
       "kind": "creature",
       "name": "Sleeper",
@@ -43,6 +53,19 @@
       "kind": "exit",
       "name": "Way out",
       "at": [1140, 300, 100]
+    },
+    {
+      "id": "exit-st5w",
+      "kind": "exit",
+      "name": "To the store room",
+      "at": [100, 5, 105],
+      "set": {
+        "arrives_at": "Inside the door",
+        "leads_to": "levels/store_room.level.json",
+        "prompt": "go into the store room",
+        "size": [172, 40, 210],
+        "sound": "audio/door_open.wav"
+      }
     },
     {
       "id": "key-x7mp",
@@ -505,12 +528,34 @@
     {
       "id": "mesh-tud8",
       "kind": "mesh",
-      "name": "Wall",
+      "name": "Doorway",
       "folder": "Walls",
       "at": [100, 0, 0],
       "turn": [0, 90, 0],
       "set": {
-        "mesh": "meshes/wall_a.glb"
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-tud9",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [186, 0, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
+      }
+    },
+    {
+      "id": "mesh-tuda",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [14, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
       }
     },
     {

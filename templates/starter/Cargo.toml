@@ -19,6 +19,10 @@ required-features = ["editor"]
 name = "editor"
 required-features = ["editor"]
 
+[[test]]
+name = "wiring"
+required-features = ["editor"]
+
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 tickora-app = { path = "../../crates/tickora-app" }

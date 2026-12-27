@@ -22,6 +22,12 @@ pub fn output(tool: &str) -> Option<Value> {
         | "tickora_set_object"
         | "tickora_set_level"
         | "tickora_delete_object" => linkable(level_step()),
+        "tickora_set_event" => linkable(event_step()),
+        "tickora_read_script" => linkable(script()),
+        "tickora_write_script" => linkable(script_step()),
+        "tickora_check" => linkable(checked()),
+        "tickora_read_material" => linkable(material()),
+        "tickora_set_material" => linkable(material_step()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
         "tickora_level_picture" => linkable(level_picture()),
@@ -597,12 +603,114 @@ fn level_step() -> Value {
     )
 }
 
+fn event_step() -> Value {
+    let plain = || {
+        json!({
+            "object": text(),
+            "action": text(),
+            "say": text(),
+            "wait": number(),
+            "then": text(),
+            "remember": text(),
+        })
+    };
+    let asked = object(
+        json!({ "object": text(), "reads": text(), "remembered": text(), "has": text(), "least": count(), "not": flag() }),
+        &["object", "reads", "remembered", "has", "least", "not"],
+    );
+    let can_be_left_out = ["object", "action", "say", "wait", "then", "remember"];
+    let inside = object(plain(), &can_be_left_out);
+    let mut step = plain();
+    step["only_if"] = asked;
+    step["otherwise"] = list(inside);
+    let conditions = ["only_if", "otherwise"];
+    let step = object(step, &[&can_be_left_out[..], &conditions].concat());
+    let mut steps = list(step);
+    steps["description"] = json!("Left out for a function that is more than a list of steps.");
+    let event = object(
+        json!({ "when": text(), "once": flag(), "function": text(), "do": steps }),
+        &["do"],
+    );
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "events": list(event),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn script() -> Value {
+    let shown = json!({ "level": text(), "file": text(), "text": nullable(text()) });
+    object(shown, &[])
+}
+
+fn script_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "file": text(),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn material() -> Value {
+    let properties = json!({
+        "materials": list(text()),
+        "values": { "type": "object" },
+        "file": text(),
+        "text": text(),
+        "mistakes": list(text()),
+        "notes": list(text()),
+    });
+    let optional = ["materials", "values", "file", "text", "mistakes", "notes"];
+    object(properties, &optional)
+}
+
+fn material_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "file": text(),
+            "text": text(),
+            "mistakes": list(text()),
+            "notes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn checked() -> Value {
+    let function = object(
+        json!({
+            "name": text(),
+            "file": text(),
+            "line": nullable(count()),
+            "run_by": list(text()),
+        }),
+        &[],
+    );
+    object(
+        json!({ "level": text(), "mistakes": list(text()), "functions": list(function) }),
+        &[],
+    )
+}
+
 fn taken_step() -> Value {
     object(
         json!({
             "step": text(),
             "levels": list(text()),
             "scripts": list(text()),
+            "materials": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),
