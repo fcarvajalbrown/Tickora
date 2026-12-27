@@ -115,8 +115,10 @@ def budget(spec, name):
         return spec["walls"]["triangles"]["dense"]
     if parts[0] == "floor":
         return spec["floors"]["triangles"]
+    if parts[0] == "roof" and parts[1] == "step":
+        return spec["roofs"]["step_triangles"]
     if parts[0] == "roof":
-        return spec["roofs"]["step_triangles"] if parts[1] == "step" else spec["roofs"]["triangles"]
+        return spec["roofs"]["kinds"][parts[1]].get("triangles", spec["roofs"]["triangles"])
     if parts[0] == "set":
         return spec["timber"]["kinds"]["_".join(parts[1:-1])]["triangles"]
     if parts[0] in ("packing", "quoin"):

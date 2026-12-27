@@ -158,7 +158,8 @@ class PiecesTest(unittest.TestCase):
 
     def edge(self, tile, start, side):
         piece = next(piece for piece in self.table["tiles"][f"{tile[0]},{tile[1]}"] if piece[0].startswith(start) and "step" not in piece[0])
-        points = centimetres(self.made[piece[0], 0])
+        whole = self.made[piece[0], 0]
+        points = centimetres({road.SEAM: whole[road.SEAM]} if piece[0].startswith("look_roof_boards") else whole)
         turn = np.radians(piece[4])
         north = points[:, 0] * np.cos(turn) - points[:, 2] * np.sin(turn)
         east = points[:, 0] * np.sin(turn) + points[:, 2] * np.cos(turn)

@@ -20,6 +20,7 @@ SEED = 307
 BLOTCHES_CM = (24.0, 37.0, 52.0, 81.0, 120.0, 170.0)
 CALM_COLUMNS = 0.8
 FOOT_WANDER_CM = 11.0
+MIDDLE_WOBBLE = 0.3
 WARP_CM = 9.0
 BREAK_CM = 2.0
 CREASE_DEG = 38.0
@@ -277,6 +278,11 @@ def floor(rock, kind_name, key, index, level):
     low = noise([*seed, 8], flat, ruts["hollows_cm"])
     hollow = walls.eased(low, 0.55, 1.2) * np.exp(-((beside / (ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
     around = walls.eased(low, 0.1, 0.8) * np.exp(-((beside / (1.7 * ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
+    wobble = noise([*seed, 9], flat)
+    for along, across, long, wide in ruts["middle"].get(key.split("_")[0], [[]] * (index + 1))[index]:
+        out = np.hypot((x - along) / long, (z - across) / wide) + MIDDLE_WOBBLE * wobble
+        hollow = np.maximum(hollow, (1.0 - walls.eased(out, 0.55, 1.0)) * part)
+        around = np.maximum(around, (1.0 - walls.eased(out, 0.9, 1.5)) * part)
     height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     points = np.stack([x, height, z], axis=-1)

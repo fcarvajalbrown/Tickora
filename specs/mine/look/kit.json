@@ -93,7 +93,7 @@
   "trodden": 0.45,
   "trodden_to_cm": [55, 105],
   "most_in_middle_cm": 2.8,
-  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 1.0, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 1.0, "pool_wide": 3.4, "shore": 0.42, "line": 0.95, "soak": 8.0},
+  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 1.0, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 1.0, "pool_wide": 3.4, "shore": 0.42, "line": 0.95, "soak": 8.0, "middle": {"0101": [[], [[70, 6, 40, 22]], [[-80, -5, 46, 20]], [[-78, 4, 38, 21]]]}},
   "edge_fade_cm": 40,
   "variants": {"0101": 4, "other": 2},
   "kinds": {
@@ -122,7 +122,7 @@
    "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "plates": [5, 4], "what": "stepped like broken slate"},
    "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-7, -4, 0, 3, 6, 9, 13], "plates": [8, 7], "what": "coal left in the roof, broken small"},
    "brick": {"material": "look_brick", "paint": "brick", "steps_cm": [-1, 0, 0, 1, 0, 2, 0], "plates": [3, 3], "arch_cm": 26, "what": "a low arch of brick, sooted"},
-   "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "what": "boards laid over the caps, sagging between them"}
+   "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "triangles": [2600, 900, 320], "what": "boards laid over the caps, sagging between them, each board a shape of its own"}
   },
   "steps_cm": [12, 24, 45, 80, 150],
   "step_triangles": [420, 180, 60]

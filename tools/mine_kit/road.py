@@ -218,6 +218,7 @@ def lagging(spec, seed, level, top_cm=0.0):
     x, z = grid_of(np.linspace(-HALF, HALF, (5, 3, 2)[level]), np.linspace(-HALF, HALF, (5, 3, 2)[level]))
     points = np.stack([x, np.zeros_like(x), z], axis=-1)
     lumps = blots(rng, points / shapes.METRE, (30.0, 55.0, 90.0))
+    lumps = lumps * walls.eased(np.minimum(HALF - np.abs(x), HALF - np.abs(z)), 0.0, 60.0)
     points[..., 1] = top_cm + LAGGING_OVER_CM + 5.0 * lumps
     paint = np.stack([np.full_like(x, 0.8), 0.3 * walls.eased(lumps, 0.0, 1.0), np.zeros_like(x), np.full_like(x, 0.3)], axis=-1)
     found[SEAM] = [sheet(points, np.stack([x, z], axis=-1) / 300.0, paint, (0.0, -1.0, 0.0))]
