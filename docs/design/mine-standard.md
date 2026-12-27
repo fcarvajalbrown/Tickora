@@ -90,6 +90,75 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The fourteenth part: three mends to the light of the roads
+
+Pass 3 and 9 of the level again, after the judgement in `work/night-look/roads/judgement.md`. Light only. **The pictures are not graded here.** Before beside now on `work/night-look/roads-light-2.jpg` (the same forty places, 960x540); fourteen at 1920x1080 in `work/night-look/roads2`. Kit folder `work/kit-made-25`, a copy of 24: no mesh was made again. Kit branch `overnight/kit` 7b2c3523.
+
+### The four lamps of the picture are gone
+
+(20, 3), (3, 12), (8, 16) and (10, 11) hung in the picture and not in the rules: a player beside one was not lit and the creature did not shun it. `more` in `hung` of `kit.json` is empty, and a lamp hangs only where the map has a bulb. Whether real bulbs go there is an open row.
+
+### 1. The flat grey was the lamp overhead, not the lantern
+
+Found by drawing, 960x540, share of the picture below 10 of 255:
+
+| Picture | Share below 10 |
+| --- | --- |
+| a (20, 3), i (3, 12), s (8, 16) with their false lamps | 2.1%, 6.7%, 7.2% |
+| the same without them, nothing else changed | 40.4%, 67.3%, 63.8% |
+| m (8, 14), under a real bulb, lantern lit | 8.1% |
+| m with the lantern out | 10.2% |
+| m with the bulb out and the lantern lit | 71.9% |
+| m now, lantern lit | 48.1% |
+
+So the maker was right: the grey belongs to the lamp. The eye stands 20 to 60 cm from the bulb, inside its cone, and the lamp's haze is gathered at the bulb, so every ray out of the eye began in the thickest haze and the whole picture got one grey veil. Mended in the roads alone: a lamp's haze is drawn by a curve over the eye's distance from it (`haze_by_distance` in `ROADS`), none within 60 cm, full from 220 cm. The boarded road keeps its haze at every distance.
+
+Two things in m were not the haze and are **not mended**:
+
+- **The creature at 9 m is lit by the lantern.** Shut, the lantern's beam reaches 13 m and falls off slowly (`shut_radius_cm` 1300, `falloff` 0.5). With the bulb out the creature is lit just the same. The lantern is one for the whole mine and draws the corner's picture e, which must stay. Shown, not built: `work/corner/light2/trial_m_short_lantern_no_arm_light_960.png`, with a beam of 9 m and falloff 1.6, where the creature is a dark shape before a lit wall. Open row.
+- **The arm is still the palest thing under a lamp.** In the same trial the arm's own light (`ARM_LIGHT`) is 0 and the sleeve is as pale as before: it is the bulb's own light on pale cloth 40 cm below it, as in the corner's views c and f. To mend it the cloth or the hand must change (`hands.rs`, another maker's) or the lamp's light near the bulb for every lamp, the corner's too. Left. Open row.
+
+### 2. The generator
+
+With the false lamp at (10, 11) gone the room has no lamp's pool, and `t08_generator` running is 91% below 10 where it was 81%. What marks the machine now is its own pilot light (`PILOT_LIGHT_CM`, `RUNNING_PILOT`, `STOPPED_PILOT` in `objects.rs`): the small light that was 80 cm before the machine and too weak to see (0.45, pale) sits close to the gauge and the wheel, reaches 240 cm and falls off by the square.
+
+- **Running:** the green pilot glass beside the gauge, and a pale green light (0.6, 1.0, 0.7), strength 5, on the gauge, the brass, the cylinder and the wheel. No dish, no cone, no pool; some of it falls on the floor and the brick beside the machine.
+- **Stopped:** the pilot glass red, and a red light of strength 1.5 on the gauge. With the lantern the gauge and the brass answer the beam.
+
+The Bunker marks its wall boxes with one small warm point and a little light on the box (`steam-0.jpg`, `gameplay-demo/252s.jpg`), and its generator room by colour (the judge). The rules were not touched; the same light is drawn without the kit, so the stored pictures that show the generator change and were not recorded again. From the door (`t08_generator`) the machine stands half behind a post: wheel and light show small at the right. Colour and strength are an open row.
+
+### 3. The ends of the roads
+
+- **The grey card behind a pool (k, o, q, r) was the lamp's haze** seen from far along the road, laid over a real end wall: with the haze off the wall behind shows its stains (`work/corner/light2/e8.jpg`). It was not the fog: a fog a third as bright changed nothing and was taken out again. The same curve mends it: from 450 cm the haze thins and at 10 m it is gone, so behind a far pool stands the wall, lit by the lamp and dimmed by the fog.
+- **The black ends (g2, g3), generator stopped:** the lantern's beam ends at 13 m and nothing beyond it has light. What was added: the glass of a dead bulb glints pale in the lantern's beam (`glint` in `ROADS`, `DEAD_GLASS_GLINT`). It casts no light and shows in both pictures at the nearest dead lamp, 6 m off. **The far end itself is still black**; to show it the lantern must reach further, which is the open row of the lantern. Open row for the glint.
+
+### Tried and taken out
+
+| Tried | Outcome |
+| --- | --- |
+| Haze gathered within 25 cm of the bulb and twice as strong, in place of the curve | the card was dimmer, but p (12, 19) lost its soft cone and the bulb became a ball |
+| A darker fog in the roads, (0.0022, 0.0018, 0.0014) | the card stayed; true black rose by a point |
+| A glint of (24, 17, 9) | the dead bulb read as a lit one |
+
+### Cost
+
+`mine_walk_cost look --hunter`, 1920x1080, RTX 3060, generator running, lantern lit, the hunter 250 cm ahead, 400 pictures and the last half counted, no build running (`work/corner/light2/cost_before_hunter.txt`, `cost_after_hunter.txt`). Before is the joined branch with kit 24 and its four lamps; the sum for a GTX 1080 is card x 1.43 and processor x 1.25.
+
+| Place (row, column, degrees) | Card, middle, ms: before, now | Sum for a GTX 1080, middle: before, now | The same, slowest 1%: before, now |
+| --- | --- | --- | --- |
+| 7.6, 7, 305, the slowest | 10.07, 9.89 | 21.1, 21.0 | 22.8, 25.7 |
+| 20, 3, 90 | 7.18, 6.17 | 16.9, 15.5 | 25.8, 24.7 |
+| 8, 16, 270 | 6.01, 4.45 | 14.1, 11.3 | 18.4, 19.7 |
+| 3, 12, 90 | 7.70, 6.92 | 17.5, 16.8 | 18.7, 21.6 |
+| 10, 11.4, 270, the generator | 4.12, 3.25 | 12.0, 10.0 | 19.1, 19.0 |
+| 8, 14, 270, m | 6.20, 6.01 | 15.6, 14.6 | 24.8, 16.3 |
+
+Given back on the card: 0.9 to 1.6 ms where a false lamp hung, and 0.2 ms at the slowest place and at m, from lamps whose haze is no longer marched (overhead and beyond 10 m: the card's time for fog fell from 0.39 to 0.19 ms at (20, 3)). The slowest 1% moves with the processor, 5.8 to 12.5 ms in both runs, which the changes do not touch. **With the hunter in view the slowest place stands at 25.7 ms, under 33.3.** No renderer code changed.
+
+### Tests
+
+`cargo test --release -p tickora-mine`: 219 pass, one ignored, none fail; `cargo fmt --check` is clean. The corner's eight views are the same picture as before, pixel for pixel (`work/corner/light2/v6` against `work/corner/light/v5`). The kit's `lay.py --check` passes. **Not run:** clippy, the other crates' tests, the kit's other tests, `bake_light --check`, the Linux build. The stored pictures were not recorded again.
+
 ## The thirteenth part: the light of every road
 
 The first pass of the plan below: light, rules 1 to 4, over all roads at once. Walls, floor and things were left. **The pictures are not graded here.** Before beside after on `work/night-look/roads-light.jpg` (40 pairs, 960x540: the eighteen places, the corner's eight, four with the generator off, ten more at crossings and looking back); six at 1920x1080 in `work/night-look/roads`; the plan from above in `work/corner/light/plan.png`. Kit folder `work/kit-made-24` as it was: no mesh was made again, only the laying table changed. Kit branch `overnight/kit` ad379b58.
@@ -959,6 +1028,12 @@ Each was taken as the recommended option and is still Felipe's to make.
 | These changes of light for the whole mine or one place | the whole mine; the boarded road alone | the whole mine: the numbers are constants, and a place has no light of its own yet | the constants above |
 | Floor tints, mine-wide | as pass 7; closer and neutral | closer and neutral | `floor_dirt`, `floor_rubble` in `kit.json` on `overnight/kit` |
 | Things of the corner | in the laying rule by lot; laid by hand in `dressed` | by hand, three tiles | `dressed` in `kit.json` |
+| Real bulbs at (20, 3), (3, 12), (8, 16) and (10, 11) | none; bulbs in the map, which the rules then know: the creature shuns them and the hashes change | none: the four lamps of the picture were taken out | cells `o` in `specs/mine/layout.txt` |
+| The lantern's reach when shut | 13 m with falloff 0.5, as it is; 9 m with falloff 1.6, where the creature at 9 m is a shape; further, so that a dark road's end shows | as it is: it draws the corner's picture e | `LANTERN` in `look/mod.rs` |
+| The pale arm under a lamp | as it is; darker cloth; less light near the bulb for every lamp | as it is | `hands.rs`, or the lamps of `places.rs` |
+| A road lamp's haze by the eye's distance | everywhere, as in the boarded road; none under the lamp and none from 10 m | the second, in the roads only | `haze_by_distance` in `ROADS` |
+| The generator's own light | the weak pale one; green running and red stopped on its metal; a warm flame | the second | `RUNNING_PILOT`, `STOPPED_PILOT`, `PILOT_LIGHT_CM` in `objects.rs` |
+| A dead bulb glints in the lantern's beam | no; yes, pale and small | yes, in the roads only | `glint` in `ROADS` to 0 |
 | The fill's reach | 4.5 m with falloff 1.0; 3.3 m with 1.7 | the second, mine-wide | `FILL_RADIUS_CM`, `FILL_FALLOFF` |
 | The fog's colour, again | (0.028, 0.018, 0.007); (0.006, 0.004, 0.0015); black | the middle one: the machine room kept its black | `FOG` |
 | Haze in the long haulage | leave it; halve the haze mine-wide; wait for values by place | left, and reported as worse | `LAMP_HAZE` |
