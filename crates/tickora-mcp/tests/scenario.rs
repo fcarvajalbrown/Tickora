@@ -214,3 +214,32 @@ fn the_mcp_tool_runs_a_scenario_file_by_path() {
     let live = client.call(Era::Modern, "tickora_state_hash", json!({}));
     assert_eq!(live["structuredContent"]["tick"], 0);
 }
+
+#[test]
+fn new_hashes_are_written_only_when_nothing_else_failed() {
+    let file = std::env::temp_dir().join(format!("tickora-hashes-{}.json", std::process::id()));
+    let flag = Path::new("--new-hashes");
+    let write = |entities: u32| {
+        let scenario = json!({
+            "seed": 1, "run_to": 5, "expect": [
+                { "at": 5, "entities": { "eq": entities } },
+                { "at": 5, "state_hash": "12" }, { "at": 5, "replay_hash": "34" },
+            ],
+        });
+        fs::write(&file, scenario.to_string()).unwrap();
+        fs::read_to_string(&file).unwrap()
+    };
+    let before = write(7_000);
+    let (code, said) = cli(&[flag, &file]);
+    assert_eq!(
+        (code, fs::read_to_string(&file).unwrap()),
+        (1, before),
+        "{said}"
+    );
+    write(1);
+    assert_eq!(cli(&[&file]).0, 1);
+    let (code, said) = cli(&[flag, &file]);
+    assert!(code == 0 && said.contains("WROTE"), "{said}");
+    assert_eq!(cli(&[&file]).0, 0);
+    fs::remove_file(&file).unwrap();
+}
