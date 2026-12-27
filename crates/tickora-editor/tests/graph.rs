@@ -1,6 +1,7 @@
 mod common;
 
 use std::collections::BTreeSet;
+use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -15,7 +16,8 @@ use egui_kittest::{Harness, Node};
 use tickora_core::path::AssetPath;
 use tickora_editor::app::EditorApp;
 use tickora_editor::fields::Target;
-use tickora_editor::graph::{GraphPanel, HEAD};
+use tickora_app::BoxesRun;
+use tickora_editor::graph::{GraphPanel, HEAD, LIT_FOR};
 use tickora_editor::graph_edits;
 use tickora_editor::layout::{Area, Layout, LayoutFile, Split};
 use tickora_editor::open::OpenProject;
@@ -498,6 +500,33 @@ fn a_box_whose_object_is_gone_says_so_and_undo_clears_it() {
     assert!(desk.panel().mistakes_of("do-m2pq").is_empty());
 }
 
+#[test]
+fn a_box_that_ran_is_lit_for_half_a_second_and_a_wait_shows_what_is_left() {
+    let pair = |id: &str| (SCARE.to_string(), id.to_string());
+    let run = |ran: &[&str], waits: &[(&str, u32)]| BoxesRun {
+        ran: ran.iter().map(|id| pair(id)).collect(),
+        waits: waits
+            .iter()
+            .map(|(id, ticks)| (SCARE.to_string(), id.to_string(), *ticks))
+            .collect(),
+    };
+    let mut panel = GraphPanel::default();
+    panel.take_run(Some(run(&["do-k3f9", "wait-h6xs"], &[("wait-h6xs", 90)])), 10.0);
+    assert!(panel.is_lit(SCARE, "do-k3f9") && panel.is_lit(SCARE, "wait-h6xs"));
+    assert!(!panel.is_lit(SCARE, "do-m2pq") && !panel.is_lit("other", "do-k3f9"));
+    assert_eq!(panel.ticks_left(SCARE, "wait-h6xs"), Some(90));
+    panel.take_run(Some(run(&[], &[("wait-h6xs", 66)])), 10.4);
+    assert!(panel.is_lit(SCARE, "do-k3f9"));
+    assert_eq!(panel.ticks_left(SCARE, "wait-h6xs"), Some(66));
+    panel.take_run(Some(run(&["do-m2pq"], &[])), LIT_FOR + 10.1);
+    assert!(!panel.is_lit(SCARE, "do-k3f9") && panel.is_lit(SCARE, "do-m2pq"));
+    assert_eq!(panel.ticks_left(SCARE, "wait-h6xs"), None);
+    panel.take_run(None, 11.0);
+    assert!(panel.is_lit(SCARE, "do-m2pq"));
+    panel.take_run(None, 12.0);
+    assert!(!panel.is_lit(SCARE, "do-m2pq"));
+}
+
 fn is_below_the_view(area: &Area) -> bool {
     let holds = |area: &Area, panel: Panel| match area {
         Area::Tabs { panels, .. } => panels.contains(&panel),
@@ -604,6 +633,7 @@ fn three_hundred_boxes_are_drawn_in_under_four_milliseconds_and_pictures_are_kep
     );
     let name = format!("frame-times-{build}-{}.txt", std::env::consts::OS);
     std::fs::write(kept().join(name), &told).unwrap();
+    std::io::stderr().write_all(told.as_bytes()).unwrap();
     if !cfg!(debug_assertions) {
         assert!(fitted - without < 4.0 && near - without < 4.0, "{told}");
     }

@@ -51,6 +51,7 @@ const ON_SCREEN: &str = "on_screen";
 const DROPPED: &str = "dropped";
 const HELD: &str = "held";
 const SOUNDS_GOING_ON: &str = "sounds_going_on";
+const MOST_BOXES_RUN: usize = 1_000;
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +150,7 @@ struct Told {
     wanted: Vec<Wanted>,
     used_places: Vec<u16>,
     hand: [i32; 2],
+    boxes_run: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -531,6 +533,10 @@ impl Objects {
 
     pub fn events(&self) -> &[Event] {
         &self.state.events
+    }
+
+    pub fn take_boxes_run(&mut self) -> Vec<(String, String)> {
+        std::mem::take(&mut self.told.boxes_run)
     }
 
     pub fn waiting(&self) -> &[Call] {
@@ -1233,6 +1239,14 @@ impl Hands for Room {
 
     fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String> {
         self.wait_for(seconds, function, Some(at))
+    }
+
+    fn ran(&mut self, function: &str, at: &str) {
+        let run = &mut self.objects.told.boxes_run;
+        let is_known = run.iter().any(|(of, id)| of == function && id == at);
+        if run.len() < MOST_BOXES_RUN && !is_known {
+            run.push((function.to_string(), at.to_string()));
+        }
     }
 
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String> {

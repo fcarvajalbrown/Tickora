@@ -65,6 +65,7 @@ pub trait Hands: 'static {
     fn dice(&mut self, sides: u32) -> u32;
     fn object_by_id(&mut self, id: &str) -> Result<Thing, String>;
     fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String>;
+    fn ran(&mut self, _function: &str, _at: &str) {}
 }
 
 type Outcome<T> = Result<T, Box<EvalAltResult>>;

@@ -5,8 +5,8 @@ use std::sync::Once;
 use std::time::Duration;
 
 use tickora_app::{
-    Action, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture, Place,
-    Running,
+    Action, BoxesRun, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture,
+    Place, Running,
 };
 use tickora_level::{Added, Source};
 use tickora_project::Warning;
@@ -33,6 +33,7 @@ pub trait Guest {
     fn open_sound(&mut self);
     fn ticks(&self) -> u64;
     fn change(&mut self, project: &Path, start: &str) -> Result<(), String>;
+    fn boxes_run(&mut self) -> BoxesRun;
 }
 
 impl<G: Game> Guest for Running<G> {
@@ -86,6 +87,10 @@ impl<G: Game> Guest for Running<G> {
 
     fn open_sound(&mut self) {
         Running::open_sound(self);
+    }
+
+    fn boxes_run(&mut self) -> BoxesRun {
+        self.game_mut().boxes_run()
     }
 
     fn ticks(&self) -> u64 {

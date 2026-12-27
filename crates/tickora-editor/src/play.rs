@@ -9,8 +9,8 @@ use egui::{
     PointerButton, Pos2, Rect, Response, Role, Sense, Shape, Ui, Vec2, ViewportCommand, WidgetInfo,
 };
 use tickora_app::{
-    Action, ButtonInput, Controllers, KeyCode, KeyInput, MouseButton, MouseScrollDelta, Options,
-    PadEvent,
+    Action, BoxesRun, ButtonInput, Controllers, KeyCode, KeyInput, MouseButton, MouseScrollDelta,
+    Options, PadEvent,
 };
 use tickora_core::path::AssetPath;
 use tickora_objects::{Waits, taken_while_playing, waiting};
@@ -320,6 +320,10 @@ impl Play {
 
     pub fn place(&self) -> Option<Rect> {
         self.place
+    }
+
+    pub(crate) fn boxes_run(&mut self) -> Option<BoxesRun> {
+        self.with(|guest| guest.boxes_run())
     }
 
     pub(crate) fn take_end(&mut self) -> Option<End> {

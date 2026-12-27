@@ -47,7 +47,9 @@ pub use bindings::Controls;
 pub use controllers::Controllers;
 pub use controls_page::ControlsPage;
 pub use device::Preview;
-pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Place, Preferences, advance};
+pub use game::{
+    Action, BoxesRun, ButtonInput, Game, KeyInput, Picture, Place, Preferences, advance,
+};
 pub use options::Options;
 pub use pad::{Device, Names, PadButton, PadEvent, PadInput};
 pub use run::{run, run_from};

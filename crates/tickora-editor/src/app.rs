@@ -671,6 +671,8 @@ impl EditorApp {
         if let Some(play) = &mut self.play {
             play.begin_frame();
         }
+        let run = self.play.as_mut().and_then(Play::boxes_run);
+        self.graph.take_run(run, ui.ctx().input(|input| input.time));
         self.follow_in_the_game();
         let mut panels = Panels {
             view: &mut self.view,

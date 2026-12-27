@@ -74,6 +74,12 @@ impl<'a> Place<'a> {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BoxesRun {
+    pub ran: Vec<(String, String)>,
+    pub waits: Vec<(String, String, u32)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Picture {
     pub scene: Scene3,
@@ -124,6 +130,10 @@ pub trait Game: Sized {
 
     fn change(&mut self, _place: Place) -> Result<(), String> {
         Err(format!("{} takes changes when it starts", Self::TITLE))
+    }
+
+    fn boxes_run(&mut self) -> BoxesRun {
+        BoxesRun::default()
     }
 
     fn stage(&self) -> &Stage<Self::Sim>;

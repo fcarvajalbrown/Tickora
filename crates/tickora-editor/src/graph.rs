@@ -7,6 +7,7 @@ use egui::{
     PointerButton, Pos2, Rect, ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder,
     Vec2, vec2,
 };
+use tickora_app::BoxesRun;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_project::graph::{GraphFile, START, Step};
@@ -34,6 +35,8 @@ const PIN: f32 = 6.0;
 const TITLE_SIZE: f32 = 13.0;
 const SMALL_SIZE: f32 = 11.0;
 const SMALLEST_LETTERS: f32 = 4.0;
+pub const LIT_FOR: f64 = 0.5;
+const TICKS_IN_A_SECOND: f32 = 60.0;
 const ROOM_AROUND: f32 = 60.0;
 const WHEEL_FOR_TWICE: f32 = 290.0;
 const PIECES_OF_A_WIRE: usize = 14;
@@ -105,6 +108,9 @@ pub struct GraphPanel {
     names: Option<(u64, Vec<(AssetPath, Vec<String>)>)>,
     wrong: Option<(u64, Vec<Wrong>)>,
     pub(crate) goes_to: Option<Target>,
+    lit: Vec<(String, String, f64)>,
+    waits: Vec<(String, String, u32)>,
+    now: f64,
 }
 
 fn named(response: &egui::Response, label: &str) {
@@ -240,6 +246,28 @@ impl GraphPanel {
     pub fn mistakes_of(&self, id: &str) -> Vec<&str> {
         let name = self.function.as_deref().unwrap_or_default();
         self.told(name, id)
+    }
+
+    pub fn take_run(&mut self, run: Option<BoxesRun>, now: f64) {
+        self.now = now;
+        self.lit.retain(|(_, _, since)| now - *since < LIT_FOR);
+        let run = run.unwrap_or_default();
+        for (function, id) in run.ran {
+            self.lit.retain(|(of, at, _)| (of, at) != (&function, &id));
+            self.lit.push((function, id, now));
+        }
+        self.waits = run.waits;
+    }
+
+    pub fn is_lit(&self, function: &str, id: &str) -> bool {
+        let mut lit = self.lit.iter();
+        lit.any(|(of, at, since)| of == function && at == id && self.now - *since < LIT_FOR)
+    }
+
+    pub fn ticks_left(&self, function: &str, id: &str) -> Option<u32> {
+        let waits = self.waits.iter();
+        let left = waits.filter(|(of, at, _)| of == function && at == id);
+        left.map(|(_, _, ticks)| *ticks).min()
     }
 
     pub fn refused(&self) -> Option<&str> {
@@ -675,8 +703,22 @@ impl GraphPanel {
                 Stroke::new(1.0, colors.line)
             };
             painter.rect_stroke(rect, look.round(), stroke, StrokeKind::Outside);
+            if self.is_lit(name, &one.id) {
+                let glow = Stroke::new(3.0, colors.bright_text);
+                painter.rect_stroke(rect.expand(3.0), look.round(), glow, StrokeKind::Outside);
+                ui.ctx().request_repaint();
+            }
             let letters = TITLE_SIZE * self.zoom;
             let small = SMALL_SIZE * self.zoom;
+            if let Some(ticks) = self.ticks_left(name, &one.id)
+                && small >= SMALLEST_LETTERS
+            {
+                let left = format!("{:.1} s left", ticks as f32 / TICKS_IN_A_SECOND);
+                let at = rect.right_top() - vec2(0.0, 3.0);
+                let font = FontId::proportional(small);
+                painter.text(at, Align2::RIGHT_BOTTOM, left, font, colors.bright_text);
+                ui.ctx().request_repaint();
+            }
             if letters >= SMALLEST_LETTERS {
                 let at = head.left_center() + vec2(PIN * 1.6 * self.zoom, 0.0);
                 let font = FontId::proportional(letters);

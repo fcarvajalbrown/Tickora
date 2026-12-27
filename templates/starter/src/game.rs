@@ -305,6 +305,10 @@ impl Game for Window {
         Ok(())
     }
 
+    fn boxes_run(&mut self) -> tickora_app::BoxesRun {
+        self.stage.sim_mut().boxes_run()
+    }
+
     fn stage(&self) -> &Stage<Cellar> {
         &self.stage
     }
