@@ -101,7 +101,7 @@ Each was built as recommended. None is decided.
 
 | # | Choice | Taken | Other options | What Amnesia and Unreal do | To undo |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Form of the tree file | Indented lines, `first`, `ask`, `do` | JSON like a graph file; a Rhai script | The Dark Descent has no tree: each enemy is a state machine in C++ (`LuxEnemy_Grunt.cpp`, see `docs/research/hunter-minds.md`). Unreal's trees are assets edited only as a graph | Replace `Branch::read` and `write` in `tree.rs`, and the two `hunter.tree` files |
+| 1 | Form of the tree file | Indented lines, `first`, `ask`, `do` | JSON with boxes and wires as a graph file has (ADR 0009, 0020), lying beside the level; a Rhai script. The form taken is not near the graph's file: it was chosen so that a mistake has a line. This one is his to decide before anything is published | The Dark Descent has no tree: each enemy is a state machine in C++ (`LuxEnemy_Grunt.cpp`, see `docs/research/hunter-minds.md`). Unreal's trees are assets edited only as a graph | Replace `Branch::read` and `write` in `tree.rs`, and the two `hunter.tree` files |
 | 2 | Words for `mind` | `simple` and `hunter` | `stalker` and `hunter`; a yes or no setting | Frictional names an enemy by its class, such as the grunt | Rename in `engine_kinds.rs`, `creature.rs`, `objects.md` |
 | 3 | `when_lost` by default | `combs` | `looks_around`, as the mine's hunter does before it was shaken off once | The grunt searches for a set time around where the player really is; ours never knows that | Change the default in `engine_kinds.rs` and `objects.md` |
 | 4 | Director for placed hunters | None | One director for each level, with its numbers as settings of the level | The Dark Descent has none. The Bunker's makers say they tie the stalker to what the player does, not to trigger points (`hunter-minds.md`) | Nothing to undo; it would be added |
@@ -112,7 +112,8 @@ Each was built as recommended. None is decided.
 
 ## Limits and what is not tested
 
-- The cost of a hunter's tick is not measured. It floods the points from where it stands on every tick, as in the mine; the simple mind asks the stored zones. A large level may need the stored floods (`Nodes::steps_between`).
+- Cost of a tick, eight creatures in the four test rooms, release build, one desktop computer: 162 µs with the simple mind, 230 µs with the hunter's (`what_eight_creatures_cost_in_a_tick`). Not measured in a large level. It floods the points from where it stands on every tick, as in the mine; the simple mind asks the stored zones. A large level may need the stored floods (`Nodes::steps_between`).
+- A hunter that follows the player through a level door (`comes_along`) is not tested; the simple mind is.
 - Not played by a person. Whether the placed hunter frightens is Felipe's to judge.
 - The model is tested by name and time of its pose, not as a picture. Which way a model faces is as for any placed model with that turn.
 - Changing `mind`, `tree` or a hunter's number while playing waits for the next start of the level.
@@ -122,4 +123,4 @@ Each was built as recommended. None is decided.
 
 ## Next step
 
-Read the run of `check/hunter-placed` for the last commit. Then: measure a hunter's tick beside the simple mind's (`what_eight_creatures_cost_in_a_tick` with `mind` set), and a test in a starter level in which the hunter loses the player and combs.
+Felipe chooses the form and the place of the tree file (choice 1 and 6). If he takes the graph's form, `Branch::read` and `write` in `tree.rs` and the two `hunter.tree` files change, and mistakes name a box in place of a line. Then a test in a starter level in which the hunter loses the player and combs.
