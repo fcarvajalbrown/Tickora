@@ -379,10 +379,7 @@ impl<'a> Under<'a> {
     }
 
     fn raised(scene: &'a Scene3, primitive: &'a Primitive, level: Relief) -> Option<Under<'a>> {
-        let map = primitive
-            .normal_map
-            .as_ref()
-            .filter(|_| level != Relief::Off)?;
+        let map = primitive.normal_map.as_ref()?;
         let name = primitive.material.as_str();
         let height = |name: &str| relief::height(scene, name, &scene.material(name), level);
         if layers::has_layers(scene, name) {
@@ -608,6 +605,7 @@ impl Stains {
         let Shelf { kept, places } = &mut *shelf;
         kept.retain(|_, kept| kept.marks.strong_count() > 0);
         let mut unders: Vec<Under<'_>> = Vec::new();
+        let mut raised: HashMap<*const Primitive, Option<Under<'_>>> = HashMap::new();
         let mut wanted: Vec<Wanted<'_>> = Vec::new();
         let mut looks: Vec<(Arc<str>, usize)> = Vec::new();
         for instance in &scene.instances {
@@ -627,7 +625,13 @@ impl Stains {
                     continue;
                 };
                 let wall = &instance.mesh.primitives[cut.primitive];
-                let beneath = match (Under::raised(scene, wall, relief), cut.paints) {
+                let raised = match relief {
+                    Relief::Off => None,
+                    _ => *raised
+                        .entry(std::ptr::from_ref(wall))
+                        .or_insert_with(|| Under::raised(scene, wall, relief)),
+                };
+                let beneath = match (raised, cut.paints) {
                     (Some(raised), _) => raised,
                     (None, Paints::Darkens) => Under::Flat,
                     (None, Paints::Covers) => Under::of(scene, wall),
