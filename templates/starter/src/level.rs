@@ -283,6 +283,11 @@ impl Plan {
         }
     }
 
+    pub fn pushes_things(&self) -> bool {
+        let kind = self.project.kinds().world();
+        self.level().world().get(kind, "pushes_things") == Some(&Value::Flag(true))
+    }
+
     pub fn has_notes(&self) -> bool {
         let kinds = self.project.kinds();
         !self.has_letters && of_base(self.level(), kinds, "note").next().is_some()

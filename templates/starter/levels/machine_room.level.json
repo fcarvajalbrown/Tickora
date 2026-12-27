@@ -1,0 +1,451 @@
+{
+  "format": "tickora-level 0",
+  "name": "Machine room",
+  "world": {
+    "ambient": [0.02, 0.022, 0.025],
+    "exposure": 1.5,
+    "pushes_things": true
+  },
+  "objects": [
+    {
+      "id": "door-mr01",
+      "kind": "door",
+      "name": "Gate",
+      "folder": "Machines",
+      "at": [100, 1200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "height": 208,
+        "model": "meshes/wide_door.glb",
+        "open_sound": "audio/door_open.wav",
+        "opens_to": 100,
+        "shut_sound": "audio/door_close.wav",
+        "swing_time": 1.5,
+        "width": 170
+      }
+    },
+    {
+      "id": "exit-mr01",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [100, 1385, 100],
+      "set": {
+        "size": [120, 40, 200]
+      }
+    },
+    {
+      "id": "ladder-mr01",
+      "kind": "ladder",
+      "name": "Ladder",
+      "folder": "Machines",
+      "at": [100, 392, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "model": "meshes/wall_ladder.glb",
+        "rung_sound": "audio/step_walk_1.wav",
+        "sound": "audio/step_walk_2.wav"
+      }
+    },
+    {
+      "id": "ledge-mr01",
+      "kind": "ledge",
+      "name": "Ledge",
+      "folder": "Machines",
+      "at": [100, 592, 250],
+      "turn": [0, 90, 0],
+      "set": {
+        "depth": 55,
+        "sound": "audio/step_run_1.wav",
+        "width": 160
+      }
+    },
+    {
+      "id": "lever-mr01",
+      "kind": "lever",
+      "name": "Lever",
+      "folder": "Machines",
+      "at": [12, 720, 510],
+      "set": {
+        "back_sound": "audio/lamp.wav",
+        "frame": "meshes/lever_plate.glb",
+        "model": "meshes/lever_handle.glb",
+        "pull_sound": "audio/thud_hard.wav"
+      },
+      "on": [
+        {
+          "when": "pulled",
+          "run": "calls_the_lift"
+        }
+      ]
+    },
+    {
+      "id": "lift-mr01",
+      "kind": "lift",
+      "name": "Lift",
+      "folder": "Machines",
+      "at": [100, 900, 0],
+      "set": {
+        "model": "meshes/lift_platform.glb",
+        "moves": [0, 0, 390],
+        "size": [170, 170, 10],
+        "speed": 120,
+        "start_sound": "audio/door_open.wav",
+        "stop_sound": "audio/thud_soft.wav"
+      }
+    },
+    {
+      "id": "loose_thing-mr01",
+      "kind": "loose_thing",
+      "name": "Crate",
+      "at": [150, 60, 0],
+      "turn": [0, 10, 0],
+      "set": {
+        "hard_hit_sound": "audio/thud_hard.wav",
+        "hit_sound": "audio/thud_soft.wav",
+        "model": "meshes/loose_crate.glb",
+        "physical_material": "wood",
+        "size": [40, 40, 40],
+        "weight": 9
+      }
+    },
+    {
+      "id": "mesh-mr01",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr02",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr03",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 500, 250],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr04",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 700, 400],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr05",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 900, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr06",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 1100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr07",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 1300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mr08",
+      "kind": "mesh",
+      "name": "High ceiling",
+      "folder": "Ceiling",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr09",
+      "kind": "mesh",
+      "name": "High ceiling",
+      "folder": "Ceiling",
+      "at": [100, 900, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr10",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 1100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-mr11",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 1300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-mr12",
+      "kind": "mesh",
+      "name": "High wall",
+      "folder": "Walls",
+      "at": [-20, 300, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr13",
+      "kind": "mesh",
+      "name": "High wall",
+      "folder": "Walls",
+      "at": [220, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr14",
+      "kind": "mesh",
+      "name": "High wall",
+      "folder": "Walls",
+      "at": [-20, 900, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr15",
+      "kind": "mesh",
+      "name": "High wall",
+      "folder": "Walls",
+      "at": [220, 900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr16",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 1300, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-mr17",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [200, 1300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_b.glb"
+      }
+    },
+    {
+      "id": "mesh-mr18",
+      "kind": "mesh",
+      "name": "End wall",
+      "folder": "Walls",
+      "at": [100, -20, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 3
+      }
+    },
+    {
+      "id": "mesh-mr19",
+      "kind": "mesh",
+      "name": "First cliff",
+      "folder": "Walls",
+      "at": [100, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-mr20",
+      "kind": "mesh",
+      "name": "Second cliff",
+      "folder": "Walls",
+      "at": [100, 600, 150],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-mr21",
+      "kind": "mesh",
+      "name": "Shaft wall",
+      "folder": "Walls",
+      "at": [100, 800, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-mr22",
+      "kind": "mesh",
+      "name": "Shaft wall",
+      "folder": "Walls",
+      "at": [100, 800, 150],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-mr23",
+      "kind": "mesh",
+      "name": "Wall over the way",
+      "folder": "Walls",
+      "at": [100, 1000, 250],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb",
+        "scale": 2
+      }
+    },
+    {
+      "id": "mesh-mr24",
+      "kind": "mesh",
+      "name": "Doorway",
+      "folder": "Walls",
+      "at": [100, 1200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-mr25",
+      "kind": "mesh",
+      "name": "End wall",
+      "folder": "Walls",
+      "at": [100, 1400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "point_light-mr01",
+      "kind": "point_light",
+      "name": "Lamp",
+      "folder": "Lights",
+      "at": [100, 200, 200],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "point_light-mr02",
+      "kind": "point_light",
+      "name": "Lamp",
+      "folder": "Lights",
+      "at": [100, 520, 450],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "point_light-mr03",
+      "kind": "point_light",
+      "name": "Lamp",
+      "folder": "Lights",
+      "at": [100, 760, 600],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "point_light-mr04",
+      "kind": "point_light",
+      "name": "Lamp",
+      "folder": "Lights",
+      "at": [100, 1100, 200],
+      "set": {
+        "attenuation_radius": 700,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3
+      }
+    },
+    {
+      "id": "start-mr01",
+      "kind": "start",
+      "name": "Start",
+      "at": [100, 140, 0],
+      "turn": [0, 90, 0]
+    },
+    {
+      "id": "wheel-mr01",
+      "kind": "wheel",
+      "name": "Valve",
+      "folder": "Machines",
+      "at": [24, 1110, 115],
+      "set": {
+        "drives": "door-mr01",
+        "end_sound": "audio/thud_soft.wav",
+        "frame": "meshes/valve_pipe.glb",
+        "model": "meshes/valve_wheel.glb",
+        "turn_sound": "audio/wood_slide.wav",
+        "turns": 2
+      }
+    }
+  ]
+}

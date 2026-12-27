@@ -18,12 +18,15 @@ use crate::sound::Playing;
 use crate::stages::Objects;
 use crate::volume::Volume;
 
+const FREE_AGAIN_AFTER: u32 = 30;
 const HEARD_TO: Fx = Fx::from_int(2_400);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiftState {
     pub moves: bool,
     pub is_blocked: bool,
+    pub told_of_it: bool,
+    pub ticks_free: u32,
     pub ticks: u32,
     pub by: Option<Thing>,
 }
@@ -51,6 +54,8 @@ impl Component for LiftState {
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_bool(self.moves);
         hasher.write_bool(self.is_blocked);
+        hasher.write_bool(self.told_of_it);
+        hasher.write_u32(self.ticks_free);
         hasher.write_u32(self.ticks);
         hash_thing(hasher, self.by.as_ref());
     }
@@ -254,6 +259,12 @@ fn drive(
     let before = state.clone();
     state.ticks = if moves { before.ticks.saturating_add(1) } else { 0 };
     (state.moves, state.is_blocked) = (moves, is_blocked);
+    state.ticks_free = if is_blocked {
+        0
+    } else {
+        before.ticks_free.saturating_add(1)
+    };
+    state.told_of_it = is_blocked || before.told_of_it && state.ticks_free < FREE_AGAIN_AFTER;
     if !row.is_on(world) {
         return Ok(());
     }
@@ -267,7 +278,7 @@ fn drive(
         objects.noise_by(by.as_ref(), at, lift_plan.loudness);
         objects.sound(&lift_plan.start_sound, at);
     }
-    if is_blocked && !before.is_blocked {
+    if is_blocked && !before.told_of_it {
         objects.raise(row, "blocked", by.clone());
     }
     if before.moves && !moves {

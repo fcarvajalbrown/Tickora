@@ -1,0 +1,64 @@
+name: machines
+
+on:
+  push:
+    branches: [overnight/machines]
+
+permissions:
+  contents: write
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+concurrency:
+  group: machines
+  cancel-in-progress: true
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: machines
+      - name: Build the models
+        run: |
+          python tools/interior_kit/build_interior.py --spec templates/starter/art/meshes --out templates/starter/assets
+          rm -f templates/starter/assets/layout.csv
+      - run: cargo fmt
+        if: ${{ !cancelled() }}
+      - name: Look at the code
+        id: look
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p tickora-physics -p tickora-objects -p tickora-project -p tickora-level -p tickora-script -p tickora-editor -p starter-game --all-targets -- -D warnings
+      - name: Make the solid shapes
+        if: ${{ !cancelled() }}
+        run: cargo run -p tickora-collision -- templates/starter
+      - name: Test the parts
+        if: ${{ !cancelled() }}
+        run: cargo test -p tickora-physics -p tickora-objects -p tickora-project -p tickora-script --no-fail-fast
+      - name: Play the machine room
+        if: ${{ !cancelled() }}
+        env:
+          STARTER_MACHINE_ROOM_SCENARIOS: ${{ github.workspace }}/templates/starter/scenarios
+        run: |
+          cargo test -p starter-game --test machine_room -- --nocapture
+          cd templates/starter
+          cargo run -p starter-game --bin starter-game-mcp -- scenario scenarios/look_machine_room.json || true
+      - name: Keep what was made
+        if: ${{ !cancelled() }}
+        run: |
+          git status --short
+          git config user.name "Felipe Carvajal"
+          git config user.email "fcarvajalbrown@protonmail.com"
+          git add -A crates templates/starter
+          git diff --cached --quiet || { git commit -qm "chore(starter): what the machine room's tools made" && git pull -q --rebase && git push -q origin HEAD:overnight/machines; }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: machine-room
+          path: templates/work/look
+          if-no-files-found: ignore

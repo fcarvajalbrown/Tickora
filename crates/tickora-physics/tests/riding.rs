@@ -241,3 +241,16 @@ fn a_walk_among_crates_and_a_lift_is_the_same_everywhere() {
     wander(&mut walker, 3_000);
     assert_eq!(walker.hash(), HASH_OF_THE_YARD);
 }
+
+#[test]
+fn a_lift_that_is_told_how_far_stops_there() {
+    let mut walker = with_a_lift(at(0, 0, 10), at(0, 0, 210), at(300, 0, 0));
+    for (percent, height) in [(50, 110.0), (100, 210.0), (25, 60.0), (0, 10.0)] {
+        walker.lift.as_mut().unwrap().1.share = Some(Fx::from_ratio(percent, 100));
+        for _ in 0..240 {
+            walker.step(REST);
+        }
+        let there = walker.at(LIFT)[2];
+        assert!((there - height).abs() < 0.05, "{percent}: {there}");
+    }
+}

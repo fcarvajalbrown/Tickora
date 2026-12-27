@@ -10,6 +10,7 @@ pub const SHOWN: &[&str] = &[
     "climb",
     "drag",
     "fill the lamp",
+    "it does not move",
     "it has burned out",
     "lift",
     "light the lamp",

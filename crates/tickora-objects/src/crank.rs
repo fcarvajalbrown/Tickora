@@ -365,7 +365,7 @@ pub(crate) fn is_locked(world: &World, row: &Row) -> bool {
 pub(crate) fn offer(world: &World, row: &Row, plan: &CrankPlan) -> Option<Offer> {
     let state = world.get::<CrankState>(row.entity?)?;
     let prompt = if state.locked {
-        Prompt::notice("locked")
+        Prompt::notice("it does not move")
     } else if plan.is_wheel() {
         Prompt::offer("turn")
     } else {
@@ -467,7 +467,11 @@ pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &C
         state.goal = None;
     }
     if plan.is_wheel() && (state.at - state.clicked_at).abs() >= A_CLICK {
-        state.clicked_at = state.at;
+        state.clicked_at += if state.at > state.clicked_at {
+            A_CLICK
+        } else {
+            -A_CLICK
+        };
         objects.raise(row, "turned", state.by.clone());
         objects.noise_by(state.by.as_ref(), plan.middle(), plan.loudness);
         objects.sound(&plan.turn_sound, plan.middle());

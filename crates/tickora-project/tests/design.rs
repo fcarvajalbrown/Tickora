@@ -106,6 +106,11 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Loose thing\n", vec!["loose_thing"]),
         ("### Drawer\n", vec!["drawer"]),
         ("### Lid\n", vec!["lid"]),
+        ("### Ladder\n", vec!["ladder"]),
+        ("### Ledge\n", vec!["ledge"]),
+        ("### Lift\n", vec!["lift"]),
+        ("### Lever\n", vec!["lever"]),
+        ("### Wheel\n", vec!["wheel"]),
         ("### Save place\n", vec!["save_place"]),
         ("### Checkpoint\n", vec!["checkpoint"]),
     ] {

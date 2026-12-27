@@ -556,6 +556,91 @@ It turns around the edge its place lies on and falls shut when it is let go befo
 | `shut_sound` | sound file | none | |
 | `loudness` | percent, 0 to 100 | 40 | Opened or shut hard; gently is a fifth of it |
 
+### Ladder
+
+It stands at the foot of a wall with its arrow towards the wall. The player takes hold with the key of use, from below or from above, climbs with the keys of walking, and lets go with the key of use. Prompt "climb".
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | none | Origin at the foot of the wall |
+| `width` | cm, 20 to 1,000 | 60 | Where he can take hold |
+| `height` | cm, 40 to 5,000 | 250 | From the foot to the floor above |
+| `sound` | sound file | none | When he takes hold |
+| `rung_sound` | sound file | none | At every rung, 35 cm apart |
+| `loudness` | percent, 0 to 100 | 10 | Taking hold and each rung |
+
+`let_go` comes when he leaves it before the top, also at its foot. What he holds in the hand is let go first.
+
+### Ledge
+
+A marked edge the player pulls himself up to. Placed as a ladder is. It has no model of its own unless it is given one; the editor draws its box with *Areas and triggers*.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | none | |
+| `width` | cm, 20 to 1,000 | 80 | |
+| `height` | cm, 40 to 5,000 | 150 | From the foot to the floor above |
+| `depth` | cm, 30 to 300 | 45 | How far behind the edge he comes to stand |
+| `sound` | sound file | none | When he takes hold |
+| `loudness` | percent, 0 to 100 | 10 | |
+
+### Lift
+
+A platform between its place and a second one. It carries the player and loose things, and stops while the player is in its way.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of its underside |
+| `size` | three lengths, cm | 160, 160, 10 | Full size: depth, width, thickness |
+| `moves` | three lengths, cm | 0, 0, 250 | Along its arrow, to the right, up |
+| `called_by` | `hand`, `events` | `hand` | `hand`: a press on the platform starts it. A wheel that drives it comes before both |
+| `speed` | cm a second, 5 to 1,000 | 80 | |
+| `gain` | cm a second in each second, 5 to 10,000 | 100 | |
+| `starts_up` | yes or no | no | At its far end at the start |
+| `start_sound` | sound file | none | |
+| `moving_sound` | sound file | none | Goes on while it moves |
+| `stop_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 40 | Setting off and arriving |
+
+### Lever
+
+A handle that goes down towards its front. The player holds it and moves the mouse, as for a drawer.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | The handle standing up, origin where it turns |
+| `frame` | model file | none | The part that does not move |
+| `size` | three lengths, cm | 8, 12, 40 | Where the hand takes hold: depth, width, length |
+| `turns_by` | degrees, 5 to 170 | 80 | |
+| `starts_pulled` | yes or no | no | |
+| `springs_back` | yes or no | no | Goes back when it is let go. If not, it goes to the nearer end |
+| `sticks` | yes or no | no | Locks itself once it was pulled |
+| `locked` | yes or no | no | |
+| `locked_text` | text | `It will not move.` | |
+| `pull_sound` | sound file | none | |
+| `back_sound` | sound file | none | |
+| `locked_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 30 | When it reaches an end |
+
+### Wheel
+
+A wheel or valve. The player holds it and moves the mouse in circles, against the clock to open. It can hold a door or a lift: half open is half way.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in its middle, front along its arrow |
+| `frame` | model file | none | |
+| `size` | three lengths, cm | 10, 40, 40 | Where the hand takes hold: depth, width, height |
+| `turns` | whole turns, 0.25 to 50 | 3 | From fully shut to fully open |
+| `starts_at` | percent, 0 to 100 | 0 | |
+| `drives` | a door or a lift | none | It is moved by this wheel alone. The hand, functions and creatures cannot open it; a locked door stays shut |
+| `locked` | yes or no | no | |
+| `locked_text` | text | `It will not move.` | |
+| `turn_sound` | sound file | none | At every quarter turn |
+| `end_sound` | sound file | none | Fully open or fully shut |
+| `locked_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 15 | Every quarter turn and both ends |
+
 ### Lamp oil
 
 | Setting | Takes | Default | Meaning |
@@ -742,6 +827,10 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `lamp_oil` | `taken` | none | `is_taken` |
 | `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard` | none | `is_held` |
 | `drawer`, `lid` | `grabbed`, `let_go`, `thrown`, `opened`, `shut` | `open`, `shut` | `is_held`, `is_open` |
+| `ladder`, `ledge` | `taken`, `let_go`, `reached_top` | none | `is_climbed` |
+| `lift` | `sent`, `arrived`, `blocked` | `go_up`, `go_down`, `toggle` | `is_up`, `is_moving`, `is_blocked` |
+| `lever` | `grabbed`, `let_go`, `tried_locked`, `pulled`, `pushed_back` | `lock`, `unlock`, `pull`, `push_back` | `is_held`, `is_locked`, `is_pulled` |
+| `wheel` | `grabbed`, `let_go`, `tried_locked`, `turned`, `fully_open`, `fully_shut` | `lock`, `unlock`, `open`, `shut` | `is_held`, `is_locked`, `is_open`, `is_shut`, `percent_open` |
 | `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
