@@ -27,6 +27,7 @@ pub enum Act {
     GoTo,
     Hide,
     ShowAll,
+    BakeLight,
     Drop,
     SnapToGrid,
     ResetShape,
@@ -119,7 +120,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 49] = {
+pub const ACTS: [Known; 50] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -246,6 +247,13 @@ pub const ACTS: [Known; 49] = {
             Objects,
             "Reset Turn and Size",
             "Take its turn away and give it its first size",
+        ),
+        known(
+            A::BakeLight,
+            Edit,
+            Project,
+            "Bake Light",
+            "Work out the light that floor and walls throw back, beside the editor, for the light boxes of this level",
         ),
         known(
             A::Play,
@@ -417,7 +425,7 @@ pub const ACTS: [Known; 49] = {
             View,
             Project,
             "Triggers",
-            "Outline areas, triggers, checkpoints, echo zones and exits",
+            "Outline areas, triggers, checkpoints, echo zones, light boxes and exits",
         ),
         known(
             A::Senses,

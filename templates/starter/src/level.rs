@@ -11,7 +11,7 @@ use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
-use tickora_level::{NOTHING_ADDED, Parts, Source};
+use tickora_level::{BakedLight, NOTHING_ADDED, Parts, Source};
 use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
@@ -24,7 +24,7 @@ use tickora_project::ways::{
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
     Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
-    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
+    level_names, light_of, meter_file, missing_words, project_items, project_languages, project_meters,
     scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
@@ -80,6 +80,7 @@ pub struct Plan {
     nowhere: BTreeSet<ObjectId>,
     pub items: Items,
     pub meters: Meters,
+    pub light: Option<Arc<BakedLight>>,
     project: Project,
     file: AssetPath,
     parts: OnceLock<Parts>,
@@ -198,6 +199,7 @@ impl Plan {
             nowhere: BTreeSet::new(),
             items: Items::default(),
             meters: Meters::default(),
+            light: None,
             save_places: of_base(&level, &kinds, "save_place").map(place).collect(),
             checkpoints: if has_letters {
                 checkpoints(&level, &kinds)?
@@ -611,6 +613,18 @@ pub fn bytes(place: Place) -> Result<(String, Vec<u8>), String> {
     read(place.project, &file).map(|bytes| (file, bytes))
 }
 
+fn baked_light(project: Option<&Path>, level: &str) -> Result<Option<Arc<BakedLight>>, String> {
+    let light = light_of(&AssetPath::new(level)?);
+    let path = light.map(|light| (folder(project).join(light.as_str()), light));
+    let Some((path, light)) = path.filter(|(path, _)| path.is_file()) else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(path).map_err(|error| error.to_string());
+    let read = bytes.and_then(|bytes| BakedLight::read(&bytes));
+    read.map(|light| Some(Arc::new(light)))
+        .map_err(|error| format!("{light} is not used, so the level has no bounced light: {error}"))
+}
+
 fn solid_file(level: &str) -> String {
     let stem = level.strip_suffix(LEVEL_ENDING).unwrap_or(level);
     format!("{stem}{ENDING}")
@@ -773,6 +787,11 @@ fn open_one(project_folder: Option<&Path>, file: &str, bytes: &[u8]) -> Result<P
     let plan = Plan::kept_in(bytes, kinds, Some(&solids));
     let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
     plan.warnings.extend(told);
+    plan.light = baked_light(project_folder, file).unwrap_or_else(|reason| {
+        let object = None;
+        plan.warnings.push(Warning { object, reason });
+        None
+    });
     let about = about(project_folder)?;
     let (items, told) = project_items(&folder(project_folder));
     plan.warnings.extend(told);

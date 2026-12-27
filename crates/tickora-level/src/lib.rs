@@ -2,6 +2,7 @@
 
 mod animations;
 pub mod assets;
+mod baking;
 mod decals;
 pub mod lens;
 mod lights;
@@ -16,6 +17,7 @@ mod shapes;
 pub mod view;
 
 pub use assets::{AssetFile, ProjectAssets, material_texts};
+pub use baking::{BakedLight, Baking, Bounced, has_light_boxes};
 pub use lens::Lens;
 pub use outside::start_camera;
 pub use parts::{Added, NOTHING_ADDED, Parts};

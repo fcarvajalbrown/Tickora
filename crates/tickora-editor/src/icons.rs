@@ -66,6 +66,7 @@ pub fn of_kind(kind: &str) -> &'static str {
         "echo_zone" => sign::BROADCAST,
         "creature" => sign::GHOST,
         "lamp_oil" => sign::DROP,
+        "light_box" => sign::BOUNDING_BOX,
         "loose_thing" => sign::HAND_GRABBING,
         "drawer" => sign::TRAY,
         "lid" => sign::TREASURE_CHEST,

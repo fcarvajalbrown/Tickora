@@ -2,17 +2,20 @@ use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use egui::Context;
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, ProjectAssets, Source, material_texts};
+use tickora_level::{Added, BakedLight, Baking, ProjectAssets, Source, has_light_boxes, material_texts};
 use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, MATERIAL_ENDING, MODELS, ObjectId, Project,
-    ProjectFolder, Refusal, SCRIPT_ENDING, Step, is_text_file, level_of,
+    ProjectFolder, Refusal, SCRIPT_ENDING, Step, is_text_file, level_of, level_of_light,
 };
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
+
+use crate::light::{self, Finished, Light, LightWork};
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -36,6 +39,8 @@ pub struct OpenProject {
     added_at: Option<(u64, u64)>,
     assets_read: u64,
     mistakes: OnceCell<Vec<String>>,
+    light_work: LightWork,
+    light: OnceCell<Option<BakedLight>>,
 }
 
 impl OpenProject {
@@ -67,6 +72,8 @@ impl OpenProject {
             added_at: None,
             assets_read: 0,
             mistakes: OnceCell::new(),
+            light_work: LightWork::default(),
+            light: OnceCell::new(),
         })
     }
 
@@ -85,6 +92,7 @@ impl OpenProject {
     fn is_another(&mut self) {
         self.revision += 1;
         self.mistakes = OnceCell::new();
+        self.light = OnceCell::new();
     }
 
     pub fn revision(&self) -> u64 {
@@ -113,6 +121,10 @@ impl OpenProject {
         for file in texts.iter().flatten() {
             read.push(file.to_string());
         }
+        let lights = self.folder.read_lights_again(&mut self.project);
+        for file in lights.iter().flatten() {
+            read.push(file.to_string());
+        }
         self.wear();
         if self.assets.refresh(self.folder.root()) {
             self.assets_read += 1;
@@ -123,6 +135,7 @@ impl OpenProject {
             self.changed();
         }
         texts?;
+        lights?;
         Ok((!read.is_empty()).then(|| read.join(" and ")))
     }
 
@@ -217,7 +230,8 @@ impl OpenProject {
         let only_scripts = files
             .iter()
             .all(|file| file.as_str().ends_with(SCRIPT_ENDING) || is_text_file(file));
-        let files = [files, of_scripts].concat();
+        let of_lights = files.iter().filter_map(level_of_light).collect();
+        let files = [files, of_scripts, of_lights].concat();
         let stays = files.contains(&self.file) || (only_scripts && !files.iter().any(there));
         if stays && there(&self.file) {
             return;
@@ -273,6 +287,79 @@ impl OpenProject {
         })
     }
 
+    pub fn light(&self) -> Option<&BakedLight> {
+        let file = light::light_beside(&self.file).ok()?;
+        let light = self.light.get_or_init(|| light::read(self.project.light(&file)));
+        light.as_ref()
+    }
+
+    pub fn light_now(&self) -> &Light {
+        self.light_work.now()
+    }
+
+    pub fn light_says(&self) -> String {
+        self.light_work.says()
+    }
+
+    pub fn is_baking(&self) -> bool {
+        self.light_work.share().is_some()
+    }
+
+    pub(crate) fn light_work(&self) -> &LightWork {
+        &self.light_work
+    }
+
+    pub(crate) fn light_work_mut(&mut self) -> &mut LightWork {
+        &mut self.light_work
+    }
+
+    fn baking(&self) -> Option<Result<Baking, String>> {
+        let kinds = self.project.kinds();
+        let level = self.level()?;
+        let has_boxes = has_light_boxes(level, kinds);
+        has_boxes.then(|| Baking::of(level, kinds, self.assets.set()))
+    }
+
+    pub(crate) fn look_at_the_light(&mut self, context: &Context) {
+        self.light_work.hear_the_look(false);
+        if !self.light_work.needs_a_look(self.revision) {
+            return;
+        }
+        let baking = self.baking();
+        let file = light::light_beside(&self.file).ok();
+        let light = file.and_then(|file| self.project.light(&file)).cloned();
+        self.light_work.look(context, self.revision, baking, light);
+    }
+
+    pub(crate) fn begin_the_bake(&mut self, context: &Context) -> Result<Option<String>, String> {
+        let light = light::light_beside(&self.file)?;
+        let Some(baking) = self.baking() else {
+            if self.project.light(&light).is_none() {
+                return Err("There is no light box. Add one and lay it around a room".to_string());
+            }
+            let command = Command::new(&light, Edit::Light(None));
+            let step = self.run(Author::Person, "Take the baked light away", vec![command]);
+            let step = step.map_err(|refusal| refusal.to_string())?;
+            return Ok(step.map(|step| step.name().to_string()));
+        };
+        let file = self.file.clone();
+        self.light_work.begin(context, &file, baking?)?;
+        Ok(None)
+    }
+
+    pub(crate) fn keep_the_light(&mut self, finished: Finished) -> Result<String, String> {
+        let bytes = finished.bytes?;
+        let light = light::light_beside(&finished.level)?;
+        let command = Command::new(&light, Edit::Light(Some(bytes.into())));
+        let step = self.run(Author::Person, "Bake Light", vec![command]);
+        let step = step.map_err(|refusal| refusal.to_string())?;
+        let seconds = finished.seconds;
+        Ok(match step {
+            Some(_) => format!("Baked the light of {} in {seconds:.1} s", finished.level),
+            None => format!("Baked in {seconds:.1} s: the light is as it was"),
+        })
+    }
+
     pub(crate) fn is_too_dark(&self) -> bool {
         self.added.too_dark_to_edit
     }
@@ -303,6 +390,10 @@ impl OpenProject {
     pub fn warnings(&self) -> impl Iterator<Item = String> {
         let folder = self.folder.warnings().iter().map(ToString::to_string);
         let mistakes = self.mistakes().iter().cloned();
+        let old = matches!(self.light_now(), Light::Old).then(|| {
+            let light = light::light_beside(&self.file).map_or(String::new(), |it| it.to_string());
+            format!("{light} is older than the level. Bake the light again.")
+        });
         let files = self.project.levels().map(|(file, _)| file);
         let ways = files.flat_map(|file| {
             let warnings = self.project.way_warnings(file).into_iter();
@@ -313,6 +404,7 @@ impl OpenProject {
             .chain(folder)
             .chain(ways)
             .chain(mistakes)
+            .chain(old)
     }
 
     pub fn run(

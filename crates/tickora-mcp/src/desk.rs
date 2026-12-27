@@ -9,7 +9,7 @@ use tickora_level::{NOTHING_ADDED, ProjectAssets, Source, material_texts};
 use tickora_link::{Client, Content, Failed, LinkFile, State};
 use tickora_project::{
     Author, Command, Kinds, Level, MATERIAL_ENDING, ObjectId, Project, ProjectFolder,
-    SCRIPT_ENDING, Step, project_kinds,
+    SCRIPT_ENDING, Step, project_kinds, read_light_text,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -121,9 +121,14 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
             level.map_err(|error| format!("{file}: {error}"))?,
         ));
     }
+    let mut lights = Vec::with_capacity(content.lights.len());
+    for (file, text) in &content.lights {
+        lights.push((file.clone(), read_light_text(text)?));
+    }
     Project::new(kinds.clone(), levels)
         .and_then(|project| project.with_scripts(content.scripts.clone()))
         .and_then(|project| project.with_texts(content.texts.clone()))
+        .and_then(|project| project.with_lights(lights))
         .map_err(|refusal| refusal.to_string())
 }
 

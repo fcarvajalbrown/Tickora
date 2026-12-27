@@ -25,8 +25,10 @@ SOUNDS = ("wav", "ogg", "oga", "mp3", "flac", "json")
 MODELS = ("glb", "gltf", "bin", *PICTURES)
 ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "music": ("music.json",)}
 ASSET_TABLES = ("manifest.json", "layout.csv")
-PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
+PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".light.tkp", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
 PROJECT_FILE = "tickora.json"
+LIGHT_BOX = "light_box"
+LIGHT_ENDING = ".light.tkp"
 NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
 ENGINE_SOURCE = "https://github.com/fcarvajalbrown/Tickora"
 RULE = "\n" + "-" * 78 + "\n"
@@ -155,6 +157,19 @@ def missing_files(files):
             named.add(said["first_level"])
         missing += [f"{wanted}, named in {name}" for wanted in sorted(named - files.keys())]
     return missing
+
+
+def has_light(project):
+    return any(name.endswith(LIGHT_ENDING) or (name.endswith((".level.json", ".kind.json")) and f'"{LIGHT_BOX}"'.encode() in path.read_bytes()) for name, path in project.items())
+
+
+def check_light(game):
+    if not has_light(game["project"]):
+        return
+    command = ["cargo", "run", "-q", "--release", "--locked", "--manifest-path", ENGINE / "Cargo.toml", "-p", "tickora-level", "--bin", "bake_light", "--", "--check", game["folder"]]
+    done = subprocess.run([str(part) for part in command], capture_output=True, encoding="utf-8")
+    if done.returncode:
+        raise PackageError(done.stderr.strip() or "the baked light could not be checked")
 
 
 def size_table(files, archive_size):
@@ -399,6 +414,7 @@ def package(manifest, out=None, jobs=None):
     missing = missing_files(content)
     if missing:
         raise PackageError("the game names files it does not have:\n" + "\n".join(missing))
+    check_light(game)
     programs, help_text = built_programs(game, target, features, work / "build", jobs, manifest)
     about = {"game": game["name"], "title": game["title"], "version": game["version"], "engine": game["engine"], "revision": revision(game["folder"]), "target": target}
     about |= {"host": game["host"]} if game["host"] else {}

@@ -7,7 +7,8 @@ use crate::error::LevelError;
 use crate::id::LEVEL;
 use crate::kind::Kinds;
 use crate::level::Level;
-use crate::{line, script, text_file};
+use crate::light_file::LightBytes;
+use crate::{light_file, line, script, text_file};
 
 pub const LEVEL_FOLDER: &str = "levels/";
 pub const LEVEL_ENDING: &str = ".level.json";
@@ -40,6 +41,7 @@ pub struct Project {
     levels: BTreeMap<AssetPath, Level>,
     scripts: BTreeMap<AssetPath, String>,
     texts: BTreeMap<AssetPath, String>,
+    lights: BTreeMap<AssetPath, LightBytes>,
     timeline: VecDeque<Step>,
     now: usize,
     steps_kept: usize,
@@ -96,6 +98,7 @@ impl Project {
             levels: BTreeMap::new(),
             scripts: BTreeMap::new(),
             texts: BTreeMap::new(),
+            lights: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: STEPS_KEPT,
@@ -139,6 +142,29 @@ impl Project {
             })?;
         }
         Ok(self)
+    }
+
+    pub fn with_lights(
+        mut self,
+        lights: impl IntoIterator<Item = (AssetPath, LightBytes)>,
+    ) -> Result<Project, Refusal> {
+        for (position, (file, bytes)) in lights.into_iter().enumerate() {
+            let command = Command::new(&file, Edit::Light(Some(bytes)));
+            self.change(command).map_err(|error| Refusal {
+                position,
+                file,
+                error,
+            })?;
+        }
+        Ok(self)
+    }
+
+    pub fn light(&self, file: &AssetPath) -> Option<&LightBytes> {
+        self.lights.get(file)
+    }
+
+    pub fn lights(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &LightBytes)> {
+        self.lights.iter()
     }
 
     pub fn text(&self, file: &AssetPath) -> Option<&str> {
@@ -243,6 +269,7 @@ impl Project {
             levels: BTreeMap::from([(file.clone(), level)]),
             scripts: BTreeMap::new(),
             texts: BTreeMap::new(),
+            lights: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: 0,
@@ -323,6 +350,13 @@ impl Project {
                     check_not_taken(&file, self.texts.keys())?;
                 }
                 Edit::Text(text)
+            }
+            Edit::Light(bytes) => {
+                light_file::check_name(&file).map_err(LevelError::new)?;
+                if bytes.is_some() && !self.lights.contains_key(&file) {
+                    check_not_taken(&file, self.lights.keys())?;
+                }
+                Edit::Light(bytes)
             }
             Edit::World(name, value) => {
                 let world = self.need(&file)?.world();
@@ -414,6 +448,10 @@ impl Project {
             Edit::Text(text) => Edit::Text(match text {
                 Some(text) => self.texts.insert(file.clone(), text),
                 None => self.texts.remove(&file),
+            }),
+            Edit::Light(bytes) => Edit::Light(match bytes {
+                Some(bytes) => self.lights.insert(file.clone(), bytes),
+                None => self.lights.remove(&file),
             }),
             inside => self
                 .levels

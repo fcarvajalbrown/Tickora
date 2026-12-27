@@ -2,12 +2,14 @@ import io
 import json
 import re
 import struct
+import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "package"))
@@ -57,6 +59,20 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(package.PackageError):
             package.with_subsystem(b"\x7fELF" + bytes(200), 2)
 
+    def test_old_light_stops_the_package_with_the_words_of_the_baker(self):
+        level = self.write("levels/hall.level.json", '{"objects": [{"kind": "mesh"}]}')
+        game = {"folder": self.folder, "project": {"levels/hall.level.json": level}}
+        said = subprocess.CompletedProcess([], 1, "", "levels/hall.light.tkp is older than the level. Bake the light again.\n")
+        with mock.patch.object(package.subprocess, "run", return_value=said) as run:
+            package.check_light(game)
+            run.assert_not_called()
+            level.write_text('{"objects": [{"kind": "light_box"}]}', encoding="utf-8")
+            with self.assertRaisesRegex(package.PackageError, "^levels/hall.light.tkp is older than the level. Bake the light again.$"):
+                package.check_light(game)
+            self.assertEqual(run.call_args.args[0][-2:], ["--check", str(self.folder)])
+            run.return_value = subprocess.CompletedProcess([], 0, "", "")
+            package.check_light(game)
+
     def test_folder_names_of_the_builder_are_found_in_any_spelling(self):
         folder = Path("C:/Users/Ana") if sys.platform == "win32" else Path("/home/ana")
         self.assertEqual(package.find_leaks(b"nothing here", [folder]), [])
@@ -97,10 +113,10 @@ class PackageTests(unittest.TestCase):
 
     def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
         self.assertEqual(package.project_files(self.folder), {})
-        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "scripts/tool.py", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json", "levels/notes.txt", "work/old.level.json"):
+        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/hall.light.tkp", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "scripts/tool.py", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json", "levels/notes.txt", "work/old.level.json"):
             self.write(name, "{}")
         found = package.project_files(self.folder)
-        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json"])
+        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc", "levels/hall.light.tkp", "levels/hall.rhai", "levels/hall.graph.json", "scripts/doors.rhai", "graphs/doors.graph.json", "kinds/iron_door.kind.json", "items/fuse.item.json", "meters/air.meter.json", "languages/es.json"])
         readme = lambda project: package.readme(GAME | {"project": project}, "linux", {"revision": "abc"}, "")
         self.assertIn('"levels"', readme(found))
         self.assertIn('"scripts"', readme(found))

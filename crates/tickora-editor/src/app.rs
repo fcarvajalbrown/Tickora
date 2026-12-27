@@ -629,6 +629,7 @@ impl EditorApp {
     pub fn show(&mut self, ui: &mut Ui) {
         self.serve_link(ui.ctx());
         self.watch_files(ui.ctx());
+        self.tend_the_light(ui.ctx());
         self.run_game(ui.ctx());
         self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
@@ -786,6 +787,9 @@ impl EditorApp {
     }
 
     fn settle(&mut self, context: &Context) {
+        if std::mem::take(&mut self.details.bakes) {
+            self.act(context, Act::BakeLight);
+        }
         if std::mem::take(&mut self.details.opens_script) {
             self.open(Panel::Script);
             self.bring_forward(Panel::Script);
@@ -1322,6 +1326,12 @@ impl EditorApp {
         let refused = self.details.refused();
         if let Some(reason) = refused.or_else(|| self.material.refused()) {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
+        }
+        let baking = self.project.as_ref().filter(|project| project.is_baking());
+        if let Some(project) = baking
+            && !matches!(self.said, Some(Said::Failed(_)))
+        {
+            return Some(RichText::new(project.light_says()));
         }
         let in_view = self.play.as_ref().map(playing);
         let game = in_view.or_else(|| self.apart.as_ref().map(playing_apart));

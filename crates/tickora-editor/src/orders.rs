@@ -2,13 +2,16 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_project::{
+    Author, Command, Edit, Level, Object, ObjectId, Value, light_of, script_of,
+};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
 use crate::clip;
 use crate::deeds::{self, Deed};
 use crate::fields::Target;
+use crate::light::Light;
 use crate::linked::named;
 use crate::look::ThemeFile;
 use crate::moves::MouseStyle;
@@ -219,6 +222,7 @@ impl EditorApp {
                     project.show_everything();
                 }
             }
+            Act::BakeLight => return self.bake_the_light(context),
             Act::Browse => {
                 let objects = self.chosen();
                 if let Some(file) = objects.last().and_then(mesh) {
@@ -404,6 +408,12 @@ impl EditorApp {
         }
         let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
         if naming.is_a_copy()
+            && let (Some(from), Some(to)) = (light_of(&before), light_of(&file))
+            && let Some(light) = project.project().light(&from)
+        {
+            commands.push(Command::new(&to, Edit::Light(Some(light.clone()))));
+        }
+        if naming.is_a_copy()
             && let Some(from) = script_of(&before)
             && let Some(to) = script_of(&file)
             && let Some(text) = project.project().script(&from)
@@ -480,6 +490,10 @@ impl EditorApp {
                 Some(step) => Ok(format!("Redo: {}", named(step))),
                 None => Err("There is nothing to redo"),
             },
+            Act::BakeLight if project.is_baking() => Err("The light is being baked"),
+            Act::BakeLight if *project.light_now() == Light::NoBox => {
+                Err("There is no light box: add one and lay it around a room")
+            }
             Act::ShowAll if !project.hides_something() => Err("Nothing is hidden"),
             Act::SelectAll if level.objects().len() == 0 => Err("This level is empty"),
             Act::Browse | Act::SelectMesh => {

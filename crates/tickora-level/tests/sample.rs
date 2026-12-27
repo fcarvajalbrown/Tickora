@@ -151,6 +151,7 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "key",
         "lamp_oil",
         "lid",
+        "light_box",
         "loose_thing",
         "note",
         "sound",

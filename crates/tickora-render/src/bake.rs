@@ -1,9 +1,12 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::ops::Range;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tickora_core::hash::StateHasher;
 
 use crate::ambient::{COEFFICIENTS, COVERAGE_GAIN, Hemisphere, Irradiance, ProbeBox, basis};
+use crate::camera::Rotator;
 use crate::image::Image;
 use crate::light::SpotShape;
 use crate::math::Vec3;
@@ -54,6 +57,64 @@ impl Bake {
         }
         if self.threads == 0 {
             return Err("bake threads must be at least 1".to_string());
+        }
+        Ok(())
+    }
+}
+
+const RAYS_BETWEEN_LOOKS: usize = 64;
+
+#[derive(Debug, Default)]
+pub struct Progress {
+    done: AtomicUsize,
+    all: AtomicUsize,
+    stopped: AtomicBool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Fault {
+    Refused(String),
+    Buried { probe: usize, reason: String },
+    Stopped,
+}
+
+impl fmt::Display for Fault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Fault::Refused(reason) | Fault::Buried { reason, .. } => f.write_str(reason),
+            Fault::Stopped => f.write_str("the bake was stopped"),
+        }
+    }
+}
+
+impl From<String> for Fault {
+    fn from(reason: String) -> Self {
+        Fault::Refused(reason)
+    }
+}
+
+impl Progress {
+    pub fn share(&self) -> f32 {
+        let all = self.all.load(Ordering::Relaxed);
+        let done = self.done.load(Ordering::Relaxed);
+        if all == 0 {
+            return 0.0;
+        }
+        (done as f32 / all as f32).min(1.0)
+    }
+
+    pub fn stop(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
+    }
+
+    fn expect(&self, rays: usize) {
+        self.all.store(rays, Ordering::Relaxed);
+    }
+
+    fn went_on(&self, rays: usize) -> Result<(), Fault> {
+        self.done.fetch_add(rays, Ordering::Relaxed);
+        if self.stopped.load(Ordering::Relaxed) {
+            return Err(Fault::Stopped);
         }
         Ok(())
     }
@@ -678,6 +739,10 @@ fn check_sets(scene: &Scene3, sets: &[LightSet]) -> Result<(), String> {
     Ok(())
 }
 
+pub fn portable_axes(rotation: Rotator) -> [Vec3; 3] {
+    rotation.axes_with(sin_cos_degrees)
+}
+
 pub fn input_hash(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<u64, String> {
     check(scene, boxes, &settings)?;
     let mut hasher = StateHasher::new();
@@ -756,8 +821,19 @@ pub fn bake_field(
     sets: &[LightSet],
     settings: Bake,
 ) -> Result<ProbeField, String> {
+    bake_watched(scene, boxes, sets, settings, &Progress::default())
+        .map_err(|fault| fault.to_string())
+}
+
+pub fn bake_watched(
+    scene: &Scene3,
+    boxes: &[ProbeBox],
+    sets: &[LightSet],
+    settings: Bake,
+    progress: &Progress,
+) -> Result<ProbeField, Fault> {
     let hash = sets_hash(scene, boxes, sets, settings)?;
-    let baked = bake_sets(scene, boxes, sets, settings)?;
+    let baked = work_out(scene, boxes, sets, settings, progress)?;
     let sets = sets
         .iter()
         .zip(baked)
@@ -766,7 +842,7 @@ pub fn bake_field(
             lights,
         })
         .collect();
-    ProbeField::new(hash, boxes.to_vec(), sets)
+    Ok(ProbeField::new(hash, boxes.to_vec(), sets)?)
 }
 
 pub fn bake_sets(
@@ -775,6 +851,16 @@ pub fn bake_sets(
     sets: &[LightSet],
     settings: Bake,
 ) -> Result<Vec<Vec<Irradiance>>, String> {
+    work_out(scene, boxes, sets, settings, &Progress::default()).map_err(|fault| fault.to_string())
+}
+
+fn work_out(
+    scene: &Scene3,
+    boxes: &[ProbeBox],
+    sets: &[LightSet],
+    settings: Bake,
+    progress: &Progress,
+) -> Result<Vec<Vec<Irradiance>>, Fault> {
     check(scene, boxes, &settings)?;
     check_sets(scene, sets)?;
     let tree = Tree::new(triangles(scene));
@@ -802,7 +888,8 @@ pub fn bake_sets(
             (direction, shares)
         })
         .collect();
-    let look = |probe: usize| -> Result<Sight, String> {
+    progress.expect(boxes.len() * rays.len());
+    let look = |probe: usize| -> Result<Sight, Fault> {
         let origin = boxes[probe].probe_location();
         let mut sight = Sight {
             direct: vec![Sums::default(); sets.len()],
@@ -812,7 +899,10 @@ pub fn bake_sets(
         let mut backs = 0;
         let mut point_strengths = vec![0.0; points.len()];
         let mut spot_strengths = vec![0.0; spots.len()];
-        for &(direction, shares) in &rays {
+        for (number, &(direction, shares)) in rays.iter().enumerate() {
+            if number.is_multiple_of(RAYS_BETWEEN_LOOKS) {
+                progress.went_on(RAYS_BETWEEN_LOOKS)?;
+            }
             let Some(hit) = tree.nearest(&Ray::new(origin, direction), f64::INFINITY) else {
                 let sky = hemisphere.light(direction);
                 for (set, direct) in sets.iter().zip(&mut sight.direct) {
@@ -880,16 +970,19 @@ pub fn bake_sets(
         }
         if f64::from(backs) > BURIED_SHARE * f64::from(settings.rays) {
             let [x, y, z] = origin;
-            return Err(format!(
-                "probe {probe} at {x} {y} {z} is inside something: {backs} of {} rays meet the back of a surface",
-                settings.rays
-            ));
+            return Err(Fault::Buried {
+                probe,
+                reason: format!(
+                    "probe {probe} at {x} {y} {z} is inside something: {backs} of {} rays meet the back of a surface",
+                    settings.rays
+                ),
+            });
         }
         Ok(sight)
     };
     let sights = in_parallel(boxes.len(), settings.threads, look)
         .into_iter()
-        .collect::<Result<Vec<Sight>, String>>()?;
+        .collect::<Result<Vec<Sight>, Fault>>()?;
     let baked = sets
         .iter()
         .enumerate()
@@ -921,7 +1014,7 @@ mod tests {
 
     use super::*;
     use crate::ambient::Hemisphere;
-    use crate::camera::{PerspectiveCamera, Rotator};
+    use crate::camera::PerspectiveCamera;
     use crate::light;
     use crate::mesh::{Mesh, Primitive};
     use crate::probes::{ProbeField, ProbeSet};
@@ -1515,5 +1608,20 @@ mod tests {
         assert_eq!(both, named);
         assert!(bake_sets(&scene, &boxes, &[alone("a", &[2], &[])], FEW).is_err());
         assert!(bake_sets(&scene, &boxes, &[alone("a", &[], &[1])], FEW).is_err());
+    }
+
+    #[test]
+    fn a_watched_bake_gives_the_same_file_tells_its_share_and_can_be_stopped() {
+        let (scene, boxes) = lamps_in_a_box();
+        let sets = [LightSet::everything("all", &scene)];
+        let progress = Progress::default();
+        assert_eq!(progress.share(), 0.0);
+        let watched = bake_watched(&scene, &boxes, &sets, FEW, &progress).unwrap();
+        assert_eq!(watched, bake_field(&scene, &boxes, &sets, FEW).unwrap());
+        assert_eq!(progress.share(), 1.0);
+        let stopped = Progress::default();
+        stopped.stop();
+        let fault = bake_watched(&scene, &boxes, &sets, FEW, &stopped).unwrap_err();
+        assert_eq!(fault, Fault::Stopped);
     }
 }

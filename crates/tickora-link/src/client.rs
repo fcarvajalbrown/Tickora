@@ -37,6 +37,7 @@ pub struct Content {
     pub levels: Vec<(AssetPath, String)>,
     pub scripts: Vec<(AssetPath, String)>,
     pub texts: Vec<(AssetPath, String)>,
+    pub lights: Vec<(AssetPath, String)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -96,6 +97,7 @@ fn state_of(json: &Json) -> Result<State, Failed> {
             levels,
             scripts,
             texts: contents(json, "texts").unwrap_or_default(),
+            lights: contents(json, "lights").unwrap_or_default(),
         }),
         _ => None,
     };

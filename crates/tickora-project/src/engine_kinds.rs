@@ -3,6 +3,7 @@ use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
+use crate::light_kind::light_box;
 use crate::number::Hundredths;
 use crate::text_file::MATERIAL_ENDING;
 
@@ -1389,6 +1390,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         creature()?,
         lamp_oil()?,
         item()?,
+        light_box()?,
         loose_thing()?,
         drawer()?,
         lid()?,

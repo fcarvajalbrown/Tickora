@@ -7,6 +7,7 @@ use crate::id::ObjectId;
 use crate::json::Json;
 use crate::kind::{Kind, Kinds, Value, vector, vector_json};
 use crate::level::Level;
+use crate::light_file::{light_text, read_light_text};
 use crate::line::{Line, list_json};
 use crate::number::Hundredths;
 use crate::project::Project;
@@ -56,6 +57,11 @@ impl Command {
             Edit::Text(whole) => {
                 let whole = whole.as_deref().map_or(Json::Null, text);
                 ("text_file", vec![("text", whole)])
+            }
+            Edit::Light(bytes) => {
+                let bytes = bytes.as_deref().map(light_text);
+                let bytes = bytes.map_or(Json::Null, Json::Text);
+                ("light", vec![("light", bytes)])
             }
             Edit::NameLevel(name) => ("name_level", vec![("name", text(name))]),
             Edit::World(name, value) => (
@@ -164,6 +170,11 @@ fn read_command(
                 Edit::Text(whole)
             }
         }
+        "light" => Edit::Light(match members.need("light")? {
+            Json::Null => None,
+            Json::Text(bytes) => Some(read_light_text(bytes)?),
+            other => return Err(format!("\"light\" should be text, found {}", other.what())),
+        }),
         "name_level" => Edit::NameLevel(need_text(&mut members, "name")?.to_string()),
         "world" => {
             let name = need_text(&mut members, "setting")?;

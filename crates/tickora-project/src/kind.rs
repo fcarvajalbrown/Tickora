@@ -759,6 +759,7 @@ mod tests {
                 "key",
                 "lamp_oil",
                 "lid",
+                "light_box",
                 "loose_thing",
                 "mesh",
                 "note",

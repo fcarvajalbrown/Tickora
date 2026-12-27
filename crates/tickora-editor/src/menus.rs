@@ -32,12 +32,13 @@ const OBJECT: [&[Act]; 6] = [
     &[Act::Drop, Act::SnapToGrid, Act::ResetShape],
     &[Act::Browse],
 ];
-const GROUND: [&[Act]; 3] = [
+const GROUND: [&[Act]; 4] = [
     &[Act::PasteHere, Act::SelectAll],
     &[Act::GoTo, Act::ShowAll],
+    &[Act::BakeLight],
     &[Act::Lit, Act::Unlit, Act::Grid, Act::Icons],
 ];
-const EDIT: [&[Act]; 4] = [
+const EDIT: [&[Act]; 5] = [
     &[Act::Undo, Act::Redo],
     &[
         Act::Cut,
@@ -54,6 +55,7 @@ const EDIT: [&[Act]; 4] = [
         Act::SelectMesh,
     ],
     &[Act::Drop, Act::SnapToGrid, Act::ResetShape],
+    &[Act::BakeLight],
 ];
 const VIEW: [&[Act]; 6] = [
     &[Act::GoTo, Act::Browse],
