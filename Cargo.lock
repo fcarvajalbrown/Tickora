@@ -4057,6 +4057,7 @@ dependencies = [
  "tickora-physics",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4096,6 +4097,7 @@ dependencies = [
  "tickora-project",
  "tickora-render",
  "tickora-script",
+ "tickora-shapes",
  "win32job",
  "winresource",
 ]
@@ -4109,6 +4111,7 @@ dependencies = [
  "tickora-core",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4243,6 +4246,15 @@ dependencies = [
  "rust_decimal",
  "serde",
  "tickora-core",
+ "tickora-project",
+]
+
+[[package]]
+name = "tickora-shapes"
+version = "0.7.0"
+dependencies = [
+ "tickora-core",
+ "tickora-physics",
  "tickora-project",
 ]
 

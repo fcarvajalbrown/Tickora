@@ -139,7 +139,9 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
     let not_shown_yet = [
         "animated_mesh",
         "arrival",
+        "box_shape",
         "creature",
+        "cylinder_shape",
         "decal",
         "door",
         "drawer",
@@ -152,7 +154,9 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "loose_thing",
         "note",
         "sound",
+        "stair_shape",
         "trigger",
+        "wedge_shape",
     ];
     assert_eq!(missing, not_shown_yet);
 }

@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 5 work only in the mine or only from Rust, 15 work partly, 47 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **43 work for a maker without Rust, 5 work only in the mine or only from Rust, 15 work partly, 46 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -176,7 +176,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
-| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models, or drawn with letters |
+| 109 | Simple shapes for building rooms, with holes cut in them | Works | `tickora-editor/tests/shapes.rs`, `tickora-shapes/tests/cutting.rs`, and the starter's `a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs` |
 
 Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Dropping a file onto the editor's window does nothing: no code reads dropped files.
 
@@ -219,7 +219,6 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
 | 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
 | 6 | The meter shown: bar, screen effects, sound, a sample in the starter (39) | O, T | none | 2 | A health meter in the starter darkens the edges as it falls; a picture test sees it |
-| 7 | Simple shapes for rooms, with holes cut in them (109) | E | materials panel | 4 | A room is made of boxes in the editor, a doorway is cut, and the player walks through it |
 | 8 | Any font from a TTF or OTF, all European letters (80, 81, 104) | T | none | 2 | A font file named in `tickora.json` draws "Ångström, où, Łódź" in the title |
 | 9 | Subtitles and captions (79) | T | 8 | 2 | A placed sound with a line shows it while it plays, in the chosen language |
 | 10 | Text size, colour-blind modes, less shake (84, 85, 86) | T | 8 | 2 | Three new settings in the starter, each changing a stored picture |
@@ -231,7 +230,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 18 | Particles (65) | R | mine lamps | 3 | Dust in a lamp's beam in a starter level, with its frame time |
 | 19 | Glass (67) | R | 18 | 2 | A material with `"drawn": "glass"` shows what is behind it |
 | 20 | Very basic mirrors and reflections (71) | R | 19 | 3 | A mirror on a wall shows the lamp opposite |
-| 21 | Baked light for any level (70) | E | 7 | 3 | A command bakes a starter level and the played picture is brighter in the corners |
+| 21 | Baked light for any level (70) | E | none | 3 | A command bakes a starter level and the played picture is brighter in the corners |
 | 22 | Pack files inside packages, then encryption (91, 92) | S | packages | 2 | A packaged starter has no loose asset folder and still plays; with a key, the pack cannot be read without it |
 | 23 | A crash folder with PC details (90) | T | none | 1 | A game stopped by force leaves one folder with log, graphics card and session |
 | 24 | A limit on frame time that fails a test (16) | T | none | 1 | `--measure` with a limit exits with an error when a frame is slower |

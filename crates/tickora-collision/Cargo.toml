@@ -16,6 +16,7 @@ tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-physics = { version = "0.7.0", path = "../tickora-physics" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
+tickora-shapes = { version = "0.7.0", path = "../tickora-shapes" }
 
 [lints]
 workspace = true

@@ -4,6 +4,7 @@ use tickora_level::ray::{along, dot, minus};
 use tickora_project::{Edit, Field, Hundredths, Kinds, Object, Value};
 use tickora_render::Rotator;
 use tickora_render::math::Vec3;
+use tickora_shapes::is_shape;
 
 use crate::fields::dragged;
 use crate::look::{self, HandleSizes};
@@ -25,6 +26,7 @@ const WORLD: [Vec3; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grip {
     Axis(usize),
+    Back(usize),
     Plane(usize),
     Ring(usize),
     Whole,
@@ -37,6 +39,7 @@ pub enum Motion {
     Spin { ring: usize, degrees: f64 },
     Grow(f64),
     Stretch { axis: usize, by: f64 },
+    Pull { axis: usize, by: f64, back: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +49,7 @@ pub struct Handle {
     pub tool: Tool,
     of_world: bool,
     sides: bool,
+    one_by_one: bool,
     sizes: HandleSizes,
 }
 
@@ -134,6 +138,7 @@ impl Handle {
             tool: tools.tool,
             of_world: tools.axes == Axes::World && tools.tool != Tool::Size,
             sides: false,
+            one_by_one: false,
             sizes,
         };
         if !handle.of_world {
@@ -149,6 +154,8 @@ impl Handle {
                 return None;
             }
             handle.sides = sizes.iter().all(|size| matches!(size, Value::Vector(_)));
+            let mut sized = objects.iter().filter(|it| can_be_sized(it, kinds));
+            handle.one_by_one = sized.all(|it| is_shape(it.base_kind(kinds)));
         }
         Some(handle)
     }
@@ -183,9 +190,9 @@ impl Handle {
             .collect()
     }
 
-    fn arm(&self, sight: &Sight, axis: usize) -> Option<[Pos2; 2]> {
+    fn arm(&self, sight: &Sight, axis: usize, way: f64) -> Option<[Pos2; 2]> {
         let length = sight.centimetres(self.origin, self.sizes.length)?;
-        let end = along(self.origin, self.axes[axis], length);
+        let end = along(self.origin, self.axes[axis], length * way);
         let arm = [sight.point(self.origin)?, sight.point(end)?];
         (arm[0].distance(arm[1]) >= SHORTEST).then_some(arm)
     }
@@ -199,7 +206,7 @@ impl Handle {
             match self.tool {
                 Tool::Move => {
                     parts.extend(self.plane(sight, axis));
-                    parts.extend(self.arm(sight, axis).map(|[from, to]| {
+                    parts.extend(self.arm(sight, axis, 1.0).map(|[from, to]| {
                         let way = (to - from).normalized();
                         let side = way.rot90() * self.sizes.tip * 0.4;
                         let neck = to - way * self.sizes.tip;
@@ -220,15 +227,25 @@ impl Handle {
                         fill: Vec::new(),
                     }));
                 }
-                Tool::Size => parts.extend(self.arm(sight, axis).map(|[from, to]| Part {
-                    grip: if self.sides {
-                        Grip::Axis(axis)
+                Tool::Size => {
+                    let ways: &[f64] = if self.one_by_one {
+                        &[1.0, -1.0]
                     } else {
-                        Grip::Whole
-                    },
-                    line: vec![from, to],
-                    fill: square(to, self.sizes.middle * 0.7),
-                })),
+                        &[1.0]
+                    };
+                    parts.extend(ways.iter().filter_map(|way| {
+                        let [from, to] = self.arm(sight, axis, *way)?;
+                        Some(Part {
+                            grip: match (self.sides, *way < 0.0) {
+                                (false, _) => Grip::Whole,
+                                (true, false) => Grip::Axis(axis),
+                                (true, true) => Grip::Back(axis),
+                            },
+                            line: vec![from, to],
+                            fill: square(to, self.sizes.middle * 0.7),
+                        })
+                    }));
+                }
             }
         }
         if self.tool == Tool::Size {
@@ -307,7 +324,9 @@ impl Handle {
             }
             let color = match part.grip {
                 _ if lit => look.colors.held_handle,
-                Grip::Axis(axis) | Grip::Plane(axis) | Grip::Ring(axis) => colors[axis],
+                Grip::Axis(axis) | Grip::Back(axis) | Grip::Plane(axis) | Grip::Ring(axis) => {
+                    colors[axis]
+                }
                 Grip::Whole => look.colors.text,
             };
             let flat = matches!(part.grip, Grip::Plane(_));
@@ -360,6 +379,12 @@ impl Handle {
                 let degrees = f64::from((to - from).dot(way) / self.sizes.length).to_degrees();
                 let degrees = tools.angle.round(degrees);
                 Some(Motion::Spin { ring, degrees })
+            }
+            (Tool::Size, Grip::Axis(axis) | Grip::Back(axis)) if self.one_by_one => {
+                let back = matches!(grip, Grip::Back(_));
+                let by = self.along_axis(axis, rays)?;
+                let by = if back { -by } else { by };
+                Some(Motion::Pull { axis, by, back })
             }
             (Tool::Size, Grip::Axis(axis)) => {
                 let by = self.along_axis(axis, rays)? * 2.0;
@@ -456,6 +481,7 @@ impl Handle {
                 let snap = if fixed { tools.scale } else { tools.place };
                 snap.resize(size, size * factor)
             }),
+            Motion::Pull { axis, by, back } => pulled(object, kinds, tools, (axis, by, back)),
             Motion::Stretch { axis, by } => resized(object, kinds, |part, size, _| {
                 if part == axis {
                     tools.place.resize(size, size + by)
@@ -482,7 +508,7 @@ impl Handle {
                 let name = ["Roll", "Pitch", "Yaw"][ring];
                 format!("{name} {}\u{b0}", shown(degrees))
             }
-            Motion::Grow(_) | Motion::Stretch { .. } => {
+            Motion::Grow(_) | Motion::Stretch { .. } | Motion::Pull { .. } => {
                 match main.and_then(|object| size_of(object, kinds)) {
                     Some((_, Value::Fixed(scale))) => format!("Scale {scale}"),
                     Some((_, Value::Vector([x, y, z]))) => format!("Size {x}, {y}, {z} cm"),
@@ -502,6 +528,39 @@ fn between(rays: [Ray; 2], point: Vec3, normal: Vec3) -> Option<Vec3> {
 fn stored(numbers: Vec3) -> [Hundredths; 3] {
     let (min, max) = (Hundredths::MIN.to_f64(), Hundredths::MAX.to_f64());
     numbers.map(|number| Hundredths::nearest(number.clamp(min, max)).unwrap_or_default())
+}
+
+fn pulled(
+    object: &Object,
+    kinds: &Kinds,
+    tools: &Tools,
+    (axis, by, back): (usize, f64, bool),
+) -> Vec<Field> {
+    let mut fields = resized(object, kinds, |part, size, _| {
+        if part == axis {
+            tools.place.resize(size, size + by)
+        } else {
+            size
+        }
+    });
+    let before = size_of(object, kinds).map(|(_, value)| value);
+    let grown = match (before, fields.first()) {
+        (Some(Value::Vector(before)), Some(Field::Setting(_, Some(Value::Vector(after))))) => {
+            after[axis].to_f64() - before[axis].to_f64()
+        }
+        _ => 0.0,
+    };
+    let from_the_middle = if axis == 2 { 0.0 } else { grown / 2.0 };
+    let moved = match (axis, back) {
+        (2, true) => -grown,
+        (_, true) => -from_the_middle,
+        (_, false) => from_the_middle,
+    };
+    if moved != 0.0 {
+        let at = along(place(object), axes(object)[axis], moved);
+        fields.push(Field::At(stored(at)));
+    }
+    fields
 }
 
 fn resized(object: &Object, kinds: &Kinds, wanted: impl Fn(usize, f64, bool) -> f64) -> Vec<Field> {
