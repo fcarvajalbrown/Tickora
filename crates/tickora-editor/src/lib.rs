@@ -5,6 +5,7 @@ pub use egui;
 pub mod acts;
 pub mod apart;
 pub mod app;
+mod backups;
 mod browser;
 pub mod canvas;
 pub mod clip;
@@ -135,6 +136,7 @@ pub(crate) fn open_window(
             app.play_with_sound();
             app.play_with_controllers();
             app.remember_the_levels();
+            app.keep_backups();
             let app = match &theme {
                 Some(theme) => app.with_theme(theme),
                 None => app,

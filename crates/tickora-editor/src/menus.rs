@@ -152,7 +152,9 @@ impl EditorApp {
                 });
             });
         }
-        chosen = self.items(ui, &[&[Act::Save, Act::SaveAs]]).or(chosen);
+        chosen = self
+            .items(ui, &[&[Act::Save, Act::SaveAs, Act::Backups]])
+            .or(chosen);
         ui.separator();
         self.item(ui, Act::Exit).or(chosen)
     }

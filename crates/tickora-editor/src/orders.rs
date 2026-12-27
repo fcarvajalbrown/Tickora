@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_project::{Author, Backup, Command, Edit, Level, Object, ObjectId, Value, script_of};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -41,6 +41,7 @@ pub enum Order {
     Look(String),
     Visit(&'static str),
     CopyText(String),
+    BringBack(Backup),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,6 +83,7 @@ impl EditorApp {
             }
             Order::Visit(address) => context.open_url(OpenUrl::new_tab(address)),
             Order::CopyText(text) => context.copy_text(text),
+            Order::BringBack(backup) => self.ask_to_bring_back(backup),
         }
         context.request_repaint();
     }
@@ -140,6 +142,10 @@ impl EditorApp {
             Act::SaveAs => {
                 let level = self.project.as_ref().and_then(OpenProject::level);
                 self.naming = level.map(|level| Naming::save_as(&level.name));
+            }
+            Act::Backups => {
+                self.list_backups();
+                self.dialog = Some(Window::Backups);
             }
             Act::Exit => context.send_viewport_cmd(ViewportCommand::Close),
             Act::Save => return self.save(),
@@ -256,6 +262,10 @@ impl EditorApp {
 
     pub(crate) fn save(&mut self) -> bool {
         if !self.finish_details() {
+            return false;
+        }
+        self.read_files_again(true);
+        if self.safety.is_asking() {
             return false;
         }
         let Some(project) = &mut self.project else {
@@ -456,6 +466,10 @@ impl EditorApp {
         let project = self.project.as_ref().ok_or(NO_PROJECT)?;
         match act {
             Act::NewLevel => return fine,
+            Act::Backups if project.backups().is_none() => {
+                return Err("This editor keeps no backups");
+            }
+            Act::Backups => return fine,
             Act::Play | Act::PlayApart if self.is_playing() => return Err("The game is running"),
             Act::Play | Act::PlayApart => return self.cannot_play.as_deref().map_or(fine, Err),
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),

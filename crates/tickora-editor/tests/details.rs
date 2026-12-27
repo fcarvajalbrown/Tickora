@@ -436,7 +436,7 @@ fn what_is_not_known_is_shown_and_kept() {
 }
 
 #[test]
-fn saving_takes_what_is_being_written_and_never_overwrites_another_program() {
+fn saving_takes_what_is_being_written_and_keeps_what_another_program_wrote() {
     let mut desk = Desk::with_lamp("saving");
     assert!(
         desk.find(Role::Button, "Save")
@@ -458,8 +458,8 @@ fn saving_takes_what_is_being_written_and_never_overwrites_another_program() {
     std::fs::write(desk.folder.file(cellar::LEVEL), &other).unwrap();
     desk.enter(Role::SpinButton, "Intensity", "7");
     desk.click(Role::Button, "Save");
-    desk.window.get_by_label_contains("another program changed");
-    assert_eq!(desk.on_disk(), other);
+    let both = other.replace("\"intensity\": 6", "\"intensity\": 7");
+    assert_eq!(desk.on_disk(), both);
 }
 
 #[test]
@@ -606,11 +606,10 @@ fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
     desk.enter(Role::SpinButton, "Intensity", "-1");
     desk.window.get_by_label_contains("Not changed");
     desk.enter(Role::SpinButton, "Intensity", "7");
-    let changed = desk.on_disk().replace("Cellar", "Attic") + "\n";
-    std::fs::write(desk.folder.file(cellar::LEVEL), changed).unwrap();
+    std::fs::write(desk.folder.file(cellar::LEVEL), "{").unwrap();
     desk.press(Modifiers::COMMAND, Key::S);
-    desk.window.get_by_label_contains("another program changed");
-    desk.window.get_by_label_contains("1 warning");
+    desk.window.get_by_label_contains("changed in another program");
+    desk.window.get_by_label_contains("2 warnings");
 }
 
 #[test]

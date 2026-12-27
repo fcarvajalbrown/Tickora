@@ -17,6 +17,7 @@ use tickora_project::{Author, Command, ObjectId, material_name};
 
 use crate::acts::{self, Act, Typed};
 use crate::apart::{self, Apart, Shown};
+use crate::backups::Safety;
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::deeds::Deed;
@@ -113,6 +114,7 @@ pub struct EditorApp {
     switching: Option<PathBuf>,
     pub(crate) opens_with: Option<AssetPath>,
     pub(crate) files_seen_at: f64,
+    pub(crate) safety: Safety,
     title: String,
     pub(crate) settings: SettingsFile,
     pub(crate) facts: Facts,
@@ -176,6 +178,7 @@ impl EditorApp {
             switching: None,
             opens_with: None,
             files_seen_at: 0.0,
+            safety: Safety::default(),
             title: String::new(),
             settings: SettingsFile::default(),
             facts: Facts::default(),
@@ -327,7 +330,16 @@ impl EditorApp {
         &mut self.terminals
     }
 
-    fn take_project(&mut self, project: Option<OpenProject>) {
+    fn take_project(&mut self, mut project: Option<OpenProject>) {
+        if let Some(left) = &mut self.project {
+            left.leave_unsaved_work();
+        }
+        if let Some(project) = &mut project
+            && self.safety.is_wanted()
+        {
+            project.keep_backups();
+        }
+        self.safety.for_a_new_project();
         if let Some(project) = &project {
             self.settings.remember(project.folder().root());
         }
@@ -425,13 +437,17 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
-        self.read_files_again();
+        self.read_files_again(false);
+        if self.safety.is_asking() {
+            return Err("Another program changed what you changed too".to_string());
+        }
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
         if !finished(&mut self.details, &mut self.material, project) {
             return Err("A setting is not finished".to_string());
         }
+        project.back_up_before_play();
         Ok((game, project))
     }
 
@@ -697,12 +713,16 @@ impl EditorApp {
         for order in [greeted, from_menu, from_window].into_iter().flatten() {
             self.follow(ui.ctx(), order);
         }
+        self.keep_work_safe(ui.ctx());
         self.ask_for_a_name(ui.ctx());
         self.ask_for_a_project(ui.ctx());
         self.change_project(ui.ctx());
         self.change_level(ui.ctx());
         self.keep_title(ui.ctx());
         self.leave(ui.ctx());
+        if self.leaving == Leaving::No && self.opening.is_none() && self.switching.is_none() {
+            self.ask_about_files(ui.ctx());
+        }
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
         self.keep_the_view(ui.ctx());
@@ -883,8 +903,9 @@ impl EditorApp {
         }
     }
 
-    fn is_asking(&self) -> bool {
-        self.leaving == Leaving::Asking
+    pub(crate) fn is_asking(&self) -> bool {
+        self.safety.is_asking()
+            || self.leaving == Leaving::Asking
             || self.opening.is_some()
             || self.switching.is_some()
             || self.naming.is_some()
@@ -1264,6 +1285,7 @@ impl EditorApp {
                         self.settings.problem(),
                         self.memory.problem(),
                         self.link_problem(),
+                        self.project.as_ref().and_then(OpenProject::backup_problem),
                     ]
                     .into_iter()
                     .flatten();
@@ -1425,7 +1447,7 @@ impl EditorApp {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer {
+pub(crate) enum Answer {
     Save,
     GoOn,
     Stay,
@@ -1440,7 +1462,12 @@ fn what_is_lost(with_a_program: bool) -> String {
     }
 }
 
-fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {
+pub(crate) fn question(
+    context: &Context,
+    asks: &str,
+    about: &str,
+    answers: [&str; 3],
+) -> Option<Answer> {
     let mut answer = None;
     let asked = modal(context, "question").show(context, |ui| {
         ui.set_width(look::of(ui.ctx()).sizes.question);
@@ -1498,6 +1525,13 @@ impl eframe::App for EditorApp {
 
     fn on_exit(&mut self) {
         self.link = None;
+        if let Some(project) = &mut self.project {
+            if self.leaving == Leaving::Yes || !project.has_unsaved_changes() {
+                project.leave_unsaved_work();
+            } else {
+                project.keep_unsaved_work();
+            }
+        }
         self.file.keep(&self.seen);
         self.memory.save();
         self.terminals.end_all();

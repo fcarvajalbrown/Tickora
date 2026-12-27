@@ -9,6 +9,7 @@ pub enum Act {
     NewLevel,
     Save,
     SaveAs,
+    Backups,
     Exit,
     Undo,
     Redo,
@@ -119,7 +120,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 49] = {
+pub const ACTS: [Known; 50] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -165,6 +166,13 @@ pub const ACTS: [Known; 49] = {
             "Save this level under another name",
         )
         .on(SHIFT_COMMAND, Key::S),
+        known(
+            A::Backups,
+            File,
+            Project,
+            "Backups...",
+            "See the copies the editor made and bring one back",
+        ),
         known(A::Exit, File, Nothing, "Exit", "Close the editor"),
         known(A::Undo, Edit, Project, "Undo", "Take the last step back").on(COMMAND, Key::Z),
         known(A::Redo, Edit, Project, "Redo", "Do the step again").on(COMMAND, Key::Y),
