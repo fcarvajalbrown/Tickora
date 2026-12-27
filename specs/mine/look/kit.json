@@ -93,7 +93,7 @@
   "trodden": 0.45,
   "trodden_to_cm": [55, 105],
   "most_in_middle_cm": 2.8,
-  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 1.0, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 1.0, "pool_wide": 3.4, "shore": 0.42, "line": 0.95, "soak": 8.0, "middle": {"0101": [[], [[70, 6, 40, 22]], [[-80, -5, 46, 20]], [[-78, 4, 38, 21]]]}},
+  "ruts": {"half_gauge_cm": 38, "wide_cm": 8, "deep_cm": 3.5, "lip": 0.25, "wander_cm": 1.5, "water": 1.0, "damp": 0.6, "hollows_cm": [50.0, 90.0], "hollow_cm": 1.0, "pool_wide": 3.4, "shore": 0.42, "shore_wide": 2.4, "film": 0.2, "wet_shade": 0.15, "line": 0.95, "soak": 8.0, "middle": {"0101": [[], [[70, 6, 40, 22]], [[-80, -5, 46, 20]], [[-78, 4, 38, 21]]]}},
   "edge_fade_cm": 40,
   "variants": {"0101": 4, "other": 2},
   "kinds": {
@@ -131,7 +131,7 @@
   "seed": 109,
   "spacing_cm": 100,
   "failed": ["bent_cap", "split_post"],
-  "styles": {"limed": ["sound_a", "leaning_b", "doubled_b", "squared_b", "squared_e", "cribbed_b", "bent_cap_a"], "tarred": ["sound_c", "leaning_c", "squared_d", "squared_c", "doubled_c", "split_post_b"]},
+  "styles": {"limed": ["sound_a", "leaning_b", "doubled_b", "squared_b", "squared_e", "cribbed_b", "bent_cap_a"], "tarred": ["sound_c", "leaning_c", "squared_d", "squared_c", "squared_a", "doubled_c", "split_post_b"]},
   "failed_every": 3,
   "stand": {"close": [[-1, 0, 1]], "loose": [[-1, 1], [0], [-1, 0, 1], [-1, 0], [1], [0, 1], [-1]]},
   "close_in": ["d", "e", "f", "h", "l", "q"],

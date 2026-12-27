@@ -277,12 +277,12 @@ def floor(rock, kind_name, key, index, level):
     lip = np.exp(-(((np.abs(beside) - 1.7 * ruts["wide_cm"]) / ruts["wide_cm"]) ** 2)) * held
     low = noise([*seed, 8], flat, ruts["hollows_cm"])
     hollow = walls.eased(low, 0.55, 1.2) * np.exp(-((beside / (ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
-    around = walls.eased(low, 0.1, 0.8) * np.exp(-((beside / (1.7 * ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
+    around = walls.eased(low, 0.1, 0.8) * np.exp(-((beside / (ruts["shore_wide"] * ruts["pool_wide"] * ruts["wide_cm"])) ** 2)) * part
     wobble = noise([*seed, 9], flat)
     for along, across, long, wide in ruts["middle"].get(key.split("_")[0], [[]] * (index + 1))[index]:
         out = np.hypot((x - along) / long, (z - across) / wide) + MIDDLE_WOBBLE * wobble
-        hollow = np.maximum(hollow, (1.0 - walls.eased(out, 0.55, 1.0)) * part)
-        around = np.maximum(around, (1.0 - walls.eased(out, 0.9, 1.5)) * part)
+        hollow = np.maximum(hollow, (1.0 - walls.eased(out, 0.4, 1.0)) * part)
+        around = np.maximum(around, (1.0 - walls.eased(out, 0.8, 0.8 + 0.5 * ruts["shore_wide"])) * part)
     height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     points = np.stack([x, height, z], axis=-1)
@@ -294,12 +294,13 @@ def floor(rock, kind_name, key, index, level):
     soaked = min(1.0, ruts["soak"] * wet)
     stands = ruts["water"] * soaked * np.maximum(walls.eased(hollow, 0.25, 0.9), ruts["line"] * walls.eased(rut, 0.2, 0.6))
     shore = soaked * ruts["shore"] * np.maximum(around, walls.eased(rut, 0.0, 0.3))
-    mud = np.maximum(np.maximum(ruts["damp"] * mud, stands), shore)
+    film = soaked * ruts["film"] * (1.0 - walls.eased(path, low * 0.5, high)) * walls.eased(one, -0.7, 0.5)
+    mud = np.maximum(np.maximum(np.maximum(ruts["damp"] * mud, film), stands), shore)
     ragged = path + 26.0 * one + 14.0 * two
     trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut)
     rubble = walls.eased(ragged, low * 0.5, high + 40.0)
-    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - 0.35 * mud) * (1.0 + 0.25 * two)
-    paint = weights(0.7 * trodden * (1.0 - mud), 0.8 * rubble * (1.0 - mud), 0.95 * mud, shade)
+    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - ruts["wet_shade"] * mud) * (1.0 + 0.25 * two)
+    paint = weights(0.7 * trodden, 0.8 * rubble, 0.95 * mud, shade)
     return {entry["material"]: woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
 
 

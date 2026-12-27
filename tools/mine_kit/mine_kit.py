@@ -129,7 +129,7 @@ def budget(spec, name):
         return corner_kit.listed(json.loads(Path("specs/mine/look/corner.json").read_text(encoding="utf-8")))[name][3]
     if parts[0] == "rail":
         return spec["rail"]["triangles"]
-    return [4500, 1000, 300]
+    return [5200, 1000, 300]
 
 
 def wanted(spec, root):

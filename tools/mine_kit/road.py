@@ -48,6 +48,10 @@ HEAP_OUT_CM = 34.0
 FINES_SHADE = 0.1
 COAL_LUMPS = (30, 5, 0)
 COAL_SHADE = (0.1, 0.26)
+GROUND_FAR_CM = (0.0, 20.0, 45.0, 150.0)
+GROUND_HIGH_CM = (10.0, 5.0, 0.6, 0.0)
+SPLINTER_STYLES = ("old", "sawn", "old", "tarred", "new")
+RAIL_SHADE = 0.85
 
 
 def pick(rng, choices):
@@ -316,6 +320,41 @@ def offcuts(rng, found, along, side, level):
     join(found, TIMBER, wood.toned(plank, [66, int(along) + 1000], "sawn"))
 
 
+def ground(across):
+    return float(np.interp(150.0 - abs(across), GROUND_FAR_CM, GROUND_HIGH_CM))
+
+
+def flat(rng, long, wide, thick, place, yaw, style, seed, worn_rows=1):
+    one = wood.board(rng, long, wide, thick, worn_rows) if worn_rows > 1 else wood.prism(long, wide, thick)
+    one[..., 1] -= long / 2.0 / shapes.METRE
+    tilt = shapes.turn("y", yaw) @ shapes.turn("z", rng.uniform(-2.0, 2.0)) @ shapes.turn("x", 90.0)
+    return wood.toned(at(one, [place[0], ground(place[1]) + thick / 2.0, place[1]], tilt), seed, style)
+
+
+def splinters(rng, found, along, side, level, count, reach=(8.0, 70.0)):
+    if level:
+        return
+    made = []
+    for order in range(count):
+        out = 138.0 - rng.uniform(*reach) * rng.uniform(0.3, 1.0)
+        place = [along + rng.normal(0.0, 24.0), side * out]
+        style = SPLINTER_STYLES[order % len(SPLINTER_STYLES)]
+        made.append(flat(rng, rng.uniform(9.0, 44.0), rng.uniform(1.6, 6.5), rng.uniform(0.8, 2.2), place, rng.uniform(0.0, 180.0), style, [67, int(along) + 1000, order]))
+    join(found, TIMBER, np.concatenate(made))
+
+
+def fallen(rng, found, along, side, out, yaw, long, level, style="old"):
+    join(found, TIMBER, flat(rng, long, rng.uniform(11.0, 17.0), 2.4, [along, side * (138.0 - out)], yaw, style, [68, int(along) + 1000]))
+
+
+def rail_on(rng, found, along, side, up, long, level, style):
+    one = wood.board(rng, long, rng.uniform(11.0, 13.5), 3.6, 1)
+    one[..., 1] -= long / 2.0 / shapes.METRE
+    toned = wood.toned(at(one, [along, up, side * (BOARD_FACE_CM - 4.4)], shapes.turn("x", rng.uniform(-2.0, 2.0)) @ shapes.turn("z", 90.0 + rng.uniform(-1.6, 1.6))), [69, int(along) + 1000], style)
+    toned[..., 11] *= RAIL_SHADE
+    join(found, TIMBER, toned)
+
+
 def cable_along(side, start, end, hooks, level):
     path = []
     stops = [start, *hooks, end]
@@ -374,6 +413,11 @@ def things(spec, index, level, scans):
             rope(rng, found, 118.0, -1.0, 172.0, level)
             leaned(scans, found, "sledge", level, -58.0, 1.0, 13.0, 70.0, True)
             leaned(scans, found, "bucket", level, -96.0, 1.0, 0.0, 40.0, False, 0.72, 132.0)
+            if level == 0:
+                bottle(rng, found, [-124.0, ground(118.0) + 3.7, 118.0], 62.0, level)
+                bottle(rng, found, [-112.0, ground(101.0) + 3.7, 101.0], 151.0, level)
+            leaned(scans, found, "can", level, -74.0, 1.0, 86.0, 215.0, False, 1.0, 112.0)
+            splinters(rng, found, -84.0, 1.0, level, 7)
     elif index == 1:
         sleepers(rng, found, [79, index], (-10.0, 62.0, 128.0), level)
         spill(rng, found, 72.0, 150.0, 1.0, level)
@@ -385,6 +429,14 @@ def things(spec, index, level, scans):
             bottle(rng, found, [58.0, 4.2, 126.0], 24.0, level)
             notice(rng, found, -52.0, -1.0, 148.0, level)
             leaned(scans, found, "pick", level, 96.0, -1.0, 17.0, 82.0, True)
+            leaned(scans, found, "can", level, 52.0, 1.0, 88.0, 305.0, False, 1.0, 104.0)
+            if level == 0:
+                bottle(rng, found, [18.0, ground(109.0) + 3.7, 109.0], 96.0, level)
+            fallen(rng, found, 2.0, 1.0, 46.0, 63.0, 128.0, level)
+            splinters(rng, found, 26.0, 1.0, level, 9, (10.0, 95.0))
+            fallen(rng, found, 70.0, -1.0, 30.0, 104.0, 92.0, level, "sawn")
+            splinters(rng, found, 82.0, -1.0, level, 6)
+            rail_on(rng, found, -4.0, 1.0, 147.0, 236.0, level, "new")
     else:
         sleepers(rng, found, [79, index], (-36.0, 30.0, 118.0), level)
         spill(rng, found, -150.0, -30.0, 1.0, level)
