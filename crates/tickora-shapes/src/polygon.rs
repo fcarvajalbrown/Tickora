@@ -20,11 +20,16 @@ pub(crate) enum Beside {
     Behind,
 }
 
+struct Halves {
+    within: Polygon,
+    outside: Polygon,
+}
+
 enum Split {
     Within,
     Outside,
     OnIt { same_way: bool },
-    Both { within: Polygon, outside: Polygon },
+    Both(Box<Halves>),
 }
 
 fn bound(axis: usize, sign: i64) -> Plane {
@@ -93,10 +98,10 @@ impl Polygon {
             (false, false) => Split::OnIt {
                 same_way: dot(cut.normal, self.plane.normal) > 0,
             },
-            (true, true) => Split::Both {
+            (true, true) => Split::Both(Box::new(Halves {
                 within: self.part(&sides, cut, -1),
                 outside: self.part(&sides, cut, 1),
-            },
+            })),
         }
     }
 
@@ -111,7 +116,7 @@ impl Polygon {
                         return None;
                     }
                 }
-                Split::Both { within, .. } => rest = within,
+                Split::Both(halves) => rest = halves.within,
             }
         }
         Some(rest)
@@ -124,9 +129,9 @@ impl Polygon {
         let mut left = Vec::new();
         let mut rest = self;
         for plane in cell {
-            if let Split::Both { within, outside } = rest.split(plane) {
-                left.push(outside);
-                rest = within;
+            if let Split::Both(halves) = rest.split(plane) {
+                left.push(halves.outside);
+                rest = halves.within;
             }
         }
         left
