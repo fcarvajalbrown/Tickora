@@ -89,6 +89,19 @@ Our own code is the outline to rectangles (`outlines.rs`, about 200 lines withou
 
 ## Cost
 
+Measured by `what_letters_cost` in `sizes.rs`, in release on a GitHub runner, for a full note at 1920x1080:
+
+| Font | Text size | First time | Each frame after | Rectangles |
+| --- | --- | --- | --- | --- |
+| Built in | 100% | 0.67 ms | 0.19 ms | 44,750 |
+| Built in | 160% | 0.21 ms | 0.15 ms | 33,468 |
+| Inter | 100% | 0.59 ms | 0.13 ms | 20,486 |
+| Inter | 160% | 0.84 ms | 0.13 ms | 19,472 |
+
+- Reading the file takes 3.6 ms, once. A clean font makes half the rectangles of the built-in one, whose edges are rough.
+- One picture of a letter takes about 2.4 kB on average over all sizes. All 1,113 letters of Inter up to U+04FF in all 14 sizes are 37 MB and 0.2 s; a game that uses 100 letters in 4 sizes keeps about 1 MB.
+- The time of the graphics card is not measured. It draws the same kind of rectangles as before.
+
 ## What other scripts still need
 
 | Script | Works | Missing |
