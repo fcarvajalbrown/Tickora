@@ -8,10 +8,21 @@ answer() {
   exit 0
 }
 
+passed_runs() {
+  gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$1&event=push&status=success&per_page=1" --jq .total_count
+}
+
+has_passed() {
+  local count
+  count="$(passed_runs "$1")"
+  [ "${count:-0}" -gt 0 ] 2>/dev/null
+}
+
+here="$(git rev-parse HEAD)"
+! has_passed "$here" || answer false "$here has passed already, on another branch"
 git fetch -q --no-tags --depth=1 origin "$base" || answer true "cannot fetch $base: every job runs"
 sha="$(git rev-parse FETCH_HEAD)"
-passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push&status=success&per_page=1" --jq .total_count)"
-[ "${passed:-0}" -gt 0 ] 2>/dev/null || answer true "$sha has no passed run: every job runs"
+has_passed "$sha" || answer true "$sha has no passed run: every job runs"
 changed="$(git diff --name-only --no-renames "$sha" HEAD)" || answer true "cannot compare with $sha: every job runs"
 while IFS= read -r path; do
   case "$path" in
