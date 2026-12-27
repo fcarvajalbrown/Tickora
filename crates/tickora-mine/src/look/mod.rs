@@ -73,6 +73,8 @@ const POST: Post = Post {
     vignette: 0.5,
     saturation: 0.95,
     mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
     smooth_edges: false,
     encode: Encode::Srgb,
 };
@@ -125,8 +127,8 @@ const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
     shut_intensity: 2.5,
     shut_radius_cm: 1_300.0,
-    shut_round_intensity: 0.6,
-    shut_round_radius_cm: 400.0,
+    shut_round_intensity: 0.45,
+    shut_round_radius_cm: 250.0,
     open_colour: [1.0, 0.73, 0.43],
     open_intensity: 0.8,
     open_radius_cm: 900.0,
@@ -136,6 +138,14 @@ const LANTERN: Lantern = Lantern {
     round_falloff: 2.0,
     occluded: true,
 };
+const ARM_FROM_EYE_CM: [f64; 3] = [13.0, -6.0, -8.0];
+const ARM_LIGHT: f32 = 4.5;
+const ARM_LIGHT_OPEN: f32 = 0.2;
+const ARM_LIGHT_MOST: f32 = 0.6;
+const ARM_LEAK: f32 = 0.15;
+const ARM_LIGHT_AWAY_CM: [f64; 3] = [6.0, 6.0, 6.0];
+const ARM_LIGHT_RADIUS_CM: f64 = 30.0;
+const ARM_LIGHT_REACH_CM: f64 = 700.0;
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_FOV: f64 = 53.0;
 const OPEN_FOV: f64 = 124.0;
@@ -316,7 +326,67 @@ pub fn staged_supplied(
     }
     creature::passing::join(&mut scene, creature::passing::body_of(mine, tick));
     hands::add(&mut scene, mine, tick, eye, lamp_on);
+    let shut = hands::Bearer::lamp(mine).shut_part() as f32;
+    if let Some(light) = arm_light(eye, &scene.spots, lamp_on, shut) {
+        scene
+            .lights
+            .truncate(tickora_render::scene3::MAX_LIGHTS - 1);
+        scene.lights.push(light);
+    }
     scene
+}
+
+fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<PointLight> {
+    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let arm: [f64; 3] = std::array::from_fn(|i| {
+        eye.location[i]
+            + forward[i] * ARM_FROM_EYE_CM[0]
+            + right[i] * ARM_FROM_EYE_CM[1]
+            + up[i] * ARM_FROM_EYE_CM[2]
+    });
+    let lamp = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square && spot.intensity > 0.0)
+        .map(|spot| (apart(arm, spot.location), spot))
+        .filter(|(away, _)| *away < ARM_LIGHT_REACH_CM)
+        .min_by(|(one, _), (other, _)| one.total_cmp(other));
+    let (location, color, intensity) = match lamp {
+        Some((away, spot)) => {
+            let location = std::array::from_fn(|i| {
+                arm[i]
+                    + (spot.location[i] - arm[i]) / away * ARM_LIGHT_AWAY_CM[0]
+                    + right[i] * ARM_LIGHT_AWAY_CM[1]
+                    + up[i] * ARM_LIGHT_AWAY_CM[2]
+            });
+            let near = ((1.0 - away / ARM_LIGHT_REACH_CM) as f32).min(ARM_LIGHT_MOST);
+            (
+                location,
+                spot.color,
+                ARM_LIGHT
+                    * near
+                    * (spot.intensity / LAMP_INTENSITY).min(1.0)
+                    * (ARM_LIGHT_OPEN + (1.0 - ARM_LIGHT_OPEN) * shut),
+            )
+        }
+        None if lamp_on => (
+            std::array::from_fn(|i| {
+                arm[i] + right[i] * ARM_LIGHT_AWAY_CM[1] + up[i] * ARM_LIGHT_AWAY_CM[2]
+            }),
+            LANTERN.shut_colour,
+            ARM_LEAK,
+        ),
+        None => return None,
+    };
+    Some(PointLight {
+        location,
+        color,
+        intensity,
+        attenuation_radius: ARM_LIGHT_RADIUS_CM,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
+        affected_by_ssao: false,
+    })
 }
 
 pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool {
@@ -474,7 +544,7 @@ impl Frame<'_> {
                 }
                 let bulb = if generator.running {
                     let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
-                    let shine = power.max(0.05) * glass_share(away);
+                    let shine = power.max(0.05) * glass_share(away) * air.bulb;
                     [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
@@ -490,6 +560,7 @@ impl Frame<'_> {
             let (mut spot, mut glow) = lamp_lights([x, y, top], power);
             spot.fov = air.fov;
             spot.shade = air.shade;
+            spot.spot_falloff_pow = air.cone_falloff;
             spot.attenuation_radius = air.reach;
             spot.intensity *= air.power;
             spot.color = air.lamp;
@@ -497,8 +568,8 @@ impl Frame<'_> {
             glow.intensity = air.glow * power;
             if shaded {
                 glow.location[2] = top - HOUSING_DROP_CM;
-                glow.intensity = HOUSING_INTENSITY * power;
-                glow.attenuation_radius = HOUSING_RADIUS_CM;
+                glow.intensity = air.housing * power;
+                glow.attenuation_radius = air.housing_reach;
                 glow.falloff_pow = 1.0;
             }
             let near = lamp_shadow(self.grid(), self.eye, tile);

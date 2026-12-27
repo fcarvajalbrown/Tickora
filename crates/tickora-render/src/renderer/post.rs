@@ -78,6 +78,9 @@ const D: f32 = 0.20;
 const E: f32 = 0.02;
 const F: f32 = 0.30;
 
+const COOL_BELOW: vec2<f32> = vec2<f32>(0.008, 0.035);
+const COOL_SHADOW: vec3<f32> = vec3<f32>(0.93, 1.0, 1.12);
+
 struct Grade {
     exposure_white_gamma_saturation: vec4<f32>,
     bloom: vec4<f32>,
@@ -118,6 +121,10 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let luma = dot(colour, vec3<f32>(0.2126, 0.7152, 0.0722));
     colour = max(mix(vec3<f32>(luma), colour, settings.w), vec3<f32>(0.0));
     let effects = grade.vignette_grain_tick;
+    if effects.w > 0.0 {
+        let dark = 1.0 - smoothstep(COOL_BELOW.x, COOL_BELOW.y, luma);
+        colour = mix(colour, luma * COOL_SHADOW, effects.w * dark);
+    }
     let radius = length(uv * 2.0 - 1.0) / sqrt(2.0);
     colour = colour * (1.0 - effects.x * smoothstep(0.35, 1.0, radius));
     let grain = noise(vec2<u32>(position.xy), u32(effects.z)) - 0.5;
@@ -366,7 +373,7 @@ impl GradePipeline {
                 post.vignette,
                 post.grain,
                 (frame.tick % TICK_WRAP) as f32,
-                0.0,
+                post.cool_shadows,
             ],
         );
         let level = |index: usize| {

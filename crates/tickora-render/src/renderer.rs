@@ -234,7 +234,8 @@ fn spot_form(spot: Spot, off_centre: f32) -> vec3<f32> {
         if off_centre >= 1.0 {
             return vec3<f32>(0.0);
         }
-        return vec3<f32>(1.0 - smoothstep(1.0 - shade, 1.0, off_centre));
+        let within = raised(1.0 - off_centre, spot.falloff_cone_layer_near.y);
+        return vec3<f32>((1.0 - smoothstep(1.0 - shade, 1.0, off_centre)) * within);
     }
     return vec3<f32>(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y));
 }

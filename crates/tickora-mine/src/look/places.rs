@@ -1,8 +1,9 @@
-use tickora_render::{Fog, Look, LookArea, Post, Scene3};
+use tickora_render::{Fog, Haze, Look, LookArea, Post, Scene3};
 
 use super::{
-    AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_COLOUR, LAMP_FOV, LAMP_HAZE,
-    LAMP_RADIUS_CM, POST, TILE, centre, laid, tile_under,
+    AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, HOUSING_INTENSITY,
+    HOUSING_RADIUS_CM, LAMP_COLOUR, LAMP_CONE_FALLOFF, LAMP_FOV, LAMP_HAZE, LAMP_RADIUS_CM, POST,
+    TILE, centre, laid, tile_under,
 };
 use crate::grid::{Grid, Tile};
 
@@ -23,8 +24,16 @@ pub(super) struct Air {
     pub power: f32,
     pub saturation: f32,
     pub fog_density: f32,
+    pub fog_end: f64,
     pub lamp: [f32; 3],
     pub dark: [f32; 3],
+    pub cone_falloff: f32,
+    pub bulb: f32,
+    pub housing: f32,
+    pub housing_reach: f64,
+    pub haze_tint: [f32; 3],
+    pub haze_near: f32,
+    pub cool_shadows: f32,
 }
 
 const MINE_WIDE: Air = Air {
@@ -37,8 +46,16 @@ const MINE_WIDE: Air = Air {
     power: 1.0,
     saturation: POST.saturation,
     fog_density: FOG.density,
+    fog_end: FOG.end,
     lamp: LAMP_COLOUR,
     dark: AMBIENT,
+    cone_falloff: LAMP_CONE_FALLOFF,
+    bulb: 1.0,
+    housing: HOUSING_INTENSITY,
+    housing_reach: HOUSING_RADIUS_CM,
+    haze_tint: Haze::PLAIN.tint,
+    haze_near: Haze::PLAIN.near_cm,
+    cool_shadows: POST.cool_shadows,
 };
 const OF_PLACES: [(char, Air); 2] = [
     (
@@ -51,17 +68,25 @@ const OF_PLACES: [(char, Air); 2] = [
     (
         BOARDED_ROAD,
         Air {
-            haze: 0.0018,
-            fill: 0.35,
+            haze: 0.0009,
+            fill: 0.2,
             glow: 0.0,
             shade: 0.14,
             fov: 150.0,
             reach: 360.0,
-            power: 0.65,
-            saturation: 0.6,
-            fog_density: 0.85,
-            lamp: [1.0, 0.84, 0.6],
+            power: 3.8,
+            saturation: 0.85,
+            fog_density: 1.0,
+            fog_end: 700.0,
+            lamp: [1.0, 0.7, 0.38],
             dark: [0.005, 0.006, 0.0085],
+            cone_falloff: 2.4,
+            bulb: 3.0,
+            housing: 4.0,
+            housing_reach: 150.0,
+            haze_tint: [0.8, 0.86, 1.0],
+            haze_near: 55.0,
+            cool_shadows: 1.0,
         },
     ),
 ];
@@ -82,6 +107,8 @@ pub(super) fn air(tile: Tile) -> Air {
         air.power = MINE_WIDE.power;
         air.glow = MINE_WIDE.glow;
         air.lamp = MINE_WIDE.lamp;
+        air.cone_falloff = MINE_WIDE.cone_falloff;
+        air.bulb = MINE_WIDE.bulb;
     }
     air
 }
@@ -99,10 +126,16 @@ fn look_of(air: &Air) -> Look {
     Look {
         fog: Fog {
             density: air.fog_density,
+            end: air.fog_end,
             ..FOG
         },
         post: Post {
             saturation: air.saturation,
+            cool_shadows: air.cool_shadows,
+            haze: Haze {
+                tint: air.haze_tint,
+                near_cm: air.haze_near,
+            },
             ..POST
         },
         ambient: air.dark,
@@ -135,6 +168,9 @@ pub(super) fn look_at(grid: &Grid, eye: Eye) -> Look {
 pub fn mine_wide_again(scene: &mut Scene3) {
     let wide = mine_wide();
     scene.post.saturation = wide.post.saturation;
+    scene.post.cool_shadows = wide.post.cool_shadows;
+    scene.post.haze = wide.post.haze;
+    scene.fog.end = wide.fog.end;
     scene.fog.density = wide.fog.density;
     for spot in &mut scene.spots {
         if spot.haze > 0.0 && spot.haze != super::TORCH_HAZE as f32 {

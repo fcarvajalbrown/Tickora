@@ -138,7 +138,7 @@ pub fn shade_cut(off_centre: f64, shade: f64) -> f64 {
 
 pub fn spot_form(off_centre: f64, spot_falloff_pow: f64, shade: f64) -> f64 {
     if shade > 0.0 {
-        shade_cut(off_centre, shade)
+        shade_cut(off_centre, shade) * (1.0 - off_centre).max(0.0).powf(spot_falloff_pow)
     } else {
         (1.0 - off_centre).max(0.0).powf(spot_falloff_pow)
     }

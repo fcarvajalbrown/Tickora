@@ -538,7 +538,9 @@ impl Source {
                     return 0.0;
                 }
                 let form = match cone.shade > 0.0 {
-                    true => light::shade_cut(edge, cone.shade),
+                    true => {
+                        light::shade_cut(edge, cone.shade) * power(1.0 - edge, cone.falloff_pow)
+                    }
                     false => power(1.0 - edge, cone.falloff_pow),
                 };
                 (form, cone.near_plane / cos_theta)

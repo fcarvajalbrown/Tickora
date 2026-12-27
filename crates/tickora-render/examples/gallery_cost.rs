@@ -601,6 +601,8 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
             grain: 0.08,
             vignette: 0.35,
             saturation: 0.75,
+            haze: tickora_render::Haze::PLAIN,
+            cool_shadows: 0.0,
             mirrors: if setting.puddle == 2 {
                 tickora_render::Mirrors::OFF
             } else {

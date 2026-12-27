@@ -296,9 +296,41 @@ impl Default for Mirrors {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Haze {
+    pub tint: [f32; 3],
+    pub near_cm: f32,
+}
+
+impl Haze {
+    pub const PLAIN: Haze = Haze {
+        tint: [1.0; 3],
+        near_cm: 0.0,
+    };
+
+    pub fn check(&self) -> Result<(), String> {
+        check_colour("haze tint", self.tint)?;
+        if !(self.near_cm.is_finite() && self.near_cm >= 0.0) {
+            return Err(format!(
+                "haze gathers from 0 cm or more, got {}",
+                self.near_cm
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl Default for Haze {
+    fn default() -> Self {
+        Haze::PLAIN
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Post {
     pub bloom: Bloom,
     pub mirrors: Mirrors,
+    pub haze: Haze,
+    pub cool_shadows: f32,
     pub grain: f32,
     pub vignette: f32,
     pub saturation: f32,
@@ -311,6 +343,8 @@ impl Default for Post {
         Post {
             bloom: Bloom::default(),
             mirrors: Mirrors::SHOWN,
+            haze: Haze::PLAIN,
+            cool_shadows: 0.0,
             grain: 0.0,
             vignette: 0.0,
             saturation: 1.0,
@@ -326,16 +360,19 @@ impl Post {
             || self.grain > 0.0
             || self.vignette > 0.0
             || self.saturation != 1.0
+            || self.cool_shadows > 0.0
     }
 
     pub fn check(&self) -> Result<(), String> {
         self.mirrors.check()?;
+        self.haze.check()?;
         for (name, value, most) in [
             ("bloom strength", self.bloom.strength, f32::MAX),
             ("bloom threshold", self.bloom.threshold, f32::MAX),
             ("grain", self.grain, 1.0),
             ("vignette", self.vignette, 1.0),
             ("saturation", self.saturation, 4.0),
+            ("cool shadows", self.cool_shadows, 1.0),
         ] {
             if !(value.is_finite() && (0.0..=most).contains(&value)) {
                 return Err(format!("{name} is out of range: {value}"));
@@ -448,6 +485,11 @@ impl Look {
                 grain: one(&|look| look.post.grain),
                 vignette: one(&|look| look.post.vignette),
                 saturation: one(&|look| look.post.saturation),
+                cool_shadows: one(&|look| look.post.cool_shadows),
+                haze: Haze {
+                    tint: three(&|look| look.post.haze.tint),
+                    near_cm: one(&|look| look.post.haze.near_cm),
+                },
                 ..self.post
             },
             exposure: one(&|look| look.exposure),

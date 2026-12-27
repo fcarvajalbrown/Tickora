@@ -47,7 +47,7 @@ const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
 const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
 const BEAM_LOCAL: [f64; 3] = [10.0, 0.4, 9.6];
 const GLOW_FROM_FLAME: [f64; 3] = [-11.0, 9.0, 15.0];
-const GLOW_INTENSITY: f32 = 1.9;
+const GLOW_INTENSITY: f32 = 0.8;
 const GLOW_RADIUS_CM: f64 = 15.0;
 const FLAME_LIT: [f32; 4] = [12.0, 7.0, 2.2, 1.0];
 const FLAME_OUT: [f32; 4] = [0.02, 0.015, 0.01, 1.0];
@@ -61,6 +61,7 @@ const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
+const ARM_GRIME: [f32; 4] = [0.6, 0.53, 0.46, 1.0];
 const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -401,7 +402,7 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         FLAME_OUT
     };
     if held {
-        place(&assets.lamp_arm, pose.lamp, None);
+        place(&assets.lamp_arm, pose.lamp, Some(ARM_GRIME));
         place(&assets.flame, pose.lamp, Some(flame));
         let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
