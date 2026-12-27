@@ -1,0 +1,6 @@
+{
+ "key": {"material": "things/iron_key", "triangles": 1400, "size": 512, "iron": "metal_plate_02", "rust": "rusty_metal_05", "metal": 0.75},
+ "note": {"material": "things/old_paper", "size": 512, "paper": "Paper003", "bumps": 1.6},
+ "save_lantern": {"material": "things/save_lantern", "model": "Lantern_01/Lantern_01.gltf", "triangles": 1560, "size": 512, "metal": 0.8, "glow": 9.0},
+ "bulb": {"material": "things/hanging_bulb", "model": "lightbulb_01/lightbulb_01.gltf", "rust": "rusty_metal_05", "glass_triangles": 220, "base_triangles": [260, 90, 110, 120], "size": 512, "glow": 40.0, "wire_mm": 1.0}
+}

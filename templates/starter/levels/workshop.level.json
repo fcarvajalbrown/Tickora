@@ -694,9 +694,9 @@
         "attenuation_radius": 700,
         "color": [1, 0.86, 0.68],
         "falloff_pow": 2.5,
-        "glow": "meshes/hanging_lamp_glow.glb",
+        "glow": "meshes/things/hanging_bulb_glow.glb",
         "intensity": 7,
-        "model": "meshes/hanging_lamp.glb"
+        "model": "meshes/things/shaded_bulb.glb"
       }
     },
     {
@@ -709,9 +709,9 @@
         "attenuation_radius": 800,
         "color": [0.7, 0.82, 1],
         "falloff_pow": 2.5,
-        "glow": "meshes/hanging_lamp_glow.glb",
+        "glow": "meshes/things/hanging_bulb_glow.glb",
         "intensity": 7,
-        "model": "meshes/hanging_lamp.glb"
+        "model": "meshes/things/shaded_bulb.glb"
       }
     },
     {

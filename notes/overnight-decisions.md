@@ -1466,6 +1466,18 @@ The first option of each is the one built; the reasons and tests are in `docs/de
 | May the agent stop a game that the person started | a. Yes, `stop` is the Stop button, and the recording is kept (recommended: it goes with "Does Play by the agent ask first"). b. Only a game that the agent started | a. `play_for_the_agent` in `linked.rs` |
 | Backups after the clock of the computer was far ahead once | a. Later backups go on from the last one, so the order is right, but the times are wrong and only about the newest 20 stay (recommended: the program cannot tell which time was the wrong one, and with a clock that was set far back the other ways throw away good copies). b. Give the ones from the future a time of today when the project is opened. c. Say it in *Backups...* and let the person choose | a. `Backups::write` in `backup.rs` |
 
+## Small things of the starter (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Whether the starter plays the five new sounds | a. Name them on the key, the note and the door of the small room and record the hashes again (recommended: a key taken in silence is worse than two new numbers). b. Leave them as files a maker can choose | b, because no hash was to change. With them the pinned hashes in `tests/store_room.rs` and `tests/screens.rs` change | `sound` of `key-x7mp` and `note-t3xa`, `locked_sound` and `unlock_sound` of `door-n7qe` in `small_room.level.json` |
+| A new sound file changes the replay hash of old recordings, because sounds are numbered by the alphabet and the number is hashed | a. Hash the name of a sound in place of its number, once, with new hashes (recommended: every maker who adds a sound meets this). b. Leave it | b. The five new ones are numbered last in the starter, `NUMBERED_LAST` in `src/sounds.rs`, so no hash changed | That constant and the line that sorts by it |
+| Whether the save lantern lights the room | a. It only glows (recommended for now: a light there would let the creature see the player from far, which changes the cellar). b. A weak light with it | a | Add a `point_light` at the lantern in `cellar.level.json` |
+| Saving in the cellar is silent, because a level with letters ignores the `sound` of a `save_place` | a. Wait until the cellar is made of placed pieces, step 26 (recommended). b. Play it from `cellar.rs` now | a | Does not apply |
+| The glass of the bulb | a. Smudges cut out, filament bare to the eye (taken: the filament shows). b. A solid white bulb without a filament. Better than both once glass is drawn, step 9 of `docs/design/surfaces.md` | a | `lamp_pictures` in `tools/small_things/lamps.py` |
+| The bulbs of the cellar are still the old ones, because `look.rs` draws them by name and other tests of the engine measure the old shape | a. Draw `shaded_bulb` and `hanging_bulb_glow` at the light itself in `look.rs` (recommended: the first level a new game shows would have the filament too). b. Wait until the cellar is made of placed pieces, step 26 | b, because `look.rs` was being changed by somebody else | Does not apply |
+| What key and note lie on | a. A board under the key and a post behind the note (recommended: both were placed in the air, 5 cm over the floor and 13 cm off the wall, and may not move). b. Move them and record the hashes again | a | `mesh-c5ut` and `mesh-p5st` in `small_room.level.json`, `mesh-p5st` in `graph_room.level.json` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |

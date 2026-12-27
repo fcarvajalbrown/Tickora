@@ -1,5 +1,15 @@
 [
  {
+  "id": "0164",
+  "title": "Turned Page",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/turned-page-s0164.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0164.wav",
+  "licence": "CC0 1.0",
+  "sha256": "bb3e704ba55c9b023b67df80013c498875cd55db61a0e16fd43f9fe259cca3ad",
+  "file": "bsb_0164.wav"
+ },
+ {
   "id": "0170",
   "title": "Man Snoring",
   "author": "Joseph Sardin",
@@ -8,6 +18,16 @@
   "licence": "CC0 1.0",
   "sha256": "15beda9b18ba9b0a6ef311940092a8f29b3e6d95438bca1336eb92c2dc1c60dc",
   "file": "bsb_0170.wav"
+ },
+ {
+  "id": "0191",
+  "title": "Lock",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/lock-s0191.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0191.wav",
+  "licence": "CC0 1.0",
+  "sha256": "3cb87357bddeda17622aca3501a28a85bac94c40cf48d51aaaae394d63a78106",
+  "file": "bsb_0191.wav"
  },
  {
   "id": "0321",
@@ -30,6 +50,26 @@
   "file": "bsb_0359.wav"
  },
  {
+  "id": "0378",
+  "title": "Lock and big key",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/lock-and-big-key-s0378.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0378.wav",
+  "licence": "CC0 1.0",
+  "sha256": "dcb34f8ceb05f5f3a37c7d821471b62b876ce42cfe93caf6d6bcef4bbe5b3ea0",
+  "file": "bsb_0378.wav"
+ },
+ {
+  "id": "0445",
+  "title": "Keys in a hand",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/keys-in-a-hand-s0445.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0445.wav",
+  "licence": "CC0 1.0",
+  "sha256": "d2d5073681e152e72c7ccd6c7cf041b5c822876a1cde08c63ece19f7deb7a70f",
+  "file": "bsb_0445.wav"
+ },
+ {
   "id": "0606",
   "title": "Step, Shoe on Stone Staircase",
   "author": "Joseph Sardin",
@@ -38,6 +78,26 @@
   "licence": "CC0 1.0",
   "sha256": "0a1291ca97d6c63ea00777d20e27ff39cd48093c6a3a0da74dc47b21b9a56bf0",
   "file": "bsb_0606.wav"
+ },
+ {
+  "id": "0785",
+  "title": "Paper",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/paper-s0785.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/0785.wav",
+  "licence": "CC0 1.0",
+  "sha256": "d39ec62e16243b1b9ccb1f0f7f1176449900061cb0a0b48de4957d063cac7599",
+  "file": "bsb_0785.wav"
+ },
+ {
+  "id": "1271",
+  "title": "Match #2",
+  "author": "Joseph Sardin",
+  "page": "https://bigsoundbank.com/match-2-s1271.html",
+  "url": "https://bigsoundbank.com/UPLOAD/bwf-en/1271.wav",
+  "licence": "CC0 1.0",
+  "sha256": "f778c6e53449f04fcebcc4f9606291df7b7108841b641ad5707b537067d9af75",
+  "file": "bsb_1271.wav"
  },
  {
   "id": "1384",

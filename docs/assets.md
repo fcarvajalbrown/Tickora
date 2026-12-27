@@ -145,6 +145,19 @@ Two known problems with the mine's sources:
 - `tools/cc0_textures/fetch_missing.py` is meant to fetch everything a spec needs from its manifest. It cannot do so for the mine, because it never asks for normal maps and the mine's checksums include them. It stops with `green_metal_rust: sha256 ... does not match the manifest`. Fetch with `fetch_polyhaven.py` instead: with `--normals` for `green_metal_rust leather_white metal_plate rock_face_03 rocks_ground_02 rough_wood rusty_metal_02 rusty_painted_metal`, and without it for `denim_fabric rough_linen`. All ten then match `specs/mine/cc0_textures.json`.
 - The bake reproduces every committed file except `assets/gen/mine/normals/flesh.png`, which comes out different. The cause has not been looked into. Restore it with `git checkout assets/gen/mine/normals/flesh.png` unless you mean to change it, because the meshes of the player's hands embed it.
 
+## Small things held close
+
+`tools/small_things` makes what a player looks at from arm's length: for the starter a key, a note, a lantern and a hanging bulb. `templates/starter/art/things.json` holds triangles, picture size and sources. The key is a distance field cut into triangles, its rust and bumps painted from two CC0 surfaces; the note is a folded sheet with strokes that are no letters; the lantern and the bulb are CC0 models with fewer triangles. It needs `pymeshlab`. The surfaces and models are listed in `cc0_textures.json` and `cc0_models.json` beside it; fetch both into one folder:
+
+```
+python -I tools/cc0_models/fetch_polyhaven_model.py Lantern_01 lightbulb_01 --dest work/things
+python -I tools/cc0_textures/fetch_polyhaven.py metal_plate_02 rusty_metal_05 --normals --dest work/things --manifest work/things/polyhaven.json
+python -I tools/cc0_textures/fetch_ambientcg.py Paper003 --dest work/things --manifest work/things/ambientcg.json
+python -I tools/small_things/small_things.py --spec templates/starter/art/things.json --sources work/things --out templates/starter/assets
+```
+
+Clear glass is not drawn yet, so the glass of the bulb is only its smudges, cut out, and the chimney of the lantern is painted.
+
 ## Sounds
 
 A sound starts as a recording or as a spec. `synth.py` renders a spec made of noise, tones, clicks and CC0 samples:

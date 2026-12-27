@@ -70,7 +70,7 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
-| `point_light` | A light with nothing to be seen around it. With the model `meshes/hanging_lamp.glb` and the glow `meshes/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
+| `point_light` | A light with nothing to be seen around it. With the model `meshes/things/shaded_bulb.glb` and the glow `meshes/things/hanging_bulb_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
 
@@ -122,6 +122,19 @@ The functions are in a file beside the level with the same name, such as `levels
 The game is drawn with the light of the engine's coal mine: mostly dark, and what is lit is worth looking at. A new level starts without it. Copy the `world` of `levels/cellar.level.json` into it: exposure, fog, bloom, grain, darker corners and weaker colours.
 
 What is the same in every level is in `src/look.rs`: smooth pictures, contact shadows, smooth edges, the beam of the lamp and the faint light at the eye. The pattern of the beam is `assets/gobos/lamp.png`; without that file the beam is plain. How metallic, rough and shiny a surface is stands in `assets/materials/`, one file each.
+
+## Small things to place
+
+| File in `assets/` | How to place it |
+| --- | --- |
+| `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
+| `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
+| `meshes/things/save_lantern.glb` | Model of a `save_place`, or a `mesh` beside one in a level with letters. It glows but lights nothing, so the creature does not see you by it |
+| `meshes/things/hanging_bulb.glb` or `shaded_bulb.glb`, and `hanging_bulb_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The filament is where the light is |
+| `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
+| `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |
+
+No level plays these five sounds yet. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
 
 ## Where things are
 

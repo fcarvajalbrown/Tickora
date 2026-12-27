@@ -232,32 +232,6 @@
    "piece": "floor",
    "triangles": 12
   },
-  "hanging_lamp": {
-   "collision": "none",
-   "files": [
-    "meshes/hanging_lamp.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "iron"
-   ],
-   "name": "hanging_lamp",
-   "piece": "hanging_lamp",
-   "triangles": 56
-  },
-  "hanging_lamp_glow": {
-   "collision": "none",
-   "files": [
-    "meshes/hanging_lamp_glow.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "hanging_lamp_glow",
-   "piece": "hanging_lamp",
-   "triangles": 64
-  },
   "hatch": {
    "collision": "none",
    "files": [
@@ -311,6 +285,33 @@
    "name": "loose_crate",
    "piece": "loose_crate",
    "triangles": 156
+  },
+  "note_post": {
+   "collision": "none",
+   "files": [
+    "meshes/note_post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "note_post",
+   "piece": "note_post",
+   "triangles": 52
+  },
+  "offcut": {
+   "collision": "none",
+   "files": [
+    "meshes/offcut.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "offcut",
+   "piece": "offcut",
+   "triangles": 36
   },
   "stone": {
    "collision": "none",
@@ -430,10 +431,6 @@
   "floor": [
    "floor"
   ],
-  "hanging_lamp": [
-   "hanging_lamp_glow",
-   "hanging_lamp"
-  ],
   "hatch": [
    "hatch",
    "hatch_sky"
@@ -443,6 +440,12 @@
   ],
   "loose_crate": [
    "loose_crate"
+  ],
+  "note_post": [
+   "note_post"
+  ],
+  "offcut": [
+   "offcut"
   ],
   "stone": [
    "stone"

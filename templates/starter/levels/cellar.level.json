@@ -27,6 +27,17 @@
       }
     },
     {
+      "id": "mesh-s4lt",
+      "kind": "mesh",
+      "name": "Save lantern",
+      "folder": "Saving",
+      "at": [1950, 338, 88],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/things/save_lantern.glb"
+      }
+    },
+    {
       "id": "save_place-h8tw",
       "kind": "save_place",
       "name": "On the crates",

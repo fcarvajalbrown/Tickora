@@ -84,7 +84,7 @@
       "at": [650, 650, 5],
       "set": {
         "label": "door key",
-        "model": "meshes/flask.glb"
+        "model": "meshes/things/key.glb"
       }
     },
     {
@@ -207,6 +207,17 @@
       "at": [1100, 300, 0],
       "set": {
         "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-c5ut",
+      "kind": "mesh",
+      "name": "Offcut under the key",
+      "at": [650, 650, 0],
+      "turn": [0, 25, 0],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/offcut.glb"
       }
     },
     {
@@ -399,6 +410,16 @@
       "turn": [0, -90, 0],
       "set": {
         "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-p5st",
+      "kind": "mesh",
+      "name": "Post with the note",
+      "at": [10, 480, 0],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/note_post.glb"
       }
     },
     {
@@ -701,7 +722,7 @@
       "name": "Note",
       "at": [20, 480, 130],
       "set": {
-        "model": "meshes/flask.glb",
+        "model": "meshes/things/note.glb",
         "text": [
           "The key is in the dark corner.",
           "Do not stay there."
@@ -718,9 +739,9 @@
         "attenuation_radius": 900,
         "color": [1, 0.86, 0.68],
         "falloff_pow": 2.5,
-        "glow": "meshes/hanging_lamp_glow.glb",
+        "glow": "meshes/things/hanging_bulb_glow.glb",
         "intensity": 7,
-        "model": "meshes/hanging_lamp.glb"
+        "model": "meshes/things/shaded_bulb.glb"
       }
     },
     {
