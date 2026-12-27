@@ -160,15 +160,16 @@ def walls_of(mine, tile, level):
         row, column = SIDES[side]
         at = [-row * HALF_CM, column * HALF_CM]
         yaw = (side * 90.0 + 180.0) % 360.0
-        kind = wall_kind(mine, tile)
+        lagged = mine.spec.get("lagging", {}).get("place", {}).get(mine.letter(tile))
+        lagged = lagged if lagged and mine.straight(tile) and chance(tile[0], tile[1], side, 43) % 100 < lagged["share"] else None
+        kind = mine.spec["lagging"]["styles"][lagged["style"]].get("wall", wall_kind(mine, tile)) if lagged else wall_kind(mine, tile)
         index = (order["row"] * tile[0] + order["column"] * tile[1] + order["side"] * side) % entry["pieces"]
         dense = special(mine, tile, side)
         name = f"look_rock_{dense}_{letter(index % 2)}" if dense else f"look_wall_{kind}_{letter(index)}"
         found.append([name, *at, 0.0, yaw])
         if level > entry["upper"]["above_roof_cm"] and "made" not in entry["kinds"][kind]:
             found.append([f"look_wall_{kind}_top_{letter(index % 3)}", *at, float(entry["upper"]["from_cm"]), yaw])
-        lagged = mine.spec.get("lagging", {}).get("place", {}).get(mine.letter(tile))
-        if lagged and mine.straight(tile) and chance(tile[0], tile[1], side, 43) % 100 < lagged["share"]:
+        if lagged and not dense:
             found.append([f"look_lagging_{lagged['style']}_{letter(chance(tile[0], tile[1], side, 47) % mine.spec['lagging']['variants'])}", *at, 0.0, yaw])
         if side == line_side(mine, tile):
             found.append([f"look_line_{letter(chance(tile[0], tile[1], 53) % mine.spec['line']['variants'])}", *at, 0.0, yaw])

@@ -142,6 +142,23 @@ class PiecesTest(unittest.TestCase):
         for name in self.names[::9]:
             self.assertEqual(glb.written(name, again.piece(name, 0)), glb.written(name, self.made[name, 0]), name)
 
+    def test_every_pole_of_the_lagging_ends_behind_a_stake_at_every_distance(self):
+        stakes = len(wood.POLE_STAKES_CM)
+        for index in range(SPEC["lagging"]["variants"]):
+            counts = []
+            for level in range(3):
+                made, _ = wood.pole_lagging(SPEC, "poles", index, level)
+                poles, standing = made[:-stakes], made[-stakes:]
+                at = [float(stake[..., 2].mean()) * 100.0 for stake in standing]
+                self.assertTrue(all(abs(found - wanted) < 4.0 for found, wanted in zip(at, wood.POLE_STAKES_CM)), (index, level, at))
+                for pole in poles:
+                    for end, inward in ((float(pole[..., 2].min()) * 100.0, 1.0), (float(pole[..., 2].max()) * 100.0, -1.0)):
+                        held = [stake for stake in at if 0.0 < (stake - end) * inward < 16.0]
+                        self.assertTrue(held, (index, level, end, at))
+                counts.append(len(poles))
+            self.assertEqual(counts[0], counts[1], index)
+            self.assertGreater(counts[0], 6, index)
+
     def test_every_piece_carries_its_paint(self):
         for (name, level), made in self.made.items():
             for material, corners in made.items():

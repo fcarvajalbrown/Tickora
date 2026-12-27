@@ -218,6 +218,8 @@ class Rock:
         if "lean_cm" in kind:
             points[..., 0] += kind["lean_cm"] * walls.eased(up, 120.0, 215.0) * inside * (0.6 + 0.4 * walls.form(entry["seed"] + 60 + index, along, up))
             points[..., 0] = np.minimum(points[..., 0], entry["most_cm"])
+        if "back_cm" in kind:
+            points[..., 0] -= kind["back_cm"] * inside
         spacing = TILE / columns
         window = walls.eased(np.abs(HALF - np.abs(along[0])), walls.CUT_FROM_COLUMN * spacing, walls.CUT_FROM_COLUMN * spacing + walls.FADE_CM)
         lines = walls.layer_lines(entry["kinds"][kind_name], (entry["seed"], entry["seed"] + 1 + index), along[0], window)
