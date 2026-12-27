@@ -93,7 +93,8 @@ impl<G: Game> App<G> {
             .with_title(G::TITLE)
             .with_window_icon(icon())
             .with_inner_size(PhysicalSize::new(width, height))
-            .with_fullscreen(self.fullscreen());
+            .with_active(!self.options.in_background)
+            .with_fullscreen(self.fullscreen().filter(|_| !self.options.in_background));
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
