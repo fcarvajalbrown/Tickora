@@ -132,6 +132,8 @@ Deleting a file and changing `tickora.json` ask the person first (Felipe's answe
 - **A setting is no step.** The list of steps holds levels and texts, not `tickora.json`. The window says that undo does not take it back.
 - **Play in its own window is asked too.** A window on the person's screen is another matter than Play in the 3D view, which starts without a question. After the yes the editor starts the game with `--in-background`: the window is not active, and not full screen at first. An open choice, in `notes/overnight-decisions.md`.
 - **One window at a time,** never during a drag, and never over another question of the editor. The game in the view waits behind it.
+- **A no holds for two minutes,** in which the same is refused without a window. The time is an open choice, in `notes/overnight-decisions.md`.
+- **A new file that is taken back goes with the next save,** as a script did before. It stays when a person saved work into what the agent made, so undo is no way round the question; then `tickora_delete_file` can ask for a file that is only on the disk.
 - **A yes belongs to one question.** Asking for the same file again shows the window again. An agreed deletion that was undone needs a new question: `tickora_redo` refuses it and names `tickora_delete_file`, and saving no longer takes the file away. The person's own redo does the deletion again. Files that another program took away are steps "From outside" and a backup is brought back as a step of the person, so the agent does neither again.
 
 ## Security of the link

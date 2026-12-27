@@ -83,11 +83,13 @@ The tools that build levels (`tickora_open_project` to `tickora_level_picture`, 
 
 | Tool | What it does |
 | --- | --- |
-| `tickora_new_level` | `{"name": "Coal store"}` adds an empty level, `levels/coal_store.level.json`, as *New Level* in the editor does. With `copy_of`, a level file, it begins as a copy of that level with its script and graph, as *Save Level As* does, but is not on the disk before `tickora_save_project`. A name that is taken is refused, also when a script or graph of that name is left |
+| `tickora_new_level` | `{"name": "Coal store"}` adds an empty level, `levels/coal_store.level.json`, as *New Level* in the editor does. With `copy_of`, a level file, it begins as a copy of that level with its script and graph, as *Save Level As* does, but is not on the disk before `tickora_save_project`. A name that is taken is refused. A copy is refused too when a script or graph of that name was left behind; an empty level takes such a script or graph as its own |
 | `tickora_copy_objects` | Copies the objects in `ids` inside their level, or `to` another one, as *Duplicate* and *Paste* do: new ids, the next number in a name that is taken, and a door copied with its key opens with the copy. They stand where the first ones are, 10 cm aside where one stands already, or moved by `move_by` |
 | `tickora_set_object` with `"drop_to_floor": true` | Lets an object down to the surface below it, as *Drop to Floor* does |
 
 When `tickora.json` names no `first_level`, the game starts in the first level by name, so a new level can take that place, made by a person or an agent. `tickora_open_project` tells it as `first_level`. Every game from the starter names one.
+
+**Taking a level back.** A level, script, graph, material, item or meter that was made and saved since the project was opened leaves the disk again when its making is undone and the project is saved; redo and saving bring it back. A backup of it is made before when the editor saves. Its solid shapes, `<name>.tkc`, stay: the game wrote them and makes them again when they do not fit. Nothing is saved, and the reason and the way out are told, when the file was there before, another program changed it, a person saved work into what the agent made, or `tickora.json` names it as the first level. Then redo brings it back, or `tickora_delete_file` asks the person, or somebody deletes the file itself.
 
 All three are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
 
@@ -124,7 +126,7 @@ A function that is more than a list of steps is told without `do`, and `tickora_
 
 A refusal says what the agent can do in its place.
 
-**How the person is asked.** The editor shows a window that names every file or setting, with *Delete* and *Keep*, or *Change* and *Leave as It Is*. Esc is a no; Enter and a click beside the window are nothing. The tool waits up to `wait_seconds` (20 unless told otherwise, 50 at most) and answers `yes`, `no` or `waiting`. After `waiting`, call it again with the same arguments and the number in `question`. What cannot be done, such as deleting the only level, is refused without asking.
+**How the person is asked.** The editor shows a window that names every file or setting, with *Delete* and *Keep*, or *Change* and *Leave as It Is*. Esc is a no; Enter and a click beside the window are nothing. The tool waits up to `wait_seconds` (20 unless told otherwise, 50 at most) and answers `yes`, `no` or `waiting`. After `waiting`, call it again with the same arguments and the number in `question`. After a no the same is refused for two minutes without a window; for Play in its own window that holds for every level. A question comes half a second after the one before, so a double click answers only one. What cannot be done, such as deleting the only level, is refused without asking.
 
 After a yes, a deleted file is one step of the agent that anyone can undo, and it leaves the disk when the project is saved. A setting is written at once and is no step: undo does not take it back.
 

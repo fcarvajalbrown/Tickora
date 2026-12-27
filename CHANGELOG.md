@@ -171,6 +171,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A new level that was saved and then undone no longer stops every later save of the project. Its file goes with the next save, and Redo brings it back. When it has to stay, the message says why and what to do.
 - *Save Level As* in the editor copies the graph of the level too. The copy named functions that it did not have.
 - With the editor open, an agent's program knows the graphs of the project. It took their functions for missing.
 - Games load faster. The smaller levels of each picture are made on every thread and are the same to the byte, and pictures on their way to the card are let go every 64 MB. The mine loads in about 4 s in place of 8 (`docs/design/mine-speed.md`).
