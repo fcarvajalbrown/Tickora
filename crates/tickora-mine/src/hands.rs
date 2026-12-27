@@ -2,9 +2,12 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, OnceLock};
 
+use tickora_assets::{AssetSet, Embedded};
 use tickora_core::fx::Fx;
 use tickora_render::scene3::MAX_LIGHTS;
-use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
+use tickora_render::{
+    Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3,
+};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::dream::Dream;
@@ -61,7 +64,7 @@ const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
-const ARM_GRIME: [f32; 4] = [0.6, 0.53, 0.46, 1.0];
+const SLEEVE: &str = "hand_sleeve";
 const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -292,7 +295,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
     let sleeve: Vec<[f64; 3]> = arm
         .primitives
         .iter()
-        .filter(|primitive| primitive.material == "sleeve")
+        .filter(|primitive| primitive.material == SLEEVE)
         .flat_map(|primitive| primitive.positions.iter().map(|p| p.map(f64::from)))
         .collect();
     let count = sleeve.len().max(1) as f64;
@@ -311,7 +314,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
     });
     let mut upper = reshaped(arm, axes, |x| ELBOW_CM + (x + cuff) * longer);
     upper.name = format!("{}_upper", arm.name);
-    upper.primitives.retain(|part| part.material == "sleeve");
+    upper.primitives.retain(|part| part.material == SLEEVE);
     CrankArm {
         forearm: Arc::new(forearm),
         upper: Arc::new(upper),
@@ -402,7 +405,8 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         FLAME_OUT
     };
     if held {
-        place(&assets.lamp_arm, pose.lamp, Some(ARM_GRIME));
+        place(&assets.lamp_arm, pose.lamp, None);
+        place(&assets.lantern, pose.lamp, None);
         place(&assets.flame, pose.lamp, Some(flame));
         let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
@@ -448,6 +452,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
     scene.materials.extend(assets.materials.clone());
     let meshes = [
         &assets.lamp_arm,
+        &assets.lantern,
         &assets.flame,
         &assets.shutter,
         &assets.can_arm,
@@ -497,6 +502,7 @@ fn tilted(p: [f64; 3]) -> [f64; 3] {
 
 struct Assets {
     lamp_arm: Arc<Mesh>,
+    lantern: Arc<Mesh>,
     flame: Arc<Mesh>,
     shutter: Arc<Mesh>,
     can_arm: Arc<Mesh>,
@@ -519,16 +525,55 @@ macro_rules! rig {
     };
 }
 
-macro_rules! texture {
-    ($name:literal) => {
-        (
-            $name.to_string(),
-            shared::png(
-                $name,
-                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
-            ),
-        )
+macro_rules! embedded {
+    ($($file:literal,)*) => {
+        &[$((
+            $file,
+            include_bytes!(concat!("../../../assets/gen/hand/", $file)).as_slice(),
+        ),)*]
     };
+}
+
+const HANDS: Embedded = Embedded {
+    label: "the player's hands",
+    files: embedded![
+        "materials/hand_glass.material.json",
+        "materials/hand_lantern.material.json",
+        "materials/hand_shutter.material.json",
+        "materials/hand_skin.material.json",
+        "materials/hand_sleeve.material.json",
+        "meshes/hand_can.glb",
+        "meshes/hand_lamp.glb",
+        "meshes/hand_lamp_flame.glb",
+        "meshes/hand_lamp_shutter.glb",
+        "meshes/hand_lantern.glb",
+        "meshes/hand_reach.glb",
+        "normals/hand_lantern.jpg",
+        "normals/hand_shutter.jpg",
+        "normals/hand_skin.jpg",
+        "normals/hand_sleeve.jpg",
+        "textures/hand_glass.png",
+        "textures/hand_lantern.jpg",
+        "textures/hand_lantern_surface.jpg",
+        "textures/hand_shutter.jpg",
+        "textures/hand_shutter_surface.jpg",
+        "textures/hand_skin.jpg",
+        "textures/hand_skin_surface.jpg",
+        "textures/hand_sleeve.jpg",
+        "textures/hand_sleeve_surface.jpg",
+    ],
+};
+
+fn held(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
+    let mesh = set
+        .mesh(name)
+        .unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
+    let mut mesh = Mesh::clone(mesh);
+    for primitive in &mut mesh.primitives {
+        shared::normal_map(primitive);
+        turned(primitive, turn);
+    }
+    Arc::new(mesh)
 }
 
 fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
@@ -537,40 +582,33 @@ fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     for primitive in &mut mesh.primitives {
         shared::normal_map(primitive);
         smooth_normals(&primitive.positions, &mut primitive.normals);
-        for position in &mut primitive.positions {
-            *position = turn(position.map(f64::from)).map(|v| v as f32);
-        }
-        let origin = turn([0.0; 3]);
-        for normal in &mut primitive.normals {
-            let moved = turn(normal.map(f64::from));
-            let direction = [0, 1, 2].map(|i| moved[i] - origin[i]);
-            let length = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
-            *normal = direction.map(|v| (v / length.max(1e-9)) as f32);
-        }
-        let rotated = |v: [f32; 3]| {
-            let moved = turn(v.map(f64::from));
-            [0, 1, 2].map(|i| (moved[i] - origin[i]) as f32)
-        };
-        if let Some(map) = &mut primitive.normal_map {
-            for tangent in &mut map.tangents {
-                let [x, y, z, hand] = *tangent;
-                let [x, y, z] = rotated([x, y, z]);
-                let length = x.hypot(y).hypot(z).max(1e-9);
-                *tangent = [x / length, y / length, z / length, hand];
-            }
-        }
-        let shade: [f32; 3] = match primitive.material.as_str() {
-            "flesh" => [0.92, 0.9, 0.9],
-            "nail" => [1.15, 1.1, 1.08],
-            "wrap" => [0.68, 0.68, 0.66],
-            "sleeve" => [0.3, 0.3, 0.3],
-            _ => [1.0; 3],
-        };
-        for (channel, factor) in primitive.base_color.iter_mut().zip(shade) {
-            *channel *= factor;
-        }
+        turned(primitive, turn);
     }
     Arc::new(mesh)
+}
+
+fn turned(primitive: &mut Primitive, turn: fn([f64; 3]) -> [f64; 3]) {
+    for position in &mut primitive.positions {
+        *position = turn(position.map(f64::from)).map(|v| v as f32);
+    }
+    let origin = turn([0.0; 3]);
+    let rotated = |v: [f32; 3]| {
+        let moved = turn(v.map(f64::from));
+        [0, 1, 2].map(|i| (moved[i] - origin[i]) as f32)
+    };
+    for normal in &mut primitive.normals {
+        let [x, y, z] = rotated(*normal);
+        let length = x.hypot(y).hypot(z).max(1e-9);
+        *normal = [x / length, y / length, z / length];
+    }
+    if let Some(map) = &mut primitive.normal_map {
+        for tangent in &mut map.tangents {
+            let [x, y, z, hand] = *tangent;
+            let [x, y, z] = rotated([x, y, z]);
+            let length = x.hypot(y).hypot(z).max(1e-9);
+            *tangent = [x / length, y / length, z / length, hand];
+        }
+    }
 }
 
 pub(crate) fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
@@ -629,33 +667,27 @@ fn hanging_can(p: [f64; 3]) -> [f64; 3] {
     [-y, x, z]
 }
 
-fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
-    let shine = Material {
-        specular: [specular; 3],
-        specular_power: power,
-        ..Material::MATTE
-    };
-    (name.to_string(), shine)
-}
-
 fn assets() -> &'static Assets {
     static ASSETS: OnceLock<Assets> = OnceLock::new();
-    ASSETS.get_or_init(|| Assets {
-        lamp_arm: rig!("hand_lamp", upright),
-        flame: rig!("hand_lamp_flame", upright),
-        shutter: rig!("hand_lamp_shutter", upright),
-        can_arm: rig!("hand_can", gripping_the_handle),
-        can: rig!("fuel_can", hanging_can),
-        reach_arm: rig!("hand_reach", open_palm),
-        crank_arm: crank_arm(&rig!("hand_can", upright)),
-        prop_arm: rig!("hand_can", behind_the_haft),
-        prop: rig!("prop", hugged),
-        textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
-        materials: BTreeMap::from([
-            material("flesh", 0.03, 0.4),
-            material("sleeve", 0.004, 0.2),
-            material("wrap", 0.004, 0.2),
-        ]),
+    ASSETS.get_or_init(|| {
+        let set = AssetSet::load_what_works(&HANDS).with_normal_maps();
+        let textures = set.textures.iter();
+        Assets {
+            lamp_arm: held(&set, "hand_lamp", upright),
+            lantern: held(&set, "hand_lantern", upright),
+            flame: held(&set, "hand_lamp_flame", upright),
+            shutter: held(&set, "hand_lamp_shutter", upright),
+            can_arm: held(&set, "hand_can", gripping_the_handle),
+            can: rig!("fuel_can", hanging_can),
+            reach_arm: held(&set, "hand_reach", open_palm),
+            crank_arm: crank_arm(&held(&set, "hand_can", upright)),
+            prop_arm: held(&set, "hand_can", behind_the_haft),
+            prop: rig!("prop", hugged),
+            textures: textures
+                .map(|(name, texture)| (name.clone(), texture.image.clone()))
+                .collect(),
+            materials: set.materials.clone(),
+        }
     })
 }
 
@@ -673,7 +705,8 @@ mod tests {
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
     const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-    const ARM_TRIANGLES: usize = 1_600;
+    const ARM_TRIANGLES: usize = 6_500;
+    const LANTERN_TRIANGLES: usize = 8_600;
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
         played_on(YARD, script)
@@ -811,6 +844,7 @@ mod tests {
         let assets = assets();
         let meshes = [
             &assets.lamp_arm,
+            &assets.lantern,
             &assets.flame,
             &assets.can_arm,
             &assets.can,
@@ -948,10 +982,16 @@ mod tests {
             let arm: usize = mesh
                 .primitives
                 .iter()
-                .filter(|p| ["flesh", "wrap", "sleeve"].contains(&p.material.as_str()))
+                .filter(|p| ["hand_skin", SLEEVE].contains(&p.material.as_str()))
                 .map(|p| p.indices.len() / 3)
                 .sum();
             assert!(arm > 1_000 && arm <= ARM_TRIANGLES, "{}: {arm}", mesh.name);
         }
+        let lantern: usize = [&assets.lantern, &assets.shutter, &assets.flame]
+            .iter()
+            .flat_map(|mesh| mesh.primitives.iter())
+            .map(|p| p.indices.len() / 3)
+            .sum();
+        assert!(lantern <= LANTERN_TRIANGLES, "{lantern}");
     }
 }
