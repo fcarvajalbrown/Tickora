@@ -130,13 +130,16 @@ const LANTERN: Lantern = Lantern {
     shut_radius_cm: 1_300.0,
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
-    open_colour: [1.0, 0.73, 0.43],
-    open_intensity: 0.8,
+    open_colour: [1.0, 0.52, 0.18],
+    open_intensity: 75.0,
     open_radius_cm: 900.0,
     open_round_intensity: 0.75,
     open_round_radius_cm: 400.0,
     falloff: 0.5,
     round_falloff: 2.0,
+    open_falloff: 9.0,
+    open_fov: 150.0,
+    open_at_the_flame: true,
     occluded: true,
 };
 const ARM_FROM_EYE_CM: [f64; 3] = [13.0, -6.0, -8.0];
@@ -149,7 +152,6 @@ const ARM_LIGHT_RADIUS_CM: f64 = 30.0;
 const ARM_LIGHT_REACH_CM: f64 = 700.0;
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_FOV: f64 = 53.0;
-const OPEN_FOV: f64 = 124.0;
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 1] = [("timber", 100)];
 const TORCH_HAZE: f64 = 0.0004;
@@ -167,6 +169,9 @@ struct Lantern {
     open_round_radius_cm: f64,
     falloff: f32,
     round_falloff: f32,
+    open_falloff: f32,
+    open_fov: f64,
+    open_at_the_flame: bool,
     occluded: bool,
 }
 
@@ -704,7 +709,16 @@ fn beam(
     charge: f32,
     lantern: &Lantern,
 ) -> (SpotLight, PointLight) {
-    let location = hands::beam_origin(bearer, tick, eye);
+    let shut = bearer.lamp().shut_part();
+    let shut = shut * shut * (3.0 - 2.0 * shut);
+    let between = |open: f64, closed: f64| open + (closed - open) * shut;
+    let lens = hands::beam_origin(bearer, tick, eye);
+    let location = if lantern.open_at_the_flame {
+        let flame = hands::flame_place(bearer, tick, eye);
+        [0, 1, 2].map(|i| between(flame[i], lens[i]))
+    } else {
+        lens
+    };
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
     let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
     let aim = Rotator::new(
@@ -712,16 +726,13 @@ fn beam(
         to[1].atan2(to[0]).to_degrees(),
         0.0,
     );
-    let shut = bearer.lamp().shut_part();
-    let shut = shut * shut * (3.0 - 2.0 * shut);
-    let between = |open: f64, closed: f64| open + (closed - open) * shut;
     let colour = blend(lantern.open_colour, lantern.shut_colour, shut as f32);
     let mut beam = SpotLight::new(location, aim);
     beam.color = colour;
     beam.intensity = between(lantern.open_intensity, lantern.shut_intensity) as f32 * charge;
     beam.attenuation_radius = between(lantern.open_radius_cm, lantern.shut_radius_cm);
-    beam.falloff_pow = lantern.falloff;
-    beam.fov = between(OPEN_FOV, TORCH_FOV);
+    beam.falloff_pow = between(f64::from(lantern.open_falloff), f64::from(lantern.falloff)) as f32;
+    beam.fov = between(lantern.open_fov, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
     beam.affected_by_ssao = lantern.occluded;
@@ -729,7 +740,7 @@ fn beam(
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
-        location,
+        location: lens,
         color: colour,
         intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
             * charge,
@@ -1307,6 +1318,60 @@ mod tests {
         let mine = Mine::starting(7, Start::Underground);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);
+    }
+
+    #[test]
+    fn an_open_lantern_throws_shadows_from_where_the_flame_is_seen_and_weakens_fast() {
+        let mine = Mine::starting(7, Start::Underground);
+        let grid = mine.grid();
+        let view = eye_at(grid, (1.0, 8.9), 60.0, -8.0);
+        let open = Mine::starting(7, Start::Underground).with_the_shutter(false);
+        let (flame, round) = beam(&open, 0, view, 1.0, &LANTERN);
+        let mine = mine.with_the_shutter(true);
+        let (torch, _) = beam(&mine, 0, view, 1.0, &LANTERN);
+        assert!(flame.cast_shadows);
+        let ahead = apart(flame.location, view.location);
+        assert!((60.0..90.0).contains(&ahead), "{ahead}");
+        assert!(apart(round.location, view.location) < 30.0);
+        let lit = |spot: &SpotLight, away: f64| {
+            f64::from(spot.intensity)
+                * tickora_render::light::distance_falloff(
+                    away,
+                    spot.attenuation_radius,
+                    f64::from(spot.falloff_pow),
+                )
+        };
+        assert!(lit(&flame, 110.0) > 5.0 * lit(&flame, 250.0));
+        assert!(lit(&flame, 110.0) > 4.0 * lit(&torch, 110.0));
+        assert!(flame.color[0] > 2.0 * flame.color[2]);
+        assert_eq!(torch.location, hands::beam_origin(&mine, 0, view));
+        assert_eq!(torch.falloff_pow, LANTERN.falloff);
+    }
+
+    #[test]
+    fn the_flame_s_light_never_stands_in_a_wall() {
+        let mine = Mine::starting(7, Start::Underground).with_the_shutter(false);
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            for (row, column) in [
+                (0.0, 0.0),
+                (-0.38, 0.0),
+                (0.38, 0.0),
+                (0.0, -0.38),
+                (0.0, 0.38),
+            ] {
+                for heading in 0..8 {
+                    let place = (f64::from(tile.row) + row, f64::from(tile.column) + column);
+                    let view = eye_at(grid, place, f64::from(heading) * 45.0, 0.0);
+                    let at = hands::flame_place(&mine, 0, view);
+                    let inside = grid.tile_at(
+                        tickora_core::fx::Fx::from_int(at[0].floor() as i32),
+                        tickora_core::fx::Fx::from_int(at[1].floor() as i32),
+                    );
+                    assert!(!grid.is_rock(inside), "{tile:?} {place:?} {heading}");
+                }
+            }
+        }
     }
 
     #[test]
