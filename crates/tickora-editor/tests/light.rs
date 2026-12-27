@@ -169,11 +169,7 @@ fn a_box_around_a_room_is_baked_with_clicks_while_work_goes_on_and_undone_as_one
     assert!(folder.file(LIGHT).is_file());
     let lamp = ObjectId::new(LAMP).unwrap();
     let brighter = Field::Setting("intensity".to_string(), Some(Value::Real(7.0)));
-    runs(
-        &mut hands,
-        "Turn it up",
-        Edit::Change(lamp, brighter),
-    );
+    runs(&mut hands, "Turn it up", Edit::Change(lamp, brighter));
     says(&mut hands, Target::World, "Light: older than the level");
     let project = hands.app().project().unwrap();
     let old = format!("{LIGHT} is older than the level. Bake the light again.");

@@ -8,8 +8,8 @@ use tickora_objects::{Drawn, Objects};
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_project::{ObjectId, Value};
 use tickora_render::{
-    Image, Indirect, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
-    SpotLight,
+    Image, Indirect, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3,
+    ShadowResolution, SpotLight,
 };
 
 use crate::assets::ASSETS;

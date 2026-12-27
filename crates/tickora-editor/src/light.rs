@@ -204,9 +204,8 @@ impl EditorApp {
     }
 
     pub(crate) fn tend_the_light(&mut self, context: &Context) {
-        let is_busy = self.view.is_dragging()
-            || self.details.is_changing()
-            || self.material.is_changing();
+        let is_busy =
+            self.view.is_dragging() || self.details.is_changing() || self.material.is_changing();
         let Some(project) = &mut self.project else {
             return;
         };

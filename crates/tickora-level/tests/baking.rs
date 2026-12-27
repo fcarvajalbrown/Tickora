@@ -128,7 +128,10 @@ fn only_what_the_light_depends_on_makes_it_old() {
     };
     let same = hash(&level);
     let with = |id: &str, name: &str, value: Value| hash(&changed(&level, &kinds, id, name, value));
-    assert_eq!(with(LAMP, "flicker", Value::Fixed(Hundredths::whole(40))), same);
+    assert_eq!(
+        with(LAMP, "flicker", Value::Fixed(Hundredths::whole(40))),
+        same
+    );
     assert_eq!(with(LAMP, "lit", Value::Flag(false)), same);
     let wide = Value::Fixed(Hundredths::whole(90));
     assert_eq!(with("box_shape-floor", "picture_size", wide.clone()), same);

@@ -10,7 +10,6 @@ use tickora_app::Place;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_level::Baking;
-use tickora_mcp::Playable;
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, Value};
 use tickora_render::bake::Progress;
 use tickora_render::{AdapterChoice, Display, Image, Renderer, ViewMode};
@@ -82,7 +81,14 @@ fn picture(cellar: &Cellar, eye: Eye, name: &str) -> Image {
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let (width, height) = SIZE;
     let display = Display::default();
-    let drawn = renderer.render3(&scene, &scene.camera, ViewMode::Lit, &display, width, height);
+    let drawn = renderer.render3(
+        &scene,
+        &scene.camera,
+        ViewMode::Lit,
+        &display,
+        width,
+        height,
+    );
     let picture = drawn.unwrap().0;
     if let Some(folder) = std::env::var_os("STARTER_SCREENS") {
         fs::create_dir_all(&folder).unwrap();

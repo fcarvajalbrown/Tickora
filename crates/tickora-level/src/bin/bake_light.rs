@@ -4,9 +4,7 @@ use std::time::Instant;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{Baking, ProjectAssets, has_light_boxes, material_texts};
-use tickora_project::{
-    Author, Command, Edit, Kinds, Project, ProjectFolder, level_name, light_of,
-};
+use tickora_project::{Author, Command, Edit, Kinds, Project, ProjectFolder, level_name, light_of};
 use tickora_render::bake::{Bake, Progress};
 
 const USAGE: &str = "\

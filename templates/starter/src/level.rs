@@ -24,8 +24,8 @@ use tickora_project::ways::{
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
     Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
-    level_names, light_of, meter_file, missing_words, project_items, project_languages, project_meters,
-    scripts_for, texts_of_the_game,
+    level_names, light_of, meter_file, missing_words, project_items, project_languages,
+    project_meters, scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 

@@ -2,9 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{
-    Author, Command, Edit, Level, Object, ObjectId, Value, light_of, script_of,
-};
+use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, light_of, script_of};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};

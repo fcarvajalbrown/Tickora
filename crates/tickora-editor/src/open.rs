@@ -5,7 +5,9 @@ use std::path::Path;
 use egui::Context;
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, BakedLight, Baking, ProjectAssets, Source, has_light_boxes, material_texts};
+use tickora_level::{
+    Added, BakedLight, Baking, ProjectAssets, Source, has_light_boxes, material_texts,
+};
 use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
@@ -289,7 +291,9 @@ impl OpenProject {
 
     pub fn light(&self) -> Option<&BakedLight> {
         let file = light::light_beside(&self.file).ok()?;
-        let light = self.light.get_or_init(|| light::read(self.project.light(&file)));
+        let light = self
+            .light
+            .get_or_init(|| light::read(self.project.light(&file)));
         light.as_ref()
     }
 

@@ -6,9 +6,9 @@ use egui::color_picker::{Alpha, color_edit_button_hsva};
 use egui::ecolor::Hsva;
 use egui::style::ScrollStyle;
 use egui::{
-    Align, Align2, Button, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key, Label,
-    Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense, StrokeKind,
-    TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, Align2, Button, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key,
+    Label, Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense,
+    StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, Edit, LIGHT_BOX, Object, Type, Unit, Value};
