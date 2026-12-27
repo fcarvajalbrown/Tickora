@@ -73,6 +73,21 @@ The test with 15 s ran another 528 times, also 16 side by side. In 10 of them ms
 
 Two faults put into `Session::resize` on purpose, the last size kept from the console and kept from our screen, both still fail the test.
 
+### The cursor that differed
+
+The test also failed with equal pictures and only the cursor different. The cause was in the test. It compared both screens whole, cursor included, and when they were equal it read both again and judged that second reading. Vim hides its cursor each time it draws. A freshly opened vim, watched on GitHub's Windows, does so again and again in its first 50 ms or so, without changing a letter, and shows the cursor for 0.2 to 1 ms between. The comparison fell into such a gap and the second reading did not: `left: Some(line 0, column 4)`, `right: None`. The three failures that ran alone ended after 1.54 to 1.57 s, before the first Escape round could end (2.4 s), so it was the first comparison, right after vim opened. The watching itself, 32 openings, did not catch that moment; it did see equal screens part by the cursor alone 29 times after an Escape.
+
+The test now judges the two screens it compared, and takes no picture in which the fresh vim hides its cursor. The cursor is still compared, and must be there. Nobody is harmed by this in the editor: the cursor came back in each of the 32 watched pairs, and vim asks for it to be hidden.
+
+Release builds on four of GitHub's Windows machines, one run after another, run 52019917691:
+
+| Test | Alone | With the whole file |
+| --- | --- | --- |
+| Before | 3 of 240 failed | 1 of 120 failed |
+| After | 0 of 240 | 0 of 120 |
+
+In the runs after the change msys had not told vim the last size in 95 of 240 alone and 43 of 120 with the whole file, from 4 to 44 of 60 on one machine. That is far more than on this PC, and the test proved it and repaired it by one more resize each time.
+
 ## Can somebody meet it?
 
 Yes, with vim, less and other msys programs in Git Bash, in any Windows terminal, mostly on a busy PC or when the resize comes as the program starts. The next resize repairs it. Programs made for Windows get every event, as measured with one. I take Claude Code to be such a program, but did not test it.
