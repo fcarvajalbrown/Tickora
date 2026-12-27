@@ -90,6 +90,81 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The seventh part: the walls take the light. Does it stand now
+
+**No. Six of eight stand (a, b, c, d, g, h); f is close; e does not.** The sheet is `work/kit-drawn/mine_corner_7.jpg`, beside The Bunker in `mine_corner_bunker_7.jpg` (`work/corner/light/l6`), 1920x1080, kit folder `work/kit-made-19`, kit branch `overnight/kit` 6bec1472, unchanged. Every picture was looked at on the sheet; e, f and h at full size.
+
+**What was measured first.** The same regions in the sixth part's view a and in The Bunker's store picture 1, with `shot_luminance.py stats --box`, which is new. Middle value and brightest twentieth, of 255:
+
+| Region | The Bunker | Ours before | Ours now |
+| --- | --- | --- | --- |
+| Near side wall, lower half | 27 to 41, 51 to 61 | 7 and 17, 103 and 129 | 8 and 25, 126 and 131 |
+| Side wall further in | 41 to 44, 66 to 75 | 17, 95 | 27, 103 |
+| Side wall, upper part | 1 to 2 | 6 | 5 |
+| f, the wall's lower half | | 8, 20 | 27, 88 |
+| f, the whole picture | | 6 | 7 |
+| Saturation of the picture | 0.18 | 0.34 | 0.28 |
+
+The planner's judgement was right. Their walls are lit evenly below a drawn edge and black above it; ours had a few hot patches at knee height, where the boards are darkest with coal dust, and nothing else. Why: the bulb hangs 189 cm up in the middle of a road 262 cm wide, and a cone of 126 degrees meets the walls only below 122 cm, and no further than 1.7 m along them at 1 m up.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Yes | Both walls are lit to the shoulder under a drawn edge, black above; the red notice is in the light. The walls beside the eye are no longer dark frames |
+| b. From the other end | Yes | The same |
+| c. Close to the north wall | Yes | A little darker than before; the wall's boards and rails read |
+| d. Down at the floor | Yes | As before, with lit boards on both sides |
+| e. The bulb out | No | The same picture as in the sixth part, to the byte. The shut lantern's cone passes between the walls and lights the pale posts further on; the walls beside the eye are outside it |
+| f. Turning to the south wall | No, close | The lower third is lit boards, rails and a post under a drawn edge. But the edge lies at 135 cm and the picture looks at the wall above it, which is black as in The Bunker: middle value 7 |
+| g. Looking back west | Yes | Lamp, cone and both lit walls |
+| h. Coming in round the corner | Yes | The lamp stands whole in the near pool, both walls are lit, the notice is red. **The view looks 20 degrees down where it looked 15.** The rock through the gap on the left is still flat |
+
+### What was built
+
+| Piece | What it is | Where |
+| --- | --- | --- |
+| **A place sets its lamp's reach and power** | `reach` and `power` in `Air`, beside the cone and the shade. Only where the kit hangs a dish; every other lamp is as it was | `places.rs`, `ceiling_lamps` in `look/mod.rs` |
+| **The boarded road's lamp** | Cone 150 degrees where it was 126, so the walls are lit below 154 cm; reach 3.6 m where it was 5 m; power 0.65, which is 6.5 against The Bunker's 6; colour (1.0, 0.84, 0.6) where it was (1.0, 0.74, 0.44). The Bunker's room lamp is 3.5 m, brightness 6, (1, 0.92, 0.72) | `OF_PLACES` in `places.rs` |
+| **One box of a picture measured** | `stats --box left,top,right,bottom`, as shares of the picture | `tools/shot_luminance/shot_luminance.py` |
+
+### Tried and taken out
+
+- **The lamp hung 70 cm towards the south wall,** as The Bunker hangs its lamps at the walls. The south wall was lit to 158 cm, but only between the two posts beside the lamp, whose shadows lie along the wall; the lantern in c lost its light and the lamp left the pool in h. Two pictures that stand fell.
+- **A stronger fill under the bulb,** 0.9 where it is 0.35. It lights the wall above the edge as much as below and changed f little.
+- **More light round the shut lantern,** 1.6 and 1.2 where it is 0.6, for e. At 1.6 the walls beside the eye read, and the cap over the eye is a pale plate again; at 1.2 little changes. It is one number for the whole mine. Left at 0.6.
+- **The second colour** is the lamp against the lantern: the bulb is paler now and the lantern's flame is still (1.0, 0.73, 0.43). With it the red notice is lit in a, g and h. No new thing of colour was made.
+
+### The bounce
+
+`bake_light --check` says the stored bake is current. No lamp moved, and the bake is made for the mine without the kit, where this lamp has no dish and is as it was. With the kit the bounce still counts the old cone.
+
+### Tests
+
+`cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials`: 236, 3, 8, 3 and 10 pass. `cargo test --release -p tickora-mine`: 98 in the library and all twelve test programs pass, 110 tests. `cargo clippy --release -p tickora-render -p tickora-mine --all-targets -- -D warnings` and `cargo fmt --check` of both are clean. `tests.tools.test_shot_luminance` passes. The stored pictures were not recorded again.
+
+### The eighteen other places
+
+Drawn once each with the kit, generator on and lantern lit, 960x540 (`work/corner/light/places/sheet.jpg`, by `work/corner/places.sh`). None is broken: no piece is missing and no lamp other than the boarded road's changed. **The middle pools are not good everywhere:** in the long haulage (b), in f and in o they lie as large black blots with a hard outline on a pale floor. They were made for the corner's views and laid in every straight damp road.
+
+### Cost
+
+**No quiet minute was had: other makers' builds ran in both runs, so the quiet measurement is still owed.** View 6, `mine_walk_cost look 1 8 90 --frames 5000`, 1920x1080, RTX 3060 (`work/corner/light/measure_1.txt`, `measure_2.txt`).
+
+| | Run 1 | Run 2 |
+| --- | --- | --- |
+| Builds running at the start and at the end | 2 and 6 | 0 and 8 |
+| Card, middle and slowest 1%, ms | 6.47 and 6.70 | 6.47 and 6.72 |
+| Processor, middle and slowest 1%, ms | 3.21 and 5.24 | 3.31 and 5.76 |
+| Sum for a GTX 1080, middle and slowest 1%, ms | 13.28 and **15.79** | 13.41 and **16.52** |
+| Pictures over 33.3 ms, of 2,500 | 0 | 0 |
+
+It holds in both, with 16.8 ms left in the worse one. The card, which the other builds do not touch, takes 6.47 ms a picture where it took 6.28: **the wider cone costs about 0.2 ms,** since it lights more of the walls. Triangles 99,679, as before.
+
+### Not done
+
+- e. It needs the kit: posts that are not all pale, and something in the lantern's cone that is not a post.
+- f above 135 cm. The cone cannot rise further under a dish; a second lamp in the road, or a lower rail of pale boards at eye height, would do it.
+- The bounce with the kit's lamps, and the rock through the gap in h.
+
 ## The sixth part: the lamp in the water. Does it stand now
 
 **No. Five of eight stand (a, b, c, d, g); h is close; e and f do not.** The sheet is `work/kit-drawn/mine_corner_6.jpg`, beside The Bunker in `mine_corner_bunker_6.jpg` (`work/corner/night/n5`), 1920x1080, kit folder `work/kit-made-19` made again from `overnight/kit` 6bec1472. Every picture was looked at on the sheet; d, e, f and h at full size.
@@ -381,7 +456,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-Light on the south wall for f, and with it e: try the boarded road's `dark` and `fill` in `places.rs` one at a time, draw all eight (`bash work/corner/night.sh night/<name>`, then `python work/corner/night_sheet.py`), and keep a change only if a, b, c, d and g still stand. Then run `cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials` and `-p tickora-mine`, which this part did not run.
+e and the upper half of f, in the kit (`overnight/kit`): tone the posts of the boarded road so that no three in a row are pale, and lay one pale rail at eye height on the south wall of (1, 9). Then thin the middle pools where the floor is pale (b, f, o). Draw all eight with `bash work/corner/light.sh light/<name>` and the sheet with `python work/corner/night_sheet.py light/<name> 8`; the other places with `bash work/corner/places.sh light/<name>`. Keep a change only if a, b, c, d, g and h still stand.
 
 ## Open choices
 
@@ -435,3 +510,10 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Water in the trodden middle | none; three pools laid by hand for the corner's views, in every straight damp road that uses those floors | the second | `middle` in `ruts` of `kit.json` to empty lists |
 | Boarded roofs over their limit | cut boards to 1,500 triangles; a limit of their own | their own limit, 2,600: cutting changes pictures that stand | `triangles` in `roofs.kinds.boards` of `kit.json` |
 | Marks on timber | as the fourth part; tallies, salt and rust about twice as large | the second | the three rules in `mine.marks.json` |
+| The cone under a shade, again | 126 degrees, the dish's own angle; 150 | 150: the walls are lit to 154 cm where they were lit to 122. Wider than the dish would let through | `fov` in `places.rs` |
+| The reach and power of the boarded road's lamp | 5 m and 10 as the mine; 3.6 m and 6.5, near The Bunker's 3.5 m and 6 | the second | `reach`, `power` in `places.rs` |
+| The lamp's colour in the boarded road, again | (1.0, 0.74, 0.44); (1.0, 0.84, 0.6); The Bunker's (1, 0.92, 0.72) | the middle one: paler than the lantern's flame, so the two differ | `lamp` in `places.rs` |
+| Where the lamp hangs | over the middle; 70 cm towards the south wall, as The Bunker hangs its lamps | the middle: aside, c and h fell | not built |
+| The view coming in round the corner | 15 degrees down, the lamp's image cut by the lower edge; 20 degrees | 20 | `H_VIEW` in `work/corner/night.sh` |
+| Light round the shut lantern | 0.6; 1.2; 1.6, for the whole mine | 0.6, as it was | `shut_round_intensity` in `look/mod.rs` |
+| Middle pools in other roads | as laid, in every straight damp road; only in the boarded road | as laid, and reported: blots in b, f and o | `middle` in `ruts` of `kit.json` on `overnight/kit` |
