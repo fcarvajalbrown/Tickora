@@ -35,6 +35,10 @@ Steps G1 to G6 are in the code, with the parts of G2 that need no editor and the
 | The message of a stopped ring ends "at box do-k3f9" | `levels/cellar.graph.json, "door_scare", box do-k3f9: was stopped after 10000 operations` | One form for every mistake of a graph, while running and before play |
 | A function inside a function costs one level of the 8 | A `run` costs two, in a graph as in a script | Rhai counts the call of `run` and the function it runs. So a graph that runs itself is stopped at the fifth, as a script is |
 
+**Checked on GitHub, on Windows and Linux, in debug and release:** the seven tests of `crates/tickora-objects/tests/graphs.rs`, the tests of the file, and the scenario of the starter, also in a game made new from it. The seeded graphs give the hash 405855086520284454 on both systems, pinned as `SAME_GRAPHS`. No scenario or hash that was there before had to change.
+
+**Tested only by reading:** nothing in `crates/tickora-script/tests` runs a graph without `tickora-objects`; a graph in a project folder that is saved, undone and changed from outside has no test of its own; nobody has heard the sample.
+
 **Not built:** the parts of G2 in the editor and in `tickora-mcp` (Save As copies no graph yet, undo by an agent lists a graph under its old heading, `export_scenario` does not refuse a graph), the fingerprint of a recording, the table of pairs and the cost of G7, and G8 to G15. The cost of a graph beside the same script was not measured: nothing was run on this computer.
 
 **Next step:** G8, the panel, in `crates/tickora-editor`. It reads a graph with `tickora_project::graph::GraphFile::read`, changes it through the public members `functions` and `places`, writes it with `write`, and sends the text with `Edit::Script`. New ids come from `ObjectId::fresh` with the kind of the box. Beside it: G7's table of pairs and `examples/graph_cost.rs`.
