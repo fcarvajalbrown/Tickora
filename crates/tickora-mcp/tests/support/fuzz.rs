@@ -90,7 +90,7 @@ const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objec
   {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
 const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
 
-const EDITING_TOOLS: [&str; 17] = [
+const EDITING_TOOLS: [&str; 21] = [
     "tickora_open_project",
     "tickora_list_objects",
     "tickora_describe_kind",
@@ -108,7 +108,13 @@ const EDITING_TOOLS: [&str; 17] = [
     "tickora_check",
     "tickora_read_material",
     "tickora_set_material",
+    "tickora_read_item",
+    "tickora_set_item",
+    "tickora_read_meter",
+    "tickora_set_meter",
 ];
+
+const NO_GAME_HAS_THIS_NAME: &str = "NO GAME";
 
 const SHORT_RUN: u32 = 40;
 const SEED_OFFSET: &str = "TICKORA_FUZZ_SEED";
@@ -294,6 +300,19 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
     }
     if name == "tickora_write_script" && rng.chance(1, 2) {
         arguments = json!({ "text": "fn by_hand(me, who) { if true { say(\"a\"); } }" });
+    }
+    if name == "tickora_new_project" {
+        arguments["name"] = json!(NO_GAME_HAS_THIS_NAME);
+    }
+    if ["tickora_set_item", "tickora_set_meter"].contains(&name.as_str()) && rng.chance(1, 2) {
+        let mut set = json!({ "label": pick(rng, &TEXTS), "model": "meshes/a.glb" });
+        if name == "tickora_set_meter" {
+            set = json!({ "label": "Fear", "to": rng.below(9) + 1 });
+            if rng.chance(1, 2) {
+                set["marks"] = junk(rng, 2);
+            }
+        }
+        arguments = json!({ "name": "fear", "set": set });
     }
     let mut params = json!({ "name": name, "arguments": arguments });
     if rng.chance(1, 2) {

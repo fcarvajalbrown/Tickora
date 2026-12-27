@@ -12,9 +12,12 @@ use serde_json::{Value, json};
 use support::schema::{output_schemas, validate_result};
 use support::{Client, Era, Folder};
 use tickora_core::path::AssetPath;
-use tickora_link::{LinkFile, Listener, Opened, Shared, answer};
+use tickora_link::{
+    Answered, LinkFile, Listener, Opened, PlayOrder, Playing, Question, Questions, Request, Shared,
+    answer,
+};
 use tickora_project::{
-    Author, Command, Edit, Field, Hundredths, Kinds, ObjectId, Project, ProjectFolder,
+    Author, Command, Edit, Field, Hundredths, Kinds, ObjectId, Project, ProjectFolder, deletion,
 };
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
@@ -25,6 +28,28 @@ struct Stage {
     folder: ProjectFolder,
     project: Project,
     revision: u64,
+    questions: Questions,
+    game: Playing,
+}
+
+impl Stage {
+    fn does(&mut self, about: &Question) -> Result<String, String> {
+        self.revision += 1;
+        match about {
+            Question::DeleteFile(file) => {
+                let commands = deletion(&self.project, file)?;
+                let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
+                let ran = self.project.run(Author::Agent, "Delete", commands);
+                ran.map_err(|refusal| refusal.to_string())?;
+                self.folder.let_go(files);
+            }
+            Question::Settings(set) => {
+                let about = self.folder.about().with(set)?;
+                self.folder.change_about(about)?;
+            }
+        }
+        Ok("Done".to_string())
+    }
 }
 
 impl Shared for Stage {
@@ -76,6 +101,8 @@ impl Stand {
             folder,
             project,
             revision: 0,
+            questions: Questions::default(),
+            game: Playing::default(),
         }));
         let Opened::Listening(listener) = Listener::open(root, || {}).unwrap() else {
             panic!("another editor listens here");
@@ -86,7 +113,19 @@ impl Stand {
             while !stopped.load(Ordering::SeqCst) {
                 match listener.take() {
                     Some(asked) => {
-                        let (reply, _) = answer(&mut *shared.lock().unwrap(), &asked.request);
+                        let mut stage = shared.lock().unwrap();
+                        let reply = match &asked.request {
+                            Request::Ask { about, again } => {
+                                stage.questions.ask(about, *again, |_| Ok(()))
+                            }
+                            Request::Play(order) => {
+                                if *order != PlayOrder::Look {
+                                    stage.game.is_playing = *order == PlayOrder::Start;
+                                }
+                                stage.game.to_json()
+                            }
+                            request => answer(&mut *stage, request).0,
+                        };
                         asked.answer(reply);
                     }
                     None => std::thread::sleep(Duration::from_millis(1)),
@@ -126,6 +165,19 @@ impl Stand {
         let mut stage = self.stage.lock().unwrap();
         let commands = vec![Command::new(&file, edit)];
         assert!(stage.run(Author::Person, name, commands).unwrap());
+    }
+
+    fn person_answers(&self, agrees: bool) {
+        let mut stage = self.stage.lock().unwrap();
+        let about = stage.questions.first().unwrap().about.clone();
+        let answer = if agrees {
+            stage
+                .does(&about)
+                .map_or_else(Answered::Failed, Answered::Yes)
+        } else {
+            Answered::No
+        };
+        stage.questions.settle(answer);
     }
 
     fn person_saves(&self) {
@@ -417,4 +469,98 @@ fn every_result_of_a_linked_tool_fits_the_schema_that_the_server_lists() {
         let result = agent.done(tool, arguments);
         assert_eq!(result["editor"]["linked"], true, "{tool}: {result}");
     }
+}
+
+const FEAR: &str = "meters/fear.meter.json";
+
+#[test]
+fn a_file_is_deleted_only_after_the_person_said_yes() {
+    let folder = Folder::new("asks-to-delete");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let fear = json!({ "name": "fear", "set": { "label": "Fear" } });
+    agent.done("tickora_set_meter", fear);
+    agent.done("tickora_save_project", json!({}));
+    let stand = Stand::open(&folder.path());
+    let there = || folder.path().join(FEAR).exists();
+    let delete = |question: Value| {
+        let mut arguments = json!({ "file": FEAR, "wait_seconds": 0 });
+        if question.is_u64() {
+            arguments["question"] = question;
+        }
+        arguments
+    };
+    let asked = agent.done("tickora_delete_file", delete(Value::Null));
+    assert_eq!(asked["answer"], "waiting");
+    assert_eq!(asked["unsaved"], json!([]));
+    let number = asked["question"].clone();
+    let still = agent.done("tickora_delete_file", delete(number.clone()));
+    assert_eq!(still["question"], number);
+    agent.done("tickora_save_project", json!({}));
+    assert!(there() && stand.steps().is_empty());
+
+    stand.person_answers(false);
+    let no = agent.done("tickora_delete_file", delete(number));
+    assert_eq!((&no["answer"], &no["unsaved"]), (&json!("no"), &json!([])));
+    agent.done("tickora_save_project", json!({}));
+    assert!(there() && stand.steps().is_empty());
+
+    let asked = agent.done("tickora_delete_file", delete(Value::Null));
+    stand.person_answers(true);
+    let yes = agent.done("tickora_delete_file", delete(asked["question"].clone()));
+    assert_eq!(yes["answer"], "yes");
+    assert_eq!(yes["unsaved"], json!([FEAR]));
+    assert!(there());
+    let undone = agent.done("tickora_undo", json!({}));
+    assert_eq!(undone["meters"], json!([FEAR]));
+    agent.done("tickora_redo", json!({}));
+    agent.done("tickora_save_project", json!({}));
+    assert!(!there());
+    let unknown = agent.refused("tickora_delete_file", delete(json!(99)));
+    assert!(unknown.contains("question 99"), "{unknown}");
+}
+
+#[test]
+fn a_setting_changes_only_after_the_person_said_yes_and_the_agent_waits_for_it() {
+    let folder = Folder::new("asks-to-set");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let text = || fs::read_to_string(folder.path().join("tickora.json")).unwrap();
+    let before = text();
+    let set = json!({ "set": { "saving": "menu" }, "wait_seconds": 30 });
+    for agrees in [false, true] {
+        let told = std::thread::scope(|scope| {
+            let person = scope.spawn(|| {
+                while stand.stage.lock().unwrap().questions.first().is_none() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                assert_eq!(text(), before);
+                stand.person_answers(agrees);
+            });
+            let told = agent.done("tickora_set_project", set.clone());
+            person.join().unwrap();
+            told
+        });
+        assert_eq!(told["answer"], if agrees { "yes" } else { "no" });
+        assert_eq!(text() == before, !agrees);
+        let now = &told["settings"]["saving"];
+        assert_eq!(*now, if agrees { json!("menu") } else { Value::Null });
+    }
+}
+
+#[test]
+fn an_agent_starts_looks_at_and_stops_play_in_the_editor() {
+    let folder = Folder::new("plays");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let _stand = Stand::open(&folder.path());
+    for (order, plays) in [
+        ("look", false),
+        ("start", true),
+        ("look", true),
+        ("stop", false),
+    ] {
+        let told = agent.done("tickora_play", json!({ "do": order }));
+        assert_eq!(told["playing"], plays, "{order}");
+    }
+    let wrong = agent.refused("tickora_play", json!({ "do": "dance" }));
+    assert!(wrong.contains("start, stop or look"), "{wrong}");
 }

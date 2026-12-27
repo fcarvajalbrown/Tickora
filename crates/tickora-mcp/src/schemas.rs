@@ -28,6 +28,13 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_check" => linkable(checked()),
         "tickora_read_material" => linkable(material()),
         "tickora_set_material" => linkable(material_step()),
+        "tickora_read_item" => linkable(carried("items")),
+        "tickora_read_meter" => linkable(carried("meters")),
+        "tickora_set_item" | "tickora_set_meter" => linkable(carried_step()),
+        "tickora_new_project" => linkable(new_project()),
+        "tickora_delete_file" | "tickora_set_project" => linkable(asked()),
+        "tickora_play" => linkable(playing()),
+        "tickora_package" => linkable(packing()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
         "tickora_level_picture" => linkable(level_picture()),
@@ -512,6 +519,7 @@ fn opened_project() -> Value {
         json!({
             "path": text(),
             "name": text(),
+            "settings": { "type": "object" },
             "first_level": nullable(text()),
             "levels": list(level),
             "warnings": list(text()),
@@ -688,6 +696,73 @@ fn material_step() -> Value {
     )
 }
 
+fn carried(names: &str) -> Value {
+    let properties = json!({
+        names: list(text()),
+        "values": { "type": "object" },
+        "file": text(),
+        "text": text(),
+        "warnings": list(text()),
+    });
+    object(properties, &[names, "values", "file", "text", "warnings"])
+}
+
+fn carried_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "file": text(),
+            "text": text(),
+            "warnings": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn new_project() -> Value {
+    let mut schema = opened_project();
+    schema["properties"]["next"] = list(text());
+    schema
+}
+
+fn asked() -> Value {
+    object(
+        json!({
+            "answer": { "type": "string", "enum": ["yes", "no", "waiting"] },
+            "done": nullable(text()),
+            "question": nullable(count()),
+            "settings": { "type": "object" },
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn playing() -> Value {
+    object(
+        json!({
+            "playing": flag(),
+            "level": nullable(text()),
+            "ticks": count(),
+            "kept": nullable(text()),
+            "broke": nullable(text()),
+        }),
+        &[],
+    )
+}
+
+fn packing() -> Value {
+    object(
+        json!({
+            "state": { "type": "string", "enum": ["building", "done"] },
+            "archive": nullable(text()),
+            "told": nullable(text()),
+        }),
+        &[],
+    )
+}
+
 fn checked() -> Value {
     let function = object(
         json!({
@@ -711,6 +786,8 @@ fn taken_step() -> Value {
             "levels": list(text()),
             "scripts": list(text()),
             "materials": list(text()),
+            "items": list(text()),
+            "meters": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),

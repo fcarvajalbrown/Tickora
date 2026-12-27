@@ -690,3 +690,160 @@ fn an_agent_makes_a_material_and_puts_it_on_a_wall() {
             .exists()
     );
 }
+
+#[test]
+fn an_agent_makes_an_item_and_a_meter_and_takes_them_back() {
+    let folder = Folder::new("carried");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let known = editor.done("tickora_read_item", json!({}));
+    assert_eq!(known["items"], json!([]));
+    assert!(known["values"]["model"].is_string());
+
+    let fear = json!({ "name": "fear", "set": { "label": "Fear", "moves": [{ "while": "in_the_dark", "by": 0.5 }] } });
+    let made = editor.done("tickora_set_meter", fear);
+    assert_eq!(made["step"], "New meter fear");
+    assert_eq!(made["warnings"], json!([]));
+    let pill = json!({ "name": "pill", "set": {
+        "label": "pill", "model": "meshes/pill.glb",
+        "gives": [{ "meter": "fear", "by": -20 }, { "meter": "air", "by": 5 }],
+    } });
+    let made = editor.done("tickora_set_item", pill);
+    let warnings = made["warnings"].to_string();
+    assert!(
+        warnings.contains("meshes/pill.glb") && warnings.contains("air"),
+        "{warnings}"
+    );
+    assert!(!warnings.contains("fear"), "{warnings}");
+    assert!(!folder.path().join("items").exists());
+
+    let place = json!({ "kind": "item", "at": [0, 0, 80], "set": { "item": "pill" } });
+    editor.done("tickora_place_object", place);
+    let asks =
+        json!({ "when": "started", "do": [{ "only_if": { "has": "pill" } }, { "say": "Good." }] });
+    editor.done("tickora_set_event", asks);
+
+    for (tool, name, set, why) in [
+        ("tickora_set_item", "pill", json!({ "weight": 3 }), "weight"),
+        (
+            "tickora_set_item",
+            "pill",
+            json!({ "at_most": 0 }),
+            "at_most",
+        ),
+        (
+            "tickora_set_item",
+            "pill",
+            json!({ "label": null }),
+            "label",
+        ),
+        (
+            "tickora_set_item",
+            "Big Pill",
+            json!({ "label": "a", "model": "a.glb" }),
+            "small letters",
+        ),
+        ("tickora_set_meter", "air", json!({}), "label"),
+        (
+            "tickora_set_meter",
+            "fear",
+            json!({ "format": "x" }),
+            "format",
+        ),
+        (
+            "tickora_set_item",
+            "../pill",
+            json!({ "label": "a", "model": "a.glb" }),
+            "..",
+        ),
+    ] {
+        let told = editor.refused(tool, json!({ "name": name, "set": set }));
+        assert!(told.contains(why), "{told}");
+    }
+    editor.done("tickora_save_project", json!({}));
+    let file = folder.path().join("items/pill.item.json");
+    let by_hand = fs::read_to_string(&file)
+        .unwrap()
+        .replace(": \"pill\"", ":   \"pill\"");
+    fs::write(&file, &by_hand).unwrap();
+    editor.done("tickora_open_project", json!({}));
+    let more = json!({ "name": "pill", "set": { "at_most": 4 } });
+    let more = editor.done("tickora_set_item", more);
+    assert_eq!(more["step"], "Set item pill");
+    let text = more["text"].as_str().unwrap();
+    assert!(text.contains(":   \"pill\"") && text.contains("\"at_most\": 4"));
+    let undone = editor.done("tickora_undo", json!({}));
+    assert_eq!(undone["items"], json!(["items/pill.item.json"]));
+    assert_eq!(undone["levels"], json!([]));
+    assert_eq!(undone["unsaved"], json!([]));
+    assert!(editor.0.finish().success());
+    assert_eq!(fs::read_to_string(&file).unwrap(), by_hand);
+}
+
+#[test]
+fn without_an_editor_nothing_is_deleted_set_or_played_and_the_reason_is_told() {
+    let folder = Folder::new("alone");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let fear = json!({ "name": "fear", "set": { "label": "Fear" } });
+    editor.done("tickora_set_meter", fear);
+    editor.done("tickora_save_project", json!({}));
+    let settings = fs::read(folder.path().join("tickora.json")).unwrap();
+    for (tool, arguments, can) in [
+        (
+            "tickora_delete_file",
+            json!({ "file": "meters/fear.meter.json" }),
+            "tickora_undo",
+        ),
+        (
+            "tickora_set_project",
+            json!({ "set": { "name": "Attic" } }),
+            "you can still change levels",
+        ),
+        ("tickora_play", json!({ "do": "start" }), "tickora_step"),
+        ("tickora_package", json!({}), "tickora_new_project"),
+    ] {
+        let told = editor.refused(tool, arguments);
+        assert!(told.contains(can), "{told}");
+        assert!(tool == "tickora_package" || told.contains("no Tickora editor"));
+    }
+    assert!(folder.path().join("meters/fear.meter.json").exists());
+    assert_eq!(
+        fs::read(folder.path().join("tickora.json")).unwrap(),
+        settings
+    );
+    let left = editor.done("tickora_save_project", json!({}));
+    assert_eq!(left["written"], json!([]));
+}
+
+#[test]
+fn an_agent_makes_a_whole_new_game_and_furnishes_it() {
+    let folder = Folder::new("new-game");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Mine" }));
+    let game = json!({ "name": "drowned-chapel", "path": "games/chapel" });
+    let told = editor.refused("tickora_new_project", game.clone());
+    assert!(told.contains("unsaved changes"), "{told}");
+    assert!(files_in(&folder.path()).is_empty());
+    editor.done("tickora_save_project", json!({}));
+    for (bad, why) in [
+        (json!({ "name": "Drowned Chapel" }), "lower case"),
+        (json!({ "name": "a", "path": "../a" }), "working directory"),
+    ] {
+        let told = editor.refused("tickora_new_project", bad);
+        assert!(told.contains(why), "{told}");
+    }
+    let made = editor.done("tickora_new_project", game.clone());
+    assert_eq!(made["name"], "Drowned Chapel");
+    assert_eq!(made["warnings"], json!([]));
+    assert_eq!(made["unsaved"], json!([]));
+    let root = folder.path().join("games/chapel");
+    let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("name = \"drowned-chapel\""));
+    let again = editor.refused("tickora_new_project", game);
+    assert!(again.contains("already exists"), "{again}");
+    let lamp = json!({ "kind": "point_light", "at": [0, 0, 100] });
+    editor.done("tickora_place_object", lamp);
+    let told = editor.refused("tickora_package", json!({}));
+    assert!(told.contains("tickora_save_project first"), "{told}");
+}
