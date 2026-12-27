@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tickora_assets::{AssetPath, AssetSet, Problem};
+use tickora_assets::{AssetPath, AssetSet, Folder, Problem};
 use tickora_audio::{Pick, Source};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
@@ -19,7 +19,7 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const CREATURE: &str = "monster_";
-const MADE_IN_CODE: [&str; 1] = ["dust_specks"];
+const MADE_IN_CODE: &str = "dust_specks";
 const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
@@ -37,6 +37,12 @@ fn folder(name: &str) -> PathBuf {
 
 fn loaded(name: &str) -> AssetSet {
     AssetSet::from_folder(folder(name)).unwrap()
+}
+
+fn loaded_as_it_lies(name: &str) -> AssetSet {
+    let set = AssetSet::load_what_works(&Folder::open(folder(name)).unwrap()).with_normal_maps();
+    assert_eq!(set.warnings().collect::<Vec<_>>(), Vec::<String>::new());
+    set
 }
 
 #[test]
@@ -297,9 +303,11 @@ fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set:
 fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     let set = loaded("mine");
     let surface = loaded("surface");
+    let hand = loaded_as_it_lies("hand");
     let mut seen = BTreeSet::new();
     let mut identical = BTreeSet::new();
     let mut checked = BTreeSet::new();
+    let mut seen_held = BTreeSet::new();
     let mut seen_above = BTreeSet::new();
     let scenes = mine_scenes();
     for instance in scenes.iter().flat_map(|scene| &scene.instances) {
@@ -310,7 +318,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
         if mesh.name.starts_with(CREATURE) || mesh.name.ends_with(SLOPED_COPY) {
             continue;
         }
-        if MADE_IN_CODE.contains(&mesh.name.as_str()) {
+        if mesh.name.starts_with(MADE_IN_CODE) {
             continue;
         }
         if mesh.name.starts_with(LETTERED) {
@@ -328,6 +336,11 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             seen_above.insert(mesh.name.as_str());
             continue;
         }
+        if let Ok(own) = hand.mesh(&mesh.name) {
+            same_surface(own, mesh, &hand);
+            seen_held.insert(mesh.name.as_str());
+            continue;
+        }
         let own = set.mesh(&mesh.name).unwrap();
         same_surface(own, mesh, &set);
         seen.insert(mesh.name.as_str());
@@ -339,11 +352,14 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     for name in surface.meshes.keys() {
         assert!(seen_above.contains(name.as_str()), "{name} never appears");
     }
-    for name in set.meshes.keys().map(String::as_str) {
+    for name in hand.meshes.keys() {
+        assert!(seen_held.contains(name.as_str()), "{name} never appears");
+    }
+    let replaced = |name: &&str| hand.meshes.contains_key(*name);
+    let names = set.meshes.keys().map(String::as_str);
+    for name in names.filter(|name| !replaced(name)) {
         assert!(seen.contains(name), "{name} never appears");
-        let posed = name.starts_with("hand_");
-        let altered = posed || redressed(name);
-        assert!(altered || identical.contains(name), "{name}");
+        assert!(redressed(name) || identical.contains(name), "{name}");
     }
 }
 
@@ -382,6 +398,7 @@ fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
 fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     let set = loaded("mine");
     let surface = loaded("surface");
+    let hand = loaded_as_it_lies("hand");
     let mut embedded: BTreeMap<String, Arc<Image>> = BTreeMap::new();
     for scene in mine_scenes() {
         embedded.extend(scene.textures);
@@ -391,7 +408,7 @@ fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     for (name, image) in &embedded {
         let renamed = RENAMED_TEXTURES.iter().find(|(drawn, _)| drawn == name);
         let file = renamed.map_or(name.as_str(), |(_, file)| file);
-        if let Ok(own) = surface.texture(file) {
+        if let Ok(own) = surface.texture(file).or_else(|_| hand.texture(file)) {
             assert!(own.image == *image, "{name}");
             continue;
         }
