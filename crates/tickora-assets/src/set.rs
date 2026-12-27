@@ -11,7 +11,7 @@ use tickora_audio::{Pick, Score, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::surface::{
     LAYERS, MATERIAL_FILE_ENDING, MaterialFile, Slot, bumps_picture_name, glow_picture_name,
-    layer_name, surface_picture_name,
+    height_picture_name, layer_name, surface_picture_name,
 };
 use tickora_render::texture::Content;
 use tickora_render::{
@@ -612,6 +612,7 @@ impl Loader<'_> {
             for (theirs, ours) in [
                 (shown.clone(), own.clone()),
                 (surface_picture_name(shown), surface_picture_name(&own)),
+                (height_picture_name(shown), height_picture_name(&own)),
             ] {
                 if let Some(texture) = set.textures.get(&theirs).cloned() {
                     set.textures.insert(ours, texture);
@@ -668,6 +669,7 @@ impl Loader<'_> {
             let content = match slot {
                 Slot::Color | Slot::Glow => Content::Colour,
                 Slot::Surface => Content::Data,
+                Slot::Height => Content::Height,
                 Slot::Bumps => Content::Normal,
             };
             let picture = known(path).and_then(|path| self.image(&path, content));
@@ -697,6 +699,19 @@ impl Loader<'_> {
                 Slot::Glow => {
                     let glow = glow_picture_name(&name);
                     self.set.textures.insert(glow, texture(image));
+                }
+                Slot::Height => {
+                    if is_even(&image) {
+                        let path = read.picture(slot).unwrap_or_default();
+                        self.drop_part(
+                            file,
+                            format!(
+                                "{path} has one height everywhere. It costs time and shows nothing"
+                            ),
+                        );
+                    }
+                    let height = height_picture_name(&name);
+                    self.set.textures.insert(height, texture(image));
                 }
                 Slot::Bumps => {
                     self.set.normal_maps.insert(name.clone(), image);
@@ -1111,6 +1126,12 @@ fn is_sound_table(root: &Node) -> bool {
         && root
             .fields()
             .is_ok_and(|fields| fields.iter().any(|(_, entry)| is_sound(entry)))
+}
+
+fn is_even(image: &Image) -> bool {
+    let mut heights = image.pixels.iter().step_by(4);
+    let first = heights.next();
+    heights.all(|height| Some(height) == first)
 }
 
 fn is_missing(source: &dyn AssetSource, file: &AssetPath) -> bool {

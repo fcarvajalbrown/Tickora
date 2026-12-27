@@ -145,7 +145,11 @@ fn entry(held: &Held, names: &[String], glows: bool) -> Entry {
         label: held.member.label.to_string(),
         help: held.member.help.to_string(),
         takes,
-        unit: Unit::None,
+        unit: if held.member.name == "depth" {
+            Unit::Centimetres
+        } else {
+            Unit::None
+        },
         value: value.unwrap_or(usual),
         default,
     }

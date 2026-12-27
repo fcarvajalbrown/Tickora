@@ -12,7 +12,8 @@ use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_render::surface::{
-    LAYERS, bumps_picture_name, glow_picture_name, layer_name, surface_picture_name,
+    LAYERS, bumps_picture_name, glow_picture_name, height_picture_name, layer_name,
+    surface_picture_name,
 };
 use tickora_render::{
     Display, Drawn, GraphicsDevice, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
@@ -339,6 +340,7 @@ fn dressed(
             name.clone(),
             surface_picture_name(name),
             glow_picture_name(name),
+            height_picture_name(name),
         ];
         own.into_iter().chain(made_of.into_iter().flatten())
     });
@@ -628,9 +630,14 @@ fn shrunk(image: &Image, side: u32) -> Result<Image, String> {
 
 fn layer_pictures(material: &str) -> impl Iterator<Item = String> + use<> {
     let names: Vec<String> = (0..LAYERS).map(|at| layer_name(material, at)).collect();
-    names
-        .into_iter()
-        .flat_map(|name| [surface_picture_name(&name), bumps_picture_name(&name), name])
+    names.into_iter().flat_map(|name| {
+        [
+            surface_picture_name(&name),
+            bumps_picture_name(&name),
+            height_picture_name(&name),
+            name,
+        ]
+    })
 }
 
 #[cfg(test)]
