@@ -1419,6 +1419,18 @@ On GitHub, with software drawing, the test of the mine runs in the part `dream` 
 
 Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
 
+## Tools for an agent (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| When does a file the person agreed to delete leave the disk | a. When the project is saved, and undo brings it back before and after (recommended: the same as every other change). b. At once | a. The window says so | `let_go` in `folder.rs` |
+| Can a changed setting of the project be undone | a. No, it is written at once and the window says so (recommended for now: the list of steps holds levels and texts, and `tickora.json` in it is a change of structure). b. Yes, as a step like any other | a | `change_about` in `folder.rs` |
+| What the agent may delete | a. Levels, scripts, graphs, materials, items and meters (recommended: only these come back with undo). b. Models, pictures and sounds too | a | `deletion.rs` |
+| Does Play by the agent ask first | a. No, it is the Play button, and the status bar names the agent (recommended: his answer names only deleting and settings). b. Yes | a | `play_for_the_agent` in `linked.rs` |
+| Settings and deleting with no editor open | a. Refused, as the design says (recommended). b. The server asks through the agent's own program | a | `asked` in `projects.rs` |
+
+Names, small: `tickora_read_item`, `tickora_set_item`, `tickora_read_meter`, `tickora_set_meter`, `tickora_new_project`, `tickora_delete_file`, `tickora_set_project`, `tickora_play` with `do`, `tickora_package` with `jobs`; `question` and `wait_seconds` where a person or a build is waited for.
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
