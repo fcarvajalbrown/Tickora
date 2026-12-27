@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{LazyLock, Mutex, PoisonError, RwLock};
 
@@ -41,9 +42,16 @@ pub struct Face {
     drawn: Option<Drawn>,
 }
 
-#[derive(Debug)]
 pub struct Font {
     faces: Vec<Face>,
+}
+
+impl fmt::Debug for Font {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let is_built_in = self.faces.iter().all(|face| face.drawn.is_none());
+        let name = if is_built_in { "built in" } else { "from a file" };
+        out.debug_tuple("Font").field(&name).finish()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
