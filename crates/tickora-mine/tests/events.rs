@@ -441,6 +441,27 @@ fn a_fall_that_ends_the_run_still_settles_and_the_view_comes_to_rest() {
 }
 
 #[test]
+fn without_head_movement_a_cracking_roof_leaves_the_view_still() {
+    let mut game = Game::on(WEAK_HALL);
+    game.press(&[EAST, AHEAD, Command::Run(true)]);
+    assert!(game.until(600, |game| game.heard(sounds::ROOF_CRACK)));
+    let turns = |game: &Game, head_movement: f64| {
+        let (mine, tick) = (game.mine(), game.runner.tick());
+        let eye = look::eye(mine);
+        let supply = look::Supply::of(true);
+        let camera = look::scene3_steadied(mine, tick, eye, supply, head_movement).camera;
+        (camera.rotation.pitch - eye.pitch).abs() + (camera.rotation.yaw - eye.yaw).abs()
+    };
+    let mut most: f64 = 0.0;
+    for _ in 0..10 {
+        most = most.max(turns(&game, 1.0));
+        assert_eq!(turns(&game, 0.0), 0.0);
+        game.wait(1);
+    }
+    assert!(most > 0.0);
+}
+
+#[test]
 fn a_roof_left_cracking_when_the_run_ends_does_not_shake_the_view() {
     let caught_under_a_crack = (0..300).find_map(|wait| {
         let mut game = Game::on(FALLING_GALLERY);

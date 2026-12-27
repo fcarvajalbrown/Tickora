@@ -147,9 +147,10 @@ const DISPLAY: [Item; 7] = [
     Item::Back,
 ];
 const AUDIO: [Item; 2] = [Item::Set(Field::Volume), Item::Back];
-const CONTROLS: [Item; 4] = [
+const CONTROLS: [Item; 5] = [
     Item::Set(Field::Sensitivity),
     Item::Set(Field::InvertY),
+    Item::Set(Field::HeadMovement),
     Item::Set(Field::Run),
     Item::Back,
 ];
