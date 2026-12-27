@@ -55,7 +55,7 @@ A packaged game brings its server already built; its `README.txt` has the entry.
 
 The repository's own `.mcp.json` runs `python tools/mcp/start.py`, which starts the copy in `work/mcp`. The copy is not in git: `python tools/mcp/install.py` builds it and puts it there, once in each clone or worktree. On Windows without the Visual Studio tools, put `bash tools/build/gnu-env.sh` in front. Without the copy the client is told which command to run. The entry needs a program named `python` on the path.
 
-`python tools/mcp/check.py` starts the entry as a client does, lists the tools, calls one and closes it.
+`python tools/mcp/hold_talk.py` starts the entry as a client does, lists the tools, calls one and closes it.
 
 ## Updating on Windows: a running server locks its exe
 

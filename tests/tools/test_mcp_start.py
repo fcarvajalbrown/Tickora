@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "mcp"))
-import check
+import hold_talk
 
 
 class StartWithoutACopy(unittest.TestCase):
@@ -19,8 +19,8 @@ class StartWithoutACopy(unittest.TestCase):
             entry = json.loads((ROOT / ".mcp.json").read_text(encoding="utf-8"))
             entry["mcpServers"]["tickora"]["command"] = sys.executable
             (folder / ".mcp.json").write_text(json.dumps(entry), encoding="utf-8")
-            with self.assertRaises(check.TalkError) as refused:
-                list(check.talk(folder))
+            with self.assertRaises(hold_talk.TalkError) as refused:
+                list(hold_talk.talk(folder))
         self.assertIn("python tools/mcp/install.py", str(refused.exception))
 
     def test_the_entry_starts_a_script_that_is_there(self):
