@@ -5,20 +5,31 @@ use tickora_render::{DrawnIn, Mesh, MeshInstance, Primitive};
 pub(super) const REACH_CM: f64 = 1_000.0;
 const SPECKS: u32 = 120;
 const BOX_CM: [f32; 2] = [240.0, 240.0];
-const SIZE_CM: [f32; 2] = [0.15, 0.42];
+const SIZE_CM: [f32; 2] = [0.15, 0.34];
 const COLOUR: [f32; 4] = [0.55, 0.5, 0.42, 1.0];
 const FALL_CM_A_TICK: f64 = 0.035;
 const SWAY_CM: f64 = 3.0;
 const SWAY_TICKS: f64 = 420.0;
 const CELLS: [usize; 2] = [4, 3];
-const NEAREST_CM: f64 = 120.0;
-const CORNERS: [[f32; 3]; 4] = [
-    [1.0, 1.0, 1.0],
-    [1.0, -1.0, -1.0],
-    [-1.0, 1.0, -1.0],
-    [-1.0, -1.0, 1.0],
+const NEAREST_CM: f64 = 150.0;
+const CORNERS: [[f32; 3]; 6] = [
+    [1.0, 0.0, 0.0],
+    [-1.0, 0.0, 0.0],
+    [0.0, 1.0, 0.0],
+    [0.0, -1.0, 0.0],
+    [0.0, 0.0, 1.0],
+    [0.0, 0.0, -1.0],
 ];
-const FACES: [[usize; 3]; 4] = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+const FACES: [[u32; 3]; 8] = [
+    [0, 2, 4],
+    [2, 1, 4],
+    [1, 3, 4],
+    [3, 0, 4],
+    [2, 0, 5],
+    [1, 2, 5],
+    [3, 1, 5],
+    [0, 3, 5],
+];
 
 struct Lot(u64);
 
@@ -72,21 +83,17 @@ fn cloud() -> Vec<Cell> {
         ];
         let primitive = &mut primitives[cell_of(middle)];
         let size = SIZE_CM[0] + (SIZE_CM[1] - SIZE_CM[0]) * lot.next() * lot.next();
+        let first = primitive.positions.len() as u32;
+        for corner in CORNERS {
+            primitive
+                .positions
+                .push([0, 1, 2].map(|axis| middle[axis] + size * corner[axis]));
+            primitive.normals.push(corner);
+            primitive.uvs.push([0.0, 0.0]);
+            primitive.colors.push([255; 4]);
+        }
         for face in FACES {
-            let corners = face.map(|at| CORNERS[at]);
-            let normal = [0, 1, 2].map(|axis| {
-                let sum: f32 = corners.iter().map(|corner| corner[axis]).sum();
-                sum / 3.0_f32.sqrt()
-            });
-            for corner in corners {
-                primitive.indices.push(primitive.positions.len() as u32);
-                primitive
-                    .positions
-                    .push([0, 1, 2].map(|axis| middle[axis] + size * corner[axis]));
-                primitive.normals.push(normal);
-                primitive.uvs.push([0.0, 0.0]);
-                primitive.colors.push([255; 4]);
-            }
+            primitive.indices.extend(face.map(|corner| first + corner));
         }
     }
     primitives
@@ -145,11 +152,12 @@ mod tests {
 
     #[test]
     fn no_speck_is_drawn_nearer_the_eye_than_it_reads_as_a_dot() {
+        assert!(f64::from(2.0 * SIZE_CM[1]) / NEAREST_CM < 0.005);
         let lamp = [450.0, 150.0, 0.0];
         let all = under(lamp, 0, [9_000.0, 9_000.0, 170.0]);
         let specks: usize = all
             .iter()
-            .map(|instance| instance.mesh.primitives[0].positions.len() / 12)
+            .map(|instance| instance.mesh.primitives[0].positions.len() / CORNERS.len())
             .sum();
         assert_eq!(specks, 2 * SPECKS as usize);
         for tick in [0, 977, 4_211] {

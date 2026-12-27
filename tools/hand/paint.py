@@ -9,6 +9,7 @@ from PIL import Image
 from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
 
 COAL = np.array((0.012, 0.012, 0.013))
+COAL_MOST = 0.68
 SKIN = np.array((0.064, 0.038, 0.028))
 DULL = {"hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.26, 0.2, 0.16))
@@ -238,12 +239,12 @@ def sleeve(out, size, quality):
     tone = tone * (1 - 0.6 * stain[..., None]) + SWEAT * 0.6 * stain[..., None]
     cuff = 1 - smooth(0.0, 0.07, along)
     under = np.exp(-((((u - 0.75 + 0.5) % 1.0 - 0.5) / 0.2) ** 2))
-    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.35 * smooth(0.55, 0.85, smear) + 0.45 * valley + 0.25 * under + 0.3 * smooth(0.0002, 0.0005, -creases) - 0.15 * ridge
-    coal = np.clip(coal, 0.0, 1.0)
+    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.35 * smooth(0.55, 0.85, smear) + 0.2 * valley + 0.25 * under + 0.3 * smooth(0.0002, 0.0005, -creases) - 0.15 * ridge
+    coal = np.clip(coal, 0.0, COAL_MOST)
     tone = tone * (1 - 0.86 * coal[..., None]) + COAL * 0.86 * coal[..., None]
     frayed = (1 - smooth(0.0, 0.004, along)) * (field((900, 300, 1), 53, 2) > 0.55)
     tone = tone * (1 - frayed[..., None]) + LINEN * 1.5 * frayed[..., None]
-    shade = 1.0 - 0.55 * valley
+    shade = 1.0 - 0.3 * valley
     tone = tone * (0.6 + 0.4 * shade)[..., None]
     down_m = long_m / SLEEVE_POWER * v ** (1.0 / SLEEVE_POWER - 1.0) / size
     surface = np.stack([shade, np.clip(0.9 - 0.1 * coal, 0.0, 1.0), np.zeros_like(shade)], axis=-1)
