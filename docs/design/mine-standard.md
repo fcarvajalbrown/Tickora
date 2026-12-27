@@ -90,6 +90,102 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The seventeenth part: the pale stone, then the floor of every road
+
+The end of pass 6 and 7 for the walls, then the third pass of the plan in the twelfth part, the floor, over all roads at once. **The pictures are not graded here.** Fourteen at 1920x1080 in `work/night-look/roads5`: four of the pale stone with the lantern open, ten down the road and at the floor. The forty places before beside now on `work/night-look/roads-floor.jpg`. Kit folder `work/kit-made-28`, kit branch `overnight/kit` 50a7268f. No renderer code, no lamp, no thing, no rule of play, no hash and no collision was touched.
+
+### The pale stone
+
+Built as "Next step" of the sixteenth part described it.
+
+- `kit_stone`, from `rock_face_03`, lies three times on a tile, 10 pixels a centimetre. Three materials tone it: `stone_shale` for roads e and s (`look_shale`, new, so that `look_seam` and the corner stay), `stone_fault` in `look_fault`, and `stone_dense` on the dense wall of (10, 7), whose shale picture it replaces at three repeats (`stone` in `special`).
+- `kit_lime_flaked` is made by the kit (`flaked` in `mine_kit.py`, `flaked` in `pictures` of `kit.json`): lime with holes over 40% of it, in patches of 10 to 50 cm with a ragged edge, that show `kit_stone` at the same three repeats, a dark rim under each edge of lime, a pale lip on it and a step in the relief picture. The picture repeats without a seam. `LIME_FLAKED` in `rock.py` is gone: the paint on the wall's corners only says where lime is at all.
+
+| The judge's crop | Sixteenth part | Now |
+| --- | --- | --- |
+| `open_c_old_lime` 1080-1560 by 500-900 | 0.152 | 0.165 |
+| `open_e_poles` 600-1100 by 540-700 | 0.098 | 0.128 |
+| Boards of `c_wall`, for comparison | 0.230 | 0.230 |
+
+A first lime picture with more small holes measured 0.197 and read as lace; the one kept has fewer and larger flakes.
+
+### The two bare planks
+
+They are the timber of the weak roof at (12, 2) (`weak_roof` of the mine, material `timber`, one colour), seen from 30 cm, not the planks on the walls. On a tile of the kit they are now drawn in the kit's `wood_brown`, with coal dust to 90 cm and dark sawn ends, by paint on their corners (`aged` in `look/events.rs`). Without the kit, and above ground, nothing changes.
+
+### The round spots of fine stripes
+
+They are the renderer's shadow, not the mine's. They stay with `--no-contact-shadows`, so they are not the contact shadows; they are not in any picture of the wall; and they moved with the lumps when the wall's picture changed. A small scene that shows them: the open lantern's spot 60 cm from a wall of 8,200 triangles, a lump of 3 to 5 cm on it, the light grazing the lump's far side. That side lies nearly along the light's rays, and the shadow map's depths there alternate between lit and shadowed in stripes one texel wide. Left as it is: `open_e_poles` at 835, 680 and 960, 880. Open row.
+
+### The floor: the plan
+
+```
+   0123456789012345678901234      kind    what the player reads
+ 1 .......hhhhhhhhhhh.....D.     h       the corner's floor, as it was
+ 2 .......h.....h...h.....D.     C coal  black fines banked under the seam, grey dust trodden hard, wheel lines
+ 3 ..CCCCCCC...CCCCCCCCDDDD.     D drain wet: water in a cut along one wall, pools that mirror the lamp
+ 4 ..C....C....C...L.C.S....     L lime  an old road few use: pale flakes at the foot, no wheel lines
+ 5 ..C....C..SSSSS.L.C.S....     S stone stone that comes down: chips banked high and strewn over the way
+ 6 ..CCCCCC..S...S.L...S....     B bark  new timber: bark and splinters under the lagging
+ 7 .......D..S...SLL...S....     K brick crumbs of brick and plaster
+ 8 ..DDDDDDCCCCCCC.SSSSS....
+ 9 ..L....S.....C..C...S....
+10 ..L....S..KK.C..C...S....
+11 ..L....S..KKKKK.C........
+12 ..L....S..D...C.CCCC.....
+13 ..LCCCCSDDD...CCCCCC.....
+14 ..L....S......C....B.....
+15 ..L....S.CCCCCC....B.....
+16 ..L....S....C......B.....
+17 ..CCCCCCCCCCCC...........
+18 ...B...B.................
+19 ...B...B.................
+20 ...BBBBB.................
+```
+
+1. **Where he is.** Six floors of their own beside the corner's, by what the walls shed and by who goes there: three dry kinds of dust, one wet, one of fallen stone, one built.
+2. **The foot of the wall.** Each wall's spoil is banked against it 3 to 19 cm high and 20 to 45 cm out, changing every metre, with lumps, in the second layer of that floor's own material.
+3. **Wet.** Dark damp patches over part of every stretch, never two alike side by side: one noise picks the side. Water that mirrors only in the wet roads, where it runs in a cut 96 cm from the middle along one wall.
+4. **Use.** Wheel lines only where tubs go; none in the lime and the stone roads, where the trodden line is narrow or faint.
+
+### The floor: what was built
+
+| Asked | Done | Where |
+| --- | --- | --- |
+| White patches dark (b, f, j, o) | The white was the three pools laid by hand for the corner, in every straight damp road, and the water along both wheel lines. Neither is laid outside the corner now. Patches come from one noise per tile, are damp ground with broken water in it (`stands`), and darken the ground by half | `middle`, `patches`, `stands`, `wet_shade` in `floors.kinds` of `kit.json` |
+| Patches for the dry floors (a, k, p, q, r) | The same patches at a wetness of 0.1 to 0.2 | `wet` of each kind |
+| Each wall's spoil at its foot, no ruled line | `bank`: height and reach by two noises along the wall, lumps on it, the spoil's layer painted wherever the bank rises, shaded 0.35 darker | `bank` in `floor` of `rock.py` |
+| The floor no brighter | The trodden layer keeps its tone or is darker (`trodden_coal`, 36 of 255 against 48); every spoil but the lime's is darker than the trodden middle | `one` in `kit.json` |
+| Twins | `unlike`: a mask of one noise over hollows and over the water of the wheel lines | `floor` in `rock.py` |
+| Water that runs along the drain | `drain`: on straight tiles a cut 3 cm deep and 16 cm wide, 96 cm from the middle, always on the same side of a road; its water is painted without a break, the cut itself fades at the joint of two tiles so that any two floors meet | `drain` in `floors.kinds` |
+| Where feet and tubs go, where nobody goes | `ruts` 0 in lime and stone; `trodden` 0.8 and 0.45; `strewn` 0.8 in stone | the same |
+
+New pictures: `kit_spoil` from `rocks_ground_02`, already credited in `assets/gen/mine/CREDITS.md`. The floors' pieces are 58 where they were 39.
+
+**Not built.** The track: sleepers, the dust between them and the rails are as they were, and the floor under a track does not know of it. Which road has rails is told by the rail alone. The pale band at the foot of the dense wall of (10, 7), seen in `floor_e_stone`, is that wall's own pale layer and was there before.
+
+### The corner
+
+All eight views of the corner are the same to the last pixel as before this part, at 960x540 (`ca_east` to `ch_enter`, `work/corner/floor/f_before` and `f_now`); `ca_east`, `cc_wall` and `ch_enter` also at 1920x1080 after the first half.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, each twice, no build running.
+
+| State | Card, middle, ms | Card, slowest 1% |
+| --- | --- | --- |
+| Before, kit 27 | 9.72, 9.71 | 9.92, 9.96 |
+| After the stone and the planks | 9.82, 9.84 | 10.07, 10.08 |
+| Now, with the floors | 9.32, 9.34 | 9.57, 9.62 |
+
+The last pair was run while five build processes of other makers ran; the others with none. It draws 205,027 triangles where the lines above draw 223,023. **Why there are 18,000 fewer was not found**: no piece was reported missing from the kit, and only the floors and their table changed between the two runs. Until it is found, the last line is not proof that the floors cost nothing.
+
+The sixteenth part measured 9.68 for the first line; the limit was 0.5 ms over it. Pictures on the card 568 MB where they were 531. The kit folder is 56 by `du` (53.2 by its bytes) MB where kit 27 is 50 (46.8): `kit_stone`, `kit_lime_flaked` and `kit_spoil` with their relief and surface pictures, and 57 more floor files. Floor pieces that are no longer laid were taken out of the folder by hand; the kit's tool does not remove them.
+
+### Tests
+
+Release, on this computer. After the first half: `cargo fmt -p tickora-mine --check` and `cargo clippy --all-targets -D warnings` of tickora-mine, tickora-render and coal-mine clean, `cargo test -p tickora-mine` passes. After the floor: the same three again, clippy clean, 223 tests pass, one ignored, none fail. The kit's `test_mine_kit.py`, 17, pass and `lay.py --check` passes; the test that any two floors meet failed once, on the drain's cut, and passes with the cut fading at the joint. `cargo fmt --all` does not run in this tree (`third_party/alacritty_terminal` is taken for a member of another workspace). **Not run:** the other crates' tests, `bake_light --check`. The stored pictures were not recorded again.
+
 ## The sixteenth part: the arm in the flame's light, and two of the judge's three mends
 
 After the judgement in `work/night-look/roads3/judgement.md`. **The pictures are not graded here.** The same thirteen at 1920x1080 in `work/night-look/roads4`; before beside now, with the lantern open at nine more places, on `work/night-look/roads-walls-2.jpg`. Kit folder `work/kit-made-27`, kit branch `overnight/kit` aeb3920c. `overnight/hands-all` 7b347e32 is joined. No renderer code, no lamp, no floor, no thing, no rule of play and no hash was touched. **The pale stone is not mended**: what was found about it is under "Next step".
@@ -1148,16 +1244,11 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-**The pale stone, the first of the judge's three changes.** Found, not built:
+**Find the 18,000 triangles** of the cost table in the seventeenth part before the floors are called free: run `mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter` with `work/corner/floor/before` and kit 27, then with `work/corner/floor/bin` and kit 28, with no build running, and compare the pieces drawn.
 
-- The picture is soft in itself and small for the wall. `wall_shale` comes from `dark_rock_02`, whose detail is 0.160 at its full 2,048 pixels and 0.142 at the kit's 1,024. It lies twice on a tile, 6.8 pixels a centimetre; at 60 cm one pixel of the screen is 0.09 cm, so it is drawn 1.6 times its size. `fault_pale` lies once, 3.4 pixels a centimetre. It is not stretched: both ways run by the same measure.
-- The lime's own colour has grain (0.354) but its relief picture has none (0.033), and `lime_white` sets no `bumps`. Its edge is the paint on the wall's corners, 8 cm apart, sharpened by the layers' hardness of 0.55 and no further: the layers are mixed by that paint alone, never by a picture.
-- A source that holds: `rock_face_03` in `work/cc0`, 0.184 at 1,024, with chips and fine cracks, already in `assets/gen/mine/CREDITS.md`. Three times on a tile it is 10 pixels a centimetre.
-- The rock behind the boards of the corner is `look_seam` (`rock_back` in `road.py`). Views a, c and h stay only if `look_seam`, `seam_shale` and their pictures stay, so the roads need layer materials of their own: one for e and s, `look_lime` and `look_fault` with the new stone in place of `seam_shale` and `fault_pale`.
-- Flakes with an edge and a thickness need a picture: lime with holes that show the same stone at the same three repeats, a dark rim under each edge and a step in the relief picture; then `LIME_FLAKED` in `rock.py` goes. The surface picture of `kit_lime` can be shared.
-- Room: the kit is 50 MB of 52. Check `ca_east`, `cc_wall` and `ch_enter` pixel by pixel after every change, and the card's time at (7.6, 7, 305): the dense wall of (10, 7) is in that view.
+Then, for the floor: the track (sleepers, dust between them, rails bright on top only, a floor that knows where a track lies); the pictures of roads a, n and o, which are too dark to show their floor; the blind judge's reading of `work/night-look/roads5`. Then things, pass 4 of the plan in the twelfth part.
 
-Scratch files, scripts and the binaries of each state: `work/corner/walls2` (`build.sh`, `kit.sh`, `shots.sh`, `sheet.py`, `m.py` for the arm's boxes and the detail of a crop). After the stone: floor and things, passes 3 and 4 of the plan in the twelfth part.
+Scratch files, scripts and the binaries of each state: `work/corner/floor` (`build.sh`, `kit.sh`, `forty.sh`, `fourteen.sh`, `cost.sh`, `pairs.py`, `same.py` for two pictures pixel by pixel, `before` for the binaries of 02bf8836).
 
 ## Open choices
 
@@ -1307,3 +1398,17 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Braces on bare rock | drawn as before; not drawn; moved to timbered walls | not drawn on rock | `bare_rock` in `look/dressing.rs` |
 | Depth of the beds | 4 cm; 7 cm at most; deeper, which opens the wall's foot and top | 7 | `BED_DEPTHS_CM` in `rock.py` |
 | The pale band of the seam | 0.6 as bright mine-wide; dimmer under lamps only, which the kit cannot say | mine-wide | `seam_pale` in `kit.json` |
+| The pale stone's materials | `look_seam` changed, which changes the corner; materials of their own for e and s, the lime and the fault | their own: `look_shale` is new, `look_lime` and `look_fault` changed | `layers` in `kit.json` on `overnight/kit` |
+| How lime flakes | by the paint on the wall's corners, 8 cm apart; by a picture the kit makes, 40% gone in patches of 10 to 50 cm | the picture. One with smaller holes measured sharper, 0.197 against 0.165, and read as lace | `flaked` in `pictures` of `kit.json` |
+| The dense wall of (10, 7) | its own shale picture; `kit_stone` three times on the tile | `kit_stone` | `stone` in `special` to an empty table |
+| The weak roof's timber on a tile of the kit | the mine's flat `timber`; the kit's `wood_brown` with coal to 90 cm and dark ends | the kit's | `aged` in `look/events.rs` |
+| The round striped spots | left; a change to the shadow map's bias, which is renderer work | left, and described | - |
+| Which road gets which floor | three kinds by wetness, as it was; six kinds by what the walls shed and who goes there | six: coal b d g i m p q, drain f j o, lime c l, stone e k s, bark a r, brick n | `floor` in `place` of `kit.json`, then `lay.py` |
+| Where water mirrors | every floor; the corner and the three wet roads | the second: it is what costs at the slowest place | `mirror` in the floors' `layers` |
+| The corner's three pools in other roads | laid in every straight damp road; in the corner only | the corner only: they were the white blots of b, f and o | `middle` in `floors.kinds` to true |
+| Water along the wheel lines | both lines, everywhere; the wet roads only, and not both alike | the second | `line`, `unlike` in `floors.kinds` |
+| Wheel lines | every road; none in the lime and the stone roads | none there | `ruts` in `floors.kinds` |
+| The drain | none; a cut along one wall of the wet roads, on straight tiles, fading at the joints | the cut | `drain` in `floors.kinds` |
+| The bank's height | 10 cm everywhere; 3 to 19 cm, by the kind | by the kind; highest in the stone roads | `bank` in `floors.kinds` |
+| The kit's size | 56 MB by `du`, at the limit; `kit_spoil` or the stone's surface picture left out | 56 | `kit_spoil` in `pictures` |
+| Old floor pieces in the kit folder | left, 59 MB; taken out by hand | taken out | make the kit again from kit 27 |
