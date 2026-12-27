@@ -32,6 +32,10 @@ BOARD_DARK = 0.45
 BOARD_COAL_TO_CM = (8.0, 115.0)
 BOARD_COAL = 0.5
 SLEEPER_SHADE = 0.8
+SLEEPER_SUNK_CM = 7.0
+SPLIT_END_CM = 9.0
+RAIL_ENDS_CM = (1.0, 3.5)
+RAIL_ROWS = 2
 LAGGING_STYLES = (("old", 0.55), ("tarred", 0.3), ("sawn", 0.15))
 WIDTHS_CM = ((8.0, 13.0, 0.28), (14.0, 22.0, 0.47), (23.0, 31.0, 0.25))
 LOST = 0.1
@@ -161,8 +165,29 @@ def quiet(boards):
     return boards
 
 
+def split_end(board, long_cm):
+    top = board[..., 1] > (long_cm - 2.5) / shapes.METRE
+    lot = np.sin(board[..., 0] * 9173.0 + board[..., 2] * 3731.0) * 43758.5
+    board[..., 1] = np.where(top, board[..., 1] - SPLIT_END_CM / shapes.METRE * (lot - np.floor(lot)), board[..., 1])
+    board[..., 3:6] = shapes.flat_normals(board[..., :3])[:, None, :]
+    return board
+
+
+def rail_board(rng, ends, long_cm, wide_cm, thick_cm, level):
+    if level:
+        return wood.board(rng, long_cm, wide_cm, thick_cm, 1)
+    wide_cm = wide_cm * rng.uniform(0.9, 1.1)
+    edge = [ends.uniform(*wood.EDGE_WEAR) * min(wide_cm, thick_cm) ** 0.6 for _ in range(4)]
+    made = wood.worn(ends, long_cm, wide_cm, thick_cm, RAIL_ROWS, edge, ends.uniform(*RAIL_ENDS_CM), ends.uniform(-2.0, 2.0))
+    part = made[..., 1] / (long_cm / shapes.METRE)
+    made[..., 2] += rng.uniform(-0.012, 0.012) * np.sin(math.pi * part)
+    made[..., 0] += rng.uniform(-0.01, 0.01) * part
+    return made
+
+
 def boards_wall(spec, index, level):
     rng = np.random.default_rng([SEED, 17, index])
+    ends = np.random.default_rng([SEED, 23, index])
     groups, along = {}, -HALF
     rows = (3, 1, 1)[level]
     while along < HALF:
@@ -178,17 +203,19 @@ def boards_wall(spec, index, level):
                 foot = rng.uniform(14.0, 62.0)
                 long -= foot
             one = wood.board(rng, long, wood.BOARD_THICK_CM * rng.uniform(0.8, 1.6), wide - gap, rows)
+            if inside and LOST <= roll < LOST + BROKEN and level == 0:
+                one = split_end(one, long)
             lean = shapes.turn("x", rng.uniform(-2.4, 2.4)) @ shapes.turn("z", rng.uniform(-1.0, 0.4))
             groups.setdefault(style, []).append(at(one, [2.5 + rng.uniform(-0.8, 1.8), foot - 2.0, along + wide / 2.0], lean))
         along += wide
     for up in (rng.uniform(44.0, 72.0), rng.uniform(146.0, 180.0)):
         whole = rng.uniform() < 0.7 or level == timber.FAR_LEVEL
         long = 301.0 if whole else rng.uniform(120.0, 230.0)
-        rail = wood.board(rng, long, 4.0, rng.uniform(8.0, 14.0), 1)
+        rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level)
         start = -150.5 if whole or rng.uniform() < 0.5 else 150.5 - long
         groups.setdefault(pick(rng, BOARD_STYLES), []).append(at(rail, [5.8, up, start], shapes.turn("x", 90.0 + rng.uniform(-2.2, 2.2))))
     if level != timber.FAR_LEVEL and rng.uniform() < 0.6:
-        slipped = wood.board(rng, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), 1)
+        slipped = rail_board(rng, ends, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), level)
         groups.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
     boards = wooden(groups, [17, index])
     boards[..., 11] *= BOARD_SHADE
@@ -252,7 +279,7 @@ def sleepers(rng, found, key, places, level):
         long = rng.uniform(100.0, 122.0) * (0.55 if rng.uniform() < 0.25 else 1.0)
         one = wood.board(rng, long, rng.uniform(11.0, 15.0), 8.0, (2, 1, 1)[level])
         one = wood.lying(one, "z", [0.0, 0.0, 0.0], rng.uniform(-9.0, 9.0), long)
-        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-6.6, -6.0), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
+        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-6.6, -6.0) - SLEEPER_SUNK_CM, rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
     toned = wood.toned(np.concatenate(made), [*key, 1], "old")
     toned[..., 11] *= SLEEPER_SHADE
     join(found, TIMBER, toned)
@@ -453,7 +480,7 @@ def things(spec, index, level, scans):
             splinters(rng, found, 26.0, 1.0, level, 9, (10.0, 95.0))
             fallen(rng, found, 70.0, -1.0, 30.0, 104.0, 92.0, level, "sawn")
             splinters(rng, found, 82.0, -1.0, level, 6)
-            rail_on(rng, found, -4.0, 1.0, 147.0, 236.0, level, "new")
+            rail_on(rng, found, -4.0, 1.0, 147.0, 236.0, level, "old")
     else:
         sleepers(rng, found, [79, index], (-36.0, 30.0, 118.0), level)
         spill(rng, found, -150.0, -30.0, 1.0, level)
