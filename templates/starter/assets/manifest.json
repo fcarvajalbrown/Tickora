@@ -40,32 +40,6 @@
    "piece": "barrels",
    "triangles": 528
   },
-  "bulb": {
-   "collision": "none",
-   "files": [
-    "meshes/bulb.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "iron"
-   ],
-   "name": "bulb",
-   "piece": "bulb",
-   "triangles": 56
-  },
-  "bulb_glow": {
-   "collision": "none",
-   "files": [
-    "meshes/bulb_glow.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "bulb_glow",
-   "piece": "bulb",
-   "triangles": 64
-  },
   "cabinet": {
    "collision": "none",
    "files": [
@@ -312,6 +286,33 @@
    "piece": "loose_crate",
    "triangles": 156
   },
+  "note_post": {
+   "collision": "none",
+   "files": [
+    "meshes/note_post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "note_post",
+   "piece": "note_post",
+   "triangles": 52
+  },
+  "offcut": {
+   "collision": "none",
+   "files": [
+    "meshes/offcut.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "offcut",
+   "piece": "offcut",
+   "triangles": 36
+  },
   "stone": {
    "collision": "none",
    "files": [
@@ -384,10 +385,6 @@
   "barrels": [
    "barrels"
   ],
-  "bulb": [
-   "bulb_glow",
-   "bulb"
-  ],
   "cabinet": [
    "cabinet"
   ],
@@ -439,6 +436,12 @@
   ],
   "loose_crate": [
    "loose_crate"
+  ],
+  "note_post": [
+   "note_post"
+  ],
+  "offcut": [
+   "offcut"
   ],
   "stone": [
    "stone"

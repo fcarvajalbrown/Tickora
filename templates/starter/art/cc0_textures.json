@@ -16,6 +16,22 @@
   ]
  },
  {
+  "asset": "metal_plate_02",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate_02/metal_plate_02_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/metal_plate_02",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "b9f8044544e71d61fd1e5dd6ac5a8c077b3d27c7eb55e8a37eb4e5d367dbc481",
+  "files": [
+   "metal_plate_02_1k_AmbientOcclusion.jpg",
+   "metal_plate_02_1k_Color.jpg",
+   "metal_plate_02_1k_Displacement.jpg",
+   "metal_plate_02_1k_NormalGL.jpg",
+   "metal_plate_02_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "monastery_stone_floor",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/monastery_stone_floor/monastery_stone_floor_diff_1k.jpg",
@@ -29,6 +45,22 @@
    "monastery_stone_floor_1k_Displacement.jpg",
    "monastery_stone_floor_1k_NormalGL.jpg",
    "monastery_stone_floor_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "Paper003",
+  "attribute": "1K-JPG",
+  "url": "https://ambientcg.com/get?file=Paper003_1K-JPG.zip",
+  "page": "https://ambientcg.com/view?id=Paper003",
+  "licence": "CC0 1.0",
+  "sha256": "90b44da4c960ba044b37c26713c50ef1986687a522f1bbe847aeb9b471409040",
+  "files": [
+   "Paper003.png",
+   "Paper003_1K-JPG_Color.jpg",
+   "Paper003_1K-JPG_Displacement.jpg",
+   "Paper003_1K-JPG_NormalDX.jpg",
+   "Paper003_1K-JPG_NormalGL.jpg",
+   "Paper003_1K-JPG_Roughness.jpg"
   ]
  },
  {
@@ -77,6 +109,22 @@
    "rusty_metal_04_1k_Displacement.jpg",
    "rusty_metal_04_1k_NormalGL.jpg",
    "rusty_metal_04_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "rusty_metal_05",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_05/rusty_metal_05_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rusty_metal_05",
+  "licence": "CC0 1.0",
+  "author": "Amal Kumar",
+  "sha256": "beef4682e134eecf9ed14c9a317cbf5f46631fe74a6f0be5dd97242680bc2b7f",
+  "files": [
+   "rusty_metal_05_1k_AmbientOcclusion.jpg",
+   "rusty_metal_05_1k_Color.jpg",
+   "rusty_metal_05_1k_Displacement.jpg",
+   "rusty_metal_05_1k_NormalGL.jpg",
+   "rusty_metal_05_1k_Roughness.jpg"
   ]
  },
  {

@@ -358,6 +358,16 @@
       }
     },
     {
+      "id": "mesh-p5st",
+      "kind": "mesh",
+      "name": "Post with the note",
+      "at": [10, 480, 0],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/note_post.glb"
+      }
+    },
+    {
       "id": "mesh-parg",
       "kind": "mesh",
       "name": "Ceiling",
@@ -657,7 +667,7 @@
       "name": "Note",
       "at": [20, 480, 130],
       "set": {
-        "model": "meshes/flask.glb",
+        "model": "meshes/things/note.glb",
         "text": [
           "The key is in the dark corner.",
           "Do not stay there."
@@ -673,7 +683,9 @@
       "set": {
         "attenuation_radius": 900,
         "color": [1, 0.86, 0.68],
-        "intensity": 3.5
+        "glow": "meshes/things/hanging_bulb_glow.glb",
+        "intensity": 3.5,
+        "model": "meshes/things/hanging_bulb.glb"
       }
     },
     {

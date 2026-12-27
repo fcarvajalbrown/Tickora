@@ -1,0 +1,45 @@
+[
+ {
+  "name": "Lantern_01",
+  "asset": "Lantern_01",
+  "attribute": "polyhaven-1k-gltf",
+  "page": "https://polyhaven.com/a/Lantern_01",
+  "licence": "CC0 1.0",
+  "author": "Rajil Jose Macatangay",
+  "polycount": 33902,
+  "size_mm": [
+   122.08568677306175,
+   97.18310832977295,
+   294.2466139793396
+  ],
+  "files": {
+   "Lantern_01.bin": "cb0c7eaaea361546201ba1c4324581ac7147c221851657b6e23d2f854beabe49",
+   "Lantern_01.gltf": "d3f8d7a7afec96d55d3b7f20c3e329c909d19d37047902a826bc157f77c27819",
+   "textures/Lantern_01_brass_arm_1k.jpg": "479e7105b170713373fdcca0c2f7dcce81913990f60cd4cfba1631f80f550191",
+   "textures/Lantern_01_brass_diff_1k.jpg": "d19d4c9417719a89ad824ce3a142f38f5e58c47b8640edca5eacca66918b608e",
+   "textures/Lantern_01_brass_nor_gl_1k.jpg": "95f89554c659712c7591a2a3d61178c9c0c0ef2c26e133005f24e2366a10f9b8"
+  }
+ },
+ {
+  "name": "lightbulb_01",
+  "asset": "lightbulb_01",
+  "attribute": "polyhaven-1k-gltf",
+  "page": "https://polyhaven.com/a/lightbulb_01",
+  "licence": "CC0 1.0",
+  "author": "Josh Dean",
+  "polycount": 4372,
+  "size_mm": [
+   59.98999997973442,
+   59.99000743031502,
+   100.28896853327751
+  ],
+  "files": {
+   "lightbulb_01.bin": "6df75cf32b286d6ead20a98c26ddab7fd46a5742c4e4c52eeec1bbb20126b737",
+   "lightbulb_01.gltf": "6b17f2a316b0562fc5eeaa9a7dd64855c0f76499b64e9ad45081ed7243116826",
+   "textures/lightbulb_01_arm_1k.jpg": "0602d1b32e535f5af1bebc36dda76498dec87c4b2c144fd68d82b54bcb460260",
+   "textures/lightbulb_01_diff_1k.jpg": "8b11885644f5c1d08eb142974ceb8e43edfe7585042fa1e45ff86e79e3569863",
+   "textures/lightbulb_01_emissive_1k.jpg": "4267e103b28112291061a722430ca9d75909bb7c3cbe4d7466a67f608e26aeee",
+   "textures/lightbulb_01_nor_gl_1k.jpg": "7003bb598feee5cf0d592d53e228992afe56580a0f012a38ce888f5fe9ea98f2"
+  }
+ }
+]

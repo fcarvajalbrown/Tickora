@@ -269,7 +269,9 @@
         "attenuation_radius": 700,
         "color": [1, 0.82, 0.64],
         "fade": 0.3,
-        "intensity": 2.5
+        "glow": "meshes/things/hanging_bulb_glow.glb",
+        "intensity": 2.5,
+        "model": "meshes/things/hanging_bulb.glb"
       }
     },
     {

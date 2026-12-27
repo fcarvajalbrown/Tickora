@@ -683,7 +683,9 @@
       "set": {
         "attenuation_radius": 700,
         "color": [1, 0.86, 0.68],
-        "intensity": 3
+        "glow": "meshes/things/hanging_bulb_glow.glb",
+        "intensity": 3,
+        "model": "meshes/things/hanging_bulb.glb"
       }
     },
     {
@@ -695,7 +697,9 @@
       "set": {
         "attenuation_radius": 800,
         "color": [0.7, 0.82, 1],
-        "intensity": 2
+        "glow": "meshes/things/hanging_bulb_glow.glb",
+        "intensity": 2,
+        "model": "meshes/things/hanging_bulb.glb"
       }
     },
     {
