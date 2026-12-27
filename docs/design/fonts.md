@@ -89,8 +89,6 @@ Our own code is the outline to rectangles (`outlines.rs`, about 200 lines withou
 
 ## Cost
 
-COST
-
 ## What other scripts still need
 
 | Script | Works | Missing |

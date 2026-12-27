@@ -210,9 +210,8 @@ impl Font {
             let known = drawn.known.read().unwrap();
             known.values().copied().flatten().collect::<Vec<_>>()
         });
-        let sizes = glyphs.map(|glyph| {
-            size_of::<Glyph>() + glyph.runs.capacity() * size_of::<Run>()
-        });
+        let sizes =
+            glyphs.map(|glyph| size_of::<Glyph>() + glyph.runs.capacity() * size_of::<Run>());
         sizes.fold((0, 0), |(count, bytes), size| (count + 1, bytes + size))
     }
 
@@ -233,11 +232,7 @@ impl Font {
             .unwrap_or(&self.faces[0])
     }
 
-    pub fn between(
-        &self,
-        (least, wanted): (u32, u32),
-        fits: impl Fn(&Face) -> bool,
-    ) -> &Face {
+    pub fn between(&self, (least, wanted): (u32, u32), fits: impl Fn(&Face) -> bool) -> &Face {
         let (least, wanted) = (self.at_most(least), self.at_most(wanted));
         let mut larger = self.faces[least..=wanted.max(least)].iter().rev();
         larger.find(|face| fits(face)).unwrap_or(&self.faces[least])
@@ -454,7 +449,7 @@ mod tests {
         assert_ne!(picture(&without, "A"), picture(inter, "A"));
         assert_eq!(picture(&without, "B"), picture(inter, "B"));
         assert!((baseline(&without) - baseline(inter)).abs() <= 1);
-        let nobody_has = '\u{e000}';
+        let nobody_has = '\u{4e00}';
         assert!(!without.has(nobody_has));
         assert_eq!(
             picture(&without, &nobody_has.to_string()),

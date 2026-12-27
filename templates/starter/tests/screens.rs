@@ -302,7 +302,11 @@ fn a_copy_that_speaks(name: &str) -> PathBuf {
     std::fs::copy(fonts.join(file), root.join("fonts").join(file)).unwrap();
     let about = std::fs::read_to_string(root.join("tickora.json")).unwrap();
     let named = format!("{IN_ANY_LETTERS}\", \"font\": \"fonts/{file}");
-    std::fs::write(root.join("tickora.json"), about.replace("Starter Game", &named)).unwrap();
+    std::fs::write(
+        root.join("tickora.json"),
+        about.replace("Starter Game", &named),
+    )
+    .unwrap();
     let level = root.join("levels/small_room.level.json");
     let text = std::fs::read_to_string(&level).unwrap();
     let sound = |id: &str, more: &str| {
@@ -310,7 +314,10 @@ fn a_copy_that_speaks(name: &str) -> PathBuf {
             r#"{{"id": "{id}", "kind": "sound", "at": [100, 100, 100], "set": {{"sound": "audio/cellar.wav", "starts_playing": true, {more}}}}},"#
         )
     };
-    let voice = sound("sound-voice", &format!(r#""reach": 0, "subtitle": "{SAID}""#));
+    let voice = sound(
+        "sound-voice",
+        &format!(r#""reach": 0, "subtitle": "{SAID}""#),
+    );
     let water = sound(
         "sound-water",
         &format!(r#""reach": 0, "speech": false, "subtitle": "{HEARD}""#),

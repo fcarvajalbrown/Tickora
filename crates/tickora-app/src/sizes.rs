@@ -25,7 +25,8 @@ const PLAYING: Situation = Situation {
     save_is_offered: true,
     is_playing: true,
 };
-const NOTICE: &str = "This save is from before the level or the game was changed, so it cannot be loaded.";
+const NOTICE: &str =
+    "This save is from before the level or the game was changed, so it cannot be loaded.";
 
 fn spanish() -> Language {
     let file = include_str!("../../../templates/starter/languages/es.json");
@@ -229,7 +230,8 @@ fn what_letters_cost() {
     let mut canvas = Canvas::new(1920, 1080);
     let began = Instant::now();
     for size in font::faces().iter().map(|face| face.size) {
-        font.face(size).draw(&mut canvas, &alphabet, (0, 0), 0, [255; 4]);
+        font.face(size)
+            .draw(&mut canvas, &alphabet, (0, 0), 0, [255; 4]);
     }
     let (letters, bytes) = font.kept();
     println!(

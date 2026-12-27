@@ -17,9 +17,9 @@ use tickora_app::settings::Chosen;
 use tickora_app::sheet::{Letter, Reader, translated, wrapped};
 use tickora_app::stack::{Block, stacked};
 use tickora_app::{
-    Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, Letters, MouseButton,
-    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences, Saves, Sound,
-    Stage, Subtitles, Words, store,
+    Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, Letters,
+    MouseButton, MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences,
+    Saves, Sound, Stage, Subtitles, Words, store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
@@ -740,11 +740,13 @@ impl Window {
         match now.0 {
             Some(OnScreen::Pack) => {
                 self.pack = PackPage::default();
-                self.pack.speak(self.front.words(), self.front.settings.letters());
+                self.pack
+                    .speak(self.front.words(), self.front.settings.letters());
             }
             Some(OnScreen::Journal) if !was_reading => {
                 self.journal = JournalPage::at_the_newest(cellar.pages().len());
-                self.journal.speak(self.front.words(), self.front.settings.letters());
+                self.journal
+                    .speak(self.front.words(), self.front.settings.letters());
             }
             _ => {}
         }
@@ -841,8 +843,10 @@ impl Window {
     }
 
     fn go_on(&mut self) -> Action {
-        self.pack.speak(self.front.words(), self.front.settings.letters());
-        self.journal.speak(self.front.words(), self.front.settings.letters());
+        self.pack
+            .speak(self.front.words(), self.front.settings.letters());
+        self.journal
+            .speak(self.front.words(), self.front.settings.letters());
         self.front.close();
         self.stage.resume();
         Action::TakeMouse
@@ -1082,16 +1086,16 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
     draw_all(canvas, &said);
 }
 
-struct Said {
+struct Told {
     text: String,
     y: i32,
     color: [u8; 4],
     is_a_subtitle: bool,
 }
 
-impl Said {
-    fn at(y: i32, text: impl Into<String>, color: [u8; 4]) -> Said {
-        Said {
+impl Told {
+    fn at(y: i32, text: impl Into<String>, color: [u8; 4]) -> Told {
+        Told {
             text: text.into(),
             y,
             color,
@@ -1100,7 +1104,7 @@ impl Said {
     }
 }
 
-fn draw_all(canvas: &mut Canvas, said: &[Said]) {
+fn draw_all(canvas: &mut Canvas, said: &[Told]) {
     let metrics = canvas.metrics();
     let blocks = said.iter().map(|said| Block {
         text: &said.text,
@@ -1113,7 +1117,7 @@ fn draw_all(canvas: &mut Canvas, said: &[Said]) {
     stacked(canvas, &blocks, canvas.height as i32 * 24 / 25);
 }
 
-fn read_out(cellar: &Cellar, hints: &Hints, height: i32) -> Vec<Said> {
+fn read_out(cellar: &Cellar, hints: &Hints, height: i32) -> Vec<Told> {
     let subtitles = cellar.subtitles().into_iter();
     let wanted = subtitles.filter(|it| hints.subtitles.shows(it.is_speech));
     let mut wanted: Vec<_> = wanted.collect();
@@ -1121,9 +1125,9 @@ fn read_out(cellar: &Cellar, hints: &Hints, height: i32) -> Vec<Said> {
     wanted.dedup();
     let shown = wanted.iter().take(MOST_SUBTITLES);
     shown
-        .map(|it| Said {
+        .map(|it| Told {
             is_a_subtitle: true,
-            ..Said::at(height, hints.words.of(&it.text), TEXT)
+            ..Told::at(height, hints.words.of(&it.text), TEXT)
         })
         .collect()
 }
@@ -1133,7 +1137,7 @@ fn said_while_playing(
     (tick, began): (u64, u64),
     hints: &Hints,
     (height, line): (i32, i32),
-) -> Vec<Said> {
+) -> Vec<Told> {
     let mut said = Vec::new();
     if let Some(prompt) = cellar.prompt() {
         let text = hints.words.of(&prompt.text);
@@ -1142,12 +1146,12 @@ fn said_while_playing(
         } else {
             (text.into_owned(), DIM)
         };
-        said.push(Said::at(height * 3 / 5, text, color));
+        said.push(Told::at(height * 3 / 5, text, color));
     }
     if let Some((message, ticks_left)) = cellar.message() {
         let left = ticks_left as f64 / f64::from(TICKS_PER_SECOND);
         let message = hints.words.of(message);
-        said.push(Said::at(height * 27 / 40, message, faded(TEXT, left)));
+        said.push(Told::at(height * 27 / 40, message, faded(TEXT, left)));
     }
     let since = tick.saturating_sub(began);
     if since < OPENING_TICKS {
@@ -1156,7 +1160,7 @@ fn said_while_playing(
         let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
         for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
             let y = height * 3 / 4 + row * line;
-            said.push(Said::at(y, hints.words.of(text), faded(TEXT, left)));
+            said.push(Told::at(y, hints.words.of(text), faded(TEXT, left)));
         }
     }
     said

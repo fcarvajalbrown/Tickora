@@ -305,7 +305,9 @@ impl ControlsPage {
             let y = layout.top + (place - layout.seen.start) as i32 * layout.line;
             for (column, text) in words.iter().enumerate() {
                 let mut after = (column + 1..3).filter(|after| !words[*after].is_empty());
-                let end = after.next().map_or(width * 97 / 100, |after| columns[after] - gap);
+                let end = after
+                    .next()
+                    .map_or(width * 97 / 100, |after| columns[after] - gap);
                 let room = u32::try_from(end - columns[column]).unwrap_or(0);
                 let (face, text) = canvas.fitted(small.size, text, room);
                 shadowed(canvas, face, &text, (columns[column], y), 0, color);
