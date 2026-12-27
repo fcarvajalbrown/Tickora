@@ -1,10 +1,17 @@
 use tickora_core::path::AssetPath;
 
+use crate::error::Warning;
+use crate::item_file::{ITEM_ENDING, ITEM_FOLDER};
+use crate::meter_file::{METER_ENDING, METER_FOLDER};
 use crate::project::Project;
 
 pub const MATERIAL_FOLDER: &str = "assets/materials/";
 pub const MATERIAL_ENDING: &str = ".material.json";
-pub(crate) const TEXT_FILES: [(&str, &str); 1] = [(MATERIAL_FOLDER, MATERIAL_ENDING)];
+pub(crate) const TEXT_FILES: [(&str, &str); 3] = [
+    (MATERIAL_FOLDER, MATERIAL_ENDING),
+    (ITEM_FOLDER, ITEM_ENDING),
+    (METER_FOLDER, METER_ENDING),
+];
 
 pub fn material_file(name: &str) -> Result<AssetPath, String> {
     AssetPath::new(&format!("{MATERIAL_FOLDER}{name}{MATERIAL_ENDING}"))
@@ -41,6 +48,31 @@ pub(crate) fn text_of<'a>(project: &'a Project, file: &AssetPath) -> Option<&'a 
 
 pub(crate) fn all_texts(project: &Project) -> impl Iterator<Item = (&AssetPath, &str)> {
     project.functions().chain(project.texts())
+}
+
+pub(crate) fn texts_described(
+    project: &Project,
+    folder: &str,
+    ending: &str,
+    mut read: impl FnMut(&str, &[u8]) -> Result<Vec<String>, String>,
+) -> Vec<Warning> {
+    let mut told = Vec::new();
+    for (file, text) in project.texts() {
+        let name = file.as_str().strip_prefix(folder);
+        let Some(name) = name.and_then(|name| name.strip_suffix(ending)) else {
+            continue;
+        };
+        match read(name, text.as_bytes()) {
+            Ok(reasons) => told.extend(reasons.iter().map(|it| format!("{file}: {it}"))),
+            Err(reason) => told.push(format!("{file} is not read: {reason}")),
+        }
+    }
+    told.into_iter()
+        .map(|reason| Warning {
+            object: None,
+            reason,
+        })
+        .collect()
 }
 
 #[cfg(test)]

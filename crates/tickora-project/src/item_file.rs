@@ -12,7 +12,9 @@ use crate::json::Json;
 use crate::kind::{Type, Value};
 use crate::meter_file::Meters;
 use crate::number::Hundredths;
+use crate::project::Project;
 use crate::read::{self, Members};
+use crate::text_file::texts_described;
 use crate::write;
 
 pub const ITEM_FOLDER: &str = "items/";
@@ -20,6 +22,40 @@ pub const ITEM_ENDING: &str = ".item.json";
 pub const MOST_ITEMS: usize = 256;
 pub const MOST_IN_A_PLACE: u32 = 99;
 pub const LONGEST_ITEM_TEXT: usize = 400;
+pub const ITEM_MEMBERS: [(&str, &str); 11] = [
+    ("label", "its name on the screen, needed"),
+    ("text", "what the pack says about it, up to 400 letters"),
+    (
+        "model",
+        "a GLB or glTF file in the assets folder, such as \"meshes/fuse.glb\", needed",
+    ),
+    (
+        "at_most",
+        "how many fit in one place of the pack, 1 to 99; usually 1",
+    ),
+    ("can_drop", "true or false; usually true"),
+    (
+        "gives",
+        "what using it adds to meters: a list of {\"meter\": \"fear\", \"by\": -20}",
+    ),
+    (
+        "made_from",
+        "pairs of items it is made from: a list of {\"of\": [\"rag\", \"bottle\"], \"keeps\": [\"rag\"]}; keeps names what is not used up",
+    ),
+    ("run", "the name of a function that runs when it is used"),
+    (
+        "on_made",
+        "the name of a function that runs when it was made from others",
+    ),
+    (
+        "sound",
+        "a sound file in the assets folder, heard when it is used",
+    ),
+    (
+        "loudness",
+        "how far that sound carries, 0 to 100; usually 5",
+    ),
+];
 const MOST_PAIRS: usize = 16;
 const MOST_GIVEN: usize = 16;
 const FORMAT: &str = "tickora-item";
@@ -331,13 +367,25 @@ pub fn missing_item(items: &Items, warnings: &[Warning], name: &str) -> Option<S
     Some(reason.unwrap_or_else(|| format!("There is no {file} in this project")))
 }
 
-pub fn project_items(root: &Path) -> (Items, Vec<Warning>) {
-    let mut items = Items::default();
-    let warnings = files_described(root, ITEM_FOLDER, ITEM_ENDING, |name, bytes| {
+impl Items {
+    fn take(&mut self, name: &str, bytes: &[u8]) -> Result<Vec<String>, String> {
         let item = Item::read(bytes).map_err(|error| error.to_string())?;
         let unknown = unknown_members(&item.extra);
-        items.add(name, item)?;
+        self.add(name, item)?;
         Ok(unknown)
-    });
+    }
+}
+
+pub fn project_items(root: &Path) -> (Items, Vec<Warning>) {
+    let mut items = Items::default();
+    let take = |name: &str, bytes: &[u8]| items.take(name, bytes);
+    let warnings = files_described(root, ITEM_FOLDER, ITEM_ENDING, take);
+    (items, warnings)
+}
+
+pub fn items_of(project: &Project) -> (Items, Vec<Warning>) {
+    let mut items = Items::default();
+    let take = |name: &str, bytes: &[u8]| items.take(name, bytes);
+    let warnings = texts_described(project, ITEM_FOLDER, ITEM_ENDING, take);
     (items, warnings)
 }

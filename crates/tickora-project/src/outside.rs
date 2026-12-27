@@ -24,17 +24,17 @@ use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER};
 use crate::text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, all_texts, is_text_file, text_of};
 
 const MOST_NAMED: usize = 3;
-const OTHERS: [(&str, &str); 4] = [
-    (ITEM_FOLDER, ITEM_ENDING),
-    (METER_FOLDER, METER_ENDING),
+const OTHERS: [(&str, &str); 2] = [
     (LANGUAGE_FOLDER, LANGUAGE_ENDING),
     (KIND_FOLDER, KIND_ENDING),
 ];
-const IN_STEPS: [(&str, &[&str]); 4] = [
+const IN_STEPS: [(&str, &[&str]); 6] = [
     (LEVEL_FOLDER, &[LEVEL_ENDING, SCRIPT_ENDING, GRAPH_ENDING]),
     (SCRIPT_FOLDER, &[SCRIPT_ENDING]),
     (GRAPH_FOLDER, &[GRAPH_ENDING]),
     (MATERIAL_FOLDER, &[MATERIAL_ENDING]),
+    (ITEM_FOLDER, &[ITEM_ENDING]),
+    (METER_FOLDER, &[METER_ENDING]),
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -608,7 +608,8 @@ fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
     desk.enter(Role::SpinButton, "Intensity", "7");
     std::fs::write(desk.folder.file(cellar::LEVEL), "{").unwrap();
     desk.press(Modifiers::COMMAND, Key::S);
-    desk.window.get_by_label_contains("changed in another program");
+    desk.window
+        .get_by_label_contains("changed in another program");
     desk.window.get_by_label_contains("2 warnings");
 }
 

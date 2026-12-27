@@ -202,14 +202,14 @@ impl EditorApp {
                 let at_once = plan.iter().flat_map(|plan| plan.written_at_once());
                 let at_once: Vec<AssetPath> = at_once.cloned().collect();
                 let mut about = format!(
-                    "{}, {}.\n{}\nLevels, scripts, graphs and materials come back as one step that Undo takes away, and are written when you save.",
+                    "{}, {}.\n{}\nThey come back as one step that Undo takes away, and are written when you save.",
                     backup.why().about(),
                     ago(backup.seconds_ago()).to_lowercase(),
                     listed(&backup.files()),
                 );
                 if !at_once.is_empty() {
                     about += &format!(
-                        "\nWritten at once, after a backup of what is there now:\n{}",
+                        "\nNot part of that step, and written at once after a backup of what is there now:\n{}",
                         listed(&at_once)
                     );
                 }

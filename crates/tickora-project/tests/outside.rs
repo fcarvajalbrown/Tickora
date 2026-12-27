@@ -3,8 +3,8 @@ use std::path::PathBuf;
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Clash, Command, Edit, Field, Hundredths, Keep, Kinds, Level, MOST_CREATURES, Object,
-    ObjectId, Outside, Project, ProjectFolder, Value,
+    Author, Clash, Command, Edit, Field, Hundredths, Json, Keep, Kinds, Level, MOST_CREATURES,
+    Object, ObjectId, Outside, Project, ProjectFolder, Value,
 };
 
 const LEVEL: &str = "levels/cellar.level.json";
@@ -329,7 +329,38 @@ fn a_script_and_a_material_ask_when_both_sides_changed_them() {
 }
 
 #[test]
-fn the_project_file_words_items_and_kinds_are_read_again_without_a_step() {
+fn an_item_and_a_meter_changed_outside_are_one_step() {
+    let scratch = Scratch::new("carried");
+    let files = ["items/rope.item.json", "meters/fear.meter.json"];
+    for file in files {
+        scratch.write(file, "{}");
+    }
+    let (mut folder, mut project) = scratch.open();
+    for file in files {
+        scratch.write(file, "{ }");
+    }
+    let outside = folder.look_outside(&project);
+    takes(&mut folder, &mut project, outside, Keep::Mine);
+    let name = format!("Read {} again", files.join(" and "));
+    assert_eq!(steps(&project), [(Author::Outside, name)]);
+    assert_eq!(project.text(&path(files[0])), Some("{ }"));
+    project.undo().unwrap();
+    assert_eq!(project.text(&path(files[0])), Some("{}"));
+    assert_eq!(folder.unsaved(&project).len(), 2);
+}
+
+#[test]
+fn a_setting_of_the_project_changed_here_is_no_change_from_outside() {
+    let scratch = Scratch::new("own-settings");
+    let (mut folder, project) = scratch.open();
+    let set = Json::parse("{\"saving\": \"menu\"}").unwrap();
+    let about = folder.about().with(&set).unwrap();
+    folder.change_about(about).unwrap();
+    assert!(folder.look_outside(&project).is_empty());
+}
+
+#[test]
+fn the_project_file_words_and_kinds_are_read_again_without_a_step() {
     let scratch = Scratch::new("others");
     let (mut folder, mut project) = scratch.open();
     let about = format!(
@@ -337,10 +368,9 @@ fn the_project_file_words_items_and_kinds_are_read_again_without_a_step() {
     );
     scratch.write("tickora.json", &about);
     scratch.write(WORDS, "{");
-    scratch.write("items/rope.item.json", "{}");
     scratch.write("kinds/bat.kind.json", "{}");
     let outside = folder.look_outside(&project);
-    assert_eq!(outside.files().count(), 4);
+    assert_eq!(outside.files().count(), 3);
     takes(&mut folder, &mut project, outside, Keep::Mine);
     assert_eq!(folder.about().name, "Other");
     let warnings: Vec<String> = folder.warnings().iter().map(ToString::to_string).collect();

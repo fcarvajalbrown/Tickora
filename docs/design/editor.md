@@ -156,8 +156,8 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 
 | Files | Changed outside | Backed up |
 | --- | --- | --- |
-| Levels, scripts, graphs, materials | One step for all that changed between two looks. A new file is no step, because undoing it would delete a file. A file that is gone is a step, and Undo brings it back | Yes |
-| `tickora.json`, languages, items, meters | Read again, no step, because the editor has no command for them | Yes |
+| Levels, scripts, graphs, materials, items, meters | One step for all that changed between two looks. A new file is no step, because undoing it would delete a file. A file that is gone is a step, and Undo brings it back | Yes |
+| `tickora.json`, languages | Read again, no step, because the editor has no command for them | Yes |
 | `kinds/` | Not used until the project is opened again; a warning says so | Yes |
 | Pictures, models, sounds | Read again, as before | No |
 | `scenarios/`, `src/` and all else | Not looked at | No |
@@ -166,14 +166,14 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 
 - Different objects, or different settings of one object: both stay, and nothing is asked.
 - The same setting: the editor shows both values and asks *Keep Mine*, *Take the Other* or *Decide Later*. After *Decide Later* saving asks again, and until then the file on disk is not touched.
-- A script, a graph or a material counts as one setting. So does an object that one side deleted.
+- A script, a graph, a material, an item or a meter counts as one setting. So does an object that one side deleted.
 - When both changes together would make a level that cannot be read, the whole file is asked about.
 - A file that cannot be read, or is gone or empty, is looked at a second time before it counts, because another program may be in the middle of writing it. A broken one is a warning, the editor keeps what it had, and saving refuses to write over it.
 - While the game plays in the 3D view, or a value is being dragged or typed, the look waits.
 
 ### Backups
 
-A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. A person can open and copy them without the editor. There is no list or other file beside them.
+A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. A person can open and copy them without the editor. There is no list or other file beside them. A backup does not say that a file was deleted.
 
 | When | What is copied |
 | --- | --- |
@@ -185,7 +185,7 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 | The person leaves without saving | The same, kept in the list |
 
 - **After a crash** the copy of unsaved work is still there, and the editor offers it when it opens the project. It comes back as one step that can be undone, and no file is written until the person saves. If a file on disk was changed since, the same question as above is asked, so an old backup never wins by itself. Said no, it stays in the list.
-- **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs and materials come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
+- **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs, materials, items and meters come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
 - **What is kept:** the newest 20, then the last one of each day for 30 days, up to 500 MB together. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
 - **No half files.** A backup is written under another name, pushed to the disk and then renamed. A file of the project is saved in the same way, one after the other, so a crash in between leaves some old and some new, each whole; the unsaved copy brings the rest back.
 - **A second editor** on the same project does not offer the work of the first.
