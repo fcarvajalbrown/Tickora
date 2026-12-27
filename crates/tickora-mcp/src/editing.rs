@@ -138,7 +138,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_new_level",
-            "Add a level to the project as one step that can be undone, as New Level in the editor does, or as Save Level As with copy_of: then it begins with everything the other level has, its script and graph too. The file is made from the name: \"Coal store\" becomes levels/coal_store.level.json. A name that is taken is refused. Nothing is on the disk before tickora_save_project. A new level is empty: give it a start, a floor and lamps, and join it to another with an exit there and an arrival here.",
+            "Add a level to the project as one step that can be undone, as New Level in the editor does, or as Save Level As with copy_of: then it begins with everything the other level has, its script and graph too. The file is made from the name: \"Coal store\" becomes levels/coal_store.level.json. A name that is taken is refused. Nothing is on the disk before tickora_save_project. When tickora.json names no first_level, the game starts in the first level by name, which can be the new one: tickora_open_project tells it as first_level. A new level is empty: give it a start, a floor and lamps, and join it to another with an exit there and an arrival here.",
             json!({
                 "name": text("The name of the level, for people."),
                 "copy_of": text("Begin as a copy of this level file, such as \"levels/cellar.level.json\"."),
