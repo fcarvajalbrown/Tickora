@@ -293,6 +293,10 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
         ("lift", vec!["Add", "Lift", "meshes/flask.glb"]),
         ("lever", vec!["Add", "Lever", "meshes/flask.glb"]),
         ("wheel", vec!["Add", "Wheel", "meshes/flask.glb"]),
+        ("box_shape", vec!["Add", "Box Shape"]),
+        ("wedge_shape", vec!["Add", "Wedge Shape"]),
+        ("stair_shape", vec!["Add", "Stair Shape"]),
+        ("cylinder_shape", vec!["Add", "Cylinder Shape"]),
     ] {
         let mut hands = self::hands();
         hands.editor.app_mut().tools_mut().place.on = false;

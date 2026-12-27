@@ -12,6 +12,7 @@ mod parts;
 pub mod pick;
 pub mod ray;
 mod shape;
+mod shapes;
 pub mod view;
 
 pub use assets::{AssetFile, ProjectAssets, material_texts};

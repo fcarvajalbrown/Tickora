@@ -37,7 +37,7 @@ The list of what is missing, such as `languages/es.json has no words for "Do not
 | The terminal and `log.txt`, when the game starts | The same, and the words of the engine and of the game's own screens |
 | `log.txt`, while the game is played | A text that a script puts together, the first time it is shown |
 
-A file that cannot be read and words that lost their `{1}` are named in the first two, and letters the font does not have in the second.
+A file that cannot be read and words that lost their `{1}` are named in the first two, and letters that neither the font of the game nor the built-in one has in the second.
 
 ## The simulation knows no language
 
@@ -71,14 +71,7 @@ Each is built as recommended.
 
 ## Later jobs
 
-**Other letters.** The baked font, `crates/tickora-app/assets/type.bin`, has the letters of English and Spanish. `Face::has` tells which, and a missing one is drawn as `?`. What the font job needs:
-
-- a font that is read at run time, and which font a language uses, as a new member of its file;
-- Chinese, Japanese and Korean break lines without spaces: `wrapped` in `sheet.rs` breaks only at spaces;
-- Arabic runs from right to left and joins its letters: `Face::width` and `Face::draw` place one letter after the other;
-- `slot` and `captured` in `words.rs` work with any letters.
-
-**Subtitles.** The words of a voice are texts like any other: the text of the line is the key, and `Words::of` gives its words when it is drawn. They belong in the level or in a file beside the sound, never in `languages/` alone, so that the first language is complete without a file. Then add the setting to `SHOWN_TO_THE_PLAYER` in `language_file.rs`, and a missing one is named like the rest. `voice` of a note is not heard yet and has no subtitle.
+**Other letters, subtitles.** Built: [fonts.md](fonts.md) says how, and what Chinese, Japanese, Korean and Arabic still need.
 
 **Not built.** The editor has no table of words and reads the language files only when a project is opened. The labels of meters are not asked for, because the starter does not draw them. Plurals have no rule of their own.
 

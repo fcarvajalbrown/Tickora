@@ -498,7 +498,7 @@ fn folders_open_and_a_search_finds_files_below() {
     desk.click(search.place.center());
     desk.editor.frame(vec![Event::Text("wall".to_string())]);
     desk.idle(3);
-    assert!(desk.has("3 files found") && desk.has("wall_b") && !desk.has("crates"));
+    assert!(desk.has("4 files found") && desk.has("wall_b") && !desk.has("crates"));
     let all = desk.find("All").center();
     desk.click(all);
     assert_eq!(desk.editor.app().browser().folder(), "");

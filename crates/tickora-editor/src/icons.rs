@@ -74,6 +74,10 @@ pub fn of_kind(kind: &str) -> &'static str {
         "lift" => sign::ELEVATOR,
         "lever" => sign::JOYSTICK,
         "wheel" => sign::STEERING_WHEEL,
+        "box_shape" => sign::CUBE,
+        "wedge_shape" => sign::TRIANGLE,
+        "stair_shape" => sign::STAIRS,
+        "cylinder_shape" => sign::CYLINDER,
         _ => sign::QUESTION,
     }
 }

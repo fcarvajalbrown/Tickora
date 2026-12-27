@@ -5,6 +5,7 @@ use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
 use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_shapes::{Shapes, is_shape};
 
 use crate::decals::Decal;
 use crate::lens::Lens;
@@ -12,6 +13,7 @@ use crate::lights;
 use crate::objects::{self, Table};
 use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
+use crate::shapes;
 
 pub const SHADOWED_SPOTS: usize = 4;
 
@@ -82,6 +84,10 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
 }
 
 pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
+    part_among(object, source, &Shapes::read(source.level, source.kinds))
+}
+
+pub(crate) fn part_among(object: &Object, source: Source, shapes: &Shapes) -> Result<Part, String> {
     let Some(kind) = source.kinds.get(object.kind()) else {
         return Err(format!(
             "is not drawn: the kind {:?} is not known here",
@@ -104,6 +110,7 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
         "decal" => objects::decal(object, table)
             .map(Part::Decal)
             .ok_or_else(|| unfit.to_string()),
+        base if is_shape(base) => shapes::part(object, source, shapes),
         "tiles" | "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
     }
@@ -129,7 +136,12 @@ impl LevelView {
             .filter_map(|id| source.level.object(id))
             .filter_map(|object| {
                 let kind = object.base_kind(source.kinds);
-                Mark::new(&lens, object, kind, objects::place(object))
+                Mark::new(
+                    &lens,
+                    object,
+                    kind,
+                    shapes::mark_place(object, source.kinds),
+                )
             })
             .collect();
         let has_letters = source.level.objects().any(|it| it.kind() == "tiles");

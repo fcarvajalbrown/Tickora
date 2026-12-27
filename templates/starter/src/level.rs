@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use tickora_app::Place;
 use tickora_app::words::letters_without_a_picture;
+use tickora_app::{Font, Place};
 use tickora_assets::Folder;
 use tickora_audio::Score;
 use tickora_collision::ENDING;
@@ -563,6 +563,18 @@ pub fn name_of_the_game(project: Option<&Path>) -> Option<String> {
     Some(about.name).filter(|name| !name.is_empty())
 }
 
+pub fn font(project: Option<&Path>) -> (&'static Font, Vec<String>) {
+    let Some(file) = about(project).ok().and_then(|about| about.font) else {
+        return (Font::built_in(), Vec::new());
+    };
+    let read = std::fs::read(folder(project).join(file.as_str()));
+    let read = read.map_err(|error| format!("cannot be read: {error}"));
+    match read.and_then(Font::read) {
+        Ok(font) => (font, Vec::new()),
+        Err(reason) => (Font::built_in(), vec![format!("{file} {reason}")]),
+    }
+}
+
 pub fn languages(project: Option<&Path>) -> (Vec<tickora_app::Language>, Vec<String>) {
     let root = folder(project);
     let Ok(about) = about(project) else {
@@ -581,7 +593,9 @@ pub fn languages(project: Option<&Path>) -> (Vec<tickora_app::Language>, Vec<Str
         Err(reason) => mistakes.push(reason),
     }
     let languages: Vec<_> = languages.into_iter().map(shown_in_the_settings).collect();
-    let without_a_picture = languages.iter().flat_map(letters_without_a_picture);
+    let (font, _) = font(project);
+    let of_a_language = |language| letters_without_a_picture(language, font);
+    let without_a_picture = languages.iter().flat_map(of_a_language);
     mistakes.extend(without_a_picture);
     (languages, mistakes)
 }

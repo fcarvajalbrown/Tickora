@@ -42,7 +42,7 @@ use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Levels, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
 use crate::solid::Solids;
-use crate::things::{self, Things};
+use crate::things::{self, Subtitle, Things};
 use crate::{look, sounds, tuning};
 
 const TURN_PER_TICK: i32 = 500;
@@ -307,6 +307,11 @@ impl Cellar {
             })
         });
         words.collect()
+    }
+
+    pub fn subtitles(&self) -> Vec<Subtitle> {
+        let things = self.things.as_ref();
+        things.map_or(Vec::new(), |it| it.subtitles(&self.world, self.eye()))
     }
 
     pub fn message(&self) -> Option<(&str, u64)> {

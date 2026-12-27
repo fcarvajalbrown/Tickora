@@ -187,3 +187,24 @@ fn saving_and_loading_a_sound_on_every_tick_changes_nothing() {
     };
     assert_eq!(play(true), play(false));
 }
+
+#[test]
+fn the_words_of_a_sound_are_read_while_it_plays_and_where_it_is_heard() {
+    let near = at(400, 0, 100);
+    let ticks_read = |file: &str, set: &str, ear: Location| {
+        let set = format!(r#", "starts_playing": true, "reach": 200{set}"#);
+        let mut game = play(file, &set, &[]);
+        let read = (0..600).filter(|_| {
+            game.step(here(), None);
+            let mut playing = game.objects.playing(&game.world);
+            playing.any(|it| it.is_read_at(ear))
+        });
+        read.count()
+    };
+    let said = r#", "subtitle": "Come here.""#;
+    assert_eq!(ticks_read("90_ticks.wav", said, near), 90);
+    assert_eq!(ticks_read("90_ticks.wav", said, here()), 0);
+    assert_eq!(ticks_read("90_ticks.wav", "", near), 0);
+    let around = format!(r#"{said}, "loop": true"#);
+    assert_eq!(ticks_read("90_ticks.wav", &around, near), 300);
+}
