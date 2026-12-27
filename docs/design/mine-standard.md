@@ -90,6 +90,105 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The twelfth part: the wood and the bare pieces
+
+The fourth judge accepted the corner as the standard (`work/night-look/judge5/judgement.md`) and named what is shared by every road and must be mended before the standard is carried on. This part mends the wood and the bare pale pieces. **The pictures are not graded here.** They are in `work/corner/wood/now` (all eight, 1920x1080) and `work/corner/wood/places` (the eighteen places, 960x540), before beside now on `work/night-look/wood.jpg`. Kit folder `work/kit-made-24`, kit branch `overnight/kit` 4bc66025. The light was not touched.
+
+### 1. Wood that read as carved and wet
+
+| Cause | How it was found | Mending |
+| --- | --- | --- |
+| The timber's roughness was 0.51: the scanned picture `rough_wood` carries that number, and the material's own 1.0 only multiplies it | The green channel of `kit_wood_surface.jpg`, mean 0.51 | `rough_least` 0.84 for `kit_wood`: the roughness is 0.84 to 1.0, mean 0.92 |
+| The bark and soot layer, `wood_black`, had a roughness of 0.5 over a picture of 0.90: 0.45, on every sooted cap | `kit.json` | 1.0: 0.90 |
+| The relief picture was drawn at 1.5 of its strength on sawn wood and 1.6 on bark, whose picture is twice as steep | `kit.json`; the cap log in `judge5/c_wall.png` | 0.8 and 0.6 |
+| With relief and shine gone the boards read as new: the grain is in the relief, not in the colour | `work/corner/wood/w1/c_wall.png` | `grain` 1.8 for `kit_wood`: a pixel darker than the picture's mean is darkened by the power 1.8 of its share, so cracks and grain are coal black and the faces keep their tone |
+
+Small highlights at a distance and at a flat angle are already spread by `normal_spread` in `renderer/shade.rs`; with a roughness of 0.9 nothing is left to gather. The grain's size was left: one picture is 60 cm across sawn wood and 50 cm round a post, so a post of 20 cm carries one turn of it.
+
+| In view c | Before | Now |
+| --- | --- | --- |
+| The cap log (700 to 1400, 60 to 140): brightest 1% over the middle value | 1.94 | 1.30 |
+| The board left of the arm (130 to 290, 60 to 500): the same | 2.83 | 1.77 |
+| Boards beside the flame | 88/67/49 | 95/72/50 |
+
+**Not looked at: the surface buildings.** No picture of them was drawn in this part; the eighteen places are all under ground. Their wood is the mine's own `timber` and `cutwood` of `look/real.rs`, not the kit's. `cutwood` is dark and matt now wherever real surfaces are on (0.3, 0.3, 0.33; roughness 0.92), the surface buildings included, unseen. The old `timber` keeps 0.72: open row.
+
+### 2. Bare pale pieces
+
+| Piece | Cause | Mending |
+| --- | --- | --- |
+| The rail at hand height on the north wall, lit by the lantern in c | Not the kit's: `dress_brace_a`, a brace of the mine's own dressing of 20 triangles in the old `timber` picture, drawn on a road of the kit | On a tile the kit lays, the mine's braces, planks and pipe stubs are drawn at (0.3, 0.31, 0.35) of their colour, `SOILED` in `look/dressing.rs`. Rail right of the lantern 197/150/104 before, 135/103/74 now; in view a 58/49/39, then 43/38/33 |
+| The orange timber by the tub | Not timber: `dress_pipe_stub`, a rusted pipe of the mine's dressing. Found by leaving pieces out one after another | The same rule: 81/65/53, then 68/60/54 |
+| The pick's handle | The colour in `kit.json` did reach the picture; but the kit wrote a scan's material only when it was not yet there, so a changed colour was never written. The handle's scanned picture is pale wood | A scan's colour is written on every run. `soil` in `kit.json` darkens a scan's picture in its grain and in blots of coal: pick, spade and sledge. Handle in c 213/190/136, then 170/139/100; in a 81/70/59, then 62/55/48 |
+| Rails of the boarded walls, the rail laid on (1, 9), fallen boards | They were toned as boards, and the laid rail and fallen boards not even that | `handled` in `road.py`: 0.55 as bright, coal in blots of 0.25 to 0.8 |
+| Ends of boards | Only round timber had dark ends | Every board and rail: its end faces are 0.45 as bright and coal black |
+
+Still pale: the handle of the pick stands 20 cm from the flame in c and is the palest wood there. It still seems to stand in the can in view a; it was not moved.
+
+### 3. Along the way
+
+| Fault | Outcome |
+| --- | --- |
+| Saw-toothed shadow on can and cuff | Not mended. One try: four times the slope bias of the open lantern's shadow; the teeth stayed, and the line is taken out. They lie along the line where the can turns from the flame; the cause was not found |
+| The sleeve's weave | Not tried: it is in `tools/hand/paint.py` (`THREAD_M`), and the hand's pictures would be made again |
+| The straight edge of the far lit floor | Not tried |
+| Wet patches in pairs | Not tried: `middle` in `ruts` of `kit.json` |
+| The bright smear on a board of the right wall | Not tried, and its cause was not looked for. It looks fainter in a now |
+| The handle in the can, the rock behind the left boards, the dust, the lamp that lights air more than floor | Not tried |
+
+### Cost
+
+The slowest place, row 7.6, column 7, looking 305 degrees, 1920x1080, RTX 3060, kit 24, 750 pictures counted (`work/corner/wood/cost_*.txt`). Two to six builds of other makers ran beside every run. No renderer code changed; the card's time is as before.
+
+| | Card, middle, ms | Sum for a GTX 1080, middle and slowest 1%, ms |
+| --- | --- | --- |
+| Shut, before | 9.37 and 9.42 | 18.1 and 20.8; 18.2 and 22.0 |
+| Open, before | 9.84 and 9.86 | 18.9 and 21.2; 18.9 and 21.7 |
+| Shut, now | 9.33 and 9.34 | 17.8 and 20.3; 20.9 and 38.3 |
+| Open, now | 9.80 and 9.80 | 18.5 and 19.4; 20.6 and 32.6 |
+
+In the second run of each the processor's slowest 1% was 19.9 and 14.9 ms where the first had 5.6 and 4.4, with the card unchanged: other builds took the processor. A third run: shut 9.34 and 17.9 with a slowest 1% of 31.0 (processor 14.1, one picture of 750 over 33.3), open 9.81 and 18.5 with 20.6. So the slowest 1% without the hunter stands at 19.4 to 20.6 ms in the three quiet runs and was not measured cleanly in the other three; the limit of 33.3 was passed in one run of six (shut, 38.3), by the processor.
+
+### Tests
+
+`cargo test --release -p tickora-mine`: 212 in 14 programs, all pass. `cargo clippy --release -p tickora-mine --all-targets -- -D warnings` and `cargo fmt --check` are clean. The kit's `test_mine_kit` and `test_corner_kit`: 39 pass. **Not run:** the other crates' tests, `bake_light --check` (no light changed), the Linux build. The stored pictures were not recorded again; every one with timber of the kit, a brace or cut wood in it changes.
+
+With the lantern shut 52% of view a is below 8 of 255 where it was 44%: matt wood gives back less. Rule 2 asks for at most a half. Open row.
+
+### The eighteen other places: the plan of the next pass
+
+Each place drawn once with `KIT=C:/Projects/Tickora/work/kit-made-24 bash work/corner/wood/places.sh places`, 960x540, lantern shut but in m; read from one view each on `work/corner/wood/places/sheet.jpg`, so a fault outside that view is not in the table. None is broken and no piece is missing. "ok" means nothing was seen against the rule in that view.
+
+| Place (row, column) | Light (rules 1 to 4) | Wood and walls (5, 7) | Floor (6) | Things (8) |
+| --- | --- | --- | --- | --- |
+| a (20, 3) | no bulb, no pool, no second lit place; grey, not black (middle value 14) | sets only, no boards between | dry, no patches | none |
+| b (17, 2) | pool without its bulb in sight | pale plaster patches; braces | patches are white, not dark, and many | none |
+| c (13, 2) | no pool near; far one ok | cribbing ok | dark, no patches seen | a prop lies in the middle of the way |
+| d (13, 3) | as c | ok | as c | a prop in the middle |
+| e (9, 7) | no pool near; far one ok | ok | dark | a prop in the middle |
+| f (8, 2) | pool without its bulb in sight | a brace across the right wall | white patches | none |
+| g (3, 2) | no pool near; far one ok | a brace across the right wall | dark | none |
+| i (3, 12) | no bulb, no pool | ok | track, dark | none |
+| j (3, 20) | pool without its bulb in sight | ok | white patches | none |
+| k (5, 10) | bare bulb as a small glow, no shade | ok | pale, no dark patches | track only |
+| l (4, 16) | no light at all in sight | ok | dark | none |
+| m (8, 14) | grey air fills the picture (middle value 32) | the arm is the palest thing | not seen | none |
+| n (11, 10) | far pool only | brick, ok | far floor pale | none |
+| o (13, 10) | bare bulb, glow wider than its pool | ok | white patches | a pipe on the floor |
+| p (12, 19) | bare bulb, the glow is the largest bright thing; grey (middle value 40) | rock, no timber near | grey, flat | none |
+| q (15, 9) | bare bulb, large glow | a white panel on the right wall | grey, flat | none |
+| r (16, 19) | pool without its bulb in sight | ok | pale, few patches | none |
+| s (8, 16) | no light in sight | ok | dark | none |
+
+The passes, in order, each over the whole mine:
+
+1. **Light** (rules 1 to 4): a shade, a cone and a pool for k, o, p, q; a bulb in sight for b, f, j, r; a lit place for a, i, l, s; the air of m and p. It is `places.rs` and the kit's `lamp`, one maker, because every place reads the same table.
+2. **Wood and walls** (rules 5, 7): boards between sets in a; the white of b and q; then the kit's wood is right everywhere by this part. Two makers side by side: walls of rock and brick (b, n, p, q), timbered roads (a, c to g).
+3. **Floor** (rule 6): white patches dark in b, f, j, o; patches for the dry and flat floors a, k, p, q, r. One maker: `ruts` and the floor's material in `kit.json`.
+4. **Things** (rule 8): a cluster at every pool, and the props out of the middle in c, d, e. Three makers side by side by rows of the map (rows 1 to 7, 8 to 13, 14 to 20), since each lays `dressed` tiles of its own.
+
+Passes 3 and 4 can run side by side; 1 comes first because it decides where the pools are, and 2 before 3 and 4 because it makes the kit again.
+
 ## The eleventh part: the third judge's two changes
 
 A third outside judge looked at a, c and h blind (`work/night-look/judge4/judgement.md`) and accepted the corner after two changes. This part carries them out and nothing else. **The pictures are not graded here: the judge does that.** The pictures are in `work/night-look/judge5` (all eight, and `sheet.jpg`), 1920x1080, kit folder `work/kit-made-23`, kit branch `overnight/kit` 24f7d74b.
@@ -707,18 +806,18 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## The standard for every other road
 
-**The ten rules.** From part 5 of the third judge's judgement, each checked by eye against its picture in `work/night-look/judge5`. Where a line below or a rule of "What the picture must hold" said otherwise, it is changed to these.
+**The ten rules.** From part 5 of the fourth judge's judgement (`work/night-look/judge5/judgement.md`), as that judge corrected them against the three pictures. They stand in place of the rules that stood here. The pictures are in `work/night-look/judge5`; where the twelfth part changed what a rule asks, the picture after it is in `work/corner/wood/now`.
 
 | | Rule | The picture that shows it |
 | --- | --- | --- |
-| 1 | **Light.** One shaded warm bulb for each stretch of road; its pool on the floor is the largest bright thing in any view, and the bulb that makes a pool is seen from wherever the pool is seen | `a_east.png`, `h_enter.png` |
-| 2 | **Dark.** With the lantern shut, a third to a half of the picture is true black, below 8 of 255 (34% in h, 44% in a). Roof and far walls go first; the floor goes last | `a_east.png`, `h_enter.png` |
-| 3 | **Depth.** From any standing place a second lit place shows far off through the dark, smaller and dimmer than the near one | `a_east.png` |
-| 4 | **Air.** A cone of haze under each bulb, never brighter than the floor it falls on; a few soft motes inside the cone and none in the black | `a_east.png`, `g_back.png` |
-| 5 | **Wood.** Every timber shows grain and two tones; sawn rails are paler than round posts; boards behind the posts leave gaps with black behind; no bay repeats its neighbour's board pattern | `c_wall.png`, `h_enter.png` |
-| 6 | **Floor.** Broken flat stone, pale and warm under the lamp, with dark wet patches over part of every lit stretch, and one of them holding the reflection of the lamp | `h_enter.png`, `d_floor.png` |
-| 7 | **Colour.** Warm brown only where light falls, neutral grey in shade; nothing is more coloured than the lit floor except a flame, a bulb, and rust on tin | `a_east.png`, `c_wall.png` |
-| 8 | **What lies about.** One cluster to each pool of light, against a wall, of five to eight things in three sizes (a leaning tool, a tin, a bottle, a board, a small lamp), with coal lumps heaped at the feet of the nearest posts and the middle of the floor left empty | `a_east.png`, `h_enter.png` |
+| 1 | **Light.** One shaded warm bulb for each stretch of road; its pool on the floor is the largest bright thing in any view. Looking along the road, the bulb over every pool in sight shows as a lamp, with a shade or a glow several pixels wide, never as a single speck | `a_east.png` for the near lamp; its far bulb, two pixels at about 957, 441, is what the rule forbids |
+| 2 | **Dark.** With the lantern shut, a third to a half of the picture is true black, below 8 of 255. Roof and far walls go first; the floor goes last | `a_east.png` (44%), `h_enter.png` (33%) |
+| 3 | **Depth.** From any standing place a second lit place shows far off through the dark, smaller and dimmer than the near one | `a_east.png`, `h_enter.png`, `c_wall.png` |
+| 4 | **Air.** A cone of haze under each bulb, never brighter than the pool that bulb makes; and wherever the cone shows, something solid under or beside it, floor, post or wall, is lit at least as brightly as the cone. A few soft motes inside the cone and none in the black | `h_enter.png`; in `a_east.png` the cone measures 40 over a floor of 29, which the rule forbids |
+| 5 | **Wood.** Every timber shows grain and two tones, and dirt: no board is clean. The relief is shallow and the wood is matt, so that under the open lantern it reads as dry and sawn, never as carved or wet. Sawn rails are paler than round posts. Boards behind the posts leave gaps with dark behind them, black or rock below 20 of 255. No bay repeats its neighbour's board pattern | `work/corner/wood/now/c_wall.png`; `judge5/c_wall.png` shows the carved, wet wood the rule forbids |
+| 6 | **Floor.** Broken flat stone, pale and warm under the lamp, with dark wet patches over part of every lit stretch, no two alike side by side, and one of them holding the reflection of the lamp from at least one way of coming in | `h_enter.png`, `d_floor.png` |
+| 7 | **Colour.** With the lantern shut: warm brown only where light falls, neutral to cool grey in shade, and nothing larger than a hand more coloured than the lit floor except a bulb and rust on tin. With the lantern open, the wood within arm's reach may be warmer than the floor, up to the amber of `work/bunker-compare/ref/gameplay-demo/480s.jpg`, and is grey again two metres on | `a_east.png` shut, `c_wall.png` open |
+| 8 | **What lies about.** One cluster to each pool of light, against a wall, of five to eight things in three sizes, with coal lumps heaped at the feet of the nearest posts and the middle of the floor left empty | `a_east.png`, `h_enter.png` |
 | 9 | **What the player holds, shut.** The lantern in its can sits in the lower left, under a quarter of the picture's width, darker than the floor behind it, the hand a dark shape with a readable outline | `a_east.png`, `h_enter.png` |
 | 10 | **What the player holds, open.** The flame is the brightest point in the frame, the can's rim and the lantern's copper catch it, and the nearest wall is the warmest and brightest surface after it | `c_wall.png` |
 
@@ -729,14 +828,15 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 | Board or lagging widths | 8 to 31 cm, in three classes (28%, 47%, 25%); no two neighbours within 2 cm |
 | Tones of timber in one wall | at least three of the kit's kinds; no kind over 55% |
 | Boards gone, broken or rotted | 8 to 12% each, never in the outer 25 cm of a tile |
-| Behind any gap | a surface 7 to 24 cm back that takes light; no flat black plane at the near level |
+| Behind any gap | a surface 7 to 24 cm back, black or rock below 20 of 255 (rule 5); no flat black plane at the near level |
 | Floor layers | lightest to darkest tint at most 2 to 1; the edge between two layers at least 60 cm wide |
 | Things on the floor | within 35 cm of a wall, none in the 230 cm of the way; nothing over 3 cm high in the way |
 | Groups | one cluster to each pool of light, against a wall, of five to eight things in three sizes; at least 150 cm of empty wall between clusters (rule 8). This line said "two or three groups in 9 m, 3 to 6 things each" |
-| Colour | nothing more coloured than the lit floor except a flame, a bulb and rust on tin (rule 7); a sign is worn and dusty, at a saturation near the wall's. This line said "one thing of full colour in 9 m" |
+| Colour | with the lantern shut nothing larger than a hand more coloured than the lit floor except a bulb and rust on tin; with it open, wood within arm's reach up to amber (rule 7); a sign is worn and dusty, at a saturation near the wall's. This line said "one thing of full colour in 9 m" |
 | Plain colours of things | at most 0.14 in linear light (timber gives back 0.07 to 0.11); pale enamel 0.32 |
 | Each lit bulb | a shade, a cable to a wall and along it on hooks 100 cm apart with 9 cm of sag, haze, specks when nearest |
 | The picture | with the lantern shut a third to a half below 8 of 255 (rule 2; this line said "middle value 20 to 30 of 255, black 12 to 20%"); red to blue 1.05 to 1.11 over the whole picture, under 1.0 in the dark middle values and 1.2 to 1.5 where light falls. Measured with `shot_luminance.py stats` in four reference pictures: 43/39, 41/37, 35/32 and 39/37. This line said "red to blue at least 1.5" |
+| Timber's surface | roughness 0.9 or more over the whole picture, relief at most 0.8 of the scanned picture's, bark and soot 0.6; ends of every board and log darker than its faces (rule 5) |
 | Triangles | a wall 700, a roof 1,100, the things of a tile 1,000 to 2,700, a lamp 1,000, a cable 470 |
 
 ## What it costs
@@ -759,7 +859,7 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The judge looks at `work/night-look/judge5/a_east.png`, `c_wall.png` and `h_enter.png`. Then the other roads are built by the ten rules above. Left from the eleventh part: the `cutwood` plank of the mine's dressing beside the pale post, the pick's pale handle (find why the colour of `scan_pick` does not reach the picture), the wedges at the heads of round posts. Draw with `bash work/corner/last/build.sh && bash work/corner/last/draw.sh <name> abcdefgh`; view c is drawn with `open`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-23 bash work/corner/last/places.sh <name>`; a changed piece of the kit by deleting its meshes in `work/kit-made-23` and `bash work/corner/last/kit23.sh`.
+The light pass over the whole mine, after the table of the twelfth part. Left from that part: the saw-toothed shadow on can and cuff, the sleeve's weave, the straight edge of the far floor, the paired wet patches, the pick's handle that seems to stand in the can. Draw with `bash work/corner/wood/build.sh && bash work/corner/wood/draw.sh <name> abcdefgh`; the other places with `KIT=C:/Projects/Tickora/work/kit-made-24 bash work/corner/wood/places.sh <name>`; a changed piece of the kit by deleting its meshes, or for a picture its file in `textures`, in `work/kit-made-24` and `bash work/corner/wood/kit24.sh`.
 
 ## Open choices
 
@@ -869,3 +969,15 @@ Each was taken as the recommended option and is still Felipe's to make.
 | A frame's triangle limit, again | 42,000 with 120 specks of four faces; fewer specks; 43,000 | 43,000, above 42,918: the air keeps its specks | `FRAME_TRIANGLES` in `look/mod.rs` |
 | Coal in the sleeve's folds | to full black; at most 0.68, folds 0.2 and shade 0.3 | the second | `COAL_MOST` and `sleeve` in `tools/hand/paint.py` |
 | The kit folder, a third time | `work/kit-made-22` changed in place; a copy, `work/kit-made-23` | the copy | use `work/kit-made-22` |
+| Timber's roughness | the scan's 0.51; at least 0.84, in every place of the kit | the second | `rough_least` of `kit_wood` in `kit.json` on `overnight/kit` |
+| Timber's relief | 1.5 and 1.6 for bark; 0.8 and 0.6 | the second | `bumps` of `wood_*` in `kit.json` |
+| Soot and bark | 0.5 rough, shining; 1.0 | 1.0. The first standard asked for one tarred post that shines; none shines now | `rough` of `wood_black` |
+| Coal in the grain | the scan's colour; dark pixels darkened by a power of 1.8 | the second | `grain` of `kit_wood` |
+| Ends of boards | as faces; 0.45 as bright and coal black, for every board and rail of the kit | the second | the `ends` lines of `toned` in `wood.py` |
+| Rails and fallen boards | toned as boards; 0.55 as bright with coal in blots | the second | `HANDLED_SHADE`, `HANDLED_COAL` in `road.py` |
+| Handles of scanned tools | as scanned; soiled, pick, spade and sledge | soiled | `soil` in `scans` of `kit.json` |
+| The mine's own braces, planks and pipe stubs on roads of the kit | as they are, pale and orange; left out; drawn at 0.3 of their colour | the third: the rail stays where the judge saw it | `SOILED` in `look/dressing.rs` to 1 |
+| Cut wood, mine-wide and in the surface buildings | pale orange with the old shine; (0.3, 0.3, 0.33), roughness 0.92 | the second, only where real surfaces are on | the `cutwood` line in `look/real.rs` |
+| The old `timber` of the mine without the kit and of the surface buildings | roughness 0.72; 0.9 as the kit's | left at 0.72: not looked at closely enough to change | `timber` in `look/real.rs` |
+| Black in view a | 52% below 8 of 255, over rule 2's half; a little more fill; rule 2 widened | left, and reported: the light was not to be touched | `FILL_INTENSITY`, or the rule |
+| The kit folder, a fourth time | `work/kit-made-23` changed in place; a copy, `work/kit-made-24`, every mesh made again | the copy | use `work/kit-made-23` |
