@@ -287,8 +287,20 @@ def plates_of(mine, tile):
     return found
 
 
+def cable_yaw(mine, tile):
+    north, east, south, west = (not mine.open((tile[0] + row, tile[1] + column)) for row, column in ((-1, 0), (0, 1), (1, 0), (0, -1)))
+    if east and not (north and south and west):
+        return 0.0
+    if south:
+        return 90.0
+    if west:
+        return 180.0
+    return 270.0 if north else 0.0
+
+
 def laid(spec, root):
     mine = Mine(spec, root)
+    hung = spec["hung"]
     roofs = {tile: roof_of(mine, tile) for tile in mine.tiles}
     levels = {tile: level for tile, (_, level) in roofs.items()}
     sets = all_sets(mine, levels)
@@ -300,7 +312,14 @@ def laid(spec, root):
         if mine.cell(tile) in WEAK and mine.straight(tile):
             pick = chance(tile[0], tile[1], 31) % spec["falls"]["fall"]["variants"]
             fallen[f"{tile[0]},{tile[1]}"] = [[f"look_fall_{letter(pick)}", 0.0, 0.0, 0.0, 0.0 if not mine.rock_sides(tile)[0] else 90.0]]
-    lamps = {f"{tile[0]},{tile[1]}": levels[tile] for tile in mine.tiles if mine.lamp(tile)}
+    lamps = {}
+    for tile in mine.tiles:
+        key = f"{tile[0]},{tile[1]}"
+        if not mine.lamp(tile) and key not in hung["more"]:
+            continue
+        lamps[key] = levels[tile] if levels[tile] <= hung["roof_up_to_cm"] else float(hung["level_cm"])
+        if not any(piece[0] == hung["piece"] for piece in tiles[key]):
+            tiles[key].append([hung["piece"], 0.0, 0.0, lamps[key] - hung["level_cm"], cable_yaw(mine, tile)])
     return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps}
 
 

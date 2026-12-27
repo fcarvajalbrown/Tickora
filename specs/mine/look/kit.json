@@ -188,6 +188,13 @@
   "can": {"color": [0.5, 0.5, 0.5], "file": "can_rusted/can_rusted.gltf", "parts": ["can_rusted"], "material": "can_rusted", "size": 256, "triangles": [220]},
   "lantern": {"color": [0.7, 0.7, 0.7], "file": "Lantern_01/Lantern_01.gltf", "parts": ["Lantern_01"], "material": "Lantern_01_brass", "size": 512, "triangles": [1000]}
  },
+ "hung": {
+  "what": "a shaded lamp on its cable at every bulb of the map, and at the tiles in more, which are lit in the picture only: the rules of the game do not know them. Under a roof higher than roof_up_to_cm the lamp hangs at level_cm, so that it shows under the caps along the road",
+  "piece": "look_hung_lamp_a",
+  "level_cm": 216,
+  "roof_up_to_cm": 222,
+  "more": ["3,12", "8,16", "10,11", "20,3"]
+ },
  "dressed": {
   "what": "the pieces of one finished corner, the boarded road: what lies on its floor, leans and hangs on its walls, and the cable to its bulbs. Laid after the rule's own pieces, in the tile's frame",
   "tiles": {
