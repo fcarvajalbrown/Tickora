@@ -14,6 +14,8 @@ use tickora_script::{Hands, Kept, Thing};
 
 use crate::animation::AnimationState;
 use crate::carry::OnScreen;
+use crate::climb::Climbed;
+use crate::crank::CrankState;
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::crossing::{self, Arrival, Crossing};
 use crate::door::{DoorState, Standing};
@@ -38,7 +40,8 @@ use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
 use crate::way::Solids;
 use crate::{
-    animation, creature, door, exit, hung, item, key, lamp, note, oil, saving, sound, trigger,
+    animation, crank, creature, door, exit, hung, item, key, lamp, lift, note, oil, saving, sound,
+    trigger,
 };
 
 const CREATURE: &str = "creature";
@@ -50,6 +53,7 @@ const CROSSING: &str = "crossing";
 const ON_SCREEN: &str = "on_screen";
 const DROPPED: &str = "dropped";
 const HELD: &str = "held";
+const CLIMBS: &str = "climbs";
 const SOUNDS_GOING_ON: &str = "sounds_going_on";
 const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
@@ -137,6 +141,7 @@ struct State {
     on_screen: Option<OnScreen>,
     dropped: Vec<Dropped>,
     held: Option<Held>,
+    climbed: Option<Climbed>,
     sounds_going_on: Vec<u32>,
 }
 
@@ -245,8 +250,11 @@ impl Objects {
             Body::Item(plan) => item::act_used(self, world, row, plan),
             Body::Oil(plan) => oil::act_used(self, world, row, plan),
             Body::SavePlace(plan) => saving::act_used(self, world, row, plan),
+            Body::Lift(plan) => lift::act_used(self, world, row, plan),
             Body::Loose(_)
             | Body::Hung(_)
+            | Body::Climb(_)
+            | Body::Crank(_)
             | Body::Animated(_)
             | Body::Sound(_)
             | Body::Creature(_)
@@ -343,6 +351,7 @@ impl Objects {
                 Body::Door(plan) => door::step(self, world, row, plan, physics, standing)?,
                 Body::Sound(plan) => sound::step(self, world, row, plan),
                 Body::Animated(plan) => animation::step(self, world, row, plan),
+                Body::Crank(plan) => crank::step(self, world, row, plan),
                 _ => {}
             }
         }
@@ -359,6 +368,7 @@ impl Objects {
                 Body::Door(plan) => door::stand(world, row, plan, physics)?,
                 Body::Hung(plan) => plan.stand(row, physics)?,
                 Body::Loose(plan) => plan.stand(row, physics)?,
+                Body::Lift(plan) => plan.stand(row, physics)?,
                 _ => {}
             }
         }
@@ -485,6 +495,7 @@ impl Objects {
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
         self.plan.rows.iter().filter_map(|row| match &row.body {
             Body::Sound(plan) => sound::playing(world, row, plan),
+            Body::Lift(plan) => lift::playing(world, row, plan),
             _ => None,
         })
     }
@@ -586,6 +597,7 @@ impl Objects {
         }
         dropped::hash_into(&state.dropped, hasher);
         self.hash_held(hasher);
+        self.hash_climbed(hasher);
         if !state.sounds_going_on.is_empty() {
             hash_text(hasher, SOUNDS_GOING_ON);
             for left in &state.sounds_going_on {
@@ -618,6 +630,9 @@ impl Objects {
         if let Some(held) = &state.held {
             parts.put(HELD, held)?;
         }
+        if let Some(climbed) = &state.climbed {
+            parts.put(CLIMBS, climbed)?;
+        }
         if !state.sounds_going_on.is_empty() {
             parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
         }
@@ -640,6 +655,7 @@ impl Objects {
             on_screen: parts.take_if_there(ON_SCREEN)?,
             dropped: parts.take_if_there(DROPPED)?.unwrap_or_default(),
             held: parts.take_if_there(HELD)?,
+            climbed: parts.take_if_there(CLIMBS)?,
             sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
         };
         for one in &self.state.dropped {
@@ -719,6 +735,14 @@ impl Objects {
 
     pub(crate) fn held_mut(&mut self) -> &mut Option<Held> {
         &mut self.state.held
+    }
+
+    pub(crate) fn climbed(&self) -> Option<&Climbed> {
+        self.state.climbed.as_ref()
+    }
+
+    pub(crate) fn climbed_mut(&mut self) -> &mut Option<Climbed> {
+        &mut self.state.climbed
     }
 
     pub(crate) fn hand_mut(&mut self) -> &mut [i32; 2] {
@@ -959,6 +983,20 @@ impl Objects {
                 let changed = hung::go_to(world, row, action == "open", who);
                 self.note_action(row, action, changed);
             }
+            Body::Crank(plan) => match crank::act(world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
+            Body::Lift(plan) => match lift::act(world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
@@ -1017,7 +1055,12 @@ impl Objects {
                 let changed = saving::save_now(self, world, row);
                 self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Oil(_) | Body::SavePlace(_) | Body::Loose(_) | Body::Other => {
+            Body::Trigger(_)
+            | Body::Oil(_)
+            | Body::SavePlace(_)
+            | Body::Loose(_)
+            | Body::Climb(_)
+            | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()
@@ -1049,9 +1092,17 @@ impl Objects {
             let state = world.get::<SavePlaceState>(entity).ok_or_else(lacks)?;
             return Ok(Kept::Whole(state.times_used.into()));
         }
+        if let Body::Crank(plan) = &row.body
+            && !["is_on", "is_held"].contains(&reading)
+        {
+            let state = world.get::<CrankState>(entity).ok_or_else(lacks)?;
+            return Ok(crank::answer(plan, state, reading));
+        }
         let answer = match (reading, &row.body) {
             ("is_on", _) => Some(row.is_on(world)),
             ("is_held", _) => Some(self.in_his_hand() == Some(row.id.as_str())),
+            ("is_climbed", _) => Some(self.climbs() == Some(row.id.as_str())),
+            (_, Body::Lift(_)) => lift::answer(world, row, reading),
             ("is_open", Body::Hung(_)) => world.get::<HungState>(entity).map(|it| it.open),
             ("is_occupied", _) => world
                 .get::<TriggerState>(entity)

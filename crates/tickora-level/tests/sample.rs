@@ -147,12 +147,17 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "exit",
         "item",
         "key",
+        "ladder",
         "lamp_oil",
+        "ledge",
+        "lever",
         "lid",
+        "lift",
         "loose_thing",
         "note",
         "sound",
         "trigger",
+        "wheel",
     ];
     assert_eq!(missing, not_shown_yet);
 }

@@ -288,6 +288,11 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
         ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
         ("trigger", vec!["Add", "Trigger"]),
         ("echo_zone", vec!["Add", "Echo Zone"]),
+        ("ladder", vec!["Add", "Ladder"]),
+        ("ledge", vec!["Add", "Ledge"]),
+        ("lift", vec!["Add", "Lift", "meshes/flask.glb"]),
+        ("lever", vec!["Add", "Lever", "meshes/flask.glb"]),
+        ("wheel", vec!["Add", "Wheel", "meshes/flask.glb"]),
     ] {
         let mut hands = self::hands();
         hands.editor.app_mut().tools_mut().place.on = false;
@@ -581,6 +586,11 @@ fn new_level_and_save_as_write_what_they_say() {
     hands.key(Modifiers::NONE, Key::Enter);
     assert_eq!(hands.objects().len(), 0);
     assert!(!folder.file("levels/attic.level.json").exists());
+    let written = |hands: &Hands| {
+        let level = hands.app().project().unwrap().level().unwrap();
+        level.world().written().map(|(name, _)| name.to_string()).collect::<Vec<_>>()
+    };
+    assert_eq!(written(&hands), ["pushes_things"]);
     hands.key(Modifiers::COMMAND, Key::N);
     hands.writes("attic");
     hands.key(Modifiers::NONE, Key::Enter);

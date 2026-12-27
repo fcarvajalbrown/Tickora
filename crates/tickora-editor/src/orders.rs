@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_project::{Author, Command, Edit, Kinds, Level, Object, ObjectId, Value, script_of};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -21,6 +21,7 @@ use crate::shades::Shade;
 use crate::tools::Tool;
 use crate::windows::Window;
 
+const PUSHES_THINGS: &str = "pushes_things";
 const COPIED_ASIDE_CM: f64 = 10.0;
 const FRAMES_A_PASTE_MAY_TAKE: u64 = 30;
 const NO_PROJECT: &str = "No project is open";
@@ -58,6 +59,14 @@ fn mesh(object: &Object) -> Option<&str> {
         Some((_, Value::Text(file))) => Some(file),
         _ => None,
     }
+}
+
+fn new_level(name: &str, kinds: &Kinds) -> Result<Level, String> {
+    let mut level = Level::new(name);
+    level
+        .set_world(kinds, PUSHES_THINGS, Value::Flag(true))
+        .map_err(|error| error.to_string())?;
+    Ok(level)
 }
 
 impl EditorApp {
@@ -389,7 +398,7 @@ impl EditorApp {
             level.name = naming.name().to_string();
             level
         } else {
-            Level::new(naming.name())
+            new_level(naming.name(), project.project().kinds())?
         };
         let does = if naming.is_a_copy() { "Save" } else { "New" };
         let step = format!("{does} level {}", naming.name());

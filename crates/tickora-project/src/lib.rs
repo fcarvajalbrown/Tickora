@@ -17,6 +17,7 @@ pub mod kind_file;
 pub mod language_file;
 pub mod level;
 pub mod line;
+mod machine_kinds;
 pub mod member_text;
 pub mod meter_file;
 pub mod number;

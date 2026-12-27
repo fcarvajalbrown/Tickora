@@ -7,6 +7,7 @@ pub const SHOWN: &[&str] = &[
     "You cannot carry more.",
     "You have the {1}",
     "You should keep this.",
+    "climb",
     "drag",
     "fill the lamp",
     "it has burned out",
@@ -20,6 +21,8 @@ pub const SHOWN: &[&str] = &[
     "read the letter",
     "save the game",
     "shut the door",
+    "start the lift",
     "take the {1}",
+    "turn",
     "unlock the door",
 ];

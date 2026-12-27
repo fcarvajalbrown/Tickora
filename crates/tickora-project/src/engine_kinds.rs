@@ -3,6 +3,7 @@ use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
 };
+use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
 use crate::text_file::MATERIAL_ENDING;
 
@@ -167,6 +168,13 @@ fn world() -> Result<Kind, String> {
             Unit::None,
             nothing(),
             "Music in layers that follows the creatures of the level, a text file in assets/music",
+        )?
+        .has(
+            "pushes_things",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether the player pushes loose things by walking into them, weighs on what he stands on and rides on it; on in new levels",
         )?
         .event(
             "started",
@@ -344,19 +352,19 @@ pub(crate) fn percent(max: f64) -> Type {
     between(0.0, max)
 }
 
-fn word(text: &str) -> Value {
+pub(crate) fn word(text: &str) -> Value {
     Value::Text(text.to_string())
 }
 
-fn nothing() -> Value {
+pub(crate) fn nothing() -> Value {
     word("")
 }
 
-fn model_or_none() -> Type {
+pub(crate) fn model_or_none() -> Type {
     Type::asset_or_none(&MODELS)
 }
 
-fn sound_or_none() -> Type {
+pub(crate) fn sound_or_none() -> Type {
     Type::asset_or_none(&SOUNDS)
 }
 
@@ -392,7 +400,7 @@ pub(crate) fn working(name: &str, help: &str) -> Result<Kind, String> {
         )
 }
 
-fn loudness(kind: Kind, default: f64, help: &str) -> Result<Kind, String> {
+pub(crate) fn loudness(kind: Kind, default: f64, help: &str) -> Result<Kind, String> {
     kind.has(
         "loudness",
         percent(100.0),
@@ -1293,6 +1301,11 @@ pub(crate) fn all() -> Result<Kinds, String> {
         loose_thing()?,
         drawer()?,
         lid()?,
+        ladder()?,
+        ledge()?,
+        lift()?,
+        lever()?,
+        wheel()?,
         Kind::new(
             "tiles",
             "Rooms drawn with letters, one letter for each tile",

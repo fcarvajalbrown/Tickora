@@ -3,6 +3,7 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use crate::animation::AnimationState;
+use crate::crank::CrankState;
 use crate::door::DoorState;
 use crate::hung::HungState;
 use crate::key::KeyState;
@@ -87,7 +88,16 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
                 ..model()
             }]);
         }
-        Body::Loose(_) => {
+        Body::Crank(crank) => {
+            let place = crank.place(world.get::<CrankState>(entity)?);
+            let handle = Drawn {
+                at: place.at,
+                turn: place.turn.to_degrees(),
+                ..model()
+            };
+            return Some(vec![standing(row, "frame"), handle]);
+        }
+        Body::Loose(_) | Body::Lift(_) => {
             let place = world.get::<tickora_physics::Body>(entity)?.place;
             return Some(vec![Drawn {
                 at: place.at,
@@ -99,7 +109,7 @@ fn parts(world: &World, row: &Row, tick: u64) -> Option<Vec<Drawn>> {
         Body::Note(_) => !world.get::<NoteState>(entity)?.gone,
         Body::Oil(_) => !world.get::<OilState>(entity)?.taken,
         Body::Item(_) => item::is_there(world, row),
-        Body::SavePlace(_) => true,
+        Body::SavePlace(_) | Body::Climb(_) => true,
         _ => false,
     };
     is_there.then(|| vec![model()])
