@@ -203,6 +203,19 @@ impl Font {
         self.faces[0].has(character)
     }
 
+    #[cfg(test)]
+    pub(crate) fn kept(&self) -> (usize, usize) {
+        let drawn = self.faces.iter().filter_map(|face| face.drawn.as_ref());
+        let glyphs = drawn.flat_map(|drawn| {
+            let known = drawn.known.read().unwrap();
+            known.values().copied().flatten().collect::<Vec<_>>()
+        });
+        let sizes = glyphs.map(|glyph| {
+            size_of::<Glyph>() + glyph.runs.capacity() * size_of::<Run>()
+        });
+        sizes.fold((0, 0), |(count, bytes), size| (count + 1, bytes + size))
+    }
+
     fn at_most(&self, wanted: u32) -> usize {
         let above = self.faces.partition_point(|face| face.size <= wanted);
         above.saturating_sub(1)

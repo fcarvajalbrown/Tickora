@@ -1,10 +1,12 @@
+use std::time::Instant;
+
 use winit::keyboard::KeyCode;
 
 use crate::bindings::Press;
 use crate::bindings::tests::Deed;
 use crate::canvas::Canvas;
 use crate::controls_page::ControlsPage;
-use crate::font::{Font, Letters, a_font_with_many_letters};
+use crate::font::{self, Font, Letters, a_font_with_many_letters};
 use crate::front::{BY_HAND, CHECKPOINT, Front, Situation};
 use crate::journal_page::JournalPage;
 use crate::nav::Nav;
@@ -187,4 +189,52 @@ fn every_line_of_a_note_is_reached_at_any_text_size() {
             }
         }
     });
+}
+
+#[test]
+#[ignore = "a measurement"]
+fn what_letters_cost() {
+    const TIMES: u32 = 200;
+    let text = "The water came up through the floor in the night, and nobody rang the bell.";
+    let text = vec![text.to_string(); 12];
+    let file = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
+    let began = Instant::now();
+    let font = Font::read(file.to_vec()).unwrap();
+    println!("reading the font: {:?}", began.elapsed());
+    for (name, font) in [("built in", Font::built_in()), ("Inter", font)] {
+        for steps in [0, TEXT_SIZES.len() - 1] {
+            let letters = Letters::new(font, steps);
+            let letter = Letter {
+                title: "Note",
+                text: &text,
+                letters,
+            };
+            let page = || {
+                let mut canvas = Canvas::new(1920, 1080).with(letters);
+                Reader::default().draw(&mut canvas, &letter, "E", &Words::default());
+                canvas.rects.len()
+            };
+            let began = Instant::now();
+            let rects = page();
+            let first = began.elapsed();
+            let began = Instant::now();
+            for _ in 0..TIMES {
+                assert_eq!(page(), rects);
+            }
+            let each = began.elapsed() / TIMES;
+            println!("{name}, {steps} steps: first {first:?}, then {each:?}, {rects} rectangles");
+        }
+    }
+    let alphabet: String = (' '..='\u{4ff}').filter(|it| font.has(*it)).collect();
+    let mut canvas = Canvas::new(1920, 1080);
+    let began = Instant::now();
+    for size in font::faces().iter().map(|face| face.size) {
+        font.face(size).draw(&mut canvas, &alphabet, (0, 0), 0, [255; 4]);
+    }
+    let (letters, bytes) = font.kept();
+    println!(
+        "{letters} pictures of {} letters in 14 sizes: {bytes} bytes, {:?}",
+        alphabet.chars().count(),
+        began.elapsed()
+    );
 }
