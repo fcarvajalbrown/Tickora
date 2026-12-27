@@ -189,7 +189,7 @@ At row 7.6, column 7, open lantern. The gain is for a GTX 1080 when the thing is
 
 | What | Gain, ms | Cost to the picture |
 | --- | --- | --- |
-| Pose the creature once in a picture; the game poses it in `scene3_supplied` and again in `repose` | about 0.8 | none, but the call between game and look changes for three creatures |
+| Pose the creature once in a picture. **Done**, see [below](#after-the-join-with-the-new-hand) | about 0.8 | none |
 | Bounced light | 2.4 | walls far from lamps go flat and dark |
 | Stains | 2.2 to 2.4, a part of it processor | the walls lose their marks; fewer small ones would show least |
 | The fills under bulbs | 1.7 | darker walls under lamps |
@@ -207,6 +207,26 @@ No GTX 1080 has run it. 1.43 is the ratio of arithmetic, the worst of those in `
 
 - **Counts, everywhere.** A quarter of the mine's tiles and the eight heaviest, four ways, with the hunter; the dream; six events. Draws, triangles, lamps, stained pieces, triangles and pixels of shadow maps, steps of mirrors and of haze, fog areas, KB sent, and programs built or pictures sent after loading, which must be none. The counts of a software card and of the RTX 3060 were the same. Twice the haze steps fails it. It takes 48 s here on the software card. It does not see a shader that grows dearer without counting more.
 - **Times, on an RTX 3060 only,** asked for by name: `cargo test --release -p tickora-mine --test cost -- --ignored`, with the kit. The lowest of five middle times of each effect at seven places, so a program beside it does not fail it: three runs beside builds gave the same within 1%. It fails on any other card. Twice the mirror steps fails it: 0.46 ms of 0.36.
+
+## After the join, with the new hand
+
+Measured on `overnight/mine-joined` 092eed10, which holds the new hand of 14,900 triangles, the open lantern's own spot and the round dust, with the kit `work/kit-made-23`, on the RTX 3060. Other builds ran beside.
+
+| Most in one look | Before the hand | Now | Limit |
+| --- | --- | --- | --- |
+| Kit: draws, triangles, triangles in shadow maps | 696, 207,000, 183,000 | 692, 203,182, 187,868 | 900, 250,000, 240,000, as before |
+| Without the kit: triangles, in shadow maps | not written down | 77,704, 172,630 | 85,000, 210,000, as before |
+| Dream: triangles, in shadow maps | under 21,000 and 27,000 | 28,233, 31,391 | **36,000 and 40,000**, a quarter over |
+| Surfaces, ms, lantern open | 9.3 | 9.05 | 11.5 |
+| Contact shadows, mirrors, fog, smooth edges, ms | 0.73, 0.29, 0.25, 0.2 | 0.73, 0.29, 0.22, 0.23 | as before |
+
+Every look of the mine was counted twice, with the lantern open and shut. The dream was counted with the lantern as it starts.
+
+The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 pictures counted, two runs each, sum for a GTX 1080: lantern open, mean 21.9 and 22.8, slowest 1% 25.8 and 28.7 ms; as a beam, 21.5 and 21.3, 28.9 and 27.5 ms. **It holds 33.3 ms.**
+
+**A creature is posed once.** The game asks for `scene3_to_repose`, which puts an empty mesh and the creature's lights where it stands, and then poses it at the place between two ticks. With the hunter 450 cm ahead, making the scene takes 1.2 to 1.3 ms of this processor where it took 2.1 to 2.4, about 1.1 ms for a GTX 1080's computer; from 900 cm, with the far mesh, 0.09 ms. Whole scenes are compared by tests for the hunter, the hide, the mare and her passing, and 30 pictures of `screens`, four of them with the hunter, are the same files before and after.
+
+**The two limits loosened with the hand.** The dream's 80,000 triangles in `tests/dream.rs` are right: 79,413 are drawn, 12,650 of them new in the hand, and the dream's slowest 1% was 16.5 ms at most. The colour grade's switch was not: see `player-hand.md`.
 
 ## On main: loading made faster
 

@@ -1504,4 +1504,15 @@ Measured in `docs/design/mine-speed.md`. All are in `crates/tickora-mine/tests/c
 | Limits of counts | a quarter to a third over today's most; tighter; none | with the kit 900 draws of 696, 250,000 triangles of 207,000, 240,000 in shadow maps of 183,000, 330 stained pieces of 255, 10 lamps of 9, 80 haze steps of 64, 32 mirror steps of 32; the mine without the kit and the dream have their own | the three `MOST_` lists |
 | Limits of times on an RTX 3060, ms | about a quarter over today's; by a budget of 33.3 ms | surfaces 11.5 of 9.3, contact shadows 0.92 of 0.73, mirrors 0.36 of 0.29, fog 0.32 of 0.25, smooth edges 0.28 of 0.21, shadow maps 0.15 of 0.10 (0.12 in a walk), bloom and grading 0.12 of 0.09 each | `MOST_MS` |
 | Where times are held | asked for by name on an RTX 3060; in every test run | asked for by name: GitHub has no card, and a test that fails by chance is worse than none | the `ignore` line |
-| Pose a creature once in a picture, about 0.8 ms for a GTX 1080 | leave it; change the call between the game and the look | left: 5 ms are free at the slowest place | nothing was built |
+| Pose a creature once in a picture | leave it; change the call between the game and the look | changed: about 1.1 ms for a GTX 1080 with the hunter near, the pictures are the same files | revert the `perf(mine)` commit |
+
+## The joined mine (open, for Felipe)
+
+On `overnight/mine-joined`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the kit of walls and floors reaches players. Today the game finds it only through `TICKORA_MINE_KIT`: a clone or the zip shows the old walls, floors and timber, no stains and no lamp dishes, with the new hand, air and grade | a. commit the made kit once under `assets/gen` when its look is approved, and load it without the variable (recommended: ADR 0004 keeps made files there and ADR 0025 allows loose files). It is 47 MB, 37 packed, beside 84 MB today, and every new version stays in the history. b. first make its 25 MB of meshes and 23 MB of pictures smaller, then a. c. keep it out of git, attach it to a release and put it in the zip while packaging: a clone still shows the old mine | nothing built. ADR 0004 says made files are committed and must stay small; it does not say whether 47 MB is small | none needed |
+| The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
+| What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
+| The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
