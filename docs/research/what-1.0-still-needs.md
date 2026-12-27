@@ -4,9 +4,9 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 3 work only in the mine or only from Rust, 14 work partly, 50 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **42 work for a maker without Rust, 3 work only in the mine or only from Rust, 15 work partly, 49 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (6 of 6 missing), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (5 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,500 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -95,7 +95,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 53 | A graph saved as a text file that is the graph | None | Design only: `docs/design/graphs.md`, ADR 0009 and 0020 |
+| 53 | A graph saved as a text file that is the graph | Partly | The file and its runner work in the starter: `tickora-objects/tests/graphs.rs`, `starter/tests/graphs.rs`. No panel draws one, and an agent has no tool for it |
 | 54 | Whole objects and a full game without Rust | None | Events by clicks and scripts cover what happens in a level. The rules of the game are still Rust in each game's `src` |
 | 55 | Live debugging | None | |
 | 56 | Construction scripts | None | |
@@ -215,7 +215,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | # | Item (rows above) | Lane | After | Size | A check somebody can run |
 | --- | --- | --- | --- | --- | --- |
 | 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | Felipe's answer | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
-| 2 | The graph file and its runner (53) | G | none | 5 | A graph file opens, is saved with the same bytes, and a trigger wired in it shuts a door in the starter |
+| 2 | The panel that draws and edits a graph (53) | E, G | none | 4 | The door scare of `docs/design/graphs.md` is built with clicks alone and runs |
 | 4 | The hunter and its tree for placed creatures, the tree as a text file (63, 64) | O | none | 3 | A placed creature with the hunter's settings combs a room in a starter level; `tickora-play/tests/hunter.rs` still passes |
 | 5 | Levers and wheels that follow the mouse (31, 32) | O, P | 4 | 2 | In the workshop a wheel of three turns stops at both ends and a lever opens a door |
 | 6 | The meter shown: bar, screen effects, sound, a sample in the starter (39) | O, T | none | 2 | A health meter in the starter darkens the edges as it falls; a picture test sees it |

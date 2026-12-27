@@ -40,7 +40,7 @@ pub(crate) fn text_of<'a>(project: &'a Project, file: &AssetPath) -> Option<&'a 
 }
 
 pub(crate) fn all_texts(project: &Project) -> impl Iterator<Item = (&AssetPath, &str)> {
-    project.scripts().chain(project.texts())
+    project.functions().chain(project.texts())
 }
 
 #[cfg(test)]

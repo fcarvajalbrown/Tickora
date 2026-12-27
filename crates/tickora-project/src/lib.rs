@@ -8,6 +8,7 @@ mod echo_kind;
 mod engine_kinds;
 pub mod error;
 pub mod folder;
+pub mod graph;
 pub mod id;
 pub mod item_file;
 pub mod json;
@@ -39,6 +40,7 @@ pub use folder::{
     ProjectFile, ProjectFolder, Saving, WhileReading, level_file, level_kinds, level_name,
     level_names, project_kinds, scripts_for,
 };
+pub use graph::{GRAPH_ENDING, GRAPH_FOLDER, GraphFile};
 pub use id::ObjectId;
 pub use item_file::{
     Gives, ITEM_ENDING, ITEM_FOLDER, Item, Items, MOST_IN_A_PLACE, Pair, item_file, missing_item,
@@ -62,7 +64,9 @@ pub use meter_file::{
 };
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
-pub use script::{SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
+pub use script::{
+    SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,
+};
 pub use settings::Settings;
 pub use text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, is_text_file, material_file, material_name};
 pub use warnings::{a, listed};

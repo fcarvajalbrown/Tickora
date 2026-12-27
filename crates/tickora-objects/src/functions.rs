@@ -3,9 +3,9 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use tickora_core::path::AssetPath;
-use tickora_project::{Project, SCRIPT_FOLDER};
+use tickora_project::{Project, is_shared};
 use tickora_script::rhai::Dynamic;
-use tickora_script::{Language, Thing, add_words, scripts_of};
+use tickora_script::{Hands, Language, Thing, add_words, scripts_of};
 
 use crate::stages::{Functions, Room};
 
@@ -19,12 +19,14 @@ impl Scripts {
     pub fn read(project: &Project, level: &AssetPath) -> Scripts {
         let room = Rc::new(RefCell::new(Room::default()));
         let mut language = Language::new(|engine| add_words(engine, project.kinds(), &room));
+        let hands: Rc<RefCell<dyn Hands>> = room.clone();
+        language.give_hands(hands);
         let mut known = BTreeSet::new();
         let mut twice = BTreeSet::new();
         let mut shared = BTreeSet::new();
         for (file, text) in scripts_of(project, level) {
             for name in language.read(file, text).unwrap_or_default() {
-                if file.starts_with(SCRIPT_FOLDER) {
+                if is_shared(file) {
                     shared.insert(name.clone());
                 }
                 if !known.insert(name.clone()) {
@@ -63,9 +65,21 @@ impl Functions for Scripts {
         me: &Thing,
         who: Option<&Thing>,
     ) -> Result<(), String> {
+        self.run_from(name, None, room, me, who)
+    }
+
+    fn run_from(
+        &mut self,
+        name: &str,
+        at: Option<&str>,
+        room: &mut Room,
+        me: &Thing,
+        who: Option<&Thing>,
+    ) -> Result<(), String> {
         let who = who.map_or(Dynamic::UNIT, |who| Dynamic::from(who.clone()));
+        let me = Dynamic::from(me.clone());
         std::mem::swap(room, &mut *self.room.borrow_mut());
-        let result = self.language.run(name, Dynamic::from(me.clone()), who);
+        let result = self.language.run_from(name, at, me, who);
         std::mem::swap(room, &mut *self.room.borrow_mut());
         result.map(drop).map_err(|mistake| mistake.to_string())
     }
