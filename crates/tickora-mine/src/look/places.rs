@@ -2,7 +2,7 @@ use tickora_render::{Fog, Look, LookArea, Post, Scene3};
 
 use super::{
     AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_COLOUR, LAMP_FOV, LAMP_HAZE,
-    POST, TILE, centre, laid, tile_under,
+    LAMP_RADIUS_CM, POST, TILE, centre, laid, tile_under,
 };
 use crate::grid::{Grid, Tile};
 
@@ -19,6 +19,8 @@ pub(super) struct Air {
     pub glow: f32,
     pub shade: f32,
     pub fov: f64,
+    pub reach: f64,
+    pub power: f32,
     pub saturation: f32,
     pub fog_density: f32,
     pub lamp: [f32; 3],
@@ -31,6 +33,8 @@ const MINE_WIDE: Air = Air {
     glow: GLOW_INTENSITY,
     shade: 0.0,
     fov: LAMP_FOV,
+    reach: LAMP_RADIUS_CM,
+    power: 1.0,
     saturation: POST.saturation,
     fog_density: FOG.density,
     lamp: LAMP_COLOUR,
@@ -51,10 +55,12 @@ const OF_PLACES: [(char, Air); 2] = [
             fill: 0.35,
             glow: 0.0,
             shade: 0.14,
-            fov: 126.0,
+            fov: 150.0,
+            reach: 360.0,
+            power: 0.65,
             saturation: 0.6,
             fog_density: 0.85,
-            lamp: [1.0, 0.74, 0.44],
+            lamp: [1.0, 0.84, 0.6],
             dark: [0.005, 0.006, 0.0085],
         },
     ),
@@ -72,6 +78,8 @@ pub(super) fn air(tile: Tile) -> Air {
     if laid::lamp_cm(tile).is_none() {
         air.shade = MINE_WIDE.shade;
         air.fov = MINE_WIDE.fov;
+        air.reach = MINE_WIDE.reach;
+        air.power = MINE_WIDE.power;
         air.glow = MINE_WIDE.glow;
         air.lamp = MINE_WIDE.lamp;
     }
@@ -165,7 +173,9 @@ mod tests {
         for (_, air) in OF_PLACES {
             assert!(look_of(&air).check().is_ok());
             assert!(air.fill <= MINE_WIDE.fill && air.haze <= MINE_WIDE.haze);
-            assert!(air.fov <= MINE_WIDE.fov);
+            assert!(
+                air.fov < 180.0 && air.reach <= MINE_WIDE.reach && air.power <= MINE_WIDE.power
+            );
         }
     }
 

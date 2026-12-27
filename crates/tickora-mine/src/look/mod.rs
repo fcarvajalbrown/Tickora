@@ -490,6 +490,8 @@ impl Frame<'_> {
             let (mut spot, mut glow) = lamp_lights([x, y, top], power);
             spot.fov = air.fov;
             spot.shade = air.shade;
+            spot.attenuation_radius = air.reach;
+            spot.intensity *= air.power;
             spot.color = air.lamp;
             glow.color = air.lamp;
             glow.intensity = air.glow * power;
