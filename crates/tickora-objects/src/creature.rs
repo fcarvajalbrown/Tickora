@@ -11,15 +11,19 @@ use tickora_physics::PhysicsWorld;
 use tickora_physics::turn::sin_cos;
 use tickora_play::mover::{approach, distance, heading};
 use tickora_play::stalker::{Heard, Mode, Quarry, Senses, StalkerTuning, Temper};
-use tickora_play::{Grid, Nodes, Place, Stalker, Tile};
+use tickora_play::{
+    Act, Branch, Brief, Burden, Fact, Grid, Hunter, HunterTuning, Mind, Nodes, Place, Report,
+    Stalker, Tile, Tree, Trick, Tricks, read_tree,
+};
 use tickora_project::{Hundredths, Object};
 use tickora_script::Thing;
 
 use crate::door::{self, DoorState, Passage, Standing};
+use crate::drawn::{Drawn, Posed};
 use crate::events::hash_text;
 use crate::plan::{Body, Plan, Row};
 use crate::points::{Points, Region, door_at, index_of_the_door};
-use crate::stages::Objects;
+use crate::stages::{Objects, Setup};
 use crate::volume::Volume;
 use crate::waiting::{TICKS_PER_SECOND, ticks};
 use crate::way::{Around, NODES_AHEAD, Person};
@@ -37,6 +41,23 @@ const NODE_BY_NODE_CM: i32 = 400;
 const MOST_TILES_LEFT_ALONE: usize = 64;
 const PARTS_OF_ONE: u16 = 10_000;
 const ANKLES_CM: i32 = 10;
+const NOTICE_FADES: u32 = 2;
+const SWEEP_SPOTS: u32 = 2;
+const LURK_TICKS: u32 = 600;
+const STAYS_WITHIN_CM: i32 = 900;
+const LEAVES_TO_CM: i32 = 2_400;
+const STEPS_IN_A_WALK: u32 = 2;
+const TICKS_OF_A_MISSING_ANIMATION: u32 = TICKS_PER_SECOND as u32;
+const STILL: usize = 0;
+const PROWLS: usize = 1;
+const SEARCHES: usize = 2;
+const HUNTS: usize = 3;
+const ANIMATIONS: [&str; 4] = [
+    "still_animation",
+    "prowl_animation",
+    "search_animation",
+    "hunt_animation",
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreatureState {
@@ -49,6 +70,39 @@ pub struct CreatureState {
     pub headway: Headway,
     pub stalker: Stalker,
     pub rng: Rng,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HunterState {
+    pub hunter: Hunter,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WhenLost {
+    Combs,
+    LooksAround,
+    Leaves,
+}
+
+#[derive(Clone, Debug)]
+struct HunterPlan {
+    tree: Option<Branch<Fact, Act>>,
+    mistake: Option<String>,
+    notice_full: u32,
+    notice_near_cm: i32,
+    ear_hunts_cm: i32,
+    when_lost: WhenLost,
+    search_spots: u32,
+    comb_cm: i32,
+    listen_ticks: u32,
+    stay_ticks: u32,
+}
+
+#[derive(Clone, Debug)]
+struct Look {
+    model: String,
+    scale: Fx,
+    animations: [(String, Fx); ANIMATIONS.len()],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +144,8 @@ pub(crate) struct CreaturePlan {
     breath_sound: String,
     caught_sound: String,
     step_sounds: Vec<String>,
+    hunter: Option<Box<HunterPlan>>,
+    look: Option<Box<Look>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,6 +158,7 @@ pub struct Creature<'a> {
     pub is_awake: bool,
     pub is_hunting: bool,
     pub breath: &'a str,
+    pub has_model: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -170,6 +227,198 @@ impl Component for CreatureState {
     }
 }
 
+impl Component for HunterState {
+    const NAME: &'static str = "placed_hunter";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        self.hunter.hash_into(hasher);
+    }
+
+    fn fields(&self) -> Fields {
+        let hunter = &self.hunter;
+        vec![
+            ("act", FieldValue::Text(hunter.act.name().to_string())),
+            ("notice", FieldValue::Int(hunter.notice.into())),
+            ("places_to_comb", FieldValue::Int(hunter.spots.into())),
+            ("stayed", FieldValue::Int(hunter.stayed.into())),
+            ("leaving", FieldValue::Bool(hunter.leaving)),
+        ]
+    }
+}
+
+fn adopted(mut hunter: Hunter, stalker: &Stalker) -> Hunter {
+    if hunter.mode() != stalker.mode {
+        hunter.act = match stalker.mode {
+            Mode::Patrol => Act::Prowl,
+            Mode::Investigate => Act::Answer,
+            Mode::Hunt => Act::Track,
+            Mode::Search => Act::Comb,
+        };
+        hunter.spots = 0;
+        hunter.notice = 0;
+        hunter.leaving = false;
+        hunter.lost_at = stalker.target;
+    }
+    hunter.target = stalker.target;
+    hunter.facing = stalker.facing;
+    hunter.timer = stalker.timer;
+    hunter.stride = stalker.stride;
+    hunter.sees_quarry = stalker.sees_quarry;
+    hunter.drawn = stalker.drawn;
+    hunter
+}
+
+fn mirrored(hunter: &Hunter) -> Stalker {
+    Stalker {
+        mode: hunter.mode(),
+        target: hunter.target,
+        facing: hunter.facing,
+        timer: hunter.timer,
+        stride: hunter.stride,
+        sees_quarry: hunter.sees_quarry,
+        drawn: hunter.drawn,
+    }
+}
+
+impl HunterPlan {
+    fn new(row: &Row, tree_text: &dyn Fn(&str) -> Option<String>) -> HunterPlan {
+        let file = row.text("tree");
+        let read = (!file.is_empty()).then(|| match tree_text(&file) {
+            Some(text) => read_tree(&text).map_err(|mistake| mistake.to_string()),
+            None => Err("is not there, or is not text".to_string()),
+        });
+        let (tree, mistake) = match read {
+            Some(Ok(tree)) => (Some(tree), None),
+            Some(Err(reason)) => (None, Some(reason)),
+            None => (None, None),
+        };
+        let told = |reason: String| {
+            format!("its tree {file}, {reason}; it uses the ready-made tree meanwhile")
+        };
+        HunterPlan {
+            tree,
+            mistake: mistake.map(told),
+            notice_full: ticks(row.number("notices_after")),
+            notice_near_cm: whole(row.number("notices_at_once_within")),
+            ear_hunts_cm: whole(row.number("hunts_noise_within")),
+            when_lost: match row.text("when_lost").as_str() {
+                "looks_around" => WhenLost::LooksAround,
+                "leaves" => WhenLost::Leaves,
+                _ => WhenLost::Combs,
+            },
+            search_spots: row.count("combs_places"),
+            comb_cm: whole(row.number("combs_within")),
+            listen_ticks: ticks(row.number("listens_for")),
+            stay_ticks: match ticks(row.number("moves_on_after")) {
+                0 => u32::MAX,
+                ticks => ticks,
+            },
+        }
+    }
+
+    fn tuning(&self, body: StalkerTuning, tile_cm: i32) -> HunterTuning {
+        let tiles = |cm: i32| (cm / tile_cm.max(1)).max(1) as u32;
+        HunterTuning {
+            body,
+            notice_full: self.notice_full,
+            notice_near_cm: self.notice_near_cm,
+            notice_fades: NOTICE_FADES,
+            ear_hunts_cm: self.ear_hunts_cm,
+            search_spots: self.search_spots,
+            comb_tiles: tiles(self.comb_cm),
+            listen_ticks: self.listen_ticks,
+            sweep_spots: SWEEP_SPOTS,
+            lurk_ticks: LURK_TICKS,
+            stay_tiles: tiles(STAYS_WITHIN_CM),
+            stay_ticks: self.stay_ticks,
+            leave_tiles: tiles(LEAVES_TO_CM),
+            clear_tiles: 0,
+            burden: Burden::NONE,
+        }
+    }
+
+    fn think(
+        &self,
+        body: &StalkerTuning,
+        mind: &mut HunterState,
+        state: &mut CreatureState,
+        among: &Among,
+        senses: Senses,
+    ) -> Report {
+        let tuning = self.tuning(*body, among.grid().tile_cm());
+        let tricks = match self.when_lost {
+            WhenLost::Combs => Tricks::NONE.with(Trick::Comb),
+            WhenLost::LooksAround | WhenLost::Leaves => Tricks::NONE,
+        };
+        let brief = Brief {
+            order: None,
+            tricks,
+            clear: &[],
+        };
+        let mind_now = Mind {
+            tuning: &tuning,
+            tree: self.tree.as_ref().map_or(Tree::ReadyMade, Tree::Read),
+        };
+        let mut hunter = adopted(mind.hunter, &state.stalker);
+        let (from, rng) = (state.at, &mut state.rng);
+        let (report, _) = hunter.step_as(mind_now, among, from, senses, brief, rng);
+        let lost_it = report.before == Mode::Hunt && report.after != Mode::Hunt;
+        if lost_it && self.when_lost == WhenLost::Leaves {
+            hunter.leaving = true;
+        }
+        state.stalker = mirrored(&hunter);
+        mind.hunter = hunter;
+        report
+    }
+}
+
+impl Look {
+    fn new(model: String, row: &Row, setup: &Setup) -> Look {
+        let animations = ANIMATIONS.map(|setting| {
+            let name = row.text(setting);
+            let length = (setup.animation_ticks)(&model, &name);
+            let length = length.unwrap_or(TICKS_OF_A_MISSING_ANIMATION).max(1);
+            let length = Fx::from_int(i32::try_from(length).unwrap_or(i32::MAX));
+            (name, length)
+        });
+        Look {
+            scale: row.number("scale").to_fx(),
+            animations,
+            model,
+        }
+    }
+
+    fn poses(&self, state: &CreatureState, tick: u64) -> Vec<Posed> {
+        let stalker = &state.stalker;
+        let stands = stalker.timer > 0;
+        let wanted = match stalker.mode {
+            _ if stands => STILL,
+            Mode::Patrol => PROWLS,
+            Mode::Investigate | Mode::Search => SEARCHES,
+            Mode::Hunt => HUNTS,
+        };
+        let has_a_name = |number: &usize| !self.animations[*number].0.is_empty();
+        let Some(number) = [wanted, PROWLS, STILL].into_iter().find(has_a_name) else {
+            return Vec::new();
+        };
+        let (name, length) = &self.animations[number];
+        let ticks = if number == STILL {
+            let length = length.floor_to_int().max(1) as u64;
+            Fx::from_int((tick % length) as i32)
+        } else {
+            let step = Fx::from_int((state.steps % STEPS_IN_A_WALK) as i32);
+            let into_the_next = stalker.stride / Fx::from_int(STRIDE_CM);
+            let walked = (step + into_the_next) / Fx::from_int(STEPS_IN_A_WALK as i32);
+            (walked * *length).min(*length)
+        };
+        vec![Posed {
+            animation: name.clone(),
+            ticks,
+            share: Fx::ONE,
+        }]
+    }
+}
+
 impl Headway {
     fn nodes_ahead(&self) -> usize {
         if self.node_by_node_for > Fx::ZERO {
@@ -222,7 +471,11 @@ fn cosine_squared(degrees: Fx) -> (u16, u16) {
 }
 
 impl CreaturePlan {
-    pub fn new(object: &Object, row: &Row) -> CreaturePlan {
+    pub fn new(object: &Object, row: &Row, setup: &Setup) -> CreaturePlan {
+        let is_hunter = row.text("mind") == "hunter";
+        let hunter = is_hunter.then(|| Box::new(HunterPlan::new(row, setup.tree_text)));
+        let model = row.text("model");
+        let look = (!model.is_empty()).then(|| Box::new(Look::new(model, row, setup)));
         let temper = Temper {
             patrol_cm_per_tick: per_tick(row.number("prowl_speed")),
             wait_ticks: WAIT_TICKS,
@@ -255,11 +508,23 @@ impl CreaturePlan {
             breath_sound: row.text("breath_sound"),
             caught_sound: row.text("caught_sound"),
             step_sounds: steps.into_iter().filter(|file| !file.is_empty()).collect(),
+            hunter,
+            look,
+        }|file| !file.is_empty()).collect(),
         }
     }
 
     pub fn start(&self) -> Location {
         self.at
+    }
+
+    pub fn hunter_at_start(&self) -> Option<HunterState> {
+        let hunter = Hunter::at(Tile::new(0, 0));
+        self.hunter.as_ref().map(|_| HunterState { hunter })
+    }
+
+    pub fn mistake_in_its_tree(&self) -> Option<&str> {
+        self.hunter.as_ref()?.mistake.as_deref()
     }
 
     pub fn at_start(&self, row: &Row) -> CreatureState {
@@ -625,6 +890,21 @@ pub(crate) fn shown<'a>(
         is_awake: state.answer("is_awake"),
         is_hunting: state.answer("is_hunting"),
         breath: &plan.breath_sound,
+        has_model: plan.look.is_some(),
+    })
+}
+
+pub(crate) fn drawn(world: &World, row: &Row, plan: &CreaturePlan, tick: u64) -> Option<Drawn> {
+    let look = plan.look.as_ref()?;
+    let state = state(world, row).filter(|_| row.is_on(world))?;
+    Some(Drawn {
+        id: row.id.clone(),
+        file: look.model.clone(),
+        at: state.at,
+        turn: [Fx::ZERO, Fx::from_ratio(state.yaw.into(), 100), Fx::ZERO],
+        glow: None,
+        scale: look.scale,
+        poses: look.poses(&state, tick),
     })
 }
 
@@ -688,8 +968,15 @@ pub(crate) fn step(
         shunned_light: None::<&BTreeSet<Tile>>,
         drone: None,
     };
-    let stalker = &mut state.stalker;
-    let report = stalker.step(&creature.tuning, &among, from, senses, &mut state.rng);
+    let kept = row.entity.and_then(|it| world.get::<HunterState>(it));
+    let mut mind = creature.hunter.as_deref().zip(kept.copied());
+    let report = match &mut mind {
+        Some((plan, mind)) => plan.think(&creature.tuning, mind, &mut state, &among, senses),
+        None => {
+            let stalker = &mut state.stalker;
+            stalker.step(&creature.tuning, &among, from, senses, &mut state.rng)
+        }
+    };
     state.at = among.around.on_the_floor(report.to);
     state.headway.walks(from, state.at);
     let patience = creature.tuning.bold.search_ticks.max(1);
@@ -746,6 +1033,11 @@ pub(crate) fn step(
         && let Some(kept) = world.get_mut::<CreatureState>(entity)
     {
         *kept = state;
+    }
+    if let Some(((_, mind), entity)) = mind.zip(row.entity)
+        && let Some(kept) = world.get_mut::<HunterState>(entity)
+    {
+        *kept = mind;
     }
     let player = || Some(Thing::Player);
     if report.alerted {

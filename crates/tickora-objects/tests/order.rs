@@ -347,6 +347,7 @@ fn a_level_with_too_many_working_objects_does_not_play() {
             saving: Saving::default(),
             sound_ticks: &support::sound_ticks,
             animation_ticks: &support::animation_ticks,
+            tree_text: &support::tree_text,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),

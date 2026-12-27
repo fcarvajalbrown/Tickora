@@ -1,0 +1,23 @@
+tickora-tree 0
+
+first
+  ask notices
+    do chase
+  ask hears_it_near
+    do chase
+  ask on_its_trail
+    do track
+  ask has_heard
+    do answer
+  ask stayed_too_long
+    do leave
+  ask called_off
+    do withdraw
+  ask has_lost_it
+    do comb
+  ask sent
+    first
+      ask lies_in_wait
+        do lurk
+      do sweep
+  do prowl

@@ -177,6 +177,17 @@ impl Points {
             stand_at,
             ..
         } = found;
+        let mut warnings = warnings;
+        for row in &plan.rows {
+            if let Body::Creature(creature) = &row.body
+                && let Some(reason) = creature.mistake_in_its_tree()
+            {
+                warnings.push(Warning {
+                    object: Some(row.id.clone()),
+                    reason: reason.to_string(),
+                });
+            }
+        }
         let person = solids.person();
         for (id, at) in stand_at {
             if let Some(row) = plan.row(&id) {

@@ -11,7 +11,7 @@ use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, T
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
-use crate::creature::{CreaturePlan, CreatureState};
+use crate::creature::{CreaturePlan, CreatureState, HunterState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
 use crate::hung::{HungPlan, HungState};
@@ -179,7 +179,7 @@ impl Row {
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
             "item" => Body::Item(ItemPlan::new(object, &row)),
-            "creature" => Body::Creature(CreaturePlan::new(object, &row)),
+            "creature" => Body::Creature(CreaturePlan::new(object, &row, setup)),
             "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
             "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
             "loose_thing" => Body::Loose(LoosePlan::new(&row)),
@@ -218,7 +218,12 @@ impl Row {
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
             Body::Item(item) => drop(world.insert(entity, item.at_start(self))?),
-            Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
+            Body::Creature(it) => {
+                world.insert(entity, it.at_start(self))?;
+                if let Some(hunter) = it.hunter_at_start() {
+                    world.insert(entity, hunter)?;
+                }
+            }
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
             Body::Other => {}
@@ -329,6 +334,13 @@ impl Plan {
         }
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
+        }
+        let has_a_hunter = |row: &Row| match &row.body {
+            Body::Creature(creature) => creature.hunter_at_start().is_some(),
+            _ => false,
+        };
+        if rows.iter().any(has_a_hunter) {
+            world.register::<HunterState>();
         }
         if rows.iter().any(|row| matches!(row.body, Body::Animated(_))) {
             world.register::<AnimationState>();

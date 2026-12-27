@@ -44,3 +44,8 @@ pub fn ticks_of_an_animation(file: &str, animation: &str) -> Option<u32> {
     let file = AssetPath::new(file).ok()?;
     ticks_of_seconds(ASSETS.animation_seconds(&file, animation)?)
 }
+
+pub fn text_of_a_tree(file: &str) -> Option<String> {
+    let file = AssetPath::new(file).ok()?;
+    std::fs::read_to_string(folder().join(file.as_str())).ok()
+}
