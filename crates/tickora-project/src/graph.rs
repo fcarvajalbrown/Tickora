@@ -695,7 +695,7 @@ mod tests {
         match rng.below(3) {
             0 => Given::Flag(rng.chance(1, 2)),
             1 => Given::Number(a_number(rng)),
-            _ => Given::Text(pick(rng, &["", "open", "a \"quoted\" word", "línea\n2"]).to_string()),
+            _ => Given::Text(pick(rng, &TEXTS).to_string()),
         }
     }
 
