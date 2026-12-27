@@ -41,7 +41,6 @@
       "at": [1300, 1900, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 500,
         "cast_shadows": true,
         "color": [1, 0.92, 0.72],
         "falloff_pow": 0.5,
@@ -59,7 +58,6 @@
       "at": [2100, 2700, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 500,
         "cast_shadows": true,
         "color": [1, 0.92, 0.72],
         "falloff_pow": 0.5,
