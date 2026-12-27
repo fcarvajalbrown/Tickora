@@ -90,6 +90,85 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The fifteenth part: wood and walls of every road
+
+Pass 6 and 7 of the level (architecture from a small kit, then breaking repetition), over all roads at once, after the judgement in `work/night-look/roads/judgement.md`. **The pictures are not graded here.** Before beside now on `work/night-look/roads-walls.jpg` (the same forty places, 960x540); thirteen at 1920x1080 in `work/night-look/roads3`, six of them with the lantern open close to a wall. Kit folder `work/kit-made-26`, kit branch `overnight/kit` 154afa70. No renderer code, no lamp, no floor, no thing and no rule of play was touched.
+
+### The plan: which wall where
+
+A player should know by the walls where he is. Three things tell him: what the wall is made of, what stands before it, and whether the road is kept up. The lamps' cable runs on porcelain knobs along one wall of seven roads (b, c, f, i, k, m, o; the boarded road has its own along the caps); the other roads have none. On every wall of coal, water runs down in dark streaks that shine.
+
+```
+   0123456789012345678901234
+ 1 #######hhhhhhhhhhh#####j#      h  boards, sawn posts (the standard)
+ 2 #######h#####h###h#####j#      j  wet brick
+ 3 ##ggggggg###iiiiiiiijjjj#      i  coal in beds, doubled sets, cable
+ 4 ##g####g####i###l#i#s####      g  coal in beds, bare
+ 5 ##g####g##kkkkk#l#i#s####      k  pale fault stone in beds, cable
+ 6 ##gggggg##k###k#l###s####      l  old grey lime on rock (men sat here)
+ 7 #######f##k###kll###s####      s  pressing shale, bare
+ 8 ##ffffffmmmmmmm#sssss####      f  coal under shale, boarded sets, cable
+ 9 ##c####e#####m##p###s####      m  the face: glittering coal, cable
+10 ##c####e##nn#m##p###s####      e  pressing shale behind poles (a fall)
+11 ##c####e##nnnnn#p########      n  oiled brick
+12 ##c####e##o###p#pppp#####      c  old grey lime, sooted, cable
+13 ##cddddeooo###pppppp#####      d  coal under shale, props, bare
+14 ##c####e######p####r#####      o  plastered brick, then coal, cable
+15 ##c####e#qqqqqq####r#####      p  stumps of coal, cribs
+16 ##c####e####q######r#####      q  the low seam, bare
+17 ##bbbbbbbbbbbb###########      r  new boards behind new logs
+18 ###a###a#################      b  coal in beds, old boards to the hip, cable
+19 ###a###a#################      a  brick that ends torn, then new boards behind new logs
+20 ###aaaaa#################
+```
+
+- **Why.** New timber stands where the roof came down or wood is stored (a, r): pale boards from set to set. The long haulage (b) is boarded to the hip, where carts rub. Where shale presses (e) thin poles with their bark hold it back. Lime is where men gathered or passed daily (c, l) and brick where machines or water needed it (j, n, o). Everything else is the seam itself, bare, and shows its beds.
+- **How one goes over into the next.** Every wall piece ends flat on its plane, so any two join; the change is made at a tile's edge, behind a post where a set stands there. Brick ends torn into coal inside a and o (the kit's two-part roads). The beds of the rock lie at the same six heights in every road, so coal, lime and fault stone carry the same ledges across a border.
+- **What the rules of play know:** nothing of this. Sets stand on their marks 100 cm apart, walls reach at most 10.1 cm out of their plane, and the table says only what is drawn.
+
+### What was built, point by point
+
+| Point | Done | Not done |
+| --- | --- | --- |
+| 1. Boards between the sets | `lagging` in `kit.json`, `lagging_wall` in `wood.py`: boards or poles from set to set behind the posts, on stakes of their own where no set stands, a seventh to a fifth gone, some broken or slipped, coal to the knee. New boards in a (every wall) and r (70%), old ones to the hip in b (60%), poles with bark in e (75%). Three styles, four pieces each | d, g, i, k, m, o, p, q and s keep sets before bare rock: by the plan the seam shows there. Open row |
+| 2. The white | Lime and plaster a little under half as bright (`lime_white`, `plaster_pale`, `plaster_damp`), flaked in small patches, sooted from 118 cm upwards (`LIME_SOOT`, `PLASTER_SOOT_FROM_CM` in `rock.py`). The white panel of q was the pale band of the seam under the lamp: `seam_pale` 0.6 as bright, mine-wide. Brightest 1% of `t03_cross_east` 215 before, 166 now; of `b_17_2` 159, then 153; of `q_15_9` 162, then 157 | The edge of a patch of lime is still soft: it is painted on the wall's corners, 8 cm apart. A sharp flake needs a picture of its own |
+| 3. The pairs at the pools | `pools` in `kit.json`: the two sets beside a bulb come from seven kinds (doubled, split and wired, bowed cap on thin props, cribbed, new pale logs, leaning, thick logs with bark), whatever the road's own kinds are. `nudge`: every set outside the boarded road is turned up to 3 degrees about its mark | A set is not moved off its mark: the kit's test holds sets to 100 cm apart, as the game places its frames. No cracked cap was made as a piece of its own |
+| 4. Walls near and dark | The cable with a pale knob and an iron pin every metre (`wall_line` in `road.py`), a second wire on one piece in three, a loose end on one in four. Wet runs on coal: the shining layer in upright streaks (`WET_COAL`). The ledges of point 5 | No nail or strap. The mean of a near dark wall was not measured again |
+| 5. The rock | Every wall of coal, lime and fault stone lies in seven beds between six ledges (`BEDS_CM`, `BED_DEPTHS_CM` in `rock.py`), up to 7 cm deep, each bed uneven along the wall; at the nearest level two rows of the mesh stand 1.6 cm apart at each ledge, so its edge is sharp and its normals belong to the bed below and above. Dust on a ledge, shade under an overhang. No triangle more: 1,976 a wall as before. The rock behind the boards of the boarded road the same way, 17 by 21 corners where it had 9 by 6 (`rock_back` in `road.py`); a boarded wall 1,884 triangles where it had 1,324 | A bed ends flat 40 cm before each end of a wall piece, because every wall must end on its plane to join any other. Brick has no beds |
+| 6. Braces across a wall | `dressing.rs`: on a tile the kit lays, a brace of the mine's own dressing is drawn only where the wall is timbered (boards, lagging) | Planks and pipe stubs of the same dressing are still drawn on rock |
+
+No new scan was taken: the pictures are those kit 25 had, so no line was added to the credits.
+
+### The corner
+
+**Not the same picture.** The eight views differ from `work/corner/light2/v6` in 1.3 to 9.0% of their pixels, in 0.01 to 0.45% by more than 8 of 255 (most 73, in c). The rock behind the boards is one piece of mesh for all eight boarded walls, and the entrance's wall piece also stands at (1, 9) south, so the rock changed behind every gap and not only at the entrance. `seam_pale`, which that rock shares, is dimmer too. Boards, sets, floor, things and light are the same bytes: the table's rows for h did not change. The entrance before and now: `ch_enter` on `roads-walls.jpg`, and `roads3/ch_enter.png` against `night-look/judge5/h_enter.png`. Open row.
+
+### Relief that shifts as the player walks
+
+Designed in `bunker-air.md`, not built here. The three walls that would gain most, because a lamp grazes them, the player stands close, and their mesh is nearly flat (brick moves 2 cm out and 3.5 in):
+
+1. The plastered brick of o at its pool, (13, 8) and (13, 9), the picture `t03_cross_east`.
+2. The oiled brick of the machine room n, where the player stands to feed the generator.
+3. The face m at its east bulb, (8, 14): coal broken in cubes, which the mesh cannot carry.
+
+### Cost
+
+`mine_walk_cost look --hunter`, 1920x1080, RTX 3060, 400 pictures, kit 25 with the binary of the fourteenth part against kit 26 (`work/corner/walls/cost_before_hunter.txt`, `cost_now_hunter.txt`). **Three to six builds of other makers ran beside both runs**, so the processor's numbers are not clean; the card's are.
+
+| Place (row, column, degrees) | Card, middle, ms: before, now | Triangles | Draws | Processor, middle and slowest 1%, ms: before, now |
+| --- | --- | --- | --- | --- |
+| 7.6, 7, 305, the slowest | 9.92, 9.70 | 221,310, then 223,063 | 558, then 554 | 7.8 and 16.1; 8.2 and 16.4 |
+| 20, 3, 90, a with its new boards | 6.11, 6.89 | 127,485, then 152,273 | 286, then 456 | 5.4 and 12.3; 7.8 and 13.6 |
+| 17, 5, 90, b | 6.19, 6.30 | 151,374, then 170,611 | 327, then 506 | 7.3 and 13.5; 8.4 and 15.8 |
+
+- **The slowest place costs the card 0.2 ms less** (braces gone), which is 0.3 ms for a GTX 1080. Its slowest 1% with the hunter, card x 1.43 and processor x 1.25, came to 34.7 ms before and 34.7 now in these loaded runs, against 25.7 in the quiet run of the fourteenth part: the difference is the processor under other builds. **A quiet run was not had**, so 25.7 is neither confirmed nor moved.
+- In a the card pays 0.8 ms (1.1 for a GTX 1080) and 170 draws for boards on both walls; the sum stays far under the slowest place.
+- Pictures on the card 531 MB before and now. The kit folder 49 MB where kit 25 has 47 (`du`): 45 new mesh files.
+
+### Tests
+
+`cargo test --release -p tickora-mine`: 219 pass, one ignored, none fail; `cargo fmt --check` is clean. The kit's tests (`test_*_kit.py`, 55) pass and `lay.py --check` passes. **Not run:** clippy, the other crates' tests, `bake_light --check`, the Linux build. The stored pictures were not recorded again; every picture under ground changes.
+
 ## The fourteenth part: three mends to the light of the roads
 
 Pass 3 and 9 of the level again, after the judgement in `work/night-look/roads/judgement.md`. Light only. **The pictures are not graded here.** Before beside now on `work/night-look/roads-light-2.jpg` (the same forty places, 960x540); fourteen at 1920x1080 in `work/night-look/roads2`. Kit folder `work/kit-made-25`, a copy of 24: no mesh was made again. Kit branch `overnight/kit` 7b2c3523.
@@ -1011,7 +1090,7 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The wood and walls pass over the whole mine, pass 2 of the plan in the twelfth part: boards between sets in a, the pale plaster of b and the white panel of q, which the shaded lamps now light. From the light pass these are left: true black over a half between lamps, the pale arm under a lamp, the small far bulb, the mine's own cable to the roof, the bounce of the four lamps of the picture, and the box round a lamp. Draw every place with `bash work/corner/light/shots.sh <name>` (`p` the eighteen, `c` the corner, `g` the generator off, `t` ten more) after `bash work/corner/light/build.sh`; the laying table with `python tools/mine_kit/lay.py` on `overnight/kit`, copied to `specs/mine/look/laid.json` here.
+Floor and things, side by side, passes 3 and 4 of the plan in the twelfth part, on kit 26. Before them, or beside them: a quiet run of `bash work/corner/walls/cost.sh work/corner/walls/bin/mine_walk_cost.exe now_hunter kit-made-26 --hunter` with no build running, for the slowest 1% at (7.6, 7, 305). Left from this part: a sharp edge for flaked lime, a nail or strap on posts, a cracked cap, planks and pipe stubs on bare rock, and the open rows below. Draw every place with `bash work/corner/walls/shots.sh <name>` after `bash work/corner/walls/build.sh`.
 
 ## Open choices
 
@@ -1147,3 +1226,11 @@ Each was taken as the recommended option and is still Felipe's to make.
 | A bulb in the lantern's beam | as lit, an orange ball; dimmed by ten times the beam's light on it, mine-wide and in the boarded road with the lantern lit; a glass that glows by itself, which needs a member in the renderer | the second | `GLASS_IN_A_BEAM` in `look/mod.rs` to 0 |
 | True black between lamps | 64 to 84% with the lantern not shining, over rule 2's half; a stronger cold dark, which greys the roads; the rule read as holding near a lamp only | left, and reported | `dark` in `ROADS` |
 | The arm under a lamp | pale as it is; a weaker `ARM_LIGHT` under a shaded lamp | left: it is mine-wide and touches the corner | `ARM_LIGHT` in `look/mod.rs` |
+| Sets before bare rock | lagging behind every set; bare in d, g, i, k, m, o, p, q, s, where the seam itself is the wall | bare there: lagging in a, r, b, e only. A player tells roads apart by it | `place` in `lagging` of `kit.json` |
+| Lime in the meal place l | lime in the white gallery only, as `mine-look.md` says; l limed too, where men sat | l limed: it parts l from f, which shared wall and timber | `place.l.walls` to `coal_under_shale` |
+| The lamps' cable on the walls | on every road; on b, c, f, i, k, m, o; none | the seven: the roads that lead between lamps | `places` in `line` |
+| The rock behind the boarded road's boards | as it was, soft; in beds at the entrance's piece only; in beds behind every board wall | every wall: the entrance's piece stands at (1, 9) too, so one piece alone changes the corner as well. All eight views change a little | `BACK_BEDS_CM` in `road.py` to empty |
+| Sets at the pools | the road's own kinds; seven mended kinds at every bulb, pale new logs among them | the seven. `mine-look.md` keeps new wood for the timber store | `pools` in `timber` of `kit.json` |
+| Braces on bare rock | drawn as before; not drawn; moved to timbered walls | not drawn on rock | `bare_rock` in `look/dressing.rs` |
+| Depth of the beds | 4 cm; 7 cm at most; deeper, which opens the wall's foot and top | 7 | `BED_DEPTHS_CM` in `rock.py` |
+| The pale band of the seam | 0.6 as bright mine-wide; dimmer under lamps only, which the kit cannot say | mine-wide | `seam_pale` in `kit.json` |
