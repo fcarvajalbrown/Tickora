@@ -20,9 +20,10 @@ from folds import CUFF_AT, SLEEVE_END, SLEEVE_POWER, big_folds
 from holds import POSES
 
 SIDE = "L"
-SKIN, SLEEVE = "hand_skin", "hand_sleeve"
+SKIN, SLEEVE = "hand_flesh", "hand_sleeve"
 SKIN_REACH = 0.34
 SLEEVE_ROUND, SLEEVE_ALONG = 24, 60
+EVEN_PASSES = 24
 FINGERS = (2, 3, 4, 5)
 
 
@@ -135,12 +136,17 @@ def sleeve_of(rest, rig):
         middle = (core_points * weight[:, None]).sum(axis=0) / weight.sum()
         centres.append(middle)
         radii.append(float((np.linalg.norm(core_points - middle, axis=1) * weight).sum() / weight.sum()))
-    centres = np.array(centres)
-    for _ in range(6):
-        centres[1:-1] = (centres[:-2] + 2.0 * centres[1:-1] + centres[2:]) / 4.0
     radii = np.array(radii)
-    lengthwise = np.gradient(centres, axis=0)
+    aside = np.array(centres) - line
+    for _ in range(6):
+        line[1:-1] = (line[:-2] + 2.0 * line[1:-1] + line[2:]) / 4.0
+    lengthwise = np.gradient(line, axis=0)
     lengthwise /= np.linalg.norm(lengthwise, axis=1)[:, None]
+    aside -= lengthwise * np.sum(aside * lengthwise, axis=1)[:, None]
+    for _ in range(EVEN_PASSES):
+        radii[1:-1] = (radii[:-2] + 2.0 * radii[1:-1] + radii[2:]) / 4.0
+        aside[1:-1] = (aside[:-2] + 2.0 * aside[1:-1] + aside[2:]) / 4.0
+    centres = line + aside
     first = np.cross(lengthwise, (0.0, 0.0, 1.0))
     first /= np.linalg.norm(first, axis=1)[:, None]
     second = np.cross(lengthwise, first)

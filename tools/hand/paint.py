@@ -6,11 +6,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds
+from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
 
 COAL = np.array((0.012, 0.012, 0.013))
 SKIN = np.array((0.064, 0.038, 0.028))
-DULL = {"hand_skin": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
+DULL = {"hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.26, 0.2, 0.16))
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
@@ -199,10 +199,10 @@ def skin(made, out, quality):
     down = np.where(edge, usual, np.clip(down, usual * 0.3, usual * 3.0))
     bumps = relief(high, across, down, empty)
     print("skin: metres a texel", round(usual, 6), "coal mean", round(float(coal.mean()), 3), "colour mean", np.round(tone.mean(axis=0), 4))
-    write(out / "textures" / "hand_skin.jpg", spread(colour, empty), quality)
-    write(out / "textures" / "hand_skin_surface.jpg", spread(surface, empty), quality)
-    write(out / "normals" / "hand_skin.jpg", spread(bumps, empty), quality)
-    material(out / "materials" / "hand_skin.material.json", "hand_skin")
+    write(out / "textures" / "hand_flesh.jpg", spread(colour, empty), quality)
+    write(out / "textures" / "hand_flesh_surface.jpg", spread(surface, empty), quality)
+    write(out / "normals" / "hand_flesh.jpg", spread(bumps, empty), quality)
+    material(out / "materials" / "hand_flesh.material.json", "hand_flesh")
 
 
 def sleeve(out, size, quality):
@@ -226,8 +226,8 @@ def sleeve(out, size, quality):
     stitch = np.exp(-(((along - 0.0095) / 0.0006) ** 2)) * (((round_m / 0.0032) % 1.0) < 0.62)
     seam_at = np.abs(u - 0.75) * ROUND_M
     seam = 0.0005 * np.exp(-((seam_at / 0.0022) ** 2)) - 0.0003 * np.exp(-(((seam_at - 0.0035) / 0.0006) ** 2)) * (((along / 0.0032) % 1.0) < 0.62)
-    fine = weave + creases + hem - 0.0003 * stitch + seam
-    big = big_folds(u, v)
+    fine = weave + creases + hem - 0.0003 * stitch + seam + wrinkles(u, v)
+    big = big_folds(u, v) + wrinkles(u, v)
     valley = np.clip((blurred(big, 30) - big) / 0.003, 0.0, 1.0)
     ridge = np.clip((big - blurred(big, 30)) / 0.003, 0.0, 1.0)
     blotch = field((16, 16, 1), 7)

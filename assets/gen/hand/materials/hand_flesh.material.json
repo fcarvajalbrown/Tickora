@@ -1,0 +1,15 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "color_picture": "textures/hand_flesh.jpg",
+  "metal": 1.0,
+  "rough": 1.0,
+  "surface_picture": "textures/hand_flesh_surface.jpg",
+  "bumps_picture": "normals/hand_flesh.jpg",
+  "shine": 0.06
+}

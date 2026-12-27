@@ -5,9 +5,7 @@ use std::sync::{Arc, OnceLock};
 use tickora_assets::{AssetSet, Embedded};
 use tickora_core::fx::Fx;
 use tickora_render::scene3::MAX_LIGHTS;
-use tickora_render::{
-    Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3, SpotShape,
-};
+use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::dream::Dream;
@@ -65,8 +63,6 @@ const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const SLEEVE: &str = "hand_sleeve";
-const LAMP_BURNS_WITHIN_CM: f64 = 260.0;
-const LEAST_UNDER_A_LAMP: f32 = 0.16;
 const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -387,11 +383,9 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
             },
         ]);
     }
-    let shade = under_a_lamp(scene, eye);
-    let shaded = Some([shade, shade, shade, 1.0]);
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
         let mut instance = held_at(mesh, offset, 0.0);
-        instance.color = color.or(shaded);
+        instance.color = color;
         scene.instances.push(instance);
     };
     let held = mine.lamp().held;
@@ -414,11 +408,7 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         place(&assets.flame, pose.lamp, Some(flame));
         let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
-        place(
-            &assets.shutter,
-            at,
-            Some([0, 1, 2, 3].map(|i| SHUTTER_METAL[i] * if i < 3 { shade } else { 1.0 })),
-        );
+        place(&assets.shutter, at, Some(SHUTTER_METAL));
     }
     if let Some(offset) = pose.carrying {
         for mesh in carried_can() {
@@ -447,19 +437,6 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
             affected_by_ssao: false,
         });
     }
-}
-
-fn under_a_lamp(scene: &Scene3, eye: Eye) -> f32 {
-    let nearest = scene
-        .spots
-        .iter()
-        .filter(|spot| spot.shape == SpotShape::Square && spot.intensity > 0.0)
-        .map(|spot| {
-            let apart = [0, 1, 2].map(|i| spot.location[i] - eye.location[i]);
-            apart[0].hypot(apart[1]).hypot(apart[2])
-        })
-        .fold(f64::INFINITY, f64::min);
-    (nearest / LAMP_BURNS_WITHIN_CM).clamp(f64::from(LEAST_UNDER_A_LAMP), 1.0) as f32
 }
 
 pub fn carried_can() -> [&'static Arc<Mesh>; 2] {
@@ -561,7 +538,7 @@ const HANDS: Embedded = Embedded {
         "materials/hand_glass.material.json",
         "materials/hand_lantern.material.json",
         "materials/hand_shutter.material.json",
-        "materials/hand_skin.material.json",
+        "materials/hand_flesh.material.json",
         "materials/hand_sleeve.material.json",
         "meshes/hand_can.glb",
         "meshes/hand_lamp.glb",
@@ -571,15 +548,15 @@ const HANDS: Embedded = Embedded {
         "meshes/hand_reach.glb",
         "normals/hand_lantern.jpg",
         "normals/hand_shutter.jpg",
-        "normals/hand_skin.jpg",
+        "normals/hand_flesh.jpg",
         "normals/hand_sleeve.jpg",
         "textures/hand_glass.png",
         "textures/hand_lantern.jpg",
         "textures/hand_lantern_surface.jpg",
         "textures/hand_shutter.jpg",
         "textures/hand_shutter_surface.jpg",
-        "textures/hand_skin.jpg",
-        "textures/hand_skin_surface.jpg",
+        "textures/hand_flesh.jpg",
+        "textures/hand_flesh_surface.jpg",
         "textures/hand_sleeve.jpg",
         "textures/hand_sleeve_surface.jpg",
     ],
@@ -1003,7 +980,7 @@ mod tests {
             let arm: usize = mesh
                 .primitives
                 .iter()
-                .filter(|p| ["hand_skin", SLEEVE].contains(&p.material.as_str()))
+                .filter(|p| ["hand_flesh", SLEEVE].contains(&p.material.as_str()))
                 .map(|p| p.indices.len() / 3)
                 .sum();
             assert!(arm > 1_000 && arm <= ARM_TRIANGLES, "{}: {arm}", mesh.name);
@@ -1014,5 +991,12 @@ mod tests {
             .map(|p| p.indices.len() / 3)
             .sum();
         assert!(lantern <= LANTERN_TRIANGLES, "{lantern}");
+    }
+
+    #[test]
+    fn no_material_of_the_hand_is_taken_for_another_surface() {
+        for name in assets().materials.keys() {
+            assert_eq!(look::real_surface(name), None, "{name}");
+        }
     }
 }
