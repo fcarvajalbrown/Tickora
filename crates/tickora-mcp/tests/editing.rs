@@ -607,6 +607,30 @@ fn an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound_with_the_checks_of_a_pe
 }
 
 #[test]
+fn an_agent_is_told_how_a_lamp_hangs_and_sets_it() {
+    let folder = Folder::new("hangs");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    for kind in ["point_light", "spot_light"] {
+        let told = editor.done("tickora_describe_kind", json!({ "kind": kind }));
+        let settings = told["kinds"][0]["settings"].as_array().unwrap();
+        for (name, words) in [("hangs", "bulb"), ("wire_length", "wire")] {
+            let setting = settings.iter().find(|it| it["name"] == name).unwrap();
+            assert!(setting.to_string().contains(words), "{setting}");
+        }
+        let id = placed(&mut editor, kind, [0, 0, 200], json!({}));
+        let hangs = json!({ "id": id, "set": { "hangs": true, "wire_length": 40 } });
+        editor.done("tickora_set_object", hangs);
+        let set = &each(&mut editor, &[id.clone()], "set")[0];
+        assert_eq!(set["hangs"], json!(true), "{set}");
+        assert_eq!(set["wire_length"].as_f64(), Some(40.0), "{set}");
+        let too_long = json!({ "id": id, "set": { "wire_length": 1001 } });
+        editor.refused("tickora_set_object", too_long);
+    }
+    assert!(editor.0.finish().success());
+}
+
+#[test]
 fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
     let folder = Folder::new("two-levels");
     let level = |objects: &str| {

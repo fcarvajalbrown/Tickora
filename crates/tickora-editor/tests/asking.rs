@@ -19,8 +19,8 @@ use tickora_editor::play::SESSION;
 use tickora_editor::settings::SettingsFile;
 use tickora_link::{Client, Failed, Found, ManyDeletes, PlayOrder, Question, Reply, Rule};
 use tickora_project::{
-    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Keep, Level, Object, ObjectId,
-    Saving, Why,
+    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Keep, Kinds, Level, Object,
+    ObjectId, Saving, Value, Why,
 };
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
@@ -1348,4 +1348,96 @@ fn undone_work_is_kept_when_a_material_changes_while_the_game_plays() {
     assert!(desk.sees(KEPT));
     assert!(desk.editor.app().play().is_some());
     desk.brings_back(&work);
+}
+
+const METER: &str = "meters/fear.meter.json";
+const FEAR: &str = r#"{"format": "tickora-meter 0", "label": "fear"}"#;
+
+#[test]
+fn an_item_and_a_meter_changed_or_deleted_by_another_program_wait_until_the_game_ends() {
+    for is_deleted in [false, true] {
+        let mut desk = Desk::with_backups(&format!("asking-carried-play-{is_deleted}"));
+        let mut client = desk.link();
+        std::fs::create_dir_all(desk.folder.file("meters")).unwrap();
+        std::fs::write(desk.folder.file(METER), FEAR).unwrap();
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        let work = desk.works_and_takes_it_back();
+        desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+        desk.idle(2);
+        assert!(desk.editor.app().play().is_some());
+
+        let old = "\"label\": \"old ";
+        let after = |text: &str| (!is_deleted).then(|| text.replace("\"label\": \"", old));
+        for (file, text) in [(ITEM, FUSE), (METER, FEAR)] {
+            let place = desk.folder.file(file);
+            match after(text) {
+                Some(text) => std::fs::write(place, text).unwrap(),
+                None => std::fs::remove_file(place).unwrap(),
+            }
+        }
+        let holds = |desk: &mut Desk, file: &str| {
+            let file = AssetPath::new(file).unwrap();
+            desk.project().project().text(&file).map(str::to_string)
+        };
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert_eq!(holds(&mut desk, ITEM).as_deref(), Some(FUSE));
+        assert_eq!(holds(&mut desk, METER).as_deref(), Some(FEAR));
+        assert!(desk.can_redo());
+
+        desk.while_asked(|| client.play(PlayOrder::Stop).unwrap());
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert_eq!(holds(&mut desk, ITEM), after(FUSE));
+        assert_eq!(holds(&mut desk, METER), after(FEAR));
+        assert!(desk.sees(KEPT));
+        desk.brings_back(&work);
+    }
+}
+
+#[test]
+fn more_than_fifty_deletes_beside_a_new_name_that_is_followed_still_ask() {
+    let mut desk = Desk::new("asking-fifty");
+    let mut client = desk.link();
+    let kinds = Kinds::engine();
+    let new = |id: &str, kind: &str| {
+        Object::new(ObjectId::new(id).unwrap(), kind, [Hundredths::ZERO; 3])
+    };
+    let mut arrival = new("arrival-a", "arrival");
+    arrival.name = "Top".to_string();
+    let lamps = (0..51).map(|number| new(&format!("point_light-{number:04}"), "point_light"));
+    let lamps: Vec<Object> = lamps.collect();
+    let ids: Vec<ObjectId> = lamps.iter().map(|lamp| lamp.id().clone()).collect();
+    let all = lamps.into_iter().chain([arrival]).map(Edit::Create);
+    desk.person(ATTIC, all.collect());
+    let mut exit = new("exit-a", "exit");
+    for (name, text) in [("leads_to", ATTIC), ("arrives_at", "Top")] {
+        exit.set(&kinds, name, Value::Text(text.to_string()))
+            .unwrap();
+    }
+    desk.person(cellar::LEVEL, vec![Edit::Create(exit)]);
+    let arrives_at = |desk: &mut Desk| {
+        let level = desk.project().project().level(&main_level()).unwrap();
+        let exit = level.object(&ObjectId::new("exit-a").unwrap()).unwrap();
+        exit.get(&kinds, "arrives_at").unwrap().clone()
+    };
+
+    let field = Field::Name("Landing".to_string());
+    let edit = Edit::Change(ObjectId::new("arrival-a").unwrap(), field);
+    let rename = Command::new(&AssetPath::new(ATTIC).unwrap(), edit);
+    let step = |ids: &[ObjectId]| -> Vec<Command> {
+        delete(ATTIC, ids).into_iter().chain([rename.clone()]).collect()
+    };
+    let ran = desk.while_asked(|| client.run("Tidy", &step(&ids)));
+    assert!(matches!(ran, Err(Failed::MustAsk(_))), "{ran:?}");
+    assert_eq!(desk.steps().len(), 2);
+    assert_eq!(arrives_at(&mut desk), Value::Text("Top".to_string()));
+
+    let ran = desk.while_asked(|| client.run("Tidy", &step(&ids[1..])));
+    assert!(ran.unwrap().0);
+    assert_eq!(arrives_at(&mut desk), Value::Text("Landing".to_string()));
+    desk.while_asked(|| client.undo().unwrap());
+    assert_eq!(arrives_at(&mut desk), Value::Text("Top".to_string()));
+}
+
+fn main_level() -> AssetPath {
+    AssetPath::new(cellar::LEVEL).unwrap()
 }
