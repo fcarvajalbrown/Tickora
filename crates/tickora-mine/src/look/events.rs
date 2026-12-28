@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use tickora_play::collapse::Stage;
-use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
+use tickora_render::{FogArea, Mesh, MeshInstance, Primitive, Rotator};
 
 use super::{
     Eye, Frame, TILE, centre, gallery, hash, in_view, laid, objects, opening_yaw, tunnel_yaw,
@@ -44,10 +44,10 @@ const COAL_DUST: f32 = 0.5;
 
 fn aged(mesh: &Arc<Mesh>) -> Arc<Mesh> {
     let mut mesh = Mesh::clone(mesh);
-    for primitive in &mut mesh.primitives {
-        if primitive.material != OLD_WOOD {
-            continue;
-        }
+    let loose = laid::kit().is_some_and(|kit| kit.stand_in(laid::LOOSE_STONES, 0).is_some());
+    let wood = |primitive: &Primitive| primitive.material == OLD_WOOD;
+    mesh.primitives.retain(|part| wood(part) || !loose);
+    for primitive in mesh.primitives.iter_mut().filter(|part| wood(part)) {
         primitive.material = KIT_WOOD.to_string();
         let mut colors = vec![SAWN_FACE; primitive.positions.len()];
         for corners in primitive.indices.chunks_exact(3) {
@@ -220,6 +220,14 @@ impl Frame<'_> {
                     &self.assets.events.weak_roof
                 };
                 self.place(mesh, [x, y, 0.0], yaw);
+                let eye = self.eye.location;
+                let stones = laid::kit().filter(|_| in_the_kit).and_then(|kit| {
+                    let away = (x - eye[0]).hypot(y - eye[1]);
+                    kit.stand_in(laid::LOOSE_STONES, kit.level(away))
+                });
+                if let Some(stones) = stones {
+                    self.place(stones, [x, y, 0.0], yaw);
+                }
                 if roof.is_propped() {
                     let mesh = self.assets.objects.prop_set.clone();
                     let mut held = MeshInstance::new(mesh, [x, y, 0.0]);

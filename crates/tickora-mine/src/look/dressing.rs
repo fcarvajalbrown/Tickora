@@ -4,6 +4,7 @@ use std::sync::Arc;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
+use super::laid::StandIn;
 use super::{Frame, centre, hash, laid, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{
     CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
@@ -143,6 +144,7 @@ struct Piece {
     mesh: Arc<Mesh>,
     location: [f64; 3],
     yaw: f64,
+    side: Option<usize>,
     drawn_within: f64,
     shades: bool,
     soiled: bool,
@@ -320,6 +322,7 @@ impl Plan<'_> {
             mesh: self.kit.mesh(name).clone(),
             location,
             yaw,
+            side: None,
             drawn_within,
             shades: drawn_within > DEBRIS_CM,
             soiled: SOILED_PIECES.iter().any(|start| name.starts_with(start)),
@@ -333,6 +336,8 @@ impl Plan<'_> {
         let away = side as f64 * 90.0;
         let [x, y] = offset(centre(self.grid, tile), away, 150.0, 0.0);
         self.add(tile, name, [x, y, 0.0], away + 180.0, drawn_within);
+        let placed = self.pieces.get_mut(&tile).and_then(|all| all.last_mut());
+        placed.expect("it was just added").side = Some(side);
     }
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
@@ -537,6 +542,7 @@ impl Plan<'_> {
             mesh: self.kit.plaques[notice as usize].clone(),
             location: [x, y, height],
             yaw,
+            side: None,
             drawn_within: ALWAYS_CM,
             shades: false,
             soiled: false,
@@ -715,7 +721,8 @@ impl Frame<'_> {
         let above = self
             .grid()
             .on_surface(super::tile_under(self.grid(), eye[0], eye[1]));
-        let laid = laid::kit().and_then(|kit| kit.pieces(tile));
+        let kit = laid::kit().and_then(|kit| Some((kit, kit.pieces(tile)?)));
+        let laid = kit.map(|(_, laid)| laid);
         let in_the_kit = laid.is_some();
         let bare_rock = laid.is_some_and(|laid| !laid.iter().any(laid::Piece::is_timbered));
         for piece in pieces {
@@ -724,9 +731,17 @@ impl Frame<'_> {
             if !wanted || distance > piece.drawn_within || left_to_the_kit {
                 continue;
             }
-            let mut instance = MeshInstance::new(piece.mesh.clone(), piece.location);
+            let instead = kit.map_or(StandIn::Kept, |(kit, laid)| {
+                kit.instead_of(&piece.mesh.name, piece.side, laid, kit.level(distance))
+            });
+            let (mesh, color) = match instead {
+                StandIn::LeftOut => continue,
+                StandIn::Kit(mesh) => (mesh, None),
+                StandIn::Kept => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+            };
+            let mut instance = MeshInstance::new(mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
-            instance.color = (piece.soiled && in_the_kit).then_some(SOILED);
+            instance.color = color;
             self.instances.push(instance);
         }
     }

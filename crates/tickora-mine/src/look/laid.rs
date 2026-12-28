@@ -18,6 +18,15 @@ const FORMAT: &str = "tickora-mine-laid";
 const RAILS: &str = "look_rail_";
 const BEND: &str = "look_rail_curve";
 const START: &str = "look_rail_swerve";
+const STAND_INS: [(&str, &str); 3] = [
+    ("dress_rubble_", "look_litter_stones_"),
+    ("dress_planks_", "look_lagging_patch_"),
+    ("dress_pipe", "look_litter_pipe"),
+];
+const PUDDLE: &str = "dress_puddle_";
+const LAGGING: &str = "look_lagging_";
+const BOARDS: &str = "look_wall_boards_";
+pub(super) const LOOSE_STONES: &str = "look_litter_weak";
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyz";
 const SET: &str = "look_set_";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
@@ -54,6 +63,11 @@ impl Piece {
         self.name.starts_with(SET)
     }
 
+    fn is_at_the_wall(&self, side: usize) -> bool {
+        let [x, y] = SIDES[side];
+        (self.at[0] - x).abs() < ON_THE_EDGE_CM && (self.at[1] - y).abs() < ON_THE_EDGE_CM
+    }
+
     pub(super) fn is_timbered(&self) -> bool {
         TIMBERED.iter().any(|start| self.name.starts_with(start))
     }
@@ -77,6 +91,7 @@ struct Table {
     lamps_cm: BTreeMap<Place, f64>,
     levels_cm: Vec<f64>,
     rails: Rails,
+    stand_ins: BTreeMap<String, Levels>,
     meshes: Vec<Arc<Mesh>>,
     missing: BTreeSet<String>,
 }
@@ -190,15 +205,39 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         curve: shelf.levels(BEND).unwrap_or_default(),
         swerve: shelf.levels(START).unwrap_or_default(),
     };
+    let mut stand_ins = BTreeMap::new();
+    for name in stand_in_names() {
+        if let Some(levels) = shelf.levels(&name) {
+            stand_ins.insert(name, levels);
+        }
+    }
     let meshes = shelf.known.into_values().flatten().flatten().collect();
     Ok(Table {
         tiles,
         lamps_cm,
         levels_cm,
         rails,
+        stand_ins,
         meshes,
         missing,
     })
+}
+
+fn stand_in_names() -> impl Iterator<Item = String> {
+    let lettered = |start: &'static str| ["a", "b", "c"].map(|end| format!("{start}{end}"));
+    let [(_, stones), (_, boards), (_, pipe)] = STAND_INS;
+    let pipes = ["", "_into", "_from", "_end", "_stub"].map(|end| format!("{pipe}{end}"));
+    let loose = [LOOSE_STONES.to_string()];
+    (lettered(stones).into_iter())
+        .chain(lettered(boards))
+        .chain(pipes)
+        .chain(loose)
+}
+
+pub(super) enum StandIn<'a> {
+    Kept,
+    LeftOut,
+    Kit(&'a Arc<Mesh>),
 }
 
 fn load(folder: &Path) -> Result<Kit, String> {
@@ -309,6 +348,42 @@ impl Kit {
     pub(super) fn pieces(&self, tile: Tile) -> Option<&[Piece]> {
         let pieces = self.table.tiles.get(&(tile.row, tile.column))?;
         Some(pieces)
+    }
+
+    pub(super) fn stand_in(&self, name: &str, level: usize) -> Option<&Arc<Mesh>> {
+        let levels = self.table.stand_ins.get(name)?;
+        levels.get(level).or(levels.last())
+    }
+
+    pub(super) fn instead_of(
+        &self,
+        name: &str,
+        side: Option<usize>,
+        pieces: &[Piece],
+        level: usize,
+    ) -> StandIn<'_> {
+        let covered = |start: &str| {
+            let there = |side| {
+                let mut of = pieces.iter().filter(|piece| piece.name.starts_with(start));
+                of.any(|piece| piece.is_at_the_wall(side))
+            };
+            side.is_some_and(there)
+        };
+        if name.starts_with(PUDDLE) {
+            return StandIn::LeftOut;
+        }
+        let Some((old, new)) = STAND_INS.iter().find(|(old, _)| name.starts_with(old)) else {
+            return StandIn::Kept;
+        };
+        let boarding = *new == STAND_INS[1].1;
+        if boarding && covered(BOARDS) {
+            return StandIn::Kept;
+        }
+        if boarding && covered(LAGGING) {
+            return StandIn::LeftOut;
+        }
+        self.stand_in(&name.replacen(old, new, 1), level)
+            .map_or(StandIn::Kept, StandIn::Kit)
     }
 
     pub(super) fn level(&self, away_cm: f64) -> usize {
@@ -473,6 +548,47 @@ mod tests {
                 None => assert!(!bulb, "{place:?}"),
             }
         }
+    }
+
+    #[test]
+    fn old_loose_things_give_way_to_the_kits_and_boards_never_lie_on_boards() {
+        let kit = Kit {
+            table: read(TABLE, stub).unwrap(),
+            textures: BTreeMap::new(),
+            materials: BTreeMap::new(),
+        };
+        let wall = |start: &str| {
+            let tiles = kit.table.tiles.values();
+            let found = tiles.map(|pieces| {
+                let side = (0..4).find(|side| {
+                    let mut of = pieces.iter().filter(|piece| piece.name.starts_with(start));
+                    of.any(|piece| piece.is_at_the_wall(*side))
+                });
+                side.map(|side| (pieces.as_slice(), side))
+            });
+            found.flatten().next().unwrap()
+        };
+        let named = |name: &str, (pieces, side): (&[Piece], usize)| match kit.instead_of(
+            name,
+            Some(side),
+            pieces,
+            0,
+        ) {
+            StandIn::Kept => "kept".to_string(),
+            StandIn::LeftOut => "left out".to_string(),
+            StandIn::Kit(mesh) => mesh.name.clone(),
+        };
+        let lime = wall("look_wall_limewash_");
+        assert_eq!(named("dress_rubble_b", lime), "look_litter_stones_b");
+        assert_eq!(named("dress_planks_c", lime), "look_lagging_patch_c");
+        assert_eq!(named("dress_pipe", lime), "look_litter_pipe");
+        assert_eq!(named("dress_pipe_stub", lime), "look_litter_pipe_stub");
+        assert_eq!(named("dress_puddle_a", lime), "left out");
+        assert_eq!(named("dress_shovel", lime), "kept");
+        assert_eq!(named("dress_planks_a", wall(LAGGING)), "left out");
+        assert_eq!(named("dress_planks_a", wall(BOARDS)), "kept");
+        assert_eq!(kit.table.stand_ins.len(), stand_in_names().count());
+        assert!(kit.stand_in(LOOSE_STONES, 7).is_some());
     }
 
     #[test]
