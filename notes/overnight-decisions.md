@@ -1628,6 +1628,7 @@ On `overnight/renderer-mends`. "Not found" means the notes on The Bunker and its
 | A soft edge of a box and the creature (finding 10) | lit anywhere inside the box, as now; lit only inside the box less half its fade | nothing changed. Recommended: the second, because the player stands in the dark there | its boxes have hard edges, so the question does not arise | none needed |
 | A lamp of strength 0 that casts shadows or has haze (finding 6) | still draws its shadow map and starts the haze, as now; left out of both | nothing changed, the sentence in the CHANGELOG was corrected. The mine loads the shadow program of the open flame with such a lamp. Recommended: leave it | not found | none needed |
 | The scene is copied in a picture where a box is out of view (finding 7) | as now; the renderer takes two lists of lamps instead | nothing changed: the starter and the editor now leave such lamps out before, so only scenes made by hand, and boxes hidden by a wall, still pay. Recommended: measure first, `docs/design/mine-speed.md` has the command | not found | none needed |
+
 ## The size of the picture (open, for Felipe)
 
 On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the sheet `work/night-look/wide.jpg`. His answer 4.1: every pixel of the screen, with a setting to lower it. The Bunker has a slider called Resolution Scale, at 100% unless the player moves it.
@@ -1642,3 +1643,19 @@ On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the she
 | The most pixels in one picture | 7680x4320, about 1.7 GB; only what the card allows, 16384x16384, which would not fit in its memory | 7680x4320 (recommended: larger windows are stretched and do not crash) | `MOST_PIXELS` in `tickora-render` |
 | Titles at 2160 | two larger faces in the program, 0.7 MB; smaller titles | the larger faces (recommended). Nothing changes at 1080 | `SIZES` in `bake_font.py` |
 | Screenshots an agent asks for | stay at 2048; as large as the card allows | stay (recommended: larger ones cost an agent more to look at) | `MAX_SIZE` in `tickora-mcp` |
+
+## The first start and the leaving of the mine (open, for Felipe)
+
+On `overnight/mine-ready`. "Amnesia" is the public source of The Dark Descent, its launcher included; The Bunker is what our notes know of it. How The Bunker starts its window and which language it begins in was not found in three searches; the [page on HPL3's start file](https://wiki.frictionalgames.com/page/HPL3/Launch_Configuration) names one fixed first language, `english.lang`.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| The new walls beside the program or inside it | files in `assets/gen/mine_kit`, in the project and in the zip; packed into the program | files (recommended: ADR 0028 says plain files, and a lost one is found by the check) | plain files in the game's folder | `kit` in `crates/coal-mine/Cargo.toml`, `folder` in `look/laid.rs` |
+| What is on screen while the mine loads | the title where the menu will have it, over black, and a line that moves; a drawn picture; the word "Loading" | the title and the line (recommended: it needs no words and goes over into the menu) | the word for loading and pictures with text between levels | `waiting` in `play.rs` |
+| The window at the first start | the whole screen; a window of 1280x720, as before | the whole screen (recommended: a small window on a large screen looks broken) | the launcher takes the size of the screen and has full screen ticked | `stored.fullscreen` in `Config::open` |
+| The language at the first start | ask once, English or Spanish; follow the system; English until changed | ask once (recommended: Amnesia does not follow the system, and to ask Windows would need a new library) | a fixed first language; the launcher offers all before the game starts | `is_new` in `Play::new` |
+| The quality at the first start | by the kind of card: its own card Epic, a card inside the processor Low, unknown Medium; a list of cards by name; ask the player | by the kind (recommended: by estimate a GTX 1080 holds 30 at Epic up to 2560x1440, and we have measured no other card. A weak old card still gets Epic) | both pick it from the name of the card, The Bunker from its memory too; the launcher takes medium for an unknown card. Our graphics library does not tell the memory | `Preset::fitting` in `graphics.rs` |
+| A GTX card on a screen larger than 2560x1440 | resolution scale 75% at the first start; 100% as every other card | 75% (recommended: 30 pictures a second on a GTX 1080 is the goal, and by estimate 100% gives about 25 at 3840. It touches the row "The first start on a screen of 3840" above, for cards named GTX only) | The Bunker never touches the scale | `fitting_scale` in `graphics.rs` |
+| Closing the window in a run | ask once in the menu, a second close ends the game; close at once, as before | ask (his wish) | the X ends the game without a question; the menu asks | `close` in `play.rs` |
+| Where the player learns that nothing is saved | one line on the title screen; a page before each run; only when he leaves | the line, "A short game. It does not save." (recommended: seen before Start, and no extra step) | does not arise, it saves | `NOT_SAVED` in `screens.rs` |
+| The maker of the stains in the credits before the new walls are in | name him now; only with the new walls | now (recommended: he cannot be forgotten later) | not found | the row "Stains" in `screens.rs` |
