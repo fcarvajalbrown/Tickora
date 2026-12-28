@@ -55,10 +55,14 @@
       "set": {
         "creature": "stops",
         "height": 212,
+        "key": "key-c5hd",
         "leaves": "both",
+        "locked": true,
+        "locked_sound": "audio/door_locked.wav",
         "model": "meshes/door_leaf.glb",
         "open_sound": "audio/door_open.wav",
         "shut_sound": "audio/door_close.wav",
+        "unlock_sound": "audio/lock_turn.wav",
         "width": 172
       }
     },
@@ -68,6 +72,26 @@
       "name": "Climb out here",
       "folder": "Way out/Hatch",
       "at": [300, 300, 100]
+    },
+    {
+      "id": "key-c5hd",
+      "kind": "key",
+      "name": "Door key",
+      "folder": "Oil room",
+      "at": [2100, 2700, 40.7],
+      "turn": [0, 35, 0],
+      "set": {
+        "label": "door key",
+        "model": "meshes/things/key.glb",
+        "sound": "audio/key.wav"
+      },
+      "on": [
+        {
+          "when": "taken",
+          "run": "the_lamp_fails",
+          "once": true
+        }
+      ]
     },
     {
       "id": "lamp_oil-6s29",
@@ -1215,6 +1239,31 @@
       "set": {
         "collision": "box",
         "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-c6cr",
+      "kind": "mesh",
+      "name": "Crate under the lamp",
+      "folder": "Oil room",
+      "at": [2100, 2700, 0],
+      "turn": [0, 20, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/loose_crate.glb"
+      }
+    },
+    {
+      "id": "mesh-c7pl",
+      "kind": "mesh",
+      "name": "Plate under the key",
+      "folder": "Oil room",
+      "at": [2100, 2700, 40],
+      "turn": [0, 20, 0],
+      "set": {
+        "collision": "none",
+        "mesh": "meshes/things/enamel_plate.glb"
       }
     },
     {
@@ -3971,6 +4020,23 @@
       }
     },
     {
+      "id": "note-c8nt",
+      "kind": "note",
+      "name": "Note",
+      "folder": "Start room",
+      "at": [1962, 350, 88.3],
+      "turn": [90, 55, 0],
+      "set": {
+        "model": "meshes/things/note.glb",
+        "sound": "audio/paper.wav",
+        "text": [
+          "The door to the hatch is locked.",
+          "The key is in the oil room, under the lamp.",
+          "Take it and come back quietly."
+        ]
+      }
+    },
+    {
       "id": "point_light-xpgs",
       "kind": "point_light",
       "name": "Sky behind the bars",
@@ -3987,9 +4053,10 @@
       "kind": "save_place",
       "name": "Save lantern",
       "folder": "Start room",
-      "at": [1950, 338, 88],
+      "at": [1936, 326, 88],
       "set": {
-        "model": "meshes/things/save_lantern.glb"
+        "model": "meshes/things/save_lantern.glb",
+        "sound": "audio/save.wav"
       }
     },
     {
