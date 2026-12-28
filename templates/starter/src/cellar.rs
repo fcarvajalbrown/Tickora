@@ -100,8 +100,8 @@ impl Cellar {
         }
         let room = world.spawn();
         let hum = sounds::BANK.id("cellar").expect("the hum is in the table");
-        let hum = audio::emitter(&sounds::BANK, &mut sound_rng, hum)
-            .expect("a loop is one recording");
+        let hum =
+            audio::emitter(&sounds::BANK, &mut sound_rng, hum).expect("a loop is one recording");
         put(&mut world, room, hum);
         world.register::<CharacterMovement>();
         let movement = CharacterMovement::standing(&tuning::body(), plan.start);

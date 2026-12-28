@@ -147,7 +147,6 @@ fn what_a_game_adds_is_drawn_found_and_stood_on_as_part_of_its_object() {
     let added = Added {
         meshes: BTreeMap::from([(id("prefab-room"), vec![floor, beside])]),
         warnings: vec![own.clone()],
-        ..Added::default()
     };
     let room = Source {
         added: &added,

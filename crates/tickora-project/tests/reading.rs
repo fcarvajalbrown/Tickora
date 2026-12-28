@@ -564,8 +564,8 @@ fn an_old_map_of_letters_is_kept_and_says_what_to_do() {
       "at": [0, 0, 0],
       "set": {
         "rows": [
-          "#####",
-          "SMDE#"
+          "S..D",
+          "M..E"
         ]
       }
     }
