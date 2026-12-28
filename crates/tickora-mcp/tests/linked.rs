@@ -922,3 +922,46 @@ fn unsaved_work_of_a_crashed_editor_that_the_agent_deletes_is_in_a_backup() {
     let has = |(_, bytes): (_, Vec<u8>)| String::from_utf8_lossy(&bytes).contains("By the stairs");
     assert!(kept.into_iter().any(has));
 }
+
+#[test]
+fn a_no_holds_when_the_editor_has_closed() {
+    let folder = Folder::new("no-and-closed");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let mut stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    agent.done("tickora_save_project", json!({}));
+    agent.done("tickora_new_level", json!({ "name": "Attic" }));
+    agent.done("tickora_save_project", json!({}));
+    let mut delete = json!({ "file": LEVEL, "wait_seconds": 0 });
+    let asked = agent.done("tickora_delete_file", delete.clone());
+    stand.person_answers(false);
+    delete["question"] = asked["question"].clone();
+    assert_eq!(agent.done("tickora_delete_file", delete)["answer"], "no");
+    stand.close();
+    let again = json!({ "level": LEVEL, "id": lamp });
+    let why = agent.refused("tickora_delete_object", again);
+    assert!(why.contains("said no"), "{why}");
+}
+
+#[test]
+fn an_agent_changes_nothing_of_a_crashed_editor_before_it_is_in_a_backup() {
+    let folder = Folder::new("crash-no-backup");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    let backups = folder.path().join("work/editor/backups");
+    let _ = fs::remove_dir_all(&backups);
+    fs::write(&backups, "in the way").unwrap();
+    stand.crash();
+    let delete = json!({ "id": lamp });
+    let why = agent.refused("tickora_delete_object", delete.clone());
+    assert!(why.contains("cannot be kept as a backup"), "{why}");
+    agent.refused("tickora_save_project", json!({}));
+    fs::remove_file(&backups).unwrap();
+    agent.done("tickora_delete_object", delete);
+    let backups = tickora_project::Backups::open(&folder.path()).unwrap();
+    let kept = backups.all().unwrap().into_iter();
+    let mut kept = kept.flat_map(|backup| backup.read_files().unwrap());
+    let has = |(_, bytes): (_, Vec<u8>)| String::from_utf8_lossy(&bytes).contains(&lamp);
+    assert!(kept.any(has));
+}
