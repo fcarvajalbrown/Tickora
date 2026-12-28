@@ -62,7 +62,13 @@ To make the oil room 2 m wider, select its four walls farthest from the start an
 cargo run --release --bin starter-game-mcp -- scenario --record --new-hashes scenarios/win.json scenarios/lose.json scenarios/look.json
 ```
 
-It writes nothing for a game that now goes another way, and says `FAIL`: a wall in the way, or a creature that hears him earlier. That one needs other inputs or another `seed`. Play it with the tools of `AGENTS.md`, or change the file by hand, and give the command again.
+It writes nothing for a game that now goes another way, and says `FAIL`: a wall in the way, or a creature that hears him earlier. That one needs another `seed` or other inputs. This tries the seeds 1 to 40 and says which still win, without changing the file:
+
+```
+cargo run --release --bin starter-game-mcp -- scenario --seeds 40 scenarios/win.json
+```
+
+With `--new-hashes` it also writes the first of them into the file. When no seed wins, play it with the tools of `AGENTS.md`, or change the inputs by hand, and give the first command again.
 
 ## Levels
 
@@ -101,13 +107,13 @@ You fall where there is no floor, and after a long fall you are back at the star
 
 The creature sees you from far when you stand near any light of the level.
 
-A level plays all of these, and its functions too. The *Add* menu of the editor lists them all; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
+A level plays all of these, and its functions too. The *Add* menu of the editor lists them; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
 
 | Object | In this game |
 | --- | --- |
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
 | `exit` | Wins the game, or leads to the `arrival` of another level when `leads_to` names one. `levels/small_room.level.json` and `store_room.level.json` are joined like this |
-| `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. There is no picture of the pack yet |
+| `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. Tab shows what is in it |
 | `animated_mesh` | A model that moves with the animations in its file. You walk through it. `levels/hanging_room.level.json` has two: `--start hanging_room`, and walk under the nearer one. Its model is the far mesh of the bat of the engine's mine, made with `tools/creatures` there |
 | `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8. Two with the same `comes_along` in two levels are one, which follows you through the door |
 | `loose_thing` | Hold E or the left button to take hold of it, let go to drop it. The right button throws, the wheel moves it nearer or farther, Q with the mouse turns it. A heavy one is dragged. `levels/workshop.level.json` has crates and stones |
@@ -117,6 +123,8 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
 | `save_place`, `checkpoint` | As above |
+| `decal` | A stain on what its box touches. Its `material` is one with `"drawn": "decal"`; this game brings none yet |
+| `area` | Nothing here: it is a named box for the Rust code of a game. For something that happens in a place, take a `trigger` |
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
