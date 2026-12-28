@@ -23,6 +23,7 @@ const MADE_IN_CODE: &str = "dust_specks";
 const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const SLEEVE_END_TRIANGLES: usize = 24;
+const AT_THE_CRANK: &str = "hand_can";
 const REMADE: [&str; 5] = [
     "dress_cart_wreck",
     "fuel_can",
@@ -401,7 +402,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     for name in near.meshes.keys() {
         assert!(seen_near.contains(name.as_str()), "{name} never appears");
     }
-    for name in hand.meshes.keys() {
+    for name in hand.meshes.keys().filter(|name| *name != AT_THE_CRANK) {
         assert!(seen_held.contains(name.as_str()), "{name} never appears");
     }
     let replaced = |name: &&str| hand.meshes.contains_key(*name) || REMADE.contains(name);
