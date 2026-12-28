@@ -59,7 +59,7 @@ A material, a picture, a model or a sound that any program or an agent saves is 
 The status bar says which file was read and what waits; Details says it for the selected object. Loading a saved game or a checkpoint opens the level again, so the solid shape is new from there on too.
 
 - **Broken or half-written:** a file counts once it stood still between two looks, or after four looks. One that cannot be read keeps the last good one, and the status bar says so once. The warning stays in the list until it is mended. A broken material file is looked at twice before it becomes a step.
-- **Deleted:** as when a file is missing at the start: the placeholder for a model, silence for a sound.
+- **Deleted:** while the game plays, the last good one stays and the status bar says that the file was deleted. When the game ends it is as when a file is missing at the start: the placeholder for a model, silence for a sound. A deleted material file becomes a step only then, which Undo takes back. Without a game a deleted file is missing at once.
 - **What wants to stay repeatable:** nothing of a file reaches the state of the running game. Its lengths and shapes are those it began with (`Rules` in `level.rs` of the starter). The recording is still marked with the tick of the first change, as after a changed step, because a later replay reads the new files.
 - **Levels, scripts and the other text files that another program changes** still wait until the game ends, because they can need a question. Material files do not wait, unless the same one has an unsaved change.
 
@@ -81,7 +81,13 @@ Measured four times, release build, 960 by 540 on the PC with the RTX 3060, thre
 
 Since then a file has to stand still for a quarter of a second instead of a tenth, so add about 0.15 s to the last column for pictures, models and sounds.
 
-In the fourth run, just after builds and tests, one frame after the sound took 164 ms. It did not come back in the three quiet runs, and its cause was not found.
+In the fourth run, just after builds and tests, one frame after the sound took 164 ms. It did not come back in the three quiet runs, and its cause was not found. Read in the code afterwards: that run had no backups and the sound no picture for the card, so neither explains it. What can hold a frame of the window after a change:
+
+- **A material file changed by another program, in the real editor.** Its backup is written through to the disk on the thread of the window, then all backups are counted (`take_outside` in `open.rs`, `thin` in `backup.rs`). Not measured; the measurement above ran without backups.
+- **Any changed file of assets.** The starter makes its list of sounds and the parts of the level anew on the same thread (`bank` in `sounds.rs`, `parts` in `level.rs`), more in a larger level.
+- **The watching thread** reads every file again, and for a changed picture makes its smaller levels on all cores, so the window can wait for its turn. It holds the lock of the graphics card for 256 KB at a time.
+
+None is shown to be the cause, so nothing was changed.
 
 Not measured: a GTX 1080, a picture above 1,024, many files at once, a project as large as the mine.
 
