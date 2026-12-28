@@ -49,14 +49,13 @@ pub fn deletion_of_objects(
 
 pub(crate) fn agreed_deletions(step: &Step) -> Vec<AssetPath> {
     let changes = step.changes().iter().map(|change| change.done());
-    let takes = |edit: &Edit| {
-        matches!(
-            edit,
-            Edit::DeleteFile | Edit::Script(None) | Edit::Text(None)
-        )
+    let takes = |edit: &Edit| match edit {
+        Edit::Text(None) => step.by() != Author::Outside,
+        Edit::DeleteFile | Edit::Script(None) => step.by() == Author::Agent,
+        _ => false,
     };
     changes
-        .filter(|command| step.by() == Author::Agent && takes(&command.edit))
+        .filter(|command| takes(&command.edit))
         .map(|command| command.file.clone())
         .collect()
 }
