@@ -45,5 +45,6 @@ The rules, the hashed state, places and collision are not touched. The dream kee
 2. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`; mend; lay `work/night-look/near-things.jpg`.
 3. Measure `mine_walk_cost` before and after.
 4. Delete `target/near`.
+5. Read the GitHub run of `check/near-things` (52384032087 or later). It was still queued: this code has never been compiled. The triangle limit of 50,000 is an estimate until that run prints the heaviest frame. Only `every_picture_of_the_mine_is_like_its_stored_one` may be red.
 
 Likely to need a hand, by eye from Blender: the crank box beside the cage is still flat boxes; the can's picture may be soft at 30 cm, since 1024 covers the whole can; the yellow of the cage may be too strong under a lamp.
