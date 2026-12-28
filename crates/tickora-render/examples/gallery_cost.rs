@@ -797,6 +797,7 @@ impl Bench {
                 Effect::Bloom,
                 Effect::Grade,
                 Effect::SmoothEdges,
+                Effect::Stretch,
                 Effect::Text,
             ],
         ] {

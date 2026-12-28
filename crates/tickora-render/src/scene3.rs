@@ -596,7 +596,7 @@ impl Scene3 {
     pub(crate) fn check_settings(&self, display: &Display) -> Result<(), String> {
         tone::check_positive("exposure", f64::from(self.exposure))?;
         tone::check_positive("white_point", f64::from(self.white_point))?;
-        tone::check_positive("gamma", f64::from(display.gamma))?;
+        display.check()?;
         self.sampling.check()?;
         self.fog.check()?;
         check_fog_areas(&self.fog_areas)?;

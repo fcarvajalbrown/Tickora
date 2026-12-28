@@ -159,6 +159,7 @@ fn effect_name(effect: Effect) -> &'static str {
         Effect::Bloom => "Bloom",
         Effect::Grade => "Grading",
         Effect::SmoothEdges => "Smooth edges",
+        Effect::Stretch => "Stretching",
         Effect::Text => "Text",
     }
 }

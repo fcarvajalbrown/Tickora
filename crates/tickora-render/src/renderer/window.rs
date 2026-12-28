@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::{
     AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, Surfaced,
-    TonePipeline, VERTEX_SIZE, air, check_size, choose_adapter, cost, new_instance, pipeline,
+    TonePipeline, VERTEX_SIZE, air, choose_adapter, cost, new_instance, pipeline,
     scratch::Slot,
     shade,
     shelf::Shelf,
@@ -17,7 +17,7 @@ use crate::scene::{PixelRect, ViewMode};
 use crate::scene3::{MAX_SHADOW_SPOTS, Scene3};
 use crate::texture::Sampling;
 use crate::tone::Display;
-use crate::{MAX_SIZE, MIN_SIZE};
+use crate::{MIN_SIZE, MOST_PIXELS};
 
 const OVERLAY_BYTES: u64 = 256 << 10;
 const LIGHT_PIXEL_BYTES: u32 = 8;
@@ -31,20 +31,30 @@ pub enum Presented {
     Skipped,
 }
 
-pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
+pub fn surface_size(width: u32, height: u32, most: u32) -> Option<(u32, u32)> {
     if width == 0 || height == 0 {
         return None;
     }
     let longest = u64::from(width.max(height));
     let shrink = |side: u32| {
-        let side = if longest > u64::from(MAX_SIZE) {
-            (u64::from(side) * u64::from(MAX_SIZE) / longest) as u32
+        let side = if longest > u64::from(most) {
+            (u64::from(side) * u64::from(most) / longest) as u32
         } else {
             side
         };
-        side.clamp(MIN_SIZE, MAX_SIZE)
+        side.clamp(MIN_SIZE, most)
     };
-    Some((shrink(width), shrink(height)))
+    Some(within_the_pixels(shrink(width), shrink(height)))
+}
+
+fn within_the_pixels(width: u32, height: u32) -> (u32, u32) {
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels <= MOST_PIXELS {
+        return (width, height);
+    }
+    let part = (MOST_PIXELS as f64 / pixels as f64).sqrt();
+    let shrink = |side: u32| (f64::from(side) * part) as u32;
+    (shrink(width), shrink(height))
 }
 
 type Key = (shade::Places, bool, Sampling);
@@ -87,6 +97,7 @@ struct Painter {
     rects: Rects,
     timer: Timer,
     cost: FrameCost,
+    drawn: (u32, u32),
 }
 
 pub struct OffscreenSurface {
@@ -166,7 +177,7 @@ impl Renderer {
             instance.clone(),
             adapter.clone(),
         )?);
-        let size = surface_size(width, height);
+        let size = surface_size(width, height, renderer.graphics.largest_side());
         let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
         let capabilities = surface.get_capabilities(&adapter);
         let format = [
@@ -210,7 +221,7 @@ impl Renderer {
 
     pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
         window.acquired = None;
-        window.size = surface_size(width, height);
+        window.size = surface_size(width, height, self.graphics.largest_side());
         if let Some((width, height)) = window.size {
             window.config.width = width;
             window.config.height = height;
@@ -301,7 +312,7 @@ impl Renderer {
     }
 
     pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         let (texture, view) = self.offscreen_target(width, height);
         Ok(OffscreenSurface {
             texture,
@@ -318,7 +329,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         if surface.size() != (width, height) {
             (surface.texture, surface.view) = self.offscreen_target(width, height);
             (surface.width, surface.height) = (width, height);
@@ -474,14 +485,19 @@ impl Renderer {
     ) -> Result<usize, String> {
         let light = self
             .scratch
-            .made(slot, target.size())
+            .made(slot, target.painter.drawn)
             .ok_or("nothing was drawn at this size")?;
         let encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("tickora light readback"),
             });
-        let bytes = self.read_bytes(encoder, light.texture(), target.size(), LIGHT_PIXEL_BYTES)?;
+        let bytes = self.read_bytes(
+            encoder,
+            light.texture(),
+            target.painter.drawn,
+            LIGHT_PIXEL_BYTES,
+        )?;
         let unusable = |pixel: &&[u8]| {
             pixel
                 .chunks_exact(2)
@@ -510,6 +526,7 @@ impl Renderer {
             },
             timer: Timer::default(),
             cost: FrameCost::default(),
+            drawn: (0, 0),
         }
     }
 
@@ -535,7 +552,9 @@ impl Renderer {
             rects,
             timer,
             cost,
+            drawn,
         } = painter;
+        *drawn = view.display.drawn_size((width, height));
         *cost = FrameCost::default();
         for cached in textures.values_mut() {
             cached.used = false;
@@ -746,11 +765,31 @@ mod tests {
 
     #[test]
     fn surface_size_keeps_aspect_within_the_device_limit() {
-        assert_eq!(surface_size(1280, 720), Some((1280, 720)));
-        assert_eq!(surface_size(3840, 2160), Some((2048, 1152)));
-        assert_eq!(surface_size(1000, 4000), Some((512, 2048)));
-        assert_eq!(surface_size(8, 8), Some((MIN_SIZE, MIN_SIZE)));
-        assert_eq!(surface_size(0, 720), None);
-        assert_eq!(surface_size(1280, 0), None);
+        assert_eq!(surface_size(1280, 720, 2048), Some((1280, 720)));
+        assert_eq!(surface_size(3840, 2160, 2048), Some((2048, 1152)));
+        assert_eq!(surface_size(1000, 4000, 2048), Some((512, 2048)));
+        assert_eq!(surface_size(8, 8, 2048), Some((MIN_SIZE, MIN_SIZE)));
+        assert_eq!(surface_size(0, 720, 2048), None);
+        assert_eq!(surface_size(1280, 0, 2048), None);
+    }
+
+    #[test]
+    fn a_card_with_wide_textures_draws_every_pixel_of_the_window() {
+        for size in [
+            (1366, 768),
+            (2560, 1440),
+            (3440, 1440),
+            (3840, 2160),
+            (2161, 3839),
+            (7680, 2160),
+            (7680, 4320),
+            (16384, 1080),
+        ] {
+            assert_eq!(surface_size(size.0, size.1, 16384), Some(size));
+        }
+        assert_eq!(surface_size(20000, 100, 16384), Some((16384, 81)));
+        assert_eq!(surface_size(15360, 8640, 16384), Some((7680, 4320)));
+        let (width, height) = surface_size(16384, 16384, 16384).unwrap();
+        assert!(width == height && u64::from(width) * u64::from(height) <= MOST_PIXELS);
     }
 }
