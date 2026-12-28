@@ -376,6 +376,29 @@ jobs:
       - name: Fetch the plain pictures
         if: ${{ steps.plain.outputs.cache-hit != 'true' }}
         run: python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/cc0 --manifest work/cc0/kit_sources.json castle_brick_07 white_plaster_rough_01 rough_wood bark_brown_02
+      - name: Bring back what people left and what the walls need since
+        id: more
+        uses: actions/cache@v4
+        with:
+          path: |
+            work/things-in
+            work/more-cc0
+          key: kit-more-sources-1
+      - name: Fetch what people left and what the walls need since
+        if: ${{ steps.more.outputs.cache-hit != 'true' }}
+        run: |
+          set -e
+          python -I tools/cc0_models/fetch_polyhaven_model.py --dest work/things-in rusted_spade_01 picke_dirty_01 sledgehammer_01 wooden_bucket_01 can_rusted Lantern_01 wooden_axe_02 handsaw_wood
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/more-cc0 --manifest work/more-cc0/sources.json rock_face_03 rocks_ground_02 brown_mud_03 leather_white rusty_metal_02
+          python -I tools/cc0_textures/fetch_polyhaven.py --resolution 1k --dest work/more-cc0 --manifest work/more-cc0/sources.json rough_linen
+          python -I tools/cc0_textures/fetch_ambientcg.py --dest work/more-cc0 --manifest work/more-cc0/ambientcg.json TreeEnd003 TreeEnd005
+      - name: Put the sources together
+        run: |
+          set -e
+          cp -rn work/things-in/. work/models-in/
+          cp -rn work/more-cc0/. work/cc0/
+          git fetch -q --depth 1 origin overnight/roads-floor
+          git archive FETCH_HEAD assets/gen/stains | tar x
       - name: Make the old pieces the kit shares
         run: |
           set -e
@@ -385,20 +408,41 @@ jobs:
       - name: Make the kit
         run: |
           set -e
+          mkdir -p work/small
           time python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
-          for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/; done
+          python -I tools/mine_kit/lay.py --check --made work/kit-out
+          du -sb work/kit-out work/kit-out/* | tee work/small/sizes.txt
+          for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/ || true; done
+      - name: Make the meshes of the kit before, to draw beside
+        if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
+        run: |
+          set -e
+          git fetch -q --depth 1 origin 11f63ae550dede90940004fa3d0340364d97543c
+          git worktree add -q work/before FETCH_HEAD
+          cd work/before
+          python -I tools/mine_kit/mine_kit.py --sources ../models-in --surfaces ../cc0 --out work/kit-out --again --meshes-only > /dev/null
+          du -sb work/kit-out/meshes | tee -a ../small/sizes.txt
       - name: Draw the views
         if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         run: |
-          time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/mine_kit/draw_mine.py -- --made work/kit-out work/corner-out --out work/kit-drawn --threads 4 > work/draw.log || { tail -60 work/draw.log; exit 1; }
-          grep "drawn\|above ground" work/draw.log
-      - name: Lay the sheet out
+          set -e
+          draw() { "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/mine_kit/draw_mine.py -- --more specs/mine/look/kit_views.json --threads 4 "$@" > work/draw.log || { tail -60 work/draw.log; exit 1; }; grep "drawn\|above ground" work/draw.log; }
+          draw --made work/before/work/kit-out work/kit-out work/corner-out --out work/drawn/before
+          draw --made work/kit-out work/corner-out --out work/drawn/now
+          draw --made work/before/work/kit-out work/kit-out work/corner-out --out work/drawn/even_before --even --only e s r t
+          draw --made work/kit-out work/corner-out --out work/drawn/even_now --even --only e s r t
+      - name: Lay the pairs out
         if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         run: |
-          mkdir -p work/small
-          python -I tools/contact_sheet/contact_sheet.py work/kit-drawn --match '*.png' --out work/small/kit_views.jpg --columns 2 --width 960
-          cp work/kit-drawn/*.png work/small/
-          du -sh work/kit-out/* | tee work/small/sizes.txt
+          mkdir -p work/pairs
+          for path in work/drawn/now/*.png; do
+            name=$(basename "$path" .png)
+            cp "work/drawn/before/$name.png" "work/pairs/${name}_1_before.png"
+            cp "$path" "work/pairs/${name}_2_now.png"
+            test ! -f "work/drawn/even_now/$name.png" || { cp "work/drawn/even_before/$name.png" "work/pairs/${name}_3_before.png"; cp "work/drawn/even_now/$name.png" "work/pairs/${name}_4_now.png"; }
+            python -I tools/contact_sheet/contact_sheet.py work/pairs --match "${name}_*.png" --out "work/small/$name.jpg" --columns 2 --width 960
+          done
+          ls -l work/small
       - uses: actions/upload-artifact@v4
         if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         with:
