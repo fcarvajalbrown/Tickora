@@ -99,6 +99,7 @@ const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 135.0;
 const LAMP_CONE_FALLOFF: f32 = 0.5;
 const LAMP_HAZE: f32 = 0.0018;
+const LAMP_SHADOW_SLOPE: f32 = 4.0;
 const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
     ShadowResolution::High,
     ShadowResolution::Medium,
@@ -826,6 +827,7 @@ fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
     let (mut spot, mut glow) = lamp_lights([x, y, top], power);
     spot.fov = air.fov;
     spot.shade = air.shade;
+    spot.shadow_slope_bias_mul = LAMP_SHADOW_SLOPE;
     spot.spot_falloff_pow = air.cone_falloff;
     spot.shade_keeps = air.shade_keeps;
     spot.falloff_pow = air.falloff;
