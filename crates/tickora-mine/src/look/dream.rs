@@ -93,6 +93,7 @@ const LANTERN: Lantern = Lantern {
     round_falloff: 1.0,
     open_falloff: 1.0,
     open_fov: 124.0,
+    open_shadow_slope: 1.0,
     open_at_the_flame: false,
     occluded: false,
 };

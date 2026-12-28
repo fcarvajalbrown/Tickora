@@ -143,6 +143,7 @@ const LANTERN: Lantern = Lantern {
     round_falloff: 2.0,
     open_falloff: 9.0,
     open_fov: 150.0,
+    open_shadow_slope: 4.0,
     open_at_the_flame: true,
     occluded: true,
 };
@@ -175,6 +176,7 @@ struct Lantern {
     round_falloff: f32,
     open_falloff: f32,
     open_fov: f64,
+    open_shadow_slope: f32,
     open_at_the_flame: bool,
     occluded: bool,
 }
@@ -818,6 +820,11 @@ fn beam(
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
+    beam.shadow_slope_bias_mul = if shut > 0.5 {
+        1.0
+    } else {
+        lantern.open_shadow_slope
+    };
     let glow = PointLight {
         location: lens,
         color: colour,
