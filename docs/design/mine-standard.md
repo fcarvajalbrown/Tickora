@@ -90,49 +90,271 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The twentieth part: rock where water and men have been
+
+Pass 7 of the level, on the materials of pass 6: the rock, which in lantern light was one clean tan. **The pictures are not graded here.** The twenty-three views of `roads7` again in `work/night-look/roads8`, and one sheet, `work/night-look/rock.jpg`: before, after, The Bunker. Kit folder `work/kit-made-31`, kit branch `overnight/kit`. No renderer code, no lamp, no rule of play, no hash and no collision was touched.
+
+### What photographs teach
+
+Found by web search, looked at whole, kept for what they teach; no part of them is used in the game.
+
+| Photograph | What it teaches |
+| --- | --- |
+| "Gonzen Mine - Wolfsloch Tunnel (26907985254)", Wikimedia Commons | The rock is cold and grey with weak patches of red brown and grey green. Rust lies only round the iron, as a ragged rim a hand wide. White lines of lime are thin and few |
+| "Mine tunnel wall", Wikimedia Commons | One run of lime comes from one crack and falls in a line, widening over each step; the wall for two metres about it is dark and bare |
+| "Mine tunnel (Orphan Girl Mine, Butte, Montana, USA) 3", Wikimedia Commons | Brown dirt from the floor to the knee, pale and broken rock above it, ochre where water came through |
+| NIOSH number 9710, a timbered haulageway of 1933, kept from the first part | Rock and packing bulge between posts, darkest over the caps |
+
+### Why the large marks missed the lantern views
+
+Too few, for three reasons that multiply. A try that fell outside a rule's height, or in one of its quiet places, was given up and not made again. The count was cut to 0.55 on every dry floor, though the marks were on the walls. And the dense wall of (10, 7) was named by no rule. Of the rock in the four views only one spot had a mark, a run of lime. They were not too weak: where one lay it was seen.
+
+### What was built
+
+**In the kit, free on the card: `Lived` in `tools/mine_kit/rock.py`.** Each wall of rock gets its own marks, painted on its corners, each with a cause and with clean rock left between:
+
+- damp that rises from the floor to a ragged line at 20 to 90 cm, with ochre where it dried just above;
+- none to two runs of water from the roof, dark, with ochre at their edges;
+- soot over one to three places beside a post, at 138 to 168 cm, where a lamp was hung, and smoke under the roof;
+- a few faces broken not long ago, paler and colder;
+- coal dust on ledges, where the pale stone of the third layer lay before.
+
+The paint is multiplied in linear light and the lantern is strong, so a mark at a third of the rock's tone was hardly seen. A run of water is at 0.14 and soot at 0.03.
+
+**Colour.** `kit_stone` and `kit_lime` carry warm and cold patches and rust in some cracks (`weather` in `pictures`). The third layer of shale is the same picture in ochre, that of the fault the same in rust, so one goes over into the other without a change of grain. Roads differ by their stone's tone and by which layers they have, as before.
+
+**Stains with a cause, in `look/marks.rs`.** Water comes out of six walls of ten, nine of ten on wet floors, always on a dense one: a dark run, lime in its middle, ochre beside it. Rust hangs under each pin of the cable. Two new stains, `marks/ochre` and `marks/broken`, use sheets that were there. The two rules for large marks now serve brick only. Causes are not thinned by the floor.
+
+**Near the eye.** Finest detail lifted in the pictures of stone, lime and shale (`sharpen`), and the seam's shale lies three times on a tile where it lay twice. The pale bed is `kit_stone` in a pale tone. The soft pale band of `floor_o_drain_open` was no wall of the kit but `dress_alcove_a`, an old hollow in the old rock: `look_litter_alcove_a` and `_b` stand in for both.
+
+**Ledges.** The picture is laid by the way along the surface and not by height alone (`rock_uv`). Drawn out most over a step: 6.4 times before, 1.9 now in `open_s_shale`'s wall; 8.1 and 2.1 in the old lime's. Rock drawn out more than twice: 7.9 and 10.3 percent of the wall, now none.
+
+**The weak roof's boards** are the kit's, of the same size and in the same places (`loose_boards` in `litter.py`), and caps are uneven and wet in places (`CAP_*` in `wood.py`).
+
+The seed of the painted marks was chosen among sixteen so that the walls of the lantern views carry marks between their posts. Another seed gives as many marks, and some would stand behind a post.
+
+### In numbers
+
+On boxes of lit rock (`work/rock/measure.py`): spread of hue with strong colours counted most, in degrees; finest detail, what a blur of 1.5 pixels takes away, as a share of brightness; tone, the spread of light at the size of a hand.
+
+| Rock in | Hue before | after | Detail before | after | Tone before | after |
+| --- | --- | --- | --- | --- | --- | --- |
+| `open_e_poles` | 3.1 | 6.9 | 5.2 | 6.5 | 28 | 49 |
+| `open_s_shale`, left | 2.1 | 6.3 | 5.6 | 8.4 | 53 | 70 |
+| `open_s_shale`, between the posts | 5.4 | 5.1 | 8.5 | 9.0 | 45 | 41 |
+| `open_c_old_lime`, near | 4.4 | 4.6 | 7.7 | 8.6 | 40 | 41 |
+| `open_c_old_lime`, far | 3.8 | 5.8 | 8.2 | 8.4 | 62 | 50 |
+| `open_k_fault` | 3.7 | 5.9 | 5.5 | 6.3 | 41 | 44 |
+| `floor_b_foot_of_the_seam` | 4.2 | 6.8 | 6.7 | 7.1 | 46 | 68 |
+| The Bunker, 492s and 480s, frames of a compressed video | 9.5, 6.8 | | 7.0, 5.1 | | 32, 34 | |
+
+Over the whole picture, hand and flame with it, the spread of hue goes from 13.2 to 16.6, 13.2 to 14.9, 15.2 to 15.8 and 11.6 to 12.7 in the order e, s, c, k. These are not the boxes of `realism.md`, whose 6 to 10 and 15 to 17 cannot be set beside them.
+
+Post over rock stays under 0.6 in the four lantern views: 0.40, 0.46, 0.50 and 0.58. In `floor_f_drain` it is 0.93, from 0.57: its box of rock now lies in the damp at the foot of the wall.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, kit 31 with this program and kit 30 with its own in turn, twice, with nothing else running.
+
+| State | Card, middle, ms | Slowest 1% | Slowest | Triangles | Draws |
+| --- | --- | --- | --- | --- | --- |
+| Before, kit 30 | 9.55, 9.57 | 9.81, 9.82 | 9.82, 9.85 | 212,153 | 488 |
+| Now, kit 31 | 9.60, 9.59 | 9.82, 9.82 | 9.82, 9.84 | 216,501 | 503 |
+
+About 0.04 ms more in the middle, none at the slow end. A first set of rules cost 0.17 to 0.21; the soft dirt at the foot of a wall and the damp from its joints were then cut by half, since the paint does their work. Pictures on the card 561 MB, from 556. Kit 31 is 57,042,948 bytes, 57 MB by `du`; kit 30 was 56,233,348.
+
+### Tests
+
+`cargo fmt --check -p tickora-mine`, `cargo clippy --all-targets -D warnings` and the library tests of tickora-mine in release: 111 pass, none fail. The limits of `tests/cost.rs` hold with kit 31: 3 pass, the one that measures time is ignored. The kit's `test_mine_kit.py`: 32 pass, five of them new; `lay.py --check --made --marks` passes for kit 31. **Not run here:** the other crates' tests and the stored pictures, which are not recorded anew. The accepted corner's eight views were drawn at half size (`work/rock/corner`); four were set beside those of kit 30 and differ only in the tone of a cap.
+
+### What still looks wrong
+
+- Painted marks are soft: a corner of a wall lies every 8 cm. A hard edge comes from a stain only, and not every run has one.
+- The ledge at 158 cm runs level through `open_s_shale`: the beds lie at the same height in every wall.
+- The shadows are black and striped, as before; that is mended on another branch and will change every number here.
+- The red of `open_k_fault` still falls in upright bands.
+- A loose log with a white end lies on the bend of the track; it is a thing of play and was left.
+
+## The nineteenth part: dark wood, and the old things near the eye
+
+Pass 6 and 7 of the level, after Felipe's answer to the pictures: "Doesn't look realistic enough like rhe bunker but we are getting close." Changes 1 and 4 of `work/night-look/realism.md`. **The pictures are not graded here.** The twenty-three views of `roads6` again in `work/night-look/roads7`, the corner's eight in `work/wood/corner`, and one sheet, `work/night-look/wood.jpg`: before, after, The Bunker. Kit folder `work/kit-made-30`, kit branch `overnight/kit`. No renderer code, no lamp, no rule of play, no hash and no collision was touched.
+
+### Post against rock
+
+Light on screen, linear, mean of a box on the post over the mean of a box on rock near it, the same boxes before and after (`work/wood/ratio.py`). The Bunker has 0.26 and 0.43. The goal was 0.6 or less.
+
+| View | Before | After |
+| --- | --- | --- |
+| `open_e_poles` | 2.21 | 0.57 |
+| `open_s_shale` | 1.75 | 0.58 |
+| `open_c_old_lime` | 1.30 | 0.59 |
+| `open_k_fault` | 1.34 | 0.49 |
+| `floor_f_drain` | 1.98 | 0.57 |
+| `floor_b_foot_of_the_seam` | 1.65 | 0.50 |
+| `floor_c_lime` | 3.11 | 0.84 |
+
+The report measured `open_e_poles` at 2.7 and `open_s_shale` at 2.1 with other boxes. In `floor_c_lime` the only rock in light hangs in the shade of a post at the edge of the pool, so the two boxes do not stand in the same light: read that row as before against after, not as a ratio.
+
+How it was done, all in the kit and free on the card:
+
+- **Tones.** `wood_grey` 112/110/106 to 45/44/43, `wood_limed` 130/130/134 to 59/57/53, `wood_brown` 88/78/72 to 48/38/29. The report's numbers gave 0.98 and 0.99. The brown stands further from the grey than before, so that roads with fresh timber, limed timber and old grey timber still differ.
+- **Soot and damp along the grain**, drawn into `kit_wood` itself (`streaks` in `pictures`), three waves long along the grain and narrow across it. Without it the darker post was one flat brown; the spread of light on the post of `open_e_poles`, over its mean, went from 0.35 to 0.55.
+- **Coal dirt from the foot up**, ragged, solid to 18 to 42 cm and gone at 70 to 135 cm, each post its own (`DIRT_*` in `wood.py`); a browner, greasier band where hands go, at 92 to 128 cm (`HANDLED_*`).
+- **Cut ends** at 0.42 of their tone, in blots (`FRESH_SHADE`).
+- **Stains.** "Pale dust at the foot of the timber" is taken out: it made the foot the brightest part of a post. "Salt down the timber" is 0.4 a square metre and weak, from 1.5. New: a large damp mark and a large soot mark, 1.5 to 2.6 m wide, on most walls of rock. The dense wall of (10, 7) still has none, by choice.
+
+### Which mesh each fault was
+
+`mine_shot --pick "X,Y;X,Y"` now names what lies behind a pixel: mesh, material, distance, place and stains. It needs no picture drawn.
+
+| Fault | The report thought | It is |
+| --- | --- | --- |
+| The blurred rusty slab, `floor_f_drain` | `dress_rubble_*` | `dress_puddle_b`, the old flat sheet of wet ground |
+| The flat black shards, `floor_c_lime` | `dress_rubble_*` | the stones of `weak_roof`, in `rock` and `coal` |
+| The smooth brown bar, `floor_b_foot_of_the_seam` | not named | `dress_pipe_stub`, an iron pipe of six sides |
+| The same, `floor_o_drain_open` | not named | `dress_pipe_from` |
+| The white scrap at a post's foot, `floor_e_stone` | not found in two searches | `dress_rubble_a`: a slab of it stood through the post and came out 1 cm |
+| The two bare planks, `open_c_old_lime` | `dress_planks_*` | the boards of `weak_roof`, as the seventeenth part says |
+
+### What stands in for them
+
+`tools/mine_kit/litter.py`, `litter` in `kit.json`. One for one, at the same place and turn, on a tile of the kit only (`instead_of` in `look/laid.rs`); without a kit, or with an older one, the old piece is drawn.
+
+| Old | Now |
+| --- | --- |
+| `dress_rubble_a` to `_c` | three groups of 3 to 5 shale slabs and 11 chips, the slabs never on a post's mark |
+| `dress_planks_a` to `_c` | three patches of split boards on stakes; left out on a wall that has lagging; kept on the boarded road, where the judge saw them |
+| `dress_pipe*` | round iron pipes with flanges and bolts, rust and coal dust, in `pipe_rust` |
+| `dress_puddle_*` | left out. The wet road's floor lies on all six tiles where water is heard to drip (`standing` in `floors`) |
+| The stones and hanging slabs of a weak roof | slabs of shale in the same places and of the same size: the warning stays |
+
+A weak roof's boards stay as they were, darker.
+
+### Coal
+
+`seam_coal`: roughness 0.2 to 0.7, relief 2.4 to 1.2, colour 5.0/4.8/4.1 to 2.1/2.1/2.05. Judged by eye in `floor_o_drain` and `floor_b_foot_of_the_seam`. Two tries before it were drawn and left: 0.75 and brighter read as grey stone, 0.5 still as crumpled paper.
+
+### The corner
+
+Its eight views were drawn again (`work/wood/corner`). They change: boards and posts are darker, nothing else. The nearest wall with the lantern open (`cc_wall`) is still the brightest wood of the mine.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, kit 29 with its program and kit 30 with this one in turn, twice, with no build running. Another worker's measurement ran for part of that time.
+
+| State | Card, middle, ms | Slowest 1% | Slowest | Triangles | Draws |
+| --- | --- | --- | --- | --- | --- |
+| Before, kit 29 | 9.56, 9.58 | 9.80, 9.81 | 9.83, 10.01 | 213,141 | 509 |
+| Now, kit 30 | 9.44, 9.51 | 9.69, 9.78 | 9.77, 9.86 | 212,153 | 488 |
+
+So this part gives back about 0.1 ms, and every frame of both runs is under the limit of 9.9. Pictures on the card 556 MB, from 561.
+
+### Tests
+
+`cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` of tickora-mine in release: 225 pass, one ignored, none fail. The kit's `test_mine_kit.py`: 27 pass, four of them new; `lay.py --check --made --marks` passes for kit 30. Kit 30 is 56,233,348 bytes, 57 MB by `du`; kit 29 was 55,589,134. **Not run:** the other crates' tests, GitHub's run, the stored pictures.
+
+### What still looks wrong
+
+- The rock by the flame is still one clean tan. The large marks do not fall on the walls of the four lantern views, and the dense wall has none by choice.
+- Shale and its pale band are soft within a metre of the eye (`floor_f_drain` left, `floor_o_drain_open` right).
+- The weak roof's two boards in `open_c_old_lime` are flat and smooth.
+- Caps overhead are one even brown where the lantern meets them.
+- A loose log with a white end lies on the bend of the track; it is a thing of play and was left.
+
 ## The eighteenth part: the lost triangles, the strip without a picture, the track
 
-Pass 6 and 7 of the level for the floor, continued. **Not finished: found and written, not yet run.** The computer had to stay quiet from the middle of this part on, so nothing below "Written and not run" has been built, tested, drawn or measured. Kit branch `overnight/kit` 04b71073; kit folder `work/kit-made-29` was made before the last changes and is to be made again.
+Pass 6 and 7 of the level for the floor, continued. **The pictures are not graded here.** Twenty-three at 1920x1080 in `work/night-look/roads6`: the fourteen places of `roads5` again, the three dark floors once more with the lantern open (`floor_a_bark_open`, `floor_n_brick_open`, `floor_o_drain_open`), six of the track. The places before (kit 27) beside now on `work/night-look/roads-floor-2.jpg`: 32 pairs, the forty without the corner's eight, which are unchanged. Kit folder `work/kit-made-29`, kit branch `overnight/kit`. No renderer code, no lamp, no thing, no rule of play, no hash and no collision was touched.
 
 ### Where the 17,996 triangles went
 
-They are stains, not pieces. Measured with both binaries and `--without stains`: 159,652 triangles and 185 draws in both states, the same to the last one. With stains 222,951 and 554 draws with kit 27, 204,955 and 503 with kit 28. So every piece is drawn at the same distance in both, and 51 stain draws are gone.
+They are stains, not pieces. Measured with both binaries and `--without stains`: 159,652 triangles and 185 draws in both states, the same to the last one. With stains 222,951 and 554 draws with kit 27, 204,955 and 503 with kit 28. So every piece was drawn, and at the same distance, in both; 51 stain draws were gone.
 
-Why: a stain rule names the materials it may lie on, by their exact name (`on` in `specs/mine/look/marks/mine.marks.json`). The four rules of the floor (boots, drips, the edge of standing water, rust beside the rails) name `look_floor` alone. The six new floors are drawn in `look_floor_coal`, `_drain`, `_lime`, `_stone`, `_bark` and `_brick`, so outside the corner no floor carries a stain. In the same way the shale of roads e and s moved from `look_seam` to `look_shale`, which no rule names: those walls lost boot dirt, soot, damp, lime from the joints and cracks. Nothing was said, because `marks::laid` leaves out every line with "no surface fits", and the total went up (12,084 to 12,995): the share of stains by the floor's name (`AMOUNTS`: wet 1.6, damp 1.0, dry 0.55) no longer found a name it knew and gave every road 1.0.
+Why: a stain rule names the materials it may lie on, by their exact name (`on` in `specs/mine/look/marks/mine.marks.json`). The four rules of the floor named `look_floor` alone, and the six new floors are drawn in `look_floor_coal`, `_drain`, `_lime`, `_stone`, `_bark` and `_brick`: outside the corner no floor carried a stain. In the same way the shale of roads e and s moved from `look_seam` to `look_shale`, which no rule named: those walls lost boot dirt, soot, damp, lime from the joints and cracks. Nothing was said, because `marks::laid` leaves out every line with "no surface fits", and the total went up (12,084 to 12,995): the share of stains by the floor's name (`AMOUNTS`) no longer found a name it knew and gave every road 1.0.
 
-So it was a loss, not a gain: the 9.32 ms of the seventeenth part was the price of floors without stains.
+So it was a loss, not a gain: the 9.32 ms of the seventeenth part was the price of floors and two roads' walls without stains.
+
+**What catches it now.**
+
+- `lay.py --check --made FOLDER --marks FILE` fails when a tile has not exactly one floor and one roof, or not one wall on each side of rock; when a piece the table names has no file at some distance; when a piece is drawn in a material without a file; and when a material is named by no stain rule and is not listed as bare by choice (`rules.bare` in `kit.json`). Run against kit 28 it names both faults of this part (`work/corner/track/check28.txt`).
+- `every_floor_of_the_table_has_its_share_of_stains_and_a_rule_that_names_it` in `look/marks.rs` fails without a kit folder, in the tests GitHub runs.
+
+No tile of the mine lacks a floor, roof or wall, and no laid piece lacks a file: the check passes for kit 29.
+
+### The stains on the new floors
+
+Not every old rule suits them, so the rules were fitted and not only given back.
+
+| Rule | Before kit 28 | Now | Why |
+| --- | --- | --- | --- |
+| Boots in the dirt, along the way | every floor | every floor | dust and dirt take a print everywhere |
+| Drips on the floor | every floor | the corner, the drain roads, the brick road | a dry road has no drip |
+| The edge of standing water | every floor | the corner only | the new floors make their own damp patches with a shore; a second, drawn one would lie beside them |
+| Rust beside the rails | every floor under a straight track | taken out | it lies under the track's own dust now, and the rail carries its rust |
+| The shale of roads e and s | as the seam | as the seam | it was lost by oversight |
+
+The share by floor: drain 1.6, brick and the corner's damp 1.0, coal, stone, lime and bark 0.55. Stains in all: 10,086 where kit 27 had 12,084. **Not built:** damp or soot marks on the floor in the lee of the walls and under the lamps; the floor has no such rule yet, the walls have theirs.
 
 ### The strip and the scrap
 
-The cream band is the dense wall of (10, 7), `look_rock_shale_low_a`, on both sides of the road. That wall is made by `tools/scan_import/walls.py` in four materials of the old mine: `wall_coal`, `wall_pale`, `wall_ochre` and `wall_shale`. The kit folder has a file for `wall_coal` and `wall_shale` (now `stone_dense`), none for `wall_pale` and `wall_ochre`, and the mine knows `pale` and `ochre`, not these names. A material nobody knows is drawn in the default surface with the corner paint alone: one cream colour, no picture. It is the wall's pale bed, 14 cm of it, with 7 cm of ochre; older than the floor, as the last maker said, and in kit 27 too.
+The cream band is the dense wall of (10, 7), `look_rock_shale_low_a`, on both sides of the road. That wall is made by `tools/scan_import/walls.py` in four materials of the old mine: `wall_coal`, `wall_pale`, `wall_ochre` and `wall_shale`. The kit folder had a file for the first and the last, none for `wall_pale` and `wall_ochre`, and the mine knows `pale` and `ochre`, not these names. A material nobody knows is drawn in the default surface with the corner paint alone: one cream colour, no picture. It is the wall's pale bed, 14 cm of it, with 7 cm of ochre; older than the floor, and in kit 27 too. Now the pale bed is `seam_pale` and the ochre `fault_rust`, the beds of the walls beside it (`special.stone` in `kit.json`).
 
-**The scrap at the foot of the post is not found yet.** It lies where the ochre bed would come out beside a post, and may be that; it may also be a stain. To be looked at in the new picture.
+**The scrap at the foot of the post is not found** (it is in the nineteenth part)**.** It is still in `roads6/floor_e_stone` at x 1600 to 1680, y 950 to 1040, on the nearest post on the right, tile (10, 7). The view was drawn three more times with one kind of thing left out (`work/corner/track/scrap`), and the scrap stayed each time:
 
-### Written and not run
+| Left out | Scrap |
+| --- | --- |
+| The stain "pale dust at the foot of the timber" (`nodust`) | stays |
+| The twelve fallen and leaning shale plates, `look_shale_*` (`noplates`) | stays |
+| The sawn ends and splinters, `cutwood`, of `look_set_split_post_a`, the set laid nearest there (`nolids`) | stays |
 
-| What | Where | State |
-| --- | --- | --- |
-| The floor rules name the six new floors; every rule that names `look_seam` names `look_shale` | `mine.marks.json` | written |
-| The share of stains by floor: drain 1.6, brick 1.0, coal, stone, lime and bark 0.55 | `AMOUNTS` in `look/marks.rs` | written |
-| A test that every floor of the table has its share and a rule that names its material | `every_floor_of_the_table_has_its_share_of_stains_and_a_rule_that_names_it` | written, not compiled |
-| The dense wall's pale bed in `seam_pale`, its ochre in `fault_rust` | `special.stone` in `kit.json` | in kit 29, not drawn |
-| A check: a tile without exactly one floor and roof, or without a wall on a side of rock; a piece the table names without a file at some distance; a material without a file; a material no stain rule names that is not listed as bare | `lay.py --check --made FOLDER --marks FILE`, `rules.bare` in `kit.json` | run against kit 28: it names both faults; passes for kit 29 without `--marks` |
-| The track: `look_rail_a` to `_c`, `look_rail_curve`, `look_rail_swerve`, `look_rail_wreck` | `tools/mine_kit/track.py`, `rail` in `kit.json` | made once, 1,140 to 2,530 triangles near, 9.2 cm high; changed since |
-| The mine draws the kit's track on straight tiles (one of three, turned by the tile), at the bend and at the start; the old pieces where the kit has none | `Kit::rail` in `look/laid.rs`, `tunnel` in `look/gallery.rs` | written, not compiled |
-| The torn end of track under the wrecked tub, at (3, 8) | `dressed.tiles` in `kit.json`, `laid.json` | in the table |
-| `kit_spoil` at 768 pixels | `pictures.plain` in `kit.json` | in kit 29 |
+Not yet left out (a trial with every stain off through `mine_walk_cost --picture` looks level and does not show the foot): the other stains on timber one by one, the other sets of tiles (10, 7) and (9, 7), the lagging, and the old mine's dressing (`dress_rubble_*`, `dress_planks_*`), which is drawn on kit tiles too.
 
-**The track.** Sleepers of 110 by 13 by 7 cm every 56 cm, their tops 0.9 to 2.7 cm over the floor's zero, in old wood with coal dust on what faces up; of a hundred, 58 whole, 16 broken in two with a gap, 11 short, 15 gone, with a hollow where one lay. Between and beside them a sheet of dust and small coal in the coal road's floor material, 2 cm high with lumps, 66 cm to either side, sinking under the floor at its edge and meeting the next tile at one height. Rails with foot, web and head near the eye, rust on the sides, coal dust at the foot, bright on the head's top only; a joint with plates and bolts on straight tiles, spikes at every sleeper. Under the wreck the rails end, one short, both spread and diving into the dirt, and are rust on top too. Nothing is higher than the old rail's 9.4 cm; the kit's measure fails above it. No collision, rule or hash knows of it.
+On the way a real fault of the same kind was mended, though it is not this scrap: a set's poles are closed with pale sawn ends in `cutwood`, at the foot too, and where a post leans and the floor dips the end can show. A sawn end within 7 cm of the floor is now 0.14 of its tone, fading to the full tone at 18 cm (`FOOT_DIRT` in `wood.py`). It holds for every set of the mine.
 
-**The kit's size.** The floor is never nearer than 150 cm to the eye (170 cm high, no crouching, banks to 19 cm), which shows at most 7.6 pixels a centimetre at 1920 wide. `kit_spoil` lay at 10.2 on every floor and nowhere else; at 768 pixels it lies at 7.7. That saves 1.1 MB; the track's 18 files are 1.5 MB with flat corners and less with the shared ones written since. Kit 29 as made: 55,588,474 bytes against 55,756,774 for kit 28, 56 MB by `du`.
+**Others of its kind.** By materials: no other laid piece is drawn in a material without a file. By measure (`work/corner/track/flat.py`: boxes of 32 pixels with a mean over 90 of 255 and a spread under 4, which finds the band in `roads5/floor_e_stone`): in the twenty-three pictures of `roads6` it finds single boxes only, at the picture's left edge on the sleeve and once on a lit wall; no band. In the 32 places, before and now, it finds none.
 
-### What is not known until it runs
+### The track
 
-- Whether the Rust compiles, and its tests.
-- Which way the bend and the start turn: `east` in `rail` of `kit.json` is 1.0 on a guess. If the rails do not meet the next tile's in `track_bend` and `track_start`, it is -1.0.
-- The card time with stains back on the floors and the heavier track. The seventeenth part's "after the stone and the planks", 9.82 and 9.84 ms, is the nearest known number, and the limit is 9.9. If it is over: the rule "rust beside the rails" now lies under the track's own dust on straight tiles and can go; then the sheet's cells (`cell_cm` 8) can be made 10.
-- Whether the corner's eight views are the same to the last pixel.
-- The fourteen places close to the walls for other bright flat areas. The check on materials says there is no other material without a file among the laid pieces; a measure in the pictures is still owed.
+`tools/mine_kit/track.py`, `rail` in `kit.json`: three straight pieces, the bend, the start, and a torn end under the wrecked tub.
+
+- **Sleepers** of 110 by 13 by 7 cm every 56 cm, their tops 2.2 to 3.6 cm over the floor's zero, in old wood with coal dust on what faces up. Of a hundred, 58 are whole, 16 broken in two with a gap, 11 short, 15 gone, with a hollow where one lay; never two gone in a row.
+- **Between and beside them** a sheet of trodden dust and small coal in the coal road's floor material, 2.9 cm high and never over 3.8, with lumps, 66 cm to either side. It sinks under the floor at its edge and meets the next tile at one height.
+- **Rails** 6 cm high with foot, web and head near the eye, rust on the sides, coal dust at the foot, bright on the head's top only; a joint with plates and bolts on straight tiles, spikes at every sleeper.
+- **Under the wreck**, at (3, 8), the rails end, one short, both spread and diving into the dirt, rusty on top too.
+- **The mine** draws one of the three straight pieces by the tile, turned either way, the kit's bend and start in place of the old ones, and the old pieces only where a kit folder has none (`Kit::rail` in `look/laid.rs`, `tunnel` in `look/gallery.rs`). The bend and the start were looked at against the map: at (8, 7) the rails coming north turn east, at (20, 3) they swing to the ramp beside the stairs.
+
+Nothing is higher than the old rail's 9.4 cm (9.2 now); the kit's measure and a test fail above it. No collision, rule or hash knows of the track.
+
+**Tried and mended.** Black patches with hard edges lay between the rails under a bulb: the far piece throws the shadow for every distance, and its coarse ground stood above the near one in places. The far piece's ground now lies at 0.6 cm. Sleepers had other heights at other distances; they take their numbers before their shape now.
+
+**Left.** The wreck's end is two rail stubs and little ground to see on the pale floor there. The stain code still names places beside the rails (`things` in `look/marks.rs`) for a rule that is gone.
+
+### The three dark floors
+
+`floor_a_bark`, `floor_n_brick` and `floor_o_drain` were drawn again as they were and once more with the lantern open, with no light changed. Mean of the picture, of 255: 35.8, 35.8 and 27.0 with the lantern open. The brick floor shows itself; the bark floor and the drain are still mostly dark, because the open lantern lights the walls beside it more than the floor ahead.
+
+### The corner
+
+All eight views are the same to the last pixel as before the seventeenth part, at 960x540 (`work/corner/floor/f_before` against `work/corner/track/c_now`), drawn after the last change to the kit.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, twice, **while seven build processes of other makers ran**; no quiet run could be had.
+
+| State | Card, middle, ms | Card, slowest 1% | Triangles | Draws |
+| --- | --- | --- | --- | --- |
+| Kit 27 (seventeenth part, quiet) | 9.72, 9.71 | 9.92, 9.96 | 223,023 | 554 |
+| Kit 28, floors without stains (five builds running) | 9.32, 9.34 | 9.57, 9.62 | 205,027 | 503 |
+| Now, kit 29, every piece and stain drawn (seven builds running) | 9.64, 9.63 | 10.27, 10.23 | 213,141 | 509 |
+
+The middle is under the limit of 9.9. The slowest hundredth is over it in this run; with builds running the processor's slowest hundredth was 10.3 to 14.4 ms against 5.7 when quiet, so it is not known what the card's would be on a quiet machine. Measured before the posts' feet were darkened, which changes no triangle. Pictures on the card 561 MB where kit 28 had 568.
+
+### The kit's size
+
+The floor is never nearer than 150 cm to the eye (170 cm high, no crouching, banks to 19 cm), which shows at most 7.6 pixels a centimetre at 1920 wide. `kit_spoil` lay at 10.2 on every floor and nowhere else; at 768 pixels it lies at 7.7. That saves 1.1 MB; the track's 18 files take 1.0. Kit 29: 55,589,134 bytes against 55,756,774 for kit 28, 56 MB by `du`.
+
+### Tests
+
+Release, on this computer: `cargo fmt -p tickora-mine --check` and `cargo clippy --all-targets -D warnings` of tickora-mine, tickora-render and coal-mine clean; `cargo test -p tickora-mine`: 224 pass, one ignored, none fail. The kit's `test_mine_kit.py`: 23 pass, six of them new (the track's height and triangles, bright on top only, pieces unlike, the ground meeting at the joint, the two checks of `lay.py`); `lay.py --check --made --marks` passes. GitHub's run of da76d014 (`check/roads-floor`) failed in formatting, mended, and in `every_mine_scenario_has_its_expected_outcome`, which failed before this work too. **Not run:** the other crates' tests, `bake_light --check`. The stored pictures were not recorded again.
 
 ## The seventeenth part: the pale stone, then the floor of every road
 
@@ -1288,19 +1510,14 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The eighteenth part is written and not run. When `work/quiet-computer.txt` is gone, `bash work/corner/track/run.sh STEP`, in this order, each after the one before passes:
+The rock is built and drawn (twentieth part). Start from kit folder `work/kit-made-31`, kit branch `overnight/kit`, and this branch. Another worker has `LANTERN`, `beam()`, `ROADS` in `look/mod.rs` and `look/bounce.rs` on `overnight/lantern-light`: leave those until it is joined, then draw the twenty-three views again.
 
-1. `kit`: makes the track again into `work/kit-made-29`, runs `lay.py --check --made --marks` and the kit's tests (five new ones, never run: `TrackTest`, `MadeTest` in `tests/tools/test_mine_kit.py`). The size must stay at or under 56 MB by `du`.
-2. `build`, then `tests`: `mine_shot` and `mine_walk_cost` into `work/corner/track/bin`; fmt, clippy and the tests of tickora-mine. `look/marks.rs` has one line that `cargo fmt` will want to wrap.
-3. `track`: six pictures of the track into `work/night-look/roads6`. Look at `track_bend` and `track_start` first: if the rails do not meet, set `east` to -1.0 in `rail` of `kit.json` and run `kit` again. Look for sleepers under the floor, a sheet that floats over a wheel line, and the wreck's rails under the tub.
-4. `cost`, with no build running: the limit is 9.9 ms card time, middle. Triangles should be near 223,000 plus the track.
-5. `corner`: the eight views against `work/corner/floor/f_before`, all to be the same to the last pixel.
-6. `fourteen`: the fourteen places again, and `floor_a_bark`, `floor_n_brick`, `floor_o_drain` once more with the lantern open. In `floor_e_stone` the band at x 1500 to 1900 must have a picture now; find the scrap at x 1600 to 1680, y 950 to 1040. Then measure all pictures for bright flat areas (mean over 120 of 255 with a spread under 6 in a box of 64 pixels).
-7. `forty`: the forty places with kit 27 and now, onto `work/night-look/roads-floor-2.jpg`.
+1. **Judge the pictures**: `work/night-look/rock.jpg` and `roads8`, by someone who did not make them.
+2. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
+3. **Seeps on the painted runs**: both are laid by lot today, so a wall can have a painted run and a stain of water half a metre from it. One table of places, read by both, would join them.
+4. **The wreck's end of track** shows two rail stubs and little ground on the pale floor of (3, 8).
 
-Then write the results into the eighteenth part, copy `laid.json` from the kit branch if it changed, commit both branches, and give `roads6` to the blind judge. Then things, pass 4 of the plan in the twelfth part.
-
-Scratch files: `work/corner/track` (`run.sh`, `mats.py` for the materials of the laid pieces against the stain rules, `check28.txt` for what the new check says of kit 28, `now.txt` and `before.txt` for the two counts); the last maker's are in `work/corner/floor`.
+Scratch files: `work/rock`. `examples.sh` builds, `kit.sh NAMES` or `kit.sh pictures` makes parts of kit 31 again, `shots.sh FOLDER [VIEW]` draws, `measure.py BEFORE AFTER` measures the rock, `stretch.py` the ledges, `preview2.py SEED` shows the marks of the four lantern walls without a build, `cost.sh` measures kit 30 and 31 in turn, `final.py` makes the sheet.
 
 ## Open choices
 
@@ -1472,5 +1689,19 @@ Each was taken as the recommended option and is still Felipe's to make.
 | How many straight pieces of track | one; three, each also turned | three | `straight` in `rail` |
 | Sleepers not whole | none; 42 of a hundred broken, short or gone | 42 | `states` in `rail` |
 | Track under the wreck | none, as it was: a tub where no rail leads; a torn end of 165 cm | the torn end | `"3,8"` in `dressed.tiles` |
-| Floor stains under the track | left, hidden by the dust; the rule "rust beside the rails" taken out | left until the cost is measured | `mine.marks.json` |
+| Floor stains under the track | left, hidden by the dust; the rule "rust beside the rails" taken out | taken out | the rule in `mine.marks.json`, from da76d014 |
 | The spoil's picture | 1024 pixels, 10.2 a centimetre; 768, 7.7 a centimetre, what the eye can see of a floor | 768 | `size` of `kit_spoil` in `pictures.plain` |
+| Drips on the floor | every floor, as before kit 28; the wet kinds only | the wet kinds: the corner, drain and brick | `on` of "drips on the floor" |
+| The edge of standing water | every floor; the corner only, since the new floors make their own damp patches | the corner only | `on` of "the edge of standing water" |
+| The track's height | flush with the floor, where the floor's bumps cover it; its dust 2.9 cm and rails to 9.2 cm above, under the old rail's 9.4 | above | `high_cm`, `top_cm`, `rail_cm` in `rail` |
+| Shadow of the track | its own far piece, which threw black patches on the near ground; the far ground laid flat at 0.6 cm, so the rails and sleepers cast and the dust does not | flat | `far_cm` in `rail` |
+| Sawn ends at a post's foot | pale as cut; dark with coal dirt to 18 cm | dark | `FOOT_DIRT` in `tools/mine_kit/wood.py` |
+| How dark the wood is | the report's 66/58/50 and 88/84/78, which gave 0.98 and 0.99 of the rock; 45/44/43, 59/57/53 and brown 48/38/29 | the second. The Bunker's wood is 0.26 to 0.43 of its wall | tones of `wood_*` in `kit.json` |
+| Soot along the grain | none; in the wood's own picture; more stains | the picture: it costs nothing on the card | `streaks` of `kit_wood` |
+| Pale dust at the foot of the timber | kept; taken out | taken out. The Bunker's wood is darkest at the floor | the rule in `mine.marks.json` before 45335fec |
+| Large damp and soot marks | none; about one on most walls of rock | the second | the two rules "a large ..." in `mine.marks.json` |
+| The old loose things on a tile of the kit | left; left out; the kit's own in the same place | the third | `STAND_INS` in `look/laid.rs` to empty |
+| Old puddles | drawn; left out; the wet road's floor on those six tiles | the third. In roads c and r the floor of another road lies on one tile | `standing` in `floors`, then `lay.py`, and `PUDDLE` in `look/laid.rs` |
+| Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
+| The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
+| The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |

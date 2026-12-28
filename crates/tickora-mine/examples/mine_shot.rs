@@ -16,7 +16,7 @@ use tickora_render::{
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const BOX_INTO_ROCK_CM: f64 = 60.0;
 const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--view-width DEGREES] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [--grade off|NUMBERS] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--view-width DEGREES] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [--grade off|NUMBERS] [--pick X,Y[;X,Y]] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 --lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
@@ -24,6 +24,7 @@ SHARE makes the little light at the eye stronger or weaker, 1 as the game has it
 DEGREES is the width of the view, 60 to 80 in the game. \
 --relief says how the depth of height pictures is drawn, full as the game starts. --aside moves the eye to its right. \
 --grade leaves the colour grade out, or draws another: twelve numbers with commas between, shadows, middle and lights for red, green and blue, then contrast, the value it turns around and saturation. \
+--pick draws nothing and names what lies behind each pixel of the picture, nearest first: the mesh, its material, its distance and place, and the stains on it. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
@@ -1408,6 +1409,107 @@ fn catches() -> Result<Vec<(String, Scene3)>, String> {
     Ok(scenes)
 }
 
+fn parse_pixels(text: &str) -> Result<Vec<[f64; 2]>, String> {
+    let pixel = |pair: &str| {
+        let (x, y) = pair.split_once(',')?;
+        Some([x.parse().ok()?, y.parse().ok()?])
+    };
+    text.split(';')
+        .map(|pair| pixel(pair).ok_or_else(|| USAGE.to_string()))
+        .collect()
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn struck(from: [f64; 3], along: [f64; 3], corners: [[f64; 3]; 3]) -> Option<f64> {
+    let [first, second] = [1, 2].map(|at| minus(corners[at], corners[0]));
+    let across = cross(along, second);
+    let turned = dot(first, across);
+    if turned.abs() < 1e-9 {
+        return None;
+    }
+    let away = minus(from, corners[0]);
+    let one = dot(away, across) / turned;
+    let over = cross(away, first);
+    let two = dot(along, over) / turned;
+    let far = dot(second, over) / turned;
+    (one >= 0.0 && two >= 0.0 && one + two <= 1.0 && far > 0.0).then_some(far)
+}
+
+fn nearest(
+    from: [f64; 3],
+    along: [f64; 3],
+    indices: &[u32],
+    corner: impl Fn(usize) -> [f32; 3],
+) -> Option<f64> {
+    indices
+        .chunks_exact(3)
+        .filter_map(|triangle| {
+            let corners = [0, 1, 2].map(|at| corner(triangle[at] as usize).map(f64::from));
+            struck(from, along, corners)
+        })
+        .min_by(f64::total_cmp)
+}
+
+fn behind(scene: &Scene3, (width, height): (u32, u32), [x, y]: [f64; 2]) -> Vec<String> {
+    const NAMED: usize = 4;
+    let camera = &scene.camera;
+    let [forward, right, up] = camera.rotation.axes();
+    let half = f64::from(width) / 2.0;
+    let wide = (camera.fov.to_radians() / 2.0).tan() / half;
+    let [aside, above] = [x + 0.5 - half, f64::from(height) / 2.0 - y - 0.5].map(|v| v * wide);
+    let ray = [0, 1, 2].map(|i| forward[i] + right[i] * aside + up[i] * above);
+    let mut found: Vec<(f64, String)> = Vec::new();
+    for instance in &scene.instances {
+        if !instance.drawn_in.picture() {
+            continue;
+        }
+        let axes = instance.rotation.axes();
+        let local = |v: [f64; 3]| axes.map(|axis| dot(v, axis) / instance.scale);
+        let from = local(minus(camera.location, instance.location));
+        let along = local(ray);
+        let stains = instance.marks.as_ref().and_then(|m| m.of(&instance.mesh));
+        for (index, part) in instance.mesh.primitives.iter().enumerate() {
+            let hit = nearest(from, along, &part.indices, |at| part.positions[at]);
+            let Some(far) = hit else {
+                continue;
+            };
+            let place = [0, 1, 2].map(|i| (from[i] + along[i] * far).round());
+            let over: Vec<&str> = (stains.iter())
+                .flat_map(|(_, cuts)| cuts.iter())
+                .filter(|cut| cut.primitive == index)
+                .filter(|cut| {
+                    nearest(from, along, &cut.indices, |at| cut.corners[at].position)
+                        .is_some_and(|at| (at - far).abs() < 1.0)
+                })
+                .map(|cut| &*cut.material)
+                .collect();
+            let told = format!(
+                "{far:.0} cm: {} in {}, colour {:?}, at {place:?} of the mesh, stains {over:?}",
+                instance.mesh.name, part.material, instance.color
+            );
+            found.push((far, told));
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.truncate(NAMED);
+    found.into_iter().map(|(_, told)| told).collect()
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = PathBuf::from("target/mine-shots");
@@ -1469,6 +1571,11 @@ fn main() -> Result<(), String> {
     let mut grade = None;
     if args.first().is_some_and(|arg| arg == "--grade") {
         grade = Some(parse_grade(args.get(1).ok_or(USAGE)?)?);
+        args.drain(..2);
+    }
+    let mut picked = None;
+    if args.first().is_some_and(|arg| arg == "--pick") {
+        picked = Some(parse_pixels(args.get(1).ok_or(USAGE)?)?);
         args.drain(..2);
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
@@ -1548,6 +1655,17 @@ fn main() -> Result<(), String> {
         ((960, 540), scenes)
     };
     let size = asked.unwrap_or(size);
+    if let Some(pixels) = picked {
+        for (name, scene) in &scenes {
+            for pixel in &pixels {
+                println!("{name} {},{}", pixel[0], pixel[1]);
+                for line in behind(scene, size, *pixel) {
+                    println!("  {line}");
+                }
+            }
+        }
+        return Ok(());
+    }
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     for (name, mut scene) in scenes {

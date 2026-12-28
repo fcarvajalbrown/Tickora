@@ -1563,3 +1563,33 @@ On `overnight/grade`; the page is "What is built of the grade" in `docs/design/b
 | The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
 | The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
 | Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
+
+## Dark wood and the old things near the eye (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunker's wood is 0.26 to 0.43 as bright as the wall beside it, and its small things near the eye are finished ones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the wood is | the report's 66/58/50 and 88/84/78, which gave 0.98 and 0.99 of the rock; 45/44/43, 59/57/53 and brown 48/38/29 | the second. The Bunker's wood is 0.26 to 0.43 of its wall | tones of `wood_*` in `kit.json` |
+| Soot along the grain | none; in the wood's own picture; more stains | the picture: it costs nothing on the card | `streaks` of `kit_wood` |
+| Pale dust at the foot of the timber | kept; taken out | taken out. The Bunker's wood is darkest at the floor | the rule in `mine.marks.json` before 45335fec |
+| Large damp and soot marks | none; about one on most walls of rock | the second | the two rules "a large ..." in `mine.marks.json` |
+| The old loose things on a tile of the kit | left; left out; the kit's own in the same place | the third | `STAND_INS` in `look/laid.rs` to empty |
+| Old puddles | drawn; left out; the wet road's floor on those six tiles | the third. In roads c and r the floor of another road lies on one tile | `standing` in `floors`, then `lay.py`, and `PUDDLE` in `look/laid.rs` |
+| Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
+| The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
+| The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
+
+## The rock (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunker's walls carry damp, soot, chipped edges and large shifts of tone in the wall's own picture and in decals over it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the large marks of the rock lie | stains; painted on the corners of the kit's walls; both | both: the soft and large ones painted, which is free on the card, the sharp ones as stains | `Lived` in `rock.py`; the rules after "lime from the joints" in `mine.marks.json` |
+| How strong the colours of the rock are | none; as in the photographs, where grey and red brown are close; three times that, which was drawn and looked like paint | the second | `hues` of `kit_stone` and `kit_lime`, tones of `stone_ochre` and `stone_rust` in `kit.json` |
+| Where water comes out | anywhere by lot; one place on a wall, with its dark run, lime and ochre together | the second | `SEEPS_OF_TEN` in `look/marks.rs` |
+| The dense wall of (10, 7), once left bare by choice | bare; with the marks of the others | with them: it is a wall players stand in front of | `look_dense` in the rules of `mine.marks.json` |
+| The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
+| The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
+| The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use tickora_play::collapse::Stage;
-use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
+use tickora_render::{FogArea, Mesh, MeshInstance, Primitive, Rotator};
 
 use super::{
     Eye, Frame, TILE, centre, gallery, hash, in_view, laid, objects, opening_yaw, tunnel_yaw,
@@ -35,19 +35,30 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
 ];
 
 const KIT_WOOD: &str = "wood_brown";
+const KIT_TIMBER: &str = "look_timber";
 const OLD_WOOD: &str = "timber";
 const SAWN_END_M: f32 = 0.3;
-const SAWN_END: [u8; 4] = [70, 66, 62, 255];
-const SAWN_FACE: [u8; 4] = [118, 114, 110, 255];
+const SAWN_END: [u8; 4] = [44, 42, 40, 255];
+const SAWN_FACE: [u8; 4] = [104, 100, 96, 255];
 const COAL_TO_M: f32 = 0.9;
 const COAL_DUST: f32 = 0.5;
 
 fn aged(mesh: &Arc<Mesh>) -> Arc<Mesh> {
     let mut mesh = Mesh::clone(mesh);
-    for primitive in &mut mesh.primitives {
-        if primitive.material != OLD_WOOD {
-            continue;
+    let stand_in = laid::kit().and_then(|kit| kit.stand_in(laid::LOOSE_STONES, 0));
+    let boards = stand_in.is_some_and(|made| {
+        let mut parts = made.primitives.iter();
+        parts.any(|part| part.material == KIT_TIMBER)
+    });
+    let wood = |primitive: &Primitive| primitive.material == OLD_WOOD;
+    mesh.primitives.retain(|part| {
+        if wood(part) {
+            !boards
+        } else {
+            stand_in.is_none()
         }
+    });
+    for primitive in mesh.primitives.iter_mut().filter(|part| wood(part)) {
         primitive.material = KIT_WOOD.to_string();
         let mut colors = vec![SAWN_FACE; primitive.positions.len()];
         for corners in primitive.indices.chunks_exact(3) {
@@ -219,7 +230,17 @@ impl Frame<'_> {
                 } else {
                     &self.assets.events.weak_roof
                 };
-                self.place(mesh, [x, y, 0.0], yaw);
+                if !mesh.primitives.is_empty() {
+                    self.place(mesh, [x, y, 0.0], yaw);
+                }
+                let eye = self.eye.location;
+                let stones = laid::kit().filter(|_| in_the_kit).and_then(|kit| {
+                    let away = (x - eye[0]).hypot(y - eye[1]);
+                    kit.stand_in(laid::LOOSE_STONES, kit.level(away))
+                });
+                if let Some(stones) = stones {
+                    self.place(stones, [x, y, 0.0], yaw);
+                }
                 if roof.is_propped() {
                     let mesh = self.assets.objects.prop_set.clone();
                     let mut held = MeshInstance::new(mesh, [x, y, 0.0]);
