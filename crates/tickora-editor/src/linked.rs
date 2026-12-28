@@ -5,12 +5,12 @@ use egui::{Button, Context, Key};
 use tickora_core::path::AssetPath;
 use tickora_link::{
     Answered, COUNTED_TOGETHER, Listener, Made, Opened, PlayOrder, Playing, Question, Questions,
-    Request, Rule, What, answer, refused,
+    Request, Rule, What, answer, deletes, refused,
 };
-use tickora_project::{Author, Json, ObjectId, Step};
+use tickora_project::{Author, Command, Json, ObjectId, Step};
 
 use crate::acts::Act;
-use crate::app::{EditorApp, Played, Said, kept_in};
+use crate::app::{EditorApp, Played, Said, finished, kept_in};
 use crate::look;
 use crate::open::OpenProject;
 use crate::orders::Order;
@@ -19,6 +19,8 @@ use crate::selection::Selection;
 use crate::windows::modal;
 
 const APART_SECONDS: f64 = 0.5;
+const KEPT_FIRST: &str =
+    "What is here now is kept as a backup first, with what is not saved yet: File > Backups...";
 const TAKEN: &str = "Another editor has this project open, so an agent works with that one";
 const RUNNING: &str = "the game is running";
 const STARTED_APART: &str = "Play in its own window";
@@ -104,10 +106,34 @@ impl EditorApp {
         }
     }
 
+    fn takes_objects_away(project: &OpenProject, request: &Request) -> bool {
+        match request {
+            Request::Run { commands, .. } => {
+                let commands = Command::read_list(project.project(), commands);
+                commands.is_ok_and(|commands| deletes(&commands) > 0)
+            }
+            Request::Undo => {
+                let changes = project.project().done().next_back().map(Step::changes);
+                let changes = changes.into_iter().flatten();
+                deletes(changes.map(|change| change.undone())) > 0
+            }
+            Request::Redo => {
+                let changes = project.project().undone().next().map(Step::changes);
+                let changes = changes.into_iter().flatten();
+                deletes(changes.map(|change| change.done())) > 0
+            }
+            _ => false,
+        }
+    }
+
     fn answer_the_agent(&mut self, request: &Request) -> Json {
         let Some(project) = &mut self.project else {
             return refused(NO_PROJECT);
         };
+        if Self::takes_objects_away(project, request) {
+            finished(&mut self.details, &mut self.material, project);
+        }
+        self.guard.held_back = self.questions.held_back();
         let before = project.file().clone();
         let (reply, made) = answer(project, &mut self.guard, request);
         let left = *project.file() != before;
@@ -155,6 +181,9 @@ impl EditorApp {
             return Ok(STARTED_APART.to_string());
         }
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
+        if !matches!(about, Question::Settings(_)) {
+            finished(&mut self.details, &mut self.material, project);
+        }
         let done = project.do_as_agreed(about)?;
         if let Question::DeleteObjects { level, .. } = about {
             self.guard.forget();
@@ -200,6 +229,7 @@ impl EditorApp {
                 "It deleted {before} more in the last {minutes} minutes."
             ));
         }
+        let makes_backups = project.makes_backups();
         let is_left =
             matches!(&about, Question::DeleteFile(file) if project.is_only_on_the_disk(file));
         let (asks, yes, no) = match about {
@@ -241,7 +271,7 @@ impl EditorApp {
                     "Undo brings it back. It leaves the disk when the project is saved."
                 }
                 Question::DeleteObjects { .. } => {
-                    "Undo brings them back while the editor stays open. A backup is made before the level is saved."
+                    "Undo brings them back while the editor stays open."
                 }
                 Question::Settings(_) => {
                     "This is written to tickora.json at once. Undo does not change it back."
@@ -250,6 +280,13 @@ impl EditorApp {
                     "The window does not take the keyboard. The game waits in it until you click it."
                 }
             });
+            let deletes = matches!(
+                about,
+                Question::DeleteFile(_) | Question::DeleteObjects { .. }
+            );
+            if deletes && makes_backups {
+                ui.weak(KEPT_FIRST);
+            }
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 if ui.add_enabled(lines.is_ok(), Button::new(yes)).clicked() {

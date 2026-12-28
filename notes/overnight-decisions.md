@@ -1581,7 +1581,16 @@ The agent's picture of a level showed no door leaves because the code that draws
 | --- | --- | --- | --- |
 | How long small deletes count together | a. Five minutes (recommended: longer than a row of calls, short enough to forget earlier work). b. Two minutes, as a no holds. c. Until the editor closes | a. For all agents that are linked together | `COUNTED_TOGETHER` in `many.rs` |
 | What a no covers | a. Any many objects of that level for two minutes (recommended: one object fewer is no new question). b. Only the same objects | a | `is_like` in `questions.rs` |
-| A settings file that cannot be read | a. *Ask* above 50 (recommended: as the editor starts then). b. *Deny* | a | `many_deletes_of_the_person` in `desk.rs` |
+
+### Work of the person and an agent's saves (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How the person's versions stay among the backups through an agent's night | a. A share of its own for each writer: the newest 20 and one a day for the person, for an agent, for another program, and for what an agent took away (recommended: nobody can push another's out). b. One share, and the last save of the person never removed: simpler, but holds one version only. c. More than 20 for all | a | `share` and `thinned` in `backup.rs` |
+| How it is known who wrote a file | a. A small text file beside the backups, `last-written-by.txt` (recommended: a server that is started anew each hour still knows its own work). b. Kept in memory only: each new start then counts once as the person. **This is a new small file,** in a folder git ignores; without it everything counts as the person's | a | `WRITERS` in `backup.rs` |
+| When a backup of the person's unsaved work cannot be written | a. The agent's step is refused (recommended: nothing is lost, and the person can still work and save). b. It is done with a warning, as his own saving is | a | `only_with_a_backup` in `open.rs` |
+| What a no holds back | a. The objects it was about, for two minutes and while the question waits; for a level, all its objects (recommended). b. Every deletion in that level | a | `HeldBack` in `questions.rs` |
+| A settings file that cannot be read, with no editor open | a. No object can be deleted, and the answer names the file (recommended: what the person set is not known). b. *Ask* above 50. The editor itself still starts with *Ask* above 50 and shows a warning | a. A mark at the start of the file is no mistake | `many_deletes_of_the_person` in `desk.rs` |
 
 A way round that stays: an agent with its own file tools can change any file of the person, this setting and the level itself too. The tools of the engine cannot. A server that is started anew begins its count anew, when no editor is open.
 

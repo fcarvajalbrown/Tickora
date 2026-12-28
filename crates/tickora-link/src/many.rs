@@ -5,12 +5,14 @@ use serde::{Deserialize, Serialize};
 use tickora_core::home;
 use tickora_project::{Command, Edit, Json};
 
+use crate::questions::HeldBack;
 use crate::wire::{count, member, number, object, text};
 
 pub const EDITOR_SETTINGS: &str = "editor-settings.json";
 pub const COUNTED_TOGETHER: Duration = Duration::from_secs(300);
 const EDITOR: &str = "editor";
 const USUAL_NUMBER: u32 = 50;
+const BYTE_ORDER_MARK: char = '\u{feff}';
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -38,6 +40,7 @@ pub struct Stopped {
 #[derive(Clone, Debug)]
 pub struct Guard {
     pub many: ManyDeletes,
+    pub held_back: Vec<HeldBack>,
     counted_together: Duration,
     recent: Vec<(Instant, usize)>,
 }
@@ -90,6 +93,7 @@ impl Guard {
     pub fn counting(counted_together: Duration) -> Guard {
         Guard {
             many: ManyDeletes::default(),
+            held_back: Vec::new(),
             counted_together,
             recent: Vec::new(),
         }
@@ -110,6 +114,25 @@ impl Guard {
                 before,
                 many: self.many,
             });
+        }
+        Ok(())
+    }
+
+    pub fn check_not_held_back<'a>(
+        &self,
+        commands: impl IntoIterator<Item = &'a Command>,
+    ) -> Result<(), String> {
+        for command in commands {
+            let mut held_back = self.held_back.iter();
+            let Some(held) = held_back.find(|held| held.holds(command)) else {
+                continue;
+            };
+            let why = if held.was_refused {
+                "the person said no to deleting this a moment ago, and that holds for a part of it too"
+            } else {
+                "the person is being asked about deleting this; wait for the answer"
+            };
+            return Err(format!("{}: {why}. Nothing was changed", command.file));
         }
         Ok(())
     }
@@ -161,6 +184,10 @@ pub fn deletes<'a>(commands: impl IntoIterator<Item = &'a Command>) -> usize {
 pub fn settings_of_the_person() -> Option<PathBuf> {
     let folder = home::folder(EDITOR, |name| std::env::var_os(name))?;
     Some(folder.join(EDITOR_SETTINGS))
+}
+
+pub fn without_mark(text: &str) -> &str {
+    text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text)
 }
 
 pub fn is_settings_of_the_person(name: &Path) -> bool {

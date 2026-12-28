@@ -635,3 +635,23 @@ fn a_deletion_nobody_agreed_to_does_not_live_on_an_older_yes() {
     folder.save(&project).unwrap_err();
     assert!(scratch.game().join("levels/attic.level.json").exists());
 }
+
+#[test]
+fn a_new_level_with_the_name_of_a_deleted_one_can_be_taken_back() {
+    let scratch = Scratch::new("same-name");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    let attic = path("levels/attic.level.json");
+    let commands = deletion(&project, &attic).unwrap();
+    project.run(Author::Agent, "Delete", commands).unwrap();
+    folder.let_go([attic.clone(), path("levels/attic.rhai")]);
+    folder.save(&project).unwrap();
+    let new = vec![Command::new(&attic, Edit::CreateFile(Level::new("Attic")))];
+    project.run(Author::Agent, "New", new).unwrap();
+    folder.save(&project).unwrap();
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    assert!(!scratch.game().join("levels/attic.level.json").exists());
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    assert!(scratch.game().join("levels/attic.level.json").exists());
+}

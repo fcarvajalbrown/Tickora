@@ -177,7 +177,7 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 
 ### Backups
 
-A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. A person can open and copy them without the editor. There is no list or other file beside them. A backup does not say that a file was deleted.
+A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. When all in it was written by an agent or by another program, the name ends in `_agent` or `_another-program`. A person can open and copy them without the editor. One small file lies beside them, `last-written-by.txt`: who wrote each file of the project last, with a print of what was written. Without it everything counts as the person's. A backup does not say that a file was deleted.
 
 | When | What is copied |
 | --- | --- |
@@ -185,14 +185,15 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 | Before each Play | The same, with what is not saved yet. Nothing changed: no new backup |
 | Before saving, and before a change from outside is taken | The files that are written over or changed |
 | Before a backup is brought back | What is there now |
+| Before an agent deletes or writes over something the person changed and did not save, before a deletion he agreed to, and before an agent's step ends a Redo that holds his work | All that is not saved, and what goes |
 | 10 seconds after a step that is not saved | All unsaved files, and what they looked like when saved. Each new one takes the place of the one before, and saving removes it |
 | The person leaves without saving | The same, kept in the list |
 
 - **After a crash** the copy of unsaved work is still there, and the editor offers it when it opens the project. It comes back as one step that can be undone, and no file is written until the person saves. If a file on disk was changed since, the same question as above is asked, so an old backup never wins by itself. Said no, it stays in the list.
 - **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs, materials, items and meters come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
-- **What is kept:** the newest 20, then the last one of each day for 30 days, up to 500 MB together. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
+- **What is kept:** the newest 20, then the last one of each day for 30 days. This is counted four times: for what the person wrote, for what an agent wrote, for what another program wrote, and for what was kept before an agent took it away. So a night of an agent's saves leaves the person's last versions there. All together up to 500 MB, of which the person's are the last to go. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
 - **No half files.** A backup is written under another name, pushed to the disk and then renamed. A file of the project is saved in the same way, one after the other, so a crash in between leaves some old and some new, each whole; the unsaved copy brings the rest back.
-- **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). It keeps no unsaved work.
+- **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). Of its own unsaved work it keeps nothing; what an editor that stopped had not saved, it keeps at once.
 - **A second editor** on the same project does not offer the work of the first.
 
 ### Tests

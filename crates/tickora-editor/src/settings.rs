@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tickora_link::ManyDeletes;
+use tickora_link::{ManyDeletes, without_mark};
 
 use crate::moves::MouseStyle;
 
@@ -49,7 +49,8 @@ fn read(path: &Path) -> Result<Settings, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Settings::default()),
         Err(error) => return Err(error.to_string()),
     };
-    let settings: Settings = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    let settings: Settings =
+        serde_json::from_str(without_mark(&text)).map_err(|error| error.to_string())?;
     if settings.format == FORMAT {
         Ok(settings)
     } else {

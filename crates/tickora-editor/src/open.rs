@@ -8,7 +8,7 @@ use tickora_level::{Added, ProjectAssets, Source, material_texts};
 use tickora_link::{Question, Shared};
 use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
-    Author, Backup, Backups, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
+    Author, Backup, Backups, By, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
     MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
     SCRIPT_ENDING, Step, Why, deletion, deletion_of_objects, is_graph, is_text_file, level_of,
 };
@@ -40,6 +40,8 @@ pub struct OpenProject {
     unreadable: Vec<String>,
     backups: Option<Backups>,
     backup_problem: Option<String>,
+    person_worked: bool,
+    person_is_ahead_of_backups: bool,
 }
 
 impl OpenProject {
@@ -74,6 +76,8 @@ impl OpenProject {
             unreadable: Vec::new(),
             backups: None,
             backup_problem: None,
+            person_worked: false,
+            person_is_ahead_of_backups: false,
         })
     }
 
@@ -136,6 +140,10 @@ impl OpenProject {
         let taken = self.folder.take_outside(&mut self.project, outside, keep);
         for file in taken.iter().flatten() {
             read.push(file.to_string());
+        }
+        if let Ok(files) = &taken {
+            let now = self.folder.on_disk(files);
+            self.note_who_wrote(By::Another, &now);
         }
         self.wear();
         if self.assets.refresh(self.folder.root()) {
@@ -358,6 +366,9 @@ impl OpenProject {
         if !ran? {
             return Ok(None);
         }
+        if by == Author::Person {
+            self.person_did_something();
+        }
         if self.level().is_none() {
             self.show_what_changed(vec![self.file.clone()]);
         }
@@ -374,6 +385,7 @@ impl OpenProject {
             .iter()
             .map(|change| change.undone().file.clone());
         let files = files.collect();
+        self.person_did_something();
         self.show_what_changed(files);
         self.changed();
         self.project.undone().next()
@@ -388,6 +400,7 @@ impl OpenProject {
             .iter()
             .map(|change| change.done().file.clone());
         let files = files.collect();
+        self.person_did_something();
         self.show_what_changed(files);
         self.changed();
         self.project.done().next_back()
@@ -407,16 +420,34 @@ impl OpenProject {
     }
 
     pub fn save(&mut self) -> Result<Vec<AssetPath>, String> {
+        self.save_by(By::Person)
+    }
+
+    fn save_by(&mut self, by: By) -> Result<Vec<AssetPath>, String> {
         self.back_up_what_is_written_over();
         let saved = self.folder.save(&self.project);
         self.unsaved_files = self.folder.unsaved(&self.project);
         self.keep_unsaved_work();
+        if let Ok(files) = &saved {
+            let by = if self.person_is_ahead_of_backups {
+                By::Person
+            } else {
+                by
+            };
+            let written = self.folder.on_disk(files);
+            self.note_who_wrote(by, &written);
+        }
+        if self.unsaved_files.is_empty() {
+            self.person_is_kept();
+        }
         saved
     }
 
     pub fn save_level(&mut self, file: &AssetPath) -> Result<(), String> {
         self.back_up_what_is_written_over();
         let saved = self.folder.save_level(&self.project, file);
+        let written = self.folder.on_disk([file]);
+        self.note_who_wrote(By::Person, &written);
         self.unsaved_files = self.folder.unsaved(&self.project);
         self.keep_unsaved_work();
         saved
@@ -490,6 +521,7 @@ impl OpenProject {
 
     pub(crate) fn do_as_agreed(&mut self, about: &Question) -> Result<String, String> {
         let lines = self.what_would_change(about)?;
+        self.keep_what_is_agreed_to_go(about)?;
         match about {
             Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
                 self.folder.let_go([file.clone()]);
@@ -508,6 +540,7 @@ impl OpenProject {
                 let after = self.settings_after(set)?;
                 let before = self.folder.on_disk(&AssetPath::new(PROJECT_FILE));
                 self.back_up(Why::Save, before);
+                self.only_with_a_backup()?;
                 self.folder.change_about(after)?;
                 self.is_another();
                 Ok(format!("Set {}", lines.join(", ")))
@@ -559,6 +592,90 @@ impl OpenProject {
         self.with_backups(|backups| backups.keep(why, files).map(drop));
     }
 
+    fn note_who_wrote(&mut self, by: By, files: &[(AssetPath, Vec<u8>)]) {
+        if let Some(backups) = &mut self.backups
+            && let Err(reason) = backups.wrote(by, files)
+        {
+            self.backup_problem = Some(reason);
+        }
+    }
+
+    pub(crate) fn makes_backups(&self) -> bool {
+        self.backups.is_some() && self.backup_problem.is_none()
+    }
+
+    fn only_with_a_backup(&self) -> Result<(), String> {
+        self.backup_problem.as_ref().map_or(Ok(()), |reason| {
+            Err(format!(
+                "nothing is changed, because what is here now cannot be kept as a backup: {reason}"
+            ))
+        })
+    }
+
+    fn keep_what_goes(&mut self, project: &Project, more: &[AssetPath]) -> Result<(), String> {
+        let mut files = self.folder.unsaved(project);
+        files.extend(more.iter().cloned());
+        let mut kept = self.folder.as_they_are(project);
+        kept.retain(|(file, _)| files.contains(file));
+        self.with_backups(|backups| backups.keep_what_is_taken(&kept));
+        self.only_with_a_backup()
+    }
+
+    fn keep_what_is_agreed_to_go(&mut self, about: &Question) -> Result<(), String> {
+        let files = match about {
+            Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
+                let kept = self.folder.on_disk([file]);
+                self.with_backups(|backups| backups.keep_what_is_taken(&kept));
+                return self.only_with_a_backup();
+            }
+            Question::DeleteFile(file) => {
+                let commands = deletion(&self.project, file)?.into_iter();
+                commands.map(|command| command.file).collect()
+            }
+            Question::DeleteObjects { level, .. } => vec![level.clone()],
+            Question::Settings(_) | Question::PlayInWindow(_) => return Ok(()),
+        };
+        let now = self.project.clone();
+        self.keep_what_goes(&now, &files)?;
+        self.keep_what_was_taken_back(&now)?;
+        self.person_is_kept();
+        Ok(())
+    }
+
+    fn keep_what_was_taken_back(&mut self, now: &Project) -> Result<(), String> {
+        if !now.undone().any(|step| step.by() == Author::Person) {
+            return Ok(());
+        }
+        let mut ahead = now.clone();
+        while ahead.redo().is_some() {}
+        self.keep_what_goes(&ahead, &[])
+    }
+
+    fn keep_what_the_agent_takes(&mut self, after: &Project) -> Result<(), String> {
+        let now = self.project.clone();
+        self.keep_what_was_taken_back(&now)?;
+        if self.person_worked && !self.folder.files_with_lost_work(&now, after).is_empty() {
+            self.keep_what_goes(&now, &[])?;
+            self.person_is_kept();
+        }
+        Ok(())
+    }
+
+    fn person_did_something(&mut self) {
+        self.person_worked = true;
+        self.person_is_ahead_of_backups = true;
+    }
+
+    fn person_is_kept(&mut self) {
+        self.person_worked = false;
+        self.person_is_ahead_of_backups = false;
+    }
+
+    fn has_work_of_the_person(&self) -> bool {
+        let mut undone = self.project.undone();
+        self.person_worked || undone.any(|step| step.by() == Author::Person)
+    }
+
     fn back_up_what_is_written_over(&mut self) {
         if let Some(backups) = &mut self.backups {
             let kept = backups.keep_before_saving(&self.folder, &self.unsaved_files);
@@ -569,11 +686,33 @@ impl OpenProject {
     pub fn back_up_before_play(&mut self) {
         if self.backups.is_some() {
             self.keep_unsaved_work();
-            let files = self.folder.as_they_are(&self.project);
             if self.backup_problem.is_none() {
-                self.back_up(Why::Play, files);
+                self.back_up_as_it_is(Why::Play);
             }
         }
+    }
+
+    fn back_up_as_it_is(&mut self, why: Why) {
+        let unsaved = if self.person_is_ahead_of_backups {
+            By::Person
+        } else {
+            By::Agent
+        };
+        let (not_saved, files) = (&self.unsaved_files, self.folder.as_they_are(&self.project));
+        let Some(backups) = &mut self.backups else {
+            return;
+        };
+        let files = files.into_iter().map(|(file, bytes)| {
+            let by = if not_saved.contains(&file) {
+                unsaved
+            } else {
+                backups.writer(&file, &bytes)
+            };
+            (by, file, bytes)
+        });
+        let files = files.collect();
+        self.backup_problem = backups.keep_by(why, files).err();
+        self.person_is_ahead_of_backups &= self.backup_problem.is_some();
     }
 
     pub fn keep_unsaved_work(&mut self) {
@@ -613,8 +752,7 @@ impl OpenProject {
     pub fn bring_back(&mut self, backup: &Backup, keep: Keep) -> Result<bool, String> {
         let plan = self.plan_to_bring_back(backup, keep)?;
         self.keep_unsaved_work();
-        let files = self.folder.as_they_are(&self.project);
-        self.back_up(Why::BringBack, files);
+        self.back_up_as_it_is(Why::BringBack);
         if let Some(reason) = &self.backup_problem {
             return Err(format!("nothing is brought back: {reason}"));
         }
@@ -622,6 +760,7 @@ impl OpenProject {
         let back = self
             .folder
             .bring_back(&mut self.project, plan, "Bring back a backup");
+        self.person_did_something();
         if self.level().is_none() {
             self.show_what_changed(vec![self.file.clone()]);
         }
@@ -654,20 +793,34 @@ impl Shared for OpenProject {
     }
 
     fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        if by == Author::Agent && self.has_work_of_the_person() {
+            let mut after = self.project.clone();
+            let commands = keeping_names(&after, commands.clone());
+            let made = after.run(by, name, commands);
+            if made.map_err(|refusal| refusal.to_string())?.is_some() {
+                self.keep_what_the_agent_takes(&after)?;
+            }
+        }
         OpenProject::run(self, by, name, commands)
             .map(|step| step.is_some())
             .map_err(|refusal| refusal.to_string())
     }
 
     fn undo(&mut self) -> bool {
-        self.unseen(|project| OpenProject::undo(project).is_some())
+        let before = (self.person_worked, self.person_is_ahead_of_backups);
+        let took = self.unseen(|project| OpenProject::undo(project).is_some());
+        (self.person_worked, self.person_is_ahead_of_backups) = before;
+        took
     }
 
     fn redo(&mut self) -> bool {
-        self.unseen(|project| OpenProject::redo(project).is_some())
+        let before = (self.person_worked, self.person_is_ahead_of_backups);
+        let took = self.unseen(|project| OpenProject::redo(project).is_some());
+        (self.person_worked, self.person_is_ahead_of_backups) = before;
+        took
     }
 
     fn save(&mut self) -> Result<Vec<AssetPath>, String> {
-        OpenProject::save(self)
+        self.save_by(By::Agent)
     }
 }

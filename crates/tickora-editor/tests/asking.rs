@@ -168,6 +168,9 @@ impl Desk {
         let pos = button.place.center();
         self.editor.frame(vec![Event::PointerMoved(pos)]);
         for pressed in [true, false, true, false] {
+            if pressed {
+                self.idle(3);
+            }
             self.editor.frame(vec![Event::PointerButton {
                 pos,
                 button: PointerButton::Primary,
@@ -203,6 +206,30 @@ impl Desk {
     fn backups(&self, why: Why) -> Vec<Backup> {
         let all = Backups::open(self.folder.path()).unwrap().all().unwrap();
         all.into_iter().filter(|it| it.why() == why).collect()
+    }
+
+    fn person(&mut self, file: &str, edits: Vec<Edit>) {
+        let file = AssetPath::new(file).unwrap();
+        let commands = edits.into_iter().map(|edit| Command::new(&file, edit));
+        let ran = self
+            .project()
+            .run(Author::Person, "Work", commands.collect());
+        assert!(ran.unwrap().is_some());
+    }
+
+    fn renames(&mut self, level: &str, id: &ObjectId, name: &str) {
+        let edit = Edit::Change(id.clone(), Field::Name(name.to_string()));
+        self.person(level, vec![edit]);
+    }
+
+    fn closes_and_has(self, words: &str) -> bool {
+        let Desk { editor, folder } = self;
+        drop(editor);
+        let all = Backups::open(folder.path()).unwrap().all().unwrap();
+        let has = |bytes: &[u8]| String::from_utf8_lossy(bytes).contains(words);
+        all.iter()
+            .flat_map(|backup| backup.read_files().unwrap())
+            .any(|(_, bytes)| has(&bytes))
     }
 
     fn is_on_disk(&self, file: &str) -> bool {
@@ -702,4 +729,182 @@ fn a_person_can_allow_many_deletes_or_deny_them() {
     let told = state.many_deletes.unwrap();
     assert_eq!((told.rule, told.above), (Rule::Deny, 2));
     assert_eq!(desk.ids(), all);
+}
+
+const WORK: &str = "Hours of work";
+
+#[test]
+fn unsaved_work_that_an_agent_deletes_and_saves_is_in_a_backup() {
+    for asks in [false, true] {
+        let above = if asks { 0 } else { 50 };
+        let name = format!("asking-loss-{asks}");
+        let mut desk = Desk::with_many(&name, Rule::Ask, above).keeping_backups();
+        let mut client = desk.link();
+        let ids = desk.ids();
+        desk.renames(cellar::LEVEL, &ids[0], WORK);
+        desk.idle(UNTIL_WORK_IS_KEPT);
+        if asks {
+            let question = many(cellar::LEVEL, &ids[..2]);
+            desk.asks(&mut client, &question, None);
+            desk.idle(3);
+            assert!(desk.sees("is kept as a backup first"));
+            desk.press("Delete");
+            let answer = desk.asks(&mut client, &question, Some(1));
+            assert!(matches!(answer, Reply::Yes(_)), "{answer:?}");
+        } else {
+            let commands = delete(cellar::LEVEL, &ids[..2]);
+            desk.while_asked(|| client.run("Delete", &commands).unwrap());
+        }
+        desk.while_asked(|| client.save().unwrap());
+        assert!(!desk.project().has_unsaved_changes());
+        assert!(desk.closes_and_has(WORK), "asked: {asks}");
+    }
+}
+
+#[test]
+fn a_level_with_unsaved_work_that_an_agent_deletes_is_in_a_backup() {
+    let mut desk = Desk::with_backups("asking-loss-level");
+    let mut client = desk.link();
+    let id = desk.ids()[0].clone();
+    desk.renames(ATTIC, &id, WORK);
+    desk.asks(&mut client, &about(ATTIC), None);
+    desk.idle(3);
+    assert!(desk.sees("is kept as a backup first"));
+    desk.press("Delete");
+    desk.while_asked(|| client.save().unwrap());
+    assert!(!desk.is_on_disk(ATTIC));
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn unsaved_work_that_an_agent_writes_over_is_in_a_backup() {
+    let text = |words: &str| FUSE.replace("\"fuse\"", &format!("{words:?}"));
+    let whole = |words: &str| Edit::Text(Some(text(words)));
+    let named = |id: &ObjectId, name: &str| Edit::Change(id.clone(), Field::Name(name.to_string()));
+    let script = "levels/main.rhai";
+    let says = |words: &str| Edit::Script(Some(format!("fn {words}(me, who) {{}}")));
+    let id = Desk::new("asking-loss-id").ids()[0].clone();
+    for (file, mine, theirs, words) in [
+        (ITEM, whole(WORK), whole("other"), WORK),
+        (cellar::LEVEL, named(&id, WORK), named(&id, "Other"), WORK),
+        (script, says("my_work"), says("other"), "my_work"),
+    ] {
+        let mut desk = Desk::with_backups("asking-loss-over");
+        let mut client = desk.link();
+        desk.person(file, vec![mine]);
+        let commands = vec![Command::new(&AssetPath::new(file).unwrap(), theirs)];
+        desk.while_asked(|| client.run("Write", &commands).unwrap());
+        desk.while_asked(|| client.save().unwrap());
+        assert!(desk.closes_and_has(words), "{file}");
+    }
+}
+
+#[test]
+fn work_the_person_took_back_is_in_a_backup_when_an_agent_ends_the_redo() {
+    let mut desk = Desk::with_backups("asking-loss-redo");
+    let mut client = desk.link();
+    let ids = desk.ids();
+    desk.renames(cellar::LEVEL, &ids[0], WORK);
+    desk.key(Key::Z, Modifiers::COMMAND);
+    let commands = delete(cellar::LEVEL, &ids[1..2]);
+    desk.while_asked(|| client.run("Delete", &commands).unwrap());
+    assert!(desk.project().redo().is_none());
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn what_is_being_typed_into_an_object_is_kept_when_an_agent_deletes_it() {
+    let mut desk = Desk::with_backups("asking-loss-typed");
+    let mut client = desk.link();
+    let level = desk.project().level().unwrap();
+    let bulb = level.objects().find(|object| object.name == "Bulb");
+    let id = bulb.unwrap().id().clone();
+    desk.press("Bulb");
+    desk.key(Key::F2, Modifiers::NONE);
+    desk.key(Key::A, Modifiers::COMMAND);
+    desk.editor.frame(vec![Event::Text(WORK.to_string())]);
+    desk.idle(2);
+    assert_eq!(desk.steps(), [], "it is typed and not yet entered");
+    let commands = delete(cellar::LEVEL, &[id]);
+    desk.while_asked(|| client.run("Delete", &commands).unwrap());
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn an_agent_takes_nothing_unsaved_when_no_backup_can_be_made() {
+    let mut desk = Desk::with_many("asking-no-backup", Rule::Ask, 1).keeping_backups();
+    let mut client = desk.link();
+    let ids = desk.ids();
+    desk.renames(cellar::LEVEL, &ids[0], WORK);
+    let place = desk.folder.file("work/editor/backups");
+    std::fs::remove_dir_all(&place).unwrap();
+    std::fs::write(&place, "in the way").unwrap();
+    let commands = delete(cellar::LEVEL, &ids[..1]);
+    let ran = desk.while_asked(|| client.run("Delete", &commands));
+    let Err(Failed::Refused(why)) = ran else {
+        panic!("{ran:?}");
+    };
+    assert!(why.contains("cannot be kept as a backup"), "{why}");
+    let question = many(cellar::LEVEL, &ids);
+    desk.asks(&mut client, &question, None);
+    desk.idle(12);
+    assert!(!desk.sees("is kept as a backup first"));
+    desk.press("Delete");
+    let answer = desk.while_asked(|| client.ask_the_person(&question, Some(1)));
+    assert!(matches!(answer, Err(Failed::Refused(_))), "{answer:?}");
+    assert_eq!(desk.ids(), ids);
+}
+
+#[test]
+fn many_saves_of_an_agent_leave_the_last_version_of_the_person_among_the_backups() {
+    let mut desk = Desk::with_backups("asking-night");
+    let mut client = desk.link();
+    let ids = desk.ids();
+    desk.renames(cellar::LEVEL, &ids[0], WORK);
+    desk.key(Key::S, Modifiers::COMMAND);
+    let level = AssetPath::new(cellar::LEVEL).unwrap();
+    for turn in 0..30 {
+        let name = Field::Name(format!("Turn {turn}"));
+        let commands = vec![Command::new(&level, Edit::Change(ids[0].clone(), name))];
+        desk.while_asked(|| client.run("Rename", &commands).unwrap());
+        desk.while_asked(|| client.save().unwrap());
+    }
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn a_no_holds_for_a_part_of_the_same_objects_and_so_does_a_question_that_waits() {
+    let mut desk = Desk::with_many("asking-parts-of-a-no", Rule::Ask, 11);
+    let app = desk.editor.app_mut();
+    app.let_agents_ask_again_after(Duration::from_secs(60));
+    let mut client = desk.link();
+    let ids = desk.ids();
+    let (asked, others) = ids.split_at(12);
+    let question = many(cellar::LEVEL, asked);
+    let mut stops = |desk: &mut Desk, words: &str| {
+        let commands = delete(cellar::LEVEL, &asked[..1]);
+        let ran = desk.while_asked(|| client.run("Delete", &commands));
+        let Err(Failed::Refused(why)) = ran else {
+            panic!("{ran:?}");
+        };
+        assert!(why.contains(words), "{why}");
+    };
+    let mut asker = desk.link();
+    desk.asks(&mut asker, &question, None);
+    stops(&mut desk, "is being asked");
+    desk.idle(3);
+    desk.press("Keep");
+    stops(&mut desk, "said no");
+    assert_eq!(desk.ids(), ids);
+    let commands = delete(cellar::LEVEL, &others[..1]);
+    desk.while_asked(|| asker.run("Delete", &commands).unwrap());
+
+    desk.asks(&mut asker, &about(ATTIC), None);
+    desk.idle(12);
+    desk.press("Keep");
+    let commands = delete(ATTIC, &ids[..1]);
+    let ran = desk.while_asked(|| asker.run("Delete", &commands));
+    assert!(matches!(ran, Err(Failed::Refused(_))), "{ran:?}");
 }

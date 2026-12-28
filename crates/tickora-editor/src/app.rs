@@ -155,7 +155,7 @@ pub struct EditorApp {
     pub(crate) starts_play: bool,
 }
 
-fn finished(
+pub(crate) fn finished(
     details: &mut Details,
     material: &mut MaterialPanel,
     project: &mut OpenProject,

@@ -1,5 +1,6 @@
 use std::collections::{BTreeSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
+use std::io::ErrorKind;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -10,10 +11,10 @@ use tickora_level::{
 };
 use tickora_link::{
     Client, Content, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question, Reply,
-    State, deletes, settings_of_the_person,
+    Rule, State, deletes, settings_of_the_person, without_mark,
 };
 use tickora_project::{
-    Author, Backups, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
+    Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
     check_takes_no_file_away, level_of, project_kinds,
 };
@@ -37,6 +38,10 @@ const STOP_MAYBE: &str = "the game has not ended yet; call tickora_play again to
 const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
 const MOST_ASKED: usize = 32;
+const NOTHING_IS_ALLOWED: ManyDeletes = ManyDeletes {
+    rule: Rule::Deny,
+    above: 0,
+};
 const NOBODY_TO_ASK: &str = "No editor has this project open, so nobody can be asked here: ask the person to open it in the editor and call this again, or to delete them there";
 const NO_BACKUP: &str = "What was on the disk before is not kept";
 const NOTHING_SEEN: u64 = u64::MAX;
@@ -405,6 +410,7 @@ impl OpenProject {
                 self.dead = Some((was.file, Instant::now()));
                 self.news.push(CRASHED.to_string());
                 self.keep_what_was_not_gone_yet();
+                self.keep_what_the_editor_held();
             }
             return;
         }
@@ -494,11 +500,17 @@ impl OpenProject {
 
     pub fn many_deletes(&self) -> ManyDeletes {
         let of_the_editor = self.link.as_ref().map(|linked| linked.state.many_deletes);
-        of_the_editor.map_or_else(many_deletes_of_the_person, Option::unwrap_or_default)
+        let alone = || many_deletes_of_the_person().unwrap_or(NOTHING_IS_ALLOWED);
+        of_the_editor.map_or_else(alone, Option::unwrap_or_default)
     }
 
     fn check_deletes(&mut self, deleted: usize) -> Result<(), String> {
-        self.guard.many = many_deletes_of_the_person();
+        if deleted == 0 {
+            return Ok(());
+        }
+        self.guard.many = many_deletes_of_the_person().map_err(|why| {
+            format!("{why}, so it is not known how many objects the person lets an agent delete. Nothing was changed. Ask the person to mend or delete that file")
+        })?;
         let checked = self.guard.check(deleted);
         checked.map_err(|stopped| stopped.why(NOBODY_TO_ASK))
     }
@@ -598,6 +610,7 @@ impl OpenProject {
         let Some(linked) = &mut self.link else {
             warnings.extend(self.back_up_what_is_written_over());
             let written = self.folder.save(&self.project)?;
+            warnings.extend(self.note_that_an_agent_wrote(&written));
             return Ok(Saved {
                 written: written.iter().map(ToString::to_string).collect(),
                 warnings,
@@ -620,6 +633,24 @@ impl OpenProject {
         let kept = Backups::open(self.folder.root())
             .and_then(|mut backups| backups.keep_before_saving(&self.folder, &files));
         kept.err().map(|why| format!("{NO_BACKUP}: {why}"))
+    }
+
+    fn note_that_an_agent_wrote(&self, written: &[AssetPath]) -> Option<String> {
+        let written = self.folder.on_disk(written);
+        let noted = Backups::open(self.folder.root())
+            .and_then(|mut backups| backups.wrote(By::Agent, &written));
+        noted.err()
+    }
+
+    fn keep_what_the_editor_held(&mut self) {
+        let work = self.folder.unsaved(&self.project);
+        let mut held = self.folder.as_they_are(&self.project);
+        held.retain(|(file, _)| work.contains(file));
+        let kept = Backups::open(self.folder.root())
+            .and_then(|mut backups| backups.keep_what_is_taken(&held));
+        if let Err(why) = kept {
+            self.news.push(format!("{NO_BACKUP}: {why}"));
+        }
     }
 
     fn levels_that_lose_much(&self) -> Vec<String> {
@@ -758,15 +789,24 @@ impl OpenProject {
     }
 }
 
-fn many_deletes_of_the_person() -> ManyDeletes {
-    #[derive(Default, serde::Deserialize)]
+fn many_deletes_of_the_person() -> Result<ManyDeletes, String> {
+    #[derive(serde::Deserialize)]
     struct Kept {
         #[serde(default)]
         agent_deletes: ManyDeletes,
     }
-    let text = settings_of_the_person().and_then(|file| std::fs::read_to_string(file).ok());
-    let kept = text.and_then(|text| serde_json::from_str::<Kept>(&text).ok());
-    kept.unwrap_or_default().agent_deletes
+    let Some(file) = settings_of_the_person() else {
+        return Ok(ManyDeletes::default());
+    };
+    let failed = |why: String| format!("{} cannot be read ({why})", file.display());
+    let text = match std::fs::read_to_string(&file) {
+        Ok(text) => text,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(ManyDeletes::default()),
+        Err(error) => return Err(failed(error.to_string())),
+    };
+    let kept = serde_json::from_str::<Kept>(without_mark(&text));
+    kept.map(|kept| kept.agent_deletes)
+        .map_err(|error| failed(error.to_string()))
 }
 
 fn bare_source<'a>(level: &'a Level, kinds: &'a Kinds, assets: &'a ProjectAssets) -> Source<'a> {

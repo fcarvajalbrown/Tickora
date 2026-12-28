@@ -20,7 +20,7 @@ use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
 use crate::member_text::{members, with_member, without_member};
 use crate::meter_file::{meter_file, meters_of};
-use crate::origin::{Origin, another_worked_in_it};
+use crate::origin::{Origin, a_step_made_it, another_worked_in_it};
 use crate::outside::{Stamp, stamp};
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
 use crate::read;
@@ -936,6 +936,14 @@ impl ProjectFolder {
         commands
     }
 
+    pub fn files_with_lost_work(&self, before: &Project, after: &Project) -> Vec<AssetPath> {
+        let stays = self.changes(after);
+        let lost = self.changes(before).into_iter();
+        let lost = lost.filter(|change| !stays.contains(change));
+        let lost: BTreeSet<AssetPath> = lost.map(|change| change.file).collect();
+        lost.into_iter().collect()
+    }
+
     pub fn let_go(&mut self, files: impl IntoIterator<Item = AssetPath>) {
         self.may_go.extend(files);
     }
@@ -1068,7 +1076,8 @@ impl ProjectFolder {
                 None => self.stamps.remove(&file),
             };
             let made_now = Origin {
-                is_ours: !was_there && !self.from_before.contains(&file),
+                is_ours: !was_there
+                    && (!self.from_before.contains(&file) || a_step_made_it(project, &file)),
                 ..Origin::default()
             };
             if !matches!(content, Content::Gone) {

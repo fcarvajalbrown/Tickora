@@ -241,6 +241,9 @@ fn run(
     if let Err(reason) = check_takes_no_file_away(shared.project(), &commands) {
         return (refused(&reason), None);
     }
+    if let Err(reason) = guard.check_not_held_back(&commands) {
+        return (refused(&reason), None);
+    }
     let deleted = deletes(&commands);
     if let Err(why) = guard.check(deleted) {
         return (stopped(why), None);
@@ -272,7 +275,17 @@ fn take(shared: &mut impl Shared, guard: &mut Guard, back: bool) -> (Json, Optio
     if let Err(reason) = may {
         return (refused(&reason), None);
     }
-    let next = shared.project().undone().next().filter(|_| !back);
+    let next = if back {
+        shared.project().done().next_back()
+    } else {
+        shared.project().undone().next()
+    };
+    let changes = next.into_iter().flat_map(Step::changes);
+    let commands = changes.map(|it| if back { it.undone() } else { it.done() });
+    if let Err(reason) = guard.check_not_held_back(commands) {
+        return (refused(&reason), None);
+    }
+    let next = next.filter(|_| !back);
     let again = next.into_iter().flat_map(Step::changes);
     let deleted = deletes(again.map(|change| change.done()));
     if let Err(why) = guard.check(deleted) {

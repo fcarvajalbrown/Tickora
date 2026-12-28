@@ -1281,6 +1281,7 @@ fn a_save_without_a_backup_is_made_and_says_so() {
     let mut editor = Editor::start(&folder.path());
     editor.done("tickora_open_project", json!({ "create": "House" }));
     editor.done("tickora_save_project", json!({}));
+    fs::remove_dir_all(folder.path().join("work")).unwrap();
     fs::write(folder.path().join("work"), "in the way").unwrap();
     let [lamp, ..] = row_of_lamps(&mut editor);
     let told = editor.done("tickora_save_project", json!({}));
@@ -1381,4 +1382,60 @@ fn without_an_editor_the_setting_of_the_person_is_read_and_never_written() {
         let why = editor.refused("tickora_export_scenario", path);
         assert!(why.contains("the person's own settings"), "{why}");
     }
+}
+
+#[test]
+fn a_night_of_saves_leaves_the_version_of_the_person_among_the_backups() {
+    let folder = Folder::new("night");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    editor.done("tickora_save_project", json!({}));
+    assert!(editor.0.finish().success());
+    let file = folder.path().join(LEVEL);
+    let by_hand = fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"Main\"", "\"By hand\"");
+    let level = tickora_project::Level::read(&tickora_project::Kinds::engine(), by_hand.as_bytes());
+    assert_eq!(level.unwrap().name, "By hand");
+    fs::write(&file, &by_hand).unwrap();
+    for session in 0..24 {
+        let mut editor = Editor::start(&folder.path());
+        editor.done("tickora_open_project", json!({}));
+        for turn in 0..2 {
+            let name = format!("Turn {session} {turn}");
+            editor.done("tickora_set_level", json!({ "name": name }));
+            let saved = editor.done("tickora_save_project", json!({}));
+            assert_eq!(saved["warnings"], json!([]));
+        }
+        assert!(editor.0.finish().success());
+    }
+    let backups = Backups::open(&folder.path()).unwrap().all().unwrap();
+    let holds = |backup: &tickora_project::Backup| {
+        let files = backup.read_files().unwrap();
+        files.iter().any(|(_, bytes)| *bytes == by_hand.as_bytes())
+    };
+    assert!(backups.iter().any(holds), "{} are left", backups.len());
+}
+
+#[test]
+fn a_setting_that_cannot_be_read_allows_no_deletion_and_a_mark_at_its_start_is_no_mistake() {
+    let folder = Folder::new("many-unread");
+    let data = person_with(&folder, json!({ "rule": "deny", "above": 2 }));
+    let engine = if cfg!(windows) { "Tickora" } else { "tickora" };
+    let file = data.join(engine).join("editor/editor-settings.json");
+    let whole = fs::read_to_string(&file).unwrap();
+    let (mut editor, lamps) = house_of_lamps(&folder, &data, 3);
+    let all = json!({ "ids": lamps });
+    fs::write(&file, format!("\u{feff}{whole}")).unwrap();
+    let why = editor.refused("tickora_delete_object", all);
+    assert!(why.contains("more than 2"), "{why}");
+    fs::write(&file, &whole[..whole.len() / 2]).unwrap();
+    let why = editor.refused("tickora_delete_object", json!({ "id": lamps[0] }));
+    assert!(why.contains("editor-settings.json cannot be read"), "{why}");
+    editor.done("tickora_save_project", json!({}));
+    let opened = editor.done("tickora_open_project", json!({}));
+    assert_eq!(
+        opened["many_deletes"],
+        json!({ "rule": "deny", "above": 0 })
+    );
 }

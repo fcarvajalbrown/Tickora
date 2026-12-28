@@ -902,3 +902,23 @@ fn many_deletes_made_alone_do_not_slip_into_an_editor_that_opens_later() {
         "{listed}"
     );
 }
+
+#[test]
+fn unsaved_work_of_a_crashed_editor_that_the_agent_deletes_is_in_a_backup() {
+    let folder = Folder::new("crash-loss");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    let name = Field::Name("By the stairs".to_string());
+    stand.person("Name it", Edit::Change(ObjectId::new(&lamp).unwrap(), name));
+    agent.ids();
+    stand.crash();
+    agent.done("tickora_delete_object", json!({ "id": lamp }));
+    agent.done("tickora_save_project", json!({}));
+    assert!(!on_disk(&folder).contains("By the stairs"));
+    let backups = tickora_project::Backups::open(&folder.path()).unwrap();
+    let kept = backups.all().unwrap().into_iter();
+    let kept = kept.flat_map(|backup| backup.read_files().unwrap());
+    let has = |(_, bytes): (_, Vec<u8>)| String::from_utf8_lossy(&bytes).contains("By the stairs");
+    assert!(kept.into_iter().any(has));
+}
