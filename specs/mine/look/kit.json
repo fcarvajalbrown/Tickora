@@ -14,7 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 2.3}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 2.3, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.78, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
   "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [10.0, 50.0], "ragged": 0.14, "ragged_cm": [1.5, 6.0], "gone": 0.4, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [84, 80, 76], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
@@ -40,7 +40,7 @@
    "look_timber_limed": {"layers": ["wood_limed", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },
   "one": {
-   "seam_coal": {"picture": "wall_coal", "color": [5.0, 4.8, 4.1], "rough": 0.2, "bumps": 2.4},
+   "seam_coal": {"picture": "wall_coal", "color": [4.3, 4.2, 3.9], "rough": 0.45, "bumps": 1.6},
    "seam_shale": {"picture": "wall_shale", "color": [2.2, 1.9, 1.45], "rough": 1.0, "bumps": 1.6},
    "seam_pale": {"picture": "floor_rock", "color": [3.9, 4.1, 4.2], "rough": 1.0, "bumps": 0.6},
    "stone_shale": {"picture": "kit_stone", "tone": [93, 90, 88], "rough": 1.0, "bumps": 1.6},
@@ -71,9 +71,9 @@
    "spoil_bark": {"picture": "kit_bark", "tone": [50, 43, 37], "rough": 1.0, "bumps": 1.2},
    "spoil_brick": {"picture": "kit_spoil", "tone": [60, 42, 36], "rough": 1.0, "bumps": 1.6},
    "pipe_rust": {"picture": "kit_mud", "tone": [62, 43, 31], "rough": 1.0, "bumps": 0.8},
-   "wood_limed": {"picture": "kit_wood", "tone": [66, 64, 60], "rough": 1.0, "bumps": 0.8},
-   "wood_grey": {"picture": "kit_wood", "tone": [49, 48, 47], "rough": 1.0, "bumps": 0.8},
-   "wood_brown": {"picture": "kit_wood", "tone": [54, 43, 34], "rough": 1.0, "bumps": 0.8},
+   "wood_limed": {"picture": "kit_wood", "tone": [59, 57, 53], "rough": 1.0, "bumps": 0.8},
+   "wood_grey": {"picture": "kit_wood", "tone": [45, 44, 43], "rough": 1.0, "bumps": 0.8},
+   "wood_brown": {"picture": "kit_wood", "tone": [48, 38, 29], "rough": 1.0, "bumps": 0.8},
    "wood_black": {"picture": "kit_bark", "tone": [28, 25, 23], "rough": 1.0, "bumps": 0.6}
   }
  },

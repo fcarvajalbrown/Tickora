@@ -31,6 +31,7 @@ SOIL_SEED = 613
 SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 FLAKE_SEED = 733
+STREAK_SEED = 739
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
 
@@ -240,6 +241,18 @@ def waves(rng, size, longest, shortest):
     return field / max(float(field.std()), 1e-9)
 
 
+def streaks(told, size):
+    rng = np.random.default_rng([STREAK_SEED, size])
+    across, down = np.meshgrid(np.fft.fftfreq(size, 1.0 / size), np.fft.fftfreq(size, 1.0 / size))
+    field = np.zeros((size, size))
+    for wide, long, strong in told["waves"]:
+        turns = np.hypot(across * wide, down * long)
+        one = np.fft.ifft2(np.fft.fft2(rng.normal(size=(size, size))) * np.exp(-0.5 * turns**2)).real
+        field += strong * one / max(float(one.std()), 1e-9)
+    field /= max(float(field.std()), 1e-9)
+    return 1.0 - told["dark"] * walls.eased(field, *told["from_to"])
+
+
 def flaked(told, out, size):
     def read(folder, name):
         with Image.open(out / folder / f"{name}.jpg") as opened:
@@ -284,6 +297,8 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         size = entry.get("size", whole)
         color = np.asarray(surface_bake.picture(folder, "Color", "RGB", size), dtype=np.float32)
         color = color * grained(color, entry.get("grain", 0.0))[..., None]
+        if "streaks" in entry:
+            color = color * streaks(entry["streaks"], size).astype(np.float32)[..., None]
         grey = (color @ LUMA)[..., None]
         surface_bake.saved(grey + (color - grey) * entry.get("saturation", 1.0), out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
         least = entry.get("rough_least", 0.0)
