@@ -25,6 +25,11 @@ SKIN_REACH = 0.34
 SLEEVE_ROUND, SLEEVE_ALONG = 24, 60
 EVEN_PASSES = 24
 FINGERS = (2, 3, 4, 5)
+PALM_THICK = 0.0185
+FINGER_THICK = (0.0115, 0.0095, 0.0085)
+BEND_STEP = 2
+MOST_BEND = 110
+MISSED_BEND = (60, 90, 50)
 
 
 def bone_line(rig, name):
@@ -282,6 +287,39 @@ def curl(rig, signs, spec):
         spin(bone, normal, swing)
 
 
+def beside_the_bar(point, on_bar, bar):
+    away = Vector(point) - on_bar
+    return away - bar * away.dot(bar)
+
+
+def off_the_bar(bone, on_bar, bar):
+    head, tail = beside_the_bar(bone.head, on_bar, bar), beside_the_bar(bone.tail, on_bar, bar)
+    along = tail - head
+    share = min(1.0, max(0.0, -head.dot(along) / max(along.dot(along), 1e-12)))
+    return (head + along * share).length
+
+
+def close_on_a_bar(rig, signs, spec):
+    bones = rig.pose.bones
+    normal = palm_normal(rig, SIDE, signs[SIDE])
+    ahead = direction(bones[f"finger3-1.{SIDE}"])
+    bar = (bones[f"finger2-1.{SIDE}"].head - bones[f"finger5-1.{SIDE}"].head).normalized()
+    knuckles = sum((bones[f"finger{finger}-1.{SIDE}"].head for finger in FINGERS), Vector()) / 4.0
+    radius = spec["bar"]
+    on_bar = knuckles + normal * (radius + PALM_THICK) + ahead * spec["past_the_knuckles"]
+    hinge = ahead.cross(normal).normalized()
+    for finger in FINGERS:
+        for joint, thick in enumerate(FINGER_THICK, 1):
+            bone = bones[f"finger{finger}-{joint}.{SIDE}"]
+            for _ in range(MOST_BEND // BEND_STEP):
+                if off_the_bar(bone, on_bar, bar) <= radius + thick:
+                    break
+                spin(bone, hinge, BEND_STEP)
+            else:
+                spin(bone, hinge, MISSED_BEND[joint - 1] - MOST_BEND)
+    return bones[f"metacarpal2.{SIDE}"].matrix.inverted() @ on_bar
+
+
 def hand_axes(rig):
     bones = rig.pose.bones
     joints = lambda finger: [bones[f"finger{finger}-{joint}.{SIDE}"].head for joint in (1, 2, 3)] + [bones[f"finger{finger}-3.{SIDE}"].tail]
@@ -298,8 +336,10 @@ def frame(first, second):
     return Matrix((x, y, x.cross(y))).transposed()
 
 
-def placed(rig, spec):
+def placed(rig, spec, held=None):
     middle, bar, wrist, knuckle = hand_axes(rig)
+    if held is not None:
+        middle = rig.pose.bones[f"metacarpal2.{SIDE}"].matrix @ held
     fore = -direction(rig.pose.bones[f"lowerarm02.{SIDE}"])
     if spec["kind"] == "grip":
         now, origin = frame(bar, fore), middle
@@ -334,9 +374,12 @@ def posed(rig, signs, skin, sleeve, name):
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
     curl(rig, signs, spec)
+    held = close_on_a_bar(rig, signs, spec) if "bar" in spec else None
+    if "bend" in spec:
+        spin(rig.pose.bones[f"wrist.{SIDE}"], hand_axes(rig)[1], spec["bend"])
     for _ in range(3):
         aim_wrist(rig, spec)
-    place = placed(rig, spec)
+    place = placed(rig, spec, held)
     made = []
     for item, material in ((skin, SKIN), (sleeve, SLEEVE)):
         modifier = item.modifiers.new("rig", "ARMATURE")
