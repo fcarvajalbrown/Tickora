@@ -1,16 +1,104 @@
+use std::sync::Arc;
+use std::time::Duration;
+
 use egui::Context;
-use tickora_project::{Clash, Keep};
+use tickora_assets::set::MESH_ENDINGS;
+use tickora_audio::import::ENDINGS as SOUND_ENDINGS;
+use tickora_core::path::AssetPath;
+use tickora_level::{MakesReady, News};
+use tickora_project::{Clash, Keep, MATERIAL_ENDING};
 
 use crate::app::{EditorApp, Said};
 use crate::backups::Asks;
+use crate::open::OpenProject;
 
-const SECONDS_BETWEEN_LOOKS: f64 = 1.0;
+const SECONDS_BETWEEN_LOOKS: f64 = 0.5;
+const SECONDS_WHILE_UNSETTLED: f64 = 0.1;
+const MOST_NAMED: usize = 3;
+
+pub(crate) fn what_counts_later(file: &AssetPath) -> &'static str {
+    if file.has_ending(&MESH_ENDINGS) {
+        "It is seen now; what is solid and how long it moves change at the next Play"
+    } else {
+        "It is heard now; how long the game waits for it changes at the next Play"
+    }
+}
+
+fn named(files: &[AssetPath]) -> String {
+    let names: Vec<&str> = files.iter().map(AssetPath::as_str).collect();
+    match names.len() {
+        0 => "the assets".to_string(),
+        1..=MOST_NAMED => names.join(" and "),
+        count => format!("{count} files"),
+    }
+}
 
 impl EditorApp {
+    fn watch_assets(&mut self, context: &Context) {
+        let now = context.input(|input| input.time);
+        let device = self.graphics.as_ref().map(|graphics| graphics.device.clone());
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        if !project.assets().has_a_background() {
+            let makes_ready = device.map(|device| -> MakesReady {
+                Arc::new(move |pictures| device.make_ready(pictures))
+            });
+            project.read_in_the_background(makes_ready);
+        }
+        let assets = project.assets();
+        let wait = if assets.is_unsettled() {
+            SECONDS_WHILE_UNSETTLED
+        } else {
+            SECONDS_BETWEEN_LOOKS
+        };
+        context.request_repaint_after(Duration::from_secs_f64(wait));
+        if !assets.is_at_work() && now - self.assets_seen_at < wait {
+            return;
+        }
+        self.assets_seen_at = now;
+        if let Some(news) = project.look_at_assets() {
+            self.tell_of_assets(&news);
+            context.request_repaint();
+        }
+    }
+
+    pub fn wait_for_assets(&mut self) {
+        let news = self.project.as_mut().and_then(OpenProject::wait_for_assets);
+        if let Some(news) = news {
+            self.tell_of_assets(&news);
+        }
+    }
+
+    pub(crate) fn read_assets_at_once(&mut self) {
+        if let Some(project) = &mut self.project {
+            project.read_assets_again();
+        }
+    }
+
+    fn tell_of_assets(&mut self, news: &News) {
+        let is_later = self
+            .play
+            .as_mut()
+            .is_some_and(|play| play.count_later(&news.files));
+        let first = news.files.iter().find(|file| {
+            file.has_ending(&MESH_ENDINGS) || file.has_ending(&SOUND_ENDINGS)
+        });
+        let mut words = format!("Read {} again", named(&news.files));
+        if let Some(first) = first.filter(|_| is_later) {
+            words = format!("{words}. {}", what_counts_later(first));
+        }
+        if let Some(broken) = news.broken.first() {
+            self.said = Some(Said::Failed(broken.clone()));
+        } else if !news.files.is_empty() {
+            self.said = Some(Said::Done(words));
+        }
+    }
+
     pub(crate) fn watch_files(&mut self, context: &Context) {
         let now = context.input(|input| input.time);
-        let is_busy = self.play.is_some()
-            || self.is_asking()
+        self.watch_assets(context);
+        let is_busy = self.is_asking()
             || self.view.is_dragging()
             || self.view.is_steering()
             || self.details.is_changing()
@@ -20,9 +108,22 @@ impl EditorApp {
             return;
         }
         self.files_seen_at = now;
-        if self.read_files_again(false) {
+        if self.play.is_some() {
+            if self.read_materials_again() {
+                context.request_repaint();
+            }
+        } else if self.read_files_again(false) {
             context.request_repaint();
         }
+    }
+
+    fn read_materials_again(&mut self) -> bool {
+        let Some(project) = &mut self.project else {
+            return false;
+        };
+        let outside = project.look_outside();
+        let materials = outside.only(|file| file.as_str().ends_with(MATERIAL_ENDING));
+        self.take(materials.without_clashes(), Keep::Mine)
     }
 
     pub(crate) fn read_files_again(&mut self, asks_again: bool) -> bool {

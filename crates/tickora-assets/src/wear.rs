@@ -64,7 +64,7 @@ impl AssetSource for Worn<'_> {
 type Dressed = HashMap<(usize, String), (Arc<Mesh>, Arc<Mesh>)>;
 
 #[derive(Clone, Debug, Default)]
-pub struct Dressings(Arc<Mutex<Dressed>>);
+pub struct Dressings(pub(crate) Arc<Mutex<Dressed>>);
 
 impl PartialEq for Dressings {
     fn eq(&self, _: &Dressings) -> bool {

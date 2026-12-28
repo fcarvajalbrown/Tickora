@@ -430,6 +430,10 @@ impl Mixer {
         &self.bank
     }
 
+    pub fn wear(&mut self, bank: Arc<SoundBank>) {
+        self.bank = bank;
+    }
+
     pub fn graph(&self) -> &MixGraph {
         &self.graph
     }

@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use tickora_app::report::tell;
-use tickora_audio::SoundId;
+use tickora_audio::{SoundBank, SoundId};
 use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -183,13 +183,13 @@ impl Things {
         })
     }
 
-    pub fn begins_to_sound(&self) -> Vec<(SoundId, Location, Fx)> {
+    pub fn begins_to_sound(&self, bank: &SoundBank) -> Vec<(SoundId, Location, Fx)> {
         let heard = self.objects.sounds().iter();
         let reach = Fx::from_int(THINGS_ARE_HEARD_TO_CM);
         heard
             .filter_map(|heard| {
                 Some((
-                    sounds::placed(&heard.file, reach, false)?,
+                    sounds::placed(bank, &heard.file, reach, false)?,
                     heard.at,
                     heard.strength,
                 ))
@@ -197,14 +197,14 @@ impl Things {
             .collect()
     }
 
-    pub fn goes_on_sounding(&self, world: &World) -> Vec<Around> {
+    pub fn goes_on_sounding(&self, world: &World, bank: &SoundBank) -> Vec<Around> {
         let stands_still = self.objects.stands_still();
         let placed = self.objects.playing(world);
         let placed = placed.filter(move |it| it.is_loop || !stands_still);
         let placed = placed.filter_map(|it| {
             Some(Around {
                 id: it.id.to_string(),
-                sound: sounds::placed(it.file, it.reach, it.is_loop)?,
+                sound: sounds::placed(bank, it.file, it.reach, it.is_loop)?,
                 volume: it.volume,
                 at: it.at,
                 starts: it.ticks_played == 1,
@@ -214,7 +214,7 @@ impl Things {
         let breaths = self.objects.creatures(world).filter_map(|it| {
             Some(Around {
                 id: it.id.to_string(),
-                sound: sounds::placed(it.breath, Fx::from_int(BREATH_IS_HEARD_TO_CM), true)?,
+                sound: sounds::placed(bank, it.breath, Fx::from_int(BREATH_IS_HEARD_TO_CM), true)?,
                 volume: Fx::ONE,
                 at: it.at,
                 starts: false,

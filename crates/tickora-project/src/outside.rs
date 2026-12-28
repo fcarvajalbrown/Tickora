@@ -18,6 +18,7 @@ use crate::kind::Kinds;
 use crate::kind_file::{KIND_ENDING, KIND_FOLDER};
 use crate::language_file::{LANGUAGE_ENDING, LANGUAGE_FOLDER};
 use crate::level::Level;
+use crate::member_text::members;
 use crate::meter_file::{METER_ENDING, METER_FOLDER};
 use crate::origin::Origin;
 use crate::project::{self, Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
@@ -115,6 +116,12 @@ impl Outside {
         &self.unreadable
     }
 
+    pub fn only(mut self, wanted: impl Fn(&AssetPath) -> bool) -> Outside {
+        self.seen.retain(|seen| wanted(&seen.file));
+        self.clashes.retain(|clash| wanted(&clash.file));
+        self
+    }
+
     pub fn without_clashes(mut self) -> Outside {
         let clashes = std::mem::take(&mut self.clashes);
         self.seen
@@ -175,6 +182,11 @@ fn read_level(kinds: &Kinds, bytes: &[u8]) -> Result<Level, String> {
 fn read_text(bytes: &[u8]) -> Result<String, String> {
     let text = std::str::from_utf8(bytes).map(str::to_string);
     text.map_err(|_| "it is not UTF-8 text".to_string())
+}
+
+fn is_a_broken_material(file: &AssetPath, bytes: Option<&[u8]>) -> bool {
+    let text = bytes.and_then(|bytes| std::str::from_utf8(bytes).ok());
+    file.as_str().ends_with(MATERIAL_ENDING) && text.is_some_and(|text| members(text).is_err())
 }
 
 fn listed_names(files: &[AssetPath]) -> String {
@@ -332,7 +344,9 @@ impl ProjectFolder {
                 continue;
             }
             let version = self.version(project.kinds(), &file, bytes.as_deref());
-            let may_be_half_written = version.is_err() || bytes.as_ref().is_none_or(Vec::is_empty);
+            let may_be_half_written = version.is_err()
+                || bytes.as_ref().is_none_or(Vec::is_empty)
+                || is_a_broken_material(&file, bytes.as_deref());
             if may_be_half_written && self.doubts.get(&file) != Some(&bytes) {
                 self.doubts.insert(file, bytes);
                 continue;

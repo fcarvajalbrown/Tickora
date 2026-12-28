@@ -6,7 +6,9 @@ use tickora_app::canvas::Canvas;
 use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
-use tickora_audio::{Block, Mixer, Mood, MusicCue, Occluder, SoundId, Surroundings, TakeHistory};
+use tickora_audio::{
+    Block, Mixer, Mood, MusicCue, Occluder, Score, SoundId, Surroundings, TakeHistory,
+};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -400,9 +402,16 @@ impl Cellar {
         }
     }
 
-    fn surroundings<'a>(&self, occluder: &'a dyn Occluder) -> Surroundings<'a> {
+    fn music(&self) -> Option<Arc<Score>> {
         let is_playing = self.outcome() == Outcome::Playing;
-        let score = self.plan.music().filter(|_| is_playing);
+        self.plan.music().filter(|_| is_playing)
+    }
+
+    fn surroundings<'a>(
+        &self,
+        occluder: &'a dyn Occluder,
+        score: Option<&'a Arc<Score>>,
+    ) -> Surroundings<'a> {
         let things = self.things.as_ref();
         Surroundings {
             occluder: Some(occluder),
@@ -471,19 +480,19 @@ impl Cellar {
     }
 
     fn play(&mut self, sound: &str, at: Location) {
-        let id = sounds::BANK.id(sound).expect("the sound is in the table");
+        let id = self.plan.rules.bank.id(sound).expect("the sound is in the table");
         self.play_from_the_bank(id, at);
     }
 
     fn play_from_the_bank(&mut self, id: SoundId, at: Location) -> Entity {
         let (world, rng) = (&mut self.world, &mut self.sound_rng);
-        audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
+        audio::play(world, &self.plan.rules.bank, rng, &mut self.takes, id, at)
             .expect("the sound is in the bank")
     }
 
     fn play_forever(&mut self, sound: &str, source: Entity) {
-        let id = sounds::BANK.id(sound).expect("the sound is in the table");
-        let emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, id)
+        let id = self.plan.rules.bank.id(sound).expect("the sound is in the table");
+        let emitter = audio::emitter(&self.plan.rules.bank, &mut self.sound_rng, id)
             .expect("a loop is one recording");
         put(&mut self.world, source, emitter);
     }
@@ -493,8 +502,8 @@ impl Cellar {
             return;
         };
         things.keep_what_is_said();
-        let begins = things.begins_to_sound();
-        let around = things.goes_on_sounding(&self.world);
+        let begins = things.begins_to_sound(&self.plan.rules.bank);
+        let around = things.goes_on_sounding(&self.world, &self.plan.rules.bank);
         for (id, at, strength) in begins {
             let sound = self.play_from_the_bank(id, at);
             if strength < Fx::ONE {
@@ -521,7 +530,7 @@ impl Cellar {
             put(&mut self.world, entity, wanted.at);
             let is_missing = wanted.is_loop && now != Some(wanted.sound);
             if is_missing || wanted.starts && !wanted.is_loop {
-                let mut emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
+                let mut emitter = audio::emitter(&self.plan.rules.bank, &mut self.sound_rng, wanted.sound)
                     .expect("a placed sound is one recording");
                 emitter.gain = wanted.volume;
                 put(&mut self.world, entity, emitter);
@@ -1222,6 +1231,8 @@ impl Playable for Cellar {
     }
 
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
+        mixer.wear(sounds::heard(&cellar.plan.rules));
+        let music = cellar.music();
         if let (Some(physics), Some(solids)) = (&cellar.physics, &cellar.plan.solids) {
             let shut = cellar.door::<Door>().is_some_and(|door| !door.open);
             let muffling = Muffling::new(
@@ -1230,10 +1241,10 @@ impl Playable for Cellar {
                 tuning::person(),
                 tuning::WALLS_MUFFLE,
             );
-            return mixer.render_in(&cellar.world, &cellar.surroundings(&muffling));
+            return mixer.render_in(&cellar.world, &cellar.surroundings(&muffling, music.as_ref()));
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
-        mixer.render_in(&cellar.world, &cellar.surroundings(&walls))
+        mixer.render_in(&cellar.world, &cellar.surroundings(&walls, music.as_ref()))
     }
 }
 

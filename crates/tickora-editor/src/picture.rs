@@ -307,6 +307,7 @@ impl Screenless {
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
         if self.waits {
             self.app.browser().pictures().wait();
+            self.app.wait_for_assets();
         }
         let (width, height) = self.size;
         let scale = self.context.pixels_per_point();

@@ -11,6 +11,7 @@ alsa = ["dep:cpal"]
 controllers = ["dep:gilrs"]
 
 [dependencies]
+tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }

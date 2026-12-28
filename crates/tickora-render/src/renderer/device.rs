@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use super::ready::Ready;
 use super::timer;
 use super::{AdapterChoice, AdapterInfo, choose_adapter, device_type, new_instance};
 
@@ -15,6 +16,7 @@ pub struct GraphicsDevice {
     info: AdapterInfo,
     software: bool,
     one_frame_at_a_time: Arc<Mutex<()>>,
+    pub(super) ready: Arc<Ready>,
 }
 
 pub(super) struct FrameGuard<'a> {
@@ -57,6 +59,7 @@ impl GraphicsDevice {
             info,
             software,
             one_frame_at_a_time: Arc::default(),
+            ready: Arc::default(),
         })
     }
 

@@ -116,8 +116,21 @@ fn key(instance: &MeshInstance) -> Key {
     )
 }
 
+static KEPT: OnceLock<Mutex<HashMap<Key, Kept>>> = OnceLock::new();
+
+pub(crate) fn let_go() {
+    let Some(kept) = KEPT.get() else {
+        return;
+    };
+    let mut kept = kept.lock().unwrap_or_else(|e| e.into_inner());
+    let mut own: HashMap<usize, usize> = HashMap::new();
+    for (mesh, _) in kept.keys() {
+        *own.entry(*mesh).or_default() += 1;
+    }
+    kept.retain(|(mesh, _), known| Arc::strong_count(&known.mesh) > own[mesh]);
+}
+
 fn cut(instance: &MeshInstance, stains: Vec<Stain>) -> Kept {
-    static KEPT: OnceLock<Mutex<HashMap<Key, Kept>>> = OnceLock::new();
     let kept = KEPT.get_or_init(Mutex::default);
     let key = key(instance);
     let mut kept = kept.lock().unwrap_or_else(|e| e.into_inner());

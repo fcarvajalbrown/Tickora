@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tickora_app::bindings::{Act, FILE, Layout, Press};
@@ -20,6 +21,7 @@ use tickora_app::{
     MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences, Saves, Sound,
     Stage, Words, font, store,
 };
+use tickora_assets::AssetSet;
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
 use tickora_objects::OnScreen;
@@ -35,7 +37,7 @@ use crate::screens::{
     SAVED, SAVING, SETTINGS, TO_START_AGAIN, VIEW_WIDTHS,
 };
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
-use crate::{level, look};
+use crate::{assets, level, look};
 
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
@@ -304,6 +306,11 @@ impl Game for Window {
         self.stage.sim_mut().change(place)?;
         self.project = place.project.map(Path::to_path_buf);
         Ok(())
+    }
+
+    fn wear(folder: &Path, assets: &Arc<AssetSet>) -> bool {
+        assets::wear(folder, assets);
+        true
     }
 
     fn stage(&self) -> &Stage<Cellar> {

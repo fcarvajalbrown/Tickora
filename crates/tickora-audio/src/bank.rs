@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use tickora_core::fx::Fx;
@@ -5,6 +6,9 @@ use tickora_core::rng::Rng;
 
 use crate::format::{FULL_SCALE, MAX_SAMPLE};
 use crate::graph::SubmixId;
+
+const SILENT_SAMPLES: usize = 480;
+const SILENT_RATE: u32 = 48_000;
 
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
@@ -49,6 +53,13 @@ pub enum Source {
     },
 }
 
+fn silence() -> Source {
+    Source::Pcm {
+        samples: vec![0; SILENT_SAMPLES].into(),
+        rate: SILENT_RATE,
+    }
+}
+
 impl Source {
     pub fn pcm(&self, take: u32) -> Option<(&[i32], u32)> {
         match self {
@@ -75,6 +86,27 @@ impl Source {
     pub fn sides(&self, take: u32) -> Option<[&[i32]; 2]> {
         let (left, _) = self.pcm(take)?;
         Some([left, self.right().unwrap_or(left)])
+    }
+
+    fn with_takes(&self, count: u32) -> Source {
+        match self {
+            Source::Takes {
+                takes,
+                rate,
+                weights,
+                pick,
+            } if takes.len() < count as usize => {
+                let enough = |at: usize| at % takes.len();
+                let wanted = 0..count as usize;
+                Source::Takes {
+                    takes: wanted.clone().map(|at| takes[enough(at)].clone()).collect(),
+                    weights: wanted.map(|at| weights[enough(at)]).collect(),
+                    rate: *rate,
+                    pick: *pick,
+                }
+            }
+            other => other.clone(),
+        }
     }
 
     pub fn take_count(&self) -> u32 {
@@ -200,6 +232,23 @@ impl SoundBank {
         self.defs.is_empty()
     }
 
+    pub fn sounding_like(&self, other: &SoundBank) -> SoundBank {
+        let by_name: HashMap<&str, &SoundDef> = other
+            .names
+            .iter()
+            .map(String::as_str)
+            .zip(&other.defs)
+            .collect();
+        let mut bank = self.clone();
+        for (name, def) in bank.names.iter().zip(&mut bank.defs) {
+            let source = by_name.get(name.as_str()).map(|other| &other.source);
+            def.source = source.map_or_else(silence, |source| {
+                source.with_takes(def.source.take_count())
+            });
+        }
+        bank
+    }
+
     pub fn defs(&self) -> impl Iterator<Item = &SoundDef> {
         self.defs.iter()
     }
@@ -284,6 +333,36 @@ mod tests {
             attenuation: Attenuation::None,
             submix: SubmixId::MASTER,
         }
+    }
+
+    #[test]
+    fn a_bank_that_sounds_like_another_keeps_its_ids_and_its_takes() {
+        let pcm = |level: i32| -> Arc<[i32]> { vec![level; 4].into() };
+        let takes = |levels: &[i32]| SoundDef {
+            source: Source::Takes {
+                takes: levels.iter().map(|level| pcm(*level)).collect(),
+                weights: vec![1; levels.len()].into(),
+                rate: 48_000,
+                pick: Pick::default(),
+            },
+            ..tone()
+        };
+        let bank = |sounds: &[(&str, SoundDef)]| {
+            let mut bank = SoundBank::new();
+            for (name, def) in sounds {
+                bank.add(name, def.clone()).unwrap();
+            }
+            bank
+        };
+        let own = bank(&[("steps", takes(&[1, 2, 3])), ("gone", takes(&[4]))]);
+        let other = bank(&[("new", tone()), ("steps", takes(&[7, 8]))]);
+        let heard = own.sounding_like(&other);
+        assert_eq!([heard.id("steps"), heard.id("gone")], [0, 1].map(|id| Some(SoundId(id))));
+        let steps = &heard.get(SoundId(0)).unwrap().source;
+        let first = |take: u32| steps.pcm(take).unwrap().0[0];
+        assert_eq!([0, 1, 2].map(first), [7, 8, 7]);
+        let gone = &heard.get(SoundId(1)).unwrap().source;
+        assert!(gone.pcm(0).unwrap().0.iter().all(|sample| *sample == 0));
     }
 
     #[test]

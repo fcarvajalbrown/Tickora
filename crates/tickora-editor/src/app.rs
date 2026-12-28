@@ -40,6 +40,7 @@ use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
 use crate::outliner::Outliner;
 use crate::outliner::Wish;
 use crate::panel::Panel;
+use crate::outside::what_counts_later;
 use crate::play::{self, Devices, End, Play, seed_from_the_clock};
 use crate::remembered::{Left, Memory};
 use crate::selection::Selection;
@@ -122,6 +123,7 @@ pub struct EditorApp {
     switching: Option<PathBuf>,
     pub(crate) opens_with: Option<AssetPath>,
     pub(crate) files_seen_at: f64,
+    pub(crate) assets_seen_at: f64,
     pub(crate) safety: Safety,
     title: String,
     pub(crate) settings: SettingsFile,
@@ -134,7 +136,7 @@ pub struct EditorApp {
     pub(crate) making: Option<Making>,
     pub(crate) dialog: Option<Window>,
     answers: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
-    graphics: Option<Graphics>,
+    pub(crate) graphics: Option<Graphics>,
     game: Option<LinkedGame>,
     pub(crate) cannot_play: Option<String>,
     devices: Devices,
@@ -191,6 +193,7 @@ impl EditorApp {
             switching: None,
             opens_with: None,
             files_seen_at: 0.0,
+            assets_seen_at: 0.0,
             safety: Safety::default(),
             title: String::new(),
             settings: SettingsFile::default(),
@@ -458,6 +461,7 @@ impl EditorApp {
             return Err("The game is running".to_string());
         }
         self.read_files_again(false);
+        self.read_assets_at_once();
         if self.safety.is_asking() {
             return Err("Another program changed what you changed too".to_string());
         }
@@ -773,6 +777,7 @@ impl EditorApp {
         let (Some(play), Some(project)) = (&mut self.play, &self.project) else {
             return;
         };
+        play.wear(project);
         if let Some(reason) = play.follow(project) {
             self.said = Some(Said::Failed(reason));
         }
@@ -783,6 +788,12 @@ impl EditorApp {
         if let Some(reason) = play.refuses() {
             let words = format!("The game goes on as it was. {reason}");
             self.details.in_game.push(words);
+        }
+        if let Some(main) = self.selection.main() {
+            for file in play.counts_later(main) {
+                let words = format!("{file} is new. {}", what_counts_later(file));
+                self.details.in_game.push(words);
+            }
         }
         let waits = self.selection.main().and_then(|main| play.waits(main));
         if let Some(waits) = waits {
@@ -824,12 +835,20 @@ impl EditorApp {
     }
 
     fn show_what_the_game_adds(&mut self) {
+        if self.play.is_some() {
+            return;
+        }
         let Some(project) = &mut self.project else {
             return;
         };
         let game = self.game.as_ref().filter(|_| self.cannot_play.is_none());
+        let (folder, assets) = (project.asset_folder(), project.assets().set().clone());
         project.add(|source| {
-            let mut added = game.map(|game| game.adds(source)).unwrap_or_default();
+            let adds = |game: &LinkedGame| {
+                game.wear(&folder, &assets);
+                game.adds(source)
+            };
+            let mut added = game.map(adds).unwrap_or_default();
             add_placed_models(source, &mut added);
             added
         });

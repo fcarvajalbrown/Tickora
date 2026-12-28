@@ -1,10 +1,10 @@
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, ProjectAssets, Source, material_texts};
+use tickora_level::{Added, MakesReady, News, ProjectAssets, Source, material_texts};
 use tickora_link::{Question, Shared};
 use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
@@ -110,6 +110,10 @@ impl OpenProject {
         &self.assets
     }
 
+    pub fn asset_folder(&self) -> PathBuf {
+        self.folder.root().join(ASSET_FOLDER)
+    }
+
     pub fn assets_read(&self) -> u64 {
         self.assets_read
     }
@@ -123,7 +127,39 @@ impl OpenProject {
     pub fn read_again(&mut self) -> Result<Option<String>, String> {
         self.look_outside();
         let seen_twice = self.look_outside().without_clashes();
-        self.take_outside(seen_twice, Keep::Mine)
+        let read = self.take_outside(seen_twice, Keep::Mine)?;
+        let assets = self.read_assets_again().then(|| "the assets".to_string());
+        let read: Vec<String> = assets.into_iter().chain(read).collect();
+        Ok((!read.is_empty()).then(|| read.join(" and ")))
+    }
+
+    pub fn read_assets_again(&mut self) -> bool {
+        let is_news = self.assets.refresh(self.folder.root());
+        if is_news {
+            self.assets_came();
+        }
+        is_news
+    }
+
+    pub fn read_in_the_background(&mut self, makes_ready: Option<MakesReady>) {
+        self.assets.read_in_the_background(makes_ready);
+    }
+
+    pub fn wait_for_assets(&mut self) -> Option<News> {
+        let news = self.assets.finish(self.folder.root())?;
+        self.assets_came();
+        Some(news)
+    }
+
+    pub fn look_at_assets(&mut self) -> Option<News> {
+        let news = self.assets.look(self.folder.root())?;
+        self.assets_came();
+        Some(news)
+    }
+
+    fn assets_came(&mut self) {
+        self.assets_read += 1;
+        self.previews += 1;
     }
 
     pub fn take_outside(&mut self, outside: Outside, keep: Keep) -> Result<Option<String>, String> {
@@ -138,10 +174,6 @@ impl OpenProject {
             read.push(file.to_string());
         }
         self.wear();
-        if self.assets.refresh(self.folder.root()) {
-            self.assets_read += 1;
-            read.insert(0, "the assets".to_string());
-        }
         if !read.is_empty() {
             self.stop_preview();
             if self.level().is_none() {
