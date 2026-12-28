@@ -50,16 +50,18 @@ Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder,
 
 ### What only a real window shows
 
-For Felipe, five minutes, with a zip of GitHub's `package` run. Everything here is tested without a window only. To see the first start again, rename `%LOCALAPPDATA%\El Chiflón del Diablo` and start the game.
+For Felipe, ten minutes, with the Windows zip of a `package` run on GitHub. Everything here is tested without a window only. Before row 1 rename the folder `%LOCALAPPDATA%\El Chiflón del Diablo`, so that the game takes it for a first start.
 
-1. Double click: does the title come at once, with no white or black window before it? Does the line under it move, and does it stand still for long?
-2. The first start fills the screen, on the right monitor, and is sharp.
-3. The question for the language: keys, mouse and controller choose; the next start does not ask.
-4. Start in Spanish and look at the title screen: is the line about saving read before Start, and is it in the way?
-5. In a run, Alt+F4: the mouse comes back and the menu asks. No goes on, a second Alt+F4 ends the game. The same with the X of a window, and with "Close window" in the taskbar while the game is minimised.
-6. Alt+Tab while it loads and while it plays.
-7. The credits page: sixteen rows, is it easy to read?
-8. With the new walls: the same start again, about 12 seconds.
+| # | What he does | What would be wrong |
+| --- | --- | --- |
+| 1 | Double click `coal-mine.exe` and watch until the menu comes | A white or empty black window before the title, or a line under it that stands still so long that the game seems dead |
+| 2 | Look at the whole screen at that first start | A small window, the wrong monitor, a blurred picture or a bar at an edge |
+| 3 | Choose the language with the arrows and Enter, then close and start again; with the folder renamed anew, once with the mouse and once with a controller | A way that does not choose, or a question that comes again |
+| 4 | Read the title screen in Spanish, as if for the first time | The line "Un juego corto. No se guarda." is overlooked, or stands in the way |
+| 5 | In a run press Alt+F4 and answer No, then press it twice; in a window do the same with the X, and with "Close window" in the taskbar while the game is minimised | The game ends at the first press, the mouse stays caught, or the question stays unseen |
+| 6 | Press Alt+Tab and come back, once while it loads and once in a run | It hangs, stays black, does not pause, or the mouse is lost |
+| 7 | Open Credits in the menu | Rows that touch, are cut, or are too small to read |
+| 8 | Once the new walls are in, start it again and count the seconds; about 12 are expected | The old walls, much longer than 12 seconds, or "not responding" in the title of the window |
 
 ## 2. From now to the uploaded file
 

@@ -677,8 +677,8 @@ impl tickora_app::Game for Play {
         })
     }
 
-    fn meets(&mut self, card: &AdapterInfo, screen: (u32, u32)) {
-        self.config.fit(card, screen);
+    fn meets(&mut self, card: &AdapterInfo) {
+        self.config.fit(card);
         self.configure();
     }
 

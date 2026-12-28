@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use tickora_app::settings::RESOLUTION_SCALE;
 use tickora_mine::{Language, Words};
 use tickora_render::{
     AdapterInfo, Bloom, Fog, Material, Mesh, Relief, Sampling, Scene3, ShadowQuality, Ssao,
@@ -70,19 +69,6 @@ impl Preset {
                 ..epic
             },
         }
-    }
-}
-
-const OLDER_CARDS: &str = "GTX";
-const MOST_PIXELS_OF_AN_OLDER_CARD: u64 = 2560 * 1440;
-const LOWERED: u32 = 75;
-
-pub fn fitting_scale(card: &AdapterInfo, screen: (u32, u32)) -> u32 {
-    let pixels = u64::from(screen.0) * u64::from(screen.1);
-    if card.name.contains(OLDER_CARDS) && pixels > MOST_PIXELS_OF_AN_OLDER_CARD {
-        LOWERED
-    } else {
-        RESOLUTION_SCALE.1
     }
 }
 

@@ -150,11 +150,7 @@ impl<G: Game> App<G> {
             .game_mut()
             .stage_mut()
             .set_adapter(format!("{} ({})", info.name, info.backend));
-        let monitor = window.fullscreen().and(window.current_monitor());
-        let screen = monitor.map_or(size, |monitor| monitor.size());
-        self.running
-            .game_mut()
-            .meets(info, (screen.width, screen.height));
+        self.running.game_mut().meets(info);
         let loading = Loading::begin(G::read_ahead);
         present_waiting(&self.running, &renderer, &mut surface, loading.waiting())?;
         self.loading = Some(loading);

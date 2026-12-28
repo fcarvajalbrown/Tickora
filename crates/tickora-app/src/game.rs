@@ -208,7 +208,7 @@ pub trait Game: Sized {
         false
     }
 
-    fn meets(&mut self, _card: &AdapterInfo, _screen: (u32, u32)) {}
+    fn meets(&mut self, _card: &AdapterInfo) {}
 
     fn read_ahead() {}
 

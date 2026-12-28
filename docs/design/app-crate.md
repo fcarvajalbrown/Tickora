@@ -45,7 +45,7 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 
 The window is made unseen and shown with its first picture, `Game::waiting`: the title over black, drawn with no shader that has to be built. Then `Game::read_ahead` runs on a thread of its own, for files. After that everything the game draws goes to the card in up to twelve parts, one between two pictures, so the line fills and the window answers. Keys, buttons and controllers are not heard until the game is on screen. Shaders are still built one after the other on the thread of the window (`docs/research/renderer-heap-corruption.md`), so the line can stand still for as long as one part takes.
 
-`Game::meets` comes before all that, with the name and kind of the graphics card and the size of the screen. The mine chooses its first quality there.
+`Game::meets` comes before all that, with the name and kind of the graphics card. The mine chooses its first quality there.
 
 ## The mouse
 

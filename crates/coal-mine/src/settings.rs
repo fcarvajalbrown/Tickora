@@ -617,10 +617,9 @@ impl Config {
         self.is_new
     }
 
-    pub fn fit(&mut self, card: &AdapterInfo, screen: (u32, u32)) {
+    pub fn fit(&mut self, card: &AdapterInfo) {
         if self.is_new {
             self.stored.graphics = Preset::fitting(card).graphics();
-            self.stored.resolution_scale = graphics::fitting_scale(card, screen);
         }
     }
 
@@ -709,23 +708,18 @@ mod tests {
             backend: "dx12".to_string(),
             device_type: device_type.to_string(),
         };
-        let (full, wide, large) = ((1920, 1080), (2560, 1440), (3840, 2160));
-        let gtx = "NVIDIA GeForce GTX 1080";
-        for (name, kind, screen, preset, scale) in [
-            (gtx, "discrete_gpu", full, Preset::Epic, 100),
-            (gtx, "discrete_gpu", wide, Preset::Epic, 100),
-            (gtx, "discrete_gpu", large, Preset::Epic, 75),
-            ("GeForce RTX 3060", "discrete_gpu", large, Preset::Epic, 100),
-            ("UHD Graphics 630", "integrated_gpu", full, Preset::Low, 100),
-            ("Some card", "other", full, Preset::Medium, 100),
+        for (name, kind, preset) in [
+            ("NVIDIA GeForce GTX 1080", "discrete_gpu", Preset::Epic),
+            ("UHD Graphics 630", "integrated_gpu", Preset::Low),
+            ("Some card", "other", Preset::Medium),
         ] {
             let mut config = Config::open(&options);
             assert!(config.is_new());
-            config.fit(&card(name, kind), screen);
+            config.fit(&card(name, kind));
             let first = config.effective();
             assert!(first.fullscreen);
             assert_eq!(first.graphics.preset(), Some(preset), "{name}");
-            assert_eq!(first.resolution_scale, scale, "{name} {screen:?}");
+            assert_eq!(first.resolution_scale, 100, "{name}");
         }
         let windowed = Options {
             size: Some((800, 600)),
@@ -736,7 +730,7 @@ mod tests {
         config.adjust(Field::Fullscreen, 1);
         config.speak(Language::Spanish);
         let mut config = Config::open(&options);
-        config.fit(&card("UHD Graphics 630", "integrated_gpu"), full);
+        config.fit(&card("UHD Graphics 630", "integrated_gpu"));
         let kept = config.effective();
         assert!(!config.is_new() && !kept.fullscreen);
         assert_eq!(kept.language, Language::Spanish);

@@ -6,8 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
-- **A picture at once.** A game shows its title and a line that moves while it reads its files, and fills while they go to the graphics card. Before, the window stayed empty until all was loaded. The window appears with that picture and answers while the game loads. `Game::read_ahead` reads files on another thread, `Game::waiting` draws another picture, and `Game::meets` tells a game its graphics card and screen before it loads.
-- **The first start of the mine** fills the screen, asks for English or Spanish once, and sets the quality by the kind of graphics card. A GTX card on a screen larger than 2560x1440 begins with a resolution scale of 75%. What a player chooses is kept.
+- **A picture at once.** A game shows its title and a line that moves while it reads its files, and fills while they go to the graphics card. Before, the window stayed empty until all was loaded. The window appears with that picture and answers while the game loads. `Game::read_ahead` reads files on another thread, `Game::waiting` draws another picture, and `Game::meets` tells a game its graphics card before it loads.
+- **The first start of the mine** fills the screen, asks for English or Spanish once, and sets the quality by the kind of graphics card. What a player chooses is kept.
 - **Closing the window of the mine in a run asks once,** in the menu of the game, as leaving by the menu does. A second close ends it. The first screen says that the game does not save. `Game::close` answers for a game; without it the window closes as before.
 - The credits of the mine name every maker in the lists of its sounds, pictures and models, and a test compares them.
 - **Colour grade.** `Scene3::effects` takes a table that a `Grade` fills from a few numbers. The mine has one, purple in the shade and amber by the flame, with a switch *Colour grade*. Without a table a picture stays as it was. A `Scene3 { .. }` written out in full needs the new fields `effects`, `lamp_boxes_ahead` and `levels_ahead`, or `..Scene3::new(camera)`.
