@@ -357,7 +357,8 @@ mod tests {
         let own = bank(&[("steps", takes(&[1, 2, 3])), ("gone", takes(&[4]))]);
         let other = bank(&[("new", tone()), ("steps", takes(&[7, 8]))]);
         let heard = own.sounding_like(&other);
-        assert_eq!([heard.id("steps"), heard.id("gone")], [0, 1].map(|id| Some(SoundId(id))));
+        let ids = ["steps", "gone"].map(|name| heard.id(name));
+        assert_eq!(ids, [0, 1].map(|id| Some(SoundId(id))));
         let steps = &heard.get(SoundId(0)).unwrap().source;
         let first = |take: u32| steps.pcm(take).unwrap().0[0];
         assert_eq!([0, 1, 2].map(first), [7, 8, 7]);
