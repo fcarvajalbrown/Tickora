@@ -655,12 +655,16 @@ Step C1. The code: `crates/tickora-render/src/grade.rs` (the formula, the table,
 
 | Lightness L | The Bunker, store pictures, a and b | Ours without, `open_e_poles` | Ours with |
 | --- | --- | --- | --- |
-| 8 to 16 | 2.3 to 2.8, -2.6 to -1.3 | 0.3, -0.6 | 3.5, -1.8 |
-| 16 to 28 | 3.6 to 4.8, 0.9 to 2.3 | 3.1, 6.8 | 7.3, 6.6 |
-| 28 to 45 | 6 to 12, 10 to 17 | 6.6, 17.9 | 11.5, 18.3 |
-| 45 to 70 | 9 to 14, 23 to 39 | 9.0, 26.0 | 14.1, 28.9 |
+| 8 to 16 | 2.3 to 2.8, -2.6 to -1.3 | 0.4, -0.5 | 3.3, -1.2 |
+| 16 to 28 | 3.6 to 4.8, 0.9 to 2.3 | 3.2, 7.1 | 7.1, 7.0 |
+| 28 to 45 | 6 to 12, 10 to 17 | 6.6, 18.0 | 11.4, 18.5 |
+| 45 to 70 | 9 to 14, 23 to 39 | 9.0, 26.1 | 14.0, 29.0 |
 
-The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red light and picture 3 is the inventory. A higher a is redder, a lower b is bluer: a little of both is purple. "Ours with" comes from the formula on the finished picture, before vignette and grain are told apart from it.
+The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red light and picture 3 is the inventory. A higher a is redder, a lower b is bluer: a little of both is purple. Both columns of ours are rendered, with `work/kit-made-29`.
+
+**Seen** (`work/night-look/grade.jpg`, six views). By the open lantern the spread of hue goes from 8, 9 and 22 degrees to 13, 13 and 27, where The Bunker has 15 to 17 by a flame. Shade and haze lose their blue-grey for a dull purple; walls by the flame turn from beige to amber. Black under 8 of 255 stays within 3 points of what it was. In grey the picture is the same as before: what read still reads, and the pale poles are still the brightest thing beside the flame. The grade does not mend that, nor the hard shadows. In the lamp room above ground, which is warm all over, it only makes the wood redder.
+
+**Checked:** nine views at 1920x1080 without a grade are the same pictures as those of the commit before, pixel for pixel.
 
 ## 4. Depth in walls
 
