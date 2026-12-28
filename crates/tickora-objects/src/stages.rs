@@ -92,6 +92,7 @@ pub struct Setup<'a> {
     pub saving: Saving,
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
     pub animation_ticks: &'a dyn Fn(&str, &str) -> Option<u32>,
+    pub tree_text: &'a dyn Fn(&str) -> Option<String>,
     pub nowhere: &'a BTreeSet<ObjectId>,
     pub file: &'a str,
     pub items: &'a Items,
@@ -497,7 +498,14 @@ impl Objects {
     }
 
     pub fn drawn<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Drawn> + 'a {
-        drawn::all(world, &self.plan.rows, self.tick).chain(self.drawn_dropped())
+        let here = self.plan.rows.iter();
+        let here = here.filter(|row| !self.absent.contains(&row.id));
+        let creatures = here.filter_map(|row| match &row.body {
+            Body::Creature(plan) => creature::drawn(world, row, plan, self.tick),
+            _ => None,
+        });
+        let things = drawn::all(world, &self.plan.rows, self.tick);
+        things.chain(self.drawn_dropped()).chain(creatures)
     }
 
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {

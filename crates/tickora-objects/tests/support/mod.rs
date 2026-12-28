@@ -80,6 +80,18 @@ pub fn animation_ticks(_: &str, animation: &str) -> Option<u32> {
     ticks.parse().ok()
 }
 
+const COMBS: &str = "  ask has_lost_it\n    do comb\n";
+
+pub fn tree_text(file: &str) -> Option<String> {
+    let ready_made = tickora_play::HUNTER_TREE_TEXT;
+    match file {
+        "trees/copy.tree" => Some(ready_made.to_string()),
+        "trees/never_combs.tree" => Some(ready_made.replace(COMBS, "")),
+        "trees/mistaken.tree" => Some(ready_made.replace("do comb", "do search")),
+        _ => None,
+    }
+}
+
 pub fn at(x: i32, y: i32, z: i32) -> Location {
     Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z))
 }
@@ -193,6 +205,7 @@ impl<F: Functions> Game<F> {
             saving,
             sound_ticks: &sound_ticks,
             animation_ticks: &animation_ticks,
+            tree_text: &tree_text,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),
@@ -342,6 +355,7 @@ impl<F: Functions> Game<F> {
             saving: self.saving,
             sound_ticks: &sound_ticks,
             animation_ticks: &animation_ticks,
+            tree_text: &tree_text,
             nowhere: &BTreeSet::new(),
             file: "",
             items: &Items::default(),

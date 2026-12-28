@@ -1,14 +1,19 @@
 mod support;
 
+use std::collections::BTreeSet;
+
 use support::{Closures, Game, at, four_rooms, level_with, read};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
-use tickora_objects::{CreatureState, DoorState, Hands, Kept, Thing};
+use tickora_objects::{CreatureState, DoorState, Drawn, Hands, HunterState, Kept, Thing};
 use tickora_physics::{BodySetup, Channel, Placed, Placement, QueryParams, Shape};
+use tickora_play::Act;
 
 const SAME_EIGHT: u64 = 5_381_333_692_126_777_954;
+const SAME_HUNT: u64 = 18_035_223_299_200_097_254;
+const NOBODY: [i32; 3] = [20_000, 0, 0];
 
 fn door(id: &str, x: i32, set: &str) -> String {
     format!(
@@ -406,18 +411,220 @@ fn doors_moved_at_random_never_meet_a_creature_and_none_goes_through_a_shut_one(
 #[test]
 #[ignore = "a measurement, not a check"]
 fn what_eight_creatures_cost_in_a_tick() {
-    let mut level = vec![door("door-a", 0, ""), door("door-b", 400, "")];
-    level.extend((0..8).map(|index| {
-        let place = [[-300, 200, 600, 1_000][index % 4], 150 * (index as i32 / 4)];
-        creature(&format!("creature-{index}"), place, "")
-    }));
-    let mut game = open(&level);
-    let started = std::time::Instant::now();
-    for tick in 0..2_000 {
-        if tick % 300 == 0 {
-            game.noises.push(Noise::new(at(1_200, 0, 0), Fx::ONE));
+    for mind in ["simple", "hunter"] {
+        let set = format!(r#", "mind": "{mind}""#);
+        let mut level = vec![door("door-a", 0, ""), door("door-b", 400, "")];
+        level.extend((0..8).map(|index| {
+            let place = [[-300, 200, 600, 1_000][index % 4], 150 * (index as i32 / 4)];
+            creature(&format!("creature-{index}"), place, &set)
+        }));
+        let mut game = open(&level);
+        let started = std::time::Instant::now();
+        for tick in 0..2_000 {
+            if tick % 300 == 0 {
+                game.noises.push(Noise::new(at(1_200, 0, 0), Fx::ONE));
+            }
+            game.step(at(20_000, 0, 0), None);
         }
-        game.step(at(20_000, 0, 0), None);
+        println!("{mind}: {:?} a tick", started.elapsed() / 2_000);
     }
-    println!("{:?} a tick", started.elapsed() / 2_000);
+}
+
+fn hunter(id: &str, place: [i32; 2], set: &str) -> String {
+    creature(id, place, &format!(r#", "mind": "hunter"{set}"#))
+}
+
+fn act_of(game: &Game<Closures>) -> Act {
+    game.world.query::<HunterState>()[0].1.hunter.act
+}
+
+fn nobody() -> Location {
+    let [x, y, z] = NOBODY;
+    at(x, y, z)
+}
+
+fn hunt_until_it_is_seen(game: &mut Game<Closures>, player: Location) {
+    game.is_lit = true;
+    let mut ticks = 0;
+    while !game.creature().is_hunting {
+        live(game, player, 1, 100);
+        ticks += 1;
+        let ended = game.objects.has_ended();
+        assert!(ticks < 2_400 && !ended, "{:?}", game.creature());
+    }
+    game.is_lit = false;
+}
+
+struct Hunt {
+    acts: Vec<Act>,
+    combed: Fx,
+    events: Vec<String>,
+}
+
+fn hunt_and_lose(set: &str) -> Hunt {
+    let it = hunter("creature-a", [-300, 0], set);
+    let mut game = open(&[door("door-a", 0, ""), it]);
+    hunt_until_it_is_seen(&mut game, far(200));
+    let mut acts = vec![act_of(&game)];
+    let mut combed = Fx::ZERO;
+    for _ in 0..6_000 {
+        let before = game.creature().at;
+        live(&mut game, nobody(), 1, 0);
+        let (now, act) = (game.creature().at, act_of(&game));
+        if act == Act::Comb {
+            combed += (now.x - before.x).abs() + (now.y - before.y).abs();
+        }
+        if acts.last() != Some(&act) {
+            acts.push(act);
+        }
+        if matches!(act, Act::Prowl | Act::Leave) {
+            break;
+        }
+    }
+    assert!(!game.objects.has_ended());
+    Hunt {
+        acts,
+        combed,
+        events: events(&game, "creature-a"),
+    }
+}
+
+#[test]
+fn a_hunter_hunts_loses_the_player_combs_the_room_and_gives_up() {
+    let hunt = hunt_and_lose(r#", "combs_within": 600"#);
+    assert_eq!(hunt.acts.first(), Some(&Act::Chase), "{:?}", hunt.acts);
+    assert!(hunt.acts.contains(&Act::Comb), "{:?}", hunt.acts);
+    let gave_up = matches!(hunt.acts.last(), Some(Act::Prowl | Act::Leave));
+    assert!(gave_up, "{:?}", hunt.acts);
+    assert!(hunt.combed > Fx::from_int(100), "{:?}", hunt.combed);
+    assert_eq!(hunt.events, ["noticed", "lost"]);
+}
+
+#[test]
+fn what_a_hunter_does_when_it_loses_the_player_is_a_setting() {
+    let looks = hunt_and_lose(r#", "when_lost": "looks_around""#);
+    assert!(looks.acts.contains(&Act::Comb), "{:?}", looks.acts);
+    assert_eq!(looks.acts.last(), Some(&Act::Prowl), "{:?}", looks.acts);
+    assert_eq!(looks.combed, Fx::ZERO);
+    let leaves = hunt_and_lose(r#", "when_lost": "leaves""#);
+    assert_eq!(leaves.acts.last(), Some(&Act::Leave), "{:?}", leaves.acts);
+    assert_eq!(leaves.combed, Fx::ZERO);
+    let none = hunt_and_lose(r#", "combs_places": 0"#);
+    assert!(none.combed < Fx::from_int(10), "{:?}", none.acts);
+}
+
+#[test]
+fn a_tree_from_a_file_is_followed_and_a_mistake_in_it_is_told_by_line() {
+    let ready_made = hunt_and_lose("");
+    let copied = hunt_and_lose(r#", "tree": "trees/copy.tree""#);
+    assert_eq!(copied.acts, ready_made.acts);
+    assert!(ready_made.acts.contains(&Act::Comb));
+    let changed = hunt_and_lose(r#", "tree": "trees/never_combs.tree""#);
+    assert!(!changed.acts.contains(&Act::Comb), "{:?}", changed.acts);
+    assert_eq!(changed.acts.last(), Some(&Act::Prowl));
+    assert_eq!(changed.events, ["noticed", "lost"]);
+    let acts = "prowl, sweep, lurk, withdraw, leave, answer, comb, track, chase";
+    let unknown = format!("line 17: no act is called \"search\"; the acts are {acts}");
+    for (file, reason) in [
+        ("trees/mistaken.tree", unknown.as_str()),
+        ("trees/nowhere.tree", "is not there, or is not text"),
+    ] {
+        let set = format!(r#", "tree": "{file}""#);
+        let level = hunter("creature-a", [-300, 0], &set);
+        let mut game = Game::new(read(&[level.as_str()]), Closures::default());
+        let solids = four_rooms();
+        let placed = game.objects.place_creatures(&mut game.world, &solids, 7);
+        let warnings = placed.unwrap();
+        let wanted = format!("its tree {file}, {reason}; it uses the ready-made tree meanwhile");
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert_eq!(warnings[0].object.as_deref(), Some("creature-a"));
+        assert_eq!(warnings[0].reason, wanted);
+    }
+}
+
+#[test]
+fn a_hunt_saved_on_every_tick_goes_on_the_same_and_gives_one_hash() {
+    let level = [
+        door("door-a", 0, ""),
+        door("door-b", 400, r#", "leaves": "both""#),
+        hunter("creature-a", [-300, 0], r#", "tree": "trees/copy.tree""#),
+        hunter("creature-b", [600, 100], r#", "when_lost": "leaves""#),
+        creature("creature-c", [1_200, -100], ""),
+    ];
+    let play = |ticks: u32, with_loads: bool| {
+        let mut game = open(&level);
+        let mut hashes = StateHasher::new();
+        let mut near = true;
+        let mut hunted = 0;
+        for _ in 0..ticks {
+            game.is_lit = near;
+            let player = if near { far(200) } else { nobody() };
+            live(&mut game, player, 1, if near { 100 } else { 0 });
+            let hunts = game.objects.creatures(&game.world).any(|it| it.is_hunting);
+            near = near && !hunts;
+            hunted += u32::from(hunts && !near);
+            hashes.write_u64(game.hash());
+            if with_loads {
+                game.load(game.save()).unwrap();
+            }
+        }
+        assert!(!game.objects.has_ended());
+        assert!(hunted > 10, "{hunted}");
+        hashes.finish()
+    };
+    assert_eq!(play(900, true), play(900, false));
+    let once = play(3_000, false);
+    assert_eq!(once, play(3_000, false));
+    assert_eq!(once, SAME_HUNT);
+}
+
+#[test]
+fn a_model_is_drawn_where_the_creature_is_with_the_animation_of_what_it_does() {
+    let plain = hunter("creature-a", [-300, 0], "");
+    let game = Game::new(read(&[plain.as_str()]), Closures::default()).among(four_rooms());
+    assert!(!game.creature().has_model);
+    assert_eq!(game.objects.drawn(&game.world).count(), 0);
+    let look = concat!(
+        r#", "model": "beast.glb", "scale": 1.5, "still_animation": "90_ticks""#,
+        r#", "prowl_animation": "60_ticks", "hunt_animation": "30_ticks""#,
+    );
+    for mind in ["simple", "hunter"] {
+        let set = format!(r#", "mind": "{mind}"{look}"#);
+        let level = creature("creature-a", [-300, 0], &set);
+        let mut game = Game::new(read(&[level.as_str()]), Closures::default()).among(four_rooms());
+        game.is_lit = true;
+        let mut seen = BTreeSet::new();
+        for tick in 0..3_000 {
+            let (player, loudness) = if tick < 900 {
+                (nobody(), 0)
+            } else {
+                (far(300), 100)
+            };
+            live(&mut game, player, 1, loudness);
+            let creature = game.creature();
+            assert!(creature.has_model);
+            let drawn: Vec<Drawn> = game.objects.drawn(&game.world).collect();
+            let [it] = drawn.as_slice() else {
+                panic!("{drawn:?}");
+            };
+            assert_eq!((it.file.as_str(), it.at), ("beast.glb", creature.at));
+            assert_eq!(it.scale, Fx::from_ratio(3, 2));
+            let [pose] = it.poses.as_slice() else {
+                panic!("{it:?}");
+            };
+            let length = support::animation_ticks("", &pose.animation).unwrap();
+            let length = Fx::from_int(length as i32);
+            assert!(pose.ticks >= Fx::ZERO && pose.ticks <= length, "{pose:?}");
+            assert_eq!(pose.share, Fx::ONE);
+            if creature.is_hunting {
+                assert_eq!(pose.animation, "30_ticks", "{mind} {tick}");
+            }
+            seen.insert(pose.animation.clone());
+            if game.objects.has_ended() {
+                break;
+            }
+        }
+        let all = ["30_ticks", "60_ticks", "90_ticks"].map(str::to_string);
+        assert_eq!(seen, BTreeSet::from(all), "{mind}");
+    }
 }

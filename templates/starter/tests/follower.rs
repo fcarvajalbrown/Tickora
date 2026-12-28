@@ -7,8 +7,9 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::{Origin, Runner};
-use tickora_objects::Creature;
+use tickora_objects::{Creature, HunterState};
 use tickora_play::mover::distance;
+use tickora_play::stalker::Mode;
 
 const SEED: u64 = 1;
 const HALL: &str = "levels/hall.level.json";
@@ -288,4 +289,33 @@ fn a_level_changed_since_the_save_is_refused_by_name_also_when_he_is_elsewhere()
         refused.contains("creature-a is not in this level any more"),
         "{refused}"
     );
+}
+
+#[test]
+fn a_creature_with_the_hunters_mind_and_the_shipped_tree_hunts_in_a_level() {
+    let shipped = starter_game::assets::text_of_a_tree("trees/hunter.tree");
+    assert_eq!(shipped.as_deref(), Some(tickora_play::HUNTER_TREE_TEXT));
+    let missing = starter_game::assets::text_of_a_tree("trees/none.tree");
+    assert_eq!(missing, None);
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("hunter_mind");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let about = r#"{"format": "tickora-project 0", "name": "Test"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    let mind = r#", "mind": "hunter", "tree": "trees/hunter.tree""#;
+    std::fs::write(root.join(HALL), level(&[creature(700, mind)])).unwrap();
+    let mut runner = Runner::new(open(&root), SEED);
+    let log: InputLog<Command> = InputLog::new();
+    for _ in 0..60 {
+        runner.step(&log);
+    }
+    let cellar = runner.sim();
+    let world = cellar.what_there_is();
+    let hunters = world.query::<HunterState>();
+    let [(_, mind)] = hunters.as_slice() else {
+        panic!("{hunters:?}");
+    };
+    assert_eq!(mind.hunter.mode(), Mode::Hunt);
+    let objects = cellar.things().objects();
+    assert!(objects.creatures(world).next().unwrap().is_hunting);
 }

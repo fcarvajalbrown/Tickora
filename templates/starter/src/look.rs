@@ -197,7 +197,7 @@ fn place_the_things(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick
         }
         scene.instances.push(instance);
     }
-    for creature in objects.creatures(world) {
+    for creature in objects.creatures(world).filter(|it| !it.has_model) {
         let pose = Pose {
             yaw: creature.yaw,
             steps: f64::from(creature.steps) + creature.into_the_next_step.to_f64(),

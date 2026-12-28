@@ -18,6 +18,7 @@ fn drawn(source: Source) -> Vec<Drawn> {
         saving: Saving::default(),
         sound_ticks: &|_| None,
         animation_ticks: &|_, _| None,
+        tree_text: &|_| None,
         nowhere: &BTreeSet::new(),
         file: "",
         items: &Items::default(),

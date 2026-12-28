@@ -239,6 +239,7 @@ impl Plan {
             saving: self.saving,
             sound_ticks: &*self.rules.sound_ticks,
             animation_ticks: &*self.rules.animation_ticks,
+            tree_text: &assets::text_of_a_tree,
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
