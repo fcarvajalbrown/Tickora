@@ -432,6 +432,8 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | `flicker` | percent, 0 to 100 | 0 | How much it wavers. Only seen, never felt by the creature |
 | `model` | model file | none | The lamp itself, origin where the light is |
 | `glow` | model file | none | Drawn bright, only while lit |
+| `hangs` | yes or no | no | It hangs on a wire. Without a model of its own the game draws its bulb there. Only seen |
+| `wire_length` | cm, 10 to 1,000 | 84 | How far the wire goes up from the light. A wire that is longer than the way to the ceiling ends out of sight above it |
 | `by_hand` | `nobody`, `light_it`, `both` | `nobody` | What the player may do. `light_it` is what Amnesia does |
 | `light_sound`, `out_sound` | sound file | none | |
 
@@ -447,6 +449,18 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
+
+**A lamp that hangs.** `hangs` and `wire_length` are only seen: nothing of them is state, so no hash and no recording changes. The starter draws them, in `templates/starter/src/hanging.rs`, in the game and in the view of the editor:
+
+| Its `model` | What is drawn |
+| --- | --- |
+| None | The bulb of the starter under its shade, with its glow. On a `spot_light` it wavers slowly by `flicker`, as the bulbs of the cellar always did |
+| `meshes/things/hanging_lamp.glb` | That model, upright, its own wire made as long as `wire_length` |
+| Any other | The model as it is turned, and a bare wire from the light upwards |
+
+Until now the starter hung a bulb from every `spot_light` without a model that points straight down. Now nothing hangs that was not told to. The cellar that comes with the engine has the settings and looks the same. The format of a level has no step that changes old files, so an older level is told: a warning on such a light says to tick `hangs` and to set `flicker` to 45.
+
+It does not swing when something pushes it. A lamp has no body, and one that moves would move its light, which decides whom a creature sees; that is state of its own and a step of its own.
 
 The brightness that is drawn is worked out for the picture and never hashed. Whether the lamp is lit, and its reach in centimetres, are fixed numbers, and only those reach the creature. `enabled` and `lit` are not the same: a lamp that is switched off as an object keeps its light as it is and ignores the player.
 
@@ -1189,3 +1203,10 @@ Question 6 is answered: a checkpoint waits until the hunt is over. The others ar
 | 6 | Does a checkpoint save while a creature is hunting? Needed before step 16 | **It waits until the hunt is over (recommended).** Nobody is caught in a save that is already lost. / **It saves at once.** As built now, and simpler; a save can hold the moment before death | Its checkpoint is a place and not a save. After a death the player stands there and all enemies are switched off |
 | 7 | An update of a game adds or removes a working object in a level. Does an old save of that level still open? Needed before step 16 | **No, it says which object is the reason (recommended for now).** As built for solid things, and no save opens half wrong. To be looked at again before a game is sold. / **Yes, what fits is loaded and new objects start fresh.** Players keep their saves, and a level can end up in a state nobody tested | Creates the objects that are in the save; a saved light it cannot find is only a warning in the log |
 | 8 | When the cellar is rebuilt, does the engine keep the kind of object that holds a letter map? Needed before step 27 | **It goes (recommended).** Nothing else uses it; the coal mine has its own map in code. An old level that has one still opens, keeps it and warns. / **It stays, but is not offered for new objects.** Old projects made from the starter keep working | It has no such thing |
+
+## Next step
+
+Somebody has to look at the hanging bulb; it was written without drawing a picture. In `templates/starter`:
+
+1. `cargo run --release --bin starter-game-mcp -- scenario --record scenarios/look.json` on this branch and on the one before it. The pictures in `work/look/` should be equal, the bulbs of the cellar above all.
+2. `cargo editor`, open the cellar, choose *Lamp by the oil* and drag *Wire Length*. The wire in the view follows. Take the tick away from *Hangs*: the bulb is gone and the warning says how to get it back.

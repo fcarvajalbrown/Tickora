@@ -37,10 +37,14 @@ fn about(id: &str, reason: String) -> Warning {
 }
 
 pub fn add_placed_models(source: Source, added: &mut Added) {
+    let drawn_by_the_game: BTreeSet<ObjectId> = added.meshes.keys().cloned().collect();
     for thing in drawn(source).iter().filter(|thing| thing.glow.is_none()) {
         let Ok(id) = ObjectId::new(&thing.id) else {
             continue;
         };
+        if drawn_by_the_game.contains(&id) {
+            continue;
+        }
         let mesh = AssetPath::new(&thing.file).and_then(|file| {
             let poses = thing.poses.iter().map(|pose| Pose {
                 animation: &pose.animation,
@@ -112,6 +116,8 @@ mod tests {
         add_placed_models(source(&NOTHING_ADDED), &mut added);
         let ids: Vec<&str> = added.meshes.keys().map(ObjectId::as_str).collect();
         assert_eq!(ids, ["door-aaaa", "point_light-aaaa"]);
+        add_placed_models(source(&NOTHING_ADDED), &mut added);
+        assert!(added.meshes.values().all(|meshes| meshes.len() == 1));
         assert_eq!(added.warnings.len(), 2);
         let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap();
         let view = LevelView::new(source(&added), Lens::new(camera, 640, 360));

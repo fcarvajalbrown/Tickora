@@ -478,6 +478,14 @@ impl Objects {
         }
     }
 
+    pub fn steady_brightness(&self, world: &World, id: &str) -> Option<Fx> {
+        let row = self.plan.row(id)?;
+        match &row.body {
+            Body::Lamp(plan) => lamp::steady_brightness(world, row, plan),
+            _ => None,
+        }
+    }
+
     pub fn drawn<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Drawn> + 'a {
         drawn::all(world, &self.plan.rows, self.tick).chain(self.drawn_dropped())
     }

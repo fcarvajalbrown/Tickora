@@ -36,6 +36,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - A creature with a name under "comes along" follows the player through the door while it hunts him. Its steps are heard first.
 - Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too.
 - Every new game has its screens: a title, a pause, settings that are kept (volume, brightness, width of the view, screen, mouse), a pack and a journal. The pack uses, combines and drops things; the journal shows every note again, and a row `[new_page]` starts a new sheet. All by keys, mouse and controller. `docs/making-a-game.md` says how to change them.
+- A light hangs on a wire when a maker ticks *Hangs*, and *Wire Length* says how long it is. The starter no longer hangs a bulb by itself from every light that points straight down; an older level gets a warning that says what to tick (`docs/design/objects.md`).
 - Who dies twice within ten seconds of loading the same checkpoint finds *Go back further* first in the menu of the starter. It loads the checkpoint before (`docs/design/remembering.md`).
 - `has`, `count_of`, `give` and `take_away` in scripts.
 - "Loading" is drawn before a level is changed, so the picture never stands still without a word.

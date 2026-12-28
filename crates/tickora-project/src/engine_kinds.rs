@@ -252,6 +252,23 @@ fn light(name: &str, help: &str) -> Result<Kind, String> {
             "Drawn bright, and only while the lamp is lit",
         )?
         .has(
+            "hangs",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it hangs on a wire; without a model of its own the game draws a bulb there",
+        )?
+        .has(
+            "wire_length",
+            Type::Fixed {
+                min: Hundredths::whole(10),
+                max: Hundredths::whole(1_000),
+            },
+            Unit::Centimetres,
+            cm(84),
+            "How far the wire goes up from the light, when it hangs",
+        )?
+        .has(
             "by_hand",
             by_hand,
             Unit::None,

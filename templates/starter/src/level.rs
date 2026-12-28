@@ -30,6 +30,7 @@ use tickora_project::{
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
+use crate::hanging::about_lights_that_hung_by_themselves;
 use crate::layout::{self, START};
 use crate::screens;
 use crate::solid::Solids;
@@ -187,6 +188,8 @@ impl Plan {
         let mut warnings = about_floors(&level, &kinds, only(&level, "tiles")?, has_shapes);
         if has_letters {
             warnings.extend(without_effect(&level, &kinds));
+        } else {
+            warnings.extend(about_lights_that_hung_by_themselves(&level, &kinds));
         }
         let plan = Plan {
             lamps: lights.map(place).collect(),

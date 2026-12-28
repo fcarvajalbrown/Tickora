@@ -319,7 +319,7 @@ fn cellar(objects: &str) -> Cellar {
 
 #[test]
 fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
-    let down = r#", "turn": [-90, 0, 0], "set": {"cast_shadows": true}"#;
+    let down = r#", "turn": [-90, 0, 0], "set": {"cast_shadows": true, "hangs": true}"#;
     let ahead = r#", "set": {"cast_shadows": true}"#;
     let mut objects = vec![
         floor("mesh-a", [100, 100, 0]),
@@ -352,6 +352,33 @@ fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
         .iter()
         .filter(|mesh| mesh.location == [150.0, 60.0, 0.0]);
     assert_eq!(crates.count(), 1);
+}
+
+#[test]
+fn a_bulb_hangs_where_it_is_told_to_and_an_older_level_says_what_to_do() {
+    let with_a_light = |kind: &str, set: &str| {
+        let more = format!(r#", "turn": [-90, 0, 0], "set": {{{set}}}"#);
+        let ground = floor("mesh-a", [100, 100, 0]);
+        let begin = start("start-a", 100, 100);
+        cellar(&[ground, begin, light(kind, 1, 100, &more)].join(","))
+    };
+    let bulbs = |cellar: &Cellar| {
+        let instances = picture(cellar).instances;
+        let bulbs = instances.iter().filter(|mesh| mesh.color.is_some());
+        bulbs.count()
+    };
+    for kind in ["point_light", "spot_light"] {
+        let told = with_a_light(kind, r#""hangs": true, "wire_length": 40"#);
+        assert_eq!((bulbs(&told), picture(&told).spots.len()), (1, 2));
+        assert_eq!(told.plan().warnings, []);
+        assert_eq!(bulbs(&with_a_light(kind, "")), 0, "{kind}");
+        let out = with_a_light(kind, r#""hangs": true, "lit": false"#);
+        assert_eq!((bulbs(&out), picture(&out).instances.len()), (0, 2));
+    }
+    let older = with_a_light("spot_light", "");
+    let warnings = &older.plan().warnings;
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].reason.contains("tick \"hangs\""));
 }
 
 #[test]

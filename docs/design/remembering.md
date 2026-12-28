@@ -507,4 +507,4 @@ Question 7 of `objects.md` also weighs here: whether an old save opens after a l
 
 ## Next step
 
-"Go back further" is tested without a window. Somebody should see it once, with a keyboard and with a controller: `cargo run --release -p starter-game -- --start small_room --skip-menu`, take the key, so that the creature wakes; go into the store room and back, which saves two checkpoints; be caught; load the checkpoint (Esc, *Load*) and be caught within ten seconds, twice. Esc then shows *Go back further* on top, and in Spanish *Volver más atrás* (*Settings*, *Language*).
+"Go back further" is tested without a window. Somebody should see it once, with a keyboard and with a controller: in `templates/starter`, `cargo run --release -- --start small_room --skip-menu`, take the key, so that the creature wakes; go into the store room and back, which saves two checkpoints; be caught; load the checkpoint (Esc, *Load*) and be caught within ten seconds, twice. Esc then shows *Go back further* on top, and in Spanish *Volver más atrás* (*Settings*, *Language*).

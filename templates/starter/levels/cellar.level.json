@@ -4003,7 +4003,9 @@
         "cast_shadows": true,
         "color": [1, 0.92, 0.72],
         "falloff_pow": 0.5,
+        "flicker": 45,
         "fov": 135,
+        "hangs": true,
         "intensity": 10,
         "shadow_resolution": "medium",
         "spot_falloff_pow": 0.5
@@ -4020,7 +4022,9 @@
         "cast_shadows": true,
         "color": [1, 0.92, 0.72],
         "falloff_pow": 0.5,
+        "flicker": 45,
         "fov": 135,
+        "hangs": true,
         "intensity": 10,
         "shadow_resolution": "medium",
         "spot_falloff_pow": 0.5

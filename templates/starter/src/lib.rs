@@ -3,6 +3,7 @@ pub mod assets;
 pub mod cellar;
 pub mod command;
 pub mod game;
+pub mod hanging;
 pub mod layout;
 pub mod level;
 pub mod look;
