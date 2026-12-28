@@ -1,0 +1,206 @@
+import argparse
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Matrix, Vector
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+GEN = ROOT / "assets" / "gen"
+CAN_REST = Vector((0.54, -0.17, -0.16))
+CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
+CAN_TURN, CAN_SCALE = 100.0, 0.8
+CRANK_AXLE = Vector((1.47, 1.22, 0.94))
+NEAR_PLANE = 0.1
+EYE_ANGLE = 80.0
+
+SCENES = {
+    "hand": (
+        ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("eye_looks_down", (0.0, 0.0, 0.0), (0.8, -0.2, -0.45), EYE_ANGLE),
+        ("beside", CAN_REST + Vector((-0.1, 0.4, 0.15)), CAN_REST, 40.0),
+        ("fingers", CAN_REST + Vector((0.38, 0.12, 0.08)), CAN_REST, 40.0),
+        ("above", CAN_REST + Vector((-0.05, -0.02, 0.45)), CAN_REST, 40.0),
+        ("thumb", CAN_REST + Vector((-0.12, 0.32, 0.3)), CAN_REST, 32.0),
+    ),
+    "wagon": (
+        ("open_side", (-1.9, 1.9, 1.6), (0.0, 0.0, 0.4), 60.0),
+        ("head", (1.6, 1.3, 1.2), (0.4, 0.3, 0.4), 60.0),
+        ("corner", (0.9, 1.3, 0.7), (0.4, 0.35, 0.3), 45.0),
+        ("wheel_and_coal", (-1.7, 1.0, 0.8), (-1.0, 0.4, 0.1), 50.0),
+        ("coal", (-1.5, -0.9, 0.7), (-0.85, -0.1, 0.12), 45.0),
+        ("above", (-0.1, 0.0, 3.6), (-0.1, 0.01, 0.0), 55.0),
+    ),
+    "cage": (
+        ("front", (3.6, 0.5, 1.7), (0.0, 0.0, 1.2), 75.0),
+        ("bell", (1.9, 0.7, 1.75), (1.45, 1.2, 1.75), 60.0),
+        ("post", (2.0, -0.6, 1.75), (1.2, -1.31, 1.5), 60.0),
+        ("inside", (0.3, 0.2, 1.7), (-1.0, 1.31, 1.9), 75.0),
+    ),
+    "gate": (
+        ("shut", (3.3, -0.4, 1.7), (1.3, 0.0, 0.9), 60.0),
+        ("close", (2.0, 0.3, 1.45), (1.34, 0.7, 1.0), 50.0),
+    ),
+    "crank": (
+        ("front", (2.25, 0.75, 1.35), (1.42, 1.22, 0.98), 42.0),
+        ("close", (1.85, 0.95, 1.15), (1.42, 1.22, 0.95), 42.0),
+        ("whole_post", (3.0, 0.4, 1.6), (1.4, 1.22, 1.3), 60.0),
+    ),
+    "far": (
+        ("wagon", (-2.9, 2.9, 1.7), (0.0, 0.0, 0.4), 45.0),
+        ("lift", (5.2, 0.6, 1.7), (0.0, 0.0, 1.2), 55.0),
+    ),
+}
+
+
+def picture(nodes, path, plain):
+    node = nodes.new("ShaderNodeTexImage")
+    node.image = bpy.data.images.load(str(path), check_existing=True)
+    if not plain:
+        node.image.colorspace_settings.name = "Non-Color"
+    return node.outputs[0]
+
+
+def dressed(name):
+    material = bpy.data.materials.new(f"drawn_{name}")
+    material.use_nodes = True
+    nodes, links = material.node_tree.nodes, material.node_tree.links
+    surface = nodes["Principled BSDF"]
+    for folder in (GEN / "near", GEN / "hand"):
+        if not (folder / "textures" / f"{name}.jpg").exists():
+            continue
+        links.new(picture(nodes, folder / "textures" / f"{name}.jpg", True), surface.inputs["Base Color"])
+        split = nodes.new("ShaderNodeSeparateColor")
+        links.new(picture(nodes, folder / "textures" / f"{name}_surface.jpg", False), split.inputs[0])
+        links.new(split.outputs[1], surface.inputs["Roughness"])
+        links.new(split.outputs[2], surface.inputs["Metallic"])
+        bump = nodes.new("ShaderNodeNormalMap")
+        links.new(picture(nodes, folder / "normals" / f"{name}.jpg", False), bump.inputs["Color"])
+        links.new(bump.outputs[0], surface.inputs["Normal"])
+        return material
+    surface.inputs["Roughness"].default_value = 0.8
+    path = GEN / "mine" / "textures" / f"{'coal' if name == 'culm' else name}.png"
+    if path.exists():
+        links.new(picture(nodes, path, True), surface.inputs["Base Color"])
+    else:
+        print("no picture for", name)
+        surface.inputs["Base Color"].default_value = (0.02, 0.02, 0.02, 1.0)
+    return material
+
+
+def load(path, materials):
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=str(path))
+    items = [item for item in bpy.data.objects if item not in before and item.type == "MESH"]
+    for item in items:
+        for slot in item.material_slots:
+            name = slot.material.name.split(".")[0]
+            if name not in materials:
+                materials[name] = dressed(name)
+            slot.material = materials[name]
+    return items
+
+
+def moved(items, matrix):
+    bpy.context.view_layer.update()
+    for item in items:
+        item.matrix_world = matrix @ item.matrix_world
+
+
+def ground():
+    bpy.ops.mesh.primitive_plane_add(size=12.0)
+    material = bpy.data.materials.new("ground")
+    material.use_nodes = True
+    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.05, 0.04, 0.032, 1.0)
+    material.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+    bpy.context.active_object.data.materials.append(material)
+
+
+def staged(scene, near, hand):
+    materials = {}
+    thing = lambda name: load(near / f"{name}.glb", materials)
+    if scene == "hand":
+        moved(load(hand / "hand_carry.glb", materials), Matrix.Translation(CAN_REST))
+        held = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(CAN_TURN), 4, "Z") @ Matrix.Scale(CAN_SCALE, 4) @ Matrix.Translation(-CAN_HANDLE)
+        moved(thing("near_can"), held)
+        return
+    ground()
+    handle = lambda: moved(load(GEN / "mine" / "meshes" / "lift_crank_handle.glb", materials), Matrix.Translation(CRANK_AXLE))
+    if scene == "wagon":
+        thing("near_wagon_wreck")
+    elif scene == "cage":
+        thing("near_cage"), thing("near_landing"), thing("near_crank"), handle()
+    elif scene == "gate":
+        thing("near_gate"), thing("near_landing"), thing("near_crank"), handle()
+    elif scene == "crank":
+        thing("near_landing"), thing("near_crank"), handle()
+
+
+def drawn(scene, views, args, prepare=None):
+    show = bpy.context.scene
+    show.render.engine = "CYCLES"
+    show.cycles.device = "CPU"
+    show.cycles.samples = args.samples
+    show.cycles.use_denoising = True
+    show.view_settings.view_transform = "Standard"
+    show.render.resolution_x, show.render.resolution_y = args.width, args.width * 9 // 16
+    world = bpy.data.worlds.new("dark")
+    show.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.4
+    camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "POINT"))
+    lamp.data.color, lamp.data.shadow_soft_size = (1.0, 0.78, 0.55), 0.04
+    for item in (camera, lamp):
+        show.collection.objects.link(item)
+    show.camera = camera
+    for name, eye, at, angle in views:
+        if prepare:
+            prepare(name)
+        eye, at = Vector(eye), Vector(at)
+        looking = at - eye
+        camera.data.clip_start = NEAR_PLANE if angle == EYE_ANGLE else 0.01
+        camera.data.angle = math.radians(angle)
+        camera.location = eye
+        camera.rotation_euler = looking.to_track_quat("-Z", "Y").to_euler()
+        if scene == "hand":
+            lamp.location, lamp.data.energy = (0.5, 0.28, 0.05), 7.0
+        else:
+            left = Vector((0.0, 0.0, 1.0)).cross(looking).normalized()
+            lamp.location = eye + left * 0.35 - Vector((0.0, 0.0, 0.1))
+            lamp.data.energy = 22.0 * looking.length_squared
+        show.render.filepath = str(Path(args.out) / f"{scene}_{name}.png")
+        bpy.ops.render.render(write_still=True)
+        print("drawn", scene, name, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Draw the things nearest the eye as they were made: the can in the fist from the player's own eye with the game's near plane, the wagon, the cage, the gate, the crank box, and the coarser meshes from afar.")
+    parser.add_argument("scenes", nargs="*")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--near", type=Path, default=GEN / "near" / "meshes")
+    parser.add_argument("--hand", type=Path, default=GEN / "hand" / "meshes")
+    parser.add_argument("--samples", type=int, default=40)
+    parser.add_argument("--width", type=int, default=960)
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    for scene in args.scenes or SCENES:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        prepare = None
+        if scene == "far":
+            ground()
+            materials = {}
+            shown = {"wagon": load(args.near / "near_wagon_wreck_far.glb", materials), "lift": [item for name in ("cage", "landing", "crank") for item in load(args.near / f"near_{name}_far.glb", materials)]}
+
+            def prepare(name):
+                for group, items in shown.items():
+                    for item in items:
+                        item.hide_render = group != name
+        else:
+            staged(scene, args.near, args.hand)
+        drawn(scene, SCENES[scene], args, prepare)
+
+
+if __name__ == "__main__":
+    main()
