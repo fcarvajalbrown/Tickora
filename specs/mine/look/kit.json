@@ -276,6 +276,12 @@
   "roof_up_to_cm": 222,
   "more": []
  },
+ "left": {
+  "what": "what people left behind: one group to a mesh, made at the wall it stands at, by tools/mine_kit/left.py. place is row, column and wall, 0 north to 3 west. An own thing is what a road is remembered by: it casts a shadow and is drawn at every distance; a small group does neither. The old mine's stones, split boards and pipe stubs give way at the walls of the groups and in the whole of cleared_roads",
+  "triangles": {"own": [2600, 700, 160], "small": [1300, 420, 0]},
+  "places": {},
+  "cleared_roads": "f"
+ },
  "dressed": {
   "what": "the pieces of one finished corner, the boarded road: what lies on its floor, leans and hangs on its walls, and the cable to its bulbs. Laid after the rule's own pieces, in the tile's frame",
   "tiles": {

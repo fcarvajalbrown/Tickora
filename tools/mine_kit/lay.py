@@ -324,6 +324,26 @@ def plates_of(mine, tile):
     return found
 
 
+def left_on(spec, tile):
+    found = []
+    for name, (row, column, side) in spec.get("left", {}).get("places", {}).items():
+        if (row, column) == tile:
+            ahead, right = SIDES[side]
+            found.append([name, -ahead * HALF_CM, right * HALF_CM, 0.0, (side * 90.0 + 180.0) % 360.0])
+    return found
+
+
+def cleared(mine):
+    told = mine.spec.get("left", {})
+    found = {}
+    for row, column, side in told.get("places", {}).values():
+        found.setdefault((row, column), set()).add(side)
+    for tile in mine.tiles:
+        if mine.letter(tile) in told.get("cleared_roads", ""):
+            found.setdefault(tile, set()).update(side for side, rock in enumerate(mine.rock_sides(tile)) if rock)
+    return {f"{row},{column}": sorted(sides) for (row, column), sides in sorted(found.items()) if sides}
+
+
 def cable_yaw(mine, tile):
     north, east, south, west = (not mine.open((tile[0] + row, tile[1] + column)) for row, column in ((-1, 0), (0, 1), (1, 0), (0, -1)))
     if east and not (north and south and west):
@@ -345,7 +365,7 @@ def laid(spec, root):
     for tile in mine.tiles:
         roof, level = roofs[tile]
         pieces = [floor_of(mine, tile), roof, *walls_of(mine, tile, level), *sets[tile], *quoins_of(mine, tile), *heaps_of(mine, tile), *steps_of(mine, tile, level, levels), *plates_of(mine, tile)]
-        tiles[f"{tile[0]},{tile[1]}"] = pieces + spec.get("dressed", {}).get("tiles", {}).get(f"{tile[0]},{tile[1]}", [])
+        tiles[f"{tile[0]},{tile[1]}"] = pieces + spec.get("dressed", {}).get("tiles", {}).get(f"{tile[0]},{tile[1]}", []) + left_on(spec, tile)
         if mine.cell(tile) in WEAK and mine.straight(tile):
             pick = chance(tile[0], tile[1], 31) % spec["falls"]["fall"]["variants"]
             fallen[f"{tile[0]},{tile[1]}"] = [[f"look_fall_{letter(pick)}", 0.0, 0.0, 0.0, 0.0 if not mine.rock_sides(tile)[0] else 90.0]]
@@ -357,12 +377,12 @@ def laid(spec, root):
         lamps[key] = levels[tile] if levels[tile] <= hung["roof_up_to_cm"] else float(hung["level_cm"])
         if not any(piece[0] == hung["piece"] for piece in tiles[key]):
             tiles[key].append([hung["piece"], 0.0, 0.0, lamps[key] - hung["level_cm"], cable_yaw(mine, tile)])
-    return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps}
+    return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps, "cleared": cleared(mine)}
 
 
 def text(table):
     lines = ["{"]
-    for member in ("format", "version", "frame", "levels", "levels_cm", "lamps_cm"):
+    for member in ("format", "version", "frame", "levels", "levels_cm", "lamps_cm", "cleared"):
         lines.append(f" {json.dumps(member)}: {json.dumps(table[member])},")
     for member in ("fallen", "tiles"):
         lines.append(f" {json.dumps(member)}: {{")
