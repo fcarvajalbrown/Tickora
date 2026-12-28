@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
+use starter_game::look;
 use tickora_app::{Options, Place, Running};
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
@@ -135,4 +136,42 @@ fn a_boxed_lamp_behind_an_exit_builds_no_pipeline() {
     assert!(screen.scene().has_lamp_boxes());
     assert!(screen.scene().fog.active());
     assert_eq!(screen.pipelines_built(), 0);
+}
+
+fn light_at(kind: &str, number: usize, [x, y]: [i32; 2], settings: &str) -> String {
+    format!(
+        r#"{{"id": "{kind}-{number}", "kind": "{kind}", "at": [{x}, {y}, 200], "set": {{{settings}}}}}"#
+    )
+}
+
+#[test]
+fn a_lamp_whose_box_is_out_of_view_leaves_its_place_and_its_shadow_to_others() {
+    const NEXT_DOOR: usize = 13;
+    let boxed = r#""in_box": true, "box_size": [100, 100, 100]"#;
+    let mut lights = Vec::new();
+    for number in 0..NEXT_DOOR {
+        let at = [100, 270 + 5 * number as i32];
+        lights.push(light_at("point_light", number, at, boxed));
+    }
+    for number in 0..2 {
+        let casts = format!(r#"{boxed}, "cast_shadows": true"#);
+        lights.push(light_at("spot_light", number, [100, 300], &casts));
+    }
+    lights.push(light_at("point_light", NEXT_DOOR, [950, 300], ""));
+    let casts = r#""cast_shadows": true"#;
+    lights.push(light_at("spot_light", NEXT_DOOR, [950, 300], casts));
+    let root = project("boxes_next_door", &[("one", "", lights.join(","))]);
+    let place = Place {
+        project: Some(&root),
+        start: Some("one"),
+    };
+    let cellar = Cellar::at(SEED, place).unwrap();
+    let mut eye = look::eye(&cellar);
+    eye.picture = Some(SIZE);
+    let scene = look::scene(&cellar, 0, eye);
+    assert!(!scene.has_lamp_boxes());
+    assert!(scene.lights.iter().any(|light| light.location[0] == 950.0));
+    let mut spots = scene.spots.iter();
+    let ahead = spots.find(|spot| spot.location[0] == 950.0);
+    assert!(ahead.unwrap().cast_shadows);
 }

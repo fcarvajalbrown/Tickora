@@ -1,6 +1,6 @@
-use tickora_render::PerspectiveCamera;
 use tickora_render::camera::NEAR_PLANE;
 use tickora_render::math::Vec3;
+use tickora_render::{LampBox, PerspectiveCamera};
 
 use crate::ray::{Ray, along, dot, minus};
 
@@ -87,6 +87,10 @@ impl Lens {
             && sides
                 .into_iter()
                 .all(|(axis, slope)| corners.iter().any(|corner| is_within(axis, slope, corner)))
+    }
+
+    pub fn may_see_light_kept_in(&self, kept_in: Option<&LampBox>) -> bool {
+        kept_in.is_none_or(|lamp_box| self.may_see_corners(&lamp_box.corners()))
     }
 
     pub fn may_see_ball(&self, centre: Vec3, radius: f64) -> bool {

@@ -57,7 +57,7 @@ They work together: the bake asks each lamp for its light through the lamp's box
 ## In the renderer
 
 - `LampBox` in `lamp_box.rs`, as `kept_in` of `PointLight` and `SpotLight`. The box is a factor on the lamp's falloff, so it reaches surfaces, layers, stains, skin, highlights and mirrors; the haze is also cut to the box before its steps are laid, so they are finer in it.
-- Before anything is drawn, a lamp whose box is out of view, or wholly behind a wall that hides, leaves the picture with its shadow map. In a level it also leaves its place among the 16 to another lamp.
+- Before anything is drawn, a lamp whose box is out of view, or wholly behind a wall that hides, leaves the picture with its shadow map. In a level it also leaves its place, and its shadow, to another lamp: in the editor among 16, in a game made from the starter among 12 and two shadows. `Lens::may_see_light_kept_in` answers for both. A picture an agent takes without a size counts every lamp, because its eye may stand elsewhere.
 - Only what touches the box or the way from the lamp to it is drawn into the lamp's shadow map.
 - A picture with no box uses the shaders it always had, to the letter. The first try put a test into those shaders: 7 of 59 pictures then differed by 1 in one or two pixels, and the slowest place of the mine lost 0.3 ms. So a picture with a box has shaders of its own, made at the first one, or while loading when the scene given to `preload` holds a box.
 

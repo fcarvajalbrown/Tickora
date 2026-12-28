@@ -3,12 +3,13 @@ use std::sync::{Arc, LazyLock};
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_level::Lens;
 use tickora_objects::{Drawn, Objects};
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_project::{ObjectId, Value};
 use tickora_render::{
-    Image, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
-    SpotLight,
+    Image, LampBox, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3,
+    ShadowResolution, SpotLight,
 };
 
 use crate::assets::ASSETS;
@@ -66,6 +67,8 @@ pub struct Eye {
     pub yaw: f64,
     pub pitch: f64,
     pub creature: Option<[f64; 3]>,
+    pub width: f64,
+    pub picture: Option<(u32, u32)>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -75,6 +78,8 @@ pub fn eye(cellar: &Cellar) -> Eye {
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
         creature: cellar.creature().map(place),
+        width: FIELD_OF_VIEW,
+        picture: None,
     }
 }
 
@@ -97,7 +102,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
             24.0 * fallen,
         );
     }
-    let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
+    let camera = PerspectiveCamera::new(at, facing, eye.width).expect("the eye is finite");
     let plan = cellar.plan();
     let mut scene = plan.empty_scene(camera);
     scene.background = BACKGROUND;
@@ -113,7 +118,9 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         place_the_things(&mut scene, assets, cellar, objects, tick);
     }
     light_lamp(&mut scene, cellar, tick);
-    light_level(&mut scene, assets, cellar, tick);
+    let lens = |(width, height)| Lens::new(camera, width, height);
+    let lens = eye.picture.map(lens);
+    light_level(&mut scene, assets, cellar, tick, lens.as_ref());
     light_exit(&mut scene, assets, cellar.grid());
     scene
 }
@@ -376,7 +383,13 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     ));
 }
 
-fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
+fn light_level(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    tick: u64,
+    lens: Option<&Lens>,
+) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
@@ -386,8 +399,11 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         Some(placed.to_f64())
     };
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
+    let may_be_seen = |kept_in: &Option<LampBox>| {
+        lens.is_none_or(|lens| lens.may_see_light_kept_in(kept_in.as_ref()))
+    };
     let mut points: Vec<&(ObjectId, PointLight)> = parts.points.iter().collect();
-    points.retain(|(id, _)| is_lit(id));
+    points.retain(|(id, light)| is_lit(id) && may_be_seen(&light.kept_in));
     points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = *light;
@@ -418,19 +434,30 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
             put(scene, assets, "bulb", below(light.location), 0.0);
         }
     }
+    let hang = |scene: &mut Scene3, light: &SpotLight, placed: f32| {
+        let at = below(light.location);
+        put(scene, assets, "bulb", at, 0.0);
+        glow(scene, assets, "bulb_glow", at, light.color, GLOW * placed);
+    };
+    let (seen, unseen): (Vec<_>, Vec<_>) = lit
+        .into_iter()
+        .partition(|(_, (_, light))| may_be_seen(&light.kept_in));
+    for (_, (id, light)) in unseen.into_iter().take(MOST_LEVEL_LIGHTS) {
+        if hangs(light, id) {
+            hang(scene, light, brightness(id).unwrap_or(1.0) as f32);
+        }
+    }
     let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
-    for (number, (id, light)) in lit.into_iter().take(MOST_LEVEL_LIGHTS) {
+    for (number, (id, light)) in seen.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = light.clone();
         light.cast_shadows &= shadows_left > 0;
         shadows_left -= usize::from(light.cast_shadows);
         let placed = brightness(id).unwrap_or(1.0) as f32;
         light.intensity *= placed;
         if hangs(&light, id) {
-            let at = below(light.location);
             let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
             light.intensity *= bright as f32;
-            put(scene, assets, "bulb", at, 0.0);
-            glow(scene, assets, "bulb_glow", at, light.color, GLOW * placed);
+            hang(scene, &light, placed);
         }
         scene.spots.push(light);
     }

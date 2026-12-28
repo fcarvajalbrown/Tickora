@@ -574,6 +574,8 @@ impl Game for Window {
         eye.at = look::between(self.before.0, player, part);
         let creature = self.before.1.zip(creature);
         eye.creature = creature.map(|(before, now)| look::between(before, now, part));
+        eye.width = self.front.settings.view_width().into();
+        eye.picture = Some((width, height));
         if cellar.outcome() == Outcome::Playing {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
@@ -582,8 +584,7 @@ impl Game for Window {
         }
         let mut canvas = Canvas::new(width, height);
         self.write(&mut canvas);
-        let mut scene = look::scene(cellar, self.stage.ticks(), eye);
-        scene.camera.fov = self.front.settings.view_width().into();
+        let scene = look::scene(cellar, self.stage.ticks(), eye);
         Picture {
             display: self.front.settings.display(),
             ..Picture::new(scene, canvas.rects)
