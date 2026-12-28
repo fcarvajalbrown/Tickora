@@ -5,8 +5,22 @@ use crate::app::{EditorApp, Said};
 use crate::backups::Asks;
 
 const SECONDS_BETWEEN_LOOKS: f64 = 1.0;
+const UNDONE_IS_KEPT: &str = "What you had undone is in File > Backups";
+
+pub(crate) fn also_undone(words: String, is_kept: bool) -> String {
+    if is_kept {
+        format!("{words}. {UNDONE_IS_KEPT}")
+    } else {
+        words
+    }
+}
 
 impl EditorApp {
+    pub(crate) fn says_undone_is_kept(&self) -> Option<Said> {
+        let is_kept = self.safety.undone_is_kept;
+        is_kept.then(|| Said::Done(UNDONE_IS_KEPT.to_string()))
+    }
+
     pub(crate) fn watch_files(&mut self, context: &Context) {
         let now = context.input(|input| input.time);
         let is_busy = self.play.is_some()
@@ -53,9 +67,16 @@ impl EditorApp {
             return false;
         };
         let before = project.file().clone();
-        let said = match project.take_outside(outside, keep) {
+        let taken = project.take_outside(outside, keep);
+        let is_kept = project.tells_of_kept_undone();
+        self.safety.undone_is_kept |= is_kept;
+        let refused = taken.as_ref().err().cloned();
+        let is_told = refused.is_some() && refused == self.safety.refused;
+        self.safety.refused = refused;
+        let said = match taken {
             Ok(None) => return false,
-            Ok(Some(what)) => Said::Done(format!("Read {what} again")),
+            Err(_) if is_told => return false,
+            Ok(Some(what)) => Said::Done(also_undone(format!("Read {what} again"), is_kept)),
             Err(reason) => Said::Failed(reason),
         };
         self.said = Some(said);
@@ -70,11 +91,14 @@ impl EditorApp {
             return;
         };
         let outside = project.look_outside();
-        let clashes = outside.clashes();
+        let clashes = outside.clashes().to_vec();
         if !clashes.is_empty() && clashes != seen {
-            self.safety.asks.push(Asks::Outside(clashes.to_vec()));
+            self.safety.asks.push(Asks::Outside(clashes));
             return;
         }
         self.take(outside, keep);
+        if self.safety.refused.is_some() {
+            self.safety.later = clashes;
+        }
     }
 }

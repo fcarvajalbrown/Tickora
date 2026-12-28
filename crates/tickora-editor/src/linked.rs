@@ -14,6 +14,7 @@ use crate::app::{EditorApp, Played, Said, finished, kept_in};
 use crate::look;
 use crate::open::OpenProject;
 use crate::orders::Order;
+use crate::outside::also_undone;
 use crate::play::seed_from_the_clock;
 use crate::selection::Selection;
 use crate::windows::modal;
@@ -136,9 +137,10 @@ impl EditorApp {
         self.guard.held_back = self.questions.held_back();
         let before = project.file().clone();
         let (reply, made) = answer(project, &mut self.guard, request);
+        let is_kept = project.tells_of_kept_undone();
         let left = *project.file() != before;
         if let Some(made) = made {
-            self.said = Some(Said::Done(words(&made)));
+            self.said = Some(Said::Done(also_undone(words(&made), is_kept)));
             self.agent = matches!(made.what, What::Ran | What::Redid).then_some(made);
         }
         if left {
@@ -313,9 +315,14 @@ impl EditorApp {
         let now = self.project.as_ref().map(|project| project.file());
         let left = now.is_some_and(|now| *now != shown);
         let plays = matches!(about, Question::PlayInWindow(_));
+        let project = self.project.as_mut();
+        let is_kept = project.is_some_and(OpenProject::tells_of_kept_undone);
         self.said = match &answered {
-            Answered::Yes(_) if plays => None,
-            Answered::Yes(done) => Some(Said::Done(format!("Agent: {done}"))),
+            Answered::Yes(_) if plays => self.says_undone_is_kept(),
+            Answered::Yes(done) => {
+                let words = format!("Agent: {done}");
+                Some(Said::Done(also_undone(words, is_kept)))
+            }
             Answered::No => Some(Said::Done("The agent was told no".to_string())),
             Answered::Failed(why) => Some(Said::Failed(why.clone())),
         };
@@ -351,7 +358,9 @@ impl EditorApp {
         }
         let level = self.project.as_ref().map(|it| it.file().to_string());
         if self.start_the_game() {
-            self.said = Some(Said::Done("The agent started the game".to_string()));
+            let words = "The agent started the game".to_string();
+            let words = also_undone(words, self.safety.undone_is_kept);
+            self.said = Some(Said::Done(words));
             return;
         }
         let why = match &self.said {
