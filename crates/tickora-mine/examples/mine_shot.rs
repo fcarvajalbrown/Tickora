@@ -20,7 +20,7 @@ const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unli
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 --lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
-SHARE makes the little light at the eye, and with the lantern out the cold lights of the openings, stronger or weaker, 1 as the game has it. \
+SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 DEGREES is the width of the view, 60 to 80 in the game. \
 --relief says how the depth of height pictures is drawn, full as the game starts. --aside moves the eye to its right. \
 --grade leaves the colour grade out, or draws another: twelve numbers with commas between, shadows, middle and lights for red, green and blue, then contrast, the value it turns around and saturation. \
@@ -190,7 +190,7 @@ impl BoxedLamp {
             }
         }
         for light in &mut scene.lights {
-            if hangs_there(light.location) && !of_the_eye(light) {
+            if hangs_there(light.location) && light.color != look::EYE_COLOUR {
                 light.kept_in = kept_in;
             }
         }
@@ -1465,10 +1465,6 @@ fn nearest(
         .min_by(f64::total_cmp)
 }
 
-fn of_the_eye(light: &PointLight) -> bool {
-    [look::EYE_COLOUR, look::NIGHT_COLOUR].contains(&light.color)
-}
-
 fn behind(scene: &Scene3, (width, height): (u32, u32), [x, y]: [f64; 2]) -> Vec<String> {
     const NAMED: usize = 4;
     let camera = &scene.camera;
@@ -1677,7 +1673,7 @@ fn main() -> Result<(), String> {
             scene.ssao = Default::default();
         }
         for light in &mut scene.lights {
-            if of_the_eye(light) {
+            if light.color == look::EYE_COLOUR {
                 light.intensity *= eye_light;
             }
         }
