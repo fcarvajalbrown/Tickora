@@ -26,7 +26,7 @@ The first command writes the folder `drowned-chapel` beside the engine's. The la
 
 ## 2. Take the empty room as your own
 
-The cellar is a finished level of 352 objects. Start from the empty room instead: it is easier to see what you did.
+The cellar is a finished level of 356 objects. Start from the empty room instead: it is easier to see what you did.
 
 1. *File > Open Level > levels/empty_room.level.json*.
 2. *File > Save Level As...*, name it `Flooded room`, press Enter.
@@ -81,7 +81,7 @@ The steps run from top to bottom. *Wait* puts off all that stands below it, *Sho
     {"id": "mesh-aaaj", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaak", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1200, 300, 0], "turn": [0, 180, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "key": "key-aaaa", "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
-    {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/flask.glb", "label": "door key"}},
+    {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/things/key.glb", "label": "door key"}},
     {"id": "exit-aaaa", "kind": "exit", "name": "Way out", "at": [1140, 300, 100]},
     {"id": "creature-aaaa", "kind": "creature", "name": "Sleeper", "at": [120, 680, 0], "turn": [0, -45, 0], "set": {"asleep": true, "alert_sound": "audio/creature_alert.wav", "breath_sound": "audio/creature_breath.wav", "step_sound": "audio/creature_step_1.wav", "step_sound_2": "audio/creature_step_2.wav", "step_sound_3": "audio/creature_step_3.wav"}},
     {"id": "trigger-aaaa", "kind": "trigger", "name": "Around the key", "at": [650, 650, 100], "set": {"size": [300, 300, 200]}, "on": [{"when": "entered", "run": "darkness", "once": true}]}
@@ -91,7 +91,7 @@ The steps run from top to bottom. *Wait* puts off all that stands below it, *Sho
 
 3. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
 
-**It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
+**It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out."
 
 Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door lists the keys of the level by name.
 
