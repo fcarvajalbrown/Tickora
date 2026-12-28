@@ -92,11 +92,11 @@ Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, 
 
 ## The light of the lantern and the lamps
 
-Pass 9, final light: three changes, each its own commit. Pictures with kit 29, before, after and The Bunker: `work/night-look/lantern-light.jpg`.
+Pass 9, final light: three changes, each its own commit. Pictures and numbers with kit 30 and its dark wood, unless kit 29 is named; before, after and The Bunker: `work/night-look/lantern-light.jpg`.
 
 ### The combs
 
-**Cause: the bias, not the size of the map.** One picture with each change alone, `open_e_poles`:
+**Cause: the bias, not the size of the map.** One picture with each change alone, `open_e_poles`, kit 29:
 
 | Change | What the wall shows |
 | --- | --- |
@@ -116,10 +116,12 @@ The round light stands at the flame: 5 strong, 450 cm, falling evenly, half its 
 | Place, linear light | Before | After |
 | --- | --- | --- |
 | Shadow of the post, `open_e_poles`, light over shadow | 3.3 | 2.0 |
-| Shadow of the plank, `open_c_old_lime` | 4.8 | 3.6 |
-| The two worst places, `open_e_poles` and `open_s_shale` | 24.8, 15.8 | 1.3, 1.3: the patches are gone |
-| Bark, drain and brick floor, thousandths | 18.3, 12.9, 49.8 | 23.9, 15.4, 52.9 |
-| The road ahead without a lamp, three places, thousandths | 1.38, 1.53, 1.76 | 1.38, 1.52, 1.77 |
+| Shadow of the plank, `open_c_old_lime` | 5.1 | 3.8 |
+| The two worst places, `open_e_poles` and `open_s_shale` | 24.7, 22.3 | 1.3, 1.3: the patches are gone |
+| Bark, drain and brick floor, thousandths | 18.3, 12.9, 49.8 | 23.9, 15.3, 52.9 |
+| The road ahead without a lamp, three places, thousandths | 1.30, 1.43, 1.70 | 1.30, 1.43, 1.71 |
+| Post over the rock beside it, `open_e_poles` | 0.49 | 0.51 |
+| Hand and can, `open_e_poles` | 0.179, 0.094 | 0.178, 0.088 |
 
 ### The pools of the lamps
 
@@ -129,9 +131,9 @@ The factor 0.2 is gone. The true bounce turned out no stronger than a fifth of t
 
 | Thousandths of linear light | Before | After |
 | --- | --- | --- |
-| Pool, lime and stone road | 302, 267 | 167, 144 |
-| Wall beside the viewer | 3.0, 2.8 | 6.0, 4.3 |
-| Posts at the pool, left and right, lime road | 44, 47 | 40, 44 |
+| Pool, lime and stone road | 301, 267 | 166, 144 |
+| Wall beside the viewer | 3.0, 2.8 | 5.7, 4.1 |
+| Posts at the pool, left and right, lime road | 28, 28 | 26, 26 |
 
 Nothing the rules read changed: the creature's fear of light uses the lamps' tiles and the shutter, not these numbers.
 
@@ -144,12 +146,11 @@ Nothing the rules read changed: the creature's fear of light uses the lamps' til
 | Shut | 9.61, 9.58 ms | 9.51, 9.60 ms (a build started during the second) | 9.86, 9.87 and 9.72, 9.82 |
 | Open | 10.05 ms | 10.07 ms | 10.31 and 10.39 |
 
-No change that can be measured. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
+With kit 30, clean runs only, middle: shut 9.45, 9.81, 9.85 ms before and 9.49, 9.62 after; open 9.93, 9.95, 10.08, 10.37 before and 10.15, 10.26, 10.32 after. The same program differs from itself by up to 0.4 ms from run to run, so a change under that cannot be seen; the work of the card is the same: 509 draws and as many triangles, lights and map cells as before. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
 
 ### Still wrong
 
 - The drain and the bark floor are still very dark: their materials give almost nothing back.
-- Posts by the flame burn out in `open_s_shale` until the wood is darker.
 - Cloth relief on the sleeve, and a thin bright line under it from the round light, which casts no shadow.
 - One small comb is left at the top of `open_e_poles`.
 
