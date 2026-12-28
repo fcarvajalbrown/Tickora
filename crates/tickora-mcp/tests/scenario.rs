@@ -11,9 +11,9 @@ use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mcp::Registry;
 use tickora_mcp::demo::{Arena, ArenaHost, Command};
+use tickora_mcp::every::{self, Part};
 use tickora_mcp::scenario;
 
-const EXPECTED_TO_FAIL: &str = ".fail.json";
 const AWAITING_GOLDENS: &str = ".pending.json";
 
 fn scenarios_dir() -> PathBuf {
@@ -48,25 +48,56 @@ fn cli(args: &[&Path]) -> (i32, String) {
 }
 
 #[test]
-fn every_scenario_in_the_repo_has_its_expected_outcome() {
-    let registry = Registry::builtin();
-    let mut run = 0;
-    for file in scenario_files() {
-        let name = file.file_name().unwrap().to_str().unwrap();
-        let parsed = scenario::load(&file).unwrap();
-        let Ok(mut host) = registry.create_for(parsed.host.as_deref(), parsed.seed) else {
-            continue;
-        };
-        let report = scenario::run(host.as_mut(), &parsed).unwrap();
-        assert_eq!(
-            report.passed,
-            !name.ends_with(EXPECTED_TO_FAIL),
-            "{name}: {}",
-            report.to_json()
-        );
-        run += 1;
-    }
-    assert!(run >= 4, "{run}");
+fn play_ends_as_it_should_in_every_scenario_in_the_repo() {
+    let seen = every::run(&Registry::builtin(), &scenario_files(), Part::Play);
+    assert!(seen.wrong.is_empty(), "{}", seen.wrong.join("\n"));
+    assert!(seen.scenarios >= 4, "{seen:?}");
+}
+
+#[test]
+fn every_picture_in_the_repo_is_like_its_stored_one() {
+    let seen = every::run(&Registry::builtin(), &scenario_files(), Part::Pictures);
+    assert!(seen.wrong.is_empty(), "{}", seen.wrong.join("\n"));
+    assert!(seen.scenarios >= 2 && seen.checks >= 36, "{seen:?}");
+}
+
+#[test]
+fn a_run_over_many_files_goes_on_after_the_first_failure_and_names_each_kind() {
+    let folder = std::env::temp_dir().join(format!("tickora-every-{}", std::process::id()));
+    fs::create_dir_all(&folder).unwrap();
+    let write = |name: &str, text: Value| {
+        let file = folder.join(name);
+        fs::write(&file, text.to_string()).unwrap();
+        file
+    };
+    let picture = json!({ "at": 0, "screenshot": "nowhere" });
+    let run_of = |expect: Value| json!({ "seed": 1, "run_to": 2, "expect": expect });
+    let several = run_of(json!([
+        { "at": 1, "state_hash": "1" },
+        { "at": 2, "entities": { "eq": 99 } },
+        { "at": 2, "entities": { "min": 0 } },
+        picture,
+    ]));
+    let replay = run_of(json!([{ "at": 2, "replay_hash": "1" }]));
+    let held = run_of(json!([{ "at": 2, "entities": { "min": 0 } }]));
+    let files = [
+        write("a.json", several),
+        write("b.json", json!({ "seed": 1 })),
+        write("c.json", replay),
+        write("d.json", run_of(json!([picture]))),
+        write("e.fail.json", held),
+    ];
+    let seen = every::run(&Registry::builtin(), &files, Part::Play);
+    fs::remove_dir_all(&folder).unwrap();
+    assert_eq!((seen.scenarios, seen.checks), (4, 5));
+    let [a, b, c, e] = &seen.wrong[..] else {
+        panic!("{seen:?}");
+    };
+    assert!(a.starts_with("a.json: 2 of 3 checks failed"), "{a}");
+    assert!(a.contains("\n  state at 1: ") && a.contains("\n  event at 2: "));
+    assert!(b.starts_with("b.json: ") && b.contains("run_to"), "{b}");
+    assert!(c.contains("\n  replay at 2: "), "{c}");
+    assert!(e.starts_with("e.fail.json: every check held"), "{e}");
 }
 
 #[test]
