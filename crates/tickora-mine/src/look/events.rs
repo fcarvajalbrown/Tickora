@@ -35,6 +35,7 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
 ];
 
 const KIT_WOOD: &str = "wood_brown";
+const KIT_TIMBER: &str = "look_timber";
 const OLD_WOOD: &str = "timber";
 const SAWN_END_M: f32 = 0.3;
 const SAWN_END: [u8; 4] = [44, 42, 40, 255];
@@ -44,9 +45,19 @@ const COAL_DUST: f32 = 0.5;
 
 fn aged(mesh: &Arc<Mesh>) -> Arc<Mesh> {
     let mut mesh = Mesh::clone(mesh);
-    let loose = laid::kit().is_some_and(|kit| kit.stand_in(laid::LOOSE_STONES, 0).is_some());
+    let stand_in = laid::kit().and_then(|kit| kit.stand_in(laid::LOOSE_STONES, 0));
+    let boards = stand_in.is_some_and(|made| {
+        let mut parts = made.primitives.iter();
+        parts.any(|part| part.material == KIT_TIMBER)
+    });
     let wood = |primitive: &Primitive| primitive.material == OLD_WOOD;
-    mesh.primitives.retain(|part| wood(part) || !loose);
+    mesh.primitives.retain(|part| {
+        if wood(part) {
+            !boards
+        } else {
+            stand_in.is_none()
+        }
+    });
     for primitive in mesh.primitives.iter_mut().filter(|part| wood(part)) {
         primitive.material = KIT_WOOD.to_string();
         let mut colors = vec![SAWN_FACE; primitive.positions.len()];
@@ -219,7 +230,9 @@ impl Frame<'_> {
                 } else {
                     &self.assets.events.weak_roof
                 };
-                self.place(mesh, [x, y, 0.0], yaw);
+                if !mesh.primitives.is_empty() {
+                    self.place(mesh, [x, y, 0.0], yaw);
+                }
                 let eye = self.eye.location;
                 let stones = laid::kit().filter(|_| in_the_kit).and_then(|kit| {
                     let away = (x - eye[0]).hypot(y - eye[1]);

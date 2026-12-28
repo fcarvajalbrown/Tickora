@@ -26,6 +26,7 @@ const STAND_INS: [(&str, &str); 3] = [
 const PUDDLE: &str = "dress_puddle_";
 const LAGGING: &str = "look_lagging_";
 const BOARDS: &str = "look_wall_boards_";
+const ALCOVES: [&str; 2] = ["look_litter_alcove_a", "look_litter_alcove_b"];
 pub(super) const LOOSE_STONES: &str = "look_litter_weak";
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyz";
 const SET: &str = "look_set_";
@@ -232,6 +233,7 @@ fn stand_in_names() -> impl Iterator<Item = String> {
         .chain(lettered(boards))
         .chain(pipes)
         .chain(loose)
+        .chain(ALCOVES.map(String::from))
 }
 
 pub(super) enum StandIn<'a> {
@@ -353,6 +355,12 @@ impl Kit {
     pub(super) fn stand_in(&self, name: &str, level: usize) -> Option<&Arc<Mesh>> {
         let levels = self.table.stand_ins.get(name)?;
         levels.get(level).or(levels.last())
+    }
+
+    pub(super) fn alcove(&self, old: &str, level: usize) -> Option<&Arc<Mesh>> {
+        let end = old.strip_prefix("dress_")?;
+        let name = ALCOVES.iter().find(|name| name.ends_with(end))?;
+        self.stand_in(name, level)
     }
 
     pub(super) fn instead_of(
@@ -589,6 +597,7 @@ mod tests {
         assert_eq!(named("dress_planks_a", wall(BOARDS)), "kept");
         assert_eq!(kit.table.stand_ins.len(), stand_in_names().count());
         assert!(kit.stand_in(LOOSE_STONES, 7).is_some());
+        assert_eq!(kit.alcove("dress_alcove_b", 0).unwrap().name, ALCOVES[1]);
     }
 
     #[test]

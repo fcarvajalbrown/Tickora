@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use tickora_core::rng::Rng;
 use tickora_render::decal::{DecalBox, DecalLook, Marks};
 use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
 use tickora_render::{Mesh, MeshInstance, Rotator};
@@ -14,6 +15,24 @@ const HIP_CM: f64 = 95.0;
 const RAIL_CM: f64 = 30.0;
 const SLEEPER_CM: f64 = 75.0;
 const LAMP_DROP_CM: f64 = 12.0;
+const ROCKS: [&str; 6] = [
+    "look_wall_coal_",
+    "look_wall_shale_",
+    "look_wall_limewash_",
+    "look_wall_fault_",
+    "look_rock_",
+    "look_wall_brick_wet_",
+];
+const WET_FLOORS: [&str; 2] = ["look_floor_drain_", "look_floor_wet_"];
+const SEEPS_OF_TEN: [f64; 2] = [6.0, 9.0];
+const DENSE: &str = "look_rock_";
+const CAUSES: [&str; 3] = ["seep", "beside a seep", "iron"];
+const SEEP_ALONG_CM: f64 = 115.0;
+const SEEP_UP_CM: [f64; 2] = [168.0, 214.0];
+const BESIDE_A_SEEP_CM: [f64; 2] = [24.0, 46.0];
+const CABLE: &str = "look_line_";
+const PIN_BEHIND_M: f32 = -0.01;
+const PIN_WIDE_CM: f64 = 10.0;
 const AMOUNTS: [(&str, f64); 9] = [
     ("look_floor_wet_", 1.6),
     ("look_floor_drain_", 1.6),
@@ -53,6 +72,76 @@ fn amount(pieces: &[Standing<'_>]) -> f64 {
     let floor = |start: &str| pieces.iter().any(|piece| piece.name.starts_with(start));
     let found = AMOUNTS.iter().find(|(start, _)| floor(start));
     found.map_or(1.0, |(_, amount)| *amount)
+}
+
+fn on_the_wall(spot: &Spot<'_>, piece: &Standing<'_>, along: f64, up: f64) -> [f64; 3] {
+    let (sin, cos) = piece.yaw.to_radians().sin_cos();
+    let [ahead, right, level] = piece.at;
+    let [x, y] = spot.middle;
+    [x + ahead - sin * along, y + right + cos * along, level + up]
+}
+
+fn pins(piece: &Standing<'_>) -> Vec<[f64; 2]> {
+    let mut found: Vec<[f64; 2]> = Vec::new();
+    let corners = piece
+        .levels
+        .iter()
+        .take(1)
+        .flat_map(|mesh| &mesh.primitives);
+    for [out, along, up] in corners.flat_map(|part| part.positions.iter().copied()) {
+        let at = [f64::from(along) * 100.0, f64::from(up) * 100.0];
+        let known = |pin: &[f64; 2]| (pin[0] - at[0]).abs() < PIN_WIDE_CM;
+        if out < PIN_BEHIND_M && !found.iter().any(known) {
+            found.push(at);
+        }
+    }
+    found
+}
+
+fn seeps_and_iron(spot: &Spot<'_>) -> Vec<(String, &'static str, [f64; 3])> {
+    let starts = |piece: &Standing<'_>, names: &[&str]| {
+        names.iter().any(|name| piece.name.starts_with(name))
+    };
+    let wet = spot.pieces.iter().any(|piece| starts(piece, &WET_FLOORS));
+    let mut found = Vec::new();
+    for (at, piece) in spot.pieces.iter().enumerate() {
+        if starts(piece, &ROCKS) {
+            let mut rng = Rng::new(spot.seed, at as u64);
+            let mut lot = |[low, high]: [f64; 2]| {
+                low + (high - low) * f64::from(rng.next_u32()) / f64::from(u32::MAX)
+            };
+            let along = lot([-SEEP_ALONG_CM, SEEP_ALONG_CM]);
+            let up = lot(SEEP_UP_CM);
+            let aside = lot(BESIDE_A_SEEP_CM).copysign(-along);
+            let runs =
+                piece.name.starts_with(DENSE) || lot([0.0, 10.0]) < SEEPS_OF_TEN[usize::from(wet)];
+            if runs {
+                let seep = on_the_wall(spot, piece, along, up);
+                let beside = on_the_wall(spot, piece, along + aside, up);
+                found.push((format!("seep/{at:03}"), "seep", seep));
+                found.push((format!("beside/{at:03}"), "beside a seep", beside));
+            }
+        }
+        if piece.name.starts_with(CABLE) {
+            for (pin, [along, up]) in pins(piece).into_iter().enumerate() {
+                let at_pin = on_the_wall(spot, piece, along, up);
+                found.push((format!("pin/{at:03}/{pin}"), "iron", at_pin));
+            }
+        }
+    }
+    found
+}
+
+fn thinned(rules: &Rules, amount: f64) -> Rules {
+    let mut rules = rules.clone();
+    for rule in &mut rules.rules {
+        let caused = |near: &marks::Near| CAUSES.contains(&near.kind.as_str());
+        if !rule.near.as_ref().is_some_and(caused) {
+            rule.each_square_metre *= amount;
+            rule.share *= amount;
+        }
+    }
+    rules
 }
 
 fn things(spot: &Spot<'_>, sides: &[[f64; 2]; 4]) -> Vec<(String, &'static str, [f64; 3])> {
@@ -120,7 +209,8 @@ pub(super) fn laid(
         let surfaces: Vec<Surface<'_>> = (ids.iter().zip(&instances))
             .map(|(id, instance)| Surface { id, instance })
             .collect();
-        let named = things(spot, sides);
+        let mut named = things(spot, sides);
+        named.extend(seeps_and_iron(spot));
         let things: Vec<Thing<'_>> = (named.iter())
             .map(|(id, kind, at)| Thing { id, kind, at: *at })
             .collect();
@@ -131,7 +221,7 @@ pub(super) fn laid(
                 size: [TILE_CM, TILE_CM, HIGH_CM],
             },
             seed: spot.seed,
-            amount: amount(&spot.pieces),
+            amount: 1.0,
         };
         let place = Place {
             surfaces: &surfaces,
@@ -139,7 +229,12 @@ pub(super) fn laid(
             looks,
             known,
         };
-        let layout = marks::lay(&rules, &area, &place, threads);
+        let layout = marks::lay(
+            &thinned(&rules, amount(&spot.pieces)),
+            &area,
+            &place,
+            threads,
+        );
         for said in layout.said {
             if !stained.said.contains(&said) && !said.contains("no surface fits") {
                 stained.said.push(said);
@@ -223,6 +318,47 @@ mod tests {
                 "no stain rule names {material}, of {name}"
             );
         }
+    }
+
+    #[test]
+    fn water_comes_out_of_most_walls_of_rock_and_of_no_wall_of_boards() {
+        let count = |wall: &str, floor: &str| {
+            let of = |seed| {
+                let standing = |name, at| Standing {
+                    name,
+                    levels: &[],
+                    at,
+                    yaw: 0.0,
+                };
+                let spot = Spot {
+                    seed,
+                    middle: [0.0; 2],
+                    open: [true; 4],
+                    lamp_cm: None,
+                    rail_yaw: None,
+                    pieces: vec![
+                        standing(floor, [0.0; 3]),
+                        standing(wall, [-150.0, 0.0, 0.0]),
+                    ],
+                };
+                let found = seeps_and_iron(&spot);
+                assert!(
+                    found
+                        .iter()
+                        .all(|(_, _, at)| at[0] == -150.0 && at[1].abs() < 150.0)
+                );
+                found.iter().filter(|(_, kind, _)| *kind == "seep").count()
+            };
+            (0..200).map(of).sum::<usize>()
+        };
+        let dry = count("look_wall_shale_low_a", "look_floor_stone_0101_0000_a");
+        let wet = count("look_wall_shale_low_a", "look_floor_drain_0101_0000_a");
+        assert!((90..150).contains(&dry), "{dry}");
+        assert!(wet > dry + 20, "{wet} {dry}");
+        assert_eq!(
+            count("look_wall_boards_a", "look_floor_damp_0101_0000_a"),
+            0
+        );
     }
 
     #[test]

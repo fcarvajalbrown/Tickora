@@ -551,6 +551,9 @@ impl Frame<'_> {
                 continue;
             }
             if let Some(alcove) = self.assets.dressing.alcove(tile, side) {
+                let stand_in =
+                    kit.and_then(|(kit, _)| kit.alcove(&alcove.name, kit.level(distance)));
+                let alcove = stand_in.unwrap_or(alcove);
                 self.place(alcove, [edge[0], edge[1], 0.0], inward);
                 continue;
             }
