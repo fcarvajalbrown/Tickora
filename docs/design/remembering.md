@@ -476,9 +476,9 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 | 17 | 8 to 14 | **Limits measured.** `crates/tickora-objects/examples/crossing_cost.rs` | 8 levels, 200 loose bodies each: time to put away and take out, size of a save, time the save takes from the thread of the game. Each over its limit is written here with what follows |
 | 17a | O15 | **A director for placed creatures.** `crates/tickora-play/src/director.rs` on the grid of the points, `crates/tickora-objects/src/creature.rs` | The creature is only ever given an area; its goal is never the place of the player unless it sees or hears him. Without a director the hashes do not change |
 | 17b | 6, O14, O15, and 17a for a calm one | **A creature that comes along.** The settings in `engine_kinds.rs`; `following.rs` and `crossing.rs`, `creature.rs`: absent bodies, doors on its way, steps behind the door, nobody behind the door. Before 9 if it can be: it most needs to be played | The tests of `levels.md` that name a creature. Without the setting no hash changes |
-| 18 | all, and Felipe's choice of the game | **The first part of the game.** Its levels, items, notes and scenarios. Its own short plan first, since it is more than one sitting | Bots finish it, in several levels, and a session of theirs replays to the same hash |
+| 18 | all | **The first part of the game.** Its levels, items, notes and scenarios. Its own short plan first, since it is more than one sitting | Bots finish it, in several levels, and a session of theirs replays to the same hash |
 
-Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.13.0 starts.
+The game of step 18 is El Chiflón del Diablo (`docs/research/engine-1.0-answers.md`; made in the editor, `docs/adr/0017-the-paid-game-is-made-in-the-editor.md`).
 
 **Built:** 1, 4, 5 (without joints), 6, 7, 8 (without loose crates), 17b for a creature that hunts, and parts of 2, 3, 9, 10, 11, 12, 14, 15. The end of `levels.md` says which parts.
 
