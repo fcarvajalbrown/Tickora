@@ -781,6 +781,9 @@ impl Renderer {
         retained
             .geometry
             .settle_now(&self.device, &self.queue, &mut painter.cost);
+        retained
+            .geometry
+            .leave_room(&self.device, &mut painter.cost);
         let shadows = scene.shadow_layers()?;
         if shadows.count > 0 {
             self.scratch

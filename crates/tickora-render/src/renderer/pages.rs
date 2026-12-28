@@ -4,6 +4,7 @@ use super::cost::{self, FrameCost};
 
 const PAGE_BYTES: u64 = 16 << 20;
 const BUDGET_BYTES: u64 = 512 << 20;
+pub(super) const ROOM_AFTER_LOADING_BYTES: u64 = 4 << 20;
 
 struct Space {
     free: Vec<Range<u64>>,
@@ -28,6 +29,11 @@ impl Space {
             self.free.remove(at);
         }
         Some(taken)
+    }
+
+    fn widest(&self) -> u64 {
+        let gaps = self.free.iter().map(|gap| gap.end - gap.start);
+        gaps.max().unwrap_or(0)
     }
 
     fn give(&mut self, range: Range<u64>) {
@@ -83,6 +89,14 @@ impl Pages {
 
     pub(super) fn open_first(&mut self, device: &wgpu::Device, cost: &mut FrameCost) {
         if self.pages.is_empty() {
+            self.open(device, self.page_bytes, cost);
+        }
+    }
+
+    pub(super) fn leave_room(&mut self, device: &wgpu::Device, room: u64, cost: &mut FrameCost) {
+        let has_room = self.pages.iter().any(|page| page.space.widest() >= room);
+        let held: u64 = self.pages.iter().map(|page| page.buffer.size()).sum();
+        if !has_room && held + self.page_bytes <= self.budget {
             self.open(device, self.page_bytes, cost);
         }
     }
@@ -156,11 +170,13 @@ mod tests {
         space.give(parts[0].clone());
         space.give(parts[2].clone());
         assert_eq!(space.take(50), None);
+        assert_eq!(space.widest(), 25);
         space.give(parts[1].clone());
         assert_eq!(space.free.len(), 1);
         assert_eq!(space.take(60), Some(0..60));
         space.give(parts[3].clone());
         assert_eq!(space.take(40), Some(60..100));
         assert!(space.free.is_empty());
+        assert_eq!(space.widest(), 0);
     }
 }
