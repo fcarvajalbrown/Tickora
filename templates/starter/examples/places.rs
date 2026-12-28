@@ -2,16 +2,17 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use starter_game::cellar::Cellar;
+use starter_game::command::Command;
 use starter_game::look::{self, Eye};
 use tickora_app::Place;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "places (draw DIR | time [ROUNDS]) [WIDTH HEIGHT]\n\
+const USAGE: &str = "places (draw DIR | dark DIR | time [ROUNDS]) [WIDTH HEIGHT]\n\
 places ticks [ROUNDS]\n\
-Places of the starter with the lamp lit, drawn without a window. \
-draw writes one picture of each; time prints the median and the 99th percentile of a frame of each. \
+Places of the starter, drawn without a window. \
+draw writes one picture of each with the lamp lit, dark one with the lamp out; time prints the median and the 99th percentile of a frame of each. \
 ticks prints the same of a tick of the cellar, for a player who waits a minute.";
 const USUAL: (u32, u32) = (1920, 1080);
 const WARMING_FRAMES: usize = 40;
@@ -64,25 +65,40 @@ const PLACES: [View; 24] = [
     view("workshop", "workshop", [110.0, 340.0], -50.0, -14.0),
 ];
 
-fn scenes() -> Result<Vec<(&'static str, Scene3)>, String> {
+fn played(level: &str, lamp_is_lit: bool) -> Result<Runner<Cellar>, String> {
+    let mut runner = Runner::new(Cellar::at(1, Place::named(level))?, 1);
+    if !lamp_is_lit {
+        let mut log = InputLog::new();
+        log.push(0, Command::Lamp);
+        runner.step(&log);
+    }
+    Ok(runner)
+}
+
+fn scenes(lamp_is_lit: bool) -> Result<Vec<(&'static str, Scene3)>, String> {
     PLACES
         .into_iter()
         .map(|view| {
-            let cellar = Cellar::at(1, Place::named(view.level))?;
+            let played = played(view.level, lamp_is_lit)?;
             let [x, y] = view.at;
             let eye = Eye {
                 at: [x, y, EYES_CM],
                 yaw: view.yaw,
                 pitch: view.pitch,
             };
-            Ok((view.name, look::scene(&cellar, 0, eye)))
+            Ok((view.name, look::scene(played.sim(), 0, eye)))
         })
         .collect()
 }
 
-fn draw(renderer: &Renderer, folder: PathBuf, (width, height): (u32, u32)) -> Result<(), String> {
+fn draw(
+    renderer: &Renderer,
+    folder: PathBuf,
+    lamp_is_lit: bool,
+    (width, height): (u32, u32),
+) -> Result<(), String> {
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
-    for (name, scene) in scenes()? {
+    for (name, scene) in scenes(lamp_is_lit)? {
         let display = Display::default();
         let lit = ViewMode::Lit;
         let (image, _) = renderer.render3(&scene, &scene.camera, lit, &display, width, height)?;
@@ -95,7 +111,7 @@ fn draw(renderer: &Renderer, folder: PathBuf, (width, height): (u32, u32)) -> Re
 
 fn time(renderer: &Renderer, rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
     let mut target = renderer.offscreen(width, height)?;
-    let scenes = scenes()?;
+    let scenes = scenes(true)?;
     let mut times = vec![Vec::new(); scenes.len()];
     for _ in 0..rounds {
         for ((_, scene), times) in scenes.iter().zip(&mut times) {
@@ -161,9 +177,9 @@ fn main() -> Result<(), String> {
     };
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     match arguments.first().map(String::as_str) {
-        Some("draw") => {
+        Some(how @ ("draw" | "dark")) => {
             let folder = arguments.get(1).ok_or(USAGE)?;
-            draw(&renderer, PathBuf::from(folder), size)
+            draw(&renderer, PathBuf::from(folder), how == "draw", size)
         }
         Some("time") => {
             let rounds = number(1)?.unwrap_or(5).max(1);

@@ -310,6 +310,12 @@ impl Walker {
         panic!("the creature never catches him");
     }
 
+    fn unlocks(&mut self, door: Location) {
+        self.goes_to(before(door));
+        self.uses(lock_of(door), "unlock the door");
+        self.waits(60);
+    }
+
     fn uses(&mut self, thing: Location, words: &str) {
         self.says(&[self.turns_to(thing, EYES_CM)]);
         let prompt = self.runner.sim().prompt();
@@ -353,14 +359,16 @@ fn who_is_caught_with_the_key_goes_back_to_the_checkpoint_and_still_wins() {
     assert_eq!(walker.saves, [Wanted::Checkpoint]);
     let checkpoint = walker.saved();
     walker.uses(key, "take the door key");
+    let creature = the_only(&plan, "creature");
+    if !joined(&ways(&plan), creature, the_only(&plan, "start")) {
+        walker.unlocks(door);
+    }
     walker.is_caught_by_the_creature_he_runs_at();
 
     walker.loads(&checkpoint);
     assert!(!walker.is_caught());
     walker.uses(key, "take the door key");
-    walker.goes_to(before(door));
-    walker.uses(lock_of(door), "unlock the door");
-    walker.waits(60);
+    walker.unlocks(door);
     walker.goes_to(Location::new(exit.x, exit.y, Fx::ZERO));
     walker.uses(exit, "climb out");
     assert_eq!(walker.runner.sim().outcome(), Outcome::Escaped);
