@@ -1379,6 +1379,13 @@ Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --j
 | Cache of compiled crates | none; `Swatinem/rust-cache`; the whole `target` | rust-cache, crates from outside only. It is saved on `main` alone, because other branches can read that one and the limit is 10 GB, so the first hits come after the first run on `main`. A new Rust release or a change of `Cargo.lock` or a `Cargo.toml` changes its key | the last step of `.github/actions/setup/action.yml` |
 | A push that changes only text | run everything; skip the workflow; skip only the code jobs | `changes` compares with `main` (on `main`, with the commit before) and skips debug, release and games when only `.md` files of `docs`, `notes` and the root differ and that commit has a passed run. `lint` always runs. The run still ends in success, which `main-when-green.sh` needs | `tools/build/code-changed.sh` |
 
+**The release tests on Windows (open, for Felipe).** The branches of the mine run into the limit of an hour: runs 52143067765 and 52149765071 were cut. The build took 18 to 26 minutes, the tests of a mine branch 30 to 38 when they came to their end (runs 52109471744 and 52138133581), 18 without it (52133485194). Linux needs 18 minutes for all of it and stays whole.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Release tests that outgrow their hour | split them in two jobs with `run_part.py` (recommended: half the tests in each, so there is room to grow, and the answer comes sooner); raise the limit to 90 minutes, which costs no machine but makes every run wait for it; leave it, and mine branches never get a whole answer | split, on `overnight/release-parts`, not on `main`. One job runs the parts `dream scenarios editor renderer`, the other `rest`. `renderer` is new: seven programs of `tickora-render`, which make the halves equal and stay beside `rest` in debug. A program nobody listed still runs in `rest`. A run has 14 jobs | revert the commit "ci: the release tests on Windows run in two jobs" |
+| Each half builds everything again | build twice (recommended); one job builds and both halves fetch its files; build less, with `-p` | twice: 20 to 28 more machine minutes in a run of about 285 to 295, free for a public repository, and one more of the 20 jobs GitHub runs at a time. A shared build saves those minutes, but both halves wait for it and for a large upload and download, whose size is not measured, and Cargo builds again when the files of a fresh checkout look newer, unless another tool runs the tests, which changes how they run | the same commit |
+
 Only proposed, not done:
 
 | Proposal | Saves | Risk, and whether a check is lost |

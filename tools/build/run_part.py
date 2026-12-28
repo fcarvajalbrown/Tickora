@@ -20,6 +20,15 @@ PARTS = {
         "tickora-mine/tickora_mine",
         "tickora-level/sample",
     },
+    "renderer": {
+        "tickora-render/tickora_render",
+        "tickora-render/frame_cost",
+        "tickora-render/inspect",
+        "tickora-render/many_renderers",
+        "tickora-render/shared_device",
+        "tickora-render/ssao",
+        "tickora-render/stains",
+    },
 }
 REST = "rest"
 TEST_PROGRAM = re.compile(r"(.+)-[0-9a-f]{16}")
