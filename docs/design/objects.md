@@ -1198,7 +1198,6 @@ Question 6 is answered: a checkpoint waits until the hunt is over. The others ar
 
 ## Next step
 
-Somebody has to look at the hanging bulb; it was written without drawing a picture. In `templates/starter`:
+The twenty places of `cargo run --release --example places -- draw DIR` and the seven pictures of `scenarios/look.json` are byte for byte what they were before the bulb had its setting; `middle_room` shows a bulb. Nobody has looked at a wire of another length from near, nor at the setting in a window. In `templates/starter`:
 
-1. `cargo run --release --bin starter-game-mcp -- scenario --record scenarios/look.json` on this branch and on the one before it. The pictures in `work/look/` should be equal, the bulbs of the cellar above all.
-2. `cargo editor`, open the cellar, choose *Lamp by the oil* and drag *Wire Length*. The wire in the view follows. Take the tick away from *Hangs*: the bulb is gone and the warning says how to get it back.
+1. `cargo editor`, open the cellar, choose *Lamp by the oil* and drag *Wire Length*. The wire in the view follows. Take the tick away from *Hangs*: the bulb is gone and the warning says how to get it back.
