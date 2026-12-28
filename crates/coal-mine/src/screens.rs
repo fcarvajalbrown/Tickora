@@ -134,10 +134,10 @@ pub const CREDITS: [(Words, &str); 17] = [
         "Joost Vanhoutte, Texture Ninja",
     ),
     (Words::new("Models", "Modelos"), "Rajil Jose Macatangay"),
-    (Words::same(""), "Rahul Chaudhary, Sean Buckley"),
+    (Words::same(""), "Rahul Chaudhary"),
     (Words::same(""), "Dennis Halbeck, Blemonade"),
     (Words::same(""), "Dylan Guzman, James Ray Cock"),
-    (Words::same(""), "MakeHuman"),
+    (Words::same(""), "Sean Buckley, MakeHuman"),
     (
         Words::new("Typeface", "Tipografía"),
         "Special Elite, Astigmatic",
