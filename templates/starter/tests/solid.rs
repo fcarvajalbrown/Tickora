@@ -250,7 +250,8 @@ fn a_placed_wall_hides_the_player_and_one_that_can_be_seen_through_does_not() {
         let mut play = Play::new(&objects);
         (0..400).any(|_| {
             play.wait(1);
-            play.creature().is_hunting
+            let creature = play.creature();
+            creature.is_hunting || creature.is_searching
         })
     };
     assert!(!seen(""));

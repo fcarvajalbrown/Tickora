@@ -51,8 +51,14 @@ impl Desk {
 
     fn with_lamp(name: &str) -> Desk {
         let mut desk = Desk::new(name);
+        desk.make_tall();
         desk.choose("Cold light");
         desk
+    }
+
+    fn make_tall(&mut self) {
+        self.window.set_size(vec2(1920.0, 2200.0));
+        self.window.run_steps(4);
     }
 
     fn add_a_note(&mut self) {
@@ -622,6 +628,7 @@ fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
     std::fs::write(&layout, "no layout").unwrap();
     let mut desk = Desk::with_layout(folder, LayoutFile::open(&layout));
     desk.window.get_by_label_contains("was not used");
+    desk.make_tall();
     desk.choose("Cold light");
     desk.enter(Role::SpinButton, "Intensity", "-1");
     desk.window.get_by_label_contains("Not changed");

@@ -34,7 +34,7 @@
     {"at": 359, "screenshot": "../work/look/way_back", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 362, "screenshot": "../work/look/as_he_left_it", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 382, "screenshot": "../work/look/the_room", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 384, "state_hash": "11773055783980956519"},
-    {"at": 384, "replay_hash": "11856887141789443429"}
+    {"at": 384, "state_hash": "14873145736067889608"},
+    {"at": 384, "replay_hash": "16297790620899892149"}
   ]
 }

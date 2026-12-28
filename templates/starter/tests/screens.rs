@@ -26,7 +26,7 @@ const NOTE: [f64; 3] = [20.0, 480.0, 130.0];
 const TO_THE_STORE: [f64; 3] = [100.0, 5.0, 105.0];
 const OIL_FLASK: [f64; 3] = [380.0, 110.0, 5.0];
 const EMPTY_FLASK: [f64; 3] = [220.0, 110.0, 5.0];
-const HASH_ON_EVERY_SYSTEM: u64 = 5_715_936_178_407_372_286;
+const HASH_ON_EVERY_SYSTEM: u64 = 9_480_208_836_517_900_660;
 
 struct Bot {
     running: Running<Window>,

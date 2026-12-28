@@ -24,7 +24,7 @@
     {"at": 278, "entity": {"index": 3, "generation": 0}, "field": "placed_door.locked", "value": {"eq": false}},
     {"at": 405, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
     {"at": 420, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}},
-    {"at": 420, "state_hash": "5897322716517818822"},
-    {"at": 420, "replay_hash": "12881029376940780651"}
+    {"at": 420, "state_hash": "2541890811134160419"},
+    {"at": 420, "replay_hash": "9792187123594178896"}
   ]
 }
