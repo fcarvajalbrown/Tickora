@@ -107,6 +107,7 @@ fn scene() -> Result<Scene3, String> {
         indirect: Indirect::default(),
         ssao: Default::default(),
         post: Post::default(),
+        effects: Default::default(),
         tick: 0,
         camera: view([60.0, -200.0, 160.0], 38.0)?,
         lamp_boxes_ahead: false,

@@ -592,6 +592,7 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
             strength: 3.0,
             radius: 150.0,
         },
+        effects: Default::default(),
         post: Post {
             bloom: Bloom {
                 strength: 12.0,

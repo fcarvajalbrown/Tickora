@@ -60,6 +60,7 @@ fn wall(sampling: Sampling, texture: Arc<Image>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
         lamp_boxes_ahead: false,

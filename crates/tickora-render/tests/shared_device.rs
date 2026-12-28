@@ -74,6 +74,7 @@ fn scene(which: usize, frame: u32) -> Scene3 {
         fog_areas: Vec::new(),
         indirect: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: u64::from(frame),
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
         lamp_boxes_ahead: false,

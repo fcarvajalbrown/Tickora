@@ -54,6 +54,7 @@ fn scene(shade: f32, fog_areas: Vec<FogArea>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Post::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::default(), 90.0).unwrap(),
         lamp_boxes_ahead: false,

@@ -163,6 +163,7 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Post::default(),
+        effects: Default::default(),
         tick: 0,
         camera: stand.camera()?,
         lamp_boxes_ahead: false,

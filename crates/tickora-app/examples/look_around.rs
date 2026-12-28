@@ -168,6 +168,7 @@ impl Game for LookAround {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: self.stage.ticks(),
             ..Scene3::new(camera)
         };

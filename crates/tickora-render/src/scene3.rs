@@ -5,6 +5,7 @@ use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::decal::Marks;
+use crate::grade::Effects;
 use crate::image::Image;
 use crate::lamp_box::LampBox;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
@@ -390,6 +391,7 @@ pub struct Scene3 {
     pub indirect: Indirect,
     pub ssao: Ssao,
     pub post: Post,
+    pub effects: Effects,
     pub tick: u64,
     pub camera: PerspectiveCamera,
     pub lamp_boxes_ahead: bool,
@@ -486,6 +488,7 @@ impl Scene3 {
             indirect: Indirect::default(),
             ssao: Default::default(),
             post: Post::default(),
+            effects: Effects::default(),
             tick: 0,
             camera,
             lamp_boxes_ahead: false,
@@ -912,6 +915,7 @@ mod tests {
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
             lamp_boxes_ahead: false,

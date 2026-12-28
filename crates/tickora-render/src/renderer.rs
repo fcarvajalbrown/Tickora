@@ -825,8 +825,22 @@ struct TonePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     grade: post::GradePipeline,
+    graded: OnceLock<post::GradePipeline>,
     format: wgpu::TextureFormat,
     smooth: OnceLock<smooth::SmoothPipeline>,
+}
+
+impl TonePipeline {
+    fn graded(&self, device: &wgpu::Device, cost: &mut FrameCost) -> &post::GradePipeline {
+        self.graded.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = post::grade_pipeline(device, self.format, true);
+            cost.pipelines_created += 1;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        })
+    }
 }
 
 struct LitPipelines {
@@ -999,6 +1013,7 @@ struct Retained {
     geometry: geometry::Geometry,
     uniforms: Uniforms,
     gobos: Option<Gobos>,
+    grade_table: post::KeptTable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1220,6 +1235,7 @@ impl Renderer {
             geometry,
             uniforms: kept_uniforms,
             gobos: kept_gobos,
+            grade_table: kept_table,
         } = &mut *retained;
         let allocations_before = self.scratch.allocations();
         let lit = view_mode == ViewMode::Lit;
@@ -1705,7 +1721,7 @@ impl Renderer {
         };
         let shown = output;
         let output = smoothing.as_ref().map_or(shown, |(_, toned)| toned);
-        if lit && scene.post.active() {
+        if lit && (scene.post.active() || scene.effects.grade.is_some()) {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
                 let timed = timer.begin(encoder, Effect::Bloom);
                 let bloom = self.bloom.record(
@@ -1727,8 +1743,14 @@ impl Renderer {
                 timer.end(encoder, timed);
                 bloom
             });
+            let table = scene.effects.grade.as_ref();
+            let table = table.map(|table| kept_table.view(&self.device, &self.queue, table, cost));
+            let grade = match table {
+                Some(_) => tone.graded(&self.device, cost),
+                None => &tone.grade,
+            };
             let timed = timer.begin(encoder, Effect::Grade);
-            tone.grade.record(
+            grade.record(
                 &mut post::Recording {
                     device: &self.device,
                     queue: &self.queue,
@@ -1737,6 +1759,7 @@ impl Renderer {
                 },
                 encoder,
                 post::GradeFrame {
+                    table: table.as_ref(),
                     light: shown_view,
                     bloom: bloom.as_ref(),
                     output,
@@ -2665,7 +2688,8 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
     TonePipeline {
         pipeline,
         layout,
-        grade: post::grade_pipeline(device, format),
+        grade: post::grade_pipeline(device, format, false),
+        graded: OnceLock::new(),
         format,
         smooth: OnceLock::new(),
     }

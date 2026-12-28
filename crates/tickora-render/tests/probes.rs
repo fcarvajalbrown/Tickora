@@ -64,6 +64,7 @@ fn scene(floor: MeshInstance, indirect: Indirect) -> Scene3 {
         indirect,
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::new(-40.0, 0.0, 0.0), 90.0).unwrap(),
         lamp_boxes_ahead: false,

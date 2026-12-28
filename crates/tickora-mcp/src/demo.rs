@@ -279,6 +279,7 @@ impl Arena {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             ..Scene3::new(default_camera())
         }
