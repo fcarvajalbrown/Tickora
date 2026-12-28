@@ -150,7 +150,7 @@ Wanted: only this computer, only this user, no way in for a web page.
 
 - A level is sent whole whenever it changed. Measured earlier for 10,000 objects: 2.6 MB and about 0.1 s to write and 0.15 s to read. If that is felt, send only the objects a step changed.
 - The agent's change waits for the editor's next frame. A minimised window might not draw frames on every system; this has not been tried in a real window.
-- A game that plays in the editor shows the agent's changes at the next Play, as it does the person's.
+- A game that plays in the 3D view takes the agent's changes as it does the person's ([editor-events.md](editor-events.md#while-the-game-plays)).
 - Kinds of a project are read from its `kinds/` folder by both programs. A kind that only a game's Rust code adds is known to the game's own editor and its own `-mcp` program, not to the plain `tickora-mcp`.
 - Two agents can link at once; each undoes only when the last step is an agent's, so one agent can take back the other's step. Telling agents apart is not built.
 
