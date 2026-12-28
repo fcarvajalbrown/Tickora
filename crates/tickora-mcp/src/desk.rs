@@ -16,8 +16,7 @@ use tickora_link::{
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, Named, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
-    Why,
-    check_takes_no_file_away, level_of, project_kinds,
+    Why, check_takes_no_file_away, level_of, project_kinds,
 };
 use tickora_script::renaming::{Renaming, renaming};
 use tickora_script::wiring::keeping_names;
