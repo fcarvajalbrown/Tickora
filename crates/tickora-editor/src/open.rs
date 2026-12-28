@@ -149,6 +149,10 @@ impl OpenProject {
         self.assets.read_in_the_background(makes_ready);
     }
 
+    pub(crate) fn keep_deleted_assets(&mut self, keeps: bool) {
+        self.assets.keep_deleted_files(keeps);
+    }
+
     pub fn wait_for_assets(&mut self) -> Option<News> {
         let news = self.assets.finish(self.folder.root())?;
         self.assets_came();

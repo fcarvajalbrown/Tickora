@@ -122,6 +122,11 @@ impl Outside {
         self
     }
 
+    pub fn deleted(&self) -> impl Iterator<Item = &AssetPath> {
+        let deleted = self.seen.iter().filter(|seen| seen.bytes.is_none());
+        deleted.map(|seen| &seen.file)
+    }
+
     pub fn without_clashes(mut self) -> Outside {
         let clashes = std::mem::take(&mut self.clashes);
         self.seen

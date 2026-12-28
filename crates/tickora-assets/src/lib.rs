@@ -19,6 +19,6 @@ pub use moving::Pose;
 pub use pack::Pack;
 pub use placeholder::placeholder;
 pub use set::{AssetSet, Texture, read_model};
-pub use source::{AssetSource, Embedded, Folder, Found};
+pub use source::{AssetSource, Embedded, Folder, Found, KeptWhenDeleted};
 pub use tickora_core::path::{self, AssetPath};
 pub use wear::{Texts, Worn, material_name};

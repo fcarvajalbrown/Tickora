@@ -144,6 +144,36 @@ fn a_broken_file_keeps_the_last_good_one_and_a_deleted_one_is_missing() {
 }
 
 #[test]
+fn a_file_deleted_while_a_game_plays_stays_until_it_ends() {
+    let mut project = Project::new("deleted");
+    let good = project.mesh(CRATES).unwrap();
+    project.assets.keep_deleted_files(true);
+    for file in [CRATES, PAINT] {
+        fs::remove_file(project.root.join("assets").join(file)).unwrap();
+    }
+    let news = project.news();
+    assert!(news.files.is_empty(), "{news:?}");
+    assert_eq!(news.broken.len(), 2, "{news:?}");
+    for told in &news.broken {
+        assert!(told.contains("was deleted; the last good one"), "{told}");
+    }
+    assert!(Arc::ptr_eq(&good, &project.mesh(CRATES).unwrap()));
+    assert_eq!(project.paint().pixels[0], 10);
+    project.nothing_comes();
+
+    project.write(PAINT, &painted(90));
+    let news = project.news();
+    assert_eq!(files(&news), [PAINT]);
+    assert!(news.broken.is_empty(), "{news:?}");
+    assert_eq!(project.paint().pixels[0], 90);
+    assert!(Arc::ptr_eq(&good, &project.mesh(CRATES).unwrap()));
+
+    project.assets.keep_deleted_files(false);
+    assert_eq!(files(&project.news()), [CRATES]);
+    assert_eq!(project.mesh(CRATES), None);
+}
+
+#[test]
 fn a_file_that_is_still_being_written_waits_until_it_rests() {
     let mut project = Project::new("restless");
     for level in 20..23 {

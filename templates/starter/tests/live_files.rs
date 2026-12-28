@@ -218,6 +218,7 @@ fn follows_each_kind_of_picture(desk: &mut Desk) {
     desk.write(MATERIAL, "{\"format\": \"tickora-mat");
     desk.wait(2 * ABOUT_A_SECOND);
     assert!(is_mostly(desk.colour(), 2), "{:?}", desk.colour());
+    assert!(desk.shows("the last good one is used") > 0);
     desk.write(MATERIAL, material([1.0; 3]));
     desk.wait(ABOUT_A_SECOND);
 }
@@ -292,12 +293,43 @@ fn a_model_is_seen_at_once_and_is_solid_from_the_next_play() {
     assert!(desk.shows("what is solid") > 0);
     assert!(way(place) > before + 20.0);
 
+    let flask = desk.colour();
     std::fs::remove_file(desk.folder.join(MODEL)).unwrap();
+    desk.wait(ABOUT_A_SECOND);
+    let still = desk.colour().into_iter().zip(flask);
+    assert!(still.into_iter().all(|(now, then)| now.abs_diff(then) < 8));
+    assert!(desk.shows("plank.glb: was deleted; the last good one is used") > 0);
+    assert!(desk.editor.app().play().is_some());
+    desk.stop();
     desk.wait(ABOUT_A_SECOND);
     let project = desk.editor.app().project().unwrap();
     let file = AssetPath::new("meshes/plank.glb").unwrap();
     assert!(project.assets().set().mesh_in(&file).is_err());
-    assert!(desk.editor.app().play().is_some());
+}
+
+#[test]
+fn a_deleted_picture_and_material_stay_until_the_game_ends() {
+    let mut desk = Desk::new("deleted");
+    desk.play();
+    assert!(is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+    std::fs::remove_file(desk.folder.join(PICTURE)).unwrap();
+    desk.wait(ABOUT_A_SECOND);
+    assert!(is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+    assert!(desk.shows("paint.png: was deleted; the last good one is used") > 0);
+
+    std::fs::remove_file(desk.folder.join(MATERIAL)).unwrap();
+    desk.wait(2 * ABOUT_A_SECOND);
+    assert!(is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+    assert!(desk.shows("It stays as it was until the game ends") > 0);
+    let file = AssetPath::new(MATERIAL).unwrap();
+    let text = |desk: &Desk| {
+        let project = desk.editor.app().project().unwrap();
+        project.text(&file).map(str::to_string)
+    };
+    assert_eq!(text(&desk), Some(material([1.0; 3])));
+    desk.stop();
+    desk.wait(4 * ABOUT_A_SECOND);
+    assert_eq!(text(&desk), None);
 }
 
 fn loudest(runner: &Runner<Cellar>, mixer: &mut tickora_audio::Mixer) -> i32 {
@@ -341,11 +373,17 @@ fn a_sound_that_is_playing_is_heard_as_its_new_file() {
     assert_eq!(hear(&mut runner), loud);
     std::fs::remove_file(folder.join(SOUND)).unwrap();
     desk.wait(ABOUT_A_SECOND);
-    assert_eq!(hear(&mut runner), 0);
+    assert_eq!(hear(&mut runner), loud);
+    assert!(desk.shows("hum.wav: was deleted; the last good one is used") > 0);
     for _ in 0..120 {
         unchanged.step(&log);
     }
     assert_eq!(runner.state_hash(), unchanged.state_hash());
+    desk.stop();
+    desk.wait(ABOUT_A_SECOND);
+    let project = desk.editor.app().project().unwrap();
+    let file = AssetPath::new("audio/hum.wav").unwrap();
+    assert!(!project.assets().set().sound_files.contains(&file));
 }
 
 #[test]

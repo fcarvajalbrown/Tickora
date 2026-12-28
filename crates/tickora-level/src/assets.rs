@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 
 use tickora_assets::set::Kept;
 use tickora_assets::{
-    AssetPath, AssetSet, AssetSource, Embedded, Folder, Texts, Worn, material_name,
+    AssetPath, AssetSet, AssetSource, Embedded, Folder, KeptWhenDeleted, Texts, Worn, material_name,
 };
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{Project, ProjectFolder};
@@ -58,6 +58,8 @@ pub struct ProjectAssets {
     waits_for_a_read: bool,
     has_a_background: bool,
     others_changed: bool,
+    keeps_deleted: bool,
+    deleted: BTreeSet<AssetPath>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -79,6 +81,8 @@ struct Job {
     texts: Texts,
     kept: Kept,
     set: Arc<AssetSet>,
+    keeps_deleted: bool,
+    deleted: BTreeSet<AssetPath>,
     makes_ready: Option<MakesReady>,
 }
 
@@ -91,6 +95,7 @@ struct Looked {
     must_read: bool,
     texts: Texts,
     kept: Kept,
+    deleted: BTreeSet<AssetPath>,
     found: Found,
 }
 
@@ -128,6 +133,7 @@ fn read_inside(
     root: &Path,
     folder: &Path,
     texts: &Texts,
+    deleted: &BTreeSet<AssetPath>,
     kept: &mut Kept,
 ) -> Result<AssetSet, String> {
     let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
@@ -137,10 +143,16 @@ fn read_inside(
         ));
     }
     let on_disk = Folder::open(folder).map_err(|error| error.to_string())?;
-    Ok(read_with(&on_disk, texts, kept))
+    Ok(read_with(&on_disk, texts, deleted, kept))
 }
 
-fn read_with(on_disk: &dyn AssetSource, texts: &Texts, kept: &mut Kept) -> AssetSet {
+fn read_with(
+    on_disk: &dyn AssetSource,
+    texts: &Texts,
+    deleted: &BTreeSet<AssetPath>,
+    kept: &mut Kept,
+) -> AssetSet {
+    let on_disk = &KeptWhenDeleted { on_disk, deleted };
     let source = Worn { on_disk, texts };
     AssetSet::load_again(&source, kept).with_normal_maps()
 }
@@ -184,6 +196,7 @@ impl Job {
         loop {
             let (root, set) = (self.root.clone(), self.set.clone());
             let (before, makes_ready) = (self.before.clone(), self.makes_ready.clone());
+            let keeps_deleted = self.keeps_deleted;
             let looked = self.work();
             let (nap, seen) = match looked.found {
                 Found::Nothing(ref files) if *files == before => (BETWEEN_LOOKS, None),
@@ -196,6 +209,7 @@ impl Job {
                     must_read: looked.must_read,
                     texts: looked.texts,
                     kept: looked.kept,
+                    deleted: looked.deleted,
                 };
             }
             self = Job {
@@ -206,6 +220,8 @@ impl Job {
                 texts: looked.texts,
                 kept: looked.kept,
                 set,
+                keeps_deleted,
+                deleted: looked.deleted,
                 makes_ready,
             };
         }
@@ -217,7 +233,7 @@ impl Job {
         list_files(&folder, &mut files);
         files.sort();
         let changed = between(&self.before, &files);
-        let changed: Vec<AssetPath> = changed
+        let mut changed: Vec<AssetPath> = changed
             .iter()
             .filter_map(|path| in_assets(&folder, path))
             .filter(|file| !self.texts.contains_key(file))
@@ -237,9 +253,21 @@ impl Job {
         }
         for file in &changed {
             if folder.join(file.as_str()).is_file() {
+                self.deleted.remove(file);
+                self.kept.has_changed(file);
+            } else if self.keeps_deleted {
+                self.deleted.insert(file.clone());
                 self.kept.has_changed(file);
             } else {
                 self.kept.is_gone(file);
+            }
+        }
+        if self.keeps_deleted {
+            changed.retain(|file| !self.deleted.contains(file));
+        } else {
+            for file in std::mem::take(&mut self.deleted) {
+                self.kept.is_gone(&file);
+                changed.push(file);
             }
         }
         let (set, problem) = self.read(&folder, files.is_empty());
@@ -260,22 +288,24 @@ impl Job {
             must_read: self.must_read,
             texts: self.texts,
             kept: self.kept,
+            deleted: self.deleted,
             found,
         }
     }
 
     fn read(&mut self, folder: &Path, is_empty: bool) -> (AssetSet, Option<String>) {
-        let has_texts = self.texts.values().any(Option::is_some);
+        let has_more = !self.deleted.is_empty() || self.texts.values().any(Option::is_some);
+        let (texts, deleted) = (&self.texts, &self.deleted);
         let read = match folder.exists() {
-            false if has_texts => {
+            false if has_more => {
                 let nothing = Embedded {
                     label: ASSET_FOLDER,
                     files: &[],
                 };
-                Ok(read_with(&nothing, &self.texts, &mut self.kept))
+                Ok(read_with(&nothing, texts, deleted, &mut self.kept))
             }
-            true if has_texts || !is_empty => {
-                read_inside(&self.root, folder, &self.texts, &mut self.kept)
+            true if has_more || !is_empty => {
+                read_inside(&self.root, folder, texts, deleted, &mut self.kept)
             }
             _ => Ok(AssetSet::default()),
         };
@@ -292,15 +322,25 @@ impl ProjectAssets {
         self.has_a_background = true;
     }
 
+    pub fn keep_deleted_files(&mut self, keeps: bool) {
+        let is_new = std::mem::replace(&mut self.keeps_deleted, keeps) != keeps;
+        if let Some(at_work) = self.at_work.as_ref().filter(|_| is_new) {
+            at_work.hurry();
+        }
+    }
+
     fn job(&mut self, root: &Path, settles: Settles) -> Job {
+        let lets_go = !self.keeps_deleted && !self.deleted.is_empty();
         Job {
             root: root.to_path_buf(),
             before: self.files.clone(),
             settles,
-            must_read: std::mem::take(&mut self.waits_for_a_read) || !self.has_looked,
+            must_read: std::mem::take(&mut self.waits_for_a_read) || !self.has_looked || lets_go,
             texts: self.texts.clone(),
             kept: std::mem::take(&mut self.kept),
             set: self.set.clone(),
+            keeps_deleted: self.keeps_deleted,
+            deleted: self.deleted.clone(),
             makes_ready: self.makes_ready.clone(),
         }
     }
@@ -381,6 +421,7 @@ impl ProjectAssets {
 
     fn take(&mut self, root: &Path, looked: Looked) -> Option<News> {
         self.kept = looked.kept;
+        self.deleted = looked.deleted;
         let is_first = !std::mem::replace(&mut self.has_looked, true);
         let read = match looked.found {
             Found::Nothing(files) => {

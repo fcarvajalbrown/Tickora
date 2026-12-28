@@ -17,6 +17,7 @@ const SECONDS_BETWEEN_LOOKS: f64 = 1.0;
 const SECONDS_WHILE_UNSETTLED: f64 = 0.25;
 const MOST_NAMED: usize = 3;
 const READS_ONCE: &str = "This game reads its files once, when its program starts";
+const STAYS_WHILE_IT_PLAYS: &str = "It stays as it was until the game ends";
 
 pub(crate) fn what_counts_later(file: &AssetPath) -> &'static str {
     if file.has_ending(&MESH_ENDINGS) {
@@ -51,6 +52,7 @@ impl EditorApp {
             });
             project.read_in_the_background(makes_ready);
         }
+        project.keep_deleted_assets(self.play.is_some());
         let is_early = now - self.assets_seen_at < SECONDS_WHILE_UNSETTLED;
         if self.looks_by_frames && !project.assets().is_at_work() && is_early {
             return;
@@ -83,6 +85,7 @@ impl EditorApp {
 
     pub(crate) fn read_assets_at_once(&mut self) {
         if let Some(project) = &mut self.project {
+            project.keep_deleted_assets(false);
             project.read_assets_again();
         }
     }
@@ -147,7 +150,18 @@ impl EditorApp {
         };
         let outside = project.look_outside();
         let materials = outside.only(|file| file.as_str().ends_with(MATERIAL_ENDING));
-        self.take(materials.without_clashes(), Keep::Mine)
+        let deleted: Vec<AssetPath> = materials.deleted().cloned().collect();
+        let materials = materials.only(|file| !deleted.contains(file));
+        let took = self.take(materials.without_clashes(), Keep::Mine);
+        let mut unknown = deleted.iter();
+        let unknown = unknown.find(|file| !self.safety.deleted.contains(file));
+        if let Some(file) = unknown {
+            let words = format!("{file} was deleted. {STAYS_WHILE_IT_PLAYS}");
+            self.said = Some(Said::Failed(words));
+        }
+        let is_news = unknown.is_some();
+        self.safety.deleted = deleted;
+        took || is_news
     }
 
     pub(crate) fn read_files_again(&mut self, asks_again: bool) -> bool {

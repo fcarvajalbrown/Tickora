@@ -26,6 +26,7 @@ pub(crate) struct Safety {
     pub asks: Vec<Asks>,
     pub later: Vec<Clash>,
     pub unreadable: Vec<String>,
+    pub deleted: Vec<AssetPath>,
     shown: Vec<(Backup, Vec<AssetPath>)>,
 }
 
