@@ -1532,3 +1532,17 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunk
 | Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
 | The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
 | The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
+
+## The rock (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunker's walls carry damp, soot, chipped edges and large shifts of tone in the wall's own picture and in decals over it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the large marks of the rock lie | stains; painted on the corners of the kit's walls; both | both: the soft and large ones painted, which is free on the card, the sharp ones as stains | `Lived` in `rock.py`; the rules after "lime from the joints" in `mine.marks.json` |
+| How strong the colours of the rock are | none; as in the photographs, where grey and red brown are close; three times that, which was drawn and looked like paint | the second | `hues` of `kit_stone` and `kit_lime`, tones of `stone_ochre` and `stone_rust` in `kit.json` |
+| Where water comes out | anywhere by lot; one place on a wall, with its dark run, lime and ochre together | the second | `SEEPS_OF_TEN` in `look/marks.rs` |
+| The dense wall of (10, 7), once left bare by choice | bare; with the marks of the others | with them: it is a wall players stand in front of | `look_dense` in the rules of `mine.marks.json` |
+| The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
+| The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
+| The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
