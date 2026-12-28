@@ -145,7 +145,7 @@ const LANTERN: Lantern = Lantern {
     open_round_shine: 0.0,
     falloff: 0.5,
     round_falloff: 2.0,
-    open_falloff: 9.0,
+    open_falloff: 5.0,
     open_fov: 150.0,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
@@ -1530,7 +1530,8 @@ mod tests {
                     f64::from(spot.falloff_pow),
                 )
         };
-        assert!(lit(&flame, 110.0) > 5.0 * lit(&flame, 250.0));
+        assert!(lit(&flame, 110.0) > 2.5 * lit(&flame, 250.0));
+        assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));
         assert!(lit(&flame, 110.0) > 4.0 * lit(&torch, 110.0));
         assert!(flame.color[0] > 2.0 * flame.color[2]);
         assert_eq!(torch.location, hands::beam_origin(&mine, 0, view));
