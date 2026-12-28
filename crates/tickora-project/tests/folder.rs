@@ -597,3 +597,61 @@ fn the_level_the_game_starts_in_stays_until_another_is_named() {
     folder.save(&project).unwrap();
     assert_eq!(are_there(&scratch), [false; 3]);
 }
+
+#[test]
+fn without_a_named_first_level_the_next_by_name_is_told() {
+    let scratch = Scratch::new("starts-next");
+    let (mut folder, project) = with_two_levels(&scratch);
+    let [attic, cellar] = ["levels/attic.level.json", "levels/cellar.level.json"].map(path);
+    let told = folder.start_without(&project, &attic).unwrap();
+    assert!(told.contains("the game starts in levels/cellar"), "{told}");
+    assert_eq!(folder.start_without(&project, &cellar), None);
+    let set = Json::parse(r#"{"first_level": "levels/cellar.level.json"}"#).unwrap();
+    let about = folder.about().with(&set).unwrap();
+    folder.change_about(about).unwrap();
+    let told = folder.start_without(&project, &cellar).unwrap();
+    assert!(told.contains("does not start"), "{told}");
+    assert_eq!(folder.start_without(&project, &attic), None);
+}
+
+#[test]
+fn a_deletion_nobody_agreed_to_does_not_live_on_an_older_yes() {
+    let scratch = Scratch::new("older-yes");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    let attic = path("levels/attic.level.json");
+    let deletes = |project: &mut Project| {
+        let commands = deletion(project, &attic).unwrap();
+        project.run(Author::Agent, "Delete", commands).unwrap();
+    };
+    deletes(&mut project);
+    folder.let_go([attic.clone(), path("levels/attic.rhai")]);
+    folder.save(&project).unwrap();
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    deletes(&mut project);
+    folder.save(&project).unwrap_err();
+    undo(&mut folder, &mut project);
+    folder.was_redone(project.redo().unwrap());
+    folder.save(&project).unwrap_err();
+    assert!(scratch.game().join("levels/attic.level.json").exists());
+}
+
+#[test]
+fn a_new_level_with_the_name_of_a_deleted_one_can_be_taken_back() {
+    let scratch = Scratch::new("same-name");
+    let (mut folder, mut project) = with_two_levels(&scratch);
+    let attic = path("levels/attic.level.json");
+    let commands = deletion(&project, &attic).unwrap();
+    project.run(Author::Agent, "Delete", commands).unwrap();
+    folder.let_go([attic.clone(), path("levels/attic.rhai")]);
+    folder.save(&project).unwrap();
+    let new = vec![Command::new(&attic, Edit::CreateFile(Level::new("Attic")))];
+    project.run(Author::Agent, "New", new).unwrap();
+    folder.save(&project).unwrap();
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    assert!(!scratch.game().join("levels/attic.level.json").exists());
+    undo(&mut folder, &mut project);
+    folder.save(&project).unwrap();
+    assert!(scratch.game().join("levels/attic.level.json").exists());
+}

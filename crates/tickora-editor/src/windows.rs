@@ -224,7 +224,7 @@ impl EditorApp {
                 ui.label("objects");
             });
         });
-        ui.weak("Smaller deletes within five minutes count together. No agent can change this.");
+        ui.weak("Smaller deletes within five minutes count together. The tools of an agent cannot change this; a program it runs by itself could.");
         (many != before).then_some(Order::AgentDeletes(many))
     }
 }

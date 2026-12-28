@@ -5,8 +5,8 @@ use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, BACKUP_FOLDER, Backup, Backups, Command, Edit, Hundredths, Keep, Kinds, Level, Object,
-    ObjectId, Project, ProjectFolder, Why,
+    Author, BACKUP_FOLDER, Backup, Backups, By, Command, Edit, Hundredths, Keep, Kinds, Level,
+    Object, ObjectId, Project, ProjectFolder, Why,
 };
 
 const LEVELS: [&str; 3] = [
@@ -335,4 +335,38 @@ fn a_program_killed_while_it_writes_leaves_no_half_file_and_no_half_backup() {
             }
         }
     }
+}
+
+fn copies(by: By, text: &str) -> Vec<(By, AssetPath, Vec<u8>)> {
+    vec![(by, path(SCRIPT), text.as_bytes().to_vec())]
+}
+
+#[test]
+fn what_only_an_agent_s_backup_holds_is_copied_again_for_the_person() {
+    let scratch = Scratch::new("whose");
+    let (_, _, mut backups) = scratch.open();
+    let mut keep = |by| backups.keep_by(Why::Save, copies(by, "same")).unwrap();
+    assert_eq!(keep(By::Agent).unwrap().by(), By::Agent);
+    assert_eq!(keep(By::Agent), None);
+    assert_eq!(keep(By::Person).unwrap().by(), By::Person);
+    assert_eq!(keep(By::Agent), None);
+    assert_eq!(keep(By::Person), None);
+}
+
+#[test]
+fn the_last_version_of_the_person_stays_behind_any_number_of_newer_backups() {
+    let scratch = Scratch::new("last-version");
+    let (_, _, mut backups) = scratch.open();
+    let first = backups.keep_by(Why::Save, copies(By::Person, "mine"));
+    let first = first.unwrap().unwrap();
+    backups
+        .keep_by(Why::Save, copies(By::Agent, "theirs"))
+        .unwrap();
+    for turn in 0..30 {
+        let words = vec![(By::Person, path(WORDS), format!("{turn}").into_bytes())];
+        backups.keep_by(Why::Save, words).unwrap();
+    }
+    let all = backups.all().unwrap();
+    assert!(all.contains(&first));
+    assert!(all.len() < 30, "{} are left", all.len());
 }

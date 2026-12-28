@@ -50,7 +50,7 @@ Start with these two files. Neither needs you to understand the rest.
 
 Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the folder `Ceilings` in the Outliner.
 
-To make a room 2 m wider, select the walls of one side and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
+To make the oil room 2 m wider, select its four walls farthest from the start and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. The same works for every room, but a wider first room gives the creature another way, and the recorded win then needs another `seed`, see below. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
 
 `levels/cellar.rhai` has the two sentences at the beginning.
 

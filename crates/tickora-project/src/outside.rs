@@ -461,7 +461,12 @@ impl ProjectFolder {
         plan.run(project, Author::Outside, &name)?;
         let files: Vec<AssetPath> = outside.files().cloned().collect();
         for seen in outside.seen {
+            let file = seen.file.clone();
             self.is_known_now(seen);
+            let is_here = project.level(&file).is_some() || text_of(project, &file).is_some();
+            if !is_here && self.known(&file).is_none() {
+                self.was_taken_away_by_another(&file);
+            }
         }
         self.look_at_the_words_again(project);
         Ok(files)

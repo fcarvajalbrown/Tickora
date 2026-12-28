@@ -144,7 +144,7 @@ The history is one line of steps with a place in it: undo moves the place back, 
 2. **The agent's tools** build the same commands. When the editor is open, it listens on `127.0.0.1` with a random port and a secret word, both written to `work/editor/link.json`. The `-mcp` program the agent starts finds that file and passes its changes on. When no editor is open, it opens the project by itself, with no window. The agent sees the same tools either way, and stays on stdio. Plain local web servers are open to [attacks from web pages](https://cheatsheetseries.owasp.org/cheatsheets/MCP%5FSecurity%5FCheat%5FSheet.html); a secret word and no HTTP avoid that.
 3. **Files changed by another program.** The editor looks at the changed times of the project's files once a second while it is in use, and a thread of its own looks at `assets/` twice a second, also while the editor rests. It compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep. See "Files from outside and backups".
 
-**What asks the person:** deleting a file and changing `tickora.json`. The editor shows a question, and the tool's answer is yes, no, or "still waiting" with a number to ask again. With no editor open, both are refused. Deleting an object inside a level is an ordinary step that can be undone, so it does not ask.
+**What asks the person:** deleting a file, deleting many objects of a level, and changing `tickora.json`. The editor shows a question, and the tool's answer is yes, no, or "still waiting" with a number to ask again. With no editor open, all are refused. Deleting a few objects inside a level is an ordinary step that can be undone, so it does not ask; above which number it asks is in *Preferences*.
 
 This covers the editor's tools only. An agent in the terminal can also run any program on the PC, and the editor cannot stop that. Its own rules and the automatic backups are the guard there.
 
@@ -177,7 +177,7 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 
 ### Backups
 
-A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. A person can open and copy them without the editor. There is no list or other file beside them. A backup does not say that a file was deleted.
+A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. When all in it was written by an agent or by another program, the name ends in `_agent` or `_another-program`. A person can open and copy them without the editor. One small file lies beside them, `last-written-by.txt`: who wrote each file of the project last, with a print of what was written. Without it everything counts as the person's. A backup does not say that a file was deleted.
 
 | When | What is copied |
 | --- | --- |
@@ -185,14 +185,15 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 | Before each Play | The same, with what is not saved yet. Nothing changed: no new backup |
 | Before saving, and before a change from outside is taken | The files that are written over or changed |
 | Before a backup is brought back | What is there now |
+| Before an agent deletes or writes over something the person changed and did not save, before a deletion he agreed to, and before an agent's step ends a Redo that holds his work | All that is not saved, and what goes |
 | 10 seconds after a step that is not saved | All unsaved files, and what they looked like when saved. Each new one takes the place of the one before, and saving removes it |
 | The person leaves without saving | The same, kept in the list |
 
 - **After a crash** the copy of unsaved work is still there, and the editor offers it when it opens the project. It comes back as one step that can be undone, and no file is written until the person saves. If a file on disk was changed since, the same question as above is asked, so an old backup never wins by itself. Said no, it stays in the list.
 - **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs, materials, items and meters come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
-- **What is kept:** the newest 20, then the last one of each day for 30 days, up to 500 MB together. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
+- **What is kept:** the newest 20, then the last one of each day for 30 days. This is counted four times: for what the person wrote, for what an agent wrote, for what another program wrote, and for what was kept before an agent took it away. So a night of an agent's saves leaves the person's last versions there. What an agent took away stays 30 days, however many copies that is. All together up to 500 MB: then the oldest go first, the agent's before the person's. The person's last version of each file is never removed. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
 - **No half files.** A backup is written under another name, pushed to the disk and then renamed. A file of the project is saved in the same way, one after the other, so a crash in between leaves some old and some new, each whole; the unsaved copy brings the rest back.
-- **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). It keeps no unsaved work.
+- **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). Of its own unsaved work it keeps nothing; what an editor that stopped had not saved, it keeps at once.
 - **A second editor** on the same project does not offer the work of the first.
 
 ### Tests
@@ -218,7 +219,7 @@ The first option is the one built.
 | One answer for all | a. One answer for everything in the question (recommended: short, and rare). b. One for each setting | `Asks::Outside` |
 | How often unsaved work is copied | a. 10 seconds after a step (recommended: little is lost, and a level is a small file). b. After each step. c. Every minute | `SECONDS_UNTIL_KEPT` |
 | How many backups stay | a. 20, then one a day for 30 days, 500 MB (recommended). b. More, for a long project without git. c. A setting in Preferences | `NEWEST_KEPT`, `DAYS_KEPT`, `MOST_BYTES` |
-| When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
+| When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar; an agent's step or save is refused (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
 
 ## Game view and Play
 

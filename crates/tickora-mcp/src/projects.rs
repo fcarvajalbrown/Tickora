@@ -173,8 +173,15 @@ fn delete_file(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &["file", "question", "wait_seconds"])?;
     let file: String = required(args, "file")?;
     let about = Question::DeleteFile(AssetPath::new(&file)?);
-    let otherwise = "Without an editor you can still take back your own new file with tickora_undo; to delete one, ask the person to open the project in the editor, or to delete it themselves";
-    asked(desk, args, &about, otherwise)
+    let mut otherwise = "Without an editor you can still take back your own new file with tickora_undo; to delete one, ask the person to open the project in the editor, or to delete it themselves".to_string();
+    let open = desk.project()?;
+    let start = open
+        .folder
+        .start_without(&open.project, &AssetPath::new(&file)?);
+    if let Some(start) = start {
+        otherwise = format!("{otherwise}. {start}");
+    }
+    asked(desk, args, &about, &otherwise)
 }
 
 fn set_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {

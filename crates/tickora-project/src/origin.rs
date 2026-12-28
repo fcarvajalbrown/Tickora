@@ -24,6 +24,11 @@ fn makes(change: &Change, file: &AssetPath) -> bool {
     nothing_before && change.done().file == *file
 }
 
+pub(crate) fn a_step_made_it(project: &Project, file: &AssetPath) -> bool {
+    let mut changes = project.done().flat_map(|step| step.changes());
+    changes.any(|change| makes(change, file))
+}
+
 pub(crate) fn another_worked_in_it(project: &Project, file: &AssetPath) -> bool {
     let beside = [script_of(file), graph_of(file)];
     let touches = |change: &Change| {

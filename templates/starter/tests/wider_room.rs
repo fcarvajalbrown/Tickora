@@ -19,9 +19,7 @@ fn standing(call: &mut dyn FnMut(&str, Value) -> Value, place: &str, y: f64) -> 
     row.map(|object| object["id"].clone()).collect()
 }
 
-fn widens_the_oil_room_and_gives_its_passage_a_door(
-    call: &mut dyn FnMut(&str, Value) -> Value,
-) -> Vec<Value> {
+fn widens_the_oil_room(call: &mut dyn FnMut(&str, Value) -> Value) -> Vec<Value> {
     call("tickora_open_project", json!({}));
     let far_wall = standing(call, "Oil room/Walls", 3000.0);
     let row = [
@@ -30,14 +28,6 @@ fn widens_the_oil_room_and_gives_its_passage_a_door(
         standing(call, "Ceilings/Oil room", 2900.0),
     ]
     .concat();
-    let asked = json!({ "level": CELLAR, "folder": "Doorway" });
-    let doorway = call("tickora_list_objects", asked);
-    let doorway = doorway["objects"].as_array().unwrap().iter();
-    let door: Vec<Value> = doorway
-        .filter(|object| object["folder"] == "Doorway")
-        .map(|object| object["id"].clone())
-        .collect();
-    assert_eq!(door.len(), 2);
     assert_eq!((far_wall.len(), row.len()), (4, 10));
     [
         (
@@ -48,15 +38,42 @@ fn widens_the_oil_room_and_gives_its_passage_a_door(
             "tickora_copy_objects",
             json!({ "level": CELLAR, "ids": row, "move_by": [0, 200, 0] }),
         ),
-        (
-            "tickora_copy_objects",
-            json!({
-                "level": CELLAR, "ids": door, "move_by": [1000, 1800, 0], "folder": "Oil room",
-            }),
-        ),
     ]
     .map(|(tool, arguments)| call(tool, arguments))
     .to_vec()
+}
+
+fn gives_its_passage_a_door(call: &mut dyn FnMut(&str, Value) -> Value) -> Value {
+    let asked = json!({ "level": CELLAR, "folder": "Doorway" });
+    let doorway = call("tickora_list_objects", asked);
+    let doorway = doorway["objects"].as_array().unwrap().iter();
+    let door: Vec<Value> = doorway
+        .filter(|object| object["folder"] == "Doorway")
+        .map(|object| object["id"].clone())
+        .collect();
+    assert_eq!(door.len(), 2);
+    let copies = json!({
+        "level": CELLAR, "ids": door, "move_by": [1000, 1800, 0], "folder": "Oil room",
+    });
+    call("tickora_copy_objects", copies)
+}
+
+#[test]
+fn the_oil_room_can_be_made_wider_and_the_recorded_games_still_end_as_they_did() {
+    let game = a_copy_of_the_game("wider-and-won");
+    let mut agent = Agent::start(&game.0);
+    widens_the_oil_room(&mut |tool: &str, arguments: Value| agent.call(tool, arguments));
+    agent.call("tickora_save_project", json!({}));
+    let games = ["win", "lose", "look"].map(|name| format!("scenarios/{name}.json"));
+    let recorded = std::process::Command::new(env!("CARGO_BIN_EXE_starter-game-mcp"))
+        .current_dir(&game.0)
+        .env("CARGO_MANIFEST_DIR", &game.0)
+        .args(["scenario", "--record", "--new-hashes"])
+        .args(&games)
+        .output()
+        .unwrap();
+    let told = String::from_utf8_lossy(&recorded.stdout);
+    assert!(recorded.status.success(), "{told}");
 }
 
 #[test]
@@ -65,7 +82,8 @@ fn an_agent_widens_a_room_and_gives_it_a_door_in_three_changes() {
     let before = fs::read_to_string(game.0.join(CELLAR)).unwrap();
     let mut agent = Agent::start(&game.0);
     let mut call = |tool: &str, arguments: Value| agent.call(tool, arguments);
-    let steps = widens_the_oil_room_and_gives_its_passage_a_door(&mut call);
+    let mut steps = widens_the_oil_room(&mut call);
+    steps.push(gives_its_passage_a_door(&mut call));
     let names: Vec<&Value> = steps.iter().map(|told| &told["step"]).collect();
     assert_eq!(
         names,

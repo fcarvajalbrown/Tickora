@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_project::{Json, ObjectId};
+use tickora_project::{Command, Edit, Json, ObjectId};
 
 use crate::wire::{count, member, object, refused, text};
 
@@ -48,6 +48,36 @@ pub struct Questions {
     asked: u64,
     waiting: VecDeque<Waiting>,
     answered: VecDeque<(Waiting, Answered)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeldBack {
+    pub level: AssetPath,
+    pub ids: Option<Vec<ObjectId>>,
+    pub was_refused: bool,
+}
+
+impl HeldBack {
+    fn of(about: &Question, was_refused: bool) -> Option<HeldBack> {
+        let (level, ids) = match about {
+            Question::DeleteObjects { level, ids } => (level, Some(ids.clone())),
+            Question::DeleteFile(file) => (file, None),
+            Question::Settings(_) | Question::PlayInWindow(_) => return None,
+        };
+        Some(HeldBack {
+            level: level.clone(),
+            ids,
+            was_refused,
+        })
+    }
+
+    pub(crate) fn holds(&self, command: &Command) -> bool {
+        let Edit::Delete(id) = &command.edit else {
+            return false;
+        };
+        let ids = self.ids.as_ref();
+        command.file == self.level && ids.is_none_or(|ids| ids.contains(id))
+    }
 }
 
 impl Default for Questions {
@@ -175,6 +205,20 @@ impl Questions {
         Some(rests.saturating_sub(at.elapsed()))
     }
 
+    pub fn refuse(&mut self, about: Question) {
+        self.refused.retain(|(known, _)| !known.is_like(&about));
+        self.refused.push((about, Instant::now()));
+    }
+
+    pub fn held_back(&self) -> Vec<HeldBack> {
+        let rests = |at: &Instant| at.elapsed() < self.rests_after_no;
+        let refused = self.refused.iter().filter(|(_, at)| rests(at));
+        let refused = refused.filter_map(|(about, _)| HeldBack::of(about, true));
+        let waiting = self.waiting.iter();
+        let waiting = waiting.filter_map(|it| HeldBack::of(&it.about, false));
+        refused.chain(waiting).collect()
+    }
+
     pub fn ask(
         &mut self,
         about: &Question,
@@ -233,8 +277,7 @@ impl Questions {
             self.waiting = others;
             let alike = alike.into_iter().map(|it| (it, Answered::No));
             self.answered.extend(alike);
-            self.refused.retain(|(known, _)| !known.is_like(&about));
-            self.refused.push((about, Instant::now()));
+            self.refuse(about);
         }
         self.answered.push_back((first, answer));
         while self.answered.len() > MOST_ANSWERS_KEPT {

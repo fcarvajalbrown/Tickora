@@ -68,11 +68,11 @@ jobs:
           - os: windows-latest
             parts: editor
           - os: windows-latest
-            parts: rest
+            parts: rest renderer
           - os: ubuntu-latest
             parts: dream editor
           - os: ubuntu-latest
-            parts: scenarios rest
+            parts: scenarios rest renderer
     name: debug (${{ matrix.os }}, ${{ matrix.parts }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -93,7 +93,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            parts: dream scenarios editor renderer
+          - os: windows-latest
+            parts: rest
+          - os: ubuntu-latest
+    name: release (${{ matrix.os }}${{ matrix.parts && format(', {0}', matrix.parts) }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -102,6 +108,9 @@ jobs:
         with:
           cache: release
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
+        env:
+          TICKORA_TEST_PARTS: ${{ matrix.parts }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER: python ${{ github.workspace }}/tools/build/run_part.py
 
   games:
     needs: changes
@@ -109,7 +118,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            games: starter
+          - os: windows-latest
+            games: new
+          - os: ubuntu-latest
+            games: starter new
+    name: games (${{ matrix.os }}, ${{ matrix.games }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -119,27 +135,28 @@ jobs:
           cache: games
       - run: cargo fetch --locked
       - name: Play the starter in its editor
+        if: ${{ contains(matrix.games, 'starter') }}
         shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
           cargo test --release -p starter-game --features editor --test agent --test editor --test live_files --test wiring
       - name: Create a new game, build it, play it and take its picture
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(matrix.games, 'new') }}
         run: cargo test --release -p tickora-new -- --ignored
       - name: Take pictures of the starter in two languages
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(matrix.games, 'starter') }}
         shell: bash
         env:
           STARTER_SCREENS: ${{ github.workspace }}/target/ci-languages
         run: cargo test --release -p starter-game --test screens the_language
       - name: Upload the pictures in two languages
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         uses: actions/upload-artifact@v4
         with:
           name: starter-languages-${{ runner.os }}
           path: target/ci-languages
       - name: Render scenario screenshots
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         shell: bash
         run: |
           rm -rf target/ci-shots
@@ -152,7 +169,7 @@ jobs:
           mkdir -p target/ci-shots/scenarios/goldens/starter
           cp -r templates/starter/work/look/. target/ci-shots/scenarios/goldens/starter/
       - name: Upload scenario screenshots
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         uses: actions/upload-artifact@v4
         with:
           name: scenario-shots-${{ runner.os }}

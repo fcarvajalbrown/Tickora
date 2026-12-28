@@ -39,7 +39,7 @@ mod wire;
 mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
-pub use backup::{BACKUP_FOLDER, Backup, Backups, Why};
+pub use backup::{BACKUP_FOLDER, Backup, Backups, By, Why};
 pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};
 pub use copies::{COPIED_ASIDE_CM, aside, copies, moved, named};

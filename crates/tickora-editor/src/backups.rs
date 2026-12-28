@@ -305,7 +305,7 @@ impl EditorApp {
         let mut chosen = None;
         ui.strong("Backups");
         ui.label(format!(
-            "Copies of the files that changed, in {BACKUP_FOLDER} of this project. Kept are the newest {NEWEST_KEPT}, then the last one of each day for {DAYS_KEPT} days, up to {} MB together. The newest copy of a file is never removed.",
+            "Copies of the files that changed, in {BACKUP_FOLDER} of this project. Kept are your newest {NEWEST_KEPT}, then the last one of each day for {DAYS_KEPT} days, and as many of an agent and of other programs. What an agent took away stays {DAYS_KEPT} days. All together up to {} MB. The newest copy of a file and your own last version are never removed.",
             MOST_BYTES / 1024 / 1024
         ));
         ui.add_space(8.0);

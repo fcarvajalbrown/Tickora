@@ -29,7 +29,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match create(&engine_folder(), &order) {
+    match create(&engine_folder(env!("CARGO_MANIFEST_DIR")), &order) {
         Ok(folder) => {
             println!("{}", next_steps(&order.name, &folder));
             ExitCode::SUCCESS
