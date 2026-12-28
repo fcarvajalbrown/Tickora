@@ -232,7 +232,7 @@ Four things in `tickora-render` must change, all found by reading the code:
 | The device asks for `downlevel_defaults`, which stops at 2048 pixels | The size limit the card really has; an editor window is often 2560 or 3840 wide |
 | `OffscreenSurface` cannot be read by another shader | One more texture use, and access to its view |
 | `draw3` waits until the card has finished | A way to draw without waiting |
-| A picture is at most 2048 pixels a side (`MAX_SIZE`) | Can stay at first: the 3D view is drawn smaller and stretched, as the game window does now |
+| A picture is at most 2048 pixels a side (`MAX_SIZE`) | Built later: a picture may be as large as the card allows (`docs/design/picture-size.md`) |
 
 wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1) needs 30. **Tickora stays on wgpu 30 until egui moves.**
 

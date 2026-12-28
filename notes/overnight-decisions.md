@@ -1563,3 +1563,18 @@ On `overnight/grade`; the page is "What is built of the grade" in `docs/design/b
 | The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
 | The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
 | Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
+
+## The size of the picture (open, for Felipe)
+
+On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the sheet `work/night-look/wide.jpg`. His answer 4.1: every pixel of the screen, with a setting to lower it. The Bunker has a slider called Resolution Scale, at 100% unless the player moves it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The first start on a screen of 3840, where a GTX 1080 would reach about 25 frames a second by the sum | always 100%, and the player lowers it; the first start chooses 75% on a large screen; a switch that lowers the picture by itself when frames are late, which The Bunker also has, off at first | always 100% (recommended: it is what he said and what The Bunker does, and a stronger card would lose sharpness for nothing. 75% holds 30 there, and 100% holds at 2560). The switch would be the next piece to build, not this one | `resolution_scale` in `Settings::default`, `tickora-app` and `coal-mine` |
+| How far the slider goes | 25% to 100%; up to 200% as in The Bunker, which draws four times the pixels | 25% to 100% in steps of 5 (recommended: he asked for a setting that lowers) | `LEAST_RESOLUTION` and `WHOLE_RESOLUTION` in `tone.rs` |
+| Its name and place | "Resolution scale", as The Bunker, beside Fullscreen; "Screen percentage", as Unreal; a part of Quality | the first (recommended: Quality then keeps meaning effects only) | the label in both `settings.rs`, `DISPLAY` in `menu.rs` |
+| How a lowered picture is stretched | a Catmull-Rom curve, Unreal's default; plain linear, softer; hard squares | the curve (recommended: sharper, 0.4 ms at 3840 on the RTX 3060). How The Bunker stretches is not known | `STRETCH_SHADER` in `renderer/stretch.rs` |
+| Film grain on a large picture | as large to the eye as at 1080; one pixel always, which nearly vanishes at 2160 | as large to the eye (recommended). The Bunker's grain on 4K is not known | `grain_of` in `post.rs` |
+| The most pixels in one picture | 7680x4320, about 1.7 GB; only what the card allows, 16384x16384, which would not fit in its memory | 7680x4320 (recommended: larger windows are stretched and do not crash) | `MOST_PIXELS` in `tickora-render` |
+| Titles at 2160 | two larger faces in the program, 0.7 MB; smaller titles | the larger faces (recommended). Nothing changes at 1080 | `SIZES` in `bake_font.py` |
+| Screenshots an agent asks for | stay at 2048; as large as the card allows | stay (recommended: larger ones cost an agent more to look at) | `MAX_SIZE` in `tickora-mcp` |

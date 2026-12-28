@@ -964,20 +964,25 @@ mod tests {
         assert_eq!(play.settings().graphics, Preset::Low.graphics());
         click_tab(&mut play, Tab::Display);
         assert_eq!(open_tab(&mut play), Tab::Display);
+        assert_eq!(play.display().resolution_scale, 100);
         point_at(&mut play, 2, Some(-1));
         play.click();
+        assert_eq!(play.settings().value_text(Field::ResolutionScale), "95%");
+        assert_eq!(play.display().resolution_scale, 95);
+        point_at(&mut play, 3, Some(-1));
+        play.click();
         assert_eq!(play.settings().value_text(Field::ViewWidth), "78");
-        point_at(&mut play, 3, Some(1));
+        point_at(&mut play, 4, Some(1));
         play.click();
         assert_eq!(play.settings().brightness, 1);
-        point_at(&mut play, 3, Some(-1));
+        point_at(&mut play, 4, Some(-1));
         play.click();
         play.click();
         assert_eq!(play.settings().brightness, -1);
-        point_at(&mut play, 4, None);
+        point_at(&mut play, 5, None);
         play.click();
         assert!(!play.settings().vsync);
-        point_at(&mut play, 5, Some(1));
+        point_at(&mut play, 6, Some(1));
         play.click();
         assert_eq!(play.settings().frame_limit, 30);
         click_tab(&mut play, Tab::Audio);
@@ -1329,8 +1334,9 @@ mod tests {
         let mut running = running(Mine::new(1));
         push(&mut running, PadButton::Start);
         running.game_mut().menu.open(Page::Settings(Tab::Display));
-        push(&mut running, PadButton::Down);
-        push(&mut running, PadButton::Down);
+        for _ in 0..3 {
+            push(&mut running, PadButton::Down);
+        }
         let field = Item::Set(Field::ViewWidth);
         assert_eq!(running.game().selected(), Some(field));
         push(&mut running, PadButton::Left);

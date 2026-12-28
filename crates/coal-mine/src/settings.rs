@@ -200,7 +200,7 @@ impl Field {
             Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
             Field::ResolutionScale => Words::new(
                 "Lower is faster and softer. Text stays sharp.",
-                "Más baja: más rápida y borrosa. El texto sigue nítido.",
+                "Más baja: más rápida. El texto sigue nítido.",
             ),
             Field::ViewWidth => Words::new(
                 "Degrees you see from left to right.",
