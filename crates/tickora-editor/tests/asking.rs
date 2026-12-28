@@ -1398,9 +1398,8 @@ fn more_than_fifty_deletes_beside_a_new_name_that_is_followed_still_ask() {
     let mut desk = Desk::new("asking-fifty");
     let mut client = desk.link();
     let kinds = Kinds::engine();
-    let new = |id: &str, kind: &str| {
-        Object::new(ObjectId::new(id).unwrap(), kind, [Hundredths::ZERO; 3])
-    };
+    let new =
+        |id: &str, kind: &str| Object::new(ObjectId::new(id).unwrap(), kind, [Hundredths::ZERO; 3]);
     let mut arrival = new("arrival-a", "arrival");
     arrival.name = "Top".to_string();
     let lamps = (0..51).map(|number| new(&format!("point_light-{number:04}"), "point_light"));
@@ -1424,7 +1423,10 @@ fn more_than_fifty_deletes_beside_a_new_name_that_is_followed_still_ask() {
     let edit = Edit::Change(ObjectId::new("arrival-a").unwrap(), field);
     let rename = Command::new(&AssetPath::new(ATTIC).unwrap(), edit);
     let step = |ids: &[ObjectId]| -> Vec<Command> {
-        delete(ATTIC, ids).into_iter().chain([rename.clone()]).collect()
+        delete(ATTIC, ids)
+            .into_iter()
+            .chain([rename.clone()])
+            .collect()
     };
     let ran = desk.while_asked(|| client.run("Tidy", &step(&ids)));
     assert!(matches!(ran, Err(Failed::MustAsk(_))), "{ran:?}");

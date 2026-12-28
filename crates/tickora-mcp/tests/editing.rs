@@ -621,7 +621,7 @@ fn an_agent_is_told_how_a_lamp_hangs_and_sets_it() {
         let id = placed(&mut editor, kind, [0, 0, 200], json!({}));
         let hangs = json!({ "id": id, "set": { "hangs": true, "wire_length": 40 } });
         editor.done("tickora_set_object", hangs);
-        let set = &each(&mut editor, &[id.clone()], "set")[0];
+        let set = &each(&mut editor, std::slice::from_ref(&id), "set")[0];
         assert_eq!(set["hangs"], json!(true), "{set}");
         assert_eq!(set["wire_length"].as_f64(), Some(40.0), "{set}");
         let too_long = json!({ "id": id, "set": { "wire_length": 1001 } });

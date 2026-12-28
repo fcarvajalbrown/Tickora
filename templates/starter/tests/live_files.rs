@@ -466,7 +466,10 @@ fn a_running_game_keeps_its_script_when_an_item_gets_another_name() {
     };
     let text = |text: &str| Edit::Text(Some(text.to_string()));
     let code = |name: &str| Edit::Script(Some(gives(name)));
-    run(&mut desk, vec![(RAG, text(item)), (script.as_str(), code("rag"))]);
+    run(
+        &mut desk,
+        vec![(RAG, text(item)), (script.as_str(), code("rag"))],
+    );
     desk.play();
     let folder = desk.editor.app().play().unwrap().folder().join(CHANGED);
     let in_the_game = || std::fs::read_to_string(folder.join(&script)).ok();
@@ -482,7 +485,10 @@ fn a_running_game_keeps_its_script_when_an_item_gets_another_name() {
     let project = desk.editor.app_mut().project_mut().unwrap();
     project.undo().unwrap();
     let louder = gives("rag").replace("1", "2");
-    run(&mut desk, vec![(script.as_str(), Edit::Script(Some(louder.clone())))]);
+    run(
+        &mut desk,
+        vec![(script.as_str(), Edit::Script(Some(louder.clone())))],
+    );
     assert_eq!(in_the_game(), Some(louder));
 }
 

@@ -78,7 +78,11 @@ fn is_in_the_picture(hands: &Hands, words: &str) {
     let place = found.unwrap_or_else(|| panic!("no {words:?} in {:?}", hands.all_texts()));
     let (width, height) = (SIZE.0 as f32, SIZE.1 as f32);
     let whole = Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(width, height));
-    assert!(whole.contains_rect(place.place), "{words}: {:?}", place.place);
+    assert!(
+        whole.contains_rect(place.place),
+        "{words}: {:?}",
+        place.place
+    );
 }
 
 #[test]
