@@ -1223,3 +1223,6 @@ Question 6 is answered: a checkpoint waits until the hunt is over. The others ar
 The twenty places of `cargo run --release --example places -- draw DIR` and the seven pictures of `scenarios/look.json` are byte for byte what they were before the bulb had its setting; `middle_room` shows a bulb. Nobody has looked at a wire of another length from near, nor at the setting in a window. In `templates/starter`:
 
 1. `cargo editor`, open the cellar, choose *Lamp by the oil* and drag *Wire Length*. The wire in the view follows. Take the tick away from *Hangs*: the bulb is gone and the warning says how to get it back.
+2. The second cellar is on `overnight/second-cellar`. Read GitHub run 52382949095 on fe19f2fe (`gh run view 52382949095`). If the job `games` fails, the reason is in `templates/starter/tests/cellar.rs` or in the changed levels of `crates/tickora-new/tests/new_game.rs`. If it is green, the branch can be merged.
+3. A person builds the small room from the list under "For the person who measures it" and writes the minutes into its table. The clicks were not tried in a window; a level with the same values was won by a scenario.
+4. Not looked at yet: the open note, the pack and the words on the screen in the new cellar, and the note in Spanish.
