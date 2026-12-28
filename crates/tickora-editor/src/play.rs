@@ -75,6 +75,7 @@ pub struct Play {
     start: String,
     in_game: Option<InGame>,
     follows: Result<(), String>,
+    takes_files: bool,
     worn: Arc<AssetSet>,
     pictures_sent: u32,
     count_later: BTreeSet<AssetPath>,
@@ -218,6 +219,10 @@ impl Play {
         self.with(|guest| guest.wear(&folder, set));
     }
 
+    pub(crate) fn takes_files(&self) -> bool {
+        self.takes_files
+    }
+
     pub(crate) fn count_later(&mut self, files: &[AssetPath]) -> bool {
         let files: Vec<AssetPath> = files
             .iter()
@@ -280,7 +285,7 @@ impl Play {
             start,
             folder,
         } = Handover::write(project, project.file())?;
-        game.wear(&project.asset_folder(), project.assets().set());
+        let takes_files = game.wear(&project.asset_folder(), project.assets().set());
         let options = Options {
             seed: Some(seed),
             start: Some(start.clone()),
@@ -319,6 +324,7 @@ impl Play {
                 waits: Vec::new(),
             }),
             follows: Ok(()),
+            takes_files,
             worn: project.assets().set().clone(),
             pictures_sent: 0,
             count_later: BTreeSet::new(),

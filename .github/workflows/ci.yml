@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
-          cargo test --release -p starter-game --features editor --test agent --test editor --test wiring
+          cargo test --release -p starter-game --features editor --test agent --test editor --test live_files --test wiring
       - name: Create a new game, build it, play it and take its picture
         if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-new -- --ignored

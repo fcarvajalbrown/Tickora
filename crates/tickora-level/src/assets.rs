@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::SystemTime;
 
@@ -373,8 +373,7 @@ impl ProjectAssets {
         else {
             return false;
         };
-        if !Arc::make_mut(&mut self.set).change_numbers(name, before, &after, &self.materials)
-        {
+        if !Arc::make_mut(&mut self.set).change_numbers(name, before, &after, &self.materials) {
             return false;
         }
         self.materials.insert(name.to_string(), after);

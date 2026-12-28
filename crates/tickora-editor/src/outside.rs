@@ -11,10 +11,12 @@ use tickora_project::{Clash, Keep, MATERIAL_ENDING};
 use crate::app::{EditorApp, Said};
 use crate::backups::Asks;
 use crate::open::OpenProject;
+use crate::play::Play;
 
 const SECONDS_BETWEEN_LOOKS: f64 = 0.5;
 const SECONDS_WHILE_UNSETTLED: f64 = 0.1;
 const MOST_NAMED: usize = 3;
+const READS_ONCE: &str = "This game reads its files once, when its program starts";
 
 pub(crate) fn what_counts_later(file: &AssetPath) -> &'static str {
     if file.has_ending(&MESH_ENDINGS) {
@@ -77,16 +79,22 @@ impl EditorApp {
     }
 
     fn tell_of_assets(&mut self, news: &News) {
+        let takes_files = self.play.as_ref().is_none_or(Play::takes_files);
         let is_later = self
             .play
             .as_mut()
+            .filter(|_| takes_files)
             .is_some_and(|play| play.count_later(&news.files));
-        let first = news.files.iter().find(|file| {
-            file.has_ending(&MESH_ENDINGS) || file.has_ending(&SOUND_ENDINGS)
-        });
+        let first = news
+            .files
+            .iter()
+            .find(|file| file.has_ending(&MESH_ENDINGS) || file.has_ending(&SOUND_ENDINGS));
         let mut words = format!("Read {} again", named(&news.files));
         if let Some(first) = first.filter(|_| is_later) {
             words = format!("{words}. {}", what_counts_later(first));
+        }
+        if !takes_files {
+            words = format!("{words}. {READS_ONCE}");
         }
         if let Some(broken) = news.broken.first() {
             self.said = Some(Said::Failed(broken.clone()));
