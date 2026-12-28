@@ -47,7 +47,7 @@ Details names what waits for the selected object. A script that cannot be read c
 
 ## Files of assets while it plays
 
-A material, a picture, a model or a sound that any program or an agent saves is seen or heard about half a second later, in Play in the 3D view and in the 3D view without a game. The game does not stop and keeps its moment.
+A material, a picture, a model or a sound that any program or an agent saves is seen or heard within about a second, in Play in the 3D view and in the 3D view without a game. The game does not stop and keeps its moment.
 
 | File | In the running game | From the next Play |
 | --- | --- | --- |
@@ -58,12 +58,12 @@ A material, a picture, a model or a sound that any program or an agent saves is 
 
 The status bar says which file was read and what waits; Details says it for the selected object. Loading a saved game or a checkpoint opens the level again, so the solid shape is new from there on too.
 
-- **Broken or half-written:** a file counts once it stood still between two looks, or after eight looks. One that cannot be read keeps the last good one, and the status bar says so once. The warning stays in the list until it is mended. A broken material file is looked at twice before it becomes a step.
+- **Broken or half-written:** a file counts once it stood still between two looks, or after four looks. One that cannot be read keeps the last good one, and the status bar says so once. The warning stays in the list until it is mended. A broken material file is looked at twice before it becomes a step.
 - **Deleted:** as when a file is missing at the start: the placeholder for a model, silence for a sound.
 - **What wants to stay repeatable:** nothing of a file reaches the state of the running game. Its lengths and shapes are those it began with (`Rules` in `level.rs` of the starter). The recording is still marked with the tick of the first change, as after a changed step, because a later replay reads the new files.
 - **Levels, scripts and the other text files that another program changes** still wait until the game ends, because they can need a question. Material files do not wait, unless the same one has an unsaved change.
 
-How it works: one thread looks at the times of the files, twice a second and ten times while something changes, reads only what changed, and makes it ready for the graphics card in pieces of 256 KB. Then it wakes the window, whose own thread exchanges the finished set. While nothing changes, a resting editor draws nothing. The parts: `Kept` and `again.rs` in `tickora-assets`, `ProjectAssets::look` in `tickora-level`, `ready.rs` in `tickora-render`, `watch_assets` in `tickora-editor`. No library was added: the look at changed times was there.
+How it works: one thread looks at the times of the files, twice a second and four times while something changes, reads only what changed, and makes it ready for the graphics card in pieces of 256 KB. Then it wakes the window, whose own thread exchanges the finished set. While nothing changes, a resting editor draws nothing. The parts: `Kept` and `again.rs` in `tickora-assets`, `ProjectAssets::look` in `tickora-level`, `ready.rs` in `tickora-render`, `watch_assets` in `tickora-editor`. No library was added: the look at changed times was there.
 
 How others do it: HPL2 reloads when told to. Unreal's editor watches the content folder and imports again. Bevy's asset server watches files. Taken: watching, because a person who works in a paint program should not have to come back and press a key.
 
@@ -78,6 +78,8 @@ Measured four times, release build, 960 by 540 on the PC with the RTX 3060, thre
 | Material | 5.4 to 10.2 ms | 0.2 to 0.5 s |
 | Model (the creature's body) | 5.5 to 6.0 ms | 0.2 to 0.4 s |
 | Sound of 2 seconds | 4.6 to 6.8 ms | 0.3 to 0.6 s |
+
+Since then a file has to stand still for a quarter of a second instead of a tenth, so add about 0.15 s to the last column for pictures, models and sounds.
 
 In the fourth run, just after builds and tests, one frame after the sound took 164 ms. It did not come back in the three quiet runs, and its cause was not found.
 

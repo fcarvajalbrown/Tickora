@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
@@ -16,10 +16,9 @@ use tickora_project::{Project, ProjectFolder};
 use tickora_render::texture::Content;
 use tickora_render::{Image, MaterialFile};
 
-const MOST_RESTLESS_LOOKS: u32 = 8;
+const MOST_RESTLESS_LOOKS: u32 = 4;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(500);
-const WHILE_RESTLESS: Duration = Duration::from_millis(100);
-const ANSWERS_WITHIN: Duration = Duration::from_millis(20);
+const WHILE_RESTLESS: Duration = Duration::from_millis(250);
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AssetFile {
@@ -34,35 +33,14 @@ pub type Wakes = Box<dyn FnOnce() + Send>;
 
 struct AtWork {
     answer: Receiver<Looked>,
-    is_wanted: Arc<AtomicBool>,
+    hurries: Sender<()>,
     is_awaited: Arc<AtomicBool>,
 }
 
 impl AtWork {
     fn hurry(&self) {
-        self.is_wanted.store(true, Ordering::Relaxed);
+        let _ = self.hurries.send(());
     }
-
-    fn await_it(&self) {
-        self.is_awaited.store(true, Ordering::Relaxed);
-        self.hurry();
-    }
-}
-
-impl Drop for AtWork {
-    fn drop(&mut self) {
-        self.await_it();
-    }
-}
-
-fn may_go_on_after(time: Duration, is_wanted: &AtomicBool) -> bool {
-    let mut left = time;
-    while !left.is_zero() && !is_wanted.load(Ordering::Relaxed) {
-        let nap = left.min(ANSWERS_WITHIN);
-        thread::sleep(nap);
-        left -= nap;
-    }
-    !is_wanted.load(Ordering::Relaxed)
 }
 
 #[derive(Default)]
@@ -202,7 +180,7 @@ fn between(before: &[AssetFile], now: &[AssetFile]) -> BTreeSet<PathBuf> {
 }
 
 impl Job {
-    fn work_until(mut self, is_wanted: &AtomicBool) -> Looked {
+    fn work_until(mut self, hurried: &Receiver<()>) -> Looked {
         loop {
             let (root, set) = (self.root.clone(), self.set.clone());
             let (before, makes_ready) = (self.before.clone(), self.makes_ready.clone());
@@ -212,7 +190,7 @@ impl Job {
                 Found::Restless(restless) => (WHILE_RESTLESS, Some(restless)),
                 _ => return looked,
             };
-            if !may_go_on_after(nap, is_wanted) {
+            if hurried.recv_timeout(nap) != Err(RecvTimeoutError::Timeout) {
                 return Looked {
                     found: seen.map_or(Found::Nothing(before), Found::Restless),
                     must_read: looked.must_read,
@@ -341,15 +319,15 @@ impl ProjectAssets {
         let settles = Settles::Since(self.restless.take());
         let job = self.job(root, settles);
         let (tells, answer) = mpsc::channel();
-        let is_wanted = Arc::new(AtomicBool::new(false));
+        let (hurries, hurried) = mpsc::channel();
         let is_awaited = Arc::new(AtomicBool::new(false));
         self.at_work = Some(AtWork {
             answer,
-            is_wanted: is_wanted.clone(),
+            hurries,
             is_awaited: is_awaited.clone(),
         });
         thread::spawn(move || {
-            let looked = job.work_until(&is_wanted);
+            let looked = job.work_until(&hurried);
             if tells.send(looked).is_ok() && !is_awaited.load(Ordering::Relaxed) {
                 wakes();
             }
@@ -374,7 +352,8 @@ impl ProjectAssets {
 
     pub fn finish(&mut self, root: &Path) -> Option<News> {
         let at_work = self.at_work.take()?;
-        at_work.await_it();
+        at_work.is_awaited.store(true, Ordering::Relaxed);
+        at_work.hurry();
         match at_work.answer.recv() {
             Ok(looked) => self.take(root, looked),
             Err(_) => {

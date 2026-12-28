@@ -173,3 +173,20 @@ fn a_look_goes_on_alone_and_wakes_the_window_only_when_something_changed() {
     assert_eq!(files(&news), [PAINT]);
     assert_eq!(project.paint().pixels[0], 77);
 }
+
+#[test]
+fn ten_saves_in_a_second_are_read_once_or_twice() {
+    let mut project = Project::new("often");
+    let (start, mut saves, mut reads) = (Instant::now(), 0, 0);
+    while start.elapsed() < Duration::from_millis(3_000) {
+        if saves < 10 && start.elapsed() >= Duration::from_millis(100) * saves {
+            saves += 1;
+            project.write(PAINT, &painted(100 + saves as u8));
+        }
+        let news = project.assets.look(&project.root, Box::new(|| {}));
+        reads += u32::from(news.is_some());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!((1..=2).contains(&reads), "{reads}");
+    assert_eq!(project.paint().pixels[0], 110);
+}

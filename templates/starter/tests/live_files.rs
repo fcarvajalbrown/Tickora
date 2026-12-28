@@ -349,21 +349,6 @@ fn a_sound_that_is_playing_is_heard_as_its_new_file() {
 }
 
 #[test]
-fn ten_saves_in_a_second_are_read_once_or_twice() {
-    let mut desk = Desk::new("often");
-    desk.play();
-    let read = |desk: &Desk| desk.editor.app().project().unwrap().assets_read();
-    let before = read(&desk);
-    for save in 0..10 {
-        desk.write(PICTURE, painted([save * 20, 20, 220]));
-        desk.wait(4);
-    }
-    desk.wait(ABOUT_A_SECOND);
-    let times = read(&desk) - before;
-    assert!((1..=2).contains(&times), "{times}");
-}
-
-#[test]
 fn a_material_changed_by_an_agent_is_seen_in_the_running_game() {
     let mut desk = Desk::new("agent");
     desk.play();

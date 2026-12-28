@@ -14,7 +14,7 @@ use crate::open::OpenProject;
 use crate::play::Play;
 
 const SECONDS_BETWEEN_LOOKS: f64 = 1.0;
-const SECONDS_WHILE_UNSETTLED: f64 = 0.1;
+const SECONDS_WHILE_UNSETTLED: f64 = 0.25;
 const MOST_NAMED: usize = 3;
 const READS_ONCE: &str = "This game reads its files once, when its program starts";
 
