@@ -35,7 +35,7 @@ const CAN_REST: [f64; 3] = [50.0, 17.0, -12.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [-12.0, -4.0, -46.0];
 const CAN_YAW: f64 = -100.0;
-const CAN_AT_THE_FILLER: [f64; 3] = [10.0, 12.0, 9.0];
+const CAN_AT_THE_FILLER: [f64; 3] = [10.0, 3.0, 13.5];
 const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
@@ -1507,6 +1507,23 @@ mod tests {
                 out < 2.4 && x * side[0] + z * side[1] > 0.8 * out
             });
             assert!(held, "nothing of the hand {name} the bar");
+        }
+    }
+
+    #[test]
+    fn the_spout_is_over_the_filler_when_the_can_is_poured() {
+        const SPOUT_CM: [f64; 3] = [14.0, -3.6, 43.0];
+        const FILLER_CM: [f64; 3] = [-55.0, 13.0, 129.5];
+        const NEAREST_CM: f64 = 150.0 + HALF_WIDTH_CM as f64;
+        let hand = [0, 1, 2].map(|i| CAN_REST[i] + CAN_AT_THE_FILLER[i]);
+        let tip = rolled(hanging_can(SPOUT_CM), -CAN_POURS);
+        let [ahead, right, up] = [0, 1, 2].map(|i| hand[i] + tip[i]);
+        for stands in [NEAREST_CM, f64::from(crate::power::GENERATOR_REACH_CM)] {
+            let away = stands + FILLER_CM[1];
+            let aside = right / ahead + FILLER_CM[0] / away;
+            let above = up / ahead - (FILLER_CM[2] - look::EYE_HEIGHT_CM) / away;
+            assert!(aside.abs() < 0.03, "{stands}: {aside}");
+            assert!((0.0..0.05).contains(&above), "{stands}: {above}");
         }
     }
 
