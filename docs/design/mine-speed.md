@@ -261,6 +261,7 @@ Walls, wood, rock, floor, light, grade, faster lamps and the mends of the render
 - **The guess was right:** 7.6 to 7.7 ms for the card with the lantern open, and 7.6 was measured.
 - **It holds the 30 pictures a second at 1920x1080 with about 13 ms to spare,** at the slowest place known. Two other slow places are faster: row 8, column 7, 270 degrees, 6.9 ms and row 17, column 7, 0 degrees, 6.6 ms, lantern open, no hunter. The walk over all 166 tiles was not run again, so a slower place may have come with the new walls.
 - Of the 7.5 ms, surfaces take 5.7, contact shadows 0.7, bloom 0.3, smooth edges 0.2, fog 0.2, grade 0.14, mirrors 0.1, shadow maps 0.07.
+- **The three mends after it cost nothing that can be seen** (c4838e80: slope bias of the hanging lamps, no highlight of the round light, road numbers): card 7.1 to 7.2 ms shut and 7.5 to 7.6 open, three runs each, as before. Another maker drew pictures beside these runs, so their slowest pictures, up to 26.0 ms by the sum, are not to be compared.
 - The first three pictures after loading take 45 to 131 ms, with the card still at 375 MHz.
 
 ## Next step: the mends of the renderer, when the computer is free
