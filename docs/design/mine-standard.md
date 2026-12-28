@@ -90,6 +90,65 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The joined look: walls, floor, rock, light and grade in one mine
+
+Four makers worked apart; `overnight/mine-look-joined` is the first program that has all of it: the faster lamps, lamp boxes, depth in walls and the grade (`overnight/grade` 576c7d16), the wood, rock, floor and track (`overnight/roads-floor` ea838fd5, kit 31) and the light of lantern and lamps (`overnight/lantern-light` c70b1641). **Nothing of the joined look has been drawn or timed on a card yet.** The sums below are arithmetic from the makers' own measurements.
+
+### What each maker had not seen
+
+| Number or picture | Made with | Not seen | So |
+| --- | --- | --- | --- |
+| The grade's twelve numbers | kit 29, the old lantern | dark wood, the rock of kit 31, the filled shadow of the flame, dimmer lamps | draw with and without `--grade off` and look at the shade: it was fitted while the shadows were black |
+| The lantern's 48, 5 and 20 degrees, the roads' lamps 2.5 and bounce 14 | kits 29 and 30, no grade | the rock of kit 31 with its painted damp and soot, the grade | the ratios of light and shadow are to be measured again |
+| The painted marks of the rock, 0.14 and 0.03 | kit 31, the old lantern, no grade | the filled shadow | a mark may now be hardly seen, or the rock too flat |
+| The times of rock and lantern | the renderer before a point light was worked out only where it reaches | that mend, about 2.7 ms | see "The time" |
+
+No number was changed by two makers. The lantern's branch holds the nineteenth part (wood, kit 30) and not the twentieth (rock, kit 31).
+
+### What must be baked anew
+
+`assets/gen/mine/light/kit.tkp`, the bounce with the kit, was baked with kit 30. Kit 31 has other colours and other hollows in the rock. The game reads the old file without a word: its test compares boxes and lamps, not walls, because the kit is not in the repository. The command is in "Next step". `mine.tkp`, the bounce without the kit, is compared with the mine by a test on every run.
+
+### The flame and lamp boxes
+
+The flame in the hand and the light on the arm ask how the lamp overhead shines on them. Both now ask for its box too (`share_of_its_box` in `look/mod.rs`), so a lamp kept in the next room neither dims the one nor lights the other. No lamp of the mine has a box, so no picture changes. `mine_shot --lamp-box` lays its box after the hand is lit and does not show this.
+
+### The time
+
+**The 10.15 to 10.32 ms of the open lantern are from before the mend of [light-reach.md](light-reach.md).** Neither the rock's nor the lantern's branch had it. At the slowest place, row 7.6, column 7, 305 degrees, hunter in view, it takes the open lantern from 10.23 to 7.51 ms.
+
+| Open lantern, RTX 3060, 1920x1080 | Card, middle, ms | Slowest 1%, ms |
+| --- | --- | --- |
+| Measured with kit 30, without the mend | 10.15 to 10.32 | 10.62 to 10.69 |
+| The mend, as measured with the old lantern | -2.72 | taken as the same |
+| Kit 31 | +0.04 | 0 |
+| The grade, measured at another place | +0.04 | +0.04 |
+| Things in three roads, not joined yet | +0.05 | +0.05 |
+| **Sum, not measured** | **7.6 to 7.7** | **8.0 to 8.1** |
+| Card for a GTX 1080, times 1.43 | 10.8 to 11.1 | 11.4 to 11.5 |
+| Processor, 5.3 to 5.7 in the middle, 5.8 to 12.5 at the slowest 1%, times 1.25 | 6.6 to 7.2 | 7.3 to 15.6 |
+| **A GTX 1080's picture, of 33.3** | **17.4 to 18.2** | **18.7 to 27.2** |
+
+- **It holds, with 6 ms left in the worst sum.** That sum lays the slowest card on the slowest processor, which need not be the same picture.
+- The round light of the open lantern now reaches 450 cm where it reached 400, and is far stronger. The mend may give back a little less than 2.72.
+- Height pictures on the trial walls would add 0.55 ms here, 0.8 for a GTX 1080. No wall has one yet.
+- If the mend gave nothing at all, the middle would be 21.3 to 22.1 ms, and the slowest sum about 31: still under 33.3, with little left.
+- No GTX 1080 has run it. The mend is a branch in the shader, which an older card may do worse.
+
+**Is 9.9 still the right aim? No, not as it stands.** No page says where it comes from; it is what the slowest place took when the lantern was shut. The program is now about 2 ms under it, so 9.9 would let 2 ms go without anybody noticing. From the picture's 33.3 ms, with the processor at its worst, the card may take 12.4 ms. Recommended: **8.5 ms for the slowest 1% with the lantern open**, which has room for the height pictures only if something is saved first, and 9.9 as the line that is never crossed. To be set by the first measurement, and Felipe's to decide.
+
+### What could be saved, cheapest first
+
+Nothing of this is built. For a GTX 1080, ms.
+
+| What | Gain | Work | Cost to the picture |
+| --- | --- | --- | --- |
+| **Two pictures in the queue**, `desired_maximum_frame_latency` 2 in `renderer/window.rs`. Card and processor then work side by side | the whole picture takes the longer of the two and not their sum: from about 18 to about 11 in the middle | one number | none; the mouse answers about one picture later. Already an open row in the log |
+| **Fewer small stains far off**, by the rules in `mine.marks.json` or a distance in `look/laid.rs` | all stains cost 2.2 to 2.4, a part of it processor, before the mend; a third fewer gives about 0.7 | small | walls beyond 8 m a little cleaner |
+| **Keep the depth of the contact shadow pass**, so that a surface behind another is not lit | 0 to 3, a guess: how often surfaces lie over each other here was never counted. Count first | small, but every stored picture must be compared | none wanted; where two surfaces share a depth the other may win |
+
+Looked at and not worth it: shadow maps take 0.04 ms of the card. Meshes far away: a million triangles cost 1.1 ms, and the whole place has about 217,000, so simpler ones could save a tenth of a millisecond.
+
 ## The twentieth part: rock where water and men have been
 
 Pass 7 of the level, on the materials of pass 6: the rock, which in lantern light was one clean tan. **The pictures are not graded here.** The twenty-three views of `roads7` again in `work/night-look/roads8`, and one sheet, `work/night-look/rock.jpg`: before, after, The Bunker. Kit folder `work/kit-made-31`, kit branch `overnight/kit`. No renderer code, no lamp, no rule of play, no hash and no collision was touched.
@@ -1574,12 +1633,69 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The rock is built and drawn (twentieth part). Start from kit folder `work/kit-made-31`, kit branch `overnight/kit`, and this branch. Another worker has `LANTERN`, `beam()`, `ROADS` in `look/mod.rs` and `look/bounce.rs` on `overnight/lantern-light`: leave those until it is joined, then draw the twenty-three views again.
+**The joined look, when the computer is free.** Everything above is on `overnight/mine-look-joined`; the older branch `overnight/mine-look` is another piece of work and stays. Git Bash, nothing else running, about 3 GB of disk. Start when `work/quiet-computer.txt` is gone.
 
-1. **Judge the pictures**: `work/night-look/rock.jpg` and `roads8`, by someone who did not make them.
-2. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
-3. **Seeps on the painted runs**: both are laid by lot today, so a wall can have a painted run and a stain of water half a metre from it. One table of places, read by both, would join them.
-4. **The wreck's end of track** shows two rail stubs and little ground on the pale floor of (3, 8).
+```bash
+cd C:/Projects/Tickora/work/trees/lantern && git switch overnight/mine-look-joined && git pull
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/lantern
+W=C:/Projects/Tickora/work; KIT=$W/kit-made-31; B=$CARGO_TARGET_DIR/release/examples; L=$W/relief/look
+build() { bash tools/build/gnu-env.sh cargo build --release -p tickora-mine "$@"; }
+```
+
+**1. Bake the light with kit 31,** then build the rest: the file is packed into the program. The `--check` line must say that the light without the kit is still right.
+
+```bash
+build --example bake_light && TICKORA_MINE_KIT=$KIT $B/bake_light.exe --threads 4
+env -u TICKORA_MINE_KIT $B/bake_light.exe --check
+build --example mine_shot --example mine_walk_cost && mkdir -p $L && cp $B/mine_{shot,walk_cost}.exe $L/
+env -u TICKORA_MINE_KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test bounce
+TICKORA_MINE_KIT=$KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test cost
+git commit -m "feat(mine): the lamps' bounce baked with kit 31" assets/gen/mine/light/kit.tkp && git push
+```
+
+**2. Draw the twenty-three views of `roads8` into `roads10`,** and the four lantern views without the grade beside them.
+
+```bash
+SHOT=$L/mine_shot.exe KIT=$KIT bash $W/rock/shots.sh $W/night-look/roads10
+grep '^open_' $W/rock/views.txt | tr -d '\r' | while read v; do
+  TICKORA_MINE_KIT=$KIT $L/mine_shot.exe --out $W/night-look/roads10/no-grade --size 1920x1080 --grade off $v; done
+```
+
+**3. Draw the corner's eight views.**
+
+```bash
+tr -d '\r' < $W/rock/corner.txt | while read v; do
+  TICKORA_MINE_KIT=$KIT $L/mine_shot.exe --out $W/night-look/roads10/corner --size 1920x1080 $v; done
+```
+
+**4. Measure the slowest place, shut and open,** three runs of each. Wanted: card about 7.2 shut and 7.6 to 7.7 open, the slowest 1% under 33.3 ms by the sum.
+
+```bash
+for r in 1 2 3; do for l in beam glow; do
+  TICKORA_MINE_KIT=$KIT $L/mine_walk_cost.exe look 7.6 7.0 305 --frames 600 --hunter --lantern $l > $L/slow-$l-$r.log 2>&1
+  grep -E "^card ms|^processor ms|GTX 1080" $L/slow-$l-$r.log; done; done
+TICKORA_MINE_KIT=$KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test cost -- --ignored --nocapture
+```
+
+**5. The 189 pictures without a kit,** against the grade's branch, which has neither the new light nor the new floors.
+
+```bash
+git switch --detach 576c7d16 && build --example mine_shot && mkdir -p $W/relief/grade && cp $B/mine_shot.exe $W/relief/grade/
+git switch overnight/mine-look-joined
+cd $W/relief && sed '/^export TICKORA_MINE_KIT/d' shots.sh > shots_plain.sh
+for v in grade look; do env -u TICKORA_MINE_KIT bash shots_plain.sh $v v_plain_$v; done
+python cmp.py v_plain_grade v_plain_look
+```
+
+Wanted: 189 pictures, and none of `dream` and `mare` differs. The others differ where the lantern or a lamp of the roads shines; look at the ones with the most pixels. Then delete `target/lantern`.
+
+**6. Judge** `roads10` beside `roads8` and The Bunker, by someone who made none of it, with the table "What each maker had not seen" in hand. After Felipe's yes the stored pictures of the mine are recorded anew.
+
+**Left for the makers of the rock:**
+
+1. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
+2. **Seeps on the painted runs**: both are laid by lot today, so a wall can have a painted run and a stain of water half a metre from it. One table of places, read by both, would join them.
+3. **The wreck's end of track** shows two rail stubs and little ground on the pale floor of (3, 8).
 
 Scratch files: `work/rock`. `examples.sh` builds, `kit.sh NAMES` or `kit.sh pictures` makes parts of kit 31 again, `shots.sh FOLDER [VIEW]` draws, `measure.py BEFORE AFTER` measures the rock, `stretch.py` the ledges, `preview2.py SEED` shows the marks of the four lantern walls without a build, `cost.sh` measures kit 30 and 31 in turn, `final.py` makes the sheet.
 

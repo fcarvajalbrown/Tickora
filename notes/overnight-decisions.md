@@ -1606,3 +1606,11 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunk
 | The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
 | The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
 | The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
+
+## The joined look of the mine (open, for Felipe)
+
+On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`, "The time".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How long the slowest place may take on the RTX 3060, card, slowest 1% | 9.9 ms as until now, found with the lantern shut and before lamps were made cheaper; 8.5 with the lantern open, and 9.9 never crossed; the most a GTX 1080 allows by the sum, 12.4 | nothing changed yet. Recommended: 8.5, because the program should now take about 8.1, and 9.9 would let 2 ms go unseen. The Bunker's notes here name no limit for a picture | none needed |
