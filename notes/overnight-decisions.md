@@ -1786,11 +1786,11 @@ Two lines of work became one. Neither look was changed; these are the places whe
 
 ## The joined look, drawn for the first time (open, for Felipe)
 
-On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, drawn". What The Bunker does about the light at the eye with the lantern out was not looked up again for this.
+On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, drawn". Our notes on The Bunker name no light at the eye; `docs/research/bunker-comparison.md` has its torch pictures at a mean of 14 to 18 of 255 and a median of 7 to 16. A picture of it with no light at all was not found in the notes, and no new search was made.
 
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
-| How dark the mine is with the lantern out. Today a player cannot find the way: 96% of `walk-3` is under 4 of 255 | a. More light at the eye, 0.30, about three times today's: edges of posts can be told, the far dark stays black (recommended: the dark should frighten, not stop the player). b. 0.45. c. 0.15 as before the boarded road, hardly seen. d. As it is, black | none: d stays until he answers | `EYE_INTENSITY` in `look/mod.rs` and `eye` in `specs/mine/look/light.json`; to look first, `mine_shot --eye-light 3.3` |
+| How dark the mine is with the lantern out. Today a player cannot find the way: 96% of `walk-3` is under 4 of 255 | a. More light at the eye, 0.45, five times today's: the wall beside him, his hand and the road numbers can be told, the road ahead stays black (recommended: the dark should frighten, not stop the player). b. 0.30, the same but fainter. c. 0.15 as before the boarded road, hardly seen. d. As it is, black | none: d stays until he answers | `EYE_INTENSITY` in `look/mod.rs` and `eye` in `specs/mine/look/light.json`; to look first, `mine_shot --eye-light 5`; four of them side by side, `work/drawn/dark4.png` |
 | The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
 | The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
 | The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |
