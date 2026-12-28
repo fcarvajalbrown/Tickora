@@ -85,6 +85,7 @@ fn scenes(lamp_is_lit: bool) -> Result<Vec<(&'static str, Scene3)>, String> {
                 at: [x, y, EYES_CM],
                 yaw: view.yaw,
                 pitch: view.pitch,
+                movement: 1.0,
             };
             Ok((view.name, look::scene(played.sim(), 0, eye)))
         })

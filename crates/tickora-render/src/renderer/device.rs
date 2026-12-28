@@ -40,6 +40,10 @@ impl GraphicsDevice {
             name: raw.name.clone(),
             backend: raw.backend.to_str().to_string(),
             device_type: device_type(raw.device_type).to_string(),
+            driver: [raw.driver.as_str(), raw.driver_info.as_str()]
+                .join(" ")
+                .trim()
+                .to_string(),
         };
         let software = raw.device_type == wgpu::DeviceType::Cpu;
         let _loading = software.then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME));

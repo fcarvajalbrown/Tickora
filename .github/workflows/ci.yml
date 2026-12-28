@@ -148,7 +148,9 @@ jobs:
         shell: bash
         env:
           STARTER_SCREENS: ${{ github.workspace }}/target/ci-languages
-        run: cargo test --release -p starter-game --test screens the_language
+        run: |
+          cargo test --release -p starter-game --test screens the_language
+          cargo test --release -p starter-game --test meters
       - name: Upload the pictures in two languages
         if: ${{ always() && contains(matrix.games, 'starter') }}
         uses: actions/upload-artifact@v4

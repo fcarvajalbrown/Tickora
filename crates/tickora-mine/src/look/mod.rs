@@ -189,12 +189,22 @@ pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
 }
 
 pub fn scene3_supplied(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    scene3_steadied(mine, tick, eye, supply, 1.0)
+}
+
+pub fn scene3_steadied(
+    mine: &Mine,
+    tick: u64,
+    eye: Eye,
+    supply: Supply,
+    head_movement: f64,
+) -> Scene3 {
     if let Some(asleep) = mine.dream() {
         return dream::scene(asleep, tick, eye);
     }
     let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
-    let eye = events::shaken(mine, tick, eye);
+    let eye = events::shaken(mine, tick, eye, head_movement);
     staged_supplied(mine, tick, eye, *generator, lamp.on, supply)
 }
 

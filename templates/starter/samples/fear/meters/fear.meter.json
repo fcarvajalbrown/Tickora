@@ -1,0 +1,44 @@
+{
+  "format": "tickora-meter 0",
+  "label": "Fear",
+  "from": 0,
+  "to": 100,
+  "starts_at": 0,
+  "moves": [
+    {
+      "while": "in_the_dark",
+      "by": 8
+    },
+    {
+      "while": "in_the_light",
+      "by": -12
+    }
+  ],
+  "shows": [
+    {
+      "effect": "dark_edges",
+      "from": 20,
+      "to": 100,
+      "strength": 90
+    },
+    {
+      "effect": "less_colour",
+      "from": 30,
+      "to": 100,
+      "strength": 70
+    },
+    {
+      "effect": "grain",
+      "from": 40,
+      "to": 100,
+      "strength": 35
+    },
+    {
+      "effect": "sound",
+      "file": "audio/thud_soft.wav",
+      "from": 35,
+      "to": 100,
+      "strength": 80
+    }
+  ]
+}

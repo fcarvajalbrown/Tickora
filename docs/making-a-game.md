@@ -297,6 +297,28 @@ Your game speaks English and Spanish, and *Language* in its settings changes it 
 
 To keep to one language, delete `languages/es.json`, and *Language* is gone from the settings. [words.md](design/words.md) has the rest.
 
+### A meter: fear, air, health
+
+A meter is a number that goes up and down by rules and changes what the player sees and hears. Try the one that comes with your game first:
+
+```
+cargo run --release -- --project samples/fear
+```
+
+Press F to put the lamp out and wait. The edges go dark, the colours fade and a heart is heard. Press F again and it all goes away.
+
+1. Copy `samples/fear/meters/fear.meter.json` into a folder `meters/` of your game, or make one in *Window > Meter*. A meter there counts in every level.
+2. `moves` says what changes it, in points a second. `"while"` is `always`, `in_the_dark`, `in_the_light`, `running`, `lamp_is_on`, `creature_near` (with `"within"`, in cm) or `hunted`.
+3. `shows` says what it does. Each entry grows from nothing at `from` to its `strength`, at most 100, at `to`. The effects are `dark_edges`, `grain`, `less_colour` and `sound`, which needs a `file`, played in a loop.
+4. `marks` makes something happen at a number: `{"at": 100, "going": "up", "ends": "You ran from your own shadow."}` ends the game, and `"run": "faint"` in place of `ends` runs a function of your script.
+5. For a bandage or a flask of air, give an item `"gives": [{"meter": "health", "by": 30}]`.
+
+**It worked when** the picture changes as you play.
+
+**If nothing changes**, read the terminal: a mistake in the file is named there.
+
+Nothing is drawn on the screen for it, as in Amnesia. `"on_screen": "when_it_moves"` or `"always"` adds a thin bar. [meters-comfort.md](design/meters-comfort.md) has the rest.
+
 ### Your own font
 
 1. Put a `.ttf` or `.otf` file in a folder `fonts/` of your game.

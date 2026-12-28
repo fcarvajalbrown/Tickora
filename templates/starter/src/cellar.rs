@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
+use tickora_app::meters::{self, ShownMeters};
 use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
@@ -93,7 +94,9 @@ impl Cellar {
         }
         if !plan.meters.is_empty() {
             world.register::<MeterStates>();
+            meters::register(&mut world);
             put(&mut world, player, MeterStates::at_start(&plan.meters));
+            put(&mut world, player, ShownMeters::default());
         }
         if levels.are_several() || plan.has_notes() {
             world.register::<Journal>();
@@ -367,6 +370,25 @@ impl Cellar {
                 put(&mut self.world, entity, emitter);
             }
         }
+    }
+
+    fn show_the_meters(&mut self) {
+        let Some(states) = self.world.get::<MeterStates>(self.player).cloned() else {
+            return;
+        };
+        let value = |name: &str| states.get(name).map(|state| state.value());
+        let (bank, rng) = (&self.plan.rules.bank, &mut self.sound_rng);
+        let emitter = |file: &str| {
+            let sound = sounds::placed(bank, file, Fx::ZERO, true)?;
+            audio::emitter(bank, rng, sound).ok()
+        };
+        let meters = &self.plan.meters;
+        meters::show(&mut self.world, self.player, meters, value, emitter)
+            .expect("Cellar::new registers every component");
+    }
+
+    pub fn shown_meters(&self) -> Option<&ShownMeters> {
+        self.world.get(self.player)
     }
 
     fn make_noise(&mut self, loudness: Fx) {
@@ -786,11 +808,13 @@ impl Sim for Cellar {
             } else {
                 self.play_things(rng);
                 self.sound_the_things();
+                self.show_the_meters();
             }
             self.end_as_the_level_says();
         } else {
             let player = self.edit::<Player>(self.player);
             player.ended_ticks = player.ended_ticks.saturating_add(1);
+            meters::silence(&mut self.world);
         }
         self.move_the_ears();
     }

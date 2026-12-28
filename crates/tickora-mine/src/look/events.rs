@@ -93,7 +93,7 @@ pub(super) fn cage_height(mine: &Mine) -> Option<f64> {
     (height < CAGE_HIDDEN_CM).then_some(height)
 }
 
-pub(super) fn shaken(mine: &Mine, tick: u64, mut eye: Eye) -> Eye {
+pub(super) fn shaken(mine: &Mine, tick: u64, mut eye: Eye, head_movement: f64) -> Eye {
     let playing = mine.outcome() == Outcome::Playing;
     let force: f64 = mine
         .roofs()
@@ -108,7 +108,8 @@ pub(super) fn shaken(mine: &Mine, tick: u64, mut eye: Eye) -> Eye {
             let apart = (x - eye.location[0]).hypot(y - eye.location[1]);
             strength * (1.0 - apart / SHAKE_REACH_CM).max(0.0)
         })
-        .fold(0.0, f64::max);
+        .fold(0.0, f64::max)
+        * head_movement;
     if force > 0.0 {
         let time = tick as f64;
         eye.pitch += SHAKE_DEGREES * force * (time * 1.9).sin();

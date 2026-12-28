@@ -177,6 +177,7 @@ fn no_gap_between_two_pieces_shows_what_is_behind_them() {
                 at: [x + BESIDE_THE_MIDDLE[0], y + BESIDE_THE_MIDDLE[1], EYES_CM],
                 yaw,
                 pitch,
+                movement: 1.0,
             };
             let scene = without_light_and_air(&cellar, eye);
             let (display, unlit) = (Display::default(), ViewMode::Unlit);

@@ -47,12 +47,13 @@ pub enum Field {
     Sensitivity,
     InvertY,
     Run,
+    HeadMovement,
     View,
     Stats,
 }
 
 impl Field {
-    pub const ALL: [Field; 28] = [
+    pub const ALL: [Field; 29] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
@@ -79,6 +80,7 @@ impl Field {
         Field::Sensitivity,
         Field::InvertY,
         Field::Run,
+        Field::HeadMovement,
         Field::View,
         Field::Stats,
     ];
@@ -110,6 +112,7 @@ impl Field {
             Field::Volume => Words::new("Volume", "Volumen"),
             Field::Sensitivity => Words::new("Mouse sensitivity", "Sensibilidad"),
             Field::InvertY => Words::new("Invert Y", "Invertir Y"),
+            Field::HeadMovement => Words::new("Head movement", "Movimiento de la cabeza"),
             Field::Run => Words::new("Run", "Correr"),
             Field::View => Words::new("View", "Vista"),
             Field::Stats => Words::new("Stats overlay", "Datos en pantalla"),
@@ -211,6 +214,10 @@ impl Field {
                 "Push the mouse away to look down.",
                 "Aleja el mouse para mirar hacia abajo.",
             ),
+            Field::HeadMovement => Words::new(
+                "How far the view shakes. 0 keeps it still.",
+                "Cuánto tiembla la vista. 0 la deja quieta.",
+            ),
             Field::Run => Words::new(
                 "Hold Shift, or press it to switch.",
                 "Mantén Shift, o presiónalo para alternar.",
@@ -229,7 +236,11 @@ impl Field {
     pub fn is_switch(self) -> bool {
         !matches!(
             self,
-            Field::ViewWidth | Field::Brightness | Field::Volume | Field::Sensitivity
+            Field::ViewWidth
+                | Field::Brightness
+                | Field::Volume
+                | Field::Sensitivity
+                | Field::HeadMovement
         )
     }
 }
@@ -321,6 +332,10 @@ impl Settings {
                 self.sensitivity = next_sensitivity(self.sensitivity, direction);
             }
             Field::InvertY => self.invert_y = !self.invert_y,
+            Field::HeadMovement => {
+                let next = self.head_bob.saturating_add_signed(direction);
+                self.head_bob = next.min(HEAD_BOB_STEPS);
+            }
             Field::Run => self.run_toggle = !self.run_toggle,
             Field::Language => {
                 self.language = turned(&Language::ALL, self.language, direction);
@@ -375,6 +390,7 @@ impl Settings {
             Field::Volume => self.volume.to_string(),
             Field::Sensitivity => format!("{:.1}", self.sensitivity),
             Field::InvertY => switch(self.invert_y),
+            Field::HeadMovement => self.head_bob.to_string(),
             Field::Run => say(if self.run_toggle {
                 Words::new("Toggle", "Alternar")
             } else {
@@ -421,6 +437,7 @@ impl Settings {
             ),
             Field::Volume => Some(f64::from(self.volume) / f64::from(VOLUME_STEPS)),
             Field::Sensitivity => Some(share_of(self.sensitivity, SENSITIVITY)),
+            Field::HeadMovement => Some(self.head_bob_strength()),
             _ => None,
         }
     }

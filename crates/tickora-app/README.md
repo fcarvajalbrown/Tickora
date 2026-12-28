@@ -250,7 +250,9 @@ The screens every game needs are here too. `Front` is the title, the pause, the 
 
 When a tick panics, the session keeps the hashes of the last whole tick and the reason, as `broke=` in the `.txt`. `--replay` then runs that tick too and prints `broke in tick N: reason`. It is a match when the same reason comes back. What the simulation looks like halfway through that tick is not compared, and `replay_lines` is left out.
 
-`report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
+`report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none. It also leaves a folder in `crashes/` with the log, the session and the facts about the computer (`crash`).
+
+`meters::ShownMeters` turns the meters of a project into dark edges, grain, less colour, sounds and, if a file asks for it, a bar. `head::Head` sways the view with the steps and `head::Shake` shakes it; `Chosen::head_movement` is how much of it the player wants. `Chosen::display` carries his colour-blind mode. `docs/design/meters-comfort.md` has all of it.
 
 `Controls` holds which key, mouse button or controller button does which of a game's actions, `ControlsPage` is the page where the player changes them, and `Stage::device` says whether prompts name keys or buttons. `docs/design/app-crate.md`, "Controllers and named actions"; `templates/starter/src/game.rs` uses all of it.
 

@@ -29,11 +29,13 @@ Three levels to begin with: the cellar, an empty room to build something of your
 cargo run --release -- --start empty_room
 ```
 
+`--project samples/fear` plays a dark room with a meter: put the lamp out with F and fear changes the picture and is heard. `samples/fear/meters/fear.meter.json` says how.
+
 `cargo editor` opens the game in the Tickora editor. Change the level there and press Play, or Alt+P, to walk in it at once, or Alt+Shift+P to walk in it in a window of its own; `README.md` of `crates/tickora-editor` in the engine has the keys. The first start builds the editor, which takes a while. The game itself never contains it.
 
 On Linux, sound needs the ALSA headers and `--features alsa`, and controllers need the headers of `libudev` and `--features controllers`.
 
-A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game` on Windows and `~/.local/share/Starter Game` on Linux; `--data <folder>` changes that. The name of that folder is `FOLDER` in `src/game.rs` and `folder` in `Cargo.toml`: leave both as they are when the title changes, or players lose sight of their saves. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
+A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game` on Windows and `~/.local/share/Starter Game` on Linux; `--data <folder>` changes that. The name of that folder is `FOLDER` in `src/game.rs` and `folder` in `Cargo.toml`: leave both as they are when the title changes, or players lose sight of their saves. A fault leaves a folder in `crashes/` there. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
 
 ## Change it
 

@@ -109,6 +109,7 @@ impl Play {
         Display {
             gamma: settings.gamma(),
             shadow_quality: settings.graphics.shadow_filter,
+            ..Display::default()
         }
     }
 
@@ -370,8 +371,13 @@ impl Play {
                     .game
                     .eye(self.game.stage.alpha(), self.controls.pending_look());
                 let supply = self.game.supply();
-                let mut scene =
-                    look::scene3_supplied(self.game.mine(), self.game.ticks(), eye, supply);
+                let mut scene = look::scene3_steadied(
+                    self.game.mine(),
+                    self.game.ticks(),
+                    eye,
+                    supply,
+                    self.settings().head_bob_strength(),
+                );
                 let alpha = self.game.stage.alpha();
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
@@ -1014,7 +1020,10 @@ mod tests {
                     panic!("row {index} of {expected:?} is not a setting");
                 };
                 let before = play.settings().value_text(field);
-                let key = if matches!(field, Field::Volume | Field::ViewWidth) {
+                let key = if matches!(
+                    field,
+                    Field::Volume | Field::ViewWidth | Field::HeadMovement
+                ) {
                     KeyCode::ArrowLeft
                 } else {
                     KeyCode::ArrowRight

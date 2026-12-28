@@ -23,6 +23,11 @@ pub fn open(folder: &Path) -> Option<PathBuf> {
     }
 }
 
+#[cfg(test)]
+pub(crate) fn close() {
+    *LOG_FILE.lock().unwrap_or_else(PoisonError::into_inner) = None;
+}
+
 pub fn note(message: impl Display) {
     let mut log = LOG_FILE.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(file) = log.as_mut() {
@@ -94,21 +99,41 @@ fn unread<T>(_stream: T) -> bool {
 }
 
 #[cfg(windows)]
-fn show(title: &str, message: &str, wrong: bool) {
+fn powershell(script: &str) -> Command {
     use std::os::windows::process::CommandExt;
 
     const WITHOUT_A_CONSOLE: u32 = 0x0800_0000;
+    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    let shell = Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+    let mut command = Command::new(shell);
+    command
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .creation_flags(WITHOUT_A_CONSOLE);
+    command
+}
+
+#[cfg(windows)]
+pub(crate) fn asked_of_the_system(script: &str) -> Option<String> {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    const PATIENCE: Duration = Duration::from_secs(20);
+    let mut asked = powershell(script);
+    let (answers, answered) = mpsc::channel();
+    std::thread::spawn(move || answers.send(asked.output()));
+    let said = answered.recv_timeout(PATIENCE).ok()?.ok()?;
+    Some(String::from_utf8_lossy(&said.stdout).into_owned())
+}
+
+#[cfg(windows)]
+fn show(title: &str, message: &str, wrong: bool) {
     const SCRIPT: &str = "Add-Type -AssemblyName System.Windows.Forms; \
         [void][System.Windows.Forms.MessageBox]::Show(\
         $env:TICKORA_MESSAGE, $env:TICKORA_TITLE, 'OK', $env:TICKORA_KIND)";
-    let system = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
-    let shell = Path::new(&system).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
-    let shown = Command::new(shell)
-        .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+    let shown = powershell(SCRIPT)
         .env("TICKORA_TITLE", title)
         .env("TICKORA_KIND", if wrong { "Error" } else { "Information" })
         .env("TICKORA_MESSAGE", message)
-        .creation_flags(WITHOUT_A_CONSOLE)
         .status();
     if !shown.is_ok_and(|status| status.success()) {
         note("the message could not be shown on screen");
@@ -149,11 +174,22 @@ fn show(title: &str, message: &str, wrong: bool) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
+    use std::sync::MutexGuard;
+
     use super::*;
+
+    static ONE_LOG_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+    pub(crate) fn alone_with_the_log() -> MutexGuard<'static, ()> {
+        ONE_LOG_AT_A_TIME
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
 
     #[test]
     fn what_is_told_is_in_the_log_and_a_new_run_starts_it_again() {
+        let _alone = alone_with_the_log();
         let folder = std::env::temp_dir().join(format!("tickora-app-log-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let path = open(&folder).unwrap();
@@ -166,7 +202,7 @@ mod tests {
         let (_, after) = text.split_once("the second run\n").unwrap();
         assert!(after.contains("The game cannot start its graphics."));
         assert!(after.contains("Details: no adapter\n"));
-        *LOG_FILE.lock().unwrap() = None;
+        close();
         fs::remove_dir_all(&folder).unwrap();
     }
 

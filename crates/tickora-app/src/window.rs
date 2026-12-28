@@ -11,6 +11,7 @@ use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
 use crate::controllers::Controllers;
+use crate::crash;
 use crate::game::{Action, ButtonInput, Game, KeyInput};
 use crate::leash::Leash;
 use crate::measure;
@@ -65,6 +66,7 @@ pub struct App<G: Game> {
     waits_behind: bool,
     graphics: Option<Graphics>,
     pub error: Option<String>,
+    pub too_slow: Option<String>,
 }
 
 impl<G: Game> App<G> {
@@ -87,6 +89,7 @@ impl<G: Game> App<G> {
             waits_behind,
             graphics: None,
             error: None,
+            too_slow: None,
         })
     }
 
@@ -114,6 +117,7 @@ impl<G: Game> App<G> {
         .map_err(no_graphics)?;
         let info = renderer.info();
         note(format!("adapter {} ({})", info.name, info.backend));
+        crash::drawn_by(info);
         self.running
             .game_mut()
             .stage_mut()
@@ -345,6 +349,7 @@ impl<G: Game> App<G> {
                     ),
                     measure::breakdown(&self.measure.frames)
                 );
+                self.too_slow = measure::too_slow(&milliseconds, self.options.limit);
             }
             event_loop.exit();
         }
