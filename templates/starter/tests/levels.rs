@@ -199,6 +199,13 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
         (String::new(), "no start"),
         (begin.clone(), "no floor to walk on"),
         (
+            format!(
+                "{}, {begin}",
+                floor_without_a_shape("mesh-a", [100, 100, 0])
+            ),
+            "may not be \"none\"",
+        ),
+        (
             format!("{ground}, {}", start("start-a", 260, 100)),
             "no floor under him",
         ),
@@ -208,7 +215,7 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
         ),
         (
             format!("{ground}, {begin}, {MAP_OF_LETTERS}"),
-            "map of letters",
+            "then delete this object",
         ),
     ] {
         let error = refusal(&objects);

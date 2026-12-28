@@ -2,7 +2,7 @@ use tickora_core::path::AssetPath;
 
 use crate::error::Warning;
 use crate::json::Json;
-use crate::kind::{Kind, Kinds, Type, Unit, Value};
+use crate::kind::{Kind, Kinds, MAP_OF_LETTERS, Type, Unit, Value};
 use crate::line::{Line, no_such_event};
 use crate::number::Hundredths;
 use crate::read::{self, Members};
@@ -189,6 +189,11 @@ pub(crate) fn read(
     let mut kind = match engine.get(from) {
         Some(base) => base.built_on(name, help),
         None if from == NOTHING => Kind::new(name, help),
+        None if from == MAP_OF_LETTERS => {
+            return Err(format!(
+                "\"from\" names {from:?}, a map of letters, which Tickora no longer plays. Build such rooms from placed pieces, then delete the objects of this kind and this file"
+            ));
+        }
         None => {
             let names: Vec<&str> = engine.iter().map(Kind::name).chain([NOTHING]).collect();
             return Err(format!(

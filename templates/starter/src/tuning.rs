@@ -2,7 +2,7 @@ use tickora_audio::mixer::UNITY;
 use tickora_core::fx::Fx;
 use tickora_objects::way::Person;
 use tickora_physics::CharacterTuning;
-use tickora_play::{MoverTuning, OcclusionTuning};
+use tickora_play::MoverTuning;
 
 pub const TICKS_PER_SECOND: u32 = 60;
 
@@ -56,10 +56,7 @@ pub const WALK_LOUDNESS: Fx = percent(14);
 pub const RUN_LOUDNESS: Fx = percent(100);
 pub const LAMP_LOUDNESS: Fx = percent(10);
 
-pub const WALLS_MUFFLE: OcclusionTuning = OcclusionTuning {
-    blocked_at_least: UNITY * 2 / 5,
-    detour_for_full_cm: 1_800,
-};
+pub const WALLS_MUFFLE: i64 = UNITY * 2 / 5;
 
 const fn percent(value: i64) -> Fx {
     Fx::from_raw(Fx::ONE.raw() / 100 * value)

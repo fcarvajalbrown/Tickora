@@ -106,6 +106,9 @@ pub fn wrong_way(way: &Way, into: Option<(&Level, &Kinds)>) -> Option<String> {
             way.into
         ));
     };
+    if let Some(reason) = into.no_longer_played(kinds) {
+        return Some(format!("leads to a level that cannot be played: {reason}"));
+    }
     arrival(&way.into, into, kinds, &way.arrives_at).err()
 }
 

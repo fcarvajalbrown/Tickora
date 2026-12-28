@@ -226,6 +226,10 @@ fn a_kind_file_with_a_mistake_is_told_and_the_project_opens() {
             "found \"dor\"; there are animated_mesh, area, arrival, checkpoint, creature, decal, door, drawer, echo_zone, exit",
         ),
         (
+            kind("").replace("\"door\"", "\"tiles\""),
+            "a map of letters, which Tickora no longer plays. Build such rooms from placed pieces",
+        ),
+        (
             kind(r#", "set": {"swing_time": 90}"#),
             "\"swing_time\" should be from 0.05 to 60, found 90",
         ),

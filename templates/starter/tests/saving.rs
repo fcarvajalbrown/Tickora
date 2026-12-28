@@ -18,6 +18,7 @@ use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
+use tickora_mcp::Playable;
 use tickora_project::Saving;
 
 const SEEDS: u64 = 24;
@@ -432,14 +433,35 @@ fn a_save_from_before_a_change_is_refused_in_plain_words() {
         seed: 1,
     };
     let old = runner.save(origin, &InputLog::new()).unwrap();
-    Saves::new(&data, Window::NAME)
-        .write(BY_HAND, &old)
-        .unwrap();
-    run(&mut game, 5);
+    refuses_in_the_menu(&data, &mut game, &old);
+}
+
+#[test]
+fn a_save_from_when_levels_had_letters_is_refused_whole() {
+    let data = folder("with_letters");
+    let mut game = window(&data);
+    run(&mut game, 50);
+    let mut old = game.stage().to_save(Window::NAME).unwrap();
+    assert!(Runner::load(Cellar::start(old.seed), &old).is_ok());
+    for name in ["door", "flask", "gait", "stalker"] {
+        let nobody: [u32; 0] = [];
+        old.parts
+            .put(&format!("component {name}"), &nobody)
+            .unwrap();
+    }
+    let refused = Runner::load(Cellar::start(old.seed), &old).err().unwrap();
+    let reason = "the save holds component door, which this game does not have";
+    assert_eq!(refused.to_string(), reason);
+    refuses_in_the_menu(&data, &mut game, &old);
+}
+
+fn refuses_in_the_menu(data: &Path, game: &mut Window, old: &Save) {
+    Saves::new(data, Window::NAME).write(BY_HAND, old).unwrap();
+    run(game, 5);
     let before = game.stage().state_hash();
-    key(&mut game, KeyCode::Escape);
+    key(game, KeyCode::Escape);
     for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
-        assert_eq!(key(&mut game, code), Action::Stay);
+        assert_eq!(key(game, code), Action::Stay);
     }
     assert_eq!(
         game.said(),

@@ -717,6 +717,10 @@ impl Cellar {
             .look_around(&mut self.world, &self.physics, &player);
     }
 
+    pub fn muffling(&self) -> Muffling<'_> {
+        Muffling::new(&self.physics, tuning::WALLS_MUFFLE)
+    }
+
     fn move_the_ears(&mut self) {
         let location = self.eye();
         let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
@@ -826,9 +830,7 @@ impl Playable for Cellar {
     }
 
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
-        let person = tuning::person();
-        let muffling = Muffling::new(&cellar.physics, None, person, tuning::WALLS_MUFFLE);
-        mixer.render_in(&cellar.world, &cellar.surroundings(&muffling))
+        mixer.render_in(&cellar.world, &cellar.surroundings(&cellar.muffling()))
     }
 }
 
