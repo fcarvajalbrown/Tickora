@@ -51,23 +51,36 @@ fn played(name: &str) -> (Scenario, Start, InputLog<Command>) {
     (parsed, start, log)
 }
 
-#[test]
-fn every_tool_and_creature_goes_on_the_same_from_a_saved_game() {
-    for name in SCENARIOS {
-        let (parsed, start, log) = played(name);
-        let fresh = || Runner::new(Mine::starting(parsed.seed, start), parsed.seed);
-        let (mut straight, mut again) = (fresh(), fresh());
-        for part in 1..=SAVES {
-            let ticks = parsed.run_to * part / SAVES - straight.tick();
-            straight.run(&log, ticks);
-            again.run(&log, ticks);
-            let tick = straight.tick();
-            assert_eq!(again.state_hash(), straight.state_hash(), "{name} {tick}");
-            assert_eq!(again.replay_hash(), straight.replay_hash(), "{name} {tick}");
-            again = saved_and_loaded(&again, &log, parsed.seed, start).0;
-            assert_eq!(again.state_hash(), straight.state_hash(), "{name} {tick}");
+fn difference_after_a_save(name: &str) -> Option<String> {
+    let (parsed, start, log) = played(name);
+    let fresh = || Runner::new(Mine::starting(parsed.seed, start), parsed.seed);
+    let (mut straight, mut again) = (fresh(), fresh());
+    for part in 1..=SAVES {
+        let ticks = parsed.run_to * part / SAVES - straight.tick();
+        straight.run(&log, ticks);
+        again.run(&log, ticks);
+        let tick = straight.tick();
+        if again.state_hash() != straight.state_hash() {
+            return Some(format!("{name} at {tick}: state"));
+        }
+        if again.replay_hash() != straight.replay_hash() {
+            return Some(format!("{name} at {tick}: replay"));
+        }
+        again = saved_and_loaded(&again, &log, parsed.seed, start).0;
+        if again.state_hash() != straight.state_hash() {
+            return Some(format!("{name} at {tick}: state, just loaded"));
         }
     }
+    None
+}
+
+#[test]
+fn every_tool_and_creature_goes_on_the_same_from_a_saved_game() {
+    let wrong: Vec<String> = SCENARIOS
+        .into_iter()
+        .filter_map(difference_after_a_save)
+        .collect();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
