@@ -1673,3 +1673,12 @@ Step 27 of `docs/design/objects.md`, on `overnight/no-letters`. His words, "What
 What the tests showed: every recorded game of the starter keeps its ticks and its ending, and only the hashes are new. A creature that sees him where no way leads does not hunt: `is_hunting` stays false, and only its state says `sees_quarry`. That was so before.
 
 Left out: step 28 of `docs/design/objects.md` (a locked door, its key, a note, a lamp that goes out by a trigger, a save place near the start). It changes how the cellar looks and plays, which this branch was told not to do.
+
+## What the join of the editor's branches asked (open, for Felipe)
+
+On `overnight/maker-next`: assets that change during Play, no letters, the hanging bulb and the panels Item and Meter, together.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| A new name of an item or an arrival that an old level drawn with letters also names | a. The old level is left byte for byte; the panel names it for an item, the warnings for both (recommended: it was promised that such a level stays as it is, and nobody can play it). b. The name is followed there too, and the file is written new | a | Has no such level | The two looks at `no_longer_played` in `ways.rs` and in `items.rs` of the editor |
+| An item gets another name while the game plays, and the level's script names it | a. The game goes on as it was and says why; the next Play has both (recommended: the script would ask the running game for an item it does not know). b. The running game reads the items again, and what the player already carries under the old name would have to be renamed too. c. No new name during Play | a. Other changes to that level wait too, until the next Play or Undo | Not looked at | `check_items` in `play.rs` |

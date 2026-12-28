@@ -495,12 +495,12 @@ Step 15. **Item** and **Meter** are two panels beside Details. *Window > Item* o
 | --- | --- |
 | New | A name, and for an item a model, because the file needs one. "Wet Cloth" becomes `items/wet_cloth.item.json` |
 | Change | Every member of the two formats has a field; a list has a row for each entry, with *Add* and *Remove*. Only the changed member is written, all else in the file stays as it is. A value the file cannot hold is refused with the reason |
-| Rename | The name is followed in `made_from` and `gives` of other items, in placed items and doors of every level, and in `has`, `count_of`, `give` and `take_away` of every script. One step. Where it may still be named, such as in a script that keeps it in a variable, a graph or a file in `kinds/`, the panel says so |
+| Rename | The name is followed in `made_from` and `gives` of other items, in placed items and doors of every level, and in `has`, `count_of`, `give` and `take_away` of every script. One step. Where it may still be named, such as in a script that keeps it in a variable, a graph or a file in `kinds/`, the panel says so. An old level drawn with letters is never changed; the panel names it |
 | Delete | Asks first and names the files that use it. What goes is kept as a backup. Undo, redo and saving after each work on the disk too |
 | Two at once | While a value is written and an agent changes the same member, the agent's stays and the panel says what was written. Another member: both stay. Another program: the question of `editor.md`, "When both sides changed something" |
 | A broken file | A warning in the status bar, and in the panel the line or the reason. A file that is JSON can be mended in the fields |
 
-An exit follows an arrival that gets another name, in every level and in the same step, for the person and for an agent: `exits_that_follow` in `crates/tickora-project/src/ways.rs`. Its level and its arrival were chosen from lists before.
+An exit follows an arrival that gets another name, in every level and in the same step, for the person and for an agent: `exits_that_follow` in `crates/tickora-project/src/ways.rs`. Its level and its arrival were chosen from lists before. An exit in an old level drawn with letters stays as it is, and the list of warnings says that it arrives nowhere.
 
 The panel Meter says beside *On Screen* and *Effects* that the game does not show them yet, because step 11 is not finished.
 
