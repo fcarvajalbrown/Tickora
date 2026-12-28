@@ -146,7 +146,7 @@ Nothing the rules read changed: the creature's fear of light uses the lamps' til
 | Shut | 9.61, 9.58 ms | 9.51, 9.60 ms (a build started during the second) | 9.86, 9.87 and 9.72, 9.82 |
 | Open | 10.05 ms | 10.07 ms | 10.31 and 10.39 |
 
-With kit 30, clean runs only, middle: shut 9.45, 9.81, 9.85 ms before and 9.49, 9.62 after; open 9.93, 9.95, 10.08, 10.37 before and 10.15, 10.26, 10.32 after. The same program differs from itself by up to 0.4 ms from run to run, so a change under that cannot be seen; the work of the card is the same: 509 draws and as many triangles, lights and map cells as before. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
+With kit 30, clean runs only, middle: shut 9.45, 9.81, 9.85 ms before and 9.49, 9.62 after; open 9.93, 9.95, 10.08, 10.37 before and 10.15, 10.26, 10.32 after. The same program differs from itself by up to 0.4 ms from run to run, so a change under that cannot be seen; the work of the card is the same: 488 draws in every run and as many triangles, lights and map cells as before. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
 
 ### Still wrong
 
