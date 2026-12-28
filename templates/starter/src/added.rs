@@ -45,6 +45,5 @@ pub fn to_the_level(source: Source) -> Added {
     Added {
         meshes: hanging_lamps(source),
         warnings,
-        ..Added::default()
     }
 }
