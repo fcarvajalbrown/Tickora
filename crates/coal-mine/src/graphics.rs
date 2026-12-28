@@ -278,9 +278,9 @@ mod tests {
     fn walls_keep_their_depth_without_specular() {
         let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), 80.0).unwrap();
         let mut scene = Scene3::new(camera);
-        let mut brick = Material::surface(0.5, 0.5);
-        brick.depth = 1.5;
-        scene.materials.insert("brick".to_string(), brick);
+        let mut lining = Material::surface(0.5, 0.5);
+        lining.depth = 1.5;
+        scene.materials.insert("lining".to_string(), lining);
         let graphics = Graphics {
             specular: false,
             ..Graphics::default()
@@ -290,7 +290,7 @@ mod tests {
             depth: 1.5,
             ..Material::default()
         };
-        assert_eq!(scene.material("brick"), flat);
+        assert_eq!(scene.material("lining"), flat);
     }
 
     #[test]
