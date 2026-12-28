@@ -243,3 +243,59 @@ fn new_hashes_are_written_only_when_nothing_else_failed() {
     assert_eq!(cli(&[&file]).0, 0);
     fs::remove_file(&file).unwrap();
 }
+
+#[test]
+fn seeds_are_tried_without_a_change_and_the_first_that_fits_is_written_when_told() {
+    let file = std::env::temp_dir().join(format!("tickora-seeds-{}.json", std::process::id()));
+    let to_the_right = |seed: u64| {
+        json!({
+            "seed": seed, "run_to": 1, "inputs": [{ "at": 0, "inputs": [{ "type": "spawn" }] }],
+            "expect": [
+                {
+                    "at": 1, "entity": { "index": 1, "generation": 0 },
+                    "field": "position.x", "value": { "raw_min": "0" },
+                },
+                { "at": 1, "state_hash": "12" }, { "at": 1, "replay_hash": "34" },
+            ],
+        })
+    };
+    let fits = |seed: &u64| {
+        let game = scenario::from_json(&to_the_right(*seed)).unwrap();
+        let report = scenario::run(&mut ArenaHost::new(0), &game).unwrap();
+        report.outcomes[0].passed
+    };
+    let fitting: Vec<u64> = (1..=20).filter(fits).collect();
+    let other = (1..=20).find(|seed| !fitting.contains(seed)).unwrap();
+    let first = fitting[0];
+
+    let before = to_the_right(other).to_string();
+    fs::write(&file, &before).unwrap();
+    let [seeds, twenty, as_json, write] =
+        ["--seeds", "20", "--json", "--new-hashes"].map(Path::new);
+    let (code, said) = cli(&[as_json, seeds, twenty, &file]);
+    assert_eq!(code, 0, "{said}");
+    let told: Value = serde_json::from_str(&said).unwrap();
+    assert_eq!(told[0]["seeds"]["holding"], json!(fitting));
+    let own = json!({ "seed": other, "holds": false });
+    assert_eq!(told[0]["seeds"]["recorded"], own);
+    assert_eq!(fs::read_to_string(&file).unwrap(), before);
+
+    let (code, said) = cli(&[seeds, twenty, write, &file]);
+    let wrote = said.contains(&format!("seed {first}\n"));
+    assert!(code == 0 && wrote, "{said}");
+    assert_eq!(scenario::load(&file).unwrap().seed, first);
+    assert_eq!(cli(&[&file]).0, 0);
+
+    let written = fs::read_to_string(&file).unwrap();
+    let (code, said) = cli(&[seeds, twenty, write, &file]);
+    assert!(code == 0 && !said.contains("WROTE"), "{said}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), written);
+
+    let only_a_hash =
+        json!({ "seed": 1, "run_to": 1, "expect": [{ "at": 1, "state_hash": "12" }] });
+    fs::write(&file, only_a_hash.to_string()).unwrap();
+    assert_eq!(cli(&[seeds, twenty, &file]).0, 2);
+    assert_eq!(cli(&[seeds, Path::new("none"), &file]).0, 2);
+    assert_eq!(cli(&[seeds, twenty, Path::new("--record"), &file]).0, 2);
+    fs::remove_file(&file).unwrap();
+}
