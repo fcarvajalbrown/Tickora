@@ -723,7 +723,6 @@ impl Frame<'_> {
 
     fn cans(&mut self, seen: &[Tile]) {
         let mine = self.mine;
-        let assets = self.assets;
         for (entity, can) in mine.world().query::<FuelCan>() {
             if can.ticks == 0 {
                 continue;
@@ -1304,7 +1303,8 @@ mod tests {
     use super::*;
     use crate::grid::Start;
     use tickora_render::{LampBox, ShadowQuality};
-    const FRAME_TRIANGLES: usize = 50_000;
+    const FRAME_WITH_THE_FIRST_CAN: usize = 43_000;
+    const THE_FIRST_CAN: usize = 768;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
@@ -1350,6 +1350,8 @@ mod tests {
                 .map(|instance| instance.mesh.triangle_count())
                 .sum()
         };
+        let [_, can] = hands::carried_can();
+        let frame_triangles = FRAME_WITH_THE_FIRST_CAN - THE_FIRST_CAN + can.triangle_count();
         let burden: usize = hands::carried_can()
             .map(|mesh| mesh.triangle_count())
             .iter()
@@ -1393,13 +1395,13 @@ mod tests {
         println!(
             "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
-        assert!(most < FRAME_TRIANGLES, "{most} triangles");
+        assert!(most < frame_triangles, "{most} triangles");
         assert!(
-            most_with_the_monster < FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR,
+            most_with_the_monster < frame_triangles + creature::MOST_TRIANGLES_NEAR,
             "{most_with_the_monster} triangles with the monster"
         );
         assert!(
-            (1..FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
+            (1..frame_triangles + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
     }
