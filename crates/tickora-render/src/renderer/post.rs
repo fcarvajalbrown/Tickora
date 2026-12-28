@@ -13,6 +13,12 @@ const BLOOM_UNIFORM_SIZE: u64 = 16;
 const GRADE_UNIFORM_SIZE: u64 = 48;
 const TABLE_CELL_SIZE: u32 = 8;
 const REFERENCE_HEIGHT: f32 = 720.0;
+const BLOOM_BLOCK: u32 = 4;
+const USUAL_HEIGHT: u32 = 1080;
+
+fn coarseness(height: u32) -> u32 {
+    ((height + USUAL_HEIGHT / 2) / USUAL_HEIGHT).max(1)
+}
 
 const BLOOM_SHADER: &str = "
 struct Bloom {
@@ -39,10 +45,11 @@ fn vs(@builtin(vertex_index) index: u32) -> Out {
 fn fs_bright(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let settings = bloom.step_threshold_exposure;
     let last = vec2<i32>(textureDimensions(source)) - 1;
-    let first = vec2<i32>(position.xy) * 4;
+    let side = i32(settings.x);
+    let first = vec2<i32>(position.xy) * side;
     var sum = vec3<f32>(0.0);
-    for (var y = 0; y < 4; y = y + 1) {
-        for (var x = 0; x < 4; x = x + 1) {
+    for (var y = 0; y < side; y = y + 1) {
+        for (var x = 0; x < side; x = x + 1) {
             let at = min(first + vec2<i32>(x, y), last);
             let colour = textureLoad(source, at, 0).rgb * settings.w;
             let peak = max(colour.r, max(colour.g, colour.b));
@@ -51,7 +58,7 @@ fn fs_bright(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
             }
         }
     }
-    return vec4<f32>(sum / 16.0, 1.0);
+    return vec4<f32>(sum / f32(side * side), 1.0);
 }
 
 @fragment
@@ -144,7 +151,7 @@ fn finished(toned: vec3<f32>, position: vec4<f32>) -> vec3<f32> {
     var colour = toned;
     let radius = length(uv * 2.0 - 1.0) / sqrt(2.0);
     colour = colour * (1.0 - effects.x * smoothstep(0.35, 1.0, radius));
-    let grain = noise(vec2<u32>(position.xy), u32(effects.z)) - 0.5;
+    let grain = grain_of(position.xy, textureDimensions(light_buffer).y, u32(effects.z)) - 0.5;
     return colour * max(1.0 + 2.0 * effects.y * grain, 0.0);
 }
 
@@ -185,6 +192,11 @@ fn noise(at: vec2<u32>, tick: u32) -> f32 {
     value = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
     value = (value >> 22u) ^ value;
     return f32(value >> 8u) / 16777216.0;
+}
+
+fn grain_of(at: vec2<f32>, height: u32, tick: u32) -> f32 {
+    let side = max((height + 540u) / 1080u, 1u);
+    return noise(vec2<u32>(at) / side, tick);
 }
 ";
 
@@ -346,7 +358,9 @@ impl BloomPipelines {
         frame: BloomFrame<'_>,
     ) -> [wgpu::TextureView; BLOOM_LEVELS] {
         let (width, height) = frame.size;
-        let spread = frame.post.bloom.width * height as f32 / REFERENCE_HEIGHT;
+        let finer = coarseness(height);
+        let block = BLOOM_BLOCK * finer;
+        let spread = frame.post.bloom.width * height as f32 / REFERENCE_HEIGHT / finer as f32;
         let device = recording.device;
         let mut pass = 0;
         let mut run = |pipeline: &wgpu::RenderPipeline,
@@ -378,12 +392,17 @@ impl BloomPipelines {
         let mut levels: Vec<wgpu::TextureView> = Vec::with_capacity(BLOOM_LEVELS);
         for level in 0..BLOOM_LEVELS {
             let size = (
-                (width >> (level + 2)).max(1),
-                (height >> (level + 2)).max(1),
+                ((width / block) >> level).max(1),
+                ((height / block) >> level).max(1),
             );
             let blurred = scratch.view(device, Slot::Bloom(level), size);
             let across = scratch.view(device, Slot::BloomAcross(level), size);
-            let threshold = [0.0, 0.0, frame.post.bloom.threshold, frame.exposure];
+            let threshold = [
+                block as f32,
+                0.0,
+                frame.post.bloom.threshold,
+                frame.exposure,
+            ];
             match levels.last() {
                 None => run(&self.bright, frame.source, &blurred, threshold),
                 Some(previous) => run(&self.half, previous, &blurred, threshold),

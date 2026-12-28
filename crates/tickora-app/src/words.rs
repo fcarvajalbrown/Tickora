@@ -76,6 +76,7 @@ pub const SHOWN: &[&str] = &[
     "Volume",
     "What is not saved will be lost.",
     "Width of the view",
+    "Resolution scale",
     "Yes",
     "Your own",
     "cannot be loaded",

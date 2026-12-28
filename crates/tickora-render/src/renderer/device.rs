@@ -29,9 +29,29 @@ impl GraphicsDevice {
         GraphicsDevice::on_adapter(instance, adapter)
     }
 
+    pub fn with_sides_up_to(choice: AdapterChoice, most: u32) -> Result<Self, String> {
+        let instance = new_instance();
+        let adapter = choose_adapter(&instance, choice, None)?;
+        let limits = wgpu::Limits {
+            max_texture_dimension_1d: most,
+            max_texture_dimension_2d: most,
+            ..resolution_of(&adapter)
+        };
+        GraphicsDevice::on_adapter_within(instance, adapter, limits)
+    }
+
     pub(super) fn on_adapter(
         instance: wgpu::Instance,
         adapter: wgpu::Adapter,
+    ) -> Result<Self, String> {
+        let limits = resolution_of(&adapter);
+        GraphicsDevice::on_adapter_within(instance, adapter, limits)
+    }
+
+    fn on_adapter_within(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+        limits: wgpu::Limits,
     ) -> Result<Self, String> {
         let raw = adapter.get_info();
         let info = AdapterInfo {
@@ -45,7 +65,7 @@ impl GraphicsDevice {
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("tickora"),
             required_features: timer::features(&adapter),
-            required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+            required_limits: limits,
             ..Default::default()
         }))
         .map_err(|e| format!("adapter {} refused a device: {e}", info.name))?;
@@ -85,6 +105,10 @@ impl GraphicsDevice {
         &self.info
     }
 
+    pub fn largest_side(&self) -> u32 {
+        self.device.limits().max_texture_dimension_2d
+    }
+
     pub(super) fn software(&self) -> bool {
         self.software
     }
@@ -97,6 +121,10 @@ impl GraphicsDevice {
             _own: unpoisoned(&self.one_frame_at_a_time),
         }
     }
+}
+
+fn resolution_of(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
 }
 
 pub(super) fn lock_building() -> MutexGuard<'static, ()> {

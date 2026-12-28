@@ -108,7 +108,7 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
 }
 
 fn largest_side(graphics: &GraphicsDevice) -> u32 {
-    graphics.device().limits().max_texture_dimension_2d
+    graphics.largest_side()
 }
 
 impl Screenless {

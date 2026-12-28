@@ -255,9 +255,9 @@ fn a_click_selects_what_is_drawn_there_and_a_click_on_nothing_clears_it() {
 }
 
 #[test]
-fn a_click_finds_the_object_in_a_stretched_picture() {
+fn a_click_finds_the_object_in_a_picture_of_a_large_screen() {
     let mut desk = Desk::sized((3840, 2160));
-    assert!(desk.sight().place.width() > desk.sight().lens.width as f32);
+    assert!(desk.sight().place.width() == desk.sight().lens.width as f32);
     desk.click(desk.on_flask());
     assert_eq!(desk.selected(), Some(target(FLASK)));
 }

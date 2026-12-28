@@ -74,11 +74,11 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Open one device per process and share it: programs that opened several at once have hung or crashed, and the cause has not been found.
+Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. A side of a drawn picture is from `MIN_SIZE` to what the card allows, `GraphicsDevice::largest_side`, and a whole picture has at most `MOST_PIXELS`; `surface_size` fits a window into both. `Display::resolution_scale` draws the scene smaller and stretches it, with the overlay at full size. Open one device per process and share it: programs that opened several at once have hung or crashed, and the cause has not been found.
 
 ## One device for several renderers and libraries
 
-A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window can be wider than `MAX_SIZE`; one picture cannot.
+A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window and its picture can be 3840 pixels wide and more. `MAX_SIZE` is the largest side of a picture on a surface.
 
 `OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. Its last argument is an optional `Ground`, a grid with axes at height 0 that meshes hide, for tools. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
 

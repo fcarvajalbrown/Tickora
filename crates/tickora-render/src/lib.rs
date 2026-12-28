@@ -60,3 +60,4 @@ pub use tone::{Display, Encode};
 pub const MIN_SIZE: u32 = 16;
 pub const MAX_SIZE: u32 = 2048;
 pub const DEFAULT_SIZE: u32 = 256;
+pub const MOST_PIXELS: u64 = 7680 * 4320;

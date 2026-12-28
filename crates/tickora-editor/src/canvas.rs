@@ -50,14 +50,16 @@ fn filter(drawn: (u32, u32), shown: (u32, u32)) -> wgpu::FilterMode {
     }
 }
 
-fn drawn_size((width, height): (u32, u32)) -> Result<(u32, u32), String> {
-    surface_size(width, height).ok_or_else(|| "the panel has no room for a picture".to_string())
+fn drawn_size(renderer: &Renderer, (width, height): (u32, u32)) -> Result<(u32, u32), String> {
+    let most = renderer.graphics().largest_side();
+    surface_size(width, height, most)
+        .ok_or_else(|| "the panel has no room for a picture".to_string())
 }
 
 impl Canvas {
     pub fn new(graphics: &Graphics, pixels: (u32, u32)) -> Result<Canvas, String> {
         let renderer = Renderer::on_device(&graphics.device);
-        let (width, height) = drawn_size(pixels)?;
+        let (width, height) = drawn_size(&renderer, pixels)?;
         let surface = renderer.offscreen(width, height)?;
         let panels = graphics.panels.clone();
         let texture = panels.renderer.write().register_native_texture(
@@ -85,7 +87,7 @@ impl Canvas {
         if pixels == self.pixels {
             return Ok(());
         }
-        let (width, height) = drawn_size(pixels)?;
+        let (width, height) = drawn_size(&self.renderer, pixels)?;
         self.renderer
             .resize_offscreen(&mut self.surface, width, height)?;
         self.panels

@@ -15,7 +15,7 @@ use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Scene3};
 use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
-use crate::{MAX_SIZE, MIN_SIZE};
+use crate::{MIN_SIZE, MOST_PIXELS};
 
 mod ahead;
 mod air;
@@ -42,6 +42,7 @@ mod smooth;
 mod ssao;
 mod stains;
 mod stream;
+mod stretch;
 mod timer;
 mod uniforms;
 
@@ -828,6 +829,7 @@ struct TonePipeline {
     graded: OnceLock<post::GradePipeline>,
     format: wgpu::TextureFormat,
     smooth: OnceLock<smooth::SmoothPipeline>,
+    stretch: OnceLock<stretch::StretchPipeline>,
 }
 
 impl TonePipeline {
@@ -1120,7 +1122,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(Image, Layout), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         let _frame = self.graphics.lock_frame();
         let layout = scene.layout(camera, width, height);
         let vertices = vertex_bytes(&layout.rects, width, height);
@@ -1151,7 +1153,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(Image, usize), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         scene.check_settings(display)?;
         let _frame = self.graphics.lock_frame();
         let frame = self.target(
@@ -1206,7 +1208,57 @@ impl Renderer {
         })
     }
 
+    fn check_size(&self, size: (u32, u32)) -> Result<(), String> {
+        check_size(size, self.graphics.largest_side())
+    }
+
     fn record3(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: Frame3<'_>,
+        texture_of: &mut TextureOf<'_>,
+    ) -> Result<(), String> {
+        let whole = (frame.width, frame.height);
+        let drawn = frame.display.drawn_size(whole);
+        if drawn == whole {
+            return self.record_picture(encoder, frame, texture_of);
+        }
+        let Frame3 {
+            tone, output, cost, ..
+        } = frame;
+        let timer = frame.timer;
+        let made_before = self.scratch.allocations();
+        let slot = scratch::Slot::Lowered(tone.format);
+        let lowered = self.scratch.view(&self.device, slot, drawn);
+        cost.allocations += self.scratch.allocations() - made_before;
+        self.record_picture(
+            encoder,
+            Frame3 {
+                width: drawn.0,
+                height: drawn.1,
+                output: &lowered,
+                cost: &mut *cost,
+                ..frame
+            },
+            texture_of,
+        )?;
+        let pipeline = tone.stretch.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = stretch::pipeline(&self.device, tone.format);
+            cost.pipelines_created += 1;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        });
+        let start = Instant::now();
+        let timed = timer.begin(encoder, Effect::Stretch);
+        pipeline.record(&self.device, encoder, &lowered, output);
+        timer.end(encoder, timed);
+        cost.record_ms += cost::milliseconds(start);
+        Ok(())
+    }
+
+    fn record_picture(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: Frame3<'_>,
@@ -2152,11 +2204,16 @@ impl Renderer {
     }
 }
 
-fn check_size(width: u32, height: u32) -> Result<(), String> {
+fn check_size((width, height): (u32, u32), most: u32) -> Result<(), String> {
     for (name, size) in [("width", width), ("height", height)] {
-        if !(MIN_SIZE..=MAX_SIZE).contains(&size) {
-            return Err(format!("{name} must be from {MIN_SIZE} to {MAX_SIZE}"));
+        if !(MIN_SIZE..=most).contains(&size) {
+            return Err(format!("{name} must be from {MIN_SIZE} to {most}"));
         }
+    }
+    if u64::from(width) * u64::from(height) > MOST_PIXELS {
+        return Err(format!(
+            "{width}x{height} is more than {MOST_PIXELS} pixels"
+        ));
     }
     Ok(())
 }
@@ -2693,6 +2750,7 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
         graded: OnceLock::new(),
         format,
         smooth: OnceLock::new(),
+        stretch: OnceLock::new(),
     }
 }
 

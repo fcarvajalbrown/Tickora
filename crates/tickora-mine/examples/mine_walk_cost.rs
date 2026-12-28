@@ -17,7 +17,7 @@ use tickora_render::{
 };
 
 const USAGE: &str = "mine_walk_cost walk | looks | look ROW COLUMN YAW | parts ROW COLUMN YAW  [--frames N] \
-[--size WIDTH HEIGHT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE] [--lantern out|beam|glow] \
+[--size WIDTH HEIGHT] [--resolution-scale PERCENT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE] [--lantern out|beam|glow] \
 [--ground mine|yard|dream] [--hunter] [--lamp-boxes] [--dead-generator]\n\
 Draws the mine under ground without a window, with the generator running and the lantern lit, \
 loaded as the game loads it, with every setting the game starts with.\n\
@@ -146,7 +146,7 @@ impl Taken {
 
 const COLUMNS: &str = "row,column,yaw,number,frame,card,processor,staged,geometry,shadow_lists,\
 textures,pipelines,record,submit,triangles,shadow_triangles,uploaded_kb,meshes_packed,\
-pictures_sent,clock,shadows,contact_shadows,surfaces,mirrors,fog,bloom,grade,smooth_edges,text,lamps";
+pictures_sent,clock,shadows,contact_shadows,surfaces,mirrors,fog,bloom,grade,smooth_edges,stretch,text,lamps";
 
 struct Clock {
     asked: Option<Child>,
@@ -219,6 +219,7 @@ struct Options {
     generator_runs: bool,
     frames: Option<usize>,
     size: (u32, u32),
+    display: Display,
     without: HashSet<String>,
     tile: Option<Tile>,
     rows: Option<String>,
@@ -253,6 +254,7 @@ fn options() -> Result<Options, String> {
         generator_runs: true,
         frames: None,
         size: (1920, 1080),
+        display: Display::default(),
         without: HashSet::new(),
         tile: None,
         rows: None,
@@ -264,6 +266,9 @@ fn options() -> Result<Options, String> {
             "--frames" => options.frames = Some(number(args.next())?.max(1.0) as usize),
             "--size" => {
                 options.size = (number(args.next())? as u32, number(args.next())? as u32);
+            }
+            "--resolution-scale" => {
+                options.display.resolution_scale = number(args.next())? as u32;
             }
             "--without" => {
                 let named = args.next().ok_or_else(wrong)?;
@@ -521,6 +526,7 @@ fn mine_of(options: &Options) -> Mine {
 }
 
 struct Measure<'a> {
+    display: Display,
     renderer: &'a Renderer,
     target: OffscreenSurface,
     mine: &'a Mine,
@@ -595,7 +601,7 @@ impl Measure<'_> {
             &scene,
             &scene.camera,
             ViewMode::Lit,
-            &Display::default(),
+            &self.display,
             &[],
         )?;
         let taken = Taken {
@@ -755,7 +761,7 @@ fn main() -> Result<(), String> {
     everything.post.smooth_edges = true;
     let read_ms = loading.elapsed().as_secs_f64() * 1000.0;
     say_memory("with every file read");
-    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
+    renderer.preload_offscreen(&mut target, &everything, &options.display)?;
     let loading_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let sent = target.cost();
     let held = pictures_of(&everything);
@@ -763,10 +769,11 @@ fn main() -> Result<(), String> {
     let timed = renderer.time_effects(&mut target)?;
     let kit = std::env::var(look::KIT_SWITCH).unwrap_or_default();
     println!(
-        "{}, {}x{}, {} tiles, kit {}, without {:?}",
+        "{}, {}x{} at {}%, {} tiles, kit {}, without {:?}",
         renderer.info().name,
         options.size.0,
         options.size.1,
+        options.display.resolution_scale,
         tiles.len(),
         if kit.is_empty() { "off" } else { &kit },
         options.without
@@ -793,6 +800,7 @@ fn main() -> Result<(), String> {
         mine: &mine,
         lamp_on,
         generator,
+        display: options.display,
         hunter: options.hunter,
         lamp_boxes: options.lamp_boxes,
         without: options.without.clone(),
