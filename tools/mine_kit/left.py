@@ -1,0 +1,764 @@
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
+
+TOOLS = Path(__file__).resolve().parents[1]
+for tool in ("surface_bake", "scan_import", "mine_kit"):
+    sys.path.insert(0, str(TOOLS / tool))
+import glb
+import grime
+import road
+import shapes
+import things_sheet
+import walls
+import wood
+
+SEED = 1301
+SHEET = things_sheet.NAME
+TIMBER = wood.TIMBER
+BUCKET = road.SCAN + "bucket"
+FAR = 2
+CASTER_BEHIND_CM = 4.5
+COAL_DUST = np.array([0.16, 0.15, 0.14])
+CANVAS = (0.5, 0.46, 0.39)
+SACK = (0.42, 0.37, 0.29)
+WEBBING = (0.2, 0.17, 0.12)
+LINING = (0.34, 0.3, 0.23)
+LEATHER = (0.33, 0.25, 0.18)
+DARK_LEATHER = (0.24, 0.19, 0.15)
+TIN = (0.75, 0.73, 0.68)
+OLD_IRON = (0.3, 0.25, 0.21)
+ROPE = (0.42, 0.34, 0.23)
+STRAW = (0.62, 0.52, 0.33)
+SAWDUST = (0.62, 0.5, 0.36)
+END_PALE = (0.78, 0.72, 0.62)
+BLOTS_CM = (6.0, 11.0, 23.0, 40.0)
+FOOT_CM = 9.0
+
+
+def solid(corners):
+    return corners if shapes.volume(corners) >= 0.0 else flipped(corners)
+
+
+def flipped(corners):
+    turned = corners[:, ::-1].copy()
+    turned[..., 3:6] *= -1.0
+    return turned
+
+
+def swept(path_cm, ring_of, crease=50.0, shut=False, helper=(1.0, 0.0, 0.0)):
+    path = np.asarray(path_cm, dtype=float) / shapes.METRE
+    ahead = np.roll(path, -1, axis=0) - np.roll(path, 1, axis=0) if shut else np.gradient(path, axis=0)
+    ahead = glb.unit(ahead)
+    across = np.broadcast_to(np.asarray(helper, dtype=float), path.shape)
+    across = glb.unit(across - (across * ahead).sum(axis=1, keepdims=True) * ahead)
+    lift = np.cross(ahead, across)
+    rings = np.stack([path[row] + (np.asarray(ring_of(row / max(len(path) - (0 if shut else 1), 1))) / shapes.METRE) @ np.stack([across[row], lift[row]]) for row in range(len(path))])
+    pairs = list(zip(rings, np.roll(rings, -1, axis=0) if shut else rings[1:]))
+    points = [shapes.quads(near, far) for near, far in pairs]
+    if not shut:
+        points += [shapes.fan(rings[0], rings[0].mean(axis=0))[:, ::-1], shapes.fan(rings[-1], rings[-1].mean(axis=0))]
+    points = np.concatenate(points)
+    return solid(shapes.skinned(points, shapes.box_uv(points, 1.0), crease))
+
+
+def round_ring(across_cm, lift_cm, sides):
+    angles = np.arange(sides) / sides * 2.0 * math.pi
+    return np.stack([across_cm * np.cos(angles), lift_cm * np.sin(angles)], axis=-1)
+
+
+def tube(path_cm, thick_cm, sides, shut=False, helper=(0.31, 0.22, 0.93)):
+    return swept(path_cm, lambda part: round_ring(thick_cm, thick_cm, sides), 60.0, shut, helper)
+
+
+def strap(path_cm, wide_cm, thick_cm, helper):
+    half = np.array([[-wide_cm, -thick_cm], [wide_cm, -thick_cm], [wide_cm, thick_cm], [-wide_cm, thick_cm]]) / 2.0
+    return swept(path_cm, lambda part: half, 30.0, False, helper)
+
+
+def moved(corners, at_cm, turn=None):
+    return shapes.moved(corners, turn, np.asarray(at_cm, dtype=float) / shapes.METRE)
+
+
+def turned(x=0.0, y=0.0, z=0.0):
+    return shapes.turn("y", y) @ shapes.turn("z", z) @ shapes.turn("x", x)
+
+
+def smooth_noise(rng, points, sizes_cm=BLOTS_CM):
+    return np.clip(grime.blotches(rng, points, sizes_cm), -1.6, 1.6)
+
+
+def skin(rng, corners, cell, color, shine=0.3, dirt=0.45, dust=0.35, ground=None, uv=None):
+    corners = np.asarray(corners)[..., :8].copy()
+    if uv is None and cell in things_sheet.ACROSS_CM:
+        start = rng.uniform(0.0, 40.0, 2)
+        corners[..., 6:8] = things_sheet.folded(shapes.box_uv(corners[..., :3], 1.0) * shapes.METRE + start, cell)
+    elif uv is not None:
+        corners[..., 6:8] = uv
+    points, up = corners[..., :3], corners[..., 4]
+    tint = np.broadcast_to(np.asarray(color, dtype=float), (*points.shape[:2], 3)).copy()
+    spots = smooth_noise(rng, points)
+    tint *= (1.0 - dirt * walls.eased(spots, -0.7, 1.1))[..., None]
+    lying = dust * walls.eased(up + 0.2 * spots, 0.35, 0.95)
+    tint += (COAL_DUST - tint) * lying[..., None]
+    gloss = np.full(points.shape[:2], float(shine)) * (1.0 - 0.8 * lying)
+    if ground is not None:
+        above = points[..., 1] * shapes.METRE - ground + 2.5 * spots
+        tint *= (0.32 + 0.68 * walls.eased(above, 0.0, FOOT_CM))[..., None]
+    return np.concatenate([corners, np.clip(tint, 0.02, 1.0), np.clip(gloss, 0.05, 1.0)[..., None]], axis=-1)
+
+
+def timber(corners, key, style="old", shade=1.0, grain=None):
+    made = wood.toned(corners, [SEED % 997, *key], style, grain)
+    made[..., 11] = np.clip(made[..., 11] * shade, 0.03, 1.0)
+    return made
+
+
+def put(found, name, corners):
+    if len(corners):
+        found.setdefault(name, []).append(corners)
+
+
+def cut_log(rng, long_cm, thick_cm, sides, rows, ragged=0.03):
+    made = wood.log(rng, long_cm, thick_cm, sides, rows)
+    made = moved(made, [0.0, -long_cm / 2.0, 0.0])
+    body, ends = made[: -2 * sides], made[-2 * sides:].copy()
+    middles = np.repeat([ends[:sides, :, :3].reshape(-1, 3).mean(axis=0), ends[sides:, :, :3].reshape(-1, 3).mean(axis=0)], sides, axis=0)[:, None]
+    away = ends[..., :3] - middles
+    spin = rng.uniform(0.0, 2.0 * math.pi)
+    angle = np.arctan2(away[..., 2], away[..., 0]) + spin
+    out = np.hypot(away[..., 0], away[..., 2])
+    out = np.where(out > 0.2 * out.max(), 1.0, 0.0)
+    ends[..., 6:8] = np.stack([out * np.cos(angle), out * np.sin(angle)], axis=-1)
+    slope = rng.uniform(-ragged, ragged, 2)
+    for part in (body, ends):
+        near = np.abs(part[..., 1]) > (long_cm / 2.0 - 0.5) / shapes.METRE
+        part[..., 1] += np.where(near, slope[0] * part[..., 0] * 6.0 + slope[1] * part[..., 2] * 6.0, 0.0)
+    ends[..., 3:6] = shapes.flat_normals(ends[..., :3])[:, None, :]
+    return body, ends
+
+
+def put_log(found, rng, key, long_cm, thick_cm, at_cm, turn, sides, rows=1, style="new", cell="sawn", shade=1.0, pale=END_PALE):
+    body, ends = (moved(part, at_cm, turn) for part in cut_log(rng, long_cm, thick_cm, sides, rows))
+    put(found, TIMBER, timber(body, key, style, shade))
+    uv = things_sheet.disc(ends[..., 6], ends[..., 7], 1.0, cell)
+    put(found, SHEET, skin(rng, ends, cell, np.array(pale) * rng.uniform(0.7, 1.05), 0.1, 0.4, 0.0, None, uv))
+
+
+def ribbon_sheet(points_cm, towards):
+    points = np.asarray(points_cm, dtype=float)
+    return road.sheet(points, np.zeros((*points.shape[:2], 2)), np.zeros((*points.shape[:2], 0)), towards)
+
+
+class Site:
+    def __init__(self, spec, piece_of, table, name):
+        row, column, side = spec["left"]["places"][name]
+        self.key = [row, column, side]
+        yaw = side * 90.0 + 180.0
+        at = np.array([150.0 * math.cos(math.radians(side * 90.0)), 150.0 * math.sin(math.radians(side * 90.0))])
+        pieces = table["tiles"][f"{row},{column}"]
+        floors = [self.beside(piece_of(piece[0], 0), piece, at, yaw) for piece in pieces if piece[0].startswith("look_floor_")]
+        points = np.concatenate(floors).reshape(-1, 3)
+        points = points[np.unique(points[:, [0, 2]].round(1), axis=0, return_index=True)[1]]
+        self.near = NearestNDInterpolator(points[:, [0, 2]], points[:, 1])
+        self.floor = LinearNDInterpolator(points[:, [0, 2]], points[:, 1])
+        faces = [self.beside(piece_of(piece[0], 0), piece, at, yaw) for piece in pieces if piece[0].startswith(("look_wall_", "look_lagging_")) and "_top_" not in piece[0] and np.hypot(piece[1] - at[0], piece[2] - at[1]) < 1.0]
+        self.faces = self.strewn(np.concatenate(faces))
+
+    @staticmethod
+    def beside(made, piece, at, yaw):
+        points = np.concatenate([corners[..., :3] for corners in made.values()]) * shapes.METRE
+        turn, back = math.radians(piece[4]), math.radians(yaw)
+        north = points[..., 0] * math.cos(turn) - points[..., 2] * math.sin(turn) + piece[1] - at[0]
+        east = points[..., 0] * math.sin(turn) + points[..., 2] * math.cos(turn) + piece[2] - at[1]
+        return np.stack([north * math.cos(back) + east * math.sin(back), points[..., 1] + piece[3], -north * math.sin(back) + east * math.cos(back)], axis=-1)
+
+    @staticmethod
+    def strewn(faces):
+        rng = np.random.default_rng([SEED, 1])
+        share = rng.dirichlet((1.0, 1.0, 1.0), (len(faces), 60))
+        return np.concatenate([faces.reshape(-1, 3), np.einsum("fsk,fkc->fsc", share, faces).reshape(-1, 3)])
+
+    def ground(self, out, along):
+        found = self.floor(out, along)
+        return float(self.near(out, along) if np.isnan(found) else found)
+
+    def rests(self, corners, sunk_cm=0.6):
+        points = corners[..., :3].reshape(-1, 3) * shapes.METRE
+        low = points[points[:, 1] < points[:, 1].min() + 2.5]
+        lift = max(self.ground(point[0], point[2]) - point[1] for point in low[:: max(1, len(low) // 24)])
+        return moved(corners, [0.0, lift - sunk_cm, 0.0])
+
+    def face(self, up, along, reach=4.0):
+        near = (np.abs(self.faces[:, 1] - up) < reach) & (np.abs(self.faces[:, 2] - along) < reach)
+        return float(np.quantile(self.faces[near, 0], 0.97)) if near.any() else 3.0
+
+
+def chips(found, site, rng, key, middle, spread, count, style="new", long=(3.0, 11.0)):
+    made = []
+    for _ in range(count):
+        out, along = np.clip(middle[0] + rng.normal() * spread[0], 9.0, 34.0), middle[1] + rng.normal() * spread[1]
+        size = rng.uniform(*long)
+        one = wood.prism(size, rng.uniform(1.2, 4.0), rng.uniform(0.4, 1.1))
+        one = moved(one, [0.0, -size / 2.0, 0.0])
+        one = moved(one, [out, site.ground(out, along) + 0.4, along], turned(90.0 + rng.uniform(-9.0, 9.0), rng.uniform(0.0, 180.0), rng.uniform(-10.0, 10.0)))
+        made.append(one)
+    if made:
+        put(found, TIMBER, timber(np.concatenate(made), key, style, 1.3))
+
+
+def heap(found, site, rng, middle, size_cm, high_cm, cell, color, level):
+    around, rows = ((14, 5), (9, 3), (6, 2))[level]
+    turns, parts = road.grid_of(np.linspace(0.0, 2.0 * math.pi, around + 1), np.linspace(0.0, 1.0, rows))
+    wobble = 1.0 + 0.22 * np.sin(2.0 * turns + rng.uniform(0.0, 6.0)) + 0.13 * np.sin(5.0 * turns + rng.uniform(0.0, 6.0))
+    out = middle[0] + size_cm[0] * parts * wobble * np.cos(turns)
+    along = middle[1] + size_cm[1] * parts * wobble * np.sin(turns)
+    ground = np.vectorize(site.ground)(out, along)
+    points = np.stack([out, ground - 0.7 + (high_cm + 0.7) * (1.0 - parts) ** 0.8 * (1.0 + 0.2 * np.sin(3.0 * turns + 4.0 * parts)), along], axis=-1)
+    made = ribbon_sheet(points, (0.0, 1.0, 0.0))
+    edge = np.hypot((made[..., 0] * shapes.METRE - middle[0]) / size_cm[0], (made[..., 2] * shapes.METRE - middle[1]) / size_cm[1])
+    toned = skin(rng, made, cell, color, 0.05, 0.35, 0.0)
+    toned[..., 8:11] *= (1.0 - 0.75 * walls.eased(edge, 0.45, 1.05))[..., None]
+    put(found, SHEET, toned)
+
+
+def stalks(rng, count, place, long=(9.0, 26.0), drop=None):
+    made = []
+    for _ in range(count):
+        at, ahead = place(rng)
+        size, wide = rng.uniform(*long), rng.uniform(0.25, 0.5)
+        ahead = glb.unit(np.asarray(ahead, dtype=float))
+        side = glb.unit(np.cross(ahead, rng.normal(size=3))) * wide
+        bend = np.array([0.0, -size * (rng.uniform(0.05, 0.2) if drop is None else drop), 0.0])
+        first, last = np.asarray(at) - ahead * size / 2.0, np.asarray(at) + ahead * size / 2.0 + bend
+        middle = np.asarray(at, dtype=float)
+        for near, far in ((first, middle), (middle, last)) if bend[1] else ((first, last),):
+            one = np.array([[near - side, near + side, far + side], [near - side, far + side, far - side]]) / shapes.METRE
+            made += [one, one[:, ::-1]]
+    points = np.concatenate(made)
+    normals = glb.unit(shapes.flat_normals(points) * 0.4 + np.array([0.0, 1.0, 0.0]))
+    corners = np.concatenate([points, np.broadcast_to(normals[:, None], points.shape), np.zeros((*points.shape[:2], 2))], axis=-1)
+    uv = things_sheet.folded(points[..., [0, 1]] * shapes.METRE * np.array([0.6, 0.3]) + rng.uniform(0.0, 40.0, 2), "straw")
+    shade = np.repeat(rng.uniform(0.7, 1.7, count), len(points) // count)[:, None, None]
+    return skin(rng, corners, "straw", np.array(STRAW) * shade, 0.05, 0.3, 0.0, None, uv)
+
+
+def nail(rng, at_cm, long_cm=9.0):
+    out, up, along = at_cm
+    made = tube([[out - 3.0, up, along], [out + long_cm - 1.5, up + 0.6, along], [out + long_cm, up + 1.9, along]], 0.45, 5)
+    return skin(rng, made, "metal", OLD_IRON, 0.4, 0.3, 0.1)
+
+
+def scan(kit, name, count):
+    entry = kit.spec["left"]["scans"][name]
+    whole = kit.once(("left", name), lambda: glb.Source(kit.sources / entry["file"]).corners(entry["part"]))
+    return kit.once(("left", name, count), lambda: kit.shrink(whole, count))
+
+
+def scanned(kit, rng, name, count, at_cm, turn, color, ground=None, size=1.0):
+    corners = moved(scan(kit, name, count), [0.0, 0.0, 0.0])
+    corners[..., :3] *= size
+    corners = moved(corners, at_cm, turn)
+    corners[..., 3:6] = glb.unit(corners[..., 3:6])
+    return skin(rng, corners, name, color, 0.55, 0.3, 0.3, ground, things_sheet.placed(corners[..., 6:8] % 1.0, name))
+
+
+def stretcher(kit, site, rng, level):
+    found = {}
+    middle, half, long, foot = -75.0 * -1.0, 26.5, 197.0, 30.0
+    lean = 5.2
+    turn = turned(z=lean) @ turned(x=-1.6)
+    base = np.array([foot, 0.0, middle])
+    sides, rows = ((9, 7), (6, 3), (4, 1))[level]
+    poles = []
+    for side in (-1.0, 1.0):
+        thick = [2.0, 2.35, 2.3, 2.35, 2.3, 2.3, 2.35, 1.95]
+        profile = [(thick[round(row / rows * 7)] * rng.uniform(0.96, 1.04) / shapes.METRE, long * row / rows / shapes.METRE) for row in range(rows + 1)]
+        poles.append(moved(shapes.lathe(profile, sides, 1.0, 60.0), [0.0, 0.0, side * half]))
+    if level < FAR:
+        for up in (13.5, 183.0):
+            poles.append(moved(wood.prism(2.0 * half + 6.0, 3.6, 2.2), [0.0, up, -half - 3.0], turned(x=90.0)))
+    poles = moved(np.concatenate(poles), [0.0, 0.0, 0.0], turn)
+    ground = min(site.ground(foot, middle - half), site.ground(foot, middle + half))
+    lift = ground - 0.8
+    base[1] = lift
+    put(found, TIMBER, timber(moved(poles, base), [*site.key, 1], "new", 1.1))
+    across, up = ((13, 25), (6, 9), (3, 4))[level]
+    v, u = road.grid_of(np.linspace(20.0, 178.0, up), np.linspace(-1.0, 1.0, across))
+    part = (v - 20.0) / 158.0
+    pull = 1.7 * np.abs(np.sin(math.pi * (v - 20.0) / 13.2)) ** 0.7 * (level == 0)
+    z = u * (half - 1.0) - np.sign(u) * pull * np.abs(u) ** 6
+    own = np.random.default_rng([SEED, 7])
+    crease = smooth_noise(own, np.stack([u * 0.05, v / 100.0, u * 0.12], axis=-1), (9.0, 15.0, 27.0))
+    belly = 8.5 * (1.0 - np.abs(u) ** 2.2) * np.sin(math.pi * np.clip(part, 0.0, 1.0) ** 1.15) ** 0.55
+    folds = (0.75 * crease * (1.0 - u**4) + 0.5 * np.sin(v / 5.5 + 3.0 * np.abs(u)) * u**2) * (level < FAR)
+    points = np.stack([-belly + folds + 1.2 - CASTER_BEHIND_CM * (level == FAR), v, z], axis=-1)
+    made = ribbon_sheet(points, (1.0, 0.0, 0.0))
+    flat = made[..., :3] * shapes.METRE
+    uv = things_sheet.folded(np.stack([flat[..., 2] + 30.0, flat[..., 1]], axis=-1), "cloth")
+    spots = smooth_noise(own, made[..., :3], (5.0, 9.0, 17.0, 31.0))
+    lay = np.exp(-((flat[..., 2] / 15.0) ** 2)) * walls.eased(flat[..., 1] + 9.0 * spots, 48.0, 80.0) * (1.0 - walls.eased(flat[..., 1] + 9.0 * spots, 128.0, 160.0))
+    hem = walls.eased(np.abs(flat[..., 2]), 20.0, 26.0)
+    wet = np.exp(-(((flat[..., 2] + 7.0) / 9.0) ** 2) - ((flat[..., 1] - 96.0) / 17.0) ** 2) * walls.eased(spots, -0.9, 0.4)
+    foul = 1.0 - walls.eased(flat[..., 1] + 10.0 * spots, 22.0, 62.0)
+    tone = np.array(CANVAS) * ((1.0 - 0.45 * lay) * (1.0 - 0.45 * hem) * (1.0 - 0.6 * foul))[..., None]
+    tone = tone * (1.0 - np.clip(wet, 0.0, 1.0)[..., None] * np.array([0.55, 0.7, 0.8]))
+    canvas = skin(own, made, "cloth", tone, 0.05, 0.35, 0.0, None, uv)
+    canvas[..., :8] = moved(moved(canvas[..., :8], [0.0, 0.0, 0.0], turn), base)
+    put(found, SHEET, canvas)
+    if level == FAR:
+        return found
+    loops = []
+    if level == 0:
+        for side in (-1.0, 1.0):
+            for up in np.arange(20.0, 179.0, 13.2):
+                rise = rng.uniform(-1.4, 1.4)
+                angles = np.arange(6) / 6.0 * 2.0 * math.pi
+                loops.append(tube(np.stack([2.75 * np.cos(angles), up + rise * np.sin(angles), side * half + 2.9 * np.sin(angles)], axis=-1), 0.42, 3, True))
+        put(found, SHEET, skin(rng, moved(moved(np.concatenate(loops), [0.0, 0.0, 0.0], turn), base), "cloth", ROPE, 0.05, 0.4, 0.0))
+    count = (9, 5)[level]
+    line = np.linspace(-1.0, 1.0, count)
+    tight = np.stack([3.0 - 2.6 * (1.0 - line**2), 137.0 + 5.0 * line, line * (half + 2.6)], axis=-1)
+    straps = [strap(tight, 5.0, 0.5, (0.0, 1.0, 0.0))]
+    fall = np.linspace(0.0, 1.0, count)
+    loose = np.stack([3.4 + 2.2 * np.sin(math.pi * fall), 88.0 - 47.0 * fall, -half + 1.0 + 9.0 * np.sin(2.2 * fall)], axis=-1)
+    straps.append(strap(loose, 5.0, 0.5, (0.0, 0.15, 1.0)))
+    put(found, SHEET, skin(rng, moved(moved(np.concatenate(straps), [0.0, 0.0, 0.0], turn), base), "cloth", WEBBING, 0.1, 0.45, 0.1))
+    if level == 0:
+        frame = [[1.9, 137.0 + dy, 8.0 + dz] for dy, dz in ((-3.4, -2.0), (3.4, -2.0), (3.4, 2.4), (-3.4, 2.4))]
+        put(found, SHEET, skin(rng, moved(moved(tube(frame, 0.4, 4, True), [0.0, 0.0, 0.0], turn), base), "metal", OLD_IRON, 0.6, 0.2, 0.1))
+    return found
+
+
+def timbermen(kit, site, rng, level):
+    found = {}
+    if level == FAR:
+        return found
+    sides = (14, 8)[level]
+    for order, (long, thick, out, along, yaw, roll, cell) in enumerate(((23.0, 17.0, 20.0, 38.0, 84.0, 0.0, "sawn_bark"), (21.0, 14.5, 21.0, 55.5, 97.0, 0.0, "sawn"), (20.0, 13.0, 20.0, 46.5, 88.0, 13.5, "sawn"), (19.0, 15.0, 23.0, -58.0, 36.0, 0.0, "sawn_bark"))):
+        up = site.ground(out, along) + thick / 2.0 - 0.8 + roll
+        put_log(found, rng, [*site.key, 1, order], long, thick, [out, up, along], turned(y=yaw) @ turned(x=90.0), sides, 1, "bark" if cell == "sawn_bark" else "new", cell)
+    high, along = 152.0, 6.0
+    out = site.face(high, along)
+    put(found, SHEET, nail(rng, [out, high, along], 6.0))
+    if level == 0:
+        put(found, SHEET, nail(rng, [site.face(high + 3.0, -26.0), high + 3.0, -26.0], 6.0))
+    out = max(site.face(high - 20.0, along, 9.0), site.face(high - 45.0, along, 6.0)) + 1.6
+    put(found, SHEET, scanned(kit, rng, "saw", (420, 170)[level], [out, high - 5.0, along - 1.5], turned(x=7.0) @ turned(x=90.0), (0.95, 0.9, 0.85)))
+    lean = 14.0
+    axe = scanned(kit, rng, "axe", (460, 170)[level], [0.0, 0.0, 0.0], turned(z=lean) @ turned(x=6.0) @ turned(x=180.0), (0.95, 0.88, 0.8))
+    low = axe[..., :3].reshape(-1, 3).min(axis=0) * shapes.METRE
+    wall = site.face(62.0, -27.0, 8.0)
+    axe = moved(axe, [wall + 0.6 - low[0], 0.0, -26.0])
+    axe = site.rests(axe, 0.4)
+    put(found, SHEET, axe)
+    if level == 0:
+        chips(found, site, rng, [*site.key, 2], (23.0, 40.0), (6.0, 26.0), 16)
+        chips(found, site, rng, [*site.key, 3], (25.0, -20.0), (5.0, 26.0), 7, "new", (7.0, 24.0))
+        heap(found, site, rng, (24.0, 22.0), (10.0, 17.0), 2.4, "dust", SAWDUST, level)
+    return found
+
+
+def bag(kit, site, rng, level):
+    found = {}
+    if level == FAR:
+        return found
+    along, top = -52.0, 122.0
+    peg_up = top + 27.0
+    face = max(site.face(up, along, 12.0) for up in (95.0, 110.0, 122.0))
+    put(found, SHEET, nail(rng, [site.face(peg_up, along), peg_up, along], max(face + 5.0 - site.face(peg_up, along), 5.0)))
+    around, rows = ((26, 15), (12, 6))[level]
+    angles = np.arange(around) / around * 2.0 * math.pi
+    rings = []
+    own = np.random.default_rng([SEED, 11])
+    for part in np.linspace(0.0, 1.0, rows):
+        full = math.sin(math.pi * min(part * 0.86 + 0.14, 1.0)) ** 0.5
+        wide = 16.5 * (0.8 + 0.24 * math.sin(math.pi * min(0.18 + part * 0.8, 1.0))) * (0.72 + 0.28 * min(part / 0.12, 1.0))
+        deep = (1.5 + 5.4 * full * (1.0 - 0.72 * part)) * (0.45 + 0.55 * min(part / 0.1, 1.0))
+        shape = np.sign(np.cos(angles)) * np.abs(np.cos(angles)) ** 0.75, np.sign(np.sin(angles)) * np.abs(np.sin(angles)) ** 0.75
+        crease = 0.75 * np.sin(5.0 * angles + 5.0 * part) * part**0.6 + 0.55 * np.sin(9.0 * angles - 7.0 * part + 1.0)
+        droop = -3.4 * (np.cos(angles) ** 2) * (1.0 - part) ** 2 + 2.6 * np.abs(np.cos(angles)) ** 3 * part**4 - 1.4 * np.sin(angles).clip(0.0) * part**4
+        rings.append(np.stack([(deep + crease * (deep > 2.0) * 0.8) * shape[1], np.full(around, -37.0 * (1.0 - part)) + droop, (wide + 0.4 * crease) * shape[0]], axis=-1))
+    rings = np.asarray(rings)
+    points = np.concatenate([shapes.quads(low, high) for low, high in zip(rings, rings[1:])] + [shapes.fan(rings[0], rings[0].mean(axis=0))[:, ::-1], shapes.fan(rings[-1], rings[-1].mean(axis=0) - np.array([0.0, 2.0, 0.0]))]) / shapes.METRE
+    body = solid(shapes.skinned(points, shapes.box_uv(points, 1.0), 55.0))
+    behind = -float(body[..., 0].min()) * shapes.METRE
+    place = [face + behind - 0.8, top, along]
+    turn = turned(x=3.0, z=1.5)
+
+    def hung(corners):
+        return moved(corners, place, turn)
+
+    spots = smooth_noise(own, body[..., :3], (4.0, 7.0, 13.0))
+    greasy = 1.0 - 0.6 * (1.0 - walls.eased(body[..., 1] * shapes.METRE + 4.0 * spots, -37.0, -20.0))
+    put(found, SHEET, skin(own, hung(body), "cloth", np.array(SACK) * greasy[..., None], 0.05, 0.5, 0.15))
+    down, across = road.grid_of(np.linspace(0.0, 1.0, (7, 3)[level]), np.linspace(-1.0, 1.0, (9, 4)[level]))
+    drop = 13.5 * down * (1.0 - 0.16 * across**4) + 1.6 * down * np.sin(2.4 * across + 0.7)
+    reach = 1.9 + 4.7 * np.sin(np.clip(down * 1.25, 0.0, 1.0) * math.pi / 2.0) * (1.0 - 0.35 * across**2) + 0.5 * np.sin(7.0 * across) * down
+    lid = ribbon_sheet(np.stack([reach, 0.8 - drop + 2.2 * np.abs(across) ** 3 * (1.0 - down), across * (15.2 + 0.7 * down)], axis=-1), (1.0, 0.0, 0.0))
+    put(found, SHEET, skin(own, hung(lid), "cloth", np.array(SACK) * 1.18, 0.05, 0.4, 0.1))
+    peg = np.array([0.6, peg_up - top + 0.9, 0.0])
+    parts = np.linspace(0.0, 1.0, (7, 4)[level])[:, None]
+    sling = [np.array([0.0, 1.0, side * 14.4]) * (1.0 - parts) + peg * parts + np.array([0.0, 1.0, 0.0]) * 1.4 * np.sin(math.pi * parts) * -1.0 for side in (-1.0, 1.0)]
+    put(found, SHEET, skin(own, hung(np.concatenate([strap(line, 3.4, 0.35, (1.0, 0.0, 0.0)) for line in sling])), "cloth", WEBBING, 0.05, 0.4, 0.1))
+    if level == 0:
+        patch = ribbon_sheet([[[6.3, -25.0, 3.0], [6.6, -25.4, 11.0]], [[6.7, -17.0, 3.4], [6.2, -17.3, 10.6]]], (1.0, 0.0, 0.0))
+        put(found, SHEET, skin(own, hung(patch), "cloth", LINING, 0.05, 0.4, 0.0))
+    put(found, SHEET, charra(site, rng, 23.0, -40.0, level, 0.0))
+    return found
+
+
+def charra(site, rng, out, along, level, tilt):
+    sides = (16, 9)[level]
+    dent = rng.uniform(0.0, 6.0)
+    profile = [(4.4, 0.0), (4.9, 0.6), (4.8, 1.3), (4.75, 6.5), (4.8, 12.6), (4.95, 13.0), (4.4, 14.0), (2.3, 16.0), (1.9, 16.4), (1.9, 18.2), (2.2, 18.5), (2.1, 19.6)]
+    shape = lambda far, up, angles: far * (1.0 - 0.13 * np.exp(-(((up * 100.0 - 7.0) / 3.0) ** 2)) * np.clip(np.cos(angles - dent), 0.0, 1.0) ** 4)
+    body = shapes.lathe([(far / shapes.METRE, up / shapes.METRE) for far, up in profile], sides, 1.0, 38.0, shape)
+    parts = [body]
+    if level == 0:
+        bow = np.linspace(0.0, math.pi, 8)
+        parts.append(tube(np.stack([5.6 * np.sin(bow) * 0.5 + 2.0, 13.5 + 1.5 * np.sin(bow) - 5.0 * np.sin(bow) ** 2, 5.2 * np.cos(bow)], axis=-1), 0.22, 3))
+    made = moved(np.concatenate(parts), [0.0, 0.0, 0.0], turned(y=rng.uniform(0.0, 360.0), z=tilt))
+    made = site.rests(moved(made, [out, 0.0, along]), 0.5)
+    return skin(rng, made, "metal", TIN, 0.8, 0.5, 0.5, site.ground(out, along))
+
+
+def log_stack(kit, site, rng, level):
+    found = {}
+    sides, rows = ((14, 5), (8, 1), (5, 1))[level]
+    near, far = 17.0, 143.0
+    middle, long = (near + far) / 2.0, far - near
+    ground = min(site.ground(12.0, near + 8.0), site.ground(26.0, far - 8.0), site.ground(26.0, near + 8.0))
+    up = ground - 1.0
+    for row in range(6):
+        thick = 13.2 - 0.25 * row
+        shift = 1.8 if row % 2 else -1.8
+        for place in (0, 1):
+            own = np.random.default_rng([SEED, 21, row, place])
+            girth = thick * own.uniform(0.9, 1.07)
+            slip = own.uniform(-4.0, 4.0)
+            size = long + own.uniform(-9.0, 5.0)
+            yaw = own.uniform(-0.9, 0.9)
+            out = 11.8 + 13.0 * place + shift
+            high = up + thick / 2.0
+            if row == 5 and place == 1:
+                yaw, slip, out = -4.6, 11.0, out - 3.0
+            cell = "sawn_bark" if own.uniform() < 0.3 else "sawn"
+            put_log(found, own, [*site.key, row, place], size, girth, [out, high, middle + slip], turned(y=yaw) @ turned(x=90.0) @ turned(y=own.uniform(0.0, 360.0)), sides, rows, "bark" if cell == "sawn_bark" or own.uniform() < 0.25 else "new", cell, 1.0)
+        up += thick * 0.885
+    for order, along in enumerate((38.0, 121.0)):
+        tall = (96.0, 88.0)[order]
+        stake = wood.log(rng, tall, 6.4, (8, 5, 4)[level], (3, 1, 1)[level])
+        stake = moved(stake, [32.4, site.ground(32.0, along) - 5.0, along], turned(z=(1.6, -1.0)[order], x=(1.5, -2.5)[order]))
+        put(found, TIMBER, timber(stake, [*site.key, 40, order], "bark", 1.1))
+    if level == 0:
+        chips(found, site, rng, [*site.key, 50], (29.0, 80.0), (4.0, 34.0), 12)
+        peels(found, site, rng, [*site.key, 51], ((30.0, 60.0, 34.0), (31.0, 104.0, 26.0)))
+    return found
+
+
+def peels(found, site, rng, key, places):
+    made = []
+    for out, along, long in places:
+        yaw = rng.uniform(-22.0, 22.0)
+        turns = np.linspace(-1.0, 1.0, 5)
+        far, across = road.grid_of(np.linspace(-0.5, 0.5, 6), turns)
+        curl = rng.uniform(1.6, 2.4)
+        wide = 2.6 * (1.0 - 0.5 * np.abs(far * 2.0) ** 3)
+        points = np.stack([wide * np.sin(across * curl) / math.sin(1.4), 1.0 + wide * (1.0 - np.cos(across * curl)) * 0.7 + 0.8 * np.sin(5.0 * far), far * long], axis=-1)
+        one = ribbon_sheet(points, (0.0, 1.0, 0.0))
+        one = moved(one, [out, site.ground(out, along) - 0.4, along], turned(y=yaw))
+        made += [one, flipped(one)]
+    put(found, TIMBER, timber(np.concatenate(made), key, "bark", 1.2, (0.0, 0.0, 1.0)))
+
+
+def saw_place(kit, site, rng, level):
+    found = {}
+    if level == FAR:
+        return found
+    sides, rows = ((14, 5), (8, 1))[level]
+    out, high, thick = 18.5, 0.0, 16.5
+    blocks = []
+    for order, along in enumerate((44.0, 118.0)):
+        tall = (21.0, 19.5)[order]
+        ground = site.ground(out, along)
+        one = wood.board(np.random.default_rng([SEED, 31, order]), 27.0, tall + 3.0, 15.0, (3, 1)[level])
+        one = moved(one, [out - 13.0, ground + tall / 2.0 - 1.5, along], turned(y=(4.0, -7.0)[order]) @ turned(z=-90.0))
+        blocks.append(one)
+        high = max(high, ground + tall)
+    put(found, TIMBER, timber(np.concatenate(blocks), [*site.key, 1], "sawn", 1.0))
+    up = high + thick / 2.0 - 0.6
+    cut = 88.0
+    for order, (near, far) in enumerate(((20.0, cut - 0.35), (cut + 0.35, 144.0))):
+        own = np.random.default_rng([SEED, 33])
+        sag = (-0.9, 0.9)[order]
+        put_log(found, own, [*site.key, 2, order], far - near, thick, [out, up, (near + far) / 2.0], turned(x=sag) @ turned(x=90.0), sides, rows, "bark", "sawn_bark")
+    tilt, held = math.radians(76.0), 40.0
+    saw = scanned(kit, rng, "saw", (420, 170)[level], [out + held * math.cos(tilt), up + 2.0 + held * math.sin(tilt), cut], turned(z=math.degrees(tilt) + 180.0) @ turned(y=90.0), (0.95, 0.9, 0.85))
+    put(found, SHEET, saw)
+    heap(found, site, rng, (22.0, cut), (11.5, 15.0), 4.5, "dust", SAWDUST, level)
+    if level == 0:
+        chips(found, site, rng, [*site.key, 5], (25.0, 84.0), (5.0, 26.0), 12)
+        peels(found, site, rng, [*site.key, 6], ((30.0, 48.0, 30.0), (29.0, 112.0, 38.0), (31.0, 70.0, 22.0)))
+    put_log(found, rng, [*site.key, 7], 17.0, 15.5, [27.0, site.ground(27.0, 133.0) + 6.9, 131.0], turned(y=62.0) @ turned(x=90.0), sides, 1, "bark", "sawn_bark")
+    return found
+
+
+def collar(rng, level):
+    around, sides = ((26, 9), (14, 5), (9, 4))[level]
+    slim = 0.8 if level == FAR else 1.0
+    turns = np.arange(around) / around * 2.0 * math.pi
+    down = 0.5 - 0.5 * np.cos(turns)
+    z = np.sin(turns) * (13.6 + 4.0 * down)
+    y = 24.0 * np.cos(turns)
+    path = np.stack([np.zeros_like(z), y, z], axis=-1)
+
+    def ring(part):
+        low = 0.5 - 0.5 * math.cos(2.0 * math.pi * part)
+        stuffed = 1.0 + 0.05 * math.sin(2.0 * math.pi * part * 5.0) + 0.03 * math.sin(2.0 * math.pi * part * 11.0 + 1.0)
+        return round_ring((4.4 + 2.6 * low) * stuffed * slim, (3.1 + 3.0 * low) * stuffed * slim, sides)
+
+    body = swept(path, ring, 60.0, True)
+    parts = {"body": body}
+    if level < FAR:
+        inner = path * np.array([1.0, 0.86, 0.79]) + np.array([4.2, 0.0, 0.0])
+        parts["roll"] = swept(inner, lambda part: round_ring(1.75, 1.75, (5, 3)[level]), 60.0, True)
+    return parts
+
+
+def hames(level):
+    made, irons = [], []
+    for side in (-1.0, 1.0):
+        turns = np.radians(np.linspace(7.0, 163.0, (11, 6, 4)[level]))
+        down = 0.5 - 0.5 * np.cos(turns)
+        reach = 1.0 + (3.4 + 3.0 * down) / 22.0
+        path = np.stack([3.0 + 1.6 * down, 24.0 * np.cos(turns) * reach, side * np.sin(turns) * (13.6 + 4.0 * down) * reach * 1.04 + side * 1.0], axis=-1)
+        horn = np.array([[2.6, path[0, 1] + 9.0, side * 6.2], [2.8, path[0, 1] + 4.0, side * 3.9]])
+        made.append(strap(np.concatenate([horn, path]), 3.4, 1.9, (1.0, 0.0, 0.0)))
+        if level == 0:
+            irons.append(moved(shapes.lathe([(0.3 / 100, 0.0), (1.5 / 100, 0.8 / 100), (1.6 / 100, 1.8 / 100), (0.7 / 100, 3.0 / 100)], 8, 1.0), [2.6, path[0, 1] + 8.6, side * 6.3]))
+            hook = path[6] + np.array([1.6, 0.0, side * 0.8])
+            bow = np.arange(8) / 8.0 * 2.0 * math.pi
+            irons.append(tube(hook + np.stack([1.0 + 0.6 * np.cos(bow), -2.6 + 2.9 * np.cos(bow), 2.4 * np.sin(bow)], axis=-1), 0.45, 4, True))
+    return np.concatenate(made), np.concatenate(irons) if irons else None
+
+
+def bridle(level):
+    lengths = (7, 4)[level]
+    leathers, cups, irons = [], [], []
+    part = np.linspace(0.0, 1.0, lengths)
+    for side in (-1.0, 1.0):
+        cheek = np.stack([1.2 + 1.8 * part, -1.5 - 41.0 * part, side * (1.4 + 7.4 * np.sin(math.pi / 2.0 * np.clip(part * 2.2, 0.0, 1.0)) - 2.2 * part**2)], axis=-1)
+        leathers.append(strap(cheek, 2.3, 0.45, (0.25, 0.0, 1.0)))
+        rows, columns = road.grid_of(np.linspace(-1.0, 1.0, (5, 3)[level]), np.linspace(-1.0, 1.0, (5, 3)[level]))
+        wide, tall = columns * (1.0 - 0.18 * rows**2), rows * (1.0 - 0.18 * columns**2)
+        cup = np.stack([4.4 + 1.7 * (1.0 - 0.5 * (columns**2 + rows**2)), -21.0 + 6.4 * tall, side * 9.4 + 5.4 * wide], axis=-1)
+        one = ribbon_sheet(cup, (1.0, 0.0, 0.0))
+        cups += [one, moved(flipped(one), [-0.35, 0.0, 0.0])]
+        if level == 0:
+            bow = np.arange(8) / 8.0 * 2.0 * math.pi
+            irons.append(tube(np.stack([np.full(8, 3.4), -45.0 + 2.6 * np.cos(bow), side * 6.6 + 2.6 * np.sin(bow)], axis=-1), 0.4, 4, True))
+    line = np.linspace(-1.0, 1.0, lengths)
+    leathers.append(strap(np.stack([3.2 + 1.2 * (1.0 - line**2), -11.5 - 1.2 * (1.0 - line**2), 8.6 * line], axis=-1), 2.4, 0.45, (0.0, 1.0, 0.0)))
+    leathers.append(strap(np.stack([3.6 + 2.0 * (1.0 - line**2), -36.0 - 2.6 * (1.0 - line**2), 7.0 * line], axis=-1), 2.8, 0.45, (0.0, 1.0, 0.0)))
+    fall = np.linspace(0.0, 1.0, lengths + 2)
+    leathers.append(strap(np.stack([3.6 + 0.8 * np.sin(5.0 * fall), -45.0 - 21.0 * np.sin(math.pi * fall), -6.6 + 13.2 * fall], axis=-1), 1.9, 0.4, (1.0, 0.0, 0.3)))
+    return np.concatenate(leathers), np.concatenate(cups), np.concatenate(irons) if irons else None
+
+
+def manger(kit, site, rng, level):
+    found = {}
+    near, far = 17.0, 83.0
+    middle, long = (near + far) / 2.0, far - near
+    rows = (5, 1, 1)[level]
+    floor = site.ground(28.0, middle)
+    low, top = floor + 41.0, floor + 66.0
+    boards = []
+
+    def plank(size, wide, thick, at_cm, turn, count=rows):
+        one = moved(wood.board(rng, size, wide, thick, count), [0.0, -size / 2.0, 0.0])
+        boards.append(moved(one, at_cm, turn))
+        return boards[-1]
+
+    along = turned(x=90.0)
+    front = plank(long + 2.0, 2.7, 12.6, [31.4, top - 6.0, middle], turned(z=-7.0) @ along, (9, 1, 1)[level])
+    if level == 0:
+        edge = front[..., 1] > (top - 3.0) / shapes.METRE
+        spot = front[..., 2] * shapes.METRE
+        gnawed = 1.5 * (0.5 + 0.5 * np.sin(spot / 3.1) * np.sin(spot / 7.3 + 1.0)) + 1.6 * np.exp(-(((spot - middle - 9.0) / 9.0) ** 2))
+        front[..., 1] = np.where(edge, front[..., 1] - gnawed / shapes.METRE, front[..., 1])
+        front[..., 3:6] = shapes.flat_normals(front[..., :3])[:, None, :]
+    plank(long, 2.6, 11.6, [30.2, top - 18.4, middle], turned(z=-6.0) @ along)
+    if level < FAR:
+        plank(long, 2.6, 24.0, [8.6, top - 9.0, middle], along)
+        plank(long - 3.0, 21.0, 2.6, [19.0, low + 1.0, middle], along)
+        for side, place in ((-1.0, near + 1.5), (1.0, far - 1.5)):
+            plank(25.0, 23.0, 2.5, [19.0, (low + top) / 2.0 - 0.5, place], turned(), 1)
+    for place in (near + 5.0, far - 5.0):
+        tall = top - 7.0 - site.ground(27.5, place) + 3.0
+        plank(tall, 6.2, 7.0, [27.0, site.ground(27.5, place) - 3.0 + tall / 2.0, place], turned(x=rng.uniform(-1.5, 1.5)), (3, 1, 1)[level])
+    toned = timber(np.concatenate(boards), [*site.key, 1], "old", 1.15)
+    rubbed = walls.eased(toned[..., 1] * shapes.METRE, top - 5.0, top - 0.5)
+    toned[..., 11] = np.clip(toned[..., 11] * (1.0 + 0.9 * rubbed), 0.03, 1.0)
+    toned[..., 10] *= 1.0 - 0.75 * rubbed
+    put(found, TIMBER, toned)
+    if level < FAR:
+        x, z = road.grid_of(np.linspace(9.5, 30.6, (5, 3)[level]), np.linspace(near + 3.0, far - 3.0, (11, 5)[level]))
+        lumps = smooth_noise(rng, np.stack([x, z, x], axis=-1) / shapes.METRE, (9.0, 16.0, 28.0))
+        high = top - 7.0 + 5.0 * np.sin(math.pi * (z - near) / long) + 1.6 * lumps - 3.0 * np.abs((x - 20.0) / 11.0) ** 2
+        hay = ribbon_sheet(np.stack([x, high, z], axis=-1), (0.0, 1.0, 0.0))
+        put(found, SHEET, skin(rng, hay, "straw", STRAW, 0.05, 0.4, 0.0, None, things_sheet.folded(hay[..., [2, 0]] * shapes.METRE, "straw")))
+
+        def over(own):
+            z = own.uniform(near + 5.0, far - 5.0)
+            if own.uniform() < 0.5:
+                return [own.uniform(29.0, 33.0), top - 1.0 + own.uniform(-2.5, 2.0), z], [1.0, own.uniform(-1.6, -0.2), own.uniform(-1.4, 1.4)]
+            return [own.uniform(13.0, 29.0), top - 1.0 + own.uniform(-3.0, 3.0), z], [own.uniform(-1.0, 1.0), own.uniform(-0.3, 0.5), own.uniform(-1.0, 1.0)]
+
+        def under(own):
+            out, z = own.uniform(12.0, 35.0), middle + own.normal() * 24.0
+            return [out, site.ground(out, z) + own.uniform(0.3, 1.0), z], [own.uniform(-1.0, 1.0), 0.0, own.uniform(-1.0, 1.0)]
+
+        put(found, SHEET, stalks(rng, (46, 14)[level], over, (9.0, 21.0)))
+        if level == 0:
+            put(found, SHEET, stalks(rng, 26, under, (7.0, 20.0), 0.0))
+    hang(found, site, rng, level)
+    return found
+
+
+def hang(found, site, rng, level):
+    along, up = 41.0, 142.0
+    face = max(site.face(value, along, 14.0) for value in (122.0, 140.0, 158.0))
+    turn = turned(x=-5.0, z=5.0)
+    place = [face + 7.6, up, along]
+    parts = collar(rng, level)
+    own = np.random.default_rng([SEED, 41])
+    body = parts["body"]
+    inward = -(body[..., 3:6] * glb.unit(body[..., :3] * np.array([0.0, 1.0, 1.0]))).sum(axis=-1)
+    lining = walls.eased(inward - 0.6 * body[..., 3], 0.3, 0.8)
+    spots = smooth_noise(own, body[..., :3], (4.0, 7.0, 13.0))
+    tone = np.array(LEATHER) * (1.0 - 0.35 * walls.eased(spots, -0.5, 1.0))[..., None]
+    tone = tone + (np.array(DARK_LEATHER) * 0.7 - tone) * lining[..., None]
+    path = np.stack([body[..., 1] * 60.0, np.arctan2(body[..., 2], body[..., 1]) * 20.0], axis=-1)
+    put(found, SHEET, skin(own, moved(body, place, turn), "leather", tone, 0.75, 0.3, 0.45, None, things_sheet.folded(path + 100.0, "leather")))
+    if "roll" in parts:
+        put(found, SHEET, skin(own, moved(parts["roll"], place, turn), "leather", np.array(LEATHER) * 1.1, 0.7, 0.3, 0.3))
+    arms, irons = hames(level)
+    put(found, TIMBER, timber(moved(arms, place, turn), [*site.key, 5], "tarred", 1.5))
+    if level == FAR:
+        return
+    if irons is not None:
+        put(found, SHEET, skin(own, moved(irons, place, turn), "metal", (0.42, 0.34, 0.24), 0.7, 0.35, 0.2))
+        thong = strap([[5.2, 24.5, -4.4], [6.0, 25.6, 0.0], [5.2, 24.3, 4.6], [5.8, 19.0, 6.4], [5.4, 14.5, 5.6]], 1.9, 0.4, (0.0, 1.0, 0.2))
+        put(found, SHEET, skin(own, moved(thong, place, turn), "leather", DARK_LEATHER, 0.5, 0.3, 0.2))
+    peg = up + 24.0 - 4.4
+    stake = moved(wood.log(own, place[0] + 9.0, 3.0, (7, 4)[level]), [-1.0, peg, along - 1.0], turned(z=-84.0))
+    put(found, TIMBER, timber(stake, [*site.key, 6], "old", 1.2))
+    side, high = 73.0, 153.0
+    face = max(site.face(value, side, 7.0) for value in (110.0, 128.0, 145.0))
+    put(found, SHEET, nail(own, [site.face(high, side), high, side], face + 5.0 - site.face(high, side)))
+    leathers, cups, rings = bridle(level)
+    turn = turned(x=4.0, z=1.5)
+    place = [face + 0.8, high + 0.8, side]
+    put(found, SHEET, skin(own, moved(leathers, place, turn), "leather", DARK_LEATHER, 0.6, 0.3, 0.2))
+    put(found, SHEET, skin(own, moved(cups, place, turn), "leather", np.array(LEATHER) * 0.75, 0.6, 0.4, 0.2))
+    if rings is not None:
+        put(found, SHEET, skin(own, moved(rings, place, turn), "metal", np.array(TIN) * 0.55, 0.7, 0.3, 0.1))
+
+
+def watering(kit, site, rng, level):
+    found = {}
+    if level == FAR:
+        return found
+    along, size = 26.0, 0.78
+    pail = kit.scan("bucket", level).copy()
+    pail[..., :3] *= size
+    pail = site.rests(moved(pail, [19.5, 0.0, along], turned(y=205.0)), 0.6)
+    foot = float(pail[..., 1].min()) * shapes.METRE
+    put(found, BUCKET, skin(rng, pail, "bucket", (0.6, 0.6, 0.62), 1.0, 0.4, 0.2, foot))
+    rim = 27.0
+    turns = np.arange(14) / 14.0 * 2.0 * math.pi
+    disc = np.stack([19.5 + 10.8 * np.cos(turns), np.full(14, foot + rim - 6.0), along + 10.8 * np.sin(turns)], axis=-1) / shapes.METRE
+    face = road.facing(np.concatenate([shapes.fan(disc, disc.mean(axis=0)), np.broadcast_to([0.0, 1.0, 0.0], (14, 3, 3)), np.zeros((14, 3, 2))], axis=-1), (0.0, 1.0, 0.0))
+    if level == 0:
+        put(found, SHEET, skin(rng, face, "metal", (0.06, 0.06, 0.055), 1.0, 0.0, 0.0))
+    put(found, SHEET, scoop(site, rng, level))
+
+    def wet(own):
+        out, z = own.uniform(10.0, 35.0), 6.0 + own.normal() * 30.0
+        return [out, site.ground(out, z) + own.uniform(0.2, 0.9), z], [own.uniform(-1.0, 1.0), 0.0, own.uniform(-1.0, 1.0)]
+
+    if level == 0:
+        put(found, SHEET, stalks(rng, 40, wet, (7.0, 22.0), 0.0))
+    return found
+
+
+def scoop(site, rng, level):
+    sides = (14, 8)[level]
+    cup = shapes.lathe([(far / 100.0, up / 100.0) for far, up in ((4.2, 0.0), (4.9, 0.5), (5.6, 7.0), (5.9, 7.2), (5.5, 6.9), (4.6, 1.2), (0.4, 0.9))], sides, 1.0, 40.0)
+    handle = strap([[5.4, 6.2, 0.0], [11.0, 8.6, 0.4], [20.0, 9.6, 0.8], [25.5, 8.4, 1.0], [27.0, 6.4, 1.0]], 2.0, 0.35, (0.0, 0.0, 1.0))
+    made = moved(np.concatenate([cup, handle]), [0.0, 0.0, 0.0], turned(y=-62.0) @ turned(z=-64.0))
+    made = site.rests(moved(made, [21.0, 0.0, -14.0]), 0.5)
+    return skin(rng, made, "metal", TIN, 0.8, 0.45, 0.35, site.ground(21.0, -14.0))
+
+
+def driver(kit, site, rng, level):
+    found = {}
+    if level == FAR:
+        return found
+    along, high = 50.0, 150.0
+    face = max(site.face(value, along, 12.0) for value in (100.0, 120.0, 140.0))
+    put(found, SHEET, nail(rng, [site.face(high, along), high, along], face + 5.5 - site.face(high, along)))
+    lines = []
+    for order, (wide, drop) in enumerate(((6.0, 42.0),)):
+        turns = np.linspace(-math.pi, math.pi, 30)
+        lines.append(np.stack([np.full(30, face + 2.4 + 1.7 * order), high - 1.0 - drop * (0.5 - 0.5 * np.cos(turns + math.pi)) , along + wide * np.sin(turns) * (0.5 - 0.5 * np.cos(turns + math.pi)) ** 0.35], axis=-1))
+    hangs = np.linspace(0.0, 1.0, 12)
+    lines.append(np.stack([np.full(12, face + 4.6), high - 1.0 - 48.0 * hangs, along + 2.0 + 3.0 * hangs], axis=-1))
+    if level == 0:
+        links = np.concatenate([shapes.chain(line / shapes.METRE, 0.065, 0.042, 0.005, 6, 3) for line in lines])
+    else:
+        links = np.concatenate([tube(line[::3], 1.2, 3) for line in lines])
+    put(found, SHEET, skin(rng, links, "metal", OLD_IRON, 0.7, 0.3, 0.1))
+    place = (22.0, 78.0, along - 24.0)
+    bent = horseshoe(level)
+    wall = site.face(128.0, along + 23.0, 7.0)
+    put(found, SHEET, nail(rng, [wall, 134.5, along + 23.0], 4.0))
+    put(found, SHEET, skin(rng, moved(bent, [wall + 1.0, 127.4, along + 23.0], turned(x=-8.0)), "metal", OLD_IRON, 0.7, 0.3, 0.1))
+    out, z = 25.0, along + 12.0
+    shoe = site.rests(moved(bent, [out, 0.0, z], turned(y=38.0, z=84.0)), 0.3)
+    put(found, SHEET, skin(rng, shoe, "metal", np.array(OLD_IRON) * 1.2, 0.7, 0.3, 0.3, site.ground(out, z)))
+
+    def thin(own):
+        out, z = own.uniform(12.0, 35.0), along + 14.0 + own.normal() * 26.0
+        return [out, site.ground(out, z) + 0.4, z], [own.uniform(-1.0, 1.0), 0.0, own.uniform(-1.0, 1.0)]
+
+    if level == 0:
+        put(found, SHEET, stalks(rng, 14, thin, (6.0, 18.0), 0.0))
+        out, z = 24.0, along - 20.0
+        road.bottle(rng, found, [out, site.ground(out, z) + 3.3, z], 24.0, 1)
+    return found
+
+
+def horseshoe(level):
+    turns = np.radians(np.linspace(-148.0, 148.0, (13, 8)[level]))
+    path = np.stack([np.zeros_like(turns), 6.6 * np.cos(turns), 5.6 * np.sin(turns) * (1.0 - 0.12 * (np.abs(turns) > 2.0))], axis=-1)
+    return strap(path, 1.1, 2.3, (1.0, 0.0, 0.0))
+
+
+MADE = {
+    "look_things_own_a": stretcher, "look_things_small_a_a": timbermen, "look_things_small_a_b": bag,
+    "look_things_own_r": log_stack, "look_things_small_r_a": saw_place,
+    "look_things_own_f": manger, "look_things_small_f_a": watering, "look_things_small_f_b": driver,
+}
+
+
+def piece(kit, table, name, level):
+    if name not in MADE:
+        raise ValueError(f"no piece is called {name}")
+    site = kit.once(("site", name), lambda: Site(kit.spec, kit.piece, table, name))
+    rng = np.random.default_rng([SEED, *site.key, level])
+    return road.joined(MADE[name](kit, site, rng, level))

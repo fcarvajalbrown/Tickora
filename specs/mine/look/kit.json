@@ -9,7 +9,7 @@
  "tile_cm": 300,
  "walls_by": "layers",
  "timber_by": "layers",
- "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10, "bare": {"what": "materials no stain rule names, each by choice: sawn ends and iron, the things of the finished corner, and the beds of the dense wall", "materials": ["pipe_rust", "cutwood", "iron", "road_dull", "road_gloss", "road_notice", "scan_bucket", "scan_can", "scan_lantern", "scan_pick", "scan_sledge", "scan_spade", "wall_coal", "seam_pale", "fault_rust", "wall_shale"]}},
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10, "bare": {"what": "materials no stain rule names, each by choice: sawn ends and iron, the things of the finished corner, and the beds of the dense wall", "materials": ["pipe_rust", "cutwood", "iron", "road_dull", "road_gloss", "road_notice", "scan_bucket", "scan_can", "scan_lantern", "scan_pick", "scan_sledge", "scan_spade", "wall_coal", "seam_pale", "fault_rust", "wall_shale", "things_sheet"]}},
  "sources": {"coal": "dark_rock", "shale": "dark_rock_02", "floor": "rocky_trail", "poles": "modular_wooden_pier/modular_wooden_pier.gltf", "poles_part": "modular_wooden_pier_poles"},
  "pictures": {
   "size": 1024,
@@ -278,9 +278,35 @@
  },
  "left": {
   "what": "what people left behind: one group to a mesh, made at the wall it stands at, by tools/mine_kit/left.py. place is row, column and wall, 0 north to 3 west. An own thing is what a road is remembered by: it casts a shadow and is drawn at every distance; a small group does neither. The old mine's stones, split boards and pipe stubs give way at the walls of the groups and in the whole of cleared_roads",
-  "triangles": {"own": [2600, 700, 160], "small": [1300, 420, 0]},
-  "places": {},
-  "cleared_roads": "f"
+  "triangles": {"own": [3100, 900, 300], "small": [1800, 500, 0]},
+  "places": {
+   "look_things_own_a": [20, 6, 0],
+   "look_things_small_a_a": [20, 7, 1],
+   "look_things_small_a_b": [18, 3, 3],
+   "look_things_own_r": [15, 19, 1],
+   "look_things_small_r_a": [14, 19, 3],
+   "look_things_own_f": [8, 3, 2],
+   "look_things_small_f_a": [8, 4, 0],
+   "look_things_small_f_b": [8, 6, 0]
+  },
+  "cleared_roads": "f",
+  "scans": {
+   "axe": {"file": "wooden_axe_02/wooden_axe_02.gltf", "part": "wooden_axe_02"},
+   "saw": {"file": "handsaw_wood/handsaw_wood.gltf", "part": "handsaw_wood"}
+  },
+  "sheet": {
+   "what": "the surfaces of all left things in one picture of eight cells, so that a group is drawn in few materials. mean is the light a cell gives back, linear; the corners' paint lowers it further",
+   "quality": {"color": 84, "surface": 80, "bumps": 78},
+   "cloth": {"folder": "rough_linen", "share": 0.4, "mean": 0.2, "hue": [1.03, 1.0, 0.94], "weave": 0.16, "steep": 2.0},
+   "leather": {"folder": "leather_white", "mean": 0.05, "hue": [1.12, 1.0, 0.86]},
+   "metal": {"folder": "rusty_metal_02", "mean": 0.09, "saturation": 0.7},
+   "straw": {"mean": 0.15},
+   "dust": {"mean": 0.16},
+   "sawn": {"folder": "TreeEnd005", "mean": 0.17, "saturation": 0.75},
+   "sawn_bark": {"folder": "TreeEnd003", "mean": 0.13, "saturation": 0.75},
+   "axe": {"folder": "wooden_axe_02", "mean": 0.07, "saturation": 0.75, "most": 0.3, "mark": [0.63, 0.8, 0.75, 0.99, 0.13]},
+   "saw": {"folder": "handsaw_wood", "mean": 0.08, "saturation": 0.7, "most": 0.22}
+  }
  },
  "dressed": {
   "what": "the pieces of one finished corner, the boarded road: what lies on its floor, leans and hangs on its walls, and the cable to its bulbs. Laid after the rule's own pieces, in the tile's frame",

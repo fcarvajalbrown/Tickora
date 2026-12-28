@@ -14,12 +14,14 @@ import corner_kit
 import glb
 import grime
 import lay
+import left
 import litter
 import material_file
 import road
 import rock
 import scan_import
 import surface_bake
+import things_sheet
 import timber
 import track
 import walls
@@ -113,6 +115,8 @@ class Kit:
             return track.piece(self.spec, name, level)
         if parts[0] == "litter":
             return litter.piece(self.spec, made, self.root, name, level)
+        if parts[0] == "things":
+            return left.piece(self, self.once("laid", lambda: lay.laid(self.spec, self.root)), name, level)
         if parts[0] == "jack":
             return wood.dirty_jack(level)
         raise ValueError(f"no piece is called {name}")
@@ -143,6 +147,8 @@ def budget(spec, name):
         return spec["rail"]["triangles"]
     if parts[0] == "litter":
         return spec["litter"]["triangles"]
+    if parts[0] == "things":
+        return spec["left"]["triangles"][parts[1]]
     if parts[0] in ("lagging", "line"):
         return spec[parts[0]]["triangles"]
     return [5200, 1000, 300]
@@ -359,6 +365,10 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     if again or not (out / "textures" / f"{road.NOTICE}.jpg").exists():
         surface_bake.saved(road.notice_picture(), out / "textures" / f"{road.NOTICE}.jpg", surface_bake.COLOUR_QUALITY)
     put_material(out, road.NOTICE, road.NOTICE_MEMBERS)
+    if again or not (out / "textures" / f"{things_sheet.NAME}.jpg").exists():
+        things_sheet.put(spec, sources, surfaces, out)
+        print(f"{things_sheet.NAME}: {things_sheet.WIDE * things_sheet.CELL} pixels", flush=True)
+    put_material(out, things_sheet.NAME, things_sheet.members())
     for name, entry in spec["materials"]["layers"].items():
         put_material(out, name, {"drawn": "layers", "layers": entry["layers"], "smoothness": spec["materials"]["smoothness"], "repeats": entry["repeats"], **{member: entry[member] for member in ("pools", "mirror") if member in entry}})
     stains = stains or root / told["stains"]
