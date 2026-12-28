@@ -46,13 +46,20 @@ The scripts were changed while no program could run. The meshes in `assets/gen/n
 - **Coal** (`lump`, `coal` and `dust` in `forge.py` and `wagon.py`): balls cut by planes and chipped, the three greatest with 320 small faces, in place of hulls of 16 points; a low heap of coal dust under them, of the mine's `culm`. By count the wagon comes to about 12,960 triangles; the test allows 13,000.
 - **Crank box** (`crank` in `cage.py`): back plate, box with a rim above and below, lid with bolts, bearing, pawl, round pipe. It has no mesh yet, so the game still draws the old one.
 
+- **The hand** (`hand_carry` in `holds.py`): the forearm drops more steeply. As made, the sleeve still shows where the eye cuts it off, 10 cm ahead; `the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane` is red until the arm is made again. Worked out, it then passes below the picture with about 1.7 to spare in the hand's units.
+- **The wagon's loose board** is turned in: it reached 155 cm from the middle of the tile, of 150 allowed. `the_wrecked_cart_lies_inside_its_own_tile` is red until then.
+
 One command makes all of them:
 
 ```
-SOURCES=C:/Projects/Tickora/work/models-in TEXTURES=C:/Projects/Tickora/work/cc0 RUST=C:/Projects/Tickora/work/things/cc0 NEAR_WORK=C:/Projects/Tickora/work/near bash tools/near_things/build.sh
+SKIN=C:/Projects/Tickora/work/hand/skins/middleage_lightskinned_male_diffuse.png MINER_WORK=C:/Projects/Tickora/work/trees/flame/work/miner SOURCES=C:/Projects/Tickora/work/models-in TEXTURES=C:/Projects/Tickora/work/cc0 RUST=C:/Projects/Tickora/work/things/cc0 NEAR_WORK=C:/Projects/Tickora/work/near bash tools/near_things/build.sh
 ```
 
 Then the crank box is put in: name `meshes/near_crank.glb` and `meshes/near_crank_far.glb` in `look/near.rs`, give `Near` a `crank`, and draw it in `lift` of `look/events.rs` where `hand_winch` gives the old box. The handle stays. The dream keeps the old box.
+
+## What GitHub found, and mended
+
+Run 52393673720. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
 
 ## Next step
 
