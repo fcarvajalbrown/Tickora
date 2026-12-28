@@ -207,7 +207,9 @@ mod tests {
         };
         for pieces in table["tiles"].as_object().unwrap().values() {
             let name = pieces[0][0].as_str().unwrap();
-            let kind = name.strip_prefix(FLOOR).and_then(|rest| rest.split('_').next());
+            let kind = name
+                .strip_prefix(FLOOR)
+                .and_then(|rest| rest.split('_').next());
             let kind = kind.unwrap_or_else(|| panic!("{name} is no floor"));
             let start = format!("{FLOOR}{kind}_");
             assert!(AMOUNTS.iter().any(|(known, _)| *known == start), "{name}");
@@ -216,7 +218,10 @@ mod tests {
             } else {
                 format!("{FLOOR}{kind}")
             };
-            assert!(named(&material), "no stain rule names {material}, of {name}");
+            assert!(
+                named(&material),
+                "no stain rule names {material}, of {name}"
+            );
         }
     }
 
