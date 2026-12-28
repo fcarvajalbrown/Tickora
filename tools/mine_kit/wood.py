@@ -42,6 +42,8 @@ POLE_PAST_EDGE_CM = (2.5, 4.4)
 POLE_SLIP_DEG = (1.5, 3.0)
 POLE_STAKE_LEAN_DEG = 1.2
 END_FACES = 0.8
+FOOT_DIRT_CM = (7.0, 18.0)
+FOOT_DIRT = 0.86
 END_SHADE = 0.45
 END_BLACK = 0.8
 SOOT_FROM_CM = (150.0, 215.0)
@@ -356,7 +358,12 @@ def timber_set(spec, store, kind, index, level):
         made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
     if timber.NAILS[level] and store.picture in made and kind != "squared":
         made = timber.joined(made, timber.nails(made[store.picture], key))
-    return painted(made, key, style_of(spec, kind, index), store.picture, kind == "bent_cap")
+    made = painted(made, key, style_of(spec, kind, index), store.picture, kind == "bent_cap")
+    if timber.FRESH in made:
+        ends = made[timber.FRESH]
+        in_dirt = 1.0 - walls.eased(ends[..., 1] * shapes.METRE, *FOOT_DIRT_CM)
+        ends[..., 8:11] *= (1.0 - FOOT_DIRT * in_dirt)[..., None]
+    return made
 
 
 def packing(spec, height, index, level):

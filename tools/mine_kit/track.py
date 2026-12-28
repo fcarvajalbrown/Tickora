@@ -23,7 +23,7 @@ HEAD = ((-3.2, 0.0), (-3.2, 0.9), (-0.8, 1.5), (-0.8, 4.9), (-1.9, 5.3), (-1.9, 
 BLOCK = ((-2.6, 0.0), (-1.7, 7.0), (1.7, 7.0), (2.6, 0.0))
 RUST = np.array([0.3, 0.17, 0.1])
 RUST_DEEP = np.array([0.17, 0.1, 0.07])
-WORN = np.array([0.52, 0.5, 0.47])
+WORN = np.array([0.82, 0.8, 0.76])
 DUSTY = np.array([0.075, 0.07, 0.066])
 UP = np.array([0.0, 1.0, 0.0])
 STATES = ("whole", "broken", "short", "gone")
@@ -131,7 +131,7 @@ def painted(points, normals, uv, paint):
     return np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1), uv, paint], axis=-1)
 
 
-def ground(way, told, seed, rows, columns, sleepers, fades):
+def ground(way, told, seed, rows, columns, sleepers, fades, low):
     part = np.linspace(0.0, 1.0, rows)
     across = np.asarray(columns, dtype=float)
     s, w = np.meshgrid(part, across, indexing="ij")
@@ -146,13 +146,13 @@ def ground(way, told, seed, rows, columns, sleepers, fades):
         if state == "gone":
             near = np.exp(-(((s - at_part) * way.long / 9.0) ** 2)) * (1.0 - eased(np.abs(w), 40.0, 58.0))
             high = high - told["hollow_cm"] * near
-    high = np.clip(high, 0.3, told["most_cm"])
+    high = np.full_like(high, told["far_cm"]) if low else np.clip(high, 0.3, told["most_cm"])
     height = inside * high - (1.0 - inside) * told["skirt_cm"]
     points = flat.copy()
     points[..., 1] = height
     between = 1.0 - eased(np.abs(w), 12.0, 27.0)
-    trodden = np.clip(0.25 + 0.6 * between * eased(three + 0.5 * one, -0.8, 0.6), 0.0, 1.0)
-    coal = np.clip(1.0 - 0.8 * trodden + 0.3 * two, 0.0, 1.0)
+    trodden = np.clip(0.5 + 0.4 * between * eased(three + 0.5 * one, -0.8, 0.6) + 0.15 * one, 0.0, 1.0)
+    coal = np.clip(told["coal"] * eased(two + 0.6 * three, -0.4, 0.9) * (1.0 - 0.5 * trodden), 0.0, 1.0)
     damp = told["damp"] * eased(three - 0.4 * two, 0.5, 1.3)
     shade = told["shade"] * (1.0 + 0.2 * one) * (1.0 - 0.35 * damp) * (0.8 + 0.2 * inside)
     paint = np.clip(np.stack([0.7 * trodden, 0.85 * coal, 0.9 * damp, shade], axis=-1), 0.0, 1.0)
@@ -224,12 +224,13 @@ def sleepers(way, told, key, laid, level):
             lengths = [(whole, -whole / 2.0, 0.0, 0.0)]
         rows = (3, 1, 1)[level]
         for long, start, slew, sunk in lengths:
-            one = wood.board(rng, long, thick * rng.uniform(0.9, 1.15), high, rows)
             top = told["top_cm"] + rng.uniform(*told["sunk_cm"]) + sunk
+            deep, turned, shift = thick * rng.uniform(0.9, 1.15), rng.uniform(-4.0, 4.0) + slew, rng.uniform(-3.0, 3.0, 2)
+            one = wood.board(np.random.default_rng([SEED, 9, int(rng.integers(1 << 30))]), long, deep, high, rows)
             pivot = np.array([0.0, 0.0, start + long / 2.0]) / shapes.METRE
             one = shapes.moved(one, shapes.turn("x", 90.0), np.array([0.0, top - high / 2.0, start]) / shapes.METRE)
             one[..., :3] -= pivot
-            one = shapes.moved(one, shapes.turn("y", rng.uniform(-4.0, 4.0) + slew), pivot + np.array([rng.uniform(-3.0, 3.0), 0.0, rng.uniform(-3.0, 3.0)]) / shapes.METRE)
+            one = shapes.moved(one, shapes.turn("y", turned), pivot + np.array([shift[0], 0.0, shift[1]]) / shapes.METRE)
             wood_made.append(way.placed(one, part))
     if not wood_made:
         return np.zeros((0, 3, 12))
@@ -241,10 +242,10 @@ def sleepers(way, told, key, laid, level):
     return made
 
 
-def rail_colours(points, normals, foot_cm, key, bright):
+def rail_colours(points, normals, foot_cm, key, bright, tall_cm=7.0):
     blots = np.clip(grime.blotches(np.random.default_rng([SEED, 11, *key]), points / shapes.METRE, (4.0, 9.0, 21.0)), -1.6, 1.6)
     fine = np.clip(grime.blotches(np.random.default_rng([SEED, 12, *key]), points / shapes.METRE, (1.5, 2.5, 4.0)), -1.6, 1.6)
-    up = points[..., 1] - foot_cm
+    up = (points[..., 1] - foot_cm) * 7.0 / tall_cm
     top = eased(normals[..., 1], 0.75, 0.97)[:, None] * eased(up, 5.9, 6.4) * bright
     low = 1.0 - eased(up + 0.8 * blots, 0.6, 3.6)
     rust = RUST + (RUST_DEEP - RUST) * eased(blots + 0.5 * fine, -0.6, 0.9)[..., None]
@@ -306,6 +307,7 @@ def sagging(told, sway, wreck):
 
 
 def small_iron(way, told, laid, joints, level, foot_cm, rails):
+    tall_cm = told["rail_cm"]
     if level:
         return []
     found = []
@@ -321,9 +323,9 @@ def small_iron(way, told, laid, joints, level, foot_cm, rails):
             if not start + 0.08 <= part <= end - 0.08:
                 continue
             for out in (-1.0, 1.0):
-                found.append((way, part, box([0.0, foot_cm + 3.2, side * half + out * 1.25], [38.0, 3.0, 0.9])))
+                found.append((way, part, box([0.0, foot_cm + 0.45 * tall_cm, side * half + out * 1.25], [38.0, 0.4 * tall_cm, 0.9])))
                 for bolt in (-13.0, -5.0, 5.0, 13.0):
-                    found.append((way, part, box([bolt, foot_cm + 3.2, side * half + out * 1.95], [1.5, 1.5, 0.7])))
+                    found.append((way, part, box([bolt, foot_cm + 0.45 * tall_cm, side * half + out * 1.95], [1.5, 1.5, 0.7])))
     made = []
     for way, part, (points, normals) in found:
         corners = np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1)], axis=-1)
@@ -343,7 +345,7 @@ def piece(spec, name, level):
     laid = laid_out(rng, way, told, wreck)
     rows = max(2, round(way.long / told["cell_cm"][level]) + 1)
     columns = told["columns_cm"][level]
-    earth, level_at = ground(way, told, key, rows, columns, laid, wreck)
+    earth, level_at = ground(way, told, key, rows, columns, laid, wreck, level == LEVELS - 1)
     made = {told["material"]: [earth, *lumps(rng, way, told, round(told["lumps"][level] * way.long / TILE), level_at)]}
     timber = sleepers(way, told, key, laid, level)
     foot = told["top_cm"] - 0.2
@@ -353,7 +355,8 @@ def piece(spec, name, level):
     if wreck:
         ends = [(0.0, rng.uniform(0.62, 0.74)), (0.0, rng.uniform(0.84, 0.97))]
     sway = rng.uniform(0.0, 2.0 * math.pi, 2)
-    profile = HEAD if level == 0 else BLOCK
+    tall = told["rail_cm"]
+    profile = np.array(HEAD if level == 0 else BLOCK) * np.array([1.0, tall / 7.0])
     iron_points, iron_normals = [], []
     half = told["gauge_cm"] / 2.0
     for rail, (side, (start, end)) in enumerate(zip((-1.0, 1.0), ends)):
@@ -369,7 +372,7 @@ def piece(spec, name, level):
             iron_normals.append(normals)
     points, normals = np.concatenate(iron_points), np.concatenate(iron_normals)
     bright = 0.0 if wreck else 1.0
-    iron = np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1), shapes.box_uv(points / shapes.METRE, shapes.METAL_TILE), rail_colours(points, normals, foot, key, bright)], axis=-1)
+    iron = np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1), shapes.box_uv(points / shapes.METRE, shapes.METAL_TILE), rail_colours(points, normals, foot, key, bright, tall)], axis=-1)
     extra = small_iron(way, told, laid, joint, level, foot, ends)
     if extra:
         extra = np.concatenate(extra)
