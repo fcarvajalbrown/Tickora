@@ -23,6 +23,7 @@ use tickora_project::{Level, Value, level_name, script_of};
 use tickora_script::rows::Script;
 
 use crate::canvas::{Canvas, Graphics};
+use crate::carried::Thing;
 use crate::fields::Target;
 use crate::game::{Guest, LinkedGame, guarded};
 use crate::keys;
@@ -85,6 +86,7 @@ struct InGame {
     revision: u64,
     level: Level,
     script: Option<String>,
+    items: BTreeSet<AssetPath>,
     waits: Vec<Waits>,
 }
 
@@ -181,6 +183,27 @@ fn check_script(level: &AssetPath, text: Option<&String>) -> Result<(), String> 
     })
 }
 
+fn item_files(project: &OpenProject) -> BTreeSet<AssetPath> {
+    let files = project.project().texts().map(|(file, _)| file);
+    let items = files.filter(|file| Thing::Item.name(file).is_some());
+    items.cloned().collect()
+}
+
+impl InGame {
+    fn check_items(&self, project: &OpenProject, script: Option<&String>) -> Result<(), String> {
+        if script == self.script.as_ref() {
+            return Ok(());
+        }
+        let now = item_files(project);
+        match self.items.difference(&now).next() {
+            None => Ok(()),
+            Some(gone) => Err(format!(
+                "{gone} was renamed or deleted, and the script changed with it. The next Play has both"
+            )),
+        }
+    }
+}
+
 impl Play {
     pub(crate) fn follow(&mut self, project: &OpenProject) -> Option<String> {
         let kinds = project.project().kinds();
@@ -195,7 +218,9 @@ impl Play {
         let told = if is_same {
             Ok(())
         } else {
-            check_script(&self.file, script.as_ref()).and_then(|()| self.hand_over(project))
+            check_script(&self.file, script.as_ref())
+                .and_then(|()| in_game.check_items(project, script.as_ref()))
+                .and_then(|()| self.hand_over(project))
         };
         let in_game = self.in_game.as_mut()?;
         in_game.revision = project.revision();
@@ -321,6 +346,7 @@ impl Play {
                 revision: project.revision(),
                 level: level.clone(),
                 script: script_text(project, project.file()),
+                items: item_files(project),
                 waits: Vec::new(),
             }),
             follows: Ok(()),

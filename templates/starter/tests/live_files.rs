@@ -16,8 +16,8 @@ use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
-use tickora_editor::play::SESSION;
-use tickora_project::{Author, Edit, ObjectId};
+use tickora_editor::play::{CHANGED, SESSION};
+use tickora_project::{Author, Edit, Field, Hundredths, Kinds, Object, ObjectId, Value};
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
 const SIZE: (u32, u32) = (960, 540);
@@ -403,6 +403,87 @@ fn a_material_changed_by_an_agent_is_seen_in_the_running_game() {
         "{before:?} {:?}",
         desk.colour()
     );
+}
+
+#[test]
+fn a_lamp_told_to_hang_and_its_new_model_are_seen_in_the_running_game() {
+    let mut desk = Desk::new("hangs");
+    let level = AssetPath::new(&format!("levels/{LEVEL}.level.json")).unwrap();
+    let id = ObjectId::new("point_light-a").unwrap();
+    let before_his_eyes = [150, 100, 165].map(Hundredths::whole);
+    let mut lamp = Object::new(id.clone(), "point_light", before_his_eyes);
+    lamp.set(&Kinds::engine(), "intensity", Value::Real(0.01))
+        .unwrap();
+    let run = |desk: &mut Desk, by: Author, edit: Edit| {
+        let project = desk.editor.app_mut().project_mut().unwrap();
+        let command = tickora_project::Command::new(&level, edit);
+        assert!(project.run(by, "Lamp", vec![command]).unwrap().is_some());
+        desk.wait(8);
+    };
+    let hangs = |hangs: bool| {
+        let field = Field::Setting("hangs".to_string(), Some(Value::Flag(hangs)));
+        Edit::Change(id.clone(), field)
+    };
+    run(&mut desk, Author::Person, Edit::Create(lamp));
+    desk.play();
+    assert!(is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+
+    run(&mut desk, Author::Agent, hangs(true));
+    let bulb = desk.colour();
+    assert!(!is_mostly(bulb, 0), "{bulb:?}");
+    let model = "assets/meshes/things/hanging_lamp.glb";
+    let whole = std::fs::read(desk.folder.join(model)).unwrap();
+    desk.write(model, &whole[..whole.len() / 2]);
+    desk.wait(ABOUT_A_SECOND);
+    assert!(!is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+    assert!(desk.shows("the last good one is used") > 0);
+    let plank = std::fs::read(desk.folder.join(MODEL)).unwrap();
+    desk.write(model, plank);
+    desk.wait(ABOUT_A_SECOND);
+    assert!(desk.shows("Read meshes/things/hanging_lamp.glb again") > 0);
+    assert!(desk.editor.app().play().is_some());
+
+    run(&mut desk, Author::Person, hangs(false));
+    assert!(is_mostly(desk.colour(), 0), "{:?}", desk.colour());
+}
+
+#[test]
+fn a_running_game_keeps_its_script_when_an_item_gets_another_name() {
+    const RAG: &str = "items/rag.item.json";
+    const CLOTH: &str = "items/cloth.item.json";
+    let mut desk = Desk::new("renamed");
+    let script = format!("levels/{LEVEL}.rhai");
+    let gives = |name: &str| format!("fn found(me, who) {{\n    give(\"{name}\", 1);\n}}\n");
+    let item = r#"{"format": "tickora-item 0", "label": "rag", "model": "meshes/flask.glb"}"#;
+    let run = |desk: &mut Desk, edits: Vec<(&str, Edit)>| {
+        let commands = edits.into_iter().map(|(file, edit)| {
+            tickora_project::Command::new(&AssetPath::new(file).unwrap(), edit)
+        });
+        let project = desk.editor.app_mut().project_mut().unwrap();
+        let ran = project.run(Author::Person, "Items", commands.collect());
+        assert!(ran.unwrap().is_some());
+        desk.wait(4);
+    };
+    let text = |text: &str| Edit::Text(Some(text.to_string()));
+    let code = |name: &str| Edit::Script(Some(gives(name)));
+    run(&mut desk, vec![(RAG, text(item)), (script.as_str(), code("rag"))]);
+    desk.play();
+    let folder = desk.editor.app().play().unwrap().folder().join(CHANGED);
+    let in_the_game = || std::fs::read_to_string(folder.join(&script)).ok();
+
+    let rename = vec![
+        (RAG, Edit::Text(None)),
+        (CLOTH, text(item)),
+        (script.as_str(), code("cloth")),
+    ];
+    run(&mut desk, rename);
+    assert!(desk.shows("The game goes on as it was. items/rag.item.json was renamed") > 0);
+    assert_eq!(in_the_game(), None);
+    let project = desk.editor.app_mut().project_mut().unwrap();
+    project.undo().unwrap();
+    let louder = gives("rag").replace("1", "2");
+    run(&mut desk, vec![(script.as_str(), Edit::Script(Some(louder.clone())))]);
+    assert_eq!(in_the_game(), Some(louder));
 }
 
 #[test]
