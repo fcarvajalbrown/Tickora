@@ -480,11 +480,43 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 
 Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.13.0 starts.
 
-**Built:** 1, 4, 5 (without joints), 6, 7, 8 (without loose crates), 17b for a creature that hunts, and parts of 2, 3, 9, 10, 11, 12, 14, 15. The end of `levels.md` says which parts.
+**Built:** 1, 4, 5 (without joints), 6, 7, 8 (without loose crates), 15 (without the picture for Felipe and without "All items at once"), 17b for a creature that hunts, and parts of 2, 3, 9, 10, 11, 12, 14. The end of `levels.md` says which parts, and "The panels" below what step 15 does.
 
 **Side by side:** 1, 2 and 4 at once. After 2, 3 beside 5. After 6, 7 beside 9. After 7, 8 beside 12. After 9, 10 beside 11. 7 and 9 to 12 all change `stages.rs`, the kinds or the words, so they are merged one at a time. 15, 16 and 17 at once, when what each names is done.
 
 **The shortest way to the check of this version** is 1, 4, 5, 6, 7, 8.
+
+## The panels
+
+Step 15. **Item** and **Meter** are two panels beside Details. *Window > Item* or *Window > Meter* opens them, and so does a click on an item or a meter in the Content Browser, in the folders `items` and `meters`. Both are one panel in `crates/tickora-editor/src/carried.rs`; `items.rs` and `meters.rs` say what each file holds. The fields are those of Details and of the panel Material.
+
+| What | How |
+| --- | --- |
+| New | A name, and for an item a model, because the file needs one. "Wet Cloth" becomes `items/wet_cloth.item.json` |
+| Change | Every member of the two formats has a field; a list has a row for each entry, with *Add* and *Remove*. Only the changed member is written, all else in the file stays as it is. A value the file cannot hold is refused with the reason |
+| Rename | The name is followed in `made_from` and `gives` of other items, in placed items and doors of every level, and in `has`, `count_of`, `give` and `take_away` of every script. One step. Where it may still be named, such as in a script that keeps it in a variable, a graph or a file in `kinds/`, the panel says so |
+| Delete | Asks first and names the files that use it. What goes is kept as a backup. Undo, redo and saving after each work on the disk too |
+| Two at once | While a value is written and an agent changes the same member, the agent's stays and the panel says what was written. Another member: both stay. Another program: the question of `editor.md`, "When both sides changed something" |
+| A broken file | A warning in the status bar, and in the panel the line or the reason. A file that is JSON can be mended in the fields |
+
+An exit follows an arrival that gets another name, in every level and in the same step, for the person and for an agent: `exits_that_follow` in `crates/tickora-project/src/ways.rs`. Its level and its arrival were chosen from lists before.
+
+The panel Meter says beside *On Screen* and *Effects* that the game does not show them yet, because step 11 is not finished.
+
+### Choices left open
+
+Each was taken by the recommended way. None is decided. HPL3 describes all items in one text file, `config/Inventory.cfg` (see "HPL3" above). The research in `docs/` says nothing of a panel for items or of any of these six.
+
+| Question | Options | Taken, and why | To undo |
+| --- | --- | --- | --- |
+| Where are items and meters edited? | a. Two panels of their own (recommended: each opens beside Details and stays while a level is worked on). b. One panel for both. c. In Details, when one is chosen | a | `Panel::Item`, `Panel::Meter` in `panel.rs` |
+| May a person delete one in the editor? Until now nobody could delete a file there but an agent, after a yes | a. Yes, after a question that names where it is used, with a backup (recommended: who makes one must be able to be rid of it). b. Only by deleting the file | a | `Want::Delete` in `carried.rs`, `agreed_deletions` in `deletion.rs` |
+| What follows a new name? | a. Other items, levels and scripts, in one step (recommended: a renamed item otherwise breaks doors in levels nobody has open). b. Only the file, with warnings for the rest | a | `followed` in `items.rs` |
+| An agent changes the same value while it is written | a. The agent's stays and the person's words are told (recommended: nothing is written over without a word). b. The person's wins, and undo brings the agent's back, as in the panel Material | a | `write` in `carried.rs` |
+| What does a new item need at once? | a. Name and model (recommended: the file is not valid without them). b. Only a name, with a stand-in model | a | `new_file` in `carried.rs` |
+| Which name does an exit get when the new name of its arrival is taken or empty? | a. The id of the arrival (recommended: it still leads to the same place). b. The rename is refused | a | `name_to_arrive_at` in `ways.rs` |
+
+**Not built:** all items at once in a table, a list of items in Details for a placed item or a door (its name is typed), a list of the functions to run, and renaming for an agent with one tool.
 
 ## Open questions for Felipe
 

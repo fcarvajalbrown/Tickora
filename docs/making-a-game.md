@@ -200,7 +200,7 @@ A picture of your own goes into `assets/textures`; then choose it under *Color P
 
 **If the exit says "It will not open."**, it leads nowhere. The status bar of the editor counts it as a warning, and the warning says why: no such level, or no arrival with that name and which there are.
 
-**To take something along**, make an item: `items/fuse.item.json` with `{"format": "tickora-item 0", "label": "fuse", "model": "meshes/flask.glb"}`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. [The pack](#the-pack-the-journal-and-the-title) shows what is carried.
+**To take something along**, make an item: open *Window > Item*, press *New*, write `fuse`, choose the model `meshes/flask.glb` and press *Create*. That is the file `items/fuse.item.json`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. [The pack](#the-pack-the-journal-and-the-title) shows what is carried.
 
 **To be followed**, give a creature in each of the two levels the same name under *Comes Along*. They are then one creature. If it hunts you when you leave, you hear its steps behind the door, and then it is there. Where no creature of that name stands, it cannot come. *Followed* of the exit switches it off for one door, such as a ladder.
 
@@ -232,8 +232,8 @@ Leave room: a crate in a doorway keeps the player and the creature out, and noth
 
 Your game has them already. Tab opens the pack, J the journal, Esc the pause, and a game begins at its title.
 
-1. In `items/fuse.item.json` add `"text": "It is still good."`, which is shown under the list, and `"at_most": 3`.
-2. To make it usable, add `"run": "try_the_fuse"` and write the function in the script of the level. Using it closes the pack and runs it:
+1. In the panel *Item*, choose `fuse`. Write "It is still good." under *Text*, which is shown under the list, and 3 under *Most in One Place*.
+2. To make it usable, write `try_the_fuse` under *Run*, and write the function in the script of the level. Using it closes the pack and runs it:
 
 ```rust
 fn try_the_fuse(me, who) {

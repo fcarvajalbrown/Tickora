@@ -176,6 +176,7 @@ The menus and panels of the editor beside the tools, item by item. What is not i
 | --- | --- |
 | *Open Project*, *Open Recent*, *Open Level*, selecting, *Hide*, *Go To*, layout, Preferences | Not wanted: the person's own view and choices. Every tool takes the level it works in |
 | *Backups...*: see older copies and bring one back | Missing. It writes over the work of both, so it needs a question that shows what would change |
+| *Rename* of an item or a meter, followed in other items, levels and scripts | Missing as one tool. `tickora_set_item` under the new name, then each place that names the old one, then `tickora_delete_file` |
 | *Snap to Grid* for several objects | One call for each object. *Reset Turn and Size* is `"turn": [0, 0, 0]` with `"set": {"scale": null}` |
 | *Lit Wireframe*, *Triangles*, *Light Only*, *Culling*, *Graphics Cost*, *Collision*, *Triggers*, *Creature Senses* | `tickora_level_picture` has lit, unlit and wireframe. The others are drawn by code inside the editor |
 | Lists of the models, pictures and sounds a setting can hold, with a look or a listen | `tickora_describe_kind` tells the endings; the agent lists the folder `assets/` with its own file tools |
