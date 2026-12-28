@@ -293,9 +293,9 @@ fn a_stain_stays_on_the_line_it_was_drawn_on() {
 #[test]
 fn far_away_it_is_the_flat_wall() {
     assert_eq!(share_left(950.0), 0.0);
-    let far = scene(950.0, 0.0);
+    let far = scene(950.0, 20.0);
     let raised = sunk(far.clone(), grey(0), DEPTH_CM);
-    assert!(most_apart(&full(&raised), &full(&far)) <= 1);
+    assert!(furthest_line(&full(&raised), &full(&far)) < 0.1);
 }
 
 #[test]
