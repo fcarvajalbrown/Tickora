@@ -967,7 +967,7 @@ mod tests {
         assert_eq!(play.display().resolution_scale, 100);
         point_at(&mut play, 2, Some(-1));
         play.click();
-        assert_eq!(play.settings().value_text(Field::ResolutionScale), "95%");
+        assert_eq!(play.settings().value_text(Field::ResolutionScale), "95");
         assert_eq!(play.display().resolution_scale, 95);
         point_at(&mut play, 3, Some(-1));
         play.click();

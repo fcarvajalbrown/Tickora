@@ -199,8 +199,8 @@ impl Field {
             }
             Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
             Field::ResolutionScale => Words::new(
-                "Lower is faster and softer. Text stays sharp.",
-                "Más baja: más rápida. El texto sigue nítido.",
+                "Percent of the screen. Lower is faster, softer.",
+                "Porcentaje de la pantalla. Más bajo: más rápido.",
             ),
             Field::ViewWidth => Words::new(
                 "Degrees you see from left to right.",
@@ -413,7 +413,7 @@ impl Settings {
             }),
             Field::Language => self.language.name().to_string(),
             Field::Fullscreen => switch(self.fullscreen),
-            Field::ResolutionScale => format!("{}%", self.resolution_scale),
+            Field::ResolutionScale => self.resolution_scale.to_string(),
             Field::VSync => switch(self.vsync),
             Field::FrameLimit => match self.frame_limit {
                 0 => say(off),

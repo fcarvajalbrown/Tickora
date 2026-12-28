@@ -358,7 +358,7 @@ impl Chosen {
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
             Field::ViewWidth => self.view_width().to_string(),
             Field::Fullscreen => switch(now.fullscreen),
-            Field::ResolutionScale => format!("{}%", now.resolution_scale),
+            Field::ResolutionScale => now.resolution_scale.to_string(),
             Field::VSync => switch(now.vsync),
             Field::FrameLimit if now.frame_limit == 0 => switch(false),
             Field::FrameLimit => now.frame_limit.to_string(),
@@ -498,7 +498,7 @@ mod tests {
             (Field::Volume, ["0", "10"]),
             (Field::Brightness, ["-5", "+5"]),
             (Field::ViewWidth, ["60", "100"]),
-            (Field::ResolutionScale, ["25%", "100%"]),
+            (Field::ResolutionScale, ["25", "100"]),
             (Field::Sensitivity, ["0.1", "5.0"]),
         ] {
             for (direction, end) in [-1, 1].into_iter().zip(ends) {

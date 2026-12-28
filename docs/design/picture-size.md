@@ -18,7 +18,7 @@ A picture has at most 7680x4320 pixels in all, `MOST_PIXELS`. A larger window ge
 
 ## The setting
 
-**Resolution scale**, 100% to 25% in steps of 5: in Settings, Display in the mine, and in the settings of every new game. `Display::resolution_scale` in code. The scene is drawn smaller and stretched by the five samples of a Catmull-Rom curve, held between the four nearest pixels so that no bright rim appears. Words and menus are drawn after that, at full size.
+**Resolution scale**, from 100 to 25 percent in steps of 5: in Settings, Display in the mine, and in the settings of every new game. `Display::resolution_scale` in code. The scene is drawn smaller and stretched by the five samples of a Catmull-Rom curve, held between the four nearest pixels so that no bright rim appears. Words and menus are drawn after that, at full size.
 
 The Bunker has the same slider, called Resolution Scale, and a switch that lowers the picture by itself when frames are late, off by default. Unreal has its screen percentage, stretched with [the same curve by default](https://dev.epicgames.com/documentation/en-us/unreal-engine/screen-percentage-with-temporal-upscale-in-unreal-engine).
 
