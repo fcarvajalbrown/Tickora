@@ -47,11 +47,19 @@ class RunPartTest(unittest.TestCase):
             own = program == package.replace("-", "_") and (folder / "src" / "lib.rs").is_file()
             self.assertTrue(own or (folder / "tests" / f"{program}.rs").is_file(), name)
 
-    def test_the_workflow_runs_every_part_once_on_each_system(self):
+    def job(self, name):
         text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        for system in ("windows-latest", "ubuntu-latest"):
-            rows = re.findall(rf"- os: {system}\n\s+parts: (.+)", text)
-            self.assertEqual(sorted(" ".join(rows).split()), sorted([*run_part.PARTS, run_part.REST]), system)
+        return re.search(rf"\n  {name}:\n(.*?)(?=\n  \w+:\n|\Z)", text, re.DOTALL)[1]
+
+    def test_a_job_in_parts_runs_every_part_once_on_each_system(self):
+        for job, system in (("debug", "windows-latest"), ("debug", "ubuntu-latest"), ("release", "windows-latest")):
+            rows = re.findall(rf"- os: {system}\n\s+parts: (.+)", self.job(job))
+            self.assertEqual(sorted(" ".join(rows).split()), sorted([*run_part.PARTS, run_part.REST]), (job, system))
+
+    def test_the_release_job_on_linux_runs_whole(self):
+        release = self.job("release")
+        self.assertEqual(re.findall(r"- os: ubuntu-latest\n( +parts:)?", release), [""])
+        self.assertNotIn("LINUX_GNU_RUNNER", release)
 
 
 if __name__ == "__main__":

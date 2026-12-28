@@ -68,11 +68,11 @@ jobs:
           - os: windows-latest
             parts: editor
           - os: windows-latest
-            parts: rest
+            parts: rest renderer
           - os: ubuntu-latest
             parts: dream editor
           - os: ubuntu-latest
-            parts: scenarios rest
+            parts: scenarios rest renderer
     name: debug (${{ matrix.os }}, ${{ matrix.parts }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -93,7 +93,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            parts: dream scenarios editor renderer
+          - os: windows-latest
+            parts: rest
+          - os: ubuntu-latest
+    name: release (${{ matrix.os }}${{ matrix.parts && format(', {0}', matrix.parts) }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -102,6 +108,9 @@ jobs:
         with:
           cache: release
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
+        env:
+          TICKORA_TEST_PARTS: ${{ matrix.parts }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER: python ${{ github.workspace }}/tools/build/run_part.py
 
   games:
     needs: changes
