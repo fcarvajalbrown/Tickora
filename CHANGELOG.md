@@ -170,6 +170,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
   - `Around::lights_up` is gone; `Objects::lights_the_player` says whether a placed lamp shines on the player.
   - `Nodes::only` is gone; pass the points to keep to `Nodes::new`.
   - `Added::too_dark_to_edit` is gone; delete the line.
+  - `Situation` in `tickora_app::front` has one more field: write `may_go_back_further: false`, or take `further` from the `src/game.rs` of a new game to offer *Go back further*.
   - `Solids::new(level, rooms, person)` is now `Solids::new(level, person)`; `Muffling::new(physics, nodes, person, walls)` is now `Muffling::new(physics, share)`, the share of a sound that a wall takes.
 - A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name, and `tickora-new` writes it into a new game once, so that a later title does not lose the saves.
 - A packaged game for Windows has one program with its name. The `.com` for terminals is gone; the answer to an option typed in a terminal shows in a small window.
