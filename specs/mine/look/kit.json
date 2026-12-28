@@ -9,12 +9,12 @@
  "tile_cm": 300,
  "walls_by": "layers",
  "timber_by": "layers",
- "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10},
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10, "bare": {"what": "materials no stain rule names, each by choice: sawn ends and iron, the things of the finished corner, and the dense wall a player stands in front of", "materials": ["cutwood", "iron", "road_dull", "road_gloss", "road_notice", "scan_bucket", "scan_can", "scan_lantern", "scan_pick", "scan_sledge", "scan_spade", "stone_dense", "wall_coal", "seam_pale", "fault_rust", "wall_shale"]}},
  "sources": {"coal": "dark_rock", "shale": "dark_rock_02", "floor": "rocky_trail", "poles": "modular_wooden_pier/modular_wooden_pier.gltf", "poles_part": "modular_wooden_pier_poles"},
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.8}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.8}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
   "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [10.0, 50.0], "ragged": 0.14, "ragged_cm": [1.5, 6.0], "gone": 0.4, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [84, 80, 76], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
@@ -180,7 +180,15 @@
   "heap": {"variants": 3, "triangles": [1800, 600, 140], "what": "rock from the roof heaped against a wall: dead ends and the foot of a fall"},
   "fall": {"variants": 2, "triangles": [4800, 1500, 300], "what": "a gallery shut by a fall: rock to the roof, with broken timber in it"}
  },
- "rail": {"triangles": [1400, 400, 130], "sleepers_cm": [50, 110, 12, 7], "gauge_cm": 60, "what": "a rail worn bright on top and rusty at the sides, on sleepers half sunk in the dirt"},
+ "rail": {
+  "triangles": [2600, 640, 170], "straight": 3, "sleepers_cm": [56, 110, 13, 7], "gauge_cm": 60, "top_cm": 2.4, "sunk_cm": [-1.5, 0.3], "most_high_cm": 9.4,
+  "states": [58, 16, 11, 15], "wood": "old", "dust": 0.8, "joint": true, "sag_cm": 0.3, "rail_step_cm": [30, 75, 150],
+  "material": "look_floor_coal", "half_cm": 66.0, "fade_cm": 20.0, "high_cm": 2.0, "rough_cm": 0.8, "most_cm": 3.1, "hollow_cm": 1.3, "skirt_cm": 2.5, "meet_cm": 22.0, "damp": 0.25, "shade": 0.5,
+  "cell_cm": [8.0, 25.0, 100.0], "columns_cm": [[-66, -56, -46, -36, -27, -14, 0, 14, 27, 36, 46, 56, 66], [-66, -50, -30, 0, 30, 50, 66], [-66, -44, 0, 44, 66]], "lumps": [24, 7, 0],
+  "swerve_aside_cm": -190.0, "east": 1.0,
+  "wreck": {"long_cm": 165.0, "states": [25, 35, 15, 25], "aside_cm": 40.0, "drop_cm": 9.0, "at": [3, 8, 90.0]},
+  "what": "a track the dirt has taken: sleepers sunk to their tops in dust and small coal, some broken, short or gone; rails rusty on their sides and worn bright on top only, joined by plates; the same at the bend and where the track begins; a torn end of it under the wrecked tub"
+ },
  "lagging": {
   "what": "boards and poles laid from set to set behind the posts, where the ground is loose or the timber is new; the rock shows through where one is gone",
   "variants": 4,
@@ -205,7 +213,7 @@
  },
  "special": {
   "note": "dense rock, eight thousand triangles in four pictures, for the few walls a player stands in front of",
-  "stone": {"shale_low": {"wall_shale": ["stone_dense", 3.0]}},
+  "stone": {"shale_low": {"wall_shale": ["stone_dense", 3.0], "wall_pale": ["seam_pale", 3.0], "wall_ochre": ["fault_rust", 2.0]}},
   "walls": {"coal_glitter": [], "fault_stone": [], "shale_low": [[10, 7, 1], [10, 7, 3]]}
  },
  "place": {
@@ -255,7 +263,8 @@
    "1,13": [["look_hung_cable_a", 0.0, 0.0, 0.0, 90.0]],
    "1,15": [["look_hung_cable_a", 0.0, 0.0, 0.0, 90.0]],
    "1,16": [["look_hung_cable_a", 0.0, 0.0, 0.0, 90.0]],
-   "1,14": [["look_hung_lamp_a", 0.0, 0.0, 0.0, 90.0]]
+   "1,14": [["look_hung_lamp_a", 0.0, 0.0, 0.0, 90.0]],
+   "3,8": [["look_rail_wreck", 0.0, 0.0, 0.0, 90.0]]
   }
  }
 }

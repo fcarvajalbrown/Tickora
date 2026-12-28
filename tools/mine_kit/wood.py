@@ -34,7 +34,6 @@ KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
 FREE_CM = timber.FREE_CM
 REACH_CM = timber.REACH_CM
-RAIL_CM = (4.2, 7.0)
 BOARD_THICK_CM = 2.6
 LAG_STAKE_CM = 7.0
 POLE_STAKES_CM = (-146.0, -100.0, 0.0, 100.0, 146.0)
@@ -500,34 +499,6 @@ def soiled_lagging(spec, made, told, index):
     boards[..., 0] = np.minimum(boards[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
     boards[..., 1] = np.maximum(boards[..., 1], 0.0)
     return {TIMBER: boards}
-
-
-def rail(spec, level):
-    entry = spec["rail"]
-    rng = np.random.default_rng([SEED, 19])
-    long, wide, sleeper, high = entry["sleepers_cm"][0], entry["sleepers_cm"][1], entry["sleepers_cm"][2], entry["sleepers_cm"][3]
-    wood, iron = [], []
-    for at in np.arange(-150.0 + long / 2.0, 150.0, long):
-        if level == timber.FAR_LEVEL and round(at / long) % 2:
-            continue
-        one = board(rng, wide * rng.uniform(0.9, 1.05), sleeper * rng.uniform(0.9, 1.15), high, 1)
-        one = shapes.moved(one, shapes.turn("y", rng.uniform(-4.0, 4.0)) @ shapes.turn("x", 90.0), np.array([at + rng.uniform(-3.0, 3.0), 2.4 - high / 2.0 + rng.uniform(-1.2, 0.6), -wide / 2.0 + rng.uniform(-4.0, 4.0)]) / shapes.METRE)
-        wood.append(one)
-    rows = (6, 3, 1)[level]
-    for side in (-1.0, 1.0):
-        one = prism(300.0, RAIL_CM[1], RAIL_CM[0], rows)
-        one = shapes.moved(one, shapes.turn("z", -90.0), np.array([-150.0, 2.4 + RAIL_CM[1] / 2.0, side * entry["gauge_cm"] / 2.0]) / shapes.METRE)
-        iron.append(one)
-    iron = np.concatenate(iron)
-    points, normals = iron[..., :3], iron[..., 3:6]
-    blots = np.clip(grime.blotches(rng, points), -1.6, 1.6)
-    top = walls.eased(normals[..., 1], 0.5, 0.9)
-    rust = np.array([0.34, 0.2, 0.12]) * np.clip(1.0 + 0.3 * blots, 0.5, 1.5)[..., None]
-    worn = np.array([0.5, 0.48, 0.45]) * np.clip(1.0 + 0.1 * blots, 0.7, 1.2)[..., None]
-    color = rust + (worn - rust) * top[..., None]
-    iron[..., 6:8] = shapes.box_uv(points, shapes.METAL_TILE)
-    iron = np.concatenate([iron, np.clip(color, 0.03, 1.0), (0.15 + 0.8 * top)[..., None]], axis=-1)
-    return {TIMBER: toned(np.concatenate(wood), [19], "sawn"), "iron": iron}
 
 
 def dirty_jack(level):

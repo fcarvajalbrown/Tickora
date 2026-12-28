@@ -20,10 +20,11 @@ import rock
 import scan_import
 import surface_bake
 import timber
+import track
 import walls
 import wood
 
-ALWAYS = ("look_rail", "look_jack")
+ALWAYS = ("look_jack",)
 HEAP_REACH_CM = 70.0
 SOIL_SEED = 613
 SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
@@ -106,7 +107,7 @@ class Kit:
         if parts[0] in ("road", "hung", "line"):
             return road.piece(self.spec, name, level, self.scan)
         if parts[0] == "rail":
-            return wood.rail(self.spec, level)
+            return track.piece(self.spec, name, level)
         if parts[0] == "jack":
             return wood.dirty_jack(level)
         raise ValueError(f"no piece is called {name}")
@@ -141,7 +142,7 @@ def budget(spec, name):
 
 
 def wanted(spec, root):
-    return sorted({*lay.names(lay.laid(spec, root)), *ALWAYS})
+    return sorted({*lay.names(lay.laid(spec, root)), *lay.rails(spec), *ALWAYS})
 
 
 def count(made):
@@ -166,6 +167,9 @@ def in_the_way(spec, name, made):
     if kind == "heap":
         reach = float(points[:, 0].max())
         return f"reaches {reach:.1f} cm from the wall" if reach > HEAP_REACH_CM else ""
+    if kind == "rail":
+        high = float(points[:, 1].max())
+        return f"stands {high:.1f} cm high" if high > spec["rail"]["most_high_cm"] + 0.05 else ""
     return ""
 
 
@@ -257,7 +261,8 @@ def flaked(told, out, size):
 
 def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     told = spec["pictures"]
-    size = told["size"]
+    whole = told["size"]
+    size = whole
     for name, entry in told["rock"].items():
         if again or not (out / "textures" / f"{name}.jpg").exists():
             given = {"rock": spec["sources"][entry["rock"]], "rock_like": entry["like"], "grid": [[spec["floors"]["cells"][0]]]}
@@ -267,6 +272,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         if not again and (out / "textures" / f"{name}.jpg").exists():
             continue
         folder = surfaces / entry["folder"]
+        size = entry.get("size", whole)
         color = np.asarray(surface_bake.picture(folder, "Color", "RGB", size), dtype=np.float32)
         color = color * grained(color, entry.get("grain", 0.0))[..., None]
         grey = (color @ LUMA)[..., None]
@@ -277,6 +283,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         surface_bake.saved(surface_bake.surface(rough), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
         surface_bake.saved(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
         print(f"{name}: {size} pixels", flush=True)
+    size = whole
     for name, entry in told.get("flaked", {}).items():
         if again or not (out / "textures" / f"{name}.jpg").exists():
             flaked({**entry, "name": name}, out, size)

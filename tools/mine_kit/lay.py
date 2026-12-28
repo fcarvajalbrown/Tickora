@@ -1,5 +1,6 @@
 import argparse
 import json
+import struct
 import sys
 from pathlib import Path
 
@@ -375,6 +376,11 @@ def names(table):
     return sorted({piece[0] for member in ("tiles", "fallen") for pieces in table[member].values() for piece in pieces})
 
 
+def rails(spec):
+    told = spec["rail"]
+    return [f"look_rail_{letter(index)}" for index in range(told["straight"])] + ["look_rail_curve", "look_rail_swerve"]
+
+
 def rows_of_sets(spec, root):
     mine = Mine(spec, root)
     table = laid(spec, root)
@@ -403,12 +409,67 @@ def alike_in_a_row(spec, root):
     return found
 
 
+def incomplete(spec, root, table):
+    mine = Mine(spec, root)
+    found = []
+    for tile in mine.tiles:
+        pieces = table["tiles"].get(f"{tile[0]},{tile[1]}", [])
+        starts = lambda start: [piece for piece in pieces if piece[0].startswith(start)]
+        if len(starts("look_floor_")) != 1:
+            found.append(f"tile {tile[0]},{tile[1]} has {len(starts('look_floor_'))} floors")
+        roofs = [piece for piece in starts("look_roof_") if not piece[0].startswith("look_roof_step_")]
+        if len(roofs) != 1:
+            found.append(f"tile {tile[0]},{tile[1]} has {len(roofs)} roofs")
+        for side, rock in enumerate(mine.rock_sides(tile)):
+            row, column = SIDES[side]
+            at = [-row * HALF_CM, column * HALF_CM, 0.0]
+            walls = [piece for piece in starts("look_wall_") + starts("look_rock_") if piece[1:4] == at]
+            if rock and len(walls) != 1:
+                found.append(f"tile {tile[0]},{tile[1]} has {len(walls)} walls on side {side}")
+            if not rock and walls:
+                found.append(f"tile {tile[0]},{tile[1]} has a wall on its open side {side}")
+    return found
+
+
+def materials_of(path):
+    data = path.read_bytes()
+    told = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+    called = [material["name"] for material in told.get("materials", [])]
+    return {called[primitive["material"]] for mesh in told["meshes"] for primitive in mesh["primitives"]}
+
+
+def not_made(spec, table, made, marks):
+    found, drawn = [], {}
+    for name in sorted({*names(table), *rails(spec)}):
+        for ending in spec["levels"]:
+            path = made / "meshes" / f"{name}{ending}.glb"
+            if not path.exists():
+                found.append(f"{name}{ending} is laid and is not in {made}")
+                continue
+            for material in materials_of(path):
+                drawn.setdefault(material, name)
+    shared = spec["pictures"]["shared"]
+    for material, name in sorted(drawn.items()):
+        if material not in shared and not (made / "materials" / f"{material}.material.json").exists():
+            found.append(f"{name} is drawn in {material}, which has no file in {made / 'materials'}: it would be drawn in one colour without a picture")
+    if marks is None:
+        return found
+    stained = {name for rule in json.loads(marks.read_text(encoding="utf-8"))["rules"] for name in rule["on"]}
+    bare = spec["rules"]["bare"]["materials"]
+    for material, name in sorted(drawn.items()):
+        if material not in stained and material not in bare:
+            found.append(f"{name} is drawn in {material}, which no stain rule of {marks} names and which is not listed as bare")
+    return found
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Lay the pieces of the kit on the mine's map: for each tile under ground its floor, roof, walls, timber sets and the small pieces at corners, dead ends and changes of height, from the tile's shape, its neighbours, its place and its position. The same map gives the same table, byte for byte. It only says what is drawn; nothing the rules of the game read comes from it.")
     parser.add_argument("--spec", type=Path, default=Path("specs/mine/look/kit.json"))
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--check", action="store_true", help="write nothing; fail if the stored table differs or two sets within ten are alike")
     parser.add_argument("--names", action="store_true", help="print the pieces the table asks for")
+    parser.add_argument("--made", type=Path, help="with --check: a made kit folder; fail if a piece the table names has no file there at some distance or a material has no file")
+    parser.add_argument("--marks", type=Path, help="with --made: the mine's stain rules; fail if a material of a laid piece is named by no rule and is not listed as bare")
     args = parser.parse_args(argv)
     spec = json.loads((args.root / args.spec).read_text(encoding="utf-8"))
     table = laid(spec, args.root)
@@ -420,14 +481,19 @@ def main(argv=None):
     alike = alike_in_a_row(spec, args.root)
     for line, start, near in alike:
         print(f"{line[0]} {line[1]}: within {len(near)} sets from the {start + 1}th two are alike: {near}")
+    wrong = incomplete(spec, args.root, table)
+    if args.check and args.made:
+        wrong += not_made(spec, table, args.made, args.marks)
+    for line in wrong:
+        print(line)
     if args.check:
         same = path.exists() and path.read_text(encoding="utf-8") == made
         if not same:
             print(f"{path} is not what the rule gives; run this tool without --check")
-        return 0 if same and not alike else 1
+        return 0 if same and not alike and not wrong else 1
     path.write_text(made, encoding="utf-8", newline="\n")
     print(f"{len(table['tiles'])} tiles, {sum(len(pieces) for pieces in table['tiles'].values())} pieces placed, {len(names(table))} different")
-    return 1 if alike else 0
+    return 1 if alike or wrong else 0
 
 
 if __name__ == "__main__":
