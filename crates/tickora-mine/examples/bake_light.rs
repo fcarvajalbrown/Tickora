@@ -7,15 +7,17 @@ use tickora_render::bake::{Bake, bake_field, sets_hash};
 
 const USAGE: &str = "bake_light [--check] [--threads N] [FILE]\n\
 Bakes the light that comes back from floor and walls of the coal mine, one set for each lamp, \
-and writes it to FILE (assets/gen/mine/light/mine.tkp when left out). \
+and writes it to FILE (when left out assets/gen/mine/light/mine.tkp, or kit.tkp there \
+when TICKORA_MINE_KIT names the kit's folder, whose walls and lamp dishes are then in the light). \
 The same mine gives the same bytes on every computer and with any number of threads. \
 --check bakes nothing: it says whether the file is the one this mine would bake.";
 
 fn run() -> Result<(), String> {
     let mut check = false;
     let mut threads = Bake::default().threads;
-    let mut file =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/mine/light/mine.tkp");
+    let mut file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/gen/mine/light")
+        .join(bounce::file_name());
     let mut words = std::env::args().skip(1);
     while let Some(word) = words.next() {
         match word.as_str() {

@@ -577,7 +577,7 @@ impl Frame<'_> {
         let lantern = self.spots.first().cloned();
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(self.grid(), tile));
+            let top = lamp_top(self.grid(), tile);
             let power = if index < MAX_LIT_LAMPS {
                 lamp_power(generator, tile, tick) * self.supply
             } else {
@@ -611,23 +611,7 @@ impl Frame<'_> {
             if power <= 0.0 {
                 continue;
             }
-            let (mut spot, mut glow) = lamp_lights([x, y, top], power);
-            spot.fov = air.fov;
-            spot.shade = air.shade;
-            spot.spot_falloff_pow = air.cone_falloff;
-            spot.shade_keeps = air.shade_keeps;
-            spot.falloff_pow = air.falloff;
-            spot.attenuation_radius = air.reach;
-            spot.intensity *= air.power;
-            spot.color = air.lamp;
-            glow.color = air.lamp;
-            glow.intensity = air.glow * power;
-            if shaded {
-                glow.location[2] = top - HOUSING_DROP_CM;
-                glow.intensity = air.housing * power;
-                glow.attenuation_radius = air.housing_reach;
-                glow.falloff_pow = 1.0;
-            }
+            let (mut spot, glow) = hung_lamp(self.grid(), tile, power);
             let near = lamp_shadow(self.grid(), self.eye, tile);
             spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
@@ -782,6 +766,34 @@ fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
         cast_specular: true,
         affected_by_ssao: true,
     };
+    (spot, glow)
+}
+
+fn lamp_top(grid: &Grid, tile: Tile) -> f64 {
+    laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(grid, tile))
+}
+
+fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
+    let [x, y] = centre(grid, tile);
+    let top = lamp_top(grid, tile);
+    let air = places::air(tile);
+    let (mut spot, mut glow) = lamp_lights([x, y, top], power);
+    spot.fov = air.fov;
+    spot.shade = air.shade;
+    spot.spot_falloff_pow = air.cone_falloff;
+    spot.shade_keeps = air.shade_keeps;
+    spot.falloff_pow = air.falloff;
+    spot.attenuation_radius = air.reach;
+    spot.intensity *= air.power;
+    spot.color = air.lamp;
+    glow.color = air.lamp;
+    glow.intensity = air.glow * power;
+    if air.shade > 0.0 {
+        glow.location[2] = top - HOUSING_DROP_CM;
+        glow.intensity = air.housing * power;
+        glow.attenuation_radius = air.housing_reach;
+        glow.falloff_pow = 1.0;
+    }
     (spot, glow)
 }
 
