@@ -59,7 +59,7 @@ def export(items, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the cage, its gate, the bell beside it and the broken wagon, near and far, from round bars, plates, planks and wheels.")
+    parser = argparse.ArgumentParser(description="Build the cage, its gate, the crank box and the bell beside it and the broken wagon, near and far, from round bars, plates, planks and wheels.")
     parser.add_argument("--out", required=True)
     parser.add_argument("--old", required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -71,8 +71,9 @@ def main():
         makers = {
             "near_cage": lambda: [cage.cage(fine).item("cage")],
             "near_gate": lambda: [cage.gate(fine).item("gate")],
+            "near_crank": lambda: [cage.crank(fine).item("crank")],
             "near_landing": lambda: [cage.bell(fine).item("bell")],
-            "near_wagon_wreck": lambda: [work.item(name, sharp) for work, name, sharp in zip(wagon.wreck(fine), ("iron", "wood", "coal"), (38.0, 50.0, 12.0))],
+            "near_wagon_wreck": lambda: [work.item(name, sharp) for work, name, sharp in zip(wagon.wreck(fine), ("iron", "wood", "coal", "dust"), (38.0, 50.0, 24.0, 60.0))],
         }
         for name, make in makers.items():
             items = make()

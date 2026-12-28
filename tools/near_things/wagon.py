@@ -11,6 +11,7 @@ LONG, WIDE, LOW, HIGH = 0.75, 0.40, 0.27, 0.80
 WHEEL, FLANGE = 0.105, 0.128
 TILT = (math.radians(-7), math.radians(-13))
 DROP = np.array((0.0, 0.0, -0.03))
+GREATEST = (0, 1, 3)
 
 
 def leaning(points):
@@ -185,19 +186,31 @@ def wreck(fine=True):
         for x, y, turn in ((-0.5, -0.45, 0.4), (-1.15, -0.4, 2.0), (0.1, 0.75, 1.1)):
             way = np.array((math.cos(turn), math.sin(turn), 0.03))
             plank(boards, rng, np.array((x, y, 0.018)), np.array((x, y, 0.018)) + way * rng.uniform(0.18, 0.32), 0.05, 0.02, np.cross((0, 0, 1), way), "plank_b", (True, True), fine)
-    return work, boards, coal(rng, fine)
+    return work, boards, coal(rng, fine), dust(rng, fine)
 
 
 def coal(rng, fine):
     heap = Work("coal")
-    lumps = [(-0.86, 0.12, 0.26), (-0.72, -0.2, 0.3), (-1.05, -0.22, 0.22), (-0.6, 0.18, 0.25), (-0.35, 0.1, 0.24), (-1.18, 0.15, 0.17), (-0.95, -0.55, 0.18)]
-    for _ in range(48 if fine else 14):
+    great = ((-0.86, 0.12, 0.26), (-0.72, -0.2, 0.3), (-1.05, -0.22, 0.22), (-0.6, 0.18, 0.25), (-0.35, 0.1, 0.24), (-1.18, 0.15, 0.17), (-0.95, -0.55, 0.18))
+    small = []
+    for _ in range(42 if fine else 12):
         away, turn = rng.uniform(0.0, 1.0) ** 0.7, rng.uniform(-math.pi, math.pi)
-        lumps.append((-0.85 + 0.55 * away * math.cos(turn), -0.03 + 0.68 * away * math.sin(turn), 0.15 * (1.15 - away) * rng.uniform(0.35, 1.0)))
-    for _ in range(12 if fine else 5):
-        lumps.append((rng.uniform(-0.62, 0.05), rng.uniform(-0.3, 0.3), rng.uniform(0.05, 0.12)))
-    for x, y, size in lumps:
+        small.append((-0.85 + 0.42 * away * math.cos(turn), -0.03 + 0.62 * away * math.sin(turn), 0.13 * (1.15 - away) * rng.uniform(0.35, 1.0)))
+    for _ in range(10 if fine else 5):
+        small.append((rng.uniform(-0.62, 0.05), rng.uniform(-0.3, 0.3), rng.uniform(0.05, 0.12)))
+
+    def lies(x, y):
         inside = x > -0.66 and abs(y) < WIDE - 0.05
-        low = leaning((x, y, LOW + 0.04))[2] if inside else 0.0
-        heap.lump(rng, (x, y, low + size * 0.24), size)
+        return leaning((x, y, LOW + 0.04))[2] if inside else 0.0
+
+    for index, (x, y, size) in enumerate(great):
+        heap.lump(rng, (x, y, lies(x, y) + size * 0.22), size, (3 if index in GREATEST else 2) if fine else 1)
+    for x, y, size in small:
+        heap.lump(rng, (x, y, lies(x, y) + size * 0.22), size)
     return heap
+
+
+def dust(rng, fine):
+    ground = Work("culm")
+    ground.spill(rng, (-0.9, -0.05, 0.0), 0.4, 0.62, 0.035, 14 if fine else 7)
+    return ground

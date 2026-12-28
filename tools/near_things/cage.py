@@ -199,3 +199,31 @@ def bell(fine=True):
             for z in (0.45, 1.25, 2.05):
                 work.beam("plate_a", (-1.36, y, z - 0.03), (-1.36, y, z + 0.03), flat(0.09, 0.07, 0.01), (0.0, 1.0, 0.0))
     return work
+
+
+def crank(fine=True):
+    work = Work(SHEET)
+    post, axle = 1.325, np.array((1.47, 1.22, 0.94))
+    cut = 0.004 if fine else 0.0
+    up, ahead, side = np.eye(3)[[2, 0, 1]]
+    foot, head = axle[2] - 0.16, axle[2] + 0.16
+    work.beam("plate_b", (post + 0.006, 1.285, axle[2] - 0.23), (post + 0.006, 1.285, axle[2] + 0.23), flat(0.19, 0.012, cut), side)
+    middle = np.array((post + 0.072, axle[1], 0.0))
+    work.beam("plate_b", middle + up * foot, middle + up * head, flat(0.15, 0.10, 0.008 if fine else 0.0), side)
+    for high in (foot + 0.006, head - 0.006):
+        work.beam("plate_a", middle + up * (high - 0.006), middle + up * (high + 0.006), flat(0.17, 0.12, cut), side)
+    lid = post + 0.126
+    work.beam("plate_b", (lid, axle[1], foot + 0.03), (lid, axle[1], head - 0.03), flat(0.13, 0.009, 0.002 if fine else 0.0), side)
+    work.lathe("plate_a", (lid, axle[1], axle[2]), ahead, ((0.0, 0.058), (0.006, 0.058), (0.012, 0.05), (0.014, 0.034), (0.024, 0.032), (0.026, 0.021), (0.026, 0.001)), 20 if fine else 8)
+    pawl = [(axle[0] + 0.012, axle[1] + 0.04, axle[2] + 0.155), (axle[0] + 0.012, axle[1] + 0.062, axle[2] + 0.115), (axle[0] + 0.012, axle[1] + 0.075, axle[2] + 0.07)]
+    work.tube("bar_b", pawl if fine else pawl[::2], (0.009, 0.012, 0.007) if fine else 0.01, 8 if fine else 4)
+    work.tube("bar_a", [(post + 0.075, 1.36, axle[2] + 0.02), (post + 0.075, 1.285, axle[2] + 0.02)], 0.028, 12 if fine else 5)
+    pipe = [(post + 0.075, 1.36, axle[2]), (post + 0.075, 1.366, axle[2] + 0.1), (post + 0.075, 1.37, 1.30), (post + 0.075, 1.37, 2.42)]
+    work.tube("bar_a", pipe, 0.012, 8 if fine else 4)
+    if fine:
+        work.rivets("bar_b", [(post + 0.012, 1.285 + y, axle[2] + z) for y in (-0.075, 0.075) for z in (-0.205, 0.205)], ahead, 0.012, 0.01)
+        work.rivets("bar_b", [(lid + 0.0045, axle[1] + y, axle[2] + z) for y in (-0.052, 0.052) for z in (-0.118, 0.118)], ahead, 0.009, 0.008)
+        work.rivets("bar_b", [(lid + 0.006, axle[1] + 0.046 * math.cos(t), axle[2] + 0.046 * math.sin(t)) for t in 2 * np.pi * (np.arange(6) + 0.5) / 6], ahead, 0.006, 0.006)
+        for high in (1.45, 1.95):
+            work.ring("plate_a", (post + 0.075, 1.37, high), up, 0.015, 0.006, 10, 5)
+    return work

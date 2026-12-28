@@ -136,29 +136,49 @@ class Work:
         us = self.shift() + 2 * math.pi * radius * np.arange(sides + 1) / sides
         self.grid(rings, us, top + (low - top) * np.arange(round_sides + 1) / round_sides, True)
 
-    def lump(self, rng, middle, size, tile=1.5):
+    def lump(self, rng, middle, size, finer=1, tile=1.5):
         shape = np.array((1.0, rng.uniform(0.65, 0.95), rng.uniform(0.5, 0.75))) * size / 2
-        spots = np.array([[rng.gauss(0, 1) for _ in range(3)] for _ in range(16)])
-        spots = spots / np.abs(spots).max(axis=1)[:, None] ** 0.6 / np.linalg.norm(spots, axis=1)[:, None] ** 0.4 * shape
+        ball = bmesh.new()
+        bmesh.ops.create_icosphere(ball, subdivisions=finer, radius=1.0)
+        ball.verts.index_update()
+        points = np.array([vertex.co for vertex in ball.verts])
+        faces = [tuple(vertex.index for vertex in face.verts) for face in ball.faces]
+        ball.free()
+        for _ in range(4 + 4 * finer):
+            facing = unit([rng.gauss(0, 1) for _ in range(3)])
+            beyond = np.maximum(points @ facing - rng.uniform(0.5, 0.9), 0.0)
+            points -= beyond[:, None] * facing * rng.uniform(0.75, 1.0)
+        chipped = np.array([rng.uniform(0.86, 1.06) for _ in points])
+        points *= chipped[:, None] * shape
         turn = rng.uniform(0, 2 * math.pi)
-        spots = spots @ np.array(((math.cos(turn), math.sin(turn), 0), (-math.sin(turn), math.cos(turn), 0), (0, 0, 1)))
-        work = bmesh.new()
-        for spot in spots:
-            work.verts.new(spot + np.asarray(middle, float))
-        hull = bmesh.ops.convex_hull(work, input=work.verts)
-        bmesh.ops.delete(work, geom=[one for one in hull["geom_interior"] if isinstance(one, bmesh.types.BMVert)], context="VERTS")
-        work.verts.index_update()
-        points = [np.array(vertex.co) for vertex in work.verts]
-        faces, places = [], []
-        shift = rng.uniform(0, 1), rng.uniform(0, 1)
-        for face in work.faces:
-            corners = tuple(vertex.index for vertex in face.verts)
-            main = int(np.argmax(np.abs(np.array(face.normal))))
-            kept = [axis for axis in range(3) if axis != main]
-            faces.append(corners)
-            places.append(tuple((points[at][kept[0]] / tile + shift[0], points[at][kept[1]] / tile + shift[1]) for at in corners))
-        work.free()
+        points = points @ np.array(((math.cos(turn), math.sin(turn), 0), (-math.sin(turn), math.cos(turn), 0), (0, 0, 1))) + np.asarray(middle, float)
+        shift = np.array((rng.uniform(0, 1), rng.uniform(0, 1)))
+        places = []
+        for corners in faces:
+            a, b, c = points[list(corners)]
+            main = int(np.argmax(np.abs(np.cross(b - a, c - a))))
+            flat_on = [axis for axis in range(3) if axis != main]
+            places.append(tuple(tuple(points[at][flat_on] / tile + shift) for at in corners))
         self.add(points, faces, places)
+
+    def spill(self, rng, middle, long, wide, high, sides=12, tile=1.5):
+        rings = []
+        for share in (1.0, 0.62, 0.25):
+            ring = []
+            for side in range(sides):
+                turn = 2 * math.pi * side / sides
+                out = share * rng.uniform(0.75, 1.0)
+                rise = high * (1.0 - share) * rng.uniform(0.7, 1.2) + (0.001 if share == 1.0 else 0.0)
+                ring.append(np.asarray(middle, float) + (long * out * math.cos(turn), wide * out * math.sin(turn), rise))
+            rings.append(ring)
+        points = [point for ring in rings for point in ring] + [np.asarray(middle, float) + (0.0, 0.0, high)]
+        faces = []
+        for row in range(2):
+            for side in range(sides):
+                after = (side + 1) % sides
+                faces.append((row * sides + side, row * sides + after, (row + 1) * sides + after, (row + 1) * sides + side))
+        faces += [(2 * sides + side, 2 * sides + (side + 1) % sides, 3 * sides) for side in range(sides)]
+        self.add(points, faces, [tuple((points[at][0] / tile, points[at][1] / tile) for at in face) for face in faces])
 
     def rivets(self, name, places, axis, radius, high=None, sides=6):
         high = high or radius * 0.6
