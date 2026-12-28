@@ -301,13 +301,7 @@ pub(super) fn grade_pipeline(
         entries: &entries,
     });
     let fragment = if with_table { "fs_graded" } else { "fs" };
-    let pipeline = fullscreen_pipeline(
-        device,
-        &module,
-        &[Some(&layout)],
-        ("vs", fragment),
-        format,
-    );
+    let pipeline = fullscreen_pipeline(device, &module, &[Some(&layout)], ("vs", fragment), format);
     GradePipeline {
         pipeline,
         layout,

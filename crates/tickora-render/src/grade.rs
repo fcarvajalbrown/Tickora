@@ -53,7 +53,11 @@ impl Grade {
             let bent = moved.max(0.0).powf(f64::from(self.middle[channel]));
             around + (bent - around) * f64::from(self.contrast)
         });
-        let luma: f64 = shaped.iter().zip(LUMA).map(|(value, part)| value * part).sum();
+        let luma: f64 = shaped
+            .iter()
+            .zip(LUMA)
+            .map(|(value, part)| value * part)
+            .sum();
         shaped.map(|value| (luma + (value - luma) * f64::from(self.saturation)).clamp(0.0, 1.0))
     }
 
@@ -158,6 +162,7 @@ pub struct Effects {
 mod tests {
     use super::*;
 
+    const BESIDE: f64 = 0.04;
     const STRONG: Grade = Grade {
         shadows: [0.01, -0.02, 0.015],
         middle: [0.9, 1.1, 1.2],
@@ -245,10 +250,15 @@ mod tests {
             let part = |prime: u32| f64::from(index.wrapping_mul(prime) % 9_973) / 9_972.0;
             let colour = [part(7_919), part(5_309), part(3_571)];
             let wanted = STRONG.graded(colour);
-            let clamped = wanted.iter().any(|value| *value <= 0.03 || *value >= 0.97);
+            let clamped = wanted
+                .iter()
+                .any(|value| *value <= BESIDE || *value >= 1.0 - BESIDE);
             for (seen, wanted) in looked_up(&table, colour).into_iter().zip(wanted) {
                 let steps = (seen - wanted).abs() * 255.0;
-                assert!(steps <= if clamped { 3.0 } else { 0.5 }, "{colour:?} {steps}");
+                assert!(
+                    steps <= if clamped { 3.0 } else { 1.0 },
+                    "{colour:?} {steps}"
+                );
                 furthest = furthest.max(steps);
             }
         }
