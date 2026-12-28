@@ -2,7 +2,7 @@
 
 Level pass 7 of `game-production-steps`, hero objects. An outside judge named four of them: the fuel can and the fist over it, the lamp beside the cage, the cage, the broken wagon (`work/night-look/judge10/judgement.md`, point 2).
 
-**Not finished.** The models were looked at in Blender only. They have not been drawn by the game, compared with The Bunker or measured on the card: Felipe began to play before the first build was done. See "Next step".
+**Not finished.** The first models were looked at in Blender only. They have not been drawn by the game, compared with The Bunker or measured on the card: Felipe began to play before the first build was done. See "Next step".
 
 ## What each is and where it comes from
 
@@ -29,7 +29,7 @@ A pose with `bar` in `tools/hand/holds.py` gives the radius of what is held. Eac
 
 Measured in Blender with the can at 0.8 of its size, as it is held: the heel of the hand presses up to 7.3 mm into the near outer bar and the base of the fingers up to 5.2 mm into the middle one, as soft skin would. The eight deepest points are all there, none on a finger's end. A test in `hands.rs` asks that nothing of the hand comes within 3.5 mm of the bar's middle and that the hand is on all four sides of it.
 
-The spout now points to the left, towards the lantern, so the can is tipped to the left when it is poured.
+The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moves 3 aside and 13.5 up now, and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
 
 ## What stays as it was
 
@@ -39,12 +39,26 @@ The rules, the hashed state, places and collision are not touched. The dream kee
 
 `bash tools/near_things/build.sh`, with the downloads in `work/near/sources`; the arm with `bash tools/hand/build.sh arm hand_carry --no-bake --skin <picture>`, then copy the mesh to `assets/gen/hand/meshes`.
 
+## Written, to be made again in Blender
+
+The scripts were changed while no program could run. The meshes in `assets/gen/near` are still the first ones.
+
+- **Coal** (`lump`, `coal` and `dust` in `forge.py` and `wagon.py`): balls cut by planes and chipped, the three greatest with 320 small faces, in place of hulls of 16 points; a low heap of coal dust under them, of the mine's `culm`. By count the wagon comes to about 12,960 triangles; the test allows 13,000.
+- **Crank box** (`crank` in `cage.py`): back plate, box with a rim above and below, lid with bolts, bearing, pawl, round pipe. It has no mesh yet, so the game still draws the old one.
+
+One command makes all of them:
+
+```
+SOURCES=C:/Projects/Tickora/work/models-in TEXTURES=C:/Projects/Tickora/work/cc0 RUST=C:/Projects/Tickora/work/things/cc0 NEAR_WORK=C:/Projects/Tickora/work/near bash tools/near_things/build.sh
+```
+
+Then the crank box is put in: name `meshes/near_crank.glb` and `meshes/near_crank_far.glb` in `look/near.rs`, give `Near` a `crank`, and draw it in `lift` of `look/events.rs` where `hand_winch` gives the old box. The handle stays. The dream keeps the old box.
+
 ## Next step
 
-1. When no game runs and 11.5 GB are free: build `mine_shot` in `target/near` and run `work/near/shots.sh` with it into `after`, and with `work/things/bin/mine_shot.exe` into `before`. That program draws `track_wreck` the same to the last pixel as the judged picture.
-2. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`; mend; lay `work/night-look/near-things.jpg`.
-3. Measure `mine_walk_cost` before and after.
-4. Delete `target/near`.
-5. Read the GitHub run of `check/near-things` (52384032087 or later). It was still queued: this code has never been compiled. The triangle limit of 50,000 is an estimate until that run prints the heaviest frame. Only `every_picture_of_the_mine_is_like_its_stored_one` may be red.
-
-Likely to need a hand, by eye from Blender: the crank box beside the cage is still flat boxes; the can's picture may be soft at 30 cm, since 1024 covers the whole can; the yellow of the cage may be too strong under a lamp.
+1. When no game runs and 11.5 GB are free: run the command above and look at the wagon and the crank box, then put the box in.
+2. Build `mine_shot` in `target/near`. Run `work/near/shots.sh <program> after`, and the same with `work/things/bin/mine_shot.exe` into `before`. The kit is kit 32; `KIT=<folder>` names another.
+3. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`; mend; lay `work/night-look/near-things.jpg`.
+4. Measure `mine_walk_cost` before and after, at the slowest place, the cage and the wagon.
+5. Delete `target/near`.
+6. After the branches are joined, bake the light once: the wagon is part of it, so `tests/bounce.rs` may be red until then.
