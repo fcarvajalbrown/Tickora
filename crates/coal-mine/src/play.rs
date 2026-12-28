@@ -9,12 +9,12 @@ use tickora_app::pad::PadInput;
 use tickora_app::readout::Readout;
 use tickora_app::{
     Action, ButtonInput, KeyCode, KeyInput, MouseButton, Options, Picture, Preferences, Sound,
-    Stage,
+    Stage, Waiting,
 };
 use tickora_mine::words::Ending;
 use tickora_mine::{Dream, Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
-use tickora_render::{PixelRect, Scene3, ViewMode};
+use tickora_render::{AdapterInfo, PixelRect, Scene3, ViewMode};
 
 use crate::game::Game;
 use crate::graphics::Flattened;
@@ -225,6 +225,11 @@ impl Play {
                 if field.is_switch() {
                     self.adjust(field, 1);
                 }
+            }
+            Item::Speak(language) => {
+                self.config.speak(language);
+                self.configure();
+                self.menu.back();
             }
             Item::Back | Item::No => self.menu.back(),
             Item::Yes => match self.view() {
@@ -459,6 +464,9 @@ impl tickora_app::Game for Play {
         }
         if options.opens_menu() {
             play.open_menu();
+            if play.config.is_new() {
+                play.menu.open(Page::Language);
+            }
         }
         play
     }
@@ -654,6 +662,19 @@ impl tickora_app::Game for Play {
             mixer: sounds::mixer(),
             render: sounds::render,
         })
+    }
+
+    fn meets(&mut self, card: &AdapterInfo, screen: (u32, u32)) {
+        self.config.fit(card, screen);
+        self.configure();
+    }
+
+    fn read_ahead() {
+        look::read_ahead();
+    }
+
+    fn waiting(&self, canvas: &mut Canvas, waiting: &Waiting) {
+        screens::waiting(canvas, waiting);
     }
 
     fn preload(&self, scene: &mut Scene3) {
@@ -936,6 +957,28 @@ mod tests {
         assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
         run(&mut play, 5);
         assert_eq!(play.game().ticks(), 3);
+    }
+
+    #[test]
+    fn a_new_player_is_asked_for_his_language_once() {
+        let folder = std::env::temp_dir().join(format!("coal-mine-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let options = Options {
+            data: Some(folder.clone()),
+            ..Options::default()
+        };
+        let mut play = <Play as tickora_app::Game>::new(1, &options);
+        play.focus(true);
+        assert_eq!(play.view(), View::Page(Page::Language));
+        tap(&mut play, KeyCode::ArrowDown);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::Stay);
+        assert_eq!(play.view(), View::Title);
+        assert_eq!(play.selected(), Some(Item::Start));
+        assert_eq!(play.settings().language, Language::Spanish);
+        let again = <Play as tickora_app::Game>::new(1, &options);
+        assert_eq!(again.view(), View::Title);
+        assert_eq!(again.settings().language, Language::Spanish);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

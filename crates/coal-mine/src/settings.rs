@@ -11,7 +11,7 @@ use tickora_app::settings::{
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
 use tickora_mine::{Language, Words, look};
-use tickora_render::{Relief, ShadowQuality, ViewMode};
+use tickora_render::{AdapterInfo, Relief, ShadowQuality, ViewMode};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
 
@@ -569,6 +569,7 @@ pub struct Config {
     stored: Settings,
     overrides: Overrides,
     path: Option<PathBuf>,
+    is_new: bool,
 }
 
 impl Config {
@@ -577,6 +578,7 @@ impl Config {
             stored,
             overrides,
             path,
+            is_new: false,
         }
     }
 
@@ -592,7 +594,9 @@ impl Config {
         };
         let path = folder.join(FILE);
         let found = data::existing(folder, FILE);
-        let (stored, messages) = store::load(&found);
+        let is_new = !found.exists();
+        let (mut stored, messages) = store::load::<Settings>(&found);
+        stored.fullscreen |= is_new;
         for message in messages {
             report::tell(message);
         }
@@ -603,7 +607,34 @@ impl Config {
                 path.display()
             ));
         }
-        Config::new(stored, overrides, Some(path))
+        Config {
+            is_new,
+            ..Config::new(stored, overrides, Some(path))
+        }
+    }
+
+    pub fn is_new(&self) -> bool {
+        self.is_new
+    }
+
+    pub fn fit(&mut self, card: &AdapterInfo, screen: (u32, u32)) {
+        if self.is_new {
+            self.stored.graphics = Preset::fitting(card).graphics();
+            self.stored.resolution_scale = graphics::fitting_scale(card, screen);
+        }
+    }
+
+    pub fn speak(&mut self, language: Language) {
+        self.stored.language = language;
+        self.keep();
+    }
+
+    fn keep(&self) {
+        if let Some(path) = &self.path
+            && let Err(error) = store::save(path, &self.stored)
+        {
+            report::tell(format!("settings not saved: {error}"));
+        }
     }
 
     pub fn effective(&self) -> Settings {
@@ -638,11 +669,7 @@ impl Config {
             }
             _ => self.stored.adjust(field, direction),
         }
-        if let Some(path) = &self.path
-            && let Err(error) = store::save(path, &self.stored)
-        {
-            report::tell(format!("settings not saved: {error}"));
-        }
+        self.keep();
     }
 }
 
@@ -668,6 +695,54 @@ mod tests {
         assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
         fs::remove_dir_all(&folder).unwrap();
         assert_eq!(Config::open(&Options::default()).path, None);
+    }
+
+    #[test]
+    fn a_first_start_fills_the_screen_and_fits_the_card_and_later_ones_keep_what_was_chosen() {
+        let folder = scratch("first");
+        let options = Options {
+            data: Some(folder.clone()),
+            ..Options::default()
+        };
+        let card = |name: &str, device_type: &str| AdapterInfo {
+            name: name.to_string(),
+            backend: "dx12".to_string(),
+            device_type: device_type.to_string(),
+        };
+        let (full, wide, large) = ((1920, 1080), (2560, 1440), (3840, 2160));
+        let gtx = "NVIDIA GeForce GTX 1080";
+        for (name, kind, screen, preset, scale) in [
+            (gtx, "discrete_gpu", full, Preset::Epic, 100),
+            (gtx, "discrete_gpu", wide, Preset::Epic, 100),
+            (gtx, "discrete_gpu", large, Preset::Epic, 75),
+            ("GeForce RTX 3060", "discrete_gpu", large, Preset::Epic, 100),
+            ("UHD Graphics 630", "integrated_gpu", full, Preset::Low, 100),
+            ("Some card", "other", full, Preset::Medium, 100),
+        ] {
+            let mut config = Config::open(&options);
+            assert!(config.is_new());
+            config.fit(&card(name, kind), screen);
+            let first = config.effective();
+            assert!(first.fullscreen);
+            assert_eq!(first.graphics.preset(), Some(preset), "{name}");
+            assert_eq!(first.resolution_scale, scale, "{name} {screen:?}");
+        }
+        let windowed = Options {
+            size: Some((800, 600)),
+            ..options.clone()
+        };
+        assert!(!Config::open(&windowed).effective().fullscreen);
+        let mut config = Config::open(&options);
+        config.adjust(Field::Fullscreen, 1);
+        config.speak(Language::Spanish);
+        let mut config = Config::open(&options);
+        config.fit(&card("UHD Graphics 630", "integrated_gpu"), full);
+        let kept = config.effective();
+        assert!(!config.is_new() && !kept.fullscreen);
+        assert_eq!(kept.language, Language::Spanish);
+        assert_eq!(kept.graphics.preset(), Some(Preset::Epic));
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(!Config::open(&Options::default()).is_new());
     }
 
     fn changed() -> Settings {

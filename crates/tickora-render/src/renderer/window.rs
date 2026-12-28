@@ -311,6 +311,81 @@ impl Renderer {
         Ok(Presented::Shown)
     }
 
+    pub fn present_flat(
+        &self,
+        window: &mut WindowSurface,
+        overlay: &[PixelRect],
+    ) -> Result<Presented, String> {
+        let Some(size) = window.size else {
+            return Ok(Presented::Skipped);
+        };
+        self.acquire(window)?;
+        let Some(Acquired { texture, stale }) = window.acquired.take() else {
+            return Ok(Presented::Skipped);
+        };
+        let _frame = self.graphics.lock_frame();
+        let view = texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.paint_flat(&mut window.painter, &view, size, overlay);
+        self.queue.present(texture);
+        if stale {
+            window.surface.configure(&self.device, &window.config);
+        }
+        Ok(Presented::Shown)
+    }
+
+    pub fn draw_flat(
+        &self,
+        target: &mut OffscreenSurface,
+        overlay: &[PixelRect],
+    ) -> Result<(), String> {
+        let _frame = self.graphics.lock_frame();
+        let size = target.size();
+        self.paint_flat(&mut target.painter, &target.view, size, overlay);
+        self.wait_for(target)
+    }
+
+    fn paint_flat(
+        &self,
+        painter: &mut Painter,
+        output: &wgpu::TextureView,
+        size: (u32, u32),
+        rects: &[PixelRect],
+    ) {
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora flat picture"),
+            });
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("tickora black"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: output,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        }));
+        painter.cost = FrameCost::default();
+        self.record_overlay(
+            &mut encoder,
+            output,
+            (&painter.overlay, &mut painter.rects),
+            rects,
+            size,
+            &mut painter.cost,
+        );
+        self.queue.submit([encoder.finish()]);
+    }
+
     pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
         self.check_size((width, height))?;
         let (texture, view) = self.offscreen_target(width, height);

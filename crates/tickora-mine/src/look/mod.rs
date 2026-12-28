@@ -467,6 +467,15 @@ fn half_open_flame(camera: &PerspectiveCamera) -> Scene3 {
     scene
 }
 
+pub fn read_ahead() {
+    let eye = Eye {
+        location: [0.0, 0.0, EYE_HEIGHT_CM],
+        yaw: 0.0,
+        pitch: 0.0,
+    };
+    stock(&mut Scene3::new(eye.camera()));
+}
+
 pub fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());

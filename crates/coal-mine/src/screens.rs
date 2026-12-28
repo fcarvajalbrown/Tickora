@@ -4,7 +4,7 @@ use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::{Readout, ReadoutWords};
 use tickora_app::screens::{self, Columns, Knob, Look};
 pub use tickora_app::screens::{DARK_MARK, LIGHT_MARK, calibration, clock};
-use tickora_app::{Device, Names, PadButton};
+use tickora_app::{Device, Names, PadButton, Waiting};
 use tickora_mine::words::Ending;
 use tickora_mine::{Language, Outcome, Words};
 use tickora_render::ViewMode;
@@ -135,6 +135,7 @@ pub const CREDITS: [(Words, &str); 10] = [
     (Words::same(""), "Apache License 2.0"),
     (Words::new("Mixing", "Mezcla"), "Keel"),
 ];
+const TONGUES: Words = Words::same("LANGUAGE, IDIOMA");
 const PAUSED: Words = Words::new("PAUSED", "EN PAUSA");
 const MARKS: [Words; 2] = [Words::new("faint", "tenue"), Words::new("clear", "clara")];
 const LOST: Words = Words::new("This run will be lost.", "Vas a perder esta partida.");
@@ -210,6 +211,7 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
                 Page::Settings(tab) => settings(canvas, info, &metrics, tab, &mut hits),
                 Page::Controls => controls(canvas, info, &metrics, &mut hits),
                 Page::Credits => credits(canvas, info, &metrics, &mut hits),
+                Page::Language => languages(canvas, info, &metrics, &mut hits),
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
             }
         }
@@ -245,9 +247,12 @@ fn title_face(metrics: &Metrics, room: u32) -> &'static Face {
     }
 }
 
-fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
-    canvas.veil([0, 0, 0, 40]);
-    canvas.shade_left(0.75, 225.0);
+struct Rule {
+    at: (i32, i32),
+    size: (i32, i32),
+}
+
+fn name_of_the_game(canvas: &mut Canvas, metrics: &Metrics) -> Rule {
     let (width, height) = (canvas.width as i32, canvas.height as i32);
     let room = (width - 2 * metrics.margin) as u32;
     let face = title_face(metrics, room);
@@ -265,11 +270,24 @@ fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         .map(|part| face.width(part, tracking))
         .max()
         .unwrap_or(0) as i32;
-    canvas.fill(
-        (metrics.margin, under),
-        (metrics.margin + length, under + line),
-        RULE,
-    );
+    Rule {
+        at: (metrics.margin, under),
+        size: (length, line),
+    }
+}
+
+pub fn waiting(canvas: &mut Canvas, waiting: &Waiting) {
+    let metrics = Metrics::new(canvas.width, canvas.height);
+    let rule = name_of_the_game(canvas, &metrics);
+    waiting.line(canvas, rule.at, rule.size);
+}
+
+fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    canvas.veil([0, 0, 0, 40]);
+    canvas.shade_left(0.75, 225.0);
+    let Rule { at, size } = name_of_the_game(canvas, metrics);
+    canvas.fill(at, (at.0 + size.0, at.1 + size.1), RULE);
+    let height = canvas.height as i32;
     column(
         canvas,
         info,
@@ -540,6 +558,19 @@ fn credits(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<H
     let rows = CREDITS.map(|(what, who)| (info.say(what), who));
     table(canvas, metrics, &rows, height * 23 / 100, step);
     back(canvas, info, metrics, height * 90 / 100, hits);
+}
+
+fn languages(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    let height = canvas.height as i32;
+    heading(canvas, metrics, info.say(TONGUES), height * 32 / 100);
+    column(
+        canvas,
+        info,
+        metrics,
+        info.view.items(),
+        height * 55 / 100,
+        hits,
+    );
 }
 
 fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: &mut Vec<Hit>) {
@@ -836,6 +867,7 @@ mod tests {
             [
                 Page::Controls,
                 Page::Credits,
+                Page::Language,
                 Page::Confirm(Ask::Restart),
                 Page::Confirm(Ask::Leave),
                 Page::Confirm(Ask::Quit),
@@ -1007,7 +1039,7 @@ mod tests {
             .chain(MARKS)
             .chain(hud::GOAL)
             .chain(hud::KEY_HINTS)
-            .chain([RUN_SWITCHES, PAUSED, LOST])
+            .chain([RUN_SWITCHES, PAUSED, LOST, TONGUES])
             .chain(outcomes.map(ending).into_iter().flat_map(|(a, b)| [a, b]))
             .chain(lines.map(|line| line.words()))
             .chain([SHE_FELL, SHE_FOLLOWED].into_iter().flat_map(|ending| {
@@ -1045,6 +1077,23 @@ mod tests {
                 title_face(&metrics, room).size,
                 font::face(metrics.title).size
             );
+        }
+    }
+
+    #[test]
+    fn the_waiting_picture_has_the_title_where_the_menu_has_it() {
+        for (width, height) in SIZES {
+            for loaded in [None, Some(0.0), Some(0.5), Some(1.0)] {
+                let mut canvas = Canvas::new(width, height);
+                let since = std::time::Duration::from_millis(700);
+                waiting(&mut canvas, &Waiting { since, loaded });
+                assert_eq!(canvas.spilled, 0, "{width}x{height}");
+                let lit = canvas.rects.iter().filter(|rect| rect.color == AMBER);
+                assert_eq!(lit.count(), usize::from(loaded != Some(0.0)));
+                let mut menu = Canvas::new(width, height);
+                name_of_the_game(&mut menu, &Metrics::new(width, height));
+                assert!(canvas.rects.starts_with(&menu.rects));
+            }
         }
     }
 

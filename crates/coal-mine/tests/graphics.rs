@@ -1,5 +1,7 @@
 use coal_mine::graphics::{Flattened, Graphics, Preset};
 use coal_mine::settings::{Field, Settings};
+use tickora_app::Picture;
+use tickora_app::loading::Parts;
 use tickora_mine::component::Generator;
 use tickora_mine::{Eye, Mine, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Image, OffscreenSurface, Renderer, Scene3, ViewMode};
@@ -198,4 +200,39 @@ fn a_creature_in_a_new_pose_every_frame_leaves_nothing_behind() {
         kept.push(flattened.len());
     }
     assert_eq!(kept[1], kept[19], "{kept:?}");
+}
+
+#[test]
+fn a_mine_sent_in_parts_is_the_one_sent_whole_and_builds_nothing_later() {
+    let display = Display::default();
+    let scene = views().remove(1);
+    let mut everything = scene.clone();
+    look::stock(&mut everything);
+    let pictures = [false, true].map(|in_parts| {
+        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
+        if in_parts {
+            let mut parts = Parts::of(Picture::new(everything.clone(), Vec::new()));
+            while let Some(part) = parts.with_more() {
+                renderer
+                    .preload_offscreen(&mut target, &part.scene, &display)
+                    .unwrap();
+                renderer.draw_flat(&mut target, &[]).unwrap();
+            }
+        } else {
+            renderer
+                .preload_offscreen(&mut target, &everything, &display)
+                .unwrap();
+        }
+        let sent = target.cached_textures();
+        let lit = ViewMode::Lit;
+        renderer
+            .draw3(&mut target, &scene, &scene.camera, lit, &display, &[])
+            .unwrap();
+        assert_eq!(target.cost().pipelines_created, 0, "in parts: {in_parts}");
+        assert_eq!(target.cost().textures_uploaded, 0, "in parts: {in_parts}");
+        (sent, renderer.read_offscreen(&target).unwrap())
+    });
+    assert_eq!(pictures[0].0, pictures[1].0);
+    assert!(pictures[0].1 == pictures[1].1);
 }
