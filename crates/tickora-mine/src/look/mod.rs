@@ -142,7 +142,7 @@ const LANTERN: Lantern = Lantern {
     open_round_intensity: 5.0,
     open_round_radius_cm: 450.0,
     open_round_falloff: 1.0,
-    open_round_shine: 0.5,
+    open_round_shine: 0.0,
     falloff: 0.5,
     round_falloff: 2.0,
     open_falloff: 9.0,
