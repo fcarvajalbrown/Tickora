@@ -2,6 +2,7 @@
 
 mod file;
 mod model;
+mod outline;
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -16,6 +17,8 @@ use tickora_render::Imported;
 pub use file::{
     ENDING, LEVEL_ENDING, Opened, SolidFile, has_solids, is_solid, open, replace, stamp,
 };
+
+pub use outline::{Outline, SOLID, outline};
 
 use model::{Loaded, MANY_TRIANGLES, Placing};
 

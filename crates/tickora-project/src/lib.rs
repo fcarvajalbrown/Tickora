@@ -13,6 +13,7 @@ mod engine_kinds;
 pub mod error;
 pub mod folder;
 pub mod graph;
+mod grid;
 pub mod id;
 pub mod item_file;
 pub mod json;
@@ -52,6 +53,7 @@ pub use folder::{
     level_kinds, level_name, level_names, project_kinds, scripts_for,
 };
 pub use graph::{GRAPH_ENDING, GRAPH_FOLDER, GraphFile};
+pub use grid::on_the_grid;
 pub use id::ObjectId;
 pub use item_file::{
     Gives, ITEM_ENDING, ITEM_FOLDER, ITEM_MEMBERS, Item, Items, MOST_IN_A_PLACE, Pair, item_file,
