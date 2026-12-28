@@ -79,7 +79,8 @@ fn the_small_room_is_won_with_the_key_and_lost_in_the_corner() {
 }
 
 #[test]
-fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_device() {
+fn the_tools_show_the_text_of_the_window_to_the_ending_but_for_a_save_and_the_words_follow_the_device()
+ {
     let scenario: Value = serde_json::from_str(include_str!("../scenarios/win.json")).unwrap();
     let seed = scenario["seed"].as_u64().unwrap_or_default();
     let ticks = scenario["run_to"].as_u64().unwrap() + 60;
@@ -91,6 +92,14 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
         let now = batches.filter(|batch| batch["at"] == json!(tick));
         let now: Vec<Value> = now
             .flat_map(|batch| batch["inputs"].as_array().unwrap().clone())
+            .collect();
+        let saves = host
+            .sim()
+            .prompt()
+            .is_some_and(|it| it.text == "save the game");
+        let now: Vec<Value> = now
+            .into_iter()
+            .filter(|input| !(saves && input["type"] == "use"))
             .collect();
         host.step(&now).unwrap();
         shown.push(host.overlay((640, 360)));

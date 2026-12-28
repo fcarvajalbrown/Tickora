@@ -1,6 +1,6 @@
 # Starter Game
 
-A first-person horror game in one dark cellar. Your lamp runs down. Something in there hears you. There is one door, and one way out behind it.
+A first-person horror game in one dark cellar. Your lamp runs down. Something in there hears you. There is one way out, behind a locked door, and its key lies under a lamp in the farthest room.
 
 ```
 cargo run --release
@@ -10,7 +10,7 @@ cargo run --release
 | --- | --- | --- |
 | W A S D, mouse | Sticks | Walk, look. The left stick walks at any speed |
 | Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
-| E | A | Open or shut the door, take the lamp oil, save, climb out |
+| E | A | Read the note, save, take the key and the lamp oil, open or shut the door, climb out |
 | F | X | Lamp on or off |
 | Tab | View | Pack: look at what you carry, use, combine or drop it |
 | J | Y | Journal: every note you found, to be read again |
@@ -21,7 +21,7 @@ A game begins at its title. Given `--start`, `--seed` or `--skip-menu`, it begin
 
 The menu's "Controls" page changes every key and button, except Esc and the controller's Menu button, and has two ready layouts for a controller. The words on the screen name the keys or the buttons of what you touched last. Changes are kept in `controls.txt` of the folder below. To add an action, add it to `Key` in `src/game.rs`.
 
-You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
+You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
 Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key.
 
@@ -39,7 +39,7 @@ A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game
 
 Start with these two files. Neither needs you to understand the rest.
 
-**`levels/cellar.level.json`** is the cellar: 352 objects, each with a name, in one folder for each room, the ceilings apart. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
+**`levels/cellar.level.json`** is the cellar: 356 objects, each with a name, in one folder for each room, the ceilings apart. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
 
 | Model in `assets/meshes` | What it is |
 | --- | --- |
@@ -50,13 +50,13 @@ Start with these two files. Neither needs you to understand the rest.
 
 Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the folder `Ceilings` in the Outliner.
 
-To make the oil room 2 m wider, select its four walls farthest from the start and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. The same works for every room, but a wider first room gives the creature another way, and the recorded win then needs another `seed`, see below. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
+To make the oil room 2 m wider, select its four walls farthest from the start and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. The same works for every room, but a wider first room gives the creature another way, and the recorded win then needs another `seed`, see below. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature. The copy is locked and opens with the same key. Take away its tick at *Locked*, above all on the way to the oil room, or the key lies behind the door it opens.
 
-`levels/cellar.rhai` has the two sentences at the beginning.
+`levels/cellar.rhai` has the two sentences at the beginning, and puts out the lamp by the oil a moment after the key is taken: the key runs `the_lamp_fails` when it is *taken*. The words of the note are the setting `text` of `Note` in the folder `Start room`.
 
 **`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns and how far each noise carries. How fast the creature is and how far it sees are settings of the creature in the level.
 
-`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
+`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, the key must lie on the near side of it, and with the door open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
 
 ```
 cargo run --release --bin starter-game-mcp -- scenario --record --new-hashes scenarios/win.json scenarios/lose.json scenarios/look.json
@@ -148,7 +148,7 @@ What is the same in every level is in `src/look.rs`: smooth pictures, contact sh
 | `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
 | `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |
 
-No level plays these five sounds yet. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
+The cellar uses all of these. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
 
 ## Where things are
 

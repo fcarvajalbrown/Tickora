@@ -1,7 +1,7 @@
 {
   "name": "read the note, save, take the key under the lamp, unlock the door and climb out",
   "host": "starter-game",
-  "seed": 2,
+  "seed": 36,
   "inputs": [
     {"at": 60, "inputs": [{"type": "look", "yaw": 1683, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
     {"at": 181, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
@@ -58,7 +58,7 @@
     {"at": 2271, "audio": [0, 2271], "sound": "lock_turn, once, 2400 cm", "starts": {"eq": 1}},
     {"at": 2271, "audio": [0, 2271], "sound": "door_open, once, 2400 cm", "starts": {"eq": 1}},
     {"at": 2271, "audio": [0, 2271], "sound": "step_walk", "starts": {"min": 20}},
-    {"at": 2271, "state_hash": "7938621560930269840"},
-    {"at": 2271, "replay_hash": "7938621560930269840"}
+    {"at": 2271, "state_hash": "11662912933722128414"},
+    {"at": 2271, "replay_hash": "8478950739083776591"}
   ]
 }

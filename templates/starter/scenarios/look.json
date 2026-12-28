@@ -1,7 +1,7 @@
 {
   "name": "look",
   "host": "starter-game",
-  "seed": 2,
+  "seed": 36,
   "inputs": [
     {"at": 60, "inputs": [{"type": "look", "yaw": 1683, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
     {"at": 181, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
@@ -50,7 +50,7 @@
     {"at": 1921, "screenshot": "../work/look/door", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 2031, "screenshot": "../work/look/open", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 2167, "screenshot": "../work/look/exit", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 2177, "state_hash": "4957713829496170420"},
-    {"at": 2177, "replay_hash": "4957713829496170420"}
+    {"at": 2177, "state_hash": "10562255262749637195"},
+    {"at": 2177, "replay_hash": "9163567221797464800"}
   ]
 }

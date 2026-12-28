@@ -16,7 +16,7 @@ The game's tools play the first level, the one `tickora.json` names. To play ano
 
 To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. While the editor has the game open, use only the tools: `tickora_set_event` and `tickora_write_script` for what happens in a level, `tickora_set_material`, `tickora_set_item` and `tickora_set_meter` for the rest. `tickora_play` presses Play there; with `"in": "window"` it asks the person and then plays in a window of its own. `tickora_delete_file` and `tickora_set_project` ask the person in the editor first. Play in its 3D view keeps the materials it began with until the editor starts again; Play in Window has the new ones. `README.md` lists what each object means in this game.
 
-Several objects change in one step: `tickora_set_object`, `tickora_copy_objects` and `tickora_delete_object` take `ids`, or `in_folder` for all of a folder. To make a room 2 m wider, best the oil room first, because a wider first room ends the recorded win, move the walls of one side with `"move_by": [0, 200, 0]`, then copy the row of floors, ceilings and end walls beside the gap with the same `move_by`. For a door in a passage, copy `Door frame` and `Door to the way out` together. That is three changes, and `tests/wider_room.rs` of the engine makes them in the oil room. If one object does not fit, it is named and nothing changes. Deleting more than 50 objects within five minutes asks the person in the editor, or is refused when no editor is open; the person can choose another number, or allow or deny it.
+Several objects change in one step: `tickora_set_object`, `tickora_copy_objects` and `tickora_delete_object` take `ids`, or `in_folder` for all of a folder. To make a room 2 m wider, best the oil room first, because a wider first room ends the recorded win, move the walls of one side with `"move_by": [0, 200, 0]`, then copy the row of floors, ceilings and end walls beside the gap with the same `move_by`. For a door in a passage, copy `Door frame` and `Door to the way out` together, then set `locked` of the copy to false: it opens with the same key, which lies in the oil room. The room and the door are three changes, and `tests/wider_room.rs` of the engine makes them in the oil room. If one object does not fit, it is named and nothing changes. Deleting more than 50 objects within five minutes asks the person in the editor, or is refused when no editor is open; the person can choose another number, or allow or deny it.
 
 To add a level, `tickora_new_level` makes an empty one, or a copy with `copy_of`, and `tickora_copy_objects` brings walls and lamps over from another. It needs a `start`. Put an `arrival` with a name in it, and in the other level an `exit` whose `set` has `leads_to`, the level file, and `arrives_at`, that name. `tickora_list_objects` warns of a way that leads nowhere. Save, `tickora_reset` with `start`, and walk through. `tickora_undo` and saving take a new level away again.
 
@@ -51,7 +51,7 @@ Walking goes 2 m in 50 ticks, running in 25. Yaw 0 looks towards the top of the 
 
 ## State worth asserting
 
-Entity 0 is the player. The objects of the level that act come after it in the order of their ids: in the cellar the creature is 3 and the door 4, all generation 0.
+Entity 0 is the player. The objects of the level that act come after it in the order of their ids: in the cellar the creature is 3, the door 4, the key 6, the note 8 and the lamp by the oil 12, all generation 0.
 
 | Field | Values |
 | --- | --- |
@@ -59,7 +59,8 @@ Entity 0 is the player. The objects of the level that act come after it in the o
 | `lamp.on`, `charge.left` | the switch, and ticks of light left |
 | `placed_creature.mode` | `patrol`, `investigate`, `hunt`, `search` |
 | `placed_creature.sees_quarry` | whether it sees the player now |
-| `placed_door.opening` | true once it was opened, false when it is shut |
+| `placed_door.opening`, `placed_door.locked` | true once it was opened, false when it is shut; whether it is locked |
+| `key.state`, `note.read`, `placed_lamp.lit` | `lying`, `carried` or `gone`; whether the note was read; whether a lamp of the level burns |
 | `character.blocked_by`, `character.on_ground` | what stops the player, and whether he stands |
 
 ## Rules that keep it working

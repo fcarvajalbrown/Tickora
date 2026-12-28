@@ -85,9 +85,7 @@ fn with_the_doors_open(plan: &Plan) -> Plan {
 fn floor_beside(nodes: &Nodes, thing: Location) -> Location {
     let floor = Location::new(thing.x, thing.y, Fx::ZERO);
     let close = nodes.points().filter(|point| point.z.abs() < Fx::ONE);
-    *close
-        .min_by_key(|point| distance(**point, floor))
-        .unwrap()
+    *close.min_by_key(|point| distance(**point, floor)).unwrap()
 }
 
 fn joined(nodes: &Nodes, from: Location, to: Location) -> bool {
