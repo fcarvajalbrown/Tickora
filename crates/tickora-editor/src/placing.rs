@@ -19,7 +19,6 @@ const FARTHEST_GROUND_CM: f64 = 5000.0;
 const IN_THE_AIR_CM: f64 = 300.0;
 const FLAT: f64 = 1e-6;
 const LIGHT_AWAY_CM: f64 = 100.0;
-const FIRST_TILES: &str = "#";
 const LEVEL_WITH_ITS_ORIGIN_CM: f64 = 0.5;
 
 pub(crate) struct Carried {
@@ -206,11 +205,7 @@ pub(crate) fn add(
     };
     let settings = kinds.get(kind).into_iter().flat_map(|kind| kind.settings());
     for text in settings.filter(is_needed_text) {
-        let lines = match base {
-            "tiles" => vec![FIRST_TILES.to_string()],
-            _ => Vec::new(),
-        };
-        set(&text.name, Value::Lines(lines))?;
+        set(&text.name, Value::Lines(Vec::new()))?;
     }
     if let Some(file) = file {
         let needed = kinds.get(kind).and_then(needed_file);

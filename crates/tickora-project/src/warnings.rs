@@ -1,7 +1,7 @@
 use crate::animated_kind::{ANIMATED_MESH, ANIMATIONS};
 use crate::error::Warning;
 use crate::id::{LEVEL, ObjectId};
-use crate::kind::{Kind, Kinds, Type, Value};
+use crate::kind::{Kind, Kinds, Type, Value, no_longer_played};
 use crate::level::{Level, Object};
 use crate::line::{Line, no_such_event};
 use crate::number::Hundredths;
@@ -198,7 +198,11 @@ impl Level {
                 told.warn(id, format!("holds an unknown {name:?}"));
             }
             match kinds.get(object.kind()) {
-                None => told.warn(id, format!("is of the unknown kind {:?}", object.kind())),
+                None => {
+                    let kind = object.kind();
+                    let unknown = || format!("is of the unknown kind {kind:?}");
+                    told.warn(id, no_longer_played(kind).map_or_else(unknown, str::to_string));
+                }
                 Some(kind) => {
                     told.check_settings(object, kind);
                     told.check_on(id, kind, kind.name(), object.on());

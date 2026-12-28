@@ -8,8 +8,6 @@ const CELLAR: &str = "levels/cellar.level.json";
 const ATTIC: &str = "levels/attic.level.json";
 const TOP: &str =
     r#"{"id": "arrival-a", "kind": "arrival", "at": [0, 0, 0], "name": "Top of the stairs"}"#;
-const TILES: &str =
-    r#"{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["S"]}}"#;
 
 fn file(path: &str) -> AssetPath {
     AssetPath::new(path).unwrap()
@@ -54,7 +52,7 @@ fn a_way_that_arrives_and_an_exit_that_wins_are_told_nothing() {
 fn every_way_that_goes_nowhere_says_why() {
     let another = TOP.replace("arrival-a", "arrival-b");
     let unnamed = r#"{"id": "arrival-c", "kind": "arrival", "at": [0, 0, 0]}"#;
-    let cases: [Case; 6] = [
+    let cases: [Case; 4] = [
         (
             &[],
             None,
@@ -74,16 +72,6 @@ fn every_way_that_goes_nowhere_says_why() {
             &[],
             Some(&[TOP, &another]),
             "attic has two arrivals called \"Top of the stairs\"",
-        ),
-        (
-            &[],
-            Some(&[TOP, TILES]),
-            "attic is drawn with letters, so it cannot be one of several levels",
-        ),
-        (
-            &[TILES],
-            Some(&[TOP]),
-            "cellar is drawn with letters, so it cannot be one of several levels",
         ),
     ];
     for (cellar, attic, reason) in cases {

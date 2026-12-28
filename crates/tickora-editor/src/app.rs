@@ -113,7 +113,6 @@ pub struct EditorApp {
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
-    is_new_level: bool,
     pub(crate) terminals: Terminals,
     pub(crate) project: Option<OpenProject>,
     pub(crate) said: Option<Said>,
@@ -184,7 +183,6 @@ impl EditorApp {
             tools: Tools::default(),
             terminals: Terminals::default(),
             memory: Memory::default(),
-            is_new_level: false,
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -255,7 +253,6 @@ impl EditorApp {
             return;
         };
         let left = self.memory.get(project.file()).copied();
-        self.is_new_level = left.is_none();
         let Some(left) = left else {
             self.tools.shade = Shade::Lit;
             return;
@@ -836,16 +833,6 @@ impl EditorApp {
             add_placed_models(source, &mut added);
             added
         });
-        if game.is_none() {
-            return;
-        }
-        let is_new = std::mem::take(&mut self.is_new_level);
-        if is_new && project.is_too_dark() {
-            let unlit = Act::Unlit.known().keys_text(&self.context);
-            self.said = Some(Said::Done(format!(
-                "This level is dark, as in the game. {unlit} shows it without its lights"
-            )));
-        }
     }
 
     fn settle(&mut self, context: &Context) {

@@ -237,11 +237,6 @@ impl Nodes {
         })
     }
 
-    pub fn only(&self, keep: impl Fn(&Location) -> bool) -> Result<Nodes, String> {
-        let kept: Vec<Location> = self.points().copied().filter(keep).collect();
-        Nodes::new(self.grid.tile_cm(), &kept)
-    }
-
     pub fn tiles_where(&self, wanted: impl Fn(&Location) -> bool) -> BTreeSet<Tile> {
         let points = self.points.iter();
         let points = points.filter(|(tile, at)| self.is_open(**tile) && wanted(at));
@@ -441,8 +436,6 @@ mod tests {
         assert_eq!(nodes.route(tile(-60, -20), tile(25, 20), 2), route[..2]);
         assert_eq!(nodes.route(tile(-60, -20), tile(-60, -20), 9), []);
         assert_eq!(nodes.route(tile(-60, -20), tile(-60, 60), 9), []);
-        let cut = nodes.only(|point| point.x != Fx::from_int(20)).unwrap();
-        assert_eq!(cut.points().count(), 3);
     }
 
     #[test]

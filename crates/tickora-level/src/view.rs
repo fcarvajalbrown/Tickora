@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
-use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning};
+use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning, no_longer_played};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
 
@@ -83,10 +83,11 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
 
 pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
     let Some(kind) = source.kinds.get(object.kind()) else {
-        return Err(format!(
-            "is not drawn: the kind {:?} is not known here",
-            object.kind()
-        ));
+        let unknown = || {
+            let name = object.kind();
+            format!("is not drawn: the kind {name:?} is not known here")
+        };
+        return Err(no_longer_played(object.kind()).map_or_else(unknown, str::to_string));
     };
     let table = Table {
         kind,
@@ -104,7 +105,7 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
         "decal" => objects::decal(object, table)
             .map(Part::Decal)
             .ok_or_else(|| unfit.to_string()),
-        "tiles" | "prefab" => Err("is not drawn yet".to_string()),
+        "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
     }
 }
@@ -132,13 +133,12 @@ impl LevelView {
                 Mark::new(&lens, object, kind, objects::place(object))
             })
             .collect();
-        let has_letters = source.level.objects().any(|it| it.kind() == "tiles");
         let is_lit = |id: &ObjectId| {
             let lit = source
                 .level
                 .object(id)
                 .and_then(|it| it.get(source.kinds, "lit"));
-            has_letters || lit != Some(&Value::Flag(false))
+            lit != Some(&Value::Flag(false))
         };
         let points = parts.points.into_iter().filter(|(id, _)| is_lit(id));
         let points = points.map(|(_, light)| light).collect();

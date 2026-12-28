@@ -20,13 +20,11 @@ pub struct Parts {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Added {
     pub meshes: BTreeMap<ObjectId, Vec<MeshInstance>>,
-    pub too_dark_to_edit: bool,
     pub warnings: Vec<Warning>,
 }
 
 pub static NOTHING_ADDED: Added = Added {
     meshes: BTreeMap::new(),
-    too_dark_to_edit: false,
     warnings: Vec::new(),
 };
 

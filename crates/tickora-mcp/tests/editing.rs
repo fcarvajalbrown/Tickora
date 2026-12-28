@@ -139,13 +139,8 @@ fn a_lamp_shows_in_the_picture_and_undo_brings_the_first_picture_back() {
         "width": 320, "height": 180,
     });
     let before = editor.done("tickora_level_picture", shot.clone());
-    assert_eq!(
-        before["warnings"],
-        json!([
-            "prefab-prf7: is not drawn yet",
-            "tiles-tls8: is not drawn yet"
-        ])
-    );
+    let undrawn = json!(["prefab-prf7: is not drawn yet"]);
+    assert_eq!(before["warnings"], undrawn);
     let lamp = json!({ "kind": "point_light", "at": [-100, 100, 150], "set": { "intensity": 20 } });
     editor.done("tickora_place_object", lamp);
     let lit = editor.done("tickora_level_picture", shot.clone());

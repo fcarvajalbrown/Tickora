@@ -1218,10 +1218,6 @@ pub(crate) fn all() -> Result<Kinds, String> {
         min: Hundredths::SMALLEST,
         max: Hundredths::whole(1_000),
     };
-    let tile = Type::Whole {
-        min: 1,
-        max: 10_000,
-    };
     for kind in [
         Kind::new("mesh", "A 3D model")
             .needs(
@@ -1293,23 +1289,6 @@ pub(crate) fn all() -> Result<Kinds, String> {
         loose_thing()?,
         drawer()?,
         lid()?,
-        Kind::new(
-            "tiles",
-            "Rooms drawn with letters, one letter for each tile",
-        )
-        .needs(
-            "rows",
-            Type::Lines { most: None },
-            Unit::None,
-            "The rows; the game says what each letter means",
-        )?
-        .has(
-            "tile",
-            tile,
-            Unit::Centimetres,
-            Value::Whole(200),
-            "Width of one tile",
-        )?,
         Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),

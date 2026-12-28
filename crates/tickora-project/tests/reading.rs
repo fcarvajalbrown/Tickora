@@ -551,3 +551,33 @@ fn lines_that_are_not_written_as_lines_are_refused_with_the_object() {
     let level = trigger("").replace("trigger-m4kd", "level");
     assert!(read(&room(&level)).unwrap_err().contains("means the level"));
 }
+
+#[test]
+fn an_old_map_of_letters_is_kept_and_says_what_to_do() {
+    let old = r#"{
+  "format": "tickora-level 0",
+  "name": "Cellar",
+  "objects": [
+    {
+      "id": "tiles-abqy",
+      "kind": "tiles",
+      "at": [0, 0, 0],
+      "set": {
+        "rows": [
+          "#####",
+          "SMDE#"
+        ]
+      }
+    }
+  ]
+}
+"#;
+    let level = read(old).unwrap();
+    assert_eq!(level.write(), old);
+    let warnings = level.warnings(&Kinds::engine());
+    assert_eq!(warnings.len(), 1);
+    let said = warnings[0].to_string();
+    for words in ["tiles-abqy: is a map of letters", "placed pieces"] {
+        assert!(said.contains(words), "{said}");
+    }
+}
