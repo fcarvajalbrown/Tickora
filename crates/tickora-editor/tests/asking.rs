@@ -421,10 +421,12 @@ fn a_backup_comes_back_after_a_yes_and_what_was_not_saved_is_kept() {
     desk.idle(3);
     assert!(desk.sees("The agent wants to bring back a backup:"));
     assert!(desk.sees(cellar::LEVEL) && desk.sees("objects then"));
-    assert_eq!((desk.steps(), desk.name_of(&id)), (before.clone(), "Not saved".to_string()));
+    assert_eq!(desk.steps(), before);
+    assert_eq!(desk.name_of(&id), "Not saved");
     desk.press("Not Now");
     assert_eq!(desk.asks(&mut client, &about, Some(1)), Reply::No);
-    assert_eq!((desk.steps(), desk.name_of(&id)), (before, "Not saved".to_string()));
+    assert_eq!(desk.steps(), before);
+    assert_eq!(desk.name_of(&id), "Not saved");
 
     assert_eq!(desk.asks(&mut client, &about, None), Reply::Waiting(2));
     desk.idle(6);
@@ -464,7 +466,8 @@ fn the_agent_renames_an_item_and_loses_no_work_of_the_person() {
     let refused = desk.while_asked(|| rename(&mut client, "fuse"));
     assert!(matches!(refused, Err(Failed::Refused(_))), "{refused:?}");
     let (taken, by_hand) = desk.while_asked(|| rename(&mut client, "old_fuse").unwrap());
-    assert_eq!((taken.step.as_str(), by_hand), ("Rename fuse to old_fuse", vec![]));
+    assert_eq!(taken.step, "Rename fuse to old_fuse");
+    assert!(by_hand.is_empty());
     let held = |desk: &mut Desk, file: &str| {
         let file = AssetPath::new(file).unwrap();
         desk.project().project().text(&file).map(str::to_string)

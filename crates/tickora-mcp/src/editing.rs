@@ -768,7 +768,9 @@ fn picture(desk: &mut Desk, args: &Args) -> Answer {
     let looking = Looking::from(open.level(&file)?, args, shading)?;
     let assets = open.folder.root().join(ASSET_FOLDER);
     let source = looking.without_hidden(open.source(&file)?);
-    let camera = shot.view.perspective(&viewpoint(source, &shot, &looking)?)?;
+    let camera = shot
+        .view
+        .perspective(&viewpoint(source, &shot, &looking)?)?;
     let view = LevelView::new(source, Lens::new(camera, shot.width, shot.height));
     let drawn = looking.drawn(source, &assets);
     let looked = looking.capture(&view, &shot, &drawn)?;

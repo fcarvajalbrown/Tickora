@@ -6,8 +6,7 @@ use tickora_core::path::AssetPath;
 use tickora_level::turning::{WORLD_AXES, turned};
 use tickora_link::Question;
 use tickora_project::{
-    Command, Edit, Field, Hundredths, Level, Object, ObjectId, deletion_of_objects,
-    on_the_grid,
+    Command, Edit, Field, Hundredths, Level, Object, ObjectId, deletion_of_objects, on_the_grid,
 };
 
 use crate::desk::{Asked, Deleted, Desk, OpenProject};
