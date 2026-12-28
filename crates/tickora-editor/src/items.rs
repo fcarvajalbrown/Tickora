@@ -172,7 +172,7 @@ pub(crate) fn parts(whole: &Row, known: &Known) -> Vec<Part> {
         entry(
             "run",
             "Run",
-            "A function in scripts/ that runs when the item is used",
+            "The name of a function in a script that runs when the item is used",
             Type::Text,
             whole.get("run"),
             nothing(),
@@ -197,7 +197,7 @@ pub(crate) fn parts(whole: &Row, known: &Known) -> Vec<Part> {
     let made = vec![entry(
         "on_made",
         "Run When Made",
-        "A function in scripts/ that runs when the item was made from others",
+        "The name of a function in a script that runs when the item was made from others",
         Type::Text,
         whole.get("on_made"),
         nothing(),
@@ -216,6 +216,7 @@ pub(crate) fn parts(whole: &Row, known: &Known) -> Vec<Part> {
                 .meters
                 .is_empty()
                 .then_some("Make a meter first, in the panel Meter"),
+            note: None,
         }),
         Part::Rows(Rows {
             member: MADE_FROM,
@@ -225,6 +226,7 @@ pub(crate) fn parts(whole: &Row, known: &Known) -> Vec<Part> {
             rows: whole.rows(MADE_FROM, |at, row| pair(at, row, known)),
             asks_for_words: false,
             why_not: (known.items.len() < 2).then_some("Make another item first"),
+            note: None,
         }),
         section("When Made", "What happens after it was put together", made),
     ]

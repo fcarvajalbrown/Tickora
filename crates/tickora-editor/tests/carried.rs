@@ -314,7 +314,7 @@ fn every_value_of_a_meter_is_changed_in_the_panel() {
     desk.enter(Role::SpinButton, "Within", "300");
     desk.enter(Role::SpinButton, "By", "0.5");
     desk.click(Role::Button, "Add Mark");
-    let asks = "Name of a function in scripts/";
+    let asks = "Name of a function";
     desk.write(Role::TextInput, asks, "too dark");
     desk.click(Role::Button, "Add It");
     desk.enter(Role::SpinButton, "At", "40");

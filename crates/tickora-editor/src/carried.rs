@@ -48,6 +48,7 @@ pub(crate) struct Rows {
     pub rows: Vec<Vec<Entry>>,
     pub asks_for_words: bool,
     pub why_not: Option<&'static str>,
+    pub note: Option<&'static str>,
 }
 
 pub(crate) enum Part {
@@ -794,6 +795,9 @@ impl CarriedPanel {
         }
         let (member, noun) = (rows.member, rows.noun);
         let target = Target::Carried(file.clone());
+        if let Some(note) = rows.note {
+            ui.weak(note);
+        }
         for (at, entries) in rows.rows.iter().enumerate() {
             let number = at + 1;
             ui.horizontal(|ui| {
@@ -843,7 +847,7 @@ impl CarriedPanel {
         let Some(mut asking) = self.asking.take_if(is_own) else {
             return;
         };
-        let said = asking.field(ui, "Name of a function in scripts/");
+        let said = asking.field(ui, "Name of a function");
         ui.weak("It can end the game instead: choose that under Then");
         let found = plain_name(&asking.words);
         if let Err(reason) = &found {

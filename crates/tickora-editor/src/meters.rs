@@ -81,7 +81,7 @@ fn mark(at: usize, row: &Row, whole: &Row) -> Vec<Entry> {
     let (then, label, help) = if is_an_ending {
         (ENDS, "Ending", "What the player reads at the end")
     } else {
-        (RUN, "Function", "A function in scripts/")
+        (RUN, "Function", "The name of a function in a script")
     };
     vec![
         needed(
@@ -202,7 +202,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
         entry(
             "on_screen",
             "On Screen",
-            "When the player sees it",
+            "When the player sees it. The game does not show it yet",
             choice(&ON_SCREEN),
             whole.get("on_screen"),
             Value::Text("never".to_string()),
@@ -226,6 +226,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
             rows: whole.rows(MOVES, change),
             asks_for_words: false,
             why_not: None,
+            note: None,
         }),
         Part::Rows(Rows {
             member: MARKS,
@@ -235,6 +236,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
             rows: whole.rows(MARKS, |at, row| mark(at, row, whole)),
             asks_for_words: true,
             why_not: None,
+            note: None,
         }),
         Part::Rows(Rows {
             member: SHOWS,
@@ -244,6 +246,7 @@ pub(crate) fn parts(whole: &Row) -> Vec<Part> {
             rows: whole.rows(SHOWS, |at, row| effect(at, row, whole)),
             asks_for_words: false,
             why_not: None,
+            note: Some("The game does not show or play these yet"),
         }),
     ]
 }
