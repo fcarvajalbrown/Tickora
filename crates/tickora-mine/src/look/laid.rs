@@ -34,13 +34,12 @@ const SET: &str = "look_set_";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
 const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
 const ON_THE_EDGE_CM: f64 = 1.0;
-const NO_SHADOW: [&str; 6] = [
+const NO_SHADOW: [&str; 5] = [
     "look_floor_",
     "look_roof_",
     "look_hung_",
     "look_lagging_",
     "look_line_",
-    "look_things_small_",
 ];
 const TIMBERED: [&str; 2] = ["look_wall_boards_", "look_lagging_"];
 
@@ -646,6 +645,25 @@ mod tests {
         let wrong = "{\"format\":\"tickora-mine-laid\",\"version\":0,\"levels\":[\"\"],\
                      \"levels_cm\":[1],\"tiles\":{},\"cleared\":{\"8,3\":[4]}}";
         assert!(read(wrong, stub).is_err());
+    }
+
+    #[test]
+    fn every_group_of_things_left_stands_at_a_whole_wall_and_casts_a_shadow() {
+        let table = read(TABLE, stub).unwrap();
+        let dressing = &crate::look::assets().dressing;
+        let mut groups = 0;
+        for (&(row, column), pieces) in &table.tiles {
+            for piece in pieces.iter().filter(|piece| piece.name.starts_with(LEFT)) {
+                let side = (0..4).find(|side| piece.is_at_the_wall(*side));
+                let side = side.unwrap_or_else(|| panic!("{} is at no wall", piece.name));
+                let hollow = dressing.alcove(Tile::new(row, column), side);
+                assert!(hollow.is_none(), "{} stands in a hollow", piece.name);
+                assert!(piece.casts, "{} casts no shadow", piece.name);
+                assert_eq!(piece.levels.len(), table.levels_cm.len(), "{}", piece.name);
+                groups += 1;
+            }
+        }
+        assert!(groups >= 8, "{groups}");
     }
 
     #[test]
