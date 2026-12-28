@@ -14,3 +14,7 @@ mkdir -p "$made" "$out/meshes"
 python "$here/paint_can.py" "$made" "$out" --model "$jerrycan"
 python "$here/sheets.py" "$out" --textures "${TEXTURES:-$sources}" --rust "${RUST:-$sources}"
 cp "$made"/near_*.glb "$out/meshes/"
+if [ -n "${SKIN:-}" ]; then
+    HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm hand_carry --no-bake --skin "$SKIN"
+    cp "$made/hand_carry.glb" "$root/assets/gen/hand/meshes/"
+fi

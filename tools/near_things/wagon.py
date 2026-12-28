@@ -181,7 +181,7 @@ def wreck(fine=True):
     wheel(work, (-0.55, -0.72, 0.045), (0.1, 0.12, 1.0), fine)
     work.tube("band", [(-0.98, 0.48, 0.1), (-0.62, 0.78, 0.04)], 0.022, 12 if fine else 6)
     plank(boards, rng, (-0.7, 0.62, 0.045), (0.45, 0.98, 0.03), 0.168, 0.035, (-0.3, 0.95, 0.03), "plank_c", (True, True), fine)
-    plank(boards, rng, (-0.95, -0.1, 0.035), (-1.25, 0.95, 0.06), 0.16, 0.035, (0.95, 0.3, 0.1), "plank_a", (True, False), fine)
+    plank(boards, rng, (-0.95, -0.1, 0.035), (-1.19, 0.86, 0.06), 0.16, 0.035, (0.95, 0.3, 0.1), "plank_a", (True, False), fine)
     if fine:
         for x, y, turn in ((-0.5, -0.45, 0.4), (-1.15, -0.4, 2.0), (0.1, 0.75, 1.1)):
             way = np.array((math.cos(turn), math.sin(turn), 0.03))

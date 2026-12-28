@@ -31,11 +31,11 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [50.0, 17.0, -12.5];
+const CAN_REST: [f64; 3] = [54.0, 17.0, -16.0];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [-12.0, -4.0, -46.0];
 const CAN_YAW: f64 = -100.0;
-const CAN_AT_THE_FILLER: [f64; 3] = [10.0, 3.0, 13.5];
+const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 3.0, 17.0];
 const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
