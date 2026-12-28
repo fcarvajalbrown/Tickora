@@ -232,6 +232,46 @@ The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 p
 
 The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same picture, about 3.7 ms for a GTX 1080 by the sum. The shader had worked out the highlight of every point light at every pixel, however far. The cause, the other places and what the estimate hides are in [light-reach.md](light-reach.md). The times above are from before.
 
+## Next step: the joined branch, when the computer is free
+
+`overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. GitHub has built and tested it; nothing has been drawn or timed on a card. Git Bash, nothing else running. It needs about 3 GB of disk for builds.
+
+**Build three sets of programs.**
+
+```bash
+cd C:/Projects/Tickora/work/trees/ssao
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/mine-all
+for at in "joined cf89a2f6" "relief f91cffb7" "all overnight/mine-all"; do set -- $at
+  git switch --detach $2
+  bash tools/build/gnu-env.sh cargo build --release -p tickora-mine --example mine_shot --example mine_walk_cost
+  mkdir -p ../../relief/$1 && cp $CARGO_TARGET_DIR/release/examples/mine_{shot,walk_cost}.exe ../../relief/$1/
+done; git switch overnight/mine-all
+```
+
+**1. The 189 pictures, no box and no height picture.** The roads change pictures on purpose, so the proof is the merge of depth in walls alone against `light-joined`:
+
+```bash
+cd C:/Projects/Tickora/work/relief
+bash shots.sh joined v_joined && bash shots.sh relief v_relief && python cmp.py v_joined v_relief
+```
+
+Wanted: `189 pictures 0 differ`. Then `bash shots.sh all v_all && python cmp.py v_relief v_all` names what the roads changed, to be looked at.
+
+**2. The slowest place, hunter in view, everything on,** three runs of each, first the kit as it is, then the trial kit with height pictures:
+
+```bash
+for r in 1 2 3; do for v in "joined kit-made-27" "all kit-made-27" "all relief/kit"; do set -- $v
+  export TICKORA_MINE_KIT=C:/Projects/Tickora/work/$2
+  for l in beam glow; do ./$1/mine_walk_cost.exe look 7.6 7 305 --hunter --lantern $l --frames 600 | tee "slow-$1-$(basename $2)-$l-$r.log" | grep -E "^card ms|^processor ms|slowest 1% for"; done
+done; done
+```
+
+Wanted: the slowest 1% under 33.3 ms by the sum. Add `--lamp-boxes` to a run of `all` for the cost of a box round every lamp. Use the newest kit where the roads need one newer than 27. Then the limits of time: `cargo test --release -p tickora-mine --test cost -- --ignored --nocapture`, with the same two exports.
+
+**3. The start.** Every run above prints `loading N ms` and the pipelines built. Compare `joined` with `all`, and `all` once more with the trial kit: depth in walls builds 4 to 10 more programs while loading. Take the second run of each: the first finds the files outside memory.
+
+Delete `target/mine-all` at the end.
+
 ## On main: loading made faster
 
 Written on `main` for the mine without the kit and without this branch's look, and joined here as it stood there.
