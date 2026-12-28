@@ -25,7 +25,7 @@ The code meant below is the one on `overnight/base`, which is ahead of `overnigh
 | The state of the simulation can be written and read back | Built, `docs/design/saving.md`: `Sim::save_state` and `load_state`, `World::save`, `Parts` |
 | `save_place`, `checkpoint` and the project setting `saving` | Built, in the starter |
 | Placed meshes are solid; the player walks among them | Built, `docs/design/physics.md` steps 22 to 25 and "As built in the starter" |
-| A creature finds its way among placed things | Mostly built; what still comes from letters is under "Creature" |
+| A creature finds its way among placed things | Built, see "Creature" |
 | Doors on a real hinge | Planned, `docs/design/physics.md` step 31. Nothing here waits for it |
 
 Whoever builds a step reads the code it names first. Where a name here differs from what was built, what was built wins.
@@ -599,7 +599,7 @@ A box that saves by itself. The kind exists with `size`.
 
 Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. It does not save while a creature is hunting (question 6, answered by Felipe). Blue outline, flag icon.
 
-As built: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit. In a level of letters the starter waits too, in `pass_checkpoints` of `cellar.rs`.
+As built: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit.
 
 ## When something happens: `on`
 
@@ -919,7 +919,7 @@ As built, `tickora_script::check(project, level, saving)` gives all of this toge
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
 - `me` is followed through `after`, `run` and a direct call. The second value of a function that another calls directly is what the caller gives, so it counts as `who` only when every caller gives `who`. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
 - It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
-- "This level cannot be won" is never said of a level with `tiles`, whose letters may hold a way out. It and "nobody can open it" count only functions that something in the level runs, directly or through other functions of any number of values, and stay silent while a script cannot be read.
+- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, directly or through other functions of any number of values, and stay silent while a script cannot be read.
 
 While running:
 
@@ -978,25 +978,17 @@ A model for a door or lamp costs what a mesh costs today. Nothing here adds work
 
 ## Letter maps go away
 
-Levels are built from placed pieces, as in Amnesia. No new level, kind or message uses letters.
+Levels are built from placed pieces, as in Amnesia. No level, kind or message uses letters.
 
-**Who uses letters today:**
+**Built (step 27).** The kind `tiles` is gone from the engine, and what read, drew, played, offered, saved and tested its letters from the starter, the editor and the tool server. A mesh floor whose `collision` is `none` carries nobody any more, and a level with nothing solid is refused.
 
-| Where | What | What becomes of it |
-| --- | --- | --- |
-| `templates/starter/levels/cellar.level.json` | The one level made with the kind `tiles` | Rebuilt from pieces in step 26 |
-| The starter's `layout.rs`, parts of `level.rs`, `solid.rs`, `cellar.rs`, `look.rs`, `added.rs` | Read the letters | Deleted in step 27 |
-| `crates/tickora-level/tests/sample.level.json` and the tests that read it, in `tickora-level`, `tickora-mcp` and `tickora-editor` | One `tiles` object, as an example of a kind with rows of text and of "is not drawn yet" | Changed in step 27 if the kind goes |
-| The kind `tiles` in `tickora-project`; its icon, its message in `tickora-collision` and `tickora-level` | | Open question 8 |
-| The coal mine | **Does not use the kind.** Its map is text inside `crates/tickora-mine`, read by `Grid` of `tickora-play`, and it has no level file | Unchanged. `Grid` stays: `Nodes` is built on it too |
+**Letters that stay, on purpose:** the coal mine. Its map is text inside `crates/tickora-mine`, read by `Grid` of `tickora-play`; it is Rust code of one game, not a level file, and no maker writes one. `Nodes`, on which every creature walks, is built on `Grid` too.
 
-**Until step 26** the cellar stays exactly as it is: drawn with letters, played by the code that plays it now, with the same hashes. It gets no working objects, and nothing is written to translate letters into them. The new objects are played in the empty room and in the small room below, which have no letters.
-
-**When.** Felipe's condition is that the creature finds its way without the drawing, `physics.md` step 33. Its core is built already and steps 14 and 15 here supply the rest, so the cellar does not wait for points kept in a file or placed by hand.
+**An old level with `tiles`** still opens in the editor and is written back byte for byte. The editor, the game and the agent's tools say that it is a map of letters which Tickora no longer plays, and what to do: build its rooms from placed pieces, or open it with the Tickora that made it. Nothing translates it, because no code to do so ever existed and no released version had the kind; the starter of 0.7.0 read a `layout.txt` with Rust code of its own, which lies in each game made from it.
 
 **The cellar, rebuilt.** First the same cellar: walls, floor, ceiling and stacks as meshes at the places where `look.rs` draws them now; start, creature, exit, door and flasks as working objects; the two lamps with their bulbs as `model` and `glow`. The door is set to `stops`, because a shut door stops the creature there today. It must be won and lost by the same ways. Its hashes and pictures are recorded anew, because the walls are now triangles and not boxes.
 
-**Built (step 26).** 352 objects, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. `tests/old_and_new.rs` of the starter compares it with the letters piece by piece: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The old cellar is in `tests/letters` of the starter, a project folder that only tests open. The key and the note come with step 28, as written below.
+**Built (step 26).** 352 objects, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. A test compared it with the letters piece by piece, until they went: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The key and the note come with step 28, as written below.
 
 Then a second change shows what the engine can do, since every new project begins here: the door is locked and its key lies elsewhere, a note says where, one lamp goes out by a function on a trigger, a save place stands near the start and a checkpoint lies behind the door.
 
@@ -1105,7 +1097,7 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 24 | 17 | **Limits measured.** `crates/tickora-objects/examples/cost.rs` | 1,000 objects, 4,096 lines, 256 waiting calls and 8 creatures together under 2 ms a tick at the 99th percentile on the Ryzen, with the function limit reached. If not, the limits come down and this document says so |
 | 25 | nothing | **Models and sounds.** `templates/starter/art/`, `assets/`: key, note, save lantern, bulb with its origin at the light; five sounds | Every file loads without a warning. A picture for Felipe to judge |
 | 26 | 18, 22, 25 | **The cellar from placed pieces.** `templates/starter/levels/cellar.level.json`, `cellar.tkc`, `scenarios/` | Won and lost by scenario on the same ways. The creature reaches every room. Pictures from the same places beside the old ones, for Felipe. Time for a tick and a frame before and after |
-| 27 | 26, question 8 | **Letters go.** Delete `templates/starter/src/layout.rs` and what reads letters in `level.rs`, `solid.rs`, `cellar.rs`, `look.rs`, `added.rs` and the starter's tests. If question 8 says so, also the kind in `tickora-project`, its mentions in `tickora-collision`, `tickora-level` and the editor's `icons.rs`, and the `tiles` object of the sample level with its tests | No `tiles` is left in the starter. A new project from `tickora-new` builds, plays and packages. The mine's hashes are unchanged |
+| 27 | 26, question 8 | **Letters go. Built**, see "Letter maps go away". Delete `templates/starter/src/layout.rs` and what reads letters in `level.rs`, `solid.rs`, `cellar.rs`, `look.rs`, `added.rs` and the starter's tests. If question 8 says so, also the kind in `tickora-project`, its mentions in `tickora-collision`, `tickora-level` and the editor's `icons.rs`, and the `tiles` object of the sample level with its tests | No `tiles` is left in the starter. A new project from `tickora-new` builds, plays and packages. The mine's hashes are unchanged |
 | 28 | 19, 21, 23, 27 | **The second cellar and the small room by hand.** The cellar's level, script and scenarios, `README.md`, `AGENTS.md` of the starter | A scenario wins by key, dies, returns to the checkpoint and wins. A person builds the small room and the minutes are written here. Over ten, the slowest part is fixed |
 
 ### 0.17.0: graphs
@@ -1188,4 +1180,4 @@ Question 6 is answered: a checkpoint waits until the hunt is over. The others ar
 | 5 | When a project does not say, does the world stop while a note is read? Needed before step 3 | **It stops (recommended).** Nobody dies while reading your story. / **It goes on.** More tension, and long notes become dangerous | The game switches over to the journal and pauses the voices |
 | 6 | Does a checkpoint save while a creature is hunting? Needed before step 16 | **It waits until the hunt is over (recommended).** Nobody is caught in a save that is already lost. / **It saves at once.** As built now, and simpler; a save can hold the moment before death | Its checkpoint is a place and not a save. After a death the player stands there and all enemies are switched off |
 | 7 | An update of a game adds or removes a working object in a level. Does an old save of that level still open? Needed before step 16 | **No, it says which object is the reason (recommended for now).** As built for solid things, and no save opens half wrong. To be looked at again before a game is sold. / **Yes, what fits is loaded and new objects start fresh.** Players keep their saves, and a level can end up in a state nobody tested | Creates the objects that are in the save; a saved light it cannot find is only a warning in the log |
-| 8 | When the cellar is rebuilt, does the engine keep the kind of object that holds a letter map? Needed before step 27 | **It goes (recommended).** Nothing else uses it; the coal mine has its own map in code. An old level that has one still opens, keeps it and warns. / **It stays, but is not offered for new objects.** Old projects made from the starter keep working | It has no such thing |
+| 8 | When the cellar is rebuilt, does the engine keep the kind of object that holds a letter map? Needed before step 27 | **It goes (recommended), built.** Nothing else uses it; the coal mine has its own map in code. An old level that has one still opens, keeps it and warns. / **It stays, but is not offered for new objects.** Old projects made from the starter keep working | It has no such thing |

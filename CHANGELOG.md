@@ -73,7 +73,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`).
 - `tickora-objects`: what placed objects do while any game runs, with the scripts of a level, delays, kept values and saving.
 - Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`.
-- The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
+- The starter plays the objects of a level: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
 - A placed creature reaches over a low locked door and catches who stands right behind it.
 - A scenario of a game made from the starter can name its level with `start`.
 - A project can have kinds of its own in files under `kinds/`, and a level's scripts are checked before play.
@@ -159,6 +159,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- Rooms are no longer drawn with letters: the kind `tiles` is gone. An old level that has one still opens and stays as it is, and the editor, the game and the agent's tools say what to do. No released version had the kind. A floor whose `collision` is `none` can no longer be walked on. Saved games and recordings of the starter made before this do not fit any more (`docs/design/objects.md`, step 27).
 - A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name, and `tickora-new` writes it into a new game once, so that a later title does not lose the saves.
 - A packaged game for Windows has one program with its name. The `.com` for terminals is gone; the answer to an option typed in a terminal shows in a small window.
 - `.mcp.json` starts the tool server through `tools/mcp/start.py`, which says what to run when the server is not built yet. `tools/mcp/hold_talk.py` holds a whole talk with it.

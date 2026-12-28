@@ -141,4 +141,3 @@ Built as the first option of each. None is an ADR.
 - No level of the starter has a zone or music. A zone is an object with a state, so it would change the pinned hashes of `store_room` and `hanging_room`; and no music has been chosen.
 - Music is kept in memory as whole samples: 8 bytes for each sample in stereo, so one layer of 3 minutes takes about 70 MB. Reading it from the disk while it plays is the next step if long pieces are wanted.
 - MP3 files often begin and end with a little silence, which would be heard at the loop. It was not measured here; WAV or FLAC is the safe choice for a layer.
-- Levels drawn with letters play music but no zones, as they play no other placed objects of this sort.

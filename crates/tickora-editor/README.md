@@ -59,7 +59,7 @@ A game is linked into its own editor, so the editor runs the game's Rust rules. 
 tickora_editor::run::<MyGame>(&folder_of_the_project)
 ```
 
-A level can hold things that only the game understands, such as a map in letters. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, warnings, and whether the level is too dark to be edited with its lights on. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter's is `src/added.rs`:
+A level can hold things that only the game understands, such as a prefab of its own. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, and warnings. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter only adds warnings, in `src/added.rs`:
 
 ```rust,ignore
 tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_the_level)
@@ -87,7 +87,7 @@ The second process is the editor's own program with `--game` as its first word, 
 
 ## The view
 
-A level opens as the game draws it, dark when the game is dark; Alt+3 shows it without its lights and Alt+4 with them. When its game calls it too dark to be edited, the status bar says so the first time. The button that names the view, and the View menu, have the others:
+A level opens as the game draws it, dark when the game is dark; Alt+3 shows it without its lights and Alt+4 with them. The button that names the view, and the View menu, have the others:
 
 | View | Shows |
 | --- | --- |

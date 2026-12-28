@@ -82,7 +82,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 47 | Solid levels and a walking player who takes steps | Works | `starter/tests/solid.rs`: `the_player_steps_onto_a_low_thing_and_down_again_and_not_onto_a_high_one`. Only in levels without letters |
+| 47 | Solid levels and a walking player who takes steps | Works | `starter/tests/solid.rs`: `the_player_steps_onto_a_low_thing_and_down_again_and_not_onto_a_high_one`. |
 | 48 | Jumping and crouching | Rust only | `rooms/tests/walk.rs`: `the_round_goes_up_the_stair_down_the_drop_and_back_through_the_passage`. The starter sets the jump to zero in `src/tuning.rs` |
 | 49 | Grab, drag and throw | Works | `starter/tests/workshop.rs`: `the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it` |
 | 50 | Noise from impacts, heard by creatures | Works | `starter/tests/workshop.rs`, first test; `tickora-objects/tests/holding.rs`: `a_crate_is_picked_up_carried_and_thrown_and_its_blow_is_heard` |
@@ -176,7 +176,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
-| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models, or drawn with letters |
+| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models |
 
 Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Dropping a file onto the editor's window does nothing: no code reads dropped files.
 
