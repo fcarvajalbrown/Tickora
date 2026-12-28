@@ -45,3 +45,8 @@ The pictures a frame is drawn into take 50 bytes a pixel by count: about 100 MB 
 - The slider while the picture stands behind the menu, and how soft 75% and 50% look.
 - The mouse on the menus at 3840.
 - A window wider than the card allows, stretched by Windows; and any window on Linux.
+
+## Owed until the computer is free
+
+- The number beside the slider at 2160: `cargo run --release -p coal-mine --example screens -- 2160 work/wide/menus`, then look at `18-tab-display-2160.png`. It read "100%" and touched the bar; now it reads "100", which has not been drawn since.
+- The menus and the dream were not timed at 3840: `mine_walk_cost looks --ground dream --size 3840 2160`, with no build running.
