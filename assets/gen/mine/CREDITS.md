@@ -107,6 +107,13 @@ Brøwn Marcó Studios
 
 ## Textures
 
+**ambientCG**
+
+- Lennart Demes
+- TreeEnd003, TreeEnd005
+- CC0 1.0
+- https://ambientcg.com
+
 **Poly Haven**
 
 - bark_brown_02, castle_brick_07, denim_fabric, green_metal_rust, leather_white, metal_plate, rock_face_03, rocks_ground_02, rough_linen, rough_wood, rusty_metal_02, rusty_painted_metal, white_plaster_rough_01
@@ -150,3 +157,15 @@ Brøwn Marcó Studios
 - James Ray Cock
 - CC0 1.0
 - https://polyhaven.com/a/wooden_bucket_01
+
+**wooden_axe_02**
+
+- Ulan Cabanilla
+- CC0 1.0
+- https://polyhaven.com/a/wooden_axe_02
+
+**handsaw_wood**
+
+- Konrad Szałankiewicz
+- CC0 1.0
+- https://polyhaven.com/a/handsaw_wood
