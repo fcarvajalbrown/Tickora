@@ -858,9 +858,22 @@ fn level_picture() -> Value {
             }),
             &[],
         );
+        let sign = object(
+            json!({
+                "color": { "type": "array", "items": count(), "minItems": 3, "maxItems": 3 },
+                "means": text(),
+            }),
+            &[],
+        );
+        properties.insert("view_mode".to_string(), text());
+        properties.insert("legend".to_string(), list(sign));
+        properties.insert(
+            "milliseconds".to_string(),
+            json!({ "type": ["object", "null"], "additionalProperties": number() }),
+        );
         properties.insert("level".to_string(), text());
         properties.insert("marks".to_string(), list(mark));
         properties.insert("warnings".to_string(), list(text()));
     }
-    object(schema["properties"].take(), &["path"])
+    object(schema["properties"].take(), &["path", "milliseconds"])
 }

@@ -11,6 +11,7 @@ pub mod hearing;
 pub mod host;
 pub mod jsonrpc;
 pub mod lighting;
+mod looking;
 pub mod materials;
 pub mod packing;
 pub mod paths;

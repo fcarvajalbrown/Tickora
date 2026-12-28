@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, start_camera};
+use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Answers, COPIED_ASIDE_CM, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
     NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning, Word, aside, copied_level,
@@ -12,6 +13,7 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
 
 use crate::desk::{Again, Desk, OpenProject, Saved};
+use crate::looking::{self, Looking};
 use crate::several::Chosen;
 use crate::shot::{self, Shot, View};
 use crate::tools::{
@@ -124,7 +126,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_set_object",
-            "Change one object with id, or several at once with ids or in_folder: place, turn, settings, folder; for one object also its name and what it runs. Everything in one call is one step that one tickora_undo takes back; if one part does not fit one object, nothing changes and the object is named. Several objects are moved and turned together, as when a person selects them in the editor: move_by keeps the distances between them, turn_by turns them about one point. Nothing snaps to a grid. An object that points to another one, such as a door to its key, still does. A setting given as null goes back to its default.",
+            "Change one object with id, or several at once with ids or in_folder: place, turn, settings, folder; for one object also its name and what it runs. Everything in one call is one step that one tickora_undo takes back; if one part does not fit one object, nothing changes and the object is named. Several objects are moved and turned together, as when a person selects them in the editor: move_by keeps the distances between them, turn_by turns them about one point. Nothing snaps to a grid without snap_to_grid. An object that points to another one, such as a door to its key, still does. A setting given as null goes back to its default.",
             json!({
                 "level": level,
                 "id": id,
@@ -135,6 +137,7 @@ pub fn definitions() -> Vec<Value> {
                 "move_by": three("Move each by [x, y, z] in centimetres."),
                 "turn_by": three("Turn all together by [pitch, yaw, roll] in degrees about the axes of the level, only one of them not 0. Their places turn too. Comes before move_by."),
                 "about": three("The point [x, y, z] that turn_by turns about. Default: the place of the last object in ids; in_folder needs it."),
+                "snap_to_grid": { "type": "number", "minimum": 0.01, "maximum": 100000, "description": "Put each on the nearest step of a grid of this many centimetres, after the other changes and before drop_to_floor, as Snap to Grid does. The grid of the person's own handles stays as it is." },
                 "drop_to_floor": { "type": "boolean", "default": false, "description": "Let each down to the surface below it, the lowest first, after the other changes." },
                 "name": { "type": "string" },
                 "folder": text("Put it in this folder of the list, such as \"Lights/Upstairs\"; \"\" is none. With in_folder, the folders inside that one keep their names below the new one."),
@@ -202,7 +205,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_level_picture",
-            "Draw a level of the open project as it is now, saved or not, and return it as a PNG image. Location, rotation and fov work as in tickora_screenshot. Without them the picture is taken from the level's start object at eye height, or else from outside so that every object fits. Lamps light the scene but have no shape: marks gives the pixel of each object in view that draws nothing itself, also when a wall hides it. warnings says what could not be drawn. With path, the PNG is also written there; path must end in .png, be relative and stay inside the server's working directory.",
+            "Draw a level of the open project as it is now, saved or not, and return it as a PNG image. Location, rotation and fov work as in tickora_screenshot. Without them the picture is taken from the level's start object at eye height, or else from outside so that every object fits; look_at stands before chosen objects. view_mode and outlines give the other views of the editor, and legend says what their colours mean. Lamps light the scene but have no shape: marks gives the pixel of each object in view that draws nothing itself, also when a wall hides it. warnings says what could not be drawn. With path, the PNG is also written there; path must end in .png, be relative and stay inside the server's working directory.",
             json!({
                 "level": level,
                 "location": three("[x, y, z] in centimetres."),
@@ -211,7 +214,6 @@ pub fn definitions() -> Vec<Value> {
                 "camera": text("A perspective camera string from an earlier result, instead of location, rotation and fov."),
                 "width": size,
                 "height": size,
-                "view_mode": { "type": "string", "enum": ["lit", "unlit", "wireframe"], "default": "lit" },
                 "gamma": { "type": "number", "exclusiveMinimum": 0, "default": 2.2 },
                 "shadow_quality": { "enum": ["low", "medium", "high"], "default": "medium" },
                 "path": { "type": "string" },
@@ -219,6 +221,11 @@ pub fn definitions() -> Vec<Value> {
             &[],
         ),
     ];
+    if let Some(seen) = tools.last_mut() {
+        for (name, about) in looking::properties() {
+            seen["inputSchema"]["properties"][name] = about;
+        }
+    }
     tools.extend(scripts::definitions());
     tools.extend(materials::definitions());
     tools.extend(carried::definitions());
@@ -728,12 +735,15 @@ fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(json!({ "path": open.shown, "written": written, "warnings": warnings }))
 }
 
-fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
+fn viewpoint(source: Source, shot: &Shot, looking: &Looking) -> Result<PerspectiveCamera, String> {
+    let corner = PerspectiveCamera::new([0.0; 3], Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)?;
+    let asked = shot.view.perspective(&corner)?;
+    if let Some(facing) = looking.facing(source, shot, &asked) {
+        return facing;
+    }
     if let Some(camera) = start_camera(source.level, source.kinds) {
         return Ok(camera);
     }
-    let corner = PerspectiveCamera::new([0.0; 3], Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)?;
-    let asked = shot.view.perspective(&corner)?;
     let size = [shot.width, shot.height];
     Lens::from_outside(source, asked.rotation, asked.fov, size).map(|lens| lens.camera)
 }
@@ -741,18 +751,24 @@ fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
 fn picture(desk: &mut Desk, args: &Args) -> Answer {
     let mut allowed = PICTURE_KEYS.to_vec();
     allowed.push("path");
+    allowed.extend(looking::KEYS);
     only(args, &allowed)?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
     let (path, target): (Option<String>, Option<PathBuf>) = output_file(args, "path", "png")?;
-    let shot = shot::from_args(args, Viewport::Perspective)?;
+    let (shading, plain) = looking::plain_args(args)?;
+    let shot = shot::from_args(&plain, Viewport::Perspective)?;
     if matches!(shot.view, View::Top(_)) {
         return Err("a level is drawn in perspective; give a perspective camera".to_string());
     }
-    let source = open.source(&file)?;
-    let camera = shot.view.perspective(&viewpoint(source, &shot)?)?;
+    let looking = Looking::from(open.level(&file)?, args, shading)?;
+    let assets = open.folder.root().join(ASSET_FOLDER);
+    let source = looking.without_hidden(open.source(&file)?);
+    let camera = shot.view.perspective(&viewpoint(source, &shot, &looking)?)?;
     let view = LevelView::new(source, Lens::new(camera, shot.width, shot.height));
-    let capture = shot::capture_scene(view.scene(), &shot)?;
+    let drawn = looking.drawn(source, &assets);
+    let looked = looking.capture(&view, &shot, &drawn)?;
+    let capture = &looked.capture;
     let png = capture.image.to_png()?;
     if let Some(target) = &target {
         saved::write(target, &png)?;
@@ -764,7 +780,9 @@ fn picture(desk: &mut Desk, args: &Args) -> Answer {
         .collect();
     let mut warnings: Vec<String> = open.asset_warnings().collect();
     warnings.extend(view.warnings().iter().map(Warning::to_string));
+    warnings.extend(drawn.warnings.iter().cloned());
     let mut structured = capture.describe(&shot);
+    looking.describe(&looked, &drawn, &mut structured);
     structured["level"] = json!(file.as_str());
     structured["marks"] = json!(marks);
     structured["warnings"] = json!(warnings);
