@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **Depth in walls.** A material takes a grey `height_picture` and a `depth` in centimetres, in its file and in the Material panel. Joints, chips and stones then shift and hide each other as the eye moves, on a plain surface and in each layer of a wall of three, and stains stay on the stone they were laid on. The graphics settings of the mine have *Depth in walls*: off, simple or full.
 - **Backups** in the editor: when a project is opened, before each Play, before saving, and 10 seconds after a change that is not saved. After a crash the editor offers the unsaved work, and *File > Backups...* brings back an older copy. Both ask first and can be undone (`docs/design/editor.md`).
 - A level changed in another program while the editor is open becomes one step that can be undone. When the same setting also has an unsaved change, the editor shows both and asks which one stays; the same now holds for scripts, materials, items and meters. `tickora.json` and languages are read again too.
 - A game speaks several languages without Rust: one text file for each in `languages/`, chosen in Settings and kept. A text without words is shown in the first language and named in the editor's warnings and in the log. The starter has English and Spanish (`docs/design/words.md`).

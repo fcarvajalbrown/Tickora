@@ -949,6 +949,46 @@ mod tests {
 
     use super::*;
 
+    fn read(members: &str) -> Result<MaterialFile, String> {
+        MaterialFile::parse(&format!(
+            "{{\"format\":\"tickora-material\",\"version\":0,{members}}}"
+        ))
+    }
+
+    #[test]
+    fn a_height_picture_comes_with_a_depth_in_centimetres() {
+        let brick = r#""bumps_picture":"n/b.png","height_picture":"h/b.png""#;
+        let usual = read(brick).unwrap();
+        assert_eq!(usual.material().depth, 1.0);
+        assert_eq!(usual.picture(Slot::Height), Some("h/b.png"));
+        assert!(usual.notes().is_empty(), "{:?}", usual.notes());
+        let deep = read(&format!(r#"{brick},"depth":2.5"#)).unwrap();
+        assert_eq!(deep.material().depth, 2.5);
+        assert_eq!(MaterialFile::parse(&deep.text()).unwrap(), deep);
+        assert!(!read(r#""rough":0.5"#).unwrap().text().contains("depth"));
+        let refused = read(r#""depth":9"#).unwrap_err();
+        assert!(refused.contains("more than 4 cm"), "{refused}");
+        assert!(read(r#""depth":-1"#).is_err());
+    }
+
+    #[test]
+    fn a_height_picture_that_shows_nothing_says_why() {
+        let height = r#""height_picture":"h/b.png""#;
+        for (members, word) in [
+            ("", "bumps_picture"),
+            (r#","drawn":"cut_out","bumps_picture":"n/b.png""#, "cut_out"),
+            (
+                r#","drawn":"layers","layers":["a","b","c"]"#,
+                "three layers",
+            ),
+            (r#","drawn":"decal""#, "stain"),
+        ] {
+            let file = read(&format!("{height}{members}")).unwrap();
+            let told = file.notes().iter().any(|note| note.contains(word));
+            assert!(told, "{members}: {:?}", file.notes());
+        }
+    }
+
     struct Dice(u64);
 
     impl Dice {
