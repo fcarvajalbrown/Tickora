@@ -1,7 +1,7 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
-const NEWER_THAN_THE_PINNED_BYTES: [&str; 14] = [
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 16] = [
     "material",
     "collision",
     "collision_profile",
@@ -16,6 +16,8 @@ const NEWER_THAN_THE_PINNED_BYTES: [&str; 14] = [
     "light_sound",
     "out_sound",
     "music",
+    "hangs",
+    "wire_length",
 ];
 
 fn is_as_old_as_the_pinned_bytes(setting: &&Setting) -> bool {
@@ -72,6 +74,16 @@ pub fn kinds() -> Kinds {
         .and_then(|kind| kind.needs("voice", Type::Text, Unit::None, "What it says"))
         .unwrap();
     kinds.add(creature).unwrap();
+    let wide = Type::Whole {
+        min: 1,
+        max: 10_000,
+    };
+    let rows = Type::Lines { most: None };
+    let tiles = Kind::new("tiles", "A map in rows of text, a kind of this game")
+        .needs("rows", rows, Unit::None, "The rows")
+        .and_then(|kind| kind.has("tile", wide, Unit::Centimetres, Value::Whole(200), "Width"))
+        .unwrap();
+    kinds.add(tiles).unwrap();
     kinds
 }
 

@@ -232,15 +232,11 @@
       "turn": [0, -30, 0]
     },
     {
-      "id": "tiles-tls8",
-      "kind": "tiles",
+      "id": "zone-tls8",
+      "kind": "echo_zone",
       "at": [-190, -60, 0],
       "set": {
-        "rows": [
-          "###",
-          "#.#",
-          "###"
-        ]
+        "size": [20, 20, 20]
       }
     }
   ]

@@ -171,9 +171,6 @@ fn parts_telling(
                     tell(format!("{done} of {all} things read"));
                 }
             }
-            "tiles" => warnings.push(about(
-                "is a tile map, which is not in the collision file yet".to_string(),
-            )),
             "prefab" => warnings.push(about(
                 "is a prefab, which is not made solid yet".to_string(),
             )),

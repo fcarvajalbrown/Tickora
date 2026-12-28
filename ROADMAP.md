@@ -64,10 +64,10 @@ Windows first, on itch.io and GitHub.
 | What | Status | Where |
 | --- | --- | --- |
 | Seen and heard in the game (step 18) | In Progress: works in the starter; kept pictures missing | `docs/design/objects.md` |
-| Settings for the hanging bulb and its flicker | In Progress: flicker and model are settings; the hanging is not | `notes/overnight-decisions.md`, answer 3.3 |
+| Settings for the hanging bulb and its flicker | In Progress: built, *Hangs* and *Wire Length* on every light; the cellar is drawn as before, and nobody has tried it in the editor yet. It does not swing when something pushes it | `docs/design/objects.md`, Lights with a state; `notes/overnight-decisions.md`, answer 3.3 |
 | New games look like the mine, with plain letters | In Progress: the look is done but for bounced light, which only the mine has baked; the plain letters wait for `overnight/ci-once` | same, answers 4.3 and 1.11 |
 | Limits measured with many objects (step 24); models of a key, a note, a save lantern and a lamp, and five sounds (step 25) | In Progress: measured, over 2 ms when functions fill a tick; the models are in the starter, not yet seen by Felipe, the sounds are not yet played there | `docs/design/objects.md` |
-| The cellar from placed pieces, letter maps gone (steps 26 to 28) | In Progress: the cellar is built from 352 pieces (step 26); steps 27 and 28 are missing | same |
+| The cellar from placed pieces, letter maps gone (steps 26 to 28) | In Progress: the cellar is built from placed pieces (step 26), nothing reads letters any more (step 27), and its door is won with a key (first half of step 28); a person still has to build the small room and note the minutes | same |
 
 ## 0.12.0: a person and an agent in one level
 
@@ -76,13 +76,13 @@ Windows first, on itch.io and GitHub.
 | The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
 | The agent can do all that a person can (objects step 23) | Done: 31 tools, tested with the real editor without a window. What stays with the person has its reason in the list. No person has answered a question or seen the game's own window open on a real screen | `docs/mcp.md`, What a person does, and what an agent does |
 | Automatic backups | In Progress: built, with a test for each part of its check. Six small choices are open for Felipe | `docs/design/editor.md` step 18 |
-| All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
+| All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts, many settings and the files of materials, pictures, models and sounds act at once; what is solid waits for the next Play. The mine and a game in its own window take nothing. Nothing for Rust | `docs/design/editor-events.md` |
 
 ## 0.13.0: levels that remember
 
 | What | Status | Where |
 | --- | --- | --- |
-| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter; "Go back further" after two deaths is missing | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
+| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter, "Go back further" after two quick deaths included; nobody has played that yet | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
 | Inventory, combining, notes and journal | In Progress: works in every new game; groups of pages, tasks and values of the whole game are missing | same, steps 9, 10, 12, 13 |
 | Meters for health, fear, oxygen, battery | In Progress: files and rules work in the starter; no bar, no effect on the screen, no words for scripts, and no meter comes with it | same, step 11; ADR 0019 |
 | Items and meters in the editor and for an agent; limits measured | In Progress: an event can ask for, give and take an item, and a change of level is timed. An agent makes items and meters with tools, a person in the panels Item and Meter; six small choices are open for Felipe. The limits are not measured | same, steps 15 to 17 |

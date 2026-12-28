@@ -1623,3 +1623,91 @@ What Amnesia does: the research here says only that Frictional's own level edito
 | The grid of an agent's moves | a. A size in each call, and the person's own grid is neither read nor changed (recommended: one call says all it does). b. The size the person has set, when none is given: the link would have to carry it. c. A tool that also sets the person's grid | a | `snap_to_grid` in `several.rs` |
 | Who draws the other views for an agent | a. The server, with the code the editor uses, moved into `tickora-level` and `tickora-collision` (recommended: works with no editor open, and the editor does not stop for it). b. The editor, over the link | a. `tickora-mcp` now needs `tickora-collision`, which is in this repository | `shading.rs`, `outlines.rs`, `outline.rs` |
 | New tools | a. Three: `tickora_rename`, `tickora_read_backups`, `tickora_bring_back` (recommended: a client allows tools by name, so reading and writing over stay apart, and a rename moves a file, which no other tool may). b. One for backups | a. Views, outlines and the grid are arguments of tools that were there | `docs/mcp.md` |
+
+## Files of assets that change while the game plays (open, for Felipe)
+
+On `overnight/live-assets`. ADR 0001, 0004, 0011 and 0018 say nothing about a file that changes under a running game; 0001 asks that the hashed state depends only on the start and the input. "HPL3" is the 2011 post named in `docs/research/object-scripts.md`, which is about scripts; how it reloads pictures and models was not found.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| A changed model is also a solid shape | a. Seen now, solid from the next Play, and the editor says so (recommended: nobody gets stuck in a wall that grew, and a body changed during Play does the same today). b. Solid at once. c. Nothing changes until the next Play | a. Loading a saved game or a checkpoint opens the level again and has the new shape too | HPL3 reloads scripts with F5 in the running game; models not found | `Rules` in `level.rs` of the starter |
+| A changed sound is also a length that scripts wait for | a. Heard now, the length from the next Play (recommended). b. Both now, and the state of the game follows a file. c. Nothing until the next Play | a | Not found | The same |
+| The recording of such a session | a. Marked as changed from that tick, although the state did not follow the file (recommended: a later replay reads the new files). b. Not marked for materials and pictures, which are only looks | a | None known | `Running::wear` in `tickora-app` |
+| Who says that a file is new | a. The editor looks (recommended: a person in a paint program presses nothing). b. A key, such as F5. c. The library `notify` | a, with the look that was there | A key | `watch_assets` in `outside.rs` |
+| The editor looks at `assets/` while it rests behind another window | a. Yes, a thread reads the times of the files twice a second and draws nothing until one changed (recommended: the picture is new when you look over). b. Only while the editor is used, as before | a. Levels and scripts are still looked at only while it is used | Not looked at | `work_until` in `assets.rs` of `tickora-level` |
+| A file of assets is deleted while the game plays | a. The game keeps the last good one and the status bar says so; the file is missing when the game ends (recommended: a slip or a program that deletes before it writes does not take a wall away in the middle of a test). b. Missing at once, a placeholder or silence, as it was built first. c. Kept until the project is opened again | a | Not found | `keep_deleted_assets` in `watch_assets`, and the deleted files in `read_materials_again` |
+| Levels and scripts another program changes during Play | a. They wait until the game ends or he saves, which reads them all, as before, because they may need a question (recommended for now). b. At once when nothing clashes | a. Only material files come at once | Scripts at once, by a key | `read_materials_again` in the same file |
+| The game in its own window, and the mine | a. Not now (recommended: the page says what it needs). b. Build it for the window. c. For the mine too | a | Not looked at | Nothing to undo |
+
+### Undone work when something else ends Redo (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| What happens to steps the person took back when another program changes a file | a. They are kept as a backup first, listed with those made before an agent takes work away (recommended: nothing new to learn, and they stay 30 days while all backups are under 500 MB). b. Redo goes on after a change to other files: the list of steps would need a gap in the middle | a, for each way in which Redo ends without a new change of the person | `keep_what_was_taken_back` in `open.rs` |
+| When that backup cannot be written | a. The other program's change waits and the status bar says why once (recommended: an agent's save does the same). b. It is taken with a warning | a. Saving the changed file is refused meanwhile, as for every file another program changed | `take_outside` in `open.rs` |
+| Text that is typed and not yet entered when an agent deletes or asks | a. It counts as the person's own new change and ends Redo without a copy, as when he presses Enter (recommended). b. A copy first | a | Nothing to undo |
+| An older backup brought back by the person while Redo holds work | a. A copy first (recommended: he restores a file and may not think of Redo). b. It ends Redo as a new change does | a | `bring_back` in `open.rs` |
+
+## Small things of the board (open, for Felipe)
+
+On `overnight/small-things`, from `overnight/maker-tools`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Kinds of objects that no game plays: `prefab` and `area` | a. `prefab` leaves the *Add* menu until it works, `area` stays and its help says that it does nothing by itself (recommended: the menu looked for them only in `assets`, so it said "no .prefab.json files to add" beside a full `prefabs` folder, and Rust code of a game can use an area). b. Both leave the menu. c. Both stay with a word about it | a. An agent can still place a `prefab`, and is told that nothing draws it | Not looked at | `NOT_PLAYED` in `crates/tickora-editor/src/fields.rs` |
+| Rooms drawn with letters, `tiles`, in the *Add* menu | a. It stays until step 27 takes the letters away (recommended: the starter still plays it, though beside a `start` the level does not open). b. It leaves now | a | Not looked at | Add it beside `prefab` |
+| A bulb that hangs from every lamp shining straight down | a. Nothing now; when a picture can be looked at, the cellar's two lamps get their model, glow and flicker as settings, and nothing hangs by itself any more (recommended: his answer 3.3 says settings on the lamp). b. As it is | b until then, because it changes how the cellar looks. Built since: see "The hanging bulb" below | The lamp itself has a flicker (`LuxProp_Lamp.cpp`) | Nothing to undo |
+| Trying seeds for a recorded game | a. `scenario --seeds 40`, which changes nothing, and writes the first that fits only together with `--new-hashes` (recommended: the words the tool has). b. A command of its own. c. `--new-hashes` looks for a seed by itself: a level that became too hard would go unseen | a. The file's own seed is kept when it still fits | Not looked at | `crates/tickora-mcp/src/seeds.rs` |
+
+## The hanging bulb and "Go back further" (open, for Felipe)
+
+On `overnight/bulb-and-back`. The bulb is his answer 3.3, "Settings on the lamp"; how it is written in the level file is open. "What Amnesia does" is from the public source of the first Amnesia and the wiki and forum of Frictional; for The Bunker nothing was found about how a lamp hangs.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The words in the level file for a lamp that hangs. Costly to change once makers have levels | a. `hangs`, yes or no, and `wire_length` in cm, on both kinds of light (recommended: a tick and a number, as he said it; `wire_length` is kept when the tick is taken away). b. Only `wire_length`, where 0 means that it does not hang. c. A kind of its own, `hanging_lamp` | a. The design pages had no word for it | A hanging lantern is a model of its own with bodies and joints, placed as a lamp | `hangs` and `wire_length` in `engine_kinds.rs` |
+| An older level whose bulb hung by itself | a. A warning on the light says what to tick (recommended: the format has no step that changes files, and a light that points straight down may be meant to show nothing). b. The level is changed when it is opened. c. The old rule stays beside the setting | a. Who wants such a light bare keeps one line of warning | Not looked at | `about_lights_that_hung_by_themselves` in the starter's `hanging.rs` |
+| How a hanging bulb wavers | a. By the setting `flicker`, in the slow way of the cellar's bulbs, 45 there (recommended: the cellar looks as before and the setting says the truth). b. In the quick way of all other lamps; the cellar changes its look. c. Always, without a setting | a, on a `spot_light`; a `point_light` wavers in the quick way | A lamp has a flicker as a setting (`LuxProp_Lamp.cpp`) | `share_of_the_flicker` in `look.rs` |
+| How long the wire is at first | a. 84 cm, the length of the model, whose end is out of sight above a ceiling of 250 cm (recommended: what hung before looks the same). b. As far as the ceiling, found by itself | a | Part of the model | The default in `engine_kinds.rs` |
+| Does it swing when it is pushed? | a. Not now (recommended: a lamp has no body, and a light that moves changes whom the creature sees). b. A step of its own, with a body and a joint for the lamp | a | It can: its hanging lantern has joints | Nothing to undo |
+| Where "Go back further" is offered | a. First row of the menu after the second quick death (recommended: the player opens it anyway to load). b. The menu opens by itself then. c. Also a line on the screen of the death | a | It counts how often a checkpoint was used, and puts the player back there in the same running level; it offers nothing older (`LuxMap.cpp`) | `may_go_back_further` in `front.rs` |
+| The checkpoint that killed him, once he went back | a. It stays in *Load* until the next one is reached, and never becomes "the one before" (recommended: nothing is lost, and he is not sent back to it). b. It is deleted | a | Has one checkpoint at a time | `loaded` in `further.rs` |
+| "The one before" at the first checkpoint after a new game, a new start of the program or a save by hand that was loaded | a. It is deleted (recommended: else a player could be sent into another game, and after a load by hand nothing says whose it is; "Go back further" then needs two new checkpoints). b. It stays | a | Has one checkpoint at a time | `ReplacedAndAlsoGone` in `saves.rs` |
+## No level from letters any more (open, for Felipe)
+
+Step 27 of `docs/design/objects.md`, on `overnight/no-letters`. His words, "What kind of engine lets you decide levels with a text file wtf", are taken as the yes to question 8 there: the kind goes. The coal mine keeps its own map in Rust code.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| A project of a maker with a letter level | a. It opens in the editor and is kept byte for byte, but is not played or drawn; editor, game and tools say what to do (recommended: only his own projects from before can have one, no released version had the kind). b. Convert it at opening, with a backup: about 200 new lines for levels nobody else has. c. Keep the old code behind the new | a. No code to convert exists: the cellar was rebuilt by hand | Has no such thing | `no_longer_played` in `crates/tickora-project/src/kind.rs` holds the words |
+| Floors whose `collision` is `none` | a. Nobody can walk on them, and a level with nothing solid is refused (recommended: one rule, what is solid carries). b. Squares of 2 m under them, as before, from the time before physics | a | Bodies walk on what is solid | The old `around` in `layout.rs`, from git |
+| The line "This level is dark" in the editor | a. It goes, as only the letter cellar ever set it; the new cellar opens dark without it, and Alt+3 shows it (recommended for now: nothing sets it). b. The editor measures the picture and says it for every dark level | a. b would help a new maker and is a small piece of its own | Its editor draws without the game's darkness | `too_dark_to_edit` in `Added`, from git |
+| Recordings and saves of the starter | a. New hashes for all of them, because four parts of the state and five sound names of the letters are gone (recommended: nothing dead stays). b. Keep the empty parts so that the numbers stay | a. Each recorded game still ends as before in the same tick; only the number differs | Not looked at | Put the parts back into `in_level` of the starter's `cellar.rs` |
+
+What the tests showed: every recorded game of the starter keeps its ticks and its ending, and only the hashes are new. A creature that sees him where no way leads does not hunt: `is_hunting` stays false, and only its state says `sees_quarry`. That was so before.
+
+Left out: step 28 of `docs/design/objects.md` (a locked door, its key, a note, a lamp that goes out by a trigger, a save place near the start). It changes how the cellar looks and plays, which this branch was told not to do.
+
+## What the join of the editor's branches asked (open, for Felipe)
+
+On `overnight/maker-next`: assets that change during Play, no letters, the hanging bulb and the panels Item and Meter, together.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| A new name of an item or an arrival that an old level drawn with letters also names | a. The old level is left byte for byte; the panel names it for an item, the warnings for both (recommended: it was promised that such a level stays as it is, and nobody can play it). b. The name is followed there too, and the file is written new | a | Has no such level | The two looks at `no_longer_played` in `ways.rs` and in `items.rs` of the editor |
+| An item gets another name while the game plays, and the level's script names it | a. The game goes on as it was and says why; the next Play has both (recommended: the script would ask the running game for an item it does not know). b. The running game reads the items again, and what the player already carries under the old name would have to be renamed too. c. No new name during Play | a. Other changes to that level wait too, until the next Play or Undo | Not looked at | `check_items` in `play.rs` |
+
+## The second cellar (open, for Felipe)
+
+First half of step 28 of `docs/design/objects.md`, on `overnight/second-cellar`. "What Amnesia does" is from the public source of the first Amnesia (HPL2) where a file is named; otherwise it says that nothing was looked up.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Where the key lies | a. In the oil room, on a crate under the hanging lamp (recommended: its light is seen from the way in and leads the player, the checkpoint and the oil are there already, and the way back passes the creature). b. In the middle room: shorter, but the oil room stays without a reason to go there. c. Behind the first corner: a beginner cannot miss it, and nothing is at stake | a | Not looked up for keys | Move `Door key`, `Crate under the lamp` and `Plate under the key` together |
+| The words of the note | a. English: "The door to the hatch is locked. The key is in the oil room, under the lamp. Take it and come back quietly." Spanish: "La puerta de la trampilla está cerrada con llave. La llave está en la bodega del aceite, bajo la lámpara. Tómala y vuelve en silencio." (recommended: it says what to do and names no person or story). b. Only "The key is under the lamp." c. A letter with a voice of its own, which every new game would have to throw away | a | A note is an item with a text (`LuxProp_Item.cpp`); its words were not looked at | `text` of `Note`, and three lines in `languages/es.json` |
+| Where the note lies | a. On the barrel beside the save lantern, whose glow is seen from the start (recommended). b. On the wall by the locked door, so that he reads it after he has tried the door | a. The lantern moved 18 cm to the back of its barrel, or the note hid it from the hand | Not looked up | Move `Note` |
+| What happens when the key is taken | a. The lamp over it goes out after 1.5 seconds (recommended: one script line shows what a script is for, and the dark also hides him). b. The creature comes. c. Nothing | a, by the key's own event and not by a trigger around it, as the design page had said: one object less | Its scripts can light a lamp or put it out by its name (`docs/design/objects.md`, what exists elsewhere) | The `on` of `Door key` and two functions in `cellar.rhai` |
+| The checkpoint | a. It stays by the oil, before the key (recommended: who dies on the way back starts beside the key). b. Behind the door, as the design page had said: there the game is as good as won | a | Has one checkpoint at a time | Move `By the oil` |
+| A door copied in the editor, as `README.md` tells makers to do | a. The copy is locked too, and the page says to take the tick away (recommended: a copy is a copy). b. A second, unlocked door in the level to copy from | a | Not looked up | Nothing to undo |
+| A new small tool, `tools/scenario_route` | a. It writes the inputs of a recorded game from a list of places in cm (recommended: the next change of the cellar needs the same). b. By hand each time | a | Not looked up | Delete the folder |
+| A maker who puts the creature behind the locked door | a. The test that dies and wins from the checkpoint is left out there, since the bot walks straight and is caught in the doorway (recommended: the other tests still say whether it can be won). b. A bot that hides and waits | a | Not looked up | `waits_behind_the_door` in the starter's `tests/cellar.rs` |

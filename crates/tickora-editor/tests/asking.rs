@@ -19,8 +19,8 @@ use tickora_editor::play::SESSION;
 use tickora_editor::settings::SettingsFile;
 use tickora_link::{Client, Failed, Found, ManyDeletes, PlayOrder, Question, Reply, Rule};
 use tickora_project::{
-    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Level, Named, Object,
-    ObjectId, Saving, Why,
+    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Keep, Kinds, Level, Named,
+    Object, ObjectId, Saving, Value, Why,
 };
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
@@ -563,7 +563,7 @@ fn an_agreed_setting_is_not_read_again_as_a_change_from_outside() {
     let mut client = desk.link();
     let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
     desk.asks(&mut client, &menu, None);
-    desk.idle(3);
+    desk.idle(12);
     desk.press("Change");
     desk.idle(THREE_LOOKS_AT_THE_DISK);
     assert!(!desk.sees(FILES) && !desk.sees("Read tickora.json again"));
@@ -1212,4 +1212,353 @@ fn a_deletion_the_agent_took_back_is_not_done_again_after_a_no() {
     };
     assert!(why.contains("said no"), "{why}");
     assert_eq!(desk.ids(), ids);
+}
+
+const KEPT: &str = "What you had undone is in File > Backups";
+const WAITS: &str = "Another program's change waits";
+
+impl Desk {
+    fn shown(&mut self) -> String {
+        self.project().level().unwrap().write()
+    }
+
+    fn can_redo(&mut self) -> bool {
+        self.project().project().undone().len() > 0
+    }
+
+    fn works_and_takes_it_back(&mut self) -> String {
+        let id = self.ids()[0].clone();
+        self.renames(cellar::LEVEL, &id, WORK);
+        let work = self.shown();
+        self.project().undo().unwrap();
+        assert_ne!(self.shown(), work);
+        work
+    }
+
+    fn another_program_renames(&mut self, id: &ObjectId, name: &str) {
+        let mut level = self.project().level().unwrap().clone();
+        level.object_mut(id).unwrap().name = name.to_string();
+        std::fs::write(self.folder.file(cellar::LEVEL), level.write()).unwrap();
+    }
+
+    fn another_program_changes(&mut self, file: &str) {
+        if file == cellar::LEVEL {
+            let id = self.ids()[1].clone();
+            self.another_program_renames(&id, "Theirs");
+        } else {
+            std::fs::write(self.folder.file(file), FUSE.replace("fuse", "wire")).unwrap();
+        }
+    }
+
+    fn brings_back(&mut self, work: &str) {
+        assert!(!self.can_redo());
+        let kept = self.backups(Why::Taken);
+        assert_eq!(kept.len(), 1);
+        let level = AssetPath::new(cellar::LEVEL).unwrap();
+        let copy = (level, work.as_bytes().to_vec());
+        assert!(kept[0].read_files().unwrap().contains(&copy));
+        assert_ne!(self.shown(), work);
+        let came = self.project().bring_back(&kept[0], Keep::Mine);
+        assert_eq!(came, Ok(true));
+        assert_eq!(self.shown(), work);
+    }
+}
+
+#[test]
+fn undone_work_comes_back_after_another_program_changed_a_file() {
+    for (at, file) in [cellar::LEVEL, ITEM].into_iter().enumerate() {
+        let mut desk = Desk::with_backups(&format!("asking-undone-outside-{at}"));
+        let work = desk.works_and_takes_it_back();
+        desk.another_program_changes(file);
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert!(desk.sees(KEPT), "{file}");
+        desk.brings_back(&work);
+    }
+}
+
+#[test]
+fn saved_work_that_was_undone_comes_back_after_another_program_wrote_over_it() {
+    let mut desk = Desk::with_backups("asking-undone-saved");
+    let id = desk.ids()[0].clone();
+    desk.renames(cellar::LEVEL, &id, WORK);
+    desk.key(Key::S, Modifiers::COMMAND);
+    let work = desk.shown();
+    desk.project().undo().unwrap();
+    desk.another_program_changes(cellar::LEVEL);
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    desk.brings_back(&work);
+}
+
+#[test]
+fn undone_work_outlives_the_answer_about_two_versions() {
+    for (at, answer) in ["Keep Mine", "Take the Other"].into_iter().enumerate() {
+        let mut desk = Desk::with_backups(&format!("asking-undone-clash-{at}"));
+        let id = desk.ids()[1].clone();
+        desk.renames(cellar::LEVEL, &id, "Mine");
+        let work = desk.works_and_takes_it_back();
+        desk.another_program_renames(&id, "Theirs");
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert!(desk.sees(FILES));
+        desk.press(answer);
+        if at == 0 {
+            assert!(desk.backups(Why::Taken).is_empty());
+            desk.project().redo().unwrap();
+            assert_eq!(desk.shown(), work);
+        } else {
+            assert!(desk.sees(KEPT));
+            desk.brings_back(&work);
+        }
+    }
+}
+
+#[test]
+fn undone_work_comes_back_after_a_step_of_an_agent() {
+    let mut desk = Desk::with_backups("asking-undone-agent");
+    let mut client = desk.link();
+    let work = desk.works_and_takes_it_back();
+    let id = desk.ids()[1].clone();
+    desk.agent_renames(&mut client, &id, "Theirs");
+    desk.idle(1);
+    assert!(desk.sees(KEPT));
+    desk.brings_back(&work);
+}
+
+#[test]
+fn a_save_of_an_agent_and_an_agreed_setting_leave_redo_as_it_is() {
+    let mut desk = Desk::with_backups("asking-undone-saves");
+    let mut client = desk.link();
+    let id = desk.ids()[1].clone();
+    desk.renames(cellar::LEVEL, &id, "Mine");
+    let work = desk.works_and_takes_it_back();
+    desk.while_asked(|| client.save().unwrap());
+    let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
+    desk.asks(&mut client, &menu, None);
+    desk.idle(3);
+    desk.press("Change");
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.backups(Why::Taken).is_empty());
+    desk.project().redo().unwrap();
+    assert_eq!(desk.shown(), work);
+}
+
+#[test]
+fn undone_work_comes_back_after_an_agreed_deletion() {
+    let mut desk = Desk::with_backups("asking-undone-agreed");
+    let mut client = desk.link();
+    let work = desk.works_and_takes_it_back();
+    let id = desk.ids()[1].clone();
+    desk.asks(&mut client, &many(cellar::LEVEL, &[id]), None);
+    desk.idle(12);
+    desk.press("Delete");
+    assert!(desk.sees(KEPT));
+    assert!(!desk.can_redo());
+    let kept = desk.backups(Why::Taken);
+    let has_it = |backup: &&Backup| {
+        let files = backup.read_files().unwrap();
+        files.iter().any(|(_, bytes)| bytes == work.as_bytes())
+    };
+    let backup = kept.iter().find(has_it).unwrap();
+    assert_eq!(desk.project().bring_back(backup, Keep::Mine), Ok(true));
+    assert_eq!(desk.shown(), work);
+}
+
+#[test]
+fn undone_work_outlives_play_and_comes_back_when_a_file_changed_meanwhile() {
+    for is_changed in [false, true] {
+        let mut desk = Desk::with_backups(&format!("asking-undone-play-{is_changed}"));
+        let mut client = desk.link();
+        let work = desk.works_and_takes_it_back();
+        desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+        desk.idle(2);
+        assert!(desk.editor.app().play().is_some());
+        if is_changed {
+            desk.another_program_changes(cellar::LEVEL);
+            desk.idle(THREE_LOOKS_AT_THE_DISK);
+        }
+        desk.while_asked(|| client.play(PlayOrder::Stop).unwrap());
+        desk.idle(2);
+        assert!(desk.editor.app().play().is_none());
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        if is_changed {
+            assert!(desk.sees(KEPT));
+            desk.brings_back(&work);
+        } else {
+            assert!(desk.backups(Why::Taken).is_empty());
+            desk.project().redo().unwrap();
+            assert_eq!(desk.shown(), work);
+        }
+    }
+}
+
+#[test]
+fn undone_work_comes_back_after_an_older_backup_was_brought_back() {
+    let mut desk = Desk::with_backups("asking-undone-backup");
+    let id = desk.ids()[1].clone();
+    desk.renames(cellar::LEVEL, &id, "Mine");
+    desk.key(Key::S, Modifiers::COMMAND);
+    let work = desk.works_and_takes_it_back();
+    let opened = desk.backups(Why::Opened)[0].clone();
+    assert_eq!(desk.project().bring_back(&opened, Keep::Mine), Ok(true));
+    desk.brings_back(&work);
+}
+
+#[test]
+fn a_change_of_another_program_waits_until_undone_work_can_be_kept() {
+    let mut desk = Desk::with_backups("asking-undone-waits");
+    let work = desk.works_and_takes_it_back();
+    let before = desk.shown();
+    let place = desk.folder.file("work/editor/backups");
+    std::fs::remove_dir_all(&place).unwrap();
+    std::fs::write(&place, "in the way").unwrap();
+    desk.another_program_changes(cellar::LEVEL);
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.sees(WAITS));
+    assert_eq!(desk.shown(), before);
+    assert!(desk.can_redo());
+    std::fs::remove_file(&place).unwrap();
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.sees(KEPT));
+    desk.brings_back(&work);
+}
+
+#[test]
+fn nothing_is_copied_when_nothing_was_undone() {
+    let mut desk = Desk::with_backups("asking-nothing-undone");
+    let mut client = desk.link();
+    for file in [cellar::LEVEL, ITEM] {
+        desk.another_program_changes(file);
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert!(desk.sees("Read ") && !desk.sees(KEPT), "{file}");
+    }
+    let id = desk.ids()[0].clone();
+    desk.agent_renames(&mut client, &id, "Agent");
+    desk.idle(1);
+    assert!(!desk.sees(KEPT));
+    assert!(desk.backups(Why::Taken).is_empty());
+}
+
+#[test]
+fn undone_work_is_kept_when_a_material_changes_while_the_game_plays() {
+    let mut desk = Desk::with_backups("asking-undone-material");
+    let mut client = desk.link();
+    let place = desk.folder.file("work/editor/backups");
+    let material = desk.folder.file("assets/materials/undone.material.json");
+    let paint = |rough: &str| {
+        let text = format!(r#"{{"format": "tickora-material", "version": 0, "rough": {rough}}}"#);
+        std::fs::write(&material, text).unwrap();
+    };
+    std::fs::create_dir_all(material.parent().unwrap()).unwrap();
+    paint("0.9");
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert_eq!(desk.steps(), [], "a new file is no step");
+    let work = desk.works_and_takes_it_back();
+    desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+    desk.idle(2);
+
+    std::fs::remove_dir_all(&place).unwrap();
+    std::fs::write(&place, "in the way").unwrap();
+    paint("0.5");
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.sees(WAITS));
+    assert!(desk.can_redo());
+
+    std::fs::remove_file(&place).unwrap();
+    desk.idle(THREE_LOOKS_AT_THE_DISK);
+    assert!(desk.sees(KEPT));
+    assert!(desk.editor.app().play().is_some());
+    desk.brings_back(&work);
+}
+
+const METER: &str = "meters/fear.meter.json";
+const FEAR: &str = r#"{"format": "tickora-meter 0", "label": "fear"}"#;
+
+#[test]
+fn an_item_and_a_meter_changed_or_deleted_by_another_program_wait_until_the_game_ends() {
+    for is_deleted in [false, true] {
+        let mut desk = Desk::with_backups(&format!("asking-carried-play-{is_deleted}"));
+        let mut client = desk.link();
+        std::fs::create_dir_all(desk.folder.file("meters")).unwrap();
+        std::fs::write(desk.folder.file(METER), FEAR).unwrap();
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        let work = desk.works_and_takes_it_back();
+        desk.while_asked(|| client.play(PlayOrder::Start).unwrap());
+        desk.idle(2);
+        assert!(desk.editor.app().play().is_some());
+
+        let old = "\"label\": \"old ";
+        let after = |text: &str| (!is_deleted).then(|| text.replace("\"label\": \"", old));
+        for (file, text) in [(ITEM, FUSE), (METER, FEAR)] {
+            let place = desk.folder.file(file);
+            match after(text) {
+                Some(text) => std::fs::write(place, text).unwrap(),
+                None => std::fs::remove_file(place).unwrap(),
+            }
+        }
+        let holds = |desk: &mut Desk, file: &str| {
+            let file = AssetPath::new(file).unwrap();
+            desk.project().project().text(&file).map(str::to_string)
+        };
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert_eq!(holds(&mut desk, ITEM).as_deref(), Some(FUSE));
+        assert_eq!(holds(&mut desk, METER).as_deref(), Some(FEAR));
+        assert!(desk.can_redo());
+
+        desk.while_asked(|| client.play(PlayOrder::Stop).unwrap());
+        desk.idle(THREE_LOOKS_AT_THE_DISK);
+        assert_eq!(holds(&mut desk, ITEM), after(FUSE));
+        assert_eq!(holds(&mut desk, METER), after(FEAR));
+        assert!(desk.sees(KEPT));
+        desk.brings_back(&work);
+    }
+}
+
+#[test]
+fn more_than_fifty_deletes_beside_a_new_name_that_is_followed_still_ask() {
+    let mut desk = Desk::new("asking-fifty");
+    let mut client = desk.link();
+    let kinds = Kinds::engine();
+    let new =
+        |id: &str, kind: &str| Object::new(ObjectId::new(id).unwrap(), kind, [Hundredths::ZERO; 3]);
+    let mut arrival = new("arrival-a", "arrival");
+    arrival.name = "Top".to_string();
+    let lamps = (0..51).map(|number| new(&format!("point_light-{number:04}"), "point_light"));
+    let lamps: Vec<Object> = lamps.collect();
+    let ids: Vec<ObjectId> = lamps.iter().map(|lamp| lamp.id().clone()).collect();
+    let all = lamps.into_iter().chain([arrival]).map(Edit::Create);
+    desk.person(ATTIC, all.collect());
+    let mut exit = new("exit-a", "exit");
+    for (name, text) in [("leads_to", ATTIC), ("arrives_at", "Top")] {
+        exit.set(&kinds, name, Value::Text(text.to_string()))
+            .unwrap();
+    }
+    desk.person(cellar::LEVEL, vec![Edit::Create(exit)]);
+    let arrives_at = |desk: &mut Desk| {
+        let level = desk.project().project().level(&main_level()).unwrap();
+        let exit = level.object(&ObjectId::new("exit-a").unwrap()).unwrap();
+        exit.get(&kinds, "arrives_at").unwrap().clone()
+    };
+
+    let field = Field::Name("Landing".to_string());
+    let edit = Edit::Change(ObjectId::new("arrival-a").unwrap(), field);
+    let rename = Command::new(&AssetPath::new(ATTIC).unwrap(), edit);
+    let step = |ids: &[ObjectId]| -> Vec<Command> {
+        delete(ATTIC, ids)
+            .into_iter()
+            .chain([rename.clone()])
+            .collect()
+    };
+    let ran = desk.while_asked(|| client.run("Tidy", &step(&ids)));
+    assert!(matches!(ran, Err(Failed::MustAsk(_))), "{ran:?}");
+    assert_eq!(desk.steps().len(), 2);
+    assert_eq!(arrives_at(&mut desk), Value::Text("Top".to_string()));
+
+    let ran = desk.while_asked(|| client.run("Tidy", &step(&ids[1..])));
+    assert!(ran.unwrap().0);
+    assert_eq!(arrives_at(&mut desk), Value::Text("Landing".to_string()));
+    desk.while_asked(|| client.undo().unwrap());
+    assert_eq!(arrives_at(&mut desk), Value::Text("Top".to_string()));
+}
+
+fn main_level() -> AssetPath {
+    AssetPath::new(cellar::LEVEL).unwrap()
 }

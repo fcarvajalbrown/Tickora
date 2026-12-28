@@ -55,7 +55,6 @@ pub fn of_kind(kind: &str) -> &'static str {
         "arrival" => sign::SIGN_IN,
         "save_place" => sign::FLOPPY_DISK,
         "checkpoint" => sign::FLAG_CHECKERED,
-        "tiles" => sign::SQUARES_FOUR,
         "prefab" => sign::PACKAGE,
         "item" => sign::BACKPACK,
         "door" => sign::DOOR,

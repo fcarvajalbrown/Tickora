@@ -18,7 +18,7 @@ mod shape;
 pub mod turning;
 pub mod view;
 
-pub use assets::{AssetFile, ProjectAssets, material_texts};
+pub use assets::{AssetFile, MakesReady, News, ProjectAssets, Wakes, material_texts};
 pub use lens::Lens;
 pub use models::add_placed_models;
 pub use outside::start_camera;

@@ -43,7 +43,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 15 | Frame time per effect | Works | `tickora-render/tests/frame_cost.rs`: `the_graphics_card_times_each_effect_that_is_on`; the editor's Cost view |
 | 16 | A limit on frame time that can fail a test | None | `tickora-app/src/measure.rs` counts frames over 16.7 ms and never fails |
 | 17 | Developer console | None | |
-| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`). Materials, models and sounds wait for the next Play. A game in its own window reads nothing again |
+| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`). Materials, models and sounds wait until the editor starts again; *Play in Window* has the new ones. A game in its own window reads nothing again |
 | 19 | A Rust change rebuilds and returns to the same moment | None | |
 | 20 | Automatic backups | None | |
 | 21 | Old projects converted, with a backup and a list of changes | None | |
@@ -82,7 +82,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
-| 47 | Solid levels and a walking player who takes steps | Works | `starter/tests/solid.rs`: `the_player_steps_onto_a_low_thing_and_down_again_and_not_onto_a_high_one`. Only in levels without letters |
+| 47 | Solid levels and a walking player who takes steps | Works | `starter/tests/solid.rs`: `the_player_steps_onto_a_low_thing_and_down_again_and_not_onto_a_high_one`. |
 | 48 | Jumping and crouching | Rust only | `rooms/tests/walk.rs`: `the_round_goes_up_the_stair_down_the_drop_and_back_through_the_passage`. The starter sets the jump to zero in `src/tuning.rs` |
 | 49 | Grab, drag and throw | Works | `starter/tests/workshop.rs`: `the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it` |
 | 50 | Noise from impacts, heard by creatures | Works | `starter/tests/workshop.rs`, first test; `tickora-objects/tests/holding.rs`: `a_crate_is_picked_up_carried_and_thrown_and_its_blow_is_heard` |
@@ -118,7 +118,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 65 | Particles | None | |
-| 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
+| 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_that_games_play_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
 | 67 | Glass | None | The material file accepts the word and draws it solid, with the note "glass is not built yet" (`tickora-render/src/surface.rs`) |
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |
@@ -176,7 +176,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Five levels in the starter with tests (`small_room`, `store_room`, `workshop`, `hanging_room`, `empty_room`) and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
-| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models, or drawn with letters |
+| 109 | Simple shapes for building rooms, with holes cut in them | None | Rooms are made of placed wall models |
 
 Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Dropping a file onto the editor's window does nothing: no code reads dropped files.
 

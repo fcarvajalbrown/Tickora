@@ -16,7 +16,7 @@
     {"at": 280, "entity": {"index": 3, "generation": 0}, "field": "placed_door.opening", "value": {"eq": false}},
     {"at": 280, "entity": {"index": 7, "generation": 0}, "field": "placed_sound.playing", "value": {"eq": true}},
     {"at": 300, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
-    {"at": 300, "state_hash": "6803094213776341160"},
-    {"at": 300, "replay_hash": "11924645879513280752"}
+    {"at": 300, "state_hash": "11291160214749362036"},
+    {"at": 300, "replay_hash": "12993030706887427801"}
   ]
 }

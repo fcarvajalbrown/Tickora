@@ -74,17 +74,23 @@ fn follow_in_levels(project: &Project, [old, new]: [&str; 2], found: &mut Follow
     };
     let is_old = |value: &Value| matches!(value, Value::Text(text) if text == old);
     for (file, level) in project.levels() {
+        let is_kept_as_it_is = level.no_longer_played(kinds).is_some();
         for object in level.objects() {
             let Some(setting) = setting_of(object.base_kind(kinds)) else {
                 continue;
             };
             let mut written = object.settings().written();
-            if written.any(|(name, value)| name == setting && is_old(value)) {
-                let value = Some(Value::Text(new.to_string()));
-                let field = Field::Setting(setting.to_string(), value);
-                let edit = Edit::Change(object.id().clone(), field);
-                found.commands.push(Command::new(file, edit));
+            if !written.any(|(name, value)| name == setting && is_old(value)) {
+                continue;
             }
+            if is_kept_as_it_is {
+                found.by_hand.push(file.to_string());
+                break;
+            }
+            let value = Some(Value::Text(new.to_string()));
+            let field = Field::Setting(setting.to_string(), value);
+            let edit = Edit::Change(object.id().clone(), field);
+            found.commands.push(Command::new(file, edit));
         }
     }
     for kind in kinds.iter() {

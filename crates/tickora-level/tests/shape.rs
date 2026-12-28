@@ -133,10 +133,10 @@ fn what_a_game_adds_is_drawn_found_and_stood_on_as_part_of_its_object() {
     let floor = source(&floor).parts().meshes.remove(0).1;
     let mut beside = floor.clone();
     beside.location = [200.0, 0.0, 0.0];
-    let mut letters = object("tiles-room", [0, 0, 0]);
-    let rows = Value::Lines(vec!["..".to_string()]);
-    letters.set(&KINDS, "rows", rows).unwrap();
-    let room = level([letters, mesh("mesh-high", "flask", [200, 0, 300])]);
+    let mut group = object("prefab-room", [0, 0, 0]);
+    let file = Value::Text("prefabs/room.prefab.json".to_string());
+    group.set(&KINDS, "file", file).unwrap();
+    let room = level([group, mesh("mesh-high", "flask", [200, 0, 300])]);
     assert_eq!(source(&room).fall(&id("mesh-high")), None);
     let bare = source(&room).parts();
     assert!(bare.warnings[0].reason.contains("not drawn"));
@@ -145,9 +145,8 @@ fn what_a_game_adds_is_drawn_found_and_stood_on_as_part_of_its_object() {
         reason: "it is damp".to_string(),
     };
     let added = Added {
-        meshes: BTreeMap::from([(id("tiles-room"), vec![floor, beside])]),
+        meshes: BTreeMap::from([(id("prefab-room"), vec![floor, beside])]),
         warnings: vec![own.clone()],
-        ..Added::default()
     };
     let room = Source {
         added: &added,
@@ -158,11 +157,11 @@ fn what_a_game_adds_is_drawn_found_and_stood_on_as_part_of_its_object() {
     let view = LevelView::new(room, Lens::new(camera, 200, 200));
     assert_eq!(view.scene().instances.len(), 3);
     assert_eq!(view.warnings(), [own]);
-    assert_eq!(view.object_at([100.0, 100.0]), Some(id("tiles-room")));
+    assert_eq!(view.object_at([100.0, 100.0]), Some(id("prefab-room")));
     near(room.fall(&id("mesh-high")), 300.0);
-    let (low, high) = room.extent(&id("tiles-room")).unwrap();
+    let (low, high) = room.extent(&id("prefab-room")).unwrap();
     assert_eq!([low[0], high[0]].map(f64::round), [-100.0, 300.0]);
-    let hidden = BTreeSet::from([id("tiles-room")]);
+    let hidden = BTreeSet::from([id("prefab-room")]);
     let hiding = Source {
         hidden: &hidden,
         ..room

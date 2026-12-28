@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use serde_json::Value;
 use tickora_audio::import::{self, ENDINGS as SOUND_ENDINGS, Imported as SoundFile};
@@ -34,6 +34,7 @@ const TEXTURE_TABLE: &str = "textures/materials.json";
 const SOUND_TABLE: &str = "audio/manifest.json";
 const LAYOUT: &str = "layout.csv";
 const MATERIAL_FOLDER: &str = "materials";
+const MESH_FOLDER: &str = "meshes";
 
 type MeshesByName = BTreeMap<String, Arc<Mesh>>;
 type Materials = BTreeMap<String, Material>;
@@ -50,6 +51,7 @@ const UNREAD_MESH_ENDINGS: [&str; 9] = [
 ];
 const UNREAD_SOUND_ENDINGS: [&str; 7] = ["m4a", "aac", "opus", "wma", "aiff", "aif", "mid"];
 const SILENT_SAMPLES: usize = 4_800;
+const THE_LAST_GOOD_ONE_STAYS: &str = "the last good one is used until it is mended";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Texture {
@@ -103,6 +105,8 @@ impl AssetSet {
         let mut loader = Loader::new(source, Manner::Forgiving, std::mem::take(kept));
         let set = loader.load();
         *kept = loader.kept;
+        kept.changed = loader.broken;
+        kept.pictures.retain(|picture| picture.strong_count() > 0);
         set.unwrap_or_else(|error| AssetSet {
             faults: vec![error],
             ..AssetSet::default()
@@ -285,9 +289,30 @@ struct Picture {
 pub struct Kept {
     keeps_models: bool,
     read: HashMap<(AssetPath, Content), Picture>,
-    pictures: Vec<Arc<Image>>,
+    pictures: Vec<Weak<Image>>,
     models: HashMap<(String, AssetPath), Arc<Imported>>,
     sounds: HashMap<AssetPath, Arc<SoundFile>>,
+    texts: HashMap<AssetPath, Vec<u8>>,
+    changed: HashSet<AssetPath>,
+}
+
+impl Kept {
+    pub fn has_changed(&mut self, file: &AssetPath) {
+        self.changed.insert(file.clone());
+        if file.folder().starts_with(MESH_FOLDER) && !file.has_ending(&MESH_ENDINGS) {
+            let models = self.models.keys().map(|(_, model)| model.clone());
+            self.changed.extend(models);
+        }
+    }
+
+    pub fn is_gone(&mut self, file: &AssetPath) {
+        self.has_changed(file);
+        self.changed.remove(file);
+        self.read.retain(|(known, _), _| known != file);
+        self.models.retain(|(_, known), _| known != file);
+        self.sounds.remove(file);
+        self.texts.remove(file);
+    }
 }
 
 struct Loader<'a> {
@@ -295,6 +320,8 @@ struct Loader<'a> {
     manner: Manner,
     kept: Kept,
     told: HashSet<(AssetPath, Content)>,
+    read_now: HashSet<(AssetPath, Option<Content>)>,
+    broken: HashSet<AssetPath>,
     layered: Vec<LayersFile>,
     sound_names: BTreeMap<AssetPath, String>,
     set: AssetSet,
@@ -327,6 +354,8 @@ impl<'a> Loader<'a> {
             manner,
             kept,
             told: HashSet::new(),
+            read_now: HashSet::new(),
+            broken: HashSet::new(),
             layered: Vec::new(),
             sound_names: BTreeMap::new(),
             set: AssetSet::default(),
@@ -340,24 +369,75 @@ impl<'a> Loader<'a> {
         bytes: &[u8],
     ) -> Result<Arc<Imported>, AssetError> {
         let key = (name.to_string(), file.clone());
-        if let Some(known) = self.kept.models.get(&key) {
+        let known = self.kept.models.get(&key).cloned();
+        if let Some(known) = known.as_ref().filter(|_| self.is_fresh(file, None)) {
             return Ok(known.clone());
         }
-        let read = Arc::new(read_model(self.source, name, file, bytes)?);
+        let read = match read_model(self.source, name, file, bytes) {
+            Ok(read) => Arc::new(read),
+            Err(error) => return self.the_last_good(known, file, error),
+        };
+        self.read_now.insert((file.clone(), None));
         if self.kept.keeps_models {
             self.kept.models.insert(key, read.clone());
         }
         Ok(read)
     }
 
+    fn is_fresh(&self, file: &AssetPath, content: Option<Content>) -> bool {
+        !self.kept.changed.contains(file) || self.read_now.contains(&(file.clone(), content))
+    }
+
+    fn the_last_good<T>(
+        &mut self,
+        known: Option<T>,
+        file: &AssetPath,
+        mut error: AssetError,
+    ) -> Result<T, AssetError> {
+        let Some(known) = known.filter(|_| error.problem != Problem::Missing) else {
+            return Err(error);
+        };
+        if self.broken.insert(file.clone()) {
+            error.reason = format!("{}; {THE_LAST_GOOD_ONE_STAYS}", error.reason);
+            self.set.faults.push(error);
+        }
+        Ok(known)
+    }
+
+    fn text_of<T>(
+        &mut self,
+        file: &AssetPath,
+        read: impl Fn(&[u8]) -> Result<T, AssetError>,
+    ) -> Result<T, AssetError> {
+        let source = self.source;
+        let bytes = source.read(file);
+        let error = match bytes.and_then(|bytes| Ok((read(&bytes)?, bytes))) {
+            Ok((value, bytes)) => {
+                if self.kept.keeps_models {
+                    self.kept.texts.insert(file.clone(), bytes.into_owned());
+                }
+                return Ok(value);
+            }
+            Err(error) => error,
+        };
+        let known = self.kept.texts.get(file);
+        let known = known.and_then(|bytes| read(bytes).ok());
+        self.the_last_good(known, file, error)
+    }
+
     fn heard(&mut self, file: &AssetPath, bytes: &[u8]) -> Result<Arc<SoundFile>, AssetError> {
-        if let Some(known) = self.kept.sounds.get(file) {
+        let known = self.kept.sounds.get(file).cloned();
+        if let Some(known) = known.as_ref().filter(|_| self.is_fresh(file, None)) {
             return Ok(known.clone());
         }
         let ending = file.ending().unwrap_or_default();
-        let read = guarded(|| import::import(bytes.to_vec(), &ending))
-            .map_err(|e| AssetError::malformed(file, e))?;
-        let read = Arc::new(read);
+        let read = match guarded(|| import::import(bytes.to_vec(), &ending)) {
+            Ok(read) => Arc::new(read),
+            Err(error) => {
+                return self.the_last_good(known, file, AssetError::malformed(file, error));
+            }
+        };
+        self.read_now.insert((file.clone(), None));
         if self.kept.keeps_models {
             self.kept.sounds.insert(file.clone(), read.clone());
         }
@@ -426,8 +506,8 @@ impl Loader<'_> {
         self.set.dropped.push(AssetError::malformed(file, reason));
     }
 
-    fn table(&self, file: &AssetPath) -> Result<Value, AssetError> {
-        json::parse(file, &self.source.read(file)?)
+    fn table(&mut self, file: &AssetPath) -> Result<Value, AssetError> {
+        self.text_of(file, |bytes| json::parse(file, bytes))
     }
 
     fn found(&mut self, folder: &str, unread: &[&str]) -> Result<Vec<AssetPath>, AssetError> {
@@ -471,21 +551,32 @@ impl Loader<'_> {
         Ok(other.unwrap_or(file))
     }
 
-    fn named_by(&self, node: &Node, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError> {
-        self.source.read(file).map_err(|mut error| {
+    fn bytes_of(&mut self, file: &AssetPath) -> Result<Vec<u8>, AssetError> {
+        let source = self.source;
+        let error = match source.read(file) {
+            Ok(bytes) => return Ok(bytes.into_owned()),
+            Err(error) => error,
+        };
+        let mut models = self.kept.models.keys();
+        let is_known =
+            self.kept.sounds.contains_key(file) || models.any(|(_, known)| known == file);
+        self.the_last_good(is_known.then(Vec::new), file, error)
+    }
+
+    fn named_by(&mut self, node: &Node, file: &AssetPath) -> Result<Vec<u8>, AssetError> {
+        self.bytes_of(file).map_err(|mut error| {
             error.reason = format!("{}, named by {}", error.reason, node.file);
             error
         })
     }
 
     fn share(&mut self, image: Arc<Image>) -> Arc<Image> {
-        match self.kept.pictures.iter().find(|known| **known == image) {
-            Some(known) => known.clone(),
-            None => {
-                self.kept.pictures.push(image.clone());
-                image
-            }
+        let mut known = self.kept.pictures.iter().filter_map(Weak::upgrade);
+        if let Some(known) = known.find(|known| *known == image) {
+            return known;
         }
+        self.kept.pictures.push(Arc::downgrade(&image));
+        image
     }
 
     fn mesh(&mut self, name: &str, file: &AssetPath, bytes: &[u8]) -> Result<Mesh, AssetError> {
@@ -642,11 +733,11 @@ impl Loader<'_> {
     }
 
     fn material_file(&mut self, file: &AssetPath) -> Result<(), AssetError> {
-        let source = self.source;
-        let bytes = source.read(file)?;
-        let text =
-            std::str::from_utf8(&bytes).map_err(|_| AssetError::malformed(file, "is not text"))?;
-        let read = MaterialFile::parse(text).map_err(|e| AssetError::malformed(file, e))?;
+        let read = self.text_of(file, |bytes| {
+            let text = std::str::from_utf8(bytes)
+                .map_err(|_| AssetError::malformed(file, "is not text"))?;
+            MaterialFile::parse(text).map_err(|e| AssetError::malformed(file, e))
+        })?;
         let name = file
             .as_str()
             .strip_prefix(MATERIAL_FOLDER)
@@ -740,8 +831,7 @@ impl Loader<'_> {
             let names = &mut self.set.mesh_files;
             names.entry(file).or_insert_with(|| name.to_string());
         }
-        let source = self.source;
-        let bytes = source.read(&file).map_err(|mut error| {
+        let bytes = self.bytes_of(&file).map_err(|mut error| {
             error.reason = format!("{}, named by {}", error.reason, node.file);
             error
         })?;
@@ -762,8 +852,7 @@ impl Loader<'_> {
                 continue;
             }
             let name = free_name(&file, "meshes", &self.set.meshes);
-            let source = self.source;
-            let read = source.read(&file);
+            let read = self.bytes_of(&file);
             let mesh = match read.and_then(|bytes| self.mesh(&name, &file, &bytes)) {
                 Ok(mesh) => Arc::new(mesh),
                 Err(error) => {
@@ -834,19 +923,28 @@ impl Loader<'_> {
 
     fn image(&mut self, file: &AssetPath, content: Content) -> Result<Arc<Image>, AssetError> {
         let key = (file.clone(), content);
-        if !self.kept.read.contains_key(&key) {
+        let is_known = self.kept.read.contains_key(&key);
+        if !is_known || !self.is_fresh(file, Some(content)) {
             let source = self.source;
-            let bytes = source.read(file)?;
-            let picture = guarded(|| image::read(file, &bytes, content))
-                .map_err(|e| AssetError::malformed(file, e))?;
-            let shrunk = picture.shrunk_from.map(|[width, height]| {
-                let (to_width, to_height) = (picture.image.width, picture.image.height);
-                format!("is {width}x{height} pixels, which is made smaller, {to_width}x{to_height}")
+            let picture = source.read(file).and_then(|bytes| {
+                guarded(|| image::read(file, &bytes, content))
+                    .map_err(|e| AssetError::malformed(file, e))
             });
-            let image = self.share(Arc::new(picture.image));
-            self.kept
-                .read
-                .insert(key.clone(), Picture { image, shrunk });
+            match picture {
+                Ok(picture) => {
+                    let shrunk = picture.shrunk_from.map(|[width, height]| {
+                        let (to_width, to_height) = (picture.image.width, picture.image.height);
+                        format!(
+                            "is {width}x{height} pixels, which is made smaller, {to_width}x{to_height}"
+                        )
+                    });
+                    let image = self.share(Arc::new(picture.image));
+                    let picture = Picture { image, shrunk };
+                    self.kept.read.insert(key.clone(), picture);
+                    self.read_now.insert((file.clone(), Some(content)));
+                }
+                Err(error) => self.the_last_good(is_known.then_some(()), file, error)?,
+            }
         }
         let known = &self.kept.read[&key];
         let (image, shrunk) = (known.image.clone(), known.shrunk.clone());
@@ -1007,8 +1105,7 @@ impl Loader<'_> {
                 continue;
             }
             let name = free_name(&file, "audio", &self.set.sounds);
-            let source = self.source;
-            let read = source.read(&file);
+            let read = self.bytes_of(&file);
             let recording = match read.and_then(|bytes| self.sound(&file, &bytes)) {
                 Ok(recording) => recording,
                 Err(error) => {
@@ -1066,7 +1163,7 @@ impl Loader<'_> {
         let file = self.listed_file(&node, &SOUND_ENDINGS)?;
         self.set.sound_files.insert(file.clone());
         self.sound_names.insert(file.clone(), name.to_string());
-        let bytes = self.named_by(&node, &file)?.into_owned();
+        let bytes = self.named_by(&node, &file)?;
         self.sound(&file, &bytes)
     }
 

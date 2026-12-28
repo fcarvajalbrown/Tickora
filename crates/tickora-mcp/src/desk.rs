@@ -16,6 +16,7 @@ use tickora_link::{
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, Named, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
+    Why,
     check_takes_no_file_away, level_of, project_kinds,
 };
 use tickora_script::renaming::{Renaming, renaming};
@@ -735,7 +736,7 @@ impl OpenProject {
         let mut held = self.folder.as_they_are(&self.project);
         held.retain(|(file, _)| work.contains(file));
         let kept = Backups::open(self.folder.root())
-            .and_then(|mut backups| backups.keep_what_is_taken(&held));
+            .and_then(|mut backups| backups.keep_what_goes(Why::Taken, &held));
         kept.map_err(|why| format!("{NO_BACKUP_OF_THE_EDITOR}: {why}"))?;
         self.holds_work_of_an_editor = false;
         Ok(())

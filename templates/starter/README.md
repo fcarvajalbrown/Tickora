@@ -1,6 +1,6 @@
 # Starter Game
 
-A first-person horror game in one dark cellar. Your lamp runs down. Something in there hears you. There is one door, and one way out behind it.
+A first-person horror game in one dark cellar. Your lamp runs down. Something in there hears you. There is one way out, behind a locked door, and its key lies under a lamp in the farthest room.
 
 ```
 cargo run --release
@@ -10,7 +10,7 @@ cargo run --release
 | --- | --- | --- |
 | W A S D, mouse | Sticks | Walk, look. The left stick walks at any speed |
 | Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
-| E | A | Open or shut the door, take the lamp oil, save, climb out |
+| E | A | Read the note, save, take the key and the lamp oil, open or shut the door, climb out |
 | F | X | Lamp on or off |
 | Tab | View | Pack: look at what you carry, use, combine or drop it |
 | J | Y | Journal: every note you found, to be read again |
@@ -21,7 +21,7 @@ A game begins at its title. Given `--start`, `--seed` or `--skip-menu`, it begin
 
 The menu's "Controls" page changes every key and button, except Esc and the controller's Menu button, and has two ready layouts for a controller. The words on the screen name the keys or the buttons of what you touched last. Changes are kept in `controls.txt` of the folder below. To add an action, add it to `Key` in `src/game.rs`.
 
-You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
+You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
 Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key.
 
@@ -39,7 +39,7 @@ A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Starter Game
 
 Start with these two files. Neither needs you to understand the rest.
 
-**`levels/cellar.level.json`** is the cellar: 352 objects, each with a name, in one folder for each room, the ceilings apart. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
+**`levels/cellar.level.json`** is the cellar: 356 objects, each with a name, in one folder for each room, the ceilings apart. `cargo editor` opens it. The walls, floors and ceilings are few models used many times:
 
 | Model in `assets/meshes` | What it is |
 | --- | --- |
@@ -50,19 +50,25 @@ Start with these two files. Neither needs you to understand the rest.
 
 Places are in centimetres, and everything lies on a grid of 2 m: set the step for moving to 200 at the top of the 3D view. To see into the rooms from above, close the eye beside the folder `Ceilings` in the Outliner.
 
-To make the oil room 2 m wider, select its four walls farthest from the start and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. The same works for every room, but a wider first room gives the creature another way, and the recorded win then needs another `seed`, see below. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature.
+To make the oil room 2 m wider, select its four walls farthest from the start and move them by 200. Then copy (Ctrl+D) the row of floors, ceilings and end walls beside the gap and move the copies by 200 too. The same works for every room, but a wider first room gives the creature another way, and the recorded win then needs another `seed`, see below. To put a door in a passage, copy `Door frame` and `Door to the way out` from the folder `Doorway` together; `creature` of the door says whether it stops the creature. The copy is locked and opens with the same key. Take away its tick at *Locked*, above all on the way to the oil room, or the key lies behind the door it opens.
 
-`levels/cellar.rhai` has the two sentences at the beginning.
+`levels/cellar.rhai` has the two sentences at the beginning, and puts out the lamp by the oil a moment after the key is taken: the key runs `the_lamp_fails` when it is *taken*. The words of the note are the setting `text` of `Note` in the folder `Start room`.
 
-**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns, how far each noise carries, how fast the creature is and how far it sees.
+**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns and how far each noise carries. How fast the creature is and how far it sees are settings of the creature in the level.
 
-`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
+`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, the key must lie on the near side of it, and with the door open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
 
 ```
 cargo run --release --bin starter-game-mcp -- scenario --record --new-hashes scenarios/win.json scenarios/lose.json scenarios/look.json
 ```
 
-It writes nothing for a game that now goes another way, and says `FAIL`: a wall in the way, or a creature that hears him earlier. That one needs other inputs or another `seed`. Play it with the tools of `AGENTS.md`, or change the file by hand, and give the command again.
+It writes nothing for a game that now goes another way, and says `FAIL`: a wall in the way, or a creature that hears him earlier. That one needs another `seed` or other inputs. This tries the seeds 1 to 40 and says which still win, without changing the file:
+
+```
+cargo run --release --bin starter-game-mcp -- scenario --seeds 40 scenarios/win.json
+```
+
+With `--new-hashes` it also writes the first of them into the file. When no seed wins, play it with the tools of `AGENTS.md`, or change the inputs by hand, and give the first command again.
 
 ## Levels
 
@@ -72,10 +78,10 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | --- | --- |
 | `start` | Where the player starts |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
-| `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
+| `spot_light` | A light that shines in a cone. Tick *Hangs* and the bulb of the starter hangs there on a wire, whichever way the light points; *Wire Length* says how far the wire goes up, and *Flicker* how much it wavers. The two lamps of the cellar are made so |
 | `save_place` | Where the player can save with E, within 1.3 m and while he looks at it. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box that saves the first time the player walks in. `size` is the whole box, around its middle |
-| `point_light` | A light with nothing to be seen around it. With the model `meshes/things/hanging_lamp.glb` and the glow `meshes/things/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
+| `point_light` | A light with nothing to be seen around it. *Hangs* does the same as on a `spot_light`. With the model `meshes/things/hanging_lamp.glb` and the glow `meshes/things/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
 
@@ -93,7 +99,7 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `"menu"` | from the menu, at any time while he lives |
 | `"automatic"` | never himself |
 
-Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. A saved game fits only the level and the game it was made with. It does not load after you changed the map or a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new, as it did when levels without letters got doors, keys and functions. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
+Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. Whoever dies twice within ten seconds of loading the same checkpoint finds *Go back further* first in the menu: it loads the checkpoint before that one. A saved game fits only the level and the game it was made with. It does not load after you changed a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it.
 
@@ -101,13 +107,13 @@ You fall where there is no floor, and after a long fall you are back at the star
 
 The creature sees you from far when you stand near any light of the level.
 
-A level plays all of these, and its functions too. The *Add* menu of the editor lists them all; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
+A level plays all of these, and its functions too. The *Add* menu of the editor lists them; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
 
 | Object | In this game |
 | --- | --- |
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
 | `exit` | Wins the game, or leads to the `arrival` of another level when `leads_to` names one. `levels/small_room.level.json` and `store_room.level.json` are joined like this |
-| `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. There is no picture of the pack yet |
+| `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. Tab shows what is in it |
 | `animated_mesh` | A model that moves with the animations in its file. You walk through it. `levels/hanging_room.level.json` has two: `--start hanging_room`, and walk under the nearer one. Its model is the far mesh of the bat of the engine's mine, made with `tools/creatures` there |
 | `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8. Two with the same `comes_along` in two levels are one, which follows you through the door |
 | `loose_thing` | Hold E or the left button to take hold of it, let go to drop it. The right button throws, the wheel moves it nearer or farther, Q with the mouse turns it. A heavy one is dragged. `levels/workshop.level.json` has crates and stones |
@@ -117,6 +123,8 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
 | `save_place`, `checkpoint` | As above |
+| `decal` | A stain on what its box touches. Its `material` is one with `"drawn": "decal"`; this game brings none yet |
+| `area` | Nothing here: it is a named box for the Rust code of a game. For something that happens in a place, take a `trigger` |
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 
@@ -135,12 +143,12 @@ What is the same in every level is in `src/look.rs`: smooth pictures, contact sh
 | `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
 | `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
 | `meshes/things/save_lantern.glb` | Model of a `save_place`. It glows but lights nothing, so the creature does not see you by it |
-| `meshes/things/hanging_lamp.glb` and `hanging_lamp_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The bulb is where the light is |
+| `meshes/things/hanging_lamp.glb` and `hanging_lamp_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The bulb is where the light is. Its wire is 84 cm long; with *Hangs* ticked, *Wire Length* makes it shorter or longer |
 | `meshes/things/enamel_plate.glb` | A `mesh` for a small dark thing to lie on, 0.6 cm above its origin, so that it is seen from across a room |
 | `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
 | `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |
 
-No level plays these five sounds yet. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
+The cellar uses all of these. A sound that plays is part of the state, so naming one in a level changes the hashes of recordings made there.
 
 ## Where things are
 
@@ -149,9 +157,8 @@ No level plays these five sounds yet. A sound that plays is part of the state, s
 | `src/cellar.rs` | The rules: what happens in one tick |
 | `src/level.rs` | Reads a level and says what is wrong with it |
 | `src/things.rs` | Doors, keys, creatures and other placed objects, played by `tickora-objects` |
-| `src/solid.rs` | What placed things do to steps, sight and sound |
-| `src/layout.rs`, `src/added.rs`, `tests/letters` | The cellar as it was before, drawn with letters. Only tests use it, and it will go |
-| `src/parts.rs` | The state of the player, lamp, door and creature |
+| `src/added.rs` | What the game says about a level in the editor |
+| `src/parts.rs` | The state of the player and his lamp |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |

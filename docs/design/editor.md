@@ -109,20 +109,20 @@ Found after nine more searches, and by reading the source of tools that write th
 
 ### Kinds
 
-A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `save_place`, `checkpoint`, `tiles` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
+A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `save_place`, `checkpoint` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
 
 ### How it maps onto the Rust games we have
 
 | Today | In a level | When |
 | --- | --- | --- |
-| The starter's `layout.txt` | One `tiles` object in `levels/cellar.level.json` holding the rows of text. `Grid` parses them with the game's own legend. Its lamps are light objects, no longer letters | Done, step 13 |
+| The starter's `layout.txt` | 352 placed objects in `levels/cellar.level.json`. Between the two it was one `tiles` object with rows of letters; that kind is gone (step 27 of `objects.md`) | Done |
 | Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
 | `collision.json` from the physics design | `collision`, `collision_profile` and `physical_material` on `mesh` objects; `crates/tickora-collision` reads the level. Shape objects are not made yet | Done for meshes, physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
 
-**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the starter's own editor draws its rooms too, because the game says what the letters stand for (`src/added.rs`): [editor-cellar.png](editor-cellar.png). `tickora-editor` alone draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
+**The two first levels** are in `templates/starter/levels`. Both are made of placed objects, so the editor shows them whole: `docs/design/editor-empty-room.png`. The player walks on what is solid. [editor-cellar.png](editor-cellar.png) is the cellar when its rooms were still letters.
 
 A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
 
@@ -142,7 +142,7 @@ The history is one line of steps with a place in it: undo moves the place back, 
 
 1. **Panels and mouse** build commands directly.
 2. **The agent's tools** build the same commands. When the editor is open, it listens on `127.0.0.1` with a random port and a secret word, both written to `work/editor/link.json`. The `-mcp` program the agent starts finds that file and passes its changes on. When no editor is open, it opens the project by itself, with no window. The agent sees the same tools either way, and stays on stdio. Plain local web servers are open to [attacks from web pages](https://cheatsheetseries.owasp.org/cheatsheets/MCP%5FSecurity%5FCheat%5FSheet.html); a secret word and no HTTP avoid that.
-3. **Files changed by another program.** The editor looks at the changed times of the project's files once a second while it is in use. It compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep. See "Files from outside and backups".
+3. **Files changed by another program.** The editor looks at the changed times of the project's files once a second while it is in use, and a thread of its own looks at `assets/` twice a second, also while the editor rests. It compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep. See "Files from outside and backups".
 
 **What asks the person:** deleting a file, deleting many objects of a level, and changing `tickora.json`. The editor shows a question, and the tool's answer is yes, no, or "still waiting" with a number to ask again. With no editor open, all are refused. Deleting a few objects inside a level is an ordinary step that can be undone, so it does not ask; above which number it asks is in *Preferences*.
 
@@ -159,7 +159,7 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 | Levels, scripts, graphs, materials, items, meters | One step for all that changed between two looks. A new file is no step, because undoing it would delete a file. A file that is gone is a step, and Undo brings it back | Yes |
 | `tickora.json`, languages | Read again, no step, because the editor has no command for them | Yes |
 | `kinds/` | Not used until the project is opened again; a warning says so | Yes |
-| Pictures, models, sounds | Read again, as before | No |
+| Pictures, models, sounds | Read again on a thread of their own, also while the game plays | No |
 | `scenarios/`, `src/` and all else | Not looked at | No |
 
 ### When both sides changed something
@@ -169,7 +169,7 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 - A script, a graph, a material, an item or a meter counts as one setting. So does an object that one side deleted.
 - When both changes together would make a level that cannot be read, the whole file is asked about.
 - A file that cannot be read, or is gone or empty, is looked at a second time before it counts, because another program may be in the middle of writing it. A broken one is a warning, the editor keeps what it had, and saving refuses to write over it.
-- While the game plays in the 3D view, or a value is being dragged or typed, the look waits.
+- While the game plays in the 3D view, or a value is being dragged or typed, the look waits. Material files and the files of assets do not wait for the game to end ([editor-events.md](editor-events.md#files-of-assets-while-it-plays)).
 
 ### What an agent may delete
 
@@ -185,13 +185,16 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 | Before each Play | The same, with what is not saved yet. Nothing changed: no new backup |
 | Before saving, and before a change from outside is taken | The files that are written over or changed |
 | Before a backup is brought back | What is there now |
-| Before an agent deletes or writes over something the person changed and did not save, before a deletion he agreed to, and before an agent's step ends a Redo that holds his work | All that is not saved, and what goes |
+| Before an agent deletes or writes over something the person changed and did not save, before a deletion he agreed to | All that is not saved, and what goes |
+| Before the person deletes or renames an item or a meter | The same, under its own reason, "Before you deleted or renamed something" |
+| Before Redo ends while it holds steps the person took back, by anything but his own next change: an agent's step, an agreed deletion, a file that another program changed, a backup brought back | The files as Redo would make them. The status bar says so. A change that makes no step, an agent's save and Play leave Redo as it is. When no copy can be made, the step of the agent is refused, and the change of the other program waits and the status bar says why |
+| Never | Steps the person took back, when he does something new himself or closes the editor, as in every editor |
 | 10 seconds after a step that is not saved | All unsaved files, and what they looked like when saved. Each new one takes the place of the one before, and saving removes it |
 | The person leaves without saving | The same, kept in the list |
 
 - **After a crash** the copy of unsaved work is still there, and the editor offers it when it opens the project. It comes back as one step that can be undone, and no file is written until the person saves. If a file on disk was changed since, the same question as above is asked, so an old backup never wins by itself. Said no, it stays in the list.
 - **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs, materials, items and meters come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
-- **What is kept:** the newest 20, then the last one of each day for 30 days. This is counted four times: for what the person wrote, for what an agent wrote, for what another program wrote, and for what was kept before an agent took it away. So a night of an agent's saves leaves the person's last versions there. What an agent took away stays 30 days, however many copies that is. All together up to 500 MB: then the oldest go first, the agent's before the person's. The person's last version of each file is never removed. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
+- **What is kept:** the newest 20, then the last one of each day for 30 days. This is counted four times: for what the person wrote, for what an agent wrote, for what another program wrote, and for what was kept before it went away. So a night of an agent's saves leaves the person's last versions there. What went away, by an agent, by another program or by the person himself, stays 30 days, however many copies that is, while all backups together are under 500 MB. Above that the oldest go first, the agent's before the person's. The person's last version of each file is never removed. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
 - **No half files.** A backup is written under another name, pushed to the disk and then renamed. A file of the project is saved in the same way, one after the other, so a crash in between leaves some old and some new, each whole; the unsaved copy brings the rest back.
 - **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). Of its own unsaved work it keeps nothing; what an editor that stopped had not saved, it keeps at once.
 - **A second editor** on the same project does not offer the work of the first.
@@ -214,7 +217,7 @@ The first option is the one built.
 
 | Question | Options | Undo |
 | --- | --- | --- |
-| How changes are noticed | a. Changed times, once a second while the editor is in use (recommended: no new library, and a game's files are few). b. The libraries `notify` and `notify-debouncer-full`, named in "What we reuse": the editor would also notice while it lies idle in the background | `watch_files` in `outside.rs` |
+| How changes are noticed | a. Changed times, once a second while the editor is in use, and twice a second for `assets/` on a thread of its own (recommended: no new library, and a game's files are few). b. The libraries `notify` and `notify-debouncer-full`, named in "What we reuse": the editor would also notice while it lies idle in the background | `watch_files` in `outside.rs` |
 | A script or material changed on both sides | a. Ask, as for a setting (recommended: neither text is lost without a word). b. The text on disk wins and Undo brings yours back, as it was before | `Joining::text` in `both.rs` |
 | One answer for all | a. One answer for everything in the question (recommended: short, and rare). b. One for each setting | `Asks::Outside` |
 | How often unsaved work is copied | a. 10 seconds after a step (recommended: little is lost, and a level is a small file). b. After each step. c. Every minute | `SECONDS_UNTIL_KEPT` |
@@ -267,7 +270,7 @@ Versions and minimum Rust are from crates.io.
 | Icons | [egui-phosphor](https://github.com/amPerl/egui-phosphor) 0.15, [egui-lucide](https://crates.io/crates/egui-lucide) 0.2, [egui_material_icons](https://crates.io/crates/egui_material_icons) 0.10 | **Use egui-phosphor.** A font of thin line icons for egui 0.38, under MIT or Apache, so an icon takes a colour and a size as text does. I saw the other two only in the list of crates.io and tried only this one. Its helper that mixes icons into text is not used: the text font has signs of its own at the same numbers |
 | Node graphs | [egui-snarl](https://github.com/zakarumych/egui-snarl) 0.14 (egui 0.38) | **Use later, for drawing only.** Our file stays the graph. Not needed for the first editor |
 | Terminal | [alacritty_terminal](https://crates.io/crates/alacritty_terminal) 0.26, [egui_term](https://github.com/kemokempo/egui_term) (egui 0.35 on its main branch, tested on Windows by its author; the published 0.1.0 is on egui 0.31), [vt100](https://crates.io/crates/vt100), [portable-pty](https://crates.io/crates/portable-pty) 0.9 | **Use alacritty_terminal, adapt egui_term's drawing and keys.** The first holds both the screen and the [Windows and Linux shell connection](https://github.com/alacritty/alacritty/blob/master/alacritty_terminal/src/tty/windows/conpty.rs), so portable-pty is not needed |
-| Watching files | [notify](https://github.com/notify-rs/notify) 9.0.1 with its [debouncer](https://docs.rs/notify-debouncer-full) 0.8 | **Not used yet.** Asking for the changed times once a second does it without a library. Adding both is an open choice, see "Files from outside and backups" |
+| Watching files | [notify](https://github.com/notify-rs/notify) 9.0.1 with its [debouncer](https://docs.rs/notify-debouncer-full) 0.8 | **Not used yet.** Asking for the changed times does it without a library. Adding both is an open choice, see "Files from outside and backups" |
 | Undo | HPL2's action list, [undo](https://crates.io/crates/undo) 0.52, [json-patch](https://docs.rs/json-patch/) 6.0 | **Write our own.** HPL2's code is under the GPL alone, which the small studio and paid licences cannot include. The `undo` crate stores code-like edits. json-patch names list items by position, which breaks when objects are sorted, and I found no way back in it. Ours is a few hundred lines on ids |
 | Git | [git2](https://crates.io/crates/git2) 0.22, [gix](https://github.com/GitoxideLabs/gitoxide/blob/main/crate-status.md) 0.91, the `git` program | **Use git2, without its network parts.** gix lists checkout, reset, stash and merge as not done. The `git` program may not be on a player's PC |
 | Backups | Unreal's [autosave and recovery](https://dev.epicgames.com/documentation/en-us/unreal-engine/recovery-hub-in-unreal-engine) | **Write our own.** Project files are small text, so a dated copy of the changed ones is enough |

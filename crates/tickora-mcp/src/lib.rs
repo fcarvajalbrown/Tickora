@@ -23,6 +23,7 @@ pub mod saved;
 pub mod scenario;
 pub mod schemas;
 pub mod scripts;
+mod seeds;
 pub mod server;
 pub mod session;
 mod several;

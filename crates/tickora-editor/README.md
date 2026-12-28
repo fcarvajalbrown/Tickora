@@ -21,7 +21,7 @@ The mouse in the 3D view works as in Unreal:
 
 *Edit > Mouse > Blender* gives the middle button to orbiting, with Shift to panning and with Ctrl to zooming. *Help > Keys and Mouse*, or F1, lists every key and every move of the mouse, from the tables the editor itself uses (`src/acts.rs`, `src/moves.rs`, `src/flight.rs`).
 
-A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. *Add* lists every kind; one that needs a model or a sound, such as a door, asks for the file first. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
+A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. *Add* lists every kind a game plays, so not `prefab`; one that needs a model or a sound, such as a door, asks for the file first. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
 
 The view is drawn again only when the level, the camera or its size changed.
 
@@ -61,7 +61,7 @@ A game is linked into its own editor, so the editor runs the game's Rust rules. 
 tickora_editor::run::<MyGame>(&folder_of_the_project)
 ```
 
-A level can hold things that only the game understands, such as a map in letters. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, warnings, and whether the level is too dark to be edited with its lights on. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter's is `src/added.rs`:
+A level can hold things that only the game understands, such as a prefab of its own. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, and warnings. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter only adds warnings, in `src/added.rs`:
 
 ```rust,ignore
 tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_the_level)
@@ -89,7 +89,7 @@ The second process is the editor's own program with `--game` as its first word, 
 
 ## The view
 
-A level opens as the game draws it, dark when the game is dark; Alt+3 shows it without its lights and Alt+4 with them. When its game calls it too dark to be edited, the status bar says so the first time. The button that names the view, and the View menu, have the others:
+A level opens as the game draws it, dark when the game is dark; Alt+3 shows it without its lights and Alt+4 with them. The button that names the view, and the View menu, have the others:
 
 | View | Shows |
 | --- | --- |

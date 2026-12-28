@@ -4,9 +4,9 @@ This page takes you from a copy of the engine to a small room that can be won an
 
 You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
 
-**The editor reads your files again** once you have saved a level, a script, a material, an item, a picture or a model in another program and are back in its window, and says so in the status bar. That is one step, which Ctrl+Z takes back; only a picture or a model is no step. If you changed the same setting in the editor and have not saved it, the editor shows both and asks which one stays. Two things still need more: a file in `kinds/` is used when you open the project again, and Play in the 3D view keeps the materials, models and sounds it began with. *Play in Window*, Alt+Shift+P, always has the new ones.
+**The editor reads your files again** once you have saved a level, a script, a material, an item, a picture or a model in another program, and says so in the status bar. That is one step, which Ctrl+Z takes back; only a picture or a model is no step. If you changed the same setting in the editor and have not saved it, the editor shows both and asks which one stays. A picture, a model, a material or a sound is seen or heard at once, also while the game plays in the 3D view; a broken one keeps the last good one and the status bar says so, and so does one deleted while the game plays, until the game ends. Three things need more: what is solid about a changed model waits for the next Play, a file in `kinds/` is used when you open the project again, and *Play in Window*, Alt+Shift+P, has new files when you start it again.
 
-**The editor makes backups by itself,** in `work/editor/backups` of your game: when it opens the project, before each Play, before it saves, and 10 seconds after a change you have not saved. If the editor or the PC stops, open the project again and choose *Bring It Back*; nothing is written to your files until you save. *File > Backups...* lists the older copies and brings one back, after a question. The newest 20 of your own stay, then the last one of each day for 30 days, and as many again of what an agent wrote and of what another program wrote. What an agent took away from your unsaved work stays 30 days. All together it is up to 500 MB, and never less than one copy of each file and your own last version of it. Pictures, models, sounds and Rust code are not in them: keep those in git.
+**The editor makes backups by itself,** in `work/editor/backups` of your game: when it opens the project, before each Play, before it saves, and 10 seconds after a change you have not saved. If the editor or the PC stops, open the project again and choose *Bring It Back*; nothing is written to your files until you save. *File > Backups...* lists the older copies and brings one back, after a question. The newest 20 of your own stay, then the last one of each day for 30 days, and as many again of what an agent wrote and of what another program wrote. What an agent took away from your unsaved work, and what you deleted or renamed yourself in the panels *Item* and *Meter*, stays 30 days. All together it is up to 500 MB: above that the oldest go sooner, but one copy of each file and your own last version of it always stay. Pictures, models, sounds and Rust code are not in them: keep those in git.
 
 ## 1. Make the game and open it
 
@@ -26,7 +26,7 @@ The first command writes the folder `drowned-chapel` beside the engine's. The la
 
 ## 2. Take the empty room as your own
 
-The cellar is a finished level of 352 objects. Start from the empty room instead: it is easier to see what you did.
+The cellar is a finished level of 356 objects. Start from the empty room instead: it is easier to see what you did.
 
 1. *File > Open Level > levels/empty_room.level.json*.
 2. *File > Save Level As...*, name it `Flooded room`, press Enter.
@@ -81,7 +81,7 @@ The steps run from top to bottom. *Wait* puts off all that stands below it, *Sho
     {"id": "mesh-aaaj", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "mesh-aaak", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1200, 300, 0], "turn": [0, 180, 0], "set": {"mesh": "meshes/wall_a.glb"}},
     {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "key": "key-aaaa", "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
-    {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/flask.glb", "label": "door key"}},
+    {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/things/key.glb", "label": "door key"}},
     {"id": "exit-aaaa", "kind": "exit", "name": "Way out", "at": [1140, 300, 100]},
     {"id": "creature-aaaa", "kind": "creature", "name": "Sleeper", "at": [120, 680, 0], "turn": [0, -45, 0], "set": {"asleep": true, "alert_sound": "audio/creature_alert.wav", "breath_sound": "audio/creature_breath.wav", "step_sound": "audio/creature_step_1.wav", "step_sound_2": "audio/creature_step_2.wav", "step_sound_3": "audio/creature_step_3.wav"}},
     {"id": "trigger-aaaa", "kind": "trigger", "name": "Around the key", "at": [650, 650, 100], "set": {"size": [300, 300, 200]}, "on": [{"when": "entered", "run": "darkness", "once": true}]}
@@ -91,7 +91,7 @@ The steps run from top to bottom. *Wait* puts off all that stands below it, *Sho
 
 3. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
 
-**It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
+**It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out."
 
 Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door lists the keys of the level by name.
 

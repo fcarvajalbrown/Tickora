@@ -187,6 +187,12 @@ Read once by somebody else, still before any build. Mended: `SoundId` was not im
 
 Next step: `cargo fmt`, then clippy with `-D warnings` and the tests of `tickora-app`, `tickora-objects`, `tickora-script`, `tickora-project` and `starter-game`, and mend what they find. Look whether `levels/small_room.tkc` changed. Then the pictures of step 18, and the Linux tests of `tickora-project`, `-script`, `-objects`, `-play`, `-physics`, `-level`, `-mcp`, `-editor` and `starter-game` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the pinned hashes have to come out the same.
 
+## Step 27: the letters are gone (`overnight/no-letters`)
+
+Done: code, tests, docs and new hashes. Run 52338466889 passed on 5064034c.
+
+Mended after the check by a fresh reader: what to do with an old map is said to the end, also for kinds built on it and exits into it; a level whose floors all have `collision` `none` is told so; the test of muffled sound asks the game's own `Cellar::muffling`; boxes made from letters and the way round for sound left `tickora-objects`. A creature may again stand still for only 30 ticks in `a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good`: 150 had no good reason, since its waiting timer can be read from its state.
+
 ## The panels Item and Meter
 
 On `overnight/item-panels`, step 15 of `docs/design/remembering.md`; what they do and the six open choices are there under "The panels". All tests of run 52353789705 pass on Windows and Linux; that run failed only at `cargo fmt --check`, mended since. No picture of the panels and no real window has been seen.

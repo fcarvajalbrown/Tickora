@@ -19,7 +19,7 @@
     {"at": 600, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}},
     {"at": 600, "audio": [0, 600], "sound": "creature_alert, once, 2400 cm", "starts": {"min": 1}},
     {"at": 600, "audio": [0, 600], "sound": "caught", "starts": {"eq": 1}},
-    {"at": 600, "state_hash": "17400763354164555623"},
-    {"at": 600, "replay_hash": "18314102225866850569"}
+    {"at": 600, "state_hash": "16325790011772561653"},
+    {"at": 600, "replay_hash": "6366555166423381767"}
   ]
 }

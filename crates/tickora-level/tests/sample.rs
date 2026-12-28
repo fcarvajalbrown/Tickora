@@ -128,11 +128,7 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         .iter()
         .map(|warning| warning.to_string())
         .collect();
-    let undrawn = [
-        "prefab-prf7: is not drawn yet",
-        "tiles-tls8: is not drawn yet",
-    ];
-    assert_eq!(warnings, undrawn);
+    assert_eq!(warnings, ["prefab-prf7: is not drawn yet"]);
     let kinds: BTreeSet<&str> = level.objects().map(|object| object.kind()).collect();
     let missing = KINDS.iter().map(|kind| kind.name());
     let missing: Vec<&str> = missing.filter(|kind| !kinds.contains(kind)).collect();
@@ -143,7 +139,6 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "decal",
         "door",
         "drawer",
-        "echo_zone",
         "exit",
         "item",
         "key",

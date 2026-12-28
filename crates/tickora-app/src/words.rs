@@ -41,6 +41,7 @@ pub const SHOWN: &[&str] = &[
     "Drop",
     "Frame limit",
     "Fullscreen",
+    "Go back further",
     "Invert Y",
     "JOURNAL",
     "LEAVE FOR THE MENU?",

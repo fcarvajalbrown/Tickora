@@ -153,7 +153,7 @@ impl Hand {
 }
 
 fn yaws(cellar: &Cellar, door: &str) -> Vec<Fx> {
-    let things = cellar.things().unwrap();
+    let things = cellar.things();
     let drawn = things.objects().drawn(cellar.what_there_is());
     let leaves = drawn.filter(|thing| thing.id == door);
     leaves.map(|leaf| leaf.turn[1]).collect()
@@ -218,7 +218,7 @@ fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sou
         },
     );
     let is_lit = |cellar: &Cellar| {
-        let objects = cellar.things().unwrap().objects();
+        let objects = cellar.things().objects();
         objects.brightness(cellar.what_there_is(), lamp) > Some(Fx::ZERO)
     };
     runner.run(&log, 1);
@@ -229,7 +229,7 @@ fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sou
     let mut out_at = None;
     for tick in 1..TICKS_TO_REACH_IT {
         runner.run(&log, 1);
-        let things = runner.sim().things().unwrap();
+        let things = runner.sim().things();
         assert_eq!(things.mistakes().count(), 0);
         let mut sounds = things.objects().playing(runner.sim().what_there_is());
         heard |= sounds.any(|playing| playing.id == sound);
@@ -327,6 +327,6 @@ fn a_changed_level_acts_in_the_cellar_that_is_played_and_keeps_where_the_player_
         "Torch"
     );
     runner.run(&log, 1);
-    assert_eq!(runner.sim().things().unwrap().mistakes().count(), 0);
+    assert_eq!(runner.sim().things().mistakes().count(), 0);
     std::fs::remove_dir_all(root).unwrap();
 }

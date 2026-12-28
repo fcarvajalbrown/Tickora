@@ -417,7 +417,7 @@ fn what_is_not_drawn_is_a_warning_and_a_level_without_a_start_is_seen_whole() {
     desk.idle(4);
     let view = desk.editor.app().view();
     let warnings: Vec<String> = view.warnings().iter().map(ToString::to_string).collect();
-    assert_eq!(warnings.len(), 4, "{warnings:?}");
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
     let size = view.place().unwrap().size();
     let lens = Lens::new(view.camera().unwrap(), size.x as u32, size.y as u32);
     let level = desk.editor.app().project().unwrap().level().unwrap();

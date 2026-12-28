@@ -9,7 +9,7 @@ use tickora_project::ObjectId;
 
 use crate::acts::Act;
 use crate::app::EditorApp;
-use crate::fields::title;
+use crate::fields::{is_offered, title};
 use crate::icons;
 use crate::look;
 use crate::moves::MouseStyle;
@@ -188,7 +188,8 @@ impl EditorApp {
             return None;
         };
         let mut chosen = None;
-        for kind in project.project().kinds().iter() {
+        let kinds = project.project().kinds().iter();
+        for kind in kinds.filter(|kind| is_offered(kind)) {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
                 kind: kind.name().to_string(),

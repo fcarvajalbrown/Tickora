@@ -1,10 +1,12 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tickora_app::bindings::{Act, FILE, Layout, Press};
 use tickora_app::canvas::Canvas;
 use tickora_app::controls_page::Said;
-use tickora_app::front::{BY_HAND, CHECKPOINT, Front, Pick, SAVES, Situation};
+use tickora_app::front::{BY_HAND, CHECKPOINT, CHECKPOINT_BEFORE, Front, Pick, SAVES, Situation};
+use tickora_app::further::Further;
 use tickora_app::game::menu_key;
 use tickora_app::input::{Held, MouseLook};
 use tickora_app::journal_page::{JournalPage, Turned};
@@ -12,7 +14,7 @@ use tickora_app::nav::{Nav, nav};
 use tickora_app::pack_page::{Asked, PackPage};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
 use tickora_app::report::{note, tell};
-use tickora_app::saves::{Kept, Written};
+use tickora_app::saves::{Kept, Older, Written};
 use tickora_app::settings::Chosen;
 use tickora_app::sheet::{Letter, Reader, translated, wrapped};
 use tickora_app::{
@@ -20,7 +22,7 @@ use tickora_app::{
     MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Preferences, Saves, Sound,
     Stage, Words, font, store,
 };
-use tickora_core::noise::Location;
+use tickora_assets::AssetSet;
 use tickora_mcp::Playable;
 use tickora_objects::OnScreen;
 use tickora_play::Mover;
@@ -28,18 +30,16 @@ use tickora_project::Saving;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
-use crate::layout::EXIT;
 use crate::parts::{Outcome, Player};
 use crate::screens::{
-    A_CREATURE, A_WAY_OUT, CAUGHT, ESCAPED, FOR_THE_MENU, FROM_BEFORE_A_CHANGE, LOADING, LOOK,
-    SAVED, SAVING, SETTINGS, TO_START_AGAIN, VIEW_WIDTHS,
+    CAUGHT, ESCAPED, FOR_THE_MENU, FROM_BEFORE_A_CHANGE, LOADING, LOOK, SAVED, SAVING, SETTINGS,
+    TO_START_AGAIN, VIEW_WIDTHS,
 };
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
-use crate::{level, look};
+use crate::{assets, level, look};
 
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const LIGHT_AGAIN_TICKS: u64 = TICKS_PER_SECOND as u64 / 2;
-const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Key {
@@ -190,8 +190,6 @@ impl Default for Hints {
     }
 }
 
-type Positions = ([f64; 3], Option<[f64; 3]>);
-
 pub struct Window {
     stage: Stage<Cellar>,
     project: Option<PathBuf>,
@@ -205,10 +203,10 @@ pub struct Window {
     running: bool,
     sprinting: bool,
     pressed: Vec<Command>,
-    before: Positions,
-    began: u64,
+    before: [f64; 3],
     arrived: Option<u64>,
     saves: Option<Saves>,
+    further: Further,
     uses_unsaved: Vec<(u64, u16)>,
     front: Front,
     title: String,
@@ -266,7 +264,7 @@ impl Game for Window {
         }
         let settings = Chosen::open(options, VIEW_WIDTHS).with_languages(languages);
         Window {
-            before: places(stage.sim()),
+            before: eyes(stage.sim()),
             stage,
             project: options.project.clone(),
             held: Held::default(),
@@ -279,12 +277,12 @@ impl Game for Window {
             running: false,
             sprinting: false,
             pressed: Vec::new(),
-            began: 0,
             arrived: None,
             saves: options
                 .data
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
+            further: Further::default(),
             uses_unsaved: Vec::new(),
             front: Front::new(settings, SETTINGS),
             title: level::name_of_the_game(options.project.as_deref())
@@ -304,6 +302,11 @@ impl Game for Window {
         self.stage.sim_mut().change(place)?;
         self.project = place.project.map(Path::to_path_buf);
         Ok(())
+    }
+
+    fn wear(folder: &Path, assets: &Arc<AssetSet>) -> bool {
+        assets::wear(folder, assets);
+        true
     }
 
     fn stage(&self) -> &Stage<Cellar> {
@@ -502,8 +505,12 @@ impl Game for Window {
         let restarted = commands.contains(&Command::Restart);
         if restarted {
             (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
-            self.began = self.stage.ticks();
             self.uses_unsaved.clear();
+            let written = self.saves.as_mut().map(Saves::wait);
+            for one in written.unwrap_or_default() {
+                self.settle(one);
+            }
+            self.further.began_anew();
             commands.retain(|command| !matches!(command, Command::NotSaved { .. }));
         }
         let down = |key| i8::from(self.controls.is_down(&self.held, key));
@@ -545,7 +552,7 @@ impl Game for Window {
                 Command::Look { yaw, pitch }
             });
         }
-        self.before = places(self.stage.sim());
+        self.before = eyes(self.stage.sim());
         let leaves = self.is_loading();
         self.stage.step(commands);
         if leaves {
@@ -554,9 +561,10 @@ impl Game for Window {
         }
         let restarted = restarted || leaves;
         if restarted {
-            self.before = places(self.stage.sim());
+            self.before = eyes(self.stage.sim());
         }
         self.follow_the_screen();
+        self.count_a_quick_death();
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
     }
@@ -567,12 +575,9 @@ impl Game for Window {
 
     fn draw(&self, width: u32, height: u32) -> Picture {
         let cellar = self.stage.sim();
-        let (player, creature) = places(cellar);
         let part = self.stage.alpha();
         let mut eye = look::eye(cellar);
-        eye.at = look::between(self.before.0, player, part);
-        let creature = self.before.1.zip(creature);
-        eye.creature = creature.map(|(before, now)| look::between(before, now, part));
+        eye.at = look::between(self.before, eye.at, part);
         if cellar.outcome() == Outcome::Playing {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
@@ -738,6 +743,7 @@ impl Window {
         Situation {
             save_is_offered: cellar.plan().saving == Saving::Menu,
             is_playing: cellar.outcome() == Outcome::Playing,
+            may_go_back_further: self.further.is_offered(),
         }
     }
 
@@ -841,13 +847,28 @@ impl Window {
         Action::Stay
     }
 
+    fn count_a_quick_death(&mut self) {
+        if self.stage.sim().outcome() != Outcome::Caught {
+            return;
+        }
+        let saves = self.saves.as_ref();
+        let is_there = || saves.is_some_and(|saves| saves.read(CHECKPOINT_BEFORE).is_ok());
+        self.further.died(self.stage.ticks(), is_there);
+    }
+
     fn save(&mut self, name: &str) -> Result<(), String> {
         let saves = self
             .saves
             .as_mut()
             .ok_or("There is no folder to save in.")?;
         let save = self.stage.to_save(Self::NAME);
-        saves.write_behind(name, save.map_err(|error| error.to_string())?);
+        let save = save.map_err(|error| error.to_string())?;
+        let older = if name == CHECKPOINT {
+            self.further.older()
+        } else {
+            Older::Replaced
+        };
+        saves.write_behind_over(name, save, older);
         Ok(())
     }
 
@@ -875,6 +896,9 @@ impl Window {
     }
 
     fn settle(&mut self, written: Written) {
+        if written.name == CHECKPOINT && written.result.is_ok() {
+            self.further.wrote_a_checkpoint();
+        }
         if written.name == BY_HAND {
             let uses = std::mem::take(&mut self.uses_unsaved).into_iter();
             let (settled, waiting): (Vec<_>, Vec<_>) =
@@ -907,7 +931,11 @@ impl Window {
             .saves
             .as_mut()
             .ok_or("There is no folder with saves.")?;
-        let save = saves.read_the_newest(name)?;
+        let save = saves.read_the_newest(name);
+        for one in saves.written() {
+            self.settle(one);
+        }
+        let save = save?;
         let place = Place {
             project: self.project.as_deref(),
             start: save.start.as_deref(),
@@ -922,15 +950,15 @@ impl Window {
         let mover = cellar.player::<Mover>();
         (self.walking, self.running) = ((mover.forward, mover.right), mover.running);
         self.lean = mover.lean;
-        self.before = places(cellar);
+        self.before = eyes(cellar);
         self.held.release_all();
         self.look.take();
         self.pressed.clear();
         self.uses_unsaved.clear();
         self.notice = None;
-        self.began = 0;
         self.arrived = None;
         self.loaded = true;
+        self.further.loaded(name, self.stage.ticks());
         Ok(())
     }
 
@@ -966,7 +994,7 @@ impl Window {
             journal: self.journal.clone(),
             ..Hints::new(&self.controls, self.stage.device(), self.front.words())
         };
-        words(canvas, cellar, self.stage.ticks(), self.began, &hints);
+        words(canvas, cellar, &hints);
         if cellar.outcome() != Outcome::Playing {
             return;
         }
@@ -981,7 +1009,7 @@ impl Window {
     }
 }
 
-pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints: &Hints) {
+pub fn words(canvas: &mut Canvas, cellar: &Cellar, hints: &Hints) {
     let metrics = Metrics::new(canvas.width, canvas.height);
     let (heading, body) = (font::face(metrics.heading), font::face(metrics.body));
     let height = canvas.height as i32;
@@ -1052,17 +1080,6 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         };
         centred(canvas, body, &text, height * 3 / 5, 0, color);
     }
-    let since = tick.saturating_sub(began);
-    if since < OPENING_TICKS {
-        let left = (OPENING_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
-        let exit = (!cellar.grid().marked(EXIT).is_empty()).then_some(A_WAY_OUT);
-        let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
-        for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
-            let y = height * 3 / 4 + row * line;
-            let text = hints.words.of(text);
-            centred(canvas, body, &text, y, 0, faded(TEXT, left));
-        }
-    }
 }
 
 fn titles(cellar: &Cellar) -> Vec<String> {
@@ -1092,9 +1109,6 @@ fn with_the_letter<T>(
     }))
 }
 
-fn places(cellar: &Cellar) -> Positions {
-    (
-        look::place(&cellar.eye()),
-        cellar.creature().map(look::place),
-    )
+fn eyes(cellar: &Cellar) -> [f64; 3] {
+    look::place(&cellar.eye())
 }

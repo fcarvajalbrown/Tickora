@@ -226,7 +226,6 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ("tickora_describe_kind", json!({})),
         ("tickora_describe_kind", json!({ "kind": "world" })),
         ("tickora_describe_kind", json!({ "kind": "mesh" })),
-        ("tickora_describe_kind", json!({ "kind": "tiles" })),
         ("tickora_describe_kind", json!({ "kind": "door" })),
         ("tickora_describe_kind", json!({ "kind": "note" })),
         ("tickora_describe_kind", json!({ "kind": "creature" })),

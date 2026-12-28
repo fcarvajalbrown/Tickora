@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use egui::viewport::CursorGrab;
@@ -12,13 +13,17 @@ use tickora_app::{
     Action, ButtonInput, Controllers, KeyCode, KeyInput, MouseButton, MouseScrollDelta, Options,
     PadEvent,
 };
+use tickora_assets::AssetSet;
+use tickora_assets::set::MESH_ENDINGS;
+use tickora_audio::import::ENDINGS as SOUND_ENDINGS;
 use tickora_core::path::AssetPath;
 use tickora_objects::{Waits, taken_while_playing, waiting};
 use tickora_project::project::LEVEL_FOLDER;
-use tickora_project::{Level, level_name, script_of};
+use tickora_project::{Level, Value, level_name, script_of};
 use tickora_script::rows::Script;
 
 use crate::canvas::{Canvas, Graphics};
+use crate::carried::Thing;
 use crate::fields::Target;
 use crate::game::{Guest, LinkedGame, guarded};
 use crate::keys;
@@ -71,12 +76,17 @@ pub struct Play {
     start: String,
     in_game: Option<InGame>,
     follows: Result<(), String>,
+    takes_files: bool,
+    worn: Arc<AssetSet>,
+    pictures_sent: u32,
+    count_later: BTreeSet<AssetPath>,
 }
 
 struct InGame {
     revision: u64,
     level: Level,
     script: Option<String>,
+    items: BTreeSet<AssetPath>,
     waits: Vec<Waits>,
 }
 
@@ -173,6 +183,27 @@ fn check_script(level: &AssetPath, text: Option<&String>) -> Result<(), String> 
     })
 }
 
+fn item_files(project: &OpenProject) -> BTreeSet<AssetPath> {
+    let files = project.project().texts().map(|(file, _)| file);
+    let items = files.filter(|file| Thing::Item.name(file).is_some());
+    items.cloned().collect()
+}
+
+impl InGame {
+    fn check_items(&self, project: &OpenProject, script: Option<&String>) -> Result<(), String> {
+        if script == self.script.as_ref() {
+            return Ok(());
+        }
+        let now = item_files(project);
+        match self.items.difference(&now).next() {
+            None => Ok(()),
+            Some(gone) => Err(format!(
+                "{gone} was renamed or deleted, and the script changed with it. The next Play has both"
+            )),
+        }
+    }
+}
+
 impl Play {
     pub(crate) fn follow(&mut self, project: &OpenProject) -> Option<String> {
         let kinds = project.project().kinds();
@@ -187,7 +218,9 @@ impl Play {
         let told = if is_same {
             Ok(())
         } else {
-            check_script(&self.file, script.as_ref()).and_then(|()| self.hand_over(project))
+            check_script(&self.file, script.as_ref())
+                .and_then(|()| in_game.check_items(project, script.as_ref()))
+                .and_then(|()| self.hand_over(project))
         };
         let in_game = self.in_game.as_mut()?;
         in_game.revision = project.revision();
@@ -199,6 +232,48 @@ impl Play {
         self.follows = told;
         let reason = self.follows.as_ref().err().filter(|_| is_news)?;
         Some(format!("The game goes on as it was. {reason}"))
+    }
+
+    pub(crate) fn wear(&mut self, project: &OpenProject) {
+        let set = project.assets().set();
+        if Arc::ptr_eq(set, &self.worn) {
+            return;
+        }
+        self.worn = set.clone();
+        let folder = project.asset_folder();
+        self.with(|guest| guest.wear(&folder, set));
+    }
+
+    pub(crate) fn takes_files(&self) -> bool {
+        self.takes_files
+    }
+
+    pub(crate) fn count_later(&mut self, files: &[AssetPath]) -> bool {
+        let files: Vec<AssetPath> = files
+            .iter()
+            .filter(|file| file.has_ending(&MESH_ENDINGS) || file.has_ending(&SOUND_ENDINGS))
+            .cloned()
+            .collect();
+        let is_news = !files.is_empty();
+        self.count_later.extend(files);
+        is_news
+    }
+
+    pub(crate) fn counts_later(&self, target: &Target) -> Vec<&AssetPath> {
+        let (Target::Object(id), Some(in_game)) = (target, &self.in_game) else {
+            return Vec::new();
+        };
+        let Some(object) = in_game.level.object(id) else {
+            return Vec::new();
+        };
+        let settings = object.settings();
+        let files = settings.written().filter_map(|(_, value)| match value {
+            Value::Text(text) => AssetPath::new(text).ok(),
+            _ => None,
+        });
+        files
+            .filter_map(|file| self.count_later.get(&file))
+            .collect()
     }
 
     fn hand_over(&mut self, project: &OpenProject) -> Result<(), String> {
@@ -235,6 +310,7 @@ impl Play {
             start,
             folder,
         } = Handover::write(project, project.file())?;
+        let takes_files = game.wear(&project.asset_folder(), project.assets().set());
         let options = Options {
             seed: Some(seed),
             start: Some(start.clone()),
@@ -270,9 +346,14 @@ impl Play {
                 revision: project.revision(),
                 level: level.clone(),
                 script: script_text(project, project.file()),
+                items: item_files(project),
                 waits: Vec::new(),
             }),
             follows: Ok(()),
+            takes_files,
+            worn: project.assets().set().clone(),
+            pictures_sent: 0,
+            count_later: BTreeSet::new(),
         })
     }
 
@@ -298,6 +379,10 @@ impl Play {
 
     pub fn has_the_mouse(&self) -> bool {
         self.held_from.is_some()
+    }
+
+    pub fn pictures_sent(&self) -> u32 {
+        self.pictures_sent
     }
 
     pub fn place(&self) -> Option<Rect> {
@@ -610,6 +695,7 @@ impl Play {
         }
         if let Some(picture) = self.with(|guest| guest.draw(width, height)) {
             canvas.show(&picture)?;
+            self.pictures_sent += canvas.pictures_sent();
         }
         self.canvas = Some(canvas);
         Ok(())

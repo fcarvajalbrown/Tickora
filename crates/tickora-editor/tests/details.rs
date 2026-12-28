@@ -13,10 +13,13 @@ use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
-use tickora_project::{Author, Command, Edit, Field, Line, Object, ObjectId, Value, script_of};
+use tickora_project::{
+    Author, Command, Edit, Field, Hundredths, Line, Object, ObjectId, Value, script_of,
+};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 
 const LAMP: &str = "point_light-cld4";
+const NOTE: &str = "note-aaaa";
 
 struct Desk {
     folder: Folder,
@@ -48,8 +51,29 @@ impl Desk {
 
     fn with_lamp(name: &str) -> Desk {
         let mut desk = Desk::new(name);
+        desk.make_tall();
         desk.choose("Cold light");
         desk
+    }
+
+    fn make_tall(&mut self) {
+        self.window.set_size(vec2(1920.0, 2200.0));
+        self.window.run_steps(4);
+    }
+
+    fn add_a_note(&mut self) {
+        let id = ObjectId::new(NOTE).unwrap();
+        let mut note = Object::new(id.clone(), "note", [Hundredths::ZERO; 3]);
+        let project = self.window.state_mut().project_mut().unwrap();
+        let kinds = project.project().kinds();
+        let model = Value::Text("meshes/flask.glb".to_string());
+        note.set(kinds, "model", model).unwrap();
+        note.set(kinds, "text", Value::Lines(Vec::new())).unwrap();
+        let create = Command::new(&project.file().clone(), Edit::Create(note));
+        let added = project.run(Author::Person, "Add a note", vec![create]);
+        added.unwrap();
+        self.window.state_mut().select(Some(Target::Object(id)));
+        self.window.run_steps(6);
     }
 
     fn find<'a>(&'a self, role: Role, label: &'a str) -> Node<'a> {
@@ -281,16 +305,18 @@ fn every_type_of_setting_has_a_control_that_works() {
     let sharpness = desk.setting("spot_light-blb3", "shadow_resolution");
     assert_eq!(sharpness, Value::Text("low".to_string()));
 
-    desk.search_for("tiles-tls8");
-    desk.enter(Role::SpinButton, "Tile", "100");
-    assert_eq!(desk.setting("tiles-tls8", "tile"), Value::Whole(100));
-    desk.write(Role::MultilineTextInput, "Rows", "##");
+    desk.search_for("zone-tls8");
+    desk.enter(Role::SpinButton, "Priority", "100");
+    assert_eq!(desk.setting("zone-tls8", "priority"), Value::Whole(100));
+
+    desk.add_a_note();
+    desk.write(Role::MultilineTextInput, "Text", "Do not");
     desk.press(Modifiers::NONE, Key::Enter);
-    desk.window.event(egui::Event::Text("..".to_string()));
+    desk.window.event(egui::Event::Text("go in.".to_string()));
     desk.window.run_steps(2);
     desk.choose("Bulb");
-    let rows = Value::Lines(vec!["##".to_string(), "..".to_string()]);
-    assert_eq!(desk.setting("tiles-tls8", "rows"), rows);
+    let text = ["Do not", "go in."].map(str::to_string);
+    assert_eq!(desk.setting(NOTE, "text"), Value::Lines(text.to_vec()));
 
     desk.choose("Corner of a cellar");
     desk.enter(Role::SpinButton, "Fog Density", "0.25");
@@ -298,7 +324,7 @@ fn every_type_of_setting_has_a_control_that_works() {
     let level = desk.project().level().unwrap();
     assert_eq!(level.name, "Cellar");
     assert!(level.write().contains("\"fog_density\": 0.25"));
-    assert_eq!(desk.steps().len(), 11);
+    assert_eq!(desk.steps().len(), 12);
 }
 
 #[test]
@@ -526,9 +552,9 @@ fn the_3d_view_follows_a_drag_in_details() {
 fn an_object_chosen_elsewhere_is_brought_into_sight_in_the_outliner() {
     let mut desk = Desk::new("scroll");
     desk.choose("Room");
-    let label = "tiles-tls8";
+    let label = "zone-tls8";
     let list = desk.find(Role::TreeItem, "Corner of a cellar").rect();
-    for (id, name) in [("tiles-tls8", label), ("mesh-wal3", "Wall")] {
+    for (id, name) in [("zone-tls8", label), ("mesh-wal3", "Wall")] {
         let chosen = Target::Object(ObjectId::new(id).unwrap());
         desk.window.state_mut().select(Some(chosen));
         desk.window.run_steps(4);
@@ -602,6 +628,7 @@ fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
     std::fs::write(&layout, "no layout").unwrap();
     let mut desk = Desk::with_layout(folder, LayoutFile::open(&layout));
     desk.window.get_by_label_contains("was not used");
+    desk.make_tall();
     desk.choose("Cold light");
     desk.enter(Role::SpinButton, "Intensity", "-1");
     desk.window.get_by_label_contains("Not changed");

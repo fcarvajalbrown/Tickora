@@ -144,7 +144,6 @@ Thin slices, approved by Felipe: each version ends in something visible, with wh
 
 ## 12. Open Questions
 
-- Which game proves 1.0.0: El Chiflón del Diablo or the lighthouse.
 - Star target, and the timeframe for it.
 - Whether console and mobile ports and an asset marketplace are non-goals.
 - Whether "an agent builds and proves a game from one prompt in CI" is an acceptance criterion. It is the demo hook but was not chosen as acceptance.

@@ -17,6 +17,7 @@ use crate::look::ThemeFile;
 use crate::moves::MouseStyle;
 use crate::naming::Naming;
 use crate::open::OpenProject;
+use crate::outside::also_undone;
 use crate::panel::Panel;
 use crate::placing;
 use crate::selection::Selection;
@@ -277,7 +278,9 @@ impl EditorApp {
         if !self.finish_details() {
             return false;
         }
+        self.safety.undone_is_kept = false;
         self.read_files_again(true);
+        let is_kept = self.safety.undone_is_kept;
         if self.safety.is_asking() {
             return false;
         }
@@ -286,10 +289,12 @@ impl EditorApp {
         };
         match project.save() {
             Ok(files) => {
-                self.said = files.first().map(|first| match files.len() {
-                    1 => Said::Done(format!("Saved {first}")),
-                    count => Said::Done(format!("Saved {count} files")),
+                let saved = files.first().map(|first| match files.len() {
+                    1 => format!("Saved {first}"),
+                    count => format!("Saved {count} files"),
                 });
+                let saved = saved.map(|words| Said::Done(also_undone(words, is_kept)));
+                self.said = saved.or_else(|| self.says_undone_is_kept());
                 true
             }
             Err(reason) => self.fail(reason),

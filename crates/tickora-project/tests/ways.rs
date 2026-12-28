@@ -1,6 +1,8 @@
 use tickora_core::path::AssetPath;
 use tickora_project::ways::{arrival, exits_that_follow, reached_from, unknown_items, ways_out};
-use tickora_project::{Command, Edit, Field, Item, Items, Kinds, Level, ObjectId, Project, Value};
+use tickora_project::{
+    Author, Command, Edit, Field, Item, Items, Kinds, Level, ObjectId, Project, Value,
+};
 
 type Case<'a> = (&'a [&'a str], Option<&'a [&'a str]>, &'a str);
 
@@ -54,7 +56,7 @@ fn a_way_that_arrives_and_an_exit_that_wins_are_told_nothing() {
 fn every_way_that_goes_nowhere_says_why() {
     let another = TOP.replace("arrival-a", "arrival-b");
     let unnamed = r#"{"id": "arrival-c", "kind": "arrival", "at": [0, 0, 0]}"#;
-    let cases: [Case; 6] = [
+    let cases: [Case; 5] = [
         (
             &[],
             None,
@@ -78,12 +80,7 @@ fn every_way_that_goes_nowhere_says_why() {
         (
             &[],
             Some(&[TOP, TILES]),
-            "attic is drawn with letters, so it cannot be one of several levels",
-        ),
-        (
-            &[TILES],
-            Some(&[TOP]),
-            "cellar is drawn with letters, so it cannot be one of several levels",
+            "leads to a level that cannot be played: tiles-a is a map of letters, which Tickora no longer plays. Build its rooms from placed pieces, as in the cellar of a new game, then delete this object",
         ),
     ];
     for (cellar, attic, reason) in cases {
@@ -220,4 +217,24 @@ fn exits_in_every_level_follow_an_arrival_that_gets_another_name() {
     let landing = twin.replace("Top of the stairs", "Landing");
     assert_eq!(follow(&[TOP, &landing], "Landing"), ["arrival-a"]);
     assert_eq!(follow(&[TOP, &twin], "Landing"), [""; 0]);
+}
+
+#[test]
+fn an_exit_in_an_old_map_of_letters_is_left_alone_and_told_about() {
+    let levels = [
+        (file(CELLAR), level(&[TILES, &exit(UP)])),
+        (file(ATTIC), level(&[TOP])),
+    ];
+    let mut project = Project::new(Kinds::engine(), levels).unwrap();
+    let field = Field::Name("Landing".to_string());
+    let edit = Edit::Change(ObjectId::new("arrival-a").unwrap(), field);
+    let rename = vec![Command::new(&file(ATTIC), edit)];
+    assert_eq!(exits_that_follow(&project, &rename), []);
+    let before = project.level(&file(CELLAR)).unwrap().write();
+    project.run(Author::Person, "Rename", rename).unwrap();
+    assert_eq!(project.level(&file(CELLAR)).unwrap().write(), before);
+    let told = project.way_warnings(&file(CELLAR));
+    let told: Vec<String> = told.iter().map(ToString::to_string).collect();
+    let names_it = |told: &String| told.contains("arrives at \"Top of the stairs\"");
+    assert!(told.iter().any(names_it), "{told:?}");
 }

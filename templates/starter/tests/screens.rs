@@ -26,7 +26,7 @@ const NOTE: [f64; 3] = [20.0, 480.0, 130.0];
 const TO_THE_STORE: [f64; 3] = [100.0, 5.0, 105.0];
 const OIL_FLASK: [f64; 3] = [380.0, 110.0, 5.0];
 const EMPTY_FLASK: [f64; 3] = [220.0, 110.0, 5.0];
-const HASH_ON_EVERY_SYSTEM: u64 = 5_715_936_178_407_372_286;
+const HASH_ON_EVERY_SYSTEM: u64 = 9_480_208_836_517_900_660;
 
 struct Bot {
     running: Running<Window>,
@@ -377,7 +377,7 @@ fn a_bot_goes_through_every_screen_and_finds_its_setting_after_a_restart() {
     bot.picture("dropped_from_the_pack");
     bot.presses(&[Escape]);
     assert!(bot.game().stage().grabbed() && !bot.game().stage().paused());
-    let lies = bot.cellar().things().unwrap().objects().dropped()[0].at;
+    let lies = bot.cellar().things().objects().dropped()[0].at;
     bot.looks_at([lies.x, lies.y, lies.z].map(|part| part.to_f64()));
     bot.picture("it_lies_on_the_floor");
     bot.uses("take the empty flask");
@@ -520,7 +520,7 @@ fn a_controller_and_the_mouse_combine_and_use_and_turn_the_sheets_of_a_letter() 
         bot.clicks(0.5, 0.5);
     }
     assert_eq!(bot.on_screen(), Some(OnScreen::Journal));
-    let trace = bot.cellar().things().unwrap().objects().trace();
+    let trace = bot.cellar().things().objects().trace();
     let mistakes: Vec<&str> = trace
         .filter(|it| it.is_mistake)
         .map(|it| it.what.as_str())

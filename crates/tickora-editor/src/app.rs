@@ -40,6 +40,7 @@ use crate::open::OpenProject;
 use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
 use crate::outliner::Outliner;
 use crate::outliner::Wish;
+use crate::outside::what_counts_later;
 use crate::panel::Panel;
 use crate::play::{self, Devices, End, Play, seed_from_the_clock};
 use crate::remembered::{Left, Memory};
@@ -115,7 +116,6 @@ pub struct EditorApp {
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
-    is_new_level: bool,
     pub(crate) terminals: Terminals,
     pub(crate) project: Option<OpenProject>,
     pub(crate) said: Option<Said>,
@@ -124,6 +124,9 @@ pub struct EditorApp {
     switching: Option<PathBuf>,
     pub(crate) opens_with: Option<AssetPath>,
     pub(crate) files_seen_at: f64,
+    pub(crate) assets_seen_at: f64,
+    pub(crate) texts_change_until: f64,
+    pub(crate) looks_by_frames: bool,
     pub(crate) safety: Safety,
     title: String,
     pub(crate) settings: SettingsFile,
@@ -136,7 +139,7 @@ pub struct EditorApp {
     pub(crate) making: Option<Making>,
     pub(crate) dialog: Option<Window>,
     answers: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
-    graphics: Option<Graphics>,
+    pub(crate) graphics: Option<Graphics>,
     game: Option<LinkedGame>,
     pub(crate) cannot_play: Option<String>,
     devices: Devices,
@@ -188,7 +191,6 @@ impl EditorApp {
             tools: Tools::default(),
             terminals: Terminals::default(),
             memory: Memory::default(),
-            is_new_level: false,
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -196,6 +198,9 @@ impl EditorApp {
             switching: None,
             opens_with: None,
             files_seen_at: 0.0,
+            assets_seen_at: 0.0,
+            texts_change_until: 0.0,
+            looks_by_frames: false,
             safety: Safety::default(),
             title: String::new(),
             settings: SettingsFile::default(),
@@ -259,7 +264,6 @@ impl EditorApp {
             return;
         };
         let left = self.memory.get(project.file()).copied();
-        self.is_new_level = left.is_none();
         let Some(left) = left else {
             self.tools.shade = Shade::Lit;
             return;
@@ -465,7 +469,9 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
+        self.safety.undone_is_kept = false;
         self.read_files_again(false);
+        self.read_assets_at_once();
         if self.safety.is_asking() {
             return Err("Another program changed what you changed too".to_string());
         }
@@ -489,7 +495,7 @@ impl EditorApp {
         let (graphics, devices) = (self.graphics.clone(), self.devices);
         let (game, project) = self.what_to_play()?;
         self.play = Some(Play::begin(game, project, graphics, seed, devices)?);
-        self.said = None;
+        self.said = self.says_undone_is_kept();
         self.open(Panel::Viewport);
         self.bring_forward(Panel::Viewport);
         Ok(())
@@ -509,7 +515,7 @@ impl EditorApp {
         let (game, project) = self.what_to_play()?;
         let file = level.unwrap_or(project.file());
         self.apart = Some(Apart::begin(game, project, file, seed, by, shown)?);
-        self.said = None;
+        self.said = self.says_undone_is_kept();
         Ok(())
     }
 
@@ -817,6 +823,7 @@ impl EditorApp {
         let (Some(play), Some(project)) = (&mut self.play, &self.project) else {
             return;
         };
+        play.wear(project);
         if let Some(reason) = play.follow(project) {
             self.said = Some(Said::Failed(reason));
         }
@@ -827,6 +834,12 @@ impl EditorApp {
         if let Some(reason) = play.refuses() {
             let words = format!("The game goes on as it was. {reason}");
             self.details.in_game.push(words);
+        }
+        if let Some(main) = self.selection.main() {
+            for file in play.counts_later(main) {
+                let words = format!("{file} is new. {}", what_counts_later(file));
+                self.details.in_game.push(words);
+            }
         }
         let waits = self.selection.main().and_then(|main| play.waits(main));
         if let Some(waits) = waits {
@@ -876,25 +889,23 @@ impl EditorApp {
     }
 
     fn show_what_the_game_adds(&mut self) {
+        if self.play.is_some() {
+            return;
+        }
         let Some(project) = &mut self.project else {
             return;
         };
         let game = self.game.as_ref().filter(|_| self.cannot_play.is_none());
+        let (folder, assets) = (project.asset_folder(), project.assets().set().clone());
         project.add(|source| {
-            let mut added = game.map(|game| game.adds(source)).unwrap_or_default();
+            let adds = |game: &LinkedGame| {
+                game.wear(&folder, &assets);
+                game.adds(source)
+            };
+            let mut added = game.map(adds).unwrap_or_default();
             add_placed_models(source, &mut added);
             added
         });
-        if game.is_none() {
-            return;
-        }
-        let is_new = std::mem::take(&mut self.is_new_level);
-        if is_new && project.is_too_dark() {
-            let unlit = Act::Unlit.known().keys_text(&self.context);
-            self.said = Some(Said::Done(format!(
-                "This level is dark, as in the game. {unlit} shows it without its lights"
-            )));
-        }
     }
 
     fn settle(&mut self, context: &Context) {

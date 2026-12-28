@@ -12,10 +12,11 @@ use tickora_editor::app::EditorApp;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
+use tickora_link::Shared;
 use tickora_project::member_text::with_member;
 use tickora_project::{
-    Author, Command, Edit, Effect, Gives, Going, Hundredths, Item, Json, Mark, Meter, Move,
-    OnScreen, Pair, Show, Then, Value, While,
+    Author, Command, Edit, Effect, Field, Gives, Going, Hundredths, Item, Json, Keep, Kinds, Level,
+    Mark, Meter, Move, ObjectId, OnScreen, Pair, Show, Then, Value, While, Why,
 };
 
 const LEVEL: &str = "levels/room.level.json";
@@ -164,7 +165,7 @@ impl Desk {
         let project = self.project();
         let mut objects = project.level().unwrap().objects();
         let kinds = project.project().kinds();
-        let object = objects.next().unwrap();
+        let object = objects.find(|object| object.kind() == "item").unwrap();
         object.get(kinds, "item").unwrap().clone()
     }
 
@@ -457,6 +458,8 @@ fn deleting_asks_first_keeps_a_copy_and_can_be_taken_back_after_saving() {
         files.any(|(file, bytes)| file.as_str() == RAG && bytes == mine.as_bytes())
     });
     assert!(kept, "no copy of what was deleted");
+    assert!(all.iter().any(|backup| backup.why() == Why::Removed));
+    assert!(all.iter().all(|backup| backup.why() != Why::Taken));
 
     desk.save();
     assert_eq!(desk.on_disk(RAG), None);
@@ -544,4 +547,223 @@ fn a_click_on_an_item_among_the_files_opens_its_panel() {
     assert!(desk.window.state().is_open(Panel::Item));
     desk.enter(Role::TextInput, "Name", "soft rag");
     assert_eq!(desk.steps(), ["Set Name of rag"]);
+}
+
+const ATTIC: &str = "levels/attic.level.json";
+const OLD: &str = "levels/old.level.json";
+const WITH_A_DOOR: &str = r#"{"format": "tickora-level 0", "name": "Room", "objects": [
+  {"id": "item-aaaa", "kind": "item", "at": [0, 0, 0], "set": {"item": "rag"}},
+  {"id": "arrival-a", "kind": "arrival", "name": "Door", "at": [0, 0, 0]}
+]}"#;
+const DOWN: &str = r#"{"format": "tickora-level 0", "name": "Attic", "objects": [
+  {"id": "exit-a", "kind": "exit", "at": [0, 0, 0], "set": {"leads_to": "levels/room.level.json", "arrives_at": "Door"}}
+]}"#;
+const LETTERS: &str = r##"{"format": "tickora-level 0", "name": "Old", "objects": [
+  {"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["#S#"]}},
+  {"id": "item-b", "kind": "item", "at": [0, 0, 0], "set": {"item": "rag"}},
+  {"id": "exit-b", "kind": "exit", "at": [0, 0, 0], "set": {"leads_to": "levels/room.level.json", "arrives_at": "Door"}}
+]}"##;
+
+fn arrives_at(level: &Level) -> String {
+    let kinds = Kinds::engine();
+    let exit = level.objects().find(|object| object.kind() == "exit");
+    match exit.unwrap().get(&kinds, "arrives_at") {
+        Some(Value::Text(text)) => text.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+impl Desk {
+    fn work_on(&mut self) -> &mut OpenProject {
+        self.window.state_mut().project_mut().unwrap()
+    }
+
+    fn renames(&mut self, from: &str, to: &str) {
+        self.pick("File of the item", from);
+        self.click(Role::Button, "Rename");
+        self.write(Role::TextInput, "New name of the item", to);
+        self.click(Role::Button, "Rename It");
+    }
+
+    fn names_the_arrival(&mut self, name: &str) {
+        let edit = Edit::Change(
+            ObjectId::new("arrival-a").unwrap(),
+            Field::Name(name.to_string()),
+        );
+        let command = Command::new(&AssetPath::new(LEVEL).unwrap(), edit);
+        let ran = self.work_on().run(Author::Person, "Name", vec![command]);
+        assert!(ran.unwrap().is_some());
+        self.window.run_steps(2);
+    }
+
+    fn arrives(&self, file: &str) -> String {
+        let project = self.project().project();
+        arrives_at(project.level(&AssetPath::new(file).unwrap()).unwrap())
+    }
+
+    fn arrives_on_disk(&self, file: &str) -> String {
+        let text = self.on_disk(file).unwrap();
+        arrives_at(&Level::read(&Kinds::engine(), text.as_bytes()).unwrap())
+    }
+}
+
+#[test]
+fn a_new_name_leaves_an_old_map_of_letters_byte_for_byte_and_says_so() {
+    let files = [
+        (RAG, OLD_RAG),
+        (LEVEL, WITH_A_DOOR),
+        (ATTIC, DOWN),
+        (OLD, LETTERS),
+    ];
+    let mut desk = Desk::with_panel("carried-letters", &files, Panel::Item);
+    desk.renames("rag", "cloth");
+    let told = format!("rag may still be named in {OLD}");
+    desk.window.get_by_label_contains(&told);
+    assert_eq!(desk.placed(), Value::Text("cloth".to_string()));
+    assert!(desk.warns("names the item \"rag\""));
+    desk.names_the_arrival("Landing");
+    assert_eq!(desk.arrives(ATTIC), "Landing");
+    assert_eq!(desk.arrives(OLD), "Door");
+    assert!(desk.warns("arrives at \"Door\""));
+    desk.save();
+    assert_eq!(desk.on_disk(OLD).as_deref(), Some(LETTERS));
+    assert_eq!(desk.arrives_on_disk(ATTIC), "Landing");
+    assert_eq!(desk.on_disk(RAG), None);
+    desk.undo();
+    desk.undo();
+    desk.save();
+    assert_eq!(desk.on_disk(OLD).as_deref(), Some(LETTERS));
+    assert_eq!(desk.on_disk(RAG).as_deref(), Some(OLD_RAG));
+    assert_eq!(desk.on_disk(CLOTH), None);
+}
+
+#[test]
+fn a_new_name_of_an_arrival_is_saved_and_taken_back_in_every_level() {
+    let files = [(LEVEL, WITH_A_DOOR), (ATTIC, DOWN)];
+    let mut desk = Desk::new("carried-arrival", &files);
+    desk.names_the_arrival("Landing");
+    assert_eq!(desk.steps(), ["Name"]);
+    assert_eq!(desk.arrives_on_disk(ATTIC), "Door");
+    desk.save();
+    assert_eq!(desk.arrives_on_disk(ATTIC), "Landing");
+    assert!(desk.on_disk(LEVEL).unwrap().contains("Landing"));
+    desk.undo();
+    desk.save();
+    assert_eq!(desk.arrives_on_disk(ATTIC), "Door");
+    assert!(!desk.on_disk(LEVEL).unwrap().contains("Landing"));
+    desk.redo();
+    desk.save();
+    assert_eq!(desk.arrives_on_disk(ATTIC), "Landing");
+}
+
+#[test]
+fn new_names_that_were_undone_come_back_after_an_agent_or_another_program() {
+    let torch = torch();
+    let files = [
+        (RAG, OLD_RAG),
+        (TORCH, torch.as_str()),
+        (SCRIPT, GIVES_A_RAG),
+        (LEVEL, WITH_A_DOOR),
+        (ATTIC, DOWN),
+    ];
+    for by_agent in [false, true] {
+        let name = format!("carried-undone-{by_agent}");
+        let mut desk = Desk::with_panel(&name, &files, Panel::Item);
+        desk.window.state_mut().keep_backups();
+        desk.renames("rag", "cloth");
+        desk.names_the_arrival("Landing");
+        let all = [CLOTH, TORCH, SCRIPT];
+        let held = all.map(|file| desk.text(file).unwrap());
+        desk.undo();
+        desk.undo();
+        assert_eq!(desk.text(CLOTH), None);
+
+        if by_agent {
+            let edit = Edit::NameLevel("Loft".to_string());
+            let commands = vec![Command::new(&AssetPath::new(ATTIC).unwrap(), edit)];
+            let ran = Shared::run(desk.work_on(), Author::Agent, "By an agent", commands);
+            assert_eq!(ran, Ok(true));
+        } else {
+            let loft = DOWN.replace("Attic", "Loft");
+            std::fs::write(desk.folder.file(ATTIC), loft).unwrap();
+            desk.window.run_steps(16);
+        }
+        assert_eq!(desk.project().project().undone().len(), 0);
+        let kept = desk.project().backups().unwrap().all().unwrap();
+        let removed = kept.iter().filter(|it| it.why() == Why::Removed);
+        assert_eq!(removed.count(), 1);
+        let mut kept = kept.into_iter().filter(|it| it.why() == Why::Taken);
+        let backup = kept.next().unwrap();
+        assert!(kept.next().is_none());
+
+        assert_eq!(desk.work_on().bring_back(&backup, Keep::Mine), Ok(true));
+        assert_eq!(all.map(|file| desk.text(file).unwrap()), held);
+        assert_eq!(desk.placed(), Value::Text("cloth".to_string()));
+        assert_eq!(desk.arrives(ATTIC), "Landing");
+        desk.undo();
+        assert_eq!(desk.text(CLOTH), None);
+        assert_eq!(desk.arrives(ATTIC), "Door");
+    }
+}
+
+#[test]
+fn no_half_of_a_new_name_reaches_the_disk_when_another_program_wrote_one_of_its_files() {
+    let torch = torch();
+    let files = [
+        (RAG, OLD_RAG),
+        (TORCH, torch.as_str()),
+        (SCRIPT, GIVES_A_RAG),
+        (LEVEL, WITH_A_DOOR),
+    ];
+    let theirs = "fn found(me, who) {\n}\n";
+    for written in [RAG, SCRIPT] {
+        let name = format!("carried-half-{}", written == RAG);
+        let mut desk = Desk::with_panel(&name, &files, Panel::Item);
+        desk.renames("rag", "cloth");
+        std::fs::write(desk.folder.file(written), theirs).unwrap();
+        let refused = desk.work_on().save().unwrap_err();
+        assert!(refused.contains("another program changed"), "{refused}");
+        assert_eq!(desk.on_disk(CLOTH), None);
+        for (file, text) in files {
+            let wanted = if file == written { theirs } else { text };
+            assert_eq!(desk.on_disk(file).as_deref(), Some(wanted), "{file}");
+        }
+    }
+}
+
+#[test]
+fn a_new_name_that_cannot_be_written_whole_loses_nothing_and_the_next_save_finishes_it() {
+    let torch = torch();
+    let files = [
+        (RAG, OLD_RAG),
+        (TORCH, torch.as_str()),
+        (SCRIPT, GIVES_A_RAG),
+        (LEVEL, WITH_A_DOOR),
+    ];
+    let mut desk = Desk::with_panel("carried-blocked", &files, Panel::Item);
+    desk.renames("rag", "cloth");
+    let wanted = [CLOTH, TORCH, SCRIPT].map(|file| (file, desk.text(file)));
+    let in_the_way = desk.folder.file(&format!("{LEVEL}.saving"));
+    std::fs::create_dir_all(&in_the_way).unwrap();
+    let told = desk.work_on().save().unwrap_err();
+    let (reason, saved) = told.split_once("; already saved: ").unwrap();
+    assert!(reason.starts_with(&format!("{LEVEL} cannot be written: ")));
+    for (file, text) in &wanted {
+        assert_eq!(desk.on_disk(file), *text, "{file}");
+        assert!(saved.contains(file), "{told}");
+    }
+    assert_eq!(desk.on_disk(RAG).as_deref(), Some(OLD_RAG));
+    assert_eq!(desk.on_disk(LEVEL).as_deref(), Some(WITH_A_DOOR));
+    let project = desk.project();
+    for file in [RAG, LEVEL] {
+        assert!(project.is_unsaved(&AssetPath::new(file).unwrap()), "{file}");
+    }
+
+    std::fs::remove_dir(&in_the_way).unwrap();
+    desk.save();
+    assert_eq!(desk.on_disk(RAG), None);
+    for (file, text) in wanted {
+        assert_eq!(desk.on_disk(file), text);
+    }
+    assert!(desk.on_disk(LEVEL).unwrap().contains("\"cloth\""));
 }

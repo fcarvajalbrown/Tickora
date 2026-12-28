@@ -4019,6 +4019,7 @@ dependencies = [
  "gilrs",
  "rtrb",
  "serde",
+ "tickora-assets",
  "tickora-audio",
  "tickora-core",
  "tickora-play",

@@ -43,6 +43,8 @@ For two hours with the mouse moving every tick, 9.3 MB, on a busy machine: handi
 
 `crates/tickora-project` has the kinds `save_place` and `checkpoint` and the setting `saving` of `tickora.json`. `Cellar` says each tick what should be saved, and the window writes it: `hand.tksave` or `checkpoint.tksave`. The simulation touches no files, so a replay writes nothing.
 
+`checkpoint_before.tksave` is the checkpoint before the last one, for "Go back further"; [remembering.md](remembering.md), "Checkpoints", says when it is offered. `Saves::write_behind_over` keeps it.
+
 The checkpoints passed are part of the state and of its hash once there is one. Level files without checkpoints keep their hashes.
 
 ## For an agent

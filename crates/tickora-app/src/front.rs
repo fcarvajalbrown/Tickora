@@ -13,6 +13,7 @@ use crate::words::{self, Words};
 
 pub const BY_HAND: &str = "hand";
 pub const CHECKPOINT: &str = "checkpoint";
+pub const CHECKPOINT_BEFORE: &str = "checkpoint_before";
 pub const SAVES: [&str; 2] = [BY_HAND, CHECKPOINT];
 const LOST: &str = "What is not saved will be lost.";
 
@@ -37,6 +38,7 @@ pub enum Pick {
 pub struct Situation {
     pub save_is_offered: bool,
     pub is_playing: bool,
+    pub may_go_back_further: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -172,8 +174,12 @@ impl Front {
             rows.push(offer("New game", Pick::NewGame, true));
             rows.push(load);
         } else {
+            if now.may_go_back_further {
+                let before = Pick::Open(CHECKPOINT_BEFORE.to_string());
+                rows.push(offer("Go back further", before, true));
+            }
             rows.push(offer("Continue", Pick::Continue, true));
-            if now.save_is_offered {
+            if now.save_is_offered && !now.may_go_back_further {
                 rows.push(offer("Save", Pick::Save, now.is_playing));
             }
             rows.push(load);
@@ -357,10 +363,12 @@ mod tests {
     const PLAYING: Situation = Situation {
         save_is_offered: true,
         is_playing: true,
+        may_go_back_further: false,
     };
     const ENDED: Situation = Situation {
         save_is_offered: true,
         is_playing: false,
+        may_go_back_further: false,
     };
     const DOWN: KeyCode = KeyCode::ArrowDown;
     const ENTER: KeyCode = KeyCode::Enter;
@@ -433,6 +441,25 @@ mod tests {
     }
 
     #[test]
+    fn going_back_further_is_the_first_row_only_when_it_is_offered() {
+        let further = Situation {
+            may_go_back_further: true,
+            ..ENDED
+        };
+        let mut front = front();
+        front.open(vec![kept(CHECKPOINT)]);
+        let mut usual = front.offers(ENDED);
+        usual.retain(|pick| *pick != Pick::Save);
+        let offers = front.offers(further);
+        let before = Pick::Open(CHECKPOINT_BEFORE.to_string());
+        assert_eq!(offers[0], before);
+        assert_eq!(offers[1..], usual);
+        assert_eq!(keys(&mut front, further, &[ENTER]), Some(before));
+        front.open_title(vec![kept(CHECKPOINT)], None);
+        assert_eq!(front.offers(further)[0], Pick::NewGame);
+    }
+
+    #[test]
     fn keys_and_the_mouse_change_a_setting_on_its_page() {
         let mut front = front();
         front.open_title(Vec::new(), None);
@@ -459,6 +486,10 @@ mod tests {
 
     #[test]
     fn every_page_stays_in_every_picture_and_every_row_can_be_clicked() {
+        const FURTHER: Situation = Situation {
+            may_go_back_further: true,
+            ..PLAYING
+        };
         const NOTICE: &str = "A long notice about what went wrong. ";
         let sizes = [(320, 240), (640, 360), (1280, 720), (720, 1280)];
         let in_languages = |language| sizes.map(|size| (language, size));
@@ -480,13 +511,13 @@ mod tests {
                     front.notice = Some(NOTICE.repeat(6));
                     let mut canvas = Canvas::new(width, height);
                     let name = "THE LONG NAME OF A GAME";
-                    let hits = front.draw(&mut canvas, &Look::PLAIN, name, PLAYING);
+                    let hits = front.draw(&mut canvas, &Look::PLAIN, name, FURTHER);
                     let place = format!("{language} {width}x{height} {is_title} {:?}", front.page);
                     let mut not_listed = front.words().not_listed();
                     not_listed.retain(|text| text != name && !text.starts_with(NOTICE));
                     assert_eq!(not_listed, [""; 0], "{place}");
                     assert_eq!(canvas.spilled, 0, "{place}");
-                    for row in 0..front.rows(PLAYING).len() {
+                    for row in 0..front.rows(FURTHER).len() {
                         assert!(hits.iter().any(|hit| hit.index == row), "{place} {row}");
                     }
                 }

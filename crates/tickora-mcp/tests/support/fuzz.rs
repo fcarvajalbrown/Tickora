@@ -62,13 +62,12 @@ const LEVELS: [&str; 5] = [
     "../levels/good.level.json",
 ];
 
-const KINDS: [&str; 8] = [
+const KINDS: [&str; 7] = [
     "mesh",
     "point_light",
     "spot_light",
     "area",
     "start",
-    "tiles",
     "prefab",
     "world",
 ];
