@@ -7,6 +7,7 @@ mod gallery;
 pub mod grading;
 mod laid;
 mod marks;
+pub(crate) mod near;
 mod places;
 mod real;
 mod specks;
@@ -501,7 +502,6 @@ pub fn stock(scene: &mut Scene3) {
         &objects.wheel,
         &objects.needle,
         &objects.status_lamp,
-        &objects.fuel_can,
         &objects.lift,
         &objects.lift_landing,
         &objects.lift_gate,
@@ -510,6 +510,7 @@ pub fn stock(scene: &mut Scene3) {
         &objects.prop,
         &objects.prop_set,
     ]);
+    let meshes = meshes.chain(near::near().meshes());
     scene
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
@@ -731,11 +732,9 @@ impl Frame<'_> {
             let tile = mine.grid().tile_at(at.x, at.y);
             if seen.contains(&tile) {
                 let yaw = f64::from((hash(tile, 9) % 360) as u32);
-                self.place(
-                    &assets.objects.fuel_can,
-                    [at.x.to_f64(), at.y.to_f64(), 0.0],
-                    yaw,
-                );
+                let at = [at.x.to_f64(), at.y.to_f64(), 0.0];
+                let away = apart(at, self.eye.location);
+                self.place(near::near().can.seen_from(away), at, yaw);
             }
         }
     }
@@ -1295,6 +1294,8 @@ fn load_assets() -> Assets {
     assets.materials.extend(assets.surface.materials());
     assets.textures.extend(objects::textures());
     assets.materials.extend(objects::materials());
+    assets.textures.extend(near::near().textures.clone());
+    assets.materials.extend(near::near().materials.clone());
     assets
 }
 
@@ -1303,7 +1304,7 @@ mod tests {
     use super::*;
     use crate::grid::Start;
     use tickora_render::{LampBox, ShadowQuality};
-    const FRAME_TRIANGLES: usize = 43_000;
+    const FRAME_TRIANGLES: usize = 50_000;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
@@ -1476,7 +1477,6 @@ mod tests {
             &gallery.vault_fittings,
             &assets.objects.lift,
             &assets.objects.generator,
-            &assets.objects.fuel_can,
         ]);
         for primitive in meshes.flat_map(|mesh| &mesh.primitives) {
             let name = primitive.material.as_str();
