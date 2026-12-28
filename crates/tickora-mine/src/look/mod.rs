@@ -129,6 +129,17 @@ const DUSTY_LAMPS: usize = 1;
 pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
 const EYE_INTENSITY: f32 = 0.09;
 const EYE_RADIUS_CM: f64 = 550.0;
+pub const NIGHT_COLOUR: [f32; 3] = [0.38, 0.6, 1.0];
+const NIGHT_INTENSITY: f32 = 0.35;
+const NIGHT_FALLOFF: f32 = 1.5;
+const LAMPLIGHT_CM: f64 = 450.0;
+const LAMPLIGHT_ENDS_CM: f64 = 600.0;
+const OPENING_RADIUS_CM: f64 = 210.0;
+const OPENING_HIGH_CM: f64 = 150.0;
+const OPENING_FROM_CM: f64 = 200.0;
+const OPENING_FULL_CM: f64 = 450.0;
+const OPENING_FADES_CM: f64 = 1_800.0;
+const OPENING_ENDS_CM: f64 = 2_400.0;
 
 const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
@@ -315,6 +326,9 @@ fn staged_with(
     frame.lift(&seen);
     frame.cans(&seen);
     frame.tools(&seen);
+    if !lamp_on || lamp_brightness(mine.lamp_charge().0) <= 0.0 {
+        frame.openings(&seen);
+    }
     let sight = frame.sight;
     let indirect = bounce::baked(mine.grid()).map_or_else(Default::default, |bounce| {
         bounce.indirect(mine.grid(), &seen, eye, &frame.spots, &frame.lights)
@@ -597,16 +611,74 @@ impl Frame<'_> {
         });
     }
 
-    fn torch(&mut self, tick: u64, on: bool) {
-        let eye = self.eye;
-        self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
+    fn dark_at(&self, [x, y]: [f64; 2]) -> f32 {
+        let grid = self.grid();
+        let nearest = grid
+            .tiles()
+            .filter(|tile| grid.cell(*tile) == b'o' || laid::lamp_cm(*tile).is_some())
+            .map(|tile| {
+                let [lamp_x, lamp_y] = centre(grid, tile);
+                (x - lamp_x).hypot(y - lamp_y)
+            })
+            .fold(f64::INFINITY, f64::min);
+        let lit = (LAMPLIGHT_ENDS_CM - nearest) / (LAMPLIGHT_ENDS_CM - LAMPLIGHT_CM);
+        1.0 - self.supply * lit.clamp(0.0, 1.0) as f32
+    }
+
+    fn sight(&mut self, share: f32) {
+        self.point(
+            self.eye.location,
+            EYE_COLOUR,
+            EYE_INTENSITY * share,
+            EYE_RADIUS_CM,
+        );
         if let Some(sight) = self.lights.last_mut() {
             sight.cast_specular = false;
         }
+    }
+
+    fn sight_in_the_dark(&mut self) {
+        let [x, y, _] = self.eye.location;
+        let dark = self.dark_at([x, y]);
+        if dark < 1.0 {
+            self.sight(1.0 - dark);
+        }
+        if dark > 0.0 {
+            self.lights.push(PointLight {
+                falloff_pow: NIGHT_FALLOFF,
+                ..cold_light(self.eye.location, dark, EYE_RADIUS_CM)
+            });
+        }
+    }
+
+    fn openings(&mut self, seen: &[Tile]) {
+        let eye = self.eye.location;
+        let mut openings: Vec<(f64, PointLight)> = seen
+            .iter()
+            .filter(|tile| !straight(self.grid(), **tile) && !self.grid().on_surface(**tile))
+            .map(|&tile| {
+                let [x, y] = centre(self.grid(), tile);
+                let away = (x - eye[0]).hypot(y - eye[1]);
+                let share = opening_share(away) * self.dark_at([x, y]);
+                let place = [x, y, OPENING_HIGH_CM];
+                (away, cold_light(place, share, OPENING_RADIUS_CM))
+            })
+            .filter(|(_, light)| light.intensity > 0.0)
+            .collect();
+        openings.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+        let room = (tickora_render::scene3::MAX_LIGHTS - 1).saturating_sub(self.lights.len());
+        let shown = openings.into_iter().take(room).map(|(_, light)| light);
+        self.lights.extend(shown);
+    }
+
+    fn torch(&mut self, tick: u64, on: bool) {
+        let eye = self.eye;
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
+            self.sight_in_the_dark();
             return;
         }
+        self.sight(1.0);
         let (beam, glow) = beam(self.mine, tick, eye, charge, &LANTERN);
         self.spots.push(beam);
         self.lights.push(glow);
@@ -739,6 +811,26 @@ impl Frame<'_> {
                 );
             }
         }
+    }
+}
+
+fn opening_share(away: f64) -> f32 {
+    let near = (away - OPENING_FROM_CM) / (OPENING_FULL_CM - OPENING_FROM_CM);
+    let far = (OPENING_ENDS_CM - away) / (OPENING_ENDS_CM - OPENING_FADES_CM);
+    near.min(far).clamp(0.0, 1.0) as f32
+}
+
+fn cold_light(location: [f64; 3], share: f32, attenuation_radius: f64) -> PointLight {
+    PointLight {
+        location,
+        color: NIGHT_COLOUR,
+        intensity: NIGHT_INTENSITY * share,
+        attenuation_radius,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
+        affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -1421,6 +1513,76 @@ mod tests {
         assert_eq!(lit(&lamp), free);
         lamp.kept_in = Some(LampBox::between([100.0, -300.0, 0.0], [500.0; 3]));
         assert_eq!(lit(&lamp), None);
+    }
+
+    #[test]
+    fn a_cold_light_of_an_opening_reaches_no_tile_across_a_corner() {
+        let half = TILE / 2.0;
+        assert!(OPENING_RADIUS_CM < half.hypot(half));
+    }
+
+    #[test]
+    fn walking_a_road_in_the_dark_no_cold_light_jumps() {
+        type Cold = (f32, BTreeMap<Tile, f32>, Vec<Tile>);
+        const STEPS: u32 = 15;
+        const MOST: f32 = 0.15 * NIGHT_INTENSITY;
+        let mine = Mine::starting(7, Start::Underground);
+        let grid = mine.grid();
+        let walkable = |tile: Tile| !grid.blocks_walking(tile) && !grid.on_surface(tile);
+        let mut most_openings = 0;
+        for running in [false, true] {
+            let generator = Generator {
+                running,
+                fuel: 1_000,
+            };
+            let cold = |view: Eye| -> Cold {
+                let lights = staged(&mine, 0, view, generator, false).lights;
+                let cold = lights.into_iter().filter(|it| it.color == NIGHT_COLOUR);
+                let (at_the_eye, openings): (Vec<_>, Vec<_>) =
+                    cold.partition(|it| it.location == view.location);
+                let at_the_eye: f32 = at_the_eye.iter().map(|it| it.intensity).sum();
+                let openings: BTreeMap<Tile, f32> = openings
+                    .iter()
+                    .map(|it| {
+                        let tile = tile_under(grid, it.location[0], it.location[1]);
+                        (tile, it.intensity)
+                    })
+                    .collect();
+                (at_the_eye, openings, tiles_shown_from(grid, view))
+            };
+            for from in grid.tiles().filter(|tile| walkable(*tile)) {
+                let [_, right, down, _] = from.neighbours();
+                for to in [right, down].into_iter().filter(|tile| walkable(*tile)) {
+                    let mut last: Option<Cold> = None;
+                    for step in 0..=STEPS {
+                        let part = f64::from(step) / f64::from(STEPS);
+                        let row = f64::from(from.row) + f64::from(to.row - from.row) * part;
+                        let column =
+                            f64::from(from.column) + f64::from(to.column - from.column) * part;
+                        let now = cold(eye_at(grid, (row, column), 0.0, 0.0));
+                        most_openings = most_openings.max(now.1.len());
+                        if let Some((eye, openings, seen)) = &last {
+                            let (eye_now, openings_now, seen_now) = &now;
+                            let jump = eye_now - eye;
+                            assert!(jump.abs() <= MOST, "at the eye, {row} {column}: {jump}");
+                            for tile in seen.iter().filter(|tile| seen_now.contains(tile)) {
+                                let of = |all: &BTreeMap<Tile, f32>| {
+                                    all.get(tile).copied().unwrap_or(0.0)
+                                };
+                                let jump = of(openings_now) - of(openings);
+                                assert!(
+                                    jump.abs() <= MOST,
+                                    "{tile:?} from {row} {column}, running {running}: {jump}"
+                                );
+                            }
+                        }
+                        last = Some(now);
+                    }
+                }
+            }
+        }
+        println!("at most {most_openings} openings shine at once");
+        assert!(most_openings > 1);
     }
 
     #[test]
