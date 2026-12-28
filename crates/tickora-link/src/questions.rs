@@ -205,6 +205,11 @@ impl Questions {
         Some(rests.saturating_sub(at.elapsed()))
     }
 
+    pub fn refuse(&mut self, about: Question) {
+        self.refused.retain(|(known, _)| !known.is_like(&about));
+        self.refused.push((about, Instant::now()));
+    }
+
     pub fn held_back(&self) -> Vec<HeldBack> {
         let rests = |at: &Instant| at.elapsed() < self.rests_after_no;
         let refused = self.refused.iter().filter(|(_, at)| rests(at));
@@ -272,8 +277,7 @@ impl Questions {
             self.waiting = others;
             let alike = alike.into_iter().map(|it| (it, Answered::No));
             self.answered.extend(alike);
-            self.refused.retain(|(known, _)| !known.is_like(&about));
-            self.refused.push((about, Instant::now()));
+            self.refuse(about);
         }
         self.answered.push_back((first, answer));
         while self.answered.len() > MOST_ANSWERS_KEPT {

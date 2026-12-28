@@ -421,9 +421,14 @@ impl OpenProject {
 
     fn save_by(&mut self, by: By) -> Result<Vec<AssetPath>, String> {
         self.back_up_what_is_written_over();
+        let problem = self.backup_problem.clone();
+        if by == By::Agent {
+            self.only_with_a_backup()?;
+        }
         let saved = self.folder.save(&self.project);
         self.unsaved_files = self.folder.unsaved(&self.project);
         self.keep_unsaved_work();
+        self.backup_problem = self.backup_problem.take().or(problem);
         if let Ok(files) = &saved {
             let by = if self.person_is_ahead_of_backups {
                 By::Person
@@ -441,11 +446,13 @@ impl OpenProject {
 
     pub fn save_level(&mut self, file: &AssetPath) -> Result<(), String> {
         self.back_up_what_is_written_over();
+        let problem = self.backup_problem.clone();
         let saved = self.folder.save_level(&self.project, file);
         let written = self.folder.on_disk([file]);
         self.note_who_wrote(By::Person, &written);
         self.unsaved_files = self.folder.unsaved(&self.project);
         self.keep_unsaved_work();
+        self.backup_problem = self.backup_problem.take().or(problem);
         saved
     }
 

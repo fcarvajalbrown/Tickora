@@ -1271,7 +1271,7 @@ fn an_emptied_level_is_told_when_it_is_saved_and_its_backup_brings_it_back() {
 }
 
 #[test]
-fn a_save_without_a_backup_is_made_and_says_so() {
+fn an_agent_saves_nothing_when_what_is_there_cannot_be_kept_as_a_backup() {
     let folder = Folder::new("no-backup");
     let mut editor = Editor::start(&folder.path());
     editor.done("tickora_open_project", json!({ "create": "House" }));
@@ -1279,13 +1279,13 @@ fn a_save_without_a_backup_is_made_and_says_so() {
     fs::remove_dir_all(folder.path().join("work")).unwrap();
     fs::write(folder.path().join("work"), "in the way").unwrap();
     let [lamp, ..] = row_of_lamps(&mut editor);
-    let told = editor.done("tickora_save_project", json!({}));
-    assert!(
-        told["warnings"][0].as_str().unwrap().contains("not kept"),
-        "{told}"
-    );
-    let saved = fs::read_to_string(folder.path().join(LEVEL)).unwrap();
-    assert!(saved.contains(&lamp));
+    let saved = || fs::read_to_string(folder.path().join(LEVEL)).unwrap();
+    let told = editor.refused("tickora_save_project", json!({}));
+    assert!(told.contains("cannot be kept as a backup"), "{told}");
+    assert!(!saved().contains(&lamp));
+    fs::remove_file(folder.path().join("work")).unwrap();
+    editor.done("tickora_save_project", json!({}));
+    assert!(saved().contains(&lamp));
 }
 
 #[test]

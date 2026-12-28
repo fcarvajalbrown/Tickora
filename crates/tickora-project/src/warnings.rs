@@ -201,7 +201,8 @@ impl Level {
                 None => {
                     let kind = object.kind();
                     let unknown = || format!("is of the unknown kind {kind:?}");
-                    told.warn(id, no_longer_played(kind).map_or_else(unknown, str::to_string));
+                    let reason = no_longer_played(kind).map_or_else(unknown, str::to_string);
+                    told.warn(id, reason);
                 }
                 Some(kind) => {
                     told.check_settings(object, kind);

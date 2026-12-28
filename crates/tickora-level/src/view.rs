@@ -87,7 +87,8 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
             let name = object.kind();
             format!("is not drawn: the kind {name:?} is not known here")
         };
-        return Err(no_longer_played(object.kind()).map_or_else(unknown, str::to_string));
+        let reason = no_longer_played(object.kind()).map_or_else(unknown, str::to_string);
+        return Err(reason);
     };
     let table = Table {
         kind,

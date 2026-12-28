@@ -10,8 +10,8 @@ use tickora_level::{
     Added, NOTHING_ADDED, ProjectAssets, Source, add_placed_models, material_texts,
 };
 use tickora_link::{
-    Client, Content, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question, Reply,
-    Rule, State, deletes, settings_of_the_person, without_mark,
+    Client, Content, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question, Questions,
+    Reply, Rule, State, deletes, settings_of_the_person, without_mark,
 };
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
@@ -43,7 +43,9 @@ const NOTHING_IS_ALLOWED: ManyDeletes = ManyDeletes {
     above: 0,
 };
 const NOBODY_TO_ASK: &str = "No editor has this project open, so nobody can be asked here: ask the person to open it in the editor and call this again, or to delete them there";
-const NO_BACKUP: &str = "What was on the disk before is not kept";
+const NO_BACKUP: &str =
+    "Nothing is saved, because what is on the disk now cannot be kept as a backup";
+const NO_BACKUP_OF_THE_EDITOR: &str = "What was not saved in the editor cannot be kept as a backup, so nothing can be changed or saved here";
 const NOTHING_SEEN: u64 = u64::MAX;
 const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -71,6 +73,8 @@ pub struct OpenProject {
     dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
     guard: Guard,
+    noes: Questions,
+    holds_work_of_an_editor: bool,
     asked: VecDeque<Asked>,
 }
 
@@ -132,7 +136,10 @@ impl Desk {
             Some(name) => ProjectFolder::create(root, name, Kinds::engine())?,
             None => ProjectFolder::open(root, Kinds::engine())?,
         };
-        let guard = self.open.take().map(|open| open.guard).unwrap_or_default();
+        let before = self.open.take();
+        let same = before.as_ref().filter(|open| open.folder.root() == root);
+        let noes = same.map(|open| open.noes.clone()).unwrap_or_default();
+        let guard = before.map(|open| open.guard).unwrap_or_default();
         let open = self.open.insert(OpenProject {
             shown: shown.to_string(),
             folder,
@@ -144,6 +151,8 @@ impl Desk {
             dead: None,
             news: Vec::new(),
             guard,
+            noes,
+            holds_work_of_an_editor: false,
             asked: VecDeque::new(),
         });
         open.sync();
@@ -301,6 +310,7 @@ impl OpenProject {
         }
         self.news.push(JOINED.to_string());
         self.dead = None;
+        self.holds_work_of_an_editor = false;
         self.link = Some(Linked {
             client,
             file,
@@ -410,7 +420,10 @@ impl OpenProject {
                 self.dead = Some((was.file, Instant::now()));
                 self.news.push(CRASHED.to_string());
                 self.keep_what_was_not_gone_yet();
-                self.keep_what_the_editor_held();
+                self.holds_work_of_an_editor = true;
+                if let Err(why) = self.keep_what_the_editor_held() {
+                    self.news.push(why);
+                }
             }
             return;
         }
@@ -530,6 +543,7 @@ impl OpenProject {
     }
 
     pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        self.check_the_noes(&commands)?;
         if self.link.is_none() {
             let deleted = deletes(&commands);
             self.check_deletes(deleted)?;
@@ -549,7 +563,16 @@ impl OpenProject {
         }
     }
 
+    fn check_the_noes(&mut self, commands: &[Command]) -> Result<(), String> {
+        if self.is_linked() {
+            return Ok(());
+        }
+        self.guard.held_back = self.noes.held_back();
+        self.guard.check_not_held_back(commands)
+    }
+
     fn run_alone(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        self.keep_what_the_editor_held()?;
         check_takes_no_file_away(&self.project, &commands)?;
         let commands = keeping_names(&self.project, commands);
         self.project
@@ -560,6 +583,18 @@ impl OpenProject {
 
     fn again(&mut self, back: bool) -> Result<Again, String> {
         let what = if back { "undo" } else { "redo" };
+        if self.link.is_none() {
+            self.keep_what_the_editor_held()?;
+            let next = if back {
+                self.project.done().next_back()
+            } else {
+                self.project.undone().next()
+            };
+            let changes = next.into_iter().flat_map(Step::changes);
+            let commands = changes.map(|it| if back { it.undone() } else { it.done() });
+            let commands: Vec<Command> = commands.cloned().collect();
+            self.check_the_noes(&commands)?;
+        }
         if self.link.is_none() && !back {
             let next = self.project.undone().next();
             let again = next.into_iter().flat_map(Step::changes);
@@ -608,7 +643,8 @@ impl OpenProject {
     pub fn save(&mut self) -> Result<Saved, String> {
         let mut warnings = self.levels_that_lose_much();
         let Some(linked) = &mut self.link else {
-            warnings.extend(self.back_up_what_is_written_over());
+            self.keep_what_the_editor_held()?;
+            self.back_up_what_is_written_over()?;
             let written = self.folder.save(&self.project)?;
             warnings.extend(self.note_that_an_agent_wrote(&written));
             return Ok(Saved {
@@ -625,14 +661,15 @@ impl OpenProject {
         }
     }
 
-    fn back_up_what_is_written_over(&self) -> Option<String> {
+    fn back_up_what_is_written_over(&self) -> Result<(), String> {
         let files = self.folder.unsaved(&self.project);
         if self.folder.on_disk(&files).is_empty() {
-            return None;
+            return Ok(());
         }
         let kept = Backups::open(self.folder.root())
             .and_then(|mut backups| backups.keep_before_saving(&self.folder, &files));
-        kept.err().map(|why| format!("{NO_BACKUP}: {why}"))
+        kept.map_err(|why| format!("{NO_BACKUP}: {why}"))?;
+        Ok(())
     }
 
     fn note_that_an_agent_wrote(&self, written: &[AssetPath]) -> Option<String> {
@@ -642,15 +679,18 @@ impl OpenProject {
         noted.err()
     }
 
-    fn keep_what_the_editor_held(&mut self) {
+    fn keep_what_the_editor_held(&mut self) -> Result<(), String> {
+        if !self.holds_work_of_an_editor {
+            return Ok(());
+        }
         let work = self.folder.unsaved(&self.project);
         let mut held = self.folder.as_they_are(&self.project);
         held.retain(|(file, _)| work.contains(file));
         let kept = Backups::open(self.folder.root())
             .and_then(|mut backups| backups.keep_what_is_taken(&held));
-        if let Err(why) = kept {
-            self.news.push(format!("{NO_BACKUP}: {why}"));
-        }
+        kept.map_err(|why| format!("{NO_BACKUP_OF_THE_EDITOR}: {why}"))?;
+        self.holds_work_of_an_editor = false;
+        Ok(())
     }
 
     fn levels_that_lose_much(&self) -> Vec<String> {
@@ -683,6 +723,9 @@ impl OpenProject {
                     std::thread::sleep(ASKS_AGAIN_AFTER);
                 }
                 Ok(reply) => {
+                    if reply == Reply::No {
+                        self.noes.refuse(about.clone());
+                    }
                     self.sync();
                     return Ok(reply);
                 }

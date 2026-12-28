@@ -181,9 +181,6 @@ impl EditorApp {
             return Ok(STARTED_APART.to_string());
         }
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
-        if !matches!(about, Question::Settings(_)) {
-            finished(&mut self.details, &mut self.material, project);
-        }
         let done = project.do_as_agreed(about)?;
         if let Question::DeleteObjects { level, .. } = about {
             self.guard.forget();
