@@ -165,7 +165,7 @@ About 0.04 ms more in the middle, none at the slow end. A first set of rules cos
 
 ### Tests
 
-`cargo fmt --check -p tickora-mine`, `cargo clippy --all-targets -D warnings` and the library tests of tickora-mine in release: 111 pass, none fail. The limits of `tests/cost.rs` hold with kit 31: 3 pass, the one that measures time is ignored. The kit's `test_mine_kit.py`: 32 pass, five of them new; `lay.py --check --made --marks` passes for kit 31. **Not run here:** the other crates' tests and the stored pictures, which are not recorded anew. The accepted corner's eight views were not drawn again.
+`cargo fmt --check -p tickora-mine`, `cargo clippy --all-targets -D warnings` and the library tests of tickora-mine in release: 111 pass, none fail. The limits of `tests/cost.rs` hold with kit 31: 3 pass, the one that measures time is ignored. The kit's `test_mine_kit.py`: 32 pass, five of them new; `lay.py --check --made --marks` passes for kit 31. **Not run here:** the other crates' tests and the stored pictures, which are not recorded anew. The accepted corner's eight views were drawn at half size (`work/rock/corner`); four were set beside those of kit 30 and differ only in the tone of a cap.
 
 ### What still looks wrong
 
