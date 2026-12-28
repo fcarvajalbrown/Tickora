@@ -59,7 +59,7 @@ Then the crank box is put in: name `meshes/near_crank.glb` and `meshes/near_cran
 
 ## What GitHub found, and mended
 
-Run 52393673720. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
+Runs 52393673720 and 52401246465. Four tests stay red in the release job on Linux: the two that wait for Blender, the baked light, and the stored pictures. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
 
 ## Next step
 
