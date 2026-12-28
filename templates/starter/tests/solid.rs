@@ -16,7 +16,7 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_objects::way::{Around, Muffling};
-use tickora_objects::{Creature, Objects};
+use tickora_objects::{Creature, CreatureState, Objects};
 use tickora_physics::{Channel, CharacterMovement, CharacterTuning, QueryParams};
 use tickora_play::{Nodes, Place};
 
@@ -103,6 +103,13 @@ impl Play {
         let objects = cellar.things().objects();
         let mut creatures = objects.creatures(cellar.what_there_is());
         creatures.next().unwrap()
+    }
+
+    fn sees_him(&self) -> bool {
+        let creatures = self.cellar().what_there_is().query::<CreatureState>();
+        creatures
+            .iter()
+            .any(|(_, creature)| creature.stalker.sees_quarry)
     }
 
     fn place(&self) -> [f64; 3] {
@@ -250,8 +257,7 @@ fn a_placed_wall_hides_the_player_and_one_that_can_be_seen_through_does_not() {
         let mut play = Play::new(&objects);
         (0..400).any(|_| {
             play.wait(1);
-            let creature = play.creature();
-            creature.is_hunting || creature.is_searching
+            play.sees_him()
         })
     };
     assert!(!seen(""));
