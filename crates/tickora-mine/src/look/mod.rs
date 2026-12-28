@@ -659,7 +659,7 @@ impl Frame<'_> {
             .map(|&tile| {
                 let [x, y] = centre(self.grid(), tile);
                 let away = (x - eye[0]).hypot(y - eye[1]);
-                let share = opening_share(away) * self.dark_at([x, y]);
+                let share = opening_share(away) * (1.0 - self.supply);
                 let place = [x, y, OPENING_HIGH_CM];
                 (away, cold_light(place, share, OPENING_RADIUS_CM))
             })
