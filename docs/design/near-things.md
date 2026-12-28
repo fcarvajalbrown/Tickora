@@ -27,7 +27,7 @@ Three sets at 1024, each with colour, surface and relief. `near_can` follows the
 
 A pose with `bar` in `tools/hand/holds.py` gives the radius of what is held. Each joint of each finger bends in steps of two degrees until its bone is as far from the bar's middle as the bar and the finger are thick (`close_on_a_bar` in `arm.py`). `bend` lifts the wrist over the outer bar of the handle.
 
-Measured in Blender with the can at 0.8 of its size, as it is held: the heel of the hand presses up to 7.3 mm into the near outer bar and the base of the fingers up to 5.2 mm into the middle one, as soft skin would. The eight deepest points are all there, none on a finger's end. No test in the repository holds this yet.
+Measured in Blender with the can at 0.8 of its size, as it is held: the heel of the hand presses up to 7.3 mm into the near outer bar and the base of the fingers up to 5.2 mm into the middle one, as soft skin would. The eight deepest points are all there, none on a finger's end. A test in `hands.rs` asks that nothing of the hand comes within 3.5 mm of the bar's middle and that the hand is on all four sides of it.
 
 The spout now points to the left, towards the lantern, so the can is tipped to the left when it is poured.
 

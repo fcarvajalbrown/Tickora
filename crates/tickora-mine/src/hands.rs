@@ -1483,6 +1483,34 @@ mod tests {
     }
 
     #[test]
+    fn the_fist_is_closed_round_the_bar_of_the_can_and_not_through_it() {
+        let [arm, _] = carried_can();
+        let bar = yawed([1.0, 0.0, 0.0], CAN_YAW);
+        let beside = [bar[1], -bar[0], 0.0];
+        let flesh = arm.primitives.iter().find(|p| p.material == "hand_flesh");
+        let round: Vec<[f64; 2]> = (flesh.unwrap().positions.iter())
+            .map(|at| at.map(f64::from))
+            .filter(|at| dot(*at, bar).abs() < 3.0)
+            .map(|at| [dot(at, beside), at[2]])
+            .collect();
+        let nearest = round.iter().map(|[x, z]| x.hypot(*z));
+        let nearest = nearest.fold(f64::MAX, f64::min);
+        assert!(nearest > 0.35, "{nearest} cm from the middle of the bar");
+        for (name, side) in [
+            ("over", [0.0, 1.0]),
+            ("under", [0.0, -1.0]),
+            ("before", [1.0, 0.0]),
+            ("behind", [-1.0, 0.0]),
+        ] {
+            let held = round.iter().any(|[x, z]| {
+                let out = x.hypot(*z);
+                out < 2.4 && x * side[0] + z * side[1] > 0.8 * out
+            });
+            assert!(held, "nothing of the hand {name} the bar");
+        }
+    }
+
+    #[test]
     fn a_can_comes_from_below_and_is_poured_before_it_goes() {
         let fetch = |ticks| {
             played(&[
