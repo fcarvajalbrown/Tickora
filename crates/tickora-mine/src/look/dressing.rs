@@ -135,7 +135,7 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "shovel",
 ];
 
-const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
+const SOILED_PIECES: [&str; 4] = ["brace_", "planks_", "pipe_stub", "cart_wreck"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
 const BRACE: &str = "brace_";
 const CABLE: &str = "cable_";
