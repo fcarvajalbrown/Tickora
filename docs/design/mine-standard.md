@@ -172,6 +172,10 @@ Each picture was looked at in full size or as a crop of it, by its maker, not by
 
 **Not checked:** whether a group floats or sinks was held by `measure` to 3 cm and seen in the near pictures, not measured in a picture. None of it was seen in the joined light, where the shade is darker and the lantern warmer.
 
+### Where a lamp reaches them
+
+Read from `specs/mine/layout.txt`, not drawn. With the generator running every group has a ceiling lamp within two tiles: the stretcher and the timbermen one tile from the lamp of (19,7), the sack one from (17,4), the saw place one from (13,19) and the log stack two, the manger one from (8,4), the watering place under it, the chain two from it. With the generator stopped and the lantern shut all eight are in the dark, as the roads are; whether that dark stays is Felipe's question in the log, and nothing was brightened for it.
+
 ### What looks unreal and is not the groups
 
 1. **The shadows of rock ledges are black shapes with hard edges** on the lit wall behind the timbermen and the bucket (`near_a_end`, `near_f_watering`): they read as holes. It is the lantern's shadow on the coarse far mesh of the wall, or its bias; the joined branch mends bias and was not looked at for this.
