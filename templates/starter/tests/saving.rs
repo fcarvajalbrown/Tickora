@@ -1,16 +1,15 @@
-mod letters;
+mod hall;
 
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use letters::the_old_cellar;
-use starter_game::cellar::{Action as Near, Cellar, Wanted};
+use hall::hall;
+use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::game::Window;
-use starter_game::level::{self, Plan};
-use starter_game::tuning::SAVE_REACH_CM;
+use starter_game::level::Plan;
 use tickora_app::front::{BY_HAND, CHECKPOINT, Pick};
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Place, Saves, advance};
 use tickora_audio::component::audio_rng;
@@ -19,33 +18,27 @@ use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
-use tickora_play::Spot;
+use tickora_mcp::Playable;
 use tickora_project::Saving;
 
 const SEEDS: u64 = 24;
 const LONGEST: u32 = 3_000;
 const TICKS_AFTER: u64 = 600;
 const CHILD: &str = "STARTER_SAVE_CHILD";
-const HALL: [&str; 7] = [
-    "##########",
-    "#S.....oM#",
-    "#........#",
-    "#...o....#",
-    "#........#",
-    "########D#",
-    "#######E.#",
+const THINGS: [&str; 7] = [
+    r#"{"id": "save_place-a", "kind": "save_place", "at": [1100, 380, 150]}"#,
+    r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [1100, 500, 0], "set": {"size": [400, 100, 400]}}"#,
+    r#"{"id": "door-a", "kind": "door", "at": [900, 900, 0], "turn": [0, 90, 0], "set": {"model": "meshes/door_leaf.glb"}}"#,
+    r#"{"id": "exit-a", "kind": "exit", "at": [500, 1700, 100]}"#,
+    r#"{"id": "lamp_oil-a", "kind": "lamp_oil", "at": [700, 900, 0], "set": {"model": "meshes/flask.glb"}}"#,
+    r#"{"id": "lamp_oil-b", "kind": "lamp_oil", "at": [1100, 1300, 0], "set": {"model": "meshes/flask.glb"}}"#,
+    r#"{"id": "mesh-a", "kind": "mesh", "at": [700, 1300, 0], "set": {"mesh": "meshes/crates.glb"}}"#,
 ];
 
-fn hall(solid: bool, saving: Saving) -> Plan {
-    let mut objects = vec![
-        format!(r#"{{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {HALL:?}}}}}"#),
-        r#"{"id": "save_place-a", "kind": "save_place", "at": [1100, 300, 0]}"#.to_string(),
-        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [1100, 500, 0], "set": {"size": [400, 100, 400]}}"#.to_string(),
-    ];
-    if solid {
-        objects.push(r#"{"id": "mesh-a", "kind": "mesh", "at": [700, 900, 0], "set": {"mesh": "meshes/crates.glb"}}"#.to_string());
-    }
-    let objects = objects.join(",");
+fn furnished(with_crates: bool, saving: Saving) -> Plan {
+    let count = THINGS.len() - usize::from(!with_crates);
+    let things: Vec<String> = THINGS[..count].iter().map(ToString::to_string).collect();
+    let objects = hall(&things).join(",");
     let text =
         format!(r#"{{"format": "tickora-level 0", "name": "Hall", "objects": [{objects}]}}"#);
     let mut plan = Plan::read(text.as_bytes()).unwrap();
@@ -85,7 +78,7 @@ impl Play {
         match seed % 3 {
             0 => Cellar::at(seed, Place::default()).unwrap(),
             other => {
-                let plan = hall(other == 1, Saving::Places);
+                let plan = furnished(other == 1, Saving::Places);
                 Cellar::new(Arc::new(plan), audio_rng(seed))
             }
         }
@@ -188,52 +181,22 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
         let other = Cellar::new(Arc::new(to), audio_rng(1));
         Runner::load(other, &save).err().unwrap().to_string()
     };
-    let cellar = || level::open(the_old_cellar()).unwrap();
-    let map = refused(cellar(), hall(false, Saving::Places));
-    assert!(map.contains("the map has changed"), "{map}");
-    let solids = refused(hall(false, Saving::Places), hall(true, Saving::Places));
-    assert!(solids.contains("component character"), "{solids}");
-}
-
-#[test]
-fn the_old_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
-    let plan = level::open(the_old_cellar()).unwrap();
-    assert_eq!(plan.saving, Saving::Places);
-    assert_eq!((plan.save_places.len(), plan.checkpoints.len()), (1, 1));
-    let free: Vec<Location> = plan
-        .grid
-        .tiles()
-        .filter(|tile| !plan.grid.blocks_walking(*tile))
-        .map(|tile| plan.grid.centre(tile))
-        .collect();
-    let spot = Spot {
-        half_width_cm: plan.grid.tile_cm() / 2,
-        ..Spot::item((), plan.save_places[0], SAVE_REACH_CM)
-    };
-    let near = |at: &Location| spot.in_reach(*at);
-    assert!(free.iter().any(near));
-    assert!(free.iter().any(|at| plan.checkpoints[0].holds(*at)));
+    let without = furnished(false, Saving::Places);
+    let solids = refused(without, furnished(true, Saving::Places));
+    assert!(solids.contains("have changed since"), "{solids}");
 }
 
 #[test]
 fn a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used() {
     for saving in Saving::ALL {
-        let cellar = Cellar::new(Arc::new(hall(false, saving)), audio_rng(1));
+        let cellar = Cellar::new(Arc::new(furnished(false, saving)), audio_rng(1));
         let (mut runner, mut log) = (Runner::new(cellar, 1), InputLog::new());
         let mut wanted = Vec::new();
         let mut near_the_place = false;
         let start: Location = *runner.sim().player();
         for tick in 0..60 {
-            let facing = runner.sim().player::<tickora_play::Mover>().yaw;
             if tick == 0 {
                 log.push(0, Command::Lamp);
-                log.push(
-                    0,
-                    Command::Look {
-                        yaw: 9_000 - facing,
-                        pitch: 0,
-                    },
-                );
                 log.push(
                     0,
                     Command::Move {
@@ -242,7 +205,8 @@ fn a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used() {
                     },
                 );
             }
-            if runner.sim().action() == Some(Near::Save) {
+            let prompt = runner.sim().prompt();
+            if prompt.is_some_and(|prompt| prompt.text == "save the game") {
                 near_the_place = true;
                 log.push(tick, Command::Use);
             }
@@ -460,7 +424,7 @@ fn a_save_from_before_a_change_is_refused_in_plain_words() {
     let data = folder("before_a_change");
     let mut game = window(&data);
     let runner = Runner::new(
-        Cellar::new(Arc::new(hall(true, Saving::Places)), audio_rng(1)),
+        Cellar::new(Arc::new(furnished(true, Saving::Places)), audio_rng(1)),
         1,
     );
     let origin = Origin {
@@ -469,14 +433,35 @@ fn a_save_from_before_a_change_is_refused_in_plain_words() {
         seed: 1,
     };
     let old = runner.save(origin, &InputLog::new()).unwrap();
-    Saves::new(&data, Window::NAME)
-        .write(BY_HAND, &old)
-        .unwrap();
-    run(&mut game, 5);
+    refuses_in_the_menu(&data, &mut game, &old);
+}
+
+#[test]
+fn a_save_from_when_levels_had_letters_is_refused_whole() {
+    let data = folder("with_letters");
+    let mut game = window(&data);
+    run(&mut game, 50);
+    let mut old = game.stage().to_save(Window::NAME).unwrap();
+    assert!(Runner::load(Cellar::start(old.seed), &old).is_ok());
+    for name in ["door", "flask", "gait", "stalker"] {
+        let nobody: [u32; 0] = [];
+        old.parts
+            .put(&format!("component {name}"), &nobody)
+            .unwrap();
+    }
+    let refused = Runner::load(Cellar::start(old.seed), &old).err().unwrap();
+    let reason = "the save holds component door, which this game does not have";
+    assert_eq!(refused.to_string(), reason);
+    refuses_in_the_menu(&data, &mut game, &old);
+}
+
+fn refuses_in_the_menu(data: &Path, game: &mut Window, old: &Save) {
+    Saves::new(data, Window::NAME).write(BY_HAND, old).unwrap();
+    run(game, 5);
     let before = game.stage().state_hash();
-    key(&mut game, KeyCode::Escape);
+    key(game, KeyCode::Escape);
     for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
-        assert_eq!(key(&mut game, code), Action::Stay);
+        assert_eq!(key(game, code), Action::Stay);
     }
     assert_eq!(
         game.said(),

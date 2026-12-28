@@ -1,8 +1,8 @@
-mod letters;
+mod hall;
 
 use std::sync::Arc;
 
-use letters::the_old_cellar;
+use hall::hall;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
@@ -15,12 +15,11 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_mcp::Playable;
-use tickora_play::Stalker;
 use tickora_render::Scene3;
 
-const HASH_ON_TILES: u64 = 7_968_689_865_397_033_020;
-
 const ROOM: &str = "empty_room";
+const MAP_OF_LETTERS: &str =
+    r##"{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["#S.ME#"]}}"##;
 
 fn level(objects: &str) -> Result<Plan, String> {
     let text =
@@ -44,12 +43,6 @@ fn floor_without_a_shape(id: &str, at: [i32; 3]) -> String {
 
 fn start(id: &str, x: i32, y: i32) -> String {
     format!(r#"{{"id": "{id}", "kind": "start", "at": [{x}, {y}, 0], "turn": [0, -90, 0]}}"#)
-}
-
-fn tiles(rows: &[&str], x: i32, more: &str) -> String {
-    format!(
-        r#"{{"id": "tiles-a", "kind": "tiles", "at": [{x}, 0, 0], "set": {{"rows": {rows:?}{more}}}}}"#
-    )
 }
 
 fn picture(cellar: &Cellar) -> Scene3 {
@@ -108,8 +101,8 @@ fn a_level_in_a_subfolder_is_listed_and_can_be_played() {
         project: Some(&project),
         start: Some("deep/pit"),
     };
-    let same = Cellar::at(1, Place::named(ROOM)).unwrap();
-    assert_eq!(Cellar::at(1, place).unwrap().plan().grid, same.plan().grid);
+    let same = open(Place::named(ROOM)).unwrap();
+    assert_eq!(open(place).unwrap().level(), same.level());
     let words = ["--headless", "--ticks", "5", "--start", "deep/pit"];
     let words = words.map(str::to_string).into_iter();
     let folder = ["--project".to_string(), project.display().to_string()];
@@ -120,8 +113,8 @@ fn a_level_in_a_subfolder_is_listed_and_can_be_played() {
 #[test]
 fn a_game_with_no_level_named_starts_in_the_first_one() {
     let first = Cellar::start(1);
-    let named = Cellar::at(1, Place::named("cellar")).unwrap();
-    assert_eq!(first.plan().grid, named.plan().grid);
+    let named = open(Place::named("cellar")).unwrap();
+    assert_eq!(first.plan().level(), named.level());
     assert_eq!(
         Window::level(Place::default()),
         Window::level(Place::named("cellar"))
@@ -153,8 +146,9 @@ fn the_player_walks_in_the_empty_room_and_its_walls_stop_him() {
 #[test]
 fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
     let cellar = Cellar::at(1, Place::named(ROOM)).unwrap();
-    assert!(cellar.creature::<Location>().is_none());
-    assert_eq!(cellar.action(), None);
+    let objects = cellar.things().objects();
+    assert_eq!(objects.creatures(cellar.what_there_is()).count(), 0);
+    assert_eq!(cellar.prompt(), None);
     let options = |start: &str| Options {
         start: Some(start.to_string()),
         ..Options::default()
@@ -170,75 +164,13 @@ fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
 }
 
 #[test]
-fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
-    let floors = [
-        floor_without_a_shape("mesh-a", [-300, -500, 0]),
-        floor_without_a_shape("mesh-b", [-90, -510, 0]),
-        floor_without_a_shape("mesh-c", [100, -500, 40]),
-    ];
-    let plan = level(&format!(
-        "{}, {}",
-        floors.join(","),
-        start("start-a", -320, -480)
-    ))
-    .unwrap();
-    let open: Vec<[f64; 2]> = plan
-        .grid
-        .tiles()
-        .filter(|tile| !plan.grid.blocks_walking(*tile))
-        .map(|tile| look::flat(&plan.grid.centre(tile)))
-        .collect();
-    assert_eq!(open, [[-100.0, -500.0], [-300.0, -500.0]]);
-    assert_eq!(look::flat(&plan.start), [-320.0, -480.0]);
-    assert_eq!(plan.facing, 27_000);
-    let warnings: Vec<String> = plan.warnings.iter().map(ToString::to_string).collect();
-    assert_eq!(warnings.len(), 2, "{warnings:?}");
-    assert!(warnings[0].contains("mesh-b") && warnings[0].contains("middle at -100, -500"));
-    assert!(warnings[1].contains("mesh-c") && warnings[1].contains("height 40 cm"));
-    assert_eq!(plan.parts().warnings, plan.warnings);
-}
-
-#[test]
-fn a_floor_a_little_above_or_below_the_ground_can_be_walked_on() {
-    let plan = |z: i32| {
-        let floors = [
-            floor_without_a_shape("mesh-a", [100, 100, 0]),
-            floor_without_a_shape("mesh-b", [300, 100, z]),
-        ];
-        level(&format!(
-            "{}, {}",
-            floors.join(","),
-            start("start-a", 100, 100)
-        ))
-        .unwrap()
-    };
-    for (z, open, warnings) in [(10, 2, 0), (-10, 2, 0), (11, 1, 1), (-11, 1, 1)] {
-        let plan = plan(z);
-        let tiles = plan.grid.tiles();
-        let walked = tiles.filter(|tile| !plan.grid.blocks_walking(*tile));
-        assert_eq!(
-            (walked.count(), plan.warnings.len()),
-            (open, warnings),
-            "{z}"
-        );
-    }
-    let rooms = tiles(&["#####", "SMDE#"], 0, "");
-    let ghost = floor_without_a_shape("mesh-b", [100, 100, 0]);
-    let plan = level(&format!("{rooms}, {ghost}")).unwrap();
-    assert!(
-        plan.warnings[0]
-            .to_string()
-            .contains("the letters of tiles-a")
-    );
-}
-
-#[test]
 fn a_solid_floor_is_walked_on_where_it_is_seen_and_one_without_a_shape_is_named() {
     let ground = floor("mesh-a", [100, 100, 0]);
     let begin = start("start-a", 100, 100);
     let beside = floor("mesh-b", [90, -95, 15]);
     let plan = level(&format!("{ground}, {beside}, {begin}")).unwrap();
     assert_eq!(plan.warnings, []);
+    assert_eq!(plan.facing, 27_000);
     let mut runner = Runner::new(Cellar::new(Arc::new(plan), audio_rng(1)), 1);
     let mut log = InputLog::new();
     let forward = Command::Move {
@@ -251,9 +183,6 @@ fn a_solid_floor_is_walked_on_where_it_is_seen_and_one_without_a_shape_is_named(
     assert!(look::flat(at)[1] < -10.0, "{at:?}");
     assert_eq!(look::place(at)[2].round(), 15.0);
 
-    let rooms = tiles(&["#####", "SMDE#"], 0, "");
-    let plan = level(&format!("{rooms}, {ground}")).unwrap();
-    assert_eq!(plan.warnings, []);
     let ghost = floor_without_a_shape("mesh-b", [300, 100, 0]);
     let plan = level(&format!("{ground}, {ghost}, {begin}")).unwrap();
     let warnings: Vec<String> = plan.warnings.iter().map(ToString::to_string).collect();
@@ -265,12 +194,17 @@ fn a_solid_floor_is_walked_on_where_it_is_seen_and_one_without_a_shape_is_named(
 fn a_level_that_cannot_be_played_is_refused_in_words() {
     let ground = floor("mesh-a", [100, 100, 0]);
     let begin = start("start-a", 100, 100);
-    let tiles = |x: i32, more: &str| tiles(&["#####", "SMDE#"], x, more);
-    assert!(level(&tiles(0, "")).is_ok());
     assert!(level(&format!("{ground}, {begin}")).is_ok());
     for (objects, words) in [
         (String::new(), "no start"),
         (begin.clone(), "no floor to walk on"),
+        (
+            format!(
+                "{}, {begin}",
+                floor_without_a_shape("mesh-a", [100, 100, 0])
+            ),
+            "may not be \"none\"",
+        ),
         (
             format!("{ground}, {}", start("start-a", 260, 100)),
             "no floor under him",
@@ -280,15 +214,9 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
             "start-b is one too many",
         ),
         (
-            format!(
-                "{ground}, {begin}, {}",
-                floor("mesh-b", [900_000, 900_000, 0])
-            ),
-            "too far apart",
+            format!("{ground}, {begin}, {MAP_OF_LETTERS}"),
+            "then delete this object",
         ),
-        (format!("{}, {begin}", tiles(0, "")), "start-a has to go"),
-        (tiles(200, ""), "should stay at 0, 0, 0"),
-        (tiles(0, r#", "tile": 300"#), "200 cm wide"),
     ] {
         let error = refusal(&objects);
         assert!(error.contains(words), "{words}: {error}");
@@ -296,16 +224,17 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
 }
 
 #[test]
-fn a_lamp_of_the_level_is_what_the_creature_sees_by_and_what_is_drawn() {
-    let cellar = Cellar::at(1, the_old_cellar()).unwrap();
-    let plan = cellar.plan();
-    let lamps: Vec<[f64; 2]> = plan.lamps.iter().map(look::flat).collect();
+fn a_lamp_of_the_level_is_drawn_where_it_hangs() {
+    let cellar = Cellar::start(1);
+    let objects = cellar.plan().level().objects();
+    let lamps = objects.filter(|object| object.kind() == "spot_light");
+    let lamps = lamps.map(|lamp| lamp.at.map(|part| part.to_f64()));
+    let lamps: Vec<[f64; 3]> = lamps.collect();
+    assert!(!lamps.is_empty());
     let drawn = picture(&cellar).spots;
-    assert_eq!(lamps.len(), 2);
-    for [x, y] in lamps {
-        assert!(drawn.iter().any(|spot| spot.location == [x, y, 198.0]));
+    for lamp in lamps {
+        assert!(drawn.iter().any(|spot| spot.location == lamp), "{lamp:?}");
     }
-    assert_eq!(open(Place::named(ROOM)).unwrap().lamps.len(), 1);
 }
 
 fn light(kind: &str, number: usize, x: usize, more: &str) -> String {
@@ -356,27 +285,21 @@ fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
 
 #[test]
 fn the_creature_sees_a_player_with_no_lamp_only_near_a_light_of_the_level() {
-    let hall = tiles(&["#########", "#S...M.D#", "#######E#", "#########"], 0, "");
-    let seen = |objects: &str| {
-        let mut runner = Runner::new(cellar(objects), 1);
+    let seen = |more: &[String]| {
+        let mut runner = Runner::new(cellar(&hall(more).join(",")), 1);
         let mut log = InputLog::new();
         log.push(0, Command::Lamp);
         (0..200).any(|_| {
             runner.step(&log);
-            let far = runner
-                .sim()
-                .creature::<Location>()
-                .unwrap()
-                .y
-                .floor_to_int()
-                > 600;
-            far && runner.sim().creature::<Stalker>().unwrap().sees_quarry
+            let there = runner.sim().things().objects();
+            let mut creatures = there.creatures(runner.sim().what_there_is());
+            let creature = creatures.next().unwrap();
+            creature.at.y > Fx::from_int(700) && creature.is_hunting
         })
     };
-    assert!(!seen(&hall));
-    assert!(seen(&format!(
-        r#"{hall}, {{"id": "point_light-a", "kind": "point_light", "at": [500, 500, 180]}}"#
-    )));
+    assert!(!seen(&[]));
+    let lamp = r#"{"id": "point_light-a", "kind": "point_light", "at": [1000, 400, 180]}"#;
+    assert!(seen(&[lamp.to_string()]));
 }
 
 #[test]
@@ -394,27 +317,6 @@ fn a_level_without_any_ambient_light_can_still_be_drawn() {
 }
 
 #[test]
-fn letters_with_nothing_solid_among_them_play_as_they_always_have() {
-    let mut runner = Runner::new(Cellar::at(1, the_old_cellar()).unwrap(), 1);
-    let mut log = InputLog::new();
-    let look = |yaw| Command::Look { yaw, pitch: 0 };
-    let forward = Command::Move {
-        forward: 1,
-        right: 0,
-    };
-    log.push(0, look(3_000));
-    log.push(1, Command::Run(true));
-    let mut tick = 2;
-    for (yaw, ticks) in [(0, 50), (-9_000, 100), (9_000, 100), (-9_000, 75)] {
-        log.push(tick, look(yaw));
-        log.push(tick + 1, forward);
-        tick += 2 + ticks;
-    }
-    runner.run(&log, tick + 300);
-    assert_eq!(runner.state_hash(), HASH_ON_TILES);
-}
-
-#[test]
 fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
     let root = std::env::temp_dir().join(format!("tickora-starter-kinds-{}", std::process::id()));
     let write = |file: &str, text: &str| {
@@ -423,7 +325,7 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         std::fs::write(path, text).unwrap();
     };
     let objects = [
-        floor_without_a_shape("mesh-a", [100, 100, 0]),
+        floor("mesh-a", [100, 100, 0]),
         start("start-a", 100, 100),
         r#"{"id": "door-a", "kind": "iron_door", "at": [900, 0, 0]}"#.to_string(),
         r#"{"id": "checkpoint-a", "kind": "shrine", "at": [220, 100, 0]}"#.to_string(),

@@ -109,20 +109,20 @@ Found after nine more searches, and by reading the source of tools that write th
 
 ### Kinds
 
-A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `save_place`, `checkpoint`, `tiles` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
+A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `save_place`, `checkpoint` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
 
 ### How it maps onto the Rust games we have
 
 | Today | In a level | When |
 | --- | --- | --- |
-| The starter's `layout.txt` | One `tiles` object in `levels/cellar.level.json` holding the rows of text. `Grid` parses them with the game's own legend. Its lamps are light objects, no longer letters | Done, step 13 |
+| The starter's `layout.txt` | 352 placed objects in `levels/cellar.level.json`. Between the two it was one `tiles` object with rows of letters; that kind is gone (step 27 of `objects.md`) | Done |
 | Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
 | `collision.json` from the physics design | `collision`, `collision_profile` and `physical_material` on `mesh` objects; `crates/tickora-collision` reads the level. Shape objects are not made yet | Done for meshes, physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
 
-**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the starter's own editor draws its rooms too, because the game says what the letters stand for (`src/added.rs`): [editor-cellar.png](editor-cellar.png). `tickora-editor` alone draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
+**The two first levels** are in `templates/starter/levels`. Both are made of placed objects, so the editor shows them whole: `docs/design/editor-empty-room.png`. The player walks on what is solid. [editor-cellar.png](editor-cellar.png) is the cellar when its rooms were still letters.
 
 A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
 

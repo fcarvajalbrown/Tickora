@@ -141,9 +141,7 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
     assert!(spanish.contains("\"Drowned Chapel\": \"Drowned Chapel\""));
     assert!(game.join(".gitignore").is_file() && game.join(".mcp.json").is_file());
     assert!(!game.join("work").exists() && !game.join("target").exists());
-    for only_here in ["old_and_new.rs", "wider_room.rs", "letters/win.json"] {
-        assert!(!game.join("tests").join(only_here).exists(), "{only_here}");
-    }
+    assert!(!game.join("tests/wider_room.rs").exists());
 }
 
 #[test]

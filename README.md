@@ -157,14 +157,14 @@ Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Wi
 
 ![A stone cellar with a ladder in a shaft of pale light from a hatch](assets/brand/press/screens/starter-game.jpg)
 
-`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. Its level file, `levels/cellar.level.json`, holds walls, floors, lamps and the door as objects that you move in the editor, and the speeds and distances are in one file, `src/tuning.rs`. Four more levels: an empty room to build in, a small room you win with a key, the store room next to it, and a workshop with things to pick up, drag and throw. The game comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
+`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. Its level file, `levels/cellar.level.json`, holds walls, floors, lamps and the door as objects that you move in the editor, and the speed of the player and the time of the lamp are in one file, `src/tuning.rs`. Four more levels: an empty room to build in, a small room you win with a key, the store room next to it, and a workshop with things to pick up, drag and throw. The game comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
 
 ## Limits
 
-- The player of the coal mine still walks on a flat grid. In the starter's levels without letters he walks with physics and takes steps up to 30 cm, but he cannot jump or crouch; that is only in `rooms`. Walking into a loose thing does not push it.
+- The player of the coal mine still walks on a flat grid. In the starter he walks with physics and takes steps up to 30 cm, but he cannot jump or crouch; that is only in `rooms`. Walking into a loose thing does not push it.
 - Only the coal mine has baked light. No command bakes a level made in the editor yet.
 - The only anti-aliasing is a last pass that smooths edges in the finished picture. It does nothing for a wire thinner than a pixel.
-- Game rules are written in Rust. Scripts of a level run in the starter, in its levels without letters; the coal mine has none.
+- Game rules are written in Rust. Scripts of a level run in the starter; the coal mine has none.
 - The coal mine has no saved games. It is a short demo.
 - The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
@@ -181,7 +181,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Wi
 | `crates/rooms` | A small game on physics |
 | `crates/tickora-playtest` | Bots that play a game many times and report how it went |
 | `crates/tickora-script` | The script language for objects, its words, and the check of a level's scripts; the starter runs them |
-| `crates/tickora-objects` | State, events and functions of placed objects: doors, keys, notes, creatures, lamps, triggers, exits, sounds, oil, save places, checkpoints, items, loose things, drawers and lids. Also the pack, the journal, meters and levels that remember; the starter plays them in levels without letters |
+| `crates/tickora-objects` | State, events and functions of placed objects: doors, keys, notes, creatures, lamps, triggers, exits, sounds, oil, save places, checkpoints, items, loose things, drawers and lids. Also the pack, the journal, meters and levels that remember; the starter plays them |
 | `crates/tickora-editor` | The visual editor |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |

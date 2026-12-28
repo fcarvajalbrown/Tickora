@@ -145,7 +145,7 @@ fn his_pack_his_pages_and_his_meters_come_along_into_every_level() {
     }
     let cellar = runner.sim();
     assert_eq!(cellar.player::<Pack>().count_of("fuse"), 0);
-    let opened = cellar.things().unwrap().objects().trace();
+    let opened = cellar.things().objects().trace();
     let opened = opened.filter(|it| it.event.as_deref() == Some("unlocked"));
     assert_eq!(opened.count(), 1);
     for _ in 0..300 {

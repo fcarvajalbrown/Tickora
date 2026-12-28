@@ -9,31 +9,10 @@ const DRAGGED_DECIMALS: f64 = 10_000.0;
 
 pub const GENERAL: &str = "General";
 
-const NOT_PLAYED_AMONG_LETTERS: [(&str, &[&str]); 4] = [
-    ("point_light", &NEW_ON_LIGHTS),
-    ("spot_light", &NEW_ON_LIGHTS),
-    ("save_place", &["enabled", "model", "sound", "times"]),
-    ("checkpoint", &["enabled", "once"]),
-];
-const LETTERS: &str = "tiles";
-const NEW_ON_LIGHTS: [&str; 9] = [
-    "by_hand",
-    "enabled",
-    "fade",
-    "flicker",
-    "glow",
-    "light_sound",
-    "lit",
-    "model",
-    "out_sound",
-];
+const NOT_PLAYED: &str = "prefab";
 
-pub fn plays(level: &Level, kind: &str, setting: &str) -> bool {
-    let has_letters = level.objects().any(|object| object.kind() == LETTERS);
-    !has_letters
-        || !NOT_PLAYED_AMONG_LETTERS
-            .iter()
-            .any(|(name, settings)| *name == kind && settings.contains(&setting))
+pub fn is_offered(kind: &Kind) -> bool {
+    kind.base() != NOT_PLAYED
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -108,7 +87,7 @@ pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Sec
         Target::Material(_) => None,
         Target::World => Some(vec![
             general("The level", vec![name(&level.name)]),
-            settings(level, Some(kinds.world()), "world", level.world()),
+            settings(Some(kinds.world()), "world", level.world()),
         ]),
         Target::Object(id) => {
             let object = level.object(id)?;
@@ -119,7 +98,7 @@ pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Sec
                     vec![name(&object.name), folder(&object.folder)],
                 ),
                 transform(object),
-                settings(level, kind, object.kind(), object.settings()),
+                settings(kind, object.kind(), object.settings()),
             ])
         }
     }
@@ -194,12 +173,9 @@ fn transform(object: &Object) -> Section {
     }
 }
 
-fn settings(level: &Level, kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
+fn settings(kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
     let known = kind.iter().flat_map(|kind| kind.settings());
-    let is_written = |name: &str| held.written().any(|(written, _)| written == name);
-    let base = kind.map_or(kind_name, Kind::base);
-    let shown = known.filter(|it| plays(level, base, &it.name) || is_written(&it.name));
-    let entries = shown.filter_map(|setting| {
+    let entries = known.filter_map(|setting| {
         Some(Entry {
             slot: Slot::Setting(setting.name.clone()),
             label: title(&setting.name),
@@ -476,31 +452,6 @@ mod tests {
     }
 
     #[test]
-    fn a_setting_that_letters_do_not_play_shows_there_only_once_it_is_set() {
-        let kinds = Kinds::engine();
-        let id = ObjectId::new("point_light-aaaa").unwrap();
-        let mut lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
-        let shows = |lamp: &Object, with_letters: bool| {
-            let mut level = Level::new("Room");
-            if with_letters {
-                let id = ObjectId::new("tiles-aaaa").unwrap();
-                let mut tiles = Object::new(id, "tiles", [Hundredths::ZERO; 3]);
-                let rows = Value::Lines(vec!["#".to_string()]);
-                tiles.set(&kinds, "rows", rows).unwrap();
-                level.insert(&kinds, tiles).unwrap();
-            }
-            level.insert(&kinds, lamp.clone()).unwrap();
-            let shown = sections(&level, &kinds, &Target::Object(id.clone())).unwrap();
-            let own = &shown.last().unwrap().entries;
-            own.iter().any(|entry| entry.label == "Lit")
-        };
-        assert!(shows(&lamp, false));
-        assert!(!shows(&lamp, true));
-        lamp.set(&kinds, "lit", Value::Flag(false)).unwrap();
-        assert!(shows(&lamp, true));
-    }
-
-    #[test]
     fn every_setting_of_every_kind_reads_back_what_it_shows() {
         let kinds = Kinds::engine();
         for kind in kinds.iter().chain([kinds.world()]) {
@@ -524,10 +475,7 @@ mod tests {
             let shown = sections(&level, &kinds, &target).unwrap();
             let own = shown.last().unwrap();
             assert_eq!(own.title, title(kind.name()));
-            let played = kind
-                .settings()
-                .filter(|it| plays(&level, kind.name(), &it.name));
-            assert_eq!(own.entries.len(), played.count());
+            assert_eq!(own.entries.len(), kind.settings().count());
             for entry in shown.iter().flat_map(|section| &section.entries) {
                 let text = match &entry.value {
                     Value::Lines(lines) => lines.join("\n"),

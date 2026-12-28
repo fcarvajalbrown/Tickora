@@ -1218,10 +1218,6 @@ pub(crate) fn all() -> Result<Kinds, String> {
         min: Hundredths::SMALLEST,
         max: Hundredths::whole(1_000),
     };
-    let tile = Type::Whole {
-        min: 1,
-        max: 10_000,
-    };
     for kind in [
         Kind::new("mesh", "A 3D model")
             .needs(
@@ -1269,7 +1265,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
         decal()?,
-        Kind::new("area", "A box that a game can ask about").has(
+        Kind::new("area", "A named box for the Rust code of a game; it does nothing by itself, a trigger does").has(
             "size",
             box_size(),
             Unit::Centimetres,
@@ -1293,24 +1289,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         loose_thing()?,
         drawer()?,
         lid()?,
-        Kind::new(
-            "tiles",
-            "Rooms drawn with letters, one letter for each tile",
-        )
-        .needs(
-            "rows",
-            Type::Lines { most: None },
-            Unit::None,
-            "The rows; the game says what each letter means",
-        )?
-        .has(
-            "tile",
-            tile,
-            Unit::Centimetres,
-            Value::Whole(200),
-            "Width of one tile",
-        )?,
-        Kind::new("prefab", "A ready-made group of objects").needs(
+        Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),
             Unit::None,

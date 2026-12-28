@@ -27,6 +27,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - The person decides in *Preferences* what an agent may do that deletes many objects of a level: *Allow*, *Ask* or *Deny*, above a number that begins at 50. The question names the level, the number and what is left. With no editor open it is refused (`docs/mcp.md`).
 - An agent that saves without an editor open keeps the files it writes over as a backup, listed in the editor under *File > Backups...*, and is told when a level lost more than half its objects (`docs/mcp.md`).
 - `scenario --new-hashes` writes new end hashes into a recorded game after a level was changed, when everything else in it still holds (`docs/scenarios.md`).
+- `scenario --seeds 40` tries other seeds for a recorded game and says which still end as the file says; with `--new-hashes` it writes the first of them (`docs/scenarios.md`).
 - An agent can delete a file (`tickora_delete_file`) or change a setting of the project (`tickora_set_project`) only after the person said yes in a window of the editor. With no editor open both are refused. The window says when the game starts in the level that would go. A no holds for a part of the same objects too.
 - Before an agent deletes or writes over work the person has not saved, it is kept as a backup for 30 days, and an agent's save that cannot keep what it writes over is refused. Many saves of an agent no longer push the person's versions out of the backups. What the person had undone is kept in the same way when an agent or another program ends Redo.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
@@ -73,7 +74,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`).
 - `tickora-objects`: what placed objects do while any game runs, with the scripts of a level, delays, kept values and saving.
 - Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`.
-- The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
+- The starter plays the objects of a level: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
 - A placed creature reaches over a low locked door and catches who stands right behind it.
 - A scenario of a game made from the starter can name its level with `start`.
 - A project can have kinds of its own in files under `kinds/`, and a level's scripts are checked before play.
@@ -159,6 +160,13 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- Rooms are no longer drawn with letters: the kind `tiles` is gone. An old level that has one still opens and stays as it is, and the editor, the game and the agent's tools say what to do. No released version had the kind. A floor whose `collision` is `none` can no longer be walked on. Saved games and recordings of the starter made before this do not fit any more (`docs/design/objects.md`, step 27).
+- A game made earlier with `tickora-new` no longer compiles against this engine. To keep such a game, or one with a map of letters, as it is, stay on commit c6472148, the last with letters. Otherwise change its own files:
+  - `ways::wrong_way(file, (level, kinds), &way, there)` is now `wrong_way(&way, there)`.
+  - `Around::lights_up` is gone; `Objects::lights_the_player` says whether a placed lamp shines on the player.
+  - `Nodes::only` is gone; pass the points to keep to `Nodes::new`.
+  - `Added::too_dark_to_edit` is gone; delete the line.
+  - `Solids::new(level, rooms, person)` is now `Solids::new(level, person)`; `Muffling::new(physics, nodes, person, walls)` is now `Muffling::new(physics, share)`, the share of a sound that a wall takes.
 - A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name, and `tickora-new` writes it into a new game once, so that a later title does not lose the saves.
 - A packaged game for Windows has one program with its name. The `.com` for terminals is gone; the answer to an option typed in a terminal shows in a small window.
 - `.mcp.json` starts the tool server through `tools/mcp/start.py`, which says what to run when the server is not built yet. `tools/mcp/hold_talk.py` holds a whole talk with it.

@@ -99,7 +99,7 @@ fn an_agent_widens_a_room_and_gives_it_a_door_in_three_changes() {
     let kinds = tickora_project::Kinds::engine();
     let level = tickora_project::Level::read(&kinds, &level).unwrap();
     let plan = starter_game::level::Plan::of(level, kinds, None).unwrap();
-    let physics = plan.solids.as_ref().unwrap().physics();
+    let physics = plan.solids.physics();
     let looks = QueryParams::on(Channel::Characters);
     let meets = |from: [i32; 3], to: [i32; 3]| {
         let [from, to] = [from, to]

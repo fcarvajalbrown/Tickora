@@ -129,6 +129,18 @@ fn every_value_a_level_may_hold_can_be_drawn() {
 }
 
 #[test]
+fn an_old_map_of_letters_says_what_to_do() {
+    let text = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "tiles-aaaa", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["S"]}}]}"#;
+    let level = Level::read(&KINDS, text.as_bytes()).unwrap();
+    let view = view(&level);
+    let [warning] = view.warnings() else {
+        panic!("{:?}", view.warnings());
+    };
+    assert!(warning.reason.starts_with("is a map of letters"));
+}
+
+#[test]
 fn what_cannot_be_drawn_is_named_and_a_lost_model_leaves_a_placeholder_to_click() {
     let text = r#"{
         "format": "tickora-level 0",

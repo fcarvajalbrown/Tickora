@@ -112,7 +112,7 @@ impl Hunt {
 
     fn creature(&self) -> Option<Creature<'_>> {
         let cellar = self.cellar();
-        let objects = cellar.things().unwrap().objects();
+        let objects = cellar.things().objects();
         objects.creatures(cellar.what_there_is()).next()
     }
 
@@ -170,7 +170,7 @@ fn its_steps_and_the_door_are_heard_before_it_is_there() {
     for tick in 1..HEAD_START {
         hunt.wait(1);
         assert!(hunt.creature().is_none(), "{tick}");
-        let objects = hunt.cellar().things().unwrap().objects();
+        let objects = hunt.cellar().things().objects();
         let sounds = objects.sounds().iter();
         heard.extend(sounds.map(|it| (tick, it.file.clone(), it.at)));
     }

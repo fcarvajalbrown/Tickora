@@ -54,7 +54,7 @@ fn a_way_that_arrives_and_an_exit_that_wins_are_told_nothing() {
 fn every_way_that_goes_nowhere_says_why() {
     let another = TOP.replace("arrival-a", "arrival-b");
     let unnamed = r#"{"id": "arrival-c", "kind": "arrival", "at": [0, 0, 0]}"#;
-    let cases: [Case; 6] = [
+    let cases: [Case; 5] = [
         (
             &[],
             None,
@@ -78,12 +78,7 @@ fn every_way_that_goes_nowhere_says_why() {
         (
             &[],
             Some(&[TOP, TILES]),
-            "attic is drawn with letters, so it cannot be one of several levels",
-        ),
-        (
-            &[TILES],
-            Some(&[TOP]),
-            "cellar is drawn with letters, so it cannot be one of several levels",
+            "leads to a level that cannot be played: tiles-a is a map of letters, which Tickora no longer plays. Build its rooms from placed pieces, as in the cellar of a new game, then delete this object",
         ),
     ];
     for (cellar, attic, reason) in cases {

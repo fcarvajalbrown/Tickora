@@ -186,3 +186,9 @@ Not done of step 18: the kept headless pictures of a note, a locked door and bot
 Read once by somebody else, still before any build. Mended: `SoundId` was not imported in `sounds.rs`, so the starter could not compile; a placed sound with `reach` 0 was heard to 6 m and not everywhere; a sound that is no loop repeated for as long as a note stopped the world, and did not start over when it was played again. Built on Felipe's answers: a checkpoint among letters waits for the end of a hunt as well, and a creature reaches over a low locked door. Their tests never ran either. Not mended: the number of a placed sound is hashed and depends on which files lie in `assets/audio`, so a recording made before a sound file was added gives other hashes.
 
 Next step: `cargo fmt`, then clippy with `-D warnings` and the tests of `tickora-app`, `tickora-objects`, `tickora-script`, `tickora-project` and `starter-game`, and mend what they find. Look whether `levels/small_room.tkc` changed. Then the pictures of step 18, and the Linux tests of `tickora-project`, `-script`, `-objects`, `-play`, `-physics`, `-level`, `-mcp`, `-editor` and `starter-game` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the pinned hashes have to come out the same.
+
+## Step 27: the letters are gone (`overnight/no-letters`)
+
+Done: code, tests, docs and new hashes. Run 52338466889 passed on 5064034c.
+
+Mended after the check by a fresh reader: what to do with an old map is said to the end, also for kinds built on it and exits into it; a level whose floors all have `collision` `none` is told so; the test of muffled sound asks the game's own `Cellar::muffling`; boxes made from letters and the way round for sound left `tickora-objects`. A creature may again stand still for only 30 ticks in `a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good`: 150 had no good reason, since its waiting timer can be read from its state.

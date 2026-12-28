@@ -674,6 +674,15 @@ impl Word {
     }
 }
 
+pub(crate) const MAP_OF_LETTERS: &str = "tiles";
+
+pub fn no_longer_played(kind: &str) -> Option<&'static str> {
+    (kind == MAP_OF_LETTERS).then_some(
+        "is a map of letters, which Tickora no longer plays. Build its rooms from placed pieces, \
+         as in the cellar of a new game, then delete this object",
+    )
+}
+
 impl Kinds {
     pub fn new(world: Kind) -> Kinds {
         Kinds {
@@ -766,7 +775,6 @@ mod tests {
                 "sound",
                 "spot_light",
                 "start",
-                "tiles",
                 "trigger"
             ]
         );

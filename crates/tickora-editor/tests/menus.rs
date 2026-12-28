@@ -256,7 +256,7 @@ fn paste_here_asks_for_the_clipboard_and_puts_it_where_the_click_was() {
 }
 
 #[test]
-fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
+fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
     let mut hands = hands();
     let corner = nothing(&hands);
     hands.right_click(corner);
@@ -267,7 +267,7 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        assert!(hands.shows(&name), "{name}");
+        assert_eq!(hands.shows(&name), kind.name() != "prefab", "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);
@@ -278,7 +278,6 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
         ("start", vec!["Add", "Start"]),
         ("point_light", vec!["Add", "Point Light"]),
         ("spot_light", vec!["Add", "Spot Light"]),
-        ("tiles", vec!["Add", "Tiles"]),
         ("mesh", vec!["Add", "Mesh", "meshes/flask.glb"]),
         ("creature", vec!["Add", "Creature"]),
         ("door", vec!["Add", "Door", "meshes/door_leaf.glb"]),
@@ -626,19 +625,21 @@ fn save_as_never_writes_over_a_script_that_is_already_there() {
 }
 
 #[test]
-fn an_added_object_keeps_the_rows_its_kind_brings() {
-    let folder = Folder::new("menus-rows");
+fn an_added_object_keeps_the_text_its_kind_brings() {
+    let folder = Folder::new("menus-text");
     cellar::write(folder.path()).unwrap();
     std::fs::create_dir_all(folder.file("kinds")).unwrap();
     for (name, set) in [
-        ("cell", r#", "set": {"rows": ["..#", ".#."]}"#),
-        ("hall", ""),
+        ("letter", r#", "text": ["Hush.", "Go."]"#),
+        ("blank_sheet", ""),
     ] {
-        let text =
-            format!(r#"{{"format": "tickora-kind 0", "name": "{name}", "from": "tiles"{set}}}"#);
+        let text = format!(
+            r#"{{"format": "tickora-kind 0", "name": "{name}", "from": "note", "set": {{"model": "meshes/flask.glb"{set}}}}}"#
+        );
         std::fs::write(folder.file(&format!("kinds/{name}.kind.json")), text).unwrap();
     }
-    for (words, rows) in [("Cell", None), ("Hall", Some("#"))] {
+    let empty = Some(Value::Lines(Vec::new()));
+    for (words, text) in [("Letter", None), ("Blank Sheet", empty)] {
         let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
         let at = hands.at([-100.0, 0.0, 0.0]);
         hands.right_click(at);
@@ -650,9 +651,8 @@ fn an_added_object_keeps_the_rows_its_kind_brings() {
         let written = object
             .settings()
             .written()
-            .find(|(name, _)| *name == "rows");
-        let wanted = rows.map(|row| Value::Lines(vec![row.to_string()]));
-        assert_eq!(written.map(|(_, value)| value), wanted.as_ref(), "{words}");
+            .find(|(name, _)| *name == "text");
+        assert_eq!(written.map(|(_, value)| value), text.as_ref(), "{words}");
     }
 }
 

@@ -1,13 +1,10 @@
-mod letters;
-
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use letters::the_old_cellar;
 use starter_game::assets::ASSETS;
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
-use starter_game::level::{self, Plan};
+use starter_game::level::Plan;
 use starter_game::parts::Outcome;
 use starter_game::sounds;
 use starter_game::things::Things;
@@ -62,15 +59,13 @@ fn open_ground(more: &[&str]) -> Cellar {
     Cellar::new(Arc::new(plan), audio_rng(SEED))
 }
 
-const NO_SHAPE: &str = r#", "collision": "none""#;
-
-fn project(name: &str, floor: &str, on: &str, more: &[&str], script: &str) -> Cellar {
+fn project(name: &str, on: &str, more: &[&str], script: &str) -> Cellar {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("levels")).unwrap();
     let floors = [100, 300, 500].map(|x| {
         format!(
-            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"{floor}}}}}"#
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
         )
     });
     let start = r#"{"id": "start-a", "kind": "start", "at": [100, 100, 0]}"#;
@@ -108,7 +103,7 @@ impl Play {
     }
 
     fn things(&self) -> &Things {
-        self.cellar().things().unwrap()
+        self.cellar().things()
     }
 
     fn at(&self) -> [i64; 2] {
@@ -325,10 +320,10 @@ fn starting_again_puts_every_thing_back() {
 }
 
 #[test]
-fn a_door_works_on_floors_without_a_shape_too() {
+fn a_door_stops_him_until_he_opens_it() {
     let floors = [100, 300, 500].map(|x| {
         format!(
-            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb", "collision": "none"}}}}"#
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
         )
     });
     let text = format!(
@@ -348,37 +343,9 @@ fn a_door_works_on_floors_without_a_shape_too() {
 }
 
 #[test]
-fn letters_say_that_other_things_do_nothing_among_them() {
-    let plan = level::open(the_old_cellar()).unwrap();
-    assert!(plan.warnings.is_empty());
-    let mut level = plan.level().clone();
-    let id = tickora_project::ObjectId::new("sound-a").unwrap();
-    let mut sound =
-        tickora_project::Object::new(id, "sound", [tickora_project::Hundredths::ZERO; 3]);
-    let file = tickora_project::Value::Text("audio/lamp.wav".to_string());
-    sound.set(plan.project().kinds(), "sound", file).unwrap();
-    level.insert(plan.project().kinds(), sound).unwrap();
-    let kinds = plan.project().kinds().clone();
-    let plan = Plan::of(level, kinds, None).unwrap();
-    assert_eq!(plan.warnings.len(), 1);
-    assert!(plan.warnings[0].reason.contains("does nothing here"));
-    assert!(
-        Cellar::new(Arc::new(plan), audio_rng(SEED))
-            .things()
-            .is_none()
-    );
-}
-
-#[test]
-fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
+fn a_checkpoint_saves_and_a_function_runs_with_nothing_else_in_the_level() {
     let checkpoint = r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]}"#;
-    let mut play = Play::new(project(
-        "only_a_checkpoint",
-        NO_SHAPE,
-        "",
-        &[checkpoint],
-        "",
-    ));
+    let mut play = Play::new(project("only_a_checkpoint", "", &[checkpoint], ""));
     assert_eq!(play.cellar().plan().warnings, []);
     play.wait(1);
     assert_eq!(play.cellar().wanted_saves(), [Wanted::Checkpoint]);
@@ -386,7 +353,7 @@ fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
     let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
     let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
     let script = r#"fn begin(me, who) { say("It is dark."); }"#;
-    let mut play = Play::new(project("only_a_light", NO_SHAPE, on, &[light], script));
+    let mut play = Play::new(project("only_a_light", on, &[light], script));
     play.wait(1);
     assert_eq!(play.said(), Some("It is dark."));
 }
@@ -410,45 +377,11 @@ fn a_noise_made_as_a_note_opens_is_heard_once_it_is_closed() {
 }
 
 #[test]
-fn letters_say_which_settings_do_nothing_among_them() {
-    const ROWS: [&str; 2] = ["#####", "SMDE#"];
-    let told = |place: &str, checkpoint: &str, on: &str| -> Vec<String> {
-        let text = format!(
-            r#"{{"format": "tickora-level 0"{on}, "objects": [
-                {{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {ROWS:?}}}}},
-                {{"id": "save_place-a", "kind": "save_place", "at": [100, 100, 0]{place}}},
-                {{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]{checkpoint}}}]}}"#
-        );
-        let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
-        plan.warnings.iter().map(ToString::to_string).collect()
-    };
-    assert_eq!(
-        told("", r#", "set": {"size": [100, 100, 100]}"#, ""),
-        [""; 0]
-    );
-    let told = told(
-        r#", "set": {"times": 2, "enabled": false}, "on": [{"when": "saved", "run": "f"}]"#,
-        r#", "set": {"once": false}, "on": [{"when": "reached", "run": "f"}]"#,
-        r#", "on": [{"when": "started", "run": "f"}]"#,
-    );
-    let all = told.join("\n");
-    assert_eq!(told.len(), 3, "{all}");
-    for (id, names) in [
-        ("save_place-a", &["\"enabled\"", "\"times\"", "\"on\""][..]),
-        ("checkpoint-a", &["\"once\"", "\"on\""][..]),
-    ] {
-        let line = told.iter().find(|line| line.contains(id)).expect(&all);
-        assert!(names.iter().all(|name| line.contains(name)), "{line}");
-    }
-    assert!(all.contains("of the level"), "{all}");
-}
-
-#[test]
 fn starting_again_runs_what_started_runs_and_can_be_saved() {
     let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
     let script = r#"fn begin(me, who) { say("Again."); after(1, "later"); } fn later(me, who) { say("Later."); }"#;
     let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
-    let cellar = || project("again", "", on, &[light], script);
+    let cellar = || project("again", on, &[light], script);
     let mut play = Play::new(cellar());
     play.wait(1);
     assert_eq!(play.said(), Some("Again."));
@@ -472,7 +405,7 @@ fn a_function_that_fails_while_playing_is_told_once() {
     let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
     let script = r#"fn begin(me, who) { after(1, "begin"); object("Nobody").open(); }"#;
     let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
-    let mut play = Play::new(project("a_mistake", "", on, &[light], script));
+    let mut play = Play::new(project("a_mistake", on, &[light], script));
     play.wait(200);
     let told: Vec<&str> = play.things().mistakes().collect();
     let [mistake, ..] = told.as_slice() else {
@@ -512,7 +445,7 @@ fn a_sound_starts_over_when_it_is_played_again_and_never_repeats_under_a_note() 
         r#"{{"id": "sound-a", "kind": "sound", "at": [300, 100, 100], "set": {{"sound": "{FILE}"}}}}"#
     );
     let note = r#"{"id": "note-a", "kind": "note", "at": [180, 100, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#;
-    let mut play = Play::new(project("played_again", "", on, &[&sound, note], script));
+    let mut play = Play::new(project("played_again", on, &[&sound, note], script));
     let id = sounds::placed(&sounds::bank(&ASSETS), FILE, Fx::from_int(1_000), false).unwrap();
     let seed = |play: &Play| {
         let emitters = play.cellar().what_there_is().query::<SoundEmitter>();

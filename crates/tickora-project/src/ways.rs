@@ -13,7 +13,6 @@ use crate::project::Project;
 const EXIT: &str = "exit";
 const ARRIVAL: &str = "arrival";
 const CREATURE: &str = "creature";
-const LETTERS: &str = "tiles";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Way {
@@ -37,10 +36,6 @@ fn of_base<'a>(
     level
         .objects()
         .filter(move |object| object.base_kind(kinds) == base)
-}
-
-fn is_drawn_with_letters(level: &Level, kinds: &Kinds) -> bool {
-    of_base(level, kinds, LETTERS).next().is_some()
 }
 
 fn shown(file: &AssetPath) -> &str {
@@ -104,27 +99,17 @@ pub fn arrival<'a>(
     }
 }
 
-pub fn wrong_way(
-    file: &AssetPath,
-    (from, kinds): (&Level, &Kinds),
-    way: &Way,
-    into: Option<(&Level, &Kinds)>,
-) -> Option<String> {
-    let Some((into, kinds_there)) = into else {
+pub fn wrong_way(way: &Way, into: Option<(&Level, &Kinds)>) -> Option<String> {
+    let Some((into, kinds)) = into else {
         return Some(format!(
             "leads to {}, which is not in this project",
             way.into
         ));
     };
-    for (file, level, kinds) in [(file, from, kinds), (&way.into, into, kinds_there)] {
-        if is_drawn_with_letters(level, kinds) {
-            return Some(format!(
-                "{} is drawn with letters, so it cannot be one of several levels",
-                shown(file)
-            ));
-        }
+    if let Some(reason) = into.no_longer_played(kinds) {
+        return Some(format!("leads to a level that cannot be played: {reason}"));
     }
-    arrival(&way.into, into, kinds_there, &way.arrives_at).err()
+    arrival(&way.into, into, kinds, &way.arrives_at).err()
 }
 
 pub fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
@@ -222,9 +207,9 @@ pub fn unknown_items(level: &Level, kinds: &Kinds, items: &Items) -> Vec<Warning
 }
 
 impl Project {
-    pub fn wrong_way(&self, file: &AssetPath, way: &Way) -> Option<String> {
+    pub fn wrong_way(&self, way: &Way) -> Option<String> {
         let into = self.level(&way.into).map(|into| (into, self.kinds()));
-        wrong_way(file, (self.level(file)?, self.kinds()), way, into)
+        wrong_way(way, into)
     }
 
     pub fn way_warnings(&self, file: &AssetPath) -> Vec<Warning> {
@@ -234,7 +219,7 @@ impl Project {
         let ways = ways_out(level, self.kinds()).into_iter();
         let wrong = ways.filter_map(|way| {
             Some(Warning {
-                reason: self.wrong_way(file, &way)?,
+                reason: self.wrong_way(&way)?,
                 object: Some(way.exit.to_string()),
             })
         });

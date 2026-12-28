@@ -6,7 +6,7 @@ use tickora_core::rng::Rng;
 use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::json::Json;
-use crate::kind::{Kinds, Value};
+use crate::kind::{Kinds, Value, no_longer_played};
 use crate::line::{self, Line, MOST_LINES_IN_LEVEL};
 use crate::number::Hundredths;
 use crate::settings::Settings;
@@ -152,6 +152,11 @@ impl Level {
         } else {
             &self.name
         }
+    }
+
+    pub fn no_longer_played(&self, kinds: &Kinds) -> Option<String> {
+        let mut unknown = self.objects().filter(|it| kinds.get(&it.kind).is_none());
+        unknown.find_map(|it| Some(format!("{} {}", it.id, no_longer_played(&it.kind)?)))
     }
 
     pub fn world(&self) -> &Settings {

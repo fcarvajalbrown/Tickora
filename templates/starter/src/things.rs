@@ -92,16 +92,10 @@ impl Player {
 }
 
 impl Things {
-    pub fn open(
-        plan: &Plan,
-        world: &mut World,
-        physics: &mut PhysicsWorld,
-        seed: u64,
-    ) -> Option<Things> {
-        let solids = plan.solids.as_ref().filter(|_| !plan.has_letters)?;
+    pub fn open(plan: &Plan, world: &mut World, physics: &mut PhysicsWorld, seed: u64) -> Things {
         let mut objects = Objects::open(&plan.setup(), world)
             .expect("the objects of a level are tried when it is read");
-        match objects.place_creatures(world, solids.way(), seed) {
+        match objects.place_creatures(world, &plan.solids, seed) {
             Ok(warnings) => {
                 for warning in warnings {
                     eprintln!("{}: {warning}", plan.level().name);
@@ -119,7 +113,7 @@ impl Things {
             message: None,
         };
         things.make_solid(world, physics);
-        Some(things)
+        things
     }
 
     fn make_solid(&self, world: &World, physics: &mut PhysicsWorld) {

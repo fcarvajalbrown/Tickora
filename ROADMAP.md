@@ -67,7 +67,7 @@ Windows first, on itch.io and GitHub.
 | Settings for the hanging bulb and its flicker | In Progress: flicker and model are settings; the hanging is not | `notes/overnight-decisions.md`, answer 3.3 |
 | New games look like the mine, with plain letters | In Progress: the look is done but for bounced light, which only the mine has baked; the plain letters wait for `overnight/ci-once` | same, answers 4.3 and 1.11 |
 | Limits measured with many objects (step 24); models of a key, a note, a save lantern and a lamp, and five sounds (step 25) | In Progress: measured, over 2 ms when functions fill a tick; the models are in the starter, not yet seen by Felipe, the sounds are not yet played there | `docs/design/objects.md` |
-| The cellar from placed pieces, letter maps gone (steps 26 to 28) | In Progress: the cellar is built from 352 pieces (step 26); steps 27 and 28 are missing | same |
+| The cellar from placed pieces, letter maps gone (steps 26 to 28) | In Progress: the cellar is built from 352 pieces (step 26) and nothing reads letters any more (step 27); step 28, its key, note and save place in play, is missing | same |
 
 ## 0.12.0: a person and an agent in one level
 

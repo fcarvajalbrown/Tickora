@@ -137,7 +137,7 @@ impl Bot {
     }
 
     fn creature(&self) -> Location {
-        let objects = self.cellar().things().unwrap().objects();
+        let objects = self.cellar().things().objects();
         let world = self.cellar().what_there_is();
         objects.creatures(world).next().unwrap().at
     }

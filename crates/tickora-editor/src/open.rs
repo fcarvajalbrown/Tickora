@@ -354,10 +354,6 @@ impl OpenProject {
         })
     }
 
-    pub(crate) fn is_too_dark(&self) -> bool {
-        self.added.too_dark_to_edit
-    }
-
     pub(crate) fn forget_what_is_added(&mut self) {
         self.added = Added::default();
         self.added_at = None;

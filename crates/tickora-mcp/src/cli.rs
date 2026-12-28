@@ -11,11 +11,12 @@ use crate::hearing::{self, Hearing};
 use crate::host::{self, Host};
 use crate::registry::Registry;
 use crate::saved;
-use crate::scenario::{self, Outcome, Record, Report, Scenario};
+use crate::scenario::{self, Record, Report, Scenario};
+use crate::seeds::{self, Tried};
 use crate::server::Server;
 use crate::session::Session;
 
-const USAGE: &str = "usage: [--host <name>] | [doctor [--json]] | [scenario [--json] [--record | --record-alternative] [--new-hashes] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
+const USAGE: &str = "usage: [--host <name>] | [doctor [--json]] | [scenario [--json] [--record | --record-alternative] [--new-hashes] [--seeds <count>] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
 const MALFORMED: u8 = 2;
 
 pub fn run(registry: Registry) -> ExitCode {
@@ -67,10 +68,14 @@ fn scenarios(registry: &Registry, args: &[String]) -> ExitCode {
         "--new-hashes",
         "--listen",
     ];
-    let split = split_value(args, "--wav").and_then(|(wav, rest)| {
-        split_value(&rest, "--sheet").map(|(sheet, rest)| (wav, sheet, rest))
-    });
-    let (wav, sheet, args) = match split {
+    let split = || {
+        let (wav, rest) = split_value(args, "--wav")?;
+        let (sheet, rest) = split_value(&rest, "--sheet")?;
+        let (count, rest) = split_value(&rest, "--seeds")?;
+        let count = count.map(|count| seeds::count(&count)).transpose()?;
+        Ok::<_, String>((wav, sheet, count, rest))
+    };
+    let (wav, sheet, count, args) = match split() {
         Ok(split) => split,
         Err(message) => {
             eprintln!("{message}; {USAGE}");
@@ -112,6 +117,13 @@ fn scenarios(registry: &Registry, args: &[String]) -> ExitCode {
     if extras.any() && files.len() > 1 {
         eprintln!("--wav, --listen and --sheet take one scenario file; {USAGE}");
         return ExitCode::from(MALFORMED);
+    }
+    if let Some(count) = count {
+        if extras.any() || record != Record::Off {
+            eprintln!("--seeds goes with --json and --new-hashes only; {USAGE}");
+            return ExitCode::from(MALFORMED);
+        }
+        return try_seeds(registry, &files, count, as_json, has("--new-hashes"));
     }
     let mut worst = 0;
     let mut reports = Vec::new();
@@ -168,6 +180,48 @@ fn scenarios(registry: &Registry, args: &[String]) -> ExitCode {
     ExitCode::from(worst)
 }
 
+fn try_seeds(
+    registry: &Registry,
+    files: &[&String],
+    count: u64,
+    as_json: bool,
+    writes: bool,
+) -> ExitCode {
+    let mut worst = 0;
+    let mut reports = Vec::new();
+    for file in files {
+        let path = Path::new(file);
+        let outcome = scenario::load(path).and_then(|scenario| {
+            let mut host = registry.create_for(scenario.host.as_deref(), scenario.seed)?;
+            let tried = Tried::new(host.as_mut(), &scenario, count)?;
+            let written = if writes { tried.write(path)? } else { None };
+            Ok((tried, written))
+        });
+        worst = worst.max(match &outcome {
+            Ok((tried, _)) if tried.found() => 0,
+            Ok(_) => 1,
+            Err(_) => MALFORMED,
+        });
+        match outcome {
+            Ok((tried, written)) if as_json => reports.push(json!({
+                "file": file, "seeds": tried.to_json(), "written": written,
+            })),
+            Err(error) if as_json => reports.push(json!({ "file": file, "error": error })),
+            Ok((tried, written)) => {
+                println!("SEEDS {file}: {}", tried.text());
+                if let Some(seed) = written {
+                    println!("WROTE {file}: seed {seed}");
+                }
+            }
+            Err(error) => println!("ERROR {file}: {error}"),
+        }
+    }
+    if as_json {
+        println!("{}", Value::Array(reports));
+    }
+    ExitCode::from(worst)
+}
+
 fn run_file(
     host: &mut dyn Host,
     scenario: &Scenario,
@@ -181,25 +235,17 @@ fn run_file(
 }
 
 fn write_new_hashes(file: &Path, report: &mut Report) -> Result<bool, String> {
-    let hash_of = |check: &Value| {
-        let kinds = ["state_hash", "replay_hash"].into_iter();
-        let mut hashes = kinds.filter_map(|kind| Some((kind, check[kind].as_str()?.to_string())));
-        hashes.next()
-    };
-    let is_other = |outcome: &Outcome| hash_of(&outcome.check).is_none();
-    if report.passed || report.failures().any(is_other) {
+    if report.passed || !seeds::only_hashes_differ(report) {
         return Ok(false);
     }
     let cannot =
         |does: &str, error: std::io::Error| format!("cannot {does} {}: {error}", file.display());
-    let mut text = fs::read_to_string(file).map_err(|error| cannot("read", error))?;
-    for outcome in report.outcomes.iter_mut().filter(|outcome| !outcome.passed) {
-        if let (Some((_, old)), Some(new)) = (hash_of(&outcome.check), outcome.actual.as_str()) {
-            text = text.replace(&format!("\"{old}\""), &format!("\"{new}\""));
-            outcome.passed = true;
-        }
+    let text = fs::read_to_string(file).map_err(|error| cannot("read", error))?;
+    fs::write(file, seeds::with_new_hashes(text, report))
+        .map_err(|error| cannot("write", error))?;
+    for outcome in &mut report.outcomes {
+        outcome.passed = true;
     }
-    fs::write(file, text).map_err(|error| cannot("write", error))?;
     report.passed = true;
     Ok(true)
 }
@@ -216,7 +262,7 @@ fn split_value(args: &[String], flag: &str) -> Result<(Option<String>, Vec<Strin
         let path = args
             .next()
             .filter(|path| !path.starts_with("--"))
-            .ok_or(format!("{flag} needs a path"))?;
+            .ok_or(format!("{flag} needs a value"))?;
         if value.replace(path.clone()).is_some() {
             return Err(format!("{flag} is given twice"));
         }
