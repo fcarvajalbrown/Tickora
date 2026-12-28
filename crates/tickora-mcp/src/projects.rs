@@ -150,7 +150,12 @@ pub(crate) fn in_words(reply: Reply) -> (&'static str, Option<String>, Option<u6
     }
 }
 
-fn asked(desk: &mut Desk, args: &Args, about: &Question, otherwise: &str) -> Result<Value, String> {
+pub(crate) fn asked(
+    desk: &mut Desk,
+    args: &Args,
+    about: &Question,
+    otherwise: &str,
+) -> Result<Value, String> {
     let again: Option<u64> = typed(args, "question")?;
     let wait = wait_from(args)?;
     let open = desk.project()?;

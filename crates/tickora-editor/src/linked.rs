@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::time::Duration;
 
@@ -25,6 +26,7 @@ const TAKEN: &str = "Another editor has this project open, so an agent works wit
 const RUNNING: &str = "the game is running";
 const STARTED_APART: &str = "Play in its own window";
 const NOT_ALLOWED: &str = "the person does not let an agent delete that many objects at once";
+const STILL_WRITING: &str = "what the person is writing does not fit yet";
 const NO_PROJECT: &str = "the editor has no project open";
 
 pub(crate) fn named(step: &Step) -> String {
@@ -112,6 +114,7 @@ impl EditorApp {
                 let commands = Command::read_list(project.project(), commands);
                 commands.is_ok_and(|commands| deletes(&commands) > 0)
             }
+            Request::Rename { .. } => true,
             Request::Undo => {
                 let changes = project.project().done().next_back().map(Step::changes);
                 let changes = changes.into_iter().flatten();
@@ -185,8 +188,23 @@ impl EditorApp {
             self.play_level_apart(level.as_ref(), seed_from_the_clock(), Author::Agent)?;
             return Ok(STARTED_APART.to_string());
         }
+        if matches!(about, Question::BringBack(_)) && !self.finish_details() {
+            return Err(STILL_WRITING.to_string());
+        }
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
         let done = project.do_as_agreed(about)?;
+        if let Question::BringBack(_) = about {
+            let step = project.project().done().next_back();
+            let step = step.filter(|step| step.by() == Author::Agent);
+            let changes = step.into_iter().flat_map(Step::changes);
+            let files: BTreeSet<AssetPath> =
+                changes.map(|change| change.done().file.clone()).collect();
+            self.agent = Some(Made {
+                what: What::Ran,
+                name: done.clone(),
+                touched: files.into_iter().map(|file| (file, None)).collect(),
+            });
+        }
         if let Question::DeleteObjects { level, .. } = about {
             self.guard.forget();
             self.agent = Some(Made {
@@ -249,6 +267,11 @@ impl EditorApp {
                 "Play",
                 "Not Now",
             ),
+            Question::BringBack(_) => (
+                "The agent wants to bring back a backup:",
+                "Bring Back",
+                "Not Now",
+            ),
         };
         let mut answer = None;
         modal(context, ("the agent asks", number)).show(context, |ui| {
@@ -281,12 +304,15 @@ impl EditorApp {
                 Question::PlayInWindow(_) => {
                     "The window does not take the keyboard. The game waits in it until you click it."
                 }
+                Question::BringBack(_) => {
+                    "Undo takes it back. What is not in the backup stays. The files are written when the project is saved."
+                }
             });
-            let deletes = matches!(
+            let replaces = matches!(
                 about,
-                Question::DeleteFile(_) | Question::DeleteObjects { .. }
+                Question::DeleteFile(_) | Question::DeleteObjects { .. } | Question::BringBack(_)
             );
-            if deletes && makes_backups {
+            if replaces && makes_backups {
                 ui.weak(KEPT_FIRST);
             }
             ui.add_space(8.0);

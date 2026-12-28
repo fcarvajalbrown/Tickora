@@ -19,8 +19,8 @@ use tickora_editor::play::SESSION;
 use tickora_editor::settings::SettingsFile;
 use tickora_link::{Client, Failed, Found, ManyDeletes, PlayOrder, Question, Reply, Rule};
 use tickora_project::{
-    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Level, Object, ObjectId,
-    Saving, Why,
+    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Level, Named, Object,
+    ObjectId, Saving, Why,
 };
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
@@ -247,6 +247,18 @@ impl Desk {
             .any(|(_, bytes)| has(&bytes))
     }
 
+    fn has_a_backup_of(&self, words: &str) -> bool {
+        let all = Backups::open(self.folder.path()).unwrap().all().unwrap();
+        let mut files = all.iter().flat_map(|backup| backup.read_files().unwrap());
+        files.any(|(_, bytes)| String::from_utf8_lossy(&bytes).contains(words))
+    }
+
+    fn name_of(&mut self, id: &ObjectId) -> String {
+        let level = AssetPath::new(cellar::LEVEL).unwrap();
+        let level = self.project().project().level(&level).unwrap();
+        level.object(id).unwrap().name.clone()
+    }
+
     fn is_on_disk(&self, file: &str) -> bool {
         self.folder.file(file).exists()
     }
@@ -384,6 +396,110 @@ fn a_setting_waits_for_the_person_too() {
         let refused = desk.while_asked(|| client.ask_the_person(&set(bad), None));
         assert!(matches!(refused, Err(Failed::Refused(_))), "{bad}");
     }
+}
+
+#[test]
+fn a_backup_comes_back_after_a_yes_and_what_was_not_saved_is_kept() {
+    let mut desk = Desk::with_backups("asking-back");
+    let mut client = desk.link();
+    let id = desk.ids().remove(0);
+    let first = desk.name_of(&id);
+    let backup = desk.backups(Why::Opened).remove(0).name().to_string();
+    let about = Question::BringBack(backup);
+    let Err(Failed::Refused(why)) = desk.while_asked(|| client.ask_the_person(&about, None)) else {
+        panic!("it asks about nothing");
+    };
+    assert!(why.contains("there already"), "{why}");
+    desk.renames(cellar::LEVEL, &id, "Saved");
+    desk.project().save().unwrap();
+    desk.renames(cellar::LEVEL, &id, "Not saved");
+    desk.renames(cellar::LEVEL, &id, "Taken back");
+    desk.project().undo().unwrap();
+    let before = desk.steps();
+
+    assert_eq!(desk.asks(&mut client, &about, None), Reply::Waiting(1));
+    desk.idle(3);
+    assert!(desk.sees("The agent wants to bring back a backup:"));
+    assert!(desk.sees(cellar::LEVEL) && desk.sees("objects then"));
+    assert_eq!((desk.steps(), desk.name_of(&id)), (before.clone(), "Not saved".to_string()));
+    desk.press("Not Now");
+    assert_eq!(desk.asks(&mut client, &about, Some(1)), Reply::No);
+    assert_eq!((desk.steps(), desk.name_of(&id)), (before, "Not saved".to_string()));
+
+    assert_eq!(desk.asks(&mut client, &about, None), Reply::Waiting(2));
+    desk.idle(6);
+    desk.press("Bring Back");
+    let step = "Bring back a backup".to_string();
+    let yes = desk.asks(&mut client, &about, Some(2));
+    assert_eq!(yes, Reply::Yes(step.clone()));
+    assert_eq!(desk.name_of(&id), first);
+    assert_eq!(desk.steps().pop(), Some((Author::Agent, step)));
+    assert!(desk.has_a_backup_of("Not saved") && desk.has_a_backup_of("Taken back"));
+    desk.while_asked(|| client.undo().unwrap());
+    assert_eq!(desk.name_of(&id), "Not saved");
+}
+
+#[test]
+fn a_backup_that_is_not_there_is_not_asked_about() {
+    let mut desk = Desk::with_backups("asking-back-none");
+    let mut client = desk.link();
+    for name in ["", "..", "2020-01-01_00-00-00_opened"] {
+        let about = Question::BringBack(name.to_string());
+        let refused = desk.while_asked(|| client.ask_the_person(&about, None));
+        assert!(matches!(refused, Err(Failed::Refused(_))), "{refused:?}");
+    }
+    assert!(desk.steps().is_empty());
+}
+
+#[test]
+fn the_agent_renames_an_item_and_loses_no_work_of_the_person() {
+    let mut desk = Desk::with_backups("asking-rename");
+    let mut client = desk.link();
+    let new = "items/old_fuse.item.json";
+    let text = |label: &str| Edit::Text(Some(FUSE.replace("\"fuse\"", label)));
+    desk.person(ITEM, vec![text("\"mine\"")]);
+    desk.person(ITEM, vec![text("\"taken back\"")]);
+    desk.project().undo().unwrap();
+    let rename = |client: &mut Client, to: &str| client.rename(Named::Item, "fuse", to);
+    let refused = desk.while_asked(|| rename(&mut client, "fuse"));
+    assert!(matches!(refused, Err(Failed::Refused(_))), "{refused:?}");
+    let (taken, by_hand) = desk.while_asked(|| rename(&mut client, "old_fuse").unwrap());
+    assert_eq!((taken.step.as_str(), by_hand), ("Rename fuse to old_fuse", vec![]));
+    let held = |desk: &mut Desk, file: &str| {
+        let file = AssetPath::new(file).unwrap();
+        desk.project().project().text(&file).map(str::to_string)
+    };
+    assert_eq!(held(&mut desk, ITEM), None);
+    assert!(held(&mut desk, new).unwrap().contains("mine"));
+    assert!(desk.has_a_backup_of("mine") && desk.has_a_backup_of("taken back"));
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.is_on_disk(new) && !desk.is_on_disk(ITEM));
+    desk.while_asked(|| client.undo().unwrap());
+    assert!(held(&mut desk, ITEM).unwrap().contains("mine"));
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.is_on_disk(ITEM) && !desk.is_on_disk(new));
+}
+
+#[test]
+fn a_no_to_deleting_an_item_is_not_passed_by_with_a_new_name() {
+    let mut desk = Desk::new("asking-rename-no");
+    let rests = Duration::from_secs(60);
+    desk.editor.app_mut().let_agents_ask_again_after(rests);
+    let mut client = desk.link();
+    desk.asks(&mut client, &about(ITEM), None);
+    desk.idle(3);
+    for is_asking in [true, false] {
+        let renamed = desk.while_asked(|| client.rename(Named::Item, "fuse", "old_fuse"));
+        let Err(Failed::Refused(why)) = renamed else {
+            panic!("{renamed:?}");
+        };
+        let wanted = if is_asking { "wait for" } else { "said no" };
+        assert!(why.contains(wanted), "{why}");
+        if is_asking {
+            desk.press("Keep");
+        }
+    }
+    assert!(desk.steps().is_empty());
 }
 
 #[test]

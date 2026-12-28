@@ -90,7 +90,7 @@ const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objec
   {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
 const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
 
-const EDITING_TOOLS: [&str; 23] = [
+const EDITING_TOOLS: [&str; 25] = [
     "tickora_open_project",
     "tickora_list_objects",
     "tickora_describe_kind",
@@ -114,6 +114,8 @@ const EDITING_TOOLS: [&str; 23] = [
     "tickora_set_item",
     "tickora_read_meter",
     "tickora_set_meter",
+    "tickora_rename",
+    "tickora_read_backups",
 ];
 
 const NO_GAME_HAS_THIS_NAME: &str = "NO GAME";
@@ -337,6 +339,13 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
             }
         }
         arguments = json!({ "name": "fear", "set": set });
+    }
+    if name == "tickora_rename" && rng.chance(1, 2) {
+        let what = *pick(rng, &["item", "meter"]);
+        arguments = json!({ "what": what, "name": "fear", "to": pick(rng, &["fear", "dread"]) });
+    }
+    if name == "tickora_read_backups" && rng.chance(1, 2) {
+        arguments = json!({});
     }
     let mut params = json!({ "name": name, "arguments": arguments });
     if rng.chance(1, 2) {

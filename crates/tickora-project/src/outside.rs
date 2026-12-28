@@ -132,6 +132,16 @@ impl Plan {
         &self.clashes
     }
 
+    pub fn files(&self) -> BTreeSet<&AssetPath> {
+        self.fine.iter().map(|command| &command.file).collect()
+    }
+
+    pub fn after(&self, project: &Project) -> Result<Project, String> {
+        let mut after = project.clone();
+        self.clone().run(&mut after, Author::Person, "After")?;
+        Ok(after)
+    }
+
     pub fn written_at_once(&self) -> impl Iterator<Item = &AssetPath> {
         self.others.iter().map(|(file, _)| file)
     }
@@ -563,8 +573,17 @@ impl ProjectFolder {
     pub fn bring_back(
         &mut self,
         project: &mut Project,
-        mut plan: Plan,
+        plan: Plan,
         name: &str,
+    ) -> Result<bool, String> {
+        self.bring_back_by(project, plan, (Author::Person, name))
+    }
+
+    pub fn bring_back_by(
+        &mut self,
+        project: &mut Project,
+        mut plan: Plan,
+        (by, name): (Author, &str),
     ) -> Result<bool, String> {
         let others = std::mem::take(&mut plan.others);
         let mut paths = Vec::with_capacity(others.len());
@@ -577,7 +596,7 @@ impl ProjectFolder {
             }
             paths.push(path);
         }
-        let ran = plan.run(project, Author::Person, name)?;
+        let ran = plan.run(project, by, name)?;
         let wrote = !others.is_empty();
         for ((file, bytes), path) in others.into_iter().zip(paths) {
             write_whole(&path, &bytes)

@@ -6,10 +6,11 @@ use tickora_core::path::AssetPath;
 use tickora_project::member_text::{members, with_member, without_member};
 use tickora_project::ways::unknown_items;
 use tickora_project::{
-    Command, Edit, Hundredths, ITEM_ENDING, ITEM_FOLDER, ITEM_MEMBERS, Item, Json, METER_ENDING,
-    METER_FOLDER, METER_MEMBERS, MODELS, Meter, Project, SOUNDS, Type, Unit, Value, deletion,
-    item_file, items_of, meter_file, meters_of,
+    Hundredths, ITEM_ENDING, ITEM_FOLDER, ITEM_MEMBERS, Item, Json, METER_ENDING, METER_FOLDER,
+    METER_MEMBERS, MODELS, Meter, Named, Project, SOUNDS, Type, Unit, Value, deletion, items_of,
+    meters_of,
 };
+use tickora_script::renaming::{followed, renaming};
 
 use crate::details::{Details, call};
 use crate::fields::{Entry, Section, Slot, Target};
@@ -307,11 +308,15 @@ impl Thing {
         all.find(|thing| thing.name(file).is_some())
     }
 
-    fn word(self) -> &'static str {
+    fn named(self) -> Named {
         match self {
-            Thing::Item => "item",
-            Thing::Meter => "meter",
+            Thing::Item => Named::Item,
+            Thing::Meter => Named::Meter,
         }
+    }
+
+    fn word(self) -> &'static str {
+        self.named().word()
     }
 
     pub fn name(self, file: &AssetPath) -> Option<&str> {
@@ -324,10 +329,7 @@ impl Thing {
     }
 
     fn file(self, name: &str) -> Result<AssetPath, String> {
-        AssetPath::new(&match self {
-            Thing::Item => item_file(name),
-            Thing::Meter => meter_file(name),
-        })
+        self.named().file(name)
     }
 
     fn knows(self, member: &str) -> bool {
@@ -672,7 +674,7 @@ impl CarriedPanel {
                 want = Some(Asking::new(Want::Rename(own.clone()), own));
             }
             if is_deleted {
-                let found = items::followed(project.project(), thing, own, "");
+                let found = followed(project.project(), thing.named(), own, "");
                 let files = found.commands.iter().map(|it| it.file.to_string());
                 let used: BTreeSet<String> = files.chain(found.by_hand).collect();
                 let want_gone = Want::Delete {
@@ -903,27 +905,10 @@ impl CarriedPanel {
     }
 
     fn rename(&mut self, project: &mut OpenProject, from: &str, to: &str) -> Result<(), String> {
-        let (old, new) = (self.thing.file(from)?, self.thing.file(to)?);
-        if old == new {
-            return Err(format!("It is called {to} already"));
-        }
-        if project.project().text(&new).is_some() {
-            return Err(format!("{new} is already there. Choose another name"));
-        }
-        let found = items::followed(project.project(), self.thing, from, to);
-        let (own, others): (Vec<Command>, Vec<Command>) =
-            found.commands.into_iter().partition(|it| it.file == old);
-        let own = own.into_iter().next().map(|command| command.edit);
-        let own = match own {
-            Some(edit) => edit,
-            None => Edit::Text(Some(project.project().text(&old).ok_or(GONE)?.to_string())),
-        };
-        let gone = Command::new(&old, Edit::Text(None));
-        let mut commands = vec![Command::new(&new, own), gone];
-        commands.extend(others);
-        project.take_away(&old, &format!("Rename {from} to {to}"), commands)?;
-        self.show_file(new);
-        self.before = Some(old);
+        let found = renaming(project.project(), self.thing.named(), from, to)?;
+        project.take_away(&found.old, &found.step, found.commands)?;
+        self.show_file(found.new);
+        self.before = Some(found.old);
         if !found.by_hand.is_empty() {
             let files = found.by_hand.join(", ");
             self.note = Some(format!("{from} may still be named in {files}. Look there"));

@@ -19,7 +19,7 @@ use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{carried, materials, paths, projects, saved, scripts, several};
+use crate::{backups, carried, materials, paths, projects, renaming, saved, scripts, several};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -229,6 +229,8 @@ pub fn definitions() -> Vec<Value> {
     tools.extend(scripts::definitions());
     tools.extend(materials::definitions());
     tools.extend(carried::definitions());
+    tools.extend(renaming::definitions());
+    tools.extend(backups::definitions());
     tools.extend(projects::definitions());
     tools
 }
@@ -268,6 +270,8 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
             let answer = scripts::call(desk, name, args);
             let answer = answer.or_else(|| materials::call(desk, name, args));
             let answer = answer.or_else(|| carried::call(desk, name, args));
+            let answer = answer.or_else(|| renaming::call(desk, name, args));
+            let answer = answer.or_else(|| backups::call(desk, name, args));
             let answer = answer.or_else(|| projects::call(desk, name, args));
             return answer.map(|answer| answer.map(plain));
         }

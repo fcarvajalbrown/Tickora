@@ -1,7 +1,7 @@
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, check_takes_no_file_away,
-    is_graph, is_text_file,
+    Author, Command, Edit, Json, Named, ObjectId, Project, SCRIPT_ENDING, Step,
+    check_takes_no_file_away, is_graph, is_text_file,
 };
 
 use crate::many::{Guard, Rule, Stopped, deletes};
@@ -22,16 +22,33 @@ pub trait Shared {
     fn undo(&mut self) -> bool;
     fn redo(&mut self) -> bool;
     fn save(&mut self) -> Result<Vec<AssetPath>, String>;
+
+    fn rename(&mut self, _what: Named, _from: &str, _to: &str) -> Result<Vec<String>, String> {
+        Err("nothing can be renamed here".to_string())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Request {
-    State { have: Option<u64> },
-    Run { name: String, commands: Json },
+    State {
+        have: Option<u64>,
+    },
+    Run {
+        name: String,
+        commands: Json,
+    },
+    Rename {
+        what: Named,
+        from: String,
+        to: String,
+    },
     Undo,
     Redo,
     Save,
-    Ask { about: Question, again: Option<u64> },
+    Ask {
+        about: Question,
+        again: Option<u64>,
+    },
     Play(PlayOrder),
 }
 
@@ -61,6 +78,12 @@ impl Request {
                 ("ask", text("run")),
                 ("name", text(name)),
                 ("commands", commands.clone()),
+            ]),
+            Request::Rename { what, from, to } => object(vec![
+                ("ask", text("rename")),
+                ("what", text(what.word())),
+                ("from", text(from)),
+                ("to", text(to)),
             ]),
             Request::Undo => object(vec![("ask", text("undo"))]),
             Request::Redo => object(vec![("ask", text("redo"))]),
@@ -94,6 +117,18 @@ impl Request {
                         commands: commands.clone(),
                     }),
                     _ => Err("\"run\" needs a name and commands".to_string()),
+                }
+            }
+            "rename" => {
+                let said = |name: &str| member(json, name).and_then(Json::text);
+                let what = said("what").and_then(Named::by_word);
+                match (what, said("from"), said("to")) {
+                    (Some(what), Some(from), Some(to)) => Ok(Request::Rename {
+                        what,
+                        from: from.to_string(),
+                        to: to.to_string(),
+                    }),
+                    _ => Err("\"rename\" needs what, item or meter, and from and to".to_string()),
                 }
             }
             "undo" => Ok(Request::Undo),
@@ -264,6 +299,32 @@ fn run(
     }
 }
 
+fn rename(
+    shared: &mut impl Shared,
+    guard: &Guard,
+    what: Named,
+    [from, to]: [&str; 2],
+) -> (Json, Option<Made>) {
+    let may = what.file(from).and_then(|old| guard.check_may_go(&old));
+    let renamed = may.and_then(|()| shared.rename(what, from, to));
+    let by_hand = match renamed {
+        Ok(by_hand) => by_hand,
+        Err(reason) => return (refused(&reason), None),
+    };
+    let Some(step) = shared.project().done().next_back() else {
+        return (refused("nothing was renamed"), None);
+    };
+    let made = Made {
+        what: What::Ran,
+        name: step.name().to_string(),
+        touched: touched(step, false),
+    };
+    let mut told = step_json(step);
+    let by_hand = by_hand.iter().map(|file| text(file));
+    told.push(("by_hand", Json::List(by_hand.collect())));
+    (ok(told, shared), Some(made))
+}
+
 fn take(shared: &mut impl Shared, guard: &mut Guard, back: bool) -> (Json, Option<Made>) {
     let what = if back { "undo" } else { "redo" };
     let project = shared.project();
@@ -323,6 +384,7 @@ pub fn answer(
     match request {
         Request::State { have } => (state(shared, guard, *have), None),
         Request::Run { name, commands } => run(shared, guard, name, commands),
+        Request::Rename { what, from, to } => rename(shared, guard, *what, [from, to]),
         Request::Undo => take(shared, guard, true),
         Request::Redo => take(shared, guard, false),
         Request::Ask { .. } => (refused(NO_PERSON), None),

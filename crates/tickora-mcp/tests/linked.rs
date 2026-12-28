@@ -17,9 +17,10 @@ use tickora_link::{
     Questions, Request, Rule, Shared, answer,
 };
 use tickora_project::{
-    Author, Command, Edit, Field, Hundredths, Kinds, ObjectId, Project, ProjectFolder, deletion,
-    deletion_of_objects,
+    Author, Command, Edit, Field, Hundredths, Kinds, Named, ObjectId, Project, ProjectFolder,
+    deletion, deletion_of_objects,
 };
+use tickora_script::renaming::renaming;
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
 const LEVEL: &str = "levels/main.level.json";
@@ -67,6 +68,7 @@ impl Stage {
                     ..Playing::default()
                 };
             }
+            Question::BringBack(_) => {}
         }
         Ok("Done".to_string())
     }
@@ -104,6 +106,14 @@ impl Shared for Stage {
 
     fn save(&mut self) -> Result<Vec<AssetPath>, String> {
         self.folder.save(&self.project)
+    }
+
+    fn rename(&mut self, what: Named, from: &str, to: &str) -> Result<Vec<String>, String> {
+        let found = renaming(&self.project, what, from, to)?;
+        let ran = self.run(Author::Agent, &found.step, found.commands)?;
+        self.folder.let_go([found.old]);
+        assert!(ran);
+        Ok(found.by_hand)
     }
 }
 
@@ -282,6 +292,40 @@ fn news(result: &Value) -> String {
 
 fn on_disk(folder: &Folder) -> String {
     fs::read_to_string(folder.path().join(LEVEL)).unwrap()
+}
+
+#[test]
+fn a_new_name_goes_through_the_editor_and_a_backup_waits_for_the_person() {
+    let folder = Folder::new("linked-rest");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    agent.places_a_lamp();
+    agent.done("tickora_save_project", json!({}));
+    let stand = Stand::open(&folder.path());
+    let rag = json!({ "name": "rag", "set": { "label": "rag", "model": "a.glb" } });
+    agent.done("tickora_set_item", rag);
+    let to_cloth = json!({ "what": "item", "name": "rag", "to": "cloth" });
+    let renamed = agent.done("tickora_rename", to_cloth.clone());
+    assert_eq!(renamed["step"], "Rename rag to cloth");
+    let files = ["items/cloth.item.json", "items/rag.item.json"];
+    assert_eq!(renamed["changed"], json!(files));
+    assert_eq!(renamed["editor"]["linked"], true);
+    let last = (Author::Agent, "Rename rag to cloth".to_string());
+    assert_eq!(stand.steps().last(), Some(&last));
+    let why = agent.refused("tickora_rename", to_cloth);
+    assert!(why.contains("not in this project"), "{why}");
+
+    let listed = agent.done("tickora_read_backups", json!({}));
+    let backup = &listed["backups"][0]["backup"];
+    let mut back = json!({ "backup": backup, "wait_seconds": 0 });
+    for (agrees, answer) in [(false, "no"), (true, "yes")] {
+        let asked = agent.done("tickora_bring_back", back.clone());
+        assert_eq!(asked["answer"], "waiting");
+        stand.person_answers(agrees);
+        back["question"] = asked["question"].clone();
+        let heard = agent.done("tickora_bring_back", back.clone());
+        assert_eq!(heard["answer"], answer);
+        back.as_object_mut().unwrap().remove("question");
+    }
 }
 
 #[test]

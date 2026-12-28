@@ -158,7 +158,8 @@ pub fn validate_result(
     Ok(())
 }
 
-const NEEDS_A_GAME_OR_AN_EDITOR: [&str; 5] = [
+const NEEDS_A_GAME_OR_AN_EDITOR: [&str; 6] = [
+    "tickora_bring_back",
     "tickora_new_project",
     "tickora_delete_file",
     "tickora_set_project",
@@ -267,6 +268,11 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "name": "fear", "set": { "label": "Fear" } }),
         ),
         ("tickora_read_meter", json!({ "name": "fear" })),
+        (
+            "tickora_rename",
+            json!({ "what": "item", "name": "fuse", "to": "old_fuse" }),
+        ),
+        ("tickora_read_backups", json!({})),
         (
             "tickora_write_script",
             json!({ "text": "fn level_started(me, who) { if true { say(\"No.\"); } }" }),

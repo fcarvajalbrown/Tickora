@@ -29,7 +29,7 @@ pub(crate) struct Safety {
     shown: Vec<(Backup, Vec<AssetPath>)>,
 }
 
-fn ago(seconds: u64) -> String {
+pub(crate) fn ago(seconds: u64) -> String {
     let (count, unit) = match seconds {
         0..60 => return "Just now".to_string(),
         60..3_600 => (seconds / 60, "minute"),
@@ -40,7 +40,7 @@ fn ago(seconds: u64) -> String {
     format!("{count} {unit}{many} ago")
 }
 
-fn shortened(lines: impl ExactSizeIterator<Item = String>) -> String {
+pub(crate) fn shortened(lines: impl ExactSizeIterator<Item = String>) -> String {
     let more = lines.len().saturating_sub(MOST_SHOWN);
     let mut lines: Vec<String> = lines.take(MOST_SHOWN).collect();
     if more > 0 {

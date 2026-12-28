@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use tickora_core::path::AssetPath;
-use tickora_project::{Command, Json};
+use tickora_project::{Command, Json, Named};
 
 use crate::VERSION;
 use crate::file::LinkFile;
@@ -114,6 +114,17 @@ fn state_of(json: &Json) -> Result<State, Failed> {
     })
 }
 
+fn taken_from(answer: &Json) -> Result<Taken, Failed> {
+    let step = member(answer, "step").and_then(Json::text);
+    Ok(Taken {
+        step: step.unwrap_or_default().to_string(),
+        levels: list(answer, "levels"),
+        scripts: list(answer, "scripts"),
+        texts: list(answer, "texts"),
+        state: state_of(answer)?,
+    })
+}
+
 impl Client {
     pub fn find(root: &Path) -> Found {
         match LinkFile::read(root) {
@@ -191,17 +202,21 @@ impl Client {
     }
 
     fn take(&mut self, request: &Request) -> Result<Taken, Failed> {
-        let answer = self.ask(request)?;
-        let step = member(&answer, "step")
-            .and_then(Json::text)
-            .unwrap_or_default();
-        Ok(Taken {
-            step: step.to_string(),
-            levels: list(&answer, "levels"),
-            scripts: list(&answer, "scripts"),
-            texts: list(&answer, "texts"),
-            state: state_of(&answer)?,
-        })
+        taken_from(&self.ask(request)?)
+    }
+
+    pub fn rename(
+        &mut self,
+        what: Named,
+        from: &str,
+        to: &str,
+    ) -> Result<(Taken, Vec<String>), Failed> {
+        let answer = self.ask(&Request::Rename {
+            what,
+            from: from.to_string(),
+            to: to.to_string(),
+        })?;
+        Ok((taken_from(&answer)?, list(&answer, "by_hand")))
     }
 
     pub fn undo(&mut self) -> Result<Taken, Failed> {

@@ -1,3 +1,4 @@
+mod backups;
 pub mod base64;
 pub mod carried;
 pub mod cli;
@@ -17,6 +18,7 @@ pub mod packing;
 pub mod paths;
 pub mod projects;
 pub mod registry;
+mod renaming;
 pub mod saved;
 pub mod scenario;
 pub mod schemas;

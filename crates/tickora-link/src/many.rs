@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tickora_core::home;
+use tickora_core::path::AssetPath;
 use tickora_project::{Command, Edit, Json};
 
 use crate::questions::HeldBack;
@@ -127,14 +128,15 @@ impl Guard {
             let Some(held) = held_back.find(|held| held.holds(command)) else {
                 continue;
             };
-            let why = if held.was_refused {
-                "the person said no to deleting this a moment ago, and that holds for a part of it too"
-            } else {
-                "the person is being asked about deleting this; wait for the answer"
-            };
-            return Err(format!("{}: {why}. Nothing was changed", command.file));
+            return Err(held.why(&command.file));
         }
         Ok(())
+    }
+
+    pub fn check_may_go(&self, file: &AssetPath) -> Result<(), String> {
+        let mut held_back = self.held_back.iter();
+        let held = held_back.find(|held| held.level == *file && held.ids.is_none());
+        held.map_or(Ok(()), |held| Err(held.why(file)))
     }
 
     pub fn count(&mut self, deleted: usize) {
