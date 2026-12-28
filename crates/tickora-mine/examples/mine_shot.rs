@@ -190,7 +190,7 @@ impl BoxedLamp {
             }
         }
         for light in &mut scene.lights {
-            if hangs_there(light.location) && light.color != look::EYE_COLOUR {
+            if hangs_there(light.location) && !of_the_eye(light) {
                 light.kept_in = kept_in;
             }
         }
@@ -1465,6 +1465,10 @@ fn nearest(
         .min_by(f64::total_cmp)
 }
 
+fn of_the_eye(light: &PointLight) -> bool {
+    [look::EYE_COLOUR, look::NIGHT_COLOUR].contains(&light.color)
+}
+
 fn behind(scene: &Scene3, (width, height): (u32, u32), [x, y]: [f64; 2]) -> Vec<String> {
     const NAMED: usize = 4;
     let camera = &scene.camera;
@@ -1673,7 +1677,7 @@ fn main() -> Result<(), String> {
             scene.ssao = Default::default();
         }
         for light in &mut scene.lights {
-            if light.color == look::EYE_COLOUR {
+            if of_the_eye(light) {
                 light.intensity *= eye_light;
             }
         }

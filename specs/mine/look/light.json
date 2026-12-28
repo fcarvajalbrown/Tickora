@@ -28,6 +28,7 @@
  },
  "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulb_slope_bias": 4.0, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},
  "eye": {"intensity": 0.09, "radius": 550, "color": [0.8, 0.62, 0.42], "kind": "ours: the little the eye sees with no lamp at all; it gives no shine"},
+ "night": {"intensity": 0.27, "radius": 450, "color": [0.38, 0.6, 1.0], "arm": 0.1, "openings": {"at_most": 3, "intensity": 0.3, "radius": 330, "from": 450, "full": 900, "over_floor": 150}, "kind": "ours, open for Felipe: with the lantern out the light at the eye turns cold and three times as strong but ends sooner, the arm gets its own, and the nearest ends and crossings beyond 4.5 m get a faint light kept in their tile, only while the generator is off"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
  "fog": {"color": [0.006, 0.004, 0.0015], "kind": "ours, by picture: docs/design/mine-standard.md"},
