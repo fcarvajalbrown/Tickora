@@ -100,7 +100,11 @@ fn an_item_gets_a_new_name_everywhere_in_one_step() {
     for is_new in [true, false, true] {
         agent.done("tickora_save_project", json!({}));
         assert_eq!((on_disk(CLOTH), on_disk(RAG)), (is_new, !is_new));
-        let next = if is_new { "tickora_undo" } else { "tickora_redo" };
+        let next = if is_new {
+            "tickora_undo"
+        } else {
+            "tickora_redo"
+        };
         agent.done(next, json!({}));
     }
 }
@@ -118,9 +122,7 @@ fn an_arrival_gets_a_new_name_and_the_exit_of_the_other_level_follows() {
         "set": { "leads_to": LEVEL, "arrives_at": "Stairs" },
     });
     agent.places(exit);
-    let to = |name: &str| {
-        json!({ "what": "object", "level": LEVEL, "name": name, "to": "Ladder" })
-    };
+    let to = |name: &str| json!({ "what": "object", "level": LEVEL, "name": name, "to": "Ladder" });
     let why = agent.refused("tickora_rename", to("Lift"));
     assert!(why.contains("Lift"), "{why}");
     let renamed = agent.done("tickora_rename", to("Stairs"));
@@ -219,7 +221,10 @@ fn every_view_of_the_editor_is_a_picture_of_its_own() {
     }
     let small = json!({ "look_at": [meshes[0]], "width": 64, "height": 64 });
     let near = agent.done("tickora_level_picture", small.clone());
-    let whole = agent.done("tickora_level_picture", json!({ "width": 64, "height": 64 }));
+    let whole = agent.done(
+        "tickora_level_picture",
+        json!({ "width": 64, "height": 64 }),
+    );
     assert_ne!(near["camera"], whole["camera"]);
     let mut both = small;
     both["location"] = json!([0, 0, 0]);

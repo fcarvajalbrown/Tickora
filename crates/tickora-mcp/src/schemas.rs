@@ -36,9 +36,7 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_rename" => linkable(renamed()),
         "tickora_read_backups" => linkable(backups()),
         "tickora_new_project" => linkable(new_project()),
-        "tickora_delete_file" | "tickora_set_project" | "tickora_bring_back" => {
-            linkable(asked())
-        }
+        "tickora_delete_file" | "tickora_set_project" | "tickora_bring_back" => linkable(asked()),
         "tickora_play" => linkable(playing()),
         "tickora_package" => linkable(packing()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),

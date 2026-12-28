@@ -53,7 +53,8 @@ pub(crate) fn what_comes_back(project: &OpenProject, name: &str) -> Result<Vec<S
         lines.push(shortened(changes.into_iter()));
     }
     let at_once = plan.written_at_once();
-    lines.extend(at_once.map(|file| format!("{file}: written at once, Undo does not take it back")));
+    lines
+        .extend(at_once.map(|file| format!("{file}: written at once, Undo does not take it back")));
     let mut stays: BTreeMap<&AssetPath, usize> = BTreeMap::new();
     for clash in plan.clashes() {
         *stays.entry(&clash.file).or_default() += 1;

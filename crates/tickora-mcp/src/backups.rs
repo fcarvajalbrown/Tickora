@@ -109,7 +109,10 @@ fn read(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 fn compared(open: &OpenProject, file: &AssetPath, then: &[u8], now: Option<&Vec<u8>>) -> Value {
     let level = open.project.level(file);
     let old = Level::read(open.project.kinds(), then).ok();
-    let old = old.filter(|_| file.as_str().ends_with(tickora_project::project::LEVEL_ENDING));
+    let old = old.filter(|_| {
+        file.as_str()
+            .ends_with(tickora_project::project::LEVEL_ENDING)
+    });
     let is_same = match (&old, level) {
         (Some(old), Some(level)) => old == level,
         _ => now.is_some_and(|now| now.as_slice() == then),

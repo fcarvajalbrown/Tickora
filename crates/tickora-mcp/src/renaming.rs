@@ -70,7 +70,10 @@ fn rename_object(
     let file = chosen(open, args)?;
     let object = find(open.level(&file)?, from).map_err(|lost| lost.tell(from))?;
     let (id, old) = (object.id().clone(), object.name.clone());
-    let step = format!("Rename {} to {to}", if old.is_empty() { from } else { &old });
+    let step = format!(
+        "Rename {} to {to}",
+        if old.is_empty() { from } else { &old }
+    );
     let edit = Edit::Change(id, Field::Name(to.to_string()));
     let is_new = open.run(&step, vec![Command::new(&file, edit)])?;
     let by_hand = if old.is_empty() || !is_new {

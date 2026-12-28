@@ -147,11 +147,15 @@ pub fn renaming(project: &Project, named: Named, from: &str, to: &str) -> Result
         .text(&old)
         .ok_or_else(|| format!("{old} is not in this project"))?;
     let Followed { commands, by_hand } = followed(project, named, from, to);
-    let (own, others): (Vec<Command>, Vec<Command>) =
-        commands.into_iter().partition(|command| command.file == old);
+    let (own, others): (Vec<Command>, Vec<Command>) = commands
+        .into_iter()
+        .partition(|command| command.file == old);
     let own = own.into_iter().next().map(|command| command.edit);
     let own = own.unwrap_or_else(|| Edit::Text(Some(text.to_string())));
-    let mut commands = vec![Command::new(&new, own), Command::new(&old, Edit::Text(None))];
+    let mut commands = vec![
+        Command::new(&new, own),
+        Command::new(&old, Edit::Text(None)),
+    ];
     commands.extend(others);
     Ok(Renaming {
         step: format!("Rename {from} to {to}"),
