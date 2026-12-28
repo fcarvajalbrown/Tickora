@@ -591,7 +591,9 @@ Budget **0.7 ms** (limit 0.49). **Measured:** 96 boxes of the mine's shape add 0
 
 ### How it works
 
-The table stands after the tone curve and `Post::saturation`, on values raised to 1/2.2, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
+**Step C1 is built,** see "What is built of the grade" below.
+
+The table stands after the tone curve and `Post::saturation`, on encoded values, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
 
 For a colour `x` from 0 to 1, in f64, `crates/tickora-render/src/grade.rs` (new):
 
@@ -637,6 +639,28 @@ Budget **0.2 ms** (limit 0.14); estimate 0.1: one filtered read of a small volum
 | No strip found | `No strip in this picture. It must be in the lower left corner, unmoved and not scaled.` |
 | Turned strip | `x.png: its blue grows downwards. Red goes right, green down, blue from tile to tile.` |
 | Missing file | `look_area "Pump room": grades/pump.grade.json is not there. The level's grade is used.` |
+
+### What is built of the grade
+
+Step C1. The code: `crates/tickora-render/src/grade.rs` (the formula, the table, the mix), `renderer/post.rs` (`fs_graded`), `Effects::grade` in `Scene3`, `crates/tickora-mine/src/look/grading.rs` (the mine's numbers).
+
+- **No grade** goes through the shader entry point of before. A grade has its own, `fs_graded`, built when a scene first has one; loading the mine builds it.
+- **Order:** tone curve, saturation and cool shadows, encode at 2.2, table, back to light, vignette and grain, encode at the player's gamma. So the brightness slider moves the graded picture and not the place where the table is read.
+- **The noise** against bands is a quarter of a step to either side, so black stays 0. Grain with smooth edges is laid later, as before.
+- **The table is sent again** only when the scene holds another one. `mixed` divides by the sum of the shares, so they need not sum to 1.
+- **`picture` is left out** of `Grade` until C3 reads strips. `GradeTable` keeps its cells to itself, so no table of a wrong size can be made.
+- **The switch "Colour grade"** of the mine's menu, which was there, now takes the table out too. No new switch.
+
+**How the mine's numbers were found.** In five store pictures of The Bunker and two frames of its gameplay video, the mean colour of all pixels was taken by lightness (Lab), and the twelve numbers were fitted to it on seven views of ours, with these held: black stays 0, the share of black stays, no grey turns green, no colour reaches 255 by the grade. Then they were rounded by hand.
+
+| Lightness L | The Bunker, store pictures, a and b | Ours without, `open_e_poles` | Ours with |
+| --- | --- | --- | --- |
+| 8 to 16 | 2.3 to 3.4, -2.6 to 2.8 (13, 4 in one redder picture) | 0.3, -0.6 | 3.5, -1.8 |
+| 16 to 28 | 3.6 to 5.4, 0.9 to 4.4 (18, 11 in that one) | 3.1, 6.8 | 7.3, 6.6 |
+| 28 to 45 | 6 to 12, 10 to 17 (22, 21) | 6.6, 17.9 | 11.5, 18.3 |
+| 45 to 70 | 6 to 14, 15 to 39 (18, 36) | 9.0, 26.0 | 14.1, 28.9 |
+
+A higher a is redder, a lower b is bluer: a little of both is purple. "Ours with" comes from the formula on the finished picture, before vignette and grain are told apart from it.
 
 ## 4. Depth in walls
 

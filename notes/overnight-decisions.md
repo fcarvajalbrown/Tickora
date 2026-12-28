@@ -1550,3 +1550,15 @@ On `overnight/relief`; the page is `docs/design/depth-in-walls.md`. The words ar
 | White or black is deep | white is high; white is deep, as in HPL3 | white is high: the scans come that way | `sunk` in `renderer/relief.rs` |
 | The switch stands in the menu before a wall of the mine has a height picture, so there it changes nothing today | keep it and lay the trial's pictures next; hide it until then | kept; the mine's makers lay the pictures (recommended: the three trial walls first). **No download with a switch that does nothing** | the line in `GRAPHICS`, `coal-mine/src/menu.rs` |
 | Depths of the trial | brick 1.5 cm, plaster 0.4, coal 2.5, shale 2, floor 2, soot 0.8; half; double | the first, judged by eye on the sheet | `tools/height_pictures/mine_trial.json` |
+
+## One colour grade (open, for Felipe)
+
+On `overnight/grade`; the page is "What is built of the grade" in `docs/design/bunker-air.md`. The Bunker has one lookup for the whole level, laid after the encode, and can mix up to eight.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The numbers of the mine's grade | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; stronger; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
+| Where it holds | the whole mine and its yard; under ground only; each place its own | the whole mine and its yard, not the dream (recommended until places have their own, step C4) | `effects` in `look/mod.rs` |
+| The cool shadows and the saturation of a place | keep them under the grade; take them out, as the plan says for later | kept (recommended: the grade cannot take colour out of the shade alone, and they do) | `cool_shadows` and `saturation` in `places.rs` |
+| The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
+| Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
