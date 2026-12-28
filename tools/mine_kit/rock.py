@@ -50,6 +50,21 @@ BANK_ALONG_CM = (35.0, 60.0, 110.0)
 BANK_LUMPS_CM = (18.0, 27.0, 40.0)
 UNLIKE_CM = (70.0, 115.0)
 STRAIGHT = "0101"
+SPREAD_ROWS = 2.2
+
+
+def laid_over(points, axis):
+    steps = np.linalg.norm(np.diff(points, axis=axis), axis=-1)
+    start = np.zeros_like(np.take(steps, [0], axis=axis))
+    way = np.concatenate([start, np.cumsum(steps, axis=axis)], axis=axis)
+    more = way - points[..., 1 if axis == 0 else 2]
+    return more - gaussian_filter1d(more, SPREAD_ROWS, axis=axis, mode="nearest")
+
+
+def rock_uv(points, inside):
+    along = points[..., 2] + laid_over(points, 1) * inside
+    up = points[..., 1] + laid_over(points, 0) * inside
+    return np.stack([along / TILE, 1.0 - up / TILE], axis=-1)
 
 
 def noise(key, points, sizes_cm=BLOTCHES_CM):
@@ -234,7 +249,7 @@ class Rock:
             points, rows, deep = bedded(points, inside, key, level == 0)
         normals = bed_normals(points, rows if level == 0 else []) if beds else normals_of(points[..., [0, 1, 2]])
         normals = np.where((normals[..., :1] < 0.0), -normals, normals)
-        uv = np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
+        uv = rock_uv(points, inside) if beds else np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
         paint = WALL_PAINT[kind["paint"]](kind, key, points, normals, lines, inside)
         if beds:
             paint = bed_paint(paint, rows, deep)

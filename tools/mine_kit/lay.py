@@ -386,7 +386,7 @@ def stand_ins(spec):
     told = spec["litter"]
     stones = [f"look_litter_stones_{letter(index)}" for index in range(told["stones"]["variants"])]
     boards = [f"look_lagging_{told['boards']}_{letter(index)}" for index in range(told["boards_variants"])]
-    return [*stones, *boards, *(f"look_litter_{pipe}" for pipe in told["pipes"]), "look_litter_weak"]
+    return [*stones, *boards, *(f"look_litter_{pipe}" for pipe in told["pipes"]), "look_litter_weak", "look_litter_alcove_a", "look_litter_alcove_b"]
 
 
 def rows_of_sets(spec, root):

@@ -216,7 +216,7 @@
  },
  "litter": {
   "what": "what stands in for the old mine's loose things on a tile of the kit, one for one and in the same place: stones and chips at the foot of a wall, a patch of split boards, the drain's iron pipe, and the stones and hanging slabs that warn of a weak roof",
-  "triangles": [2600, 1000, 460],
+  "triangles": [2600, 1000, 530],
   "stones": {"variants": 3, "slabs": [3, 6], "chips": 11},
   "boards": "patch",
   "boards_variants": 3,

@@ -67,6 +67,9 @@ EDGE_WEAR = (0.17, 0.42)
 CAP_SOOT_FROM_CM = (176.0, 192.0)
 CAP_SOOT = (0.7, 1.0)
 CAP_UNDER_SHADE = 0.45
+CAP_UNEVEN = 0.3
+CAP_WET = 0.55
+CAP_WET_FROM = (0.35, 0.95)
 
 
 def frame_of(points):
@@ -114,6 +117,10 @@ def island_tone(rng, style, points, normals, upright):
     black = np.maximum(np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark), DIRT_BLACK * dirt)
     shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - np.maximum(0.6 * damp, DIRT_SHADE * dirt)) * (1.0 - HANDLED_SHADE * touched) + dust * 0.4
     if not upright:
+        run = walls.eased(two + 0.6 * three, *CAP_WET_FROM)
+        shade = shade * (1.0 + CAP_UNEVEN * one) * (1.0 - CAP_WET * run)
+        black = np.maximum(black, 0.7 * run)
+        patch = patch * (1.0 - 0.6 * walls.eased(three - 0.3 * one, 0.1, 0.9))
         shade = shade * (1.0 - (1.0 - CAP_UNDER_SHADE) * walls.eased(up, *CAP_SOOT_FROM_CM) * walls.eased(-normals[..., 1], -0.2, 0.7))
     return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, shade], axis=-1), 0.03, 1.0)
 

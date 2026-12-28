@@ -6,12 +6,19 @@ import scan_import
 import shale
 import shapes
 import walls
+import wood
 
 SEED = 907
 STONE = "look_shale"
 PIPE = "pipe_rust"
 WEAK = "assets/gen/mine/meshes/weak_roof.glb"
 LOOSE = ("coal", "rock", "slate")
+LOOSE_WOOD = "timber"
+ALCOVE = "assets/gen/mine/meshes/dress_{}.glb"
+ALCOVE_PICTURE = 1.58
+ALCOVE_LAYERS = {"coal": (0.9, 0.06, 0.03), "culm": (0.9, 0.06, 0.03), "rock": (0.1, 0.8, 0.1), "slate": (0.2, 0.7, 0.06), "pale": (0.08, 0.3, 0.6), "ochre": (0.08, 0.12, 0.8), "olive": (0.12, 0.4, 0.45)}
+ALCOVE_BLOTS_CM = (17.0, 31.0, 58.0, 97.0)
+WOOD_ROWS = (7, 1, 1)
 POSTS_CM = (-100.0, 0.0, 100.0)
 CLEAR_OF_A_POST_CM = 17.0
 ROCK_TILE_CM = 300.0
@@ -91,15 +98,46 @@ def stones(rock, told, index, level):
     return {STONE: np.concatenate(made)}
 
 
-def loose(rock, root, level):
+def old_islands(root, names):
     source = glb.Source(root / WEAK)
     named = [material["name"] for material in source.document["materials"]]
     found = []
-    for name in LOOSE:
+    for name in names:
         for part in source.document["meshes"][0]["primitives"]:
             if named[part["material"]] == name:
                 points = source.values(part["attributes"]["POSITION"])[source.values(part["indices"]).astype(int)].reshape(-1, 3, 3)
                 found += scan_import.islands(np.concatenate([points, np.zeros((len(points), 3, 5))], axis=-1))
+    return found
+
+
+def loose_boards(root, level):
+    made = []
+    for order, island in enumerate(old_islands(root, (LOOSE_WOOD,))):
+        rng = np.random.default_rng([SEED, 11, order])
+        points = np.unique(island[..., :3].reshape(-1, 3).round(4), axis=0)
+        long, wide = longest_way(points)
+        axes = np.stack([wide, long, np.cross(wide, long)])
+        local = points @ axes.T
+        low, high = local.min(axis=0), local.max(axis=0)
+        size = (high - low) * shapes.METRE
+        one = wood.board(rng, size[1], size[0] / 1.05, max(size[2], 2.6), WOOD_ROWS[level])
+        one[..., 1] -= size[1] / 2.0 / shapes.METRE
+        made.append(shapes.moved(one, axes.T, axes.T @ ((low + high) / 2.0)))
+    return wood.toned(np.concatenate(made), [89], "old")
+
+
+def longest_way(points):
+    middle = points.mean(axis=0)
+    long = np.linalg.svd(points - middle, full_matrices=False)[2][0]
+    apart = points[:, None] - points[None]
+    flat = apart - (apart @ long)[..., None] * long
+    edges = glb.unit(flat[np.linalg.norm(flat, axis=-1) > 1e-3])
+    spans = [np.ptp(points @ edge) * np.ptp(points @ np.cross(edge, long)) for edge in edges]
+    return long, edges[int(np.argmin(spans))]
+
+
+def loose(rock, root, level):
+    found = old_islands(root, LOOSE)
     field = shale.field(rock.heights["shale"])
     made = []
     for order, island in enumerate(found):
@@ -112,6 +150,25 @@ def loose(rock, root, level):
         turn = {0: shapes.turn("z", 90.0), 1: np.eye(3), 2: shapes.turn("x", 90.0)}[thin]
         one = shapes.moved(slab(rng, field, (long * 0.94, wide * 0.94, max(size[thin] * 0.7, 3.0)), WEAK_GRID[level]), turn, middle)
         made.append(toned(rng, one, rng.uniform(0.36, 0.6)))
+    return {STONE: np.concatenate(made), wood.TIMBER: loose_boards(root, level)}
+
+
+def alcove(root, name):
+    source = glb.Source(root / ALCOVE.format(name))
+    named = [material["name"] for material in source.document["materials"]]
+    made = []
+    for part in source.document["meshes"][0]["primitives"]:
+        attributes = part["attributes"]
+        corners = np.concatenate([source.values(attributes[kind]) for kind in ("POSITION", "NORMAL", "TEXCOORD_0")], axis=-1)[source.values(part["indices"]).astype(int)].reshape(-1, 3, 8)
+        corners[..., 6:8] /= ALCOVE_PICTURE
+        points = corners[..., :3]
+        up = points[..., 1] * shapes.METRE
+        one, two = (np.clip(grime.blotches(np.random.default_rng([SEED, 13, ord(name[-1]), turn]), points, ALCOVE_BLOTS_CM), -1.6, 1.6) for turn in range(2))
+        weight = np.array(ALCOVE_LAYERS[named[part["material"]]]) * np.ones((*up.shape, 1))
+        weight[..., 2] += 0.6 * walls.eased(two, 0.4, 1.0)
+        deep = walls.eased(-points[..., 0] * shapes.METRE, 10.0, 90.0)
+        shade = 0.72 * (1.0 + 0.24 * one) * (1.0 - 0.5 * (1.0 - walls.eased(up + 13.0 * two, 20.0, 60.0))) * (1.0 - 0.6 * walls.eased(up + 15.0 * one, 140.0, 215.0)) * (1.0 - 0.4 * deep)
+        made.append(np.concatenate([corners, np.clip(np.concatenate([weight, shade[..., None]], axis=-1), 0.02, 1.0)], axis=-1))
     return {STONE: np.concatenate(made)}
 
 
@@ -160,6 +217,8 @@ def piece(spec, rock, root, name, level):
     kind = name.removeprefix("look_litter_")
     if kind.startswith("stones_"):
         return stones(rock, told["stones"], ord(kind[-1]) - ord("a"), level)
+    if kind.startswith("alcove_"):
+        return alcove(root, kind)
     if kind == "weak":
         return loose(rock, root, level)
     return pipe(told["pipes"], kind, level)
