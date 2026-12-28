@@ -655,12 +655,12 @@ Step C1. The code: `crates/tickora-render/src/grade.rs` (the formula, the table,
 
 | Lightness L | The Bunker, store pictures, a and b | Ours without, `open_e_poles` | Ours with |
 | --- | --- | --- | --- |
-| 8 to 16 | 2.3 to 3.4, -2.6 to 2.8 (13, 4 in one redder picture) | 0.3, -0.6 | 3.5, -1.8 |
-| 16 to 28 | 3.6 to 5.4, 0.9 to 4.4 (18, 11 in that one) | 3.1, 6.8 | 7.3, 6.6 |
-| 28 to 45 | 6 to 12, 10 to 17 (22, 21) | 6.6, 17.9 | 11.5, 18.3 |
-| 45 to 70 | 6 to 14, 15 to 39 (18, 36) | 9.0, 26.0 | 14.1, 28.9 |
+| 8 to 16 | 2.3 to 2.8, -2.6 to -1.3 | 0.3, -0.6 | 3.5, -1.8 |
+| 16 to 28 | 3.6 to 4.8, 0.9 to 2.3 | 3.1, 6.8 | 7.3, 6.6 |
+| 28 to 45 | 6 to 12, 10 to 17 | 6.6, 17.9 | 11.5, 18.3 |
+| 45 to 70 | 9 to 14, 23 to 39 | 9.0, 26.0 | 14.1, 28.9 |
 
-A higher a is redder, a lower b is bluer: a little of both is purple. "Ours with" comes from the formula on the finished picture, before vignette and grain are told apart from it.
+The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red light and picture 3 is the inventory. A higher a is redder, a lower b is bluer: a little of both is purple. "Ours with" comes from the formula on the finished picture, before vignette and grain are told apart from it.
 
 ## 4. Depth in walls
 
