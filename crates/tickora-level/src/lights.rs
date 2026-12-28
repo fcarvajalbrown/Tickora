@@ -35,8 +35,8 @@ fn nearest<T>(
             } = reach(&light);
             let away = minus(centre, lens.camera.location);
             let distance = dot(away, away).sqrt();
-            let is_seen = lens.may_see_ball(centre, radius)
-                && lens.may_see_light_kept_in(kept_in.as_ref());
+            let is_seen =
+                lens.may_see_ball(centre, radius) && lens.may_see_light_kept_in(kept_in.as_ref());
             is_seen.then(|| ((distance - radius).max(0.0), distance, order, light))
         })
         .collect();
