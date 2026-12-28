@@ -277,7 +277,7 @@
   "more": []
  },
  "left": {
-  "what": "what people left behind: one group to a mesh, made at the wall it stands at, by tools/mine_kit/left.py. place is row, column and wall, 0 north to 3 west. An own thing is what a road is remembered by: it casts a shadow and is drawn at every distance; a small group does neither. The old mine's stones, split boards and pipe stubs give way at the walls of the groups and in the whole of cleared_roads",
+  "what": "what people left behind: one group to a mesh, made at the wall it stands at, by tools/mine_kit/left.py. place is row, column and wall, 0 north to 3 west. An own thing is what a road is remembered by, one to a road; a small group stands beside it or alone. Each has three levels, the third of at most 300 or 200 triangles, and that third one casts the shadow. Nothing over 3 cm high stands further than 35 cm from the wall, and every part rests on the ground, hangs on the wall or a board of the set, or touches a part that does: measure refuses the rest. The old mine's stones, split boards and pipe stubs give way at the walls of the groups and in the whole of cleared_roads",
   "triangles": {"own": [3100, 900, 300], "small": [1800, 500, 200]},
   "places": {
    "look_things_own_a": [20, 6, 0],
