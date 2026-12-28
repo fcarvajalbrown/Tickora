@@ -5,11 +5,14 @@ use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::decal::Marks;
+use crate::grade::Effects;
 use crate::image::Image;
+use crate::lamp_box::LampBox;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
+use crate::renderer::Needs;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
@@ -39,6 +42,11 @@ pub struct PointLight {
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
+    pub kept_in: Option<LampBox>,
+}
+
+fn reach_of(radius: f64, intensity: f32) -> f32 {
+    if intensity > 0.0 { radius as f32 } else { 0.0 }
 }
 
 fn specular_of(color: [f32; 3], specular_color: Option<[f32; 3]>, cast_specular: bool) -> [f32; 3] {
@@ -86,7 +94,8 @@ impl PointLight {
         if self.falloff_pow <= 0.0 {
             return Err("point light falloff_pow must be above 0".to_string());
         }
-        check_specular_color("point light", self.specular_color)
+        check_specular_color("point light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 
     pub fn falloff(&self, distance: f64) -> f64 {
@@ -142,6 +151,7 @@ pub struct SpotLight {
     pub haze: f32,
     pub shade: f32,
     pub shade_keeps: f32,
+    pub kept_in: Option<LampBox>,
 }
 
 impl SpotLight {
@@ -170,6 +180,7 @@ impl SpotLight {
             haze: 0.0,
             shade: 0.0,
             shade_keeps: 0.0,
+            kept_in: None,
         }
     }
 
@@ -264,7 +275,8 @@ impl SpotLight {
         if !(self.shade_keeps.is_finite() && (0.0..=1.0).contains(&self.shade_keeps)) {
             return Err("spot light shade_keeps must be from 0 to 1".to_string());
         }
-        check_specular_color("spot light", self.specular_color)
+        check_specular_color("spot light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 }
 
@@ -379,8 +391,11 @@ pub struct Scene3 {
     pub indirect: Indirect,
     pub ssao: Ssao,
     pub post: Post,
+    pub effects: Effects,
     pub tick: u64,
     pub camera: PerspectiveCamera,
+    pub lamp_boxes_ahead: bool,
+    pub levels_ahead: Vec<Needs>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -473,8 +488,11 @@ impl Scene3 {
             indirect: Indirect::default(),
             ssao: Default::default(),
             post: Post::default(),
+            effects: Effects::default(),
             tick: 0,
             camera,
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -578,7 +596,7 @@ impl Scene3 {
     pub(crate) fn check_settings(&self, display: &Display) -> Result<(), String> {
         tone::check_positive("exposure", f64::from(self.exposure))?;
         tone::check_positive("white_point", f64::from(self.white_point))?;
-        tone::check_positive("gamma", f64::from(display.gamma))?;
+        display.check()?;
         self.sampling.check()?;
         self.fog.check()?;
         check_fog_areas(&self.fog_areas)?;
@@ -587,7 +605,7 @@ impl Scene3 {
         self.post.check()
     }
 
-    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
+    pub(crate) fn check_how_many_lights(&self) -> Result<(), String> {
         if self.lights.len() > MAX_LIGHTS {
             return Err(format!(
                 "{} point lights; at most {MAX_LIGHTS} per frame",
@@ -600,6 +618,11 @@ impl Scene3 {
                 self.spots.len()
             ));
         }
+        Ok(())
+    }
+
+    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
+        self.check_how_many_lights()?;
         self.check_lights()?;
         for (name, material) in &self.materials {
             material.check(name)?;
@@ -652,7 +675,7 @@ impl Scene3 {
                         light.location[0] as f32,
                         light.location[1] as f32,
                         light.location[2] as f32,
-                        light.attenuation_radius as f32,
+                        reach_of(light.attenuation_radius, light.intensity),
                         light.color[0],
                         light.color[1],
                         light.color[2],
@@ -688,7 +711,7 @@ impl Scene3 {
                         spot.location[0] as f32,
                         spot.location[1] as f32,
                         spot.location[2] as f32,
-                        spot.attenuation_radius as f32,
+                        reach_of(spot.attenuation_radius, spot.intensity),
                         spot.color[0],
                         spot.color[1],
                         spot.color[2],
@@ -897,8 +920,11 @@ mod tests {
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -1000,6 +1026,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         }
     }
 
@@ -1048,6 +1075,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
         let mut lamp = SpotLight::new([5.0, 6.0, 7.0], Rotator::new(-90.0, 0.0, 0.0));
         lamp.color = [0.0, 1.0, 0.5];

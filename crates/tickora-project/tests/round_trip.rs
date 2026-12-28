@@ -11,7 +11,7 @@ use tickora_project::{
 const SEED: u64 = 20;
 const LEVELS: usize = 10_000;
 const MOST_OBJECTS: u32 = 8;
-const BYTES_ON_EVERY_SYSTEM: u64 = 0xd9e6_9f1e_ded0_9f53;
+const BYTES_ON_EVERY_SYSTEM: u64 = 0x4b6d_b4da_0b7e_9ddf;
 
 fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     for last in (1..items.len()).rev() {

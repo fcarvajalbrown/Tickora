@@ -2,6 +2,8 @@ use std::fs;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
+use tickora_link::is_settings_of_the_person;
+
 const WINDOWS_DEVICES: [&str; 6] = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"];
 const WINDOWS_PORTS: [&str; 2] = ["COM", "LPT"];
 
@@ -60,6 +62,9 @@ fn plain(path: &str) -> Result<PathBuf, String> {
             Component::CurDir => {}
             Component::Normal(name) => {
                 names += 1;
+                if is_settings_of_the_person(Path::new(name)) {
+                    return Err(format!("path {path:?} is the person's own settings"));
+                }
                 if cfg!(windows) && windows_reinterprets(&name.to_string_lossy()) {
                     return Err(format!(
                         "path {path:?} holds a name that Windows reads as something else"

@@ -111,6 +111,15 @@ On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and W
 - **The rest of that commit,** the fill under each near bulb and the stronger light round a shut lantern, changes `walk-0`, `walk-2`, `walk-3` and most of `monster`.
 - **5a4c5936,** the shaft's light without shine, changes `walk-4`.
 
+**All scenarios seen, on the whole mine.** The test is two now ([scenarios.md](../scenarios.md)). In all 19 scenarios the play ends as it should; only the 14 pictures differ. None is black and none has lost a part, by the brightness of twelve parts of each:
+
+- `walk-1`, `hide-hangs` and `hide-bursts` are about two to three times as bright, over 73% of the picture. The lantern is open in all three, and its round light went from 0.75 to 5 (0b286554, b3fe8d9c).
+- `walk-3`, with the lantern out, is about half as bright in most parts, 1 to 4 of 255. It was already dark, 1 to 6.
+- The six of the dream keep their brightness but for the lower half, where the hands are, and 0.2% to 8% of their pixels differ.
+- `walk-0`, `walk-2`, `walk-4` and `monster` differ in 5% to 18%. That the monster is in its picture is tested apart, in `monster_picture.rs`, and passes.
+
+The numbers cannot tell a small thing that is missing or misplaced; that needs the eye.
+
 The old pictures are not wrong, they show the old light. They were not recorded again: both changes are open choices in [mine-light.md](mine-light.md) and [mine-pass-7.md](mine-pass-7.md).
 
 ## Open choices
@@ -227,6 +236,88 @@ The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 p
 **A creature is posed once.** The game asks for `scene3_to_repose`, which puts an empty mesh and the creature's lights where it stands, and then poses it at the place between two ticks. With the hunter 450 cm ahead, making the scene takes 1.2 to 1.3 ms of this processor where it took 2.1 to 2.4, about 1.1 ms for a GTX 1080's computer; from 900 cm, with the far mesh, 0.09 ms. Whole scenes are compared by tests for the hunter, the hide, the mare and her passing, and 30 pictures of `screens`, four of them with the hunter, are the same files before and after.
 
 **The two limits loosened with the hand.** The dream's 80,000 triangles in `tests/dream.rs` are right: 79,413 are drawn, 12,650 of them new in the hand, and the dream's slowest 1% was 16.5 ms at most. The colour grade's switch was not: see `player-hand.md`.
+
+## A point light only where it reaches
+
+The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same picture, about 3.7 ms for a GTX 1080 by the sum. The shader had worked out the highlight of every point light at every pixel, however far. The cause, the other places and what the estimate hides are in [light-reach.md](light-reach.md). The times above are from before.
+
+## The joined look, measured
+
+Walls, wood, rock, floor, light, grade, faster lamps and the mends of the renderer in one program: `overnight/all-drawn` 8d379606, kit 31. RTX 3060, nothing else running (no build or Blender in the task list at the end of any run), 600 pictures a run, the last 300 counted. The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view: 216,429 triangles, 188,358 in shadow maps, 503 draws. Sum for a GTX 1080: card x 1.43 and processor x 1.25. **No GTX 1080 has run it.** Each number is the worst of its runs, three at 1920x1080 and two elsewhere.
+
+| Picture | Lantern | Card, middle | Card, slowest 1% | Processor, middle | Processor, slowest 1% | GTX 1080, middle | GTX 1080, slowest 1% | 33.3 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1920x1080 | shut | 7.2 | 7.4 | 5.5 | 6.2 | 17.1 | 18.1 | holds |
+| 1920x1080 | open | 7.6 | 7.8 | 5.5 | 7.6 | 17.7 | 20.4 | holds |
+| 2560x1440 | shut | 11.8 | 12.1 | 5.5 | 6.2 | 23.7 | 24.6 | holds |
+| 2560x1440 | open | 12.5 | 12.8 | 5.5 | 6.5 | 24.8 | 26.1 | holds |
+| 3840x2160 | shut | 25.6 | 26.1 | 5.5 | 6.1 | 43.5 | 44.9 | no, about 22 a second |
+| 3840x2160 | open | 27.0 | 27.8 | 5.6 | 7.6 | 45.7 | 48.4 | no, about 21 a second |
+| 1920x1080 at 75% | open | 4.7 | 5.0 | 5.6 | 6.5 | 13.8 | 14.9 | holds |
+| 2560x1440 at 75% | open | 7.9 | 8.1 | 5.6 | 8.2 | 18.2 | 21.5 | holds |
+| 3840x2160 at 75% | shut | 15.5 | 15.8 | 5.5 | 9.0 | 29.0 | 33.4 | in the middle; the slowest 1% is just over |
+| 3840x2160 at 75% | open | 16.3 | 16.7 | 5.6 | 8.0 | 30.4 | 33.4 | in the middle; the slowest 1% is just over |
+
+- **The guess was right:** 7.6 to 7.7 ms for the card with the lantern open, and 7.6 was measured.
+- **It holds the 30 pictures a second at 1920x1080 with about 13 ms to spare,** at the slowest place known. Two other slow places are faster: row 8, column 7, 270 degrees, 6.9 ms and row 17, column 7, 0 degrees, 6.6 ms, lantern open, no hunter. The walk over all 166 tiles was not run again, so a slower place may have come with the new walls.
+- Of the 7.5 ms, surfaces take 5.7, contact shadows 0.7, bloom 0.3, smooth edges 0.2, fog 0.2, grade 0.14, mirrors 0.1, shadow maps 0.07.
+- **The three mends after it cost nothing that can be seen** (c4838e80: slope bias of the hanging lamps, no highlight of the round light, road numbers): card 7.1 to 7.2 ms shut and 7.5 to 7.6 open, three runs each, as before. Another maker drew pictures beside these runs, so their slowest pictures, up to 26.0 ms by the sum, are not to be compared.
+- The first three pictures after loading take 45 to 131 ms, with the card still at 375 MHz.
+
+## Next step: the mends of the renderer, when the computer is free
+
+`overnight/renderer-mends`: built and tested by GitHub. Drawn and timed since as a part of the joined look, see the chapter above; steps 1 and 4 are still owed. Git Bash, nothing else running.
+
+```bash
+cd C:/Projects/Tickora/work/trees/ssao && git switch overnight/renderer-mends
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/mends TICKORA_ADAPTER=hardware
+gnu() { bash tools/build/gnu-env.sh cargo "$@"; }
+```
+
+1. **How long a switch of quality stops the menu,** and that the picture after it builds nothing: `gnu test --release -p coal-mine --lib -- --ignored --nocapture a_picture_after_a_switch_of_quality`. It prints Epic, High, Medium, Low, and Epic again, which should be near 0. The first line is the whole load. Again with `TICKORA_MINE_KIT` set to the trial kit of depth in walls, `C:/Projects/Tickora/work/relief/kit`.
+2. **The shutter half open.** The bias of its shadow now goes 4, 3, 2, 1 with the shutter and no longer from 4 to 1 at once: `gnu run --release -p tickora-mine --example mine_shot -- --out work/shutter --hands hands_lantern_open hands_lantern_shutter`. Look at the edge of the shadows behind posts: no combs, and nothing that floats.
+3. **The same pictures as before,** shutter open or shut: build `mine_shot` at e2dac00a and at this branch, then `shots.sh` and `cmp.py` in `work/relief` as in the next chapter. Wanted: 0 differ.
+4. **What the copy of a scene costs** when a box is out of view (finding 7): `gnu run --release -p tickora-render --example lamp_box -- --cost 600`, the processor's time of "twenty, boxes not in view" against "no lamp". That scene is small; a level of a thousand objects has no tool yet.
+
+## Next step: the joined branch, when the computer is free
+
+`overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. Done with a later program, see "The joined look, measured"; the cost of the lamp boxes and the trial walls with depth is still owed. Git Bash, nothing else running. It needs about 3 GB of disk for builds.
+
+**Build three sets of programs.** The merge of depth in walls compiles only with the small mend after it, so that is picked onto it.
+
+```bash
+cd C:/Projects/Tickora/work/trees/ssao
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/mine-all
+for at in "joined cf89a2f6" "relief f91cffb7" "all overnight/mine-all"; do set -- $at
+  git switch --detach $2 && { [ $1 != relief ] || git cherry-pick aab98fc2; }
+  bash tools/build/gnu-env.sh cargo build --release -p tickora-mine --example mine_shot --example mine_walk_cost
+  mkdir -p ../../relief/$1 && cp $CARGO_TARGET_DIR/release/examples/mine_{shot,walk_cost}.exe ../../relief/$1/
+done; git switch overnight/mine-all
+```
+
+**1. The 189 pictures, no box and no height picture.** The roads change pictures on purpose, so the proof is the merge of depth in walls alone against `light-joined`:
+
+```bash
+cd C:/Projects/Tickora/work/relief
+bash shots.sh joined v_joined && bash shots.sh relief v_relief && python cmp.py v_joined v_relief
+```
+
+Wanted: `189 pictures 0 differ`. Then `bash shots.sh all v_all && python cmp.py v_relief v_all` names what the roads changed, to be looked at.
+
+**2. The slowest place, hunter in view, everything on,** three runs of each, first the kit as it is, then the trial kit with height pictures:
+
+```bash
+for r in 1 2 3; do for v in "joined kit-made-27" "all kit-made-27" "all relief/kit"; do set -- $v
+  export TICKORA_MINE_KIT=C:/Projects/Tickora/work/$2
+  for l in beam glow; do ./$1/mine_walk_cost.exe look 7.6 7 305 --hunter --lantern $l --frames 600 | tee "slow-$1-$(basename $2)-$l-$r.log" | grep -E "^card ms|^processor ms|slowest 1% for"; done
+done; done
+```
+
+Wanted: the slowest 1% under 33.3 ms by the sum. Add `--lamp-boxes` to a run of `all` for the cost of a box round every lamp. Use the newest kit where the roads need one newer than 27. Then the limits of time: `cargo test --release -p tickora-mine --test cost -- --ignored --nocapture`, with the same two exports.
+
+**3. The start.** Every run above prints `loading N ms` and the pipelines built. Compare `joined` with `all`, and `all` once more with the trial kit: depth in walls builds up to 10 more programs while loading. Take the second run of each: the first finds the files outside memory.
+
+Delete `target/mine-all` at the end.
 
 ## On main: loading made faster
 

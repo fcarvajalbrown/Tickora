@@ -5,6 +5,7 @@ import struct
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -134,6 +135,33 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(smoke.stray_files(names, set()), [f"assets/{asked}"])
         self.assertEqual(smoke.stray_files(names, set(), [f"assets/{asked}"]), [])
 
+    def test_a_kit_goes_with_its_game_and_every_lost_piece_is_missed(self):
+        game = self.folder / "crates/well"
+        kit = "../../assets/gen/well_kit"
+        self.assertEqual(package.kit_files(game, None), ({}, []))
+        self.assertEqual(package.kit_files(game, kit), ({}, []))
+        game.mkdir(parents=True)
+        for name in ("meshes/wall.glb", "meshes/wall_far.glb", "materials/marks/soot.material.json", "plan.blend"):
+            self.write(f"assets/gen/well_kit/{name}", "x")
+        found, left_out = package.kit_files(game, kit)
+        inside = "assets/gen/well_kit"
+        self.assertEqual(sorted(found), [f"{inside}/materials/marks/soot.material.json", f"{inside}/meshes/wall.glb", f"{inside}/meshes/wall_far.glb"])
+        self.assertEqual(left_out, [f"{inside}/plan.blend"])
+        self.assertEqual(smoke.stray_files(found, set()), [])
+        self.assertIn('"assets"', package.readme(GAME, "linux", {"revision": "abc", "kit": 3}, ""))
+        whole = "kit: 1 of 1 pieces\n"
+        self.assertEqual(smoke.check_the_kit(None, ["README.txt"], ""), "no kit")
+        self.assertEqual(smoke.check_the_kit(3, [*found, "README.txt"], whole), "kit 1 pieces")
+        for names, said in ((list(found)[1:], whole), (found, ""), (found, "kit: 1 of 2 pieces\n")):
+            with self.assertRaises(smoke.SmokeError):
+                smoke.check_the_kit(3, names, said)
+
+    def test_the_mine_names_the_folder_its_program_looks_in(self):
+        manifest = (REPO / "crates/coal-mine/Cargo.toml").read_text(encoding="utf-8")
+        look = (REPO / "crates/tickora-mine/src/look/laid.rs").read_text(encoding="utf-8")
+        named = re.search(r'^kit = "\.\./\.\./(.+)"$', manifest, re.MULTILINE)[1]
+        self.assertIn(f'const IN_THE_PROJECT: &str = "{named}";', look)
+
     def test_a_file_a_level_or_an_item_names_and_the_game_lacks_is_told(self):
         level = {"world": {"music": "music/lost.music.json"}, "objects": [{"set": {"mesh": "meshes/wall.glb", "words": "audio/ is a folder", "open_sound": "audio/creak.wav"}}]}
         files = {
@@ -220,6 +248,24 @@ class PackageTests(unittest.TestCase):
         (self.folder / "again").mkdir()
         with self.assertRaises(smoke.SmokeError):
             smoke.unpack(path, self.folder / "again")
+
+    def test_no_library_of_a_game_holds_the_folder_it_was_built_in(self):
+        waiting = [REPO / "templates/starter", REPO / "crates/coal-mine"]
+        known = set()
+        while waiting:
+            crate = waiting.pop().resolve()
+            if crate in known:
+                continue
+            known.add(crate)
+            wanted = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8")).get("dependencies", {})
+            wanted = [it for it in wanted.values() if isinstance(it, dict) and "path" in it and not it.get("optional")]
+            waiting += [crate / it["path"] for it in wanted]
+            for source in (crate / "src").rglob("*.rs"):
+                if source.name == "main.rs":
+                    continue
+                code = source.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+                self.assertNotIn('env!("CARGO_MANIFEST_DIR")', code, source)
+        self.assertIn(REPO / "crates/tickora-new", known)
 
     def test_a_folder_without_a_game_is_an_error(self):
         with self.assertRaises(package.PackageError):

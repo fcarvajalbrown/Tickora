@@ -4,7 +4,7 @@ use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::{Readout, ReadoutWords};
 use tickora_app::screens::{self, Columns, Knob, Look};
 pub use tickora_app::screens::{DARK_MARK, LIGHT_MARK, calibration, clock};
-use tickora_app::{Device, Names, PadButton};
+use tickora_app::{Device, Names, PadButton, Waiting};
 use tickora_mine::words::Ending;
 use tickora_mine::{Language, Outcome, Words};
 use tickora_render::ViewMode;
@@ -114,7 +114,7 @@ pub const RULES: [Words; 3] = [
         "El haz te muestra solo a lo que alumbra.",
     ),
 ];
-pub const CREDITS: [(Words, &str); 10] = [
+pub const CREDITS: [(Words, &str); 16] = [
     (
         Words::new("A game by", "Un juego de"),
         "Felipe Carvajal Brown",
@@ -127,7 +127,16 @@ pub const CREDITS: [(Words, &str); 10] = [
         "Rob Tuytel, Rico Cilliers",
     ),
     (Words::same(""), "Dario Barresi, colormass"),
-    (Words::same(""), "Poly Haven"),
+    (Words::same(""), "Amal Kumar, Poly Haven"),
+    (
+        Words::new("Stains", "Manchas"),
+        "Joost Vanhoutte, Texture Ninja",
+    ),
+    (Words::new("Models", "Modelos"), "Rajil Jose Macatangay"),
+    (Words::same(""), "Rahul Chaudhary"),
+    (Words::same(""), "Dennis Halbeck, Blemonade"),
+    (Words::same(""), "Dylan Guzman, James Ray Cock"),
+    (Words::same(""), "MakeHuman"),
     (
         Words::new("Typeface", "Tipografía"),
         "Special Elite, Astigmatic",
@@ -135,6 +144,11 @@ pub const CREDITS: [(Words, &str); 10] = [
     (Words::same(""), "Apache License 2.0"),
     (Words::new("Mixing", "Mezcla"), "Keel"),
 ];
+const NOT_SAVED: Words = Words::new(
+    "A short game. It does not save.",
+    "Un juego corto. No se guarda.",
+);
+const TONGUES: Words = Words::same("LANGUAGE, IDIOMA");
 const PAUSED: Words = Words::new("PAUSED", "EN PAUSA");
 const MARKS: [Words; 2] = [Words::new("faint", "tenue"), Words::new("clear", "clara")];
 const LOST: Words = Words::new("This run will be lost.", "Vas a perder esta partida.");
@@ -210,6 +224,7 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
                 Page::Settings(tab) => settings(canvas, info, &metrics, tab, &mut hits),
                 Page::Controls => controls(canvas, info, &metrics, &mut hits),
                 Page::Credits => credits(canvas, info, &metrics, &mut hits),
+                Page::Language => languages(canvas, info, &metrics, &mut hits),
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
             }
         }
@@ -245,9 +260,12 @@ fn title_face(metrics: &Metrics, room: u32) -> &'static Face {
     }
 }
 
-fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
-    canvas.veil([0, 0, 0, 40]);
-    canvas.shade_left(0.75, 225.0);
+struct Rule {
+    at: (i32, i32),
+    size: (i32, i32),
+}
+
+fn name_of_the_game(canvas: &mut Canvas, metrics: &Metrics) -> Rule {
     let (width, height) = (canvas.width as i32, canvas.height as i32);
     let room = (width - 2 * metrics.margin) as u32;
     let face = title_face(metrics, room);
@@ -265,19 +283,30 @@ fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         .map(|part| face.width(part, tracking))
         .max()
         .unwrap_or(0) as i32;
-    canvas.fill(
-        (metrics.margin, under),
-        (metrics.margin + length, under + line),
-        RULE,
-    );
-    column(
-        canvas,
-        info,
-        metrics,
-        info.view.items(),
-        height * 52 / 100,
-        hits,
-    );
+    Rule {
+        at: (metrics.margin, under),
+        size: (length, line),
+    }
+}
+
+pub fn waiting(canvas: &mut Canvas, waiting: &Waiting) {
+    let metrics = Metrics::new(canvas.width, canvas.height);
+    let rule = name_of_the_game(canvas, &metrics);
+    waiting.line(canvas, rule.at, rule.size);
+}
+
+fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    canvas.veil([0, 0, 0, 40]);
+    canvas.shade_left(0.75, 225.0);
+    let Rule { at, size } = name_of_the_game(canvas, metrics);
+    canvas.fill(at, (at.0 + size.0, at.1 + size.1), RULE);
+    let top = canvas.height as i32 * 52 / 100;
+    let line = info.say(NOT_SAVED);
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let face = font::fitted(metrics.small, line, 0, room);
+    let y = (at.1 + size.1 + top - face.cap as i32) / 2;
+    shadowed(canvas, face, line, (metrics.margin, y), 0, DIM);
+    column(canvas, info, metrics, info.view.items(), top, hits);
 }
 
 fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
@@ -536,10 +565,23 @@ fn credits(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<H
         height * 10 / 100,
     );
     let face = font::face(metrics.small);
-    let step = (face.size as i32 * 3 / 2).min(height * 60 / 100 / CREDITS.len() as i32);
+    let step = (face.size as i32 * 3 / 2).min(height * 64 / 100 / CREDITS.len() as i32);
     let rows = CREDITS.map(|(what, who)| (info.say(what), who));
     table(canvas, metrics, &rows, height * 23 / 100, step);
     back(canvas, info, metrics, height * 90 / 100, hits);
+}
+
+fn languages(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    let height = canvas.height as i32;
+    heading(canvas, metrics, info.say(TONGUES), height * 32 / 100);
+    column(
+        canvas,
+        info,
+        metrics,
+        info.view.items(),
+        height * 55 / 100,
+        hits,
+    );
 }
 
 fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: &mut Vec<Hit>) {
@@ -808,13 +850,16 @@ mod tests {
         assert!((26..=42).contains(&at_default[1]), "{at_default:?}");
     }
 
-    const SIZES: [(u32, u32); 7] = [
+    const SIZES: [(u32, u32); 10] = [
         (320, 240),
         (640, 360),
         (800, 600),
         (1280, 720),
         (1920, 1080),
         (2048, 1152),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
         (720, 1280),
     ];
 
@@ -833,6 +878,7 @@ mod tests {
             [
                 Page::Controls,
                 Page::Credits,
+                Page::Language,
                 Page::Confirm(Ask::Restart),
                 Page::Confirm(Ask::Leave),
                 Page::Confirm(Ask::Quit),
@@ -1004,7 +1050,7 @@ mod tests {
             .chain(MARKS)
             .chain(hud::GOAL)
             .chain(hud::KEY_HINTS)
-            .chain([RUN_SWITCHES, PAUSED, LOST])
+            .chain([RUN_SWITCHES, PAUSED, LOST, NOT_SAVED, TONGUES])
             .chain(outcomes.map(ending).into_iter().flat_map(|(a, b)| [a, b]))
             .chain(lines.map(|line| line.words()))
             .chain([SHE_FELL, SHE_FOLLOWED].into_iter().flat_map(|ending| {
@@ -1043,6 +1089,49 @@ mod tests {
                 font::face(metrics.title).size
             );
         }
+    }
+
+    #[test]
+    fn the_waiting_picture_has_the_title_where_the_menu_has_it() {
+        for (width, height) in SIZES {
+            for loaded in [None, Some(0.0), Some(0.5), Some(1.0)] {
+                let mut canvas = Canvas::new(width, height);
+                let since = std::time::Duration::from_millis(700);
+                waiting(&mut canvas, &Waiting { since, loaded });
+                assert_eq!(canvas.spilled, 0, "{width}x{height}");
+                let lit = canvas.rects.iter().filter(|rect| rect.color == AMBER);
+                assert_eq!(lit.count(), usize::from(loaded != Some(0.0)));
+                let mut menu = Canvas::new(width, height);
+                name_of_the_game(&mut menu, &Metrics::new(width, height));
+                assert!(canvas.rects.starts_with(&menu.rects));
+            }
+        }
+    }
+
+    #[test]
+    fn every_maker_in_the_lists_of_the_mine_is_named() {
+        let lists = [
+            include_str!("../../../specs/mine/bigsoundbank.json"),
+            include_str!("../../../specs/mine/cc0_models.json"),
+            include_str!("../../../specs/mine/cc0_textures.json"),
+            include_str!("../../../specs/mine/look/stains_cc0.json"),
+            include_str!("../../../specs/mine/surface/cc0_textures.json"),
+        ];
+        let told = include_str!("../../../assets/gen/mine/CREDITS.md");
+        let named: Vec<&str> = CREDITS
+            .iter()
+            .flat_map(|(_, who)| who.split(", "))
+            .collect();
+        for list in lists {
+            let authors = list.split("\"author\": \"").skip(1);
+            let authors: Vec<&str> = authors.filter_map(|rest| rest.split('"').next()).collect();
+            assert!(!authors.is_empty());
+            for author in authors.iter().flat_map(|author| author.split(", ")) {
+                assert!(named.contains(&author), "{author} is not in the game");
+                assert!(told.contains(author), "{author} is not in CREDITS.md");
+            }
+        }
+        assert!(named.contains(&"MakeHuman") && told.contains("MakeHuman"));
     }
 
     #[test]

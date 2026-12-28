@@ -11,7 +11,8 @@ use tickora_app::pacing::TICK_RATE;
 use tickora_app::{PadEvent, Preview};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
-use tickora_link::{Listener, Made, Questions};
+use tickora_level::add_placed_models;
+use tickora_link::{Guard, Listener, Made, Questions};
 use tickora_objects::IS_NEW;
 use tickora_project::{Author, Command, ObjectId, material_name};
 
@@ -33,7 +34,6 @@ use crate::look::{self, ThemeFile};
 use crate::making::Making;
 use crate::material::MaterialPanel;
 use crate::menus::OpenMenu;
-use crate::models::add_placed_models;
 use crate::naming::Naming;
 use crate::open::OpenProject;
 use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
@@ -148,12 +148,14 @@ pub struct EditorApp {
     pub(crate) link_problem: Option<String>,
     pub(crate) agent: Option<Made>,
     pub(crate) questions: Questions,
+    pub(crate) guard: Guard,
     pub(crate) shows_question: Option<u64>,
     pub(crate) played: Option<Played>,
+    pub(crate) answered_at: f64,
     pub(crate) starts_play: bool,
 }
 
-fn finished(
+pub(crate) fn finished(
     details: &mut Details,
     material: &mut MaterialPanel,
     project: &mut OpenProject,
@@ -216,8 +218,10 @@ impl EditorApp {
             link_problem: None,
             agent: None,
             questions: Questions::default(),
+            guard: Guard::default(),
             shows_question: None,
             played: None,
+            answered_at: f64::NEG_INFINITY,
             starts_play: false,
         }
     }
@@ -310,6 +314,7 @@ impl EditorApp {
 
     pub fn with_settings(mut self, settings: SettingsFile) -> EditorApp {
         self.tools.mouse = settings.get().mouse;
+        self.guard.many = settings.get().agent_deletes;
         let look = settings.get().look.as_deref().map(ThemeFile::named);
         self.settings = settings;
         match look {
@@ -480,9 +485,19 @@ impl EditorApp {
     }
 
     pub fn play_apart_from(&mut self, seed: u64) -> Result<(), String> {
+        self.play_level_apart(None, seed, Author::Person)
+    }
+
+    pub(crate) fn play_level_apart(
+        &mut self,
+        level: Option<&AssetPath>,
+        seed: u64,
+        by: Author,
+    ) -> Result<(), String> {
         let shown = self.shown_apart;
         let (game, project) = self.what_to_play()?;
-        self.apart = Some(Apart::begin(game, project, seed, shown)?);
+        let file = level.unwrap_or(project.file());
+        self.apart = Some(Apart::begin(game, project, file, seed, by, shown)?);
         self.said = None;
         Ok(())
     }
@@ -1323,7 +1338,7 @@ impl EditorApp {
                     .flatten();
                     if let Some(message) = self.message(warn) {
                         ui.label(message);
-                        if self.agent_step().is_some() {
+                        if self.can_show_agent_step() {
                             let undo = Act::Undo.known().keys_text(ui.ctx());
                             let button = ui.small_button("Show");
                             let button = button.on_hover_text(format!(
@@ -1538,8 +1553,12 @@ fn playing_apart(apart: &Apart) -> String {
     if apart.is_ending() {
         return format!("Ending {file}");
     }
+    let who = match apart.by() {
+        Author::Agent => "The agent started ",
+        _ => "Playing ",
+    };
     format!(
-        "Playing {file} in its own window. The Stop button ends it. \
+        "{who}{file} in its own window. The Stop button ends it. \
          Changes to the level show at the next Play"
     )
 }

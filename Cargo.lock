@@ -4107,6 +4107,7 @@ dependencies = [
  "serde_json",
  "tickora-assets",
  "tickora-core",
+ "tickora-objects",
  "tickora-project",
  "tickora-render",
 ]
@@ -4116,6 +4117,7 @@ name = "tickora-link"
 version = "0.7.0"
 dependencies = [
  "getrandom",
+ "serde",
  "tickora-core",
  "tickora-project",
 ]
@@ -4171,6 +4173,9 @@ dependencies = [
 [[package]]
 name = "tickora-new"
 version = "0.7.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "tickora-objects"

@@ -62,6 +62,7 @@ pub struct Toy {
     pub pads: Vec<PadInput>,
     pub paints: fn(u64, &mut Scene3),
     pub loads_after: Option<u64>,
+    pub shaders: u64,
 }
 
 impl Game for Toy {
@@ -109,6 +110,7 @@ impl Game for Toy {
             pads: Vec::new(),
             paints: |_, _| {},
             loads_after: None,
+            shaders: 0,
         }
     }
 
@@ -176,5 +178,9 @@ impl Game for Toy {
 
     fn preload(&self, scene: &mut Scene3) {
         scene.ambient = [1.0; 3];
+    }
+
+    fn shaders(&self) -> u64 {
+        self.shaders
     }
 }

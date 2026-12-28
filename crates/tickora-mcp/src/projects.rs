@@ -15,14 +15,25 @@ use crate::{engine, paths};
 
 const LONGEST_WAIT: u64 = 50;
 const USUAL_WAIT: u64 = 20;
+const IN_THE_VIEW: &str = "view";
+const IN_A_WINDOW: &str = "window";
 const ONLY_WITH_AN_EDITOR: &str =
     "no Tickora editor has this project open, so there is nobody to ask";
 
+pub(crate) fn question_number() -> Value {
+    json!({ "type": "integer", "minimum": 1, "description": "The number from an earlier result whose answer was \"waiting\", with the same other arguments: hears the answer without asking a second time." })
+}
+
+pub(crate) fn wait(about: &str) -> Value {
+    json!({ "type": "integer", "minimum": 0, "maximum": LONGEST_WAIT, "default": USUAL_WAIT, "description": about })
+}
+
+pub(crate) const ANSWER_WAIT: &str = "How many seconds to wait for the person's answer.";
+
 pub fn definitions() -> Vec<Value> {
     let text = |about: &str| json!({ "type": "string", "description": about });
-    let wait = |about: &str| json!({ "type": "integer", "minimum": 0, "maximum": LONGEST_WAIT, "default": USUAL_WAIT, "description": about });
-    let question = json!({ "type": "integer", "minimum": 1, "description": "The number from an earlier result whose answer was \"waiting\", with the same other arguments: hears the answer without asking a second time." });
-    let answer_wait = wait("How many seconds to wait for the person's answer.");
+    let question = question_number();
+    let answer_wait = wait(ANSWER_WAIT);
     let settings: Vec<String> = PROJECT_SETTINGS
         .iter()
         .map(|(name, about)| format!("{name}: {about}"))
@@ -43,8 +54,8 @@ pub fn definitions() -> Vec<Value> {
             "Delete a level with the script and graph beside it, or one script, graph, material, item or meter of the open project. The Tickora editor asks the person first, and nothing happens before the answer is yes; with no editor open it is refused. After a yes it is one step that can be undone, and the file leaves the disk with tickora_save_project. answer is yes, no or waiting.",
             json!({
                 "file": text("Such as \"items/fuse.item.json\" or \"levels/attic.level.json\"."),
-                "question": question,
-                "wait_seconds": answer_wait,
+                "question": question.clone(),
+                "wait_seconds": answer_wait.clone(),
             }),
             &["file"],
         ),
@@ -56,16 +67,20 @@ pub fn definitions() -> Vec<Value> {
             ),
             json!({
                 "set": { "type": "object", "description": "Settings by name, such as {\"first_level\": \"levels/attic.level.json\"}; null goes back to the usual one." },
-                "question": question,
-                "wait_seconds": answer_wait,
+                "question": question.clone(),
+                "wait_seconds": answer_wait.clone(),
             }),
             &["set"],
         ),
         tool(
             "tickora_play",
-            "Play the level that is shown in the open Tickora editor, in its 3D view, as its Play button does; stop it; or look how it goes. The person sees and hears it. Unsaved changes are in it. Only the editor of the game itself can play it. kept is the folder with the recording session.tkil and a copy of the levels. With no editor open it is refused: a game's own server plays it with tickora_reset and tickora_step.",
+            "Play the level that is shown in the open Tickora editor, in its 3D view, as its Play button does; stop it; or look how it goes. The person sees and hears it. With in \"window\" it plays in a window of its own, as Play in Window does, also a level that is not shown: the editor asks the person first, and answer is yes, no or waiting. That window does not take the keyboard, and the game waits in it until the person clicks it. stop ends both. Unsaved changes are in it. Only the editor of the game itself can play it. kept is the folder with the recording session.tkil and a copy of the levels. With no editor open it is refused: a game's own server plays it with tickora_reset and tickora_step.",
             json!({
                 "do": { "type": "string", "enum": PlayOrder::ALL.map(PlayOrder::name), "default": "look" },
+                "in": { "type": "string", "enum": [IN_THE_VIEW, IN_A_WINDOW], "default": IN_THE_VIEW, "description": "Where start plays it." },
+                "level": text("With in \"window\": the level file to play. Default: the one the editor shows."),
+                "question": question,
+                "wait_seconds": answer_wait,
             }),
             &[],
         ),
@@ -92,7 +107,7 @@ pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Result<Value, St
     })
 }
 
-fn wait_from(args: &Args) -> Result<Duration, String> {
+pub(crate) fn wait_from(args: &Args) -> Result<Duration, String> {
     let seconds: u64 = typed(args, "wait_seconds")?.unwrap_or(USUAL_WAIT);
     if seconds > LONGEST_WAIT {
         return Err(format!("wait_seconds is at most {LONGEST_WAIT}"));
@@ -127,6 +142,14 @@ fn new_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(told)
 }
 
+pub(crate) fn in_words(reply: Reply) -> (&'static str, Option<String>, Option<u64>) {
+    match reply {
+        Reply::Yes(done) => ("yes", Some(done), None),
+        Reply::No => ("no", None, None),
+        Reply::Waiting(number) => ("waiting", None, Some(number)),
+    }
+}
+
 fn asked(desk: &mut Desk, args: &Args, about: &Question, otherwise: &str) -> Result<Value, String> {
     let again: Option<u64> = typed(args, "question")?;
     let wait = wait_from(args)?;
@@ -136,12 +159,7 @@ fn asked(desk: &mut Desk, args: &Args, about: &Question, otherwise: &str) -> Res
             "{ONLY_WITH_AN_EDITOR}, and nothing was changed. {otherwise}"
         ));
     }
-    let reply = open.ask_the_person(about, again, wait)?;
-    let (answer, done, number) = match reply {
-        Reply::Yes(done) => ("yes", Some(done), None),
-        Reply::No => ("no", None, None),
-        Reply::Waiting(number) => ("waiting", None, Some(number)),
-    };
+    let (answer, done, number) = in_words(open.ask_the_person(about, again, wait)?);
     Ok(json!({
         "answer": answer,
         "done": done,
@@ -155,8 +173,15 @@ fn delete_file(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &["file", "question", "wait_seconds"])?;
     let file: String = required(args, "file")?;
     let about = Question::DeleteFile(AssetPath::new(&file)?);
-    let otherwise = "Without an editor you can still take back your own new file with tickora_undo; to delete one, ask the person to open the project in the editor, or to delete it themselves";
-    asked(desk, args, &about, otherwise)
+    let mut otherwise = "Without an editor you can still take back your own new file with tickora_undo; to delete one, ask the person to open the project in the editor, or to delete it themselves".to_string();
+    let open = desk.project()?;
+    let start = open
+        .folder
+        .start_without(&open.project, &AssetPath::new(&file)?);
+    if let Some(start) = start {
+        otherwise = format!("{otherwise}. {start}");
+    }
+    asked(desk, args, &about, &otherwise)
 }
 
 fn set_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -168,22 +193,63 @@ fn set_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 fn play(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["do"])?;
+    only(args, &["do", "in", "level", "question", "wait_seconds"])?;
     let order: String = typed(args, "do")?.unwrap_or_else(|| "look".to_string());
     let order = PlayOrder::named(&order)
         .ok_or_else(|| format!("do is start, stop or look, found {order:?}"))?;
+    let place: Option<String> = typed(args, "in")?;
+    let in_a_window = match place.as_deref() {
+        None | Some(IN_THE_VIEW) => false,
+        Some(IN_A_WINDOW) => true,
+        Some(other) => return Err(format!("in is view or window, found {other:?}")),
+    };
+    let asks = order == PlayOrder::Start && in_a_window;
+    if order != PlayOrder::Start && place.is_some() {
+        return Err("in goes with do \"start\"".to_string());
+    }
+    if !asks {
+        let only_there = ["level", "question", "wait_seconds"];
+        if let Some(key) = only_there.iter().find(|key| args.contains_key(**key)) {
+            return Err(format!(
+                "{key} goes with do \"start\" and in \"window\"; in the view the editor plays the level it shows"
+            ));
+        }
+    }
+    let (again, wait) = (typed(args, "question")?, wait_from(args)?);
+    let level: Option<String> = typed(args, "level")?;
     let open = desk.project()?;
     if !open.is_linked() {
         return Err("no Tickora editor has this project open, so there is no Play here. Open it in the game's own editor (cargo editor in its folder), or play it without a window: the game's own server does that with tickora_reset, tickora_step and tickora_screenshot, on the files that are saved".to_string());
     }
+    let mut told = None;
+    let order = if asks {
+        let level = level.map(|level| open.file(Some(&level))).transpose()?;
+        let reply = open.ask_the_person(&Question::PlayInWindow(level), again, wait)?;
+        let (answer, _, number) = in_words(reply);
+        told = Some((answer, number));
+        PlayOrder::Look
+    } else {
+        order
+    };
     let playing = open.play(order)?;
-    Ok(json!({
+    let place = if playing.is_in_window {
+        IN_A_WINDOW
+    } else {
+        IN_THE_VIEW
+    };
+    let mut result = json!({
         "playing": playing.is_playing,
+        "in": playing.is_playing.then_some(place),
         "level": playing.level,
         "ticks": playing.ticks,
         "kept": playing.kept,
         "broke": playing.broke,
-    }))
+    });
+    if let Some((answer, number)) = told {
+        result["answer"] = json!(answer);
+        result["question"] = json!(number);
+    }
+    Ok(result)
 }
 
 fn package(desk: &mut Desk, args: &Args) -> Result<Value, String> {

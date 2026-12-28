@@ -1,0 +1,8 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color_picture": "textures/things/hanging_lamp_lit.png",
+  "glow": [1.0, 0.92, 0.72],
+  "glow_strength": 6.0,
+  "glow_picture": "textures/things/hanging_lamp_lit.png"
+}

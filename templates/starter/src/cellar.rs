@@ -954,6 +954,15 @@ impl Cellar {
         Ok((is_return, met))
     }
 
+    pub fn elsewhere(&self) -> impl Iterator<Item = Cellar> {
+        let others = self.levels.all();
+        let others = others.filter(|plan| plan.file() != self.plan.file());
+        let opened = |plan: &Arc<Plan>| {
+            Cellar::in_level(self.levels.clone(), plan.clone(), self.sound_rng.clone())
+        };
+        others.map(opened)
+    }
+
     fn at_the_start(&self) -> Arrival {
         Arrival {
             at: self.plan.start,
@@ -1256,7 +1265,12 @@ mod tests {
 
     #[test]
     fn a_checkpoint_among_letters_waits_until_the_hunt_is_over_also_after_a_load() {
-        let open = || Cellar::at(1, Place::default()).unwrap();
+        let folder = level::home().join("tests/letters");
+        let letters = Place {
+            project: Some(&folder),
+            start: None,
+        };
+        let open = || Cellar::at(1, letters).unwrap();
         let mut cellar = open();
         let plan = cellar.plan.clone();
         let mut middles = plan.grid.tiles().map(|tile| plan.grid.centre(tile));

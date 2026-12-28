@@ -248,6 +248,8 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
 | `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |
 | `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is drawn for a layer; for a material on its own it is read and kept, and the strength drawn is still 1 |
+| `height_picture` | path | none | Grey, white high and black deep: joints, chips and stones move as the eye moves. For `solid` with bumps, and for each layer of `layers` through its own material. See [depth-in-walls.md](depth-in-walls.md) |
+| `depth` | 0 to 4 | 1 | How deep the black of the height picture lies, in cm on the wall, whatever the size of the mesh |
 | `glow`, `glow_strength` | colour, 0 to 100 | black, 1; white when there is a `glow_picture` | Light given off to the eye |
 | `glow_picture` | path | none | Multiplies `glow` |
 | `cut_at` | 0 to 1 | 0.5 | `cut_out`: where the colour picture's alpha is below this, there is a hole |
@@ -442,7 +444,7 @@ What it will not do in 0.16.0:
 - Decals stick to placed models, not to creatures or doors that move. For a door they are part of its model.
 - Glow lights the room only through the bake. A lamp needs a light beside it.
 - Edges of cut-outs are jagged until anti-aliasing comes, which has no version yet.
-- No parallax, no detail pictures, no moving UVs. HPL3 has all three.
+- No detail pictures, no moving UVs. HPL3 has both.
 - Water is 0.22.0 and will use the mirror view and the copied picture.
 
 ## What a mistake reports

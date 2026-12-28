@@ -9,12 +9,12 @@ use tickora_app::pad::PadInput;
 use tickora_app::readout::Readout;
 use tickora_app::{
     Action, ButtonInput, KeyCode, KeyInput, MouseButton, Options, Picture, Preferences, Sound,
-    Stage,
+    Stage, Waiting,
 };
 use tickora_mine::words::Ending;
 use tickora_mine::{Dream, Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
-use tickora_render::{PixelRect, Scene3, ViewMode};
+use tickora_render::{AdapterInfo, PixelRect, Scene3, ViewMode};
 
 use crate::game::Game;
 use crate::graphics::Flattened;
@@ -109,6 +109,8 @@ impl Play {
         Display {
             gamma: settings.gamma(),
             shadow_quality: settings.graphics.shadow_filter,
+            relief: settings.graphics.relief,
+            resolution_scale: settings.resolution_scale,
         }
     }
 
@@ -223,6 +225,11 @@ impl Play {
                 if field.is_switch() {
                     self.adjust(field, 1);
                 }
+            }
+            Item::Speak(language) => {
+                self.config.speak(language);
+                self.configure();
+                self.menu.back();
             }
             Item::Back | Item::No => self.menu.back(),
             Item::Yes => match self.view() {
@@ -457,6 +464,9 @@ impl tickora_app::Game for Play {
         }
         if options.opens_menu() {
             play.open_menu();
+            if play.config.is_new() {
+                play.menu.open(Page::Language);
+            }
         }
         play
     }
@@ -601,6 +611,19 @@ impl tickora_app::Game for Play {
         Action::Stay
     }
 
+    fn close(&mut self) -> Action {
+        let asked = View::Page(Page::Confirm(Ask::Quit));
+        let before = self.view();
+        let is_over = self.ended().is_some() || self.game.stage.never_pauses();
+        if !self.menu.in_run || is_over || before == asked {
+            return Action::Quit;
+        }
+        self.pause();
+        self.menu.back();
+        self.menu.open(Page::Confirm(Ask::Quit));
+        self.acted(before)
+    }
+
     fn unplugged(&mut self) {
         if !self.game.stage.never_pauses() {
             self.pause();
@@ -654,9 +677,28 @@ impl tickora_app::Game for Play {
         })
     }
 
+    fn meets(&mut self, card: &AdapterInfo) {
+        self.config.fit(card);
+        self.configure();
+    }
+
+    fn read_ahead() {
+        look::read_ahead();
+    }
+
+    fn waiting(&self, canvas: &mut Canvas, waiting: &Waiting) {
+        screens::waiting(canvas, waiting);
+    }
+
     fn preload(&self, scene: &mut Scene3) {
         look::stock(scene);
         scene.ssao = look::CONTACT_SHADOWS;
+        let graphics = self.settings().graphics;
+        graphics.apply(scene, &mut self.flattened.borrow_mut());
+    }
+
+    fn shaders(&self) -> u64 {
+        self.settings().graphics.shaders()
     }
 
     fn replay_lines(start: &Mine, end: &Mine) -> Vec<String> {
@@ -673,10 +715,13 @@ impl tickora_app::Game for Play {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use tickora_app::pad::Axis;
     use tickora_app::readout::ReadoutWords;
     use tickora_app::{Device, Game as _, Names, PadButton, PadEvent, Running, advance, session};
     use tickora_mine::sim::DREAM_AFTER_TICKS;
+    use tickora_render::{AdapterChoice, Renderer};
 
     use super::*;
     use crate::graphics::Preset;
@@ -727,6 +772,52 @@ mod tests {
         play.adjust(Field::Language, 1);
         assert_eq!(play.settings().language, Language::English);
         assert_eq!(play.picture(1280, 720).1, english);
+    }
+
+    #[test]
+    fn what_is_loaded_ahead_is_what_the_settings_draw() {
+        let mut play = Play::new(1, 1.0);
+        let mut loaded = Vec::new();
+        for _ in Preset::ALL {
+            let graphics = play.settings().graphics;
+            let mut scene = play.draw(640, 360).scene;
+            play.preload(&mut scene);
+            assert_eq!(scene.ssao.active(), graphics.contact_shadows);
+            let mut parts = scene.instances.iter().flat_map(|it| &it.mesh.primitives);
+            let has_bumps = parts.any(|part| part.normal_map.is_some());
+            assert_eq!(has_bumps, graphics.normal_maps);
+            assert!(!loaded.contains(&play.shaders()));
+            loaded.push(play.shaders());
+            play.adjust(Field::Quality, -1);
+        }
+        assert!(loaded.contains(&play.shaders()));
+    }
+
+    #[test]
+    #[ignore = "times each switch of quality on a graphics card"]
+    fn a_picture_after_a_switch_of_quality_builds_no_shader() {
+        let size = (1920, 1080);
+        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let mut target = renderer.offscreen(size.0, size.1).unwrap();
+        let mut running = Running::<Play>::start(1, &Options::default()).unwrap();
+        running.game_mut().menu.in_run = true;
+        running.game_mut().begin_at(Start::Underground);
+        for _ in 0..=Preset::ALL.len() {
+            let begun = Instant::now();
+            if let Some(Picture { scene, display, .. }) = running.to_load(size.0, size.1) {
+                let loaded = renderer.preload_offscreen(&mut target, &scene, &display);
+                loaded.unwrap();
+            }
+            let quality = running.game().settings().value_text(Field::Quality);
+            println!("{quality}: {} ms", begun.elapsed().as_millis());
+            let Picture { scene, display, .. } = running.draw(size.0, size.1);
+            let lit = ViewMode::Lit;
+            renderer
+                .draw3(&mut target, &scene, &scene.camera, lit, &display, &[])
+                .unwrap();
+            assert_eq!(target.cost().pipelines_created, 0, "{quality}");
+            running.game_mut().adjust(Field::Quality, -1);
+        }
     }
 
     #[test]
@@ -810,6 +901,30 @@ mod tests {
     }
 
     #[test]
+    fn closing_the_window_in_a_run_asks_once_and_again_ends_the_game() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.stage_mut().set_grabbed(true);
+        run(&mut play, 5);
+        assert_eq!(play.close(), Action::ReleaseMouse);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Quit)));
+        assert_eq!(play.selected(), Some(Item::No));
+        let stopped = play.game().ticks();
+        run(&mut play, 5);
+        assert_eq!(play.game().ticks(), stopped);
+        assert_eq!(play.key(key(KeyCode::Enter, true)), Action::Stay);
+        assert_eq!(play.view(), View::Pause);
+        play.menu.open(Page::Controls);
+        assert_eq!(play.close(), Action::Stay);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Quit)));
+        assert_eq!(play.close(), Action::Quit);
+        assert_eq!(menu().close(), Action::Quit);
+        play.never_pause();
+        play.resume();
+        assert_eq!(play.close(), Action::Quit);
+    }
+
+    #[test]
     fn coming_back_to_the_window_waits_paused_and_escape_does_not_quit() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
@@ -879,6 +994,28 @@ mod tests {
         assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
         run(&mut play, 5);
         assert_eq!(play.game().ticks(), 3);
+    }
+
+    #[test]
+    fn a_new_player_is_asked_for_his_language_once() {
+        let folder = std::env::temp_dir().join(format!("coal-mine-new-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let options = Options {
+            data: Some(folder.clone()),
+            ..Options::default()
+        };
+        let mut play = <Play as tickora_app::Game>::new(1, &options);
+        play.focus(true);
+        assert_eq!(play.view(), View::Page(Page::Language));
+        tap(&mut play, KeyCode::ArrowDown);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::Stay);
+        assert_eq!(play.view(), View::Title);
+        assert_eq!(play.selected(), Some(Item::Start));
+        assert_eq!(play.settings().language, Language::Spanish);
+        let again = <Play as tickora_app::Game>::new(1, &options);
+        assert_eq!(again.view(), View::Title);
+        assert_eq!(again.settings().language, Language::Spanish);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
@@ -953,7 +1090,7 @@ mod tests {
         assert_eq!(play.selected(), Some(Item::Settings));
         assert_eq!(play.click(), Action::Stay);
         assert_eq!(open_tab(&mut play), Tab::Graphics);
-        point_at(&mut play, 9, None);
+        point_at(&mut play, 10, None);
         play.click();
         assert!(!play.settings().graphics.fog);
         assert_eq!(play.settings().value_text(Field::Quality), "Custom");
@@ -962,20 +1099,25 @@ mod tests {
         assert_eq!(play.settings().graphics, Preset::Low.graphics());
         click_tab(&mut play, Tab::Display);
         assert_eq!(open_tab(&mut play), Tab::Display);
+        assert_eq!(play.display().resolution_scale, 100);
         point_at(&mut play, 2, Some(-1));
         play.click();
+        assert_eq!(play.settings().value_text(Field::ResolutionScale), "95");
+        assert_eq!(play.display().resolution_scale, 95);
+        point_at(&mut play, 3, Some(-1));
+        play.click();
         assert_eq!(play.settings().value_text(Field::ViewWidth), "78");
-        point_at(&mut play, 3, Some(1));
+        point_at(&mut play, 4, Some(1));
         play.click();
         assert_eq!(play.settings().brightness, 1);
-        point_at(&mut play, 3, Some(-1));
+        point_at(&mut play, 4, Some(-1));
         play.click();
         play.click();
         assert_eq!(play.settings().brightness, -1);
-        point_at(&mut play, 4, None);
+        point_at(&mut play, 5, None);
         play.click();
         assert!(!play.settings().vsync);
-        point_at(&mut play, 5, Some(1));
+        point_at(&mut play, 6, Some(1));
         play.click();
         assert_eq!(play.settings().frame_limit, 30);
         click_tab(&mut play, Tab::Audio);
@@ -1014,7 +1156,10 @@ mod tests {
                     panic!("row {index} of {expected:?} is not a setting");
                 };
                 let before = play.settings().value_text(field);
-                let key = if matches!(field, Field::Volume | Field::ViewWidth) {
+                let key = if matches!(
+                    field,
+                    Field::Volume | Field::ResolutionScale | Field::ViewWidth
+                ) {
                     KeyCode::ArrowLeft
                 } else {
                     KeyCode::ArrowRight
@@ -1324,8 +1469,9 @@ mod tests {
         let mut running = running(Mine::new(1));
         push(&mut running, PadButton::Start);
         running.game_mut().menu.open(Page::Settings(Tab::Display));
-        push(&mut running, PadButton::Down);
-        push(&mut running, PadButton::Down);
+        for _ in 0..3 {
+            push(&mut running, PadButton::Down);
+        }
         let field = Item::Set(Field::ViewWidth);
         assert_eq!(running.game().selected(), Some(field));
         push(&mut running, PadButton::Left);

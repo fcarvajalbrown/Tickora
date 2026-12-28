@@ -444,7 +444,7 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | State | lit or not, ticks of fade. The fade also ends while the lamp is switched off as an object |
 | Prompt | "light the lamp", "put out the lamp" |
 | Reach | A box of 20 cm at its place |
-| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
+| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between, and inside its box when `in_box` is on ([lamp-box.md](lamp-box.md)). A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
 
@@ -996,9 +996,11 @@ Levels are built from placed pieces, as in Amnesia. No new level, kind or messag
 
 **The cellar, rebuilt.** First the same cellar: walls, floor, ceiling and stacks as meshes at the places where `look.rs` draws them now; start, creature, exit, door and flasks as working objects; the two lamps with their bulbs as `model` and `glow`. The door is set to `stops`, because a shut door stops the creature there today. It must be won and lost by the same ways. Its hashes and pictures are recorded anew, because the walls are now triangles and not boxes.
 
+**Built (step 26).** 352 objects, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. `tests/old_and_new.rs` of the starter compares it with the letters piece by piece: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The old cellar is in `tests/letters` of the starter, a project folder that only tests open. The key and the note come with step 28, as written below.
+
 Then a second change shows what the engine can do, since every new project begins here: the door is locked and its key lies elsewhere, a note says where, one lamp goes out by a function on a trigger, a save place stands near the start and a checkpoint lies behind the door.
 
-Missing for that, and to be made: models of a key, a note and a save lantern; sounds of a locked door, a lock turning, a key, paper and saving. The bulb and its glow are exported again with their origin at the light.
+The models and sounds for that are made (step 25): `key`, `note`, `save_lantern`, `hanging_lamp` and `hanging_lamp_glow` in `meshes/things`, the last two with their origin at the light, and `door_locked`, `lock_turn`, `key`, `paper` and `save` in `audio`.
 
 ## Levels that exist already
 

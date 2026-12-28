@@ -15,6 +15,8 @@ const NOT_PLAYED_AMONG_LETTERS: [(&str, &[&str]); 4] = [
     ("save_place", &["enabled", "model", "sound", "times"]),
     ("checkpoint", &["enabled", "once"]),
 ];
+const IN_BOX: &str = "in_box";
+const OF_A_LAMP_BOX: [&str; 4] = ["box_fade", "box_offset", "box_size", "box_turn"];
 const LETTERS: &str = "tiles";
 const NEW_ON_LIGHTS: [&str; 9] = [
     "by_hand",
@@ -90,11 +92,7 @@ pub fn title(name: &str) -> String {
 }
 
 pub fn shown_name(object: &Object) -> &str {
-    if object.name.is_empty() {
-        object.id().as_str()
-    } else {
-        &object.name
-    }
+    object.shown_name()
 }
 
 pub fn target_name(level: &Level, target: &Target) -> String {
@@ -202,7 +200,11 @@ fn settings(level: &Level, kind: Option<&Kind>, kind_name: &str, held: &Settings
     let known = kind.iter().flat_map(|kind| kind.settings());
     let is_written = |name: &str| held.written().any(|(written, _)| written == name);
     let base = kind.map_or(kind_name, Kind::base);
-    let shown = known.filter(|it| plays(level, base, &it.name) || is_written(&it.name));
+    let is_in_box = kind.and_then(|kind| held.get(kind, IN_BOX)) == Some(&Value::Flag(true));
+    let shown = known.filter(|it| {
+        let is_of_use = is_in_box || !OF_A_LAMP_BOX.contains(&it.name.as_str());
+        is_of_use && plays(level, base, &it.name) || is_written(&it.name)
+    });
     let entries = shown.filter_map(|setting| {
         Some(Entry {
             slot: Slot::Setting(setting.name.clone()),
@@ -464,6 +466,31 @@ mod tests {
     }
 
     #[test]
+    fn the_numbers_of_a_lamp_box_show_once_the_lamp_is_in_one() {
+        let kinds = Kinds::engine();
+        let shown = |set: &[(&str, Value)]| {
+            let id = ObjectId::new("point_light-aaaa").unwrap();
+            let mut lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
+            for (name, value) in set {
+                lamp.set(&kinds, name, value.clone()).unwrap();
+            }
+            let mut level = Level::new("Room");
+            level.insert(&kinds, lamp).unwrap();
+            let sections = sections(&level, &kinds, &Target::Object(id)).unwrap();
+            let entries = sections.into_iter().flat_map(|section| section.entries);
+            let labels = entries.map(|entry| entry.label);
+            labels
+                .filter(|label| label.starts_with("Box"))
+                .collect::<Vec<String>>()
+        };
+        assert!(shown(&[]).is_empty());
+        let fade = ("box_fade", Value::Fixed(Hundredths::whole(5)));
+        assert_eq!(shown(&[fade]), ["Box Fade"]);
+        let all = ["Box Fade", "Box Offset", "Box Size", "Box Turn"];
+        assert_eq!(shown(&[("in_box", Value::Flag(true))]), all);
+    }
+
+    #[test]
     fn dragging_stops_at_the_limits() {
         let ones = Value::Vector([Hundredths::whole(1); 3]);
         let low = dragged(&lengths(), &ones, 2, -50.0);
@@ -521,6 +548,9 @@ mod tests {
                         other => panic!("{other:?}"),
                     };
                     object.set(&kinds, &needed.name, value).unwrap();
+                }
+                if kind.setting(IN_BOX).is_some() {
+                    object.set(&kinds, IN_BOX, Value::Flag(true)).unwrap();
                 }
                 level.insert(&kinds, object).unwrap();
                 Target::Object(id)

@@ -31,11 +31,12 @@ All of it before the first download, over the whole mine, one pass after another
 | Walls made of three layers | In Progress: engine and an example, not in the mine | `docs/design/surfaces.md` |
 | Stains on walls | In Progress: placed in the editor; none in the mine | `docs/design/bunker-air.md` |
 | Particles, dust in the beam | Not Started | same; `docs/design/surfaces.md` |
-| Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
+| Depth in walls (relief mapping) | In Progress: engine, panel and setting; no wall of the mine has a height picture yet | `docs/design/depth-in-walls.md` |
+| Colour grading | Not Started, designed | `docs/design/bunker-air.md` |
 | Varied shapes and tunnels, clutter | In Progress: new walls on `overnight/kit` | `docs/design/mine-look.md` |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
-| Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |
-| Pictures as wide as the screen, with a setting to lower them | Not Started: 2048 pixels is the limit | same, answer 4.1 |
+| Lamps that do not shine through walls: a box around the lamp | In Progress: built and measured on `overnight/lamp-box`. The names of its settings are open for Felipe; no lamp of the mine or the starter has one | `docs/design/lamp-box.md` |
+| Pictures as wide as the screen, with a setting to lower them | In Progress: built and measured on `overnight/wide-pictures`; not seen in a window of 2560 or 3840 yet | `docs/design/picture-size.md` |
 | Time per effect, with a limit that fails a test | Complete: counts everywhere, times on an RTX 3060; the limits are open for Felipe | `crates/tickora-mine/tests/cost.rs` |
 
 ## 0.9.0: the mine played from start to end
@@ -65,16 +66,16 @@ Windows first, on itch.io and GitHub.
 | --- | --- | --- |
 | Seen and heard in the game (step 18) | In Progress: works in the starter; kept pictures missing | `docs/design/objects.md` |
 | Settings for the hanging bulb and its flicker | In Progress: flicker and model are settings; the hanging is not | `notes/overnight-decisions.md`, answer 3.3 |
-| New games look like the mine, with plain letters | Not Started | same, answers 4.3 and 1.11 |
-| Limits measured with many objects; models of a key and a note (steps 24, 25) | In Progress: measured, over 2 ms when functions fill a tick; the key is drawn as a flask | `docs/design/objects.md` |
-| The cellar from placed pieces, letter maps gone (steps 26 to 28) | Not Started | same |
+| New games look like the mine, with plain letters | In Progress: the look is done but for bounced light, which only the mine has baked; the plain letters wait for `overnight/ci-once` | same, answers 4.3 and 1.11 |
+| Limits measured with many objects (step 24); models of a key, a note, a save lantern and a lamp, and five sounds (step 25) | In Progress: measured, over 2 ms when functions fill a tick; the models are in the starter, not yet seen by Felipe, the sounds are not yet played there | `docs/design/objects.md` |
+| The cellar from placed pieces, letter maps gone (steps 26 to 28) | In Progress: the cellar is built from 352 pieces (step 26); steps 27 and 28 are missing | same |
 
 ## 0.12.0: a person and an agent in one level
 
 | What | Status | Where |
 | --- | --- | --- |
 | The agent asks before it deletes files or changes project settings | In Progress: built and tested with the real editor without a window; no person has answered it in a real window | `docs/mcp.md`; `docs/design/live-editing.md` step 6 |
-| The agent can do all that a person can (objects step 23) | In Progress: 26 tools, now for items, meters, a new project, a package and Play in the editor too. None yet for a new level, a copy of one, or Play in its own window | `docs/mcp.md` |
+| The agent can do all that a person can (objects step 23) | In Progress: 28 tools. New levels, copies of levels and objects, shared scripts, graphs and Play in its own window are built and tested with the real editor without a window; no person has seen that window open. One change to many objects is built and tested. Backups, *Snap to Grid*, five views and three outlines of the editor are missing | `docs/mcp.md`, What only a person can do |
 | Automatic backups | In Progress: built, with a test for each part of its check. Six small choices are open for Felipe | `docs/design/editor.md` step 18 |
 | All but Rust changes while the game runs; a Rust change comes back to the same moment | In Progress: in Play in the 3D view, steps, scripts and many settings act at once. Models, sounds and materials do not, nor a game in its own window. Nothing for Rust | `docs/design/editor-events.md` |
 

@@ -1,10 +1,9 @@
-use std::collections::{BTreeMap, BTreeSet};
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 use tickora_core::rng::Rng;
-use tickora_project::{Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, Type, Value};
+pub use tickora_project::named;
+use tickora_project::{Edit, Field, Hundredths, Kinds, Level, Object, ObjectId};
 
-use crate::fields::shown_name;
 use crate::open::OpenProject;
 use crate::selection::Selection;
 
@@ -12,13 +11,6 @@ use crate::selection::Selection;
 pub struct Deed {
     pub name: String,
     pub edits: Vec<Edit>,
-}
-
-pub fn named(does: &str, objects: &[Object]) -> String {
-    match objects {
-        [object] => format!("{does} {}", shown_name(object)),
-        objects => format!("{does} {} objects", objects.len()),
-    }
 }
 
 pub fn chosen(selection: &Selection, level: &Level) -> Vec<Object> {
@@ -33,64 +25,8 @@ pub fn fresh_id(kind: &str, level: &Level) -> ObjectId {
     ObjectId::fresh(kind, &mut chance(), |id| level.object(id).is_some())
 }
 
-fn without_its_number(name: &str) -> &str {
-    let short = name.trim_end_matches(|letter: char| letter.is_ascii_digit());
-    match short.strip_suffix(' ') {
-        Some(alone) if short.len() < name.len() && !alone.is_empty() => alone,
-        _ => name,
-    }
-}
-
-fn next_name(name: &str, taken: &BTreeSet<String>) -> String {
-    let alone = without_its_number(name);
-    (2..)
-        .map(|number| format!("{alone} {number}"))
-        .find(|name| !taken.contains(name))
-        .expect("numbers do not end")
-}
-
 pub fn copies(objects: &[Object], level: &Level, kinds: &Kinds) -> Vec<Object> {
-    let mut rng = chance();
-    let mut made: Vec<Object> = Vec::with_capacity(objects.len());
-    for object in objects {
-        let taken =
-            |id: &ObjectId| level.object(id).is_some() || made.iter().any(|copy| copy.id() == id);
-        let id = ObjectId::fresh(object.kind(), &mut rng, taken);
-        made.push(object.copied(id));
-    }
-    let mut names: BTreeSet<String> = level.objects().map(|it| it.name.clone()).collect();
-    for copy in made.iter_mut().filter(|copy| !copy.name.is_empty()) {
-        if names.contains(&copy.name) {
-            copy.name = next_name(&copy.name, &names);
-        }
-        names.insert(copy.name.clone());
-    }
-    let originals = objects.iter().map(|object| object.id().as_str());
-    let new_ids = made.iter().map(|copy| copy.id().clone());
-    let copy_of: BTreeMap<&str, ObjectId> = originals.zip(new_ids).collect();
-    for copy in &mut made {
-        point_at_the_copies(copy, &copy_of, kinds);
-    }
-    made
-}
-
-fn point_at_the_copies(copy: &mut Object, copy_of: &BTreeMap<&str, ObjectId>, kinds: &Kinds) {
-    let Some(kind) = kinds.get(copy.kind()) else {
-        return;
-    };
-    let mut moved: Vec<(&str, Value)> = Vec::new();
-    for setting in kind.settings() {
-        if matches!(setting.takes, Type::Object { .. })
-            && let Some(Value::Text(id)) = copy.settings().get(kind, &setting.name)
-            && let Some(new) = copy_of.get(id.as_str())
-        {
-            moved.push((setting.name.as_str(), Value::Text(new.to_string())));
-        }
-    }
-    for (name, value) in moved {
-        copy.set(kinds, name, value)
-            .expect("the id of a copy fits where the old id did");
-    }
+    tickora_project::copies(objects, level, kinds, &mut chance())
 }
 
 pub fn copy(objects: &[Object], level: &Level, kinds: &Kinds, aside: f64) -> (Deed, Selection) {
@@ -179,6 +115,7 @@ pub fn reset_shape(objects: &[Object], kinds: &Kinds) -> Deed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tickora_project::Value;
 
     fn placed(id: &str, kind: &str, kinds: &Kinds) -> Object {
         let id = ObjectId::new(id).unwrap();

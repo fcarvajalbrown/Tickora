@@ -15,6 +15,7 @@ WINDOWS = sys.platform == "win32"
 SYSTEM = "windows" if WINDOWS else "linux"
 KEPT = ("SystemRoot", "ComSpec", "TEMP", "TMP", "TICKORA_ADAPTER", "VK_DRIVER_FILES", "VK_ICD_FILENAMES", "LD_LIBRARY_PATH", "XDG_RUNTIME_DIR")
 STEPS = 120
+KIT = "assets/gen/"
 WINDOWS_PROGRAM = 2
 TOP_FILES = {"README.txt", "CREDITS.md", "package.json", "tickora.json"}
 FOLDER_ENDINGS = {
@@ -94,6 +95,17 @@ def scenario_calls(scenario, log):
     return [*calls, ("tickora_save_log", {"path": log})]
 
 
+def check_the_kit(promised, names, said):
+    if not promised:
+        return "no kit"
+    there = sum(name.startswith(KIT) for name in names)
+    check(there == promised, f"the kit has {there} of its {promised} files")
+    counted = re.search(r"^kit: (\d+) of (\d+) pieces$", said, re.MULTILINE)
+    check(counted, "the game did not find its kit")
+    check(counted[1] == counted[2], f"the game found {counted[1]} of the {counted[2]} pieces of its kit")
+    return f"kit {counted[1]} pieces"
+
+
 def makers_tools(start):
     tools = [name for name in ("cargo", "rustc") if shutil.which(name)]
     return tools + [str(folder) for folder in (start, *start.parents) if (folder / "Cargo.toml").is_file()]
@@ -151,10 +163,11 @@ class Smoke:
         return report["adapter"]["name"]
 
     def measure(self, seconds):
-        said = self.run(self.program, "--headless", "--mute", "--measure", seconds, "--windowed-size", "640x360").stdout
-        median = re.search(r"^median_ms: (\S+)$", said, re.MULTILINE)
-        check(median, said)
-        return f"median {median[1]} ms at 640x360"
+        done = self.run(self.program, "--headless", "--mute", "--measure", seconds, "--windowed-size", "640x360")
+        median = re.search(r"^median_ms: (\S+)$", done.stdout, re.MULTILINE)
+        check(median, done.stdout)
+        kit = check_the_kit(self.about.get("kit"), snapshot(self.game), done.stderr)
+        return f"median {median[1]} ms at 640x360, {kit}"
 
     def call(self, calls, host=None):
         hello = {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "smoke", "version": "1"}}

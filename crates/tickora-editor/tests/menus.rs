@@ -19,6 +19,7 @@ use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
 use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
+use tickora_link::{ManyDeletes, Rule};
 use tickora_project::{Hundredths, Kinds, Level, Value};
 
 const HEAD: &str = "mesh-head";
@@ -560,6 +561,9 @@ fn new_level_and_save_as_write_what_they_say() {
     cellar::write(folder.path()).unwrap();
     let script = cellar::LEVEL.replace(".level.json", ".rhai");
     std::fs::write(folder.file(&script), "fn f(me, who) {}").unwrap();
+    let graph = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+    let own = cellar::LEVEL.replace(".level.json", ".graph.json");
+    std::fs::write(folder.file(&own), graph).unwrap();
     let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
     let first = std::fs::read(folder.file(cellar::LEVEL)).unwrap();
     hands.editor.app_mut().select(Some(target(HEAD)));
@@ -573,6 +577,8 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(folder.file("levels/second_try.level.json").exists());
     let copy = std::fs::read_to_string(folder.file("levels/second_try.rhai")).unwrap();
     assert_eq!(copy, "fn f(me, who) {}");
+    let copy = std::fs::read_to_string(folder.file("levels/second_try.graph.json")).unwrap();
+    assert_eq!(copy, graph);
     assert_eq!(hands.objects().len(), count);
     assert_eq!(std::fs::read(folder.file(cellar::LEVEL)).unwrap(), first);
 
@@ -670,4 +676,26 @@ fn nothing_that_can_be_clicked_is_without_a_word_about_it() {
     let free = ACTS.iter().filter(|known| known.needs == Needs::Nothing);
     assert_eq!(free.count(), 6);
     assert!(without.shows("No level is open"));
+}
+
+#[test]
+fn preferences_say_what_an_agent_may_do_with_many_objects_and_keep_it() {
+    let folder = Folder::new("menus-agent-deletes");
+    let file = folder.file("editor-settings.json");
+    let mut hands = Hands::with(None, SettingsFile::open(&file), (1280, 1000));
+    hands.choose(&["Edit", "Preferences..."]);
+    assert!(hands.shows("Many is more than") && hands.shows("50"));
+    hands.keep_picture("preferences");
+    hands.choose(&["Deny"]);
+    let kept = SettingsFile::open(&file).get().agent_deletes;
+    assert_eq!((kept.rule, kept.above), (Rule::Deny, 50));
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("\u{feff}{text}")).unwrap();
+    let marked = SettingsFile::open(&file);
+    assert_eq!(marked.problem(), None);
+    assert_eq!(marked.get().agent_deletes, kept);
+    std::fs::write(&file, r#"{"format": "tickora-editor-settings 0"}"#).unwrap();
+    let old = SettingsFile::open(&file);
+    assert_eq!(old.problem(), None);
+    assert_eq!(old.get().agent_deletes, ManyDeletes::default());
 }

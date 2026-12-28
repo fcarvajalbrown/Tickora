@@ -4,6 +4,7 @@ pub mod animated_kind;
 pub mod backup;
 mod both;
 pub mod command;
+mod copies;
 mod deletion;
 mod described;
 mod difference;
@@ -22,7 +23,9 @@ pub mod level;
 pub mod line;
 pub mod member_text;
 pub mod meter_file;
+mod new_level;
 pub mod number;
+mod origin;
 pub mod outside;
 pub mod project;
 mod read;
@@ -36,10 +39,11 @@ mod wire;
 mod write;
 
 pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
-pub use backup::{BACKUP_FOLDER, Backup, Backups, Why};
+pub use backup::{BACKUP_FOLDER, Backup, Backups, By, Why};
 pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};
-pub use deletion::{check_takes_no_file_away, deletion};
+pub use copies::{COPIED_ASIDE_CM, aside, copies, moved, named};
+pub use deletion::{check_takes_no_file_away, deletion, deletion_of_objects};
 pub use echo_kind::{ECHO_ZONE, MUSIC_FILES};
 pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
@@ -69,6 +73,7 @@ pub use meter_file::{
     Effect, Going, METER_ENDING, METER_FOLDER, METER_MEMBERS, Mark, Meter, Meters, Move, OnScreen,
     Show, Then, While, meter_file, meters_of, project_meters,
 };
+pub use new_level::{NewLevel, copied_level, level_file_named, new_level};
 pub use number::Hundredths;
 pub use outside::{Copied, Outside, Plan};
 pub use project::{Author, Change, Project, Step};

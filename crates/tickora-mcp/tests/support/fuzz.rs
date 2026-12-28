@@ -90,13 +90,15 @@ const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objec
   {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
 const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
 
-const EDITING_TOOLS: [&str; 21] = [
+const EDITING_TOOLS: [&str; 23] = [
     "tickora_open_project",
     "tickora_list_objects",
     "tickora_describe_kind",
     "tickora_place_object",
     "tickora_set_object",
     "tickora_set_level",
+    "tickora_new_level",
+    "tickora_copy_objects",
     "tickora_delete_object",
     "tickora_undo",
     "tickora_redo",
@@ -185,7 +187,11 @@ fn fitting(rng: &mut Rng, key: &str, schema: &Value) -> Value {
         "kind" => return json!(pick(rng, &KINDS)),
         "id" => return json!(pick(rng, &IDS)),
         "set" => return settings(rng),
-        "at" | "turn" => return json!([rng.below(500), rng.below(500), 0.5]),
+        "ids" => return json!([pick(rng, &IDS), pick(rng, &IDS)]),
+        "in_folder" => return json!(pick(rng, &["Lights", "Lights/", "Light", ""])),
+        "at" | "turn" | "move_by" | "turn_by" | "about" => {
+            return json!([rng.below(500), rng.below(500), 0.5]);
+        }
         "camera" => return json!(pick(rng, &TEXTS)),
         _ => {}
     }
@@ -279,6 +285,24 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         if name == "tickora_set_object" {
             arguments["name"] = json!(pick(rng, &TEXTS));
         }
+        if rng.chance(1, 2) {
+            arguments = json!({ "ids": [id, pick(rng, &IDS[..3])] });
+            if name == "tickora_set_object" {
+                arguments["move_by"] = json!([number(rng), 0, 0]);
+            }
+        }
+    }
+    if name == "tickora_copy_objects" && rng.chance(1, 2) {
+        arguments = json!({ "ids": [pick(rng, &["mesh-aaaa", "point_light-bbbb", "start-cccc"])] });
+    }
+    if name == "tickora_new_level" && rng.chance(1, 2) {
+        arguments = json!({ "name": format!("Room {}", rng.below(99)) });
+    }
+    if name == "tickora_set_level" && rng.chance(1, 2) {
+        arguments = json!({ "name": pick(rng, &TEXTS) });
+    }
+    if name == "tickora_set_material" && rng.chance(1, 2) {
+        arguments = json!({ "name": "rock", "set": { "rough": 0.5 } });
     }
     if name == "tickora_set_event" && rng.chance(1, 2) {
         let kept = *pick(rng, &TEXTS);

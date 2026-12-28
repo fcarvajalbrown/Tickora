@@ -19,6 +19,7 @@ use crate::kind_file::{KIND_ENDING, KIND_FOLDER};
 use crate::language_file::{LANGUAGE_ENDING, LANGUAGE_FOLDER};
 use crate::level::Level;
 use crate::meter_file::{METER_ENDING, METER_FOLDER};
+use crate::origin::Origin;
 use crate::project::{self, Author, LEVEL_ENDING, LEVEL_FOLDER, Project, check_not_taken};
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER};
 use crate::text_file::{MATERIAL_ENDING, MATERIAL_FOLDER, all_texts, is_text_file, text_of};
@@ -446,7 +447,12 @@ impl ProjectFolder {
         plan.run(project, Author::Outside, &name)?;
         let files: Vec<AssetPath> = outside.files().cloned().collect();
         for seen in outside.seen {
+            let file = seen.file.clone();
             self.is_known_now(seen);
+            let is_here = project.level(&file).is_some() || text_of(project, &file).is_some();
+            if !is_here && self.known(&file).is_none() {
+                self.was_taken_away_by_another(&file);
+            }
         }
         self.look_at_the_words_again(project);
         Ok(files)
@@ -472,7 +478,13 @@ impl ProjectFolder {
                 },
                 Some(bytes),
             ) => {
-                self.saved.insert(file, Saved { bytes, level });
+                let origin = Origin::default();
+                let saved = Saved {
+                    bytes,
+                    level,
+                    origin,
+                };
+                self.saved.insert(file, saved);
             }
             (
                 Version::Text {
@@ -480,13 +492,12 @@ impl ProjectFolder {
                 },
                 _,
             ) => {
-                let is_ours = false;
-                self.scripts.insert(file, SavedScript { text, is_ours });
+                let origin = Origin::default();
+                self.scripts.insert(file, SavedScript { text, origin });
             }
             (Version::Other, bytes) => self.other_is_now(file, bytes),
             (Version::Level { .. } | Version::Text { .. }, _) => {
-                self.saved.remove(&file);
-                self.scripts.remove(&file);
+                self.forget(&file);
             }
         }
     }

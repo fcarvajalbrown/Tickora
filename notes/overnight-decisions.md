@@ -321,7 +321,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
 - **Old files are read from `work/` and not moved.** The first change of a setting writes the new file. Reverse: `newer_or_older` in the same file.
 - **The package command turns the console window off, not the source,** by setting the subsystem in the finished `.exe`, as Microsoft's `editbin` does. `cargo run --release` keeps its terminal output. Reverse: `with_subsystem` in `package.py`, and `windows_subsystem` in each `main.rs`.
-- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Explorer can show both under one name, so `README.txt` says that the one with its own icon is the game. Reverse: drop the relay from `built_programs`.
+- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Explorer can show both under one name, so `README.txt` says that the one with its own icon is the game. Reverse: drop the relay from `built_programs`. **No longer used:** the package has one program now, and nothing calls `tools/console_relay`. It stays in the repository for the time being. To be rid of it, delete the folder and its name in `members` in `Cargo.toml`.
 - **The message box is shown by PowerShell on Windows and by zenity, kdialog or xmessage on Linux,** for the same reason. Nobody has seen it yet, because it is a window. Reverse: `show` in `crates/tickora-app/src/report.rs`.
 - **The program is linked to its C runtime when built with the Visual Studio tools,** so a player needs no redistributable. Reverse: `rust_flags` in `package.py`.
 - **The starter finds `assets` from the running program, no longer from a path fixed at build time,** which would put a folder name of the builder into the program. A build with a target folder outside the game has to be started by cargo. Reverse: `folder` in `templates/starter/src/assets.rs`.
@@ -1379,6 +1379,13 @@ Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --j
 | Cache of compiled crates | none; `Swatinem/rust-cache`; the whole `target` | rust-cache, crates from outside only. It is saved on `main` alone, because other branches can read that one and the limit is 10 GB, so the first hits come after the first run on `main`. A new Rust release or a change of `Cargo.lock` or a `Cargo.toml` changes its key | the last step of `.github/actions/setup/action.yml` |
 | A push that changes only text | run everything; skip the workflow; skip only the code jobs | `changes` compares with `main` (on `main`, with the commit before) and skips debug, release and games when only `.md` files of `docs`, `notes` and the root differ and that commit has a passed run. `lint` always runs. The run still ends in success, which `main-when-green.sh` needs | `tools/build/code-changed.sh` |
 
+**The release tests on Windows (answered by Felipe: "Two halves").** The branches of the mine run into the limit of an hour: runs 52143067765 and 52149765071 were cut. The build took 18 to 26 minutes, the tests of a mine branch 30 to 38 when they came to their end (runs 52109471744 and 52138133581), 18 without it (52133485194). Linux needs 18 minutes for all of it and stays whole. On the code of `main` (run 52227597650) the halves took 25 and 19 minutes, 10 of each to build, and ran the same 3,076 test names as the last whole run (52042484348). With the mine, `light-joined` cf89a2f6 (run 52237062819), they took 33 and 48 minutes. Every one of the 1,454 tests that the cut run 52149765071 still reached is in one of them, and against the whole Linux job only the same four tests that Linux has alone are missing. `rest` is the longer half there: the mine has `tickora-mine/cost`, which `main` does not, so list it under `dream` when the mine is joined.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Release tests that outgrow their hour | split them in two jobs with `run_part.py` (recommended: half the tests in each, so there is room to grow, and the answer comes sooner); raise the limit to 90 minutes, which costs no machine but makes every run wait for it; leave it, and mine branches never get a whole answer | split, and he chose it: "Two halves". One job runs the parts `dream scenarios editor renderer`, the other `rest`. `renderer` is new: seven programs of `tickora-render`, which make the halves equal and stay beside `rest` in debug. A program nobody listed still runs in `rest`. A run has 14 jobs | revert the commit "ci: the release tests on Windows run in two jobs" |
+| Each half builds everything again | build twice (recommended); one job builds and both halves fetch its files; build less, with `-p` | twice: 20 to 28 more machine minutes in a run of about 285 to 295, free for a public repository, and one more of the 20 jobs GitHub runs at a time. A shared build saves those minutes, but both halves wait for it and for a large upload and download, whose size is not measured, and Cargo builds again when the files of a fresh checkout look newer, unless another tool runs the tests, which changes how they run | the same commit |
+
 Only proposed, not done:
 
 | Proposal | Saves | Risk, and whether a check is lost |
@@ -1466,6 +1473,20 @@ The first option of each is the one built; the reasons and tests are in `docs/de
 | May the agent stop a game that the person started | a. Yes, `stop` is the Stop button, and the recording is kept (recommended: it goes with "Does Play by the agent ask first"). b. Only a game that the agent started | a. `play_for_the_agent` in `linked.rs` |
 | Backups after the clock of the computer was far ahead once | a. Later backups go on from the last one, so the order is right, but the times are wrong and only about the newest 20 stay (recommended: the program cannot tell which time was the wrong one, and with a clock that was set far back the other ways throw away good copies). b. Give the ones from the future a time of today when the project is opened. c. Say it in *Backups...* and let the person choose | a. `Backups::write` in `backup.rs` |
 
+## Small things of the starter (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Whether the starter plays the five new sounds | a. Name them on the key, the note and the door of the small room and record the hashes again (recommended: a key taken in silence is worse than two new numbers). b. Leave them as files a maker can choose | b, because no hash was to change. With them the pinned hashes in `tests/store_room.rs` and `tests/screens.rs` change | `sound` of `key-x7mp` and `note-t3xa`, `locked_sound` and `unlock_sound` of `door-n7qe` in `small_room.level.json` |
+| A new sound file changes the replay hash of old recordings, because sounds are numbered by the alphabet and the number is hashed | a. Hash the name of a sound in place of its number, once, with new hashes (recommended: every maker who adds a sound meets this). b. Leave it | b. The five new ones are numbered last in the starter, `NUMBERED_LAST` in `src/sounds.rs`, so no hash changed | That constant and the line that sorts by it |
+| Whether the save lantern lights the room | a. It only glows (recommended for now: a light there would let the creature see the player from far, which changes the cellar). b. A weak light with it | a | Add a `point_light` at the lantern in `cellar.level.json` |
+| Saving in the cellar is silent, because a level with letters ignores the `sound` of a `save_place` | a. Wait until the cellar is made of placed pieces, step 26 (recommended). b. Play it from `cellar.rs` now | a | Does not apply |
+| The glass of the bulb | a. Milky glass, dusty when it is off and white-hot when it is lit (recommended until clear glass is drawn, step 9 of `docs/design/surfaces.md`). b. Smudges cut out with a bare filament: it read as shards. c. The old eight-sided white bulb | a | `lamp_pictures`, `pear` and `hot_glass` in `tools/small_things/lamps.py` |
+| Which lamp hangs in the starter | a. One in every level, the cellar too: a bulb under a green enamel shade, white inside, rusty at the rim (recommended: the shade shows where the light comes from and why the ceiling is dark). b. The dark iron cone with a small bulb. c. A bare bulb without a shade | a. The other two and the old `bulb` are gone; a level's own lamp points straight down and has no model, or names `meshes/things/hanging_lamp.glb` | `HANGING_LAMP` in `src/look.rs`, `model` and `glow` in `levels/` |
+| What key and note lie on | a. A board and an enamel plate under the key and a post behind the note (recommended: both were placed in the air, 5 cm over the floor and 13 cm off the wall, and may not move). b. Move them and record the hashes again | a | `mesh-c5ut`, `mesh-c7pl` and `mesh-p5st` in `small_room.level.json`, `mesh-p5st` in `graph_room.level.json` |
+| How the key is found in a dark room | a. It lies on a white enamel plate, the palest thing on the floor from 2 m on (recommended: the old iron key stays dark and reads against it). b. A pale, shining key on the bare board: seen from 1 m, not from 2. c. A lamp beside it: the creature would see the player there, and the hashes change | a | Take `mesh-c7pl` out of `small_room.level.json` |
+| How strong the save lantern glows | a. 15 in place of 9, because the new light is half as bright and it has to be found across the cellar (recommended). b. 30: it covers its own shape from near | a | `glow` of `save_lantern` in `templates/starter/art/things.json` |
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |
@@ -1486,6 +1507,108 @@ Built after his answers to 5.1, a folder with the game's name, and 5.2, one prog
 | The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
 | Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
 | How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
+
+## How a new game looks (open, for Felipe)
+
+Decided by him: like the mine with the effects on, and plain letters. The rows are choices made while building it. `cargo run --release -p starter-game --example places -- draw FOLDER` draws eleven places, `-- time` measures them.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| The plain letters | a. Wait for `overnight/ci-once`, where a game names its font file, then use Inter, which the editor has (recommended). b. A second baked font of about 1 MB and a switch in `tickora-app` now | a. `main` has one baked font for every game, the typewriter. New games keep it until then | Nothing to undo |
+| How strong the player's lamp is | a. A little stronger than the mine's: beam 3.2 in place of 2.5, round light 0.5 in place of 0.25, because no lamp or arm is seen in the hand (recommended). b. The mine's numbers | a. | `LAMP_BEAM` and `LAMP_SPILL` in `templates/starter/src/look.rs` |
+| The light a bulb throws on the ceiling | a. 6 percent of its strength, twice the mine's, in place of bounced light, which only the mine has baked (recommended). b. The mine's 3 percent | a. | `BULB_FILL` in the same file |
+| Lamps in the levels without letters | a. They stay `point_light`, get a lamp as their model, and `look.rs` draws that model as a shaded lamp with shadows (recommended: no recording changes). b. Make them `spot_light`: the editor would show the same, but the hash of every recording there changes. c. Bare points without shadows, as before | a. The editor's 3D view shows a point light until Play | Take `model` and `glow` out of the lamps in `levels/` |
+| Size of the pictures | a. 256 pixels for 2 m, smoothed; twice as sharp as the mine's rock (recommended: a new game stays small). b. 512: sharper close to a wall, about 1 to 2 MB more, estimated | a. | `size` in `templates/starter/art/psx_bake.json`, then `psx_bake.py` |
+| Colour of the wood and stone | a. Wood much greyer, stone greyer and lighter, near the mine's (recommended). b. The orange wood | a. | `tint` and `saturation` in the same file |
+| A new level made in the editor | a. It keeps the plain defaults of `world`, and the starter's README says to copy the cellar's (recommended for now). b. Other defaults in the engine: every level that leaves them out changes | a. | Nothing to undo |
+
+Frame time on the RTX 3060 at 1920x1080, median of 300 frames, in ms, `main` and then the look with the small things: start 2.9 and 4.0, hall 3.4 and 4.6, way out 2.6 and 3.7, lantern 2.7 and 3.9, small room 1.8 and 3.9, key 1.3 and 3.5, note 0.9 and 2.9, workshop 1.3 and 3.6. Other builds ran on the machine. Times 1.43 that is at most 6.5 ms on a GTX 1080, where 33 are allowed; no GTX 1080 has run it. The look and the small things make a new game 1.6 MB larger, from 7.9 to 9.4 MB, most of it the pictures of the small things and five sounds.
+
+## The cellar from placed pieces (open, for Felipe)
+
+Step 26 of `docs/design/objects.md`, on `overnight/cellar-pieces`. The old cellar stays in `templates/starter/tests/letters` until he has looked at the new one. Pictures: `work/night-look/cellar.jpg`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Key and note in the cellar | a. With step 28, where the door gets its lock (recommended). b. Now, with an open door, so the key would open nothing. c. Now with a locked door: the winning way changes in the same step | a. The task named both a key and a note and "plays as before"; the cellar never had either, and the design puts them in step 28 | Not looked at | Nothing to undo |
+| Size of a piece | a. 2 m, the pieces the starter had (recommended: one size to learn, any room can be built). b. Also 4 m walls and floors: fewer objects, but two sizes to fit together | a. | Finished models on a grid, about 1,000 in a level | Nothing to undo |
+| Pinholes along floor and ceiling | a. New walls with a thin strip behind (recommended). b. The old walls: single dark pixels, as every other room has today. c. Mend `wall_a`, `wall_b` and `wall_c`: every other room gets it too, and its solid file and old saves change | a. | Not known | `mesh` of the walls in the level |
+| Where the ceilings are in the list | a. One folder `Ceilings` with a folder for each room (recommended: one click opens all rooms from above). b. Inside each room: eight clicks | a. | Not known | `folder` in the level |
+| Which way the door swings | a. Away from the player who comes to it (recommended: it never stops at him). b. Towards him, as the letters drew it | a. | Not looked at | `turn` of the door, 180 |
+| The game that `win.json` and `look.json` record | a. Another seed, 2 in place of 1 (recommended: the way and the walk stay the same). b. Seed 1 with another way or a pause | a. The creature now walks between points 40 cm apart and not from square to square, so with seed 1 it comes into the corridor at that moment. Over 200 seeds the same walk escapes 50 times, 59 times in the old cellar | - | `seed` in both files |
+| The first two sentences on the screen | a. A function of the level says them, `levels/cellar.rhai` (recommended: a maker changes them without Rust). b. Rust code for every level with an exit | a. They show one after the other and not together | Not looked at | The `on` of the level |
+| Daylight under the hatch | a. A light like any other, so the creature sees a player who stands in it (recommended). b. Not seen, as before: needs a setting that lights do not have | a. | Not looked at | Nothing to undo |
+
+Frame time on the RTX 3060 at 1920x1080 in fourteen places, median: the slowest place was 5.0 ms (middle room) and is 4.9 ms (oil room), at most 7.0 ms on a GTX 1080 by the factor 1.43; no GTX 1080 has run it. A tick was 0.003 ms and is 0.11 ms, 0.26 ms at the 99th percentile, because the walls are now shapes of the physics. A new game grows from 9.4 to 10.3 MB, most of it `levels/cellar.tkc`.
+
+An agent widened the oil room by 2 m and put a door in its passage: 16 changes, 4 walls moved, 10 pieces and 2 parts of a door placed. The tests of the cellar passed on the result. In the editor several pieces are chosen and moved at once; no person has timed it.
+
+Missing settings and tools that were felt: the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
+
+## Levels and Play in a window for an agent (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| Does Play in its own window by the agent ask first | a. Yes, each time, as for settings (recommended: a window on your screen is another matter than Play in the 3D view, and it can come while you type). b. No, as Play in the 3D view. c. Once for each time the editor is open | a | `play` in `projects.rs` and `ask_for_the_agent` in `linked.rs` |
+| Where that window opens | a. Without the keyboard and not full screen; the game waits for a click (recommended: nothing you type goes into the game). b. In front and active after your yes | a. On Linux the desktop decides about the keyboard | `--in-background` in `apart.rs` |
+| May the agent play a level the editor does not show | a. Yes in its own window, no in the 3D view, which stays yours (recommended). b. In both | a | `level` in `play` of `projects.rs` |
+| A copy of a level by the agent | a. A step that is saved with the project, as all its changes (recommended). b. On the disk at once, as *Save Level As* | a | `new_level` in `editing.rs` |
+| A new level that becomes the first by name, in a project whose `tickora.json` names none | a. It is told and nothing more, as for a person (recommended: every game from the starter names its first level). b. Ask, as for the setting. c. *New Level* writes the first level down | a | The words in `editing.rs` |
+| How long a no of the person holds | a. Two minutes for the same question, and for Play in a window whatever the level (recommended: long enough not to be nagged, short enough when you change your mind and tell the agent). b. Until the editor closes. c. Not at all, as before | a | `RESTS_AFTER_NO` in `questions.rs` |
+| A level the agent made, with saved work of a person in it, is taken back | a. The file stays, nothing is saved until somebody decides, and the message says how (recommended: work is never lost in silence). b. All else is saved and the file stays as a level. c. It goes, with a backup | a | `may_be_taken_back` in `origin.rs` |
+| The solid shapes (`.tkc`) of a level that goes | a. They stay, the game wrote them (recommended: harmless, and the project never knew them). b. They go too | a | `docs/mcp.md` |
+| Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
+
+Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.
+
+## One change to many objects by an agent (open, for Felipe)
+
+On `overnight/maker-tools`, which joins `overnight/cellar-pieces` and `overnight/agent-levels`. "Amnesia" is its public level editor, `HPL2/tools/editors/common/EditorSelection.cpp`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The point several objects turn about | a. The last one in the list, as our editor does with the last one chosen, or a point the agent gives (recommended: person and agent get the same). b. The middle of all of them, in the editor too | a. For a folder the point must be given, because a folder has no last one | The middle of the box around them | `Shift::from` in `several.rs` of `tickora-mcp` |
+| Snapping | a. None, the numbers are taken as they are (recommended: an agent knows the numbers it wants). b. The first one to the grid, as when a person drags | a | A switch for its grid | A `snap` in the same place |
+| Deleting many objects | **Answered by Felipe: "Hybrid of 1 snd 3"**, that is "ask above 50" and "a setting". Before: never asked, because undo brings it back, which was only half true | Built: *Allow*, *Ask* or *Deny* in *Preferences*, at first *Ask* above 50 objects, both to be changed. With no editor open it is refused above the number | Not looked at | `many.rs` in `tickora-link` |
+| Folders inside a folder that is moved to another name | a. They keep their names below the new one (recommended: a room keeps its floor and walls apart). b. All go into the one new folder, as Details in the editor does for several objects | a. Only with `in_folder`; with a list all go into the one folder. The editor cannot do this yet | Not looked at | `folder_of` in `several.rs` |
+| All of `at` for several objects | a. Refused, as they would stand in one place (recommended). b. Allowed, as Details allows it | a | Not looked at | `check_fits_several` in `several.rs` |
+| The frame of a door is drawn but not solid | a. Make it solid for every door that names one (recommended, not built). b. A setting on the door, off at first. c. Leave it: the frame stays a mesh of its own, as in the starter | c for now, because it was only to be looked at | Not looked at | Nothing to undo |
+
+What a solid frame would change: `is_solid`, `stamp` and `parts_of` in `crates/tickora-collision` read only objects built on `mesh`; a door with a `frame` would add the parts of that model at the place of the door. No level in this repository sets `frame`, so with a stamp that counts only doors that have one, no `.tkc` here changes. In a maker's level that sets it, the `.tkc` is made again, and since the print of the solid level is part of the hashed state, its recordings and saves no longer fit. A frame narrower than its passage can also close the way for the creature. Putting the starter's frame into its door would be one object less in the doorway and new recordings.
+
+The oil room again, through the tools: 3 changes in place of 16. Four walls moved, ten pieces copied, door and frame copied. `templates/starter/tests/agent.rs` makes them. The tests of the cellar pass on the result, once `tests/cellar.rs` opened every door: it opened only the first by id, so a second door made it fail or not by chance.
+
+When several tests start the editor at once on a busy PC, its first picture of the 352 pieces took longer than the 8 seconds the link waits, and the agent was told that the editor is busy. The tests now draw one picture before the agent comes. With a real window an agent could meet the same in the first seconds; it links again at a later call.
+
+The agent's picture of a level showed no door leaves because the code that draws the models of placed things was in `tickora-editor` alone, and the server drew a level with nothing added. It is in `tickora-level` now and both call it. The rooms of a map in letters still come only from the game's own editor.
+
+### Small choices about deleting many objects (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How long small deletes count together | a. Five minutes (recommended: longer than a row of calls, short enough to forget earlier work). b. Two minutes, as a no holds. c. Until the editor closes | a. For all agents that are linked together | `COUNTED_TOGETHER` in `many.rs` |
+| What a no covers | a. Any many objects of that level for two minutes (recommended: one object fewer is no new question). b. Only the same objects | a | `is_like` in `questions.rs` |
+
+### Work of the person and an agent's saves (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How the person's versions stay among the backups through an agent's night | a. A share of its own for each writer: the newest 20 and one a day for the person, for an agent, for another program, and for what an agent took away (recommended: nobody can push another's out). b. One share, and the last save of the person never removed: simpler, but holds one version only. c. More than 20 for all | a | `share` and `thinned` in `backup.rs` |
+| How it is known who wrote a file | a. A small text file beside the backups, `last-written-by.txt` (recommended: a server that is started anew each hour still knows its own work). b. Kept in memory only: each new start then counts once as the person. **This is a new small file,** in a folder git ignores; without it everything counts as the person's | a | `WRITERS` in `backup.rs` |
+| When a backup of the person's unsaved work cannot be written | a. The agent's step is refused, and so is its save when what is on the disk cannot be kept first (recommended: nothing is lost, and the person can still work and save). b. It is done with a warning, as his own saving is | a | `only_with_a_backup` in `open.rs` |
+| How long a copy of what an agent took away stays | a. 30 days, however many there are, unless the 500 MB are full (recommended: one busy day must not end it). b. The newest 20 | a | `thinned` in `backup.rs` |
+| The person's last version of each file | a. Never removed, like the newest copy of a file (recommended: one version of each file, so little room). b. Only the shares | a | `last_of_the_person` in `backup.rs` |
+| What a no holds back | a. The objects it was about, for two minutes and while the question waits; for a level, all its objects (recommended). b. Every deletion in that level | a | `HeldBack` in `questions.rs` |
+| A no after the editor has closed | a. The server of the agent that was told no keeps it for the two minutes (recommended). b. Written into a file, so that every agent's server knows it: a new file | a | `noes` in `desk.rs` |
+| The job `games` on GitHub took 55 of its 60 minutes on Windows | a. Two jobs, one for the starter and one for a new game, as Felipe chose for the release tests (recommended). b. A longer limit | a. No step is left out: a test counts them. Linux stays one job | `games` in `ci.yml` |
+| A settings file that cannot be read, with no editor open | a. No object can be deleted, and the answer names the file (recommended: what the person set is not known). b. *Ask* above 50. The editor itself still starts with *Ask* above 50 and shows a warning | a. A mark at the start of the file is no mistake | `many_deletes_of_the_person` in `desk.rs` |
+
+A way round that stays: an agent with its own file tools can change any file of the person, this setting and the level itself too. The tools of the engine cannot. A server that is started anew begins its count anew, when no editor is open.
+
+### After the check of the branch
+
+- **A change of the person overwritten in the moment before** is only looked at. The server sends finished places; a person's move that comes after its last look is replaced without a word, and undo of the agent's step brings it back. A number would mend it: the state already carries `revision`, so `Request::Run` would send the one the server last saw, and the editor would refuse a change to an object or setting that another step touched since. Refusing every older number is about 40 lines in `serve.rs`, `client.rs` and `desk.rs`, and one more try by the agent, but refuses also when the person changed something else. Refusing only what was touched needs the editor to remember which step made which number: about 100 lines more. An old server without the number would still be taken. Estimates, not built.
+- **New games** no longer get `old_and_new.rs`, the two recordings of the old cellar and `wider_room.rs`, because a maker's first change breaks them for good. `tests/letters` itself still goes along: `levels.rs`, `rules.rs`, `saving.rs`, `things.rs`, `editor.rs` and a test in `src/cellar.rs` play the old cellar, whatever the maker does to the new one. All of it goes with step 27.
 
 ## The corner of the boarded road
 
@@ -1516,6 +1639,59 @@ On `overnight/mine-joined`.
 | The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
 | What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
 | The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
+
+## The lamp box (open, for Felipe)
+
+His answer 4.2 was a box around the lamp that its light cannot leave. The box is built on `overnight/lamp-box`, `docs/design/lamp-box.md`. These are the choices he has not made. The first is the form of level files, so it is his before a release.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The names in level files, on `point_light` and `spot_light` | `in_box`, `box_size`, `box_offset`, `box_turn`, `box_fade` (recommended: plain, they sort together, and `size` and `offset` are the words of the boxes that exist); the same words without `box_`, which would make a lamp look like it has a size; a placed object of its own that lamps name, as in The Bunker | the first | rename in `engine_kinds.rs`, `tickora-level/src/objects.rs`, `tickora-objects/src/lamp.rs` and `changing.rs`, `tickora-editor/src/handles.rs`; no level of ours uses them yet |
+| Which way the box lies | along the level, with a turn of its own (recommended: The Bunker does so, and a ceiling lamp points down); turned with the lamp | along the level | `kept_in` in `tickora-level/src/objects.rs` and `lamp_box` in `tickora-objects/src/lamp.rs` |
+| Its edge | soft, inside the box, 20 cm unless set; hard, as in The Bunker | soft | default of `box_fade` to 0 |
+| A creature's rule for a player who stands in light | a lamp in a box lights nobody beyond it (recommended: else a player in a dark doorway is seen as lit); the box is only picture | the first, in whole numbers. Levels without a box keep their state hash | the first lines of `reaches` in `tickora-objects/src/lamp.rs` |
+| A box that keeps light out of a place, which one level of The Bunker has twice | later, when a level needs it (recommended); now | not built | none needed |
+| When the shaders of boxes are built | while the game loads, when any level it can reach has a box (recommended: about five seconds at the start, no stop later); at the first box in view, which stops the game; behind a loading picture at each exit, which does not exist yet | the first | `lamp_boxes_ahead` in `tickora-level/src/parts.rs` and `preload` in `templates/starter/src/game.rs` |
+
+## Depth in walls (open, for Felipe)
+
+On `overnight/relief`; the page is `docs/design/depth-in-walls.md`. The words are those of `docs/design/bunker-air.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The words in a material file | `height_picture` and `depth`; `relief_picture` and `relief_depth`; HPL's `HeightMap` and `HeightMapScale` | `height_picture`, `depth` in cm (recommended: the picture is called what every texture site calls it, and centimetres can be measured on a wall) | `KNOWN_MEMBERS` and `Slot` in `surface.rs`; no committed file uses them yet, so it is free until the first wall has one |
+| The words in the panel | *Height Picture* and *Depth*; *Relief Picture* and *Relief* | *Height Picture*, *Depth* | `MEMBERS` in `material_members.rs` |
+| The words in the mine's menu | "Depth in walls" / "Profundidad en muros" with off, simple, full; "Relief" / "Relieve" (the line on normal maps already says relief); HPL's "Parallax" | "Depth in walls" | `Field::Relief` in `coal-mine/src/settings.rs`, `relief_name` in `graphics.rs` |
+| What each preset takes | Low off, the rest full; Low off, Medium simple, High and Epic full; all full | the second (HPL2 has a simple level for low quality too) | `Preset::graphics` |
+| White or black is deep | white is high; white is deep, as in HPL3 | white is high: the scans come that way | `sunk` in `renderer/relief.rs` |
+| The switch stands in the menu before a wall of the mine has a height picture, so there it changes nothing today | keep it and lay the trial's pictures next; hide it until then | kept; the mine's makers lay the pictures (recommended: the three trial walls first). **No download with a switch that does nothing** | the line in `GRAPHICS`, `coal-mine/src/menu.rs` |
+| Depths of the trial | brick 1.5 cm, plaster 0.4, coal 2.5, shale 2, floor 2, soot 0.8; half; double | the first, judged by eye on the sheet | `tools/height_pictures/mine_trial.json` |
+
+## One colour grade (open, for Felipe)
+
+On `overnight/grade`; the page is "What is built of the grade" in `docs/design/bunker-air.md`. The Bunker has one lookup for the whole level, laid after the encode, and can mix up to eight.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The numbers of the mine's grade (`work/night-look/grade.jpg`, and five side by side in `grade-five.jpg`) | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; half as strong again; the starting numbers of the plan, harder and paler; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
+| Where it holds | the whole mine and its yard; under ground only; each place its own | the whole mine and its yard, not the dream (recommended until places have their own, step C4) | `effects` in `look/mod.rs` |
+| The cool shadows and the saturation of a place | keep them under the grade; take them out, as the plan says for later | kept (recommended: the grade cannot take colour out of the shade alone, and they do) | `cool_shadows` and `saturation` in `places.rs` |
+| The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
+| The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
+| Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
+
+## The light of the lantern and the lamps (open, for Felipe)
+
+On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same title.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the combs go | four times the slope bias; a map twice as fine; two maps | the bias: free, and the finer map made the black patches larger. A thing that lies close to a wall loses a little of its shadow at the edge | HPL2 has a bias for each light; The Bunker's lantern has 1024 cells over 60 degrees | `open_shadow_slope` in `LANTERN`, 1.0 |
+| How much the flame's shadow is filled | little (3), middle (5), much (6) | 5: light over shadow 2.0 and 3.8 | 2.1 to 4.1 measured; two round lights of 1 and 4 m around the hand | `open_round_intensity`, 0.75, and `open_intensity`, 75 |
+| The open lantern's beam points lower | 0, 15, 20 degrees | 20, for the floor | not known | `open_dip` |
+| Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
+| Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
+| Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |
 
 ## Dark wood and the old things near the eye (open, for Felipe)
 
@@ -1558,3 +1734,75 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-32`, not fini
 | The saw in the half cut log | across the way, as one saws; steep, handle up | the second: nothing may stand further than 35 cm from the wall | `saw_place` in `left.py` |
 | Shadows | every group casts; only the own thing of a road | the second. What The Bunker does was not looked up | `NO_SHADOW` in `look/laid.rs` |
 | Years shown, and tools that cannot be taken | see the plan of the pass | up to 1940; no sign on them, only dust | the groups' names out of `places` in `kit.json` |
+
+## The joined look of the mine (open, for Felipe)
+
+On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`, "The time".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How long the slowest place may take on the RTX 3060, card, slowest 1% | 9.9 ms as until now, found with the lantern shut and before lamps were made cheaper; 8.5 with the lantern open, and 9.9 never crossed; the most a GTX 1080 allows by the sum, 12.4 | nothing changed yet. Recommended: 8.5, because the program should now take about 8.1, and 9.9 would let 2 ms go unseen. The Bunker's notes here name no limit for a picture | none needed |
+
+## What a stranger found in the renderer (open, for Felipe)
+
+On `overnight/renderer-mends`. "Not found" means the notes on The Bunker and its public forerunners say nothing.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| *Depth in walls* in games made from the starter | a row with off, simple, full; also a row *Quality* with Low, Medium, High, Epic as in the mine | the first: only depth would hang on *Quality* there, so High and Epic would be the same picture | The Bunker has parallax on or off and a quality for it | `Field::Relief` out of `SETTINGS` in `templates/starter/src/screens.rs` |
+| When the shaders of another setting are built | all at the start, for every setting; at the switch, behind the menu; at the first picture that needs them | the second: the start stays short, and no stop comes in play | not found | `Game::shaders` answers 0 |
+| The lantern's shadow bias while the shutter moves | one jump in the middle, as before; steps of one, four values, two more small programs at the start; a value for every picture, which needs a program each | the second. To be judged in pictures | not found | the line `shadow_slope_bias_mul` in `beam`, `look/mod.rs` |
+| A lamp whose box is out of view, in a picture an agent takes without a size | counts, as before; is left out as in the game | the first: the agent's eye may stand elsewhere | not found | `picture: None` in `look::eye` of the starter |
+| A soft edge of a box and the creature (finding 10) | lit anywhere inside the box, as now; lit only inside the box less half its fade | nothing changed. Recommended: the second, because the player stands in the dark there | its boxes have hard edges, so the question does not arise | none needed |
+| A lamp of strength 0 that casts shadows or has haze (finding 6) | still draws its shadow map and starts the haze, as now; left out of both | nothing changed, the sentence in the CHANGELOG was corrected. The mine loads the shadow program of the open flame with such a lamp. Recommended: leave it | not found | none needed |
+| The scene is copied in a picture where a box is out of view (finding 7) | as now; the renderer takes two lists of lamps instead | nothing changed: the starter and the editor now leave such lamps out before, so only scenes made by hand, and boxes hidden by a wall, still pay. Recommended: measure first, `docs/design/mine-speed.md` has the command | not found | none needed |
+
+## The size of the picture (open, for Felipe)
+
+On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the sheet `work/night-look/wide.jpg`. His answer 4.1: every pixel of the screen, with a setting to lower it. The Bunker has a slider called Resolution Scale, at 100% unless the player moves it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The first start on a screen of 3840. By the sum a GTX 1080 reaches about 25 frames a second there (41.2 ms), 37 at 2560x1440 (26.7 ms) and 60 at 1920x1080 (16.5 ms); no GTX 1080 has run it | always 100%, and the player lowers it; the first start chooses 75% on a large screen; a switch that lowers the picture by itself when frames are late, which The Bunker also has, off at first | always 100% (recommended: it is what he said and what The Bunker does, and a stronger card would lose sharpness for nothing. 75% holds 30 there, and 100% holds at 2560). The switch would be the next piece to build, not this one | `resolution_scale` in `Settings::default`, `tickora-app` and `coal-mine`; the first start of the mine leaves it at 100% for every card |
+| How far the slider goes | 25% to 100%; up to 200% as in The Bunker, which draws four times the pixels | 25% to 100% in steps of 5 (recommended: he asked for a setting that lowers) | `LEAST_RESOLUTION` and `WHOLE_RESOLUTION` in `tone.rs` |
+| Its name and place | "Resolution scale", as The Bunker, beside Fullscreen; "Screen percentage", as Unreal; a part of Quality | the first (recommended: Quality then keeps meaning effects only) | the label in both `settings.rs`, `DISPLAY` in `menu.rs` |
+| How a lowered picture is stretched | a Catmull-Rom curve, Unreal's default; plain linear, softer; hard squares | the curve (recommended: sharper, 0.4 ms at 3840 on the RTX 3060). How The Bunker stretches is not known | `STRETCH_SHADER` in `renderer/stretch.rs` |
+| Film grain on a large picture | as large to the eye as at 1080; one pixel always, which nearly vanishes at 2160 | as large to the eye (recommended). The Bunker's grain on 4K is not known | `grain_of` in `post.rs` |
+| The most pixels in one picture | 7680x4320, about 1.7 GB; only what the card allows, 16384x16384, which would not fit in its memory | 7680x4320 (recommended: larger windows are stretched and do not crash) | `MOST_PIXELS` in `tickora-render` |
+| Titles at 2160 | two larger faces in the program, 0.7 MB; smaller titles | the larger faces (recommended). Nothing changes at 1080 | `SIZES` in `bake_font.py` |
+| Screenshots an agent asks for | stay at 2048; as large as the card allows | stay (recommended: larger ones cost an agent more to look at) | `MAX_SIZE` in `tickora-mcp` |
+
+## The first start and the leaving of the mine (open, for Felipe)
+
+On `overnight/mine-ready`. "Amnesia" is the public source of The Dark Descent, its launcher included; The Bunker is what our notes know of it. How The Bunker starts its window and which language it begins in was not found in three searches; the [page on HPL3's start file](https://wiki.frictionalgames.com/page/HPL3/Launch_Configuration) names one fixed first language, `english.lang`.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| The new walls beside the program or inside it | files in `assets/gen/mine_kit`, in the project and in the zip; packed into the program | files (recommended: ADR 0028 says plain files, and a lost one is found by the check) | plain files in the game's folder | `kit` in `crates/coal-mine/Cargo.toml`, `folder` in `look/laid.rs` |
+| What is on screen while the mine loads | the title where the menu will have it, over black, and a line that moves; a drawn picture; the word "Loading" | the title and the line (recommended: it needs no words and goes over into the menu) | the word for loading and pictures with text between levels | `waiting` in `play.rs` |
+| The window at the first start | the whole screen; a window of 1280x720, as before | the whole screen (recommended: a small window on a large screen looks broken) | the launcher takes the size of the screen and has full screen ticked | `stored.fullscreen` in `Config::open` |
+| The language at the first start | ask once, English or Spanish; follow the system; English until changed | ask once (recommended: Amnesia does not follow the system, and to ask Windows would need a new library) | a fixed first language; the launcher offers all before the game starts | `is_new` in `Play::new` |
+| The quality at the first start | by the kind of card: its own card Epic, a card inside the processor Low, unknown Medium; a list of cards by name; ask the player | by the kind (recommended: by estimate a GTX 1080 holds 30 at Epic up to 2560x1440, and we have measured no other card. A weak old card still gets Epic) | both pick it from the name of the card, The Bunker from its memory too; the launcher takes medium for an unknown card. Our graphics library does not tell the memory | `Preset::fitting` in `graphics.rs` |
+| Closing the window in a run | ask once in the menu, a second close ends the game; close at once, as before | ask (recommended: a run is lost by it) | in a run the X saves and goes to the menu, and there a second one ends the game. We cannot save, so we ask | `close` in `play.rs` |
+| Where the player learns that nothing is saved | one line on the title screen; a page before each run; only when he leaves | the line, "A short game. It does not save." (recommended: seen before Start, and no extra step) | does not arise, it saves | `NOT_SAVED` in `screens.rs` |
+| The maker of the stains in the credits before the new walls are in | name him now; only with the new walls | now (recommended: he cannot be forgotten later) | not found | the row "Stains" in `screens.rs` |
+
+## The mine's look on the maker's tools (open, for Felipe)
+
+Two lines of work became one. Neither look was changed; these are the places where both had touched the same lamp of the starter.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| Which light of a lamp in a box stays in the box | a. All of it: the beam under the shade and the faint light around the bulb (recommended, because otherwise light still goes through the wall). b. The beam only | a. No lamp of the starter has a box yet, so nothing looks different | `kept_in` in `from_under_a_shade` and `fill_of`, `templates/starter/src/look.rs` |
+| The bulb of a hanging lamp whose box is out of view | a. It flickers as when its light is drawn, so that nothing jumps at the edge of the view (recommended). b. It shines evenly | a. | `shines` in `light_level`, same file |
+
+## The joined look, drawn for the first time (open, for Felipe)
+
+On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, drawn". Our notes on The Bunker name no light at the eye; `docs/research/bunker-comparison.md` has its torch pictures at a mean of 14 to 18 of 255 and a median of 7 to 16. A picture of it with no light at all was not found in the notes, and no new search was made.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the mine is with the lantern out. Today a player cannot find the way: 96% of `walk-3` is under 4 of 255 | a. More light at the eye, 0.45, five times today's: the wall beside him, his hand and the road numbers can be told, the road ahead stays black (recommended: the dark should frighten, not stop the player). b. 0.30, the same but fainter. c. 0.15 as before the boarded road, hardly seen. d. As it is, black | none: d stays until he answers | `EYE_INTENSITY` in `look/mod.rs` and `eye` in `specs/mine/look/light.json`; to look first, `mine_shot --eye-light 5`; four of them side by side, `work/drawn/dark4.png` |
+| The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
+| The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
+| The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |

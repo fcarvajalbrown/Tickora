@@ -60,8 +60,11 @@ fn near_and_far(near_first: bool) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -164,8 +167,11 @@ fn plus_y_is_screen_right_and_plus_z_is_screen_up() {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (right, _) = render(&scene([300.0, 200.0, 0.0]), ViewMode::Unlit);
     assert_eq!(pixel_at(&right, 0.8, 0.0), STONE);
@@ -199,8 +205,11 @@ fn psx_bake_texture_shows_its_texels_unlit() {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (image, _) = render(&scene, ViewMode::Unlit);
     assert_eq!(pixel_at(&image, -0.1, 0.05), [200, 40, 40, 255]);
@@ -229,8 +238,11 @@ fn lit_cube(lights: Vec<PointLight>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -244,6 +256,7 @@ fn lamp(x: f64) -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 
@@ -478,8 +491,11 @@ fn wall(spots: Vec<SpotLight>, lights: Vec<PointLight>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -758,6 +774,7 @@ fn point_light_follows_the_hpl3_falloff() {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         };
         let image = render_lit(&wall(Vec::new(), vec![lamp]));
         for ndc_x in [0.0, 0.4] {

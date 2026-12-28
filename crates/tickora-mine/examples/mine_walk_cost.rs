@@ -10,14 +10,15 @@ use tickora_mine::dream::place::ROCK_CELL;
 use tickora_mine::lantern::Light;
 use tickora_mine::{Dream, Eye, Mine, Start, TILE_CM, Tile, creature, look};
 use tickora_play::grid::Grid;
+use tickora_render::lamp_box::DEFAULT_FADE_CM;
 use tickora_render::{
-    AdapterChoice, Display, Effect, FrameCost, Image, OffscreenSurface, Renderer, Sampling, Scene3,
-    ViewMode,
+    AdapterChoice, Display, Effect, FrameCost, Image, LampBox, OffscreenSurface, Renderer,
+    Sampling, Scene3, ViewMode,
 };
 
 const USAGE: &str = "mine_walk_cost walk | looks | look ROW COLUMN YAW | parts ROW COLUMN YAW  [--frames N] \
-[--size WIDTH HEIGHT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE] [--lantern out|beam|glow] \
-[--ground mine|yard|dream] [--hunter] [--dead-generator]\n\
+[--size WIDTH HEIGHT] [--resolution-scale PERCENT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE] [--lantern out|beam|glow] \
+[--ground mine|yard|dream] [--hunter] [--lamp-boxes] [--dead-generator]\n\
 Draws the mine under ground without a window, with the generator running and the lantern lit, \
 loaded as the game loads it, with every setting the game starts with.\n\
 --ground walks above ground or in the dream instead. --hunter puts the one that hunts there 250 cm \
@@ -30,7 +31,8 @@ look: one place, N pictures (100), and says what the 1st, 2nd, 3rd, 10th and las
 parts: one place with everything, then without each thing that --without knows, N pictures (60) \
 each, the last half counted.\n\
 --without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
-fog, bounced-light, real-surfaces, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors.\n\
+fog, bounced-light, real-surfaces, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors, relief, grade.\n\
+--lamp-boxes keeps every light but the lantern in a box just wider than its reach, to time what boxes cost.\n\
 --tile keeps looks to one tile and says what each of its four looks costs.\n\
 --rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
 The clock of the card is asked of nvidia-smi ten times a second. The sum for a GTX 1080 is card x \
@@ -51,7 +53,7 @@ const TURN_DEGREES_A_PICTURE: f64 = 6.0;
 const LOOK_ASIDE_DEGREES: f64 = 55.0;
 const LOOK_ASIDE_SECONDS: f64 = 5.0;
 const PICTURES_A_SECOND: f64 = 30.0;
-const PARTS: [&str; 16] = [
+const PARTS: [&str; 18] = [
     "stains",
     "bulb-shadows",
     "lantern-shadow",
@@ -68,6 +70,8 @@ const PARTS: [&str; 16] = [
     "places",
     "pools",
     "mirrors",
+    "relief",
+    "grade",
 ];
 const TOLD: [usize; 5] = [1, 2, 3, 10, 30];
 
@@ -142,7 +146,7 @@ impl Taken {
 
 const COLUMNS: &str = "row,column,yaw,number,frame,card,processor,staged,geometry,shadow_lists,\
 textures,pipelines,record,submit,triangles,shadow_triangles,uploaded_kb,meshes_packed,\
-pictures_sent,clock,shadows,contact_shadows,surfaces,mirrors,fog,bloom,grade,smooth_edges,text,lamps";
+pictures_sent,clock,shadows,contact_shadows,surfaces,mirrors,fog,bloom,grade,smooth_edges,stretch,text,lamps";
 
 struct Clock {
     asked: Option<Child>,
@@ -215,10 +219,12 @@ struct Options {
     generator_runs: bool,
     frames: Option<usize>,
     size: (u32, u32),
+    display: Display,
     without: HashSet<String>,
     tile: Option<Tile>,
     rows: Option<String>,
     picture: Option<String>,
+    lamp_boxes: bool,
 }
 
 fn options() -> Result<Options, String> {
@@ -248,16 +254,21 @@ fn options() -> Result<Options, String> {
         generator_runs: true,
         frames: None,
         size: (1920, 1080),
+        display: Display::default(),
         without: HashSet::new(),
         tile: None,
         rows: None,
         picture: None,
+        lamp_boxes: false,
     };
     while let Some(name) = args.next() {
         match name.as_str() {
             "--frames" => options.frames = Some(number(args.next())?.max(1.0) as usize),
             "--size" => {
                 options.size = (number(args.next())? as u32, number(args.next())? as u32);
+            }
+            "--resolution-scale" => {
+                options.display.resolution_scale = number(args.next())? as u32;
             }
             "--without" => {
                 let named = args.next().ok_or_else(wrong)?;
@@ -284,6 +295,7 @@ fn options() -> Result<Options, String> {
                 };
             }
             "--hunter" => options.hunter = true,
+            "--lamp-boxes" => options.lamp_boxes = true,
             "--dead-generator" => options.generator_runs = false,
             "--rows" => options.rows = Some(args.next().ok_or_else(wrong)?),
             "--picture" => options.picture = Some(args.next().ok_or_else(wrong)?),
@@ -291,6 +303,17 @@ fn options() -> Result<Options, String> {
         }
     }
     Ok(options)
+}
+
+fn put_in_boxes(scene: &mut Scene3) {
+    let round =
+        |at: [f64; 3], reach: f64| Some(LampBox::new(at, [2.0 * (reach + DEFAULT_FADE_CM); 3]));
+    for spot in scene.spots.iter_mut().skip(1) {
+        spot.kept_in = round(spot.location, spot.attenuation_radius);
+    }
+    for light in &mut scene.lights {
+        light.kept_in = round(light.location, light.attenuation_radius);
+    }
 }
 
 fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
@@ -326,6 +349,10 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
             .values_mut()
             .for_each(|material| material.pools = 0.0),
         "mirrors" => scene.post.mirrors = tickora_render::Mirrors::OFF,
+        "grade" => scene.effects.grade = None,
+        "relief" => scene
+            .textures
+            .retain(|name, _| !name.ends_with(tickora_render::surface::HEIGHT_MARK)),
         _ => return Err(format!("nothing is called {name}\n{USAGE}")),
     }
     Ok(())
@@ -499,12 +526,14 @@ fn mine_of(options: &Options) -> Mine {
 }
 
 struct Measure<'a> {
+    display: Display,
     renderer: &'a Renderer,
     target: OffscreenSurface,
     mine: &'a Mine,
     lamp_on: bool,
     generator: Generator,
     hunter: bool,
+    lamp_boxes: bool,
     without: HashSet<String>,
     clock: Clock,
     rows: Option<std::fs::File>,
@@ -527,6 +556,9 @@ impl Measure<'_> {
         scene.post.smooth_edges = true;
         for name in &self.without {
             leave_out(&mut scene, name)?;
+        }
+        if self.lamp_boxes {
+            put_in_boxes(&mut scene);
         }
         Ok(scene)
     }
@@ -569,7 +601,7 @@ impl Measure<'_> {
             &scene,
             &scene.camera,
             ViewMode::Lit,
-            &Display::default(),
+            &self.display,
             &[],
         )?;
         let taken = Taken {
@@ -729,7 +761,7 @@ fn main() -> Result<(), String> {
     everything.post.smooth_edges = true;
     let read_ms = loading.elapsed().as_secs_f64() * 1000.0;
     say_memory("with every file read");
-    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
+    renderer.preload_offscreen(&mut target, &everything, &options.display)?;
     let loading_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let sent = target.cost();
     let held = pictures_of(&everything);
@@ -737,10 +769,11 @@ fn main() -> Result<(), String> {
     let timed = renderer.time_effects(&mut target)?;
     let kit = std::env::var(look::KIT_SWITCH).unwrap_or_default();
     println!(
-        "{}, {}x{}, {} tiles, kit {}, without {:?}",
+        "{}, {}x{} at {}%, {} tiles, kit {}, without {:?}",
         renderer.info().name,
         options.size.0,
         options.size.1,
+        options.display.resolution_scale,
         tiles.len(),
         if kit.is_empty() { "off" } else { &kit },
         options.without
@@ -767,7 +800,9 @@ fn main() -> Result<(), String> {
         mine: &mine,
         lamp_on,
         generator,
+        display: options.display,
         hunter: options.hunter,
+        lamp_boxes: options.lamp_boxes,
         without: options.without.clone(),
         clock: Clock::start(),
         rows,

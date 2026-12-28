@@ -423,6 +423,7 @@ fn glow(location: [f64; 3], intensity: f32, attenuation_radius: f64) -> PointLig
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -591,6 +592,7 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
             strength: 3.0,
             radius: 150.0,
         },
+        effects: Default::default(),
         post: Post {
             bloom: Bloom {
                 strength: 12.0,
@@ -795,6 +797,7 @@ impl Bench {
                 Effect::Bloom,
                 Effect::Grade,
                 Effect::SmoothEdges,
+                Effect::Stretch,
                 Effect::Text,
             ],
         ] {

@@ -53,11 +53,36 @@ fn button(pos: Pos2, pressed: bool) -> Event {
 }
 
 fn editor(level: &str) -> Screenless {
+    editor_of(&home(), level)
+}
+
+fn copy_all(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap().flatten() {
+        let (path, copy) = (entry.path(), to.join(entry.file_name()));
+        if path.is_dir() {
+            copy_all(&path, &copy);
+        } else {
+            std::fs::copy(&path, &copy).unwrap();
+        }
+    }
+}
+
+fn with_the_old_cellar() -> PathBuf {
+    let project = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("letters");
+    let _ = std::fs::remove_dir_all(&project);
+    copy_all(&home().join("assets"), &project.join("assets"));
+    copy_all(&home().join("levels"), &project.join("levels"));
+    copy_all(&home().join("tests/letters"), &project);
+    project
+}
+
+fn editor_of(folder: &Path, level: &str) -> Screenless {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
-    let mut project = OpenProject::open(&home()).unwrap();
+    let mut project = OpenProject::open(folder).unwrap();
     let file = format!("levels/{level}.level.json");
     project.show_level(&AssetPath::new(&file).unwrap()).unwrap();
-    let game = LinkedGame::new::<Window>(&home())
+    let game = LinkedGame::new::<Window>(folder)
         .with_program(Path::new(PROGRAM))
         .adding(added::to_the_level);
     let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
@@ -196,8 +221,8 @@ fn lit_part(editor: &Screenless) -> f64 {
 }
 
 #[test]
-fn the_cellar_opens_with_its_rooms_and_can_be_seen() {
-    let mut editor = editor("cellar");
+fn the_old_cellar_opens_with_its_rooms_and_can_be_seen() {
+    let mut editor = editor_of(&with_the_old_cellar(), "cellar");
     for _ in 0..4 {
         editor.frame(Vec::new());
     }

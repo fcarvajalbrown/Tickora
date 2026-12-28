@@ -206,6 +206,7 @@ fn point(at: Vec3, color: [f32; 3], intensity: f32, radius: f64, falloff_pow: f3
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 

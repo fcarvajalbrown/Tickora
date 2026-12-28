@@ -3,12 +3,15 @@ use std::sync::{Arc, LazyLock};
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_level::Lens;
 use tickora_objects::{Drawn, Objects};
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_project::{ObjectId, Value};
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
+use tickora_render::surface::glow_picture_name;
 use tickora_render::{
-    Image, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
-    SpotLight,
+    Encode, Fog, GoboRef, Image, LampBox, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::assets::ASSETS;
@@ -21,19 +24,44 @@ use crate::tuning;
 const HEAD_CM: f64 = 172.0;
 pub const FIELD_OF_VIEW: f64 = 78.0;
 const BACKGROUND: [u8; 4] = [1, 1, 2, 255];
-const DARKEST_AMBIENT: f32 = 1e-6;
 
-const LAMP_COLOR: [f32; 3] = [1.0, 0.62, 0.3];
-const LAMP_BEAM: f32 = 9.0;
-const LAMP_BEAM_CM: f64 = 1_250.0;
-const LAMP_BEAM_WIDTH: f64 = 82.0;
-const LAMP_SPILL: f32 = 0.8;
-const LAMP_SPILL_CM: f64 = 420.0;
+const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
+const CONTACT_SHADOWS: Ssao = Ssao {
+    strength: 3.0,
+    radius: 150.0,
+};
+const FOG_LIES_BELOW_CM: f64 = 40.0;
+const FOG_THINS_ABOVE: f32 = 0.25;
+
+const EYE_COLOR: [f32; 3] = [0.55, 0.65, 0.85];
+const EYE_LIGHT: f32 = 0.15;
+const EYE_LIGHT_CM: f64 = 550.0;
+
+const LAMP_COLOR: [f32; 3] = [1.0, 0.73, 0.43];
+const LAMP_BEAM: f32 = 3.2;
+const LAMP_BEAM_CM: f64 = 1_300.0;
+const LAMP_BEAM_WIDTH: f64 = 53.0;
+const LAMP_BEAM_FALLOFF: f32 = 0.5;
+const LAMP_BEAM_HAZE: f32 = 0.0004;
+const LAMP_PATTERN: &str = "lamp";
+const LAMP_AIMS_AT_CM: f64 = 700.0;
+const LAMP_SPILL: f32 = 0.5;
+const LAMP_SPILL_CM: f64 = 400.0;
 const LAMP_AT: [f64; 3] = [12.0, 26.0, -24.0];
 
-const BULB_HEIGHT_CM: f64 = 198.0;
 const STRAIGHT_DOWN: f64 = -90.0;
-const GLOW: f32 = 5.0;
+const GLOW: f32 = 4.0;
+const UNLIT: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+const BULB_FILL: f32 = 0.06;
+const BULB_FILL_CM: f64 = 400.0;
+const BULB_FILL_FALLOFF: f32 = 1.5;
+const BULB_FILL_DROP_CM: f64 = 4.0;
+const HANGING_LAMP: &str = "hanging_lamp";
+const ITS_GLOW: &str = "hanging_lamp_glow";
+const HANGING_LAMP_FILE: &str = "meshes/things/hanging_lamp.glb";
+const SHADE_WIDTH: f64 = 170.0;
+const SHADE_EDGE: f32 = 2.0;
+const SPOTS_OF_THE_GAME: usize = 2;
 const MOST_LEVEL_LIGHTS: usize = 12;
 const LEVEL_LIGHTS_WITH_SHADOWS: usize = 2;
 
@@ -66,6 +94,8 @@ pub struct Eye {
     pub yaw: f64,
     pub pitch: f64,
     pub creature: Option<[f64; 3]>,
+    pub width: f64,
+    pub picture: Option<(u32, u32)>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -75,6 +105,8 @@ pub fn eye(cellar: &Cellar) -> Eye {
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
         creature: cellar.creature().map(place),
+        width: FIELD_OF_VIEW,
+        picture: None,
     }
 }
 
@@ -97,11 +129,12 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
             24.0 * fallen,
         );
     }
-    let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
+    let camera = PerspectiveCamera::new(at, facing, eye.width).expect("the eye is finite");
     let plan = cellar.plan();
     let mut scene = plan.empty_scene(camera);
     scene.background = BACKGROUND;
     scene.tick = tick;
+    draw_as_the_mine_does(&mut scene, assets);
     scene.textures.insert("void".to_string(), BLACK.clone());
     if plan.has_letters {
         build_rooms(&mut scene, assets, cellar.grid(), Roof::On);
@@ -113,9 +146,27 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         place_the_things(&mut scene, assets, cellar, objects, tick);
     }
     light_lamp(&mut scene, cellar, tick);
-    light_level(&mut scene, assets, cellar, tick);
+    let lens = |(width, height)| Lens::new(camera, width, height);
+    let lens = eye.picture.map(lens);
+    light_level(&mut scene, assets, cellar, tick, lens.as_ref());
     light_exit(&mut scene, assets, cellar.grid());
     scene
+}
+
+fn draw_as_the_mine_does(scene: &mut Scene3, assets: &AssetSet) {
+    scene.sampling = SAMPLING;
+    scene.ssao = CONTACT_SHADOWS;
+    scene.gobos = assets.gobos.clone();
+    scene.fog = Fog {
+        height_base: FOG_LIES_BELOW_CM,
+        height_falloff: FOG_THINS_ABOVE,
+        ..scene.fog
+    };
+    scene.post = Post {
+        smooth_edges: true,
+        encode: Encode::Srgb,
+        ..scene.post
+    };
 }
 
 fn nearest_placed(cellar: &Cellar, eye: [f64; 3]) -> Option<[f64; 3]> {
@@ -158,7 +209,7 @@ fn place_the_things(
         if let Some(brightness) = thing.glow {
             let color = color_of_the_light(cellar, &thing.id);
             let brightness = GLOW * brightness.to_f64() as f32;
-            instance.color = Some(glowing(scene.ambient, color, brightness));
+            shine(scene, assets, &mut instance, &thing.id, color, brightness);
         }
         scene.instances.push(instance);
     }
@@ -345,6 +396,10 @@ fn pose_creature(
 }
 
 fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
+    let eye = scene.camera.location;
+    let mut faint = point(eye, EYE_COLOR, EYE_LIGHT, EYE_LIGHT_CM);
+    faint.falloff_pow = 1.0;
+    scene.lights.push(faint);
     if !cellar.lamp_shines() {
         return;
     }
@@ -352,31 +407,46 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     let low = (left / f64::from(tuning::LAMP_DIMS_BELOW_SECONDS)).min(1.0);
     let shiver = 0.03 + 0.22 * (1.0 - low);
     let flame = (0.25 + 0.75 * low) * (1.0 - shiver * flicker(tick, 3));
-    let eye = scene.camera.location;
     let facing = scene.camera.rotation;
     let [ahead, right, up] = facing.axes();
     let hand = [0, 1, 2].map(|axis| {
         eye[axis] + ahead[axis] * LAMP_AT[0] + right[axis] * LAMP_AT[1] + up[axis] * LAMP_AT[2]
     });
+    let to = [0, 1, 2].map(|axis| eye[axis] + ahead[axis] * LAMP_AIMS_AT_CM - hand[axis]);
+    let aim = Rotator::new(
+        to[2].atan2(to[0].hypot(to[1])).to_degrees(),
+        to[1].atan2(to[0]).to_degrees(),
+        0.0,
+    );
+    let has_pattern = scene.gobos.contains_key(LAMP_PATTERN);
     scene.spots.push(SpotLight {
         color: LAMP_COLOR,
         intensity: LAMP_BEAM * flame as f32,
         attenuation_radius: LAMP_BEAM_CM,
-        falloff_pow: 2.0,
+        falloff_pow: LAMP_BEAM_FALLOFF,
         fov: LAMP_BEAM_WIDTH,
+        gobo: has_pattern.then(|| GoboRef::still(LAMP_PATTERN)),
         cast_shadows: true,
-        shadow_resolution: ShadowResolution::High,
-        ..SpotLight::new(hand, Rotator::new(facing.pitch - 4.0, facing.yaw, 0.0))
+        shadow_resolution: ShadowResolution::Medium,
+        haze: LAMP_BEAM_HAZE,
+        affected_by_ssao: true,
+        ..SpotLight::new(hand, aim)
     });
     scene.lights.push(point(
-        hand,
+        eye,
         LAMP_COLOR,
         LAMP_SPILL * flame as f32,
         LAMP_SPILL_CM,
     ));
 }
 
-fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
+fn light_level(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    tick: u64,
+    lens: Option<&Lens>,
+) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
@@ -386,12 +456,31 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         Some(placed.to_f64())
     };
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
+    let may_be_seen = |kept_in: &Option<LampBox>| {
+        lens.is_none_or(|lens| lens.may_see_light_kept_in(kept_in.as_ref()))
+    };
     let mut points: Vec<&(ObjectId, PointLight)> = parts.points.iter().collect();
-    points.retain(|(id, _)| is_lit(id));
+    points.retain(|(id, light)| is_lit(id) && may_be_seen(&light.kept_in));
     points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
+    let model_of = |id: &ObjectId| {
+        let kinds = cellar.plan().project().kinds();
+        let object = cellar.plan().level().object(id);
+        object.and_then(|object| object.get(kinds, "model"))
+    };
+    let shade = Value::Text(HANGING_LAMP_FILE.to_string());
+    let has_a_shade = |id: &ObjectId| objects.is_some() && model_of(id) == Some(&shade);
+    let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = *light;
         light.intensity *= brightness(id).unwrap_or(1.0) as f32;
+        light.affected_by_ssao = true;
+        if has_a_shade(id) {
+            let mut below = from_under_a_shade(&light);
+            below.cast_shadows = shadows_left > 0;
+            shadows_left -= usize::from(below.cast_shadows);
+            scene.spots.push(below);
+            light = fill_of(light.location, light.color, light.intensity, light.kept_in);
+        }
         scene.lights.push(light);
     }
 
@@ -404,35 +493,83 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     spots.sort_by(|(_, (_, a)), (_, (_, b))| away(a.location).total_cmp(&away(b.location)));
     let (lit, dark): (Vec<_>, Vec<_>) = spots.into_iter().partition(|(_, (id, _))| is_lit(id));
     let has_a_model = |id: &ObjectId| {
-        let kinds = cellar.plan().project().kinds();
-        let object = cellar.plan().level().object(id);
-        let model = object.and_then(|object| object.get(kinds, "model"));
+        let model = model_of(id);
         objects.is_some() && model.is_some_and(|model| *model != Value::Text(String::new()))
     };
     let hangs = |light: &SpotLight, id: &ObjectId| {
         light.rotation.pitch == STRAIGHT_DOWN && !has_a_model(id)
     };
-    let below = |[x, y, z]: [f64; 3]| [x, y, z - BULB_HEIGHT_CM];
     for (_, (id, light)) in dark.into_iter().take(MOST_LEVEL_LIGHTS) {
         if hangs(light, id) {
-            put(scene, assets, "bulb", below(light.location), 0.0);
+            put(scene, assets, HANGING_LAMP, light.location, 0.0);
         }
     }
-    let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
-    for (number, (id, light)) in lit.into_iter().take(MOST_LEVEL_LIGHTS) {
+    let shines = |number: usize| (1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6)) as f32;
+    let hang = |scene: &mut Scene3, id: &ObjectId, light: &SpotLight, brightness: f32| {
+        let (at, color) = (light.location, light.color);
+        put(scene, assets, HANGING_LAMP, at, 0.0);
+        let glass = GLOW * brightness;
+        glow(scene, assets, ITS_GLOW, at, id.as_str(), color, glass);
+    };
+    let (seen, unseen): (Vec<_>, Vec<_>) = lit
+        .into_iter()
+        .partition(|(_, (_, light))| may_be_seen(&light.kept_in));
+    for (number, (id, light)) in unseen.into_iter().take(MOST_LEVEL_LIGHTS) {
+        if hangs(light, id) {
+            let placed = brightness(id).unwrap_or(1.0) as f32;
+            hang(scene, id, light, placed * shines(number));
+        }
+    }
+    let room = (MAX_SPOTS - SPOTS_OF_THE_GAME).saturating_sub(scene.spots.len());
+    for (number, (id, light)) in seen.into_iter().take(MOST_LEVEL_LIGHTS.min(room)) {
         let mut light = light.clone();
         light.cast_shadows &= shadows_left > 0;
         shadows_left -= usize::from(light.cast_shadows);
         let placed = brightness(id).unwrap_or(1.0) as f32;
         light.intensity *= placed;
+        light.affected_by_ssao = true;
         if hangs(&light, id) {
-            let at = below(light.location);
-            let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
-            light.intensity *= bright as f32;
-            put(scene, assets, "bulb", at, 0.0);
-            glow(scene, assets, "bulb_glow", at, light.color, GLOW * placed);
+            let bright = shines(number);
+            light.intensity *= bright;
+            hang(scene, id, &light, placed * bright);
+            light.shape = SpotShape::Square;
+            if scene.lights.len() < MAX_LIGHTS {
+                let fill = fill_of(light.location, light.color, light.intensity, light.kept_in);
+                scene.lights.push(fill);
+            }
         }
         scene.spots.push(light);
+    }
+}
+
+fn from_under_a_shade(light: &PointLight) -> SpotLight {
+    SpotLight {
+        color: light.color,
+        intensity: light.intensity,
+        attenuation_radius: light.attenuation_radius,
+        falloff_pow: light.falloff_pow,
+        fov: SHADE_WIDTH,
+        spot_falloff_pow: SHADE_EDGE,
+        shape: SpotShape::Square,
+        shadow_resolution: ShadowResolution::High,
+        cast_specular: light.cast_specular,
+        kept_in: light.kept_in,
+        affected_by_ssao: true,
+        ..SpotLight::new(light.location, Rotator::new(STRAIGHT_DOWN, 0.0, 0.0))
+    }
+}
+
+fn fill_of(
+    [x, y, z]: [f64; 3],
+    color: [f32; 3],
+    intensity: f32,
+    kept_in: Option<LampBox>,
+) -> PointLight {
+    let below = [x, y, z - BULB_FILL_DROP_CM];
+    PointLight {
+        falloff_pow: BULB_FILL_FALLOFF,
+        kept_in,
+        ..point(below, color, intensity * BULB_FILL, BULB_FILL_CM)
     }
 }
 
@@ -441,7 +578,8 @@ fn light_exit(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
         return;
     };
     let [x, y] = flat(&grid.centre(exit));
-    glow(scene, assets, "hatch_sky", [x, y, 0.0], SKY_COLOR, GLOW);
+    let above = [x, y, 0.0];
+    glow(scene, assets, "hatch_sky", above, "sky", SKY_COLOR, GLOW);
     scene.spots.push(SpotLight {
         color: SKY_COLOR,
         intensity: SKY_LIGHT,
@@ -451,6 +589,7 @@ fn light_exit(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
         cast_shadows: true,
         shadow_resolution: ShadowResolution::Medium,
         haze: 0.035,
+        affected_by_ssao: true,
         ..SpotLight::new([x, y, SKY_HEIGHT_CM], Rotator::new(-88.0, 40.0, 0.0))
     });
 }
@@ -463,8 +602,9 @@ fn point(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Po
         attenuation_radius: radius,
         falloff_pow: 2.0,
         specular_color: None,
-        cast_specular: false,
-        affected_by_ssao: false,
+        cast_specular: true,
+        affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -483,19 +623,37 @@ fn glow(
     assets: &AssetSet,
     mesh: &str,
     at: [f64; 3],
+    name: &str,
     color: [f32; 3],
     brightness: f32,
 ) {
-    put(scene, assets, mesh, at, 0.0);
-    let ambient = scene.ambient;
-    if let Some(instance) = scene.instances.last_mut() {
-        instance.color = Some(glowing(ambient, color, brightness));
-    }
+    let mut instance = MeshInstance::new(assets.mesh_or_placeholder(mesh), at);
+    shine(scene, assets, &mut instance, name, color, brightness);
+    scene.instances.push(instance);
 }
 
-fn glowing(ambient: [f32; 3], color: [f32; 3], brightness: f32) -> [f32; 4] {
-    let [r, g, b] = [0, 1, 2].map(|i| color[i] * brightness / ambient[i].max(DARKEST_AMBIENT));
-    [r, g, b, 1.0]
+fn shine(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    instance: &mut MeshInstance,
+    name: &str,
+    color: [f32; 3],
+    brightness: f32,
+) {
+    let material = format!("shining {name}");
+    let own = instance.mesh.primitives.first().map(|part| &part.material);
+    if let Some(picture) = own.and_then(|own| scene.textures.get(own)).cloned() {
+        let glows = glow_picture_name(&material);
+        scene.textures.insert(glows, picture);
+    }
+    instance.mesh = assets.dressed(&instance.mesh, &material);
+    instance.color = Some(UNLIT);
+    let glow = color.map(|part| part * brightness);
+    let shining = Material {
+        glow,
+        ..Material::MATTE
+    };
+    scene.materials.insert(material, shining);
 }
 
 fn flicker(tick: u64, seed: u64) -> f64 {

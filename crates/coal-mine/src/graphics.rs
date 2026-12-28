@@ -2,7 +2,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tickora_mine::{Language, Words};
-use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality, Ssao};
+use tickora_render::{
+    AdapterInfo, Bloom, Fog, Material, Mesh, Relief, Sampling, Scene3, ShadowQuality, Ssao,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
@@ -14,6 +16,14 @@ pub enum Preset {
 
 impl Preset {
     pub const ALL: [Preset; 4] = [Preset::Low, Preset::Medium, Preset::High, Preset::Epic];
+
+    pub fn fitting(card: &AdapterInfo) -> Preset {
+        match card.device_type.as_str() {
+            "discrete_gpu" => Preset::Epic,
+            "integrated_gpu" | "cpu" => Preset::Low,
+            _ => Preset::Medium,
+        }
+    }
 
     pub fn words(self) -> Words {
         match self {
@@ -35,6 +45,7 @@ impl Preset {
                 ..epic
             },
             Preset::Medium => Graphics {
+                relief: Relief::Simple,
                 shadow_filter: ShadowQuality::Low,
                 filtering: 2,
                 contact_shadows: false,
@@ -46,6 +57,7 @@ impl Preset {
                 shadows: false,
                 shadow_filter: ShadowQuality::Low,
                 normal_maps: false,
+                relief: Relief::Off,
                 specular: false,
                 real_surfaces: false,
                 smooth_edges: false,
@@ -82,12 +94,21 @@ pub fn shadow_filter_name(filter: ShadowQuality) -> Words {
     }
 }
 
+pub fn relief_name(relief: Relief) -> Words {
+    match relief {
+        Relief::Off => Words::new("Off", "No"),
+        Relief::Simple => Words::new("Simple", "Simple"),
+        Relief::Full => Words::new("Full", "Completa"),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Graphics {
     pub shadows: bool,
     pub shadow_filter: ShadowQuality,
     pub contact_shadows: bool,
     pub normal_maps: bool,
+    pub relief: Relief,
     pub specular: bool,
     pub real_surfaces: bool,
     pub smooth_edges: bool,
@@ -108,6 +129,7 @@ impl Default for Graphics {
             shadow_filter: ShadowQuality::Medium,
             contact_shadows: true,
             normal_maps: true,
+            relief: Relief::Full,
             specular: true,
             real_surfaces: true,
             smooth_edges: true,
@@ -130,6 +152,30 @@ impl Graphics {
             .find(|preset| preset.graphics() == *self)
     }
 
+    pub fn with_the_relief_of_its_preset(self) -> Graphics {
+        let mut presets = Preset::ALL.into_iter().map(Preset::graphics);
+        let is_alike = |preset: &Graphics| {
+            let relief = preset.relief;
+            Graphics { relief, ..self } == *preset
+        };
+        presets.find(is_alike).unwrap_or(self)
+    }
+
+    pub fn shaders(&self) -> u64 {
+        let switches = [
+            self.shadows,
+            self.contact_shadows,
+            self.normal_maps,
+            self.specular,
+            self.real_surfaces,
+            self.smooth_edges,
+            self.colour_grade,
+        ];
+        switches
+            .into_iter()
+            .fold(self.relief as u64, |sum, is_on| 2 * sum + u64::from(is_on))
+    }
+
     pub fn apply(&self, scene: &mut Scene3, flattened: &mut Flattened) {
         let epic = Graphics::default();
         flattened.forget_the_dropped();
@@ -142,7 +188,12 @@ impl Graphics {
             tickora_mine::real_surfaces(&mut scene.materials);
         }
         if !self.specular {
-            scene.materials.clear();
+            for material in scene.materials.values_mut() {
+                *material = Material {
+                    depth: material.depth,
+                    ..Material::default()
+                };
+            }
         }
         scene.post.smooth_edges = self.smooth_edges;
         if self.filtering != epic.filtering {
@@ -179,6 +230,7 @@ impl Graphics {
         if !self.colour_grade {
             scene.post.saturation = 1.0;
             scene.post.cool_shadows = 0.0;
+            scene.effects.grade = None;
         }
     }
 }
@@ -216,6 +268,8 @@ impl Flattened {
 
 #[cfg(test)]
 mod tests {
+    use tickora_render::{PerspectiveCamera, Rotator};
+
     use super::*;
 
     #[test]
@@ -228,6 +282,25 @@ mod tests {
             graphics.fog = !graphics.fog;
             assert_eq!(graphics.preset(), None, "{preset:?}");
         }
+    }
+
+    #[test]
+    fn walls_keep_their_depth_without_specular() {
+        let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), 80.0).unwrap();
+        let mut scene = Scene3::new(camera);
+        let mut lining = Material::surface(0.5, 0.5);
+        lining.depth = 1.5;
+        scene.materials.insert("lining".to_string(), lining);
+        let graphics = Graphics {
+            specular: false,
+            ..Graphics::default()
+        };
+        graphics.apply(&mut scene, &mut Flattened::default());
+        let flat = Material {
+            depth: 1.5,
+            ..Material::default()
+        };
+        assert_eq!(scene.material("lining"), flat);
     }
 
     #[test]

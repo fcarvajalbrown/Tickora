@@ -127,6 +127,22 @@
   "peak_dbfs": -3.62,
   "sha256": "1a8bef72e278f28be179736b1f5148e886135abfafa8db4b71eb800498518023"
  },
+ "door_locked": {
+  "file": "door_locked.wav",
+  "source": {
+   "synth": "art/synth_things.json",
+   "id": "door_locked"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -7,
+  "seconds": 0.9,
+  "lufs_before": -19.42,
+  "gain_db": -5.58,
+  "lufs_after": -25.0,
+  "peak_dbfs": -6.58,
+  "sha256": "9d52ef2dbe6229803b4d85b8b1b527ef37b1251885d329de2f14a0a12b2bf3e6"
+ },
  "door_open": {
   "file": "door_open.wav",
   "source": {
@@ -159,6 +175,22 @@
   "peak_dbfs": -7.54,
   "sha256": "0c3d310f429470a208bc3121c03b16879c373f1309f6262702cbcaef3e21f852"
  },
+ "key": {
+  "file": "key.wav",
+  "source": {
+   "synth": "art/synth_things.json",
+   "id": "key"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -12,
+  "seconds": 0.6,
+  "lufs_before": -18.78,
+  "gain_db": -11.22,
+  "lufs_after": -30.0,
+  "peak_dbfs": -12.22,
+  "sha256": "47cf15cdb119f9f07e7f3b47bc9ef19751ef16eb249e2bbd49f125648b9c6a7d"
+ },
  "lamp": {
   "file": "lamp.wav",
   "source": {
@@ -174,6 +206,54 @@
   "lufs_after": -32.0,
   "peak_dbfs": -6.27,
   "sha256": "824045308ccdd06e487a9957f68ec07890757fcc9f4a725c7cac9d9bab44064d"
+ },
+ "lock_turn": {
+  "file": "lock_turn.wav",
+  "source": {
+   "synth": "art/synth_things.json",
+   "id": "lock_turn"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -9,
+  "seconds": 1.0,
+  "lufs_before": -20.79,
+  "gain_db": -6.21,
+  "lufs_after": -27.0,
+  "peak_dbfs": -7.21,
+  "sha256": "f15240188f187c85931ec14f90d2c142f77a56ec916e6ef750432cbe735d59a7"
+ },
+ "paper": {
+  "file": "paper.wav",
+  "source": {
+   "synth": "art/synth_things.json",
+   "id": "paper"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 0.8,
+  "lufs_before": -21.82,
+  "gain_db": -10.18,
+  "lufs_after": -32.0,
+  "peak_dbfs": -11.18,
+  "sha256": "1049770e0661722158de066decb8728a557f72d4379004a6629b8c9a30ddec0d"
+ },
+ "save": {
+  "file": "save.wav",
+  "source": {
+   "synth": "art/synth_things.json",
+   "id": "save"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -10,
+  "seconds": 2.2,
+  "lufs_before": -20.56,
+  "gain_db": -7.44,
+  "lufs_after": -28.0,
+  "peak_dbfs": -8.44,
+  "sha256": "857b311e0beecf15f8b178fd28a56b0ac83b3b21993ed3ec4e3abe1d83516f83"
  },
  "step_run_1": {
   "file": "step_run_1.wav",

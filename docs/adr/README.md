@@ -26,3 +26,6 @@
 | [0022](0022-the-story-lives-in-a-private-submodule.md) | The story of the games lives in a private submodule | Accepted |
 | [0024](0024-the-rules-of-a-level-live-in-the-engine.md) | The rules of a level live in the engine, and one program plays any project folder | Accepted |
 | [0025](0025-loose-files-and-one-pack-by-choice.md) | A finished game has loose files, and one pack by choice | Accepted |
+| [0026](0026-captions-only-when-a-player-asks.md) | Text for sounds appears only when a player asks for it | Accepted |
+| [0027](0027-four-room-shapes.md) | Rooms can be made from four simple shapes, and a shape can be a hole | Accepted |
+| [0028](0028-the-mine-s-pieces-live-in-the-project.md) | The new pieces of the mine go into the project once | Accepted |

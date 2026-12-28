@@ -7,9 +7,10 @@ use tickora_project::{Command, Json};
 
 use crate::VERSION;
 use crate::file::LinkFile;
+use crate::many::ManyDeletes;
 use crate::playing::{PlayOrder, Playing};
 use crate::questions::{Question, Reply};
-use crate::serve::Request;
+use crate::serve::{MUST_ASK, Request};
 use crate::wire::{LONGEST_LINE, Line, member, number, object, text};
 
 const CONNECTS_WITHIN: Duration = Duration::from_millis(500);
@@ -30,6 +31,7 @@ pub enum Found {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failed {
     Refused(String),
+    MustAsk(String),
     Busy(String),
     Lost(String),
 }
@@ -48,6 +50,7 @@ pub struct State {
     pub unsaved: Vec<AssetPath>,
     pub done: usize,
     pub undone: usize,
+    pub many_deletes: Option<ManyDeletes>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,6 +110,7 @@ fn state_of(json: &Json) -> Result<State, Failed> {
         unsaved: paths(json, "unsaved"),
         done: count("done").unwrap_or(0) as usize,
         undone: count("undone").unwrap_or(0) as usize,
+        many_deletes: member(json, "many_deletes").and_then(ManyDeletes::read),
     })
 }
 
@@ -165,6 +169,8 @@ impl Client {
             let why = why.unwrap_or("refused").to_string();
             if member(&answer, "busy") == Some(&Json::Flag(true)) {
                 Err(Failed::Busy(why))
+            } else if member(&answer, MUST_ASK) == Some(&Json::Flag(true)) {
+                Err(Failed::MustAsk(why))
             } else {
                 Err(Failed::Refused(why))
             }

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use tickora_render::{AdapterChoice, Presented, Renderer, WindowSurface};
@@ -10,9 +11,11 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
+use crate::canvas::Canvas;
 use crate::controllers::Controllers;
 use crate::game::{Action, ButtonInput, Game, KeyInput};
 use crate::leash::Leash;
+use crate::loading::{Parts, Waiting};
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
@@ -29,6 +32,36 @@ struct Graphics {
     surface: WindowSurface,
     renderer: Renderer,
     window: Arc<Window>,
+}
+
+struct Loading {
+    since: Instant,
+    reader: Option<JoinHandle<()>>,
+    parts: Option<Parts>,
+}
+
+impl Loading {
+    fn begin(read_ahead: fn()) -> Loading {
+        Loading {
+            since: Instant::now(),
+            reader: Some(thread::spawn(read_ahead)),
+            parts: None,
+        }
+    }
+
+    fn waiting(&self) -> Waiting {
+        Waiting::begun(self.since, self.parts.as_ref().map(Parts::loaded))
+    }
+
+    fn is_reading(&mut self) -> bool {
+        if self.reader.as_ref().is_some_and(|it| !it.is_finished()) {
+            return true;
+        }
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
+        false
+    }
 }
 
 #[cfg(windows)]
@@ -62,7 +95,9 @@ pub struct App<G: Game> {
     refusals: Refusals,
     controllers: Controllers,
     leash: Leash,
+    waits_behind: bool,
     graphics: Option<Graphics>,
+    loading: Option<Loading>,
     pub error: Option<String>,
 }
 
@@ -73,6 +108,7 @@ impl<G: Game> App<G> {
         note(format!("session {}", path.display()));
         running.game_mut().stage_mut().record_to(path);
         running.open_sound();
+        let waits_behind = options.in_background;
         Ok(App {
             options,
             running,
@@ -82,7 +118,9 @@ impl<G: Game> App<G> {
             refusals: Refusals::default(),
             controllers: Controllers::open(),
             leash,
+            waits_behind,
             graphics: None,
+            loading: None,
             error: None,
         })
     }
@@ -93,6 +131,8 @@ impl<G: Game> App<G> {
             .with_title(G::TITLE)
             .with_window_icon(icon())
             .with_inner_size(PhysicalSize::new(width, height))
+            .with_active(!self.waits_behind)
+            .with_visible(false)
             .with_fullscreen(self.fullscreen());
         let window = Arc::new(
             event_loop
@@ -114,14 +154,11 @@ impl<G: Game> App<G> {
             .game_mut()
             .stage_mut()
             .set_adapter(format!("{} ({})", info.name, info.backend));
-        if let Some((width, height)) = surface.size() {
-            let everything = self.running.everything(width, height);
-            let loaded =
-                renderer.preload_window(&mut surface, &everything.scene, &everything.display);
-            if let Err(reason) = loaded {
-                note(format!("the first picture was refused: {reason}"));
-            }
-        }
+        self.running.game_mut().meets(info);
+        let loading = Loading::begin(G::read_ahead);
+        present_waiting(&self.running, &renderer, &mut surface, loading.waiting())?;
+        self.loading = Some(loading);
+        window.set_visible(true);
         self.last = Instant::now();
         Ok(Graphics {
             surface,
@@ -133,6 +170,13 @@ impl<G: Game> App<G> {
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: String) {
         self.error = Some(error);
         event_loop.exit();
+    }
+
+    fn come_to_the_front(&self) {
+        if let Some(graphics) = &self.graphics {
+            graphics.window.set_minimized(false);
+            graphics.window.focus_window();
+        }
     }
 
     fn grab(&mut self) {
@@ -164,6 +208,9 @@ impl<G: Game> App<G> {
         self.last = Instant::now();
         let action = self.running.focus(focused);
         self.hold(action);
+        if focused && std::mem::take(&mut self.waits_behind) {
+            self.apply();
+        }
     }
 
     fn hold(&mut self, action: Action) {
@@ -196,11 +243,8 @@ impl<G: Game> App<G> {
     }
 
     fn fullscreen(&self) -> Option<Fullscreen> {
-        self.running
-            .game()
-            .preferences()
-            .fullscreen
-            .then_some(Fullscreen::Borderless(None))
+        let wants_it = self.running.game().preferences().fullscreen;
+        (wants_it && !self.waits_behind).then_some(Fullscreen::Borderless(None))
     }
 
     fn vsync(&self) -> bool {
@@ -247,7 +291,48 @@ impl<G: Game> App<G> {
         }
     }
 
+    fn go_on_loading(&mut self) -> Result<(), String> {
+        let (Some(loading), Some(graphics)) = (&mut self.loading, &mut self.graphics) else {
+            return Ok(());
+        };
+        let Graphics {
+            surface, renderer, ..
+        } = graphics;
+        self.controllers.poll();
+        let shown = present_waiting(&self.running, renderer, surface, loading.waiting())?;
+        let is_reading = loading.is_reading();
+        if is_reading || shown == Presented::Skipped {
+            thread::sleep(WITHOUT_A_PICTURE);
+        }
+        let Some((width, height)) = surface.size() else {
+            return Ok(());
+        };
+        if is_reading {
+            return Ok(());
+        }
+        let parts = loading
+            .parts
+            .get_or_insert_with(|| Parts::of(self.running.everything(width, height)));
+        if let Some(part) = parts.with_more() {
+            let sent = renderer.preload_window(surface, &part.scene, &part.display);
+            let Err(reason) = sent else {
+                return Ok(());
+            };
+            note(format!("the first picture was refused: {reason}"));
+        }
+        self.loading = None;
+        self.last = Instant::now();
+        self.measure.created = Some(self.last);
+        Ok(())
+    }
+
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
+        if self.loading.is_some() {
+            if let Err(error) = self.go_on_loading() {
+                self.fail(event_loop, error);
+            }
+            return;
+        }
         if !self.acquire(event_loop) {
             return;
         }
@@ -270,6 +355,9 @@ impl<G: Game> App<G> {
         let Some((width, height)) = graphics.surface.size() else {
             return;
         };
+        if load(&mut self.running, &graphics.renderer, &mut graphics.surface) {
+            self.last = Instant::now();
+        }
         let picturing = Instant::now();
         let picture = self.running.draw(width, height);
         self.measure.scene_ms = picturing.elapsed().as_secs_f64() * 1000.0;
@@ -347,6 +435,45 @@ impl<G: Game> App<G> {
     }
 }
 
+fn present_waiting<G: Game>(
+    running: &Running<G>,
+    renderer: &Renderer,
+    surface: &mut WindowSurface,
+    waiting: Waiting,
+) -> Result<Presented, String> {
+    let Some((width, height)) = surface.size() else {
+        return Ok(Presented::Skipped);
+    };
+    let mut canvas = Canvas::new(width, height);
+    running.game().waiting(&mut canvas, &waiting);
+    renderer.present_flat(surface, &canvas.rects)
+}
+
+fn is_for_a_game_on_screen(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::KeyboardInput { .. }
+            | WindowEvent::MouseInput { .. }
+            | WindowEvent::MouseWheel { .. }
+    )
+}
+
+fn load<G: Game>(
+    running: &mut Running<G>,
+    renderer: &Renderer,
+    surface: &mut WindowSurface,
+) -> bool {
+    let size = surface.size();
+    let Some(everything) = size.and_then(|(width, height)| running.to_load(width, height)) else {
+        return false;
+    };
+    let loaded = renderer.preload_window(surface, &everything.scene, &everything.display);
+    if let Err(reason) = loaded {
+        note(format!("the first picture was refused: {reason}"));
+    }
+    true
+}
+
 fn heard_from_the_mouse<G: Game>(running: &mut Running<G>, event: &WindowEvent) -> Option<Action> {
     match *event {
         WindowEvent::MouseInput { state, button, .. } => Some(running.button(ButtonInput {
@@ -385,8 +512,18 @@ impl<G: Game> ApplicationHandler for App<G> {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        if self.loading.is_some() && is_for_a_game_on_screen(&event) {
+            return;
+        }
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested if self.loading.is_some() => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                let action = self.running.close();
+                if action != Action::Quit {
+                    self.come_to_the_front();
+                }
+                self.act(event_loop, action);
+            }
             WindowEvent::Resized(size) => {
                 if let Some(graphics) = &mut self.graphics {
                     graphics

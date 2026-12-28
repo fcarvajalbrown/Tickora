@@ -25,6 +25,7 @@ use tickora_mcp::Playable;
 use tickora_objects::OnScreen;
 use tickora_play::Mover;
 use tickora_project::Saving;
+use tickora_render::Scene3;
 
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
@@ -573,6 +574,8 @@ impl Game for Window {
         eye.at = look::between(self.before.0, player, part);
         let creature = self.before.1.zip(creature);
         eye.creature = creature.map(|(before, now)| look::between(before, now, part));
+        eye.width = self.front.settings.view_width().into();
+        eye.picture = Some((width, height));
         if cellar.outcome() == Outcome::Playing {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
@@ -581,12 +584,22 @@ impl Game for Window {
         }
         let mut canvas = Canvas::new(width, height);
         self.write(&mut canvas);
-        let mut scene = look::scene(cellar, self.stage.ticks(), eye);
-        scene.camera.fov = self.front.settings.view_width().into();
+        let scene = look::scene(cellar, self.stage.ticks(), eye);
         Picture {
             display: self.front.settings.display(),
             ..Picture::new(scene, canvas.rects)
         }
+    }
+
+    fn preload(&self, scene: &mut Scene3) {
+        let elsewhere = self.stage.sim().elsewhere();
+        scene.levels_ahead = elsewhere
+            .map(|cellar| look::scene(&cellar, 0, look::eye(&cellar)).needs())
+            .collect();
+    }
+
+    fn shaders(&self) -> u64 {
+        self.front.settings.shaders()
     }
 
     fn sound() -> Option<Sound<Cellar>> {

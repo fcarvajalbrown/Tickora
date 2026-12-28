@@ -17,9 +17,9 @@
   "expect": [
     {"at": 200, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
     {"at": 600, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}},
-    {"at": 600, "audio": [0, 600], "sound": "creature_alert", "starts": {"min": 1}},
+    {"at": 600, "audio": [0, 600], "sound": "creature_alert, once, 2400 cm", "starts": {"min": 1}},
     {"at": 600, "audio": [0, 600], "sound": "caught", "starts": {"eq": 1}},
-    {"at": 600, "state_hash": "4760525334845555186"},
-    {"at": 600, "replay_hash": "7854499945349417850"}
+    {"at": 600, "state_hash": "17400763354164555623"},
+    {"at": 600, "replay_hash": "18314102225866850569"}
   ]
 }

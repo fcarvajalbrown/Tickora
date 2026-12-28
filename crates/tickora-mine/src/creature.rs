@@ -284,6 +284,7 @@ fn flare(scene: &mut Scene3, face: Joint, strength: f64) {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     });
 }
 
@@ -301,6 +302,7 @@ fn rim(scene: &mut Scene3, at: [f64; 2], shine: f64, distance: f64) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }

@@ -6,13 +6,16 @@ use serde_json::{Map, Value, json};
 use tickora_audio::Meters;
 use tickora_core::ecs::{Entity, FieldValue};
 use tickora_render::golden;
-use tickora_render::{Tolerance, Viewport};
+use tickora_render::{Image, Tolerance, Viewport};
 
 use crate::hearing::{self, Hearing};
 use crate::host::Host;
 use crate::shot::{self, Shot};
 
 pub const MAX_RUN_TICKS: u64 = 1_000_000;
+
+const PLACES_ACROSS: usize = 4;
+const PLACES_DOWN: usize = 3;
 
 const CHECK_KEYS: [&str; 8] = [
     "state_hash",
@@ -97,6 +100,21 @@ pub enum Check {
         to: u64,
         check: AudioCheck,
     },
+}
+
+impl Check {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Check::StateHash(_) => "state",
+            Check::ReplayHash(_) => "replay",
+            Check::Screenshot { .. } => "picture",
+            Check::Audio { .. } => "sound",
+            Check::Entities(_)
+            | Check::Component { .. }
+            | Check::Query { .. }
+            | Check::Field { .. } => "event",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -923,16 +941,21 @@ fn screenshot<H: Host + ?Sized>(
             brightened,
         } => {
             let in_the_dark = brightened.as_ref().filter(|_| comparison.passed);
-            let message = (!passed).then(|| {
+            let stored = (!passed).then(|| fs::read(&golden)).transpose();
+            let stored = stored.map_err(|e| format!("cannot read {}: {e}", golden.display()))?;
+            let stored = stored.map(|bytes| Image::from_png(&bytes)).transpose()?;
+            let message = stored.map(|stored| {
                 let seen = in_the_dark.unwrap_or(&comparison);
                 format!(
-                    "differs from {}{}: {} pixels, global error {}, max local error {}, max channel delta {}",
+                    "differs from {}{}: {} pixels, global error {}, max local error {}, max channel delta {}; brightness from the top left, {PLACES_ACROSS} across and {PLACES_DOWN} down: drawn {:?}, stored {:?}",
                     golden.display(),
                     if in_the_dark.is_some() { " in the dark, seen with both pictures brightened" } else { "" },
                     seen.differing_pixels,
                     seen.global_error,
                     seen.max_local_error,
-                    seen.max_channel_delta
+                    seen.max_channel_delta,
+                    brightness_by_place(&capture.image),
+                    brightness_by_place(&stored)
                 )
             });
             let brightened = brightened.map(|seen| {
@@ -956,6 +979,20 @@ fn screenshot<H: Host + ?Sized>(
             (passed, actual, message)
         }
     })
+}
+
+fn brightness_by_place(image: &Image) -> Vec<f64> {
+    let (width, height) = (image.width as usize, image.height as usize);
+    let mut places = [(0u64, 0u64); PLACES_ACROSS * PLACES_DOWN];
+    for (index, pixel) in image.pixels.chunks_exact(4).enumerate() {
+        let across = index % width * PLACES_ACROSS / width;
+        let down = index / width * PLACES_DOWN / height;
+        let (sum, count) = &mut places[down * PLACES_ACROSS + across];
+        *sum += pixel[..3].iter().map(|c| u64::from(*c)).sum::<u64>();
+        *count += 3;
+    }
+    let mean = |(sum, count): (u64, u64)| (sum * 10 / count.max(1)) as f64 / 10.0;
+    places.into_iter().map(mean).collect()
 }
 
 fn audio(meters: &Meters, check: &AudioCheck) -> (bool, Value, Option<String>) {

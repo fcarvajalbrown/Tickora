@@ -5,7 +5,7 @@ use tickora_render::ambient::MAX_PROBES;
 use tickora_render::bake::{Bake, LightSet};
 use tickora_render::{Indirect, MeshInstance, PointLight, ProbeBox, ProbeField, Scene3, SpotLight};
 
-use super::{Eye, Frame, Sight, assets, centre, gallery, lamp_lights, places, roof_cm, tile_under};
+use super::{Eye, Frame, Sight, assets, centre, gallery, hung_lamp, laid, places, tile_under};
 use crate::grid::{Grid, Tile, VAULT};
 use crate::sim::Mine;
 
@@ -23,6 +23,7 @@ const GLASS_FILL: f64 = 0.1;
 const GLASS_DROP_CM: f64 = 30.0;
 
 const FILE: &[u8] = include_bytes!("../../../../assets/gen/mine/light/mine.tkp");
+const KIT_FILE: &[u8] = include_bytes!("../../../../assets/gen/mine/light/kit.tkp");
 const FAR_EYE: Eye = Eye {
     location: [10_000_000.0, 10_000_000.0, 0.0],
     yaw: 0.0,
@@ -68,8 +69,7 @@ fn bulbs(grid: &Grid) -> Vec<Bulb> {
     let lamps = grid.tiles().filter(|tile| grid.cell(*tile) == b'o');
     let mut bulbs: Vec<Bulb> = lamps
         .map(|tile| {
-            let [x, y] = centre(grid, tile);
-            let (spot, glow) = lamp_lights([x, y, roof_cm(grid, tile)], 1.0);
+            let (spot, glow) = hung_lamp(grid, tile, 1.0);
             Bulb {
                 name: format!("lamp {} {}", tile.row, tile.column),
                 spot: Some(spot),
@@ -141,6 +141,7 @@ pub fn bake_scene(mine: &Mine) -> (Scene3, Vec<ProbeBox>, Vec<LightSet>) {
         materials: assets.materials.clone(),
         ..Scene3::new(FAR_EYE.camera())
     };
+    laid::dress(&mut scene);
     let mut sets = Vec::new();
     for bulb in bulbs(grid) {
         let mut set = LightSet {
@@ -290,10 +291,25 @@ pub(super) fn keep_the_glass(instances: &mut [MeshInstance], indirect: &Indirect
     }
 }
 
+pub fn file_name() -> &'static str {
+    if laid::kit().is_some() {
+        "kit.tkp"
+    } else {
+        "mine.tkp"
+    }
+}
+
 pub fn baked(grid: &Grid) -> Option<&'static Bounce> {
     static BOUNCE: OnceLock<Option<Bounce>> = OnceLock::new();
     BOUNCE
-        .get_or_init(|| Bounce::read(&Grid::mine(), FILE).ok())
+        .get_or_init(|| {
+            let file = if laid::kit().is_some() {
+                KIT_FILE
+            } else {
+                FILE
+            };
+            Bounce::read(&Grid::mine(), file).ok()
+        })
         .as_ref()
         .filter(|bounce| bounce.probes.keys().all(|tile| !grid.is_rock(*tile)))
 }

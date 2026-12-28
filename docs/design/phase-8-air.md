@@ -24,7 +24,7 @@ HPL3 first, HPL2's open source where HPL3 is silent, Unreal where both are.
 | Fog space | before tone mapping | HPL3 pipeline | linear HDR |
 | Beam haze | method not found | own choice | each spot's cone and radius clip the view ray, 8 midpoint steps, one shadow tap per step on shadowed spots |
 | Bloom | bright pass over the white point, blurred, added before tone mapping | HPL3 for the order, HPL2 `PostEffect_Bloom.cpp` for low resolution separable blur | threshold, width, tint, strength; three levels |
-| Grain | has it, formula not found | own choice | integer hash of pixel and tick, multiplied in linear space |
+| Grain | has it, formula not found | own choice | integer hash of pixel and tick, multiplied in linear space; from 1620 pixels of height a grain is 2 pixels wide |
 | Vignette, saturation | colour grading is listed, formulas not found | own choice | smoothstep from 0.35 of the half diagonal; mix with luma |
 
 ## The mine

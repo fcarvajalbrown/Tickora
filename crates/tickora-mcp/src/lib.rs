@@ -6,6 +6,7 @@ pub mod desk;
 pub mod doctor;
 pub mod editing;
 pub mod engine;
+pub mod every;
 pub mod game;
 pub mod hearing;
 pub mod host;
@@ -22,6 +23,7 @@ pub mod schemas;
 pub mod scripts;
 pub mod server;
 pub mod session;
+mod several;
 pub mod shot;
 pub mod tools;
 

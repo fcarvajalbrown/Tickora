@@ -114,6 +114,10 @@ impl Levels {
         &self.first
     }
 
+    pub fn all(&self) -> impl Iterator<Item = &Arc<Plan>> {
+        std::iter::once(&self.first).chain(self.others.values())
+    }
+
     pub fn get(&self, file: &str) -> Option<&Arc<Plan>> {
         if self.first.file.as_str() == file {
             return Some(&self.first);

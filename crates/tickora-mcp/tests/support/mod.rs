@@ -62,9 +62,15 @@ pub struct Client {
 
 impl Client {
     pub fn start(binary: &str, args: &[&str], folder: &Path) -> Self {
+        Client::start_for_a_person(binary, args, folder, &folder.join("nobody"))
+    }
+
+    pub fn start_for_a_person(binary: &str, args: &[&str], folder: &Path, data: &Path) -> Self {
         let mut server = Command::new(binary)
             .args(args)
             .current_dir(folder)
+            .env("LOCALAPPDATA", data)
+            .env("XDG_DATA_HOME", data)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()

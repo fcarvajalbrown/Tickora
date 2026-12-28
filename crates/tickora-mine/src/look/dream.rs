@@ -89,10 +89,14 @@ const LANTERN: Lantern = Lantern {
     open_radius_cm: 900.0,
     open_round_intensity: 1.3,
     open_round_radius_cm: 800.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 1.0,
     falloff: 1.0,
     round_falloff: 1.0,
     open_falloff: 1.0,
     open_fov: 124.0,
+    open_dip: 0.0,
+    open_shadow_slope: 1.0,
     open_at_the_flame: false,
     occluded: false,
 };
@@ -796,6 +800,7 @@ fn fill(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Poi
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 

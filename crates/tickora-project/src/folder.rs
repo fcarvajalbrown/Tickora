@@ -20,6 +20,7 @@ use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
 use crate::member_text::{members, with_member, without_member};
 use crate::meter_file::{meter_file, meters_of};
+use crate::origin::{Origin, a_step_made_it, another_worked_in_it};
 use crate::outside::{Stamp, stamp};
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
 use crate::read;
@@ -118,6 +119,7 @@ pub struct ProjectFile {
 pub(crate) struct Saved {
     pub bytes: Vec<u8>,
     pub level: Level,
+    pub origin: Origin,
 }
 
 const SHARED: [(&str, &str); 2] = [(SCRIPT_FOLDER, SCRIPT_ENDING), (GRAPH_FOLDER, GRAPH_ENDING)];
@@ -125,7 +127,7 @@ const SHARED: [(&str, &str); 2] = [(SCRIPT_FOLDER, SCRIPT_ENDING), (GRAPH_FOLDER
 #[derive(Clone, Debug)]
 pub(crate) struct SavedScript {
     pub text: String,
-    pub is_ours: bool,
+    pub origin: Origin,
 }
 
 #[derive(Clone, Debug)]
@@ -140,7 +142,9 @@ pub struct ProjectFolder {
     pub(crate) stamps: BTreeMap<AssetPath, Stamp>,
     pub(crate) doubts: BTreeMap<AssetPath, Option<Vec<u8>>>,
     may_go: BTreeSet<AssetPath>,
+    has_left: BTreeSet<AssetPath>,
     taken_back: BTreeSet<AssetPath>,
+    from_before: BTreeSet<AssetPath>,
     warnings: Vec<Warning>,
     lasting_warnings: usize,
 }
@@ -158,6 +162,7 @@ struct Pending<'a> {
     file: AssetPath,
     path: PathBuf,
     bytes: Vec<u8>,
+    was_there: bool,
     content: Content<'a>,
 }
 
@@ -614,7 +619,9 @@ impl ProjectFolder {
             stamps: BTreeMap::new(),
             doubts: BTreeMap::new(),
             may_go: BTreeSet::new(),
+            has_left: BTreeSet::new(),
             taken_back: BTreeSet::new(),
+            from_before: BTreeSet::new(),
             warnings: Vec::new(),
             lasting_warnings: 0,
         }
@@ -640,7 +647,13 @@ impl ProjectFolder {
         for ((file, bytes), level) in found.into_iter().zip(levels) {
             match level {
                 Ok(level) => {
-                    self.saved.insert(file, Saved { bytes, level });
+                    let origin = Origin::default();
+                    let saved = Saved {
+                        bytes,
+                        level,
+                        origin,
+                    };
+                    self.saved.insert(file, saved);
                 }
                 Err(error) => faults.push(format!("{file}: {error}")),
             }
@@ -696,8 +709,8 @@ impl ProjectFolder {
     fn read_text_files(&mut self, project: Project) -> Result<Project, String> {
         for file in text_files(&self.root) {
             if let Ok(Some(text)) = script_text(&self.root, &file) {
-                let is_ours = false;
-                self.scripts.insert(file, SavedScript { text, is_ours });
+                let origin = Origin::default();
+                self.scripts.insert(file, SavedScript { text, origin });
             }
         }
         let mut texts = self.saved_texts();
@@ -759,8 +772,8 @@ impl ProjectFolder {
             match script_text(&self.root, &file) {
                 Ok(text) => {
                     let text = text.unwrap_or_default();
-                    let is_ours = false;
-                    self.scripts.insert(file, SavedScript { text, is_ours });
+                    let origin = Origin::default();
+                    self.scripts.insert(file, SavedScript { text, origin });
                 }
                 Err(reason) => self.warn(reason),
             }
@@ -814,6 +827,66 @@ impl ProjectFolder {
             .filter(|(file, _)| text_of(project, file).is_none())
     }
 
+    fn all_gone<'a>(
+        &'a self,
+        project: &'a Project,
+    ) -> impl Iterator<Item = (&'a AssetPath, Origin)> {
+        let levels = self.gone(project);
+        let levels = levels.map(|file| (file, self.saved[file].origin));
+        let scripts = self.scripts_gone(project);
+        levels.chain(scripts.map(|(file, saved)| (file, saved.origin)))
+    }
+
+    pub fn start_without(&self, project: &Project, file: &AssetPath) -> Option<String> {
+        if self.is_the_first_level(file) {
+            return Some(format!(
+                "The game starts in this level. Once it is gone from the disk, the game does not start until first_level in {PROJECT_FILE} names another one."
+            ));
+        }
+        if self.first_level(project) != Some(file) {
+            return None;
+        }
+        let mut levels = project.levels().map(|(file, _)| file);
+        let next = levels.find(|other| *other != file)?;
+        Some(format!(
+            "The game starts in this level, the first by name. Once it is gone from the disk, the game starts in {next}."
+        ))
+    }
+
+    fn is_the_first_level(&self, file: &AssetPath) -> bool {
+        self.about.first_level.as_ref() == Some(file)
+    }
+
+    fn may_leave_the_disk(&self, file: &AssetPath, origin: Origin) -> bool {
+        self.may_go.contains(file)
+            || (origin.may_be_taken_back() && !self.is_the_first_level(file))
+            || place(&self.root, file).is_ok_and(|path| contents(&path, file) == Ok(None))
+    }
+
+    fn why_it_stays(&self, file: &AssetPath, origin: Origin) -> String {
+        let why = if origin.may_be_taken_back() {
+            format!(
+                "{PROJECT_FILE} names it as the level the game starts in. Name another first_level there"
+            )
+        } else {
+            let whose = if origin.is_ours {
+                "it holds saved work of somebody else than who made it"
+            } else {
+                "it was there before"
+            };
+            format!(
+                "saving does not delete files: {whose}. To be rid of it, delete the file itself (an agent asks with tickora_delete_file)"
+            )
+        };
+        format!(
+            "nothing is saved: {file} is no longer in the project, but still on the disk, and {why}, then save again. To have it back, use Redo or open the project again"
+        )
+    }
+
+    pub fn is_only_on_the_disk(&self, project: &Project, file: &AssetPath) -> bool {
+        self.all_gone(project).any(|(gone, _)| gone == file)
+    }
+
     pub fn texts_gone(&self, project: &Project) -> Vec<AssetPath> {
         self.scripts_gone(project)
             .map(|(file, _)| file.clone())
@@ -863,6 +936,14 @@ impl ProjectFolder {
         commands
     }
 
+    pub fn files_with_lost_work(&self, before: &Project, after: &Project) -> Vec<AssetPath> {
+        let stays = self.changes(after);
+        let lost = self.changes(before).into_iter();
+        let lost = lost.filter(|change| !stays.contains(change));
+        let lost: BTreeSet<AssetPath> = lost.map(|change| change.file).collect();
+        lost.into_iter().collect()
+    }
+
     pub fn let_go(&mut self, files: impl IntoIterator<Item = AssetPath>) {
         self.may_go.extend(files);
     }
@@ -872,10 +953,11 @@ impl ProjectFolder {
         project: &Project,
     ) -> Result<(Project, Vec<AssetPath>), String> {
         let levels = self.gone(project);
+        let levels = levels.filter(|file| !self.saved[*file].origin.may_be_taken_back());
         let levels = levels.map(|file| (file.clone(), self.saved[file].level.clone()));
         let levels: Vec<(AssetPath, Level)> = levels.collect();
         let texts = self.scripts_gone(project);
-        let texts = texts.filter(|(_, saved)| !saved.is_ours);
+        let texts = texts.filter(|(_, saved)| !saved.origin.may_be_taken_back());
         let texts = texts.map(|(file, saved)| (file.clone(), saved.text.clone()));
         let (texts, scripts): (Vec<_>, Vec<_>) = texts.partition(|(file, _)| is_text_file(file));
         let files = levels.iter().map(|(file, _)| file);
@@ -890,8 +972,12 @@ impl ProjectFolder {
 
     pub fn was_undone(&mut self, step: &Step) {
         for file in agreed_deletions(step) {
-            if self.may_go.remove(&file) {
+            let was_waiting = self.may_go.remove(&file);
+            let had_left = self.has_left.remove(&file);
+            if was_waiting || had_left {
                 self.taken_back.insert(file);
+            } else {
+                self.taken_back.remove(&file);
             }
         }
     }
@@ -927,16 +1013,15 @@ impl ProjectFolder {
     }
 
     pub fn save(&mut self, project: &Project) -> Result<Vec<AssetPath>, String> {
-        let scripts = self.scripts_gone(project);
-        let scripts = scripts.filter(|(_, saved)| !saved.is_ours);
-        let gone = self.gone(project).chain(scripts.map(|(file, _)| file));
-        let mut gone = gone.filter(|file| !self.may_go.contains(*file));
-        if let Some(file) = gone.next() {
-            return Err(format!(
-                "nothing is saved: {file} was deleted or moved, and saving does not delete files"
-            ));
+        let mut gone = self.all_gone(project);
+        let stays = gone.find(|(file, origin)| !self.may_leave_the_disk(file, *origin));
+        if let Some((file, origin)) = stays {
+            return Err(self.why_it_stays(file, origin));
         }
         drop(gone);
+        let is_back =
+            |file: &AssetPath| project.level(file).is_some() || text_of(project, file).is_some();
+        self.may_go.retain(|file| !is_back(file));
         self.write_files(project, |_| true)
     }
 
@@ -967,13 +1052,8 @@ impl ProjectFolder {
         if self.about_is_new {
             pending.push(self.pending(plain(PROJECT_FILE), Content::About(self.about.write()))?);
         }
-        for (file, saved) in self.scripts_gone(project) {
-            if is_wanted(file) && (saved.is_ours || self.may_go.contains(file)) {
-                pending.push(self.pending(file.clone(), Content::Gone)?);
-            }
-        }
-        for file in self.gone(project) {
-            if is_wanted(file) && self.may_go.contains(file) {
+        for (file, origin) in self.all_gone(project) {
+            if is_wanted(file) && self.may_leave_the_disk(file, origin) {
                 pending.push(self.pending(file.clone(), Content::Gone)?);
             }
         }
@@ -982,6 +1062,7 @@ impl ProjectFolder {
             file,
             path,
             bytes,
+            was_there,
             content,
         } in pending
         {
@@ -994,30 +1075,76 @@ impl ProjectFolder {
                 Some(stamp) => self.stamps.insert(file.clone(), stamp),
                 None => self.stamps.remove(&file),
             };
+            let made_now = Origin {
+                is_ours: !was_there
+                    && (!self.from_before.contains(&file) || a_step_made_it(project, &file)),
+                ..Origin::default()
+            };
+            if !matches!(content, Content::Gone) {
+                self.has_left.remove(&file);
+            }
             match content {
                 Content::About(_) => {
                     self.about_is_new = false;
                     self.others.insert(file.clone(), bytes);
                 }
                 Content::Level(level) => {
-                    let level = level.clone();
-                    self.saved.insert(file.clone(), Saved { bytes, level });
+                    let known = self.saved.get(&file).map(|saved| saved.origin);
+                    let saved = Saved {
+                        bytes,
+                        level: level.clone(),
+                        origin: known.unwrap_or(made_now),
+                    };
+                    self.saved.insert(file.clone(), saved);
                 }
                 Content::Script(text) => {
-                    let is_ours = self.scripts.get(&file).is_none_or(|saved| saved.is_ours);
-                    let text = text.to_string();
-                    let saved = SavedScript { text, is_ours };
+                    let known = self.scripts.get(&file).map(|saved| saved.origin);
+                    let saved = SavedScript {
+                        text: text.to_string(),
+                        origin: known.unwrap_or(made_now),
+                    };
                     self.scripts.insert(file.clone(), saved);
                 }
                 Content::Gone => {
-                    self.saved.remove(&file);
-                    self.scripts.remove(&file);
-                    self.may_go.remove(&file);
+                    self.forget(&file);
+                    if self.may_go.remove(&file) {
+                        self.has_left.insert(file.clone());
+                    }
                 }
             }
             written.push(file);
         }
+        self.see_whose_work_is_saved(project, is_wanted);
         Ok(written)
+    }
+
+    pub(crate) fn forget(&mut self, file: &AssetPath) {
+        let level = self.saved.remove(file).map(|saved| saved.origin);
+        let script = self.scripts.remove(file).map(|saved| saved.origin);
+        if level.or(script).is_some_and(|origin| !origin.is_ours) {
+            self.from_before.insert(file.clone());
+        }
+    }
+
+    pub(crate) fn was_taken_away_by_another(&mut self, file: &AssetPath) {
+        self.from_before.remove(file);
+    }
+
+    fn see_whose_work_is_saved(
+        &mut self,
+        project: &Project,
+        is_wanted: impl Fn(&AssetPath) -> bool,
+    ) {
+        let levels = self.saved.iter_mut();
+        let levels = levels.map(|(file, saved)| (file, &mut saved.origin));
+        let scripts = self.scripts.iter_mut();
+        let scripts = scripts.map(|(file, saved)| (file, &mut saved.origin));
+        for (file, origin) in levels.chain(scripts) {
+            let is_saved = project.level(file).is_some() || text_of(project, file).is_some();
+            if origin.is_ours && is_saved && is_wanted(file) {
+                origin.holds_work_of_another = another_worked_in_it(project, file);
+            }
+        }
     }
 
     pub fn write_copy(&self, project: &Project, root: &Path) -> Result<(), String> {
@@ -1073,6 +1200,7 @@ impl ProjectFolder {
             file,
             path,
             bytes,
+            was_there: found.is_some(),
             content,
         })
     }

@@ -1,7 +1,8 @@
-use tickora_project::{Hundredths, Kind, Object, Settings, Value};
+use tickora_project::{Hundredths, Kind, Kinds, Object, Settings, Value};
 use tickora_render::math::Vec3;
 use tickora_render::{
-    Bloom, DecalBox, Encode, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight,
+    Bloom, DecalBox, Encode, Fog, LampBox, PointLight, Post, Rotator, Scene3, ShadowResolution,
+    SpotLight,
 };
 
 use crate::decals::Decal;
@@ -52,6 +53,13 @@ impl<'a> Table<'a> {
         }
     }
 
+    fn vector(&self, name: &str) -> Option<Vec3> {
+        match self.value(name)? {
+            Value::Vector(parts) => Some(parts.map(Hundredths::to_f64)),
+            _ => None,
+        }
+    }
+
     pub fn text(&self, name: &str) -> Option<&'a str> {
         match self.value(name)? {
             Value::Text(text) => Some(text),
@@ -69,6 +77,26 @@ pub(crate) fn turn(object: &Object) -> Rotator {
     Rotator::new(pitch, yaw, roll)
 }
 
+pub fn lamp_box(object: &Object, kinds: &Kinds) -> Option<LampBox> {
+    let kind = kinds.get(object.kind())?;
+    let settings = object.settings();
+    kept_in(object, Table { kind, settings }).flatten()
+}
+
+fn kept_in(object: &Object, table: Table) -> Option<Option<LampBox>> {
+    if !table.flag("in_box")? {
+        return Some(None);
+    }
+    let (from, size) = (table.vector("box_offset")?, table.vector("box_size")?);
+    let lamp = place(object);
+    Some(Some(LampBox {
+        middle: [0, 1, 2].map(|axis| lamp[axis] + from[axis]),
+        size,
+        yaw: table.fixed("box_turn")?,
+        fade: table.fixed("box_fade")?,
+    }))
+}
+
 pub(crate) fn point_light(object: &Object, table: Table) -> Option<PointLight> {
     Some(PointLight {
         affected_by_ssao: false,
@@ -79,6 +107,7 @@ pub(crate) fn point_light(object: &Object, table: Table) -> Option<PointLight> {
         falloff_pow: table.real("falloff_pow")?,
         specular_color: None,
         cast_specular: table.flag("cast_specular")?,
+        kept_in: kept_in(object, table)?,
     })
 }
 
@@ -100,6 +129,7 @@ pub(crate) fn spot_light(object: &Object, table: Table) -> Option<SpotLight> {
         },
         cast_specular: table.flag("cast_specular")?,
         haze: table.real("haze")?,
+        kept_in: kept_in(object, table)?,
         ..SpotLight::new(place(object), turn(object))
     })
 }

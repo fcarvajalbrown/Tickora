@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
 use serde_json::Value;
@@ -13,6 +14,9 @@ use super::marks::{self, Spot, Standing};
 use crate::grid::{Grid, Tile};
 
 pub const SWITCH: &str = "TICKORA_MINE_KIT";
+const PROJECT: &str = "assets/gen";
+const IN_THE_PROJECT: &str = "assets/gen/mine_kit";
+const PACKAGE: &str = "package.json";
 const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
 const FORMAT: &str = "tickora-mine-laid";
 const RAILS: &str = "look_rail_";
@@ -97,6 +101,8 @@ struct Table {
     stand_ins: BTreeMap<String, Levels>,
     meshes: Vec<Arc<Mesh>>,
     missing: BTreeSet<String>,
+    asked: BTreeSet<String>,
+    there: usize,
 }
 
 pub(super) struct Kit {
@@ -165,6 +171,8 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
     };
     let mut tiles = BTreeMap::new();
     let mut missing = BTreeSet::new();
+    let mut asked: BTreeSet<String> = stand_in_names().collect();
+    asked.extend([BEND, START].map(String::from));
     let listed = told["tiles"].as_object().ok_or("places no tiles")?;
     for (key, pieces) in listed {
         let place = place_of(key).ok_or_else(|| format!("names the tile {key:?}"))?;
@@ -174,6 +182,7 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         for piece in pieces {
             let name = piece[0].as_str().ok_or_else(|| format!("{key}: no name"))?;
             let number = |at: usize| piece[at].as_f64().ok_or_else(|| format!("{key}: {name}"));
+            asked.insert(name.to_string());
             let at = [number(1)?, number(2)?, number(3)?];
             let Some(levels) = shelf.levels(name) else {
                 missing.insert(name.to_string());
@@ -224,6 +233,8 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
             stand_ins.insert(name, levels);
         }
     }
+    let there = asked.iter().filter(|name| shelf.levels(name).is_some());
+    let there = there.count();
     let meshes = shelf.known.into_values().flatten().flatten().collect();
     Ok(Table {
         tiles,
@@ -234,6 +245,8 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         stand_ins,
         meshes,
         missing,
+        asked,
+        there,
     })
 }
 
@@ -275,6 +288,7 @@ fn load(folder: &Path) -> Result<Kit, String> {
             names.join(" ")
         );
     }
+    eprintln!("kit: {} of {} pieces", table.there, table.asked.len());
     let textures = set.textures.iter();
     let mut textures: BTreeMap<String, Arc<Image>> = textures
         .map(|(name, texture)| (name.clone(), texture.image.clone()))
@@ -348,11 +362,28 @@ fn stain(table: &mut Table, set: &AssetSet) {
     }
 }
 
+fn starts() -> impl Iterator<Item = PathBuf> {
+    let run_by_cargo = std::env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from);
+    let program = std::env::current_exe().ok();
+    let beside = program.and_then(|program| Some(program.parent()?.to_path_buf()));
+    run_by_cargo.into_iter().chain(beside)
+}
+
+fn folder(named: Option<OsString>, starts: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    if let Some(named) = named.filter(|named| !named.is_empty()) {
+        return Some(PathBuf::from(named));
+    }
+    let is_a_home = |at: &&Path| at.join(PROJECT).is_dir() || at.join(PACKAGE).is_file();
+    starts
+        .filter_map(|start| Some(start.ancestors().find(is_a_home)?.join(IN_THE_PROJECT)))
+        .find(|kit| kit.is_dir())
+}
+
 pub(super) fn kit() -> Option<&'static Kit> {
     static KIT: OnceLock<Option<Kit>> = OnceLock::new();
     let found = KIT.get_or_init(|| {
-        let folder = std::env::var_os(SWITCH).filter(|folder| !folder.is_empty())?;
-        load(Path::new(&folder))
+        let folder = folder(std::env::var_os(SWITCH), starts())?;
+        load(&folder)
             .map_err(|why| eprintln!("{SWITCH}: {why}; the mine is drawn as before"))
             .ok()
     });
@@ -484,6 +515,8 @@ pub(super) fn stock(scene: &mut Scene3) {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
     use crate::grid::Grid;
 
@@ -688,5 +721,64 @@ mod tests {
         assert_eq!(kit.far(), 2);
         assert!(kit.pieces(Tile::new(0, 0)).is_none());
         assert!(kit.pieces(Tile::new(17, 4)).is_some());
+    }
+
+    const BLOCK: &[u8] =
+        include_bytes!("../../../../assets/gen/mine/meshes/gallery_floor_a_far.glb");
+
+    fn project(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("tickora-kit-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("crates/coal-mine")).unwrap();
+        fs::create_dir_all(root.join(PROJECT)).unwrap();
+        root
+    }
+
+    fn put_a_stand_in_kit(root: &Path) -> PathBuf {
+        let kit = root.join(IN_THE_PROJECT);
+        fs::create_dir_all(kit.join("meshes")).unwrap();
+        for name in &read(TABLE, stub).unwrap().asked {
+            for level in ["", "_mid", "_far"] {
+                fs::write(kit.join(format!("meshes/{name}{level}.glb")), BLOCK).unwrap();
+            }
+        }
+        kit
+    }
+
+    #[test]
+    fn a_kit_in_the_project_is_found_and_counted_and_a_lost_piece_is_missed() {
+        let root = project("counted");
+        let kit = put_a_stand_in_kit(&root);
+        let started = [root.join("crates/coal-mine")];
+        let found = folder(None, started.into_iter()).unwrap();
+        assert_eq!(found, kit);
+        let table = load(&found).unwrap().table;
+        assert_eq!(table.there, table.asked.len());
+        assert_eq!(table.tiles.len(), read(TABLE, stub).unwrap().tiles.len());
+        fs::remove_file(kit.join(format!("meshes/{BEND}_far.glb"))).unwrap();
+        let table = load(&found).unwrap().table;
+        assert_eq!(table.there, table.asked.len() - 1);
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn the_folder_a_maker_names_comes_first_and_a_package_looks_no_further_than_itself() {
+        let root = project("found");
+        let started = || [root.join("crates/coal-mine")].into_iter();
+        assert_eq!(folder(None, started()), None);
+        let kit = root.join(IN_THE_PROJECT);
+        fs::create_dir_all(&kit).unwrap();
+        assert_eq!(folder(Some(OsString::new()), started()), Some(kit));
+        let named = Some(OsString::from("elsewhere"));
+        assert_eq!(folder(named, started()), Some(PathBuf::from("elsewhere")));
+        let unpacked = root.join("work/coal-mine");
+        fs::create_dir_all(&unpacked).unwrap();
+        fs::write(unpacked.join(PACKAGE), "{}").unwrap();
+        let beside = || [unpacked.clone()].into_iter();
+        assert_eq!(folder(None, beside()), None);
+        let kit = unpacked.join(IN_THE_PROJECT);
+        fs::create_dir_all(&kit).unwrap();
+        assert_eq!(folder(None, beside()), Some(kit));
+        fs::remove_dir_all(&root).unwrap();
     }
 }

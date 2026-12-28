@@ -289,6 +289,8 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_place_object",
             "tickora_set_object",
             "tickora_set_level",
+            "tickora_new_level",
+            "tickora_copy_objects",
             "tickora_delete_object",
             "tickora_undo",
             "tickora_redo",

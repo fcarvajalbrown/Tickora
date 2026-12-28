@@ -94,6 +94,7 @@ fn point_light(location: Vec3, intensity: f32) -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 

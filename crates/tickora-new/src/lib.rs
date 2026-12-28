@@ -4,6 +4,12 @@ use std::path::{Path, PathBuf};
 const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
+const ONLY_FOR_THE_ENGINE: [&str; 4] = [
+    "tests/letters/lose.json",
+    "tests/letters/win.json",
+    "tests/old_and_new.rs",
+    "tests/wider_room.rs",
+];
 const ENGINE_CRATES: &str = "path = \"../../crates/";
 const TITLE_IN_SPANISH: &str = "Juego de Inicio";
 const LONGEST_NAME: usize = 40;
@@ -129,9 +135,9 @@ impl Order {
     }
 }
 
-pub fn engine_folder() -> PathBuf {
-    let built_in = || env!("CARGO_MANIFEST_DIR").into();
-    let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(built_in));
+pub fn engine_folder(built_in: &str) -> PathBuf {
+    let started_by_cargo = std::env::var_os("CARGO_MANIFEST_DIR");
+    let here = started_by_cargo.map_or_else(|| PathBuf::from(built_in), PathBuf::from);
     here.ancestors().nth(2).unwrap_or(&here).to_path_buf()
 }
 
@@ -230,6 +236,12 @@ fn gather(root: &Path, inside: &Path, files: &mut Vec<(PathBuf, Vec<u8>)>) -> Re
         }
         let (path, inside) = (entry.path(), inside.join(&name));
         let kind = entry.file_type().map_err(|e| cannot("read", &path, &e))?;
+        if ONLY_FOR_THE_ENGINE
+            .iter()
+            .any(|only| inside == Path::new(only))
+        {
+            continue;
+        }
         if kind.is_dir() {
             gather(root, &inside, files)?;
         } else {

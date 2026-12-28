@@ -291,7 +291,11 @@ impl Row {
     }
 
     pub fn size(&self) -> [Hundredths; 3] {
-        match self.settings.get("size") {
+        self.vector("size")
+    }
+
+    pub fn vector(&self, name: &str) -> [Hundredths; 3] {
+        match self.settings.get(name) {
             Some(Value::Vector(size)) => *size,
             _ => [Hundredths::ZERO; 3],
         }

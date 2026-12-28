@@ -3,10 +3,12 @@ use std::time::Duration;
 
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
-use tickora_render::{Display, PixelRect, Scene3, ViewMode};
+use tickora_render::{AdapterInfo, Display, PixelRect, Scene3, ViewMode};
 use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
 
+use crate::canvas::Canvas;
+use crate::loading::{self, Waiting};
 use crate::options::Options;
 use crate::pad::{PadButton, PadInput};
 use crate::sound::Sound;
@@ -158,6 +160,10 @@ pub trait Game: Sized {
 
     fn wheel(&mut self, _turn: MouseScrollDelta) {}
 
+    fn close(&mut self) -> Action {
+        Action::Quit
+    }
+
     fn pad(&mut self, input: PadInput) -> Action {
         match menu_key(input.button, self.running()) {
             Some(code) => self.key(KeyInput {
@@ -202,7 +208,19 @@ pub trait Game: Sized {
         false
     }
 
+    fn meets(&mut self, _card: &AdapterInfo) {}
+
+    fn read_ahead() {}
+
+    fn waiting(&self, canvas: &mut Canvas, waiting: &Waiting) {
+        loading::title(canvas, Self::TITLE, waiting);
+    }
+
     fn preload(&self, _scene: &mut Scene3) {}
+
+    fn shaders(&self) -> u64 {
+        0
+    }
 
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
         Vec::new()

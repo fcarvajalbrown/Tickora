@@ -1,6 +1,6 @@
-use tickora_render::PerspectiveCamera;
 use tickora_render::camera::NEAR_PLANE;
 use tickora_render::math::Vec3;
+use tickora_render::{LampBox, PerspectiveCamera};
 
 use crate::ray::{Ray, along, dot, minus};
 
@@ -66,6 +66,31 @@ impl Lens {
             from: self.camera.location,
             step: along(along(forward, right, across), up, above),
         }
+    }
+
+    pub fn may_see_corners(&self, corners: &[Vec3]) -> bool {
+        let [forward, right, up] = self.camera.rotation.axes();
+        let [sideways, upwards] = self.slopes();
+        let from_eye = |corner: &Vec3| minus(*corner, self.camera.location);
+        let is_ahead = |corner: &Vec3| dot(from_eye(corner), forward) >= NEAR_PLANE;
+        let is_within = |axis: Vec3, slope: f64, corner: &Vec3| {
+            let away = from_eye(corner);
+            dot(away, axis) <= dot(away, forward) * slope
+        };
+        let sides = [
+            (right, sideways),
+            (right.map(|part| -part), sideways),
+            (up, upwards),
+            (up.map(|part| -part), upwards),
+        ];
+        corners.iter().any(is_ahead)
+            && sides
+                .into_iter()
+                .all(|(axis, slope)| corners.iter().any(|corner| is_within(axis, slope, corner)))
+    }
+
+    pub fn may_see_light_kept_in(&self, kept_in: Option<&LampBox>) -> bool {
+        kept_in.is_none_or(|lamp_box| self.may_see_corners(&lamp_box.corners()))
     }
 
     pub fn may_see_ball(&self, centre: Vec3, radius: f64) -> bool {

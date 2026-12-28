@@ -141,8 +141,8 @@ pub(crate) struct Handover {
 }
 
 impl Handover {
-    pub fn write(project: &OpenProject) -> Result<Handover, String> {
-        let file = project.file().clone();
+    pub fn write(project: &OpenProject, file: &AssetPath) -> Result<Handover, String> {
+        let file = file.clone();
         let start = level_name(&file)
             .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?
             .to_string();
@@ -234,7 +234,7 @@ impl Play {
             file,
             start,
             folder,
-        } = Handover::write(project)?;
+        } = Handover::write(project, project.file())?;
         let options = Options {
             seed: Some(seed),
             start: Some(start.clone()),
@@ -605,7 +605,14 @@ impl Play {
         };
         canvas.resize(pixels)?;
         let (width, height) = canvas.size();
-        if is_first && let Some(everything) = self.with(|guest| guest.everything(width, height)) {
+        let to_load = self.with(|guest| {
+            if is_first {
+                Some(guest.everything(width, height))
+            } else {
+                guest.to_load(width, height)
+            }
+        });
+        if let Some(everything) = to_load.flatten() {
             canvas.preload(&everything)?;
         }
         if let Some(picture) = self.with(|guest| guest.draw(width, height)) {

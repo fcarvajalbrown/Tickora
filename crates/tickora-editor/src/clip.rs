@@ -1,5 +1,5 @@
 use tickora_level::Surface;
-use tickora_project::{Edit, Hundredths, Kinds, Level, Object};
+use tickora_project::{Edit, Kinds, Level, Object, aside, moved};
 
 use crate::deeds::{self, Deed};
 use crate::open::OpenProject;
@@ -26,33 +26,6 @@ pub fn read(text: &str, kinds: &Kinds) -> Result<Vec<Object>, String> {
         return Err("The clipboard holds no objects".to_string());
     }
     Ok(objects)
-}
-
-fn moved(objects: &mut [Object], by: [f64; 3]) -> Result<(), String> {
-    for object in objects {
-        for (part, by) in object.at.iter_mut().zip(by) {
-            *part = Hundredths::nearest(part.to_f64() + by).ok_or("That is too far away")?;
-        }
-    }
-    Ok(())
-}
-
-fn aside(objects: &[Object], level: &Level, step: f64) -> f64 {
-    let is_taken = |by: f64| {
-        objects.iter().any(|object| {
-            level.objects().any(|there| {
-                let near = |axis: usize, by: f64| {
-                    (there.at[axis].to_f64() - object.at[axis].to_f64() - by).abs() < 0.01
-                };
-                there.kind() == object.kind() && near(0, by) && near(1, by) && near(2, 0.0)
-            })
-        })
-    };
-    let mut by = 0.0;
-    while is_taken(by) {
-        by += step;
-    }
-    by
 }
 
 pub fn paste(

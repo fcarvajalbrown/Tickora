@@ -111,6 +111,7 @@ fn glow(at: [f64; 3], color: [f32; 3], intensity: f32, attenuation_radius: f64) 
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 
@@ -162,8 +163,11 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Post::default(),
+        effects: Default::default(),
         tick: 0,
         camera: stand.camera()?,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     })
 }
 

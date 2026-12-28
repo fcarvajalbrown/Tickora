@@ -1,10 +1,12 @@
 use std::collections::VecDeque;
+use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_project::Json;
+use tickora_project::{Command, Edit, Json, ObjectId};
 
 use crate::wire::{count, member, object, refused, text};
 
+pub const RESTS_AFTER_NO: Duration = Duration::from_secs(120);
 const MOST_WAITING: usize = 8;
 const MOST_ANSWERS_KEPT: usize = 32;
 
@@ -12,6 +14,11 @@ const MOST_ANSWERS_KEPT: usize = 32;
 pub enum Question {
     DeleteFile(AssetPath),
     Settings(Json),
+    PlayInWindow(Option<AssetPath>),
+    DeleteObjects {
+        level: AssetPath,
+        ids: Vec<ObjectId>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,18 +41,79 @@ pub struct Waiting {
     pub about: Question,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Questions {
+    rests_after_no: Duration,
+    refused: Vec<(Question, Instant)>,
     asked: u64,
     waiting: VecDeque<Waiting>,
     answered: VecDeque<(Waiting, Answered)>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeldBack {
+    pub level: AssetPath,
+    pub ids: Option<Vec<ObjectId>>,
+    pub was_refused: bool,
+}
+
+impl HeldBack {
+    fn of(about: &Question, was_refused: bool) -> Option<HeldBack> {
+        let (level, ids) = match about {
+            Question::DeleteObjects { level, ids } => (level, Some(ids.clone())),
+            Question::DeleteFile(file) => (file, None),
+            Question::Settings(_) | Question::PlayInWindow(_) => return None,
+        };
+        Some(HeldBack {
+            level: level.clone(),
+            ids,
+            was_refused,
+        })
+    }
+
+    pub(crate) fn holds(&self, command: &Command) -> bool {
+        let Edit::Delete(id) = &command.edit else {
+            return false;
+        };
+        let ids = self.ids.as_ref();
+        command.file == self.level && ids.is_none_or(|ids| ids.contains(id))
+    }
+}
+
+impl Default for Questions {
+    fn default() -> Questions {
+        Questions::resting(RESTS_AFTER_NO)
+    }
+}
+
 impl Question {
+    fn is_like(&self, other: &Question) -> bool {
+        let is_play = |it: &Question| matches!(it, Question::PlayInWindow(_));
+        let emptied = |it: &Question| match it {
+            Question::DeleteObjects { level, .. } => Some(level.clone()),
+            _ => None,
+        };
+        let is_same_level = emptied(self).is_some() && emptied(self) == emptied(other);
+        self == other || is_same_level || (is_play(self) && is_play(other))
+    }
+
     pub(crate) fn to_json(&self) -> Json {
         match self {
             Question::DeleteFile(file) => object(vec![("delete_file", text(file.as_str()))]),
             Question::Settings(set) => object(vec![("settings", set.clone())]),
+            Question::PlayInWindow(level) => {
+                let level = level
+                    .as_ref()
+                    .map_or(Json::Null, |file| text(file.as_str()));
+                object(vec![("play_in_window", level)])
+            }
+            Question::DeleteObjects { level, ids } => {
+                let ids = ids.iter().map(|id| text(id.as_str())).collect();
+                object(vec![
+                    ("delete_objects", Json::List(ids)),
+                    ("level", text(level.as_str())),
+                ])
+            }
         }
     }
 
@@ -53,9 +121,26 @@ impl Question {
         if let Some(file) = member(json, "delete_file").and_then(Json::text) {
             return Ok(Question::DeleteFile(AssetPath::new(file)?));
         }
-        match member(json, "settings") {
-            Some(set) => Ok(Question::Settings(set.clone())),
-            None => Err("a question is about \"delete_file\" or \"settings\"".to_string()),
+        if let Some(set) = member(json, "settings") {
+            return Ok(Question::Settings(set.clone()));
+        }
+        if let Some(Json::List(ids)) = member(json, "delete_objects") {
+            let level = member(json, "level").and_then(Json::text);
+            let ids = ids
+                .iter()
+                .map(|id| ObjectId::new(id.text().unwrap_or_default()));
+            return Ok(Question::DeleteObjects {
+                level: AssetPath::new(level.unwrap_or_default())?,
+                ids: ids.collect::<Result<_, _>>()?,
+            });
+        }
+        match member(json, "play_in_window") {
+            Some(Json::Null) => Ok(Question::PlayInWindow(None)),
+            Some(Json::Text(file)) => Ok(Question::PlayInWindow(Some(AssetPath::new(file)?))),
+            _ => Err(
+                "a question is about \"delete_file\", \"delete_objects\", \"settings\" or \"play_in_window\""
+                    .to_string(),
+            ),
         }
     }
 }
@@ -102,6 +187,38 @@ fn still_waiting(number: u64) -> Json {
 }
 
 impl Questions {
+    pub fn resting(rests_after_no: Duration) -> Questions {
+        Questions {
+            rests_after_no,
+            refused: Vec::new(),
+            asked: 0,
+            waiting: VecDeque::new(),
+            answered: VecDeque::new(),
+        }
+    }
+
+    fn rests_for(&mut self, about: &Question) -> Option<Duration> {
+        let rests = self.rests_after_no;
+        self.refused.retain(|(_, at)| at.elapsed() < rests);
+        let mut refused = self.refused.iter();
+        let (_, at) = refused.find(|(known, _)| known.is_like(about))?;
+        Some(rests.saturating_sub(at.elapsed()))
+    }
+
+    pub fn refuse(&mut self, about: Question) {
+        self.refused.retain(|(known, _)| !known.is_like(&about));
+        self.refused.push((about, Instant::now()));
+    }
+
+    pub fn held_back(&self) -> Vec<HeldBack> {
+        let rests = |at: &Instant| at.elapsed() < self.rests_after_no;
+        let refused = self.refused.iter().filter(|(_, at)| rests(at));
+        let refused = refused.filter_map(|(about, _)| HeldBack::of(about, true));
+        let waiting = self.waiting.iter();
+        let waiting = waiting.filter_map(|it| HeldBack::of(&it.about, false));
+        refused.chain(waiting).collect()
+    }
+
     pub fn ask(
         &mut self,
         about: &Question,
@@ -124,6 +241,12 @@ impl Questions {
         if let Some(known) = self.waiting.iter().find(|known| known.about == *about) {
             return still_waiting(known.number);
         }
+        if let Some(left) = self.rests_for(about) {
+            return refused(&format!(
+                "the person said no to this a moment ago; do not ask again before {} seconds have passed, and then only with a new reason",
+                left.as_secs() + 1
+            ));
+        }
         if self.waiting.len() >= MOST_WAITING {
             return refused("too many questions wait for the person; ask again later");
         }
@@ -143,9 +266,20 @@ impl Questions {
     }
 
     pub fn settle(&mut self, answer: Answered) {
-        if let Some(first) = self.waiting.pop_front() {
-            self.answered.push_back((first, answer));
+        let Some(first) = self.waiting.pop_front() else {
+            return;
+        };
+        if answer == Answered::No {
+            let about = first.about.clone();
+            let waiting = std::mem::take(&mut self.waiting).into_iter();
+            let (alike, others): (VecDeque<_>, VecDeque<_>) =
+                waiting.partition(|it| it.about.is_like(&about));
+            self.waiting = others;
+            let alike = alike.into_iter().map(|it| (it, Answered::No));
+            self.answered.extend(alike);
+            self.refuse(about);
         }
+        self.answered.push_back((first, answer));
         while self.answered.len() > MOST_ANSWERS_KEPT {
             self.answered.pop_front();
         }
@@ -154,6 +288,7 @@ impl Questions {
     pub fn forget(&mut self) {
         self.waiting.clear();
         self.answered.clear();
+        self.refused.clear();
     }
 }
 
@@ -171,7 +306,7 @@ mod tests {
 
     #[test]
     fn an_answer_belongs_to_the_question_that_was_asked() {
-        let mut questions = Questions::default();
+        let mut questions = Questions::resting(Duration::ZERO);
         let (one, two) = (about("items/a.item.json"), about("items/b.item.json"));
         let fits = |_: &Question| Ok(());
         assert_eq!(
@@ -200,6 +335,73 @@ mod tests {
         questions.forget();
         assert_eq!(told(&questions.ask(&two, Some(2), fits)), None);
         assert!(questions.first().is_none());
+    }
+
+    #[test]
+    fn a_no_holds_for_a_while_and_for_each_level_to_play() {
+        let level = |name: &str| {
+            let file = AssetPath::new(&format!("levels/{name}.level.json"));
+            Question::PlayInWindow(Some(file.unwrap()))
+        };
+        let fits = |_: &Question| Ok(());
+        let mut questions = Questions::resting(Duration::from_secs(60));
+        questions.ask(&level("a"), None, fits);
+        questions.ask(&about("items/a.item.json"), None, fits);
+        questions.ask(&level("b"), None, fits);
+        questions.settle(Answered::No);
+        assert_eq!(
+            told(&questions.ask(&level("b"), Some(3), fits)),
+            Some(Reply::No)
+        );
+        assert_eq!(questions.first().map(|it| it.number), Some(2));
+        let again = questions.ask(&level("c"), None, fits);
+        let why = member(&again, "why").and_then(Json::text).unwrap();
+        assert!(
+            why.contains("said no") && why.contains("60 seconds"),
+            "{why}"
+        );
+        questions.settle(Answered::Yes(String::new()));
+        let other = about("items/a.item.json");
+        assert_eq!(
+            told(&questions.ask(&other, None, fits)),
+            Some(Reply::Waiting(4))
+        );
+    }
+
+    #[test]
+    fn a_no_to_many_objects_holds_for_fewer_of_the_same_level() {
+        let many = |level: &str, ids: &[&str]| Question::DeleteObjects {
+            level: AssetPath::new(&format!("levels/{level}.level.json")).unwrap(),
+            ids: ids.iter().map(|id| ObjectId::new(id).unwrap()).collect(),
+        };
+        let fits = |_: &Question| Ok(());
+        let mut questions = Questions::resting(Duration::from_secs(60));
+        questions.ask(&many("a", &["mesh-aaaa", "mesh-bbbb"]), None, fits);
+        questions.settle(Answered::No);
+        assert_eq!(
+            told(&questions.ask(&many("a", &["mesh-aaaa"]), None, fits)),
+            None
+        );
+        let other = questions.ask(&many("b", &["mesh-aaaa"]), None, fits);
+        assert_eq!(told(&other), Some(Reply::Waiting(2)));
+    }
+
+    #[test]
+    fn a_question_reads_back_as_it_was_written() {
+        let attic = AssetPath::new("levels/attic.level.json").unwrap();
+        for about in [
+            about("items/a.item.json"),
+            Question::Settings(object(vec![("saving", text("menu"))])),
+            Question::PlayInWindow(None),
+            Question::PlayInWindow(Some(attic.clone())),
+            Question::DeleteObjects {
+                level: attic,
+                ids: vec![ObjectId::new("mesh-aaaa").unwrap()],
+            },
+        ] {
+            assert_eq!(Question::read(&about.to_json()), Ok(about));
+        }
+        assert!(Question::read(&object(vec![("play_in_window", count(1))])).is_err());
     }
 
     #[test]

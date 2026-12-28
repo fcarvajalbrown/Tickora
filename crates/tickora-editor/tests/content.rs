@@ -491,14 +491,14 @@ fn folders_open_and_a_search_finds_files_below() {
     let meshes = desk.find("meshes").center();
     desk.double_click(meshes);
     assert_eq!(desk.editor.app().browser().folder(), "assets/meshes");
-    let field = desk.find("26 files").left_top();
+    let field = desk.find("29 files").left_top();
     assert!(field.x > 0.0);
     let mut hints = desk.editor.texts().into_iter();
     let search = hints.rfind(|shown| shown.text == "Search").unwrap();
     desk.click(search.place.center());
     desk.editor.frame(vec![Event::Text("wall".to_string())]);
     desk.idle(3);
-    assert!(desk.has("3 files found") && desk.has("wall_b") && !desk.has("crates"));
+    assert!(desk.has("6 files found") && desk.has("wall_b") && !desk.has("crates"));
     let all = desk.find("All").center();
     desk.click(all);
     assert_eq!(desk.editor.app().browser().folder(), "");
@@ -651,7 +651,7 @@ fn both_levels_of_the_starter_game_open_from_the_browser() {
     );
     let shown = desk.editor.picture().unwrap();
     let (warnings, cellar) = opened(&mut desk, "cellar");
-    assert_eq!(warnings, 1);
+    assert_eq!(warnings, 0);
     assert_ne!(cellar, room);
     let again = opened(&mut desk, "empty_room");
     assert_eq!(again, (0, room));

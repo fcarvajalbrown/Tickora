@@ -1,10 +1,10 @@
-use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use tickora_core::home::{self, engine_root};
+
 pub const WORK: &str = "work";
-const ENGINE: &str = if cfg!(windows) { "Tickora" } else { "tickora" };
 const NOT_IN_A_FOLDER_NAME: &str = "<>:\"/\\|?*";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,14 +17,14 @@ pub fn folder(app: &str) -> PathBuf {
     if cfg!(debug_assertions) {
         return PathBuf::from(WORK);
     }
-    user_folder(app, |name| std::env::var_os(name)).unwrap_or_else(|| PathBuf::from(WORK))
+    home::folder(app, |name| std::env::var_os(name)).unwrap_or_else(|| PathBuf::from(WORK))
 }
 
 pub fn home(game: &str, shown: &str) -> Home {
     let roof = if cfg!(debug_assertions) {
         None
     } else {
-        user_root(|name| std::env::var_os(name))
+        home::root(|name| std::env::var_os(name))
     };
     roof.map_or_else(
         || Home {
@@ -36,7 +36,7 @@ pub fn home(game: &str, shown: &str) -> Home {
 }
 
 fn home_below(root: &Path, game: &str, shown: &str) -> Home {
-    let old = root.join(ENGINE).join(game);
+    let old = engine_root(root).join(game);
     moved_in(root.join(folder_name(game, shown)), old)
 }
 
@@ -112,23 +112,6 @@ fn copy_with_its_time(source: &Path, copy: &Path) -> io::Result<()> {
         .set_modified(written)
 }
 
-fn user_folder(app: &str, variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    Some(user_root(variable)?.join(ENGINE).join(app))
-}
-
-fn user_root(variable: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    let absolute = |name: &str| {
-        variable(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    if cfg!(windows) {
-        absolute("LOCALAPPDATA")
-    } else {
-        absolute("XDG_DATA_HOME").or_else(|| Some(absolute("HOME")?.join(".local/share")))
-    }
-}
-
 pub fn existing(folder: &Path, file: impl AsRef<Path>) -> PathBuf {
     newer_or_older(folder, Path::new(WORK), file.as_ref())
 }
@@ -144,7 +127,10 @@ fn newer_or_older(folder: &Path, old: &Path, file: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    use std::ffi::OsString;
+
     use super::*;
+    use tickora_core::home::folder as user_folder;
 
     fn set<'a>(pairs: &'a [(&str, &str)]) -> impl Fn(&str) -> Option<OsString> + 'a {
         |name| {
@@ -238,7 +224,7 @@ mod tests {
     #[test]
     fn who_played_before_finds_everything_and_the_old_folder_stays() {
         let root = scratch("home-old");
-        let old = root.join(ENGINE).join("well");
+        let old = engine_root(&root).join("well");
         write_long_ago(&old.join("settings.txt"), "volume=3", 1_000);
         write_long_ago(&old.join("saves/hand.tksv"), "older", 2_000);
         write_long_ago(&old.join("saves/checkpoint.tksv"), "newer", 3_000);

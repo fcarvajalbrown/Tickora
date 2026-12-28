@@ -52,7 +52,7 @@ def lantern_rows(light: dict, shutter: str) -> list[tuple[str, float]]:
     lantern = light["lantern"]
     spot = lantern[shutter]
     fill = lantern["round"][shutter]
-    fill_power = lantern["round"]["falloff_pow"]
+    fill_power = fill.get("falloff_pow", lantern["round"]["falloff_pow"])
     rows = []
     for distance in DISTANCES_CM:
         ahead = beam(spot, distance, 0.0, 1.0) + round_light(fill, fill_power, distance, 1.0)

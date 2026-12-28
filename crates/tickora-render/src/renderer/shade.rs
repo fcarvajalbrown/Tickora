@@ -10,9 +10,30 @@ pub(super) struct Pictures<'a> {
     pub normal: Option<&'a Arc<Image>>,
     pub surface: Option<&'a Arc<Image>>,
     pub glow: Option<&'a Arc<Image>>,
+    pub height: Option<&'a Arc<Image>>,
     pub cut_out: bool,
     pub layered: Option<Layered<'a>>,
     pub stain: bool,
+}
+
+pub(super) fn bumped_layout(device: &wgpu::Device, more: &[u32]) -> wgpu::BindGroupLayout {
+    let mut entries = vec![
+        super::texture_entry(0),
+        wgpu::BindGroupLayoutEntry {
+            binding: 1,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+        super::texture_entry(2),
+        super::texture_entry(3),
+        super::texture_entry(4),
+    ];
+    entries.extend(more.iter().map(|at| super::texture_entry(*at)));
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("tickora albedo and normal map"),
+        entries: &entries,
+    })
 }
 
 pub(super) type Places = (Vec<usize>, Option<Numbers>);
@@ -26,8 +47,12 @@ impl<'a> Pictures<'a> {
                 (self.glow, Content::Normal),
             ];
             return match self.stain {
-                true => own.into_iter().chain(layered.without_colours()).collect(),
-                false => layered.with_contents().collect(),
+                true => own
+                    .into_iter()
+                    .chain(layered.without_colours())
+                    .chain(layered.raised())
+                    .collect(),
+                false => layered.with_contents().chain(layered.raised()).collect(),
             };
         }
         let colour = match self.cut_out {
@@ -38,12 +63,21 @@ impl<'a> Pictures<'a> {
             true => Content::Normal,
             false => Content::Colour,
         };
-        vec![
+        let mut all = vec![
             (self.albedo, colour),
             (self.normal, Content::Normal),
             (self.surface, Content::Data),
             (self.glow, last),
-        ]
+        ];
+        all.extend(self.height.map(|height| (Some(height), Content::Height)));
+        all
+    }
+
+    pub(super) fn is_raised(&self) -> bool {
+        self.height.is_some()
+            || self
+                .layered
+                .is_some_and(|layered| layered.heights.is_some())
     }
 
     pub(super) fn is_empty(&self) -> bool {

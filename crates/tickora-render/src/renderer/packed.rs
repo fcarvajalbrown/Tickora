@@ -114,7 +114,7 @@ pub(super) fn placed_bytes(
     put(bytes, model_rows(model));
     put(bytes, instance.color.unwrap_or(primitive.base_color));
     bytes.extend_from_slice(&material.bytes());
-    put(bytes, [bump, hand, 0.0, 0.0]);
+    put(bytes, [bump, hand, material.depth, 0.0]);
 }
 
 pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4, lamp: Vec3) {

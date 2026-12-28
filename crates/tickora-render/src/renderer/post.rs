@@ -1,14 +1,24 @@
-use super::cost::FrameCost;
+use std::sync::Arc;
+
+use super::cost::{FrameCost, kilobytes};
 use super::scratch::{Scratch, Slot};
 use super::uniforms::{Uniform, Uniforms};
 use super::{ENCODE_FUNCTION, LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::Post;
+use crate::grade::{GRADE_SIDE, GradeTable};
 use crate::tone::Encode;
 
 const BLOOM_LEVELS: usize = 3;
 const BLOOM_UNIFORM_SIZE: u64 = 16;
 const GRADE_UNIFORM_SIZE: u64 = 48;
+const TABLE_CELL_SIZE: u32 = 8;
 const REFERENCE_HEIGHT: f32 = 720.0;
+const BLOOM_BLOCK: u32 = 4;
+const USUAL_HEIGHT: u32 = 1080;
+
+fn coarseness(height: u32) -> u32 {
+    ((height + USUAL_HEIGHT / 2) / USUAL_HEIGHT).max(1)
+}
 
 const BLOOM_SHADER: &str = "
 struct Bloom {
@@ -35,10 +45,11 @@ fn vs(@builtin(vertex_index) index: u32) -> Out {
 fn fs_bright(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let settings = bloom.step_threshold_exposure;
     let last = vec2<i32>(textureDimensions(source)) - 1;
-    let first = vec2<i32>(position.xy) * 4;
+    let side = i32(settings.x);
+    let first = vec2<i32>(position.xy) * side;
     var sum = vec3<f32>(0.0);
-    for (var y = 0; y < 4; y = y + 1) {
-        for (var x = 0; x < 4; x = x + 1) {
+    for (var y = 0; y < side; y = y + 1) {
+        for (var x = 0; x < side; x = x + 1) {
             let at = min(first + vec2<i32>(x, y), last);
             let colour = textureLoad(source, at, 0).rgb * settings.w;
             let peak = max(colour.r, max(colour.g, colour.b));
@@ -47,7 +58,7 @@ fn fs_bright(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
             }
         }
     }
-    return vec4<f32>(sum / 16.0, 1.0);
+    return vec4<f32>(sum / f32(side * side), 1.0);
 }
 
 @fragment
@@ -78,6 +89,8 @@ const D: f32 = 0.20;
 const E: f32 = 0.02;
 const F: f32 = 0.30;
 
+const CONTENT_GAMMA: f32 = 2.2;
+const HALF_A_STEP: f32 = 0.5 / 255.0;
 const COOL_BELOW: vec2<f32> = vec2<f32>(0.012, 0.07);
 const COOL_SHADOW: vec3<f32> = vec3<f32>(0.93, 1.0, 1.12);
 
@@ -93,6 +106,8 @@ struct Grade {
 @group(0) @binding(3) var bloom_middle: texture_2d<f32>;
 @group(0) @binding(4) var bloom_far: texture_2d<f32>;
 @group(0) @binding(5) var smooth_sampler: sampler;
+@group(0) @binding(6) var grade_table: texture_3d<f32>;
+@group(0) @binding(7) var table_sampler: sampler;
 
 @vertex
 fn vs(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -105,11 +120,13 @@ fn hable(x: vec3<f32>) -> vec3<f32> {
     return (x * (A * x + C * B) + D * E) / (x * (A * x + B) + D * F) - E / F;
 }
 
-@fragment
-fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+fn picture_place(position: vec4<f32>) -> vec2<f32> {
+    return position.xy / vec2<f32>(textureDimensions(light_buffer));
+}
+
+fn toned(position: vec4<f32>) -> vec3<f32> {
     let settings = grade.exposure_white_gamma_saturation;
-    let size = vec2<f32>(textureDimensions(light_buffer));
-    let uv = position.xy / size;
+    let uv = picture_place(position);
     var colour = textureLoad(light_buffer, vec2<i32>(position.xy), 0).rgb * settings.x;
     if any(grade.bloom.rgb > vec3<f32>(0.0)) {
         let glow = textureSampleLevel(bloom_near, smooth_sampler, uv, 0.0).rgb
@@ -125,11 +142,46 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
         let dark = 1.0 - smoothstep(COOL_BELOW.x, COOL_BELOW.y, luma);
         colour = mix(colour, luma * COOL_SHADOW, effects.w * dark);
     }
+    return colour;
+}
+
+fn finished(toned: vec3<f32>, position: vec4<f32>) -> vec3<f32> {
+    let effects = grade.vignette_grain_tick;
+    let uv = picture_place(position);
+    var colour = toned;
     let radius = length(uv * 2.0 - 1.0) / sqrt(2.0);
     colour = colour * (1.0 - effects.x * smoothstep(0.35, 1.0, radius));
-    let grain = noise(vec2<u32>(position.xy), u32(effects.z)) - 0.5;
-    colour = colour * max(1.0 + 2.0 * effects.y * grain, 0.0);
-    return vec4<f32>(encoded(colour, settings.z, grade.bloom.w > 0.5), 1.0);
+    let grain = grain_of(position.xy, textureDimensions(light_buffer).y, u32(effects.z)) - 0.5;
+    return colour * max(1.0 + 2.0 * effects.y * grain, 0.0);
+}
+
+fn decoded(shown: vec3<f32>, srgb: bool) -> vec3<f32> {
+    if srgb {
+        let low = shown / 12.92;
+        let high = pow((shown + 0.055) / 1.055, vec3<f32>(2.4));
+        return select(high, low, shown <= vec3<f32>(0.04045));
+    }
+    return pow(shown, vec3<f32>(CONTENT_GAMMA));
+}
+
+@fragment
+fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let gamma = grade.exposure_white_gamma_saturation.z;
+    let colour = finished(toned(position), position);
+    return vec4<f32>(encoded(colour, gamma, grade.bloom.w > 0.5), 1.0);
+}
+
+@fragment
+fn fs_graded(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let gamma = grade.exposure_white_gamma_saturation.z;
+    let srgb = grade.bloom.w > 0.5;
+    let shown = encoded(toned(position), CONTENT_GAMMA, srgb);
+    let side = f32(textureDimensions(grade_table).x);
+    let at = (shown * (side - 1.0) + 0.5) / side;
+    let graded = textureSampleLevel(grade_table, table_sampler, at, 0.0).rgb;
+    let colour = encoded(finished(decoded(graded, srgb), position), gamma, srgb);
+    let unbanded = HALF_A_STEP * (noise(vec2<u32>(position.xy), 0u) - 0.5);
+    return vec4<f32>(colour + unbanded, 1.0);
 }
 ";
 
@@ -140,6 +192,11 @@ fn noise(at: vec2<u32>, tick: u32) -> f32 {
     value = ((value >> ((value >> 28u) + 4u)) ^ value) * 277803737u;
     value = (value >> 22u) ^ value;
     return f32(value >> 8u) / 16777216.0;
+}
+
+fn grain_of(at: vec2<f32>, height: u32, tick: u32) -> f32 {
+    let side = max((height + 540u) / 1080u, 1u);
+    return noise(vec2<u32>(at) / side, tick);
 }
 ";
 
@@ -169,12 +226,19 @@ fn smooth_sampler(device: &wgpu::Device) -> wgpu::Sampler {
 }
 
 fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    texture_entry_of(binding, wgpu::TextureViewDimension::D2)
+}
+
+fn texture_entry_of(
+    binding: u32,
+    view_dimension: wgpu::TextureViewDimension,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
         ty: wgpu::BindingType::Texture {
             sample_type: wgpu::TextureSampleType::Float { filterable: true },
-            view_dimension: wgpu::TextureViewDimension::D2,
+            view_dimension,
             multisampled: false,
         },
         count: None,
@@ -225,21 +289,31 @@ pub(super) fn bloom_pipelines(device: &wgpu::Device) -> BloomPipelines {
     }
 }
 
-pub(super) fn grade_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> GradePipeline {
+pub(super) fn grade_pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    with_table: bool,
+) -> GradePipeline {
     let source = [GRADE_SHADER, NOISE_FUNCTION, ENCODE_FUNCTION].concat();
     let module = shader(device, "tickora grade", &source);
+    let mut entries = vec![
+        texture_entry(0),
+        uniform_entry(1, GRADE_UNIFORM_SIZE),
+        texture_entry(2),
+        texture_entry(3),
+        texture_entry(4),
+        sampler_entry(5),
+    ];
+    if with_table {
+        entries.push(texture_entry_of(6, wgpu::TextureViewDimension::D3));
+        entries.push(sampler_entry(7));
+    }
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora grade"),
-        entries: &[
-            texture_entry(0),
-            uniform_entry(1, GRADE_UNIFORM_SIZE),
-            texture_entry(2),
-            texture_entry(3),
-            texture_entry(4),
-            sampler_entry(5),
-        ],
+        entries: &entries,
     });
-    let pipeline = fullscreen_pipeline(device, &module, &[Some(&layout)], ("vs", "fs"), format);
+    let fragment = if with_table { "fs_graded" } else { "fs" };
+    let pipeline = fullscreen_pipeline(device, &module, &[Some(&layout)], ("vs", fragment), format);
     GradePipeline {
         pipeline,
         layout,
@@ -284,7 +358,9 @@ impl BloomPipelines {
         frame: BloomFrame<'_>,
     ) -> [wgpu::TextureView; BLOOM_LEVELS] {
         let (width, height) = frame.size;
-        let spread = frame.post.bloom.width * height as f32 / REFERENCE_HEIGHT;
+        let finer = coarseness(height);
+        let block = BLOOM_BLOCK * finer;
+        let spread = frame.post.bloom.width * height as f32 / REFERENCE_HEIGHT / finer as f32;
         let device = recording.device;
         let mut pass = 0;
         let mut run = |pipeline: &wgpu::RenderPipeline,
@@ -316,12 +392,17 @@ impl BloomPipelines {
         let mut levels: Vec<wgpu::TextureView> = Vec::with_capacity(BLOOM_LEVELS);
         for level in 0..BLOOM_LEVELS {
             let size = (
-                (width >> (level + 2)).max(1),
-                (height >> (level + 2)).max(1),
+                ((width / block) >> level).max(1),
+                ((height / block) >> level).max(1),
             );
             let blurred = scratch.view(device, Slot::Bloom(level), size);
             let across = scratch.view(device, Slot::BloomAcross(level), size);
-            let threshold = [0.0, 0.0, frame.post.bloom.threshold, frame.exposure];
+            let threshold = [
+                block as f32,
+                0.0,
+                frame.post.bloom.threshold,
+                frame.exposure,
+            ];
             match levels.last() {
                 None => run(&self.bright, frame.source, &blurred, threshold),
                 Some(previous) => run(&self.half, previous, &blurred, threshold),
@@ -338,7 +419,75 @@ impl BloomPipelines {
     }
 }
 
+#[derive(Default)]
+pub(super) struct KeptTable(Option<(Arc<GradeTable>, wgpu::Texture)>);
+
+impl KeptTable {
+    pub(super) fn view(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        table: &Arc<GradeTable>,
+        cost: &mut FrameCost,
+    ) -> wgpu::TextureView {
+        let kept = self.0.take();
+        let sent = kept
+            .as_ref()
+            .is_some_and(|(before, _)| Arc::ptr_eq(before, table));
+        let texture = kept.map_or_else(
+            || {
+                cost.allocations += 1;
+                table_texture(device)
+            },
+            |(_, texture)| texture,
+        );
+        if !sent {
+            let bytes = table.half_floats();
+            cost.uploaded_kb += kilobytes(bytes.len());
+            send_table(queue, &texture, &bytes);
+        }
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.0 = Some((table.clone(), texture));
+        view
+    }
+}
+
+fn table_size() -> wgpu::Extent3d {
+    wgpu::Extent3d {
+        width: GRADE_SIDE as u32,
+        height: GRADE_SIDE as u32,
+        depth_or_array_layers: GRADE_SIDE as u32,
+    }
+}
+
+fn table_texture(device: &wgpu::Device) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("tickora grade table"),
+        size: table_size(),
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D3,
+        format: LIGHT_FORMAT,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    })
+}
+
+fn send_table(queue: &wgpu::Queue, texture: &wgpu::Texture, bytes: &[u8]) {
+    queue.write_texture(
+        texture.as_image_copy(),
+        bytes,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(GRADE_SIDE as u32 * TABLE_CELL_SIZE),
+            rows_per_image: Some(GRADE_SIDE as u32),
+        },
+        table_size(),
+    );
+}
+
 pub(super) struct GradeFrame<'a> {
+    pub table: Option<&'a wgpu::TextureView>,
     pub light: &'a wgpu::TextureView,
     pub bloom: Option<&'a [wgpu::TextureView; BLOOM_LEVELS]>,
     pub output: &'a wgpu::TextureView,
@@ -381,35 +530,26 @@ impl GradePipeline {
                 frame.bloom.map_or(frame.light, |levels| &levels[index]),
             )
         };
+        let mut resources = vec![
+            wgpu::BindingResource::TextureView(frame.light),
+            buffer.as_entire_binding(),
+            level(0),
+            level(1),
+            level(2),
+            wgpu::BindingResource::Sampler(&self.sampler),
+        ];
+        if let Some(table) = frame.table {
+            resources.push(wgpu::BindingResource::TextureView(table));
+            resources.push(wgpu::BindingResource::Sampler(&self.sampler));
+        }
+        let entries: Vec<wgpu::BindGroupEntry<'_>> = (0..)
+            .zip(resources)
+            .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
+            .collect();
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora grade"),
             layout: &self.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(frame.light),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: buffer.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: level(0),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: level(1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: level(2),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::Sampler(&self.sampler),
-                },
-            ],
+            entries: &entries,
         });
         fullscreen_pass(
             encoder,

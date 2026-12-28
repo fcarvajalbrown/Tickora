@@ -76,6 +76,7 @@ fn a_picture_check_fails_on_a_creature_painted_over_in_the_dark() {
 
 #[test]
 fn a_picture_check_passes_the_pictures_of_the_other_system() {
+    let mut wrong = Vec::new();
     for folder in folders() {
         for (own, other) in [
             ("windows_dx12", "linux_vulkan"),
@@ -83,14 +84,18 @@ fn a_picture_check_passes_the_pictures_of_the_other_system() {
         ] {
             let image = picture(&folder.join(format!("{own}.png")));
             let seen = golden::check(&image, &folder, other, &Tolerance::LOW).unwrap();
-            assert!(seen.passed(), "{}: {seen:?}", folder.display());
+            if !seen.passed() {
+                wrong.push(format!("{}: {seen:?}", folder.display()));
+            }
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
 fn the_pictures_of_both_systems_still_match_at_every_strength() {
     let mut pairs = 0;
+    let mut wrong = Vec::new();
     for folder in folders() {
         let windows = picture(&folder.join("windows_dx12.png"));
         let linux = picture(&folder.join("linux_vulkan.png"));
@@ -98,10 +103,13 @@ fn the_pictures_of_both_systems_still_match_at_every_strength() {
         for power in STRENGTHS {
             for (one, other) in [(&windows, &linux), (&linux, &windows)] {
                 let seen = compare_brightened(one, other, &Tolerance::LOW, power).unwrap();
-                assert!(seen.passed, "{} at {power}: {seen:?}", folder.display());
+                if !seen.passed {
+                    wrong.push(format!("{} at {power}: {seen:?}", folder.display()));
+                }
             }
         }
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(pairs, 50);
 }
 

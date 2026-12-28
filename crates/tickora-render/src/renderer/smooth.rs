@@ -42,7 +42,7 @@ fn grained(colour: vec3<f32>, at: vec2<f32>) -> vec3<f32> {
     if settings.x <= 0.0 {
         return colour;
     }
-    let grain = noise(vec2<u32>(at), u32(settings.z)) - 0.5;
+    let grain = grain_of(at, textureDimensions(picture).y, u32(settings.z)) - 0.5;
     let strength = max(1.0 + 2.0 * settings.x * grain, 0.0);
     return saturate(colour * pow(strength, 1.0 / settings.y));
 }

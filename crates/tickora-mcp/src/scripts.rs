@@ -1,7 +1,8 @@
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Command, Edit, Hundredths, Type, item_file, items_of, missing_item, project_items, script_of,
+    Command, Edit, GraphFile, Hundredths, Type, is_graph, item_file, items_of, missing_item,
+    project_items, script_of,
 };
 use tickora_script::check;
 use tickora_script::rows::{Fact, Row, Script, Test, Whom};
@@ -17,6 +18,9 @@ pub fn definitions() -> Vec<Value> {
     let text = |about: &str| json!({ "type": "string", "description": about });
     let level = text(
         "A level file such as \"levels/cellar.level.json\". Default: the project's first level.",
+    );
+    let file = text(
+        "A script or graph instead of the level's own script, such as \"scripts/doors.rhai\" or \"levels/cellar.graph.json\".",
     );
     let step = json!({
         "type": "object",
@@ -57,15 +61,16 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_read_script",
-            "Read the script of a level, the text file beside it with the functions its objects run. text is null while there is none.",
-            json!({ "level": level }),
+            "Read the script of a level, the text file beside it with the functions its objects run. text is null while there is none. files lists every script and graph of the project; with file, read one of them.",
+            json!({ "level": level, "file": file }),
             &[],
         ),
         tool(
             "tickora_write_script",
-            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as a loop or a condition inside a condition. Text that cannot be read is refused with its line. mistakes tells what the check of the level finds afterwards.",
+            "Replace the script of a level, or only one of its functions, as one step that can be undone. Use it for what tickora_set_event cannot say, such as a loop or a condition inside a condition. Text that cannot be read is refused with its line. With file it writes a script that all levels share, or a graph. mistakes tells what the check of the level finds afterwards.",
             json!({
                 "level": level,
+                "file": file,
                 "text": text("The whole script, or the function from its fn to its closing brace."),
                 "function": text("Replace or add only this function, which takes me and who."),
             }),
@@ -240,7 +245,7 @@ fn told(open: &OpenProject, file: &AssetPath, owner: &Owner) -> Vec<Value> {
         .collect()
 }
 
-fn mistakes(open: &OpenProject, file: &AssetPath) -> Vec<String> {
+pub(crate) fn mistakes(open: &OpenProject, file: &AssetPath) -> Vec<String> {
     let saving = open.folder.about().saving.unwrap_or_default();
     let checked = check(&open.project, file, saving);
     checked.found.iter().map(ToString::to_string).collect()
@@ -297,20 +302,38 @@ fn script_file(level: &AssetPath) -> Result<AssetPath, String> {
     script_of(level).ok_or_else(|| format!("{level} can have no script"))
 }
 
+fn script_from(args: &Args, level: &AssetPath) -> Result<AssetPath, String> {
+    match typed::<String>(args, "file")? {
+        Some(file) => AssetPath::new(&file),
+        None => script_file(level),
+    }
+}
+
 fn read_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level"])?;
+    only(args, &["level", "file"])?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
-    let script = script_file(&file)?;
+    let script = script_from(args, &file)?;
     let text = open.project.script(&script);
-    Ok(json!({ "level": file.as_str(), "file": script.as_str(), "text": text }))
+    let files: Vec<&str> = open
+        .project
+        .functions()
+        .map(|(it, _)| it.as_str())
+        .collect();
+    if text.is_none() && args.contains_key("file") {
+        return Err(format!(
+            "there is no script or graph {script}; there is {}",
+            files.join(", ")
+        ));
+    }
+    Ok(json!({ "level": file.as_str(), "file": script.as_str(), "text": text, "files": files }))
 }
 
 fn write_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "text", "function"])?;
+    only(args, &["level", "file", "text", "function"])?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
-    let script = script_file(&file)?;
+    let script = script_from(args, &file)?;
     let text: String = required(args, "text")?;
     let function: Option<String> = typed(args, "function")?;
     let before = open.project.script(&script).unwrap_or_default();
@@ -322,6 +345,13 @@ fn write_script(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         })
     };
     let text = match &function {
+        _ if is_graph(script.as_str()) => {
+            if function.is_some() {
+                return Err("a graph is written whole, without function".to_string());
+            }
+            GraphFile::read(&text).map_err(|reason| format!("{script}: {reason}"))?;
+            text
+        }
         Some(name) => {
             let alone = read(&text)?;
             if !alone.holds(name) || alone.names().count() != 1 {

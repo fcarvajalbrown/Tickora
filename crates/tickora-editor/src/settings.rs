@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tickora_link::{ManyDeletes, without_mark};
 
 use crate::moves::MouseStyle;
 
@@ -16,6 +17,8 @@ pub struct Settings {
     pub mouse: MouseStyle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    #[serde(default)]
+    pub agent_deletes: ManyDeletes,
     #[serde(default)]
     recent: Vec<PathBuf>,
 }
@@ -34,6 +37,7 @@ impl Default for Settings {
             format: FORMAT.to_string(),
             mouse: MouseStyle::default(),
             look: None,
+            agent_deletes: ManyDeletes::default(),
             recent: Vec::new(),
         }
     }
@@ -45,7 +49,8 @@ fn read(path: &Path) -> Result<Settings, String> {
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Settings::default()),
         Err(error) => return Err(error.to_string()),
     };
-    let settings: Settings = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+    let settings: Settings =
+        serde_json::from_str(without_mark(&text)).map_err(|error| error.to_string())?;
     if settings.format == FORMAT {
         Ok(settings)
     } else {

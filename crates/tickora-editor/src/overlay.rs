@@ -1,5 +1,5 @@
 use egui::{Align2, FontId, Painter, Stroke, vec2};
-use tickora_level::{LevelView, Source, corners};
+use tickora_level::{LevelView, Source, corners, lamp_box};
 use tickora_project::{Object, ObjectId};
 
 use crate::fields::Target;
@@ -86,7 +86,10 @@ pub fn draw_boxes<'a>(
 ) {
     let look = look::of(painter.ctx());
     let stroke = Stroke::new(look.sizes.view_line, look.colors.outline);
-    let boxes = objects.filter_map(|object| corners(object, source));
+    let boxes = objects.flat_map(|object| {
+        let lamp_box = lamp_box(object, source.kinds).map(|it| it.corners());
+        corners(object, source).into_iter().chain(lamp_box)
+    });
     for corners in boxes.take(MOST_BOXES) {
         for (from, start) in corners.iter().enumerate() {
             for side in [1, 2, 4] {

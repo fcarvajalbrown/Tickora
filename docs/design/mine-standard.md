@@ -90,6 +90,122 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The joined look, drawn
+
+Pass 9 looked at and pass 11 measured, for the first time with everything in one program (`overnight/all-drawn`, kit 31, bounce baked with it). The twenty-three views of `roads8` again, the corner's eight, and the places of the scenarios with the lantern, the creature and the first fright, all at 1920x1080 and each looked at whole: `work/night-look/roads10`, before beside now on `work/night-look/roads10.jpg`. The times are in [mine-speed.md](mine-speed.md), "The joined look, measured". The game is at step 4: whether this is the target picture is Felipe's to say.
+
+### Mended, each with one clear cause
+
+| Seen | Cause | Mend |
+| --- | --- | --- |
+| Fine stripes on the boards of the corner, in the shade of the lamp, `ca_east`, `cg_back` | The shadow map of a hanging lamp had the plain slope bias, and its light grazes the boards | Four times, as the open lantern: `LAMP_SHADOW_SLOPE`. At two a part of the stripes stays. The narrow shadows of the boards' edges stay; the broad dark patch between them went with the stripes, for it was the same fault |
+| Bright threads like hair on the upper sleeve and along the lower edge of the arm, in every picture with the open lantern | The highlight of the round light. It stands at the flame and throws no shadow, so it shone on cloth that is turned away or hidden. Without the light, or with its highlight alone at 0, they are gone | `open_round_shine` 0 where it was 0.5. The walls lose a little shine: 7% of the picture beside the arm changes by more than 8 of 255, at most by 30 |
+| A road's number in the air over its beam: `10` in the first fright, half of `16` in `walk-3` | `cap_face` took the foremost wood between 188 and 220 cm for the cap. In 19 of the 34 sets of the kit that is, on one side or both, a board that lies over the cap | Only wood that reaches under 207 cm counts. The middle of the cap now comes out between 200 and 206 cm in every set, on both sides |
+
+### Seen and left
+
+| Seen | Where | What it is |
+| --- | --- | --- |
+| **With the lantern out the road is black** | `walk-3` | See below. A choice for Felipe |
+| A dark line, 48 pixels wide and one high, in the floor 8 m ahead | `floor_b`, `floor_c`, `floor_k`, `floor_q`; `floor_k` of `roads8` has it too | A gap about 30 cm long between two pieces of floor: at `floor_k`, `--pick` finds nothing behind it. For the maker of the floor |
+| Bands across the glow under a bulb | corner, `ca_east`, `cg_back` | Most likely the haze: it is gathered at a few even steps along the look, and near the bulb the light changes faster than that. Not proved by a change. Steps laid by angle around the bulb are the usual mend, and would change every stored picture with haze |
+| Black flat hollows in a rock wall | end of the drain road, `floor_o_drain`; `floor_k_stone` | Shadow of the ledges, not holes, but it reads as holes. The same in `roads8` |
+| Rock drawn out in stairs where a ledge ends | `track_bend`, `open_s_shale`, `floor_c_lime` | Known: "Beds at other heights" in "Next step" |
+| The fuel can is of few flat pieces with a blurred picture, and the lamp by the cage too | `walk-1`, `hide-hangs`, `walk-4` | Older things beside the new walls. The can is large in the picture whenever it is carried |
+| The hand is a black shape before the lit cage | `walk-4` | Not looked into |
+| The ribs on the sleeve | every picture with the open lantern | Known: relief of the cloth under grazing light, not shadow |
+
+**The shutter half open** (`roads10/shutter`, three steps of its way and fully open): no combs behind the posts and no shadow come loose. These are single pictures; the movement was not watched.
+
+**The mends are in the pictures:** all of `roads10` but `no-grade` was drawn again after them. The stripes and the threads are gone, and `10` stands on its beam. Looked at whole again: the corner's lamp view, two lantern views, the first fright and the shutter; the rest on the sheet.
+
+In these pictures no light was seen to come through a wall, and nothing else to hang in the air. The rest of the mine was not looked at.
+
+### The lantern out: `walk-3`
+
+**A player cannot find the way there.** The mean of the picture is 1.1 of 255 and 96% of it is under 4; in the stored picture it is 4.4 and 57%. On a good screen in a dark room one can guess the chalk arrow and the edge of the next frame, no more. The road around it, ticks 7700 to 8900, is the same: 1.3 to 2.1.
+
+At one dark place, `mine_shot k 5.0 11.0 90 -4 dark`, one thing changed at a time:
+
+| Light at the eye | Grade | Mean | Under 4 of 255 |
+| --- | --- | --- | --- |
+| 0.09, as it is | on | 1.5 | 91% |
+| 0.09 | off | 1.6 | 91% |
+| 0.15, as in the stored picture | on | 1.9 | 86% |
+| 0.15 | off | 2.0 | 85% |
+| 0.30 | on | 2.7 | 72% |
+| 0.45 | on | 3.4 | 64% |
+| 0.09, without the kit | on | 1.8 | 89% |
+
+So the grade is hardly the cause. The light at the eye went from 0.15 to 0.09 with the boarded road (22968f5f), and the new wood and rock give back less light than the old. Putting 0.15 back does not bring the old picture back. The stored picture also shows the old lantern, bright by itself, which counts in its mean. Nothing was changed: how dark the dark is belongs to the game, and is an open row in the log.
+
+### Without the kit
+
+189 pictures against the grade's branch (576c7d16), before the three mends: **187 are the same to the last byte, 2 differ,** the two with the open lantern (`slow2`, `slow4`), whose light was changed on purpose. All of `dream`, `mare`, `hide` and `creature` are the same. Of the mends, that of the stripes and that of the threads also reach the mine without the kit; the comparison was not run again after them.
+
+### Is it like The Bunker
+
+Closer than any picture before it when the lantern is open: rough rock and dark wood in one amber light, shade that is filled and not black, a purple cast in the dark, a floor with stones and puddles. What still tells them apart, in this order: with the lantern shut most of a picture is empty black; the roads repeat, frame after frame, with little left behind by men; the old things in the hand and by the cage. This is one maker's eye and no verdict.
+
+## The joined look: walls, floor, rock, light and grade in one mine
+
+Four makers worked apart; `overnight/mine-look-joined` is the first program that has all of it: the faster lamps, lamp boxes, depth in walls and the grade (`overnight/grade` 576c7d16), the wood, rock, floor and track (`overnight/roads-floor` ea838fd5, kit 31) and the light of lantern and lamps (`overnight/lantern-light` c70b1641). It has been drawn and timed since: "The joined look, drawn", above. The sums below were made before that, from the makers' own measurements.
+
+### What each maker had not seen
+
+| Number or picture | Made with | Not seen | So |
+| --- | --- | --- | --- |
+| The grade's twelve numbers | kit 29, the old lantern | dark wood, the rock of kit 31, the filled shadow of the flame, dimmer lamps | draw with and without `--grade off` and look at the shade: it was fitted while the shadows were black |
+| The lantern's 48, 5 and 20 degrees, the roads' lamps 2.5 and bounce 14 | kits 29 and 30, no grade | the rock of kit 31 with its painted damp and soot, the grade | the ratios of light and shadow are to be measured again |
+| The painted marks of the rock, 0.14 and 0.03 | kit 31, the old lantern, no grade | the filled shadow | a mark may now be hardly seen, or the rock too flat |
+| The times of rock and lantern | the renderer before a point light was worked out only where it reaches | that mend, about 2.7 ms | see "The time" |
+
+No number was changed by two makers. The lantern's branch holds the nineteenth part (wood, kit 30) and not the twentieth (rock, kit 31).
+
+### What must be baked anew
+
+`assets/gen/mine/light/kit.tkp`, the bounce with the kit, was baked with kit 30. Kit 31 has other colours and other hollows in the rock. The game reads the old file without a word: its test compares boxes and lamps, not walls, because the kit is not in the repository. The command is in "Next step". `mine.tkp`, the bounce without the kit, is compared with the mine by a test on every run.
+
+### The flame and lamp boxes
+
+The flame in the hand and the light on the arm ask how the lamp overhead shines on them. Both now ask for its box too (`share_of_its_box` in `look/mod.rs`), so a lamp kept in the next room neither dims the one nor lights the other. No lamp of the mine has a box, so no picture changes. `mine_shot --lamp-box` lays its box after the hand is lit and does not show this.
+
+### The time
+
+**The 10.15 to 10.32 ms of the open lantern are from before the mend of [light-reach.md](light-reach.md).** Neither the rock's nor the lantern's branch had it. At the slowest place, row 7.6, column 7, 305 degrees, hunter in view, it takes the open lantern from 10.23 to 7.51 ms.
+
+| Open lantern, RTX 3060, 1920x1080 | Card, middle, ms | Slowest 1%, ms |
+| --- | --- | --- |
+| Measured with kit 30, without the mend | 10.15 to 10.32 | 10.62 to 10.69 |
+| The mend, as measured with the old lantern | -2.72 | taken as the same |
+| Kit 31 | +0.04 | 0 |
+| The grade, measured at another place | +0.04 | +0.04 |
+| Things in three roads, not joined yet | +0.05 | +0.05 |
+| **Sum, not measured** | **7.6 to 7.7** | **8.0 to 8.1** |
+| Card for a GTX 1080, times 1.43 | 10.8 to 11.1 | 11.4 to 11.5 |
+| Processor, 5.3 to 5.7 in the middle, 5.8 to 12.5 at the slowest 1%, times 1.25 | 6.6 to 7.2 | 7.3 to 15.6 |
+| **A GTX 1080's picture, of 33.3** | **17.4 to 18.2** | **18.7 to 27.2** |
+
+- **It holds, with 6 ms left in the worst sum.** That sum lays the slowest card on the slowest processor, which need not be the same picture.
+- The round light of the open lantern now reaches 450 cm where it reached 400, and is far stronger. The mend may give back a little less than 2.72.
+- Height pictures on the trial walls would add 0.55 ms here, 0.8 for a GTX 1080. No wall has one yet.
+- If the mend gave nothing at all, the middle would be 21.3 to 22.1 ms, and the slowest sum about 31: still under 33.3, with little left.
+- No GTX 1080 has run it. The mend is a branch in the shader, which an older card may do worse.
+
+**Is 9.9 still the right aim? No, not as it stands.** No page says where it comes from; it is what the slowest place took when the lantern was shut. The program is now about 2 ms under it, so 9.9 would let 2 ms go without anybody noticing. From the picture's 33.3 ms, with the processor at its worst, the card may take 12.4 ms. Recommended: **8.5 ms for the slowest 1% with the lantern open**, which has room for the height pictures only if something is saved first, and 9.9 as the line that is never crossed. To be set by the first measurement, and Felipe's to decide.
+
+### What could be saved, cheapest first
+
+Nothing of this is built. For a GTX 1080, ms.
+
+| What | Gain | Work | Cost to the picture |
+| --- | --- | --- | --- |
+| **Two pictures in the queue**, `desired_maximum_frame_latency` 2 in `renderer/window.rs`. Card and processor then work side by side | the whole picture takes the longer of the two and not their sum: from about 18 to about 11 in the middle | one number | none; the mouse answers about one picture later. Already an open row in the log |
+| **Fewer small stains far off**, by the rules in `mine.marks.json` or a distance in `look/laid.rs` | all stains cost 2.2 to 2.4, a part of it processor, before the mend; a third fewer gives about 0.7 | small | walls beyond 8 m a little cleaner |
+| **Keep the depth of the contact shadow pass**, so that a surface behind another is not lit | 0 to 3, a guess: how often surfaces lie over each other here was never counted. Count first | small, but every stored picture must be compared | none wanted; where two surfaces share a depth the other may win |
+
+Looked at and not worth it: shadow maps take 0.04 ms of the card. Meshes far away: a million triangles cost 1.1 ms, and the whole place has about 217,000, so simpler ones could save a tenth of a millisecond.
+
 ## The twentieth part: rock where water and men have been
 
 Pass 7 of the level, on the materials of pass 6: the rock, which in lantern light was one clean tan. **The pictures are not graded here.** The twenty-three views of `roads7` again in `work/night-look/roads8`, and one sheet, `work/night-look/rock.jpg`: before, after, The Bunker. Kit folder `work/kit-made-31`, kit branch `overnight/kit`. No renderer code, no lamp, no rule of play, no hash and no collision was touched.
@@ -174,6 +290,70 @@ About 0.04 ms more in the middle, none at the slow end. A first set of rules cos
 - The shadows are black and striped, as before; that is mended on another branch and will change every number here.
 - The red of `open_k_fault` still falls in upright bands.
 - A loose log with a white end lies on the bend of the track; it is a thing of play and was left.
+
+## The light of the lantern and the lamps
+
+Pass 9, final light: three changes, each its own commit. Pictures and numbers with kit 30 and its dark wood, unless kit 29 is named; before, after and The Bunker: `work/night-look/lantern-light.jpg`.
+
+### The combs
+
+**Cause: the bias, not the size of the map.** One picture with each change alone, `open_e_poles`, kit 29:
+
+| Change | What the wall shows |
+| --- | --- |
+| Map of 1024 cells in place of 512 | combs half as wide, and the black patches larger |
+| 1024 cells over 120 degrees | the same, the patches larger still |
+| No bias at all | the patches larger, combs wider |
+| Slope bias four times | patches and combs gone but for one small place; the shadows of post, plank and frame stay |
+
+The black patches were no shadow of a thing. They are the sides of the rock's own lumps that turn away from the flame: by their true faces they shade themselves, by their smoothed normals they are lit, and at the border the cells of the map alternate. So the map stays at 512 cells and only the open lantern's slope bias is 4 (`open_shadow_slope`); the shut lantern's picture is the same to the last pixel. HPL2 has a slope bias of 2 and a multiplier for each light (`Renderer.cpp`), as we do with 1.5, and softens with 16 or 32 scattered samples; The Bunker has 1024 cells over 60 degrees. The bias changes in one step at half shut, because each value is a pipeline of its own.
+
+The stripes on the sleeve are not shadow: no change of map or bias moves them. They are the relief of the cloth under grazing light. The ragged edge on the can does not change with the bias of lantern or lamps either.
+
+### The flame's shadow filled
+
+The round light stands at the flame: 5 strong, 450 cm, falling evenly, half its highlight. The beam is 48 where it was 75. The dark floors had another cause than the can: with the lantern's shadows off, bark, drain and brick are the same to the hundredth. The light is too far off when it gets there (2.6 m, where 1 of 20 parts is left) and near the beam's edge, and those floors give little back. So the beam points 20 degrees lower and the round light does the rest.
+
+| Place, linear light | Before | After |
+| --- | --- | --- |
+| Shadow of the post, `open_e_poles`, light over shadow | 3.3 | 2.0 |
+| Shadow of the plank, `open_c_old_lime` | 5.1 | 3.8 |
+| The two worst places, `open_e_poles` and `open_s_shale` | 24.7, 22.3 | 1.3, 1.3: the patches are gone |
+| Bark, drain and brick floor, thousandths | 18.3, 12.9, 49.8 | 23.9, 15.3, 52.9 |
+| The road ahead without a lamp, three places, thousandths | 1.30, 1.43, 1.70 | 1.30, 1.43, 1.71 |
+| Post over the rock beside it, `open_e_poles` | 0.49 | 0.51 |
+| Hand and can, `open_e_poles` | 0.179, 0.094 | 0.178, 0.088 |
+
+### The pools of the lamps
+
+`bake_light` bakes `kit.tkp` when `TICKORA_MINE_KIT` is set: the kit's walls, its materials and each lamp as it hangs, dish and all (`hung_lamp`). The game reads it when the kit is there and `mine.tkp` otherwise. **A new kit or a new number of a lamp needs the bake again** (two seconds); a test only sees that boxes and lamps fit, because the kit is not in the repository.
+
+The factor 0.2 is gone. The true bounce turned out no stronger than a fifth of the false one, because the rock gives back 5 to 10 parts of 100, so the roads have `bounce` 14: a painter's number, not physics. `power` in `ROADS` is 2.5 where it was 5. The corner keeps its lamp at 5 and the bounce at 1.
+
+| Thousandths of linear light | Before | After |
+| --- | --- | --- |
+| Pool, lime and stone road | 301, 267 | 166, 144 |
+| Wall beside the viewer | 3.0, 2.8 | 5.7, 4.1 |
+| Posts at the pool, left and right, lime road | 28, 28 | 26, 26 |
+
+Nothing the rules read changed: the creature's fear of light uses the lamps' tiles and the shutter, not these numbers.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, kit 29, no build at the start or the end of a run unless said:
+
+| Lantern | Before, middle | After, middle | Slowest 1%, before and after |
+| --- | --- | --- | --- |
+| Shut | 9.61, 9.58 ms | 9.51, 9.60 ms (a build started during the second) | 9.86, 9.87 and 9.72, 9.82 |
+| Open | 10.05 ms | 10.07 ms | 10.31 and 10.39 |
+
+With kit 30, clean runs only, middle: shut 9.45, 9.81, 9.85 ms before and 9.49, 9.62 after; open 9.93, 9.95, 10.08, 10.37 before and 10.15, 10.26, 10.32 after. The same program differs from itself by up to 0.4 ms from run to run, so a change under that cannot be seen; the work of the card is the same: 488 draws in every run and as many triangles, lights and map cells as before. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
+
+### Still wrong
+
+- The drain and the bark floor are still very dark: their materials give almost nothing back.
+- Cloth relief on the sleeve, and a thin bright line under it from the round light, which casts no shadow.
+- One small comb is left at the top of `open_e_poles`.
 
 ## The nineteenth part: dark wood, and the old things near the eye
 
@@ -1510,28 +1690,71 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-Pass 8, what people left behind, is begun and stopped halfway: the computer was needed for something else. Start from the kit branch `overnight/kit`, this branch and the unfinished kit folder `work/kit-made-32`. Kit 31 is finished and stays as it is.
+**The joined look is drawn and measured, see "The joined look, drawn".** Next: Felipe looks at `work/night-look/roads10.jpg` and answers the open rows in the log; then the gap in the floor, the fuel can and the bands under a bulb. The commands below did it and serve again after a change.
 
-**Verified:** `mine_shot` and `mine_walk_cost` were built from this code and stand in `work/things/bin`. The eight groups were made once and drawn once (`work/things/t1`, `t2`), and read as what they are: collar, bridle and manger best.
+Everything above is on `overnight/mine-look-joined`; the older branch `overnight/mine-look` is another piece of work and stays. Git Bash, nothing else running, about 3 GB of disk. Start when `work/quiet-computer.txt` is gone.
 
-**Not verified:** every change to `left.py` after that drawing was made by reading, and never run. It mends five faults seen in the pictures: the stretcher lay in the shadow of its own coarse mesh (`CASTER_BEHIND_CM`), the saw stood in the log with its tip up, the axe lay along the wrong axis, leather, rings and canvas were too bright, the chain's links too large. No cost is measured, no test was run, neither the kit's nor the engine's.
+```bash
+cd C:/Projects/Tickora/work/trees/lantern && git switch overnight/mine-look-joined && git pull
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/lantern
+W=C:/Projects/Tickora/work; KIT=$W/kit-made-31; B=$CARGO_TARGET_DIR/release/examples; L=$W/relief/look
+build() { bash tools/build/gnu-env.sh cargo build --release -p tickora-mine "$@"; }
+```
 
-In this order, when `work/quiet-computer.txt` is gone:
+**1. Bake the light with kit 31,** then build the rest: the file is packed into the program. The `--check` line must say that the light without the kit is still right.
 
-1. `bash C:/Projects/Tickora/work/things/kit.sh look_things_` makes the groups again; `kit.sh measure look_things_` holds them against their limits. The sheet of pictures is made.
-2. `cd C:/Projects/Tickora/work/things; VIEWS=views2.txt bash shots2.sh t3` draws them near. Look at each at full size and mend. Still unseen near: the axe, the saw in the log, the log stack's round ends, the bucket, the tin under the bag, the horseshoes.
-3. `bash cost.sh` measures, with no build running, kit 31, the cleared walls alone, and the groups, in turn. The limit at that place is 9.65 ms, and 9.9 for any picture.
-4. Tests: the kit's `test_mine_kit.py`, `lay.py --check --made --marks`, then `bash build.sh test --release -p tickora-mine --lib`, `cargo fmt --check`, clippy. Add tests that no group reaches further than 35 cm from its wall and that every group touches ground or wall.
-5. `TreeEnd003` and `TreeEnd005` of ambientCG, CC0, are listed in `work/cc0/kit_sources.json` only: add them to the repository's list and make `CREDITS.md` again with `tools/credits/build_credits.py`, which also adds the axe and the saw.
-6. The views of `views.txt` into `work/night-look/roads9/after` (before is there, but `things_a_stretcher`, `_a_end`, `_a_bag`, `_r_stack`, `_r_saw`, `_f_manger`, `_f_driver` were turned since and need a new before with `KIT` at kit 31 and `SHOT` at `work/rock/bin/mine_shot.exe`; `things_f_watering` has none), then the sheet `things.jpg`: before, after, The Bunker.
+```bash
+build --example bake_light && TICKORA_MINE_KIT=$KIT $B/bake_light.exe --threads 4
+env -u TICKORA_MINE_KIT $B/bake_light.exe --check
+build --example mine_shot --example mine_walk_cost && mkdir -p $L && cp $B/mine_{shot,walk_cost}.exe $L/
+env -u TICKORA_MINE_KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test bounce
+TICKORA_MINE_KIT=$KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test cost
+git commit -m "feat(mine): the lamps' bounce baked with kit 31" assets/gen/mine/light/kit.tkp && git push
+```
 
+**2. Draw the twenty-three views of `roads8` into `roads10`,** and the four lantern views without the grade beside them.
 
-**After that, from the twentieth part.** Another worker has `LANTERN`, `beam()`, `ROADS` in `look/mod.rs` and `look/bounce.rs` on `overnight/lantern-light`: leave those until it is joined, then draw the twenty-three views again.
+```bash
+SHOT=$L/mine_shot.exe KIT=$KIT bash $W/rock/shots.sh $W/night-look/roads10
+grep '^open_' $W/rock/views.txt | tr -d '\r' | while read v; do
+  TICKORA_MINE_KIT=$KIT $L/mine_shot.exe --out $W/night-look/roads10/no-grade --size 1920x1080 --grade off $v; done
+```
 
-1. **Judge the pictures**: `work/night-look/rock.jpg` and `roads8`, by someone who did not make them.
-2. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
-3. **Seeps on the painted runs**: both are laid by lot today, so a wall can have a painted run and a stain of water half a metre from it. One table of places, read by both, would join them.
-4. **The wreck's end of track** shows two rail stubs and little ground on the pale floor of (3, 8).
+**3. Draw the corner's eight views.**
+
+```bash
+tr -d '\r' < $W/rock/corner.txt | while read v; do
+  TICKORA_MINE_KIT=$KIT $L/mine_shot.exe --out $W/night-look/roads10/corner --size 1920x1080 $v; done
+```
+
+**4. Measure the slowest place, shut and open,** three runs of each. Wanted: card about 7.2 shut and 7.6 to 7.7 open, the slowest 1% under 33.3 ms by the sum.
+
+```bash
+for r in 1 2 3; do for l in beam glow; do
+  TICKORA_MINE_KIT=$KIT $L/mine_walk_cost.exe look 7.6 7.0 305 --frames 600 --hunter --lantern $l > $L/slow-$l-$r.log 2>&1
+  grep -E "^card ms|^processor ms|GTX 1080" $L/slow-$l-$r.log; done; done
+TICKORA_MINE_KIT=$KIT bash tools/build/gnu-env.sh cargo test --release -p tickora-mine --test cost -- --ignored --nocapture
+```
+
+**5. The 189 pictures without a kit,** against the grade's branch, which has neither the new light nor the new floors.
+
+```bash
+git switch --detach 576c7d16 && build --example mine_shot && mkdir -p $W/relief/grade && cp $B/mine_shot.exe $W/relief/grade/
+git switch overnight/mine-look-joined
+cd $W/relief && sed '/^export TICKORA_MINE_KIT/d' shots.sh > shots_plain.sh
+for v in grade look; do env -u TICKORA_MINE_KIT bash shots_plain.sh $v v_plain_$v; done
+python cmp.py v_plain_grade v_plain_look
+```
+
+Wanted: 189 pictures, and none of `dream` and `mare` differs. The others differ where the lantern or a lamp of the roads shines; look at the ones with the most pixels. Then delete `target/lantern`.
+
+**6. Judge** `roads10` beside `roads8` and The Bunker, by someone who made none of it, with the table "What each maker had not seen" in hand. After Felipe's yes the stored pictures of the mine are recorded anew.
+
+**Left for the makers of the rock:**
+
+1. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
+2. **Seeps on the painted runs**: both are laid by lot today, so a wall can have a painted run and a stain of water half a metre from it. One table of places, read by both, would join them.
+3. **The wreck's end of track** shows two rail stubs and little ground on the pale floor of (3, 8).
 
 Scratch files: `work/rock`. `examples.sh` builds, `kit.sh NAMES` or `kit.sh pictures` makes parts of kit 31 again, `shots.sh FOLDER [VIEW]` draws, `measure.py BEFORE AFTER` measures the rock, `stretch.py` the ledges, `preview2.py SEED` shows the marks of the four lantern walls without a build, `cost.sh` measures kit 30 and 31 in turn, `final.py` makes the sheet.
 

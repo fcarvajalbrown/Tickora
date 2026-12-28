@@ -289,6 +289,11 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ),
         ("tickora_undo", json!({})),
         ("tickora_redo", json!({})),
+        ("tickora_new_level", json!({ "name": "Yard" })),
+        (
+            "tickora_new_level",
+            json!({ "name": "Zone", "copy_of": "levels/main.level.json" }),
+        ),
     ];
     let folder = Folder::new(&format!("schemas-{host}"));
     for era in [
@@ -312,6 +317,16 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         let id = &listed["structuredContent"]["objects"][0]["id"];
         for (tool, arguments) in [
             ("tickora_set_object", json!({ "id": id, "at": [1, 2, 3] })),
+            (
+                "tickora_copy_objects",
+                json!({ "ids": [id], "move_by": [0, 0, 5] }),
+            ),
+            (
+                "tickora_set_object",
+                json!({ "ids": [id], "move_by": [0, 0, 5] }),
+            ),
+            ("tickora_delete_object", json!({ "ids": [id] })),
+            ("tickora_undo", json!({})),
             ("tickora_delete_object", json!({ "id": id })),
             ("tickora_save_project", json!({})),
         ] {

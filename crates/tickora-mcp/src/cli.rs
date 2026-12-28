@@ -1,4 +1,5 @@
 use std::env;
+use std::fs;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -10,11 +11,11 @@ use crate::hearing::{self, Hearing};
 use crate::host::{self, Host};
 use crate::registry::Registry;
 use crate::saved;
-use crate::scenario::{self, Record, Report, Scenario};
+use crate::scenario::{self, Outcome, Record, Report, Scenario};
 use crate::server::Server;
 use crate::session::Session;
 
-const USAGE: &str = "usage: [--host <name>] | [doctor [--json]] | [scenario [--json] [--record | --record-alternative] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
+const USAGE: &str = "usage: [--host <name>] | [doctor [--json]] | [scenario [--json] [--record | --record-alternative] [--new-hashes] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
 const MALFORMED: u8 = 2;
 
 pub fn run(registry: Registry) -> ExitCode {
@@ -59,7 +60,13 @@ fn serve(registry: Registry, name: &str) -> ExitCode {
 }
 
 fn scenarios(registry: &Registry, args: &[String]) -> ExitCode {
-    let flags = ["--json", "--record", "--record-alternative", "--listen"];
+    let flags = [
+        "--json",
+        "--record",
+        "--record-alternative",
+        "--new-hashes",
+        "--listen",
+    ];
     let split = split_value(args, "--wav").and_then(|(wav, rest)| {
         split_value(&rest, "--sheet").map(|(sheet, rest)| (wav, sheet, rest))
     });
@@ -111,7 +118,11 @@ fn scenarios(registry: &Registry, args: &[String]) -> ExitCode {
     for file in files {
         let outcome = scenario::load(Path::new(file)).and_then(|scenario| {
             let mut host = registry.create_for(scenario.host.as_deref(), scenario.seed)?;
-            run_file(host.as_mut(), &scenario, record, &extras, file)
+            let (mut report, heard) = run_file(host.as_mut(), &scenario, record, &extras, file)?;
+            if has("--new-hashes") && write_new_hashes(Path::new(file), &mut report)? && !as_json {
+                println!("WROTE {file}");
+            }
+            Ok((report, heard))
         });
         let code = match &outcome {
             Ok((report, _)) if report.passed => 0,
@@ -167,6 +178,30 @@ fn run_file(
     let report = scenario::run_recording(host, scenario, record)?;
     let heard = extras.finish(host, file)?;
     Ok((report, heard))
+}
+
+fn write_new_hashes(file: &Path, report: &mut Report) -> Result<bool, String> {
+    let hash_of = |check: &Value| {
+        let kinds = ["state_hash", "replay_hash"].into_iter();
+        let mut hashes = kinds.filter_map(|kind| Some((kind, check[kind].as_str()?.to_string())));
+        hashes.next()
+    };
+    let is_other = |outcome: &Outcome| hash_of(&outcome.check).is_none();
+    if report.passed || report.failures().any(is_other) {
+        return Ok(false);
+    }
+    let cannot =
+        |does: &str, error: std::io::Error| format!("cannot {does} {}: {error}", file.display());
+    let mut text = fs::read_to_string(file).map_err(|error| cannot("read", error))?;
+    for outcome in report.outcomes.iter_mut().filter(|outcome| !outcome.passed) {
+        if let (Some((_, old)), Some(new)) = (hash_of(&outcome.check), outcome.actual.as_str()) {
+            text = text.replace(&format!("\"{old}\""), &format!("\"{new}\""));
+            outcome.passed = true;
+        }
+    }
+    fs::write(file, text).map_err(|error| cannot("write", error))?;
+    report.passed = true;
+    Ok(true)
 }
 
 fn split_value(args: &[String], flag: &str) -> Result<(Option<String>, Vec<String>), String> {
