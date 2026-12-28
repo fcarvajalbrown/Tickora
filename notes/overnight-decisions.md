@@ -1529,3 +1529,19 @@ On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same t
 | Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
 | Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
 | Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |
+
+## Dark wood and the old things near the eye (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunker's wood is 0.26 to 0.43 as bright as the wall beside it, and its small things near the eye are finished ones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the wood is | the report's 66/58/50 and 88/84/78, which gave 0.98 and 0.99 of the rock; 45/44/43, 59/57/53 and brown 48/38/29 | the second. The Bunker's wood is 0.26 to 0.43 of its wall | tones of `wood_*` in `kit.json` |
+| Soot along the grain | none; in the wood's own picture; more stains | the picture: it costs nothing on the card | `streaks` of `kit_wood` |
+| Pale dust at the foot of the timber | kept; taken out | taken out. The Bunker's wood is darkest at the floor | the rule in `mine.marks.json` before 45335fec |
+| Large damp and soot marks | none; about one on most walls of rock | the second | the two rules "a large ..." in `mine.marks.json` |
+| The old loose things on a tile of the kit | left; left out; the kit's own in the same place | the third | `STAND_INS` in `look/laid.rs` to empty |
+| Old puddles | drawn; left out; the wet road's floor on those six tiles | the third. In roads c and r the floor of another road lies on one tile | `standing` in `floors`, then `lay.py`, and `PUDDLE` in `look/laid.rs` |
+| Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
+| The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
+| The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
