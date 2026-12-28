@@ -33,6 +33,7 @@ CAP_SLANT_CM = 22.0
 CREASE_DEG = 38.0
 EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
+LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
 STEP_HANGS_CM = 10.0
@@ -625,7 +626,7 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
         height = height + (np.clip(-levels, *fit["over_caps_cm"]) - relief * 0.5 - height) * over
     if lamp:
         away = walls.eased(np.hypot(x, z), *SPOT_CM)
-        height = height * away
+        height = height * away - LAMP_RELIEF * relief * (1.0 - away)
     height = forms.settled(height, fit["lowest_cm"], fit["highest_cm"])
     points = np.stack([x, height, z], axis=-1)
     normals = glb.unit(np.cross(np.gradient(points, axis=0), np.gradient(points, axis=1)))

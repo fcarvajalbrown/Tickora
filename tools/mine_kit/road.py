@@ -265,8 +265,9 @@ def boards_wall(spec, index, level):
     for up in (rng.uniform(44.0, 72.0), rng.uniform(146.0, 180.0)):
         whole = rng.uniform() < 0.7 or level == timber.FAR_LEVEL
         long = 301.0 if whole else rng.uniform(120.0, 230.0)
-        rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level, (0.0, 0.0) if whole else RAIL_SPLIT_CM)
         start = -150.5 if whole or rng.uniform() < 0.5 else 150.5 - long
+        split = (RAIL_SPLIT_CM[0] * (start > -150.0), RAIL_SPLIT_CM[1] * (start + long < 150.0))
+        rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level, split)
         rails.setdefault(pick(rng, BOARD_STYLES), []).append(at(rail, [5.8, up, start], shapes.turn("x", 90.0 + rng.uniform(-2.2, 2.2))))
     if level != timber.FAR_LEVEL and rng.uniform() < 0.6:
         slipped = rail_board(rng, ends, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), level, RAIL_SPLIT_CM)
