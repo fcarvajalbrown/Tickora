@@ -82,7 +82,7 @@ Windows first, on itch.io and GitHub.
 
 | What | Status | Where |
 | --- | --- | --- |
-| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter; "Go back further" after two deaths is missing | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
+| Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter, "Go back further" after two quick deaths included; nobody has played that yet | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
 | Inventory, combining, notes and journal | In Progress: works in every new game; groups of pages, tasks and values of the whole game are missing | same, steps 9, 10, 12, 13 |
 | Meters for health, fear, oxygen, battery | In Progress: files and rules work in the starter; no bar, no effect on the screen, no words for scripts, and no meter comes with it | same, step 11; ADR 0019 |
 | Items and meters in the editor and for an agent; limits measured | In Progress: an event can ask for, give and take an item, and a change of level is timed. An agent makes items and meters with tools; no panel does | same, steps 15 to 17 |

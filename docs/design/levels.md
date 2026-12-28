@@ -467,7 +467,7 @@ Built and tested in `tickora-project`, `tickora-objects`, `tickora-app` and the 
 | "Loading", drawn before the long tick; no tick caught up after it | `tickora-app`: `game.rs`, `stage.rs` | `running.rs` |
 | The lists for level and arrival in Details | `tickora-editor`: `leads.rs`, and the two lines in `details.rs` that call it | `tests/details.rs` |
 
-**Not built:** groups and marks for new pages, the voice of a page read again, a limit of places set by the maker, item names in scripts checked before play, what a meter shows on the screen, words of a script for meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, "Go back further", joints in the print, loading ahead.
+**Not built:** groups and marks for new pages, the voice of a page read again, a limit of places set by the maker, item names in scripts checked before play, what a meter shows on the screen, words of a script for meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, joints in the print, loading ahead.
 
 ## Choices left open
 

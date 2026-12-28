@@ -10,10 +10,14 @@ use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::{self, Plan};
+use starter_game::parts::Outcome;
 use starter_game::tuning::SAVE_REACH_CM;
-use tickora_app::front::{BY_HAND, CHECKPOINT, Pick};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Place, Saves, advance};
+use tickora_app::front::{BY_HAND, CHECKPOINT, CHECKPOINT_BEFORE, Pick};
+use tickora_app::{
+    Action, Game, KeyCode, KeyInput, Options, PadButton, PadInput, Place, Saves, advance,
+};
 use tickora_audio::component::audio_rng;
+use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
@@ -529,4 +533,127 @@ fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
     let mut replay = Runner::new(Cellar::at(3, place).unwrap(), 3);
     replay.run(game.stage().log(), game.stage().ticks());
     assert_eq!(replay.state_hash(), game.stage().state_hash());
+}
+
+fn corridor_to_a_creature() -> PathBuf {
+    let project = folder("corridor");
+    std::fs::create_dir_all(project.join("levels")).unwrap();
+    let about = r#"{"format": "tickora-project 0", "name": "Corridor"}"#;
+    std::fs::write(project.join("tickora.json"), about).unwrap();
+    let floors = [100, 300, 500, 700, 900].into_iter().flat_map(|x| {
+        [100, 300, 500].map(|y| {
+            format!(
+                r#"{{"id": "mesh-{x}x{y}", "kind": "mesh", "at": [{x}, {y}, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+            )
+        })
+    });
+    let things = [
+        r#"{"id": "start-a", "kind": "start", "at": [100, 300, 0]}"#,
+        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [300, 300, 100], "set": {"size": [100, 400, 300]}}"#,
+        r#"{"id": "checkpoint-b", "kind": "checkpoint", "at": [500, 300, 100], "set": {"size": [100, 400, 300]}}"#,
+        r#"{"id": "creature-a", "kind": "creature", "at": [800, 300, 0], "set": {"catches_at": 200, "prowl_speed": 0, "search_speed": 0, "hunt_speed": 0, "hears_to": 0, "sees_lit_to": 0, "sees_dark_to": 0}}"#,
+    ];
+    let objects: Vec<String> = floors.chain(things.map(str::to_string)).collect();
+    let level = format!(
+        r#"{{"format": "tickora-level 0", "objects": [{}]}}"#,
+        objects.join(",")
+    );
+    std::fs::write(project.join("levels/corridor.level.json"), level).unwrap();
+    project
+}
+
+fn walks_until(game: &mut Window, is_there: impl Fn(&Window) -> bool) {
+    let walk = |game: &mut Window, pressed| {
+        game.key(KeyInput {
+            code: KeyCode::KeyW,
+            pressed,
+            repeat: false,
+            synthetic: false,
+        })
+    };
+    walk(game, true);
+    for _ in 0..600 {
+        if is_there(game) {
+            walk(game, false);
+            run(game, 2);
+            return;
+        }
+        run(game, 1);
+    }
+    let at: Location = *game.stage().sim().player();
+    panic!("the player never came there: {at:?}");
+}
+
+fn walks_to(game: &mut Window, x: i32) {
+    walks_until(game, |game| {
+        let at: Location = *game.stage().sim().player();
+        at.x >= Fx::from_int(x)
+    });
+}
+
+fn walks_to_the_creature_and_opens_the_menu(game: &mut Window) {
+    walks_until(game, |game| game.stage().sim().outcome() == Outcome::Caught);
+    key(game, KeyCode::Escape);
+    assert!(game.stage().paused());
+}
+
+fn loads_the_checkpoint(game: &mut Window) {
+    key(game, KeyCode::ArrowDown);
+    key(game, KeyCode::Enter);
+    assert_eq!(game.offers(), [Pick::Open(CHECKPOINT.into()), Pick::Back]);
+    assert_eq!(key(game, KeyCode::Enter), Action::TakeMouse);
+}
+
+#[test]
+fn a_checkpoint_one_step_from_the_creature_offers_the_one_before_after_two_deaths() {
+    let project = corridor_to_a_creature();
+    let data = project.join("data");
+    let options = Options {
+        data: Some(data.clone()),
+        project: Some(project),
+        skip_menu: true,
+        ..Options::default()
+    };
+    let mut game = Window::new(3, &options);
+    game.focus(true);
+    let saves = Saves::new(&data, Window::NAME);
+    let before = Pick::Open(CHECKPOINT_BEFORE.into());
+
+    walks_to(&mut game, 300);
+    assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
+    let first = saves.read(CHECKPOINT).unwrap();
+    assert!(!saves.path(CHECKPOINT_BEFORE).exists());
+    key(&mut game, KeyCode::Escape);
+    loads_the_checkpoint(&mut game);
+
+    for by_controller in [false, true] {
+        walks_to(&mut game, 500);
+        assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
+        let newest = saves.read(CHECKPOINT).unwrap().tick;
+        assert_ne!(newest, first.tick);
+        assert_eq!(saves.read(CHECKPOINT_BEFORE).unwrap().tick, first.tick);
+
+        walks_to_the_creature_and_opens_the_menu(&mut game);
+        for _ in 0..2 {
+            assert_eq!(game.offers()[0], Pick::Continue);
+            loads_the_checkpoint(&mut game);
+            assert_eq!(game.stage().ticks(), newest);
+            walks_to_the_creature_and_opens_the_menu(&mut game);
+        }
+        assert_eq!(game.offers()[0], before);
+        let action = if by_controller {
+            game.pad(PadInput {
+                button: PadButton::South,
+                pressed: true,
+                by_stick: false,
+            })
+        } else {
+            key(&mut game, KeyCode::Enter)
+        };
+        assert_eq!(action, Action::TakeMouse);
+        assert_eq!(game.stage().ticks(), first.tick);
+        assert_eq!(game.stage().state_hash(), first.state_hash);
+        assert!(!game.offers().contains(&before));
+        assert_eq!(saves.read(CHECKPOINT).unwrap().tick, newest);
+    }
 }
