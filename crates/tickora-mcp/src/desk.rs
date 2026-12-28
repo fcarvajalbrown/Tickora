@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -36,6 +36,7 @@ const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may sti
 const STOP_MAYBE: &str = "the game has not ended yet; call tickora_play again to look";
 const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
+const MOST_ASKED: usize = 32;
 const NOBODY_TO_ASK: &str = "No editor has this project open, so nobody can be asked here: ask the person to open it in the editor and call this again, or to delete them there";
 const NO_BACKUP: &str = "What was on the disk before is not kept";
 const NOTHING_SEEN: u64 = u64::MAX;
@@ -65,6 +66,14 @@ pub struct OpenProject {
     dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
     guard: Guard,
+    asked: VecDeque<Asked>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    pub number: u64,
+    pub about: Question,
+    pub had_starts: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -130,6 +139,7 @@ impl Desk {
             dead: None,
             news: Vec::new(),
             guard,
+            asked: VecDeque::new(),
         });
         open.sync();
         Ok(open)
@@ -468,6 +478,18 @@ impl OpenProject {
                 MAYBE.to_string()
             }
         }
+    }
+
+    pub fn remember(&mut self, asked: Asked) {
+        self.asked.retain(|known| known.number != asked.number);
+        self.asked.push_back(asked);
+        while self.asked.len() > MOST_ASKED {
+            self.asked.pop_front();
+        }
+    }
+
+    pub fn asked(&self, number: u64) -> Option<&Asked> {
+        self.asked.iter().find(|known| known.number == number)
     }
 
     pub fn many_deletes(&self) -> ManyDeletes {

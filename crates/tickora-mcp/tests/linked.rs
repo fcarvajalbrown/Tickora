@@ -859,7 +859,9 @@ fn many_objects_are_deleted_only_after_the_person_said_yes() {
     let opened = agent.done("tickora_open_project", json!({}));
     assert_eq!(opened["many_deletes"], json!({ "rule": "ask", "above": 2 }));
 
-    let mut all = json!({ "ids": lamps, "wait_seconds": 0 });
+    let to_hall = json!({ "ids": lamps, "folder": "Hall" });
+    agent.done("tickora_set_object", to_hall);
+    let mut all = json!({ "in_folder": "Hall", "wait_seconds": 0 });
     let asked = agent.done("tickora_delete_object", all.clone());
     assert_eq!(
         (&asked["answer"], &asked["step"]),
