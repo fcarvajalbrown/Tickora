@@ -82,7 +82,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 10] = [
+    pub const ALL: [Field; 11] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
