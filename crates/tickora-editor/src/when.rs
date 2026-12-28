@@ -105,7 +105,7 @@ struct Thing {
 
 pub(crate) fn owner(target: &Target) -> Owner {
     match target {
-        Target::World | Target::Material(_) => Owner::Level,
+        Target::World | Target::Material(_) | Target::Carried(_) => Owner::Level,
         Target::Object(id) => Owner::Object(id.clone()),
     }
 }
@@ -277,7 +277,7 @@ fn kind_of<'a>(project: &'a OpenProject, chosen: &Target) -> Option<&'a Kind> {
     match chosen {
         Target::World => Some(kinds.world()),
         Target::Object(id) => kinds.get(project.level()?.object(id)?.kind()),
-        Target::Material(_) => None,
+        Target::Material(_) | Target::Carried(_) => None,
     }
 }
 
@@ -1363,7 +1363,7 @@ fn a_kind(project: &OpenProject, chosen: &Target) -> String {
     let level = project.level();
     match chosen {
         Target::World => "The level".to_string(),
-        Target::Material(file) => file.to_string(),
+        Target::Material(file) | Target::Carried(file) => file.to_string(),
         Target::Object(id) => level
             .and_then(|level| level.object(id))
             .map_or_else(String::new, |object| a(object.kind())),

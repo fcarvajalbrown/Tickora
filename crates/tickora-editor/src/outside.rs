@@ -15,7 +15,8 @@ impl EditorApp {
             || self.view.is_steering()
             || self.details.is_changing()
             || self.details.script.is_writing()
-            || self.material.is_changing();
+            || self.material.is_changing()
+            || self.carried.is_changing();
         if is_busy || now - self.files_seen_at < SECONDS_BETWEEN_LOOKS {
             return;
         }

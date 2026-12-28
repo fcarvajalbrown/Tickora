@@ -3,6 +3,7 @@ use tickora_project::ways::arrivals;
 use tickora_project::{Project, Type, Value, level_name};
 
 use crate::fields::{Entry, Section, Slot, shown_name, title};
+use crate::items::is_a_name;
 
 const LEADS_TO: &str = "leads_to";
 const ARRIVES_AT: &str = "arrives_at";
@@ -53,7 +54,7 @@ pub fn offer_lists(sections: &mut [Section], project: &Project) {
 }
 
 pub fn label(entry: &Entry, name: &str) -> String {
-    if matches!(&entry.slot, Slot::Setting(key) if key.starts_with(LAYERS)) {
+    if matches!(&entry.slot, Slot::Setting(key) if key.starts_with(LAYERS) || is_a_name(key)) {
         return name.to_string();
     }
     if is_setting(entry, LEADS_TO) {

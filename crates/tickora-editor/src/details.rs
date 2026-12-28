@@ -14,6 +14,7 @@ use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, Edit, Object, Type, Unit, Value};
 use tickora_script::wiring;
 
+use crate::carried;
 use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
     target_name, title, typed, unit_text,
@@ -33,6 +34,7 @@ use crate::writing::Writing;
 const LABEL_SHARE: f32 = 0.36;
 const SCROLL_BAR: f32 = 8.0;
 const SLOWER: f64 = 0.1;
+const WIDEST_SLIDER: f64 = 10_000.0;
 const PICKED_DECIMALS: f64 = 10_000.0;
 
 type Part = (usize, &'static str);
@@ -93,6 +95,7 @@ pub struct Details {
     pub(crate) script: Writing,
     pub(crate) files: Files,
     pub(crate) opens_script: bool,
+    pub(crate) began: Option<String>,
 }
 
 impl Typing {
@@ -157,7 +160,11 @@ impl Wish {
         Ok(edits)
     }
 
-    fn grant(self, project: &mut OpenProject) -> Result<(), String> {
+    fn grant(self, project: &mut OpenProject, began: Option<&str>) -> Result<(), String> {
+        if let Target::Carried(file) = &self.target {
+            let value = self.value.as_ref();
+            return carried::write(project, file, &self.slot, &self.label, value, began);
+        }
         if let Target::Material(file) = &self.target {
             let value = self.value.as_ref();
             return material::write(project, file, &self.slot, &self.label, value);
@@ -290,9 +297,12 @@ impl Details {
     fn grant(&mut self, project: &mut OpenProject) -> bool {
         let mut all = true;
         for wish in std::mem::take(&mut self.wishes) {
-            if let Err(reason) = wish.grant(project) {
+            let target = wish.target.clone();
+            if let Err(reason) = wish.grant(project, self.began.as_deref()) {
                 self.refused = Some(reason);
                 all = false;
+            } else if let Target::Carried(file) = target {
+                self.began = project.project().text(&file).map(str::to_string);
             }
         }
         for asked in std::mem::take(&mut self.asked) {
@@ -316,7 +326,7 @@ impl Details {
         };
         let is_there = |target: &&Target| match target {
             Target::Object(id) => level.object(id).is_some(),
-            Target::World | Target::Material(_) => true,
+            Target::World | Target::Material(_) | Target::Carried(_) => true,
         };
         let mut others: Vec<Target> = selection.targets().filter(is_there).cloned().collect();
         let Some(main) = others.pop() else {
@@ -343,6 +353,7 @@ impl Details {
         let (what, id) = match target {
             Target::World => ("World".to_string(), project.file().to_string()),
             Target::Material(file) => ("Material".to_string(), file.to_string()),
+            Target::Carried(file) => ("File".to_string(), file.to_string()),
             Target::Object(id) => (
                 level
                     .object(id)
@@ -400,6 +411,18 @@ impl Details {
         }
     }
 
+    pub(crate) fn entries(
+        &mut self,
+        ui: &mut Ui,
+        target: &Target,
+        entries: &[Entry],
+        project: &OpenProject,
+    ) {
+        for entry in entries {
+            self.entry(ui, target, entry, project);
+        }
+    }
+
     pub(crate) fn held_material(&self) -> Option<(&AssetPath, &Slot, &Value)> {
         let held = self.held.as_ref()?;
         match &held.target {
@@ -448,9 +471,7 @@ impl Details {
         }
         let look = look::of(ui.ctx());
         let (colors, sizes) = (&look.colors, &look.sizes);
-        for entry in &section.entries {
-            self.entry(ui, target, entry, project);
-        }
+        self.entries(ui, target, &section.entries, project);
         for (name, value) in &section.unknown {
             let row = row(ui, name, sizes.field, 1, 0.0);
             let warn = ui.visuals().warn_fg_color;
@@ -926,7 +947,13 @@ impl Details {
 fn slides(target: &Target, takes: &Type) -> Option<(f64, f64)> {
     match (target, takes) {
         (Target::Material(_), Type::Real { min, max }) => Some((*min, *max)),
-        (Target::Material(_), Type::Whole { min, max }) => Some((*min as f64, *max as f64)),
+        (Target::Material(_) | Target::Carried(_), Type::Whole { min, max }) => {
+            Some((*min as f64, *max as f64))
+        }
+        (Target::Carried(_), Type::Fixed { min, max }) => {
+            let ends = (min.to_f64(), max.to_f64());
+            (ends.1 - ends.0 <= WIDEST_SLIDER).then_some(ends)
+        }
         _ => None,
     }
 }

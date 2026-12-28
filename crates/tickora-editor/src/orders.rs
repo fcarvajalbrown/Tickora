@@ -8,7 +8,7 @@ use tickora_project::{
 };
 
 use crate::acts::Act;
-use crate::app::{EditorApp, Said};
+use crate::app::{EditorApp, Said, finished};
 use crate::clip;
 use crate::deeds::{self, Deed};
 use crate::fields::Target;
@@ -134,7 +134,12 @@ impl EditorApp {
     pub(crate) fn finish_details(&mut self) -> bool {
         self.details.forget_refusal();
         match &mut self.project {
-            Some(project) => self.details.finish(project) && self.material.finish(project),
+            Some(project) => finished(
+                &mut self.details,
+                &mut self.material,
+                &mut self.carried,
+                project,
+            ),
             None => true,
         }
     }

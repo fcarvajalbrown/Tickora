@@ -15,6 +15,8 @@ use tickora_project::{
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
 
+use crate::carried::told;
+
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 fn is_a_model(file: &AssetPath) -> bool {
@@ -331,7 +333,8 @@ impl OpenProject {
         self.mistakes.get_or_init(|| {
             let saving = self.folder.about().saving.unwrap_or_default();
             let checked = check(&self.project, &self.file, saving);
-            checked.found.iter().map(ToString::to_string).collect()
+            let found = checked.found.iter().map(ToString::to_string);
+            found.chain(told(&self.project)).collect()
         })
     }
 
@@ -626,6 +629,20 @@ impl OpenProject {
         kept.retain(|(file, _)| files.contains(file));
         self.with_backups(|backups| backups.keep_what_is_taken(&kept));
         self.only_with_a_backup()
+    }
+
+    pub(crate) fn take_away(
+        &mut self,
+        file: &AssetPath,
+        name: &str,
+        commands: Vec<Command>,
+    ) -> Result<(), String> {
+        let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
+        self.keep_what_goes(&self.project.clone(), &files)?;
+        self.run(Author::Person, name, commands)
+            .map_err(|refusal| refusal.error.to_string())?;
+        self.folder.let_go([file.clone()]);
+        Ok(())
     }
 
     fn keep_what_is_agreed_to_go(&mut self, about: &Question) -> Result<(), String> {

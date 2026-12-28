@@ -39,6 +39,7 @@ pub struct Browser {
     pictures: SmallPictures,
     wants: Option<AssetPath>,
     wants_material: Option<AssetPath>,
+    wants_carried: Option<AssetPath>,
     has_keyboard: bool,
 }
 
@@ -78,6 +79,10 @@ impl Browser {
 
     pub(crate) fn take_material(&mut self) -> Option<AssetPath> {
         self.wants_material.take()
+    }
+
+    pub(crate) fn take_carried(&mut self) -> Option<AssetPath> {
+        self.wants_carried.take()
     }
 
     pub(crate) fn begin(&mut self) {
@@ -123,13 +128,16 @@ impl Browser {
                 self.pictures.forget();
             }
             let levels = || project.project().levels().map(|(file, _)| file);
+            let texts = || project.project().texts().map(|(file, _)| file);
             let is_new = self.content.is_none();
             let known = self.content.as_ref();
-            if has_new_assets || !known.is_some_and(|content| content.has_levels(levels())) {
+            let is_known = known.is_some_and(|content| {
+                content.has_levels(levels()) && content.has_carried(texts())
+            });
+            if has_new_assets || !is_known {
                 let root = project.folder().root();
-                let texts = project.project().texts().map(|(file, _)| file);
                 let files = project.assets().files();
-                let content = Content::with_texts(root, files, levels(), texts);
+                let content = Content::with_texts(root, files, levels(), texts());
                 if is_new && self.folder.is_empty() && content.has_folder(ASSET_FOLDER) {
                     self.folder = ASSET_FOLDER.to_string();
                     self.open.insert(ASSET_FOLDER.to_string());
@@ -373,6 +381,8 @@ impl Browser {
                 let file = file.and_then(|path| content.file(&path));
                 let material = file.filter(|file| file.sort == Sort::Material);
                 self.wants_material = material.map(|file| file.path.clone());
+                let carried = file.filter(|file| matches!(file.sort, Sort::Item | Sort::Meter));
+                self.wants_carried = carried.map(|file| file.path.clone());
                 self.chosen = Some(path);
                 ui.ctx().request_repaint();
             }

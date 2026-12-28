@@ -131,7 +131,12 @@ impl EditorApp {
             return refused(NO_PROJECT);
         };
         if Self::takes_objects_away(project, request) {
-            finished(&mut self.details, &mut self.material, project);
+            finished(
+                &mut self.details,
+                &mut self.material,
+                &mut self.carried,
+                project,
+            );
         }
         self.guard.held_back = self.questions.held_back();
         let before = project.file().clone();

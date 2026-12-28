@@ -54,14 +54,14 @@ impl Selection {
     pub fn let_go(&mut self, ids: &[ObjectId]) {
         self.targets.retain(|held| match held {
             Target::Object(id) => !ids.contains(id),
-            Target::World | Target::Material(_) => true,
+            Target::World | Target::Material(_) | Target::Carried(_) => true,
         });
     }
 
     pub fn objects<'a>(&'a self, level: &'a Level) -> impl DoubleEndedIterator<Item = &'a Object> {
         self.targets.iter().filter_map(|target| match target {
             Target::Object(id) => level.object(id),
-            Target::World | Target::Material(_) => None,
+            Target::World | Target::Material(_) | Target::Carried(_) => None,
         })
     }
 }

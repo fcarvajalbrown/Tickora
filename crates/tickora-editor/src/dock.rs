@@ -7,6 +7,7 @@ use egui_dock::{
 };
 
 use crate::browser::Browser;
+use crate::carried::Carried;
 use crate::details::Details;
 use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
@@ -32,6 +33,7 @@ pub struct Panels<'a> {
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
     pub material: &'a mut MaterialPanel,
+    pub carried: &'a mut Carried,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -78,6 +80,8 @@ impl TabViewer for Panels<'_> {
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
             (Panel::Material, Some(project)) => self.material.show(ui, project, self.selection),
+            (Panel::Item, Some(project)) => self.carried.items.show(ui, project),
+            (Panel::Meter, Some(project)) => self.carried.meters.show(ui, project),
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);

@@ -21,6 +21,7 @@ use crate::apart::{self, Apart, Shown};
 use crate::backups::Safety;
 use crate::browser::Browser;
 use crate::canvas::Graphics;
+use crate::carried::{Carried, Thing};
 use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
@@ -110,6 +111,7 @@ pub struct EditorApp {
     pub(crate) details: Details,
     pub(crate) browser: Browser,
     pub(crate) material: MaterialPanel,
+    pub(crate) carried: Carried,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -158,9 +160,10 @@ pub struct EditorApp {
 pub(crate) fn finished(
     details: &mut Details,
     material: &mut MaterialPanel,
+    carried: &mut Carried,
     project: &mut OpenProject,
 ) -> bool {
-    details.finish(project) && material.finish(project)
+    details.finish(project) && material.finish(project) && carried.finish(project)
 }
 
 impl EditorApp {
@@ -180,6 +183,7 @@ impl EditorApp {
             details: Details::default(),
             browser: Browser::default(),
             material: MaterialPanel::default(),
+            carried: Carried::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -377,6 +381,7 @@ impl EditorApp {
         self.see_what_can_be_played();
         self.browser.forget_project();
         self.material.forget_project();
+        self.carried = Carried::default();
         self.view.forget_project();
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
@@ -467,7 +472,13 @@ impl EditorApp {
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
-        if !finished(&mut self.details, &mut self.material, project) {
+        let is_finished = finished(
+            &mut self.details,
+            &mut self.material,
+            &mut self.carried,
+            project,
+        );
+        if !is_finished {
             return Err("A setting is not finished".to_string());
         }
         project.back_up_before_play();
@@ -612,6 +623,34 @@ impl EditorApp {
         }
     }
 
+    pub fn open_carried(&mut self, thing: Thing, file: Option<AssetPath>) {
+        if let Some(file) = file {
+            self.carried.panel_mut(thing).show_file(file);
+        }
+        let panel = match thing {
+            Thing::Item => Panel::Item,
+            Thing::Meter => Panel::Meter,
+        };
+        self.open(panel);
+        self.bring_forward(panel);
+    }
+
+    fn follow_carried(&mut self, context: &Context) {
+        if let Some(file) = self.browser.take_carried()
+            && let Some(thing) = Thing::of(&file)
+        {
+            self.open_carried(thing, Some(file));
+            context.request_repaint();
+        }
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        if self.carried.settle(context, project) {
+            let step = project.project().done().next_back();
+            self.said = step.map(|step| Said::Done(step.name().to_string()));
+        }
+    }
+
     pub fn browser(&self) -> &Browser {
         &self.browser
     }
@@ -724,6 +763,7 @@ impl EditorApp {
             details: &mut self.details,
             browser: &mut self.browser,
             material: &mut self.material,
+            carried: &mut self.carried,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -748,6 +788,7 @@ impl EditorApp {
         }
         self.settle(ui.ctx());
         self.follow_materials(ui.ctx());
+        self.follow_carried(ui.ctx());
         self.show_and_play_files(ui.ctx());
         self.answer_panels(ui.ctx());
         let from_menu = self.show_menu(ui.ctx());
@@ -802,14 +843,22 @@ impl EditorApp {
         let Some(project) = &self.project else {
             return;
         };
-        for form in [&mut self.details, self.material.form_mut()] {
+        let Carried { items, meters } = &mut self.carried;
+        let mut forms = [
+            &mut self.details,
+            self.material.form_mut(),
+            items.form_mut(),
+            meters.form_mut(),
+        ];
+        for form in &mut forms {
             let wanted = form.files.take_wanted();
             if !wanted.is_empty() {
                 let pictures = self.browser.see(context, project, &wanted);
                 form.files.receive(pictures);
             }
         }
-        if let Some(file) = self.details.files.take_heard() {
+        let heard = forms.iter_mut().find_map(|form| form.files.take_heard());
+        if let Some(file) = heard {
             match hear(project, &file, self.devices.sound) {
                 Ok(preview) => {
                     self.preview = preview;
@@ -1015,8 +1064,13 @@ impl EditorApp {
         }
         let unsaved = match &mut self.project {
             Some(project) => {
-                !finished(&mut self.details, &mut self.material, project)
-                    || project.has_unsaved_changes()
+                let is_finished = finished(
+                    &mut self.details,
+                    &mut self.material,
+                    &mut self.carried,
+                    project,
+                );
+                !is_finished || project.has_unsaved_changes()
             }
             None => false,
         };
@@ -1110,8 +1164,13 @@ impl EditorApp {
             .is_some_and(OpenProject::has_unsaved_changes);
         if wants_to && self.leaving != Leaving::Yes {
             if let Some(project) = &mut self.project {
-                unsaved = !finished(&mut self.details, &mut self.material, project)
-                    || project.has_unsaved_changes();
+                let is_finished = finished(
+                    &mut self.details,
+                    &mut self.material,
+                    &mut self.carried,
+                    project,
+                );
+                unsaved = !is_finished || project.has_unsaved_changes();
             }
             if !unsaved && !busy {
                 return;
@@ -1389,7 +1448,8 @@ impl EditorApp {
             return Some(RichText::new(picking.says()));
         }
         let refused = self.details.refused();
-        if let Some(reason) = refused.or_else(|| self.material.refused()) {
+        let refused = refused.or_else(|| self.material.refused());
+        if let Some(reason) = refused.or_else(|| self.carried.refused()) {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
         }
         let in_view = self.play.as_ref().map(playing);
