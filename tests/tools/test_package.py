@@ -5,6 +5,7 @@ import struct
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 import zipfile
 from pathlib import Path
@@ -220,6 +221,24 @@ class PackageTests(unittest.TestCase):
         (self.folder / "again").mkdir()
         with self.assertRaises(smoke.SmokeError):
             smoke.unpack(path, self.folder / "again")
+
+    def test_no_library_of_a_game_holds_the_folder_it_was_built_in(self):
+        waiting = [REPO / "templates/starter", REPO / "crates/coal-mine"]
+        known = set()
+        while waiting:
+            crate = waiting.pop().resolve()
+            if crate in known:
+                continue
+            known.add(crate)
+            wanted = tomllib.loads((crate / "Cargo.toml").read_text(encoding="utf-8")).get("dependencies", {})
+            wanted = [it for it in wanted.values() if isinstance(it, dict) and "path" in it and not it.get("optional")]
+            waiting += [crate / it["path"] for it in wanted]
+            for source in (crate / "src").rglob("*.rs"):
+                if source.name == "main.rs":
+                    continue
+                code = source.read_text(encoding="utf-8").split("#[cfg(test)]")[0]
+                self.assertNotIn('env!("CARGO_MANIFEST_DIR")', code, source)
+        self.assertIn(REPO / "crates/tickora-new", known)
 
     def test_a_folder_without_a_game_is_an_error(self):
         with self.assertRaises(package.PackageError):

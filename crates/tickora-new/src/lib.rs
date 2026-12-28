@@ -135,9 +135,9 @@ impl Order {
     }
 }
 
-pub fn engine_folder() -> PathBuf {
-    let built_in = || env!("CARGO_MANIFEST_DIR").into();
-    let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(built_in));
+pub fn engine_folder(built_in: &str) -> PathBuf {
+    let started_by_cargo = std::env::var_os("CARGO_MANIFEST_DIR");
+    let here = started_by_cargo.map_or_else(|| PathBuf::from(built_in), PathBuf::from);
     here.ancestors().nth(2).unwrap_or(&here).to_path_buf()
 }
 

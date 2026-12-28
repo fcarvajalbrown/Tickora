@@ -3,7 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use serde_json::{Value, json};
-use tickora_new::{Engine, Order, check_name, create, engine_folder, title};
+use tickora_new::{Engine, Order, check_name, create, title};
+
+fn engine_folder() -> PathBuf {
+    tickora_new::engine_folder(env!("CARGO_MANIFEST_DIR"))
+}
 
 struct Folder(PathBuf);
 

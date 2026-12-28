@@ -98,7 +98,10 @@ impl Making {
             path: Some(self.check()?),
             engine: Engine::Here,
         };
-        tickora_new::create(&tickora_new::engine_folder(), &game)
+        tickora_new::create(
+            &tickora_new::engine_folder(env!("CARGO_MANIFEST_DIR")),
+            &game,
+        )
     }
 }
 
