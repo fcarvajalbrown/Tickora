@@ -666,6 +666,8 @@ The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red li
 
 **Checked:** nine views at 1920x1080 without a grade are the same pictures as those of the commit before, pixel for pixel.
 
+**Cost,** RTX 3060, 1920x1080, the boarded road (`mine_walk_cost look 1 8 90 --frames 2500`, with and `--without grade`, twice each, the last half counted): the pass takes 0.129 ms with the grade and 0.090 without, so the grade adds 0.04 ms, where 0.2 was allowed. For a GTX 1080 the sum is 0.06 ms; none has run it. Other builds ran for part of that time; the card's clock stood at about 1,912 MHz and both rounds gave the same to 0.001 ms. The slowest place of the mine was not timed again. Sending the table while two looks fade is not measured: nothing fades before C4.
+
 ## 4. Depth in walls
 
 **Built:** what stands, what it costs and where it differs from this chapter is in [depth-in-walls.md](depth-in-walls.md).

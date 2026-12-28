@@ -270,7 +270,7 @@ const MOST_MS: [(Effect, f64); 8] = [
     (Effect::Mirrors, 0.36),
     (Effect::Fog, 0.32),
     (Effect::Bloom, 0.12),
-    (Effect::Grade, 0.12),
+    (Effect::Grade, 0.16),
     (Effect::SmoothEdges, 0.28),
 ];
 const SLOWEST: [((f64, f64), f64); 7] = [
