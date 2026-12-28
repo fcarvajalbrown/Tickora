@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use tickora_render::{Display, tone};
+use tickora_render::{Display, Relief, tone};
 
 use crate::canvas::Canvas;
 use crate::font;
@@ -22,6 +22,14 @@ const GAMMA_STEP: f64 = 0.1;
 const VIEW_WIDTH_STEP: i32 = 2;
 const LONGEST_CODE: usize = 40;
 const MARKS: [&str; 2] = ["faint", "clear"];
+
+pub fn relief_name(relief: Relief) -> &'static str {
+    match relief {
+        Relief::Off => "Off",
+        Relief::Simple => "Simple",
+        Relief::Full => "Full",
+    }
+}
 
 pub fn gamma(brightness: i32) -> f32 {
     (tone::DEFAULT_GAMMA + GAMMA_STEP * f64::from(brightness)) as f32
@@ -53,19 +61,21 @@ pub enum Field {
     Fullscreen,
     VSync,
     FrameLimit,
+    Relief,
     Sensitivity,
     InvertY,
     Language,
 }
 
 impl Field {
-    pub const ALL: [Field; 9] = [
+    pub const ALL: [Field; 10] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
         Field::Fullscreen,
         Field::VSync,
         Field::FrameLimit,
+        Field::Relief,
         Field::Sensitivity,
         Field::InvertY,
         Field::Language,
@@ -86,6 +96,7 @@ impl Field {
             Field::Fullscreen => "Fullscreen",
             Field::VSync => "VSync",
             Field::FrameLimit => "Frame limit",
+            Field::Relief => "Depth in walls",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
             Field::Language => "Language",
@@ -101,6 +112,7 @@ pub struct Settings {
     pub fullscreen: bool,
     pub vsync: bool,
     pub frame_limit: u32,
+    pub relief: Relief,
     pub sensitivity: f64,
     pub invert_y: bool,
     pub language: Option<String>,
@@ -115,6 +127,7 @@ impl Default for Settings {
             fullscreen: false,
             vsync: true,
             frame_limit: 0,
+            relief: Relief::default(),
             sensitivity: 1.0,
             invert_y: false,
             language: None,
@@ -125,12 +138,13 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\ndepth_in_walls={}\nsensitivity={}\ninvert_y={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
             self.vsync,
             self.frame_limit,
+            self.relief.name(),
             self.sensitivity,
             self.invert_y,
         );
@@ -150,6 +164,9 @@ impl Stored for Settings {
             "fullscreen" => flag(value, &mut self.fullscreen),
             "vsync" => flag(value, &mut self.vsync),
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
+            "depth_in_walls" => Relief::parse(value)
+                .map(|relief| self.relief = relief)
+                .is_some(),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
             "invert_y" => flag(value, &mut self.invert_y),
             "view_width" => {
@@ -256,8 +273,13 @@ impl Chosen {
     pub fn display(&self) -> Display {
         Display {
             gamma: gamma(self.kept.brightness),
+            relief: self.kept.relief,
             ..Display::default()
         }
+    }
+
+    pub fn shaders(&self) -> u64 {
+        self.kept.relief as u64
     }
 
     pub fn preferences(&self) -> Preferences {
@@ -297,6 +319,7 @@ impl Chosen {
             Field::FrameLimit => {
                 kept.frame_limit = turned(&FRAME_LIMITS, kept.frame_limit, direction);
             }
+            Field::Relief => kept.relief = turned(&Relief::ALL, kept.relief, direction),
             Field::Sensitivity => {
                 kept.sensitivity = next_sensitivity(now.sensitivity, direction);
                 self.sensitivity_of_the_start = None;
@@ -328,6 +351,7 @@ impl Chosen {
             Field::VSync => switch(now.vsync),
             Field::FrameLimit if now.frame_limit == 0 => switch(false),
             Field::FrameLimit => now.frame_limit.to_string(),
+            Field::Relief => self.words.of(relief_name(now.relief)).into_owned(),
             Field::Sensitivity => format!("{:.1}", now.sensitivity),
             Field::InvertY => switch(now.invert_y),
             Field::Language => {
@@ -471,6 +495,23 @@ mod tests {
                 let filled = chosen.filled(field).unwrap();
                 assert_eq!(filled, f64::from(direction.max(0)));
             }
+        }
+    }
+
+    #[test]
+    fn the_depth_in_walls_reaches_the_picture_and_asks_for_its_shaders() {
+        let mut chosen = Chosen::open(&Options::default(), WIDTHS);
+        let mut shaders = Vec::new();
+        for (shown, relief) in [
+            ("Full", Relief::Full),
+            ("Simple", Relief::Simple),
+            ("Off", Relief::Off),
+        ] {
+            assert_eq!(chosen.shown(Field::Relief), shown);
+            assert_eq!(chosen.display().relief, relief);
+            assert!(!shaders.contains(&chosen.shaders()));
+            shaders.push(chosen.shaders());
+            chosen.turn(Field::Relief, -1);
         }
     }
 

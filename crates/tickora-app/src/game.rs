@@ -204,6 +204,10 @@ pub trait Game: Sized {
 
     fn preload(&self, _scene: &mut Scene3) {}
 
+    fn shaders(&self) -> u64 {
+        0
+    }
+
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
         Vec::new()
     }

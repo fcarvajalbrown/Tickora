@@ -598,6 +598,10 @@ impl Game for Window {
             .collect();
     }
 
+    fn shaders(&self) -> u64 {
+        self.front.settings.shaders()
+    }
+
     fn sound() -> Option<Sound<Cellar>> {
         Some(Sound {
             mixer: Cellar::mixer(),

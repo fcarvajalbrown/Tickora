@@ -21,6 +21,7 @@ pub struct Running<G: Game> {
     mouse_held: bool,
     buttons: Held<MouseButton>,
     pads: Pads,
+    loaded_for: Vec<u64>,
 }
 
 impl<G: Game> Running<G> {
@@ -37,6 +38,7 @@ impl<G: Game> Running<G> {
             mouse_held: false,
             buttons: Held::default(),
             pads: Pads::default(),
+            loaded_for: Vec::new(),
             game,
         })
     }
@@ -185,9 +187,18 @@ impl<G: Game> Running<G> {
     }
 
     pub fn everything(&mut self, width: u32, height: u32) -> Picture {
+        let shaders = self.game.shaders();
+        if !self.loaded_for.contains(&shaders) {
+            self.loaded_for.push(shaders);
+        }
         let mut picture = self.draw(width, height);
         self.game.preload(&mut picture.scene);
         picture
+    }
+
+    pub fn to_load(&mut self, width: u32, height: u32) -> Option<Picture> {
+        let is_new = !self.loaded_for.contains(&self.game.shaders());
+        is_new.then(|| self.everything(width, height))
     }
 
     fn settle(&mut self, action: Action) -> Action {
@@ -395,6 +406,19 @@ mod tests {
         assert_eq!(running.game().stage().size(), (640, 360));
         assert_ne!(running.draw(320, 200).scene.ambient, [1.0; 3]);
         assert_eq!(running.game().stage().size(), (320, 200));
+    }
+
+    #[test]
+    fn a_setting_that_needs_other_shaders_is_loaded_once_when_it_is_switched() {
+        let mut running = playing();
+        assert!(running.to_load(640, 360).is_some());
+        assert!(running.to_load(640, 360).is_none());
+        running.game_mut().shaders = 1;
+        let loaded = running.to_load(640, 360);
+        assert_eq!(loaded.unwrap().scene.ambient, [1.0; 3]);
+        assert!(running.to_load(320, 200).is_none());
+        running.game_mut().shaders = 0;
+        assert!(running.to_load(640, 360).is_none());
     }
 
     #[test]

@@ -142,8 +142,8 @@ impl Field {
                 "Relieve en roca, madera, grava y metal.",
             ),
             Field::Relief => Words::new(
-                "Joints and chips that move as you move.",
-                "Juntas y grietas que se mueven contigo.",
+                "Joints that move as you do. Needs Normal maps.",
+                "Juntas que se mueven. Pide Mapas de normales.",
             ),
             Field::Specular => Words::new(
                 "Shine where light glances off a surface.",
@@ -519,6 +519,12 @@ impl Stored for Settings {
             _ => false,
         }
     }
+
+    fn fill_in(&mut self, was_read: &[&str]) {
+        if !was_read.contains(&"depth_in_walls") {
+            self.graphics = self.graphics.with_the_relief_of_its_preset();
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -726,6 +732,21 @@ mod tests {
             (true, 0, ViewMode::Lit)
         );
         assert_eq!(f64::from(settings.view_width), look::FOV);
+    }
+
+    #[test]
+    fn a_file_from_before_depth_in_walls_keeps_its_preset() {
+        for preset in Preset::ALL {
+            let kept = Settings {
+                graphics: preset.graphics(),
+                ..Settings::default()
+            };
+            let text = kept.to_text();
+            let lines = text.lines().filter(|line| !line.starts_with("depth_in"));
+            let old: Vec<&str> = lines.collect();
+            let (read, messages) = Settings::parse(&old.join("\n"));
+            assert_eq!((read, messages.len()), (kept, 0), "{preset:?}");
+        }
     }
 
     #[test]

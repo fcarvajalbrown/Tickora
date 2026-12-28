@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tickora_mine::{Language, Words};
-use tickora_render::{Bloom, Fog, Mesh, Relief, Sampling, Scene3, ShadowQuality, Ssao};
+use tickora_render::{Bloom, Fog, Material, Mesh, Relief, Sampling, Scene3, ShadowQuality, Ssao};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
@@ -142,6 +142,30 @@ impl Graphics {
             .find(|preset| preset.graphics() == *self)
     }
 
+    pub fn with_the_relief_of_its_preset(self) -> Graphics {
+        let mut presets = Preset::ALL.into_iter().map(Preset::graphics);
+        let is_alike = |preset: &Graphics| {
+            let relief = preset.relief;
+            Graphics { relief, ..self } == *preset
+        };
+        presets.find(is_alike).unwrap_or(self)
+    }
+
+    pub fn shaders(&self) -> u64 {
+        let switches = [
+            self.shadows,
+            self.contact_shadows,
+            self.normal_maps,
+            self.specular,
+            self.real_surfaces,
+            self.smooth_edges,
+            self.colour_grade,
+        ];
+        switches
+            .into_iter()
+            .fold(self.relief as u64, |sum, is_on| 2 * sum + u64::from(is_on))
+    }
+
     pub fn apply(&self, scene: &mut Scene3, flattened: &mut Flattened) {
         let epic = Graphics::default();
         flattened.forget_the_dropped();
@@ -154,7 +178,12 @@ impl Graphics {
             tickora_mine::real_surfaces(&mut scene.materials);
         }
         if !self.specular {
-            scene.materials.clear();
+            for material in scene.materials.values_mut() {
+                *material = Material {
+                    depth: material.depth,
+                    ..Material::default()
+                };
+            }
         }
         scene.post.smooth_edges = self.smooth_edges;
         if self.filtering != epic.filtering {
@@ -229,6 +258,8 @@ impl Flattened {
 
 #[cfg(test)]
 mod tests {
+    use tickora_render::{PerspectiveCamera, Rotator};
+
     use super::*;
 
     #[test]
@@ -241,6 +272,25 @@ mod tests {
             graphics.fog = !graphics.fog;
             assert_eq!(graphics.preset(), None, "{preset:?}");
         }
+    }
+
+    #[test]
+    fn walls_keep_their_depth_without_specular() {
+        let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), 80.0).unwrap();
+        let mut scene = Scene3::new(camera);
+        let mut brick = Material::surface(0.5, 0.5);
+        brick.depth = 1.5;
+        scene.materials.insert("brick".to_string(), brick);
+        let graphics = Graphics {
+            specular: false,
+            ..Graphics::default()
+        };
+        graphics.apply(&mut scene, &mut Flattened::default());
+        let flat = Material {
+            depth: 1.5,
+            ..Material::default()
+        };
+        assert_eq!(scene.material("brick"), flat);
     }
 
     #[test]

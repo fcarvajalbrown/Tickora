@@ -658,6 +658,12 @@ impl tickora_app::Game for Play {
     fn preload(&self, scene: &mut Scene3) {
         look::stock(scene);
         scene.ssao = look::CONTACT_SHADOWS;
+        let graphics = self.settings().graphics;
+        graphics.apply(scene, &mut self.flattened.borrow_mut());
+    }
+
+    fn shaders(&self) -> u64 {
+        self.settings().graphics.shaders()
     }
 
     fn replay_lines(start: &Mine, end: &Mine) -> Vec<String> {
@@ -674,10 +680,13 @@ impl tickora_app::Game for Play {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Instant;
+
     use tickora_app::pad::Axis;
     use tickora_app::readout::ReadoutWords;
     use tickora_app::{Device, Game as _, Names, PadButton, PadEvent, Running, advance, session};
     use tickora_mine::sim::DREAM_AFTER_TICKS;
+    use tickora_render::{AdapterChoice, Renderer};
 
     use super::*;
     use crate::graphics::Preset;
@@ -728,6 +737,52 @@ mod tests {
         play.adjust(Field::Language, 1);
         assert_eq!(play.settings().language, Language::English);
         assert_eq!(play.picture(1280, 720).1, english);
+    }
+
+    #[test]
+    fn what_is_loaded_ahead_is_what_the_settings_draw() {
+        let mut play = Play::new(1, 1.0);
+        let mut loaded = Vec::new();
+        for _ in Preset::ALL {
+            let graphics = play.settings().graphics;
+            let mut scene = play.draw(640, 360).scene;
+            play.preload(&mut scene);
+            assert_eq!(scene.ssao.active(), graphics.contact_shadows);
+            let mut parts = scene.instances.iter().flat_map(|it| &it.mesh.primitives);
+            let has_bumps = parts.any(|part| part.normal_map.is_some());
+            assert_eq!(has_bumps, graphics.normal_maps);
+            assert!(!loaded.contains(&play.shaders()));
+            loaded.push(play.shaders());
+            play.adjust(Field::Quality, -1);
+        }
+        assert!(loaded.contains(&play.shaders()));
+    }
+
+    #[test]
+    #[ignore = "times each switch of quality on a graphics card"]
+    fn a_picture_after_a_switch_of_quality_builds_no_shader() {
+        let size = (1920, 1080);
+        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let mut target = renderer.offscreen(size.0, size.1).unwrap();
+        let mut running = Running::<Play>::start(1, &Options::default()).unwrap();
+        running.game_mut().menu.in_run = true;
+        running.game_mut().begin_at(Start::Underground);
+        for _ in 0..=Preset::ALL.len() {
+            let begun = Instant::now();
+            if let Some(Picture { scene, display, .. }) = running.to_load(size.0, size.1) {
+                let loaded = renderer.preload_offscreen(&mut target, &scene, &display);
+                loaded.unwrap();
+            }
+            let quality = running.game().settings().value_text(Field::Quality);
+            println!("{quality}: {} ms", begun.elapsed().as_millis());
+            let Picture { scene, display, .. } = running.draw(size.0, size.1);
+            let lit = ViewMode::Lit;
+            renderer
+                .draw3(&mut target, &scene, &scene.camera, lit, &display, &[])
+                .unwrap();
+            assert_eq!(target.cost().pipelines_created, 0, "{quality}");
+            running.game_mut().adjust(Field::Quality, -1);
+        }
     }
 
     #[test]

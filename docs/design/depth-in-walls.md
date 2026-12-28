@@ -21,10 +21,11 @@ Two lines in a material file, or two rows in the *Material* panel under *Picture
 
 - White is high and lies on the mesh; black lies `depth` centimetres behind it, 0 to 4, whatever the size of the mesh. More than 4 is refused with the advice to model it.
 - It needs bumps. On a cut-out, on a stain and on the material that joins three layers it is not drawn, and the file's note says why. Each layer brings its own picture and depth through its own material.
+- It is for surfaces that repeat. At a flat angle the place read lies up to five times the depth along the wall, 20 cm at 4 cm, so on a model whose picture is packed in islands it reads the island beside it.
 - A picture with one height everywhere is named as a waste.
 - `tools/height_pictures` makes height pictures from the displacement pictures of scans and writes them into a copy of a kit. It can take out the wide shape that the mesh already has. The list for the trial in the mine is `mine_trial.json`.
 
-**The player's setting** is *Depth in walls*: off, simple, full. Low is off, Medium simple, High and Epic full. Simple reads the height once and shifts the picture by it; nothing hides anything else.
+**The player's setting** is *Depth in walls*: off, simple, full. It is in the settings of the mine, where Low is off, Medium simple, High and Epic full, and in those of every game made with `tickora-app`, where it is full until changed. It does nothing in the mine while *Normal maps* is off, and its help says so. A switch builds the shaders of the new choice once, behind the menu, before the next picture. Simple reads the height once and shifts the picture by it; nothing hides anything else.
 
 ## How it works
 

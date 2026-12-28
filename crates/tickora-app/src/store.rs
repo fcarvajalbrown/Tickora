@@ -10,17 +10,22 @@ pub trait Stored: Default {
 
     fn read(&mut self, name: &str, value: &str) -> bool;
 
+    fn fill_in(&mut self, _was_read: &[&str]) {}
+
     fn parse(text: &str) -> (Self, Vec<String>) {
         let mut settings = Self::default();
         let mut messages = Vec::new();
+        let mut was_read = Vec::new();
         for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
             let read = line
                 .split_once('=')
-                .is_some_and(|(name, value)| settings.read(name.trim(), value.trim()));
-            if !read {
-                messages.push(format!("settings: ignored the line {line:?}"));
+                .filter(|(name, value)| settings.read(name.trim(), value.trim()));
+            match read {
+                Some((name, _)) => was_read.push(name.trim()),
+                None => messages.push(format!("settings: ignored the line {line:?}")),
             }
         }
+        settings.fill_in(&was_read);
         (settings, messages)
     }
 }

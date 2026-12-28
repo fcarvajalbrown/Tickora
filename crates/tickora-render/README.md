@@ -134,7 +134,7 @@ Exposure areas live in `tickora_core::area`; copy the state's exposure and white
 
 ## Lamp boxes
 
-Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box. The shaders of boxes take seconds to build: set `lamp_boxes_ahead` on the scene given to `preload_window` when a box comes later, and add the `needs()` of a scene of each later level with a box to `levels_ahead`.
+Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box. The shaders of boxes take seconds to build: set `lamp_boxes_ahead` on the scene given to `preload_window` when a box comes later, and add the `needs()` of a scene of each later level to `levels_ahead`, with a box or without: layers, stains, depth in walls, contact shadows and another shadow bias have shaders of their own too. At most 16 lamps of a kind may be in a scene, also when the boxes of some are out of view.
 
 ```rust
 use tickora_render::LampBox;

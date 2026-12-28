@@ -605,7 +605,14 @@ impl Play {
         };
         canvas.resize(pixels)?;
         let (width, height) = canvas.size();
-        if is_first && let Some(everything) = self.with(|guest| guest.everything(width, height)) {
+        let to_load = self.with(|guest| {
+            if is_first {
+                Some(guest.everything(width, height))
+            } else {
+                guest.to_load(width, height)
+            }
+        });
+        if let Some(everything) = to_load.flatten() {
             canvas.preload(&everything)?;
         }
         if let Some(picture) = self.with(|guest| guest.draw(width, height)) {

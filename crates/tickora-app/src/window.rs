@@ -114,14 +114,7 @@ impl<G: Game> App<G> {
             .game_mut()
             .stage_mut()
             .set_adapter(format!("{} ({})", info.name, info.backend));
-        if let Some((width, height)) = surface.size() {
-            let everything = self.running.everything(width, height);
-            let loaded =
-                renderer.preload_window(&mut surface, &everything.scene, &everything.display);
-            if let Err(reason) = loaded {
-                note(format!("the first picture was refused: {reason}"));
-            }
-        }
+        load(&mut self.running, &renderer, &mut surface);
         self.last = Instant::now();
         Ok(Graphics {
             surface,
@@ -270,6 +263,9 @@ impl<G: Game> App<G> {
         let Some((width, height)) = graphics.surface.size() else {
             return;
         };
+        if load(&mut self.running, &graphics.renderer, &mut graphics.surface) {
+            self.last = Instant::now();
+        }
         let picturing = Instant::now();
         let picture = self.running.draw(width, height);
         self.measure.scene_ms = picturing.elapsed().as_secs_f64() * 1000.0;
@@ -345,6 +341,22 @@ impl<G: Game> App<G> {
             event_loop.exit();
         }
     }
+}
+
+fn load<G: Game>(
+    running: &mut Running<G>,
+    renderer: &Renderer,
+    surface: &mut WindowSurface,
+) -> bool {
+    let size = surface.size();
+    let Some(everything) = size.and_then(|(width, height)| running.to_load(width, height)) else {
+        return false;
+    };
+    let loaded = renderer.preload_window(surface, &everything.scene, &everything.display);
+    if let Err(reason) = loaded {
+        note(format!("the first picture was refused: {reason}"));
+    }
+    true
 }
 
 fn heard_from_the_mouse<G: Game>(running: &mut Running<G>, event: &WindowEvent) -> Option<Action> {
