@@ -14,6 +14,7 @@ import corner_kit
 import glb
 import grime
 import lay
+import litter
 import material_file
 import road
 import rock
@@ -108,6 +109,8 @@ class Kit:
             return road.piece(self.spec, name, level, self.scan)
         if parts[0] == "rail":
             return track.piece(self.spec, name, level)
+        if parts[0] == "litter":
+            return litter.piece(self.spec, made, self.root, name, level)
         if parts[0] == "jack":
             return wood.dirty_jack(level)
         raise ValueError(f"no piece is called {name}")
@@ -136,13 +139,15 @@ def budget(spec, name):
         return corner_kit.listed(json.loads(Path("specs/mine/look/corner.json").read_text(encoding="utf-8")))[name][3]
     if parts[0] == "rail":
         return spec["rail"]["triangles"]
+    if parts[0] == "litter":
+        return spec["litter"]["triangles"]
     if parts[0] in ("lagging", "line"):
         return spec[parts[0]]["triangles"]
     return [5200, 1000, 300]
 
 
 def wanted(spec, root):
-    return sorted({*lay.names(lay.laid(spec, root)), *lay.rails(spec), *ALWAYS})
+    return sorted({*lay.names(lay.laid(spec, root)), *lay.rails(spec), *lay.stand_ins(spec), *ALWAYS})
 
 
 def count(made):
@@ -167,6 +172,10 @@ def in_the_way(spec, name, made):
     if kind == "heap":
         reach = float(points[:, 0].max())
         return f"reaches {reach:.1f} cm from the wall" if reach > HEAP_REACH_CM else ""
+    if kind == "litter" and "stones" in name:
+        reach = float(points[:, 0].max())
+        most = rules["solid_reach_from_wall_cm"] + 3.0
+        return f"reaches {reach:.1f} cm from the wall" if reach > most else ""
     if kind == "rail":
         high = float(points[:, 1].max())
         return f"stands {high:.1f} cm high" if high > spec["rail"]["most_high_cm"] + 0.05 else ""

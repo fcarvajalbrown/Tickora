@@ -107,7 +107,8 @@ def variants(spec, key):
 def floor_of(mine, tile):
     sides, corners, yaw = fitted(mine.rock_sides(tile), mine.rock_corners(tile))
     key = key_of(sides, corners)
-    wet = mine.place(tile)["floor"]
+    standing = mine.spec["floors"].get("standing", {})
+    wet = standing["floor"] if f"{tile[0]},{tile[1]}" in standing.get("tiles", []) else mine.place(tile)["floor"]
     index = (tile[0] + 3 * tile[1]) % variants(mine.spec, key)
     return [f"look_floor_{wet}_{key}_{letter(index)}", 0.0, 0.0, 0.0, yaw]
 
@@ -381,6 +382,13 @@ def rails(spec):
     return [f"look_rail_{letter(index)}" for index in range(told["straight"])] + ["look_rail_curve", "look_rail_swerve"]
 
 
+def stand_ins(spec):
+    told = spec["litter"]
+    stones = [f"look_litter_stones_{letter(index)}" for index in range(told["stones"]["variants"])]
+    boards = [f"look_lagging_{told['boards']}_{letter(index)}" for index in range(told["boards_variants"])]
+    return [*stones, *boards, *(f"look_litter_{pipe}" for pipe in told["pipes"]), "look_litter_weak"]
+
+
 def rows_of_sets(spec, root):
     mine = Mine(spec, root)
     table = laid(spec, root)
@@ -440,7 +448,7 @@ def materials_of(path):
 
 def not_made(spec, table, made, marks):
     found, drawn = [], {}
-    for name in sorted({*names(table), *rails(spec)}):
+    for name in sorted({*names(table), *rails(spec), *stand_ins(spec)}):
         for ending in spec["levels"]:
             path = made / "meshes" / f"{name}{ending}.glb"
             if not path.exists():

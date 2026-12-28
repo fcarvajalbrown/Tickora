@@ -45,6 +45,17 @@ END_FACES = 0.8
 FOOT_DIRT_CM = (7.0, 18.0)
 FOOT_DIRT = 0.86
 END_SHADE = 0.45
+FRESH_SHADE = 0.42
+FRESH_BLOTS = 0.35
+END_BLOTS_CM = (3.0, 5.0, 9.0)
+DIRT_FROM_CM = (18.0, 42.0)
+DIRT_TO_CM = (70.0, 135.0)
+DIRT_BLACK = 0.92
+DIRT_SHADE = 0.62
+HANDLED_CM = (92.0, 128.0)
+HANDLED_FADE_CM = 22.0
+HANDLED_BROWN = 0.55
+HANDLED_SHADE = 0.22
 END_BLACK = 0.8
 SOOT_FROM_CM = (150.0, 215.0)
 SOOT = 0.45
@@ -89,11 +100,19 @@ def island_tone(rng, style, points, normals, upright):
         over = walls.eased(up + 5.0 * two, *CAP_SOOT_FROM_CM)
         smoke = np.maximum(smoke, over * rng.uniform(*CAP_SOOT) * (0.75 + 0.25 * walls.eased(one, -1.0, 1.0)))
     dust = 0.25 * walls.eased(normals[..., 1], 0.3, 0.9)
+    dirt = np.zeros_like(up)
+    touched = np.zeros_like(up)
+    if upright:
+        own = np.random.default_rng([SEED, 83, *rng.integers(0, 2**31, 2).tolist()])
+        dirt = 1.0 - walls.eased(up + 15.0 * three + 9.0 * one, own.uniform(*DIRT_FROM_CM), own.uniform(*DIRT_TO_CM))
+        middle = own.uniform(*HANDLED_CM)
+        touched = (1.0 - walls.eased(np.abs(up + 7.0 * two - middle), 0.3 * HANDLED_FADE_CM, HANDLED_FADE_CM)) * walls.eased(three, -0.9, 0.7)
     smoke = np.maximum(smoke, SOOT * walls.eased(up + 16.0 * one, *SOOT_FROM_CM) * (1.0 if told["smoke"][1] > 0.3 else 0.3))
     patch = walls.eased(0.22 * one + 2.0 * (grey - 0.5), -0.6, 0.6)
     bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
-    black = np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark)
-    shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - 0.6 * damp) + dust * 0.4
+    patch = patch * (1.0 - HANDLED_BROWN * touched)
+    black = np.maximum(np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark), DIRT_BLACK * dirt)
+    shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - np.maximum(0.6 * damp, DIRT_SHADE * dirt)) * (1.0 - HANDLED_SHADE * touched) + dust * 0.4
     if not upright:
         shade = shade * (1.0 - (1.0 - CAP_UNDER_SHADE) * walls.eased(up, *CAP_SOOT_FROM_CM) * walls.eased(-normals[..., 1], -0.2, 0.7))
     return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, shade], axis=-1), 0.03, 1.0)
@@ -362,7 +381,8 @@ def timber_set(spec, store, kind, index, level):
     if timber.FRESH in made:
         ends = made[timber.FRESH]
         in_dirt = 1.0 - walls.eased(ends[..., 1] * shapes.METRE, *FOOT_DIRT_CM)
-        ends[..., 8:11] *= (1.0 - FOOT_DIRT * in_dirt)[..., None]
+        blots = np.clip(grime.blotches(np.random.default_rng([SEED, 89, *key]), ends[..., :3], END_BLOTS_CM), -1.0, 1.0)
+        ends[..., 8:11] *= (FRESH_SHADE * (1.0 + FRESH_BLOTS * blots) * (1.0 - FOOT_DIRT * in_dirt))[..., None]
     return made
 
 

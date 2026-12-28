@@ -9,12 +9,12 @@
  "tile_cm": 300,
  "walls_by": "layers",
  "timber_by": "layers",
- "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10, "bare": {"what": "materials no stain rule names, each by choice: sawn ends and iron, the things of the finished corner, and the dense wall a player stands in front of", "materials": ["cutwood", "iron", "road_dull", "road_gloss", "road_notice", "scan_bucket", "scan_can", "scan_lantern", "scan_pick", "scan_sledge", "scan_spade", "stone_dense", "wall_coal", "seam_pale", "fault_rust", "wall_shale"]}},
+ "rules": {"clear_half_width_cm": 115, "free_height_cm": 192.9, "wall_reach_cm": 10.1, "solid_reach_from_wall_cm": 35, "unlike_in_a_row": 10, "bare": {"what": "materials no stain rule names, each by choice: sawn ends and iron, the things of the finished corner, and the dense wall a player stands in front of", "materials": ["pipe_rust", "cutwood", "iron", "road_dull", "road_gloss", "road_notice", "scan_bucket", "scan_can", "scan_lantern", "scan_pick", "scan_sledge", "scan_spade", "stone_dense", "wall_coal", "seam_pale", "fault_rust", "wall_shale"]}},
  "sources": {"coal": "dark_rock", "shale": "dark_rock_02", "floor": "rocky_trail", "poles": "modular_wooden_pier/modular_wooden_pier.gltf", "poles_part": "modular_wooden_pier_poles"},
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.8}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 2.3}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
   "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [10.0, 50.0], "ragged": 0.14, "ragged_cm": [1.5, 6.0], "gone": 0.4, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [84, 80, 76], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
@@ -70,9 +70,10 @@
    "spoil_stone": {"picture": "kit_spoil", "tone": [52, 50, 49], "rough": 1.0, "bumps": 1.8},
    "spoil_bark": {"picture": "kit_bark", "tone": [50, 43, 37], "rough": 1.0, "bumps": 1.2},
    "spoil_brick": {"picture": "kit_spoil", "tone": [60, 42, 36], "rough": 1.0, "bumps": 1.6},
-   "wood_limed": {"picture": "kit_wood", "tone": [130, 130, 134], "rough": 1.0, "bumps": 0.8},
-   "wood_grey": {"picture": "kit_wood", "tone": [112, 110, 106], "rough": 1.0, "bumps": 0.8},
-   "wood_brown": {"picture": "kit_wood", "tone": [88, 78, 72], "rough": 1.0, "bumps": 0.8},
+   "pipe_rust": {"picture": "kit_mud", "tone": [62, 43, 31], "rough": 1.0, "bumps": 0.8},
+   "wood_limed": {"picture": "kit_wood", "tone": [66, 64, 60], "rough": 1.0, "bumps": 0.8},
+   "wood_grey": {"picture": "kit_wood", "tone": [49, 48, 47], "rough": 1.0, "bumps": 0.8},
+   "wood_brown": {"picture": "kit_wood", "tone": [54, 43, 34], "rough": 1.0, "bumps": 0.8},
    "wood_black": {"picture": "kit_bark", "tone": [28, 25, 23], "rough": 1.0, "bumps": 0.6}
   }
  },
@@ -99,6 +100,7 @@
  },
  "floors": {
   "seed": 71,
+  "standing": {"what": "the tiles where water is heard to drip: the wet road's floor lies there in any road, in place of the old mine's two flat sheets of puddle", "floor": "drain", "tiles": ["5,2", "8,4", "10,16", "13,8", "14,2", "18,7"]},
   "material": "look_floor",
   "cells": [31, 20, 12],
   "triangles": [2000, 800, 300],
@@ -196,7 +198,8 @@
   "styles": {
    "new_full": {"wood": "new", "foot_cm": [4, 18], "top_cm": [182, 200], "wide_cm": [13, 22], "gap_cm": [0.5, 5.0], "long_cm": [100, 200, 200, 300], "lost": 0.14, "broken": 0.08, "slipped": 0.06, "coal": 0.75, "shade": 0.62},
    "old_half": {"wood": "old", "foot_cm": [6, 30], "top_cm": [88, 128], "wide_cm": [12, 21], "gap_cm": [0.5, 7.0], "long_cm": [100, 100, 200, 300], "lost": 0.22, "broken": 0.14, "slipped": 0.14, "coal": 0.9, "shade": 0.8},
-   "poles": {"wood": "bark", "round": true, "foot_cm": [10, 40], "top_cm": [170, 200], "wide_cm": [8, 13], "gap_cm": [3.0, 16.0], "long_cm": [100, 200, 200, 300], "lost": 0.2, "broken": 0.1, "slipped": 0.18, "coal": 0.8, "shade": 0.9, "wall": "shale_held"}
+   "poles": {"wood": "bark", "round": true, "foot_cm": [10, 40], "top_cm": [170, 200], "wide_cm": [8, 13], "gap_cm": [3.0, 16.0], "long_cm": [100, 200, 200, 300], "lost": 0.2, "broken": 0.1, "slipped": 0.18, "coal": 0.8, "shade": 0.9, "wall": "shale_held"},
+   "patch": {"wood": "old", "foot_cm": [52, 92], "top_cm": [118, 165], "wide_cm": [11, 20], "gap_cm": [1.0, 10.0], "long_cm": [100, 100, 200, 300], "lost": 0.3, "broken": 0.3, "slipped": 0.28, "coal": 0.8, "shade": 0.85}
   },
   "place": {"a": {"style": "new_full", "share": 100}, "r": {"style": "new_full", "share": 70}, "b": {"style": "old_half", "share": 60}, "e": {"style": "poles", "share": 75}}
  },
@@ -210,6 +213,20 @@
   "second_cm": 7.0,
   "places": "bcfikmo",
   "sides": [0, 3, 2, 1]
+ },
+ "litter": {
+  "what": "what stands in for the old mine's loose things on a tile of the kit, one for one and in the same place: stones and chips at the foot of a wall, a patch of split boards, the drain's iron pipe, and the stones and hanging slabs that warn of a weak roof",
+  "triangles": [2600, 1000, 460],
+  "stones": {"variants": 3, "slabs": [3, 6], "chips": 11},
+  "boards": "patch",
+  "boards_variants": 3,
+  "pipes": {
+   "pipe": {"span_cm": [-150, 150], "joints_cm": [-55]},
+   "pipe_into": {"span_cm": [-150, 174], "joints_cm": [60]},
+   "pipe_from": {"span_cm": [-174, 150], "joints_cm": [20]},
+   "pipe_end": {"span_cm": [-150, 70], "joints_cm": [-20, 66], "fall_cm": 12, "broken": true},
+   "pipe_stub": {"span_cm": [-90, 45], "joints_cm": [-86], "fall_cm": 10}
+  }
  },
  "special": {
   "note": "dense rock, eight thousand triangles in four pictures, for the few walls a player stands in front of",

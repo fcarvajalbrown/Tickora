@@ -11,6 +11,7 @@ for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
 import glb
 import lay
+import litter
 import mine_kit
 import road
 import rock
@@ -206,6 +207,35 @@ class PiecesTest(unittest.TestCase):
                     self.assertLess(np.abs(here[1] - there[1]).max(), 0.05, (tile, other, start))
                     met += 1
         self.assertGreater(met, 150)
+
+
+class WoodAndLitterTest(unittest.TestCase):
+    def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
+        post = pole(1)
+        for seed in range(6):
+            for style in ("old", "new", "limed", "sawn"):
+                painted = wood.toned(post, [91, seed], style)
+                up = painted[..., 1] * shapes.METRE
+                foot, chest = up < 14.0, (up > 138.0) & (up < 160.0)
+                self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
+                self.assertLess(painted[..., 11][foot].mean(), 0.6 * painted[..., 11][chest].mean(), (seed, style))
+
+    def test_no_wood_gives_back_as_much_light_as_the_palest_rock(self):
+        one = SPEC["materials"]["one"]
+        rock_tone = min(np.mean(one[name]["tone"]) for name in ("stone_shale", "stone_fault"))
+        for name in ("wood_grey", "wood_limed", "wood_brown", "wood_black"):
+            self.assertLess(np.mean(one[name]["tone"]), 0.8 * rock_tone, name)
+
+    def test_no_slab_lies_in_a_post(self):
+        rng = np.random.default_rng(5)
+        for _ in range(400):
+            along = litter.between_posts(rng, rng.uniform(-90.0, 90.0), 40.0)
+            self.assertGreaterEqual(min(abs(along - post) for post in litter.POSTS_CM), litter.CLEAR_OF_A_POST_CM + 13.9)
+
+    def test_water_is_seen_where_it_is_heard(self):
+        table = lay.laid(SPEC, ROOT)
+        for tile in SPEC["floors"]["standing"]["tiles"]:
+            self.assertTrue(table["tiles"][tile][0][0].startswith("look_floor_drain_"), tile)
 
 
 class TrackTest(unittest.TestCase):
