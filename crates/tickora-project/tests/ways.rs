@@ -1,8 +1,6 @@
 use tickora_core::path::AssetPath;
 use tickora_project::ways::{arrival, exits_that_follow, reached_from, unknown_items, ways_out};
-use tickora_project::{
-    Command, Edit, Field, Item, Items, Kinds, Level, ObjectId, Project, Value,
-};
+use tickora_project::{Command, Edit, Field, Item, Items, Kinds, Level, ObjectId, Project, Value};
 
 type Case<'a> = (&'a [&'a str], Option<&'a [&'a str]>, &'a str);
 

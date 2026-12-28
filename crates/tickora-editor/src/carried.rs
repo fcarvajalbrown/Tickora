@@ -398,7 +398,10 @@ impl Thing {
 
 fn whole_of(text: &str) -> Result<Row, String> {
     let held = members(text).map_err(|it| format!("line {}: {}", it.line, it.reason))?;
-    Ok(Row(held.into_iter().map(|it| (it.name, it.value)).collect()))
+    Ok(Row(held
+        .into_iter()
+        .map(|it| (it.name, it.value))
+        .collect()))
 }
 
 fn with(text: &str, member: &str, value: Option<Json>) -> Result<String, String> {

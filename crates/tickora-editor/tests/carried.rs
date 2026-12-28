@@ -366,7 +366,11 @@ fn every_value_of_a_meter_is_changed_in_the_panel() {
 #[test]
 fn a_new_name_is_followed_on_the_disk_too_and_taken_back() {
     let torch = torch();
-    let files = [(RAG, OLD_RAG), (TORCH, torch.as_str()), (SCRIPT, GIVES_A_RAG)];
+    let files = [
+        (RAG, OLD_RAG),
+        (TORCH, torch.as_str()),
+        (SCRIPT, GIVES_A_RAG),
+    ];
     let mut desk = Desk::with_panel("carried-rename", &files, Panel::Item);
     desk.pick("File of the item", "rag");
     desk.click(Role::Button, "Rename");
