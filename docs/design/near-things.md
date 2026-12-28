@@ -1,0 +1,49 @@
+# The things nearest the eye
+
+Level pass 7 of `game-production-steps`, hero objects. An outside judge named four of them: the fuel can and the fist over it, the lamp beside the cage, the cage, the broken wagon (`work/night-look/judge10/judgement.md`, point 2).
+
+**Not finished.** The models were looked at in Blender only. They have not been drawn by the game, compared with The Bunker or measured on the card: Felipe began to play before the first build was done. See "Next step".
+
+## What each is and where it comes from
+
+| Thing | Source | Triangles, close and far | Was |
+| --- | --- | --- | --- |
+| Fuel can, in the hand and on the ground | Poly Haven `metal_jerrycan`, Sean Buckley, CC0. The middle bar of its handle is made round and narrower; its red is faded and painted again with worn edges, rust, mud at the foot and grime at the handle | 6,000 and 899 | 768 |
+| The hand on it | The player's own arm, a new pose `hand_carry` | 6,324, as before | 6,324 |
+| Cage | Made by script: angle iron posts with foot plates and gussets, channel beams, round bars, some bent, rivets, a cable with clamps. The floor is the old one | 7,424 and 954 | under 1,300 |
+| Gate of the shaft | Made by script | 2,508 and 146 | not counted |
+| Bell beside the cage, its bracket and cord, and the guide rails behind | Made by script. What the judge took for a lamp of six flat faces is the signal bell | 2,994 and 430, the old timber included | not counted |
+| Wagon | Made by script: planks with thickness and split ends, iron bands with bolts, wheels with flange and five spokes, coal in lumps | 12,444 and 2,684 | 528 |
+
+No free model was found for the cage, the bell or the wagon: the survey in `scanned-models.md` says so, and Poly Haven's list of 522 models was searched again by name and tag. Poly Haven's `metal_jerrycan_green` was seen in that list and not compared.
+
+The far mesh is drawn from 4.2 m on (`CLOSE_CM` in `look/near.rs`).
+
+## Pictures
+
+Three sets at 1024, each with colour, surface and relief. `near_can` follows the model's own layout. `near_iron` and `near_wagon` are sheets of strips, each strip one metre long and repeating: painted iron, bars, plates, bronze, cable; planks, edges, cut ends, bands, wheel faces, treads. They are painted from Poly Haven's `rust_coarse_01`, `green_metal_rust` and `rough_wood`.
+
+## How the hand closes
+
+A pose with `bar` in `tools/hand/holds.py` gives the radius of what is held. Each joint of each finger bends in steps of two degrees until its bone is as far from the bar's middle as the bar and the finger are thick (`close_on_a_bar` in `arm.py`). `bend` lifts the wrist over the outer bar of the handle.
+
+Measured in Blender with the can at 0.8 of its size, as it is held: the heel of the hand presses up to 7.3 mm into the near outer bar and the base of the fingers up to 5.2 mm into the middle one, as soft skin would. The eight deepest points are all there, none on a finger's end. No test in the repository holds this yet.
+
+The spout now points to the left, towards the lantern, so the can is tipped to the left when it is poured.
+
+## What stays as it was
+
+The rules, the hashed state, places and collision are not touched. The dream keeps the old cage, gate and bell, so its picture should not change; that is not verified by a drawing.
+
+## How to build
+
+`bash tools/near_things/build.sh`, with the downloads in `work/near/sources`; the arm with `bash tools/hand/build.sh arm hand_carry --no-bake --skin <picture>`, then copy the mesh to `assets/gen/hand/meshes`.
+
+## Next step
+
+1. When no game runs and 11.5 GB are free: build `mine_shot` in `target/near` and run `work/near/shots.sh` with it into `after`, and with `work/things/bin/mine_shot.exe` into `before`. That program draws `track_wreck` the same to the last pixel as the judged picture.
+2. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`; mend; lay `work/night-look/near-things.jpg`.
+3. Measure `mine_walk_cost` before and after.
+4. Delete `target/near`.
+
+Likely to need a hand, by eye from Blender: the crank box beside the cage is still flat boxes; the can's picture may be soft at 30 cm, since 1024 covers the whole can; the yellow of the cage may be too strong under a lamp.
