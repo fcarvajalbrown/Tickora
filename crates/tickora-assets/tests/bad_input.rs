@@ -821,6 +821,10 @@ fn a_height_picture_reaches_its_material_and_the_layers_that_use_it() {
     let mut files = whole();
     let stone = files[&path("textures/stone.png")].clone();
     files.insert(path("heights/stone.png"), stone);
+    let even = Image::new(2, 2, vec![90; 16]).unwrap().to_png().unwrap();
+    files.insert(path("heights/even.png"), even);
+    let wasted = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/even.png""#;
+    files.insert(path("materials/wasted.material.json"), material_of(wasted));
     let raised = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/stone.png", "depth": 2"#;
     files.insert(path("materials/raised.material.json"), material_of(raised));
     let mixed = r#""drawn": "layers", "layers": ["raised", "stone", "raised"]"#;
