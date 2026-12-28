@@ -219,7 +219,7 @@ Before the merge of `overnight/all-drawn`: the kit's `test_mine_kit.py`, 38 pass
 
 New tests: no group reaches further than 35 cm from its wall at any level; every part rests, hangs or touches a part that does; a part lifted and a part pulled out are named; every group casts from few triangles and has at most four materials near and two far; one own thing a road and no two groups at one wall; a floor meets its neighbour at every level; and in the engine, every group stands at a whole wall, not at an old hollow, casts a shadow and has three levels.
 
-**After the merge nothing was run here** but the two builds of `bake_light`, `mine_shot` and `mine_walk_cost`: no library test, no `bounce`, no `cost`. GitHub ran the merged code on `check/roads-floor` (run 52393944462, at ff85ed3e): both lint jobs and eleven others pass, three fail and each only in `every_picture_of_the_mine_is_like_its_stored_one`, the stored pictures of the old look; one Windows release job had not ended when this was written. The run before it also failed the test that every maker is named on the credits screen, for the axe and the saw; they are named now.
+**After the merge nothing was run here** but the two builds of `bake_light`, `mine_shot` and `mine_walk_cost`: no library test, no `bounce`, no `cost`. GitHub ran the merged code on `check/roads-floor` (run 52393944462, at ff85ed3e): both lint jobs and nine others pass, three fail and each only in `every_picture_of_the_mine_is_like_its_stored_one`, the stored pictures of the old look; one Windows release job had not ended when this was written. The run before it also failed the test that every maker is named on the credits screen, for the axe and the saw; they are named now.
 
 ## The joined look, drawn
 
