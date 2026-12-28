@@ -102,7 +102,7 @@ Pass 9, final light, on `overnight/light-fills`, after the judgement that marked
 | Inside of the shade dull | not found yet | none. `HOUSING`, the light in the shade, is the next trial | No |
 | Roof and posts beside a lit floor get nothing, corner views | The bounce is there and is baked; the boarded road uses it at 1 with a lamp of 5, the other roads at 14 with 2.5: seven times less comes back | `bounce` 7 in `BOARDED` | **No** |
 | Thin black line in four floors | A gap in the kit, see below | none | Yes |
-| Lantern out: black | `The lantern out`, below | dim cold blue near the player and at far openings, its own commit | **No** |
+| Lantern out: black | "The way through the dark", below | dim cold blue near the player and at far openings, its own commit | **No** |
 
 ### The line at 960,555
 
@@ -112,16 +112,47 @@ It is the floor. It also shows with `--unlit`, so it is no light. It leaves when
 
 ### The way through the dark
 
-`night` in `light.json`. With the lantern out or run down: the light at the eye is cold blue and 0.27 where it was 0.09, but ends at 450 cm and not 550; the arm has a faint light of its own; and up to three of the nearest ends and crossings beyond 4.5 m have a faint light, kept inside their tile by a lamp box so that none passes a wall, only while the generator is off. The creature and every rule read none of it: it is drawn only. Straight road between stays black by intent. **Nothing of this has been seen in a picture.** To be watched: whether an opening's light jumps when it comes into view.
+`night` in `light.json`; one number, `NIGHT_INTENSITY`, sets all of it. **Nothing of this has been seen in a picture.** With the lantern out or run down:
+
+- The light at the eye is cold blue, reaches 550 cm as before and falls a little faster.
+- Every end, bend and crossing in sight has a faint light of the same strength at 150 cm over the floor.
+- Both give way within 6 to 4.5 m of a ceiling lamp while the generator runs. Tied to the generator alone they would be missing in the unlit roads of a running mine.
+- The arm has no light of its own: the one at the eye already makes it 3.5 times as bright.
+
+Worked out, brightness of the colour times strength times falloff, before the surface. The trial is the picture with 0.45 at the eye in the old colour, `work/drawn/trial/dark/eye45`: by eye the hand, one wall and a chalk number can just be told there, and the middle is black.
+
+| Distance | Before, 0.09 | Now, one time | Two times | Three times | The trial, 0.45 |
+| --- | --- | --- | --- | --- | --- |
+| The hand | 0.056 | 0.196 | 0.39 | 0.59 | 0.28 |
+| 1 m | 0.047 | 0.151 (3.2) | 0.30 | 0.45 | 0.24 |
+| 1.5 m, a side wall | 0.042 | 0.126 (3.0) | 0.25 | 0.38 | 0.21 |
+| 2 m | 0.037 | 0.103 (2.8) | 0.21 | 0.31 | 0.18 |
+| 3 m | 0.026 | 0.062 (2.4) | 0.13 | 0.19 | 0.13 |
+| 4 m | 0.016 | 0.029 (1.8) | 0.06 | 0.09 | 0.08 |
+| 4.5 m | 0.011 | 0.016 (1.5) | 0.03 | 0.05 | 0.05 |
+
+So the light on a near wall is three times what it was, nowhere darker, and even at three times the middle, from 4 m on, is no brighter than in the trial. **By light alone one time stays under the trial, so it may well still look black; two times passes it.** That is why the first drawing compares the three. An opening 9 m off had only the fog's own faint glow. With its light, and rock that gives back 5 to 10 parts of 100, it is about 2.7 to 4.5 times that. In the boarded road the fog lets a sixteenth through, so an opening there will hardly show.
+
+**No box.** The first try kept each light in its tile by a lamp box. That cut the light off in a straight line on the floor, and would have built a second set of shader programs at the first dark moment. A reach of 210 cm needs none: the corner of a tile is 212 cm from its middle, so no tile across a corner is reached, and behind a wall lie 3 m of rock. It reaches 60 cm into the open tiles beside it, which is wanted.
+
+**No jump.** Nothing counts to three any more. Each light fades in from 2 to 4.5 m, so it comes up as the light at the eye leaves it and does not go out when it is nearly reached, and out from 18 to 24 m. `walking_a_road_in_the_dark_no_cold_light_jumps` walks every road under ground in steps of 20 cm, with the generator on and off. A light may change by at most 0.15 of its strength in a step, unless its own tile has just come into sight. It would also fail if the 16 lights of a picture had no room for one. Switching the lantern off is still one step, as a switch is.
+
+### Do pale things burn out
+
+Worked out, not drawn. At 1 m the flame is 1.6 times as strong; with the round light, which did not change, a surface gets about 1.45 times the light. Through exposure, curve and grade, only what has a red of about 214 or more today would reach the end of the scale.
+
+- **The lime of `open_c_old_lime`: no.** The judge's brightest twentieth has a brightness of 127, a red of about 165; that becomes about 191.
+- **The pale board in `cc_wall`: not white, but flatter.** By eye its brightest part has a red near 200; that becomes about 227, near the top of the curve, where grain loses contrast. If it does, take 30 with the fifth power, which keeps the old strength near the flame.
+
 
 ### Next step
 
 When the computer is free, in this order. Scripts are in `work/reach`; `tune.patch` there holds the switches of the trials and `exp.sh` draws with them.
 
 1. Build `mine_shot`, `mine_walk_cost` and `tickora-mine-mcp` from `overnight/light-fills` with `build.sh final mcp`, then draw every view of `work/night-look/judge10` with it. Before is `judge10` itself.
-2. Look first at `open_s_shale` and `cc_wall` (near walls may now be too bright: at 1.1 m the flame is 1.7 times as strong), `ca_east`, `cb_west`, `cg_back` (bounce 7) and `floor_f_drain` (bulb). If the near walls burn, 30 with the fifth power keeps the old strength there and gives ground 13.6 in `walk-1`.
+2. Look first at `cc_wall` (pale board) and `open_c_old_lime` (lime), then `open_s_shale`, `ca_east`, `cb_west`, `cg_back` (bounce 7) and `floor_f_drain` (bulb). If the board loses its grain, 30 with the fifth power gives ground 13.6 in `walk-1`. The commands for the joined program, with kit 32, are in `work/night-look/before-drawing.md`, section 7.
 3. Measure with `judge10/scratch/measure.py` and `more.py`, and make `work/night-look/reach.jpg`.
-4. The dark: draw `walk-3` and `dark-7700` to `dark-8900` with this commit, and with the one before it and `EYE_INTENSITY` 0.45, side by side in `work/night-look/dark-choices.jpg`.
+4. The dark, without another build: `mine_shot --eye-light 1`, `2` and `3` before `dark_1 5.0 11.0 90 -4 dark`, and the same with `13.0 7.0 0 -4 dark`; it scales every cold light. Beside them the trial at 0.45, on `work/night-look/dark-choices.jpg`. Then `walk-3` and `dark-7700` to `dark-8900` with the strength chosen.
 5. Try `HOUSING` 12 and 30 for the inside of the shade.
 6. Frame times at row 7.6, column 7, 305 degrees, with the creature, lantern open and shut: 7.6 ms in the middle and 7.8 slowest before; the limit is 8.5.
 
