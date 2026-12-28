@@ -1774,3 +1774,12 @@ On `overnight/mine-ready`. "Amnesia" is the public source of The Dark Descent, i
 | Closing the window in a run | ask once in the menu, a second close ends the game; close at once, as before | ask (recommended: a run is lost by it) | in a run the X saves and goes to the menu, and there a second one ends the game. We cannot save, so we ask | `close` in `play.rs` |
 | Where the player learns that nothing is saved | one line on the title screen; a page before each run; only when he leaves | the line, "A short game. It does not save." (recommended: seen before Start, and no extra step) | does not arise, it saves | `NOT_SAVED` in `screens.rs` |
 | The maker of the stains in the credits before the new walls are in | name him now; only with the new walls | now (recommended: he cannot be forgotten later) | not found | the row "Stains" in `screens.rs` |
+
+## The mine's look on the maker's tools (open, for Felipe)
+
+Two lines of work became one. Neither look was changed; these are the places where both had touched the same lamp of the starter.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| Which light of a lamp in a box stays in the box | a. All of it: the beam under the shade and the faint light around the bulb (recommended, because otherwise light still goes through the wall). b. The beam only | a. No lamp of the starter has a box yet, so nothing looks different | `kept_in` in `from_under_a_shade` and `fill_of`, `templates/starter/src/look.rs` |
+| The bulb of a hanging lamp whose box is out of view | a. It flickers as when its light is drawn, so that nothing jumps at the edge of the view (recommended). b. It shines evenly | a. | `shines` in `light_level`, same file |

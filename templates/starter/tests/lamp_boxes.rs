@@ -195,3 +195,26 @@ fn a_lamp_whose_box_is_out_of_view_leaves_its_place_and_its_shadow_to_others() {
     let ahead = spots.find(|spot| spot.location[0] == 950.0);
     assert!(ahead.unwrap().cast_shadows);
 }
+
+#[test]
+fn every_light_made_from_a_lamp_in_a_box_stays_in_that_box() {
+    let shade = r#""in_box": true, "model": "meshes/things/hanging_lamp.glb""#;
+    let hanging = r#"{"id": "spot_light-1", "kind": "spot_light", "at": [700, 300, 200], "turn": [-90, 0, 0], "set": {"in_box": true}}"#;
+    let lamps = [
+        light_at("point_light", 0, [700, 300], shade),
+        hanging.to_string(),
+    ];
+    let root = project("lights_of_one_box", &[("one", "", lamps.join(","))]);
+    let place = Place {
+        project: Some(&root),
+        start: Some("one"),
+    };
+    let cellar = Cellar::at(SEED, place).unwrap();
+    let scene = look::scene(&cellar, 0, look::eye(&cellar));
+    let points = scene.lights.iter().map(|it| (it.location, it.kept_in));
+    let spots = scene.spots.iter().map(|it| (it.location, it.kept_in));
+    let of_lamps = points.chain(spots).filter(|(at, _)| at[0] == 700.0);
+    let boxes: Vec<_> = of_lamps.map(|(_, kept_in)| kept_in).collect();
+    assert_eq!(boxes.len(), 4);
+    assert!(boxes.iter().all(Option::is_some), "{boxes:?}");
+}
