@@ -209,6 +209,49 @@ class PiecesTest(unittest.TestCase):
         self.assertGreater(met, 150)
 
 
+class LivedInRockTest(unittest.TestCase):
+    def shades(self, index):
+        up, along = np.mgrid[238.0:2.0:-4.0, -148.0:149.0:4.0]
+        points = np.stack([np.zeros_like(up), up, along], axis=-1)
+        return up, along, rock.Lived([1, 3, index], points, rock.walls.eased(150.0 - np.abs(along), 0.0, 40.0))
+
+    def test_every_wall_has_dark_marks_and_clean_rock_between_them(self):
+        for index in range(8):
+            up, _, lived = self.shades(index)
+            chest = (up > 60.0) & (up < 190.0)
+            dark = (lived.shade[chest] < 0.35).mean()
+            self.assertTrue(0.04 < dark < 0.75, (index, dark))
+            self.assertGreater((lived.shade[chest] > 0.7).mean(), 0.15, index)
+
+    def test_walls_meet_with_the_same_marks_at_their_edges(self):
+        edges = [self.shades(index)[2].shade[:, 0] for index in range(8)]
+        for other in edges[1:]:
+            np.testing.assert_allclose(other, edges[0], atol=0.12)
+
+    def test_water_runs_down_and_damp_rises(self):
+        for index in range(8):
+            up, _, lived = self.shades(index)
+            self.assertGreater(lived.damp[up < 8.0].mean(), 0.9, index)
+            self.assertLess(lived.damp[up > 190.0].mean(), 0.05, index)
+            self.assertGreaterEqual(lived.run[up > 200.0].sum(), lived.run[(up > 20.0) & (up < 58.0)].sum() - 1e-6, index)
+
+    def test_a_picture_is_not_drawn_out_over_a_ledge(self):
+        up = np.linspace(0.0, 240.0, 27)
+        points = np.stack(np.broadcast_arrays(np.where(up > 120.0, -6.0, 0.0)[:, None], up[:, None], np.linspace(-150.0, 150.0, 39)[None]), axis=-1)
+        points[14:, :, 1] -= np.linspace(7.6, 0.0, 13)[:, None]
+        high = rock.rock_uv(points, np.ones(39))[..., 1] * -rock.TILE
+        way = np.linalg.norm(np.diff(points, axis=0), axis=-1)
+        flat = np.diff(points[..., 1], axis=0)
+        ledge = int(np.argmax((way / flat)[:, 5]))
+        self.assertLess((way / np.diff(high, axis=0))[ledge, 5], 0.6 * (way / flat)[ledge, 5])
+        self.assertAlmostEqual(high[-1, 5] - high[0, 5], 240.0, delta=8.0)
+
+    def test_the_boards_of_a_weak_roof_are_the_kits(self):
+        made = litter.loose_boards(ROOT, 0)
+        self.assertGreater(len(made), 5 * 60)
+        self.assertEqual(made.shape[-1], 12)
+
+
 class WoodAndLitterTest(unittest.TestCase):
     def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
         post = pole(1)

@@ -39,6 +39,8 @@ BED_UNEVEN = 0.45
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
+BED_DUST_LAYER = {"seam": 0, "lime": 2, "fault": 2}
+COAL_ON_LEDGES = 0.55
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
@@ -50,7 +52,90 @@ BANK_ALONG_CM = (35.0, 60.0, 110.0)
 BANK_LUMPS_CM = (18.0, 27.0, 40.0)
 UNLIKE_CM = (70.0, 115.0)
 STRAIGHT = "0101"
+LIVED_SEED = 319
+DAMP_LINE_CM = 40.0
+DAMP_LINE_FROM_TO = (0.5, 2.2)
+DAMP_EDGE_CM = 7.0
+DAMP_SHADE = 0.8
+TIDE_CM = 9.0
+POSTS_ALONG_CM = (-100.0, 0.0, 100.0)
+RUNS = (0, 1, 1, 1, 2)
+RUN_WIDE_CM = (9.0, 27.0)
+RUN_FOOT_CM = (0.0, 110.0)
+RUN_SHADE = 0.86
+RESTS = (1, 2, 2, 3)
+RESTED_HIGH_CM = (138.0, 168.0)
+RESTED_WIDE_CM = (17.0, 30.0)
+RESTED_TALL_CM = (42.0, 72.0)
+RESTED_SOOT = 0.97
+SMOKED_FROM_CM = (158.0, 222.0)
+SMOKED = 0.8
+OCHRE_CM = 62.0
+OCHRE_FROM = (0.95, 1.5)
+FRESH_CM = 44.0
+FRESH_FROM = (1.25, 1.45)
+FRESH_LIGHT = 0.7
+UNEVEN = 0.32
+DENSE_OCHRE = (1.18, 0.9, 0.56)
+DENSE_FRESH = (0.98, 1.02, 1.08)
+DENSE_WET = (0.92, 1.0, 1.05)
 SPREAD_ROWS = 2.2
+
+
+def clouds(key, along, up, size_cm, finer=3):
+    total, weight = np.zeros_like(along), 0.0
+    for octave in range(finer):
+        cell = size_cm / 2.0**octave
+        rng = np.random.default_rng([LIVED_SEED, *key, octave])
+        side = int(700.0 / cell) + 3
+        lattice = rng.normal(size=(side, side))
+        across, high = (along + 320.0) / cell, (up + 60.0) / cell
+        left, low = np.floor(across).astype(int), np.floor(high).astype(int)
+        part, rise = walls.eased(across - left, 0.0, 1.0), walls.eased(high - low, 0.0, 1.0)
+        near = lattice[left, low] * (1.0 - part) + lattice[left + 1, low] * part
+        far = lattice[left, low + 1] * (1.0 - part) + lattice[left + 1, low + 1] * part
+        total += 0.55**octave * (near * (1.0 - rise) + far * rise)
+        weight += 0.55 ** (2 * octave)
+    return total / math.sqrt(0.55 * weight)
+
+
+class Lived:
+    def __init__(self, key, points, inside):
+        up, along = points[..., 1], points[..., 2]
+        level = np.zeros_like(up)
+        rng = np.random.default_rng([LIVED_SEED, 97, *key])
+        ragged = clouds([*key, 91], along, up, 30.0) * inside
+        slow = clouds([*key, 92], along, level, 130.0, 2) * inside
+        own = 1.0 + (rng.uniform(*DAMP_LINE_FROM_TO) - 1.0) * inside
+        line = DAMP_LINE_CM * own * np.clip(1.0 + 0.45 * slow, 0.2, 2.2) + 6.0 * ragged
+        self.damp = 1.0 - walls.eased(up, line - DAMP_EDGE_CM, line + DAMP_EDGE_CM)
+        tide = np.exp(-(((up - line - TIDE_CM) / TIDE_CM) ** 2)) * walls.eased(slow + 0.5 * ragged, -0.2, 0.8)
+        self.run, beside = np.zeros_like(up), np.zeros_like(up)
+        for order in range(int(rng.choice(RUNS))):
+            middle = rng.uniform(-105.0, 105.0) + 5.0 * clouds([*key, 96, order], level, up, 55.0)
+            foot = rng.uniform(*RUN_FOOT_CM)
+            wide = rng.uniform(*RUN_WIDE_CM) * (1.0 + 0.35 * clouds([*key, 98, order], level, up, 40.0)) * (0.65 + 0.35 * walls.eased(up, foot, 240.0)) + 4.0 * ragged
+            away = np.abs(along - middle)
+            falls = walls.eased(up, foot - 6.0, foot + 34.0) * inside
+            self.run = np.maximum(self.run, (1.0 - walls.eased(away, wide - 5.0, wide + 5.0)) * falls)
+            beside = np.maximum(beside, np.exp(-(((away - wide - 7.0) / 8.0) ** 2)) * falls * walls.eased(ragged, -0.7, 0.8))
+        rested = np.zeros_like(up)
+        for post in rng.choice(POSTS_ALONG_CM, int(rng.choice(RESTS)), replace=False):
+            middle = post + rng.choice((-1.0, 1.0)) * rng.uniform(23.0, 37.0)
+            wide, tall, high = (rng.uniform(*span) for span in (RESTED_WIDE_CM, RESTED_TALL_CM, RESTED_HIGH_CM))
+            over = np.maximum(up - high, 0.0) / tall
+            under = np.maximum(high - up, 0.0) / (0.3 * tall)
+            aside = (along - middle + 6.0 * ragged) / (wide * (1.0 + 0.8 * over))
+            rested = np.maximum(rested, np.exp(-(aside**2) - over**2 - under**2) * rng.uniform(0.6, 1.0))
+        smoked = SMOKED * walls.eased(up + 24.0 * slow + 9.0 * ragged, *SMOKED_FROM_CM)
+        self.soot = np.maximum(RESTED_SOOT * rested * inside, smoked)
+        spots = walls.eased(clouds([*key, 93], along, up, OCHRE_CM), *OCHRE_FROM) * inside
+        self.ochre = np.clip(spots + 0.7 * tide * inside + 0.8 * beside, 0.0, 1.0) * (1.0 - 0.8 * self.soot) * (1.0 - self.run)
+        torn = walls.eased(clouds([*key, 94], along, up, FRESH_CM, 2), *FRESH_FROM) * inside
+        self.fresh = torn * (1.0 - self.damp) * (1.0 - self.run) * (1.0 - self.soot)
+        self.ochre = self.ochre * (1.0 - self.fresh)
+        uneven = np.clip(1.0 + UNEVEN * clouds([*key, 95], along, up, 110.0, 2) * inside, 0.4, 1.6)
+        self.shade = uneven * (1.0 - DAMP_SHADE * self.damp) * (1.0 - RUN_SHADE * self.run) * (1.0 - self.soot) * (1.0 + FRESH_LIGHT * self.fresh)
 
 
 def laid_over(points, axis):
@@ -125,13 +210,13 @@ def bed_normals(points, rows):
     return normals
 
 
-def bed_paint(paint, rows, deep):
+def bed_paint(paint, rows, deep, dust):
     paint = paint.copy()
     for row in rows:
         step = deep[row + 1] - deep[row]
         ledge = np.clip(step / 4.0, 0.0, 1.0)
         roofed = np.clip(-step / 4.0, 0.0, 1.0)
-        paint[row, :, 2] = np.clip(paint[row, :, 2] + BED_DUST * ledge, 0.0, 1.0)
+        paint[row, :, dust] = np.clip(paint[row, :, dust] + BED_DUST * ledge, 0.0, 1.0)
         paint[row + 1, :, 3] *= 1.0 - BED_SHADOW * ledge
         paint[row, :, 3] *= 1.0 - BED_SHADOW * roofed
         if row > 0:
@@ -143,20 +228,22 @@ def seam_paint(kind, key, points, normals, lines, inside):
     up, depth = points[..., 1], points[..., 0]
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
+    lived = Lived(key, points, inside)
     coal = 1.0 - walls.eased(up, lines[0] - 4.0, lines[0] + 4.0)
     shale_part = walls.eased(up, lines[1] - 3.0, lines[2] + 3.0)
     band = (1.0 - coal) * (1.0 - shale_part)
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
     parting = walls.eased(two, 0.6, 1.1)
     hollow = 1.0 - walls.eased(depth, -5.0, -1.5)
-    foot = 1.0 - walls.eased(up + 14.0 * one, 22.0, 66.0)
-    smoke = walls.eased(up + 14.0 * three, 125.0, 215.0)
-    shade = 0.78 * (1.0 - 0.45 * foot) * (1.0 - 0.6 * smoke) * (1.0 - 0.35 * hollow) * (1.0 + 0.3 * one)
+    shade = 0.84 * (1.0 - 0.35 * hollow) * (1.0 + 0.15 * one) * lived.shade
     shade = shade * (1.0 + 0.25 * kind.get("shine", 0.0) * coal)
     runs = noise([*key, 7], at * np.array([1.0, 0.1, 1.0]), WET_RUNS_CM) * inside
     wet = walls.eased(runs + 0.4 * one, *WET_FROM) * (1.0 - walls.eased(up, 150.0, 205.0))
     shade = shade * (1.0 - WET_SHADE * wet)
-    return weights(0.62 * coal + 0.3 * shale_part * walls.eased(-two, 0.7, 1.2) + WET_COAL * wet, (0.62 * shale_part + 0.4 * coal * parting) * (1.0 - 0.6 * wet), 0.9 * band * walls.eased(one + 0.6 * three, -0.9, 0.5) + 0.85 * ledge + 0.3 * walls.eased(three, 0.5, 1.3) * (1.0 - coal), shade)
+    ochre = lived.ochre * (1.0 - 0.75 * coal)
+    dusted = COAL_ON_LEDGES * ledge * (1.0 - coal)
+    sooted = walls.eased(lived.soot, 0.35, 0.95)
+    return weights(0.62 * coal + dusted + 0.8 * sooted * (1.0 - coal) + 0.3 * shale_part * walls.eased(-two, 0.7, 1.2) * (1.0 - lived.fresh) + WET_COAL * wet, (0.62 * shale_part + 0.4 * coal * parting) * (1.0 - 0.6 * wet) * (1.0 - 0.8 * ochre) * (1.0 - 0.7 * sooted), 0.9 * band * walls.eased(one + 0.6 * three, -0.9, 0.5) + 0.75 * ochre, shade)
 
 
 def lime_paint(kind, key, points, normals, lines, inside):
@@ -166,10 +253,12 @@ def lime_paint(kind, key, points, normals, lines, inside):
     top = kind["lime_to_cm"]
     lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 2.0, 5.0)) * (1.0 - 0.85 * walls.eased(three, 0.45, 0.95))
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
+    lived = Lived(key, points, inside)
+    lime = lime * (1.0 - 0.85 * lived.fresh)
     foot = 1.0 - walls.eased(up + 14.0 * one, 14.0, 44.0)
     smoke = walls.eased(up + 16.0 * three, *LIME_SOOT_FROM_CM)
-    shade = (0.5 + 0.3 * lime) * (1.0 - 0.5 * foot) * (1.0 - LIME_SOOT * smoke) * (1.0 + 0.2 * two)
-    return weights(0.9 * lime * (1.0 - 0.7 * smoke), 0.62 * (1.0 - lime), 0.9 * foot + 0.7 * ledge + 0.8 * smoke * lime, shade)
+    shade = (0.56 + 0.3 * lime) * (1.0 - 0.6 * smoke) * (1.0 + 0.1 * two) * lived.shade
+    return weights(0.9 * lime * (1.0 - 0.7 * smoke), 0.62 * (1.0 - lime), 0.9 * foot + 0.7 * ledge + 0.8 * smoke * lime + 0.5 * lived.ochre * lime, shade)
 
 
 def fault_paint(kind, key, points, normals, lines, inside):
@@ -179,9 +268,11 @@ def fault_paint(kind, key, points, normals, lines, inside):
     streak = noise([*key, 7], at * np.array([1.0, 0.12, 1.0]), (9.0, 14.0, 23.0, 41.0)) * inside
     rust = walls.eased(streak + 0.3 * one, 0.35, 0.9) * walls.eased(up, 20.0, 90.0)
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
-    foot = 1.0 - walls.eased(up + 14.0 * one, 18.0, 55.0)
-    shade = 0.8 * (1.0 - 0.45 * foot) * (1.0 - 0.4 * walls.eased(up + 14.0 * two, 150.0, 225.0)) * (1.0 + 0.25 * two)
-    return weights(0.62 * (1.0 - rust), 0.9 * rust, 0.85 * foot + 0.8 * ledge, shade)
+    lived = Lived(key, points, inside)
+    rust = np.maximum(rust, 0.8 * lived.ochre) * (1.0 - lived.fresh)
+    foot = 1.0 - walls.eased(up + 14.0 * one, 14.0, 40.0)
+    shade = 0.88 * (1.0 + 0.12 * two) * lived.shade
+    return weights(0.62 * (1.0 - rust), 0.9 * rust, 0.7 * foot + 0.8 * ledge, shade)
 
 
 def brick_paint(kind, key, points, normals, lines, inside):
@@ -252,7 +343,7 @@ class Rock:
         uv = rock_uv(points, inside) if beds else np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
         paint = WALL_PAINT[kind["paint"]](kind, key, points, normals, lines, inside)
         if beds:
-            paint = bed_paint(paint, rows, deep)
+            paint = bed_paint(paint, rows, deep, BED_DUST_LAYER[kind["paint"]])
         return {kind["material"]: woven(points, normals, uv, paint, True)}
 
     def wall_top(self, kind_name, index, level):
@@ -280,7 +371,7 @@ class Rock:
             if old in made:
                 made[new] = made.pop(old).copy()
                 made[new][..., 6:8] *= repeats
-        return made
+        return {name: lived_in(corners, [3, index]) for name, corners in made.items()}
 
     def ground_field(self, entry, level):
         return self.once(("ground", entry["seed"], level), lambda: walls.depth_field(entry, self.heights["floor"], TILE / entry["cells"][level]))
@@ -290,6 +381,17 @@ class Rock:
         calm = self.once(("calm", entry["seed"], level), lambda: gaussian_filter1d(field, CALM_COLUMNS * len(field) / entry["cells"][level], axis=1, mode="wrap"))
         place = self.once(("ground place", entry["seed"]), lambda: walls.border_place(self.ground_field(entry, 0), 0.0, TILE, 0.0))
         return walls.sampled(calm, np.full_like(across, place[0]), np.abs(across) + place[1])
+
+
+def lived_in(corners, key):
+    points = corners[..., :3] * shapes.METRE
+    lived = Lived(key, points, walls.eased(HALF - np.abs(points[..., 2]), 0.0, 40.0))
+    tint = lived.shade[..., None]
+    for part, colour in ((lived.ochre, DENSE_OCHRE), (lived.fresh, DENSE_FRESH), (lived.damp, DENSE_WET)):
+        tint = tint * (1.0 + part[..., None] * (np.array(colour) - 1.0))
+    corners = corners.copy()
+    corners[..., 8:11] = np.clip(corners[..., 8:11] * tint, 0.02, 1.0)
+    return corners
 
 
 def lattice(sides, cells, under):

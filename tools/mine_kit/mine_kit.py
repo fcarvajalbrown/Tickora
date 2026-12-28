@@ -32,6 +32,7 @@ SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 FLAKE_SEED = 733
 STREAK_SEED = 739
+WEATHER_SEED = 743
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
 
@@ -253,6 +254,27 @@ def streaks(told, size):
     return 1.0 - told["dark"] * walls.eased(field, *told["from_to"])
 
 
+def blurred(field, pixels):
+    turns = np.hypot(*np.meshgrid(np.fft.fftfreq(field.shape[1]), np.fft.fftfreq(field.shape[0])))
+    return np.fft.ifft2(np.fft.fft2(field) * np.exp(-0.5 * (2.0 * np.pi * turns * pixels) ** 2)).real
+
+
+def weathered(color, told, size):
+    color = np.asarray(color, dtype=np.float64)
+    light = np.maximum(color @ LUMA, 1e-3)
+    fine = np.log(light)
+    sharp = np.exp(np.clip(told["sharpen"] * (fine - blurred(fine, told["sharpen_pixels"])), -0.6, 0.6))
+    if "hues" not in told:
+        return np.clip(color * sharp[..., None], 0.0, 1.0)
+    rng = np.random.default_rng([WEATHER_SEED, size])
+    broad = waves(rng, size, size * told["patches"][1], size * told["patches"][0])
+    crack = walls.eased(blurred(fine, size * 0.02) - blurred(fine, size * 0.002), *told["cracks"])
+    seeped = crack * walls.eased(waves(rng, size, size * told["patches"][1], size * told["patches"][0]), -0.2, 0.9)
+    warm = np.clip(walls.eased(broad, -1.3, 1.3) + seeped, 0.0, 1.0)[..., None]
+    cold, ochre = (np.array(hue) / float(np.array(hue) @ LUMA) for hue in told["hues"])
+    return np.clip(color * sharp[..., None] * (cold * (1.0 - warm) + ochre * warm), 0.0, 1.0)
+
+
 def flaked(told, out, size):
     def read(folder, name):
         with Image.open(out / folder / f"{name}.jpg") as opened:
@@ -289,6 +311,11 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         if again or not (out / "textures" / f"{name}.jpg").exists():
             given = {"rock": spec["sources"][entry["rock"]], "rock_like": entry["like"], "grid": [[spec["floors"]["cells"][0]]]}
             scan_import.put_rock(given, root, sources, out, "rock", size, name)
+            if "weather" in entry:
+                path = out / "textures" / f"{name}.jpg"
+                with Image.open(path) as opened:
+                    color = np.asarray(opened.convert("RGB"), dtype=np.float64) / 255.0
+                surface_bake.saved(weathered(color, entry["weather"], size), path, surface_bake.COLOUR_QUALITY)
             print(f"{name}: {size} pixels", flush=True)
     for name, entry in told["plain"].items():
         if not again and (out / "textures" / f"{name}.jpg").exists():
@@ -300,7 +327,10 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         if "streaks" in entry:
             color = color * streaks(entry["streaks"], size).astype(np.float32)[..., None]
         grey = (color @ LUMA)[..., None]
-        surface_bake.saved(grey + (color - grey) * entry.get("saturation", 1.0), out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
+        color = grey + (color - grey) * entry.get("saturation", 1.0)
+        if "weather" in entry:
+            color = weathered(color, entry["weather"], size)
+        surface_bake.saved(color, out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
         least = entry.get("rough_least", 0.0)
         rough = surface_bake.picture(folder, "Roughness", "L", size)
         rough = least * (255.0 if rough.max() > 1.0 else 1.0) + (1.0 - least) * rough
@@ -340,6 +370,10 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
             kept.parent.mkdir(parents=True, exist_ok=True)
             if again or not kept.exists():
                 shutil.copyfile(path, kept)
+    for name, entry in spec["materials"].get("stains", {}).items():
+        like = json.loads((out / "materials" / f"{entry['like']}.material.json").read_text(encoding="utf-8"))
+        made = like | {member: value for member, value in entry.items() if member not in ("like", "what")}
+        (out / "materials" / f"{name}.material.json").write_text(json.dumps(made, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def build(spec, root, sources, surfaces, out, only=None, again=False, meshes_only=False, shrink=scan_import.reduced, stains=None):
