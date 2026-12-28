@@ -1,6 +1,8 @@
 use tickora_core::path::AssetPath;
-use tickora_project::ways::{arrival, reached_from, unknown_items, ways_out};
-use tickora_project::{Item, Items, Kinds, Level, Project};
+use tickora_project::ways::{arrival, exits_that_follow, reached_from, unknown_items, ways_out};
+use tickora_project::{
+    Command, Edit, Field, Item, Items, Kinds, Level, ObjectId, Project, Value,
+};
 
 type Case<'a> = (&'a [&'a str], Option<&'a [&'a str]>, &'a str);
 
@@ -190,4 +192,34 @@ fn an_item_and_a_door_name_an_item_of_the_project() {
         told("door", &door(r#", "opens_with": "fuze""#)),
         ["names the item \"fuze\", but there is no items/fuze.item.json in this project"]
     );
+}
+
+#[test]
+fn exits_in_every_level_follow_an_arrival_that_gets_another_name() {
+    let follow = |attic: &[&str], name: &str| {
+        let levels = [
+            (file(CELLAR), level(&[&exit(UP)])),
+            (file(ATTIC), level(attic)),
+        ];
+        let project = Project::new(Kinds::engine(), levels).unwrap();
+        let id = ObjectId::new("arrival-a").unwrap();
+        let field = Field::Name(name.to_string());
+        let rename = vec![Command::new(&file(ATTIC), Edit::Change(id, field))];
+        let more = exits_that_follow(&project, &rename);
+        let texts = more.into_iter().map(|command| {
+            assert_eq!(command.file, file(CELLAR));
+            match command.edit {
+                Edit::Change(_, Field::Setting(_, Some(Value::Text(text)))) => text,
+                other => panic!("{other:?}"),
+            }
+        });
+        texts.collect::<Vec<String>>()
+    };
+    assert_eq!(follow(&[TOP], "Landing"), ["Landing"]);
+    assert_eq!(follow(&[TOP], ""), ["arrival-a"]);
+    assert_eq!(follow(&[TOP], "Top of the stairs"), [""; 0]);
+    let twin = TOP.replace("arrival-a", "arrival-b");
+    let landing = twin.replace("Top of the stairs", "Landing");
+    assert_eq!(follow(&[TOP, &landing], "Landing"), ["arrival-a"]);
+    assert_eq!(follow(&[TOP, &twin], "Landing"), [""; 0]);
 }

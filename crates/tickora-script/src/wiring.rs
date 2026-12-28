@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::path::AssetPath;
+use tickora_project::ways::exits_that_follow;
 use tickora_project::{
     Answers, Command, Edit, Field, Hundredths, Kind, Level, Line, Object, ObjectId, Project,
     RESERVED_WORDS, Reading, a, script_of,
@@ -749,6 +750,7 @@ pub fn keeping_names(project: &Project, mut commands: Vec<Command>) -> Vec<Comma
         .iter()
         .filter_map(|file| followed(project, file, &commands))
         .collect();
+    commands.extend(exits_that_follow(project, &commands));
     commands.extend(more);
     commands
 }

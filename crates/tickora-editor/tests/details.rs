@@ -699,6 +699,16 @@ fn an_exit_is_given_its_level_and_its_arrival_from_lists() {
     desk.window.run_steps(4);
     assert_eq!(desk.setting(EXIT, "arrives_at"), text("Top of the stairs"));
     assert_eq!(desk.project().warnings().count(), 0);
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    let arrival = ObjectId::new("arrival-a").unwrap();
+    let renamed = Edit::Change(arrival, Field::Name("Landing".to_string()));
+    let project = desk.window.state_mut().project_mut().unwrap();
+    let commands = vec![Command::new(&attic, renamed)];
+    let ran = project.run(Author::Person, "Rename", commands);
+    assert_eq!(ran.unwrap().unwrap().changes().len(), 2);
+    assert_eq!(desk.setting(EXIT, "arrives_at"), text("Landing"));
+    desk.press(Modifiers::COMMAND, Key::Z);
+    assert_eq!(desk.setting(EXIT, "arrives_at"), text("Top of the stairs"));
     desk.press(Modifiers::COMMAND, Key::Z);
     assert_eq!(desk.setting(EXIT, "arrives_at"), text(""));
 }
