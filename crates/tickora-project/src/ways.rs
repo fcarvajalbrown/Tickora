@@ -146,7 +146,9 @@ pub fn exits_that_follow(project: &Project, commands: &[Command]) -> Vec<Command
             continue;
         }
         let after = Value::Text(name_to_arrive_at(level, kinds, id, name));
-        for (file, from) in project.levels() {
+        let played = project.levels();
+        let played = played.filter(|(_, from)| from.no_longer_played(kinds).is_none());
+        for (file, from) in played {
             let ways = ways_out(from, kinds).into_iter();
             let ways = ways.filter(|way| way.into == command.file && way.arrives_at == *before);
             for way in ways.filter(|way| is_left_alone(commands, file, &way.exit)) {
