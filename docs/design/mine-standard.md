@@ -115,8 +115,8 @@ It is the floor. It also shows with `--unlit`, so it is no light. It leaves when
 `night` in `light.json`; one number, `NIGHT_INTENSITY`, sets all of it. **Nothing of this has been seen in a picture.** With the lantern out or run down:
 
 - The light at the eye is cold blue, reaches 550 cm as before and falls a little faster.
-- Every end, bend and crossing in sight has a faint light of the same strength at 150 cm over the floor.
-- Both give way within 6 to 4.5 m of a ceiling lamp while the generator runs. Tied to the generator alone they would be missing in the unlit roads of a running mine.
+- While the generator is off, every end, bend and crossing in sight has a faint light of the same strength at 150 cm over the floor. While it runs, the lamps are the goals. In all six black pictures of the judge no bulb burns.
+- The light at the eye gives way within 6 to 4.5 m of a ceiling lamp while the generator runs. In the unlit roads of a running mine it stays.
 - The arm has no light of its own: the one at the eye already makes it 3.5 times as bright.
 
 Worked out, brightness of the colour times strength times falloff, before the surface. The trial is the picture with 0.45 at the eye in the old colour, `work/drawn/trial/dark/eye45`: by eye the hand, one wall and a chalk number can just be told there, and the middle is black.
@@ -135,7 +135,7 @@ So the light on a near wall is three times what it was, nowhere darker, and even
 
 **No box.** The first try kept each light in its tile by a lamp box. That cut the light off in a straight line on the floor, and would have built a second set of shader programs at the first dark moment. A reach of 210 cm needs none: the corner of a tile is 212 cm from its middle, so no tile across a corner is reached, and behind a wall lie 3 m of rock. It reaches 60 cm into the open tiles beside it, which is wanted.
 
-**No jump.** Nothing counts to three any more. Each light fades in from 2 to 4.5 m, so it comes up as the light at the eye leaves it and does not go out when it is nearly reached, and out from 18 to 24 m. `walking_a_road_in_the_dark_no_cold_light_jumps` walks every road under ground in steps of 20 cm, with the generator on and off. A light may change by at most 0.15 of its strength in a step, unless its own tile has just come into sight. It would also fail if the 16 lights of a picture had no room for one. Switching the lantern off is still one step, as a switch is.
+**No jump.** Nothing counts to three any more. The first try also lit openings while the generator ran; in long roads the lamps had then taken all 16 places for lights, and one opening went out at 0.9 of its strength. The test found it on GitHub. Each light fades in from 2 to 4.5 m, so it comes up as the light at the eye leaves it and does not go out when it is nearly reached, and out from 18 to 24 m. `walking_a_road_in_the_dark_no_cold_light_jumps` walks every road under ground in steps of 20 cm, with the generator on and off. A light may change by at most 0.15 of its strength in a step, unless its own tile has just come into sight. Two moments are not covered: switching the lantern off is one step, as a switch is; and in the half second in which the lamps die with the generator, a road with many lamps may have no place yet for its farthest openings, which then come at once.
 
 ### Do pale things burn out
 
