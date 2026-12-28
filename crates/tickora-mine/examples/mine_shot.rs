@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
@@ -8,19 +9,21 @@ use tickora_mine::grid::TILE_CM;
 use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
 use tickora_render::{
-    AdapterChoice, Display, LampBox, PointLight, Relief, Renderer, Scene3, ViewMode,
+    AdapterChoice, Display, Grade, GradeTable, LampBox, PointLight, Relief, Renderer, Scene3,
+    ViewMode,
 };
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const BOX_INTO_ROCK_CM: f64 = 60.0;
 const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--view-width DEGREES] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--view-width DEGREES] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [--grade off|NUMBERS] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 --lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 DEGREES is the width of the view, 60 to 80 in the game. \
 --relief says how the depth of height pictures is drawn, full as the game starts. --aside moves the eye to its right. \
+--grade leaves the colour grade out, or draws another: twelve numbers with commas between, shadows, middle and lights for red, green and blue, then contrast, the value it turns around and saturation. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
@@ -100,6 +103,27 @@ fn way_down() -> Vec<View> {
         shot("way_17_cart_wreck", (3.0, 6.6), 90.0, -8.0, "lit"),
         shot("way_18_under_the_front", (24.0, 3.0), 0.0, 0.0, "torch"),
     ]
+}
+
+fn parse_grade(text: &str) -> Result<Option<Arc<GradeTable>>, String> {
+    if text == "off" {
+        return Ok(None);
+    }
+    let numbers: Vec<f32> = text
+        .split(',')
+        .map(|number| number.parse().map_err(|_| USAGE.to_string()))
+        .collect::<Result<_, _>>()?;
+    let numbers: [f32; 12] = numbers.try_into().map_err(|_| USAGE)?;
+    let three = |from: usize| [numbers[from], numbers[from + 1], numbers[from + 2]];
+    let grade = Grade {
+        shadows: three(0),
+        middle: three(3),
+        lights: three(6),
+        contrast: numbers[9],
+        around: numbers[10],
+        saturation: numbers[11],
+    };
+    Ok(Some(Arc::new(grade.table()?)))
 }
 
 fn parse(args: &[String]) -> Result<View, String> {
@@ -1442,6 +1466,11 @@ fn main() -> Result<(), String> {
         aside = read.ok_or(USAGE)?;
         args.drain(..2);
     }
+    let mut grade = None;
+    if args.first().is_some_and(|arg| arg == "--grade") {
+        grade = Some(parse_grade(args.get(1).ok_or(USAGE)?)?);
+        args.drain(..2);
+    }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
@@ -1535,6 +1564,9 @@ fn main() -> Result<(), String> {
         }
         look::real_surfaces(&mut scene.materials);
         scene.post.smooth_edges = true;
+        if let Some(grade) = &grade {
+            scene.effects.grade = grade.clone();
+        }
         if let Some(degrees) = view_width {
             scene.camera.fov = degrees;
         }

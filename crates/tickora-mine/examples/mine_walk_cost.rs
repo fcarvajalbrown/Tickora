@@ -31,7 +31,7 @@ look: one place, N pictures (100), and says what the 1st, 2nd, 3rd, 10th and las
 parts: one place with everything, then without each thing that --without knows, N pictures (60) \
 each, the last half counted.\n\
 --without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
-fog, bounced-light, real-surfaces, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors, relief.\n\
+fog, bounced-light, real-surfaces, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors, relief, grade.\n\
 --lamp-boxes keeps every light but the lantern in a box just wider than its reach, to time what boxes cost.\n\
 --tile keeps looks to one tile and says what each of its four looks costs.\n\
 --rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
@@ -53,7 +53,7 @@ const TURN_DEGREES_A_PICTURE: f64 = 6.0;
 const LOOK_ASIDE_DEGREES: f64 = 55.0;
 const LOOK_ASIDE_SECONDS: f64 = 5.0;
 const PICTURES_A_SECOND: f64 = 30.0;
-const PARTS: [&str; 17] = [
+const PARTS: [&str; 18] = [
     "stains",
     "bulb-shadows",
     "lantern-shadow",
@@ -71,6 +71,7 @@ const PARTS: [&str; 17] = [
     "pools",
     "mirrors",
     "relief",
+    "grade",
 ];
 const TOLD: [usize; 5] = [1, 2, 3, 10, 30];
 
@@ -343,6 +344,7 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
             .values_mut()
             .for_each(|material| material.pools = 0.0),
         "mirrors" => scene.post.mirrors = tickora_render::Mirrors::OFF,
+        "grade" => scene.effects.grade = None,
         "relief" => scene
             .textures
             .retain(|name, _| !name.ends_with(tickora_render::surface::HEIGHT_MARK)),

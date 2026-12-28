@@ -191,6 +191,7 @@ impl Graphics {
         if !self.colour_grade {
             scene.post.saturation = 1.0;
             scene.post.cool_shadows = 0.0;
+            scene.effects.grade = None;
         }
     }
 }

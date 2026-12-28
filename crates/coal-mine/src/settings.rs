@@ -179,8 +179,8 @@ impl Field {
             ),
             Field::Vignette => Words::new("Darker corners.", "Esquinas más oscuras."),
             Field::ColourGrade => Words::new(
-                "Takes some of the colour out.",
-                "Le quita algo de color a la imagen.",
+                "Shade a little purple, flames more amber.",
+                "Sombra algo violeta, llamas más ámbar.",
             ),
             Field::BeamPattern => Words::new(
                 "Rings and a ragged rim in the lantern beam.",

@@ -4,6 +4,7 @@ mod dressing;
 mod ending;
 mod events;
 mod gallery;
+pub mod grading;
 mod laid;
 mod marks;
 mod places;
@@ -333,6 +334,7 @@ fn staged_with(
         fog_areas: events::dust(mine, &seen),
         indirect,
         post: here.post,
+        effects: grading::effects(),
         ssao: CONTACT_SHADOWS,
         tick,
         ..Scene3::new(eye.camera())
