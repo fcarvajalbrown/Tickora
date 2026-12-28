@@ -114,18 +114,6 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("EYE_INTENSITY"), eye["intensity"])
         self.assertEqual(self.constant("EYE_RADIUS_CM"), eye["radius"])
         self.assertEqual(self.constant("EYE_COLOUR"), eye["color"])
-        night = self.light["night"]
-        self.assertEqual(self.constant("NIGHT_INTENSITY"), night["intensity"])
-        self.assertEqual(self.constant("NIGHT_RADIUS_CM"), night["radius"])
-        self.assertEqual(self.constant("NIGHT_COLOUR"), night["color"])
-        self.assertEqual(self.constant("NIGHT_ARM"), night["arm"])
-        openings = night["openings"]
-        self.assertEqual(self.constant("OPENINGS"), openings["at_most"])
-        self.assertEqual(self.constant("OPENING_INTENSITY"), openings["intensity"])
-        self.assertEqual(self.constant("OPENING_RADIUS_CM"), openings["radius"])
-        self.assertEqual(self.constant("OPENING_FROM_CM"), openings["from"])
-        self.assertEqual(self.constant("OPENING_FULL_CM"), openings["full"])
-        self.assertEqual(self.constant("OPENING_HIGH_CM"), openings["over_floor"])
 
 
 if __name__ == "__main__":

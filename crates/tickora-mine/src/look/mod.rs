@@ -26,9 +26,8 @@ use std::sync::{Arc, OnceLock};
 use tickora_core::fx::Fx;
 use tickora_render::light::{distance_falloff, glass_share, spot_cone};
 use tickora_render::{
-    Bloom, DrawnIn, Encode, Fog, GoboRef, Image, LampBox, Material, Mesh, MeshInstance,
-    PerspectiveCamera, PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
-    SpotShape, Ssao,
+    Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
@@ -130,16 +129,6 @@ const DUSTY_LAMPS: usize = 1;
 pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
 const EYE_INTENSITY: f32 = 0.09;
 const EYE_RADIUS_CM: f64 = 550.0;
-pub const NIGHT_COLOUR: [f32; 3] = [0.38, 0.6, 1.0];
-const NIGHT_INTENSITY: f32 = 0.27;
-const NIGHT_RADIUS_CM: f64 = 450.0;
-const NIGHT_ARM: f32 = 0.1;
-const OPENINGS: usize = 3;
-const OPENING_INTENSITY: f32 = 0.3;
-const OPENING_RADIUS_CM: f64 = 330.0;
-const OPENING_FROM_CM: f64 = 450.0;
-const OPENING_FULL_CM: f64 = 900.0;
-const OPENING_HIGH_CM: f64 = 150.0;
 
 const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
@@ -326,10 +315,6 @@ fn staged_with(
     frame.lift(&seen);
     frame.cans(&seen);
     frame.tools(&seen);
-    let unlit = !lamp_on || lamp_brightness(mine.lamp_charge().0) <= 0.0;
-    if unlit {
-        frame.openings(&seen);
-    }
     let sight = frame.sight;
     let indirect = bounce::baked(mine.grid()).map_or_else(Default::default, |bounce| {
         bounce.indirect(mine.grid(), &seen, eye, &frame.spots, &frame.lights)
@@ -391,9 +376,7 @@ fn staged_with(
     }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     let shut = hands::Bearer::lamp(mine).shut_part() as f32;
-    let on_the_arm = arm_light(eye, &scene.spots, lamp_on, shut)
-        .or_else(|| unlit.then(|| cold_light_on_the_arm(eye)));
-    if let Some(light) = on_the_arm {
+    if let Some(light) = arm_light(eye, &scene.spots, lamp_on, shut) {
         scene
             .lights
             .truncate(tickora_render::scene3::MAX_LIGHTS - 1);
@@ -614,46 +597,15 @@ impl Frame<'_> {
         });
     }
 
-    fn openings(&mut self, seen: &[Tile]) {
-        let eye = self.eye;
-        let dark = 1.0 - self.supply;
-        let room = (tickora_render::scene3::MAX_LIGHTS - 1).saturating_sub(self.lights.len());
-        let mut openings: Vec<(f64, Tile)> = seen
-            .iter()
-            .filter(|tile| !straight(self.grid(), **tile) && !self.grid().on_surface(**tile))
-            .map(|&tile| {
-                let [x, y] = centre(self.grid(), tile);
-                let away = (x - eye.location[0]).hypot(y - eye.location[1]);
-                (away, tile)
-            })
-            .filter(|(away, _)| *away > OPENING_FROM_CM && dark > 0.0)
-            .collect();
-        openings.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (away, tile) in openings.into_iter().take(OPENINGS.min(room)) {
-            let [x, y] = centre(self.grid(), tile);
-            let part = (away - OPENING_FROM_CM) / (OPENING_FULL_CM - OPENING_FROM_CM);
-            let intensity = OPENING_INTENSITY * dark * part.clamp(0.0, 1.0) as f32;
-            let half = TILE / 2.0;
-            let mut light = cold_light([x, y, OPENING_HIGH_CM], intensity, OPENING_RADIUS_CM);
-            light.kept_in = Some(LampBox::between(
-                [x - half, y - half, BELOW_FLOOR_CM],
-                [x + half, y + half, GALLERY_TOP_CM],
-            ));
-            self.lights.push(light);
-        }
-    }
-
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        let charge = lamp_brightness(self.mine.lamp_charge().0);
-        if !on || charge <= 0.0 {
-            let near = cold_light(eye.location, NIGHT_INTENSITY, NIGHT_RADIUS_CM);
-            self.lights.push(near);
-            return;
-        }
         self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
         if let Some(sight) = self.lights.last_mut() {
             sight.cast_specular = false;
+        }
+        let charge = lamp_brightness(self.mine.lamp_charge().0);
+        if !on || charge <= 0.0 {
+            return;
         }
         let (beam, glow) = beam(self.mine, tick, eye, charge, &LANTERN);
         self.spots.push(beam);
@@ -788,30 +740,6 @@ impl Frame<'_> {
             }
         }
     }
-}
-
-fn cold_light(location: [f64; 3], intensity: f32, attenuation_radius: f64) -> PointLight {
-    PointLight {
-        location,
-        color: NIGHT_COLOUR,
-        intensity,
-        attenuation_radius,
-        falloff_pow: 1.0,
-        specular_color: None,
-        cast_specular: false,
-        affected_by_ssao: true,
-        kept_in: None,
-    }
-}
-
-fn cold_light_on_the_arm(eye: Eye) -> PointLight {
-    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-    let ahead = ARM_FROM_EYE_CM[0];
-    let aside = ARM_FROM_EYE_CM[1] + ARM_LIGHT_AWAY_CM[1];
-    let above = ARM_FROM_EYE_CM[2] + ARM_LIGHT_AWAY_CM[2];
-    let location =
-        [0, 1, 2].map(|i| eye.location[i] + forward[i] * ahead + right[i] * aside + up[i] * above);
-    cold_light(location, NIGHT_ARM, ARM_LIGHT_RADIUS_CM)
 }
 
 fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
@@ -1375,7 +1303,7 @@ fn load_assets() -> Assets {
 mod tests {
     use super::*;
     use crate::grid::Start;
-    use tickora_render::ShadowQuality;
+    use tickora_render::{LampBox, ShadowQuality};
     const FRAME_TRIANGLES: usize = 43_000;
 
     #[test]
