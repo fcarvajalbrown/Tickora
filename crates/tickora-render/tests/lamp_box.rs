@@ -295,3 +295,19 @@ fn a_level_ahead_with_another_shadow_bias_finds_its_pipeline_built() {
     here.levels_ahead = vec![there.needs()];
     assert_eq!(pipelines_after(&here, &[there]), [0]);
 }
+
+#[test]
+fn too_many_lamps_are_refused_wherever_their_boxes_are() {
+    let behind = LampBox::new([-500.0, 0.0, 50.0], [200.0; 3]);
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
+    let mut refused = |lamps: usize| {
+        let scene = lit(vec![bulb(Some(behind)); lamps], Vec::new());
+        let (camera, display) = (&scene.camera, Display::default());
+        let drawn = renderer.draw3(&mut target, &scene, camera, ViewMode::Lit, &display, &[]);
+        drawn.err()
+    };
+    assert_eq!(refused(16), None);
+    let said = refused(17).unwrap();
+    assert_eq!(said, "17 point lights; at most 16 per frame");
+}

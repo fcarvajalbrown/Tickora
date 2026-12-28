@@ -1226,6 +1226,7 @@ impl Renderer {
             cost,
         } = frame;
         let recording = Instant::now();
+        scene.check_how_many_lights()?;
         scene.check_lights()?;
         let view = sight::Sight::of(scene, camera, (width, height), view_mode);
         let with_lamps_seen = scene.with_lamps_seen(|lamp_box| view.sees(lamp_box));

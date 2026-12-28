@@ -605,7 +605,7 @@ impl Scene3 {
         self.post.check()
     }
 
-    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
+    pub(crate) fn check_how_many_lights(&self) -> Result<(), String> {
         if self.lights.len() > MAX_LIGHTS {
             return Err(format!(
                 "{} point lights; at most {MAX_LIGHTS} per frame",
@@ -618,6 +618,11 @@ impl Scene3 {
                 self.spots.len()
             ));
         }
+        Ok(())
+    }
+
+    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
+        self.check_how_many_lights()?;
         self.check_lights()?;
         for (name, material) in &self.materials {
             material.check(name)?;
