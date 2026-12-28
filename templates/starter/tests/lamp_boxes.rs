@@ -4,7 +4,7 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::look;
-use tickora_app::{Options, Place, Running};
+use tickora_app::{Options, Picture, Place, Running};
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mcp::Playable;
@@ -18,6 +18,12 @@ const FOG: &str = r#", "world": {"fog_density": 0.5, "fog_start": 0, "fog_end": 
 fn lamp(settings: &str) -> String {
     format!(
         r#"{{"id": "point_light-a", "kind": "point_light", "name": "Bulb", "at": [700, 300, 200], "set": {{"attenuation_radius": 500{settings}}}}}"#
+    )
+}
+
+fn exit_to(level: &str) -> String {
+    format!(
+        r#"{{"id": "exit-a", "kind": "exit", "at": [560, 300, 150], "set": {{"leads_to": "levels/{level}.level.json"}}}}"#
     )
 }
 
@@ -43,6 +49,17 @@ fn project(name: &str, levels: &[(&str, &str, String)]) -> PathBuf {
     root
 }
 
+fn everything(root: &std::path::Path) -> Picture {
+    let options = Options {
+        project: Some(root.to_path_buf()),
+        start: Some("one".to_string()),
+        skip_menu: true,
+        ..Options::default()
+    };
+    let mut game = Running::<Window>::start(SEED, &options).unwrap();
+    game.everything(SIZE.0, SIZE.1)
+}
+
 struct Screen {
     renderer: Renderer,
     target: OffscreenSurface,
@@ -54,14 +71,7 @@ impl Screen {
     fn open(root: &std::path::Path) -> Screen {
         let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
         let mut target = renderer.offscreen(SIZE.0, SIZE.1).unwrap();
-        let options = Options {
-            project: Some(root.to_path_buf()),
-            start: Some("one".to_string()),
-            skip_menu: true,
-            ..Options::default()
-        };
-        let mut game = Running::<Window>::start(SEED, &options).unwrap();
-        let everything = game.everything(SIZE.0, SIZE.1);
+        let everything = everything(root);
         renderer
             .preload_offscreen(&mut target, &everything.scene, &everything.display)
             .unwrap();
@@ -123,9 +133,8 @@ fn light(me, who) { object("Bulb").light(); }
 
 #[test]
 fn a_boxed_lamp_behind_an_exit_builds_no_pipeline() {
-    let exit = r#"{"id": "exit-a", "kind": "exit", "at": [560, 300, 150], "set": {"leads_to": "levels/two.level.json"}}"#;
     let levels = [
-        ("one", "", exit.to_string()),
+        ("one", "", exit_to("two")),
         ("two", FOG, lamp(r#", "in_box": true"#)),
     ];
     let mut screen = Screen::open(&project("a_box_behind_an_exit", &levels));
@@ -136,6 +145,17 @@ fn a_boxed_lamp_behind_an_exit_builds_no_pipeline() {
     assert!(screen.scene().has_lamp_boxes());
     assert!(screen.scene().fog.active());
     assert_eq!(screen.pipelines_built(), 0);
+}
+
+#[test]
+fn every_level_behind_an_exit_tells_ahead_what_it_needs() {
+    let levels = [
+        ("one", "", exit_to("two")),
+        ("two", "", exit_to("three")),
+        ("three", FOG, lamp("")),
+    ];
+    let root = project("levels_without_a_box", &levels);
+    assert_eq!(everything(&root).scene.levels_ahead.len(), 2);
 }
 
 fn light_at(kind: &str, number: usize, [x, y]: [i32; 2], settings: &str) -> String {

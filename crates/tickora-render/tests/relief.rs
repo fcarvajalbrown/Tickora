@@ -364,6 +364,23 @@ fn a_lamp_in_a_box_lights_a_wall_with_depth_only_inside_the_box() {
     }
 }
 
+fn built_late(ahead: &Scene3, met: &Scene3, relief: Relief) -> u32 {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
+    let display = Display {
+        relief,
+        ..Display::default()
+    };
+    renderer
+        .preload_offscreen(&mut target, ahead, &display)
+        .unwrap();
+    let view = ViewMode::Lit;
+    renderer
+        .draw3(&mut target, met, &met.camera, view, &display, &[])
+        .unwrap();
+    target.cost().pipelines_created
+}
+
 #[test]
 fn a_box_met_later_finds_the_pipelines_of_walls_with_depth_built() {
     let one = sunk(scene(NEAR_CM, 12.0), grey(0), DEPTH_CM);
@@ -373,16 +390,18 @@ fn a_box_met_later_finds_the_pipelines_of_walls_with_depth_built() {
         ahead.lamp_boxes_ahead = true;
         let around = LampBox::new([0.0; 3], [2_000.0; 3]);
         let met = lamplit(&ahead, Some(around));
-        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
-        let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
-        let display = Display::default();
-        renderer
-            .preload_offscreen(&mut target, &ahead, &display)
-            .unwrap();
-        let view = ViewMode::Lit;
-        renderer
-            .draw3(&mut target, &met, &met.camera, view, &display, &[])
-            .unwrap();
-        assert_eq!(target.cost().pipelines_created, 0);
+        assert_eq!(built_late(&ahead, &met, Relief::Full), 0);
+    }
+}
+
+#[test]
+fn a_level_ahead_without_a_box_finds_the_pipelines_of_its_depth_and_stains_built() {
+    let one = sunk(scene(NEAR_CM, 12.0), grey(0), DEPTH_CM);
+    let layered = in_layers(scene(NEAR_CM, 12.0), [255, 0, 0, 255], [0, 255, 255]);
+    for (wall, relief) in [(one, Relief::Full), (layered, Relief::Simple)] {
+        let there = chalked(wall, Paints::Covers);
+        let mut here = scene(NEAR_CM, 12.0);
+        here.levels_ahead = vec![there.needs()];
+        assert_eq!(built_late(&here, &there, relief), 0);
     }
 }

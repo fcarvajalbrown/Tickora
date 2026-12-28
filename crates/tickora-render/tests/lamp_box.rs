@@ -284,3 +284,14 @@ fn a_box_met_after_the_first_picture_finds_its_pipelines_built() {
     assert_eq!(pipelines_after(&before_a_level, &there), [0; 2]);
     assert!(pipelines_after(&shadowed, &[boxed])[0] > 0);
 }
+
+#[test]
+fn a_level_ahead_with_another_shadow_bias_finds_its_pipeline_built() {
+    let mut steep = beam(None);
+    steep.shadow_slope_bias_mul = 3.0;
+    let there = lit(Vec::new(), vec![steep]);
+    let mut here = lit(Vec::new(), vec![beam(None)]);
+    assert!(pipelines_after(&here, std::slice::from_ref(&there))[0] > 0);
+    here.levels_ahead = vec![there.needs()];
+    assert_eq!(pipelines_after(&here, &[there]), [0]);
+}

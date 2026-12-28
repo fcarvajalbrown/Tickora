@@ -592,7 +592,7 @@ impl Game for Window {
     }
 
     fn preload(&self, scene: &mut Scene3) {
-        let elsewhere = self.stage.sim().elsewhere_with_lamp_boxes();
+        let elsewhere = self.stage.sim().elsewhere();
         scene.levels_ahead = elsewhere
             .map(|cellar| look::scene(&cellar, 0, look::eye(&cellar)).needs())
             .collect();

@@ -1,7 +1,11 @@
 use super::scene3::Scene3;
 use super::{FrameCost, Renderer, Variant, layers, relief, stains};
+use crate::light::RasterBias;
 use crate::relief::Relief;
 use crate::scene::ViewMode;
+use crate::scene3::MAX_SHADOW_SPOTS;
+
+type Biases = [Option<(i32, u32)>; MAX_SHADOW_SPOTS];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Needs {
@@ -12,12 +16,26 @@ pub struct Needs {
     stained_layers: bool,
     raised: relief::Raised,
     stained_raised: relief::Raised,
+    shadows: Biases,
 }
 
 impl Needs {
     pub fn lamp_boxes(&self) -> bool {
         self.lamp_boxes
     }
+}
+
+fn biases(scene: &Scene3) -> Biases {
+    let mut found = Biases::default();
+    for spot in scene.spots.iter().filter(|spot| spot.cast_shadows) {
+        let bias = spot.shadow_raster_bias();
+        let bias = Some((bias.constant, bias.slope_scale.to_bits()));
+        let slot = found.iter().position(|it| it.is_none() || *it == bias);
+        if let Some(slot) = slot {
+            found[slot] = bias;
+        }
+    }
+    found
 }
 
 impl Scene3 {
@@ -40,6 +58,7 @@ impl Scene3 {
             stained_layers,
             raised,
             stained_raised: stains::needed_on_relief(self),
+            shadows: biases(self),
         }
     }
 }
@@ -48,16 +67,24 @@ impl Renderer {
     pub fn build_lamp_boxes_ahead(&self, scene: &Scene3) -> FrameCost {
         let _frame = self.graphics.lock_frame();
         let mut cost = FrameCost::default();
-        self.build_boxed(scene, Relief::default(), &mut cost);
+        self.build_ahead(scene, Relief::default(), &mut cost);
         cost
     }
 
-    pub(super) fn build_boxed(&self, scene: &Scene3, level: Relief, cost: &mut FrameCost) {
+    pub(super) fn build_ahead(&self, scene: &Scene3, level: Relief, cost: &mut FrameCost) {
         let here = (scene.lamp_boxes_ahead || scene.has_lamp_boxes()).then(|| scene.needs());
-        let boxed = here.iter().chain(&scene.levels_ahead);
-        for needs in boxed.filter(|needs| needs.lamp_boxes) {
+        for needs in here.iter().chain(&scene.levels_ahead) {
             self.build(needs, level, false, cost);
-            self.build(needs, level, true, cost);
+            if needs.lamp_boxes {
+                self.build(needs, level, true, cost);
+            }
+            for (constant, slope_scale) in needs.shadows.into_iter().flatten() {
+                let bias = RasterBias {
+                    constant,
+                    slope_scale: f32::from_bits(slope_scale),
+                };
+                self.mesh.shadow.get(&self.device, bias, cost);
+            }
         }
     }
 

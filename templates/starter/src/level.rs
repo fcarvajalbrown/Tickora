@@ -312,10 +312,6 @@ impl Plan {
         })
     }
 
-    pub fn has_lamp_boxes(&self) -> bool {
-        self.source().has_lamp_boxes()
-    }
-
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
         self.source().empty_scene(camera).0
     }
