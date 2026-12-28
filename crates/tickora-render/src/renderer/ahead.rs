@@ -1,5 +1,6 @@
 use super::scene3::Scene3;
-use super::{FrameCost, Renderer, Variant, layers, stains};
+use super::{FrameCost, Renderer, Variant, layers, relief, stains};
+use crate::relief::Relief;
 use crate::scene::ViewMode;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -9,6 +10,8 @@ pub struct Needs {
     layers: bool,
     stains: bool,
     stained_layers: bool,
+    raised: relief::Raised,
+    stained_raised: relief::Raised,
 }
 
 impl Needs {
@@ -20,17 +23,23 @@ impl Needs {
 impl Scene3 {
     pub fn needs(&self) -> Needs {
         let (stains, stained_layers) = stains::needed(self);
-        let is_layered = |group| {
+        let mut has_layers = false;
+        let mut raised = relief::Raised::default();
+        for group in &self.groups() {
             let material = layers::material(self, group, ViewMode::Lit);
-            let pictures = layers::pictures(self, group, &material, ViewMode::Lit);
-            pictures.layered.is_some()
-        };
+            let pictures = layers::pictures(self, group, &material, ViewMode::Lit, Relief::Full);
+            let layered = pictures.layered.is_some();
+            has_layers |= layered;
+            raised.add(pictures.is_raised(), layered);
+        }
         Needs {
             lamp_boxes: self.lamp_boxes_ahead || self.has_lamp_boxes(),
             occlusion: self.ssao.active(),
-            layers: self.groups().iter().any(is_layered),
+            layers: has_layers,
             stains,
             stained_layers,
+            raised,
+            stained_raised: stains::needed_on_relief(self),
         }
     }
 }
@@ -39,20 +48,20 @@ impl Renderer {
     pub fn build_lamp_boxes_ahead(&self, scene: &Scene3) -> FrameCost {
         let _frame = self.graphics.lock_frame();
         let mut cost = FrameCost::default();
-        self.build_boxed(scene, &mut cost);
+        self.build_boxed(scene, Relief::default(), &mut cost);
         cost
     }
 
-    pub(super) fn build_boxed(&self, scene: &Scene3, cost: &mut FrameCost) {
+    pub(super) fn build_boxed(&self, scene: &Scene3, level: Relief, cost: &mut FrameCost) {
         let here = (scene.lamp_boxes_ahead || scene.has_lamp_boxes()).then(|| scene.needs());
         let boxed = here.iter().chain(&scene.levels_ahead);
         for needs in boxed.filter(|needs| needs.lamp_boxes) {
-            self.build(needs, false, cost);
-            self.build(needs, true, cost);
+            self.build(needs, level, false, cost);
+            self.build(needs, level, true, cost);
         }
     }
 
-    fn build(&self, needs: &Needs, boxed: bool, cost: &mut FrameCost) {
+    fn build(&self, needs: &Needs, level: Relief, boxed: bool, cost: &mut FrameCost) {
         let variant = Variant {
             occluded: needs.occlusion,
             boxed,
@@ -67,6 +76,21 @@ impl Renderer {
         }
         if needs.stains {
             self.stains.build(self, needs.stained_layers, variant, cost);
+        }
+        if level == Relief::Off {
+            return;
+        }
+        for layered in needs.raised.kinds() {
+            let asked = relief::Asked {
+                level,
+                layered,
+                probed: false,
+                variant,
+            };
+            self.mesh.raised(&self.device, asked, cost);
+        }
+        for layered in needs.stained_raised.kinds() {
+            self.stains.over_relief(self, level, variant, layered, cost);
         }
     }
 }

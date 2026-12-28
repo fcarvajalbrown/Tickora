@@ -815,3 +815,32 @@ fn a_picture_that_cannot_be_used_is_told_once_and_harms_only_its_users() {
     let stone = &set.texture("stone").unwrap().image;
     assert!(Arc::ptr_eq(stone, &set.texture("e").unwrap().image));
 }
+
+#[test]
+fn a_height_picture_reaches_its_material_and_the_layers_that_use_it() {
+    let mut files = whole();
+    let stone = files[&path("textures/stone.png")].clone();
+    files.insert(path("heights/stone.png"), stone);
+    let even = Image::new(2, 2, vec![90; 16]).unwrap().to_png().unwrap();
+    files.insert(path("heights/even.png"), even);
+    let wasted = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/even.png""#;
+    files.insert(path("materials/wasted.material.json"), material_of(wasted));
+    let raised = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/stone.png", "depth": 2"#;
+    files.insert(path("materials/raised.material.json"), material_of(raised));
+    let mixed = r#""drawn": "layers", "layers": ["raised", "stone", "raised"]"#;
+    files.insert(path("materials/mixed.material.json"), material_of(mixed));
+    let root = on_disk("heights", &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    for name in ["raised", "mixed#layer1", "mixed#layer3"] {
+        assert!(set.texture(&format!("{name}#height")).is_ok(), "{name}");
+        assert_eq!(set.material(name).unwrap().depth, 2.0, "{name}");
+    }
+    assert!(set.texture("mixed#layer2#height").is_err());
+    let warnings: Vec<String> = set.warnings().map(|one| one.to_string()).collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("one height everywhere"),
+        "{warnings:?}"
+    );
+}

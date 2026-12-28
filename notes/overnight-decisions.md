@@ -1529,3 +1529,17 @@ His answer 4.2 was a box around the lamp that its light cannot leave. The box is
 | A creature's rule for a player who stands in light | a lamp in a box lights nobody beyond it (recommended: else a player in a dark doorway is seen as lit); the box is only picture | the first, in whole numbers. Levels without a box keep their state hash | the first lines of `reaches` in `tickora-objects/src/lamp.rs` |
 | A box that keeps light out of a place, which one level of The Bunker has twice | later, when a level needs it (recommended); now | not built | none needed |
 | When the shaders of boxes are built | while the game loads, when any level it can reach has a box (recommended: about five seconds at the start, no stop later); at the first box in view, which stops the game; behind a loading picture at each exit, which does not exist yet | the first | `lamp_boxes_ahead` in `tickora-level/src/parts.rs` and `preload` in `templates/starter/src/game.rs` |
+
+## Depth in walls (open, for Felipe)
+
+On `overnight/relief`; the page is `docs/design/depth-in-walls.md`. The words are those of `docs/design/bunker-air.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The words in a material file | `height_picture` and `depth`; `relief_picture` and `relief_depth`; HPL's `HeightMap` and `HeightMapScale` | `height_picture`, `depth` in cm (recommended: the picture is called what every texture site calls it, and centimetres can be measured on a wall) | `KNOWN_MEMBERS` and `Slot` in `surface.rs`; no committed file uses them yet, so it is free until the first wall has one |
+| The words in the panel | *Height Picture* and *Depth*; *Relief Picture* and *Relief* | *Height Picture*, *Depth* | `MEMBERS` in `material_members.rs` |
+| The words in the mine's menu | "Depth in walls" / "Profundidad en muros" with off, simple, full; "Relief" / "Relieve" (the line on normal maps already says relief); HPL's "Parallax" | "Depth in walls" | `Field::Relief` in `coal-mine/src/settings.rs`, `relief_name` in `graphics.rs` |
+| What each preset takes | Low off, the rest full; Low off, Medium simple, High and Epic full; all full | the second (HPL2 has a simple level for low quality too) | `Preset::graphics` |
+| White or black is deep | white is high; white is deep, as in HPL3 | white is high: the scans come that way | `sunk` in `renderer/relief.rs` |
+| The switch stands in the menu before a wall of the mine has a height picture, so there it changes nothing today | keep it and lay the trial's pictures next; hide it until then | kept; the mine's makers lay the pictures (recommended: the three trial walls first). **No download with a switch that does nothing** | the line in `GRAPHICS`, `coal-mine/src/menu.rs` |
+| Depths of the trial | brick 1.5 cm, plaster 0.4, coal 2.5, shale 2, floor 2, soot 0.8; half; double | the first, judged by eye on the sheet | `tools/height_pictures/mine_trial.json` |

@@ -6,7 +6,7 @@ use tickora_app::settings::{gain, gamma, next_sensitivity, next_view_width, shar
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
 use tickora_mine::{Language, Words, look};
-use tickora_render::{ShadowQuality, ViewMode};
+use tickora_render::{Relief, ShadowQuality, ViewMode};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
 
@@ -26,6 +26,7 @@ pub enum Field {
     ShadowFilter,
     ContactShadows,
     NormalMaps,
+    Relief,
     Specular,
     RealSurfaces,
     SmoothEdges,
@@ -52,12 +53,13 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 28] = [
+    pub const ALL: [Field; 29] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
         Field::ContactShadows,
         Field::NormalMaps,
+        Field::Relief,
         Field::Specular,
         Field::RealSurfaces,
         Field::SmoothEdges,
@@ -90,6 +92,7 @@ impl Field {
             Field::ShadowFilter => Words::new("Shadow edges", "Bordes de sombra"),
             Field::ContactShadows => Words::new("Contact shadows", "Sombras de contacto"),
             Field::NormalMaps => Words::new("Normal maps", "Mapas de normales"),
+            Field::Relief => Words::new("Depth in walls", "Profundidad en muros"),
             Field::Specular => Words::new("Specular", "Reflejos"),
             Field::RealSurfaces => Words::new("Real surfaces", "Superficies reales"),
             Field::SmoothEdges => Words::new("Smooth edges", "Bordes suaves"),
@@ -137,6 +140,10 @@ impl Field {
             Field::NormalMaps => Words::new(
                 "Relief on rock, timber, gravel and metal.",
                 "Relieve en roca, madera, grava y metal.",
+            ),
+            Field::Relief => Words::new(
+                "Joints and chips that move as you move.",
+                "Juntas y grietas que se mueven contigo.",
             ),
             Field::Specular => Words::new(
                 "Shine where light glances off a surface.",
@@ -347,6 +354,9 @@ impl Settings {
                 self.graphics.contact_shadows = !self.graphics.contact_shadows;
             }
             Field::NormalMaps => self.graphics.normal_maps = !self.graphics.normal_maps,
+            Field::Relief => {
+                self.graphics.relief = turned(&Relief::ALL, self.graphics.relief, direction);
+            }
             Field::Specular => self.graphics.specular = !self.graphics.specular,
             Field::RealSurfaces => self.graphics.real_surfaces = !self.graphics.real_surfaces,
             Field::SmoothEdges => self.graphics.smooth_edges = !self.graphics.smooth_edges,
@@ -395,6 +405,7 @@ impl Settings {
             Field::ShadowFilter => say(graphics::shadow_filter_name(self.graphics.shadow_filter)),
             Field::ContactShadows => switch(self.graphics.contact_shadows),
             Field::NormalMaps => switch(self.graphics.normal_maps),
+            Field::Relief => say(graphics::relief_name(self.graphics.relief)),
             Field::Specular => switch(self.graphics.specular),
             Field::RealSurfaces => switch(self.graphics.real_surfaces),
             Field::SmoothEdges => switch(self.graphics.smooth_edges),
@@ -445,7 +456,7 @@ impl Stored for Settings {
         let graphics = self.graphics;
         let _ = write!(
             text,
-            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\nspecular={}\nreal_surfaces={}\nsmooth_edges={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
+            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\ndepth_in_walls={}\nspecular={}\nreal_surfaces={}\nsmooth_edges={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
             self.vsync,
             self.frame_limit,
             self.stats,
@@ -453,6 +464,7 @@ impl Stored for Settings {
             graphics.shadow_filter.name(),
             graphics.contact_shadows,
             graphics.normal_maps,
+            graphics.relief.name(),
             graphics.specular,
             graphics.real_surfaces,
             graphics.smooth_edges,
@@ -490,6 +502,9 @@ impl Stored for Settings {
                 .is_some(),
             "contact_shadows" => flag(value, &mut self.graphics.contact_shadows),
             "normal_maps" => flag(value, &mut self.graphics.normal_maps),
+            "depth_in_walls" => Relief::parse(value)
+                .map(|relief| self.graphics.relief = relief)
+                .is_some(),
             "specular" => flag(value, &mut self.graphics.specular),
             "real_surfaces" => flag(value, &mut self.graphics.real_surfaces),
             "smooth_edges" => flag(value, &mut self.graphics.smooth_edges),

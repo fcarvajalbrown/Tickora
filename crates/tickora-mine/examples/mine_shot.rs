@@ -7,16 +7,19 @@ use tickora_mine::component::Generator;
 use tickora_mine::grid::TILE_CM;
 use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
-use tickora_render::{AdapterChoice, Display, LampBox, PointLight, Renderer, Scene3, ViewMode};
+use tickora_render::{
+    AdapterChoice, Display, LampBox, PointLight, Relief, Renderer, Scene3, ViewMode,
+};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const BOX_INTO_ROCK_CM: f64 = 60.0;
 const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 --lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
+--relief says how the depth of height pictures is drawn, full as the game starts. --aside moves the eye to its right. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
@@ -1117,6 +1120,18 @@ fn main() -> Result<(), String> {
         lamp_box = Some(BoxedLamp::parse(args.get(1..7).ok_or(USAGE)?)?);
         args.drain(..7);
     }
+    let mut relief = Relief::default();
+    if args.first().is_some_and(|arg| arg == "--relief") {
+        let level = args.get(1).and_then(|level| Relief::parse(level));
+        relief = level.ok_or(USAGE)?;
+        args.drain(..2);
+    }
+    let mut aside = 0.0;
+    if args.first().is_some_and(|arg| arg == "--aside") {
+        let read = args.get(1).and_then(|cm| cm.parse::<f64>().ok());
+        aside = read.ok_or(USAGE)?;
+        args.drain(..2);
+    }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
@@ -1205,14 +1220,16 @@ fn main() -> Result<(), String> {
         }
         look::real_surfaces(&mut scene.materials);
         scene.post.smooth_edges = true;
-        let (image, _) = renderer.render3(
-            &scene,
-            &scene.camera,
-            view_mode,
-            &Display::default(),
-            size.0,
-            size.1,
-        )?;
+        let [_, right, _] = scene.camera.rotation.axes();
+        for (at, step) in scene.camera.location.iter_mut().zip(right) {
+            *at += step * aside;
+        }
+        let display = Display {
+            relief,
+            ..Display::default()
+        };
+        let (image, _) =
+            renderer.render3(&scene, &scene.camera, view_mode, &display, size.0, size.1)?;
         let triangles: usize = scene
             .instances
             .iter()

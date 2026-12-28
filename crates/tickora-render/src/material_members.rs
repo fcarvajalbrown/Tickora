@@ -1,5 +1,6 @@
 use crate::surface::{
-    LAYERS, MOST_BUMPS, MOST_GLOW_STRENGTH, MOST_REPEATS, SMOOTHNESS, is_known_member,
+    DEPTH_CM, LAYERS, MOST_BUMPS, MOST_DEPTH_CM, MOST_GLOW_STRENGTH, MOST_REPEATS, SMOOTHNESS,
+    is_known_member,
 };
 
 pub const LEAST_REPEATS: f64 = 0.01;
@@ -7,6 +8,7 @@ pub const MOST_CELLS: u32 = 64;
 const MOST_POOLS: f64 = 4.0;
 const NUMBERS: [&str; 3] = ["solid", "cut_out", "decal"];
 const SURFACES: [&str; 2] = ["solid", "cut_out"];
+const SOLID: [&str; 1] = ["solid"];
 const LAYERED: [&str; 1] = ["layers"];
 const STAIN: [&str; 1] = ["decal"];
 
@@ -109,7 +111,7 @@ const fn cells(part: usize, label: &'static str) -> Member {
     }
 }
 
-const MEMBERS: [Member; 30] = [
+const MEMBERS: [Member; 32] = [
     Member {
         takes: Takes::Choice(&["solid", "cut_out", "layers", "decal"]),
         usual: Usual::Word("solid"),
@@ -161,6 +163,17 @@ const MEMBERS: [Member; 30] = [
         group: PICTURES,
         help: "How strong the bumps are where this material is a stain or a layer of another. Drawn alone they are always at 1",
         ..number("bumps", "Bumps", MOST_BUMPS, 1.0)
+    },
+    Member {
+        drawn: &SOLID,
+        help: "Grey: white is high, black is deep. Joints, chips and stones move as the eye moves. Needs a bumps picture",
+        ..picture("height_picture", "Height Picture")
+    },
+    Member {
+        group: PICTURES,
+        drawn: &SOLID,
+        help: "How deep the black of the height picture lies, in cm. Counts only with a height picture",
+        ..number("depth", "Depth", MOST_DEPTH_CM, DEPTH_CM as f64)
     },
     Member {
         group: GLOW,

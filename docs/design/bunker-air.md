@@ -640,6 +640,8 @@ Budget **0.2 ms** (limit 0.14); estimate 0.1: one filtered read of a small volum
 
 ## 4. Depth in walls
 
+**Built:** what stands, what it costs and where it differs from this chapter is in [depth-in-walls.md](depth-in-walls.md).
+
 ### Which depth goes where
 
 | Size of the shape | Made by | Why |

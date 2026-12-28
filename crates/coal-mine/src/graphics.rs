@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tickora_mine::{Language, Words};
-use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality, Ssao};
+use tickora_render::{Bloom, Fog, Mesh, Relief, Sampling, Scene3, ShadowQuality, Ssao};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
@@ -35,6 +35,7 @@ impl Preset {
                 ..epic
             },
             Preset::Medium => Graphics {
+                relief: Relief::Simple,
                 shadow_filter: ShadowQuality::Low,
                 filtering: 2,
                 contact_shadows: false,
@@ -46,6 +47,7 @@ impl Preset {
                 shadows: false,
                 shadow_filter: ShadowQuality::Low,
                 normal_maps: false,
+                relief: Relief::Off,
                 specular: false,
                 real_surfaces: false,
                 smooth_edges: false,
@@ -82,12 +84,21 @@ pub fn shadow_filter_name(filter: ShadowQuality) -> Words {
     }
 }
 
+pub fn relief_name(relief: Relief) -> Words {
+    match relief {
+        Relief::Off => Words::new("Off", "No"),
+        Relief::Simple => Words::new("Simple", "Simple"),
+        Relief::Full => Words::new("Full", "Completa"),
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Graphics {
     pub shadows: bool,
     pub shadow_filter: ShadowQuality,
     pub contact_shadows: bool,
     pub normal_maps: bool,
+    pub relief: Relief,
     pub specular: bool,
     pub real_surfaces: bool,
     pub smooth_edges: bool,
@@ -108,6 +119,7 @@ impl Default for Graphics {
             shadow_filter: ShadowQuality::Medium,
             contact_shadows: true,
             normal_maps: true,
+            relief: Relief::Full,
             specular: true,
             real_surfaces: true,
             smooth_edges: true,

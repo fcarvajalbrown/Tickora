@@ -39,6 +39,7 @@ pub enum Content {
     Colour,
     Normal,
     Data,
+    Height,
     CutOut,
 }
 
@@ -70,7 +71,7 @@ pub fn mip_chain(image: &Image, content: Content) -> Vec<Image> {
     let mut levels = vec![image.clone()];
     let solid = match content {
         Content::CutOut => covered(&texels, 1.0),
-        Content::Colour | Content::Normal | Content::Data => 1.0,
+        Content::Colour | Content::Normal | Content::Data | Content::Height => 1.0,
     };
     let keeps_holes = solid > 0.0 && solid < 1.0;
     let (mut width, mut height) = (image.width, image.height);
@@ -160,7 +161,7 @@ fn decode(pixel: &[u8], content: Content) -> [f64; 4] {
     let channel = |index: usize| match content {
         Content::Colour | Content::CutOut => LIGHT_OF_A_BYTE[usize::from(pixel[index])],
         Content::Normal => f64::from(pixel[index]) / 255.0 * 2.0 - 1.0,
-        Content::Data => f64::from(pixel[index]) / 255.0,
+        Content::Data | Content::Height => f64::from(pixel[index]) / 255.0,
     };
     [
         channel(0),
@@ -212,7 +213,7 @@ fn encode(texel: [f64; 4], content: Content) -> [u8; 4] {
             let [r, g, b] = unit.map(|v| byte(v * 0.5 + 0.5));
             [r, g, b, byte(a)]
         }
-        Content::Data => [byte(r), byte(g), byte(b), byte(a)],
+        Content::Data | Content::Height => [byte(r), byte(g), byte(b), byte(a)],
     }
 }
 
