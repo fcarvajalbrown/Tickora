@@ -1557,7 +1557,7 @@ On `overnight/grade`; the page is "What is built of the grade" in `docs/design/b
 
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
-| The numbers of the mine's grade | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; stronger; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
+| The numbers of the mine's grade (`work/night-look/grade.jpg`, and five side by side in `grade-five.jpg`) | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; half as strong again; the starting numbers of the plan, harder and paler; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
 | Where it holds | the whole mine and its yard; under ground only; each place its own | the whole mine and its yard, not the dream (recommended until places have their own, step C4) | `effects` in `look/mod.rs` |
 | The cool shadows and the saturation of a place | keep them under the grade; take them out, as the plan says for later | kept (recommended: the grade cannot take colour out of the shade alone, and they do) | `cool_shadows` and `saturation` in `places.rs` |
 | The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
