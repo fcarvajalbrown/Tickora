@@ -154,7 +154,7 @@ The level gets two events, `entered` and `left`, at every visit. `started` stays
 | Two with one name | "attic has two arrivals called \"Top\"" |
 | Arrival in a wall | Warning; the player stands at the nearest free place, or at the start if there is none within 100 cm |
 | No exit leads back | Nothing is said. A way of no return is allowed |
-| The level, or the one behind the exit, is drawn with letters | "cellar is drawn with letters, so it cannot be one of several levels". Its door is in the grid, which is not put away. Gone with step 27 of `objects.md` |
+| The level behind the exit is an old one, drawn with letters | "leads to a level that cannot be played", with what to do instead |
 
 ### A crossing, step by step
 

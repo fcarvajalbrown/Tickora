@@ -54,7 +54,7 @@ To make the oil room 2 m wider, select its four walls farthest from the start an
 
 `levels/cellar.rhai` has the two sentences at the beginning.
 
-**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns, how far each noise carries, how fast the creature is and how far it sees.
+**`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns and how far each noise carries. How fast the creature is and how far it sees are settings of the creature in the level.
 
 `cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
 
@@ -99,7 +99,7 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `"menu"` | from the menu, at any time while he lives |
 | `"automatic"` | never himself |
 
-Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. Whoever dies twice within ten seconds of loading the same checkpoint finds *Go back further* first in the menu: it loads the checkpoint before that one. A saved game fits only the level and the game it was made with. It does not load after you changed the map or a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new, as it did when levels without letters got doors, keys and functions. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
+Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. Whoever dies twice within ten seconds of loading the same checkpoint finds *Go back further* first in the menu: it loads the checkpoint before that one. A saved game fits only the level and the game it was made with. It does not load after you changed a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it.
 
@@ -157,9 +157,8 @@ No level plays these five sounds yet. A sound that plays is part of the state, s
 | `src/cellar.rs` | The rules: what happens in one tick |
 | `src/level.rs` | Reads a level and says what is wrong with it |
 | `src/things.rs` | Doors, keys, creatures and other placed objects, played by `tickora-objects` |
-| `src/solid.rs` | What placed things do to steps, sight and sound |
-| `src/layout.rs`, `src/added.rs`, `tests/letters` | The cellar as it was before, drawn with letters. Only tests use it, and it will go |
-| `src/parts.rs` | The state of the player, lamp, door and creature |
+| `src/added.rs` | What the game says about a level in the editor |
+| `src/parts.rs` | The state of the player and his lamp |
 | `src/command.rs` | What the player can do |
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/screens.rs` | Colours and settings of the title, pause, pack and journal, which `tickora-app` draws |

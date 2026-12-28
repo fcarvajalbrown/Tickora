@@ -1,28 +1,12 @@
-mod letters;
-
-use std::sync::Arc;
-
-use letters::the_old_cellar;
-use starter_game::cellar::{Action, Cellar};
+use starter_game::cellar::Cellar;
 use starter_game::command::Command;
-use starter_game::layout::{CREATURE, DOOR, EXIT, OPEN_DOOR, START, parse};
-use starter_game::level::{Plan, open};
-use starter_game::parts::{Door, Lamp, Outcome};
+use starter_game::parts::{Lamp, Outcome};
 use starter_game::tuning::{LAMP_STARTS_WITH_SECONDS, TICKS_PER_SECOND};
-use tickora_audio::component::audio_rng;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_mcp::Playable;
 use tickora_play::Mover;
-
-const SMALL_MAP: &str = "
-#########
-#S......#
-#########
-#M..#.DE#
-#########
-";
 
 struct Play {
     runner: Runner<Cellar>,
@@ -30,11 +14,8 @@ struct Play {
 }
 
 impl Play {
-    fn new() -> Play {
-        Play::on(Cellar::start(1))
-    }
-
-    fn on(cellar: Cellar) -> Play {
+    fn in_the(level: &str) -> Play {
+        let cellar = Cellar::start_at(1, level).unwrap();
         Play {
             runner: Runner::new(cellar, 1),
             log: InputLog::new(),
@@ -57,54 +38,9 @@ impl Play {
     }
 }
 
-fn small_cellar() -> Cellar {
-    let rows: Vec<String> = SMALL_MAP
-        .trim()
-        .lines()
-        .map(|row| format!("{row:?}"))
-        .collect();
-    let level = format!(
-        r#"{{"format": "tickora-level 0", "name": "Small", "objects": [
-            {{"id": "tiles-map", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": [{}]}}}}
-        ]}}"#,
-        rows.join(", ")
-    );
-    let plan = Plan::read(level.as_bytes()).unwrap();
-    Cellar::new(Arc::new(plan), audio_rng(1))
-}
-
-#[test]
-fn the_old_layout_can_be_won_and_the_door_is_in_the_way() {
-    let mut grid = open(the_old_cellar()).unwrap().grid;
-    let tile = |mark: &str| grid.marked(mark)[0];
-    let (start, creature, door, exit) = (tile(START), tile(CREATURE), tile(DOOR), tile(EXIT));
-    assert!(
-        grid.next_step(start, exit).is_none(),
-        "tests/letters/levels/cellar.level.json: S can reach E without going through the door D"
-    );
-    grid.set_cell(door, OPEN_DOOR).unwrap();
-    assert!(
-        grid.next_step(start, exit).is_some(),
-        "tests/letters/levels/cellar.level.json: S cannot reach E even with the door D open"
-    );
-    assert!(
-        grid.next_step(creature, start).is_some(),
-        "tests/letters/levels/cellar.level.json: M cannot reach S even with the door D open"
-    );
-}
-
-#[test]
-fn a_layout_with_a_mistake_is_refused() {
-    let text = SMALL_MAP.trim();
-    assert!(parse(text).is_ok());
-    for (from, to) in [("S", "."), ("E", "."), ("D", "."), ("M", "?")] {
-        assert!(parse(&text.replacen(from, to, 1)).is_err(), "{from}");
-    }
-}
-
 #[test]
 fn the_lamp_runs_down_and_goes_out() {
-    let mut play = Play::on(small_cellar());
+    let mut play = Play::in_the("empty_room");
     assert!(play.cellar().lamp_shines());
     play.say(Command::Lamp);
     assert!(!play.cellar().player::<Lamp>().on);
@@ -116,12 +52,8 @@ fn the_lamp_runs_down_and_goes_out() {
 }
 
 #[test]
-fn starting_again_puts_everything_back() {
-    starts_again(Play::new());
-    starts_again(Play::on(Cellar::at(1, the_old_cellar()).unwrap()));
-}
-
-fn starts_again(mut play: Play) {
+fn starting_again_puts_the_player_back() {
+    let mut play = Play::in_the("cellar");
     let start: Location = *play.cellar().player();
     let facing = play.cellar().player::<Mover>().yaw;
     play.say(Command::Look { yaw: 900, pitch: 0 });
@@ -135,15 +67,6 @@ fn starts_again(mut play: Play) {
     assert_eq!(*play.cellar().player::<Location>(), start);
     assert_eq!(play.cellar().player::<Mover>().yaw, facing);
     assert_eq!(play.cellar().outcome(), Outcome::Playing);
-    let door = play.cellar().door::<Door>();
-    assert!(door.is_none_or(|door| !door.open));
-}
-
-#[test]
-fn nothing_is_in_reach_at_the_start() {
-    assert_eq!(small_cellar().action(), None);
-    let say = |action: Action| action.prompt();
-    assert!(say(Action::OpenDoor).usable && !say(Action::DoorBlocked).usable);
 }
 
 #[test]

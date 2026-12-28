@@ -30,21 +30,6 @@ pub struct Lamp {
     pub on: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Door {
-    pub open: bool,
-    pub swing: u32,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Flask;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct Gait {
-    pub steps: u32,
-    pub yaw: i32,
-}
-
 impl Component for Player {
     const NAME: &'static str = "player";
 
@@ -71,47 +56,5 @@ impl Component for Lamp {
 
     fn fields(&self) -> Fields {
         vec![("on", FieldValue::Bool(self.on))]
-    }
-}
-
-impl Component for Door {
-    const NAME: &'static str = "door";
-
-    fn hash_into(&self, hasher: &mut StateHasher) {
-        hasher.write_bool(self.open);
-        hasher.write_u32(self.swing);
-    }
-
-    fn fields(&self) -> Fields {
-        vec![
-            ("open", FieldValue::Bool(self.open)),
-            ("swing", FieldValue::Int(self.swing.into())),
-        ]
-    }
-}
-
-impl Component for Flask {
-    const NAME: &'static str = "flask";
-
-    fn hash_into(&self, _hasher: &mut StateHasher) {}
-
-    fn fields(&self) -> Fields {
-        Vec::new()
-    }
-}
-
-impl Component for Gait {
-    const NAME: &'static str = "gait";
-
-    fn hash_into(&self, hasher: &mut StateHasher) {
-        hasher.write_u32(self.steps);
-        hasher.write_i32(self.yaw);
-    }
-
-    fn fields(&self) -> Fields {
-        vec![
-            ("steps", FieldValue::Int(self.steps.into())),
-            ("yaw", FieldValue::Int(self.yaw.into())),
-        ]
     }
 }

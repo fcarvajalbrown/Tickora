@@ -60,7 +60,7 @@ pub use item_file::{
 pub use json::Json;
 pub use kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, RESERVED_WORDS,
-    Reading, Setting, Type, Unit, Value, Word,
+    Reading, Setting, Type, Unit, Value, Word, no_longer_played,
 };
 pub use kind_file::{KIND_ENDING, KIND_FOLDER, kind_file};
 pub use language_file::{

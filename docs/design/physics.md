@@ -222,15 +222,14 @@ Creatures use the same code with their own size, mass and limits.
 | A lift that meets the player | stops until he is away; goes back; crushes him | Nobody is stuck or hurt by surprise. Amnesia: a moving thing can be set to check for collisions | `Passenger` in `Lift::drive` |
 | Levels of `rooms` | a second level; the ladder and lift in the first | The first keeps its recordings | `climbs` in `crates/rooms` |
 
-**As built in the starter** (`templates/starter/src/solid.rs`): a level with at least one solid mesh runs on physics; a level of letters alone runs on tiles as before, with the same hashes.
+**As built in the starter** (`crates/tickora-objects/src/way.rs`): every level runs on physics. One with nothing solid is refused, because there is no floor to walk on.
 
-- The player is the walker of step 24, 60 cm wide and at full speed at once, so both kinds of level feel alike. No jumping and no crouching.
-- The letters become boxes: rock and the shut door stop everything, crates and barrels stop only bodies.
+- The player is the walker of step 24, 60 cm wide and at full speed at once. No jumping and no crouching.
 - Whoever falls until the speed limit is put back at the start.
 - The creature walks on points that `CharacterTuning::walkable` finds when the level opens. From where it starts, the body tries each neighbouring square of 40 cm, up to 10 cm beside its middle, and keeps it when it can walk there and back from every neighbour already kept. This is the idea of the path nodes below, made at the start and not in a file. A gap of 85 cm is found for a body of 70.
-- `Stalker` is unchanged in its rules and numbers. It asks a `Place` (`tickora-play/src/place.rs`) for distance, sight and the next step; tiles are one, `Around` in the starter is the other. It heads for the furthest of the next ten points it can walk to in a straight line.
+- `Stalker` is unchanged in its rules and numbers. It asks a `Place` (`tickora-play/src/place.rs`) for distance, sight and the next step; the tiles of the mine are one, `Around` in `tickora-objects` is the other. It heads for the furthest of the next ten points it can walk to in a straight line.
 - Sight is a trace from its eyes to the player's eyes and chest. The same trace says whether a lamp lights him.
-- Sound is muffled when the trace from the ear to 100 cm above the source is blocked, by the way round along the points.
+- Sound is muffled when the trace from the ear to 100 cm above the source is blocked, by a fixed share. `Muffling` can also count the way round along the points of a creature; the starter does not ask for it.
 - Cost on a busy Ryzen 5 5500, the starter's cellar with one stack of crates, 2,173 points: a tick 0.11 ms in the middle and 0.41 ms at the 99th percentile, a tick of sound 0.07 and 0.27 ms, opening the level 0.2 s.
 
 ## Things that move

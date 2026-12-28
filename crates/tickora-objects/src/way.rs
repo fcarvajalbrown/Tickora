@@ -188,10 +188,6 @@ impl Around<'_> {
             .any(|height| self.sees_through(from, above(to, height)))
     }
 
-    pub fn lights_up(&self, lamp: &Location, reach_cm: i32) -> bool {
-        distance(*lamp, self.player) <= Fx::from_int(reach_cm) && self.shows(*lamp, self.player)
-    }
-
     pub(crate) fn crosses(
         &self,
         from: Location,

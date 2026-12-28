@@ -17,7 +17,7 @@
     {"at": 72, "screenshot": "../work/look/it_begins", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 90, "screenshot": "../work/look/it_shrinks", "width": 960, "height": 540, "tolerance": "low"},
     {"at": 200, "screenshot": "../work/look/it_hangs_again", "width": 960, "height": 540, "tolerance": "low"},
-    {"at": 201, "state_hash": "3482795782089225488"},
-    {"at": 201, "replay_hash": "9790743388817261534"}
+    {"at": 201, "state_hash": "13590809662770499068"},
+    {"at": 201, "replay_hash": "9054531890039310038"}
   ]
 }

@@ -4,12 +4,7 @@ use std::path::{Path, PathBuf};
 const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
-const ONLY_FOR_THE_ENGINE: [&str; 4] = [
-    "tests/letters/lose.json",
-    "tests/letters/win.json",
-    "tests/old_and_new.rs",
-    "tests/wider_room.rs",
-];
+const ONLY_FOR_THE_ENGINE: [&str; 1] = ["tests/wider_room.rs"];
 const ENGINE_CRATES: &str = "path = \"../../crates/";
 const TITLE_IN_SPANISH: &str = "Juego de Inicio";
 const LONGEST_NAME: usize = 40;

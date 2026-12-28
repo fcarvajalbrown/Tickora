@@ -147,7 +147,7 @@ fn the_sleeper_is_heard_breathing_from_where_it_lies() {
     play.wait(1);
     let world = play.cellar().what_there_is();
     let sounding = world.query2::<SoundEmitter, tickora_core::noise::Location>();
-    let creature = play.cellar().things().unwrap().objects();
+    let creature = play.cellar().things().objects();
     let creature = creature.creatures(world).next().unwrap();
     assert!(sounding.iter().any(|(_, _, at)| **at == creature.at));
 }

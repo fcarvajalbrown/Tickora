@@ -1,5 +1,8 @@
+mod hall;
+
 use std::sync::Arc;
 
+use hall::hall;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::level::Plan;
@@ -7,36 +10,26 @@ use starter_game::parts::Outcome;
 use starter_game::tuning;
 use tickora_audio::Occluder;
 use tickora_audio::component::audio_rng;
+use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_objects::way::{Around, Muffling};
+use tickora_objects::{Creature, Objects};
 use tickora_physics::{Channel, CharacterMovement, CharacterTuning, QueryParams};
-use tickora_play::{Mode, Mover, Place, Stalker};
+use tickora_play::{Nodes, Place};
 
 const AHEAD: Command = Command::Move {
     forward: 1,
     right: 0,
 };
-const HALL: [&str; 7] = [
-    "##########",
-    "#S......M#",
-    "#........#",
-    "#........#",
-    "#........#",
-    "########D#",
-    "#######E.#",
-];
+const LONGEST_WAIT_TICKS: u32 = 150;
 
 fn mesh(id: &str, model: &str, at: [i32; 3], yaw: i32, more: &str) -> String {
     format!(
         r#"{{"id": "mesh-{id}", "kind": "mesh", "at": {at:?}, "turn": [0, {yaw}, 0], "set": {{"mesh": "meshes/{model}.glb"{more}}}}}"#
     )
-}
-
-fn letters(rows: &[&str]) -> String {
-    format!(r#"{{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {rows:?}}}}}"#)
 }
 
 fn open_ground(more: &[String]) -> Vec<String> {
@@ -57,6 +50,14 @@ fn plan(objects: &[String]) -> Result<Plan, String> {
     let text =
         format!(r#"{{"format": "tickora-level 0", "name": "Test", "objects": [{objects}]}}"#);
     Plan::read(text.as_bytes())
+}
+
+fn ways(plan: &Plan) -> Nodes {
+    let mut world = World::new();
+    let mut objects = Objects::open(&plan.setup(), &mut world).unwrap();
+    let warnings = objects.place_creatures(&mut world, &plan.solids, 1);
+    assert_eq!(warnings.unwrap(), []);
+    objects.points(&world, "creature-a").unwrap().clone()
 }
 
 struct Play {
@@ -97,20 +98,27 @@ impl Play {
         self.runner.sim()
     }
 
+    fn creature(&self) -> Creature<'_> {
+        let cellar = self.cellar();
+        let objects = cellar.things().objects();
+        let mut creatures = objects.creatures(cellar.what_there_is());
+        creatures.next().unwrap()
+    }
+
     fn place(&self) -> [f64; 3] {
         let at: &Location = self.cellar().player();
         [at.x, at.y, at.z].map(Fx::to_f64)
     }
 
     fn creature_fits(&self) -> bool {
-        let at: Location = *self.cellar().creature().unwrap();
+        let at = self.creature().at;
         let body = tuning::body();
         let slim = CharacterTuning {
             radius: body.radius - Fx::from_int(2),
             ..body
         };
         let characters = QueryParams::on(Channel::Characters);
-        let physics = self.cellar().physics().unwrap();
+        let physics = self.cellar().physics();
         slim.stand(physics, at, body.max_step_height, &characters)
             .is_some()
     }
@@ -201,12 +209,6 @@ fn a_level_whose_floor_is_no_floor_of_the_starter_can_be_walked() {
     }
 }
 
-fn hall(more: &[String]) -> Vec<String> {
-    let mut objects = vec![letters(&HALL)];
-    objects.extend_from_slice(more);
-    objects
-}
-
 fn wall_across(more: &str) -> Vec<String> {
     [1100, 900]
         .iter()
@@ -217,9 +219,7 @@ fn wall_across(more: &str) -> Vec<String> {
 #[test]
 fn the_creature_goes_round_a_placed_wall_and_catches_the_player() {
     let mut play = Play::new(&hall(&wall_across("")));
-    let from: Location = *play.cellar().creature().unwrap();
-    assert_eq!(from.y, Fx::from_int(1_700));
-    let mut lowest = from.x;
+    let mut lowest = play.creature().at.x;
     for tick in 0..3_000 {
         if tick % 60 == 0 {
             play.say(Command::Lamp);
@@ -229,7 +229,7 @@ fn the_creature_goes_round_a_placed_wall_and_catches_the_player() {
             play.say(AHEAD);
         }
         play.wait(1);
-        let at: Location = *play.cellar().creature().unwrap();
+        let at = play.creature().at;
         lowest = lowest.min(at.x);
         assert!(play.creature_fits(), "tick {tick}: {at:?}");
         if play.cellar().outcome() == Outcome::Caught {
@@ -250,7 +250,8 @@ fn a_placed_wall_hides_the_player_and_one_that_can_be_seen_through_does_not() {
         let mut play = Play::new(&objects);
         (0..400).any(|_| {
             play.wait(1);
-            play.cellar().creature::<Stalker>().unwrap().sees_quarry
+            let creature = play.creature();
+            creature.is_hunting || creature.is_searching
         })
     };
     assert!(!seen(""));
@@ -263,10 +264,10 @@ fn a_placed_wall_muffles_what_is_behind_it_and_a_crate_does_not() {
     let behind = |objects: &[String]| {
         let play = Play::new(objects);
         let cellar = play.cellar();
-        let solids = cellar.plan().solids.as_ref().unwrap();
+        let ways = ways(cellar.plan());
         let muffling = Muffling::new(
-            cellar.physics().unwrap(),
-            solids.nodes(true),
+            cellar.physics(),
+            Some(&ways),
             tuning::person(),
             tuning::WALLS_MUFFLE,
         );
@@ -283,26 +284,6 @@ fn a_placed_wall_muffles_what_is_behind_it_and_a_crate_does_not() {
     let full = tickora_audio::mixer::UNITY;
     let round = behind(&hall(&wall_across("")));
     assert!((least..full).contains(&round), "{round}");
-}
-
-#[test]
-fn the_shut_door_and_the_walls_of_the_letters_hold_among_placed_things() {
-    let rows = ["#####", "#S.D#", "###.#", "#M#E#", "#####"];
-    let mut objects = vec![letters(&rows)];
-    objects.push(mesh("bit", "flask", [300, 300, 0], 0, ""));
-    let mut play = Play::new(&objects);
-    play.say(Command::Look {
-        yaw: 9_000 - play.cellar().player::<Mover>().yaw,
-        pitch: 0,
-    });
-    let stopped = play.walk(120);
-    assert!((stopped[1] - 570.0).abs() < 1.0, "{stopped:?}");
-    play.say(Command::Use);
-    let through = play.walk(60);
-    assert!(
-        (stopped[1] + 100.0..=771.0).contains(&through[1]),
-        "{through:?}"
-    );
 }
 
 #[test]
@@ -331,17 +312,16 @@ fn a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good() {
         let mut still = 0;
         let mut travelled = 0.0;
         for tick in 0..4_000 {
-            let before: Location = *play.cellar().creature().unwrap();
+            let before = play.creature().at;
             play.wait(1);
-            let after: Location = *play.cellar().creature().unwrap();
-            let stalker: &Stalker = play.cellar().creature().unwrap();
-            let waits = stalker.timer > 0 || stalker.mode == Mode::Search;
+            let after = play.creature().at;
+            let waits = play.creature().is_searching;
             let moved = tickora_play::mover::distance(before, after).to_f64();
             travelled += moved;
             still = if moved > 0.0 || waits { 0 } else { still + 1 };
             assert!(
-                still < 30,
-                "seed {seed} tick {tick}: stuck at {after:?} {stalker:?}"
+                still < LONGEST_WAIT_TICKS,
+                "seed {seed} tick {tick}: stuck at {after:?}"
             );
             assert!(play.creature_fits(), "seed {seed} tick {tick}: {after:?}");
             if play.cellar().outcome() != Outcome::Playing {
@@ -366,7 +346,7 @@ fn the_creature_climbs_a_low_step_and_comes_down_again() {
             play.say(Command::Lamp);
         }
         play.wait(1);
-        let at: Location = *play.cellar().creature().unwrap();
+        let at = play.creature().at;
         let (y, z) = (at.y.to_f64(), at.z.to_f64());
         if (830.0..1_170.0).contains(&y) {
             assert!((z - 25.0).abs() < 1.0, "tick {tick}: {at:?}");
@@ -384,10 +364,10 @@ fn the_creature_climbs_a_low_step_and_comes_down_again() {
 
 #[test]
 fn the_creature_does_not_catch_a_player_who_stands_well_above_it() {
-    let play = Play::new(&hall(&[mesh("bit", "flask", [500, 1_700, 0], 0, "")]));
+    let play = Play::new(&hall(&[]));
     let cellar = play.cellar();
-    let creature: Location = *cellar.creature().unwrap();
-    let solids = cellar.plan().solids.as_ref();
+    let creature = play.creature().at;
+    let ways = ways(cellar.plan());
     let caught = |height: i32| {
         let player = Location {
             y: creature.y - Fx::from_int(60),
@@ -395,8 +375,8 @@ fn the_creature_does_not_catch_a_player_who_stands_well_above_it() {
             ..creature
         };
         let around = Around {
-            physics: cellar.physics().unwrap(),
-            nodes: solids.unwrap().nodes(true).unwrap(),
+            physics: cellar.physics(),
+            nodes: &ways,
             creature,
             player,
             person: tuning::person(),

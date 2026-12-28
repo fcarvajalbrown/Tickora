@@ -13,38 +13,25 @@ use crate::assets::ASSETS;
 
 const EVERYWHERE: i32 = 0;
 
-const ONCE: [(&str, i32); 9] = [
-    ("step_walk", EVERYWHERE),
-    ("step_run", EVERYWHERE),
-    ("lamp", EVERYWHERE),
-    ("door_open", 2_400),
-    ("door_close", 2_400),
-    ("creature_step", 1_800),
-    ("creature_alert", 3_000),
-    ("caught", EVERYWHERE),
-    ("escaped", EVERYWHERE),
-];
+const ONCE: [&str; 5] = ["step_walk", "step_run", "lamp", "caught", "escaped"];
 const MADE_BY_THE_PLAYER: [&str; 3] = ["step_walk", "step_run", "lamp"];
 const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
-const NUMBERED_LAST: [&str; 5] = ["door_locked", "key", "lock_turn", "paper", "save"];
-const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
+const LOOPS: [&str; 1] = ["cellar"];
 
 pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
-    let once = ONCE.map(|(name, reach)| (name, reach, Envelope::default()));
+    let once = ONCE.map(|name| (name, Envelope::default()));
     let fades = Envelope {
         attack: 4_800,
         release: 9_600,
         duration: 0,
     };
-    let loops = LOOPS.map(|(name, reach)| (name, reach, fades));
+    let loops = LOOPS.map(|name| (name, fades));
     let mut bank = SoundBank::new();
     let own = once.into_iter().chain(loops);
     let mut sounds: Vec<(String, &str, i32, Envelope)> = own
-        .map(|(name, reach, envelope)| (name.to_string(), name, reach, envelope))
+        .map(|(name, envelope)| (name.to_string(), name, EVERYWHERE, envelope))
         .collect();
-    let mut recordings: Vec<&String> = ASSETS.sounds.keys().collect();
-    recordings.sort_by_key(|name| NUMBERED_LAST.contains(&name.as_str()));
-    for recording in recordings {
+    for recording in ASSETS.sounds.keys() {
         for reach in PLACED_REACHES {
             for (is_loop, envelope) in [(false, Envelope::default()), (true, fades)] {
                 sounds.push((

@@ -74,6 +74,16 @@ pub fn kinds() -> Kinds {
         .and_then(|kind| kind.needs("voice", Type::Text, Unit::None, "What it says"))
         .unwrap();
     kinds.add(creature).unwrap();
+    let wide = Type::Whole {
+        min: 1,
+        max: 10_000,
+    };
+    let rows = Type::Lines { most: None };
+    let tiles = Kind::new("tiles", "A map in rows of text, a kind of this game")
+        .needs("rows", rows, Unit::None, "The rows")
+        .and_then(|kind| kind.has("tile", wide, Unit::Centimetres, Value::Whole(200), "Width"))
+        .unwrap();
+    kinds.add(tiles).unwrap();
     kinds
 }
 
