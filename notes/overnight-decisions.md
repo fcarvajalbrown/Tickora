@@ -1794,3 +1794,14 @@ On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, draw
 | The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
 | The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
 | The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |
+
+## Light that reaches further, and the dark (open, for Felipe)
+
+On `overnight/light-fills`; `docs/design/mine-standard.md`, "The light that stopped dead". Not all of it is drawn yet; that page says what.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| **How dark the mine is with the lantern out.** Takes the place of the row under "The joined look, drawn for the first time" | a. Near walls, the arm and the far openings about three times as bright, in dim cold blue, the road between black (recommended: the player finds the way and the dark still frightens). b. A plain stronger light at the eye, 0.45, in the old colour. c. As it was, 0.09, black | a, **not yet seen in a picture**; the sheet `dark-choices.jpg` is still to be made | by its trailers: dim blue walls at both sides, a faint glow at the end, the hand in blue; the middle black | revert the commit "with the lantern out the near walls, the arm and the far openings show in dim cold blue" |
+| How far the open lantern reaches | the fifth power at 48; the fifth at 30, near walls as before and less ground; the ninth, as before | the first (recommended: the ground 2 to 4 m ahead rises from 25 to 44 of 255, and the far wall from 3.5 to 13) | ground by torch 64 to 71 | `open_falloff` in `look/mod.rs` and `falloff_pow` in `light.json`, 9 |
+| How bright a shaded bulb is from near | white with a soft glow; dimmed as before, beige | white | white bulb, soft glow, lit shade | `seen` in `ceiling_lamps`, `look/mod.rs` |
+| Light back from the floor in the boarded road | 7, as much as in the other roads; 1, as measured, sides black | 7, **not yet seen in a picture** | light boxes whose brightness the level's maker sets | `bounce` in `BOARDED`, `places.rs`, 1 |
