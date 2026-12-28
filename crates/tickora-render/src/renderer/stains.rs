@@ -613,7 +613,18 @@ impl Stains {
         }
     }
 
-    pub(super) fn over_relief(
+    pub(super) fn build_raised(
+        &self,
+        renderer: &Renderer,
+        level: Relief,
+        variant: Variant,
+        layered: bool,
+        cost: &mut FrameCost,
+    ) {
+        self.over_relief(renderer, level, variant, layered, cost);
+    }
+
+    fn over_relief(
         &self,
         renderer: &Renderer,
         level: Relief,

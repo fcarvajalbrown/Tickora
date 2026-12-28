@@ -90,7 +90,8 @@ impl Renderer {
             self.mesh.raised(&self.device, asked, cost);
         }
         for layered in needs.stained_raised.kinds() {
-            self.stains.over_relief(self, level, variant, layered, cost);
+            self.stains
+                .build_raised(self, level, variant, layered, cost);
         }
     }
 }
