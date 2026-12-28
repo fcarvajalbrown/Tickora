@@ -22,6 +22,7 @@ const CREATURE: &str = "monster_";
 const MADE_IN_CODE: &str = "dust_specks";
 const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
+const SLEEVE_END_TRIANGLES: usize = 24;
 const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
@@ -153,15 +154,17 @@ fn mine_scenes() -> Vec<Scene3> {
         yaw: -9_000,
         pitch: 0,
     };
-    let fetch_and_pour = [
+    let fetch_pour_and_stop = [
         (40, vec![west, Command::Lamp, walk(1)]),
         (1, vec![walk(0), Command::Use]),
         (40, vec![walk(-1)]),
         (1, vec![walk(0), Command::Use]),
+        (40, vec![]),
+        (5, vec![Command::Use]),
     ];
     let mut scenes = Vec::new();
-    for steps in 1..=fetch_and_pour.len() {
-        let runner = played(&fetch_and_pour[..steps]);
+    for steps in 1..=fetch_pour_and_stop.len() {
+        let runner = played(&fetch_pour_and_stop[..steps]);
         let mine = runner.sim();
         scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
     }
@@ -186,6 +189,10 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
     assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
     for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
         let backless = redressed(name) && only_lost_its_back(own, embedded);
+        if name.starts_with("hand_") && own.material == "hand_sleeve" {
+            same_but_for_its_closed_end(name, own, embedded);
+            continue;
+        }
         assert!(own.indices == embedded.indices || backless, "{name}");
         assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
         assert!(posed || own.positions == embedded.positions, "{name}");
@@ -198,6 +205,15 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
             assert!(normal_image(own) == normal_image(embedded), "{name}");
         }
     }
+}
+
+fn same_but_for_its_closed_end(name: &str, own: &Primitive, embedded: &Primitive) {
+    assert_eq!(own.material, embedded.material, "{name}");
+    assert!(embedded.indices.starts_with(&own.indices), "{name}");
+    assert!(embedded.uvs.starts_with(&own.uvs), "{name}");
+    assert!(normal_image(own) == normal_image(embedded), "{name}");
+    let more = (embedded.indices.len() - own.indices.len()) / 3;
+    assert!(more == 0 || more == SLEEVE_END_TRIANGLES, "{name}: {more}");
 }
 
 fn redressed(name: &str) -> bool {

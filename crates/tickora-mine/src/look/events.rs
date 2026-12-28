@@ -3,7 +3,9 @@ use std::sync::Arc;
 use tickora_play::collapse::Stage;
 use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
 
-use super::{Eye, Frame, TILE, centre, gallery, hash, in_view, objects, opening_yaw, tunnel_yaw};
+use super::{
+    Eye, Frame, TILE, centre, gallery, hash, in_view, laid, objects, opening_yaw, tunnel_yaw,
+};
 use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
 use crate::objects::FRESH_WOOD;
@@ -32,11 +34,51 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
     ([0.0, -10.0], 5.0, 310.0),
 ];
 
+const KIT_WOOD: &str = "wood_brown";
+const OLD_WOOD: &str = "timber";
+const SAWN_END_M: f32 = 0.3;
+const SAWN_END: [u8; 4] = [70, 66, 62, 255];
+const SAWN_FACE: [u8; 4] = [118, 114, 110, 255];
+const COAL_TO_M: f32 = 0.9;
+const COAL_DUST: f32 = 0.5;
+
+fn aged(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Mesh::clone(mesh);
+    for primitive in &mut mesh.primitives {
+        if primitive.material != OLD_WOOD {
+            continue;
+        }
+        primitive.material = KIT_WOOD.to_string();
+        let mut colors = vec![SAWN_FACE; primitive.positions.len()];
+        for corners in primitive.indices.chunks_exact(3) {
+            let at = [0, 1, 2].map(|corner| primitive.positions[corners[corner] as usize]);
+            let side = |a: usize, b: usize| {
+                let apart: [f32; 3] = std::array::from_fn(|axis| at[a][axis] - at[b][axis]);
+                apart.iter().map(|part| part * part).sum::<f32>().sqrt()
+            };
+            let longest = side(0, 1).max(side(1, 2)).max(side(2, 0));
+            let tone = if longest < SAWN_END_M {
+                SAWN_END
+            } else {
+                SAWN_FACE
+            };
+            for (corner, point) in corners.iter().zip(at) {
+                let coal = 1.0 - COAL_DUST * (1.0 - point[2] / COAL_TO_M).clamp(0.0, 1.0);
+                let dusted = tone.map(|part| (f32::from(part) * coal) as u8);
+                colors[*corner as usize] = [dusted[0], dusted[1], dusted[2], tone[3]];
+            }
+        }
+        primitive.colors = colors;
+    }
+    Arc::new(mesh)
+}
+
 pub(super) struct Events {
     rubble: [Arc<Mesh>; 2],
     rubble_vault: Arc<Mesh>,
     slab: Arc<Mesh>,
     weak_roof: Arc<Mesh>,
+    weak_roof_aged: Arc<Mesh>,
 }
 
 macro_rules! mesh_file {
@@ -62,6 +104,7 @@ impl Events {
             rubble_vault: mesh_file!(normals, "rubble_vault"),
             slab: mesh_file!(normals, "rubble_slab"),
             weak_roof: mesh_file!(normals, "weak_roof"),
+            weak_roof_aged: aged(&mesh_file!(normals, "weak_roof")),
         }
     }
 
@@ -170,7 +213,12 @@ impl Frame<'_> {
             } else if self.grid().has_mark(roof.tile, WEAK_ROOF) && shown.contains(&roof.tile) {
                 let [x, y] = centre(self.grid(), roof.tile);
                 let yaw = tunnel_yaw(self.grid(), roof.tile).unwrap_or(0.0);
-                let mesh = &self.assets.events.weak_roof;
+                let in_the_kit = laid::kit().is_some_and(|kit| kit.pieces(roof.tile).is_some());
+                let mesh = if in_the_kit {
+                    &self.assets.events.weak_roof_aged
+                } else {
+                    &self.assets.events.weak_roof
+                };
                 self.place(mesh, [x, y, 0.0], yaw);
                 if roof.is_propped() {
                     let mesh = self.assets.objects.prop_set.clone();

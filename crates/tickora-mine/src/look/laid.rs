@@ -15,12 +15,22 @@ use crate::grid::{Grid, Tile};
 pub const SWITCH: &str = "TICKORA_MINE_KIT";
 const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
 const FORMAT: &str = "tickora-mine-laid";
-const RAIL: &str = "look_rail";
+const RAILS: &str = "look_rail_";
+const BEND: &str = "look_rail_curve";
+const START: &str = "look_rail_swerve";
+const LETTERS: &str = "abcdefghijklmnopqrstuvwxyz";
 const SET: &str = "look_set_";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
 const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
 const ON_THE_EDGE_CM: f64 = 1.0;
-const NO_SHADOW: [&str; 3] = ["look_floor_", "look_roof_", "look_hung_"];
+const NO_SHADOW: [&str; 5] = [
+    "look_floor_",
+    "look_roof_",
+    "look_hung_",
+    "look_lagging_",
+    "look_line_",
+];
+const TIMBERED: [&str; 2] = ["look_wall_boards_", "look_lagging_"];
 
 type Levels = Vec<Arc<Mesh>>;
 type Place = (i32, i32);
@@ -44,6 +54,10 @@ impl Piece {
         self.name.starts_with(SET)
     }
 
+    pub(super) fn is_timbered(&self) -> bool {
+        TIMBERED.iter().any(|start| self.name.starts_with(start))
+    }
+
     pub(super) fn marks(&self, level: usize) -> Option<&Arc<Marks>> {
         self.marks
             .as_ref()
@@ -51,11 +65,18 @@ impl Piece {
     }
 }
 
+#[derive(Default)]
+struct Rails {
+    straight: Vec<Levels>,
+    curve: Levels,
+    swerve: Levels,
+}
+
 struct Table {
     tiles: BTreeMap<Place, Vec<Piece>>,
     lamps_cm: BTreeMap<Place, f64>,
     levels_cm: Vec<f64>,
-    rail: Levels,
+    rails: Rails,
     meshes: Vec<Arc<Mesh>>,
     missing: BTreeSet<String>,
 }
@@ -160,13 +181,21 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         .filter_map(|(key, high)| Some((place_of(key)?, high.as_f64()?)))
         .filter(|(place, _)| tiles.contains_key(place))
         .collect();
-    let rail = shelf.levels(RAIL).unwrap_or_default();
+    let straight = LETTERS
+        .chars()
+        .map_while(|letter| shelf.levels(&format!("{RAILS}{letter}")))
+        .collect();
+    let rails = Rails {
+        straight,
+        curve: shelf.levels(BEND).unwrap_or_default(),
+        swerve: shelf.levels(START).unwrap_or_default(),
+    };
     let meshes = shelf.known.into_values().flatten().flatten().collect();
     Ok(Table {
         tiles,
         lamps_cm,
         levels_cm,
-        rail,
+        rails,
         meshes,
         missing,
     })
@@ -292,8 +321,24 @@ impl Kit {
         self.table.levels_cm.len() - 1
     }
 
-    pub(super) fn rail(&self, level: usize) -> Option<&Arc<Mesh>> {
-        self.table.rail.get(level)
+    pub(super) fn rail(
+        &self,
+        laid: Rail,
+        pick: u64,
+        level: usize,
+    ) -> Option<(&Arc<Mesh>, &Arc<Mesh>, f64)> {
+        let rails = &self.table.rails;
+        let (levels, turned) = match laid {
+            Rail::Straight(_) => {
+                let count = rails.straight.len().max(1) as u64;
+                let levels = rails.straight.get(((pick >> 1) % count) as usize)?;
+                (levels, if pick & 1 == 0 { 0.0 } else { 180.0 })
+            }
+            Rail::Curve(_) => (&rails.curve, 0.0),
+            Rail::Swerve(_) => (&rails.swerve, 0.0),
+        };
+        let far = levels.last()?;
+        Some((levels.get(level).unwrap_or(far), far, turned))
     }
 }
 
@@ -374,7 +419,10 @@ mod tests {
         assert!(!piece.mesh(0).name.ends_with("_mid"));
         assert!(piece.mesh(1).name.ends_with("_mid"));
         assert!(piece.mesh(7).name.ends_with("_far"));
-        assert_eq!(table.rail.len(), 3);
+        let rails = &table.rails;
+        assert_eq!(rails.straight.len(), LETTERS.len());
+        assert!(rails.straight.iter().all(|levels| levels.len() == 3));
+        assert_eq!((rails.curve.len(), rails.swerve.len()), (3, 3));
         let pieces = &table.tiles[&(17, 4)];
         let silent = |piece: &&Piece| !piece.casts;
         assert!(pieces.iter().filter(silent).count() >= 2);
@@ -383,14 +431,15 @@ mod tests {
 
     #[test]
     fn a_tile_with_a_piece_that_is_not_there_is_left_to_the_old_look_and_named() {
-        let gone = "look_rail_far";
+        let gone = "look_rail_curve_far";
         let floor = "look_floor_";
         let table = read(TABLE, |name| {
             let kept = name != gone && !(name.starts_with(floor) && name.ends_with("_a_mid"));
             stub(name).filter(|_| kept)
         })
         .unwrap();
-        assert!(table.rail.is_empty());
+        assert!(table.rails.curve.is_empty());
+        assert_eq!(table.rails.swerve.len(), 3);
         assert!(!table.missing.is_empty());
         assert!(table.missing.iter().all(|name| name.starts_with(floor)));
         let whole = read(TABLE, stub).unwrap();
@@ -398,6 +447,31 @@ mod tests {
         assert!(table.lamps_cm.len() <= whole.lamps_cm.len());
         for pieces in table.tiles.values() {
             assert!(pieces.iter().all(|piece| piece.levels.len() == 3));
+        }
+    }
+
+    #[test]
+    fn every_bulb_of_the_map_hangs_as_a_shaded_lamp_and_no_lamp_hangs_elsewhere() {
+        let table = read(TABLE, stub).unwrap();
+        let grid = Grid::mine();
+        let dish = |place: &Place| {
+            let pieces = table.tiles[place].iter();
+            pieces
+                .filter(|piece| piece.name == "look_hung_lamp_a")
+                .count()
+                == 1
+        };
+        for tile in grid.tiles().filter(|tile| !grid.on_surface(*tile)) {
+            let place = (tile.row, tile.column);
+            let bulb = grid.cell(tile) == b'o';
+            match table.lamps_cm.get(&place) {
+                Some(top) => {
+                    assert!(bulb, "{place:?}");
+                    assert!(dish(&place), "{place:?}");
+                    assert!((200.0..=222.0).contains(top), "{place:?} {top}");
+                }
+                None => assert!(!bulb, "{place:?}"),
+            }
         }
     }
 

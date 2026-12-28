@@ -38,6 +38,8 @@ pub(super) struct Air {
     pub shade_keeps: f32,
     pub fog_height_falloff: f32,
     pub bounce: f32,
+    pub haze_by_distance: [(f64, f32); 4],
+    pub glint: f32,
 }
 
 const MINE_WIDE: Air = Air {
@@ -64,7 +66,47 @@ const MINE_WIDE: Air = Air {
     shade_keeps: 0.0,
     fog_height_falloff: FOG.height_falloff,
     bounce: 1.0,
+    haze_by_distance: [(0.0, 1.0); 4],
+    glint: 0.0,
 };
+const BOARDED: Air = Air {
+    haze: 0.0009,
+    fill: 0.2,
+    glow: 0.0,
+    shade: 0.14,
+    fov: 150.0,
+    reach: 500.0,
+    power: 5.0,
+    saturation: 0.85,
+    fog_density: 0.94,
+    fog_end: 700.0,
+    lamp: [1.0, 0.7, 0.38],
+    dark: [0.005, 0.006, 0.0085],
+    cone_falloff: 2.4,
+    bulb: 2.0,
+    housing: 3.0,
+    housing_reach: 22.0,
+    haze_tint: [0.8, 0.86, 1.0],
+    haze_near: 55.0,
+    cool_shadows: 1.0,
+    falloff: 1.5,
+    shade_keeps: 0.035,
+    fog_height_falloff: 0.0,
+    bounce: 0.2,
+    haze_by_distance: [(0.0, 1.0); 4],
+    glint: 0.0,
+};
+const ROADS: Air = Air {
+    haze: 0.0004,
+    glint: 1.0,
+    haze_by_distance: [(60.0, 0.0), (220.0, 1.0), (450.0, 1.0), (1_000.0, 0.0)],
+    fog_density: MINE_WIDE.fog_density,
+    fog_end: MINE_WIDE.fog_end,
+    fog_height_falloff: MINE_WIDE.fog_height_falloff,
+    ..BOARDED
+};
+const ROADS_FROM: char = 'a';
+const ROADS_TO: char = 's';
 const OF_PLACES: [(char, Air); 2] = [
     (
         LONG_HAULAGE,
@@ -73,34 +115,7 @@ const OF_PLACES: [(char, Air); 2] = [
             ..MINE_WIDE
         },
     ),
-    (
-        BOARDED_ROAD,
-        Air {
-            haze: 0.0009,
-            fill: 0.2,
-            glow: 0.0,
-            shade: 0.14,
-            fov: 150.0,
-            reach: 500.0,
-            power: 5.0,
-            saturation: 0.85,
-            fog_density: 0.94,
-            fog_end: 700.0,
-            lamp: [1.0, 0.7, 0.38],
-            dark: [0.005, 0.006, 0.0085],
-            cone_falloff: 2.4,
-            bulb: 2.0,
-            housing: 3.0,
-            housing_reach: 22.0,
-            haze_tint: [0.8, 0.86, 1.0],
-            haze_near: 55.0,
-            cool_shadows: 1.0,
-            falloff: 1.5,
-            shade_keeps: 0.035,
-            fog_height_falloff: 0.0,
-            bounce: 0.2,
-        },
-    ),
+    (BOARDED_ROAD, BOARDED),
 ];
 
 pub(super) fn letter(tile: Tile) -> Option<char> {
@@ -109,9 +124,18 @@ pub(super) fn letter(tile: Tile) -> Option<char> {
     found.is_ascii_lowercase().then_some(found)
 }
 
+fn of_place(letter: char) -> Air {
+    let standard = laid::kit().is_some() && (ROADS_FROM..=ROADS_TO).contains(&letter);
+    match OF_PLACES.iter().find(|(of, _)| *of == letter) {
+        Some((BOARDED_ROAD, air)) => *air,
+        _ if standard => ROADS,
+        Some((_, air)) => *air,
+        None => MINE_WIDE,
+    }
+}
+
 pub(super) fn air(tile: Tile) -> Air {
-    let own = letter(tile).and_then(|letter| OF_PLACES.iter().find(|(of, _)| *of == letter));
-    let mut air = own.map_or(MINE_WIDE, |(_, air)| *air);
+    let mut air = letter(tile).map_or(MINE_WIDE, of_place);
     if laid::lamp_cm(tile).is_none() {
         air.shade = MINE_WIDE.shade;
         air.fov = MINE_WIDE.fov;
@@ -223,7 +247,7 @@ mod tests {
             }),
             MINE_WIDE
         );
-        for (_, air) in OF_PLACES {
+        for air in OF_PLACES.map(|(_, air)| air).into_iter().chain([ROADS]) {
             assert!(look_of(&air).check().is_ok());
             assert!(air.fill <= MINE_WIDE.fill && air.haze <= MINE_WIDE.haze);
             assert!(air.fov < 180.0 && air.reach <= MINE_WIDE.reach && air.power > 0.0);

@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
-use tickora_render::light::glass_share;
+use tickora_render::light::{distance_falloff, glass_share, spot_cone};
 use tickora_render::{
     Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
@@ -109,6 +109,10 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
+const GLASS_IN_A_BEAM: f32 = 10.0;
+const DEAD_GLASS: f32 = 0.25;
+const DEAD_GLASS_GLINT: [f32; 3] = [5.0, 4.2, 3.0];
+const GLINT_REACH_CM: f64 = 3_600.0;
 const SHADED_BULB: f64 = 0.4;
 const SHADED_BULB_DROP_CM: f64 = 12.0;
 const HOUSING_DROP_CM: f64 = 19.0;
@@ -564,6 +568,7 @@ impl Frame<'_> {
 
     fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
         let assets = self.assets;
+        let lantern = self.spots.first().cloned();
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
             let top = laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(self.grid(), tile));
@@ -580,10 +585,16 @@ impl Frame<'_> {
                 }
                 let bulb = if generator.running {
                     let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
-                    let shine = power.max(0.05) * glass_share(away) * air.bulb;
+                    let held = lantern.as_ref().map_or(0.0, |beam| {
+                        lit_by(beam, [x, y, top - LAMP_DROP_CM]) * GLASS_IN_A_BEAM
+                    });
+                    let shine = power.max(0.05) * glass_share(away) * air.bulb / (1.0 + held);
                     [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
-                    [0.25, 0.25, 0.25, 1.0]
+                    let at = [x, y, top - LAMP_DROP_CM];
+                    let glint = lantern.as_ref().map_or(0.0, |beam| glint(beam, at)) * air.glint;
+                    let [red, green, blue] = DEAD_GLASS_GLINT.map(|part| DEAD_GLASS + part * glint);
+                    [red, green, blue, 1.0]
                 };
                 self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
                 if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
@@ -615,7 +626,7 @@ impl Frame<'_> {
             spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
             spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
-            spot.haze = air.haze;
+            spot.haze = air.haze * haze_from_here(&air, [x, y], self.eye);
             self.spots.push(spot);
             if glow.intensity > 0.0 {
                 self.lights.push(glow);
@@ -704,6 +715,46 @@ fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
     (to[0] - from[0])
         .hypot(to[1] - from[1])
         .hypot(to[2] - from[2])
+}
+
+pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
+    let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
+    let away = apart(beam.location, at).max(1.0);
+    let [forward, _, _] = beam.rotation.axes();
+    let cone = spot_cone(
+        dot(to, forward) / away,
+        beam.fov,
+        f64::from(beam.spot_falloff_pow),
+    );
+    let reach = distance_falloff(away, beam.attenuation_radius, f64::from(beam.falloff_pow));
+    beam.intensity * (cone * reach) as f32
+}
+
+fn haze_from_here(air: &places::Air, lamp: [f64; 2], eye: Eye) -> f32 {
+    let away = (lamp[0] - eye.location[0]).hypot(lamp[1] - eye.location[1]);
+    let curve = air.haze_by_distance;
+    let Some(next) = curve.iter().position(|(at, _)| away < *at) else {
+        return curve[curve.len() - 1].1;
+    };
+    if next == 0 {
+        return curve[0].1;
+    }
+    let ((from, low), (to, high)) = (curve[next - 1], curve[next]);
+    let part = ((away - from) / (to - from)) as f32;
+    low + (high - low) * part * part * (3.0 - 2.0 * part)
+}
+
+fn glint(beam: &SpotLight, at: [f64; 3]) -> f32 {
+    let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
+    let away = apart(beam.location, at).max(1.0);
+    let [forward, _, _] = beam.rotation.axes();
+    let cone = spot_cone(
+        dot(to, forward) / away,
+        beam.fov,
+        f64::from(beam.spot_falloff_pow),
+    );
+    let reach = distance_falloff(away, GLINT_REACH_CM, 1.0);
+    (cone * reach) as f32 * glass_share(away)
 }
 
 fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
@@ -920,7 +971,7 @@ fn lamp_shadow(grid: &Grid, eye: Eye, lamp: Tile) -> f32 {
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
     let mut lamps: Vec<(f64, Tile)> = seen
         .iter()
-        .filter(|tile| grid.cell(**tile) == b'o')
+        .filter(|tile| grid.cell(**tile) == b'o' || laid::lamp_cm(**tile).is_some())
         .map(|&tile| {
             let [x, y] = centre(grid, tile);
             let distance = (x - eye.location[0]).hypot(y - eye.location[1]);
@@ -1280,6 +1331,21 @@ mod tests {
             (1..FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
+    }
+
+    #[test]
+    fn a_bulb_is_lit_by_the_lantern_only_inside_its_beam_and_less_far_off() {
+        let mut beam = SpotLight::new([0.0, 0.0, 150.0], Rotator::new(0.0, 0.0, 0.0));
+        beam.intensity = LANTERN.shut_intensity as f32;
+        beam.attenuation_radius = LANTERN.shut_radius_cm;
+        beam.falloff_pow = LANTERN.falloff;
+        beam.fov = TORCH_FOV;
+        let [forward, _, _] = beam.rotation.axes();
+        let ahead = |cm: f64| [0, 1, 2].map(|i| beam.location[i] + forward[i] * cm);
+        assert!(lit_by(&beam, ahead(300.0)) > lit_by(&beam, ahead(900.0)));
+        assert!(lit_by(&beam, ahead(900.0)) > 0.0);
+        assert_eq!(lit_by(&beam, ahead(-300.0)), 0.0);
+        assert_eq!(lit_by(&beam, ahead(2_000.0)), 0.0);
     }
 
     #[test]
