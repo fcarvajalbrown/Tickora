@@ -165,6 +165,7 @@ fn no_gap_between_two_pieces_shows_what_is_behind_them() {
                 yaw,
                 pitch,
                 creature: None,
+                ..look::eye(&cellar)
             };
             let scene = without_light_and_air(&cellar, eye);
             let (display, unlit) = (Display::default(), ViewMode::Unlit);

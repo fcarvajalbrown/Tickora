@@ -20,6 +20,12 @@ pub mod mare;
 pub mod passing;
 mod room;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Poses {
+    Drawn,
+    LeftToTheCaller,
+}
+
 pub const MOST_TRIANGLES_NEAR: usize = 50_000;
 pub const MOST_TRIANGLES_FAR: usize = 7_000;
 const STOOPER_FAR_FROM_CM: f64 = 800.0;
@@ -278,6 +284,7 @@ fn flare(scene: &mut Scene3, face: Joint, strength: f64) {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     });
 }
 
@@ -295,6 +302,7 @@ fn rim(scene: &mut Scene3, at: [f64; 2], shine: f64, distance: f64) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }
@@ -433,6 +441,23 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
         flare(scene, root.child(add(head, FLARE_FACE)), body.flare);
     }
+}
+
+pub(crate) fn stand_in(scene: &mut Scene3, body: &Body) {
+    let (shine, distance) = beam_on(scene, [body.at[0], body.at[1], 135.0]);
+    scene.instances.push(without_a_body(MESH_PREFIX));
+    rim(scene, body.at, shine, distance);
+    if body.flare > 0.0 {
+        flare(scene, Joint::ground(body.at, body.heading), body.flare);
+    }
+}
+
+fn without_a_body(name: &str) -> MeshInstance {
+    let mesh = Mesh {
+        name: name.to_string(),
+        primitives: Vec::new(),
+    };
+    MeshInstance::new(Arc::new(mesh), [0.0; 3])
 }
 
 fn load(scene: &mut Scene3, body: &Body, root: Joint, mesh: &Mesh, head: f64) {

@@ -60,8 +60,11 @@ fn near_and_far(near_first: bool) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -164,8 +167,11 @@ fn plus_y_is_screen_right_and_plus_z_is_screen_up() {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (right, _) = render(&scene([300.0, 200.0, 0.0]), ViewMode::Unlit);
     assert_eq!(pixel_at(&right, 0.8, 0.0), STONE);
@@ -199,8 +205,11 @@ fn psx_bake_texture_shows_its_texels_unlit() {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     let (image, _) = render(&scene, ViewMode::Unlit);
     assert_eq!(pixel_at(&image, -0.1, 0.05), [200, 40, 40, 255]);
@@ -229,8 +238,11 @@ fn lit_cube(lights: Vec<PointLight>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -244,6 +256,7 @@ fn lamp(x: f64) -> PointLight {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
+        kept_in: None,
     }
 }
 
@@ -478,8 +491,11 @@ fn wall(spots: Vec<SpotLight>, lights: Vec<PointLight>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: eye(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 
@@ -523,8 +539,18 @@ fn spot_light(spot: &SpotLight, point: [f64; 3], gobo: [f64; 3]) -> [f64; 3] {
         f64::from(spot.falloff_pow),
     );
     let power = f64::from(spot.spot_falloff_pow);
+    let shade = f64::from(spot.shade);
+    let off_centre = match spot.shape {
+        SpotShape::Cone => light::cone_off_centre(cos_theta, spot.fov),
+        SpotShape::Square => {
+            light::square_off_centre(&spot.view_projection(), point).unwrap_or(1.0)
+        }
+    };
     let shape = match (&spot.gobo, spot.shape) {
         (Some(_), _) => gobo,
+        (None, _) if shade > 0.0 => {
+            [light::spot_form(off_centre, power, shade, f64::from(spot.shade_keeps)); 3]
+        }
         (None, SpotShape::Cone) => [light::spot_cone(cos_theta, spot.fov, power); 3],
         (None, SpotShape::Square) => [light::spot_square(&spot.view_projection(), point, power); 3],
     };
@@ -593,6 +619,66 @@ fn spot_falloff_power_tightens_the_pool() {
         spot_light(&spot, wall_point(pixel), [1.0; 3]),
     );
     assert!(luma(tight.pixel(pixel.0, pixel.1)) < luma(soft.pixel(pixel.0, pixel.1)));
+}
+
+#[test]
+fn a_shade_cuts_the_light_of_a_spot_with_a_drawn_edge() {
+    for shape in [SpotShape::Cone, SpotShape::Square] {
+        let mut spot = spot_at_eye();
+        spot.shape = shape;
+        assert_eq!(spot.shade, 0.0);
+        let plain = render_lit(&wall(vec![spot.clone()], Vec::new()));
+        spot.shade = 0.2;
+        spot.spot_falloff_pow = 0.01;
+        let shaded = render_lit(&wall(vec![spot.clone()], Vec::new()));
+        let dark = render_lit(&wall(Vec::new(), Vec::new()));
+        for (ndc_x, ndc_y) in [(0.0, 0.05), (0.2, 0.05), (-0.35, 0.3), (0.5, -0.2)] {
+            let pixel = pixel_of(ndc_x, ndc_y);
+            expect_pixel(
+                &shaded,
+                pixel,
+                spot_light(&spot, wall_point(pixel), [1.0; 3]),
+            );
+        }
+        let inside = pixel_of(0.3, 0.05);
+        assert!(
+            luma(shaded.pixel(inside.0, inside.1)) > luma(plain.pixel(inside.0, inside.1)),
+            "{shape:?}"
+        );
+        let (x, y) = pixel_of(0.8, 0.05);
+        assert_eq!(shaded.pixel(x, y), dark.pixel(x, y), "{shape:?}");
+    }
+    let mut kept = spot_at_eye();
+    kept.shape = SpotShape::Square;
+    kept.shade = 0.2;
+    kept.spot_falloff_pow = 3.0;
+    let weak = render_lit(&wall(vec![kept.clone()], Vec::new()));
+    kept.shade_keeps = 0.3;
+    let lined = render_lit(&wall(vec![kept.clone()], Vec::new()));
+    for (ndc_x, ndc_y) in [(0.0, 0.05), (0.35, 0.05), (0.5, -0.2)] {
+        let pixel = pixel_of(ndc_x, ndc_y);
+        expect_pixel(
+            &lined,
+            pixel,
+            spot_light(&kept, wall_point(pixel), [1.0; 3]),
+        );
+    }
+    let (x, y) = pixel_of(0.5, 0.05);
+    assert!(luma(lined.pixel(x, y)) > luma(weak.pixel(x, y)));
+    let mut wrong = spot_at_eye();
+    wrong.shade_keeps = 1.5;
+    assert!(
+        wall(vec![wrong], Vec::new())
+            .check(&Display::default())
+            .is_err()
+    );
+    let mut wrong = spot_at_eye();
+    wrong.shade = 1.5;
+    assert!(
+        wall(vec![wrong], Vec::new())
+            .check(&Display::default())
+            .is_err()
+    );
 }
 
 #[test]
@@ -688,6 +774,7 @@ fn point_light_follows_the_hpl3_falloff() {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         };
         let image = render_lit(&wall(Vec::new(), vec![lamp]));
         for ndc_x in [0.0, 0.4] {

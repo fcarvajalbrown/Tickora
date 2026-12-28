@@ -18,6 +18,7 @@
 | `measure` | Frame time statistics and the headless measure |
 | `sound` | `Resampler` and `Ring` between the 60 Hz mixer and the sound device |
 | `canvas`, `font`, `paint` | Overlay rectangles, the baked typeface, and text with shadows and sizes that follow the window |
+| `loading` | What is on screen until a game has loaded: the title and a line, and the picture sent to the card in parts |
 | `readout` | The frame time, triangle, light, tick and hash panel |
 | `menu` | Selection, pages, back and confirm over a game's own `Book` of items |
 | private `window`, `device` | The winit window and mouse grab, the cpal stream |
@@ -39,6 +40,12 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 `examples/one_room` is a whole game on it: one room, walk and look, a footstep, a saved session. Its tests run it with no window.
 
 `examples/look_around.rs` is the smallest one and the first code in the README. `tests/readme.rs` checks that the two are the same text and that turning the mouse changes the picture.
+
+## Loading
+
+The window is made unseen and shown with its first picture, `Game::waiting`: the title over black, drawn with no shader that has to be built. Then `Game::read_ahead` runs on a thread of its own, for files. After that everything the game draws goes to the card in up to twelve parts, one between two pictures, so the line fills and the window answers. Keys, buttons and controllers are not heard until the game is on screen. Shaders are still built one after the other on the thread of the window (`docs/research/renderer-heap-corruption.md`), so the line can stand still for as long as one part takes.
+
+`Game::meets` comes before all that, with the name and kind of the graphics card. The mine chooses its first quality there.
 
 ## The mouse
 

@@ -2,13 +2,22 @@ use std::collections::BTreeMap;
 
 use tickora_render::Material;
 
-const BY_NAME: [(&str, Material); 32] = [
+const SOILED_CUTWOOD: [f32; 3] = [0.3, 0.3, 0.33];
+
+const BY_NAME: [(&str, Material); 33] = [
     ("brass", Material::surface(1.0, 0.32)),
     ("brick", Material::surface(0.0, 0.8).shining(0.45)),
     ("cable", Material::surface(0.0, 0.5)),
     ("chalk", Material::surface(0.0, 0.95).shining(0.3)),
     ("coal", Material::surface(0.0, 0.38).shining(0.6)),
     ("culm", Material::surface(0.0, 0.75).shining(0.45)),
+    (
+        "cutwood",
+        Material {
+            color: SOILED_CUTWOOD,
+            ..Material::surface(0.0, 0.92).shining(0.3)
+        },
+    ),
     ("dial", Material::surface(0.0, 0.6)),
     ("enamel", Material::surface(0.0, 0.25).shining(0.6)),
     ("flesh", Material::surface(0.0, 0.6).shining(0.45)),

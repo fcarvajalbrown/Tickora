@@ -272,6 +272,44 @@ fn light(name: &str, help: &str) -> Result<Kind, String> {
             nothing(),
             "Played when it goes out",
         )?
+        .has(
+            "in_box",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether its light stays inside a box around it, so that it does not shine through walls",
+        )?
+        .has(
+            "box_size",
+            box_size(),
+            Unit::Centimetres,
+            box_of(600, 600, 300),
+            "Full size of the box, along the level. Lay its sides inside the walls",
+        )?
+        .has(
+            "box_offset",
+            anywhere_around(),
+            Unit::Centimetres,
+            box_of(0, 0, 0),
+            "Middle of the box, counted from the lamp along the level",
+        )?
+        .has(
+            "box_turn",
+            Type::Fixed {
+                min: Hundredths::whole(-360),
+                max: Hundredths::whole(360),
+            },
+            Unit::Degrees,
+            cm(0),
+            "Yaw of the box around its middle. Turning the lamp does not turn it",
+        )?
+        .has(
+            "box_fade",
+            between(0.0, 1_000.0),
+            Unit::Centimetres,
+            amount(20.0),
+            "Width inside the sides of the box over which the light fades to nothing",
+        )?
         .event("lit", "It was lit")?
         .event("put_out", "It was put out")?
         .action("light", "Lights it")?
@@ -358,6 +396,13 @@ fn model_or_none() -> Type {
 
 fn sound_or_none() -> Type {
     Type::asset_or_none(&SOUNDS)
+}
+
+fn anywhere_around() -> Type {
+    Type::Vector {
+        min: Hundredths::MIN,
+        max: Hundredths::MAX,
+    }
 }
 
 pub(crate) fn box_size() -> Type {

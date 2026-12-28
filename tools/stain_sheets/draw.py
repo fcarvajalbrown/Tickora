@@ -93,13 +93,20 @@ def lime_run(shape, rng, runs=5):
     across = (np.arange(wide) + 0.5) / wide
     alpha = np.zeros(shape)
     for run in range(runs):
-        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.14, 0.86) + np.interp(down, np.linspace(0, 1, 13), np.cumsum(rng.normal(0.0, 0.008, 13)))
+        drift = np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.022, 9)))
+        wobble = np.interp(down, np.linspace(0, 1, 41), rng.normal(0.0, 0.006, 41))
+        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.18, 0.82) + drift + wobble
         length = rng.uniform(0.3, 0.95) ** 1.2
-        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.03, rng.uniform(0.012, 0.04), rng.uniform(0.008, 0.022), 0.003])
-        body = np.exp(-np.abs((across[None, :] - middle[:, None]) / thick[:, None]) ** 3)
-        alpha = np.maximum(alpha, rng.uniform(0.35, 1.0) * body * (1.0 - ramp(length * 0.5, length, down))[:, None])
-    crust = ramp(0.25, 0.7, 0.5 * noise(shape, rng, 40, 3) + 0.6 * noise(shape, rng, 7, 4))
-    alpha *= crust * ramp(0.0, 0.1, down)[:, None]
+        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.04, rng.uniform(0.016, 0.05), rng.uniform(0.01, 0.03), 0.004])
+        thick = thick * (0.7 + 0.6 * np.interp(down, np.linspace(0, 1, 17), rng.random(17)))
+        away = np.abs(across[None, :] - middle[:, None]) / thick[:, None]
+        body = 0.75 * np.exp(-(away ** 1.5)) + 0.25 * np.exp(-((away / 3.5) ** 1.2))
+        strength = rng.uniform(0.3, 0.85) * (0.55 + 0.45 * np.interp(down, np.linspace(0, 1, 11), rng.random(11)))
+        alpha = np.maximum(alpha, strength[:, None] * body * (1.0 - ramp(length * 0.35, length, down))[:, None])
+    crust = ramp(0.2, 0.85, 0.45 * noise(shape, rng, 30, 3) + 0.65 * noise(shape, rng, 6, 5))
+    alpha *= crust * ramp(0.0, 0.12, down)[:, None]
+    edge = ramp(0.0, 0.1, across) * ramp(0.0, 0.1, 1.0 - across)
+    alpha = soft(alpha * edge[None, :], max(shape) / 300.0)
     return {"alpha": alpha, "height": alpha * (0.6 + 0.4 * noise(shape, rng, 30, 3))}
 
 
@@ -196,6 +203,28 @@ def split(shape, rng, forks=2):
             board.stroke([here, there], wide * open_ * rng.uniform(0.6, 1.3), min(1.0, 0.45 + 0.7 * open_))
     gap = board.values()
     return {"alpha": np.clip(gap + 0.35 * soft(gap, shape[1] / 24.0), 0.0, 1.0)}
+
+
+def nail(shape, rng, run=1.0, heads=1):
+    high, wide = shape
+    x, y = places(shape)
+    alpha = np.zeros(shape)
+    for head in range(heads):
+        across = rng.uniform(-0.2, 0.2) + (head - (heads - 1) / 2.0) * 0.55
+        top = -0.82 + rng.uniform(0.0, 0.08)
+        size = rng.uniform(0.11, 0.16)
+        away = np.hypot((x - across) * wide / high, y - top) * high / wide
+        disc = 1.0 - ramp(size * 0.75, size, away + (noise(shape, rng, 9, 2) - 0.5) * 0.05)
+        halo = 0.45 * np.exp(-((away / (size * 2.2)) ** 2))
+        down = np.clip((y - top) / max(1.82 * run, 1e-6), 0.0, 1.0)
+        drift = np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.03, 9)))
+        thick = np.interp(down, [0.0, 0.1, 0.6, 1.0], [size * 0.9, size * rng.uniform(1.0, 1.7), size * rng.uniform(0.5, 1.2), size * 0.2])
+        beside = np.abs(x - across - drift) / thick
+        streak = (0.8 * np.exp(-(beside ** 1.6)) + 0.2 * np.exp(-((beside / 3.0) ** 1.2))) * (1.0 - down) ** 0.8 * (y > top)
+        streak = streak * ramp(0.15, 0.8, 0.5 * fibres(shape, rng, 6) + 0.6 * noise(shape, rng, 10, 4)) * rng.uniform(0.6, 1.0)
+        alpha = np.maximum(alpha, np.maximum(disc, np.maximum(halo, streak)))
+    edge = 1.0 - ramp(0.86, 0.98, np.maximum(np.abs(x), np.abs(y)))
+    return {"alpha": np.clip(alpha, 0.0, 1.0) * edge}
 
 
 def grain_of(shape, rng):
@@ -347,4 +376,4 @@ def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
-KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "chalk": chalk, "hand": hand, "boot": boot}
+KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "nail": nail, "chalk": chalk, "hand": hand, "boot": boot}

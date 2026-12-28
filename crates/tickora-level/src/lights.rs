@@ -2,7 +2,7 @@ use tickora_render::math::Vec3;
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 
 use crate::view::SHADOWED_SPOTS;
-use tickora_render::{PointLight, SpotLight};
+use tickora_render::{LampBox, PointLight, SpotLight};
 
 use crate::lens::Lens;
 use crate::ray::{dot, minus};
@@ -12,21 +12,32 @@ pub(crate) struct Chosen<T> {
     pub left_out: usize,
 }
 
+struct Reach {
+    centre: Vec3,
+    radius: f64,
+    kept_in: Option<LampBox>,
+}
+
 fn nearest<T>(
     lights: Vec<T>,
     lens: &Lens,
     most: usize,
-    ball: impl Fn(&T) -> (Vec3, f64),
+    reach: impl Fn(&T) -> Reach,
 ) -> Chosen<(usize, T)> {
     let mut seen: Vec<(f64, f64, usize, T)> = lights
         .into_iter()
         .enumerate()
         .filter_map(|(order, light)| {
-            let (centre, radius) = ball(&light);
+            let Reach {
+                centre,
+                radius,
+                kept_in,
+            } = reach(&light);
             let away = minus(centre, lens.camera.location);
             let distance = dot(away, away).sqrt();
-            lens.may_see_ball(centre, radius)
-                .then(|| ((distance - radius).max(0.0), distance, order, light))
+            let is_seen =
+                lens.may_see_ball(centre, radius) && lens.may_see_light_kept_in(kept_in.as_ref());
+            is_seen.then(|| ((distance - radius).max(0.0), distance, order, light))
         })
         .collect();
     seen.sort_by(|a, b| {
@@ -46,8 +57,10 @@ fn in_level_order<T>(mut lights: Vec<(usize, T)>) -> Vec<T> {
 }
 
 pub(crate) fn points(lights: Vec<PointLight>, lens: &Lens) -> Chosen<PointLight> {
-    let chosen = nearest(lights, lens, MAX_LIGHTS, |light| {
-        (light.location, light.attenuation_radius)
+    let chosen = nearest(lights, lens, MAX_LIGHTS, |light| Reach {
+        centre: light.location,
+        radius: light.attenuation_radius,
+        kept_in: light.kept_in,
     });
     Chosen {
         lights: in_level_order(chosen.lights),
@@ -56,8 +69,10 @@ pub(crate) fn points(lights: Vec<PointLight>, lens: &Lens) -> Chosen<PointLight>
 }
 
 pub(crate) fn spots(lights: Vec<SpotLight>, lens: &Lens) -> (Chosen<SpotLight>, usize) {
-    let mut chosen = nearest(lights, lens, MAX_SPOTS, |light| {
-        (light.location, light.attenuation_radius)
+    let mut chosen = nearest(lights, lens, MAX_SPOTS, |light| Reach {
+        centre: light.location,
+        radius: light.attenuation_radius,
+        kept_in: light.kept_in,
     });
     let mut without_shadows = 0;
     for (_, light) in chosen

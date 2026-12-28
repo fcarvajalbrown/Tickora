@@ -9,13 +9,15 @@ use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::Post;
 use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
+use crate::lamp_box::LAMP_BOX_BYTES_SIZE;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Scene3};
 use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
-use crate::{MAX_SIZE, MIN_SIZE};
+use crate::{MIN_SIZE, MOST_PIXELS};
 
+mod ahead;
 mod air;
 mod blocks;
 mod cost;
@@ -24,9 +26,13 @@ mod geometry;
 mod ground;
 mod inspect;
 mod layers;
+#[cfg(test)]
+mod light_work;
+mod mirror;
 mod packed;
 mod pages;
 mod post;
+mod relief;
 mod scratch;
 mod shade;
 mod shelf;
@@ -36,12 +42,14 @@ mod smooth;
 mod ssao;
 mod stains;
 mod stream;
+mod stretch;
 mod timer;
 mod uniforms;
 
 use uniforms::{Uniform, Uniforms};
 mod window;
 
+pub use ahead::Needs;
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
 pub use ground::Ground;
@@ -60,7 +68,7 @@ const HALF_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const TONE_UNIFORM_SIZE: u64 = 16;
 const VERTEX_SIZE: u64 = 12;
-const FRAME_UNIFORM_SIZE: u64 = 64 + scene3::LIGHT_BYTES_SIZE as u64;
+const FRAME_UNIFORM_SIZE: u64 = 64 + (scene3::LIGHT_BYTES_SIZE + LAMP_BOX_BYTES_SIZE) as u64;
 
 const SHADER: &str = "
 struct Out {
@@ -133,6 +141,7 @@ struct Spot {
     square_fade: vec4<f32>,
 }
 
+BOX_STRUCT
 struct Frame {
     view_projection: mat4x4<f32>,
     camera_offset_texels: vec4<f32>,
@@ -140,6 +149,7 @@ struct Frame {
     counts: vec4<u32>,
     lights: array<Light, 16>,
     spots: array<Spot, 16>,
+    BOX_FIELDS
 }
 
 struct AmbientProbe {
@@ -227,10 +237,23 @@ fn distance_falloff(distance: f32, radius: f32, power: f32) -> f32 {
     return raised(1.0 - distance / radius, power);
 }
 
+BOX_FUNCTIONS
+fn spot_form(spot: Spot, off_centre: f32) -> vec3<f32> {
+    let shade = spot.square_fade.z;
+    if shade > 0.0 {
+        if off_centre >= 1.0 {
+            return vec3<f32>(0.0);
+        }
+        let within = mix(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y), 1.0, spot.square_fade.w);
+        return vec3<f32>((1.0 - smoothstep(1.0 - shade, 1.0, off_centre)) * within);
+    }
+    return vec3<f32>(raised(1.0 - off_centre, spot.falloff_cone_layer_near.y));
+}
+
 fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     let cos_theta = dot(from_light, spot.forward_cos_half.xyz);
     let t = saturate((1.0 - cos_theta) / (1.0 - spot.forward_cos_half.w));
-    return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, sqrt(t));
 }
 
 fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
@@ -238,7 +261,7 @@ fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     if clip.w <= 0.0 {
         return vec3<f32>(0.0);
     }
-    return vec3<f32>(raised(1.0 - length(clip.xy / clip.w), spot.falloff_cone_layer_near.y));
+    return spot_form(spot, length(clip.xy / clip.w));
 }
 
 fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
@@ -364,24 +387,32 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
     var light = start * corners OPEN_START;
     let mirror_light = mirror_start * corners OPEN_START;
     var specular = vec3<f32>(0.0);
+    var still = 0.0;
+    if is_surface && !shiny {
+        still = saturate(input.specular_power.w);
+    }
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
+        BOX_SKIPS_POINT
         let source = frame.lights[index];
         let to_light = source.position_radius.xyz - input.world;
         let distance = length(to_light);
-        let direction = to_light / max(distance, 0.0001);
-        let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x) OPEN_POINT;
-        let lambert = max(dot(normal, direction), 0.0);
-        light = light + source.color_intensity.rgb * source.color_intensity.w * lambert * falloff;
-        if shiny {
-            let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
-            specular = specular + source.specular.rgb * source.color_intensity.w * shine * highlight;
-        }
-        if is_surface {
-            specular = specular + source.specular.rgb * source.color_intensity.w * falloff
-                * highlight(shade, normal, direction, to_camera);
+        if distance < source.position_radius.w {
+            let direction = to_light / max(distance, 0.0001);
+            let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x) OPEN_POINT BOX_DIMS;
+            let lambert = max(dot(normal, direction), 0.0);
+            light = light + source.color_intensity.rgb * source.color_intensity.w * lambert * falloff;
+            if shiny {
+                let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
+                specular = specular + source.specular.rgb * source.color_intensity.w * shine * highlight;
+            }
+            if is_surface {
+                specular = specular + source.specular.rgb * source.color_intensity.w * falloff
+                    * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
+            }
         }
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
+        BOX_SKIPS_SPOT
         let spot = frame.spots[index];
         let to_light = spot.position_radius.xyz - input.world;
         let distance = length(to_light);
@@ -389,7 +420,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         if distance >= spot.position_radius.w {
             continue;
         }
-        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
+        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x) BOX_DIMS;
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
         if spot.falloff_cone_layer_near.z >= 0.0 {
@@ -402,7 +433,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         if all(shape <= vec3<f32>(0.0)) {
             continue;
         }
-        if spot.shadow_layer_side_texel_far.x >= 0.0 {
+        if spot.shadow_layer_side_texel_far.x >= 0.0 && (shiny || lambert > 0.0) {
             let shadow = spot_shadow(spot, input.world, geometric);
             if spot.square_fade.y < 1.0 {
                 shape = shape * mix(1.0, shadow, spot.square_fade.y);
@@ -418,7 +449,7 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         }
         if is_surface {
             specular = specular + spot.specular.rgb * spot.color_intensity.w * falloff * shape
-                * highlight(shade, normal, direction, to_camera);
+                * mix(highlight(shade, normal, direction, to_camera), lamp_image(shade, normal, direction, to_camera), still);
         }
     }
     var colour = input.color.rgb * base * light;
@@ -429,7 +460,11 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         colour = shade.matte * light + shade.mirror * mirror_light + specular;
     }
     colour = colour + input.glow_cut.rgb * pow(skin.glowing, vec3<f32>(CONTENT_GAMMA));
-    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
+    var kept = 1.0;
+    if is_surface && !shiny {
+        kept = 1.0 - input.specular_power.w * max(shade.mirror.r, max(shade.mirror.g, shade.mirror.b));
+    }
+    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), kept);
 }
 
 @fragment
@@ -601,19 +636,98 @@ const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
     ),
 ];
 
-fn mesh_shader(occluded: bool) -> String {
-    let binding = if occluded { OPENNESS_BINDING } else { "" };
-    WHERE_OCCLUSION_GOES.into_iter().fold(
-        [
-            PLACE_SHADER,
-            MESH_SHADER,
-            shade::SURFACE_FUNCTIONS,
-            layers::PAINT_FUNCTIONS,
-            binding,
-        ]
-        .concat(),
-        |source, (mark, code)| source.replace(mark, if occluded { code } else { "" }),
-    )
+const LAMP_BOX_STRUCT: &str = "
+const SPOT_SLOTS: u32 = 16u;
+
+struct LampBox {
+    row_x: vec4<f32>,
+    row_y: vec4<f32>,
+    row_z: vec4<f32>,
+    half: vec4<f32>,
+}
+";
+
+const LAMP_BOX_FUNCTIONS: &str = "
+fn is_boxed(slot: u32) -> bool {
+    return (frame.boxed.x & (1u << slot)) != 0u;
+}
+
+fn kept_of(slot: u32, world: vec3<f32>) -> f32 {
+    if is_boxed(slot) {
+        return kept_in_box(slot, world);
+    }
+    return 1.0;
+}
+
+fn kept_in_box(slot: u32, world: vec3<f32>) -> f32 {
+    let lamp_box = frame.boxes[slot];
+    let place = vec4<f32>(world, 1.0);
+    let away = abs(vec3<f32>(
+        dot(lamp_box.row_x, place),
+        dot(lamp_box.row_y, place),
+        dot(lamp_box.row_z, place),
+    ));
+    let inside = saturate(lamp_box.half.xyz - away);
+    let share = inside * inside * (3.0 - 2.0 * inside);
+    return share.x * share.y * share.z;
+}
+";
+
+const WHERE_BOXES_GO: [(&str, &str); 6] = [
+    ("BOX_STRUCT", LAMP_BOX_STRUCT),
+    ("BOX_FIELDS", "boxed: vec4<u32>, boxes: array<LampBox, 32>,"),
+    ("BOX_FUNCTIONS", LAMP_BOX_FUNCTIONS),
+    (
+        "BOX_SKIPS_POINT",
+        "let kept = kept_of(index, input.world); if kept <= 0.0 { continue; }",
+    ),
+    (
+        "BOX_SKIPS_SPOT",
+        "let kept = kept_of(SPOT_SLOTS + index, input.world); if kept <= 0.0 { continue; }",
+    ),
+    ("BOX_DIMS", "* kept"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Variant {
+    occluded: bool,
+    boxed: bool,
+}
+
+impl Variant {
+    const COUNT: usize = 4;
+    const PLAIN: Variant = Variant {
+        occluded: false,
+        boxed: false,
+    };
+
+    fn index(self) -> usize {
+        usize::from(self.occluded) + 2 * usize::from(self.boxed)
+    }
+}
+
+fn filled(source: String, marks: &[(&str, &str)], shown: bool) -> String {
+    marks.iter().fold(source, |source, (mark, code)| {
+        source.replace(mark, if shown { code } else { "" })
+    })
+}
+
+fn mesh_shader(variant: Variant) -> String {
+    let binding = if variant.occluded {
+        OPENNESS_BINDING
+    } else {
+        ""
+    };
+    let source = [
+        PLACE_SHADER,
+        MESH_SHADER,
+        shade::SURFACE_FUNCTIONS,
+        layers::PAINT_FUNCTIONS,
+        binding,
+    ]
+    .concat();
+    let source = filled(source, &WHERE_OCCLUSION_GOES, variant.occluded);
+    filled(source, &WHERE_BOXES_GO, variant.boxed)
 }
 
 const SHADOW_SHADER: &str = "
@@ -712,8 +826,23 @@ struct TonePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     grade: post::GradePipeline,
+    graded: OnceLock<post::GradePipeline>,
     format: wgpu::TextureFormat,
     smooth: OnceLock<smooth::SmoothPipeline>,
+    stretch: OnceLock<stretch::StretchPipeline>,
+}
+
+impl TonePipeline {
+    fn graded(&self, device: &wgpu::Device, cost: &mut FrameCost) -> &post::GradePipeline {
+        self.graded.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = post::grade_pipeline(device, self.format, true);
+            cost.pipelines_created += 1;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        })
+    }
 }
 
 struct LitPipelines {
@@ -725,7 +854,9 @@ struct MeshPipelines {
     lit: LitPipelines,
     probed: LitPipelines,
     occluded: OccludedPipelines,
+    boxed: OnceLock<BothLit>,
     layered: layers::LayeredPipelines,
+    relief: relief::ReliefPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     shadow_sampler: wgpu::Sampler,
@@ -739,45 +870,73 @@ struct MeshPipelines {
 
 struct OccludedPipelines {
     openness_layout: wgpu::BindGroupLayout,
-    built: OnceLock<BuiltOccluded>,
+    built: [OnceLock<BothLit>; 2],
+    passes: OnceLock<ssao::SsaoPipelines>,
 }
 
-struct BuiltOccluded {
+struct BothLit {
     lit: LitPipelines,
     probed: LitPipelines,
-    passes: ssao::SsaoPipelines,
+}
+
+impl BothLit {
+    fn of(&self, probed: bool) -> &LitPipelines {
+        if probed { &self.probed } else { &self.lit }
+    }
 }
 
 impl MeshPipelines {
-    fn occluded(
+    fn lit_as(
         &self,
         device: &wgpu::Device,
+        variant: Variant,
         probed: bool,
         cost: &mut FrameCost,
-    ) -> (&LitPipelines, &ssao::SsaoPipelines) {
-        let openness_layout = &self.occluded.openness_layout;
-        let built = self.occluded.built.get_or_init(|| {
+    ) -> &LitPipelines {
+        let built = match variant {
+            Variant::PLAIN if probed => return &self.probed,
+            Variant::PLAIN => return &self.lit,
+            Variant {
+                occluded: true,
+                boxed,
+            } => &self.occluded.built[usize::from(boxed)],
+            Variant { .. } => &self.boxed,
+        };
+        let both = built.get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let module = mesh_module(device, true);
-            let plain = [&self.frame_layout, &self.texture_layout, openness_layout];
-            let bumped = [
-                &self.frame_layout,
-                &self.bumped_texture_layout,
-                openness_layout,
-            ];
+            let module = mesh_module(device, variant);
+            let mut plain = vec![&self.frame_layout, &self.texture_layout];
+            let mut bumped = vec![&self.frame_layout, &self.bumped_texture_layout];
+            if variant.occluded {
+                plain.push(&self.occluded.openness_layout);
+                bumped.push(&self.occluded.openness_layout);
+            }
             let lit = |probed| lit_pipelines(device, &module, &plain, &bumped, probed);
-            let built = BuiltOccluded {
+            let both = BothLit {
                 lit: lit(false),
                 probed: lit(true),
-                passes: ssao::pipelines(device, &self.frame_layout),
             };
-            cost.pipelines_created += ssao::PIPELINES + 4;
+            cost.pipelines_created += 4;
             cost.pipelines_ms += cost::milliseconds(start);
-            built
+            both
         });
-        let surfaces = if probed { &built.probed } else { &built.lit };
-        (surfaces, &built.passes)
+        both.of(probed)
+    }
+
+    fn occlusion_passes(
+        &self,
+        device: &wgpu::Device,
+        cost: &mut FrameCost,
+    ) -> &ssao::SsaoPipelines {
+        self.occluded.passes.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let passes = ssao::pipelines(device, &self.frame_layout);
+            cost.pipelines_created += ssao::PIPELINES;
+            cost.pipelines_ms += cost::milliseconds(start);
+            passes
+        })
     }
 }
 
@@ -815,6 +974,7 @@ struct Draw {
     bumped: bool,
     cut_out: bool,
     layered: bool,
+    raised: Option<wgpu::RenderPipeline>,
 }
 
 struct ShadowDraw {
@@ -855,6 +1015,7 @@ struct Retained {
     geometry: geometry::Geometry,
     uniforms: Uniforms,
     gobos: Option<Gobos>,
+    grade_table: post::KeptTable,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -909,6 +1070,8 @@ pub struct Renderer {
     mesh: MeshPipelines,
     tone: TonePipeline,
     air: air::AirPipeline,
+    air_boxed: OnceLock<air::AirPipeline>,
+    mirror: OnceLock<mirror::MirrorPipeline>,
     bloom: post::BloomPipelines,
     ground: ground::GroundPipeline,
     stains: stains::Stains,
@@ -931,7 +1094,9 @@ impl Renderer {
             queue: graphics.queue().clone(),
             pipeline: pipeline(&device, FORMAT, None),
             tone: tone_pipeline(&device, FORMAT),
-            air: air::pipeline(&device, &mesh.frame_layout),
+            air: air::pipeline(&device, &mesh.frame_layout, false),
+            air_boxed: OnceLock::new(),
+            mirror: OnceLock::new(),
             bloom: post::bloom_pipelines(&device),
             ground: Default::default(),
             stains: stains::Stains::default(),
@@ -957,7 +1122,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(Image, Layout), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         let _frame = self.graphics.lock_frame();
         let layout = scene.layout(camera, width, height);
         let vertices = vertex_bytes(&layout.rects, width, height);
@@ -988,7 +1153,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(Image, usize), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         scene.check_settings(display)?;
         let _frame = self.graphics.lock_frame();
         let frame = self.target(
@@ -1029,7 +1194,71 @@ impl Renderer {
         Ok((image, scene.off_screen(camera, width, height)))
     }
 
+    fn air_as(&self, boxed: bool, cost: &mut FrameCost) -> &air::AirPipeline {
+        if !boxed {
+            return &self.air;
+        }
+        self.air_boxed.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = air::pipeline(&self.device, &self.mesh.frame_layout, true);
+            cost.pipelines_created += air::PIPELINES;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        })
+    }
+
+    fn check_size(&self, size: (u32, u32)) -> Result<(), String> {
+        check_size(size, self.graphics.largest_side())
+    }
+
     fn record3(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: Frame3<'_>,
+        texture_of: &mut TextureOf<'_>,
+    ) -> Result<(), String> {
+        let whole = (frame.width, frame.height);
+        let drawn = frame.display.drawn_size(whole);
+        if drawn == whole {
+            return self.record_picture(encoder, frame, texture_of);
+        }
+        let Frame3 {
+            tone, output, cost, ..
+        } = frame;
+        let timer = frame.timer;
+        let made_before = self.scratch.allocations();
+        let slot = scratch::Slot::Lowered(tone.format);
+        let lowered = self.scratch.view(&self.device, slot, drawn);
+        cost.allocations += self.scratch.allocations() - made_before;
+        self.record_picture(
+            encoder,
+            Frame3 {
+                width: drawn.0,
+                height: drawn.1,
+                output: &lowered,
+                cost: &mut *cost,
+                ..frame
+            },
+            texture_of,
+        )?;
+        let pipeline = tone.stretch.get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = stretch::pipeline(&self.device, tone.format);
+            cost.pipelines_created += 1;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        });
+        let start = Instant::now();
+        let timed = timer.begin(encoder, Effect::Stretch);
+        pipeline.record(&self.device, encoder, &lowered, output);
+        timer.end(encoder, timed);
+        cost.record_ms += cost::milliseconds(start);
+        Ok(())
+    }
+
+    fn record_picture(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: Frame3<'_>,
@@ -1049,22 +1278,29 @@ impl Renderer {
             cost,
         } = frame;
         let recording = Instant::now();
+        scene.check_how_many_lights()?;
+        scene.check_lights()?;
+        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
+        let with_lamps_seen = scene.with_lamps_seen(|lamp_box| view.sees(lamp_box));
+        let scene = with_lamps_seen.as_ref().unwrap_or(scene);
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
             geometry,
             uniforms: kept_uniforms,
             gobos: kept_gobos,
+            grade_table: kept_table,
         } = &mut *retained;
         let allocations_before = self.scratch.allocations();
         let lit = view_mode == ViewMode::Lit;
         let probed = scene.indirect.active();
-        let occlusion =
-            (lit && scene.ssao.active()).then(|| self.mesh.occluded(&self.device, probed, cost));
-        let lighting = match occlusion {
-            Some((surfaces, _)) => surfaces,
-            None if probed => &self.mesh.probed,
-            None => &self.mesh.lit,
+        let variant = Variant {
+            occluded: lit && scene.ssao.active(),
+            boxed: lit && scene.has_lamp_boxes(),
         };
+        let occlusion = variant
+            .occluded
+            .then(|| self.mesh.occlusion_passes(&self.device, cost));
+        let lighting = self.mesh.lit_as(&self.device, variant, probed, cost);
         let pipeline = match view_mode {
             ViewMode::Lit => &lighting.plain,
             ViewMode::Unlit => &self.mesh.triangles,
@@ -1077,6 +1313,7 @@ impl Renderer {
             .flat_map(|value| value.to_le_bytes())
             .collect();
         uniforms.extend(scene.light_bytes(camera, display.shadow_quality)?);
+        uniforms.extend(scene.lamp_box_bytes());
         let start = Instant::now();
         let gobo_view = self.gobo_view(kept_gobos, scene, cost)?;
         cost.textures_ms += cost::milliseconds(start);
@@ -1093,7 +1330,6 @@ impl Renderer {
             .iter()
             .map(|group| layers::material(scene, group, view_mode))
             .collect();
-        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()
@@ -1140,6 +1376,7 @@ impl Renderer {
         } else {
             3
         };
+        cost.draws = batches.iter().map(|batches| batches.len() as u32).sum();
         cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
         for (of, shadow) in cost.shadow_triangles_of.iter_mut().zip(&shadows) {
             *of = shadow
@@ -1153,21 +1390,41 @@ impl Renderer {
         };
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for ((group, batches), material) in groups.iter().zip(batches).zip(&materials) {
-            let pictures = layers::pictures(scene, group, material, view_mode);
+            let pictures = layers::pictures(scene, group, material, view_mode, display.relief);
             let started = Instant::now();
             let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
+            let layered = pictures.layered.is_some();
+            let raised = pictures.is_raised().then(|| {
+                let asked = relief::Asked {
+                    level: display.relief,
+                    layered,
+                    probed,
+                    variant,
+                };
+                self.mesh.raised(&self.device, asked, cost).clone()
+            });
             draws.push(Draw {
                 batches,
                 textures,
                 bumped: pictures.normal.is_some(),
                 cut_out: pictures.cut_out,
-                layered: pictures.layered.is_some(),
+                layered,
+                raised,
             });
         }
         let stained = if lit {
-            self.stains
-                .gather(self, scene, &view, occlusion.is_some(), texture_of, cost)?
+            self.stains.gather(
+                self,
+                stains::Seen {
+                    scene,
+                    view: &view,
+                    variant,
+                    level: display.relief,
+                },
+                texture_of,
+                cost,
+            )?
         } else {
             None
         };
@@ -1195,10 +1452,10 @@ impl Renderer {
             })
             .collect();
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
-        let layered_pipeline = draws.iter().any(|draw| draw.layered).then(|| {
-            self.mesh
-                .layered(&self.device, probed, occlusion.is_some(), cost)
-        });
+        let layered_pipeline = draws
+            .iter()
+            .any(|draw| draw.layered && draw.raised.is_none())
+            .then(|| self.mesh.layered(&self.device, probed, variant, cost));
         let frame_buffer =
             kept_uniforms.buffer(&self.device, &self.queue, Uniform::Frame, &uniforms, cost);
         let indirect_buffer = kept_uniforms.buffer(
@@ -1252,7 +1509,12 @@ impl Renderer {
             self.scratch
                 .view(&self.device, scratch::Slot::Aired, (width, height))
         });
-        let shown_view = aired_view.as_ref().unwrap_or(&light_view);
+        let mirrored_view = (lit && mirror::needed(scene)).then(|| {
+            self.scratch
+                .view(&self.device, scratch::Slot::Mirrored, (width, height))
+        });
+        let lit_view = mirrored_view.as_ref().unwrap_or(&light_view);
+        let shown_view = aired_view.as_ref().unwrap_or(lit_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
             layout: &tone.layout,
@@ -1267,7 +1529,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() {
+        let depth_store = if aired_view.is_some() || mirrored_view.is_some() || ground.is_some() {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1310,7 +1572,7 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
-        let open_group = occlusion.map(|(_, passes)| {
+        let open_group = occlusion.map(|passes| {
             let timed = timer.begin(encoder, Effect::ContactShadows);
             let normals = self
                 .scratch
@@ -1407,11 +1669,12 @@ impl Renderer {
                 pass.set_bind_group(2, group, &[]);
             }
             for draw in &draws {
-                pass.set_pipeline(match layered_pipeline.filter(|_| draw.layered) {
+                let flat = match layered_pipeline.filter(|_| draw.layered) {
                     Some(layered) => layered,
                     None if draw.bumped => &lighting.bumped,
                     None => pipeline,
-                });
+                };
+                pass.set_pipeline(draw.raised.as_ref().unwrap_or(flat));
                 pass.set_bind_group(1, &draw.textures, &[]);
                 let Some(places) = &places else {
                     continue;
@@ -1431,6 +1694,35 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
+        if let Some(mirrored) = &mirrored_view {
+            let timed = timer.begin(encoder, Effect::Mirrors);
+            let pipeline = self.mirror.get_or_init(|| {
+                let _building = device::lock_building();
+                let start = Instant::now();
+                let built = mirror::pipeline(&self.device);
+                cost.pipelines_created += 1;
+                cost.pipelines_ms += cost::milliseconds(start);
+                built
+            });
+            let buffer = kept_uniforms.buffer(
+                &self.device,
+                &self.queue,
+                Uniform::Mirror,
+                &mirror::uniforms(scene.post.mirrors, camera, width, height),
+                cost,
+            );
+            pipeline.record(
+                &self.device,
+                encoder,
+                mirror::MirrorPass {
+                    buffer: &buffer,
+                    lit: &light_view,
+                    depth: &depth_view,
+                    output: mirrored,
+                },
+            );
+            timer.end(encoder, timed);
+        }
         if let Some(aired) = &aired_view {
             let timed = timer.begin(encoder, Effect::Fog);
             let air_buffer = kept_uniforms.buffer(
@@ -1440,7 +1732,8 @@ impl Renderer {
                 &air::uniforms(scene, camera, width, height),
                 cost,
             );
-            self.air.record(
+            let air = self.air_as(variant.boxed, cost);
+            air.record(
                 &self.device,
                 &self.scratch,
                 &air_buffer,
@@ -1449,7 +1742,7 @@ impl Renderer {
                     scene,
                     size: (width, height),
                     frame_group: &frame_group,
-                    lit: &light_view,
+                    lit: lit_view,
                     depth: &depth_view,
                     output: aired,
                 },
@@ -1481,7 +1774,7 @@ impl Renderer {
         };
         let shown = output;
         let output = smoothing.as_ref().map_or(shown, |(_, toned)| toned);
-        if lit && scene.post.active() {
+        if lit && (scene.post.active() || scene.effects.grade.is_some()) {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
                 let timed = timer.begin(encoder, Effect::Bloom);
                 let bloom = self.bloom.record(
@@ -1503,8 +1796,14 @@ impl Renderer {
                 timer.end(encoder, timed);
                 bloom
             });
+            let table = scene.effects.grade.as_ref();
+            let table = table.map(|table| kept_table.view(&self.device, &self.queue, table, cost));
+            let grade = match table {
+                Some(_) => tone.graded(&self.device, cost),
+                None => &tone.grade,
+            };
             let timed = timer.begin(encoder, Effect::Grade);
-            tone.grade.record(
+            grade.record(
                 &mut post::Recording {
                     device: &self.device,
                     queue: &self.queue,
@@ -1513,6 +1812,7 @@ impl Renderer {
                 },
                 encoder,
                 post::GradeFrame {
+                    table: table.as_ref(),
                     light: shown_view,
                     bloom: bloom.as_ref(),
                     output,
@@ -1649,7 +1949,7 @@ impl Renderer {
                 .and_then(Option::as_ref)
                 .map(|picture| &picture.view)
         };
-        let [colour, normal, surface, glow] = [0, 1, 2, 3].map(view);
+        let [colour, normal, surface, glow, height] = [0, 1, 2, 3, 4].map(view);
         let sampler = match pictures.is_empty() {
             true => self.sampler(Sampling::Nearest),
             false => self.sampler(sampling),
@@ -1680,6 +1980,13 @@ impl Renderer {
                 resource: wgpu::BindingResource::TextureView(view),
             });
         }
+        if let Some(view) = height {
+            layout = &self.mesh.relief.one;
+            entries.push(wgpu::BindGroupEntry {
+                binding: relief::HEIGHTS[0],
+                resource: wgpu::BindingResource::TextureView(view),
+            });
+        }
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora surface"),
             layout,
@@ -1706,6 +2013,13 @@ impl Renderer {
                 (chain.len() as u32, pixels)
             }
         };
+        let (format, pixels) = match content {
+            Content::Height => (
+                wgpu::TextureFormat::R8Unorm,
+                pixels.iter().step_by(4).copied().collect(),
+            ),
+            _ => (FORMAT, pixels),
+        };
         let view = self
             .device
             .create_texture_with_data(
@@ -1720,7 +2034,7 @@ impl Renderer {
                     mip_level_count: levels,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
-                    format: FORMAT,
+                    format,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING,
                     view_formats: &[],
                 },
@@ -1890,11 +2204,16 @@ impl Renderer {
     }
 }
 
-fn check_size(width: u32, height: u32) -> Result<(), String> {
+fn check_size((width, height): (u32, u32), most: u32) -> Result<(), String> {
     for (name, size) in [("width", width), ("height", height)] {
-        if !(MIN_SIZE..=MAX_SIZE).contains(&size) {
-            return Err(format!("{name} must be from {MIN_SIZE} to {MAX_SIZE}"));
+        if !(MIN_SIZE..=most).contains(&size) {
+            return Err(format!("{name} must be from {MIN_SIZE} to {most}"));
         }
+    }
+    if u64::from(width) * u64::from(height) > MOST_PIXELS {
+        return Err(format!(
+            "{width}x{height} is more than {MOST_PIXELS} pixels"
+        ));
     }
     Ok(())
 }
@@ -2049,10 +2368,10 @@ fn pipeline(
     })
 }
 
-fn mesh_module(device: &wgpu::Device, occluded: bool) -> wgpu::ShaderModule {
+fn mesh_module(device: &wgpu::Device, variant: Variant) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora meshes"),
-        source: wgpu::ShaderSource::Wgsl(mesh_shader(occluded).into()),
+        source: wgpu::ShaderSource::Wgsl(mesh_shader(variant).into()),
     })
 }
 
@@ -2170,7 +2489,7 @@ fn mesh_pipeline(
 }
 
 fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
-    let module = mesh_module(device, false);
+    let module = mesh_module(device, Variant::PLAIN);
     let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora frame uniforms"),
         entries: &[
@@ -2232,21 +2551,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             texture_entry(4),
         ],
     });
-    let bumped_texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("tickora albedo and normal map"),
-        entries: &[
-            texture_entry(0),
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-            texture_entry(2),
-            texture_entry(3),
-            texture_entry(4),
-        ],
-    });
+    let bumped_texture_layout = shade::bumped_layout(device, &[]);
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("tickora nearest repeat"),
         address_mode_u: wgpu::AddressMode::Repeat,
@@ -2287,9 +2592,12 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         probed: lit(true),
         occluded: OccludedPipelines {
             openness_layout,
-            built: OnceLock::new(),
+            built: Default::default(),
+            passes: OnceLock::new(),
         },
+        boxed: OnceLock::new(),
         layered: layers::LayeredPipelines::new(device),
+        relief: relief::ReliefPipelines::new(device),
         triangles: unlit(TRIANGLES),
         lines: unlit(LINES),
         bumped_texture_layout,
@@ -2438,9 +2746,11 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
     TonePipeline {
         pipeline,
         layout,
-        grade: post::grade_pipeline(device, format),
+        grade: post::grade_pipeline(device, format, false),
+        graded: OnceLock::new(),
         format,
         smooth: OnceLock::new(),
+        stretch: OnceLock::new(),
     }
 }
 

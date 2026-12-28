@@ -3,8 +3,12 @@ use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
-use super::{FrameCost, MeshPipelines, Renderer, Surfaced, TRIANGLES, cost, device, shade, shelf};
+use super::{
+    FrameCost, MeshPipelines, Renderer, Surfaced, TRIANGLES, Variant, cost, device, relief, shade,
+    shelf,
+};
 use crate::image::Image;
+use crate::relief::Relief;
 use crate::scene::ViewMode;
 use crate::scene3::{Group, Material, Scene3};
 use crate::surface::{
@@ -12,7 +16,7 @@ use crate::surface::{
 };
 use crate::texture::{Content, Sampling};
 
-const NUMBERS: usize = LAYERS * 8 + 4;
+const NUMBERS: usize = LAYERS * 8 + 12;
 const PICTURES_OF_LAYERS: [u32; 3 * LAYERS] = [6, 7, 8, 9, 10, 11, 12, 13, 14];
 const PICTURES_UNDER_A_STAIN: [u32; 3 + 2 * LAYERS] = [0, 3, 4, 9, 10, 11, 12, 13, 14];
 
@@ -35,6 +39,15 @@ fn shine_left(painted: f32, cut_at: f32) -> f32 {
 
 pub(super) const LAYERS_SHADER: &str = "
 const LEAST_WEIGHT: f32 = 2.0 / 255.0;
+const POOL_EDGE: f32 = 0.14;
+const POOL_BLUR: f32 = 0.006;
+const POOL_ROUGH: f32 = 0.1;
+const POOL_REFLECTANCE: f32 = 0.02;
+const POOL_TURBID: f32 = 2.0;
+const LEVEL: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
+const DAMP_DARK: f32 = 0.45;
+const DAMP_ROUGH: f32 = 0.45;
+const DAMP_FULL_AT: f32 = 0.5;
 
 struct Layer {
     metal_rough_shine_corners: vec4<f32>,
@@ -44,6 +57,8 @@ struct Layer {
 struct Layers {
     layers: array<Layer, 3>,
     repeats_hardness: vec4<f32>,
+    pools: vec4<f32>,
+    depths: vec4<f32>,
 }
 
 @group(1) @binding(5) var<uniform> layers: Layers;
@@ -107,6 +122,8 @@ struct Mixed {
     base: vec3<f32>,
     surface: vec4<f32>,
     bent: vec3<f32>,
+    high: f32,
+    still: f32,
 }
 
 fn layer_weights(paint: vec3<f32>, hardness: f32) -> vec3<f32> {
@@ -138,26 +155,72 @@ fn with_layer(
     let bump = textureSampleGrad(bumps, albedo_sampler, uv, across, down).xyz * 2.0 - 1.0;
     let numbers = layer.metal_rough_shine_corners;
     let surface = vec4<f32>(numbers.x * data.b, numbers.y * data.g, numbers.z, mix(1.0, data.r, numbers.w));
+    var high = color;
+    if layers.pools.x > 0.0 {
+        let wide_across = across + vec2<f32>(POOL_BLUR, 0.0);
+        let wide_down = down + vec2<f32>(0.0, POOL_BLUR);
+        high = textureSampleGrad(colors, albedo_sampler, uv, wide_across, wide_down).rgb;
+    }
     return Mixed(
         before.base + weight * layer.tint_bumps.rgb * pow(color, vec3<f32>(CONTENT_GAMMA)),
         before.surface + weight * surface,
         before.bent + weight * vec3<f32>(bump.xy * layer.tint_bumps.w, bump.z),
+        before.high + weight * max(high.r, max(high.g, high.b)),
+        before.still,
     );
 }
 
+fn pooled(dry: Mixed, painted: f32) -> Mixed {
+    let level = painted * layers.pools.x;
+    let damp = saturate(level / DAMP_FULL_AT);
+    let standing = smoothstep(-POOL_EDGE, POOL_EDGE, level - dry.high);
+    let colour = mix(1.0, DAMP_DARK, damp) * mix(1.0, POOL_TURBID, standing);
+    let still = standing * standing * standing;
+    let rough = mix(dry.surface.y * mix(1.0, DAMP_ROUGH, damp), POOL_ROUGH, still * still * still);
+    return Mixed(
+        dry.base * colour,
+        vec4<f32>(
+            dry.surface.x * (1.0 - standing),
+            rough,
+            mix(dry.surface.z, POOL_REFLECTANCE, standing),
+            mix(dry.surface.w, 1.0, standing),
+        ),
+        mix(dry.bent, vec3<f32>(0.0, 0.0, 1.0), standing),
+        dry.high,
+        still,
+    );
+}
+
+fn shown_weights(paint: vec3<f32>) -> vec3<f32> {
+    if layers.pools.x > 0.0 {
+        let dry = layer_weights(vec3<f32>(paint.xy, 0.0), layers.repeats_hardness.w);
+        return vec3<f32>(dry.xy / (dry.x + dry.y), 0.0);
+    }
+    return layer_weights(paint, layers.repeats_hardness.w);
+}
+
 fn mixed_layers(input: Layered) -> Mixed {
-    let weights = layer_weights(input.paint, layers.repeats_hardness.w);
-    let step = Step(input.uv, dpdx(input.uv), dpdy(input.uv));
-    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0));
+    return mixed_at(input.paint, Step(input.uv, dpdx(input.uv), dpdy(input.uv)));
+}
+
+fn mixed_at(paint: vec3<f32>, step: Step) -> Mixed {
+    let weights = shown_weights(paint);
+    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0, 1.0);
     mixed = with_layer(mixed, weights.x, 0u, step, color_1, surface_1, bumps_1);
     mixed = with_layer(mixed, weights.y, 1u, step, color_2, surface_2, bumps_2);
     mixed = with_layer(mixed, weights.z, 2u, step, color_3, surface_3, bumps_3);
+    if layers.pools.x > 0.0 {
+        mixed = pooled(mixed, paint.z);
+    }
     return mixed;
 }
 
 fn layered_normal(input: Layered, mixed: Mixed, geometric: vec3<f32>) -> vec3<f32> {
     let bent = input.tangent * mixed.bent.x + input.bitangent * mixed.bent.y + geometric * mixed.bent.z;
     if dot(bent, bent) > 0.000001 {
+        if layers.pools.x > 0.0 {
+            return normalize(mix(normalize(bent), LEVEL, mixed.still));
+        }
         return normalize(bent);
     }
     return geometric;
@@ -170,7 +233,7 @@ fn layered_surface(input: Layered, mixed: Mixed) -> Out {
         input.normal,
         input.uv,
         vec4<f32>(input.color, 1.0),
-        vec4<f32>(0.0),
+        vec4<f32>(0.0, 0.0, 0.0, layers.pools.y * mixed.still),
         vec4<f32>(mixed.surface.x, max(mixed.surface.y, LEAST_ROUGH), mixed.surface.z, 1.0),
         vec4<f32>(0.0),
     );
@@ -212,16 +275,25 @@ pub(super) struct Numbers([u32; NUMBERS]);
 #[derive(Clone, Copy)]
 pub(super) struct Layered<'a> {
     pub pictures: [[Option<&'a Arc<Image>>; LAYERS]; 3],
+    pub heights: Option<[Option<&'a Arc<Image>>; LAYERS]>,
     pub numbers: Numbers,
 }
 
 impl<'a> Layered<'a> {
-    pub(super) fn of(scene: &'a Scene3, name: &str, material: &Material) -> Layered<'a> {
+    pub(super) fn of(
+        scene: &'a Scene3,
+        name: &str,
+        material: &Material,
+        level: Relief,
+    ) -> Layered<'a> {
         let names: [String; LAYERS] = std::array::from_fn(|at| layer_name(name, at));
         let named = |name: &dyn Fn(&str) -> String| {
             std::array::from_fn(|at| scene.textures.get(&name(&names[at])))
         };
         let bumps: [Option<&Arc<Image>>; LAYERS] = named(&bumps_picture_name);
+        let heights: [Option<&Arc<Image>>; LAYERS] = std::array::from_fn(|at| {
+            relief::height(scene, &names[at], &scene.material(&names[at]), level)
+        });
         let mut numbers = Vec::with_capacity(NUMBERS);
         for (at, name) in names.iter().enumerate() {
             let layer = scene.material(name);
@@ -231,8 +303,16 @@ impl<'a> Layered<'a> {
         }
         numbers.extend(material.repeats);
         numbers.push(layer_hardness(material.smoothness));
+        numbers.extend([material.pools, material.mirror, 0.0, 0.0]);
+        numbers.extend(
+            names
+                .iter()
+                .zip(heights)
+                .map(|(name, height)| height.map_or(0.0, |_| scene.material(name).depth)),
+        );
         Layered {
             pictures: [named(&str::to_string), named(&surface_picture_name), bumps],
+            heights: heights.iter().any(Option::is_some).then_some(heights),
             numbers: Numbers(std::array::from_fn(|at| {
                 numbers.get(at).map_or(0, |number| number.to_bits())
             })),
@@ -244,6 +324,11 @@ impl<'a> Layered<'a> {
             .into_iter()
             .zip(self.pictures)
             .flat_map(|(content, pictures)| pictures.map(|picture| (picture, content)))
+    }
+
+    pub(super) fn raised(&self) -> impl Iterator<Item = (Option<&'a Arc<Image>>, Content)> {
+        let heights = self.heights.into_iter().flatten();
+        heights.map(|height| (height, Content::Height))
     }
 
     pub(super) fn without_colours(
@@ -288,12 +373,13 @@ pub(super) fn pictures<'a>(
     group: &Group<'a>,
     material: &Material,
     view_mode: ViewMode,
+    level: Relief,
 ) -> shade::Pictures<'a> {
     let lit = view_mode == ViewMode::Lit;
     let layered = material.drawn == Drawn::Layers;
     if lit && layered && group.normal_map.is_some() {
         return shade::Pictures {
-            layered: Some(Layered::of(scene, group.material, material)),
+            layered: Some(Layered::of(scene, group.material, material, level)),
             ..shade::Pictures::default()
         };
     }
@@ -311,6 +397,9 @@ pub(super) fn pictures<'a>(
         normal: group.normal_map.filter(|_| lit),
         surface: more(surface_picture_name),
         glow: more(surface::glow_picture_name),
+        height: (lit && group.normal_map.is_some())
+            .then(|| relief::height(scene, name, material, level))
+            .flatten(),
         cut_out: lit && material.drawn == Drawn::CutOut,
         layered: None,
         stain: false,
@@ -325,31 +414,44 @@ struct BothLayered {
 pub(super) struct LayeredPipelines {
     texture_layout: wgpu::BindGroupLayout,
     pub stain_layout: wgpu::BindGroupLayout,
-    modules: [OnceLock<wgpu::ShaderModule>; 2],
-    pipelines: [OnceLock<BothLayered>; 2],
+    modules: [OnceLock<wgpu::ShaderModule>; Variant::COUNT],
+    pipelines: [OnceLock<BothLayered>; Variant::COUNT],
+}
+
+fn bindings(stain: bool) -> &'static [u32] {
+    match stain {
+        true => &PICTURES_UNDER_A_STAIN,
+        false => &PICTURES_OF_LAYERS,
+    }
 }
 
 impl LayeredPipelines {
+    pub(super) fn layout(
+        device: &wgpu::Device,
+        stain: bool,
+        more: &[u32],
+    ) -> wgpu::BindGroupLayout {
+        let mut entries = vec![
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            super::uniform_entry(5, (NUMBERS * size_of::<f32>()) as u64),
+        ];
+        let pictures = bindings(stain).iter().chain(more);
+        entries.extend(pictures.map(|at| super::texture_entry(*at)));
+        device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("tickora layers"),
+            entries: &entries,
+        })
+    }
+
     pub(super) fn new(device: &wgpu::Device) -> LayeredPipelines {
-        let layout = |pictures: &[u32]| {
-            let mut entries = vec![
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-                super::uniform_entry(5, (NUMBERS * size_of::<f32>()) as u64),
-            ];
-            entries.extend(pictures.iter().map(|at| super::texture_entry(*at)));
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("tickora layers"),
-                entries: &entries,
-            })
-        };
         LayeredPipelines {
-            texture_layout: layout(&PICTURES_OF_LAYERS),
-            stain_layout: layout(&PICTURES_UNDER_A_STAIN),
+            texture_layout: LayeredPipelines::layout(device, false, &[]),
+            stain_layout: LayeredPipelines::layout(device, true, &[]),
             modules: Default::default(),
             pipelines: Default::default(),
         }
@@ -361,24 +463,24 @@ impl MeshPipelines {
         &self,
         device: &wgpu::Device,
         probed: bool,
-        occluded: bool,
+        variant: Variant,
         cost: &mut FrameCost,
     ) -> &wgpu::RenderPipeline {
-        let both = self.layered.pipelines[usize::from(occluded)].get_or_init(|| {
+        let both = self.layered.pipelines[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let module = self.layered.modules[usize::from(occluded)].get_or_init(|| {
+            let module = self.layered.modules[variant.index()].get_or_init(|| {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("tickora layers"),
                     source: wgpu::ShaderSource::Wgsl(
-                        [&super::mesh_shader(occluded), LAYERS_SHADER]
+                        [&super::mesh_shader(variant), LAYERS_SHADER]
                             .concat()
                             .into(),
                     ),
                 })
             });
             let mut groups = vec![&self.frame_layout, &self.layered.texture_layout];
-            if occluded {
+            if variant.occluded {
                 groups.push(&self.occluded.openness_layout);
             }
             let made = |fragment| {
@@ -429,17 +531,14 @@ impl Renderer {
                 resource: buffer.as_entire_binding(),
             },
         ];
-        let (bindings, layout) = match pictures.stain {
-            true => (
-                PICTURES_UNDER_A_STAIN.as_slice(),
-                &self.mesh.layered.stain_layout,
-            ),
-            false => (
-                PICTURES_OF_LAYERS.as_slice(),
-                &self.mesh.layered.texture_layout,
-            ),
+        let layout = match (pictures.is_raised(), pictures.stain) {
+            (false, true) => &self.mesh.layered.stain_layout,
+            (false, false) => &self.mesh.layered.texture_layout,
+            (true, true) => &self.mesh.relief.stained_layers,
+            (true, false) => &self.mesh.relief.layered,
         };
-        entries.extend(bindings.iter().zip(&held).map(|(&binding, picture)| {
+        let places = bindings(pictures.stain).iter().chain(&relief::HEIGHTS);
+        entries.extend(places.zip(&held).map(|(&binding, picture)| {
             let view = picture.as_ref().map_or(&white, |picture| &picture.view);
             wgpu::BindGroupEntry {
                 binding,

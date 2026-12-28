@@ -2,7 +2,10 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_render::{Image, Layer, Material, MeshInstance, Scene3};
 
-use super::{Detailed, Joint, TICKS_A_SECOND, apart, flag, material, mix, smooth, towards, turn};
+use super::{
+    Detailed, Joint, TICKS_A_SECOND, apart, flag, material, mix, smooth, towards, turn,
+    without_a_body,
+};
 use crate::component::Hide;
 use crate::hide::{DROP_TICKS, Stage};
 use crate::shared;
@@ -176,6 +179,10 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     instance.rotation = root.rotation();
     instance.scale = SCALE;
     scene.instances.push(instance);
+}
+
+pub(crate) fn stand_in(scene: &mut Scene3) {
+    scene.instances.push(without_a_body(MESH_NAME));
 }
 
 pub fn repose(scene: &mut Scene3, body: Option<&Body>) {

@@ -1,20 +1,28 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
+use tickora_core::fx::Fx;
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, Tile, look};
+use tickora_mine::dream::place::ROCK_CELL;
+use tickora_mine::lantern::Light;
+use tickora_mine::{Dream, Eye, Mine, Start, TILE_CM, Tile, creature, look};
+use tickora_play::grid::Grid;
+use tickora_render::lamp_box::DEFAULT_FADE_CM;
 use tickora_render::{
-    AdapterChoice, Display, Effect, FrameCost, Image, OffscreenSurface, Renderer, Sampling, Scene3,
-    ViewMode,
+    AdapterChoice, Display, Effect, FrameCost, Image, LampBox, OffscreenSurface, Renderer,
+    Sampling, Scene3, ViewMode,
 };
 
 const USAGE: &str = "mine_walk_cost walk | looks | look ROW COLUMN YAW | parts ROW COLUMN YAW  [--frames N] \
-[--size WIDTH HEIGHT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE]\n\
+[--size WIDTH HEIGHT] [--resolution-scale PERCENT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE] [--lantern out|beam|glow] \
+[--ground mine|yard|dream] [--hunter] [--lamp-boxes] [--dead-generator]\n\
 Draws the mine under ground without a window, with the generator running and the lantern lit, \
-loaded as the game loads it.\n\
+loaded as the game loads it, with every setting the game starts with.\n\
+--ground walks above ground or in the dream instead. --hunter puts the one that hunts there 250 cm \
+ahead, on the open tile nearest to the look, in a new pose in every picture.\n\
 walk: walks through every tile and back at walking speed, thirty pictures for each second of the \
 game, looking left and right on the way. This is what a player feels.\n\
 looks: stands on every tile and looks four ways, N pictures each (12), and counts the last half: \
@@ -22,36 +30,48 @@ the first ones after a jump send meshes and find the card asleep, and no player 
 look: one place, N pictures (100), and says what the 1st, 2nd, 3rd, 10th and last cost.\n\
 parts: one place with everything, then without each thing that --without knows, N pictures (60) \
 each, the last half counted.\n\
---without leaves things out: stains, bulb-shadows, lantern-shadow, bulbs, contact-shadows, \
-fog, bounced-light, bloom, smooth-edges, slanted-filter.\n\
+--without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
+fog, bounced-light, real-surfaces, bloom, smooth-edges, slanted-filter, lamp-shades, places, pools, mirrors, relief, grade.\n\
+--lamp-boxes keeps every light but the lantern in a box just wider than its reach, to time what boxes cost.\n\
 --tile keeps looks to one tile and says what each of its four looks costs.\n\
 --rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
 The clock of the card is asked of nvidia-smi ten times a second. The sum for a GTX 1080 is card x \
-1.43 and processor x 1.25.";
+1.43 and processor x 1.25. TICKORA_MINE_KIT names the folder of the kit.";
 const CARD_OF_A_GTX_1080: f64 = 1.43;
 const PROCESSOR_OF_ITS_COMPUTER: f64 = 1.25;
 const WANTED_MS: f64 = 1000.0 / 30.0;
 const YAWS: [f64; 4] = [0.0, 90.0, 180.0, 270.0];
 const PITCH: f64 = -4.0;
 const SLOWEST_LISTED: usize = 8;
-const TILE_CM: f64 = 300.0;
+const HUNTER_AWAY_CM: f64 = 250.0;
+const HUNTER_CYCLE_PICTURES: f64 = 24.0;
+const PLACES_LISTED: usize = 12;
+const FEWEST_PICTURES_OF_A_PLACE: usize = 10;
 const TICKS_A_PICTURE: u64 = 2;
 const WALK_CM_A_PICTURE: f64 = 8.0;
 const TURN_DEGREES_A_PICTURE: f64 = 6.0;
 const LOOK_ASIDE_DEGREES: f64 = 55.0;
 const LOOK_ASIDE_SECONDS: f64 = 5.0;
 const PICTURES_A_SECOND: f64 = 30.0;
-const PARTS: [&str; 10] = [
+const PARTS: [&str; 18] = [
     "stains",
     "bulb-shadows",
     "lantern-shadow",
+    "fills",
     "bulbs",
     "contact-shadows",
     "fog",
     "bounced-light",
+    "real-surfaces",
     "bloom",
     "smooth-edges",
     "slanted-filter",
+    "lamp-shades",
+    "places",
+    "pools",
+    "mirrors",
+    "relief",
+    "grade",
 ];
 const TOLD: [usize; 5] = [1, 2, 3, 10, 30];
 
@@ -126,7 +146,7 @@ impl Taken {
 
 const COLUMNS: &str = "row,column,yaw,number,frame,card,processor,staged,geometry,shadow_lists,\
 textures,pipelines,record,submit,triangles,shadow_triangles,uploaded_kb,meshes_packed,\
-pictures_sent,clock,shadows,contact_shadows,surfaces,fog,bloom,grade,smooth_edges,text,lamps";
+pictures_sent,clock,shadows,contact_shadows,surfaces,mirrors,fog,bloom,grade,smooth_edges,stretch,text,lamps";
 
 struct Clock {
     asked: Option<Child>,
@@ -184,14 +204,27 @@ enum Asked {
     Parts((f64, f64), f64),
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Ground {
+    Mine,
+    Yard,
+    Dream,
+}
+
 struct Options {
     asked: Asked,
+    lantern: Option<Light>,
+    ground: Ground,
+    hunter: bool,
+    generator_runs: bool,
     frames: Option<usize>,
     size: (u32, u32),
+    display: Display,
     without: HashSet<String>,
     tile: Option<Tile>,
     rows: Option<String>,
     picture: Option<String>,
+    lamp_boxes: bool,
 }
 
 fn options() -> Result<Options, String> {
@@ -215,18 +248,27 @@ fn options() -> Result<Options, String> {
     };
     let mut options = Options {
         asked,
+        lantern: Some(Light::Beam),
+        ground: Ground::Mine,
+        hunter: false,
+        generator_runs: true,
         frames: None,
         size: (1920, 1080),
+        display: Display::default(),
         without: HashSet::new(),
         tile: None,
         rows: None,
         picture: None,
+        lamp_boxes: false,
     };
     while let Some(name) = args.next() {
         match name.as_str() {
             "--frames" => options.frames = Some(number(args.next())?.max(1.0) as usize),
             "--size" => {
                 options.size = (number(args.next())? as u32, number(args.next())? as u32);
+            }
+            "--resolution-scale" => {
+                options.display.resolution_scale = number(args.next())? as u32;
             }
             "--without" => {
                 let named = args.next().ok_or_else(wrong)?;
@@ -236,12 +278,42 @@ fn options() -> Result<Options, String> {
                 let (row, column) = (number(args.next())?, number(args.next())?);
                 options.tile = Some(Tile::new(row as i32, column as i32));
             }
+            "--lantern" => {
+                options.lantern = match args.next().as_deref() {
+                    Some("out") => None,
+                    Some("beam") => Some(Light::Beam),
+                    Some("glow") => Some(Light::Glow),
+                    _ => return Err(wrong()),
+                };
+            }
+            "--ground" => {
+                options.ground = match args.next().as_deref() {
+                    Some("mine") => Ground::Mine,
+                    Some("yard") => Ground::Yard,
+                    Some("dream") => Ground::Dream,
+                    _ => return Err(wrong()),
+                };
+            }
+            "--hunter" => options.hunter = true,
+            "--lamp-boxes" => options.lamp_boxes = true,
+            "--dead-generator" => options.generator_runs = false,
             "--rows" => options.rows = Some(args.next().ok_or_else(wrong)?),
             "--picture" => options.picture = Some(args.next().ok_or_else(wrong)?),
             _ => return Err(wrong()),
         }
     }
     Ok(options)
+}
+
+fn put_in_boxes(scene: &mut Scene3) {
+    let round =
+        |at: [f64; 3], reach: f64| Some(LampBox::new(at, [2.0 * (reach + DEFAULT_FADE_CM); 3]));
+    for spot in scene.spots.iter_mut().skip(1) {
+        spot.kept_in = round(spot.location, spot.attenuation_radius);
+    }
+    for light in &mut scene.lights {
+        light.kept_in = round(light.location, light.attenuation_radius);
+    }
 }
 
 fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
@@ -255,6 +327,9 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
             let lantern = scene.spots.iter_mut().take(1);
             lantern.for_each(|spot| spot.cast_shadows = false);
         }
+        "fills" => scene
+            .lights
+            .retain(|light| light.attenuation_radius != look::FILL_RADIUS_CM),
         "bulbs" => scene.spots.truncate(1),
         "contact-shadows" => scene.ssao = Default::default(),
         "fog" => {
@@ -263,9 +338,21 @@ fn leave_out(scene: &mut Scene3, name: &str) -> Result<(), String> {
             scene.spots.iter_mut().for_each(|spot| spot.haze = 0.0);
         }
         "bounced-light" => scene.indirect = Default::default(),
+        "real-surfaces" => {}
         "bloom" => scene.post.bloom = Default::default(),
         "smooth-edges" => scene.post.smooth_edges = false,
         "slanted-filter" => scene.sampling = Sampling::Trilinear { anisotropy: 1 },
+        "lamp-shades" => scene.spots.iter_mut().for_each(|spot| spot.shade = 0.0),
+        "places" => look::mine_wide_again(scene),
+        "pools" => scene
+            .materials
+            .values_mut()
+            .for_each(|material| material.pools = 0.0),
+        "mirrors" => scene.post.mirrors = tickora_render::Mirrors::OFF,
+        "grade" => scene.effects.grade = None,
+        "relief" => scene
+            .textures
+            .retain(|name, _| !name.ends_with(tickora_render::surface::HEIGHT_MARK)),
         _ => return Err(format!("nothing is called {name}\n{USAGE}")),
     }
     Ok(())
@@ -379,7 +466,7 @@ fn walked(tiles: &[Tile]) -> Vec<((f64, f64), f64)> {
                 f64::from(to.column - from.column),
             );
             let along = towards.1.atan2(-towards.0).to_degrees();
-            let pictures = (TILE_CM / WALK_CM_A_PICTURE).round() as usize;
+            let pictures = (f64::from(TILE_CM) / WALK_CM_A_PICTURE).round() as usize;
             for picture in 0..pictures {
                 let part = picture as f64 / pictures as f64;
                 ahead = turned_towards(ahead, along);
@@ -396,10 +483,57 @@ fn walked(tiles: &[Tile]) -> Vec<((f64, f64), f64)> {
     standing
 }
 
+fn grid_of(mine: &Mine) -> &Grid {
+    match mine.dream() {
+        Some(dream) => dream.grid(),
+        None => mine.grid(),
+    }
+}
+
+fn can_stand(grid: &Grid, tile: Tile) -> bool {
+    grid.cell(tile) != ROCK_CELL && !grid.has_mark(tile, "void")
+}
+
+fn yaw_towards(from: Tile, to: Tile) -> f64 {
+    let (up, right) = (from.row - to.row, to.column - from.column);
+    f64::from(right).atan2(f64::from(up)).to_degrees()
+}
+
+fn eye_at(grid: &Grid, at: (f64, f64), yaw: f64) -> Eye {
+    let tile = grid.centre(Tile::new(0, 0));
+    let x = tile.x.to_f64() - at.0 * f64::from(TILE_CM);
+    let y = tile.y.to_f64() + at.1 * f64::from(TILE_CM);
+    let floor = grid.floor_height(Fx::from_int(x as i32), Fx::from_int(y as i32));
+    Eye {
+        location: [x, y, floor.to_f64() + look::EYE_HEIGHT_CM],
+        yaw,
+        pitch: PITCH,
+    }
+}
+
+fn mine_of(options: &Options) -> Mine {
+    let shut = options.lantern != Some(Light::Glow);
+    if options.ground != Ground::Dream {
+        return Mine::starting(1, Start::Underground).with_the_shutter(shut);
+    }
+    Mine::starting(1, Start::Dream)
+        .dreaming(Dream::already_in_the_stable)
+        .dreaming(|dream| dream.with_the_shutter(shut))
+        .dreaming(|dream| match options.lantern {
+            Some(_) => dream,
+            None => dream.with_the_lamp_out(),
+        })
+}
+
 struct Measure<'a> {
+    display: Display,
     renderer: &'a Renderer,
     target: OffscreenSurface,
     mine: &'a Mine,
+    lamp_on: bool,
+    generator: Generator,
+    hunter: bool,
+    lamp_boxes: bool,
     without: HashSet<String>,
     clock: Clock,
     rows: Option<std::fs::File>,
@@ -408,16 +542,53 @@ struct Measure<'a> {
 
 impl Measure<'_> {
     fn staged(&self, at: (f64, f64), yaw: f64) -> Result<Scene3, String> {
-        let generator = Generator {
-            running: true,
-            fuel: 1_000,
+        let eye = eye_at(grid_of(self.mine), at, yaw);
+        let mut scene = match self.mine.dream() {
+            Some(_) => look::scene3(self.mine, self.tick, eye),
+            None => look::staged(self.mine, self.tick, eye, self.generator, self.lamp_on),
         };
-        let eye = look::eye_at(self.mine.grid(), at, yaw, PITCH);
-        let mut scene = look::staged(self.mine, self.tick, eye, generator, true);
+        if self.hunter {
+            self.bring_the_hunter(&mut scene, at, yaw)?;
+        }
+        if !self.without.contains("real-surfaces") {
+            look::real_surfaces(&mut scene.materials);
+        }
+        scene.post.smooth_edges = true;
         for name in &self.without {
             leave_out(&mut scene, name)?;
         }
+        if self.lamp_boxes {
+            put_in_boxes(&mut scene);
+        }
         Ok(scene)
+    }
+
+    fn bring_the_hunter(&self, scene: &mut Scene3, at: (f64, f64), yaw: f64) -> Result<(), String> {
+        let grid = grid_of(self.mine);
+        let here = Tile::new(at.0.round() as i32, at.1.round() as i32);
+        let off_the_look = |tile: &Tile| (yaw_towards(here, *tile) - yaw).to_radians().cos();
+        let ahead = (here.neighbours().into_iter())
+            .filter(|tile| can_stand(grid, *tile))
+            .max_by(|one, other| off_the_look(one).total_cmp(&off_the_look(other)))
+            .ok_or("nothing can stand beside that tile")?;
+        let towards = yaw_towards(here, ahead);
+        let (aside, along) = towards.to_radians().sin_cos();
+        let [x, y, z] = scene.camera.location;
+        let [x, y] = [x + along * HUNTER_AWAY_CM, y + aside * HUNTER_AWAY_CM];
+        let gait = self.tick as f64 / TICKS_A_PICTURE as f64 / HUNTER_CYCLE_PICTURES;
+        if self.mine.dream().is_some() {
+            creature::mare::vanish(scene);
+            let stands = [x, y, z - look::EYE_HEIGHT_CM];
+            let body = creature::mare::Body::walking_by(stands, towards + 180.0, gait, self.tick);
+            creature::mare::appear(scene, &body.posed_as("hunt", gait));
+        } else {
+            creature::vanish(scene);
+            let mut body = creature::Body::of(self.mine, self.tick, scene.camera.location);
+            (body.at, body.heading, body.hunt) = ([x, y], towards + 180.0, 1.0);
+            body.stride(gait * creature::CYCLE_CM);
+            creature::appear(scene, &body);
+        }
+        Ok(())
     }
 
     fn drawn(&mut self, at: (f64, f64), yaw: f64, number: usize) -> Result<Taken, String> {
@@ -430,7 +601,7 @@ impl Measure<'_> {
             &scene,
             &scene.camera,
             ViewMode::Lit,
-            &Display::default(),
+            &self.display,
             &[],
         )?;
         let taken = Taken {
@@ -462,6 +633,7 @@ fn told(taken: &[Taken]) {
         let name = format!("  {}", effect.name());
         row(&name, taken, |one| one.passes()[at]);
     }
+    row("draws", taken, |one| f64::from(one.cost.draws));
     row("triangles", taken, |one| f64::from(one.cost.triangles));
     row("triangles in shadows", taken, |one| {
         f64::from(one.cost.shadow_triangles)
@@ -484,6 +656,36 @@ fn told(taken: &[Taken]) {
     slowest.sort_by(|a, b| b.on_a_gtx_1080().total_cmp(&a.on_a_gtx_1080()));
     for one in slowest.iter().take(SLOWEST_LISTED) {
         println!("slow: {}", said(one));
+    }
+}
+
+fn told_by_place(taken: &[Taken]) {
+    let mut places: BTreeMap<(i32, i32, i32), Vec<Taken>> = BTreeMap::new();
+    for one in taken {
+        let quarter = (one.yaw / 90.0).round() as i32 % 4 * 90;
+        let place = (one.at.0.round() as i32, one.at.1.round() as i32, quarter);
+        places.entry(place).or_default().push(*one);
+    }
+    let mut ranked: Vec<_> = (places.into_iter())
+        .filter(|(_, taken)| taken.len() >= FEWEST_PICTURES_OF_A_PLACE)
+        .map(|(place, taken)| {
+            let mut sums: Vec<f64> = taken.iter().map(Taken::on_a_gtx_1080).collect();
+            (rank(&mut sums, 50), place, taken)
+        })
+        .collect();
+    ranked.sort_by(|one, other| other.0.total_cmp(&one.0));
+    for (middle, (row, column, yaw), taken) in ranked.iter().take(PLACES_LISTED) {
+        let of = |value: &dyn Fn(&Taken) -> f64| {
+            let mut values: Vec<f64> = taken.iter().map(value).collect();
+            rank(&mut values, 50)
+        };
+        println!(
+            "place: row {row} column {column} yaw {yaw}: {middle:.2} ms, card {:.2}, processor {:.2}, {:.0} triangles, {} pictures",
+            of(&Taken::card),
+            of(&Taken::processor),
+            of(&|one| f64::from(one.cost.triangles)),
+            taken.len()
+        );
     }
 }
 
@@ -515,15 +717,20 @@ fn main() -> Result<(), String> {
     let options = options()?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(options.size.0, options.size.1)?;
-    let mine = Mine::starting(1, Start::Underground);
-    let grid = mine.grid();
+    let mine = mine_of(&options);
+    let grid = grid_of(&mine);
     let tiles: Vec<Tile> = grid
         .tiles()
-        .filter(|tile| !grid.is_rock(*tile) && !grid.on_surface(*tile))
+        .filter(|tile| can_stand(grid, *tile))
+        .filter(|tile| match options.ground {
+            Ground::Mine => !mine.grid().on_surface(*tile),
+            Ground::Yard => mine.grid().on_surface(*tile),
+            Ground::Dream => true,
+        })
         .filter(|tile| options.tile.is_none_or(|only| only == *tile))
         .collect();
     if tiles.is_empty() {
-        return Err(format!("that tile is rock or above ground\n{USAGE}"));
+        return Err(format!("nobody can stand there\n{USAGE}"));
     }
     let rows = match &options.rows {
         Some(path) => {
@@ -536,35 +743,44 @@ fn main() -> Result<(), String> {
     };
     say_memory("before loading");
     let loading = Instant::now();
-    let first = look::eye_at(
+    let first = eye_at(
         grid,
         (f64::from(tiles[0].row), f64::from(tiles[0].column)),
         0.0,
-        PITCH,
     );
     let generator = Generator {
-        running: true,
+        running: options.generator_runs,
         fuel: 1_000,
     };
-    let mut everything = look::staged(&mine, 0, first, generator, true);
+    let lamp_on = options.lantern.is_some();
+    let mut everything = match mine.dream() {
+        Some(_) => look::scene3(&mine, 0, first),
+        None => look::staged(&mine, 0, first, generator, lamp_on),
+    };
     look::stock(&mut everything);
+    everything.post.smooth_edges = true;
     let read_ms = loading.elapsed().as_secs_f64() * 1000.0;
     say_memory("with every file read");
-    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
+    renderer.preload_offscreen(&mut target, &everything, &options.display)?;
     let loading_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let sent = target.cost();
     let held = pictures_of(&everything);
     drop(everything);
     let timed = renderer.time_effects(&mut target)?;
+    let kit = std::env::var(look::KIT_SWITCH).unwrap_or_default();
     println!(
-        "{}, {}x{}, {} tiles, without {:?}",
+        "{}, {}x{} at {}%, {} tiles, kit {}, without {:?}",
         renderer.info().name,
         options.size.0,
         options.size.1,
+        options.display.resolution_scale,
         tiles.len(),
+        if kit.is_empty() { "off" } else { &kit },
         options.without
     );
-    println!("loading {loading_ms:.0} ms, of which {read_ms:.0} ms reading files");
+    println!(
+        "loading {loading_ms:.0} ms, of which {read_ms:.0} ms reading files and laying stains"
+    );
     println!(
         "  sending pictures {:.0} ms, building pipelines {:.0} ms ({}), packing meshes {:.0} ms",
         sent.textures_ms, sent.pipelines_ms, sent.pipelines_created, sent.geometry_ms
@@ -582,6 +798,11 @@ fn main() -> Result<(), String> {
         renderer: &renderer,
         target,
         mine: &mine,
+        lamp_on,
+        generator,
+        display: options.display,
+        hunter: options.hunter,
+        lamp_boxes: options.lamp_boxes,
         without: options.without.clone(),
         clock: Clock::start(),
         rows,
@@ -594,6 +815,7 @@ fn main() -> Result<(), String> {
                 taken.push(measure.drawn(at, yaw, number)?);
             }
             told(&taken);
+            told_by_place(&taken);
         }
         Asked::Looks => {
             let frames = options.frames.unwrap_or(12);

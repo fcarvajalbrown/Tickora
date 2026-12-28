@@ -256,6 +256,7 @@ impl Arena {
                 specular_color: None,
                 cast_specular: true,
                 affected_by_ssao: false,
+                kept_in: None,
             })
             .collect();
         let textures = assets
@@ -278,6 +279,7 @@ impl Arena {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             ..Scene3::new(default_camera())
         }

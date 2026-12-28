@@ -9,6 +9,7 @@ pub(super) enum Slot {
     Light,
     Depth,
     Aired,
+    Mirrored,
     Haze,
     Normals,
     HalfDepth,
@@ -17,6 +18,7 @@ pub(super) enum Slot {
     Bloom(usize),
     BloomAcross(usize),
     Shown(wgpu::TextureFormat),
+    Lowered(wgpu::TextureFormat),
 }
 
 type Kept = ((u32, u32), wgpu::TextureView);
@@ -57,7 +59,7 @@ impl Scratch {
             Slot::HalfDepth => HALF_DEPTH_FORMAT,
             Slot::OpenHalf(_) => OPEN_HALF_FORMAT,
             Slot::Open => OPEN_FORMAT,
-            Slot::Shown(format) => format,
+            Slot::Shown(format) | Slot::Lowered(format) => format,
             _ => LIGHT_FORMAT,
         };
         let view = self

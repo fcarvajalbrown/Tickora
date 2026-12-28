@@ -65,7 +65,7 @@ fn scenes() -> Result<Vec<(&'static str, Scene3)>, String> {
                 at: [x, y, EYES_CM],
                 yaw: view.yaw,
                 pitch: view.pitch,
-                creature: look::eye(&cellar).creature,
+                ..look::eye(&cellar)
             };
             Ok((view.name, look::scene(&cellar, 0, eye)))
         })

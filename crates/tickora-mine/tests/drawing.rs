@@ -174,3 +174,52 @@ fn a_monster_seen_for_the_first_time_finds_everything_it_needs_on_the_card() {
         assert_eq!(first.allocations, 0, "{name}");
     }
 }
+
+fn all_reposed(mut scene: Scene3, mine: &Mine, tick: u64) -> Scene3 {
+    let at = scene.camera.location;
+    let mut stooper = creature::Body::of(mine, tick, at);
+    stooper.stride(40.0);
+    creature::repose(&mut scene, &stooper);
+    creature::hide::repose(
+        &mut scene,
+        creature::hide::Body::of(mine, tick, at).as_ref(),
+    );
+    let hers = mine
+        .dream()
+        .and_then(|dream| creature::mare::Body::of(dream, tick, at));
+    creature::mare::repose(&mut scene, hers.as_ref());
+    scene
+}
+
+#[test]
+fn a_scene_left_to_be_reposed_is_the_posed_one_once_it_is_reposed() {
+    let (hers, his) = (Tile::new(38, 16), Tile::new(38, 12));
+    let met = Mine::starting(1, Start::Dream)
+        .dreaming(Dream::already_in_the_stable)
+        .dreaming(|dream| dream.standing_at(his, 9_000, 0))
+        .dreaming(|dream| dream.with_the_mare_at(hers, his, Act::Prowl));
+    let mine = || Mine::starting(1, Start::Underground);
+    let from = |row, column, yaw| look::eye_at(mine().grid(), (row, column), yaw, -4.0);
+    let her_eye = look::eye(&met);
+    for (name, mine, eye) in [
+        ("the hunter", mine(), from(8.0, 8.0, 90.0)),
+        (
+            "the hide",
+            mine().with_the_hide_at(Tile::new(9, 7)),
+            from(11.0, 7.0, 0.0),
+        ),
+        ("the mare", met, her_eye),
+    ] {
+        for power in [true, false] {
+            let supply = look::Supply::of(power);
+            let posed = look::scene3_supplied(&mine, 7, eye, supply);
+            let left = look::scene3_to_repose(&mine, 7, eye, supply);
+            assert_ne!(posed, left, "{name} is not in the picture");
+            assert_eq!(posed.instances.len(), left.instances.len(), "{name}");
+            assert!(
+                all_reposed(posed, &mine, 7) == all_reposed(left, &mine, 7),
+                "{name}, power {power}"
+            );
+        }
+    }
+}

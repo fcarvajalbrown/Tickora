@@ -53,6 +53,13 @@ pub fn body_of(mine: &Mine, tick: u64) -> Option<Body> {
     }))
 }
 
+pub(crate) fn stand_in(scene: &mut Scene3, body: Option<Body>) {
+    if let Some(body) = body {
+        mare::vanish(scene);
+        mare::stand_in(scene, &body);
+    }
+}
+
 pub fn join(scene: &mut Scene3, body: Option<Body>) {
     if let Some(body) = body {
         mare::vanish(scene);

@@ -1609,3 +1609,168 @@ A way round that stays: an agent with its own file tools can change any file of 
 
 - **A change of the person overwritten in the moment before** is only looked at. The server sends finished places; a person's move that comes after its last look is replaced without a word, and undo of the agent's step brings it back. A number would mend it: the state already carries `revision`, so `Request::Run` would send the one the server last saw, and the editor would refuse a change to an object or setting that another step touched since. Refusing every older number is about 40 lines in `serve.rs`, `client.rs` and `desk.rs`, and one more try by the agent, but refuses also when the person changed something else. Refusing only what was touched needs the editor to remember which step made which number: about 100 lines more. An old server without the number would still be taken. Estimates, not built.
 - **New games** no longer get `old_and_new.rs`, the two recordings of the old cellar and `wider_room.rs`, because a maker's first change breaks them for good. `tests/letters` itself still goes along: `levels.rs`, `rules.rs`, `saving.rs`, `things.rs`, `editor.rs` and a test in `src/cellar.rs` play the old cellar, whatever the maker does to the new one. All of it goes with step 27.
+
+## The corner of the boarded road
+
+- **Open, nine choices:** the eye's own light, haze under bulbs, the fill, the fog's colour, vignette and saturation, specks, light for the whole mine or one place, floor tints, things laid by hand. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/mine-standard.md`.
+- **Open, eight more, from the second half:** the fill's reach, the fog's colour again, haze in the long haulage (view 03 is worse than before and was not mended), soot on every cap, a damp floor in the boarded road, scans in place of made things, the new arm, the shutter's surface. Same table.
+- The corner's third part, light: twelve choices (the shade as a number on the light, where it is drawn, its cone, the bulb in the dish, the housing light, air by place, the long haulage's haze, the boarded road's air, how places meet, reflections, where water stands, the dish's depth) are open in the table at the end of `docs/design/mine-standard.md`, each with its options and how to undo it.
+- **Open, eight choices, the player's hand, sleeve and lantern:** which lantern, bare hand or glove, the sleeve down or turned up, the size of the pictures, the old hand files, the glass as a cut-out, the arm darkened near a hanging lamp, a frame's triangle limit. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/player-hand.md`.
+- **Open, five more, the hand's mending:** the arm in its full colour near a hanging lamp, another name for the skin's material or a change to `real_surfaces`, the lantern open or shut in the judged view, the size of a shaded lamp's bulb, how the colour grade switch is tested. Same table.
+
+## The limit of each effect (open, for Felipe)
+
+Measured in `docs/design/mine-speed.md`. All are in `crates/tickora-mine/tests/cost.rs`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Limits of counts | a quarter to a third over today's most; tighter; none | with the kit 900 draws of 696, 250,000 triangles of 207,000, 240,000 in shadow maps of 183,000, 330 stained pieces of 255, 10 lamps of 9, 80 haze steps of 64, 32 mirror steps of 32; the mine without the kit and the dream have their own | the three `MOST_` lists |
+| Limits of times on an RTX 3060, ms | about a quarter over today's; by a budget of 33.3 ms | surfaces 11.5 of 9.3, contact shadows 0.92 of 0.73, mirrors 0.36 of 0.29, fog 0.32 of 0.25, smooth edges 0.28 of 0.21, shadow maps 0.15 of 0.10 (0.12 in a walk), bloom and grading 0.12 of 0.09 each | `MOST_MS` |
+| Where times are held | asked for by name on an RTX 3060; in every test run | asked for by name: GitHub has no card, and a test that fails by chance is worse than none | the `ignore` line |
+| Pose a creature once in a picture | leave it; change the call between the game and the look | changed: about 1.1 ms for a GTX 1080 with the hunter near, the pictures are the same files | revert the `perf(mine)` commit |
+
+## The joined mine (open, for Felipe)
+
+On `overnight/mine-joined`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the kit of walls and floors reaches players. Today the game finds it only through `TICKORA_MINE_KIT`: a clone or the zip shows the old walls, floors and timber, no stains and no lamp dishes, with the new hand, air and grade | a. commit the made kit once under `assets/gen` when its look is approved, and load it without the variable (recommended: ADR 0004 keeps made files there and ADR 0025 allows loose files). It is 47 MB, 37 packed, beside 84 MB today, and every new version stays in the history. b. first make its 25 MB of meshes and 23 MB of pictures smaller, then a. c. keep it out of git, attach it to a release and put it in the zip while packaging: a clone still shows the old mine | nothing built. ADR 0004 says made files are committed and must stay small; it does not say whether 47 MB is small | none needed |
+| The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
+| What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
+| The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
+
+## The lamp box (open, for Felipe)
+
+His answer 4.2 was a box around the lamp that its light cannot leave. The box is built on `overnight/lamp-box`, `docs/design/lamp-box.md`. These are the choices he has not made. The first is the form of level files, so it is his before a release.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The names in level files, on `point_light` and `spot_light` | `in_box`, `box_size`, `box_offset`, `box_turn`, `box_fade` (recommended: plain, they sort together, and `size` and `offset` are the words of the boxes that exist); the same words without `box_`, which would make a lamp look like it has a size; a placed object of its own that lamps name, as in The Bunker | the first | rename in `engine_kinds.rs`, `tickora-level/src/objects.rs`, `tickora-objects/src/lamp.rs` and `changing.rs`, `tickora-editor/src/handles.rs`; no level of ours uses them yet |
+| Which way the box lies | along the level, with a turn of its own (recommended: The Bunker does so, and a ceiling lamp points down); turned with the lamp | along the level | `kept_in` in `tickora-level/src/objects.rs` and `lamp_box` in `tickora-objects/src/lamp.rs` |
+| Its edge | soft, inside the box, 20 cm unless set; hard, as in The Bunker | soft | default of `box_fade` to 0 |
+| A creature's rule for a player who stands in light | a lamp in a box lights nobody beyond it (recommended: else a player in a dark doorway is seen as lit); the box is only picture | the first, in whole numbers. Levels without a box keep their state hash | the first lines of `reaches` in `tickora-objects/src/lamp.rs` |
+| A box that keeps light out of a place, which one level of The Bunker has twice | later, when a level needs it (recommended); now | not built | none needed |
+| When the shaders of boxes are built | while the game loads, when any level it can reach has a box (recommended: about five seconds at the start, no stop later); at the first box in view, which stops the game; behind a loading picture at each exit, which does not exist yet | the first | `lamp_boxes_ahead` in `tickora-level/src/parts.rs` and `preload` in `templates/starter/src/game.rs` |
+
+## Depth in walls (open, for Felipe)
+
+On `overnight/relief`; the page is `docs/design/depth-in-walls.md`. The words are those of `docs/design/bunker-air.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The words in a material file | `height_picture` and `depth`; `relief_picture` and `relief_depth`; HPL's `HeightMap` and `HeightMapScale` | `height_picture`, `depth` in cm (recommended: the picture is called what every texture site calls it, and centimetres can be measured on a wall) | `KNOWN_MEMBERS` and `Slot` in `surface.rs`; no committed file uses them yet, so it is free until the first wall has one |
+| The words in the panel | *Height Picture* and *Depth*; *Relief Picture* and *Relief* | *Height Picture*, *Depth* | `MEMBERS` in `material_members.rs` |
+| The words in the mine's menu | "Depth in walls" / "Profundidad en muros" with off, simple, full; "Relief" / "Relieve" (the line on normal maps already says relief); HPL's "Parallax" | "Depth in walls" | `Field::Relief` in `coal-mine/src/settings.rs`, `relief_name` in `graphics.rs` |
+| What each preset takes | Low off, the rest full; Low off, Medium simple, High and Epic full; all full | the second (HPL2 has a simple level for low quality too) | `Preset::graphics` |
+| White or black is deep | white is high; white is deep, as in HPL3 | white is high: the scans come that way | `sunk` in `renderer/relief.rs` |
+| The switch stands in the menu before a wall of the mine has a height picture, so there it changes nothing today | keep it and lay the trial's pictures next; hide it until then | kept; the mine's makers lay the pictures (recommended: the three trial walls first). **No download with a switch that does nothing** | the line in `GRAPHICS`, `coal-mine/src/menu.rs` |
+| Depths of the trial | brick 1.5 cm, plaster 0.4, coal 2.5, shale 2, floor 2, soot 0.8; half; double | the first, judged by eye on the sheet | `tools/height_pictures/mine_trial.json` |
+
+## One colour grade (open, for Felipe)
+
+On `overnight/grade`; the page is "What is built of the grade" in `docs/design/bunker-air.md`. The Bunker has one lookup for the whole level, laid after the encode, and can mix up to eight.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The numbers of the mine's grade (`work/night-look/grade.jpg`, and five side by side in `grade-five.jpg`) | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; half as strong again; the starting numbers of the plan, harder and paler; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
+| Where it holds | the whole mine and its yard; under ground only; each place its own | the whole mine and its yard, not the dream (recommended until places have their own, step C4) | `effects` in `look/mod.rs` |
+| The cool shadows and the saturation of a place | keep them under the grade; take them out, as the plan says for later | kept (recommended: the grade cannot take colour out of the shade alone, and they do) | `cool_shadows` and `saturation` in `places.rs` |
+| The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
+| The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
+| Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
+
+## The light of the lantern and the lamps (open, for Felipe)
+
+On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same title.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the combs go | four times the slope bias; a map twice as fine; two maps | the bias: free, and the finer map made the black patches larger. A thing that lies close to a wall loses a little of its shadow at the edge | HPL2 has a bias for each light; The Bunker's lantern has 1024 cells over 60 degrees | `open_shadow_slope` in `LANTERN`, 1.0 |
+| How much the flame's shadow is filled | little (3), middle (5), much (6) | 5: light over shadow 2.0 and 3.8 | 2.1 to 4.1 measured; two round lights of 1 and 4 m around the hand | `open_round_intensity`, 0.75, and `open_intensity`, 75 |
+| The open lantern's beam points lower | 0, 15, 20 degrees | 20, for the floor | not known | `open_dip` |
+| Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
+| Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
+| Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |
+
+## Dark wood and the old things near the eye (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunker's wood is 0.26 to 0.43 as bright as the wall beside it, and its small things near the eye are finished ones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the wood is | the report's 66/58/50 and 88/84/78, which gave 0.98 and 0.99 of the rock; 45/44/43, 59/57/53 and brown 48/38/29 | the second. The Bunker's wood is 0.26 to 0.43 of its wall | tones of `wood_*` in `kit.json` |
+| Soot along the grain | none; in the wood's own picture; more stains | the picture: it costs nothing on the card | `streaks` of `kit_wood` |
+| Pale dust at the foot of the timber | kept; taken out | taken out. The Bunker's wood is darkest at the floor | the rule in `mine.marks.json` before 45335fec |
+| Large damp and soot marks | none; about one on most walls of rock | the second | the two rules "a large ..." in `mine.marks.json` |
+| The old loose things on a tile of the kit | left; left out; the kit's own in the same place | the third | `STAND_INS` in `look/laid.rs` to empty |
+| Old puddles | drawn; left out; the wet road's floor on those six tiles | the third. In roads c and r the floor of another road lies on one tile | `standing` in `floors`, then `lay.py`, and `PUDDLE` in `look/laid.rs` |
+| Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
+| The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
+| The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
+
+## The rock (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunker's walls carry damp, soot, chipped edges and large shifts of tone in the wall's own picture and in decals over it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the large marks of the rock lie | stains; painted on the corners of the kit's walls; both | both: the soft and large ones painted, which is free on the card, the sharp ones as stains | `Lived` in `rock.py`; the rules after "lime from the joints" in `mine.marks.json` |
+| How strong the colours of the rock are | none; as in the photographs, where grey and red brown are close; three times that, which was drawn and looked like paint | the second | `hues` of `kit_stone` and `kit_lime`, tones of `stone_ochre` and `stone_rust` in `kit.json` |
+| Where water comes out | anywhere by lot; one place on a wall, with its dark run, lime and ochre together | the second | `SEEPS_OF_TEN` in `look/marks.rs` |
+| The dense wall of (10, 7), once left bare by choice | bare; with the marks of the others | with them: it is a wall players stand in front of | `look_dense` in the rules of `mine.marks.json` |
+| The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
+| The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
+| The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
+
+## The joined look of the mine (open, for Felipe)
+
+On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`, "The time".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How long the slowest place may take on the RTX 3060, card, slowest 1% | 9.9 ms as until now, found with the lantern shut and before lamps were made cheaper; 8.5 with the lantern open, and 9.9 never crossed; the most a GTX 1080 allows by the sum, 12.4 | nothing changed yet. Recommended: 8.5, because the program should now take about 8.1, and 9.9 would let 2 ms go unseen. The Bunker's notes here name no limit for a picture | none needed |
+
+## What a stranger found in the renderer (open, for Felipe)
+
+On `overnight/renderer-mends`. "Not found" means the notes on The Bunker and its public forerunners say nothing.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| *Depth in walls* in games made from the starter | a row with off, simple, full; also a row *Quality* with Low, Medium, High, Epic as in the mine | the first: only depth would hang on *Quality* there, so High and Epic would be the same picture | The Bunker has parallax on or off and a quality for it | `Field::Relief` out of `SETTINGS` in `templates/starter/src/screens.rs` |
+| When the shaders of another setting are built | all at the start, for every setting; at the switch, behind the menu; at the first picture that needs them | the second: the start stays short, and no stop comes in play | not found | `Game::shaders` answers 0 |
+| The lantern's shadow bias while the shutter moves | one jump in the middle, as before; steps of one, four values, two more small programs at the start; a value for every picture, which needs a program each | the second. To be judged in pictures | not found | the line `shadow_slope_bias_mul` in `beam`, `look/mod.rs` |
+| A lamp whose box is out of view, in a picture an agent takes without a size | counts, as before; is left out as in the game | the first: the agent's eye may stand elsewhere | not found | `picture: None` in `look::eye` of the starter |
+| A soft edge of a box and the creature (finding 10) | lit anywhere inside the box, as now; lit only inside the box less half its fade | nothing changed. Recommended: the second, because the player stands in the dark there | its boxes have hard edges, so the question does not arise | none needed |
+| A lamp of strength 0 that casts shadows or has haze (finding 6) | still draws its shadow map and starts the haze, as now; left out of both | nothing changed, the sentence in the CHANGELOG was corrected. The mine loads the shadow program of the open flame with such a lamp. Recommended: leave it | not found | none needed |
+| The scene is copied in a picture where a box is out of view (finding 7) | as now; the renderer takes two lists of lamps instead | nothing changed: the starter and the editor now leave such lamps out before, so only scenes made by hand, and boxes hidden by a wall, still pay. Recommended: measure first, `docs/design/mine-speed.md` has the command | not found | none needed |
+
+## The size of the picture (open, for Felipe)
+
+On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the sheet `work/night-look/wide.jpg`. His answer 4.1: every pixel of the screen, with a setting to lower it. The Bunker has a slider called Resolution Scale, at 100% unless the player moves it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The first start on a screen of 3840. By the sum a GTX 1080 reaches about 25 frames a second there (41.2 ms), 37 at 2560x1440 (26.7 ms) and 60 at 1920x1080 (16.5 ms); no GTX 1080 has run it | always 100%, and the player lowers it; the first start chooses 75% on a large screen; a switch that lowers the picture by itself when frames are late, which The Bunker also has, off at first | always 100% (recommended: it is what he said and what The Bunker does, and a stronger card would lose sharpness for nothing. 75% holds 30 there, and 100% holds at 2560). The switch would be the next piece to build, not this one | `resolution_scale` in `Settings::default`, `tickora-app` and `coal-mine`; the first start of the mine leaves it at 100% for every card |
+| How far the slider goes | 25% to 100%; up to 200% as in The Bunker, which draws four times the pixels | 25% to 100% in steps of 5 (recommended: he asked for a setting that lowers) | `LEAST_RESOLUTION` and `WHOLE_RESOLUTION` in `tone.rs` |
+| Its name and place | "Resolution scale", as The Bunker, beside Fullscreen; "Screen percentage", as Unreal; a part of Quality | the first (recommended: Quality then keeps meaning effects only) | the label in both `settings.rs`, `DISPLAY` in `menu.rs` |
+| How a lowered picture is stretched | a Catmull-Rom curve, Unreal's default; plain linear, softer; hard squares | the curve (recommended: sharper, 0.4 ms at 3840 on the RTX 3060). How The Bunker stretches is not known | `STRETCH_SHADER` in `renderer/stretch.rs` |
+| Film grain on a large picture | as large to the eye as at 1080; one pixel always, which nearly vanishes at 2160 | as large to the eye (recommended). The Bunker's grain on 4K is not known | `grain_of` in `post.rs` |
+| The most pixels in one picture | 7680x4320, about 1.7 GB; only what the card allows, 16384x16384, which would not fit in its memory | 7680x4320 (recommended: larger windows are stretched and do not crash) | `MOST_PIXELS` in `tickora-render` |
+| Titles at 2160 | two larger faces in the program, 0.7 MB; smaller titles | the larger faces (recommended). Nothing changes at 1080 | `SIZES` in `bake_font.py` |
+| Screenshots an agent asks for | stay at 2048; as large as the card allows | stay (recommended: larger ones cost an agent more to look at) | `MAX_SIZE` in `tickora-mcp` |
+
+## The first start and the leaving of the mine (open, for Felipe)
+
+On `overnight/mine-ready`. "Amnesia" is the public source of The Dark Descent, its launcher included; The Bunker is what our notes know of it. How The Bunker starts its window and which language it begins in was not found in three searches; the [page on HPL3's start file](https://wiki.frictionalgames.com/page/HPL3/Launch_Configuration) names one fixed first language, `english.lang`.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| The new walls beside the program or inside it | files in `assets/gen/mine_kit`, in the project and in the zip; packed into the program | files (recommended: ADR 0028 says plain files, and a lost one is found by the check) | plain files in the game's folder | `kit` in `crates/coal-mine/Cargo.toml`, `folder` in `look/laid.rs` |
+| What is on screen while the mine loads | the title where the menu will have it, over black, and a line that moves; a drawn picture; the word "Loading" | the title and the line (recommended: it needs no words and goes over into the menu) | the word for loading and pictures with text between levels | `waiting` in `play.rs` |
+| The window at the first start | the whole screen; a window of 1280x720, as before | the whole screen (recommended: a small window on a large screen looks broken) | the launcher takes the size of the screen and has full screen ticked | `stored.fullscreen` in `Config::open` |
+| The language at the first start | ask once, English or Spanish; follow the system; English until changed | ask once (recommended: Amnesia does not follow the system, and to ask Windows would need a new library) | a fixed first language; the launcher offers all before the game starts | `is_new` in `Play::new` |
+| The quality at the first start | by the kind of card: its own card Epic, a card inside the processor Low, unknown Medium; a list of cards by name; ask the player | by the kind (recommended: by estimate a GTX 1080 holds 30 at Epic up to 2560x1440, and we have measured no other card. A weak old card still gets Epic) | both pick it from the name of the card, The Bunker from its memory too; the launcher takes medium for an unknown card. Our graphics library does not tell the memory | `Preset::fitting` in `graphics.rs` |
+| Closing the window in a run | ask once in the menu, a second close ends the game; close at once, as before | ask (recommended: a run is lost by it) | in a run the X saves and goes to the menu, and there a second one ends the game. We cannot save, so we ask | `close` in `play.rs` |
+| Where the player learns that nothing is saved | one line on the title screen; a page before each run; only when he leaves | the line, "A short game. It does not save." (recommended: seen before Start, and no extra step) | does not arise, it saves | `NOT_SAVED` in `screens.rs` |
+| The maker of the stains in the credits before the new walls are in | name him now; only with the new walls | now (recommended: he cannot be forgotten later) | not found | the row "Stains" in `screens.rs` |

@@ -31,18 +31,19 @@ All of it before the first download, over the whole mine, one pass after another
 | Walls made of three layers | In Progress: engine and an example, not in the mine | `docs/design/surfaces.md` |
 | Stains on walls | In Progress: placed in the editor; none in the mine | `docs/design/bunker-air.md` |
 | Particles, dust in the beam | Not Started | same; `docs/design/surfaces.md` |
-| Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
+| Depth in walls (relief mapping) | In Progress: engine, panel and setting; no wall of the mine has a height picture yet | `docs/design/depth-in-walls.md` |
+| Colour grading | Not Started, designed | `docs/design/bunker-air.md` |
 | Varied shapes and tunnels, clutter | In Progress: new walls on `overnight/kit` | `docs/design/mine-look.md` |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress: scripts and list only; the mine's pictures are mostly 128 pixels | `docs/design/scanned-models.md` |
-| Lamps that do not shine through walls: a box around the lamp | Not Started | `notes/overnight-decisions.md`, answer 4.2 |
-| Pictures as wide as the screen, with a setting to lower them | Not Started: 2048 pixels is the limit | same, answer 4.1 |
-| Time per effect, with a limit that fails a test | In Progress: the timer is built, the limit is not | `crates/tickora-render/tests/frame_cost.rs` |
+| Lamps that do not shine through walls: a box around the lamp | In Progress: built and measured on `overnight/lamp-box`. The names of its settings are open for Felipe; no lamp of the mine or the starter has one | `docs/design/lamp-box.md` |
+| Pictures as wide as the screen, with a setting to lower them | In Progress: built and measured on `overnight/wide-pictures`; not seen in a window of 2560 or 3840 yet | `docs/design/picture-size.md` |
+| Time per effect, with a limit that fails a test | Complete: counts everywhere, times on an RTX 3060; the limits are open for Felipe | `crates/tickora-mine/tests/cost.rs` |
 
 ## 0.9.0: the mine played from start to end
 
 | What | Status | Where |
 | --- | --- | --- |
-| Frame time with the lantern out, as a beam and as a glow | Not Started | `docs/release/mine-0.10.0.md`, item 5 |
+| Frame time with the lantern out, as a beam and as a glow | Complete: every place holds 33.3 ms by the sum for a GTX 1080 | `docs/design/mine-speed.md` |
 | Felipe plays it in its window with headphones | Felipe: no person has played it yet | same page, step 4 |
 | 30 frames a second at 1920x1080 on a real GTX 1080 | Felipe finds the person | `docs/research/five-dollar-game.md` |
 

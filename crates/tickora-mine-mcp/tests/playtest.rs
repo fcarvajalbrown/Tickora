@@ -71,6 +71,9 @@ fn a_forbidden_tool_is_never_used() {
         assert_eq!(play(&job).count("lamp wound"), 0);
     }
     assert!(kit_of("no-ladder").is_err());
+    assert!(!kit_of("all").unwrap().placed.more_lamps);
+    assert!(kit_of("more-lamps").unwrap().placed.more_lamps);
+    assert!(kit_of("more-lamps+no-wind").unwrap().placed.more_lamps);
 }
 
 #[test]

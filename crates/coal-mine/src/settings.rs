@@ -1,12 +1,17 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-pub use tickora_app::settings::{BRIGHTNESS, FILE, FRAME_LIMITS, SENSITIVITY, VOLUME_STEPS};
-use tickora_app::settings::{gain, gamma, next_sensitivity, next_view_width, share_of};
+pub use tickora_app::settings::{
+    BRIGHTNESS, FILE, FRAME_LIMITS, RESOLUTION_SCALE, SENSITIVITY, VOLUME_STEPS,
+};
+use tickora_app::settings::{
+    gain, gamma, next_resolution_scale, next_sensitivity, next_view_width, resolution_filled,
+    share_of,
+};
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
 use tickora_mine::{Language, Words, look};
-use tickora_render::{ShadowQuality, ViewMode};
+use tickora_render::{AdapterInfo, Relief, ShadowQuality, ViewMode};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
 
@@ -26,6 +31,7 @@ pub enum Field {
     ShadowFilter,
     ContactShadows,
     NormalMaps,
+    Relief,
     Specular,
     RealSurfaces,
     SmoothEdges,
@@ -39,6 +45,7 @@ pub enum Field {
     BeamPattern,
     Language,
     Fullscreen,
+    ResolutionScale,
     ViewWidth,
     Brightness,
     VSync,
@@ -52,12 +59,13 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 28] = [
+    pub const ALL: [Field; 30] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
         Field::ContactShadows,
         Field::NormalMaps,
+        Field::Relief,
         Field::Specular,
         Field::RealSurfaces,
         Field::SmoothEdges,
@@ -71,6 +79,7 @@ impl Field {
         Field::BeamPattern,
         Field::Language,
         Field::Fullscreen,
+        Field::ResolutionScale,
         Field::ViewWidth,
         Field::Brightness,
         Field::VSync,
@@ -90,6 +99,7 @@ impl Field {
             Field::ShadowFilter => Words::new("Shadow edges", "Bordes de sombra"),
             Field::ContactShadows => Words::new("Contact shadows", "Sombras de contacto"),
             Field::NormalMaps => Words::new("Normal maps", "Mapas de normales"),
+            Field::Relief => Words::new("Depth in walls", "Profundidad en muros"),
             Field::Specular => Words::new("Specular", "Reflejos"),
             Field::RealSurfaces => Words::new("Real surfaces", "Superficies reales"),
             Field::SmoothEdges => Words::new("Smooth edges", "Bordes suaves"),
@@ -103,6 +113,7 @@ impl Field {
             Field::BeamPattern => Words::new("Beam pattern", "Dibujo del haz"),
             Field::Language => Words::new("Language", "Idioma"),
             Field::Fullscreen => Words::new("Fullscreen", "Pantalla completa"),
+            Field::ResolutionScale => Words::new("Resolution scale", "Escala de resolución"),
             Field::ViewWidth => Words::new("Width of the view", "Ancho de la vista"),
             Field::Brightness => Words::new("Brightness", "Brillo"),
             Field::VSync => Words::same("VSync"),
@@ -138,6 +149,10 @@ impl Field {
                 "Relief on rock, timber, gravel and metal.",
                 "Relieve en roca, madera, grava y metal.",
             ),
+            Field::Relief => Words::new(
+                "Joints that move as you do. Needs Normal maps.",
+                "Juntas que se mueven. Pide Mapas de normales.",
+            ),
             Field::Specular => Words::new(
                 "Shine where light glances off a surface.",
                 "Brillo donde la luz roza una superficie.",
@@ -172,8 +187,8 @@ impl Field {
             ),
             Field::Vignette => Words::new("Darker corners.", "Esquinas más oscuras."),
             Field::ColourGrade => Words::new(
-                "Takes some of the colour out.",
-                "Le quita algo de color a la imagen.",
+                "Shade a little purple, flames more amber.",
+                "Sombra algo violeta, llamas más ámbar.",
             ),
             Field::BeamPattern => Words::new(
                 "Rings and a ragged rim in the lantern beam.",
@@ -183,6 +198,10 @@ impl Field {
                 Words::new("Menus, prompts and endings.", "Menús, avisos y finales.")
             }
             Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
+            Field::ResolutionScale => Words::new(
+                "Percent of the screen. Lower is faster, softer.",
+                "Porcentaje de la pantalla. Más bajo: más rápido.",
+            ),
             Field::ViewWidth => Words::new(
                 "Degrees you see from left to right.",
                 "Grados que ves de izquierda a derecha.",
@@ -229,7 +248,11 @@ impl Field {
     pub fn is_switch(self) -> bool {
         !matches!(
             self,
-            Field::ViewWidth | Field::Brightness | Field::Volume | Field::Sensitivity
+            Field::ResolutionScale
+                | Field::ViewWidth
+                | Field::Brightness
+                | Field::Volume
+                | Field::Sensitivity
         )
     }
 }
@@ -252,6 +275,7 @@ pub struct Settings {
     pub run_toggle: bool,
     pub head_bob: u32,
     pub fullscreen: bool,
+    pub resolution_scale: u32,
     pub view_width: i32,
     pub vsync: bool,
     pub frame_limit: u32,
@@ -271,6 +295,7 @@ impl Default for Settings {
             run_toggle: false,
             head_bob: HEAD_BOB_STEPS,
             fullscreen: false,
+            resolution_scale: RESOLUTION_SCALE.1,
             view_width: VIEW_WIDTH.1,
             vsync: true,
             frame_limit: 0,
@@ -326,6 +351,9 @@ impl Settings {
                 self.language = turned(&Language::ALL, self.language, direction);
             }
             Field::Fullscreen => self.fullscreen = !self.fullscreen,
+            Field::ResolutionScale => {
+                self.resolution_scale = next_resolution_scale(self.resolution_scale, direction);
+            }
             Field::VSync => self.vsync = !self.vsync,
             Field::FrameLimit => {
                 self.frame_limit = turned(&FRAME_LIMITS, self.frame_limit, direction);
@@ -347,6 +375,9 @@ impl Settings {
                 self.graphics.contact_shadows = !self.graphics.contact_shadows;
             }
             Field::NormalMaps => self.graphics.normal_maps = !self.graphics.normal_maps,
+            Field::Relief => {
+                self.graphics.relief = turned(&Relief::ALL, self.graphics.relief, direction);
+            }
             Field::Specular => self.graphics.specular = !self.graphics.specular,
             Field::RealSurfaces => self.graphics.real_surfaces = !self.graphics.real_surfaces,
             Field::SmoothEdges => self.graphics.smooth_edges = !self.graphics.smooth_edges,
@@ -382,6 +413,7 @@ impl Settings {
             }),
             Field::Language => self.language.name().to_string(),
             Field::Fullscreen => switch(self.fullscreen),
+            Field::ResolutionScale => self.resolution_scale.to_string(),
             Field::VSync => switch(self.vsync),
             Field::FrameLimit => match self.frame_limit {
                 0 => say(off),
@@ -395,6 +427,7 @@ impl Settings {
             Field::ShadowFilter => say(graphics::shadow_filter_name(self.graphics.shadow_filter)),
             Field::ContactShadows => switch(self.graphics.contact_shadows),
             Field::NormalMaps => switch(self.graphics.normal_maps),
+            Field::Relief => say(graphics::relief_name(self.graphics.relief)),
             Field::Specular => switch(self.graphics.specular),
             Field::RealSurfaces => switch(self.graphics.real_surfaces),
             Field::SmoothEdges => switch(self.graphics.smooth_edges),
@@ -420,6 +453,7 @@ impl Settings {
                 f64::from(self.brightness - BRIGHTNESS.0) / f64::from(BRIGHTNESS.1 - BRIGHTNESS.0),
             ),
             Field::Volume => Some(f64::from(self.volume) / f64::from(VOLUME_STEPS)),
+            Field::ResolutionScale => Some(resolution_filled(self.resolution_scale)),
             Field::Sensitivity => Some(share_of(self.sensitivity, SENSITIVITY)),
             _ => None,
         }
@@ -431,7 +465,7 @@ impl Stored for Settings {
         let mut text = String::new();
         let _ = write!(
             text,
-            "language={}\nbrightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\nview_width={}\n",
+            "language={}\nbrightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\nresolution_scale={}\nview_width={}\n",
             self.language.code(),
             self.brightness,
             self.volume,
@@ -440,12 +474,13 @@ impl Stored for Settings {
             self.run_toggle,
             self.head_bob,
             self.fullscreen,
+            self.resolution_scale,
             self.view_width,
         );
         let graphics = self.graphics;
         let _ = write!(
             text,
-            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\nspecular={}\nreal_surfaces={}\nsmooth_edges={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
+            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\ndepth_in_walls={}\nspecular={}\nreal_surfaces={}\nsmooth_edges={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
             self.vsync,
             self.frame_limit,
             self.stats,
@@ -453,6 +488,7 @@ impl Stored for Settings {
             graphics.shadow_filter.name(),
             graphics.contact_shadows,
             graphics.normal_maps,
+            graphics.relief.name(),
             graphics.specular,
             graphics.real_surfaces,
             graphics.smooth_edges,
@@ -480,6 +516,12 @@ impl Stored for Settings {
             "run_toggle" => flag(value, &mut self.run_toggle),
             "head_bob" => within(value, 0, HEAD_BOB_STEPS, &mut self.head_bob),
             "fullscreen" => flag(value, &mut self.fullscreen),
+            "resolution_scale" => within(
+                value,
+                RESOLUTION_SCALE.0,
+                RESOLUTION_SCALE.1,
+                &mut self.resolution_scale,
+            ),
             "view_width" => within(value, VIEW_WIDTH.0, VIEW_WIDTH.1, &mut self.view_width),
             "vsync" => flag(value, &mut self.vsync),
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
@@ -490,6 +532,9 @@ impl Stored for Settings {
                 .is_some(),
             "contact_shadows" => flag(value, &mut self.graphics.contact_shadows),
             "normal_maps" => flag(value, &mut self.graphics.normal_maps),
+            "depth_in_walls" => Relief::parse(value)
+                .map(|relief| self.graphics.relief = relief)
+                .is_some(),
             "specular" => flag(value, &mut self.graphics.specular),
             "real_surfaces" => flag(value, &mut self.graphics.real_surfaces),
             "smooth_edges" => flag(value, &mut self.graphics.smooth_edges),
@@ -502,6 +547,12 @@ impl Stored for Settings {
             "colour_grade" => flag(value, &mut self.graphics.colour_grade),
             "beam_pattern" => flag(value, &mut self.graphics.beam_pattern),
             _ => false,
+        }
+    }
+
+    fn fill_in(&mut self, was_read: &[&str]) {
+        if !was_read.contains(&"depth_in_walls") {
+            self.graphics = self.graphics.with_the_relief_of_its_preset();
         }
     }
 }
@@ -518,6 +569,7 @@ pub struct Config {
     stored: Settings,
     overrides: Overrides,
     path: Option<PathBuf>,
+    is_new: bool,
 }
 
 impl Config {
@@ -526,6 +578,7 @@ impl Config {
             stored,
             overrides,
             path,
+            is_new: false,
         }
     }
 
@@ -541,7 +594,9 @@ impl Config {
         };
         let path = folder.join(FILE);
         let found = data::existing(folder, FILE);
-        let (stored, messages) = store::load(&found);
+        let is_new = !found.exists();
+        let (mut stored, messages) = store::load::<Settings>(&found);
+        stored.fullscreen |= is_new;
         for message in messages {
             report::tell(message);
         }
@@ -552,7 +607,33 @@ impl Config {
                 path.display()
             ));
         }
-        Config::new(stored, overrides, Some(path))
+        Config {
+            is_new,
+            ..Config::new(stored, overrides, Some(path))
+        }
+    }
+
+    pub fn is_new(&self) -> bool {
+        self.is_new
+    }
+
+    pub fn fit(&mut self, card: &AdapterInfo) {
+        if self.is_new {
+            self.stored.graphics = Preset::fitting(card).graphics();
+        }
+    }
+
+    pub fn speak(&mut self, language: Language) {
+        self.stored.language = language;
+        self.keep();
+    }
+
+    fn keep(&self) {
+        if let Some(path) = &self.path
+            && let Err(error) = store::save(path, &self.stored)
+        {
+            report::tell(format!("settings not saved: {error}"));
+        }
     }
 
     pub fn effective(&self) -> Settings {
@@ -587,11 +668,7 @@ impl Config {
             }
             _ => self.stored.adjust(field, direction),
         }
-        if let Some(path) = &self.path
-            && let Err(error) = store::save(path, &self.stored)
-        {
-            report::tell(format!("settings not saved: {error}"));
-        }
+        self.keep();
     }
 }
 
@@ -619,6 +696,49 @@ mod tests {
         assert_eq!(Config::open(&Options::default()).path, None);
     }
 
+    #[test]
+    fn a_first_start_fills_the_screen_and_fits_the_card_and_later_ones_keep_what_was_chosen() {
+        let folder = scratch("first");
+        let options = Options {
+            data: Some(folder.clone()),
+            ..Options::default()
+        };
+        let card = |name: &str, device_type: &str| AdapterInfo {
+            name: name.to_string(),
+            backend: "dx12".to_string(),
+            device_type: device_type.to_string(),
+        };
+        for (name, kind, preset) in [
+            ("NVIDIA GeForce GTX 1080", "discrete_gpu", Preset::Epic),
+            ("UHD Graphics 630", "integrated_gpu", Preset::Low),
+            ("Some card", "other", Preset::Medium),
+        ] {
+            let mut config = Config::open(&options);
+            assert!(config.is_new());
+            config.fit(&card(name, kind));
+            let first = config.effective();
+            assert!(first.fullscreen);
+            assert_eq!(first.graphics.preset(), Some(preset), "{name}");
+            assert_eq!(first.resolution_scale, 100, "{name}");
+        }
+        let windowed = Options {
+            size: Some((800, 600)),
+            ..options.clone()
+        };
+        assert!(!Config::open(&windowed).effective().fullscreen);
+        let mut config = Config::open(&options);
+        config.adjust(Field::Fullscreen, 1);
+        config.speak(Language::Spanish);
+        let mut config = Config::open(&options);
+        config.fit(&card("UHD Graphics 630", "integrated_gpu"));
+        let kept = config.effective();
+        assert!(!config.is_new() && !kept.fullscreen);
+        assert_eq!(kept.language, Language::Spanish);
+        assert_eq!(kept.graphics.preset(), Some(Preset::Epic));
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(!Config::open(&Options::default()).is_new());
+    }
+
     fn changed() -> Settings {
         Settings {
             language: Language::Spanish,
@@ -629,6 +749,7 @@ mod tests {
             run_toggle: true,
             head_bob: 2,
             fullscreen: true,
+            resolution_scale: 65,
             view_width: 66,
             vsync: false,
             frame_limit: 120,
@@ -711,6 +832,21 @@ mod tests {
             (true, 0, ViewMode::Lit)
         );
         assert_eq!(f64::from(settings.view_width), look::FOV);
+    }
+
+    #[test]
+    fn a_file_from_before_depth_in_walls_keeps_its_preset() {
+        for preset in Preset::ALL {
+            let kept = Settings {
+                graphics: preset.graphics(),
+                ..Settings::default()
+            };
+            let text = kept.to_text();
+            let lines = text.lines().filter(|line| !line.starts_with("depth_in"));
+            let old: Vec<&str> = lines.collect();
+            let (read, messages) = Settings::parse(&old.join("\n"));
+            assert_eq!((read, messages.len()), (kept, 0), "{preset:?}");
+        }
     }
 
     #[test]

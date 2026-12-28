@@ -5,8 +5,8 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::tone;
 use tickora_render::{
-    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, OrthoCamera, PerspectiveCamera, PixelRect,
-    Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
+    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, MAX_SIZE, MIN_SIZE, OrthoCamera,
+    PerspectiveCamera, PixelRect, Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
 };
 
 use crate::host::Host;
@@ -383,13 +383,15 @@ fn numbers<const N: usize>(
 }
 
 fn size(args: &Map<String, Value>, key: &str) -> Result<u32, String> {
-    match args.get(key) {
-        None => Ok(DEFAULT_SIZE),
-        Some(value) => value
-            .as_u64()
-            .and_then(|size| u32::try_from(size).ok())
-            .ok_or_else(|| format!("argument {key:?} must be a whole number")),
+    let Some(value) = args.get(key) else {
+        return Ok(DEFAULT_SIZE);
+    };
+    let size = value.as_u64().and_then(|size| u32::try_from(size).ok());
+    let size = size.ok_or_else(|| format!("argument {key:?} must be a whole number"))?;
+    if !(MIN_SIZE..=MAX_SIZE).contains(&size) {
+        return Err(format!("{key} must be from {MIN_SIZE} to {MAX_SIZE}"));
     }
+    Ok(size)
 }
 
 #[cfg(test)]

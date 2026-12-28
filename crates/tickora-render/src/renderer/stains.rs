@@ -7,20 +7,23 @@ use super::cost::{self, FrameCost};
 use super::layers::{self, LAYERS_SHADER, Layered};
 use super::sight::{Sight, Solid};
 use super::stream::Stream;
-use super::{DEPTH_FORMAT, LIGHT_FORMAT, Renderer, TRIANGLES, TextureOf, device, shade};
+use super::{
+    DEPTH_FORMAT, LIGHT_FORMAT, Renderer, TRIANGLES, TextureOf, Variant, device, relief, shade,
+};
 use crate::decal::{Corner, Cut, Marks, Paints, bumps_picture_name};
 use crate::image::Image;
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Primitive;
+use crate::relief::Relief;
 use crate::scene3::{MATERIAL_BYTES_SIZE, Material, MeshInstance, Scene3};
-use crate::surface::{Drawn, LEAST_ROUGH, Shading, surface_picture_name};
+use crate::surface::{Drawn, LAYERS, LEAST_ROUGH, Shading, layer_name, surface_picture_name};
 
 const CORNER_BYTES: u64 = 76;
 const INDEX_BYTES: u64 = 4;
 const PLACED_BYTES: u64 = 48 + MATERIAL_BYTES_SIZE as u64 + 16;
 const LEAST_PLACES: u64 = 16 << 10;
 
-const STAIN_SHADER: &str = "
+pub(super) const STAIN_SHADER: &str = "
 struct Stained {
     @builtin(position) position: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -36,6 +39,7 @@ struct Stained {
     @location(10) stain_bitangent: vec3<f32>,
     @location(11) @interpolate(flat) bumps_wall_rough: vec2<f32>,
     @location(12) wall_paint: vec3<f32>,
+    WHERE_IT_IS_SEEN
 }
 
 @vertex
@@ -75,6 +79,7 @@ fn vs_stain(
     out.stain_bitangent = -cross(out.normal, along);
     out.bumps_wall_rough = bump_hand_bumps_rough.zw;
     out.wall_paint = wall_paint.rgb;
+    SEEN_FROM_THE_EYE
     return out;
 }
 
@@ -173,7 +178,7 @@ fn fs_stain_covers_probed(input: Stained) -> @location(0) vec4<f32> {
 const LEAST_COVERED: f32 = 0.004;
 ";
 
-const LAYERED_STAIN_SHADER: &str = "
+pub(super) const LAYERED_STAIN_SHADER: &str = "
 fn with_layer_under(
     before: vec4<f32>,
     weight: f32,
@@ -226,6 +231,18 @@ fn fs_stain_covers_layers_probed(input: Stained) -> @location(0) vec4<f32> {
 }
 ";
 
+const FLAT: [(&str, &str); 2] = [("WHERE_IT_IS_SEEN", ""), ("SEEN_FROM_THE_EYE", "")];
+const RAISED: [(&str, &str); 2] = [
+    (
+        "WHERE_IT_IS_SEEN",
+        "@location(13) from_eye_depth: vec4<f32>,",
+    ),
+    (
+        "SEEN_FROM_THE_EYE",
+        "out.from_eye_depth = vec4<f32>(world - frame.camera_offset_texels.xyz, tint.w);",
+    ),
+];
+
 const DARKENS: wgpu::BlendState = wgpu::BlendState {
     color: wgpu::BlendComponent {
         src_factor: wgpu::BlendFactor::Dst,
@@ -250,6 +267,14 @@ struct OverLayers {
     covers_probed: wgpu::RenderPipeline,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct Seen<'a> {
+    pub scene: &'a Scene3,
+    pub view: &'a Sight,
+    pub variant: Variant,
+    pub level: Relief,
+}
+
 struct Placed {
     solid: Solid,
     corners: Range<u64>,
@@ -269,9 +294,9 @@ struct Shelf {
 }
 
 pub(super) struct Stains {
-    open: OnceLock<Built>,
-    occluded: OnceLock<Built>,
-    over_layers: [OnceLock<OverLayers>; 2],
+    built: [OnceLock<Built>; Variant::COUNT],
+    over_layers: [OnceLock<OverLayers>; Variant::COUNT],
+    over_relief: [OnceLock<Built>; 2 * relief::KINDS],
     shelf: Mutex<Shelf>,
     flat: Arc<Image>,
 }
@@ -279,9 +304,9 @@ pub(super) struct Stains {
 impl Default for Stains {
     fn default() -> Self {
         Stains {
-            open: OnceLock::new(),
-            occluded: OnceLock::new(),
+            built: Default::default(),
             over_layers: Default::default(),
+            over_relief: Default::default(),
             shelf: Mutex::new(Shelf {
                 kept: HashMap::new(),
                 places: Stream::vertices("tickora stain places", LEAST_PLACES),
@@ -337,6 +362,8 @@ enum Under<'a> {
     Flat,
     Bumps(&'a Arc<Image>),
     Layers(&'a str),
+    Raised(&'a Arc<Image>, &'a Arc<Image>),
+    RaisedLayers(&'a str),
 }
 
 impl<'a> Under<'a> {
@@ -349,11 +376,34 @@ impl<'a> Under<'a> {
         }
     }
 
+    fn raised(scene: &'a Scene3, primitive: &'a Primitive, level: Relief) -> Option<Under<'a>> {
+        let map = primitive.normal_map.as_ref()?;
+        let name = primitive.material.as_str();
+        let height = |name: &str| relief::height(scene, name, &scene.material(name), level);
+        if layers::has_layers(scene, name) {
+            let any = (0..LAYERS).any(|at| height(&layer_name(name, at)).is_some());
+            return any.then_some(Under::RaisedLayers(name));
+        }
+        Some(Under::Raised(&map.image, height(name)?))
+    }
+
+    fn is_raised(&self) -> bool {
+        matches!(self, Under::Raised(..) | Under::RaisedLayers(_))
+    }
+
+    fn is_layered(&self) -> bool {
+        matches!(self, Under::Layers(_) | Under::RaisedLayers(_))
+    }
+
     fn is(&self, other: &Under<'_>) -> bool {
         match (self, other) {
             (Under::Flat, Under::Flat) => true,
             (Under::Bumps(one), Under::Bumps(other)) => Arc::ptr_eq(one, other),
             (Under::Layers(one), Under::Layers(other)) => one == other,
+            (Under::RaisedLayers(one), Under::RaisedLayers(other)) => one == other,
+            (Under::Raised(one, high), Under::Raised(other, higher)) => {
+                Arc::ptr_eq(one, other) && Arc::ptr_eq(high, higher)
+            }
             _ => false,
         }
     }
@@ -394,6 +444,7 @@ fn place_bytes(
     material: &Material,
     wall: &Material,
     own_bumps: bool,
+    raised: bool,
 ) {
     let instance = wanted.instance;
     let primitive = &instance.mesh.primitives[wanted.cut.primitive];
@@ -412,6 +463,7 @@ fn place_bytes(
         [x, y, z].into_iter().flatten().map(|value| value as f32),
     );
     bytes.extend_from_slice(&material.bytes());
+    let last = bytes.len() - 4;
     let layered = primitive.normal_map.is_some() && wall.drawn == Drawn::Layers;
     let wall_is_new = wall.shading == Shading::New || layered;
     let both_new = material.shading == Shading::New && wall_is_new;
@@ -421,6 +473,9 @@ fn place_bytes(
         0.0
     };
     put(bytes, [bump, hand, own, wall_rough]);
+    if raised {
+        bytes[last..last + 4].copy_from_slice(&wall.depth.to_le_bytes());
+    }
 }
 
 impl Kept {
@@ -472,13 +527,64 @@ impl Kept {
     }
 }
 
+pub(super) fn needed(scene: &Scene3) -> (bool, bool) {
+    let marked = scene.instances.iter().filter_map(|instance| {
+        let (_, cuts) = instance.marks.as_ref()?.of(&instance.mesh)?;
+        Some((instance, cuts))
+    });
+    let mut stains = false;
+    for (instance, cuts) in marked {
+        for cut in cuts.iter() {
+            stains = true;
+            let under = &instance.mesh.primitives[cut.primitive];
+            let covers = matches!(cut.paints, Paints::Covers);
+            if covers && matches!(Under::of(scene, under), Under::Layers(_)) {
+                return (true, true);
+            }
+        }
+    }
+    (stains, false)
+}
+
+pub(super) fn needed_on_relief(scene: &Scene3) -> relief::Raised {
+    let mut found = relief::Raised::default();
+    if !relief::has_heights(scene) {
+        return found;
+    }
+    for instance in &scene.instances {
+        let marks = instance.marks.as_ref();
+        let Some((_, cuts)) = marks.and_then(|marks| marks.of(&instance.mesh)) else {
+            continue;
+        };
+        for cut in cuts {
+            let wall = &instance.mesh.primitives[cut.primitive];
+            if let Some(under) = Under::raised(scene, wall, Relief::Full) {
+                found.add(true, under.is_layered());
+            }
+        }
+    }
+    found
+}
+
 impl Stains {
-    fn built(&self, renderer: &Renderer, occluded: bool, cost: &mut FrameCost) -> &Built {
-        let slot = if occluded { &self.occluded } else { &self.open };
-        slot.get_or_init(|| {
+    pub(super) fn build(
+        &self,
+        renderer: &Renderer,
+        is_over_layers: bool,
+        variant: Variant,
+        cost: &mut FrameCost,
+    ) {
+        self.built(renderer, variant, cost);
+        if is_over_layers {
+            self.over_layers(renderer, false, variant, cost);
+        }
+    }
+
+    fn built(&self, renderer: &Renderer, variant: Variant, cost: &mut FrameCost) -> &Built {
+        self.built[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let built = build(renderer, occluded);
+            let built = build(renderer, variant);
             cost.pipelines_created += 3;
             cost.pipelines_ms += cost::milliseconds(start);
             built
@@ -489,13 +595,13 @@ impl Stains {
         &self,
         renderer: &Renderer,
         probed: bool,
-        occluded: bool,
+        variant: Variant,
         cost: &mut FrameCost,
     ) -> &wgpu::RenderPipeline {
-        let both = self.over_layers[usize::from(occluded)].get_or_init(|| {
+        let both = self.over_layers[variant.index()].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
-            let built = build_over_layers(renderer, occluded);
+            let built = build_over_layers(renderer, variant);
             cost.pipelines_created += 2;
             cost.pipelines_ms += cost::milliseconds(start);
             built
@@ -507,19 +613,59 @@ impl Stains {
         }
     }
 
+    pub(super) fn build_raised(
+        &self,
+        renderer: &Renderer,
+        level: Relief,
+        variant: Variant,
+        layered: bool,
+        cost: &mut FrameCost,
+    ) {
+        self.over_relief(renderer, level, variant, layered, cost);
+    }
+
+    fn over_relief(
+        &self,
+        renderer: &Renderer,
+        level: Relief,
+        variant: Variant,
+        layered: bool,
+        cost: &mut FrameCost,
+    ) -> &Built {
+        let slot = 2 * relief::kind(level, variant) + usize::from(layered);
+        self.over_relief[slot].get_or_init(|| {
+            let _building = device::lock_building();
+            let start = Instant::now();
+            let built = build_on_relief(renderer, level, variant, layered);
+            cost.pipelines_created += 3;
+            cost.pipelines_ms += cost::milliseconds(start);
+            built
+        })
+    }
+
     pub(super) fn gather(
         &self,
         renderer: &Renderer,
-        scene: &Scene3,
-        view: &Sight,
-        occluded: bool,
+        seen: Seen<'_>,
         texture_of: &mut TextureOf<'_>,
         cost: &mut FrameCost,
     ) -> Result<Option<Gathered>, String> {
+        let Seen {
+            scene,
+            view,
+            variant,
+            level: relief,
+        } = seen;
+        let relief = if relief::has_heights(scene) {
+            relief
+        } else {
+            Relief::Off
+        };
         let mut shelf = self.shelf.lock().unwrap_or_else(|e| e.into_inner());
         let Shelf { kept, places } = &mut *shelf;
         kept.retain(|_, kept| kept.marks.strong_count() > 0);
         let mut unders: Vec<Under<'_>> = Vec::new();
+        let mut raised: HashMap<*const Primitive, Option<Under<'_>>> = HashMap::new();
         let mut wanted: Vec<Wanted<'_>> = Vec::new();
         let mut looks: Vec<(Arc<str>, usize)> = Vec::new();
         for instance in &scene.instances {
@@ -538,9 +684,17 @@ impl Stains {
                 let Some(placed) = &known.cuts[number] else {
                     continue;
                 };
-                let beneath = match cut.paints {
-                    Paints::Darkens => Under::Flat,
-                    Paints::Covers => Under::of(scene, &instance.mesh.primitives[cut.primitive]),
+                let wall = &instance.mesh.primitives[cut.primitive];
+                let raised = match relief {
+                    Relief::Off => None,
+                    _ => *raised
+                        .entry(std::ptr::from_ref(wall))
+                        .or_insert_with(|| Under::raised(scene, wall, relief)),
+                };
+                let beneath = match (raised, cut.paints) {
+                    (Some(raised), _) => raised,
+                    (None, Paints::Darkens) => Under::Flat,
+                    (None, Paints::Covers) => Under::of(scene, wall),
                 };
                 let known_under = unders.iter().position(|known| known.is(&beneath));
                 let under = known_under.unwrap_or_else(|| {
@@ -569,12 +723,14 @@ impl Stains {
             .into_iter()
             .map(|(name, under)| {
                 let bumps = scene.textures.get(&bumps_picture_name(&name));
-                let (normal, layered) = match unders[under] {
-                    Under::Flat => (Some(&self.flat), None),
-                    Under::Bumps(map) => (Some(map), None),
-                    Under::Layers(wall) => {
+                let (normal, height, layered) = match unders[under] {
+                    Under::Flat => (Some(&self.flat), None, None),
+                    Under::Bumps(map) => (Some(map), None, None),
+                    Under::Raised(map, height) => (Some(map), Some(height), None),
+                    Under::Layers(wall) | Under::RaisedLayers(wall) => {
                         let mixing = scene.material(wall);
-                        (None, Some(Layered::of(scene, wall, &mixing)))
+                        let layered = Layered::of(scene, wall, &mixing, relief);
+                        (None, None, Some(layered))
                     }
                 };
                 let group = texture_of(shade::Pictures {
@@ -582,6 +738,7 @@ impl Stains {
                     normal,
                     surface: scene.textures.get(&surface_picture_name(&name)),
                     glow: Some(bumps.unwrap_or(&self.flat)),
+                    height,
                     cut_out: false,
                     layered,
                     stain: true,
@@ -594,9 +751,12 @@ impl Stains {
         if textures.is_empty() {
             return Ok(None);
         }
-        let built = self.built(renderer, occluded, cost);
+        let built = self.built(renderer, variant, cost);
+        for under in unders.iter().filter(|under| under.is_raised()) {
+            self.over_relief(renderer, relief, variant, under.is_layered(), cost);
+        }
         if unders.iter().any(|under| matches!(under, Under::Layers(_))) {
-            self.over_layers(renderer, probed, occluded, cost);
+            self.over_layers(renderer, probed, variant, cost);
         }
         if wanted.is_empty() {
             return Ok(None);
@@ -624,12 +784,14 @@ impl Stains {
                 let primitive = &one.instance.mesh.primitives[one.cut.primitive];
                 let bumpy = primitive.normal_map.is_some();
                 let wall = layers::lit_material(scene, &primitive.material, bumpy);
-                place_bytes(&mut places.bytes, one, &material, &wall, bumped);
+                let raised = unders[one.under].is_raised();
+                place_bytes(&mut places.bytes, one, &material, &wall, bumped, raised);
                 let end = places.bytes.len() as u64;
                 let known = &kept[&one.kept];
                 let (Some(buffer), Some(placed)) = (&known.buffer, &known.cuts[one.number]) else {
                     continue;
                 };
+                cost.draws += 1;
                 cost.triangles += placed.count / 3;
                 ones.push(One {
                     buffer: buffer.clone(),
@@ -639,11 +801,18 @@ impl Stains {
                     place: start..end,
                 });
             }
-            let pipeline = match run[0].cut.paints {
-                Paints::Darkens => &built.darkens,
-                Paints::Covers => match unders[run[0].under] {
-                    Under::Layers(_) => self.over_layers(renderer, probed, occluded, cost),
-                    Under::Flat | Under::Bumps(_) => covers,
+            let under = &unders[run[0].under];
+            let over = under
+                .is_raised()
+                .then(|| self.over_relief(renderer, relief, variant, under.is_layered(), cost));
+            let pipeline = match (run[0].cut.paints, over) {
+                (Paints::Darkens, Some(over)) => &over.darkens,
+                (Paints::Covers, Some(over)) if probed => &over.covers_probed,
+                (Paints::Covers, Some(over)) => &over.covers,
+                (Paints::Darkens, None) => &built.darkens,
+                (Paints::Covers, None) => match under {
+                    Under::Layers(_) => self.over_layers(renderer, probed, variant, cost),
+                    _ => covers,
                 },
             };
             runs.push(Run {
@@ -661,7 +830,7 @@ impl Stains {
 
 fn parts(
     renderer: &Renderer,
-    occluded: bool,
+    variant: Variant,
     pictures: &wgpu::BindGroupLayout,
     shaders: &[&str],
 ) -> (wgpu::ShaderModule, wgpu::PipelineLayout) {
@@ -669,14 +838,14 @@ fn parts(
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora stains"),
         source: wgpu::ShaderSource::Wgsl(
-            [super::mesh_shader(occluded), shaders.concat()]
+            [super::mesh_shader(variant), shaders.concat()]
                 .concat()
                 .into(),
         ),
     });
     let mesh = &renderer.mesh;
     let mut groups = vec![Some(&mesh.frame_layout), Some(pictures)];
-    if occluded {
+    if variant.occluded {
         groups.push(Some(&mesh.occluded.openness_layout));
     }
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -687,10 +856,47 @@ fn parts(
     (module, layout)
 }
 
-fn build_over_layers(renderer: &Renderer, occluded: bool) -> OverLayers {
+fn marked(shader: &str, marks: [(&str, &str); 2]) -> String {
+    marks
+        .into_iter()
+        .fold(shader.to_string(), |source, (mark, code)| {
+            source.replace(mark, code)
+        })
+}
+
+fn build_on_relief(renderer: &Renderer, level: Relief, variant: Variant, layered: bool) -> Built {
+    let own = marked(STAIN_SHADER, RAISED);
+    let (pictures, stains, under, fragments) = match layered {
+        true => (
+            &renderer.mesh.relief.stained_layers,
+            [&own, LAYERED_STAIN_SHADER].concat(),
+            LAYERS_SHADER,
+            ["fs_stain_covers_layers", "fs_stain_covers_layers_probed"],
+        ),
+        false => (
+            &renderer.mesh.relief.one,
+            own,
+            "",
+            ["fs_stain_covers", "fs_stain_covers_probed"],
+        ),
+    };
+    let stains = relief::stain_shader(level, layered, &stains);
+    let (module, layout) = parts(renderer, variant, pictures, &[under, &stains]);
+    let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
+    let made = |fragment, blend| pipeline(&renderer.device, &module, &layout, fragment, blend);
+    let [covers, covers_probed] = fragments;
+    Built {
+        darkens: made("fs_stain_darkens", DARKENS),
+        covers: made(covers, over),
+        covers_probed: made(covers_probed, over),
+    }
+}
+
+fn build_over_layers(renderer: &Renderer, variant: Variant) -> OverLayers {
     let pictures = &renderer.mesh.layered.stain_layout;
-    let shaders = [LAYERS_SHADER, STAIN_SHADER, LAYERED_STAIN_SHADER];
-    let (module, layout) = parts(renderer, occluded, pictures, &shaders);
+    let stains = marked(STAIN_SHADER, FLAT);
+    let shaders = [LAYERS_SHADER, &stains, LAYERED_STAIN_SHADER];
+    let (module, layout) = parts(renderer, variant, pictures, &shaders);
     let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
     let made = |fragment| pipeline(&renderer.device, &module, &layout, fragment, over);
     OverLayers {
@@ -699,9 +905,9 @@ fn build_over_layers(renderer: &Renderer, occluded: bool) -> OverLayers {
     }
 }
 
-fn build(renderer: &Renderer, occluded: bool) -> Built {
+fn build(renderer: &Renderer, variant: Variant) -> Built {
     let pictures = &renderer.mesh.bumped_texture_layout;
-    let (module, layout) = parts(renderer, occluded, pictures, &[STAIN_SHADER]);
+    let (module, layout) = parts(renderer, variant, pictures, &[&marked(STAIN_SHADER, FLAT)]);
     let over = wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING;
     let made = |fragment, blend| pipeline(&renderer.device, &module, &layout, fragment, blend);
     Built {

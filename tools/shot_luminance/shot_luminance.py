@@ -11,9 +11,15 @@ LABEL_HEIGHT = 18
 BLACK_BELOW = 8
 
 
-def measure(path: Path) -> dict[str, float]:
+def measure(path: Path, box: tuple[float, float, float, float] | None = None) -> dict[str, float]:
     with Image.open(path) as image:
-        colour = image.convert("RGB").resize(SAMPLE_SIZE)
+        colour = image.convert("RGB")
+        if box:
+            wide, tall = colour.size
+            colour = colour.crop(
+                (round(box[0] * wide), round(box[1] * tall), round(box[2] * wide), round(box[3] * tall))
+            )
+        colour = colour.resize(SAMPLE_SIZE)
     grey = colour.convert("L").tobytes()
     ordered = sorted(grey)
     count = len(ordered)
@@ -43,8 +49,15 @@ def measure(path: Path) -> dict[str, float]:
     }
 
 
-def table(paths: list[Path]) -> str:
-    rows = [(f"{path.parent.name}/{path.name}", measure(path)) for path in paths]
+def boxed(text: str) -> tuple[float, float, float, float]:
+    left, top, right, bottom = (float(part) for part in text.split(","))
+    if not (0 <= left < right <= 1 and 0 <= top < bottom <= 1):
+        raise argparse.ArgumentTypeError("a box is left,top,right,bottom as shares of the picture")
+    return left, top, right, bottom
+
+
+def table(paths: list[Path], box: tuple[float, float, float, float] | None = None) -> str:
+    rows = [(f"{path.parent.name}/{path.name}", measure(path, box)) for path in paths]
     names = list(rows[0][1])
     width = max(len(name) for name, _ in rows)
     lines = [" ".join([" " * width, *(name.rjust(10) for name in names)])]
@@ -94,6 +107,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     stats = commands.add_parser("stats", help="print the numbers of each image")
     stats.add_argument("--json", action="store_true")
+    stats.add_argument("--box", type=boxed, help="measure only left,top,right,bottom, as shares")
     stats.add_argument("images", nargs="+", type=Path)
     contact = commands.add_parser("sheet", help="place images side by side with their numbers")
     contact.add_argument("--out", required=True, type=Path)
@@ -115,9 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         sheet(arguments.images, arguments.columns, arguments.grey).save(arguments.out, quality=90)
         print(arguments.out)
     elif arguments.json:
-        print(json.dumps({path.as_posix(): measure(path) for path in arguments.images}, indent=1))
+        print(json.dumps({path.as_posix(): measure(path, arguments.box) for path in arguments.images}, indent=1))
     else:
-        print(table(arguments.images))
+        print(table(arguments.images, arguments.box))
     return 0
 
 

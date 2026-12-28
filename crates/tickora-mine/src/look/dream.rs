@@ -11,7 +11,7 @@ use tickora_render::{
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
 use super::{CONTACT_SHADOWS, Eye, Lantern, SAMPLING, Sight, assets, share_maps};
 use crate::component::Outcome;
-use crate::creature::mare;
+use crate::creature::{Poses, mare};
 use crate::dream::component::{Bell, Gangway};
 use crate::dream::place::{
     GALLERY_ROWS, GATE_LEVEL, LEVEL_CM, Link, Node, Pillar, STALL_ROWS, TILE_CM,
@@ -72,6 +72,9 @@ const POST: Post = Post {
     grain: 0.08,
     vignette: 0.35,
     saturation: 0.75,
+    mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
     smooth_edges: false,
     encode: Encode::Power,
 };
@@ -86,8 +89,15 @@ const LANTERN: Lantern = Lantern {
     open_radius_cm: 900.0,
     open_round_intensity: 1.3,
     open_round_radius_cm: 800.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 1.0,
     falloff: 1.0,
     round_falloff: 1.0,
+    open_falloff: 1.0,
+    open_fov: 124.0,
+    open_dip: 0.0,
+    open_shadow_slope: 1.0,
+    open_at_the_flame: false,
     occluded: false,
 };
 
@@ -790,6 +800,7 @@ fn fill(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Poi
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -821,7 +832,7 @@ fn murk() -> FogArea {
     murk
 }
 
-pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
+pub fn scene(dream: &Dream, tick: u64, eye: Eye, poses: Poses) -> Scene3 {
     if let Some(since) = dream.shows_the_last_picture(tick) {
         return super::ending::scene(dream.beast_fell(), since, tick);
     }
@@ -879,7 +890,10 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
         }
     }
     if let Some(body) = her {
-        mare::appear(&mut scene, &body);
+        match poses {
+            Poses::Drawn => mare::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => mare::stand_in(&mut scene, &body),
+        }
     }
     lantern(&mut scene, dream, tick, eye);
     scene

@@ -591,7 +591,9 @@ Budget **0.7 ms** (limit 0.49). **Measured:** 96 boxes of the mine's shape add 0
 
 ### How it works
 
-The table stands after the tone curve and `Post::saturation`, on values raised to 1/2.2, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
+**Step C1 is built,** see "What is built of the grade" below.
+
+The table stands after the tone curve and `Post::saturation`, on encoded values, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
 
 For a colour `x` from 0 to 1, in f64, `crates/tickora-render/src/grade.rs` (new):
 
@@ -638,7 +640,37 @@ Budget **0.2 ms** (limit 0.14); estimate 0.1: one filtered read of a small volum
 | Turned strip | `x.png: its blue grows downwards. Red goes right, green down, blue from tile to tile.` |
 | Missing file | `look_area "Pump room": grades/pump.grade.json is not there. The level's grade is used.` |
 
+### What is built of the grade
+
+Step C1. The code: `crates/tickora-render/src/grade.rs` (the formula, the table, the mix), `renderer/post.rs` (`fs_graded`), `Effects::grade` in `Scene3`, `crates/tickora-mine/src/look/grading.rs` (the mine's numbers).
+
+- **No grade** goes through the shader entry point of before. A grade has its own, `fs_graded`, built when a scene first has one; loading the mine builds it.
+- **Order:** tone curve, saturation and cool shadows, encode at 2.2, table, back to light, vignette and grain, encode at the player's gamma. So the brightness slider moves the graded picture and not the place where the table is read.
+- **The noise** against bands is a quarter of a step to either side, so black stays 0. Grain with smooth edges is laid later, as before.
+- **The table is sent again** only when the scene holds another one. `mixed` divides by the sum of the shares, so they need not sum to 1.
+- **`picture` is left out** of `Grade` until C3 reads strips. `GradeTable` keeps its cells to itself, so no table of a wrong size can be made.
+- **The switch "Colour grade"** of the mine's menu, which was there, now takes the table out too. No new switch.
+
+**How the mine's numbers were found.** In five store pictures of The Bunker and two frames of its gameplay video, the mean colour of all pixels was taken by lightness (Lab), and the twelve numbers were fitted to it on seven views of ours, with these held: black stays 0, the share of black stays, no grey turns green, no colour reaches 255 by the grade. Then they were rounded by hand.
+
+| Lightness L | The Bunker, store pictures, a and b | Ours without, `open_e_poles` | Ours with |
+| --- | --- | --- | --- |
+| 8 to 16 | 2.3 to 2.8, -2.6 to -1.3 | 0.4, -0.5 | 3.3, -1.2 |
+| 16 to 28 | 3.6 to 4.8, 0.9 to 2.3 | 3.2, 7.1 | 7.1, 7.0 |
+| 28 to 45 | 6 to 12, 10 to 17 | 6.6, 18.0 | 11.4, 18.5 |
+| 45 to 70 | 9 to 14, 23 to 39 | 9.0, 26.1 | 14.0, 29.0 |
+
+The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red light and picture 3 is the inventory. A higher a is redder, a lower b is bluer: a little of both is purple. Both columns of ours are rendered, with `work/kit-made-29`.
+
+**Seen** (`work/night-look/grade.jpg`, six views). By the open lantern the spread of hue goes from 8, 9 and 22 degrees to 13, 13 and 27, where The Bunker has 15 to 17 by a flame. Shade and haze lose their blue-grey for a dull purple; walls by the flame turn from beige to amber. Black under 8 of 255 stays within 3 points of what it was. In grey the picture is the same as before: what read still reads, and the pale poles are still the brightest thing beside the flame. The grade does not mend that, nor the hard shadows. In the lamp room above ground, which is warm all over, it only makes the wood redder.
+
+**Checked:** nine views at 1920x1080 without a grade are the same pictures as those of the commit before, pixel for pixel.
+
+**Cost,** RTX 3060, 1920x1080, the boarded road (`mine_walk_cost look 1 8 90 --frames 2500`, with and `--without grade`, four times each, the last half counted): the pass takes 0.130 ms with the grade and 0.090 without, so the grade adds 0.04 ms, where 0.2 was allowed. For a GTX 1080 the sum is 0.06 ms; none has run it. Other builds ran through part of the first two rounds and not through the last two; all four agree to 0.001 ms. The slowest place of the mine was not timed again. Sending the table while two looks fade is not measured: nothing fades before C4.
+
 ## 4. Depth in walls
+
+**Built:** what stands, what it costs and where it differs from this chapter is in [depth-in-walls.md](depth-in-walls.md).
 
 ### Which depth goes where
 

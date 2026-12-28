@@ -1,0 +1,14 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "color_picture": "textures/hand_lantern.jpg",
+  "metal": 1.0,
+  "rough": 1.0,
+  "surface_picture": "textures/hand_lantern_surface.jpg",
+  "bumps_picture": "normals/hand_lantern.jpg"
+}

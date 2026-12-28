@@ -1,9 +1,11 @@
 use std::sync::Arc;
 
 use tickora_play::collapse::Stage;
-use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
+use tickora_render::{FogArea, Mesh, MeshInstance, Primitive, Rotator};
 
-use super::{Eye, Frame, TILE, centre, gallery, hash, in_view, objects, opening_yaw, tunnel_yaw};
+use super::{
+    Eye, Frame, TILE, centre, gallery, hash, in_view, laid, objects, opening_yaw, tunnel_yaw,
+};
 use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
 use crate::objects::FRESH_WOOD;
@@ -32,11 +34,62 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
     ([0.0, -10.0], 5.0, 310.0),
 ];
 
+const KIT_WOOD: &str = "wood_brown";
+const KIT_TIMBER: &str = "look_timber";
+const OLD_WOOD: &str = "timber";
+const SAWN_END_M: f32 = 0.3;
+const SAWN_END: [u8; 4] = [44, 42, 40, 255];
+const SAWN_FACE: [u8; 4] = [104, 100, 96, 255];
+const COAL_TO_M: f32 = 0.9;
+const COAL_DUST: f32 = 0.5;
+
+fn aged(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Mesh::clone(mesh);
+    let stand_in = laid::kit().and_then(|kit| kit.stand_in(laid::LOOSE_STONES, 0));
+    let boards = stand_in.is_some_and(|made| {
+        let mut parts = made.primitives.iter();
+        parts.any(|part| part.material == KIT_TIMBER)
+    });
+    let wood = |primitive: &Primitive| primitive.material == OLD_WOOD;
+    mesh.primitives.retain(|part| {
+        if wood(part) {
+            !boards
+        } else {
+            stand_in.is_none()
+        }
+    });
+    for primitive in mesh.primitives.iter_mut().filter(|part| wood(part)) {
+        primitive.material = KIT_WOOD.to_string();
+        let mut colors = vec![SAWN_FACE; primitive.positions.len()];
+        for corners in primitive.indices.chunks_exact(3) {
+            let at = [0, 1, 2].map(|corner| primitive.positions[corners[corner] as usize]);
+            let side = |a: usize, b: usize| {
+                let apart: [f32; 3] = std::array::from_fn(|axis| at[a][axis] - at[b][axis]);
+                apart.iter().map(|part| part * part).sum::<f32>().sqrt()
+            };
+            let longest = side(0, 1).max(side(1, 2)).max(side(2, 0));
+            let tone = if longest < SAWN_END_M {
+                SAWN_END
+            } else {
+                SAWN_FACE
+            };
+            for (corner, point) in corners.iter().zip(at) {
+                let coal = 1.0 - COAL_DUST * (1.0 - point[2] / COAL_TO_M).clamp(0.0, 1.0);
+                let dusted = tone.map(|part| (f32::from(part) * coal) as u8);
+                colors[*corner as usize] = [dusted[0], dusted[1], dusted[2], tone[3]];
+            }
+        }
+        primitive.colors = colors;
+    }
+    Arc::new(mesh)
+}
+
 pub(super) struct Events {
     rubble: [Arc<Mesh>; 2],
     rubble_vault: Arc<Mesh>,
     slab: Arc<Mesh>,
     weak_roof: Arc<Mesh>,
+    weak_roof_aged: Arc<Mesh>,
 }
 
 macro_rules! mesh_file {
@@ -62,6 +115,7 @@ impl Events {
             rubble_vault: mesh_file!(normals, "rubble_vault"),
             slab: mesh_file!(normals, "rubble_slab"),
             weak_roof: mesh_file!(normals, "weak_roof"),
+            weak_roof_aged: aged(&mesh_file!(normals, "weak_roof")),
         }
     }
 
@@ -170,8 +224,23 @@ impl Frame<'_> {
             } else if self.grid().has_mark(roof.tile, WEAK_ROOF) && shown.contains(&roof.tile) {
                 let [x, y] = centre(self.grid(), roof.tile);
                 let yaw = tunnel_yaw(self.grid(), roof.tile).unwrap_or(0.0);
-                let mesh = &self.assets.events.weak_roof;
-                self.place(mesh, [x, y, 0.0], yaw);
+                let in_the_kit = laid::kit().is_some_and(|kit| kit.pieces(roof.tile).is_some());
+                let mesh = if in_the_kit {
+                    &self.assets.events.weak_roof_aged
+                } else {
+                    &self.assets.events.weak_roof
+                };
+                if !mesh.primitives.is_empty() {
+                    self.place(mesh, [x, y, 0.0], yaw);
+                }
+                let eye = self.eye.location;
+                let stones = laid::kit().filter(|_| in_the_kit).and_then(|kit| {
+                    let away = (x - eye[0]).hypot(y - eye[1]);
+                    kit.stand_in(laid::LOOSE_STONES, kit.level(away))
+                });
+                if let Some(stones) = stones {
+                    self.place(stones, [x, y, 0.0], yaw);
+                }
                 if roof.is_propped() {
                     let mesh = self.assets.objects.prop_set.clone();
                     let mut held = MeshInstance::new(mesh, [x, y, 0.0]);
@@ -231,5 +300,8 @@ impl Frame<'_> {
             self.place(&parts.lift, [x, y, height], yaw);
         }
         self.point([x, y, 195.0], [0.5, 0.72, 1.0], 1.0, 420.0);
+        if let Some(from_the_shaft) = self.lights.last_mut() {
+            from_the_shaft.cast_specular = false;
+        }
     }
 }

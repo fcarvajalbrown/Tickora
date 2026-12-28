@@ -7,22 +7,26 @@ pub enum Effect {
     Shadows,
     ContactShadows,
     Surfaces,
+    Mirrors,
     Fog,
     Bloom,
     Grade,
     SmoothEdges,
+    Stretch,
     Text,
 }
 
 impl Effect {
-    pub const ALL: [Effect; 8] = [
+    pub const ALL: [Effect; 10] = [
         Effect::Shadows,
         Effect::ContactShadows,
         Effect::Surfaces,
+        Effect::Mirrors,
         Effect::Fog,
         Effect::Bloom,
         Effect::Grade,
         Effect::SmoothEdges,
+        Effect::Stretch,
         Effect::Text,
     ];
 
@@ -31,10 +35,12 @@ impl Effect {
             Effect::Shadows => "shadows",
             Effect::ContactShadows => "contact_shadows",
             Effect::Surfaces => "surfaces",
+            Effect::Mirrors => "mirrors",
             Effect::Fog => "fog",
             Effect::Bloom => "bloom",
             Effect::Grade => "grade",
             Effect::SmoothEdges => "smooth_edges",
+            Effect::Stretch => "stretch",
             Effect::Text => "text",
         }
     }

@@ -3,14 +3,15 @@ use std::sync::{Arc, LazyLock};
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_level::Lens;
 use tickora_objects::{Drawn, Objects};
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_project::{ObjectId, Value};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::surface::glow_picture_name;
 use tickora_render::{
-    Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
+    Encode, Fog, GoboRef, Image, LampBox, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::assets::ASSETS;
@@ -93,6 +94,8 @@ pub struct Eye {
     pub yaw: f64,
     pub pitch: f64,
     pub creature: Option<[f64; 3]>,
+    pub width: f64,
+    pub picture: Option<(u32, u32)>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -102,6 +105,8 @@ pub fn eye(cellar: &Cellar) -> Eye {
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
         creature: cellar.creature().map(place),
+        width: FIELD_OF_VIEW,
+        picture: None,
     }
 }
 
@@ -124,7 +129,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
             24.0 * fallen,
         );
     }
-    let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
+    let camera = PerspectiveCamera::new(at, facing, eye.width).expect("the eye is finite");
     let plan = cellar.plan();
     let mut scene = plan.empty_scene(camera);
     scene.background = BACKGROUND;
@@ -141,7 +146,9 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         place_the_things(&mut scene, assets, cellar, objects, tick);
     }
     light_lamp(&mut scene, cellar, tick);
-    light_level(&mut scene, assets, cellar, tick);
+    let lens = |(width, height)| Lens::new(camera, width, height);
+    let lens = eye.picture.map(lens);
+    light_level(&mut scene, assets, cellar, tick, lens.as_ref());
     light_exit(&mut scene, assets, cellar.grid());
     scene
 }
@@ -433,7 +440,13 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     ));
 }
 
-fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
+fn light_level(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    tick: u64,
+    lens: Option<&Lens>,
+) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
@@ -443,8 +456,11 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         Some(placed.to_f64())
     };
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
+    let may_be_seen = |kept_in: &Option<LampBox>| {
+        lens.is_none_or(|lens| lens.may_see_light_kept_in(kept_in.as_ref()))
+    };
     let mut points: Vec<&(ObjectId, PointLight)> = parts.points.iter().collect();
-    points.retain(|(id, _)| is_lit(id));
+    points.retain(|(id, light)| is_lit(id) && may_be_seen(&light.kept_in));
     points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
     let model_of = |id: &ObjectId| {
         let kinds = cellar.plan().project().kinds();
@@ -463,7 +479,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
             below.cast_shadows = shadows_left > 0;
             shadows_left -= usize::from(below.cast_shadows);
             scene.spots.push(below);
-            light = fill_of(light.location, light.color, light.intensity);
+            light = fill_of(light.location, light.color, light.intensity, light.kept_in);
         }
         scene.lights.push(light);
     }
@@ -488,8 +504,24 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
             put(scene, assets, HANGING_LAMP, light.location, 0.0);
         }
     }
+    let shines = |number: usize| (1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6)) as f32;
+    let hang = |scene: &mut Scene3, id: &ObjectId, light: &SpotLight, brightness: f32| {
+        let (at, color) = (light.location, light.color);
+        put(scene, assets, HANGING_LAMP, at, 0.0);
+        let glass = GLOW * brightness;
+        glow(scene, assets, ITS_GLOW, at, id.as_str(), color, glass);
+    };
+    let (seen, unseen): (Vec<_>, Vec<_>) = lit
+        .into_iter()
+        .partition(|(_, (_, light))| may_be_seen(&light.kept_in));
+    for (number, (id, light)) in unseen.into_iter().take(MOST_LEVEL_LIGHTS) {
+        if hangs(light, id) {
+            let placed = brightness(id).unwrap_or(1.0) as f32;
+            hang(scene, id, light, placed * shines(number));
+        }
+    }
     let room = (MAX_SPOTS - SPOTS_OF_THE_GAME).saturating_sub(scene.spots.len());
-    for (number, (id, light)) in lit.into_iter().take(MOST_LEVEL_LIGHTS.min(room)) {
+    for (number, (id, light)) in seen.into_iter().take(MOST_LEVEL_LIGHTS.min(room)) {
         let mut light = light.clone();
         light.cast_shadows &= shadows_left > 0;
         shadows_left -= usize::from(light.cast_shadows);
@@ -497,22 +529,12 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         light.intensity *= placed;
         light.affected_by_ssao = true;
         if hangs(&light, id) {
-            let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
-            light.intensity *= bright as f32;
-            put(scene, assets, HANGING_LAMP, light.location, 0.0);
-            let glass = GLOW * placed * bright as f32;
-            glow(
-                scene,
-                assets,
-                ITS_GLOW,
-                light.location,
-                id.as_str(),
-                light.color,
-                glass,
-            );
+            let bright = shines(number);
+            light.intensity *= bright;
+            hang(scene, id, &light, placed * bright);
             light.shape = SpotShape::Square;
             if scene.lights.len() < MAX_LIGHTS {
-                let fill = fill_of(light.location, light.color, light.intensity);
+                let fill = fill_of(light.location, light.color, light.intensity, light.kept_in);
                 scene.lights.push(fill);
             }
         }
@@ -531,15 +553,22 @@ fn from_under_a_shade(light: &PointLight) -> SpotLight {
         shape: SpotShape::Square,
         shadow_resolution: ShadowResolution::High,
         cast_specular: light.cast_specular,
+        kept_in: light.kept_in,
         affected_by_ssao: true,
         ..SpotLight::new(light.location, Rotator::new(STRAIGHT_DOWN, 0.0, 0.0))
     }
 }
 
-fn fill_of([x, y, z]: [f64; 3], color: [f32; 3], intensity: f32) -> PointLight {
+fn fill_of(
+    [x, y, z]: [f64; 3],
+    color: [f32; 3],
+    intensity: f32,
+    kept_in: Option<LampBox>,
+) -> PointLight {
     let below = [x, y, z - BULB_FILL_DROP_CM];
     PointLight {
         falloff_pow: BULB_FILL_FALLOFF,
+        kept_in,
         ..point(below, color, intensity * BULB_FILL, BULB_FILL_CM)
     }
 }
@@ -575,6 +604,7 @@ fn point(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Po
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 

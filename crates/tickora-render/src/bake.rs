@@ -5,7 +5,8 @@ use tickora_core::hash::StateHasher;
 
 use crate::ambient::{COEFFICIENTS, COVERAGE_GAIN, Hemisphere, Irradiance, ProbeBox, basis};
 use crate::image::Image;
-use crate::light::SpotShape;
+use crate::lamp_box::LampBox;
+use crate::light::{self, SpotShape};
 use crate::math::Vec3;
 use crate::mesh::Primitive;
 use crate::portable::{power, sin_cos_degrees};
@@ -422,6 +423,7 @@ struct Source {
     light: [f64; 3],
     radius: f64,
     falloff_pow: f64,
+    kept_in: Option<LampBox>,
     cone: Option<Cone>,
 }
 
@@ -429,6 +431,8 @@ struct Cone {
     forward: Vec3,
     cos_half: f64,
     falloff_pow: f64,
+    shade: f64,
+    shade_keeps: f64,
     near_plane: f64,
     square: Option<Square>,
 }
@@ -490,6 +494,7 @@ impl Source {
             light: glow(light.color, light.intensity),
             radius: light.attenuation_radius,
             falloff_pow: f64::from(light.falloff_pow),
+            kept_in: light.kept_in,
             cone: None,
         }
     }
@@ -500,10 +505,13 @@ impl Source {
             light: glow(light.color, light.intensity),
             radius: light.attenuation_radius,
             falloff_pow: f64::from(light.falloff_pow),
+            kept_in: light.kept_in,
             cone: Some(Cone {
                 forward: light.rotation.axes_with(sin_cos_degrees)[0],
                 cos_half: sin_cos_degrees(light.fov / 2.0).1,
                 falloff_pow: f64::from(light.spot_falloff_pow),
+                shade: f64::from(light.shade),
+                shade_keeps: f64::from(light.shade_keeps),
                 near_plane: light.near_plane,
                 square: (light.shape == SpotShape::Square).then(|| Square::of(light)),
             }),
@@ -535,13 +543,12 @@ impl Source {
                 if edge >= 1.0 {
                     return 0.0;
                 }
-                (
-                    power(1.0 - edge, cone.falloff_pow),
-                    cone.near_plane / cos_theta,
-                )
+                let form = light::spot_form(edge, cone.falloff_pow, cone.shade, cone.shade_keeps);
+                (form, cone.near_plane / cos_theta)
             }
         };
-        let strength = lambert * falloff * shape;
+        let kept = self.kept_in.map_or(1.0, |lamp_box| lamp_box.share(point));
+        let strength = lambert * falloff * shape * kept;
         let reach = distance - LIFT_CM - clear;
         if strength > 0.0 && reach > 0.0 {
             let from = add(point, scaled(normal, LIFT_CM));
@@ -1007,8 +1014,11 @@ mod tests {
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -1022,6 +1032,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         }
     }
 

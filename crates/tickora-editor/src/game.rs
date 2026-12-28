@@ -29,6 +29,7 @@ pub trait Guest {
     fn frame(&mut self, elapsed: Duration) -> Action;
     fn draw(&mut self, width: u32, height: u32) -> Picture;
     fn everything(&mut self, width: u32, height: u32) -> Picture;
+    fn to_load(&mut self, width: u32, height: u32) -> Option<Picture>;
     fn record_to(&mut self, path: PathBuf);
     fn open_sound(&mut self);
     fn ticks(&self) -> u64;
@@ -78,6 +79,10 @@ impl<G: Game> Guest for Running<G> {
 
     fn everything(&mut self, width: u32, height: u32) -> Picture {
         Running::everything(self, width, height)
+    }
+
+    fn to_load(&mut self, width: u32, height: u32) -> Option<Picture> {
+        Running::to_load(self, width, height)
     }
 
     fn record_to(&mut self, path: PathBuf) {

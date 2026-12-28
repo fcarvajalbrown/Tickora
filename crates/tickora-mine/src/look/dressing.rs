@@ -4,7 +4,8 @@ use std::sync::Arc;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
-use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
+use super::laid::StandIn;
+use super::{Frame, centre, hash, laid, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{
     CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
 };
@@ -15,6 +16,10 @@ const DEBRIS_CM: f64 = 900.0;
 const TIMBER_CM: f64 = 1_800.0;
 const ALWAYS_CM: f64 = f64::INFINITY;
 const CAP_MIDDLE_CM: f64 = 207.0;
+const KIT_CAP_CM: std::ops::Range<f64> = 188.0..220.0;
+const KIT_CAP_SPANS_CM: f64 = 100.0;
+const KIT_CAP_HALF_CM: f64 = 45.0;
+const KIT_FACE_CM: f64 = 4.0;
 const SIGN_CM: [f64; 2] = [12.5, 176.0];
 const HUNG_SIGNS: [(i32, i32, f64, Notice); 2] =
     [(7, 7, 0.0, Notice::LiftRight), (7, 10, 0.0, Notice::Danger)];
@@ -24,6 +29,7 @@ const PLAQUES: usize = 4;
 const SACK_CM: [f64; 2] = [90.0, 130.0];
 const SACK_TOP_CM: f64 = 192.0;
 const CHALK_SUNK_CM: f64 = 0.6;
+const CHALK_PROUD_CM: f64 = 0.4;
 const CHALK_STEP_CM: f64 = 10.5;
 const CHALK_ARROW_CM: f64 = 15.0;
 const ROW_GALLERIES_FROM: i32 = 20;
@@ -129,12 +135,21 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "shovel",
 ];
 
+const SOILED_PIECES: [&str; 4] = ["brace_", "planks_", "pipe_stub", "cart_wreck"];
+const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
+const BRACE: &str = "brace_";
+const CABLE: &str = "cable_";
+
 struct Piece {
     mesh: Arc<Mesh>,
     location: [f64; 3],
     yaw: f64,
+    side: Option<usize>,
     drawn_within: f64,
     shades: bool,
+    soiled: bool,
+    brace: bool,
+    cable: bool,
 }
 
 pub(super) struct Dressing {
@@ -307,8 +322,12 @@ impl Plan<'_> {
             mesh: self.kit.mesh(name).clone(),
             location,
             yaw,
+            side: None,
             drawn_within,
             shades: drawn_within > DEBRIS_CM,
+            soiled: SOILED_PIECES.iter().any(|start| name.starts_with(start)),
+            brace: name.starts_with(BRACE),
+            cable: name.starts_with(CABLE),
         };
         self.pieces.entry(tile).or_default().push(piece);
     }
@@ -317,6 +336,8 @@ impl Plan<'_> {
         let away = side as f64 * 90.0;
         let [x, y] = offset(centre(self.grid, tile), away, 150.0, 0.0);
         self.add(tile, name, [x, y, 0.0], away + 180.0, drawn_within);
+        let placed = self.pieces.get_mut(&tile).and_then(|all| all.last_mut());
+        placed.expect("it was just added").side = Some(side);
     }
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
@@ -521,8 +542,12 @@ impl Plan<'_> {
             mesh: self.kit.plaques[notice as usize].clone(),
             location: [x, y, height],
             yaw,
+            side: None,
             drawn_within: ALWAYS_CM,
             shades: false,
+            soiled: false,
+            brace: false,
+            cable: false,
         });
     }
 
@@ -559,7 +584,12 @@ impl Plan<'_> {
             }
             chalked.insert(tile);
             let step = after_a_gap.unwrap_or(0);
-            let Some((at, yaw)) = self.cap_towards(tile, walking, step) else {
+            let cap = match self.kit_cap(tile, walking, step) {
+                Some(cap) => cap,
+                None => (self.cap_towards(tile, walking, step))
+                    .map(|(at, yaw)| (at, yaw, CAP_MIDDLE_CM)),
+            };
+            let Some((at, yaw, high)) = cap else {
                 continue;
             };
             let number = if walking.rem_euclid(180.0) == 0.0 {
@@ -573,16 +603,41 @@ impl Plan<'_> {
             let slip = f64::from(((chance >> 9) % 71) as u32) - 35.0;
             let mut across = slip + wide / 2.0;
             for digit in digits.chars() {
-                self.chalk_mark(tile, &format!("chalk_{digit}"), at, yaw, across);
+                self.chalk_mark(tile, &format!("chalk_{digit}"), at, yaw, [across, high]);
                 across -= CHALK_STEP_CM;
             }
-            self.chalk_mark(tile, arrow, at, yaw, across - CHALK_ARROW_CM / 3.0);
+            self.chalk_mark(tile, arrow, at, yaw, [across - CHALK_ARROW_CM / 3.0, high]);
         }
     }
 
-    fn chalk_mark(&mut self, tile: Tile, name: &str, at: [f64; 2], yaw: f64, across: f64) {
-        let [x, y] = offset(at, yaw, -CHALK_SUNK_CM, across);
-        self.add(tile, name, [x, y, CAP_MIDDLE_CM], yaw, DEBRIS_CM);
+    fn chalk_mark(&mut self, tile: Tile, name: &str, at: [f64; 2], yaw: f64, on: [f64; 2]) {
+        let sunk = if on[1] == CAP_MIDDLE_CM {
+            CHALK_SUNK_CM
+        } else {
+            -CHALK_PROUD_CM
+        };
+        let [x, y] = offset(at, yaw, -sunk, on[0]);
+        self.add(tile, name, [x, y, on[1]], yaw, DEBRIS_CM);
+    }
+
+    fn kit_cap(&self, tile: Tile, walking: f64, step: i32) -> Option<Cap> {
+        let pieces = laid::kit()?.pieces(tile)?;
+        let along = tunnel_yaw(self.grid, tile)?;
+        let wanted = offset([0.0; 2], along, f64::from(step) * FRAME_SPACING_CM, 0.0);
+        let away = |piece: &&laid::Piece| {
+            let far = (piece.at[0] - wanted[0]).hypot(piece.at[1] - wanted[1]);
+            (far * 10.0) as i64
+        };
+        let sets = pieces.iter().filter(|piece| piece.is_set());
+        let facing = walking + 180.0;
+        let middle = centre(self.grid, tile);
+        let set = sets.min_by_key(away)?;
+        let turned = (facing - set.yaw).rem_euclid(360.0);
+        let found = cap_face(set.mesh(0), turned > 90.0 && turned < 270.0);
+        Some(found.map(|(depth, high)| {
+            let at = [middle[0] + set.at[0], middle[1] + set.at[1]];
+            (offset(at, facing, depth, 0.0), facing, high)
+        }))
     }
 }
 
@@ -616,6 +671,34 @@ fn turn_ahead(grid: &Grid, way: &[Tile]) -> &'static str {
     "chalk_ahead"
 }
 
+type Cap = Option<([f64; 2], f64, f64)>;
+
+fn cap_face(set: &Mesh, flipped: bool) -> Option<(f64, f64)> {
+    let towards = if flipped { -1.0 } else { 1.0 };
+    let mut cap: Vec<[f64; 2]> = Vec::new();
+    for part in &set.primitives {
+        for triangle in part.indices.chunks_exact(3) {
+            let corners = [0, 1, 2].map(|at| part.positions[triangle[at] as usize]);
+            let across = corners.map(|p| f64::from(p[1]));
+            let wide = across.iter().fold(f64::MIN, |most, at| most.max(*at))
+                - across.iter().fold(f64::MAX, |least, at| least.min(*at));
+            let in_the_middle = across.iter().all(|at| at.abs() < KIT_CAP_HALF_CM);
+            let high_enough = corners
+                .iter()
+                .all(|p| KIT_CAP_CM.contains(&f64::from(p[2])));
+            if high_enough && (in_the_middle || wide > KIT_CAP_SPANS_CM) {
+                cap.extend(corners.map(|p| [f64::from(p[0]) * towards, f64::from(p[2])]));
+            }
+        }
+    }
+    let depth = cap.iter().map(|p| p[0]).reduce(f64::max)?;
+    let face = cap.iter().filter(|p| p[0] > depth - KIT_FACE_CM);
+    let (low, high) = face.fold((f64::MAX, f64::MIN), |(low, high), p| {
+        (low.min(p[1]), high.max(p[1]))
+    });
+    Some((depth, (low + high) / 2.0))
+}
+
 fn cap_depth(frame: &Mesh, flipped: bool) -> f64 {
     let towards = if flipped { -1.0 } else { 1.0 };
     frame
@@ -638,13 +721,27 @@ impl Frame<'_> {
         let above = self
             .grid()
             .on_surface(super::tile_under(self.grid(), eye[0], eye[1]));
+        let kit = laid::kit().and_then(|kit| Some((kit, kit.pieces(tile)?)));
+        let laid = kit.map(|(_, laid)| laid);
+        let in_the_kit = laid.is_some();
+        let bare_rock = laid.is_some_and(|laid| !laid.iter().any(laid::Piece::is_timbered));
         for piece in pieces {
             let wanted = in_view || piece.shades && !above;
-            if !wanted || distance > piece.drawn_within {
+            let left_to_the_kit = piece.brace && bare_rock || piece.cable && in_the_kit;
+            if !wanted || distance > piece.drawn_within || left_to_the_kit {
                 continue;
             }
-            let mut instance = MeshInstance::new(piece.mesh.clone(), piece.location);
+            let instead = kit.map_or(StandIn::Kept, |(kit, laid)| {
+                kit.instead_of(&piece.mesh.name, piece.side, laid, kit.level(distance))
+            });
+            let (mesh, color) = match instead {
+                StandIn::LeftOut => continue,
+                StandIn::Kit(mesh) => (mesh, None),
+                StandIn::Kept => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+            };
+            let mut instance = MeshInstance::new(mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
+            instance.color = color;
             self.instances.push(instance);
         }
     }

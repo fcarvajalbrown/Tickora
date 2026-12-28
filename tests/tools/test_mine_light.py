@@ -62,6 +62,13 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("GLOW_RADIUS_CM"), fill["radius"])
         self.assertEqual(self.constant("GLOW_FALLOFF"), fill["falloff_pow"])
         self.assertEqual(fill["color"], spot["color"])
+        around = self.light["bulb"]["fill_over_the_floor"]
+        self.assertEqual(self.constant("FILL_INTENSITY"), around["intensity"])
+        self.assertEqual(self.constant("FILL_RADIUS_CM"), around["radius"])
+        self.assertEqual(self.constant("FILL_FALLOFF"), around["falloff_pow"])
+        self.assertEqual(self.constant("FILL_OVER_FLOOR_CM"), around["over_floor"])
+        self.assertEqual(self.constant("FILLED_LAMPS"), around["bulbs_at_most"])
+        self.assertLessEqual(around["radius"], 450)
         self.assertTrue(spot["occlusion"])
         self.assertIn("spot.affected_by_ssao = true;", self.code)
 
@@ -77,19 +84,27 @@ class MineLightTest(unittest.TestCase):
 
     def test_the_lantern_is_the_one_written_down(self):
         lantern = self.light["lantern"]
-        for state, fov in (("shut", "TORCH_FOV"), ("open", "OPEN_FOV")):
+        falloffs = {"shut": "falloff", "open": "open_falloff"}
+        self.assertEqual(self.constant("TORCH_FOV"), lantern["shut"]["fov"])
+        self.assertEqual(self.field("LANTERN", "open_fov"), lantern["open"]["fov"])
+        for state, falloff in falloffs.items():
             written = lantern[state]
             self.assertEqual(self.field("LANTERN", f"{state}_colour"), written["color"])
             self.assertEqual(self.field("LANTERN", f"{state}_intensity"), written["intensity"])
             self.assertEqual(self.field("LANTERN", f"{state}_radius_cm"), written["radius"])
-            self.assertEqual(self.constant(fov), written["fov"])
-            self.assertEqual(self.field("LANTERN", "falloff"), written["falloff_pow"])
+            self.assertEqual(self.field("LANTERN", falloff), written["falloff_pow"])
             round_it = lantern["round"][state]
             self.assertEqual(
                 self.field("LANTERN", f"{state}_round_intensity"), round_it["intensity"]
             )
             self.assertEqual(self.field("LANTERN", f"{state}_round_radius_cm"), round_it["radius"])
         self.assertEqual(self.field("LANTERN", "round_falloff"), lantern["round"]["falloff_pow"])
+        opened = lantern["open"]
+        filling = lantern["round"]["open"]
+        self.assertEqual(self.field("LANTERN", "open_dip"), opened["dip"])
+        self.assertEqual(self.field("LANTERN", "open_shadow_slope"), opened["shadow_slope_bias"])
+        self.assertEqual(self.field("LANTERN", "open_round_falloff"), filling["falloff_pow"])
+        self.assertEqual(self.field("LANTERN", "open_round_shine"), filling["shine"])
 
     def test_the_dark_is_the_one_written_down(self):
         eye = self.light["eye"]

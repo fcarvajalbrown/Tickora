@@ -168,6 +168,7 @@ impl Game for LookAround {
                 specular_color: None,
                 cast_specular: true,
                 affected_by_ssao: false,
+                kept_in: None,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
@@ -176,6 +177,7 @@ impl Game for LookAround {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: self.stage.ticks(),
             ..Scene3::new(camera)
         };
@@ -194,7 +196,9 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `shaders`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
+
+`preload` adds to the first scene what the game will draw later, and the window builds it all before the first picture. `shaders` is a number that changes with every setting that needs other shaders, such as *Depth in walls*. The first time the window sees a new number it loads again, before the next picture, so the stop falls behind the menu.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
 

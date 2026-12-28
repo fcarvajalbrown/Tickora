@@ -49,8 +49,11 @@ fn main() -> Result<(), String> {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let (image, off_screen) = renderer.render3(
@@ -71,11 +74,11 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Open one device per process and share it: programs that opened several at once have hung or crashed, and the cause has not been found.
+Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. A side of a drawn picture is from `MIN_SIZE` to what the card allows, `GraphicsDevice::largest_side`, and a whole picture has at most `MOST_PIXELS`; `surface_size` fits a window into both. `Display::resolution_scale` draws the scene smaller and stretches it, with the overlay at full size. Open one device per process and share it: programs that opened several at once have hung or crashed, and the cause has not been found.
 
 ## One device for several renderers and libraries
 
-A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window can be wider than `MAX_SIZE`; one picture cannot.
+A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window and its picture can be 3840 pixels wide and more. `MAX_SIZE` is the largest side of a picture on a surface.
 
 `OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. Its last argument is an optional `Ground`, a grid with axes at height 0 that meshes hide, for tools. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
 
@@ -129,6 +132,20 @@ assert!((halfway - 0.4).abs() < 1e-6);
 
 Exposure areas live in `tickora_core::area`; copy the state's exposure and white point into the scene each frame. `cargo run --release -p tickora-render --example air_areas` draws both in a small building, and `--cost 2000` times the pass.
 
+## Lamp boxes
+
+Only `MAX_SHADOW_SPOTS` lamps cast shadows; any other shines through walls. `kept_in` on a `PointLight` or `SpotLight` holds a `LampBox` its light cannot leave, neither on surfaces nor in the haze nor in a bake. The light fades out over `fade` centimetres inside the sides of the box. The shaders of boxes take seconds to build: set `lamp_boxes_ahead` on the scene given to `preload_window` when a box comes later, and add the `needs()` of a scene of each later level to `levels_ahead`, with a box or without: layers, stains, depth in walls, contact shadows and another shadow bias have shaders of their own too. At most 16 lamps of a kind may be in a scene, also when the boxes of some are out of view.
+
+```rust
+use tickora_render::LampBox;
+
+let room = LampBox::between([0.0, 0.0, -10.0], [600.0, 400.0, 310.0]);
+assert_eq!(room.share([300.0, 200.0, 150.0]), 1.0);
+assert_eq!(room.share([601.0, 200.0, 150.0]), 0.0);
+```
+
+A lamp whose box is out of view is left out of the picture. A scene without a box draws as if there were none. `cargo run --release -p tickora-render --example lamp_box` draws two rooms without a box, with a hard edge and with a soft one, and `--cost 600` times it.
+
 ## Hemisphere light and probes
 
 `Scene3::indirect` holds light that comes from every side. A `Hemisphere` blends a ground and a sky colour by where a surface faces, as HPL3 does. A `Probe` is a box with baked bounced light, and boxes that overlap blend. A frame holds up to `MAX_PROBES`, and `indirect.enabled = false` switches everything off, with the same picture as a scene without it.
@@ -169,8 +186,11 @@ fn main() -> Result<(), String> {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([-200.0, 0.0, 150.0], Rotator::default(), 90.0)?,
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
 
     let boxes = vec![ProbeBox::new([0.0, 0.0, 150.0], [178.0, 178.0, 178.0], 28.0)];

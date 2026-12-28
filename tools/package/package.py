@@ -94,6 +94,7 @@ def describe(manifest, metadata):
         "credits": credits,
         "assets": folder / "assets" if (folder / "assets").is_dir() else None,
         "also": options.get("also", []),
+        "kit": options.get("kit"),
         "project": project_files(folder),
         "folder": folder,
         "engine": next(p["version"] for p in metadata["packages"] if p["name"] == "tickora-core"),
@@ -118,6 +119,16 @@ def asset_files(folder, credits=None, also=()):
     asked = {p.relative_to(folder).as_posix() for pattern in also for p in folder.glob(pattern) if p.is_file()}
     kept = {name: path for name, path in found.items() if name in asked or is_game_asset(name)}
     return kept, sorted(found.keys() - kept.keys())
+
+
+def kit_files(folder, kit):
+    if not kit or not (folder / kit).is_dir():
+        return {}, []
+    kept, left_out = asset_files(folder / kit)
+    if not kept:
+        raise PackageError(f"the kit at {folder / kit} has no piece in it")
+    inside = re.sub(r"^(\.\./)+", "", kit)
+    return {f"{inside}/{name}": path for name, path in kept.items()}, [f"{inside}/{name}" for name in left_out]
 
 
 def is_project_file(name):
@@ -299,7 +310,7 @@ def readme(game, system, about, help_text):
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
     terminal = f"Typed in a terminal, the answer to an option shows in a small window. To read it in the terminal, send it on: \"{typed} --help | more\"." if windows else "All options work in a terminal."
-    beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
+    beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] or about.get("kit") else ""
     more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
@@ -399,7 +410,8 @@ def package(manifest, out=None, jobs=None):
     game = describe(manifest, metadata)
     work = Path(metadata["target_directory"]) / "package"
     kept, left_out = asset_files(game["assets"], game["credits"], game["also"]) if game["assets"] else ({}, [])
-    content = {f"assets/{name}": path.read_bytes() for name, path in kept.items()} | {name: path.read_bytes() for name, path in game["project"].items()}
+    kit, left_out_of_the_kit = kit_files(game["folder"], game["kit"])
+    content = {f"assets/{name}": path.read_bytes() for name, path in kept.items()} | {name: path.read_bytes() for name, path in kit.items()} | {name: path.read_bytes() for name, path in game["project"].items()}
     missing = missing_files(content)
     if missing:
         raise PackageError("the game names files it does not have:\n" + "\n".join(missing))
@@ -408,6 +420,7 @@ def package(manifest, out=None, jobs=None):
     about |= {"host": game["host"]} if game["host"] else {}
     also = [f"assets/{name}" for name in kept if not is_game_asset(name)]
     about |= {"also": also} if also else {}
+    about |= {"kit": len(kit)} if kit else {}
     texts = {
         "README.txt": readme(game, system, about, help_text).encode(),
         "CREDITS.md": game["credits"].read_bytes(),
@@ -425,7 +438,7 @@ def package(manifest, out=None, jobs=None):
     out = out or work
     out.mkdir(parents=True, exist_ok=True)
     (out / archive).write_bytes(data)
-    return out / archive, files, hashlib.sha256(data).hexdigest(), left_out
+    return out / archive, files, hashlib.sha256(data).hexdigest(), left_out + left_out_of_the_kit
 
 
 def parse_args(argv=None):

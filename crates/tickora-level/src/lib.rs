@@ -19,6 +19,7 @@ pub mod view;
 pub use assets::{AssetFile, ProjectAssets, material_texts};
 pub use lens::Lens;
 pub use models::add_placed_models;
+pub use objects::lamp_box;
 pub use outside::start_camera;
 pub use parts::{Added, NOTHING_ADDED, Parts};
 pub use pick::{Hit, Mark, Surface};

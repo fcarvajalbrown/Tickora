@@ -1,14 +1,19 @@
 use crate::light::ShadowQuality;
+use crate::relief::Relief;
 
 pub const CONTENT_GAMMA: f64 = 2.2;
 pub const DEFAULT_GAMMA: f64 = 2.2;
 pub const DEFAULT_EXPOSURE: f64 = 1.0;
 pub const DEFAULT_WHITE_POINT: f64 = 11.2;
+pub const LEAST_RESOLUTION: u32 = 25;
+pub const WHOLE_RESOLUTION: u32 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Display {
     pub gamma: f32,
     pub shadow_quality: ShadowQuality,
+    pub relief: Relief,
+    pub resolution_scale: u32,
 }
 
 impl Default for Display {
@@ -16,7 +21,31 @@ impl Default for Display {
         Display {
             gamma: DEFAULT_GAMMA as f32,
             shadow_quality: ShadowQuality::default(),
+            relief: Relief::default(),
+            resolution_scale: WHOLE_RESOLUTION,
         }
+    }
+}
+
+impl Display {
+    pub fn drawn_size(&self, (width, height): (u32, u32)) -> (u32, u32) {
+        let part = |side: u32| {
+            let scaled = u64::from(side) * u64::from(self.resolution_scale);
+            let whole = u64::from(WHOLE_RESOLUTION);
+            ((scaled + whole / 2) / whole).max(1) as u32
+        };
+        (part(width), part(height))
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        check_positive("gamma", f64::from(self.gamma))?;
+        let scale = self.resolution_scale;
+        if !(LEAST_RESOLUTION..=WHOLE_RESOLUTION).contains(&scale) {
+            return Err(format!(
+                "resolution scale must be from {LEAST_RESOLUTION} to {WHOLE_RESOLUTION}, got {scale}"
+            ));
+        }
+        Ok(())
     }
 }
 

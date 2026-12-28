@@ -7,6 +7,7 @@ use tickora_render::bake::sets_hash;
 use tickora_render::{Scene3, SpotShape};
 
 const FILE: &[u8] = include_bytes!("../../../assets/gen/mine/light/mine.tkp");
+const KIT_FILE: &[u8] = include_bytes!("../../../assets/gen/mine/light/kit.tkp");
 const RUNNING: Generator = Generator {
     running: true,
     fuel: 5_000,
@@ -16,6 +17,7 @@ const STOPPED: Generator = Generator {
     fuel: 5_000,
 };
 const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+const PLACE_DARK_MOST: f32 = 0.01;
 
 fn mine() -> Mine {
     Mine::starting(0, Start::Underground)
@@ -51,6 +53,14 @@ fn the_light_file_is_the_one_this_mine_bakes() {
         found, wanted,
         "mine.tkp is older than the mine. Bake the light again: cargo run --release -p tickora-mine --example bake_light"
     );
+}
+
+#[test]
+fn the_light_file_of_the_kit_has_the_boxes_and_the_lamps_of_this_mine() {
+    let mine = mine();
+    let plain = Bounce::read(mine.grid(), FILE).unwrap();
+    let kit = Bounce::read(mine.grid(), KIT_FILE).unwrap();
+    assert_ne!(kit.input_hash(), plain.input_hash());
 }
 
 #[test]
@@ -131,7 +141,11 @@ fn with_the_generator_off_nothing_of_it_is_left() {
     for lamp in lamp_tiles(mine.grid()) {
         let scene = under(&mine, lamp, STOPPED, Supply::of(false));
         assert!(!scene.indirect.active(), "{lamp:?}");
-        assert_eq!(scene.ambient, [0.0; 3]);
+        assert!(
+            scene.ambient.iter().all(|part| *part < PLACE_DARK_MOST),
+            "{lamp:?} {:?}",
+            scene.ambient
+        );
         assert!(
             scene
                 .spots

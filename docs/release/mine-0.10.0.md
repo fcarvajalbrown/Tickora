@@ -2,7 +2,7 @@
 
 Papers for the first public download of the coal mine. Felipe tags, releases and uploads. No command on this page was run while writing it.
 
-`(C)` after a file means its line is counted on `origin/overnight/creatures` at 5135736, which has been merged since. All other lines are on `overnight/merge` at 91cd4cf. Choices still open are in `notes/overnight-decisions.md`, "The mine's first download".
+`(C)` after a file means its line is counted on `origin/overnight/creatures` at 5135736, which has been merged since. All other lines are on `overnight/merge` at 91cd4cf, and may have moved. Choices still open are in `notes/overnight-decisions.md`, "The mine's first download".
 
 ## 1. What blocks the release
 
@@ -20,16 +20,21 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 
 | # | What | Evidence |
 | --- | --- | --- |
-| 1 | Build and test the last text changes. On Linux the pause screen did not fit at 320x240. The hints were shortened and have not been built since | `notes/creatures.md:131` (C) |
-| 2 | Run the debug tests on Windows and the changed crates on Linux with the shutter | `notes/creatures.md:132` (C) |
+| 1 | **Done.** Build and test the last text changes and the pause screen at 320x240 | GitHub's run 52260258420, all jobs green; it runs `every_screen_stays_inside_every_frame_with_separate_targets` |
+| 2 | **Done.** Run the debug tests on Windows and Linux with the shutter | the same run |
 | 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
-| 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
+| 5 | Done: the frame time with the lantern out, as a beam and as a glow, in `docs/design/mine-speed.md` | `notes/creatures.md:133` (C) |
 | 6 | **Done.** Run the package workflow for the first time | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
 | 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
+| 11 | **Done.** The way for the new walls into the game and the zip, and a check that counts them | `docs/packaging.md`, "The kit of the coal mine" |
+| 12 | **Done.** The first start: a picture at once, the whole screen, the language asked once, quality by the card | `docs/design/app-crate.md`, "Loading"; `CHANGELOG.md` |
+| 13 | **Done.** The X and Alt+F4 ask in a run, and the first screen says that the game does not save | `close` in `crates/coal-mine/src/play.rs` |
+| 14 | **Done.** The credits name every maker | `CREDITS` in `crates/coal-mine/src/screens.rs`, held against the lists by a test |
+| 15 | After Felipe accepts the look: copy the accepted kit into `assets/gen/mine_kit`, bake its light, record the 14 stored pictures of the mine again, commit once | ADR 0028; `docs/design/mine-standard.md`, "Next step" |
 
 Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program with the game's name, no `.com` beside the `.exe`, and a settings folder with the game's name; both are built (`docs/packaging.md`). Whether the tool server stays in the player's zip is a question of its own and still open. It goes to itch.io and GitHub, Windows first. It waits until the mine looks close to Amnesia: The Bunker (`ROADMAP.md`, 0.8.0).
 
@@ -42,6 +47,21 @@ Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder,
 5. Find five strangers, hand them the archive and watch or ask.
 6. Find a person with a GTX 1080. `ROADMAP.md` wants it in 0.9.0 and at the latest before 0.16.0 ends, so it need not stop this release. Until then the page says the card is untried.
 7. Record the clip, tag, release, upload and make the page public.
+
+### What only a real window shows
+
+For Felipe, ten minutes, with the Windows zip of a `package` run on GitHub. Everything here is tested without a window only. Before row 1 rename the folder `%LOCALAPPDATA%\El Chiflón del Diablo`, so that the game takes it for a first start.
+
+| # | What he does | What would be wrong |
+| --- | --- | --- |
+| 1 | Double click `coal-mine.exe` and watch until the menu comes | A white or empty black window before the title, or a line under it that stands still so long that the game seems dead |
+| 2 | Look at the whole screen at that first start | A small window, the wrong monitor, a blurred picture or a bar at an edge |
+| 3 | Choose the language with the arrows and Enter, then close and start again; with the folder renamed anew, once with the mouse and once with a controller | A way that does not choose, or a question that comes again |
+| 4 | Read the title screen in Spanish, as if for the first time | The line "Un juego corto. No se guarda." is overlooked, or stands in the way |
+| 5 | In a run press Alt+F4 and answer No, then press it twice; in a window do the same with the X, and with "Close window" in the taskbar while the game is minimised | The game ends at the first press, the mouse stays caught, or the question stays unseen |
+| 6 | Press Alt+Tab and come back, once while it loads and once in a run | It hangs, stays black, does not pause, or the mouse is lost |
+| 7 | Open Credits in the menu | Rows that touch, are cut, or are too small to read |
+| 8 | Once the new walls are in, start it again and count the seconds; about 12 are expected | The old walls, much longer than 12 seconds, or "not responding" in the title of the window |
 
 ## 2. From now to the uploaded file
 
@@ -63,7 +83,7 @@ Every command here is **not run**. Run them in Git Bash, from the repository's r
    git push origin overnight/merge:overnight/playable-mine
    gh run list --workflow ci.yml --branch overnight/playable-mine --limit 1
    ```
-   GitHub tests `main` and `overnight/playable-mine`, not `overnight/merge`. Worked when all four jobs say success.
+   GitHub tests `main` and `overnight/playable-mine`, not `overnight/merge`. Worked when all jobs say success.
 3. **Make a build for Felipe to play.**
    ```
    bash tools/build/gnu-env.sh python -I tools/package/package.py crates/coal-mine -j 2 --out work/release/trial
@@ -164,14 +184,14 @@ The mine has two endings.
 
 Things to know before you start:
 
-- This is a demo and it does not save. If you die in the mine, you start again from the lamp room. If you die in the last part, you start that part again.
-- Menus, prompts and endings are in English or Spanish. Change it in Settings, Display. The signs in the mine are in Spanish.
+- This is a demo and it does not save. If you leave, the run is lost. If you die in the mine, you start again from the lamp room. If you die in the last part, you start that part again.
+- Menus, prompts and endings are in English or Spanish. The game asks at the first start, and Settings, Display changes it. The signs in the mine are in Spanish.
 - Quality, brightness, volume and mouse speed are in the settings. The Engine tab shows the picture without light or as a wireframe.
 - There is a real Chiflón del Diablo, in Lota, Chile. The tunnels and the story here are invented.
 
 The game is made with Tickora, an engine that is still being built. Its visual editor is not ready yet, and this download does not have it. The code is at https://github.com/fcarvajalbrown/Tickora
 
-If something breaks, write a comment here with what you were doing. The game also writes a file called log.txt in `[%LOCALAPPDATA%\El Chiflón del Diablo]`.
+If something breaks, write a comment here with what you were doing. The game also writes a file called log.txt in `%LOCALAPPDATA%\El Chiflón del Diablo`.
 
 **Controls:**
 
@@ -191,8 +211,8 @@ If something breaks, write a comment here with what you were doing. The game als
 
 - Windows 10 or newer, 64-bit.
 - A graphics card with a DirectX 12 driver.
-- `[About X MB of free space, from the unpacked archive.]`
-- We want it to run on a GTX 1080. Nobody has tried it on one yet. If it is slow, lower Quality in the settings.
+- `[About 160 MB of free space. Measure again with the new walls.]`
+- We want it to run on a GTX 1080. Nobody has tried it on one yet. The game picks its first quality by the kind of card. If it is slow, lower Quality or Resolution scale in the settings.
 
 Unpack the whole zip, then open coal-mine.exe. Windows may say "Windows protected your PC", because the program is not signed. `[Choose "More info", then "Run anyway".]`
 
@@ -203,7 +223,9 @@ Unpack the whole zip, then open coal-mine.exe. Windows may say "Windows protecte
 - A game by Felipe Carvajal Brown, Brøwn Marcó Studios
 - Engine: Tickora
 - Recorded sounds: Joseph Sardin, BigSoundBank. Other sounds were made for the game
-- Textures: Rob Tuytel, Rico Cilliers, Dario Barresi and colormass, from Poly Haven
+- Textures: Rob Tuytel, Rico Cilliers, Dario Barresi, colormass and Amal Kumar, from Poly Haven
+- Stains: Joost Vanhoutte, Texture Ninja
+- Models: Rajil Jose Macatangay, Rahul Chaudhary, Dennis Halbeck, Blemonade, Dylan Guzman and James Ray Cock, from Poly Haven, and MakeHuman
 - Typeface: Special Elite, by Astigmatic
 - Mixing: Keel
 
@@ -227,14 +249,14 @@ La mina tiene dos finales.
 
 Antes de empezar:
 
-- Es una demo y no guarda la partida. Si mueres en la mina, empiezas de nuevo en la lamparería. Si mueres en la última parte, vuelves al comienzo de esa parte.
-- Los menús, avisos y finales están en español o inglés. El juego parte en inglés: se cambia en Settings, Display, Language. Los letreros de la mina están en español.
+- Es una demo y no guarda la partida. Si sales, la pierdes. Si mueres en la mina, empiezas de nuevo en la lamparería. Si mueres en la última parte, vuelves al comienzo de esa parte.
+- Los menús, avisos y finales están en español o inglés. El juego pregunta la primera vez, y después se cambia en Ajustes, Pantalla. Los letreros de la mina están en español.
 - En los ajustes puedes cambiar la calidad, el brillo, el volumen y la velocidad del mouse. La pestaña Motor muestra la imagen sin luz o en alambre.
 - El Chiflón del Diablo existe y está en Lota. Los túneles y la historia del juego son inventados.
 
 El juego está hecho con Tickora, un motor que todavía se está construyendo. Su editor visual aún no está listo y no viene en esta descarga. El código está en https://github.com/fcarvajalbrown/Tickora
 
-Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego también escribe un archivo log.txt en `[%LOCALAPPDATA%\El Chiflón del Diablo]`.
+Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego también escribe un archivo log.txt en `%LOCALAPPDATA%\El Chiflón del Diablo`.
 
 **Controles:**
 
@@ -254,8 +276,8 @@ Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego
 
 - Windows 10 o más nuevo, de 64 bits.
 - Una tarjeta gráfica con controlador DirectX 12.
-- `[Unos X MB de espacio libre, medidos en la carpeta descomprimida.]`
-- Queremos que funcione en una GTX 1080. Nadie la ha probado todavía en esa tarjeta. Si anda lento, baja la calidad en los ajustes.
+- `[Unos 160 MB de espacio libre. Medir de nuevo con los muros nuevos.]`
+- Queremos que funcione en una GTX 1080. Nadie la ha probado todavía en esa tarjeta. El juego elige la primera calidad según el tipo de tarjeta. Si anda lento, baja la calidad o la escala de resolución en los ajustes.
 
 Descomprime el zip completo y abre coal-mine.exe. Puede que Windows avise que protegió tu PC, porque el programa no está firmado. `[Elige "Más información" y después "Ejecutar de todas formas".]`
 
@@ -266,7 +288,9 @@ Descomprime el zip completo y abre coal-mine.exe. Puede que Windows avise que pr
 - Un juego de Felipe Carvajal Brown, Brøwn Marcó Studios
 - Motor: Tickora
 - Sonidos grabados: Joseph Sardin, BigSoundBank. Los demás se hicieron para el juego
-- Texturas: Rob Tuytel, Rico Cilliers, Dario Barresi y colormass, de Poly Haven
+- Texturas: Rob Tuytel, Rico Cilliers, Dario Barresi, colormass y Amal Kumar, de Poly Haven
+- Manchas: Joost Vanhoutte, Texture Ninja
+- Modelos: Rajil Jose Macatangay, Rahul Chaudhary, Dennis Halbeck, Blemonade, Dylan Guzman y James Ray Cock, de Poly Haven, y MakeHuman
 - Tipografía: Special Elite, de Astigmatic
 - Mezcla: Keel
 
@@ -275,7 +299,7 @@ Descomprime el zip completo y abre coal-mine.exe. Puede que Windows avise que pr
 - Rules, falls, generator, crank, props: `docs/design/phase-9-playable-mine.md`, "Rules".
 - What the hunter hears and feels, the last part and its restart: `docs/design/creatures.md` (C).
 - Controls: `crates/coal-mine/src/screens.rs:29` and `input.rs` (C). Endings: `crates/tickora-mine/src/words.rs` (C).
-- First language English: `crates/coal-mine/src/settings.rs:245` (C). Credits: `screens.rs:118` (C) and `assets/gen/mine/CREDITS.md`.
+- The question for the language: `Page::Language` in `crates/coal-mine/src/menu.rs`. The first quality: `fitting` in `graphics.rs`. Credits: `CREDITS` in `screens.rs` and `assets/gen/mine/CREDITS.md`.
 - Needs: `tools/package/package.py`, `readme`. The place and what is invented: `docs/research/chiflon-plan.md:188`.
 - The button names in Windows' warning were not all read in a source; read them off the screen in step 14.
 
@@ -333,7 +357,7 @@ No clip exists, and no tool in the repository records one. Felipe records his ow
 | Updates from the command line | [`butler push`](https://itch.io/docs/butler/pushing.html) | [`gh release create`](https://cli.github.com/manual/gh_release_create) | Not looked up |
 | Catch | A form asks about generative AI; see the open choices | No page for players | [A demo hangs on a base game, and both page and build are reviewed](https://partner.steamgames.com/doc/store/application/demos). There is no base game yet |
 
-The last Windows archive of the mine was 31.5 MB (0.7.0, before the new creatures), far below every limit. Game Jolt was looked at too: its limits and upload tool could not be confirmed, so it is left out.
+The Windows archive of GitHub's run 52301794330, made from e2ea1dd7, is 115.92 MB and 158.81 MB unpacked, 81.42 of them the program for coding agents; the new walls are not in it. That is far below every limit. Game Jolt was looked at too: its limits and upload tool could not be confirmed, so it is left out.
 
 What others did:
 
@@ -360,7 +384,7 @@ The first download: El Chiflón del Diablo, a short first-person horror game in 
 
 For players:
 
-- El Chiflón del Diablo for 64-bit Windows: take a lamp, go down, bring power to the lift and get out. No saved games in this demo.
+- El Chiflón del Diablo for 64-bit Windows: take a lamp, go down, bring power to the lift and get out. No saved games in this demo; leaving a run asks first.
 - A hunter that comes to noise and feels light, and learns from what you get away with.
 - A small creature on the roof that startles you and puts your lamp out.
 - A last part after the lift, with a different layout in each game, and two endings.
@@ -368,6 +392,8 @@ For players:
 - A generator that burns limited fuel, a lift called with a bell, and a hand crank for when the fuel is gone.
 - Cracked roofs that fall when you run under them, and timber props to hold them up or knock out.
 - Menus, prompts and endings in English and Spanish.
+- A first start that fills the screen, asks for your language and sets the quality by your card.
+- Pictures as large as your screen, with a resolution scale.
 - Settings for graphics, brightness, sound and mouse, and an engine page with unlit and wireframe views.
 - Play with a controller.
 

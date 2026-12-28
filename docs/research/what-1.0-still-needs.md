@@ -123,7 +123,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |
 | 70 | Baked light with bounces | Rust only | The baker is in `tickora-render/src/bake.rs`; only the mine bakes and reads a file (`tickora-mine/examples/bake_light.rs`, `src/look/bounce.rs`). No level made in the editor can be baked |
-| 71 | Very basic mirrors and reflections | None | `mirror` and `reflection` are reserved words of the material file |
+| 71 | Very basic mirrors and reflections | Partly | On `overnight/mine-lamps`: a `mirror` number in a material and a pass that traces the screen's own picture (`renderer/mirror.rs`). Nothing off the screen is mirrored, and there is no flat mirror with a second drawing. See the fifth part of `docs/design/mine-standard.md` |
 | 72 | Materials of metal and roughness, made with textures and sliders | Works | `tickora-editor/tests/material.rs`: a material is opened, changed with a slider, undone and saved by clicks; an agent does the same (`tickora-mcp/tests/editing.rs`). Play keeps the materials it began with |
 
 ## Sound

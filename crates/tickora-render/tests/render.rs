@@ -1,4 +1,4 @@
-use tickora_render::{AdapterChoice, Fill, Grid, OrthoCamera, Quad, Renderer, Scene};
+use tickora_render::{AdapterChoice, Fill, Grid, OrthoCamera, PixelRect, Quad, Renderer, Scene};
 
 const BACKGROUND: [u8; 4] = [24, 24, 28, 255];
 const LINE: [u8; 4] = [48, 48, 56, 255];
@@ -107,6 +107,7 @@ fn backend_matches_the_platform() {
 #[test]
 fn rejects_sizes_out_of_range() {
     let renderer = renderer();
+    let too_large = renderer.graphics().largest_side() + 1;
     assert!(
         renderer
             .render(&scene(), &OrthoCamera::default(), 15, 64)
@@ -114,7 +115,30 @@ fn rejects_sizes_out_of_range() {
     );
     assert!(
         renderer
-            .render(&scene(), &OrthoCamera::default(), 64, 2049)
+            .render(&scene(), &OrthoCamera::default(), 64, too_large)
             .is_err()
     );
+}
+
+#[test]
+fn a_flat_picture_is_black_with_its_rects_and_builds_no_shader() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(64, 48).unwrap();
+    let rect = |x0, color| PixelRect {
+        x0,
+        y0: 10,
+        x1: x0 + 8,
+        y1: 20,
+        color,
+    };
+    for x0 in [4, 40] {
+        renderer.draw_flat(&mut target, &[rect(x0, GREEN)]).unwrap();
+        let image = renderer.read_offscreen(&target).unwrap();
+        for (x, y) in [(4, 10), (11, 19), (40, 10), (47, 19), (30, 15), (63, 47)] {
+            let inside = (x0..x0 + 8).contains(&x) && (10..20).contains(&y);
+            let wanted = if inside { GREEN } else { [0, 0, 0, 255] };
+            assert_eq!(image.pixel(x, y), wanted, "{x} {y}");
+        }
+        assert_eq!(target.cost().pipelines_created, 0);
+    }
 }

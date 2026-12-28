@@ -140,6 +140,7 @@ pub(crate) fn lit_scene(camera: PerspectiveCamera, turn: Rotator, radius: f64) -
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
+            kept_in: None,
         });
     }
     scene
