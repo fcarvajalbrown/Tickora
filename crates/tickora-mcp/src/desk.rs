@@ -10,9 +10,9 @@ use tickora_level::{
 };
 use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
 use tickora_project::{
-    Author, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level, MATERIAL_ENDING,
-    METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step, check_takes_no_file_away,
-    level_of, project_kinds,
+    Author, Backups, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
+    MATERIAL_ENDING, METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
+    check_takes_no_file_away, level_of, project_kinds,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -33,6 +33,7 @@ const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may sti
 const STOP_MAYBE: &str = "the game has not ended yet; call tickora_play again to look";
 const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
+const NO_BACKUP: &str = "What was on the disk before is not kept";
 const NOTHING_SEEN: u64 = u64::MAX;
 const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -59,6 +60,12 @@ pub struct OpenProject {
     link: Option<Linked>,
     dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Saved {
+    pub written: Vec<String>,
+    pub warnings: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -497,18 +504,47 @@ impl OpenProject {
         self.again(false)
     }
 
-    pub fn save(&mut self) -> Result<Vec<String>, String> {
+    pub fn save(&mut self) -> Result<Saved, String> {
+        let mut warnings = self.levels_that_lose_much();
         let Some(linked) = &mut self.link else {
+            warnings.extend(self.back_up_what_is_written_over());
             let written = self.folder.save(&self.project)?;
-            return Ok(written.iter().map(ToString::to_string).collect());
+            return Ok(Saved {
+                written: written.iter().map(ToString::to_string).collect(),
+                warnings,
+            });
         };
         match linked.client.save() {
             Ok((written, _)) => {
                 self.sync();
-                Ok(written)
+                Ok(Saved { written, warnings })
             }
             Err(failed) => Err(self.failed(failed)),
         }
+    }
+
+    fn back_up_what_is_written_over(&self) -> Option<String> {
+        let files = self.folder.unsaved(&self.project);
+        if self.folder.on_disk(&files).is_empty() {
+            return None;
+        }
+        let kept = Backups::open(self.folder.root())
+            .and_then(|mut backups| backups.keep_before_saving(&self.folder, &files));
+        kept.err().map(|why| format!("{NO_BACKUP}: {why}"))
+    }
+
+    fn levels_that_lose_much(&self) -> Vec<String> {
+        let levels: Vec<&AssetPath> = self.project.levels().map(|(file, _)| file).collect();
+        let on_disk = self.folder.on_disk(levels).into_iter();
+        let fewer = on_disk.filter_map(|(file, bytes)| {
+            let before = Level::read(self.project.kinds(), &bytes).ok()?;
+            let before = before.objects().len();
+            let now = self.project.level(&file)?.objects().len();
+            (now * 2 < before).then(|| {
+                format!("{file} had {before} objects when it was last saved and has {now} now")
+            })
+        });
+        fewer.collect()
     }
 
     pub fn ask_the_person(

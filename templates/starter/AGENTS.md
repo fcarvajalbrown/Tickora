@@ -16,7 +16,7 @@ The game's tools play the first level, the one `tickora.json` names. To play ano
 
 To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. While the editor has the game open, use only the tools: `tickora_set_event` and `tickora_write_script` for what happens in a level, `tickora_set_material`, `tickora_set_item` and `tickora_set_meter` for the rest. `tickora_play` presses Play there; with `"in": "window"` it asks the person and then plays in a window of its own. `tickora_delete_file` and `tickora_set_project` ask the person in the editor first. Play in its 3D view keeps the materials it began with until the editor starts again; Play in Window has the new ones. `README.md` lists what each object means in this game.
 
-Several objects change in one step: `tickora_set_object`, `tickora_copy_objects` and `tickora_delete_object` take `ids`, or `in_folder` for all of a folder. To make a room 2 m wider, move the walls of one side with `"move_by": [0, 200, 0]`, then copy the row of floors, ceilings and end walls beside the gap with the same `move_by`. For a door in a passage, copy `Door frame` and `Door to the way out` together. That is three changes, and `tests/agent.rs` makes them in the oil room. If one object does not fit, it is named and nothing changes.
+Several objects change in one step: `tickora_set_object`, `tickora_copy_objects` and `tickora_delete_object` take `ids`, or `in_folder` for all of a folder. To make a room 2 m wider, move the walls of one side with `"move_by": [0, 200, 0]`, then copy the row of floors, ceilings and end walls beside the gap with the same `move_by`. For a door in a passage, copy `Door frame` and `Door to the way out` together. That is three changes, and `tests/wider_room.rs` of the engine makes them in the oil room. If one object does not fit, it is named and nothing changes.
 
 To add a level, `tickora_new_level` makes an empty one, or a copy with `copy_of`, and `tickora_copy_objects` brings walls and lamps over from another. It needs a `start`. Put an `arrival` with a name in it, and in the other level an `exit` whose `set` has `leads_to`, the level file, and `arrives_at`, that name. `tickora_list_objects` warns of a way that leads nowhere. Save, `tickora_reset` with `start`, and walk through. `tickora_undo` and saving take a new level away again.
 
@@ -73,7 +73,7 @@ Entity 0 is the player. The objects of the level that act come after it in the o
 - `src/solid.rs` holds the walls and placed things of a level. It never reads the floats of a model: they are rounded once, when the `.tkc` file is made. Commit that file with its level, so that every machine plays the same.
 - All state of the game belongs in a component in `src/parts.rs`, with every field in both `hash_into` and `fields`. A field left out of `hash_into` can differ between two runs without anyone noticing.
 - At most 4 lights cast shadows, and a scene holds 16 spot lights and 16 point lights.
-- A change to the rules, the map or a speed moves the recorded games. Rerun them, look at what changed, and record them again only if you meant it.
+- A change to the rules, the map or a speed moves the recorded games. Rerun them, look at what changed, and only if you meant it write their new hashes, with the command in `README.md`.
 
 ## Adding something
 

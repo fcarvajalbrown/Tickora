@@ -569,9 +569,9 @@ impl OpenProject {
     }
 
     fn back_up_what_is_written_over(&mut self) {
-        if self.backups.is_some() {
-            let files = self.folder.on_disk(&self.unsaved_files);
-            self.back_up(Why::Save, files);
+        if let Some(backups) = &mut self.backups {
+            let kept = backups.keep_before_saving(&self.folder, &self.unsaved_files);
+            self.backup_problem = kept.err();
         }
     }
 

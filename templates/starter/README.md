@@ -23,7 +23,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key. Its key is still drawn as a flask, because there is no model of a key yet.
+Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key.
 
 ```
 cargo run --release -- --start empty_room
@@ -56,7 +56,13 @@ To make a room 2 m wider, select the walls of one side and move them by 200. The
 
 **`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns, how far each noise carries, how fast the creature is and how far it sees.
 
-`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, so a changed room or a new speed usually needs new ones.
+`cargo test --release` then says whether the cellar can still be won: the door must stand between the start and the exit, and with it open both the exit and the creature must have a way to the start. The creature may start behind the door. It also looks for gaps between the pieces. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, and `look.json` is the walk that takes the pictures. A changed room or a new speed makes them end in other hashes, and the tests fail until the new ones are written:
+
+```
+cargo run --release --bin starter-game-mcp -- scenario --record --new-hashes scenarios/win.json scenarios/lose.json scenarios/look.json
+```
+
+It writes nothing for a game that now goes another way, and says `FAIL`: a wall in the way, or a creature that hears him earlier. That one needs other inputs or another `seed`. Play it with the tools of `AGENTS.md`, or change the file by hand, and give the command again.
 
 ## Levels
 

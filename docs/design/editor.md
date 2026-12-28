@@ -188,6 +188,7 @@ A backup is a folder in `work/editor/backups/` with plain copies of the files, n
 - **File > Backups...** lists them. *Bring Back...* asks first. Levels, scripts, graphs, materials, items and meters come back as one step. The other files are written at once, after a backup of what they hold now, so that can be brought back too.
 - **What is kept:** the newest 20, then the last one of each day for 30 days, up to 500 MB together. The newest copy of a file is never removed, nor is unsaved work that was not answered yet. Only folders in `work/editor/backups/` whose name is that of a backup are ever removed.
 - **No half files.** A backup is written under another name, pushed to the disk and then renamed. A file of the project is saved in the same way, one after the other, so a crash in between leaves some old and some new, each whole; the unsaved copy brings the rest back.
+- **The server of an agent** that saves without an editor makes the "before saving" copy too, by the same code (`Backups::keep_before_saving`). It keeps no unsaved work.
 - **A second editor** on the same project does not offer the work of the first.
 
 ### Tests

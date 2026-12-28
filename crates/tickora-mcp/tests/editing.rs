@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use support::{Client, Era, Folder};
 use tickora_assets::{AssetPath, AssetSet};
 use tickora_level::Lens;
-use tickora_project::Hundredths;
+use tickora_project::{Backups, Hundredths, Why};
 use tickora_render::{Camera, MeshInstance, Rotator};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
@@ -112,7 +112,7 @@ fn an_undone_lamp_leaves_the_saved_file_byte_for_byte_as_it_was() {
     let saved = editor.done("tickora_save_project", json!({}));
     assert_eq!(saved["written"], json!([LEVEL]));
     assert_eq!(fs::read(&file).unwrap(), before);
-    assert_eq!(files_in(&folder.path()), ["levels", "tickora.json"]);
+    assert_eq!(files_in(&folder.path()), ["levels", "tickora.json", "work"]);
     assert_eq!(files_in(&folder.path().join("levels")), ["main.level.json"]);
     assert!(editor.0.finish().success());
 }
@@ -1071,7 +1071,7 @@ fn several_objects_move_turn_and_change_as_one_step() {
     undone(&mut editor, "Turn 2 objects");
 
     let change = json!({
-        "in_folder": "Hall", "folder": "House/Cellar", "at": [null, 7, null], "set": { "intensity": 3 },
+        "in_folder": "Hall", "folder": "House/Cellar/", "at": [null, 7, null], "set": { "intensity": 3 },
     });
     editor.done("tickora_set_object", change);
     let folders = json!(["House/Cellar", "House/Cellar/Far", "Hallway"]);
@@ -1240,4 +1240,65 @@ fn the_picture_of_a_level_shows_the_leaves_of_a_door() {
         (&after["marks"], &after["warnings"]),
         (&json!([]), &json!([]))
     );
+}
+
+#[test]
+fn an_emptied_level_is_told_when_it_is_saved_and_its_backup_brings_it_back() {
+    let folder = Folder::new("emptied");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let lamps = row_of_lamps(&mut editor);
+    let first = editor.done("tickora_save_project", json!({}));
+    assert_eq!(first["warnings"], json!([]));
+    let full = fs::read(folder.path().join(LEVEL)).unwrap();
+
+    editor.done("tickora_delete_object", json!({ "id": lamps[0] }));
+    let told = editor.done("tickora_save_project", json!({}));
+    assert_eq!(told["warnings"], json!([]));
+    editor.done("tickora_undo", json!({}));
+    editor.done("tickora_save_project", json!({}));
+    editor.done("tickora_delete_object", json!({ "ids": lamps }));
+    let told = editor.done("tickora_save_project", json!({}));
+    let words = format!("{LEVEL} had 3 objects when it was last saved and has 0 now");
+    assert_eq!(told["warnings"], json!([words]));
+    assert!(editor.0.finish().success());
+
+    let backups = Backups::open(&folder.path()).unwrap().all().unwrap();
+    assert_eq!(backups[0].why(), Why::Save);
+    let kept = backups[0].read_files().unwrap();
+    assert_eq!((kept.len(), kept[0].0.as_str()), (1, LEVEL));
+    assert_eq!(kept[0].1, full);
+}
+
+#[test]
+fn a_save_without_a_backup_is_made_and_says_so() {
+    let folder = Folder::new("no-backup");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    editor.done("tickora_save_project", json!({}));
+    fs::write(folder.path().join("work"), "in the way").unwrap();
+    let [lamp, ..] = row_of_lamps(&mut editor);
+    let told = editor.done("tickora_save_project", json!({}));
+    assert!(
+        told["warnings"][0].as_str().unwrap().contains("not kept"),
+        "{told}"
+    );
+    let saved = fs::read_to_string(folder.path().join(LEVEL)).unwrap();
+    assert!(saved.contains(&lamp));
+}
+
+#[test]
+fn a_start_that_is_gone_or_there_twice_is_a_mistake() {
+    let folder = Folder::new("starts");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let start = placed(&mut editor, "start", [0, 0, 0], json!({ "folder": "Hall" }));
+    let copied = editor.done("tickora_copy_objects", json!({ "in_folder": "Hall" }));
+    assert!(
+        copied["mistakes"].to_string().contains("has 2 starts"),
+        "{copied}"
+    );
+    editor.done("tickora_undo", json!({}));
+    let gone = editor.done("tickora_delete_object", json!({ "id": start }));
+    assert!(gone["mistakes"].to_string().contains("no start"), "{gone}");
 }

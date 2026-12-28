@@ -137,6 +137,9 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
     assert!(spanish.contains("\"Drowned Chapel\": \"Drowned Chapel\""));
     assert!(game.join(".gitignore").is_file() && game.join(".mcp.json").is_file());
     assert!(!game.join("work").exists() && !game.join("target").exists());
+    for only_here in ["old_and_new.rs", "wider_room.rs", "letters/win.json"] {
+        assert!(!game.join("tests").join(only_here).exists(), "{only_here}");
+    }
 }
 
 #[test]
@@ -251,6 +254,15 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
         let rules = ["test", "--release", "--offline", "-j", "4", "--test"];
         cargo(&[&rules[..], &["cellar", "--test", "window"]].concat());
     }
+    let mut changed = shipped.clone();
+    wider_oil_room(&mut changed);
+    fs::write(&level, serde_json::to_string_pretty(&changed).unwrap()).unwrap();
+    let recorded = ["win", "lose", "look"].map(|name| format!("scenarios/{name}.json"));
+    let [win, lose, look] = recorded.each_ref().map(String::as_str);
+    let report = scenario(&["--record", "--new-hashes", win, lose, look]);
+    assert_eq!(report.matches("WROTE").count(), 3, "{report}");
+    cargo(&["test", "--release", "--offline", "-j", "4"]);
+    cargo(&editor);
 }
 
 const LAST_ROOM: &str = "Way out";
@@ -269,6 +281,27 @@ fn named<'a>(objects: &'a mut [Value], room: &str, names: &[&str]) -> &'a mut Va
         folder.contains(room) && names.iter().any(|name| object["name"] == *name)
     });
     found.next().unwrap()
+}
+
+fn wider_oil_room(level: &mut Value) {
+    let mut copies = Vec::new();
+    let objects = objects_of(level);
+    for object in objects.iter_mut() {
+        let is_there = object["folder"].as_str().unwrap().contains("Oil room");
+        if !is_there || object["kind"] != "mesh" {
+            continue;
+        }
+        if object["at"][1] == 3_000 {
+            object["at"][1] = json!(3_200);
+        } else if object["at"][1] == 2_900 {
+            let mut copy = object.clone();
+            copy["at"][1] = json!(3_100);
+            copy["id"] = json!(format!("mesh-oil{}", copies.len()));
+            copies.push(copy);
+        }
+    }
+    assert_eq!(copies.len(), 10);
+    objects.extend(copies);
 }
 
 fn crates_moved_in_the_last_room(level: &mut Value) {
