@@ -1697,3 +1697,12 @@ First half of step 28 of `docs/design/objects.md`, on `overnight/second-cellar`.
 | A door copied in the editor, as `README.md` tells makers to do | a. The copy is locked too, and the page says to take the tick away (recommended: a copy is a copy). b. A second, unlocked door in the level to copy from | a | Not looked up | Nothing to undo |
 | A new small tool, `tools/scenario_route` | a. It writes the inputs of a recorded game from a list of places in cm (recommended: the next change of the cellar needs the same). b. By hand each time | a | Not looked up | Delete the folder |
 | A maker who puts the creature behind the locked door | a. The test that dies and wins from the checkpoint is left out there, since the bot walks straight and is caught in the doorway (recommended: the other tests still say whether it can be won). b. A bot that hides and waits | a | Not looked up | `waits_behind_the_door` in the starter's `tests/cellar.rs` |
+
+## The branches that wait, brought onto the newest state (open, for Felipe)
+
+Branches `overnight/next-1-fonts` to `overnight/next-5-baked-light`, each on top of the one before. What each brings is asked on the page of its feature; here is only what the join itself had to choose.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| May an agent name the font of the game with `tickora_set_project`? | a. Yes, as it names the language, and the person is asked first (recommended: every other setting of `tickora.json` is there). b. No, only by hand | a | No agents | The row `font` of `PROJECT_SETTINGS` in `folder.rs` of `tickora-project` |
+| Which new levels have `pushes_things` on | a. Every new one, made in the editor or by an agent (recommended: both now make a level with the same function, and a level should not depend on who made it). b. Only those a person makes | a | Always on | `new_level` in `new_level.rs` of `tickora-project` |
