@@ -631,10 +631,11 @@ impl Frame<'_> {
                 }
                 let bulb = if generator.running {
                     let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
+                    let seen = if shaded { 1.0 } else { glass_share(away) };
                     let held = lantern.as_ref().map_or(0.0, |beam| {
                         lit_by(beam, [x, y, top - LAMP_DROP_CM]) * GLASS_IN_A_BEAM
                     });
-                    let shine = power.max(0.05) * glass_share(away) * air.bulb / (1.0 + held);
+                    let shine = power.max(0.05) * seen * air.bulb / (1.0 + held);
                     [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     let at = [x, y, top - LAMP_DROP_CM];
