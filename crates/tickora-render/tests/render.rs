@@ -107,6 +107,7 @@ fn backend_matches_the_platform() {
 #[test]
 fn rejects_sizes_out_of_range() {
     let renderer = renderer();
+    let too_large = renderer.graphics().largest_side() + 1;
     assert!(
         renderer
             .render(&scene(), &OrthoCamera::default(), 15, 64)
@@ -114,7 +115,7 @@ fn rejects_sizes_out_of_range() {
     );
     assert!(
         renderer
-            .render(&scene(), &OrthoCamera::default(), 64, 2049)
+            .render(&scene(), &OrthoCamera::default(), 64, too_large)
             .is_err()
     );
 }
