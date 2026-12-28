@@ -23,9 +23,18 @@ pub struct Canvas {
     pixels: (u32, u32),
     inspector: Inspector,
     timed: Option<OffscreenSurface>,
+    built_for: Option<Version>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Version {
+    pub revision: u64,
+    pub previews: u64,
+    pub assets_read: u64,
 }
 
 pub struct Shot<'a> {
+    pub version: Version,
     pub camera: PerspectiveCamera,
     pub seen_from: PerspectiveCamera,
     pub shade: Shade,
@@ -64,6 +73,7 @@ impl Canvas {
             pixels,
             inspector: Inspector::new(&graphics.device),
             timed: None,
+            built_for: None,
         })
     }
 
@@ -151,7 +161,10 @@ impl Canvas {
         let (width, height) = self.surface.size();
         let camera = shot.camera;
         let level = LevelView::new(source, Lens::new(camera, width, height));
-        self.renderer.build_lamp_boxes_ahead(level.scene());
+        if self.built_for != Some(shot.version) {
+            self.renderer.build_lamp_boxes_ahead(level.scene());
+            self.built_for = Some(shot.version);
+        }
         if shot.shade == Shade::Cost {
             self.draw_the_cost(&level, &camera)?;
         } else {

@@ -13,7 +13,7 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::{Ground, PerspectiveCamera, Rotator};
 
-use crate::canvas::{Canvas, Graphics, Shot};
+use crate::canvas::{Canvas, Graphics, Shot, Version};
 use crate::deeds::{self, Deed};
 use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
@@ -442,6 +442,11 @@ impl View {
             canvas.resize(wanted.pixels)?;
             let lines = self.drawings.lines(project, wanted.marks);
             let shot = Shot {
+                version: Version {
+                    revision: wanted.revision,
+                    previews: wanted.previews,
+                    assets_read: project.assets_read(),
+                },
                 camera: wanted.camera,
                 seen_from: self.seen_from.unwrap_or(wanted.camera),
                 shade: wanted.shade,
