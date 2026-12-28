@@ -32,6 +32,7 @@ pub enum Why {
     Outside,
     BringBack,
     Taken,
+    Removed,
     Left,
     Unsaved,
 }
@@ -90,13 +91,14 @@ impl By {
 }
 
 impl Why {
-    pub const ALL: [Why; 8] = [
+    pub const ALL: [Why; 9] = [
         Why::Opened,
         Why::Play,
         Why::Save,
         Why::Outside,
         Why::BringBack,
         Why::Taken,
+        Why::Removed,
         Why::Left,
         Why::Unsaved,
     ];
@@ -109,6 +111,7 @@ impl Why {
             Why::Outside => "before-outside-change",
             Why::BringBack => "before-bringing-back",
             Why::Taken => "before-an-agent-takes-away",
+            Why::Removed => "before-you-took-away",
             Why::Left => "left-unsaved",
             Why::Unsaved => "unsaved",
         }
@@ -121,14 +124,19 @@ impl Why {
             Why::Save => "Before saving",
             Why::Outside => "Before another program's change",
             Why::BringBack => "Before a backup was brought back",
-            Why::Taken => "Before an agent or another program took your work away",
+            Why::Taken => "Before an agent, another program or a backup took your work away",
+            Why::Removed => "Before you deleted or renamed something",
             Why::Left => "Not saved when the editor closed",
             Why::Unsaved => "Not saved yet",
         }
     }
 
+    fn is_of_what_goes(self) -> bool {
+        matches!(self, Why::Taken | Why::Removed)
+    }
+
     fn is_of_saved_work(self) -> bool {
-        !matches!(self, Why::Taken | Why::Left | Why::Unsaved)
+        !self.is_of_what_goes() && !matches!(self, Why::Left | Why::Unsaved)
     }
 }
 
@@ -192,7 +200,7 @@ impl Backup {
     }
 
     fn share(&self) -> (By, bool) {
-        (self.by, self.why == Why::Taken)
+        (self.by, self.why.is_of_what_goes())
     }
 
     pub fn folder(&self) -> &Path {
@@ -293,7 +301,7 @@ fn thinned(backups: &[(Backup, u64)], held: &BTreeSet<PathBuf>, now: u64) -> Vec
         let day = backup.seconds / DAY;
         let is_last_of_its_day = days.insert((day, backup.why.is_of_saved_work(), share));
         let is_recent = (now / DAY).saturating_sub(day) < DAYS_KEPT;
-        let stays = is_last_of_its_day || backup.why == Why::Taken;
+        let stays = is_last_of_its_day || backup.why.is_of_what_goes();
         let fits = is_new || (stays && is_recent);
         if free(backup) && (!fits || bytes + size > MOST_BYTES) {
             gone.push(backup.clone());
@@ -483,7 +491,11 @@ impl Backups {
         Ok(Some(backup))
     }
 
-    pub fn keep_what_is_taken(&mut self, files: &[(AssetPath, Vec<u8>)]) -> Result<(), String> {
+    pub fn keep_what_goes(
+        &mut self,
+        why: Why,
+        files: &[(AssetPath, Vec<u8>)],
+    ) -> Result<(), String> {
         let mut taken = self.taken.iter();
         let is_kept = taken.any(|(folder, kept)| kept == files && folder.is_dir());
         if files.is_empty() || is_kept {
@@ -493,7 +505,7 @@ impl Backups {
         let named: Vec<(String, &[u8])> = named
             .map(|(file, bytes)| (file.to_string(), bytes.as_slice()))
             .collect();
-        let backup = self.write(Why::Taken, By::Person, &named)?;
+        let backup = self.write(why, By::Person, &named)?;
         self.taken = Some((backup.folder, files.to_vec()));
         self.thin()
     }
@@ -647,7 +659,8 @@ mod tests {
     #[test]
     fn what_an_agent_took_away_stays_a_month_and_takes_no_place_from_the_person() {
         let today = 20_000 * DAY;
-        let taken = (0..60).map(|ago| at(today + 900 - ago, Why::Taken));
+        let why = |ago: u64| [Why::Taken, Why::Removed][ago as usize % 2];
+        let taken = (0..60).map(|ago| at(today + 900 - ago, why(ago)));
         let taken: Vec<(Backup, u64)> = taken.collect();
         let saves = [3, 2, 1].map(|after| at(today + after, Why::Save));
         let all: Vec<(Backup, u64)> = taken.iter().chain(&saves).cloned().collect();

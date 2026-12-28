@@ -165,7 +165,7 @@ impl Desk {
         let project = self.project();
         let mut objects = project.level().unwrap().objects();
         let kinds = project.project().kinds();
-        let object = objects.next().unwrap();
+        let object = objects.find(|object| object.kind() == "item").unwrap();
         object.get(kinds, "item").unwrap().clone()
     }
 
@@ -458,6 +458,8 @@ fn deleting_asks_first_keeps_a_copy_and_can_be_taken_back_after_saving() {
         files.any(|(file, bytes)| file.as_str() == RAG && bytes == mine.as_bytes())
     });
     assert!(kept, "no copy of what was deleted");
+    assert!(all.iter().any(|backup| backup.why() == Why::Removed));
+    assert!(all.iter().all(|backup| backup.why() != Why::Taken));
 
     desk.save();
     assert_eq!(desk.on_disk(RAG), None);
@@ -688,6 +690,8 @@ fn new_names_that_were_undone_come_back_after_an_agent_or_another_program() {
         }
         assert_eq!(desk.project().project().undone().len(), 0);
         let kept = desk.project().backups().unwrap().all().unwrap();
+        let removed = kept.iter().filter(|it| it.why() == Why::Removed);
+        assert_eq!(removed.count(), 1);
         let mut kept = kept.into_iter().filter(|it| it.why() == Why::Taken);
         let backup = kept.next().unwrap();
         assert!(kept.next().is_none());
@@ -725,4 +729,41 @@ fn no_half_of_a_new_name_reaches_the_disk_when_another_program_wrote_one_of_its_
             assert_eq!(desk.on_disk(file).as_deref(), Some(wanted), "{file}");
         }
     }
+}
+
+#[test]
+fn a_new_name_that_cannot_be_written_whole_loses_nothing_and_the_next_save_finishes_it() {
+    let torch = torch();
+    let files = [
+        (RAG, OLD_RAG),
+        (TORCH, torch.as_str()),
+        (SCRIPT, GIVES_A_RAG),
+        (LEVEL, WITH_A_DOOR),
+    ];
+    let mut desk = Desk::with_panel("carried-blocked", &files, Panel::Item);
+    desk.renames("rag", "cloth");
+    let wanted = [CLOTH, TORCH, SCRIPT].map(|file| (file, desk.text(file)));
+    let in_the_way = desk.folder.file(&format!("{LEVEL}.saving"));
+    std::fs::create_dir_all(&in_the_way).unwrap();
+    let told = desk.work_on().save().unwrap_err();
+    let (reason, saved) = told.split_once("; already saved: ").unwrap();
+    assert!(reason.starts_with(&format!("{LEVEL} cannot be written: ")));
+    for (file, text) in &wanted {
+        assert_eq!(desk.on_disk(file), *text, "{file}");
+        assert!(saved.contains(file), "{told}");
+    }
+    assert_eq!(desk.on_disk(RAG).as_deref(), Some(OLD_RAG));
+    assert_eq!(desk.on_disk(LEVEL).as_deref(), Some(WITH_A_DOOR));
+    let project = desk.project();
+    for file in [RAG, LEVEL] {
+        assert!(project.is_unsaved(&AssetPath::new(file).unwrap()), "{file}");
+    }
+
+    std::fs::remove_dir(&in_the_way).unwrap();
+    desk.save();
+    assert_eq!(desk.on_disk(RAG), None);
+    for (file, text) in wanted {
+        assert_eq!(desk.on_disk(file), text);
+    }
+    assert!(desk.on_disk(LEVEL).unwrap().contains("\"cloth\""));
 }

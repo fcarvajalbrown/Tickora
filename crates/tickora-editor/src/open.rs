@@ -664,12 +664,17 @@ impl OpenProject {
         })
     }
 
-    fn keep_what_goes(&mut self, project: &Project, more: &[AssetPath]) -> Result<bool, String> {
+    fn keep_what_goes(
+        &mut self,
+        why: Why,
+        project: &Project,
+        more: &[AssetPath],
+    ) -> Result<bool, String> {
         let mut files = self.folder.unsaved(project);
         files.extend(more.iter().cloned());
         let mut kept = self.folder.as_they_are(project);
         kept.retain(|(file, _)| files.contains(file));
-        self.with_backups(|backups| backups.keep_what_is_taken(&kept));
+        self.with_backups(|backups| backups.keep_what_goes(why, &kept));
         self.only_with_a_backup()?;
         Ok(self.backups.is_some() && !kept.is_empty())
     }
@@ -681,7 +686,7 @@ impl OpenProject {
         commands: Vec<Command>,
     ) -> Result<(), String> {
         let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
-        self.keep_what_goes(&self.project.clone(), &files)?;
+        self.keep_what_goes(Why::Removed, &self.project.clone(), &files)?;
         self.run(Author::Person, name, commands)
             .map_err(|refusal| refusal.error.to_string())?;
         self.folder.let_go([file.clone()]);
@@ -692,7 +697,7 @@ impl OpenProject {
         let files = match about {
             Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
                 let kept = self.folder.on_disk([file]);
-                self.with_backups(|backups| backups.keep_what_is_taken(&kept));
+                self.with_backups(|backups| backups.keep_what_goes(Why::Taken, &kept));
                 return self.only_with_a_backup();
             }
             Question::DeleteFile(file) => {
@@ -703,7 +708,7 @@ impl OpenProject {
             Question::Settings(_) | Question::PlayInWindow(_) => return Ok(()),
         };
         let now = self.project.clone();
-        self.keep_what_goes(&now, &files)?;
+        self.keep_what_goes(Why::Taken, &now, &files)?;
         self.keep_what_was_taken_back()?;
         self.person_is_kept();
         Ok(())
@@ -718,7 +723,7 @@ impl OpenProject {
         let files: Vec<AssetPath> = files.map(|command| command.file.clone()).collect();
         let mut ahead = self.project.clone();
         while ahead.redo().is_some() {}
-        self.undone_is_kept |= self.keep_what_goes(&ahead, &files)?;
+        self.undone_is_kept |= self.keep_what_goes(Why::Taken, &ahead, &files)?;
         Ok(())
     }
 
@@ -737,7 +742,7 @@ impl OpenProject {
         let now = self.project.clone();
         self.keep_what_was_taken_back()?;
         if self.person_worked && !self.folder.files_with_lost_work(&now, after).is_empty() {
-            self.keep_what_goes(&now, &[])?;
+            self.keep_what_goes(Why::Taken, &now, &[])?;
             self.person_is_kept();
         }
         Ok(())
