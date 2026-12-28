@@ -686,7 +686,8 @@ fn cap_face(set: &Mesh, flipped: bool) -> Option<(f64, f64)> {
             let high_enough = corners
                 .iter()
                 .all(|p| KIT_CAP_CM.contains(&f64::from(p[2])));
-            if high_enough && (in_the_middle || wide > KIT_CAP_SPANS_CM) {
+            let of_the_cap = corners.iter().any(|p| f64::from(p[2]) < CAP_MIDDLE_CM);
+            if high_enough && of_the_cap && (in_the_middle || wide > KIT_CAP_SPANS_CM) {
                 cap.extend(corners.map(|p| [f64::from(p[0]) * towards, f64::from(p[2])]));
             }
         }
@@ -754,9 +755,40 @@ mod tests {
     use crate::look::assets;
     use crate::movement;
     use tickora_core::fx::Fx;
+    use tickora_render::Primitive;
 
     const OVER_THE_EYE_CM: f64 = 192.9;
     const FLAT_CM: f64 = 3.0;
+
+    fn upright_board(depth: f32, low: f32, high: f32) -> Primitive {
+        Primitive {
+            material: "look_timber".to_string(),
+            base_color: [1.0; 4],
+            positions: vec![
+                [depth, -80.0, low],
+                [depth, 80.0, low],
+                [depth, 80.0, high],
+                [depth, -80.0, high],
+            ],
+            normals: vec![[1.0, 0.0, 0.0]; 4],
+            uvs: vec![[0.0; 2]; 4],
+            colors: Vec::new(),
+            indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
+        }
+    }
+
+    #[test]
+    fn a_road_number_stands_on_the_cap_and_not_on_the_boards_that_lie_over_it() {
+        let set = Mesh {
+            name: "set".to_string(),
+            primitives: vec![
+                upright_board(10.0, 193.0, 209.0),
+                upright_board(24.0, 210.0, 216.0),
+            ],
+        };
+        assert_eq!(cap_face(&set, false), Some((10.0, 201.0)));
+    }
 
     fn points(piece: &Piece) -> Vec<[f64; 3]> {
         let positions = piece
