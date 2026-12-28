@@ -7,6 +7,7 @@ use tickora_render::bake::sets_hash;
 use tickora_render::{Scene3, SpotShape};
 
 const FILE: &[u8] = include_bytes!("../../../assets/gen/mine/light/mine.tkp");
+const KIT_FILE: &[u8] = include_bytes!("../../../assets/gen/mine/light/kit.tkp");
 const RUNNING: Generator = Generator {
     running: true,
     fuel: 5_000,
@@ -52,6 +53,14 @@ fn the_light_file_is_the_one_this_mine_bakes() {
         found, wanted,
         "mine.tkp is older than the mine. Bake the light again: cargo run --release -p tickora-mine --example bake_light"
     );
+}
+
+#[test]
+fn the_light_file_of_the_kit_has_the_boxes_and_the_lamps_of_this_mine() {
+    let mine = mine();
+    let plain = Bounce::read(mine.grid(), FILE).unwrap();
+    let kit = Bounce::read(mine.grid(), KIT_FILE).unwrap();
+    assert_ne!(kit.input_hash(), plain.input_hash());
 }
 
 #[test]

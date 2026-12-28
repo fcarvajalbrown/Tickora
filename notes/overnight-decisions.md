@@ -1564,6 +1564,19 @@ On `overnight/grade`; the page is "What is built of the grade" in `docs/design/b
 | The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
 | Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
 
+## The light of the lantern and the lamps (open, for Felipe)
+
+On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same title.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the combs go | four times the slope bias; a map twice as fine; two maps | the bias: free, and the finer map made the black patches larger. A thing that lies close to a wall loses a little of its shadow at the edge | HPL2 has a bias for each light; The Bunker's lantern has 1024 cells over 60 degrees | `open_shadow_slope` in `LANTERN`, 1.0 |
+| How much the flame's shadow is filled | little (3), middle (5), much (6) | 5: light over shadow 2.0 and 3.8 | 2.1 to 4.1 measured; two round lights of 1 and 4 m around the hand | `open_round_intensity`, 0.75, and `open_intensity`, 75 |
+| The open lantern's beam points lower | 0, 15, 20 degrees | 20, for the floor | not known | `open_dip` |
+| Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
+| Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
+| Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |
+
 ## Dark wood and the old things near the eye (open, for Felipe)
 
 On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunker's wood is 0.26 to 0.43 as bright as the wall beside it, and its small things near the eye are finished ones.

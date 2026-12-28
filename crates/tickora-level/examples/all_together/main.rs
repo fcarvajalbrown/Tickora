@@ -114,8 +114,10 @@ fn open_the_lantern(scene: &mut Scene3, told: &Value) {
     let (open, round) = (&lantern["open"], &lantern["round"]);
     let mut beam = spot(open, hand(scene), scene.camera.rotation);
     beam.shadow_resolution = ShadowResolution::Medium;
+    beam.shadow_slope_bias_mul = number(&open["shadow_slope_bias"]) as f32;
+    let fill = &round["open"];
+    let glow = point(fill, beam.color, &fill["falloff_pow"], beam.location);
     let eye = scene.camera.location;
-    let glow = point(&round["open"], beam.color, &round["falloff_pow"], eye);
     let seen = &told["eye"];
     let least = point(seen, color(&seen["color"]), &Value::from(1.0), eye);
     scene.spots.push(beam);

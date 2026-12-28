@@ -136,14 +136,18 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.52, 0.18],
-    open_intensity: 75.0,
+    open_intensity: 48.0,
     open_radius_cm: 900.0,
-    open_round_intensity: 0.75,
-    open_round_radius_cm: 400.0,
+    open_round_intensity: 5.0,
+    open_round_radius_cm: 450.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 0.5,
     falloff: 0.5,
     round_falloff: 2.0,
     open_falloff: 9.0,
     open_fov: 150.0,
+    open_dip: 20.0,
+    open_shadow_slope: 4.0,
     open_at_the_flame: true,
     occluded: true,
 };
@@ -172,10 +176,14 @@ struct Lantern {
     open_radius_cm: f64,
     open_round_intensity: f64,
     open_round_radius_cm: f64,
+    open_round_falloff: f32,
+    open_round_shine: f32,
     falloff: f32,
     round_falloff: f32,
     open_falloff: f32,
     open_fov: f64,
+    open_dip: f64,
+    open_shadow_slope: f32,
     open_at_the_flame: bool,
     occluded: bool,
 }
@@ -441,10 +449,24 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
 
+fn open_flame_shadow(camera: &PerspectiveCamera) -> SpotLight {
+    let mut flame = SpotLight::new(camera.location, camera.rotation);
+    flame.intensity = 0.0;
+    flame.cast_shadows = true;
+    flame.shadow_resolution = ShadowResolution::Low;
+    flame.shadow_slope_bias_mul = LANTERN.open_shadow_slope;
+    flame
+}
+
 pub fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
+    let casting = scene.spots.iter_mut().filter(|spot| spot.cast_shadows);
+    for spot in casting.skip(SHADOWED_LAMPS) {
+        spot.cast_shadows = false;
+    }
+    scene.spots.push(open_flame_shadow(&scene.camera));
     let objects = &assets.objects;
     let mine = assets
         .gallery
@@ -573,7 +595,7 @@ impl Frame<'_> {
         let lantern = self.spots.first().cloned();
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(self.grid(), tile));
+            let top = lamp_top(self.grid(), tile);
             let power = if index < MAX_LIT_LAMPS {
                 lamp_power(generator, tile, tick) * self.supply
             } else {
@@ -607,23 +629,7 @@ impl Frame<'_> {
             if power <= 0.0 {
                 continue;
             }
-            let (mut spot, mut glow) = lamp_lights([x, y, top], power);
-            spot.fov = air.fov;
-            spot.shade = air.shade;
-            spot.spot_falloff_pow = air.cone_falloff;
-            spot.shade_keeps = air.shade_keeps;
-            spot.falloff_pow = air.falloff;
-            spot.attenuation_radius = air.reach;
-            spot.intensity *= air.power;
-            spot.color = air.lamp;
-            glow.color = air.lamp;
-            glow.intensity = air.glow * power;
-            if shaded {
-                glow.location[2] = top - HOUSING_DROP_CM;
-                glow.intensity = air.housing * power;
-                glow.attenuation_radius = air.housing_reach;
-                glow.falloff_pow = 1.0;
-            }
+            let (mut spot, glow) = hung_lamp(self.grid(), tile, power);
             let near = lamp_shadow(self.grid(), self.eye, tile);
             spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
@@ -783,6 +789,34 @@ fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
     (spot, glow)
 }
 
+fn lamp_top(grid: &Grid, tile: Tile) -> f64 {
+    laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(grid, tile))
+}
+
+fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
+    let [x, y] = centre(grid, tile);
+    let top = lamp_top(grid, tile);
+    let air = places::air(tile);
+    let (mut spot, mut glow) = lamp_lights([x, y, top], power);
+    spot.fov = air.fov;
+    spot.shade = air.shade;
+    spot.spot_falloff_pow = air.cone_falloff;
+    spot.shade_keeps = air.shade_keeps;
+    spot.falloff_pow = air.falloff;
+    spot.attenuation_radius = air.reach;
+    spot.intensity *= air.power;
+    spot.color = air.lamp;
+    glow.color = air.lamp;
+    glow.intensity = air.glow * power;
+    if air.shade > 0.0 {
+        glow.location[2] = top - HOUSING_DROP_CM;
+        glow.intensity = air.housing * power;
+        glow.attenuation_radius = air.housing_reach;
+        glow.falloff_pow = 1.0;
+    }
+    (spot, glow)
+}
+
 fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
@@ -807,7 +841,7 @@ fn beam(
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
     let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
     let aim = Rotator::new(
-        to[2].atan2(to[0].hypot(to[1])).to_degrees(),
+        to[2].atan2(to[0].hypot(to[1])).to_degrees() - between(lantern.open_dip, 0.0),
         to[1].atan2(to[0]).to_degrees(),
         0.0,
     );
@@ -824,14 +858,24 @@ fn beam(
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
+    beam.shadow_slope_bias_mul = if shut > 0.5 {
+        1.0
+    } else {
+        lantern.open_shadow_slope
+    };
     let glow = PointLight {
-        location: lens,
+        location,
         color: colour,
         intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
             * charge,
         attenuation_radius: between(lantern.open_round_radius_cm, lantern.shut_round_radius_cm),
-        falloff_pow: lantern.round_falloff,
-        specular_color: None,
+        falloff_pow: between(
+            f64::from(lantern.open_round_falloff),
+            f64::from(lantern.round_falloff),
+        ) as f32,
+        specular_color: Some(
+            colour.map(|part| part * between(f64::from(lantern.open_round_shine), 1.0) as f32),
+        ),
         cast_specular: true,
         affected_by_ssao: true,
         kept_in: None,
@@ -1433,7 +1477,8 @@ mod tests {
         assert!(flame.cast_shadows);
         let ahead = apart(flame.location, view.location);
         assert!((60.0..90.0).contains(&ahead), "{ahead}");
-        assert!(apart(round.location, view.location) < 30.0);
+        assert_eq!(round.location, flame.location);
+        assert!(flame.intensity < 12.0 * round.intensity);
         let lit = |spot: &SpotLight, away: f64| {
             f64::from(spot.intensity)
                 * tickora_render::light::distance_falloff(
