@@ -61,6 +61,19 @@ class RunPartTest(unittest.TestCase):
         self.assertEqual(re.findall(r"- os: ubuntu-latest\n( +parts:)?", release), [""])
         self.assertNotIn("LINUX_GNU_RUNNER", release)
 
+    def test_every_step_of_the_games_job_runs_once_on_each_system(self):
+        games = self.job("games")
+        head, steps = games.split("- run: cargo fetch --locked\n")
+        rows = re.findall(r"- os: (\S+)\n +games: (.+)", head)
+        for system in ("windows-latest", "ubuntu-latest"):
+            parts = " ".join(parts for of, parts in rows if of == system)
+            self.assertEqual(sorted(parts.split()), ["new", "starter"], system)
+        steps = re.split(r"\n? {6}- ", steps)[1:]
+        self.assertEqual(len(steps), 6)
+        for step in steps:
+            named = re.findall(r"contains\(matrix\.games, '(\w+)'\)", step)
+            self.assertIn(named, (["new"], ["starter"]), step)
+
 
 if __name__ == "__main__":
     unittest.main()

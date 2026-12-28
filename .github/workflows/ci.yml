@@ -118,7 +118,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            games: starter
+          - os: windows-latest
+            games: new
+          - os: ubuntu-latest
+            games: starter new
+    name: games (${{ matrix.os }}, ${{ matrix.games }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -128,27 +135,28 @@ jobs:
           cache: games
       - run: cargo fetch --locked
       - name: Play the starter in its editor
+        if: ${{ contains(matrix.games, 'starter') }}
         shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
           cargo test --release -p starter-game --features editor --test agent --test editor --test wiring
       - name: Create a new game, build it, play it and take its picture
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(matrix.games, 'new') }}
         run: cargo test --release -p tickora-new -- --ignored
       - name: Take pictures of the starter in two languages
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && contains(matrix.games, 'starter') }}
         shell: bash
         env:
           STARTER_SCREENS: ${{ github.workspace }}/target/ci-languages
         run: cargo test --release -p starter-game --test screens the_language
       - name: Upload the pictures in two languages
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         uses: actions/upload-artifact@v4
         with:
           name: starter-languages-${{ runner.os }}
           path: target/ci-languages
       - name: Render scenario screenshots
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         shell: bash
         run: |
           rm -rf target/ci-shots
@@ -161,7 +169,7 @@ jobs:
           mkdir -p target/ci-shots/scenarios/goldens/starter
           cp -r templates/starter/work/look/. target/ci-shots/scenarios/goldens/starter/
       - name: Upload scenario screenshots
-        if: always()
+        if: ${{ always() && contains(matrix.games, 'starter') }}
         uses: actions/upload-artifact@v4
         with:
           name: scenario-shots-${{ runner.os }}
