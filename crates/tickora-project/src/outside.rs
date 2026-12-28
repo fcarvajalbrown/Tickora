@@ -140,6 +140,10 @@ impl Plan {
         self.fine.is_empty() && self.others.is_empty()
     }
 
+    pub fn makes_a_step(&self) -> bool {
+        !self.fine.is_empty()
+    }
+
     pub fn clashes(&self) -> &[Clash] {
         &self.clashes
     }
@@ -438,6 +442,11 @@ impl ProjectFolder {
             plan.clashes.extend(joining.clashes);
         }
         plan
+    }
+
+    pub fn makes_a_step(&self, project: &Project, outside: &Outside, keep: Keep) -> bool {
+        let versions = outside.seen.iter().map(|seen| (&seen.file, &seen.version));
+        self.plan(project, versions, keep, true).makes_a_step()
     }
 
     pub fn take_outside(

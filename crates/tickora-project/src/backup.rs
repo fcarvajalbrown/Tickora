@@ -58,6 +58,8 @@ struct Newest {
     bytes: Vec<u8>,
 }
 
+type Files = Vec<(AssetPath, Vec<u8>)>;
+
 #[derive(Debug)]
 pub struct Backups {
     root: PathBuf,
@@ -65,6 +67,7 @@ pub struct Backups {
     writers: BTreeMap<AssetPath, (By, u64)>,
     unsaved: Option<Backup>,
     unsaved_work: Vec<Copied>,
+    taken: Option<(PathBuf, Files)>,
 }
 
 impl By {
@@ -118,7 +121,7 @@ impl Why {
             Why::Save => "Before saving",
             Why::Outside => "Before another program's change",
             Why::BringBack => "Before a backup was brought back",
-            Why::Taken => "Before an agent deleted or changed your work",
+            Why::Taken => "Before an agent or another program took your work away",
             Why::Left => "Not saved when the editor closed",
             Why::Unsaved => "Not saved yet",
         }
@@ -323,6 +326,7 @@ impl Backups {
             writers: BTreeMap::new(),
             unsaved: None,
             unsaved_work: Vec::new(),
+            taken: None,
         };
         backups.read_the_writers()?;
         for backup in backups.all()? {
@@ -480,14 +484,17 @@ impl Backups {
     }
 
     pub fn keep_what_is_taken(&mut self, files: &[(AssetPath, Vec<u8>)]) -> Result<(), String> {
-        if files.is_empty() {
+        let mut taken = self.taken.iter();
+        let is_kept = taken.any(|(folder, kept)| kept == files && folder.is_dir());
+        if files.is_empty() || is_kept {
             return Ok(());
         }
-        let files = files.iter();
-        let files: Vec<(String, &[u8])> = files
+        let named = files.iter();
+        let named: Vec<(String, &[u8])> = named
             .map(|(file, bytes)| (file.to_string(), bytes.as_slice()))
             .collect();
-        self.write(Why::Taken, By::Person, &files)?;
+        let backup = self.write(Why::Taken, By::Person, &named)?;
+        self.taken = Some((backup.folder, files.to_vec()));
         self.thin()
     }
 

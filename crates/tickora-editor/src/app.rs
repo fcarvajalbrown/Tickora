@@ -467,6 +467,7 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
+        self.safety.undone_is_kept = false;
         self.read_files_again(false);
         self.read_assets_at_once();
         if self.safety.is_asking() {
@@ -486,7 +487,7 @@ impl EditorApp {
         let (graphics, devices) = (self.graphics.clone(), self.devices);
         let (game, project) = self.what_to_play()?;
         self.play = Some(Play::begin(game, project, graphics, seed, devices)?);
-        self.said = None;
+        self.said = self.says_undone_is_kept();
         self.open(Panel::Viewport);
         self.bring_forward(Panel::Viewport);
         Ok(())
@@ -506,7 +507,7 @@ impl EditorApp {
         let (game, project) = self.what_to_play()?;
         let file = level.unwrap_or(project.file());
         self.apart = Some(Apart::begin(game, project, file, seed, by, shown)?);
-        self.said = None;
+        self.said = self.says_undone_is_kept();
         Ok(())
     }
 

@@ -5,6 +5,7 @@ use tickora_project::{BACKUP_FOLDER, Backup, Clash, Keep, Why};
 
 use crate::app::{Answer, EditorApp, Said, question};
 use crate::orders::Order;
+use crate::outside::also_undone;
 
 pub(crate) const SECONDS_UNTIL_KEPT: f64 = 10.0;
 const MOST_SHOWN: usize = 8;
@@ -27,6 +28,8 @@ pub(crate) struct Safety {
     pub later: Vec<Clash>,
     pub unreadable: Vec<String>,
     pub deleted: Vec<AssetPath>,
+    pub refused: Option<String>,
+    pub undone_is_kept: bool,
     shown: Vec<(Backup, Vec<AssetPath>)>,
 }
 
@@ -255,11 +258,14 @@ impl EditorApp {
             return;
         }
         let before = project.file().clone();
-        self.said = Some(match project.bring_back(&backup, keep) {
-            Ok(true) => Said::Done(format!(
-                "Brought back {} files. Undo takes the step away",
-                backup.files().len()
-            )),
+        let came = project.bring_back(&backup, keep);
+        let is_kept = project.tells_of_kept_undone();
+        self.said = Some(match came {
+            Ok(true) => {
+                let count = backup.files().len();
+                let words = format!("Brought back {count} files. Undo takes the step away");
+                Said::Done(also_undone(words, is_kept))
+            }
             Ok(false) => Said::Done("Everything in this backup is there already".to_string()),
             Err(reason) => Said::Failed(reason),
         });

@@ -1624,3 +1624,12 @@ On `overnight/live-assets`. ADR 0001, 0004, 0011 and 0018 say nothing about a fi
 | A file of assets is deleted while the game plays | a. The game keeps the last good one and the status bar says so; the file is missing when the game ends (recommended: a slip or a program that deletes before it writes does not take a wall away in the middle of a test). b. Missing at once, a placeholder or silence, as it was built first. c. Kept until the project is opened again | a | Not found | `keep_deleted_assets` in `watch_assets`, and the deleted files in `read_materials_again` |
 | Levels and scripts another program changes during Play | a. They wait until the game ends, as before, because they may need a question (recommended for now). b. At once when nothing clashes | a. Only material files come at once | Scripts at once, by a key | `read_materials_again` in the same file |
 | The game in its own window, and the mine | a. Not now (recommended: the page says what it needs). b. Build it for the window. c. For the mine too | a | Not looked at | Nothing to undo |
+
+### Undone work when something else ends Redo (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| What happens to steps the person took back when another program changes a file | a. They are kept as a backup first, listed with those made before an agent takes work away (recommended: nothing new to learn, and they stay 30 days). b. Redo goes on after a change to other files: the list of steps would need a gap in the middle | a, for each way in which Redo ends without a new change of the person | `keep_what_was_taken_back` in `open.rs` |
+| When that backup cannot be written | a. The other program's change waits and the status bar says why once (recommended: an agent's save does the same). b. It is taken with a warning | a. Saving the changed file is refused meanwhile, as for every file another program changed | `take_outside` in `open.rs` |
+| Text that is typed and not yet entered when an agent deletes or asks | a. It counts as the person's own new change and ends Redo without a copy, as when he presses Enter (recommended). b. A copy first | a | Nothing to undo |
+| An older backup brought back by the person while Redo holds work | a. A copy first (recommended: he restores a file and may not think of Redo). b. It ends Redo as a new change does | a | `bring_back` in `open.rs` |

@@ -18,6 +18,7 @@ const SECONDS_WHILE_UNSETTLED: f64 = 0.25;
 const MOST_NAMED: usize = 3;
 const READS_ONCE: &str = "This game reads its files once, when its program starts";
 const STAYS_WHILE_IT_PLAYS: &str = "It stays as it was until the game ends";
+const UNDONE_IS_KEPT: &str = "What you had undone is in File > Backups";
 
 pub(crate) fn what_counts_later(file: &AssetPath) -> &'static str {
     if file.has_ending(&MESH_ENDINGS) {
@@ -33,6 +34,14 @@ fn named(files: &[AssetPath]) -> String {
         0 => "the assets".to_string(),
         1..=MOST_NAMED => names.join(" and "),
         count => format!("{count} files"),
+    }
+}
+
+pub(crate) fn also_undone(words: String, is_kept: bool) -> String {
+    if is_kept {
+        format!("{words}. {UNDONE_IS_KEPT}")
+    } else {
+        words
     }
 }
 
@@ -108,11 +117,24 @@ impl EditorApp {
         if !takes_files {
             words = format!("{words}. {READS_ONCE}");
         }
+        let is_kept = self.has_just_said_undone_is_kept();
         if let Some(broken) = news.broken.first() {
-            self.said = Some(Said::Failed(broken.clone()));
+            self.said = Some(Said::Failed(also_undone(broken.clone(), is_kept)));
         } else if !news.files.is_empty() {
-            self.said = Some(Said::Done(words));
+            self.said = Some(Said::Done(also_undone(words, is_kept)));
         }
+    }
+
+    fn has_just_said_undone_is_kept(&self) -> bool {
+        match &self.said {
+            Some(Said::Done(words)) => words.ends_with(UNDONE_IS_KEPT),
+            _ => false,
+        }
+    }
+
+    pub(crate) fn says_undone_is_kept(&self) -> Option<Said> {
+        let is_kept = self.safety.undone_is_kept;
+        is_kept.then(|| Said::Done(UNDONE_IS_KEPT.to_string()))
     }
 
     pub(crate) fn watch_files(&mut self, context: &Context) {
@@ -157,7 +179,8 @@ impl EditorApp {
         let unknown = unknown.find(|file| !self.safety.deleted.contains(file));
         if let Some(file) = unknown {
             let words = format!("{file} was deleted. {STAYS_WHILE_IT_PLAYS}");
-            self.said = Some(Said::Failed(words));
+            let is_kept = self.has_just_said_undone_is_kept();
+            self.said = Some(Said::Failed(also_undone(words, is_kept)));
         }
         let is_news = unknown.is_some();
         self.safety.deleted = deleted;
@@ -192,9 +215,16 @@ impl EditorApp {
             return false;
         };
         let before = project.file().clone();
-        let said = match project.take_outside(outside, keep) {
+        let taken = project.take_outside(outside, keep);
+        let is_kept = project.tells_of_kept_undone();
+        self.safety.undone_is_kept |= is_kept;
+        let refused = taken.as_ref().err().cloned();
+        let is_told = refused.is_some() && refused == self.safety.refused;
+        self.safety.refused = refused;
+        let said = match taken {
             Ok(None) => return false,
-            Ok(Some(what)) => Said::Done(format!("Read {what} again")),
+            Err(_) if is_told => return false,
+            Ok(Some(what)) => Said::Done(also_undone(format!("Read {what} again"), is_kept)),
             Err(reason) => Said::Failed(reason),
         };
         self.said = Some(said);
@@ -209,11 +239,14 @@ impl EditorApp {
             return;
         };
         let outside = project.look_outside();
-        let clashes = outside.clashes();
+        let clashes = outside.clashes().to_vec();
         if !clashes.is_empty() && clashes != seen {
-            self.safety.asks.push(Asks::Outside(clashes.to_vec()));
+            self.safety.asks.push(Asks::Outside(clashes));
             return;
         }
         self.take(outside, keep);
+        if self.safety.refused.is_some() {
+            self.safety.later = clashes;
+        }
     }
 }
