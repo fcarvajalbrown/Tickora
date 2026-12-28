@@ -1,11 +1,12 @@
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use tickora_app::Place;
 use tickora_app::words::letters_without_a_picture;
-use tickora_assets::Folder;
-use tickora_audio::Score;
+use tickora_assets::{AssetSet, Folder};
+use tickora_audio::{Score, SoundBank};
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -29,7 +30,7 @@ use tickora_project::{
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
-use crate::assets::{self, ASSETS};
+use crate::assets;
 use crate::layout::{self, START};
 use crate::screens;
 use crate::solid::Solids;
@@ -82,13 +83,61 @@ pub struct Plan {
     pub meters: Meters,
     project: Project,
     file: AssetPath,
-    parts: OnceLock<Parts>,
+    parts: PartsShown,
+    pub rules: Rules,
 }
 
 #[derive(Clone)]
 pub struct Levels {
     first: Arc<Plan>,
     others: BTreeMap<String, Arc<Plan>>,
+}
+
+type SoundTicks = dyn Fn(&str) -> Option<u32> + Send + Sync;
+type AnimationTicks = dyn Fn(&str, &str) -> Option<u32> + Send + Sync;
+
+#[derive(Clone)]
+pub struct Rules {
+    pub assets: Arc<AssetSet>,
+    pub bank: Arc<SoundBank>,
+    sound_ticks: Arc<SoundTicks>,
+    animation_ticks: Arc<AnimationTicks>,
+}
+
+#[derive(Default)]
+struct PartsShown(Mutex<Option<(Arc<AssetSet>, Arc<Parts>)>>);
+
+impl Clone for PartsShown {
+    fn clone(&self) -> PartsShown {
+        PartsShown::default()
+    }
+}
+
+impl Rules {
+    fn of(assets: Arc<AssetSet>) -> Rules {
+        let (heard, moving) = (assets.clone(), assets.clone());
+        Rules {
+            bank: Arc::new(sounds::bank(&assets)),
+            sound_ticks: Arc::new(move |file| sounds::ticks_of(&heard, file)),
+            animation_ticks: Arc::new(move |file, animation| {
+                assets::ticks_of_an_animation(&moving, file, animation)
+            }),
+            assets,
+        }
+    }
+
+    pub fn now() -> Rules {
+        thread_local! {
+            static KNOWN: RefCell<Option<Rules>> = const { RefCell::new(None) };
+        }
+        let assets = assets::now();
+        KNOWN.with_borrow_mut(|known| {
+            let same = known.take().filter(|it| Arc::ptr_eq(&it.assets, &assets));
+            known
+                .insert(same.unwrap_or_else(|| Rules::of(assets)))
+                .clone()
+        })
+    }
 }
 
 impl Levels {
@@ -188,6 +237,7 @@ impl Plan {
         if has_letters {
             warnings.extend(without_effect(&level, &kinds));
         }
+        let rules = Rules::now();
         let plan = Plan {
             lamps: lights.map(place).collect(),
             has_letters,
@@ -214,7 +264,8 @@ impl Plan {
                 level,
                 Vec::new(),
             )?,
-            parts: OnceLock::new(),
+            parts: PartsShown::default(),
+            rules,
         };
         if plan.solids.is_some() && !plan.has_letters {
             Objects::open(&plan.setup(), &mut World::new())?;
@@ -230,7 +281,7 @@ impl Plan {
         let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
         Ok(Plan {
             project: project(kinds, self.file.clone(), level, scripts)?,
-            parts: OnceLock::new(),
+            parts: PartsShown::default(),
             ..self.clone()
         })
     }
@@ -267,15 +318,15 @@ impl Plan {
             kinds: self.project.kinds(),
             reading: self.reading,
             saving: self.saving,
-            sound_ticks: &sounds::ticks_of,
-            animation_ticks: &assets::ticks_of_an_animation,
+            sound_ticks: &*self.rules.sound_ticks,
+            animation_ticks: &*self.rules.animation_ticks,
             nowhere: &self.nowhere,
             file: self.file.as_str(),
             items: &self.items,
         }
     }
 
-    pub fn music(&self) -> Option<&'static Arc<Score>> {
+    pub fn music(&self) -> Option<Arc<Score>> {
         let kind = self.project.kinds().world();
         match self.level().world().get(kind, "music")? {
             Value::Text(file) => sounds::music(file),
@@ -292,9 +343,12 @@ impl Plan {
         words_of_a_note(self.level(), self.project.kinds(), note)
     }
 
-    pub fn parts(&self) -> &Parts {
-        self.parts.get_or_init(|| {
-            let mut parts = self.source().parts();
+    pub fn parts(&self) -> Arc<Parts> {
+        let assets = assets::now();
+        let mut shown = self.parts.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let known = shown.take().filter(|(of, _)| Arc::ptr_eq(of, &assets));
+        let (_, parts) = shown.insert(known.unwrap_or_else(|| {
+            let mut parts = self.source(&assets).parts();
             let tiles = only(self.level(), "tiles").ok().flatten();
             let tiles = tiles.map(|tiles| tiles.id().to_string());
             parts
@@ -304,19 +358,20 @@ impl Plan {
             for warning in &parts.warnings {
                 eprintln!("{}: {warning}", self.level().name);
             }
-            parts
-        })
+            (assets, Arc::new(parts))
+        }));
+        parts.clone()
     }
 
     pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
-        self.source().empty_scene(camera).0
+        self.source(&assets::now()).empty_scene(camera).0
     }
 
-    fn source(&self) -> Source<'_> {
+    fn source<'a>(&'a self, assets: &'a AssetSet) -> Source<'a> {
         Source {
             level: self.level(),
             kinds: self.project.kinds(),
-            assets: &ASSETS,
+            assets,
             hidden: &NOTHING_HIDDEN,
             added: &NOTHING_ADDED,
         }

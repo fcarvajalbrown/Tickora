@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use letters::the_old_cellar;
+use starter_game::assets::ASSETS;
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::level::{self, Plan};
@@ -485,9 +486,10 @@ fn a_function_that_fails_while_playing_is_told_once() {
 
 #[test]
 fn a_placed_sound_without_a_reach_is_heard_everywhere() {
+    let bank = sounds::bank(&ASSETS);
     let falls_off_by = |reach: i32| {
-        let id = sounds::placed("audio/lamp.wav", Fx::from_int(reach), true).unwrap();
-        match sounds::BANK.get(id).unwrap().attenuation {
+        let id = sounds::placed(&bank, "audio/lamp.wav", Fx::from_int(reach), true).unwrap();
+        match bank.get(id).unwrap().attenuation {
             Attenuation::Linear {
                 inner_radius,
                 falloff_distance,
@@ -511,7 +513,7 @@ fn a_sound_starts_over_when_it_is_played_again_and_never_repeats_under_a_note() 
     );
     let note = r#"{"id": "note-a", "kind": "note", "at": [180, 100, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#;
     let mut play = Play::new(project("played_again", "", on, &[&sound, note], script));
-    let id = sounds::placed(FILE, Fx::from_int(1_000), false).unwrap();
+    let id = sounds::placed(&sounds::bank(&ASSETS), FILE, Fx::from_int(1_000), false).unwrap();
     let seed = |play: &Play| {
         let emitters = play.cellar().what_there_is().query::<SoundEmitter>();
         let mut placed = emitters.iter().filter(|(_, it)| it.sound == id);

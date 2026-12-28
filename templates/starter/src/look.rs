@@ -13,7 +13,7 @@ use tickora_render::{
     Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
-use crate::assets::ASSETS;
+use crate::assets;
 use crate::cellar::Cellar;
 use crate::layout::{DOOR, EXIT, STACK};
 use crate::parts::{Door, Gait, Outcome, Player};
@@ -106,7 +106,7 @@ pub fn eye(cellar: &Cellar) -> Eye {
 }
 
 pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
-    let assets = &*ASSETS;
+    let assets = &*assets::now();
     let ended = cellar.player::<Player>();
     let mut at = eye.at;
     let mut facing = Rotator::new(eye.pitch, eye.yaw, 0.0);
@@ -135,7 +135,8 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         build_rooms(&mut scene, assets, cellar.grid(), Roof::On);
     }
     furnish(&mut scene, assets, cellar, eye.creature, tick);
-    let meshes = plan.parts().meshes.iter();
+    let parts = plan.parts();
+    let meshes = parts.meshes.iter();
     scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
     if let Some(objects) = cellar.things().map(Things::objects) {
         place_the_things(&mut scene, assets, cellar, objects, tick);

@@ -1,6 +1,8 @@
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
+use tickora_assets::AssetSet;
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
 use tickora_render::{Display, PixelRect, Scene3, ViewMode};
@@ -125,6 +127,10 @@ pub trait Game: Sized {
 
     fn change(&mut self, _place: Place) -> Result<(), String> {
         Err(format!("{} takes changes when it starts", Self::TITLE))
+    }
+
+    fn wear(_folder: &Path, _assets: &Arc<AssetSet>) -> bool {
+        false
     }
 
     fn stage(&self) -> &Stage<Self::Sim>;

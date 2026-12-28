@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -68,6 +69,51 @@ impl AssetSource for Embedded {
         Found {
             files,
             unusable: Vec::new(),
+        }
+    }
+}
+
+pub struct KeptWhenDeleted<'a> {
+    pub on_disk: &'a dyn AssetSource,
+    pub deleted: &'a BTreeSet<AssetPath>,
+}
+
+impl KeptWhenDeleted<'_> {
+    fn with_deleted(
+        &self,
+        mut files: Vec<AssetPath>,
+        wanted: impl Fn(&AssetPath) -> bool,
+    ) -> Vec<AssetPath> {
+        let deleted = self.deleted.iter().filter(|file| wanted(file));
+        files.extend(deleted.cloned());
+        files.sort();
+        files.dedup();
+        files
+    }
+}
+
+impl AssetSource for KeptWhenDeleted<'_> {
+    fn label(&self) -> String {
+        self.on_disk.label()
+    }
+
+    fn read(&self, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError> {
+        if self.deleted.contains(file) {
+            return Err(AssetError::new(file, Problem::Unreadable, "was deleted"));
+        }
+        self.on_disk.read(file)
+    }
+
+    fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
+        let files = self.on_disk.list(folder)?;
+        Ok(self.with_deleted(files, |file| file.folder() == folder))
+    }
+
+    fn find(&self, folder: &str) -> Found {
+        let Found { files, unusable } = self.on_disk.find(folder);
+        Found {
+            files: self.with_deleted(files, |file| is_below(file, folder)),
+            unusable,
         }
     }
 }

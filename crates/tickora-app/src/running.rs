@@ -1,5 +1,8 @@
+use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use tickora_assets::AssetSet;
 use winit::event::{MouseButton, MouseScrollDelta};
 
 use crate::device::Audio;
@@ -45,6 +48,14 @@ impl<G: Game> Running<G> {
         self.game.change(place)?;
         self.game.stage_mut().was_changed();
         Ok(())
+    }
+
+    pub fn wear(&mut self, folder: &Path, assets: &Arc<AssetSet>) -> bool {
+        let is_worn = G::wear(folder, assets);
+        if is_worn {
+            self.game.stage_mut().was_changed();
+        }
+        is_worn
     }
 
     pub fn open_sound(&mut self) {

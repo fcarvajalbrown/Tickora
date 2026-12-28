@@ -41,6 +41,22 @@ impl Shelf {
         self.on_the_way_kb = 0;
     }
 
+    fn keep(
+        &mut self,
+        key: Key,
+        image: &Arc<Image>,
+        view: wgpu::TextureView,
+        bytes: usize,
+    ) -> Arc<Shelved> {
+        let made = Arc::new(Shelved {
+            _image: image.clone(),
+            view,
+            bytes: bytes as u64,
+        });
+        self.pictures.insert(key, made.clone());
+        made
+    }
+
     pub(super) fn drop_unused(&mut self) {
         self.pictures
             .retain(|_, picture| Arc::strong_count(picture) > 1);
@@ -72,6 +88,9 @@ impl Renderer {
         if let Some(known) = shelf.pictures.get(&key) {
             return known.clone();
         }
+        if let Some((view, bytes)) = self.graphics.ready.view(image, content, sampling) {
+            return shelf.keep(key, image, view, bytes);
+        }
         let (view, bytes) = self.texture_view(image, content, sampling);
         shelf.uploaded += 1;
         shelf.uploaded_kb += cost::kilobytes(bytes);
@@ -80,13 +99,7 @@ impl Renderer {
             shelf.on_the_way_kb = 0;
             self.let_go_of_what_was_sent();
         }
-        let made = Arc::new(Shelved {
-            _image: image.clone(),
-            view,
-            bytes: bytes as u64,
-        });
-        shelf.pictures.insert(key, made.clone());
-        made
+        shelf.keep(key, image, view, bytes)
     }
 
     fn let_go_of_what_was_sent(&self) {

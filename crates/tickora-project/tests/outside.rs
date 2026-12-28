@@ -303,15 +303,16 @@ fn a_level_that_went_away_comes_back_with_undo_and_a_new_one_is_no_step() {
 fn a_script_and_a_material_ask_when_both_sides_changed_them() {
     let scratch = Scratch::new("texts");
     scratch.write(SCRIPT, "one");
-    scratch.write(MATERIAL, "one");
+    scratch.write(MATERIAL, r#"{"rough": 1}"#);
     let (mut folder, mut project) = scratch.open();
+    let [mine, theirs] = [r#"{"rough": 0}"#, r#"{"rough": 0.5}"#];
     let commands = vec![
         Command::new(&path(SCRIPT), Edit::Script(Some("mine\nmine".to_string()))),
-        Command::new(&path(MATERIAL), Edit::Text(Some("mine".to_string()))),
+        Command::new(&path(MATERIAL), Edit::Text(Some(mine.to_string()))),
     ];
     project.run(Author::Person, "Write", commands).unwrap();
     scratch.write(SCRIPT, "theirs");
-    scratch.write(MATERIAL, "theirs");
+    scratch.write(MATERIAL, theirs);
     let outside = folder.look_outside(&project);
     let told = outside.clashes().iter();
     let told: Vec<(&str, &str)> = told
@@ -322,10 +323,20 @@ fn a_script_and_a_material_ask_when_both_sides_changed_them() {
     assert!(rest.is_empty());
     takes(&mut folder, &mut project, outside, Keep::Theirs);
     assert_eq!(project.script(&path(SCRIPT)), Some("theirs"));
-    assert_eq!(project.text(&path(MATERIAL)), Some("theirs"));
+    assert_eq!(project.text(&path(MATERIAL)), Some(theirs));
     assert_eq!(project.done().len(), 2);
     project.undo().unwrap();
-    assert_eq!(project.text(&path(MATERIAL)), Some("mine"));
+    assert_eq!(project.text(&path(MATERIAL)), Some(mine));
+}
+
+#[test]
+fn a_material_that_is_half_written_waits_for_a_second_look() {
+    let scratch = Scratch::new("half-material");
+    scratch.write(MATERIAL, "{}");
+    let (mut folder, project) = scratch.open();
+    scratch.write(MATERIAL, "{");
+    assert!(folder.look_outside(&project).is_empty());
+    assert_eq!(folder.look_outside(&project).files().count(), 1);
 }
 
 #[test]

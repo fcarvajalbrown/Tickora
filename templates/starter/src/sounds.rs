@@ -1,7 +1,8 @@
+use std::cell::RefCell;
 use std::path::Path;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
-use tickora_assets::AssetPath;
+use tickora_assets::{AssetPath, AssetSet};
 use tickora_audio::{
     Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, Score, SoundBank, SoundDef, SoundId,
     SubmixId, Variation,
@@ -9,7 +10,8 @@ use tickora_audio::{
 use tickora_core::fx::Fx;
 use tickora_objects::ticks_of_samples;
 
-use crate::assets::ASSETS;
+use crate::assets;
+use crate::level::Rules;
 
 const EVERYWHERE: i32 = 0;
 
@@ -29,7 +31,37 @@ const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
 const NUMBERED_LAST: [&str; 5] = ["door_locked", "key", "lock_turn", "paper", "save"];
 const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
 
-pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
+struct Heard {
+    rules: Arc<SoundBank>,
+    assets: Arc<AssetSet>,
+    bank: Arc<SoundBank>,
+}
+
+thread_local! {
+    static HEARD: RefCell<Option<Heard>> = const { RefCell::new(None) };
+}
+
+pub fn heard(rules: &Rules) -> Arc<SoundBank> {
+    let assets = assets::now();
+    if Arc::ptr_eq(&assets, &rules.assets) {
+        return rules.bank.clone();
+    }
+    HEARD.with_borrow_mut(|heard| {
+        let known = heard.take().filter(|known| {
+            Arc::ptr_eq(&known.rules, &rules.bank) && Arc::ptr_eq(&known.assets, &assets)
+        });
+        let known = known.unwrap_or_else(|| Heard {
+            rules: rules.bank.clone(),
+            bank: Arc::new(rules.bank.sounding_like(&bank(&assets))),
+            assets,
+        });
+        let bank = known.bank.clone();
+        *heard = Some(known);
+        bank
+    })
+}
+
+pub fn bank(assets: &AssetSet) -> SoundBank {
     let once = ONCE.map(|(name, reach)| (name, reach, Envelope::default()));
     let fades = Envelope {
         attack: 4_800,
@@ -42,7 +74,7 @@ pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
     let mut sounds: Vec<(String, &str, i32, Envelope)> = own
         .map(|(name, reach, envelope)| (name.to_string(), name, reach, envelope))
         .collect();
-    let mut recordings: Vec<&String> = ASSETS.sounds.keys().collect();
+    let mut recordings: Vec<&String> = assets.sounds.keys().collect();
     recordings.sort_by_key(|name| NUMBERED_LAST.contains(&name.as_str()));
     for recording in recordings {
         for reach in PLACED_REACHES {
@@ -57,11 +89,11 @@ pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
         }
     }
     for (name, recording, reach, envelope) in sounds {
-        add(&mut bank, &name, recording, reach, envelope)
+        add(&mut bank, assets, &name, recording, reach, envelope)
             .unwrap_or_else(|error| panic!("{name}: {error}"));
     }
-    Arc::new(bank)
-});
+    bank
+}
 
 fn placed_name(recording: &str, reach: i32, is_loop: bool) -> String {
     let way = if is_loop { "around" } else { "once" };
@@ -72,11 +104,11 @@ fn stem(file: &str) -> Option<&str> {
     Path::new(file).file_stem()?.to_str()
 }
 
-pub fn placed(file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
+pub fn placed(bank: &SoundBank, file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
     let [.., farthest] = PLACED_REACHES;
     let mut reaches = PLACED_REACHES.into_iter();
     let reach = reaches.find(|it| Fx::from_int(*it) >= reach);
-    BANK.id(&placed_name(
+    bank.id(&placed_name(
         stem(file)?,
         reach.unwrap_or(farthest),
         is_loop,
@@ -85,12 +117,13 @@ pub fn placed(file: &str, reach: Fx, is_loop: bool) -> Option<SoundId> {
 
 fn add(
     bank: &mut SoundBank,
+    assets: &AssetSet,
     name: &str,
     recording: &str,
     reach: i32,
     envelope: Envelope,
 ) -> Result<(), String> {
-    let source = ASSETS.sound_or_silence(recording, Pick::NoRepeats(1));
+    let source = assets.sound_or_silence(recording, Pick::NoRepeats(1));
     let steps = name.contains("step");
     let variation = Variation {
         gain: if steps {
@@ -126,17 +159,19 @@ fn add(
     Ok(())
 }
 
-pub fn music(file: &str) -> Option<&'static Arc<Score>> {
-    ASSETS.music.get(&AssetPath::new(file).ok()?)
+pub fn music(file: &str) -> Option<Arc<Score>> {
+    let file = AssetPath::new(file).ok()?;
+    assets::now().music.get(&file).cloned()
 }
 
-pub fn ticks_of(file: &str) -> Option<u32> {
-    let recording = ASSETS.recordings(stem(file)?).ok()?.into_iter().next()?;
+pub fn ticks_of(assets: &AssetSet, file: &str) -> Option<u32> {
+    let recording = assets.recordings(stem(file)?).ok()?.into_iter().next()?;
     ticks_of_samples(recording.samples.len(), recording.rate)
 }
 
 pub fn mixer() -> Mixer {
-    Mixer::new(AudioFormat::DEFAULT, BANK.clone(), MixGraph::default())
+    let bank = Arc::new(bank(&assets::now()));
+    Mixer::new(AudioFormat::DEFAULT, bank, MixGraph::default())
         .expect("every sound feeds the master")
         .ramped()
 }

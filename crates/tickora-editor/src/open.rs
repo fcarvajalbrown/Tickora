@@ -1,10 +1,10 @@
 use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, ProjectAssets, Source, material_texts};
+use tickora_level::{Added, MakesReady, News, ProjectAssets, Source, Wakes, material_texts};
 use tickora_link::{Question, Shared};
 use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
@@ -42,6 +42,7 @@ pub struct OpenProject {
     backup_problem: Option<String>,
     person_worked: bool,
     person_is_ahead_of_backups: bool,
+    undone_is_kept: bool,
 }
 
 impl OpenProject {
@@ -78,6 +79,7 @@ impl OpenProject {
             backup_problem: None,
             person_worked: false,
             person_is_ahead_of_backups: false,
+            undone_is_kept: false,
         })
     }
 
@@ -114,6 +116,10 @@ impl OpenProject {
         &self.assets
     }
 
+    pub fn asset_folder(&self) -> PathBuf {
+        self.folder.root().join(ASSET_FOLDER)
+    }
+
     pub fn assets_read(&self) -> u64 {
         self.assets_read
     }
@@ -127,11 +133,55 @@ impl OpenProject {
     pub fn read_again(&mut self) -> Result<Option<String>, String> {
         self.look_outside();
         let seen_twice = self.look_outside().without_clashes();
-        self.take_outside(seen_twice, Keep::Mine)
+        let read = self.take_outside(seen_twice, Keep::Mine)?;
+        let assets = self.read_assets_again().then(|| "the assets".to_string());
+        let read: Vec<String> = assets.into_iter().chain(read).collect();
+        Ok((!read.is_empty()).then(|| read.join(" and ")))
+    }
+
+    pub fn read_assets_again(&mut self) -> bool {
+        let is_news = self.assets.refresh(self.folder.root());
+        if is_news {
+            self.assets_came();
+        }
+        is_news
+    }
+
+    pub fn read_in_the_background(&mut self, makes_ready: Option<MakesReady>) {
+        self.assets.read_in_the_background(makes_ready);
+    }
+
+    pub(crate) fn keep_deleted_assets(&mut self, keeps: bool) {
+        self.assets.keep_deleted_files(keeps);
+    }
+
+    pub fn wait_for_assets(&mut self) -> Option<News> {
+        let news = self.assets.finish(self.folder.root())?;
+        self.assets_came();
+        Some(news)
+    }
+
+    pub(crate) fn others_changed(&mut self) -> bool {
+        self.assets.others_changed()
+    }
+
+    pub fn look_at_assets(&mut self, wakes: Wakes) -> Option<News> {
+        let news = self.assets.look(self.folder.root(), wakes)?;
+        self.assets_came();
+        Some(news)
+    }
+
+    fn assets_came(&mut self) {
+        self.assets_read += 1;
+        self.previews += 1;
     }
 
     pub fn take_outside(&mut self, outside: Outside, keep: Keep) -> Result<Option<String>, String> {
         if !outside.is_empty() {
+            if self.folder.makes_a_step(&self.project, &outside, keep) {
+                self.keep_what_was_taken_back()
+                    .map_err(|_| self.why_it_waits())?;
+            }
             let before = self.folder.on_disk(outside.files());
             self.back_up(Why::Outside, before);
             self.keep_unsaved_work();
@@ -146,10 +196,6 @@ impl OpenProject {
             self.note_who_wrote(By::Another, &now);
         }
         self.wear();
-        if self.assets.refresh(self.folder.root()) {
-            self.assets_read += 1;
-            read.insert(0, "the assets".to_string());
-        }
         if !read.is_empty() {
             self.stop_preview();
             if self.level().is_none() {
@@ -619,13 +665,14 @@ impl OpenProject {
         })
     }
 
-    fn keep_what_goes(&mut self, project: &Project, more: &[AssetPath]) -> Result<(), String> {
+    fn keep_what_goes(&mut self, project: &Project, more: &[AssetPath]) -> Result<bool, String> {
         let mut files = self.folder.unsaved(project);
         files.extend(more.iter().cloned());
         let mut kept = self.folder.as_they_are(project);
         kept.retain(|(file, _)| files.contains(file));
         self.with_backups(|backups| backups.keep_what_is_taken(&kept));
-        self.only_with_a_backup()
+        self.only_with_a_backup()?;
+        Ok(self.backups.is_some() && !kept.is_empty())
     }
 
     fn keep_what_is_agreed_to_go(&mut self, about: &Question) -> Result<(), String> {
@@ -644,23 +691,38 @@ impl OpenProject {
         };
         let now = self.project.clone();
         self.keep_what_goes(&now, &files)?;
-        self.keep_what_was_taken_back(&now)?;
+        self.keep_what_was_taken_back()?;
         self.person_is_kept();
         Ok(())
     }
 
-    fn keep_what_was_taken_back(&mut self, now: &Project) -> Result<(), String> {
-        if !now.undone().any(|step| step.by() == Author::Person) {
+    fn keep_what_was_taken_back(&mut self) -> Result<(), String> {
+        if !self.has_undone_of_the_person() {
             return Ok(());
         }
-        let mut ahead = now.clone();
+        let changes = self.project.undone().flat_map(Step::changes);
+        let files = changes.flat_map(|change| [change.done(), change.undone()]);
+        let files: Vec<AssetPath> = files.map(|command| command.file.clone()).collect();
+        let mut ahead = self.project.clone();
         while ahead.redo().is_some() {}
-        self.keep_what_goes(&ahead, &[])
+        self.undone_is_kept |= self.keep_what_goes(&ahead, &files)?;
+        Ok(())
+    }
+
+    fn why_it_waits(&self) -> String {
+        let reason = self.backup_problem.as_deref().unwrap_or_default();
+        format!(
+            "Another program's change waits, because what you had undone cannot be kept as a backup: {reason}"
+        )
+    }
+
+    pub(crate) fn tells_of_kept_undone(&mut self) -> bool {
+        std::mem::take(&mut self.undone_is_kept)
     }
 
     fn keep_what_the_agent_takes(&mut self, after: &Project) -> Result<(), String> {
         let now = self.project.clone();
-        self.keep_what_was_taken_back(&now)?;
+        self.keep_what_was_taken_back()?;
         if self.person_worked && !self.folder.files_with_lost_work(&now, after).is_empty() {
             self.keep_what_goes(&now, &[])?;
             self.person_is_kept();
@@ -678,9 +740,13 @@ impl OpenProject {
         self.person_is_ahead_of_backups = false;
     }
 
-    fn has_work_of_the_person(&self) -> bool {
+    fn has_undone_of_the_person(&self) -> bool {
         let mut undone = self.project.undone();
-        self.person_worked || undone.any(|step| step.by() == Author::Person)
+        undone.any(|step| step.by() == Author::Person)
+    }
+
+    fn has_work_of_the_person(&self) -> bool {
+        self.person_worked || self.has_undone_of_the_person()
     }
 
     fn back_up_what_is_written_over(&mut self) {
@@ -758,6 +824,9 @@ impl OpenProject {
 
     pub fn bring_back(&mut self, backup: &Backup, keep: Keep) -> Result<bool, String> {
         let plan = self.plan_to_bring_back(backup, keep)?;
+        if plan.makes_a_step() {
+            self.keep_what_was_taken_back()?;
+        }
         self.keep_unsaved_work();
         self.back_up_as_it_is(Why::BringBack);
         if let Some(reason) = &self.backup_problem {

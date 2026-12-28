@@ -1,13 +1,14 @@
 use std::cell::RefCell;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
-use std::sync::Once;
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
 use tickora_app::{
     Action, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture, Place,
     Running,
 };
+use tickora_assets::AssetSet;
 use tickora_level::{Added, Source};
 use tickora_project::Warning;
 
@@ -33,6 +34,7 @@ pub trait Guest {
     fn open_sound(&mut self);
     fn ticks(&self) -> u64;
     fn change(&mut self, project: &Path, start: &str) -> Result<(), String>;
+    fn wear(&mut self, folder: &Path, assets: &Arc<AssetSet>) -> bool;
 }
 
 impl<G: Game> Guest for Running<G> {
@@ -101,8 +103,13 @@ impl<G: Game> Guest for Running<G> {
             },
         )
     }
+
+    fn wear(&mut self, folder: &Path, assets: &Arc<AssetSet>) -> bool {
+        Running::wear(self, folder, assets)
+    }
 }
 
+type Wear = fn(&Path, &Arc<AssetSet>) -> bool;
 type Run = fn(Vec<String>) -> u8;
 type Begin = fn(u64, &Options) -> Result<Box<dyn Guest>, String>;
 
@@ -114,6 +121,7 @@ pub struct LinkedGame {
     reads_levels: bool,
     begin: Begin,
     run: Run,
+    wear: Wear,
     program: PathBuf,
     adds: Option<Adds>,
 }
@@ -126,6 +134,7 @@ impl LinkedGame {
             reads_levels: G::HAS_PROJECT,
             begin: |seed, options| Ok(Box::new(Running::<G>::start(seed, options)?)),
             run: tickora_app::run_from::<G>,
+            wear: G::wear,
             program: std::env::current_exe().unwrap_or_default(),
             adds: None,
         }
@@ -156,6 +165,10 @@ impl LinkedGame {
 
     pub(crate) fn program(&self) -> &Path {
         &self.program
+    }
+
+    pub(crate) fn wear(&self, folder: &Path, assets: &Arc<AssetSet>) -> bool {
+        (self.wear)(folder, assets)
     }
 
     pub(crate) fn run(&self, words: Vec<String>) -> u8 {

@@ -2,6 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_render::math::Vec3;
 use tickora_render::surface::{self, glow_picture_name, surface_picture_name};
+use tickora_render::texture::Content;
 use tickora_render::{
     AdapterChoice, Display, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
     Primitive, Renderer, Rotator, Sampling, Scene3, ViewMode, tone,
@@ -436,5 +437,23 @@ fn a_changed_picture_reaches_every_material_and_the_old_one_leaves_the_card() {
         assert_eq!(target.cached_textures(), 1);
         assert_eq!(target.cached_texture_bytes(), 4);
         assert!(renderer().read_offscreen(&target).unwrap() == render(&scene));
+    }
+}
+
+#[test]
+fn a_picture_made_ready_before_is_drawn_the_same_and_the_frame_sends_nothing() {
+    let picture = grate();
+    let plain = Material::surface(0.0, 0.5);
+    let mut scene = two_plates(plain, plain, &picture);
+    for sampling in [Sampling::Nearest, FILTERED] {
+        scene.sampling = sampling;
+        let (_, _, sent, wanted) = on_the_card(&scene);
+        assert_eq!(sent, 1);
+        let graphics = renderer().graphics();
+        graphics.make_ready(&[(picture.clone(), Content::Colour)]);
+        let (_, bytes, sent, seen) = on_the_card(&scene);
+        assert_eq!((bytes, sent), (GRATE_BYTES_WITH_LEVELS, 0));
+        assert!(seen == wanted);
+        graphics.make_ready(&[]);
     }
 }
