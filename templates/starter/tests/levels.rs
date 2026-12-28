@@ -325,7 +325,7 @@ fn the_creature_sees_a_player_with_no_lamp_only_near_a_light_of_the_level() {
 #[test]
 fn a_level_without_any_ambient_light_can_still_be_drawn() {
     let objects = format!(
-        r#"{}, {}, {{"id": "spot_light-a", "kind": "spot_light", "at": [100, 100, 198], "turn": [-90, 0, 0]}}"#,
+        r#"{}, {}, {{"id": "spot_light-a", "kind": "spot_light", "at": [100, 100, 198], "turn": [-90, 0, 0], "set": {{"hangs": true}}}}"#,
         floor("mesh-a", [100, 100, 0]),
         start("start-a", 100, 100)
     );
