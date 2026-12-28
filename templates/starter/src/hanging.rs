@@ -142,7 +142,7 @@ mod tests {
     fn heights(mesh: &Mesh) -> (f32, f32) {
         let used = mesh.primitives.iter().flat_map(|part| {
             let corners = part.indices.iter();
-            corners.map(|corner| part.positions[*corner as usize][2])
+            corners.map(move |corner| part.positions[*corner as usize][2])
         });
         let used: Vec<f32> = used.collect();
         let low = used.iter().copied().fold(f32::MAX, f32::min);
