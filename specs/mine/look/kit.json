@@ -278,7 +278,7 @@
  },
  "left": {
   "what": "what people left behind: one group to a mesh, made at the wall it stands at, by tools/mine_kit/left.py. place is row, column and wall, 0 north to 3 west. An own thing is what a road is remembered by: it casts a shadow and is drawn at every distance; a small group does neither. The old mine's stones, split boards and pipe stubs give way at the walls of the groups and in the whole of cleared_roads",
-  "triangles": {"own": [3100, 900, 300], "small": [1800, 500, 0]},
+  "triangles": {"own": [3100, 900, 300], "small": [1800, 500, 200]},
   "places": {
    "look_things_own_a": [20, 6, 0],
    "look_things_small_a_a": [20, 7, 1],
@@ -286,7 +286,7 @@
    "look_things_own_r": [15, 19, 1],
    "look_things_small_r_a": [14, 19, 3],
    "look_things_own_f": [8, 3, 2],
-   "look_things_small_f_a": [8, 4, 0],
+   "look_things_small_f_a": [8, 4, 2],
    "look_things_small_f_b": [8, 6, 0]
   },
   "cleared_roads": "f",
@@ -296,7 +296,7 @@
   },
   "sheet": {
    "what": "the surfaces of all left things in one picture of eight cells, so that a group is drawn in few materials. mean is the light a cell gives back, linear; the corners' paint lowers it further",
-   "quality": {"color": 84, "surface": 80, "bumps": 78},
+   "quality": {"color": 78, "surface": 72, "bumps": 52},
    "cloth": {"folder": "rough_linen", "share": 0.4, "mean": 0.2, "hue": [1.03, 1.0, 0.94], "weave": 0.16, "steep": 2.0},
    "leather": {"folder": "leather_white", "mean": 0.05, "hue": [1.12, 1.0, 0.86]},
    "metal": {"folder": "rusty_metal_02", "mean": 0.09, "saturation": 0.7},

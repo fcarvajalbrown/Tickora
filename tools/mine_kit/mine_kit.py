@@ -198,6 +198,9 @@ def measure(spec, kit, names):
             made = kit.piece(name, level)
             triangles = count(made)
             wrong = in_the_way(spec, name, made)
+            if name.startswith(left.START):
+                site = left.site_of(kit, kit.once("laid", lambda: lay.laid(spec, kit.root)), name)
+                wrong = "; ".join(left.faults(site, made, spec["rules"]["solid_reach_from_wall_cm"], level == 0))
             over += triangles > most[level] or bool(wrong)
             print(f"{name}{ending}: {triangles} of {most[level]} triangles{' TOO MANY' if triangles > most[level] else ''}, {', '.join(sorted(made))}{' WRONG: ' + wrong if wrong else ''}", flush=True)
     return over

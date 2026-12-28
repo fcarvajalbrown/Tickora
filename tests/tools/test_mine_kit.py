@@ -11,6 +11,7 @@ for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
 import glb
 import lay
+import left
 import litter
 import mine_kit
 import road
@@ -43,6 +44,10 @@ def kit():
     made.known = {"heights": {"coal": field(3), "shale": field(4), "floor": field(5)}, "poles": timber.Store([pole(seed) for seed in range(3)], "pole", lambda corners, count: corners)}
     for at, name in enumerate(SPEC["scans"]):
         made.known["scan", name] = shapes.moved(pole(10 + at)[:8], np.eye(3) * 0.25)
+    helve = left.strap([[0.0, -28.0, 0.0], [0.0, 42.0, 0.0]], 5.0, 4.0, (1.0, 0.0, 0.0))
+    head = left.strap([[0.0, 37.0, -4.0], [0.0, 37.0, 18.0]], 10.0, 4.0, (0.0, 1.0, 0.0))
+    made.known["left", "saw"] = left.strap([[0.0, 0.0, -8.7], [0.0, 0.0, 54.6]], 16.0, 2.0, (0.0, 1.0, 0.0))
+    made.known["left", "axe"] = np.concatenate([helve, head])
     return made
 
 
@@ -164,7 +169,7 @@ class PiecesTest(unittest.TestCase):
     def test_every_piece_carries_its_paint(self):
         for (name, level), made in self.made.items():
             for material, corners in made.items():
-                self.assertEqual(corners.shape[-1], 8 if material.startswith(road.SCAN) else 12, (name, material))
+                self.assertEqual(corners.shape[-1], 8 if material.startswith(road.SCAN) and not name.startswith(left.START) else 12, (name, material))
                 self.assertTrue(np.isfinite(corners).all(), (name, material))
 
     def test_a_wall_ends_flat_on_its_plane_so_that_any_wall_joins_it(self):
@@ -312,6 +317,60 @@ class TrackTest(unittest.TestCase):
                 at = np.abs(ground[..., 0] - end) < 1e-6
                 near = at & (np.abs(ground[..., 2]) < 0.4)
                 self.assertLess(np.abs(ground[..., 1][near] * shapes.METRE - told["high_cm"]).max(), 0.05, (name, end))
+
+
+class LeftTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit()
+        cls.table = lay.laid(SPEC, ROOT)
+        cls.names = sorted(SPEC["left"]["places"])
+        cls.reach = RULES["solid_reach_from_wall_cm"]
+
+    def made(self, name, level):
+        return left.piece(self.kit, self.table, name, level), left.site_of(self.kit, self.table, name)
+
+    def test_no_group_stands_further_than_35_cm_from_its_wall_at_any_distance(self):
+        self.assertEqual(self.reach, 35)
+        for name in self.names:
+            for level in range(len(SPEC["levels"])):
+                made, site = self.made(name, level)
+                self.assertEqual(left.faults(site, made, self.reach, False), [], (name, level))
+
+    def test_every_part_of_a_group_rests_on_the_ground_hangs_on_the_wall_or_touches_a_part_that_does(self):
+        for name in self.names:
+            made, site = self.made(name, 0)
+            self.assertEqual(left.faults(site, made, self.reach), [], name)
+
+    def test_a_part_lifted_off_the_ground_and_one_pulled_into_the_way_are_named(self):
+        made, site = self.made("look_things_small_f_a", 0)
+        lifted = {name: corners.copy() for name, corners in made.items()}
+        lifted[left.BUCKET][..., 1] += 0.2
+        self.assertTrue(any("floats" in fault for fault in left.faults(site, lifted, self.reach)))
+        pulled = {name: corners.copy() for name, corners in made.items()}
+        pulled[left.BUCKET][..., 0] += 0.3
+        self.assertTrue(any("from the wall" in fault for fault in left.faults(site, pulled, self.reach)))
+
+    def test_every_group_casts_a_shadow_from_a_few_triangles_and_is_drawn_in_few_materials(self):
+        far = len(SPEC["levels"]) - 1
+        for name in self.names:
+            most = mine_kit.budget(SPEC, name)
+            counts = [mine_kit.count(self.made(name, level)[0]) for level in range(far + 1)]
+            self.assertTrue(0 < counts[far] <= most[far], (name, counts))
+            self.assertTrue(counts[far] < counts[1] < counts[0], (name, counts))
+            self.assertLessEqual(len(self.made(name, 0)[0]), 4, name)
+            self.assertLessEqual(len(self.made(name, far)[0]), 2, name)
+
+    def test_each_road_of_the_trial_has_one_own_thing_and_no_two_groups_share_a_wall(self):
+        places = SPEC["left"]["places"]
+        walls_taken = [tuple(place) for place in places.values()]
+        self.assertEqual(len(set(walls_taken)), len(walls_taken))
+        mine = lay.Mine(SPEC, ROOT)
+        own = [mine.letter((row, column)) for name, (row, column, side) in places.items() if "_own_" in name]
+        self.assertEqual(sorted(own), sorted(set(own)))
+        for name, (row, column, side) in places.items():
+            self.assertTrue(mine.rock_sides((row, column))[side], name)
+            self.assertIn(mine.letter((row, column)), name.split("_")[3], name)
 
 
 class MadeTest(unittest.TestCase):
