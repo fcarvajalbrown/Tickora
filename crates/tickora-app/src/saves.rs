@@ -1,3 +1,4 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use tickora_core::save::{ENDING, Save, file};
@@ -53,16 +54,38 @@ fn write(path: &Path, save: &Save) -> Result<(), String> {
     file::write_beside(path, &bytes)
 }
 
-fn write_and_keep_the_older(path: &Path, save: &Save, older: &Path) -> Result<(), String> {
+type Renames = fn(&Path, &Path) -> io::Result<()>;
+
+fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::rename(from, to)
+}
+
+fn write_and_keep_the_older(
+    path: &Path,
+    save: &Save,
+    older: &Path,
+    rename: Renames,
+) -> Result<(), String> {
     if !path.exists() {
         return write(path, save);
     }
-    let refused = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
+    let refused = |error: io::Error| format!("cannot write {}: {error}", path.display());
+    let before = match std::fs::read(older) {
+        Ok(bytes) => Some(bytes),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+        Err(error) => return Err(refused(error)),
+    };
     let fresh = path.with_extension(format!("{ENDING}.new"));
+    let put_back = |_: &io::Error| {
+        let _ = match &before {
+            Some(bytes) => file::write_beside(older, bytes),
+            None => std::fs::remove_file(older).map_err(refused),
+        };
+    };
     let written = write(&fresh, save)
         .and_then(|()| std::fs::read(path).map_err(refused))
         .and_then(|bytes| file::write_beside(older, &bytes))
-        .and_then(|()| std::fs::rename(&fresh, path).map_err(refused));
+        .and_then(|()| rename(&fresh, path).inspect_err(put_back).map_err(refused));
     if written.is_err() {
         let _ = std::fs::remove_file(&fresh);
     }
@@ -74,7 +97,8 @@ fn write_job(job: &Job) -> Result<(), String> {
     match job.older {
         Older::Replaced => write(&path, &job.save),
         Older::KeptAs(name) => {
-            write_and_keep_the_older(&path, &job.save, &path_in(&job.folder, name))
+            let older = path_in(&job.folder, name);
+            write_and_keep_the_older(&path, &job.save, &older, rename)
         }
         Older::ReplacedAndAlsoGone(name) => {
             write(&path, &job.save)?;
@@ -131,6 +155,11 @@ impl Saves {
 
     pub fn written(&mut self) -> Vec<Written> {
         self.written.extend(self.writer.said());
+        std::mem::take(&mut self.written)
+    }
+
+    pub fn wait(&mut self) -> Vec<Written> {
+        self.written.extend(self.writer.wait());
         std::mem::take(&mut self.written)
     }
 
@@ -268,6 +297,29 @@ mod tests {
         let gone = Older::ReplacedAndAlsoGone("before");
         assert_eq!(write(&mut saves, gone), (7, None, Ok(())));
         assert_eq!(write(&mut saves, gone), (8, None, Ok(())));
+
+        let [newest, older] = ["checkpoint", "before"].map(|name| saves.path(name));
+        let ticks = |saves: &Saves| {
+            let tick = |name| saves.read(name).map(|save| save.tick).ok();
+            [tick("checkpoint"), tick("before")]
+        };
+        let held: Renames = |_, _| Err(io::Error::other("another program holds it"));
+        let free: Renames = rename;
+        for (renames, is_kept, wanted) in [
+            (held, false, [Some(8), None]),
+            (free, true, [Some(9), Some(8)]),
+            (held, false, [Some(9), Some(8)]),
+        ] {
+            let mut stage = Stage::new(Steps(0), 1);
+            for _ in 0..9 {
+                stage.step([]);
+            }
+            let save = stage.to_save("toy").unwrap();
+            let written = write_and_keep_the_older(&newest, &save, &older, renames);
+            assert_eq!(written.is_ok(), is_kept);
+            assert_eq!(ticks(&saves), wanted);
+            assert!(!data.join(FOLDER).join("checkpoint.tksave.new").exists());
+        }
         std::fs::remove_dir_all(&data).unwrap();
     }
 }

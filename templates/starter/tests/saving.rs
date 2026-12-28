@@ -520,10 +520,13 @@ fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
     assert_eq!(replay.state_hash(), game.stage().state_hash());
 }
 
-fn corridor_to_a_creature() -> PathBuf {
-    let project = folder("corridor");
+fn corridor_to_a_creature(name: &str, saving: Saving, checkpoints: &[i32]) -> PathBuf {
+    let project = folder(name);
     std::fs::create_dir_all(project.join("levels")).unwrap();
-    let about = r#"{"format": "tickora-project 0", "name": "Corridor"}"#;
+    let about = format!(
+        r#"{{"format": "tickora-project 0", "name": "Corridor", "saving": "{}"}}"#,
+        saving.name()
+    );
     std::fs::write(project.join("tickora.json"), about).unwrap();
     let floors = [100, 300, 500, 700, 900].into_iter().flat_map(|x| {
         [100, 300, 500].map(|y| {
@@ -534,11 +537,15 @@ fn corridor_to_a_creature() -> PathBuf {
     });
     let things = [
         r#"{"id": "start-a", "kind": "start", "at": [100, 300, 0]}"#,
-        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [300, 300, 100], "set": {"size": [100, 400, 300]}}"#,
-        r#"{"id": "checkpoint-b", "kind": "checkpoint", "at": [500, 300, 100], "set": {"size": [100, 400, 300]}}"#,
         r#"{"id": "creature-a", "kind": "creature", "at": [800, 300, 0], "set": {"catches_at": 200, "prowl_speed": 0, "search_speed": 0, "hunt_speed": 0, "hears_to": 0, "sees_lit_to": 0, "sees_dark_to": 0}}"#,
     ];
-    let objects: Vec<String> = floors.chain(things.map(str::to_string)).collect();
+    let checkpoints = checkpoints.iter().map(|x| {
+        format!(
+            r#"{{"id": "checkpoint-{x}", "kind": "checkpoint", "at": [{x}, 300, 100], "set": {{"size": [100, 400, 300]}}}}"#
+        )
+    });
+    let things = things.map(str::to_string).into_iter();
+    let objects: Vec<String> = floors.chain(things).chain(checkpoints).collect();
     let level = format!(
         r#"{{"format": "tickora-level 0", "objects": [{}]}}"#,
         objects.join(",")
@@ -591,7 +598,7 @@ fn loads_the_checkpoint(game: &mut Window) {
 
 #[test]
 fn a_checkpoint_one_step_from_the_creature_offers_the_one_before_after_two_deaths() {
-    let project = corridor_to_a_creature();
+    let project = corridor_to_a_creature("corridor", Saving::Places, &[300, 500]);
     let data = project.join("data");
     let options = Options {
         data: Some(data.clone()),
@@ -640,5 +647,75 @@ fn a_checkpoint_one_step_from_the_creature_offers_the_one_before_after_two_death
         assert_eq!(game.stage().state_hash(), first.state_hash);
         assert!(!game.offers().contains(&before));
         assert_eq!(saves.read(CHECKPOINT).unwrap().tick, newest);
+    }
+}
+
+fn chooses(game: &mut Window, wanted: Pick) -> Action {
+    let offers = game.offers();
+    let row = offers.iter().position(|pick| *pick == wanted);
+    for _ in 0..row.unwrap_or_else(|| panic!("no {wanted:?} in {offers:?}")) {
+        key(game, KeyCode::ArrowDown);
+    }
+    key(game, KeyCode::Enter)
+}
+
+#[test]
+fn a_checkpoint_of_another_game_is_never_the_one_before() {
+    for is_started_again in [false, true] {
+        let name = format!("another_game_{is_started_again}");
+        let project = corridor_to_a_creature(&name, Saving::Menu, &[500]);
+        let data = project.join("data");
+        let begin = |skip_menu: bool| {
+            let options = Options {
+                data: Some(data.clone()),
+                project: Some(project.clone()),
+                skip_menu,
+                ..Options::default()
+            };
+            let mut game = Window::new(3, &options);
+            game.focus(true);
+            game
+        };
+        let saves = Saves::new(&data, Window::NAME);
+        let mut game = begin(true);
+        walks_to(&mut game, 500);
+        assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
+        let of_another = saves.read(CHECKPOINT).unwrap().tick;
+
+        key(&mut game, KeyCode::Escape);
+        chooses(&mut game, Pick::Restart);
+        chooses(&mut game, Pick::Yes);
+        run(&mut game, 20);
+        key(&mut game, KeyCode::Escape);
+        chooses(&mut game, Pick::Save);
+        assert_eq!(until_it_says(&mut game, "Saved."), "Saved.");
+        key(&mut game, KeyCode::Escape);
+        if is_started_again {
+            drop(game);
+            game = begin(false);
+            assert_eq!(game.offers()[0], Pick::Continue);
+        } else {
+            key(&mut game, KeyCode::Escape);
+        }
+        chooses(&mut game, Pick::Load);
+        let by_hand = Pick::Open(BY_HAND.into());
+        assert_eq!(chooses(&mut game, by_hand), Action::TakeMouse);
+
+        walks_to(&mut game, 500);
+        assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
+        let newest = saves.read(CHECKPOINT).unwrap().tick;
+        assert_ne!(newest, of_another);
+        assert!(!saves.path(CHECKPOINT_BEFORE).exists());
+        walks_to_the_creature_and_opens_the_menu(&mut game);
+        for _ in 0..2 {
+            chooses(&mut game, Pick::Load);
+            let last = Pick::Open(CHECKPOINT.into());
+            assert_eq!(chooses(&mut game, last), Action::TakeMouse);
+            assert_eq!(game.stage().ticks(), newest);
+            walks_to_the_creature_and_opens_the_menu(&mut game);
+        }
+        assert_eq!(game.offers()[0], Pick::Continue);
+        let before = Pick::Open(CHECKPOINT_BEFORE.into());
+        assert!(!game.offers().contains(&before));
     }
 }

@@ -506,6 +506,10 @@ impl Game for Window {
         if restarted {
             (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
             self.uses_unsaved.clear();
+            let written = self.saves.as_mut().map(Saves::wait);
+            for one in written.unwrap_or_default() {
+                self.settle(one);
+            }
             self.further.began_anew();
             commands.retain(|command| !matches!(command, Command::NotSaved { .. }));
         }
