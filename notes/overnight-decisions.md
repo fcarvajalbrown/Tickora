@@ -1516,3 +1516,16 @@ On `overnight/mine-joined`.
 | The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
 | What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
 | The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
+
+## The light of the lantern and the lamps (open, for Felipe)
+
+On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same title.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the combs go | four times the slope bias; a map twice as fine; two maps | the bias: free, and the finer map made the black patches larger. A thing that lies close to a wall loses a little of its shadow at the edge | HPL2 has a bias for each light; The Bunker's lantern has 1024 cells over 60 degrees | `open_shadow_slope` in `LANTERN`, 1.0 |
+| How much the flame's shadow is filled | little (3), middle (5), much (6) | 5: light over shadow 2.0 and 3.6 | 2.1 to 4.1 measured; two round lights of 1 and 4 m around the hand | `open_round_intensity`, 0.75, and `open_intensity`, 75 |
+| The open lantern's beam points lower | 0, 15, 20 degrees | 20, for the floor | not known | `open_dip` |
+| Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
+| Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
+| Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |

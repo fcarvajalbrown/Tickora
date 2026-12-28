@@ -90,6 +90,69 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The light of the lantern and the lamps
+
+Pass 9, final light: three changes, each its own commit. Pictures with kit 29, before, after and The Bunker: `work/night-look/lantern-light.jpg`.
+
+### The combs
+
+**Cause: the bias, not the size of the map.** One picture with each change alone, `open_e_poles`:
+
+| Change | What the wall shows |
+| --- | --- |
+| Map of 1024 cells in place of 512 | combs half as wide, and the black patches larger |
+| 1024 cells over 120 degrees | the same, the patches larger still |
+| No bias at all | the patches larger, combs wider |
+| Slope bias four times | patches and combs gone but for one small place; the shadows of post, plank and frame stay |
+
+The black patches were no shadow of a thing. They are the sides of the rock's own lumps that turn away from the flame: by their true faces they shade themselves, by their smoothed normals they are lit, and at the border the cells of the map alternate. So the map stays at 512 cells and only the open lantern's slope bias is 4 (`open_shadow_slope`); the shut lantern's picture is the same to the last pixel. HPL2 has a slope bias of 2 and a multiplier for each light (`Renderer.cpp`), as we do with 1.5, and softens with 16 or 32 scattered samples; The Bunker has 1024 cells over 60 degrees. The bias changes in one step at half shut, because each value is a pipeline of its own.
+
+The stripes on the sleeve are not shadow: no change of map or bias moves them. They are the relief of the cloth under grazing light. The ragged edge on the can does not change with the bias of lantern or lamps either.
+
+### The flame's shadow filled
+
+The round light stands at the flame: 5 strong, 450 cm, falling evenly, half its highlight. The beam is 48 where it was 75. The dark floors had another cause than the can: with the lantern's shadows off, bark, drain and brick are the same to the hundredth. The light is too far off when it gets there (2.6 m, where 1 of 20 parts is left) and near the beam's edge, and those floors give little back. So the beam points 20 degrees lower and the round light does the rest.
+
+| Place, linear light | Before | After |
+| --- | --- | --- |
+| Shadow of the post, `open_e_poles`, light over shadow | 3.3 | 2.0 |
+| Shadow of the plank, `open_c_old_lime` | 4.8 | 3.6 |
+| The two worst places, `open_e_poles` and `open_s_shale` | 24.8, 15.8 | 1.3, 1.3: the patches are gone |
+| Bark, drain and brick floor, thousandths | 18.3, 12.9, 49.8 | 23.9, 15.4, 52.9 |
+| The road ahead without a lamp, three places, thousandths | 1.38, 1.53, 1.76 | 1.38, 1.52, 1.77 |
+
+### The pools of the lamps
+
+`bake_light` bakes `kit.tkp` when `TICKORA_MINE_KIT` is set: the kit's walls, its materials and each lamp as it hangs, dish and all (`hung_lamp`). The game reads it when the kit is there and `mine.tkp` otherwise. **A new kit or a new number of a lamp needs the bake again** (two seconds); a test only sees that boxes and lamps fit, because the kit is not in the repository.
+
+The factor 0.2 is gone. The true bounce turned out no stronger than a fifth of the false one, because the rock gives back 5 to 10 parts of 100, so the roads have `bounce` 14: a painter's number, not physics. `power` in `ROADS` is 2.5 where it was 5. The corner keeps its lamp at 5 and the bounce at 1.
+
+| Thousandths of linear light | Before | After |
+| --- | --- | --- |
+| Pool, lime and stone road | 302, 267 | 167, 144 |
+| Wall beside the viewer | 3.0, 2.8 | 6.0, 4.3 |
+| Posts at the pool, left and right, lime road | 44, 47 | 40, 44 |
+
+Nothing the rules read changed: the creature's fear of light uses the lamps' tiles and the shutter, not these numbers.
+
+### Cost
+
+`mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, kit 29, no build at the start or the end of a run unless said:
+
+| Lantern | Before, middle | After, middle | Slowest 1%, before and after |
+| --- | --- | --- | --- |
+| Shut | 9.61, 9.58 ms | 9.51, 9.60 ms (a build started during the second) | 9.86, 9.87 and 9.72, 9.82 |
+| Open | 10.05 ms | 10.07 ms | 10.31 and 10.39 |
+
+No change that can be measured. **With the lantern open this place is over the limit of 9.9 ms, and was before.** The limit had been measured with the lantern shut only. The shadow program for the new bias is made while the game loads (`stock`), so that opening the lantern does not halt a picture; `tests/cost.rs` found that.
+
+### Still wrong
+
+- The drain and the bark floor are still very dark: their materials give almost nothing back.
+- Posts by the flame burn out in `open_s_shale` until the wood is darker.
+- Cloth relief on the sleeve, and a thin bright line under it from the round light, which casts no shadow.
+- One small comb is left at the top of `open_e_poles`.
+
 ## The eighteenth part: the lost triangles, the strip without a picture, the track
 
 Pass 6 and 7 of the level for the floor, continued. **The pictures are not graded here.** Twenty-three at 1920x1080 in `work/night-look/roads6`: the fourteen places of `roads5` again, the three dark floors once more with the lantern open (`floor_a_bark_open`, `floor_n_brick_open`, `floor_o_drain_open`), six of the track. The places before (kit 27) beside now on `work/night-look/roads-floor-2.jpg`: 32 pairs, the forty without the corner's eight, which are unchanged. Kit folder `work/kit-made-29`, kit branch `overnight/kit`. No renderer code, no lamp, no thing, no rule of play, no hash and no collision was touched.

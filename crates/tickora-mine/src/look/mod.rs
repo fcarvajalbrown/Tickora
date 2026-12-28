@@ -446,10 +446,24 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
 
+fn open_flame_shadow(camera: &PerspectiveCamera) -> SpotLight {
+    let mut flame = SpotLight::new(camera.location, camera.rotation);
+    flame.intensity = 0.0;
+    flame.cast_shadows = true;
+    flame.shadow_resolution = ShadowResolution::Low;
+    flame.shadow_slope_bias_mul = LANTERN.open_shadow_slope;
+    flame
+}
+
 pub fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
+    let casting = scene.spots.iter_mut().filter(|spot| spot.cast_shadows);
+    for spot in casting.skip(SHADOWED_LAMPS) {
+        spot.cast_shadows = false;
+    }
+    scene.spots.push(open_flame_shadow(&scene.camera));
     let objects = &assets.objects;
     let mine = assets
         .gallery
