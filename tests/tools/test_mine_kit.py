@@ -16,6 +16,7 @@ import road
 import rock
 import shapes
 import timber
+import track
 import walls
 import wood
 
@@ -205,6 +206,70 @@ class PiecesTest(unittest.TestCase):
                     self.assertLess(np.abs(here[1] - there[1]).max(), 0.05, (tile, other, start))
                     met += 1
         self.assertGreater(met, 150)
+
+
+class TrackTest(unittest.TestCase):
+    NAMES = (*lay.rails(SPEC), "look_rail_wreck")
+
+    def test_no_piece_of_the_track_stands_higher_than_the_rail_did(self):
+        for name in self.NAMES:
+            for level in range(len(SPEC["levels"])):
+                made = track.piece(SPEC, name, level)
+                self.assertLessEqual(track.highest_cm(made), SPEC["rail"]["most_high_cm"] + 0.05, (name, level))
+                self.assertLessEqual(mine_kit.count(made), SPEC["rail"]["triangles"][level], (name, level))
+
+    def test_a_rail_is_bright_on_top_only(self):
+        iron = track.piece(SPEC, "look_rail_a", 0)[track.IRON]
+        up = iron[..., 1] * shapes.METRE
+        shine = iron[..., 11]
+        top = (iron[..., 4] > 0.97) & (up > 8.5)
+        side = np.abs(iron[..., 4]) < 0.3
+        self.assertGreater(shine[top].mean(), 0.6)
+        self.assertLess(shine[side].max(), 0.3)
+
+    def test_two_straight_pieces_are_not_alike_and_some_sleeper_is_not_whole(self):
+        counts = {name: len(track.piece(SPEC, name, 0)[wood.TIMBER]) for name in lay.rails(SPEC)[:SPEC["rail"]["straight"]]}
+        self.assertGreater(len(set(counts.values())), 1, counts)
+
+    def test_the_ground_of_any_two_pieces_meets_at_the_joint(self):
+        told = SPEC["rail"]
+        for name in lay.rails(SPEC)[:told["straight"]]:
+            ground = track.piece(SPEC, name, 0)[told["material"]]
+            for end in (-1.5, 1.5):
+                at = np.abs(ground[..., 0] - end) < 1e-6
+                near = at & (np.abs(ground[..., 2]) < 0.4)
+                self.assertLess(np.abs(ground[..., 1][near] * shapes.METRE - told["high_cm"]).max(), 0.05, (name, end))
+
+
+class MadeTest(unittest.TestCase):
+    def test_a_tile_without_a_floor_or_with_two_is_named(self):
+        table = lay.laid(SPEC, ROOT)
+        self.assertEqual(lay.incomplete(SPEC, ROOT, table), [])
+        key = next(iter(table["tiles"]))
+        floor = table["tiles"][key].pop(0)
+        self.assertEqual(len(lay.incomplete(SPEC, ROOT, table)), 1)
+        table["tiles"][key] += [floor, floor]
+        self.assertEqual(len(lay.incomplete(SPEC, ROOT, table)), 1)
+
+    def test_a_missing_file_a_material_without_a_file_and_one_without_stains_are_named(self):
+        import tempfile
+
+        table = {"tiles": {"1,8": [["look_rail_wreck", 0.0, 0.0, 0.0, 0.0]]}, "fallen": {}}
+        with tempfile.TemporaryDirectory() as folder:
+            made = Path(folder)
+            (made / "meshes").mkdir()
+            (made / "materials").mkdir()
+            pieces = {"look_floor_coal": np.zeros((1, 3, 12)), "iron": np.zeros((1, 3, 12)), "look_timber": np.zeros((1, 3, 12))}
+            for ending in SPEC["levels"][:-1]:
+                (made / "meshes" / f"look_rail_wreck{ending}.glb").write_bytes(glb.written("look_rail_wreck" + ending, pieces))
+            (made / "materials" / "look_timber.material.json").write_text("{}", encoding="utf-8")
+            marks = made / "rules.json"
+            marks.write_text(json.dumps({"rules": [{"on": ["look_timber"]}]}), encoding="utf-8")
+            spec = {**SPEC, "rail": {**SPEC["rail"], "straight": 0}}
+            found = [line for line in lay.not_made(spec, table, made, marks) if "look_rail_wreck" in line]
+        self.assertEqual(sum("is not in" in line for line in found), 1, found)
+        self.assertEqual(sum("has no file" in line for line in found), 1, found)
+        self.assertEqual(sum("no stain rule" in line for line in found), 1, found)
 
 
 if __name__ == "__main__":

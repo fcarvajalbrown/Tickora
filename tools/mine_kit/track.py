@@ -245,7 +245,7 @@ def rail_colours(points, normals, foot_cm, key, bright):
     blots = np.clip(grime.blotches(np.random.default_rng([SEED, 11, *key]), points / shapes.METRE, (4.0, 9.0, 21.0)), -1.6, 1.6)
     fine = np.clip(grime.blotches(np.random.default_rng([SEED, 12, *key]), points / shapes.METRE, (1.5, 2.5, 4.0)), -1.6, 1.6)
     up = points[..., 1] - foot_cm
-    top = eased(normals[..., 1], 0.75, 0.97)[:, None] * eased(up, 6.6, 6.95) * bright
+    top = eased(normals[..., 1], 0.75, 0.97)[:, None] * eased(up, 5.9, 6.4) * bright
     low = 1.0 - eased(up + 0.8 * blots, 0.6, 3.6)
     rust = RUST + (RUST_DEEP - RUST) * eased(blots + 0.5 * fine, -0.6, 0.9)[..., None]
     rust = rust * np.clip(1.0 + 0.22 * fine, 0.6, 1.4)[..., None]
