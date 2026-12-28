@@ -236,13 +236,13 @@ The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same pictur
 
 `overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. GitHub has built and tested it; nothing has been drawn or timed on a card. Git Bash, nothing else running. It needs about 3 GB of disk for builds.
 
-**Build three sets of programs.**
+**Build three sets of programs.** The merge of depth in walls compiles only with the small mend after it, so that is picked onto it.
 
 ```bash
 cd C:/Projects/Tickora/work/trees/ssao
 export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/mine-all
 for at in "joined cf89a2f6" "relief f91cffb7" "all overnight/mine-all"; do set -- $at
-  git switch --detach $2
+  git switch --detach $2 && { [ $1 != relief ] || git cherry-pick aab98fc2; }
   bash tools/build/gnu-env.sh cargo build --release -p tickora-mine --example mine_shot --example mine_walk_cost
   mkdir -p ../../relief/$1 && cp $CARGO_TARGET_DIR/release/examples/mine_{shot,walk_cost}.exe ../../relief/$1/
 done; git switch overnight/mine-all
@@ -268,7 +268,7 @@ done; done
 
 Wanted: the slowest 1% under 33.3 ms by the sum. Add `--lamp-boxes` to a run of `all` for the cost of a box round every lamp. Use the newest kit where the roads need one newer than 27. Then the limits of time: `cargo test --release -p tickora-mine --test cost -- --ignored --nocapture`, with the same two exports.
 
-**3. The start.** Every run above prints `loading N ms` and the pipelines built. Compare `joined` with `all`, and `all` once more with the trial kit: depth in walls builds 4 to 10 more programs while loading. Take the second run of each: the first finds the files outside memory.
+**3. The start.** Every run above prints `loading N ms` and the pipelines built. Compare `joined` with `all`, and `all` once more with the trial kit: depth in walls builds up to 10 more programs while loading. Take the second run of each: the first finds the files outside memory.
 
 Delete `target/mine-all` at the end.
 
