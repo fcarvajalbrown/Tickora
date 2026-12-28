@@ -43,7 +43,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 15 | Frame time per effect | Works | `tickora-render/tests/frame_cost.rs`: `the_graphics_card_times_each_effect_that_is_on`; the editor's Cost view |
 | 16 | A limit on frame time that can fail a test | None | `tickora-app/src/measure.rs` counts frames over 16.7 ms and never fails |
 | 17 | Developer console | None | |
-| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`). Materials, models and sounds wait for the next Play. A game in its own window reads nothing again |
+| 18 | Everything except Rust updates while the game runs | Partly | In the editor's Play in the 3D view, steps, scripts and many settings act at once (`starter/tests/wiring.rs`: `steps_changed_while_it_plays_act_at_once_and_details_says_what_waits`). Materials, models and sounds wait until the editor starts again; *Play in Window* has the new ones. A game in its own window reads nothing again |
 | 19 | A Rust change rebuilds and returns to the same moment | None | |
 | 20 | Automatic backups | None | |
 | 21 | Old projects converted, with a backup and a list of changes | None | |
@@ -118,7 +118,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | # | Feature | State | Evidence, and what is missing |
 | --- | --- | --- | --- |
 | 65 | Particles | None | |
-| 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
+| 66 | Decals | Works | Placed from the editor's Add menu (`tickora-editor/tests/menus.rs`: `the_ground_menu_adds_every_kind_that_games_play_where_the_click_was`) and drawn (`tickora-level/tests/decals.rs`). No test plays a game with one |
 | 67 | Glass | None | The material file accepts the word and draws it solid, with the note "glass is not built yet" (`tickora-render/src/surface.rs`) |
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |

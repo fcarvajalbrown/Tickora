@@ -15,6 +15,7 @@ const NOT_PLAYED_AMONG_LETTERS: [(&str, &[&str]); 4] = [
     ("save_place", &["enabled", "model", "sound", "times"]),
     ("checkpoint", &["enabled", "once"]),
 ];
+const NOT_PLAYED: &str = "prefab";
 const LETTERS: &str = "tiles";
 const NEW_ON_LIGHTS: [&str; 9] = [
     "by_hand",
@@ -34,6 +35,10 @@ pub fn plays(level: &Level, kind: &str, setting: &str) -> bool {
         || !NOT_PLAYED_AMONG_LETTERS
             .iter()
             .any(|(name, settings)| *name == kind && settings.contains(&setting))
+}
+
+pub fn is_offered(kind: &Kind) -> bool {
+    kind.base() != NOT_PLAYED
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

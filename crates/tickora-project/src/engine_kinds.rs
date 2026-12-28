@@ -1269,7 +1269,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
         decal()?,
-        Kind::new("area", "A box that a game can ask about").has(
+        Kind::new("area", "A named box for the Rust code of a game; it does nothing by itself, a trigger does").has(
             "size",
             box_size(),
             Unit::Centimetres,
@@ -1310,7 +1310,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
             Value::Whole(200),
             "Width of one tile",
         )?,
-        Kind::new("prefab", "A ready-made group of objects").needs(
+        Kind::new("prefab", "A ready-made group of objects; no game draws or plays it yet").needs(
             "file",
             Type::asset(&[".prefab.json"]),
             Unit::None,

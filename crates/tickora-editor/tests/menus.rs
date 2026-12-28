@@ -256,7 +256,7 @@ fn paste_here_asks_for_the_clipboard_and_puts_it_where_the_click_was() {
 }
 
 #[test]
-fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
+fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
     let mut hands = hands();
     let corner = nothing(&hands);
     hands.right_click(corner);
@@ -267,7 +267,7 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        assert!(hands.shows(&name), "{name}");
+        assert_eq!(hands.shows(&name), kind.name() != "prefab", "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);
