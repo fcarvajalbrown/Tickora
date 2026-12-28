@@ -109,13 +109,13 @@ Brøwn Marcó Studios
 
 **Poly Haven**
 
-- bark_brown_02, castle_brick_07, denim_fabric, green_metal_rust, leather_white, metal_plate, rock_face_03, rocks_ground_02, rough_linen, rough_wood, rusty_metal_02, rusty_painted_metal, white_plaster_rough_01
+- bark_brown_02, castle_brick_07, denim_fabric, green_metal_rust, leather_white, metal_plate, rock_face_03, rocks_ground_02, rough_linen, rough_wood, rust_coarse_01, rusty_metal_02, rusty_painted_metal, white_plaster_rough_01
 - CC0 1.0
 - https://polyhaven.com
 
 **Who made them at Poly Haven**
 
-- Amal Kumar, Dario Barresi, Rico Cilliers, Rob Tuytel, colormass
+- Amal Kumar, Dario Barresi, Dimitrios Savva, Rico Cilliers, Rob Tuytel, colormass
 
 **Texture Ninja**
 
@@ -143,6 +143,12 @@ Brøwn Marcó Studios
 - Rahul Chaudhary
 - CC0 1.0
 - https://polyhaven.com/a/can_rusted
+
+**metal_jerrycan**
+
+- Sean Buckley
+- CC0 1.0
+- https://polyhaven.com/a/metal_jerrycan
 
 **picke_dirty_01**
 
