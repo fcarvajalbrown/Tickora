@@ -14,10 +14,16 @@ const HIP_CM: f64 = 95.0;
 const RAIL_CM: f64 = 30.0;
 const SLEEPER_CM: f64 = 75.0;
 const LAMP_DROP_CM: f64 = 12.0;
-const AMOUNTS: [(&str, f64); 3] = [
+const AMOUNTS: [(&str, f64); 9] = [
     ("look_floor_wet_", 1.6),
+    ("look_floor_drain_", 1.6),
     ("look_floor_damp_", 1.0),
+    ("look_floor_brick_", 1.0),
     ("look_floor_dry_", 0.55),
+    ("look_floor_coal_", 0.55),
+    ("look_floor_stone_", 0.55),
+    ("look_floor_lime_", 0.55),
+    ("look_floor_bark_", 0.55),
 ];
 pub(super) const STAINED_LEVELS: usize = 2;
 
@@ -158,6 +164,10 @@ pub(super) fn laid(
 mod tests {
     use super::*;
 
+    const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
+    const FLOOR: &str = "look_floor_";
+    const FIRST_FLOORS: [&str; 3] = ["wet", "damp", "dry"];
+
     #[test]
     fn the_rules_of_the_mine_read_and_lay_on_the_kit_alone() {
         let rules = Rules::parse(FILE, RULES).unwrap();
@@ -185,6 +195,29 @@ mod tests {
         let dry = amount(&[floor("look_floor_dry_0101_0000_a")]);
         assert!(wet > 2.0 * dry, "{wet} {dry}");
         assert_eq!(amount(&[floor("look_wall_brick_a")]), 1.0);
+    }
+
+    #[test]
+    fn every_floor_of_the_table_has_its_share_of_stains_and_a_rule_that_names_it() {
+        let table: serde_json::Value = serde_json::from_str(TABLE).unwrap();
+        let rules = Rules::parse(FILE, RULES).unwrap();
+        let named = |material: &str| {
+            let on = |rule: &marks::Rule| rule.on.iter().any(|on| on == material);
+            rules.rules.iter().any(on)
+        };
+        for pieces in table["tiles"].as_object().unwrap().values() {
+            let name = pieces[0][0].as_str().unwrap();
+            let kind = name.strip_prefix(FLOOR).and_then(|rest| rest.split('_').next());
+            let kind = kind.unwrap_or_else(|| panic!("{name} is no floor"));
+            let start = format!("{FLOOR}{kind}_");
+            assert!(AMOUNTS.iter().any(|(known, _)| *known == start), "{name}");
+            let material = if FIRST_FLOORS.contains(&kind) {
+                "look_floor".to_string()
+            } else {
+                format!("{FLOOR}{kind}")
+            };
+            assert!(named(&material), "no stain rule names {material}, of {name}");
+        }
     }
 
     #[test]

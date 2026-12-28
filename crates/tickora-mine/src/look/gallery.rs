@@ -462,6 +462,14 @@ pub(super) enum Rail {
     Curve(f64),
 }
 
+impl Rail {
+    pub(super) fn yaw(self) -> f64 {
+        match self {
+            Rail::Straight(yaw) | Rail::Swerve(yaw) | Rail::Curve(yaw) => yaw,
+        }
+    }
+}
+
 pub(super) fn rail_on(tile: Tile) -> Option<Rail> {
     let index = HAULAGE
         .iter()
@@ -556,21 +564,22 @@ impl Frame<'_> {
                 self.place(bank, [edge[0], edge[1], 0.0], inward);
             }
         }
-        match rail_on(tile) {
-            Some(Rail::Straight(yaw)) => {
-                let dirty = kit.and_then(|(kit, _)| {
-                    Some((kit.rail(kit.level(distance))?, kit.rail(kit.far())?))
-                });
-                match dirty {
-                    Some((seen, casting)) => {
-                        self.place_with_shadow(seen, Some(casting), [x, y, 0.0], yaw);
-                    }
-                    None => self.place(&gallery.rail, [x, y, 0.0], yaw),
+        if let Some(rail) = rail_on(tile) {
+            let yaw = rail.yaw();
+            let sunk = kit.and_then(|(kit, _)| kit.rail(rail, noise >> 9, kit.level(distance)));
+            match sunk {
+                Some((seen, casting, turned)) => {
+                    self.place_with_shadow(seen, Some(casting), [x, y, 0.0], yaw + turned);
+                }
+                None => {
+                    let lying = match rail {
+                        Rail::Straight(_) => &gallery.rail,
+                        Rail::Swerve(_) => &gallery.rail_swerve,
+                        Rail::Curve(_) => &gallery.rail_curve,
+                    };
+                    self.place(lying, [x, y, 0.0], yaw);
                 }
             }
-            Some(Rail::Swerve(yaw)) => self.place(&gallery.rail_swerve, [x, y, 0.0], yaw),
-            Some(Rail::Curve(yaw)) => self.place(&gallery.rail_curve, [x, y, 0.0], yaw),
-            None => {}
         }
         let Some(yaw) = along.filter(|_| straight && kit.is_none()) else {
             return;
