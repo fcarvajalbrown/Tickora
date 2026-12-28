@@ -127,7 +127,10 @@ fn a_broken_file_keeps_the_last_good_one_and_a_deleted_one_is_missing() {
     assert!(news.broken[0].contains(PAINT), "{news:?}");
     assert_eq!(project.paint().pixels[0], 10);
     let kept = project.assets.warnings();
-    assert_eq!(kept.filter(|it| it.contains("the last good one")).count(), 2);
+    assert_eq!(
+        kept.filter(|it| it.contains("the last good one")).count(),
+        2
+    );
 
     project.write(CRATES, &fs::read(starter(FLOOR)).unwrap());
     assert_eq!(project.news().broken, Vec::<String>::new());

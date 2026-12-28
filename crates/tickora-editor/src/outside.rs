@@ -38,7 +38,10 @@ fn named(files: &[AssetPath]) -> String {
 impl EditorApp {
     fn watch_assets(&mut self, context: &Context) {
         let now = context.input(|input| input.time);
-        let device = self.graphics.as_ref().map(|graphics| graphics.device.clone());
+        let device = self
+            .graphics
+            .as_ref()
+            .map(|graphics| graphics.device.clone());
         let Some(project) = &mut self.project else {
             return;
         };

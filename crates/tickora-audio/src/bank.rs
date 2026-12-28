@@ -242,9 +242,8 @@ impl SoundBank {
         let mut bank = self.clone();
         for (name, def) in bank.names.iter().zip(&mut bank.defs) {
             let source = by_name.get(name.as_str()).map(|other| &other.source);
-            def.source = source.map_or_else(silence, |source| {
-                source.with_takes(def.source.take_count())
-            });
+            def.source =
+                source.map_or_else(silence, |source| source.with_takes(def.source.take_count()));
         }
         bank
     }
@@ -357,8 +356,10 @@ mod tests {
         let own = bank(&[("steps", takes(&[1, 2, 3])), ("gone", takes(&[4]))]);
         let other = bank(&[("new", tone()), ("steps", takes(&[7, 8]))]);
         let heard = own.sounding_like(&other);
-        let ids = ["steps", "gone"].map(|name| heard.id(name));
-        assert_eq!(ids, [0, 1].map(|id| Some(SoundId(id))));
+        assert_eq!(
+            [heard.id("steps"), heard.id("gone")],
+            [0, 1].map(|id| Some(SoundId(id)))
+        );
         let steps = &heard.get(SoundId(0)).unwrap().source;
         let first = |take: u32| steps.pcm(take).unwrap().0[0];
         assert_eq!([0, 1, 2].map(first), [7, 8, 7]);

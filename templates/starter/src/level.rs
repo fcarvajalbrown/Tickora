@@ -133,7 +133,9 @@ impl Rules {
         let assets = assets::now();
         KNOWN.with_borrow_mut(|known| {
             let same = known.take().filter(|it| Arc::ptr_eq(&it.assets, &assets));
-            known.insert(same.unwrap_or_else(|| Rules::of(assets))).clone()
+            known
+                .insert(same.unwrap_or_else(|| Rules::of(assets)))
+                .clone()
         })
     }
 }

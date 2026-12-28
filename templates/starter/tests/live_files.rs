@@ -253,7 +253,9 @@ fn a_model_is_seen_at_once_and_is_solid_from_the_next_play() {
     let mut desk = Desk::new("model");
     desk.play();
     let wall = ObjectId::new("mesh-wall").unwrap();
-    desk.editor.app_mut().select(Some(Target::Object(wall.clone())));
+    desk.editor
+        .app_mut()
+        .select(Some(Target::Object(wall.clone())));
     let place = Place {
         project: Some(&desk.folder.clone()),
         start: Some(LEVEL),
@@ -261,7 +263,13 @@ fn a_model_is_seen_at_once_and_is_solid_from_the_next_play() {
     let way = |place: Place| {
         let mut runner = Runner::new(Cellar::at(SEED, place).unwrap(), SEED);
         let mut log = InputLog::new();
-        log.push(0, Command::Move { forward: 1, right: 0 });
+        log.push(
+            0,
+            Command::Move {
+                forward: 1,
+                right: 0,
+            },
+        );
         for _ in 0..120 {
             runner.step(&log);
         }
@@ -365,7 +373,11 @@ fn a_material_changed_by_an_agent_is_seen_in_the_running_game() {
     project.run(Author::Agent, "Darker", vec![command]).unwrap();
     let before = desk.colour();
     desk.wait(4);
-    assert!(desk.colour()[0] < before[0] / 2, "{before:?} {:?}", desk.colour());
+    assert!(
+        desk.colour()[0] < before[0] / 2,
+        "{before:?} {:?}",
+        desk.colour()
+    );
 }
 
 #[test]
@@ -378,7 +390,10 @@ fn how_long_a_changed_file_stops_the_game() {
     let changes: [(&str, Option<(&str, Vec<u8>)>); 5] = [
         ("nothing", None),
         ("a picture of 1,024", Some((PICTURE, painted(BLUE)))),
-        ("a material", Some((MATERIAL, material([0.5; 3]).into_bytes()))),
+        (
+            "a material",
+            Some((MATERIAL, material([0.5; 3]).into_bytes())),
+        ),
         ("a model", Some((MODEL, flask))),
         ("a sound", Some((SOUND, tone(9_000, 2)))),
     ];

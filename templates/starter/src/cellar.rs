@@ -480,8 +480,12 @@ impl Cellar {
     }
 
     fn play(&mut self, sound: &str, at: Location) {
-        let id = self.plan.rules.bank.id(sound);
-        let id = id.expect("the sound is in the table");
+        let id = self
+            .plan
+            .rules
+            .bank
+            .id(sound)
+            .expect("the sound is in the table");
         self.play_from_the_bank(id, at);
     }
 
@@ -492,8 +496,12 @@ impl Cellar {
     }
 
     fn play_forever(&mut self, sound: &str, source: Entity) {
-        let id = self.plan.rules.bank.id(sound);
-        let id = id.expect("the sound is in the table");
+        let id = self
+            .plan
+            .rules
+            .bank
+            .id(sound)
+            .expect("the sound is in the table");
         let emitter = audio::emitter(&self.plan.rules.bank, &mut self.sound_rng, id)
             .expect("a loop is one recording");
         put(&mut self.world, source, emitter);
@@ -532,9 +540,9 @@ impl Cellar {
             put(&mut self.world, entity, wanted.at);
             let is_missing = wanted.is_loop && now != Some(wanted.sound);
             if is_missing || wanted.starts && !wanted.is_loop {
-                let bank = &self.plan.rules.bank;
-                let mut emitter = audio::emitter(bank, &mut self.sound_rng, wanted.sound)
-                    .expect("a placed sound is one recording");
+                let mut emitter =
+                    audio::emitter(&self.plan.rules.bank, &mut self.sound_rng, wanted.sound)
+                        .expect("a placed sound is one recording");
                 emitter.gain = wanted.volume;
                 put(&mut self.world, entity, emitter);
             }
@@ -1244,12 +1252,13 @@ impl Playable for Cellar {
                 tuning::person(),
                 tuning::WALLS_MUFFLE,
             );
-            let around = cellar.surroundings(&muffling, music.as_ref());
-            return mixer.render_in(&cellar.world, &around);
+            return mixer.render_in(
+                &cellar.world,
+                &cellar.surroundings(&muffling, music.as_ref()),
+            );
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
-        let around = cellar.surroundings(&walls, music.as_ref());
-        mixer.render_in(&cellar.world, &around)
+        mixer.render_in(&cellar.world, &cellar.surroundings(&walls, music.as_ref()))
     }
 }
 
