@@ -178,8 +178,8 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_delete_object",
-            "Delete one object with id, or several with ids or in_folder, as one step that can be undone. What pointed to a deleted object still names it, as after Delete in the editor, and mistakes tells where. The script of the level stays.",
-            json!({ "level": level, "id": id, "ids": ids, "in_folder": in_folder }),
+            "Delete one object with id, or several with ids or in_folder, as one step that can be undone. What pointed to a deleted object still names it, as after Delete in the editor, and mistakes tells where. The script of the level stays. The person decides in the Preferences of the editor what happens above a number of objects, usually 50: tickora_open_project tells it as many_deletes, and no tool changes it. Then the editor asks first, answer is yes, no or waiting, and a no holds for two minutes. Smaller deletes within five minutes count together. With no editor open it is refused.",
+            json!({ "level": level, "id": id, "ids": ids, "in_folder": in_folder, "question": projects::question_number(), "wait_seconds": projects::wait(projects::ANSWER_WAIT) }),
             &[],
         ),
         tool(
@@ -379,6 +379,7 @@ pub(crate) fn told_project(open: &OpenProject) -> Value {
         "path": open.shown,
         "name": about.name,
         "settings": open.settings(),
+        "many_deletes": open.many_deletes(),
         "first_level": open.file(None).ok().map(|file| file.to_string()),
         "levels": levels,
         "warnings": warnings,

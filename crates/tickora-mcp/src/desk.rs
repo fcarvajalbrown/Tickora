@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -8,7 +8,10 @@ use tickora_core::rng::Rng;
 use tickora_level::{
     Added, NOTHING_ADDED, ProjectAssets, Source, add_placed_models, material_texts,
 };
-use tickora_link::{Client, Content, Failed, LinkFile, PlayOrder, Playing, Question, Reply, State};
+use tickora_link::{
+    Client, Content, Failed, Guard, LinkFile, ManyDeletes, PlayOrder, Playing, Question, Reply,
+    State, deletes, settings_of_the_person,
+};
 use tickora_project::{
     Author, Backups, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
@@ -33,6 +36,8 @@ const PLAY_MAYBE: &str = "the editor did not answer in time, so the game may sti
 const STOP_MAYBE: &str = "the game has not ended yet; call tickora_play again to look";
 const STARTS_WITHIN: Duration = Duration::from_secs(45);
 const ASKS_AGAIN_AFTER: Duration = Duration::from_millis(100);
+const MOST_ASKED: usize = 32;
+const NOBODY_TO_ASK: &str = "No editor has this project open, so nobody can be asked here: ask the person to open it in the editor and call this again, or to delete them there";
 const NO_BACKUP: &str = "What was on the disk before is not kept";
 const NOTHING_SEEN: u64 = u64::MAX;
 const TRIES_A_DEAD_LINK_AFTER: Duration = Duration::from_secs(10);
@@ -60,6 +65,21 @@ pub struct OpenProject {
     link: Option<Linked>,
     dead: Option<(LinkFile, Instant)>,
     news: Vec<String>,
+    guard: Guard,
+    asked: VecDeque<Asked>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Asked {
+    pub number: u64,
+    pub about: Question,
+    pub had_starts: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Deleted {
+    Done,
+    MustAsk,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -107,6 +127,7 @@ impl Desk {
             Some(name) => ProjectFolder::create(root, name, Kinds::engine())?,
             None => ProjectFolder::open(root, Kinds::engine())?,
         };
+        let guard = self.open.take().map(|open| open.guard).unwrap_or_default();
         let open = self.open.insert(OpenProject {
             shown: shown.to_string(),
             folder,
@@ -117,6 +138,8 @@ impl Desk {
             link: None,
             dead: None,
             news: Vec::new(),
+            guard,
+            asked: VecDeque::new(),
         });
         open.sync();
         Ok(open)
@@ -160,7 +183,7 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
 
 fn reason(failed: Failed) -> String {
     match failed {
-        Failed::Refused(why) | Failed::Busy(why) | Failed::Lost(why) => why,
+        Failed::Refused(why) | Failed::MustAsk(why) | Failed::Busy(why) | Failed::Lost(why) => why,
     }
 }
 
@@ -218,7 +241,9 @@ impl OpenProject {
         };
         match linked.client.state(Some(linked.state.revision)) {
             Ok(state) => self.take(state),
-            Err(Failed::Refused(why) | Failed::Busy(why)) => self.news.push(why),
+            Err(Failed::Refused(why) | Failed::MustAsk(why) | Failed::Busy(why)) => {
+                self.news.push(why);
+            }
             Err(Failed::Lost(_)) => {
                 self.lost();
                 return false;
@@ -295,18 +320,27 @@ impl OpenProject {
                 self.news.push(format!("{NOT_HANDED_OVER}: {why}"));
                 return false;
             }
-            Err(Failed::Refused(_)) => {}
+            Err(Failed::Refused(_) | Failed::MustAsk(_)) => {}
         }
         let mut refused = Vec::new();
+        let mut left_out = 0;
         let mut kept_out = BTreeSet::new();
         for command in &mine {
             if level_of(&command.file).is_some_and(|level| kept_out.contains(&level)) {
                 refused.push(format!("{}: its level was not taken", command.file));
+                left_out += 1;
                 continue;
             }
             match client.run(HANDED_OVER, std::slice::from_ref(command)) {
                 Ok(_) => {}
+                Err(Failed::MustAsk(why)) => {
+                    if refused.last() != Some(&why) {
+                        refused.push(why);
+                    }
+                    left_out += 1;
+                }
                 Err(Failed::Refused(why)) => {
+                    left_out += 1;
                     if matches!(command.edit, Edit::CreateFile(_)) {
                         kept_out.insert(command.file.clone());
                     }
@@ -320,8 +354,8 @@ impl OpenProject {
         }
         self.news.push(format!(
             "Of your {count} unsaved changes, {} went to the editor and {} no longer fit: {}",
-            count - refused.len(),
-            refused.len(),
+            count - left_out,
+            left_out,
             refused.join("; ")
         ));
         true
@@ -438,7 +472,7 @@ impl OpenProject {
 
     fn failed(&mut self, failed: Failed) -> String {
         match failed {
-            Failed::Refused(why) | Failed::Busy(why) => why,
+            Failed::Refused(why) | Failed::MustAsk(why) | Failed::Busy(why) => why,
             Failed::Lost(_) => {
                 self.lost();
                 MAYBE.to_string()
@@ -446,15 +480,53 @@ impl OpenProject {
         }
     }
 
-    pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+    pub fn remember(&mut self, asked: Asked) {
+        self.asked.retain(|known| known.number != asked.number);
+        self.asked.push_back(asked);
+        while self.asked.len() > MOST_ASKED {
+            self.asked.pop_front();
+        }
+    }
+
+    pub fn asked(&self, number: u64) -> Option<&Asked> {
+        self.asked.iter().find(|known| known.number == number)
+    }
+
+    pub fn many_deletes(&self) -> ManyDeletes {
+        let of_the_editor = self.link.as_ref().map(|linked| linked.state.many_deletes);
+        of_the_editor.map_or_else(many_deletes_of_the_person, Option::unwrap_or_default)
+    }
+
+    fn check_deletes(&mut self, deleted: usize) -> Result<(), String> {
+        self.guard.many = many_deletes_of_the_person();
+        let checked = self.guard.check(deleted);
+        checked.map_err(|stopped| stopped.why(NOBODY_TO_ASK))
+    }
+
+    pub fn delete(&mut self, name: &str, commands: Vec<Command>) -> Result<Deleted, String> {
         let Some(linked) = &mut self.link else {
-            check_takes_no_file_away(&self.project, &commands)?;
-            let commands = keeping_names(&self.project, commands);
-            return self
-                .project
-                .run(Author::Agent, name, commands)
-                .map(|step| step.is_some())
-                .map_err(|refusal| refusal.to_string());
+            return self.run(name, commands).map(|_| Deleted::Done);
+        };
+        match linked.client.run(name, &commands) {
+            Ok(_) => {
+                self.sync();
+                Ok(Deleted::Done)
+            }
+            Err(Failed::MustAsk(_)) => Ok(Deleted::MustAsk),
+            Err(failed) => Err(self.failed(failed)),
+        }
+    }
+
+    pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        if self.link.is_none() {
+            let deleted = deletes(&commands);
+            self.check_deletes(deleted)?;
+            let made = self.run_alone(name, commands)?;
+            self.guard.count(deleted);
+            return Ok(made);
+        }
+        let Some(linked) = &mut self.link else {
+            return self.run_alone(name, commands);
         };
         match linked.client.run(name, &commands) {
             Ok((made, _)) => {
@@ -465,8 +537,25 @@ impl OpenProject {
         }
     }
 
+    fn run_alone(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        check_takes_no_file_away(&self.project, &commands)?;
+        let commands = keeping_names(&self.project, commands);
+        self.project
+            .run(Author::Agent, name, commands)
+            .map(|step| step.is_some())
+            .map_err(|refusal| refusal.to_string())
+    }
+
     fn again(&mut self, back: bool) -> Result<Again, String> {
         let what = if back { "undo" } else { "redo" };
+        if self.link.is_none() && !back {
+            let next = self.project.undone().next();
+            let again = next.into_iter().flat_map(Step::changes);
+            let deleted = deletes(again.map(|change| change.done()));
+            may_take(next, what)?;
+            self.check_deletes(deleted)?;
+            self.guard.count(deleted);
+        }
         let Some(linked) = &mut self.link else {
             let next = if back {
                 self.project.done().next_back()
@@ -667,6 +756,17 @@ impl OpenProject {
     pub fn asset_warnings(&self) -> impl Iterator<Item = String> {
         self.assets.warnings()
     }
+}
+
+fn many_deletes_of_the_person() -> ManyDeletes {
+    #[derive(Default, serde::Deserialize)]
+    struct Kept {
+        #[serde(default)]
+        agent_deletes: ManyDeletes,
+    }
+    let text = settings_of_the_person().and_then(|file| std::fs::read_to_string(file).ok());
+    let kept = text.and_then(|text| serde_json::from_str::<Kept>(&text).ok());
+    kept.unwrap_or_default().agent_deletes
 }
 
 fn bare_source<'a>(level: &'a Level, kinds: &'a Kinds, assets: &'a ProjectAssets) -> Source<'a> {

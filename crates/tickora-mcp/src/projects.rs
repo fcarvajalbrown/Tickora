@@ -20,11 +20,20 @@ const IN_A_WINDOW: &str = "window";
 const ONLY_WITH_AN_EDITOR: &str =
     "no Tickora editor has this project open, so there is nobody to ask";
 
+pub(crate) fn question_number() -> Value {
+    json!({ "type": "integer", "minimum": 1, "description": "The number from an earlier result whose answer was \"waiting\", with the same other arguments: hears the answer without asking a second time." })
+}
+
+pub(crate) fn wait(about: &str) -> Value {
+    json!({ "type": "integer", "minimum": 0, "maximum": LONGEST_WAIT, "default": USUAL_WAIT, "description": about })
+}
+
+pub(crate) const ANSWER_WAIT: &str = "How many seconds to wait for the person's answer.";
+
 pub fn definitions() -> Vec<Value> {
     let text = |about: &str| json!({ "type": "string", "description": about });
-    let wait = |about: &str| json!({ "type": "integer", "minimum": 0, "maximum": LONGEST_WAIT, "default": USUAL_WAIT, "description": about });
-    let question = json!({ "type": "integer", "minimum": 1, "description": "The number from an earlier result whose answer was \"waiting\", with the same other arguments: hears the answer without asking a second time." });
-    let answer_wait = wait("How many seconds to wait for the person's answer.");
+    let question = question_number();
+    let answer_wait = wait(ANSWER_WAIT);
     let settings: Vec<String> = PROJECT_SETTINGS
         .iter()
         .map(|(name, about)| format!("{name}: {about}"))
@@ -98,7 +107,7 @@ pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Result<Value, St
     })
 }
 
-fn wait_from(args: &Args) -> Result<Duration, String> {
+pub(crate) fn wait_from(args: &Args) -> Result<Duration, String> {
     let seconds: u64 = typed(args, "wait_seconds")?.unwrap_or(USUAL_WAIT);
     if seconds > LONGEST_WAIT {
         return Err(format!("wait_seconds is at most {LONGEST_WAIT}"));
@@ -133,7 +142,7 @@ fn new_project(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(told)
 }
 
-fn in_words(reply: Reply) -> (&'static str, Option<String>, Option<u64>) {
+pub(crate) fn in_words(reply: Reply) -> (&'static str, Option<String>, Option<u64>) {
     match reply {
         Reply::Yes(done) => ("yes", Some(done), None),
         Reply::No => ("no", None, None),

@@ -16,8 +16,11 @@ use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
-use tickora_link::{Client, Failed, Found, PlayOrder, Question, Reply};
-use tickora_project::{Author, Backup, Backups, Command, Edit, Field, Json, Level, Saving, Why};
+use tickora_editor::settings::SettingsFile;
+use tickora_link::{Client, Failed, Found, ManyDeletes, PlayOrder, Question, Reply, Rule};
+use tickora_project::{
+    Author, Backup, Backups, Command, Edit, Field, Json, Level, ObjectId, Saving, Why,
+};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
 
@@ -81,6 +84,20 @@ impl Desk {
         let mut desk = Desk { editor, folder };
         desk.idle(4);
         desk
+    }
+
+    fn with_many(name: &str, rule: Rule, above: u32) -> Desk {
+        let Desk { editor, folder } = Desk::new(name);
+        let mut settings = SettingsFile::default();
+        settings.change(|it| it.agent_deletes = ManyDeletes { rule, above });
+        let editor = editor.with_settings(settings);
+        Desk { editor, folder }
+    }
+
+    fn ids(&mut self) -> Vec<ObjectId> {
+        let level = AssetPath::new(cellar::LEVEL).unwrap();
+        let level = self.project().project().level(&level).unwrap();
+        level.objects().map(|object| object.id().clone()).collect()
     }
 
     fn idle(&mut self, frames: usize) {
@@ -526,4 +543,107 @@ fn a_level_that_went_away_while_the_question_waits_cannot_be_played() {
     assert!(desk.editor.app().apart().is_none());
     desk.press("Not Now");
     assert_eq!(desk.asks(&mut client, &play, Some(1)), Reply::No);
+}
+
+fn delete(level: &str, ids: &[ObjectId]) -> Vec<Command> {
+    let level = AssetPath::new(level).unwrap();
+    let ids = ids.iter().cloned();
+    ids.map(|id| Command::new(&level, Edit::Delete(id)))
+        .collect()
+}
+
+fn many(level: &str, ids: &[ObjectId]) -> Question {
+    Question::DeleteObjects {
+        level: AssetPath::new(level).unwrap(),
+        ids: ids.to_vec(),
+    }
+}
+
+#[test]
+fn the_question_about_many_objects_names_the_level_the_number_and_what_is_left() {
+    let mut desk = Desk::with_many("asking-many", Rule::Ask, 2);
+    let mut client = desk.link();
+    let all = desk.ids();
+    let ran = desk.while_asked(|| client.run("Delete", &delete(ATTIC, &all)));
+    assert!(matches!(ran, Err(Failed::MustAsk(_))), "{ran:?}");
+    assert_eq!(desk.steps(), []);
+
+    let about = many(ATTIC, &all);
+    desk.asks(&mut client, &about, None);
+    desk.idle(3);
+    let (count, name_of_it) = (all.len(), "Corner of a cellar");
+    assert!(desk.sees(&format!(
+        "Delete {count} of {count} objects in {name_of_it}?"
+    )));
+    assert!(desk.sees("0 objects are left in it."));
+    desk.keeps_a_picture("5-asks-to-delete-many.png");
+    desk.press("Keep");
+    assert_eq!(desk.asks(&mut client, &about, Some(1)), Reply::No);
+    assert_eq!(desk.steps(), []);
+
+    desk.asks(&mut client, &about, None);
+    desk.idle(3);
+    desk.press("Delete");
+    let name = format!("Delete {count} objects in {name_of_it}");
+    assert_eq!(
+        desk.asks(&mut client, &about, Some(2)),
+        Reply::Yes(name.clone())
+    );
+    assert_eq!(desk.steps(), [(Author::Agent, name.clone())]);
+    assert!(desk.sees(&format!("Agent: {name}")));
+    desk.press("Show");
+    desk.idle(4);
+    assert_eq!(desk.project().file().as_str(), ATTIC);
+    let texts = desk.editor.texts();
+    let has_show = texts.iter().any(|text| text.text == "Show");
+    assert!(!has_show, "nothing is left to go to");
+    desk.key(Key::Z, Modifiers::COMMAND);
+    assert_eq!(desk.steps(), []);
+}
+
+#[test]
+fn small_deletes_count_together_and_a_step_done_again_counts_too() {
+    let mut desk = Desk::with_many("asking-parts", Rule::Ask, 2);
+    let mut client = desk.link();
+    let ids = desk.ids();
+    assert!(ids.len() > 3);
+    let mut run = |desk: &mut Desk, ids: &[ObjectId]| {
+        let commands = delete(cellar::LEVEL, ids);
+        desk.while_asked(|| client.run("Delete", &commands).map(|(made, _)| made))
+    };
+    assert_eq!(run(&mut desk, &ids[..2]), Ok(true));
+    let stopped = run(&mut desk, &ids[2..3]);
+    let Err(Failed::MustAsk(why)) = stopped else {
+        panic!("{stopped:?}");
+    };
+    assert!(why.contains("after 2 objects"), "{why}");
+    desk.while_asked(|| client.undo().unwrap());
+    let again = desk.while_asked(|| client.redo());
+    assert!(matches!(again, Err(Failed::MustAsk(_))), "{again:?}");
+    assert_eq!(desk.ids(), ids);
+
+    let one = many(cellar::LEVEL, &ids[2..3]);
+    desk.asks(&mut client, &one, None);
+    desk.idle(3);
+    assert!(desk.sees("It deleted 2 more in the last 5 minutes."));
+}
+
+#[test]
+fn a_person_can_allow_many_deletes_or_deny_them() {
+    let mut desk = Desk::with_many("asking-allow", Rule::Allow, 0);
+    let mut client = desk.link();
+    let all = desk.ids();
+    let ran = desk.while_asked(|| client.run("Delete", &delete(cellar::LEVEL, &all)));
+    assert!(ran.unwrap().0);
+
+    let mut desk = Desk::with_many("asking-deny", Rule::Deny, 2);
+    let mut client = desk.link();
+    let ran = desk.while_asked(|| client.run("Delete", &delete(cellar::LEVEL, &all)));
+    assert!(matches!(ran, Err(Failed::Refused(_))), "{ran:?}");
+    let asked = desk.while_asked(|| client.ask_the_person(&many(cellar::LEVEL, &all), None));
+    assert!(matches!(asked, Err(Failed::Refused(_))), "{asked:?}");
+    let state = desk.while_asked(|| client.state(None).unwrap());
+    let told = state.many_deletes.unwrap();
+    assert_eq!((told.rule, told.above), (Rule::Deny, 2));
+    assert_eq!(desk.ids(), all);
 }

@@ -19,6 +19,7 @@ use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
 use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
+use tickora_link::{ManyDeletes, Rule};
 use tickora_project::{Hundredths, Kinds, Level, Value};
 
 const HEAD: &str = "mesh-head";
@@ -675,4 +676,21 @@ fn nothing_that_can_be_clicked_is_without_a_word_about_it() {
     let free = ACTS.iter().filter(|known| known.needs == Needs::Nothing);
     assert_eq!(free.count(), 6);
     assert!(without.shows("No level is open"));
+}
+
+#[test]
+fn preferences_say_what_an_agent_may_do_with_many_objects_and_keep_it() {
+    let folder = Folder::new("menus-agent-deletes");
+    let file = folder.file("editor-settings.json");
+    let mut hands = Hands::with(None, SettingsFile::open(&file), (1280, 1000));
+    hands.choose(&["Edit", "Preferences..."]);
+    assert!(hands.shows("Many is more than") && hands.shows("50"));
+    hands.keep_picture("preferences");
+    hands.choose(&["Deny"]);
+    let kept = SettingsFile::open(&file).get().agent_deletes;
+    assert_eq!((kept.rule, kept.above), (Rule::Deny, 50));
+    std::fs::write(&file, r#"{"format": "tickora-editor-settings 0"}"#).unwrap();
+    let old = SettingsFile::open(&file);
+    assert_eq!(old.problem(), None);
+    assert_eq!(old.get().agent_deletes, ManyDeletes::default());
 }

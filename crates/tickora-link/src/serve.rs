@@ -4,10 +4,14 @@ use tickora_project::{
     is_graph, is_text_file,
 };
 
+use crate::many::{Guard, Rule, Stopped, deletes};
 use crate::playing::PlayOrder;
 use crate::questions::Question;
 use crate::wire::{count, member, number, object, refused, text};
 
+pub(crate) const MUST_ASK: &str = "must_ask";
+const BY_ASKING: &str = "tickora_delete_object asks the person in the editor";
+const BY_THE_PERSON: &str = "Only the person can, in the editor";
 const NOT_YOURS: &str = "a person made it, so only a person may";
 
 pub trait Shared {
@@ -133,9 +137,20 @@ fn ok(mut members: Vec<(&str, Json)>, shared: &impl Shared) -> Json {
     object(members)
 }
 
-fn state(shared: &impl Shared, have: Option<u64>) -> Json {
+fn stopped(stopped: Stopped) -> Json {
+    let must_ask = stopped.many.rule == Rule::Ask;
+    let what_to_do = if must_ask { BY_ASKING } else { BY_THE_PERSON };
+    object(vec![
+        ("ok", Json::Flag(false)),
+        ("why", text(&stopped.why(what_to_do))),
+        (MUST_ASK, Json::Flag(must_ask)),
+    ])
+}
+
+fn state(shared: &impl Shared, guard: &Guard, have: Option<u64>) -> Json {
+    let many = ("many_deletes", guard.many.to_json());
     if have == Some(shared.revision()) {
-        return ok(vec![("same", Json::Flag(true))], shared);
+        return ok(vec![("same", Json::Flag(true)), many], shared);
     }
     let project = shared.project();
     let levels = project.levels().map(|(file, level)| (file, level.write()));
@@ -148,6 +163,7 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
             ("levels", texts(levels)),
             ("scripts", texts(scripts)),
             ("texts", texts(whole)),
+            many,
         ],
         shared,
     )
@@ -212,7 +228,12 @@ fn may_redo(project: &Project) -> Result<(), String> {
     check_takes_no_file_away(project, &commands)
 }
 
-fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<Made>) {
+fn run(
+    shared: &mut impl Shared,
+    guard: &mut Guard,
+    name: &str,
+    commands: &Json,
+) -> (Json, Option<Made>) {
     let commands = match Command::read_list(shared.project(), commands) {
         Ok(commands) => commands,
         Err(reason) => return (refused(&reason), None),
@@ -220,10 +241,15 @@ fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<M
     if let Err(reason) = check_takes_no_file_away(shared.project(), &commands) {
         return (refused(&reason), None);
     }
+    let deleted = deletes(&commands);
+    if let Err(why) = guard.check(deleted) {
+        return (stopped(why), None);
+    }
     match shared.run(Author::Agent, name, commands) {
         Err(reason) => (refused(&reason), None),
         Ok(false) => (ok(vec![("step", Json::Null)], shared), None),
         Ok(true) => {
+            guard.count(deleted);
             let step = shared.project().done().next_back();
             let made = step.map(|step| Made {
                 what: What::Ran,
@@ -235,7 +261,7 @@ fn run(shared: &mut impl Shared, name: &str, commands: &Json) -> (Json, Option<M
     }
 }
 
-fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
+fn take(shared: &mut impl Shared, guard: &mut Guard, back: bool) -> (Json, Option<Made>) {
     let what = if back { "undo" } else { "redo" };
     let project = shared.project();
     let may = if back {
@@ -246,7 +272,14 @@ fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
     if let Err(reason) = may {
         return (refused(&reason), None);
     }
+    let next = shared.project().undone().next().filter(|_| !back);
+    let again = next.into_iter().flat_map(Step::changes);
+    let deleted = deletes(again.map(|change| change.done()));
+    if let Err(why) = guard.check(deleted) {
+        return (stopped(why), None);
+    }
     let taken = if back { shared.undo() } else { shared.redo() };
+    guard.count(deleted);
     let project = shared.project();
     let step = if back {
         project.undone().next()
@@ -269,12 +302,16 @@ fn take(shared: &mut impl Shared, back: bool) -> (Json, Option<Made>) {
 const NO_PERSON: &str = "nobody can be asked here";
 const NO_GAME: &str = "no game can be played here";
 
-pub fn answer(shared: &mut impl Shared, request: &Request) -> (Json, Option<Made>) {
+pub fn answer(
+    shared: &mut impl Shared,
+    guard: &mut Guard,
+    request: &Request,
+) -> (Json, Option<Made>) {
     match request {
-        Request::State { have } => (state(shared, *have), None),
-        Request::Run { name, commands } => run(shared, name, commands),
-        Request::Undo => take(shared, true),
-        Request::Redo => take(shared, false),
+        Request::State { have } => (state(shared, guard, *have), None),
+        Request::Run { name, commands } => run(shared, guard, name, commands),
+        Request::Undo => take(shared, guard, true),
+        Request::Redo => take(shared, guard, false),
         Request::Ask { .. } => (refused(NO_PERSON), None),
         Request::Play(_) => (refused(NO_GAME), None),
         Request::Save => match shared.save() {

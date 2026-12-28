@@ -13,11 +13,12 @@ use support::schema::{output_schemas, validate_result};
 use support::{Client, Era, Folder};
 use tickora_core::path::AssetPath;
 use tickora_link::{
-    Answered, LinkFile, Listener, Opened, PlayOrder, Playing, Question, Questions, Request, Shared,
-    answer,
+    Answered, Guard, LinkFile, Listener, ManyDeletes, Opened, PlayOrder, Playing, Question,
+    Questions, Request, Rule, Shared, answer,
 };
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, ObjectId, Project, ProjectFolder, deletion,
+    deletion_of_objects,
 };
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
@@ -29,6 +30,7 @@ struct Stage {
     project: Project,
     revision: u64,
     questions: Questions,
+    guard: Guard,
     game: Playing,
 }
 
@@ -49,6 +51,13 @@ impl Stage {
             Question::Settings(set) => {
                 let about = self.folder.about().with(set)?;
                 self.folder.change_about(about)?;
+            }
+            Question::DeleteObjects { level, ids } => {
+                let (name, commands) = deletion_of_objects(&self.project, level, ids)?;
+                let ran = self.project.run(Author::Agent, &name, commands);
+                ran.map_err(|refusal| refusal.to_string())?;
+                self.guard.forget();
+                return Ok(name);
             }
             Question::PlayInWindow(level) => {
                 self.game = Playing {
@@ -113,6 +122,7 @@ impl Stand {
             project,
             revision: 0,
             questions: Questions::resting(Duration::ZERO),
+            guard: Guard::default(),
             game: Playing::default(),
         }));
         let Opened::Listening(listener) = Listener::open(root, || {}).unwrap() else {
@@ -135,7 +145,12 @@ impl Stand {
                                 }
                                 stage.game.to_json()
                             }
-                            request => answer(&mut *stage, request).0,
+                            request => {
+                                let mut guard = std::mem::take(&mut stage.guard);
+                                let reply = answer(&mut *stage, &mut guard, request).0;
+                                stage.guard = guard;
+                                reply
+                            }
                         };
                         asked.answer(reply);
                     }
@@ -828,4 +843,62 @@ fn several_objects_change_in_the_editor_as_one_step_and_not_after_the_person_del
     let kept = json!({ "ids": [lamps[0]] });
     assert_eq!(agent.done("tickora_delete_object", kept)["total"], 1);
     assert!(!stand.has(&lamps[0]));
+}
+
+#[test]
+fn many_objects_are_deleted_only_after_the_person_said_yes() {
+    let folder = Folder::new("many-linked");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let stand = Stand::open(&folder.path());
+    let set = ManyDeletes {
+        rule: Rule::Ask,
+        above: 2,
+    };
+    stand.stage.lock().unwrap().guard.many = set;
+    let lamps: Vec<String> = (0..4).map(|_| agent.places_a_lamp().0).collect();
+    let opened = agent.done("tickora_open_project", json!({}));
+    assert_eq!(opened["many_deletes"], json!({ "rule": "ask", "above": 2 }));
+
+    let to_hall = json!({ "ids": lamps, "folder": "Hall" });
+    agent.done("tickora_set_object", to_hall);
+    let mut all = json!({ "in_folder": "Hall", "wait_seconds": 0 });
+    let asked = agent.done("tickora_delete_object", all.clone());
+    assert_eq!(
+        (&asked["answer"], &asked["step"]),
+        (&json!("waiting"), &Value::Null)
+    );
+    assert!(stand.has(&lamps[0]));
+    stand.person_answers(false);
+    all["question"] = asked["question"].clone();
+    let told = agent.done("tickora_delete_object", all.clone());
+    assert_eq!(told["answer"], "no");
+
+    all.as_object_mut().unwrap().remove("question");
+    let asked = agent.done("tickora_delete_object", all.clone());
+    stand.person_answers(true);
+    all["question"] = asked["question"].clone();
+    let told = agent.done("tickora_delete_object", all);
+    let name = "Delete 4 objects in Main";
+    assert_eq!(
+        (&told["answer"], &told["step"]),
+        (&json!("yes"), &json!(name))
+    );
+    assert!(lamps.iter().all(|lamp| !stand.has(lamp)));
+}
+
+#[test]
+fn many_deletes_made_alone_do_not_slip_into_an_editor_that_opens_later() {
+    let folder = Folder::new("many-later");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let lamps: Vec<String> = (0..4).map(|_| agent.places_a_lamp().0).collect();
+    agent.done("tickora_save_project", json!({}));
+    agent.done("tickora_delete_object", json!({ "ids": lamps }));
+    let stand = Stand::open(&folder.path());
+    stand.stage.lock().unwrap().guard.many.above = 2;
+    let (left, listed) = agent.ids();
+    assert_eq!(left.len(), 2, "{listed}");
+    assert!(
+        news(&listed).contains("the person has to agree"),
+        "{listed}"
+    );
 }

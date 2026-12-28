@@ -4118,6 +4118,7 @@ name = "tickora-link"
 version = "0.7.0"
 dependencies = [
  "getrandom",
+ "serde",
  "tickora-core",
  "tickora-project",
 ]

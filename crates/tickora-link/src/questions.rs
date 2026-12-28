@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_project::Json;
+use tickora_project::{Json, ObjectId};
 
 use crate::wire::{count, member, object, refused, text};
 
@@ -15,6 +15,10 @@ pub enum Question {
     DeleteFile(AssetPath),
     Settings(Json),
     PlayInWindow(Option<AssetPath>),
+    DeleteObjects {
+        level: AssetPath,
+        ids: Vec<ObjectId>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -55,7 +59,12 @@ impl Default for Questions {
 impl Question {
     fn is_like(&self, other: &Question) -> bool {
         let is_play = |it: &Question| matches!(it, Question::PlayInWindow(_));
-        self == other || (is_play(self) && is_play(other))
+        let emptied = |it: &Question| match it {
+            Question::DeleteObjects { level, .. } => Some(level.clone()),
+            _ => None,
+        };
+        let is_same_level = emptied(self).is_some() && emptied(self) == emptied(other);
+        self == other || is_same_level || (is_play(self) && is_play(other))
     }
 
     pub(crate) fn to_json(&self) -> Json {
@@ -68,6 +77,13 @@ impl Question {
                     .map_or(Json::Null, |file| text(file.as_str()));
                 object(vec![("play_in_window", level)])
             }
+            Question::DeleteObjects { level, ids } => {
+                let ids = ids.iter().map(|id| text(id.as_str())).collect();
+                object(vec![
+                    ("delete_objects", Json::List(ids)),
+                    ("level", text(level.as_str())),
+                ])
+            }
         }
     }
 
@@ -78,11 +94,21 @@ impl Question {
         if let Some(set) = member(json, "settings") {
             return Ok(Question::Settings(set.clone()));
         }
+        if let Some(Json::List(ids)) = member(json, "delete_objects") {
+            let level = member(json, "level").and_then(Json::text);
+            let ids = ids
+                .iter()
+                .map(|id| ObjectId::new(id.text().unwrap_or_default()));
+            return Ok(Question::DeleteObjects {
+                level: AssetPath::new(level.unwrap_or_default())?,
+                ids: ids.collect::<Result<_, _>>()?,
+            });
+        }
         match member(json, "play_in_window") {
             Some(Json::Null) => Ok(Question::PlayInWindow(None)),
             Some(Json::Text(file)) => Ok(Question::PlayInWindow(Some(AssetPath::new(file)?))),
             _ => Err(
-                "a question is about \"delete_file\", \"settings\" or \"play_in_window\""
+                "a question is about \"delete_file\", \"delete_objects\", \"settings\" or \"play_in_window\""
                     .to_string(),
             ),
         }
@@ -300,13 +326,35 @@ mod tests {
     }
 
     #[test]
+    fn a_no_to_many_objects_holds_for_fewer_of_the_same_level() {
+        let many = |level: &str, ids: &[&str]| Question::DeleteObjects {
+            level: AssetPath::new(&format!("levels/{level}.level.json")).unwrap(),
+            ids: ids.iter().map(|id| ObjectId::new(id).unwrap()).collect(),
+        };
+        let fits = |_: &Question| Ok(());
+        let mut questions = Questions::resting(Duration::from_secs(60));
+        questions.ask(&many("a", &["mesh-aaaa", "mesh-bbbb"]), None, fits);
+        questions.settle(Answered::No);
+        assert_eq!(
+            told(&questions.ask(&many("a", &["mesh-aaaa"]), None, fits)),
+            None
+        );
+        let other = questions.ask(&many("b", &["mesh-aaaa"]), None, fits);
+        assert_eq!(told(&other), Some(Reply::Waiting(2)));
+    }
+
+    #[test]
     fn a_question_reads_back_as_it_was_written() {
         let attic = AssetPath::new("levels/attic.level.json").unwrap();
         for about in [
             about("items/a.item.json"),
             Question::Settings(object(vec![("saving", text("menu"))])),
             Question::PlayInWindow(None),
-            Question::PlayInWindow(Some(attic)),
+            Question::PlayInWindow(Some(attic.clone())),
+            Question::DeleteObjects {
+                level: attic,
+                ids: vec![ObjectId::new("mesh-aaaa").unwrap()],
+            },
         ] {
             assert_eq!(Question::read(&about.to_json()), Ok(about));
         }

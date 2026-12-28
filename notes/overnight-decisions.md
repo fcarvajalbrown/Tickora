@@ -1562,7 +1562,7 @@ On `overnight/maker-tools`, which joins `overnight/cellar-pieces` and `overnight
 | --- | --- | --- | --- | --- |
 | The point several objects turn about | a. The last one in the list, as our editor does with the last one chosen, or a point the agent gives (recommended: person and agent get the same). b. The middle of all of them, in the editor too | a. For a folder the point must be given, because a folder has no last one | The middle of the box around them | `Shift::from` in `several.rs` of `tickora-mcp` |
 | Snapping | a. None, the numbers are taken as they are (recommended: an agent knows the numbers it wants). b. The first one to the grid, as when a person drags | a | A switch for its grid | A `snap` in the same place |
-| Deleting many objects | a. No question, as for one object (recommended when it was built). b. Ask above a number, such as 50. c. Ask when a level would be empty | a, still open. The first reason, "one undo brings all back", was only half true, as a checker found: undo goes when the server ends, or when an editor opens or closes, and without an editor the server wrote over the level with no backup. Now it makes the same backup as the editor before it saves, and says when a level lost more than half its objects. What he sees for it in the editor is one line, "Agent: Delete 352 objects", without the name of the level, and "Show" leads nowhere | Not looked at | A question as `tickora_delete_file` asks it, in `delete` of `several.rs` |
+| Deleting many objects | **Answered by Felipe: "Hybrid of 1 snd 3"**, that is "ask above 50" and "a setting". Before: never asked, because undo brings it back, which was only half true | Built: *Allow*, *Ask* or *Deny* in *Preferences*, at first *Ask* above 50 objects, both to be changed. With no editor open it is refused above the number | Not looked at | `many.rs` in `tickora-link` |
 | Folders inside a folder that is moved to another name | a. They keep their names below the new one (recommended: a room keeps its floor and walls apart). b. All go into the one new folder, as Details in the editor does for several objects | a. Only with `in_folder`; with a list all go into the one folder. The editor cannot do this yet | Not looked at | `folder_of` in `several.rs` |
 | All of `at` for several objects | a. Refused, as they would stand in one place (recommended). b. Allowed, as Details allows it | a | Not looked at | `check_fits_several` in `several.rs` |
 | The frame of a door is drawn but not solid | a. Make it solid for every door that names one (recommended, not built). b. A setting on the door, off at first. c. Leave it: the frame stays a mesh of its own, as in the starter | c for now, because it was only to be looked at | Not looked at | Nothing to undo |
@@ -1574,6 +1574,16 @@ The oil room again, through the tools: 3 changes in place of 16. Four walls move
 When several tests start the editor at once on a busy PC, its first picture of the 352 pieces took longer than the 8 seconds the link waits, and the agent was told that the editor is busy. The tests now draw one picture before the agent comes. With a real window an agent could meet the same in the first seconds; it links again at a later call.
 
 The agent's picture of a level showed no door leaves because the code that draws the models of placed things was in `tickora-editor` alone, and the server drew a level with nothing added. It is in `tickora-level` now and both call it. The rooms of a map in letters still come only from the game's own editor.
+
+### Small choices about deleting many objects (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How long small deletes count together | a. Five minutes (recommended: longer than a row of calls, short enough to forget earlier work). b. Two minutes, as a no holds. c. Until the editor closes | a. For all agents that are linked together | `COUNTED_TOGETHER` in `many.rs` |
+| What a no covers | a. Any many objects of that level for two minutes (recommended: one object fewer is no new question). b. Only the same objects | a | `is_like` in `questions.rs` |
+| A settings file that cannot be read | a. *Ask* above 50 (recommended: as the editor starts then). b. *Deny* | a | `many_deletes_of_the_person` in `desk.rs` |
+
+A way round that stays: an agent with its own file tools can change any file of the person, this setting and the level itself too. The tools of the engine cannot. A server that is started anew begins its count anew, when no editor is open.
 
 ### After the check of the branch
 

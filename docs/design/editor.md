@@ -171,6 +171,10 @@ Step 18. The code is `outside.rs`, `both.rs` and `backup.rs` in `tickora-project
 - A file that cannot be read, or is gone or empty, is looked at a second time before it counts, because another program may be in the middle of writing it. A broken one is a warning, the editor keeps what it had, and saving refuses to write over it.
 - While the game plays in the 3D view, or a value is being dragged or typed, the look waits. Material files and the files of assets do not wait for the game to end ([editor-events.md](editor-events.md#files-of-assets-while-it-plays)).
 
+### What an agent may delete
+
+*Preferences* has a setting for an agent that deletes many objects of a level: *Allow*, *Ask* or *Deny*, and the number above which it counts as many, 50 at first. It is `agent_deletes` in `editor-settings.json`, beside the mouse and the look. `Guard` in `crates/tickora-link/src/many.rs` holds the rule and what was deleted in the last five minutes; the editor asks it for every step that comes over the link, and the agent's server asks it when no editor is open. The status bar names the level, "Agent: Delete 40 objects in Cellar", and *Show* goes to that level. `docs/mcp.md` has the rest.
+
 ### Backups
 
 A backup is a folder in `work/editor/backups/` with plain copies of the files, named after its time in UTC and its reason, `<year>-<month>-<day>_<hour>-<minute>-<second>_before-play`. A person can open and copy them without the editor. There is no list or other file beside them. A backup does not say that a file was deleted.

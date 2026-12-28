@@ -1098,10 +1098,10 @@ fn several_objects_move_turn_and_change_as_one_step() {
     let told = editor.done("tickora_delete_object", json!({ "in_folder": "Hall/" }));
     assert_eq!(
         (&told["step"], &told["total"]),
-        (&json!("Delete 2 objects"), &json!(2))
+        (&json!("Delete 2 objects in Main"), &json!(2))
     );
     assert_eq!(editor.done("tickora_list_objects", json!({}))["total"], 1);
-    undone(&mut editor, "Delete 2 objects");
+    undone(&mut editor, "Delete 2 objects in Main");
 }
 
 #[test]
@@ -1301,4 +1301,79 @@ fn a_start_that_is_gone_or_there_twice_is_a_mistake() {
     editor.done("tickora_undo", json!({}));
     let gone = editor.done("tickora_delete_object", json!({ "id": start }));
     assert!(gone["mistakes"].to_string().contains("no start"), "{gone}");
+}
+
+fn person_with(folder: &Folder, agent_deletes: Value) -> PathBuf {
+    let data = folder.path().join("person");
+    let engine = if cfg!(windows) { "Tickora" } else { "tickora" };
+    let place = data.join(engine).join("editor");
+    fs::create_dir_all(&place).unwrap();
+    let settings = json!({ "format": "tickora-editor-settings 0", "agent_deletes": agent_deletes });
+    fs::write(place.join("editor-settings.json"), settings.to_string()).unwrap();
+    data
+}
+
+fn house_of_lamps(folder: &Folder, data: &Path, count: i32) -> (Editor, Vec<String>) {
+    let client = Client::start_for_a_person(SERVER, &[], &folder.path(), data);
+    let mut editor = Editor(client);
+    editor.done("tickora_open_project", json!({ "create": "House" }));
+    let lamps = (0..count).map(|x| placed(&mut editor, "point_light", [x, 0, 0], json!({})));
+    let lamps = lamps.collect();
+    (editor, lamps)
+}
+
+#[test]
+fn without_an_editor_more_than_fifty_deletes_are_refused_also_in_small_parts() {
+    let folder = Folder::new("many-alone");
+    let nobody = folder.path().join("nobody");
+    let (mut editor, lamps) = house_of_lamps(&folder, &nobody, 60);
+    let why = editor.refused("tickora_delete_object", json!({ "ids": lamps }));
+    for words in [
+        "60 objects",
+        "above 50",
+        "nobody can be asked",
+        "open it in the editor",
+    ] {
+        assert!(why.contains(words), "{words}: {why}");
+    }
+    editor.done("tickora_save_project", json!({}));
+    let first = json!({ "ids": lamps[..40] });
+    editor.done("tickora_delete_object", first);
+    let rest = json!({ "ids": lamps[40..] });
+    let why = editor.refused("tickora_delete_object", rest.clone());
+    assert!(why.contains("after 40 objects"), "{why}");
+    editor.done("tickora_undo", json!({}));
+    let why = editor.refused("tickora_redo", json!({}));
+    assert!(why.contains("40 objects"), "{why}");
+    let opened = editor.done("tickora_open_project", json!({ "discard": true }));
+    assert_eq!(
+        opened["many_deletes"],
+        json!({ "rule": "ask", "above": 50 })
+    );
+    let why = editor.refused("tickora_delete_object", rest);
+    assert!(why.contains("after 40 objects"), "{why}");
+    let total = editor.done("tickora_list_objects", json!({ "limit": 0 }))["total"].clone();
+    assert_eq!(total, 60);
+}
+
+#[test]
+fn without_an_editor_the_setting_of_the_person_is_read_and_never_written() {
+    for (rule, words) in [("allow", None), ("deny", Some("does not let"))] {
+        let folder = Folder::new(&format!("many-{rule}"));
+        let data = person_with(&folder, json!({ "rule": rule, "above": 2 }));
+        let (mut editor, lamps) = house_of_lamps(&folder, &data, 3);
+        let own = json!({ "agent_deletes": { "rule": "allow", "above": 9_000 } });
+        fs::write(folder.path().join("editor-settings.json"), own.to_string()).unwrap();
+        let all = json!({ "ids": lamps });
+        match words {
+            None => assert_eq!(editor.done("tickora_delete_object", all)["total"], 3),
+            Some(words) => {
+                let why = editor.refused("tickora_delete_object", all);
+                assert!(why.contains(words) && why.contains("more than 2"), "{why}");
+            }
+        }
+        let path = json!({ "path": "person/editor-settings.json" });
+        let why = editor.refused("tickora_export_scenario", path);
+        assert!(why.contains("the person's own settings"), "{why}");
+    }
 }

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 
 use crate::error::LevelError;
@@ -142,6 +143,14 @@ impl Level {
         Level {
             name: name.to_string(),
             ..Level::default()
+        }
+    }
+
+    pub fn shown_name<'a>(&'a self, file: &'a AssetPath) -> &'a str {
+        if self.name.is_empty() {
+            file.as_str()
+        } else {
+            &self.name
         }
     }
 

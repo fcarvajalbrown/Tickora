@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
+use tickora_link::ManyDeletes;
 use tickora_project::{
     Author, Backup, COPIED_ASIDE_CM, NewLevel, Object, ObjectId, Value, copied_level, new_level,
 };
@@ -40,6 +41,7 @@ pub enum Order {
     },
     Mouse(MouseStyle),
     Look(String),
+    AgentDeletes(ManyDeletes),
     Visit(&'static str),
     CopyText(String),
     BringBack(Backup),
@@ -81,6 +83,11 @@ impl EditorApp {
                     theme.look().clone().apply(context);
                     self.settings.change(|settings| settings.look = Some(name));
                 }
+            }
+            Order::AgentDeletes(many) => {
+                self.guard.many = many;
+                self.settings
+                    .change(|settings| settings.agent_deletes = many);
             }
             Order::Visit(address) => context.open_url(OpenUrl::new_tab(address)),
             Order::CopyText(text) => context.copy_text(text),

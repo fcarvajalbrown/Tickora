@@ -1,6 +1,7 @@
 use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
+use crate::id::ObjectId;
 use crate::project::{Author, Project, Step};
 use crate::script::{graph_of, script_of};
 
@@ -24,6 +25,26 @@ pub fn deletion(project: &Project, file: &AssetPath) -> Result<Vec<Command>, Str
     Err(format!(
         "{file} is no level, script, graph, material, item or meter of this project"
     ))
+}
+
+pub fn deletion_of_objects(
+    project: &Project,
+    file: &AssetPath,
+    ids: &[ObjectId],
+) -> Result<(String, Vec<Command>), String> {
+    let level = project.level(file);
+    let level = level.ok_or_else(|| format!("there is no level {file}"))?;
+    if let Some(gone) = ids.iter().find(|id| level.object(id).is_none()) {
+        return Err(format!("{gone} is no longer in {file}"));
+    }
+    let what = match ids {
+        [] => return Err("no object is named".to_string()),
+        [id] => id.to_string(),
+        ids => format!("{} objects", ids.len()),
+    };
+    let edits = ids.iter().map(|id| Edit::Delete(id.clone()));
+    let name = format!("Delete {what} in {}", level.shown_name(file));
+    Ok((name, edits.map(|edit| Command::new(file, edit)).collect()))
 }
 
 pub(crate) fn agreed_deletions(step: &Step) -> Vec<AssetPath> {
