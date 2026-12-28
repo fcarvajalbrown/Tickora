@@ -373,7 +373,7 @@ class WoodAndLitterTest(unittest.TestCase):
                     points = made[..., :3].reshape(-1, 3) * shapes.METRE
                     broad = 0 if wide > thick else 2
                     for end in (points[points[:, 1] > 115.0 + 0.01], points[points[:, 1] < 4.0 - 0.01]):
-                        front = end[end[:, 2 - broad] > np.median(end[:, 2 - broad])]
+                        front = end[end[:, 2 - broad] > end[:, 2 - broad].mean()]
                         edge = np.unique(np.round(front[:, [broad, 1]], 3), axis=0)
                         self.assertGreaterEqual(len(edge), 5, (seed, wide, rows))
                         self.assertLess(forms.straight_run(edge, 0.2), 0.8 * 16.0, (seed, wide, rows))

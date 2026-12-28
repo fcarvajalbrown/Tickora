@@ -1256,3 +1256,17 @@ The first three rows are taken as answered, because he put the new roadmap in pl
 | The tunnel in the README for `main` | a frame of an earlier test run, 960x540, with the braces and debris of today and the lamp of `main`; the old press picture without them; the new one with the shutter | the first, compared with the new one: only the lamp and small light differences | `gallery.jpg` on `docs/readme` |
 | The agent's run in the README for `main` | values that a scenario of that code checks (hunt at tick 1141); the values of 88afaf9; the old values | the first, because neither set can be proved for `main` by reading | "How an agent uses it" on `docs/readme` |
 | The dream and the small creature in the README | say they exist, as on `docs/readme`; keep them as a surprise | say it, on `docs/readme` only | two lines in "The coal mine" |
+
+## The kit's large forms: open
+
+Written while the computer was in use; nothing of it has been run or seen. What Amnesia does, from the judge's reading of The Bunker's store pictures and trailer: plain flat walls, every edge chipped, numbers and stains worn into the surface.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Slabs of a roof | many small level steps, as before; few large ones that lie askew; a flat roof with chipped edges only, nearest The Bunker | few large ones askew, because a mine's roof is broken rock | `plates` under `roofs` in `kit.json`, `PLATE_TILT` in `rock.py` |
+| Ledges in the rock walls | six level shelves, as before; three leaning breaks; flat walls | three leaning breaks | `BREAKS_CM`, `BREAKS_LEAN` in `rock.py` |
+| The picture on steep faces | stretched; spread over the neighbours, as before; laid again from the side, with a jump at the edge; three pictures mixed in the shader, which costs time on every pixel | laid again from the side: no cost for each pixel | `relaid` in `forms.py` |
+| Ends of round timber | a flat lid, as before; bent by the script with no more triangles; own modelled ends | bent by the script | `hewn` and `chopped` in `wood.py` |
+| Near triangles of the lagging | 1,000; 1,500, for torn ends | 1,500, near level only | `triangles` under `lagging` in `kit.json` |
+| Numbers on the caps | marks laid on the wood by the engine; a curved mesh in the kit; as today | nothing built. Marks are recommended: they follow any cap. Needs Rust and a new sheet of stains | none needed |
+| Pale axe cuts on dark wood | darker and fainter; taken out; as today | nothing built, the file is another branch's. Darker and fainter is recommended | none needed |
