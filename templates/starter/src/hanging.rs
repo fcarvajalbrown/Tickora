@@ -8,6 +8,7 @@ use tickora_render::{Mesh, MeshInstance};
 pub const HANGING_LAMP_FILE: &str = "meshes/things/hanging_lamp.glb";
 const HANGING_LAMP: &str = "hanging_lamp";
 const WIRE_BEGINS_CM: f32 = 10.0;
+const MOST_MADE: usize = 100;
 const STRAIGHT_DOWN: Hundredths = Hundredths::whole(-90);
 
 type Wired = (Arc<Mesh>, Arc<Mesh>);
@@ -58,6 +59,9 @@ impl Hanging {
         let lamp = assets.mesh_or_placeholder(HANGING_LAMP);
         let wanted = (Arc::as_ptr(&lamp) as usize, self.what, self.wire_cm);
         let mut made = MADE.lock().unwrap_or_else(PoisonError::into_inner);
+        if made.len() >= MOST_MADE && !made.contains_key(&wanted) {
+            made.clear();
+        }
         let (_, wired) = made.entry(wanted).or_insert_with(|| {
             let wired = with_a_wire(&lamp, self.wire_cm as f32, self.what);
             (lamp.clone(), wired.map_or_else(|| lamp.clone(), Arc::new))
@@ -181,5 +185,10 @@ mod tests {
             assert!((high - f32::from(wire_cm)).abs() < 0.1, "{high}");
             assert!(wire.triangle_count() < 50);
         }
+        for wire_cm in 10..=300 {
+            hanging(wire_cm, "").mesh(&ASSETS);
+        }
+        let made = MADE.lock().unwrap_or_else(PoisonError::into_inner);
+        assert!(made.len() <= MOST_MADE);
     }
 }
