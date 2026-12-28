@@ -135,14 +135,17 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.52, 0.18],
-    open_intensity: 75.0,
+    open_intensity: 48.0,
     open_radius_cm: 900.0,
-    open_round_intensity: 0.75,
-    open_round_radius_cm: 400.0,
+    open_round_intensity: 5.0,
+    open_round_radius_cm: 450.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 0.5,
     falloff: 0.5,
     round_falloff: 2.0,
     open_falloff: 9.0,
     open_fov: 150.0,
+    open_dip: 20.0,
     open_shadow_slope: 4.0,
     open_at_the_flame: true,
     occluded: true,
@@ -172,10 +175,13 @@ struct Lantern {
     open_radius_cm: f64,
     open_round_intensity: f64,
     open_round_radius_cm: f64,
+    open_round_falloff: f32,
+    open_round_shine: f32,
     falloff: f32,
     round_falloff: f32,
     open_falloff: f32,
     open_fov: f64,
+    open_dip: f64,
     open_shadow_slope: f32,
     open_at_the_flame: bool,
     occluded: bool,
@@ -803,7 +809,7 @@ fn beam(
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
     let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
     let aim = Rotator::new(
-        to[2].atan2(to[0].hypot(to[1])).to_degrees(),
+        to[2].atan2(to[0].hypot(to[1])).to_degrees() - between(lantern.open_dip, 0.0),
         to[1].atan2(to[0]).to_degrees(),
         0.0,
     );
@@ -826,13 +832,18 @@ fn beam(
         lantern.open_shadow_slope
     };
     let glow = PointLight {
-        location: lens,
+        location,
         color: colour,
         intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
             * charge,
         attenuation_radius: between(lantern.open_round_radius_cm, lantern.shut_round_radius_cm),
-        falloff_pow: lantern.round_falloff,
-        specular_color: None,
+        falloff_pow: between(
+            f64::from(lantern.open_round_falloff),
+            f64::from(lantern.round_falloff),
+        ) as f32,
+        specular_color: Some(
+            colour.map(|part| part * between(f64::from(lantern.open_round_shine), 1.0) as f32),
+        ),
         cast_specular: true,
         affected_by_ssao: true,
     };
@@ -1433,7 +1444,8 @@ mod tests {
         assert!(flame.cast_shadows);
         let ahead = apart(flame.location, view.location);
         assert!((60.0..90.0).contains(&ahead), "{ahead}");
-        assert!(apart(round.location, view.location) < 30.0);
+        assert_eq!(round.location, flame.location);
+        assert!(flame.intensity < 12.0 * round.intensity);
         let lit = |spot: &SpotLight, away: f64| {
             f64::from(spot.intensity)
                 * tickora_render::light::distance_falloff(
