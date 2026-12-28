@@ -111,6 +111,15 @@ On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and W
 - **The rest of that commit,** the fill under each near bulb and the stronger light round a shut lantern, changes `walk-0`, `walk-2`, `walk-3` and most of `monster`.
 - **5a4c5936,** the shaft's light without shine, changes `walk-4`.
 
+**All scenarios seen, on the whole mine.** The test is two now ([scenarios.md](../scenarios.md)). In all 19 scenarios the play ends as it should; only the 14 pictures differ. None is black and none has lost a part, by the brightness of twelve parts of each:
+
+- `walk-1`, `hide-hangs` and `hide-bursts` are about two to three times as bright, over 73% of the picture. The lantern is open in all three, and its round light went from 0.75 to 5 (0b286554, b3fe8d9c).
+- `walk-3`, with the lantern out, is about half as bright in most parts, 1 to 4 of 255. It was already dark, 1 to 6.
+- The six of the dream keep their brightness but for the lower half, where the hands are, and 0.2% to 8% of their pixels differ.
+- `walk-0`, `walk-2`, `walk-4` and `monster` differ in 5% to 18%. That the monster is in its picture is tested apart, in `monster_picture.rs`, and passes.
+
+The numbers cannot tell a small thing that is missing or misplaced; that needs the eye.
+
 The old pictures are not wrong, they show the old light. They were not recorded again: both changes are open choices in [mine-light.md](mine-light.md) and [mine-pass-7.md](mine-pass-7.md).
 
 ## Open choices
