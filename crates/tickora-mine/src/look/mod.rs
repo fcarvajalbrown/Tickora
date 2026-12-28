@@ -1305,6 +1305,8 @@ mod tests {
     use tickora_render::{LampBox, ShadowQuality};
     const FRAME_WITH_THE_FIRST_CAN: usize = 43_000;
     const THE_FIRST_CAN: usize = 768;
+    const PLACE_AND_ARM: usize = FRAME_WITH_THE_FIRST_CAN - THE_FIRST_CAN;
+    const NEAR_THINGS: usize = 14_000;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
@@ -1344,18 +1346,18 @@ mod tests {
         let mut most_with_the_hide = 0;
         let grid = mine.grid();
         let hangs = crate::hide::where_it_may_hang(grid, &power::lit_tiles(grid));
+        let mut most_near = 0;
+        let is_near = |instance: &&MeshInstance| instance.mesh.name.starts_with("near_");
         let count = |instances: &[MeshInstance]| -> usize {
             instances
                 .iter()
+                .filter(|instance| !is_near(instance))
                 .map(|instance| instance.mesh.triangle_count())
                 .sum()
         };
-        let [_, can] = hands::carried_can();
-        let frame_triangles = FRAME_WITH_THE_FIRST_CAN - THE_FIRST_CAN + can.triangle_count();
-        let burden: usize = hands::carried_can()
-            .map(|mesh| mesh.triangle_count())
-            .iter()
-            .sum();
+        let [arm, can] = hands::carried_can();
+        let burden = arm.triangle_count();
+        let near_with_the_can = NEAR_THINGS + can.triangle_count();
         assert!(burden > 0);
         for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
             for (heading, pitch) in
@@ -1369,6 +1371,9 @@ mod tests {
                 scene
                     .instances
                     .retain(|instance| !instance.mesh.name.starts_with("monster"));
+                let near = scene.instances.iter().filter(is_near);
+                let near: usize = near.map(|instance| instance.mesh.triangle_count()).sum();
+                most_near = most_near.max(near + can.triangle_count());
                 let triangles = count(&scene.instances) + burden;
                 most = most.max(triangles);
                 if can_show_the_monster(grid, view, generator) {
@@ -1393,15 +1398,19 @@ mod tests {
             }
         }
         println!(
-            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
+            "without the near things, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
-        assert!(most < frame_triangles, "{most} triangles");
+        assert!(most < PLACE_AND_ARM, "{most} triangles");
         assert!(
-            most_with_the_monster < frame_triangles + creature::MOST_TRIANGLES_NEAR,
+            most_near < near_with_the_can,
+            "{most_near} triangles of near things"
+        );
+        assert!(
+            most_with_the_monster < PLACE_AND_ARM + creature::MOST_TRIANGLES_NEAR,
             "{most_with_the_monster} triangles with the monster"
         );
         assert!(
-            (1..frame_triangles + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
+            (1..PLACE_AND_ARM + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
     }

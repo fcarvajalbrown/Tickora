@@ -117,7 +117,10 @@ fn load() -> Near {
         textures: (set.textures.iter())
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect(),
-        materials: set.materials.clone(),
+        materials: (set.materials.iter())
+            .filter(|(name, _)| set.textures.contains_key(*name))
+            .map(|(name, material)| (name.clone(), *material))
+            .collect(),
     }
 }
 
