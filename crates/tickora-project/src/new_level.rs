@@ -2,9 +2,12 @@ use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
 use crate::folder::level_file;
+use crate::kind::Value;
 use crate::level::Level;
 use crate::project::Project;
 use crate::script::{graph_of, script_of};
+
+const PUSHES_THINGS: &str = "pushes_things";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewLevel {
@@ -28,7 +31,11 @@ pub fn level_file_named(name: &str) -> Result<AssetPath, String> {
 pub fn new_level(project: &Project, name: &str) -> Result<NewLevel, String> {
     let name = name.trim();
     let file = level_file_named(name)?;
-    let create = Edit::CreateFile(Level::new(name));
+    let mut level = Level::new(name);
+    level
+        .set_world(project.kinds(), PUSHES_THINGS, Value::Flag(true))
+        .map_err(|error| error.to_string())?;
+    let create = Edit::CreateFile(level);
     Ok(NewLevel {
         step: format!("New level {name}"),
         commands: vec![Command::new(&file, create)],

@@ -491,14 +491,14 @@ fn folders_open_and_a_search_finds_files_below() {
     let meshes = desk.find("meshes").center();
     desk.double_click(meshes);
     assert_eq!(desk.editor.app().browser().folder(), "assets/meshes");
-    let field = desk.find("29 files").left_top();
+    let field = desk.find("35 files").left_top();
     assert!(field.x > 0.0);
     let mut hints = desk.editor.texts().into_iter();
     let search = hints.rfind(|shown| shown.text == "Search").unwrap();
     desk.click(search.place.center());
     desk.editor.frame(vec![Event::Text("wall".to_string())]);
     desk.idle(3);
-    assert!(desk.has("6 files found") && desk.has("wall_b") && !desk.has("crates"));
+    assert!(desk.has("7 files found") && desk.has("wall_b") && !desk.has("crates"));
     let all = desk.find("All").center();
     desk.click(all);
     assert_eq!(desk.editor.app().browser().folder(), "");

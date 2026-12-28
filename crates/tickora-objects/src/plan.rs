@@ -11,6 +11,8 @@ use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, T
 use tickora_script::{Kept, Thing};
 
 use crate::animation::{AnimatedPlan, AnimationState};
+use crate::climb::ClimbPlan;
+use crate::crank::{CrankPlan, CrankState};
 use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
@@ -18,6 +20,7 @@ use crate::hung::{HungPlan, HungState};
 use crate::item::{ItemPlan, ItemState};
 use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
+use crate::lift::{LiftPlan, LiftState};
 use crate::loose::{LoosePlan, LooseState};
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
@@ -66,6 +69,9 @@ pub(crate) enum Body {
     Checkpoint(CheckpointPlan),
     Loose(LoosePlan),
     Hung(Box<HungPlan>),
+    Climb(ClimbPlan),
+    Crank(Box<CrankPlan>),
+    Lift(Box<LiftPlan>),
     Other,
 }
 
@@ -194,6 +200,11 @@ impl Row {
             "loose_thing" => Body::Loose(LoosePlan::new(&row)),
             "drawer" => Body::Hung(Box::new(HungPlan::drawer(&row))),
             "lid" => Body::Hung(Box::new(HungPlan::lid(&row))),
+            "ladder" => Body::Climb(ClimbPlan::ladder(&row)),
+            "ledge" => Body::Climb(ClimbPlan::ledge(&row)),
+            "lever" => Body::Crank(Box::new(CrankPlan::lever(&row))),
+            "wheel" => Body::Crank(Box::new(CrankPlan::wheel(&row))),
+            "lift" => Body::Lift(Box::new(LiftPlan::new(&row))),
             _ => Body::Other,
         };
         row
@@ -216,6 +227,12 @@ impl Row {
                 }
             }
             Body::Hung(hung) => drop(world.insert(entity, hung.at_start())?),
+            Body::Crank(crank) => drop(world.insert(entity, crank.at_start(self))?),
+            Body::Lift(lift) => {
+                world.insert(entity, lift.at_start())?;
+                world.insert(entity, LiftState::default())?;
+                world.insert(entity, lift.pose_at_start())?;
+            }
             Body::Loose(loose) => {
                 world.insert(entity, LooseState::default())?;
                 world.insert(entity, loose.pose_at_start())?;
@@ -230,7 +247,7 @@ impl Row {
             Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
-            Body::Other => {}
+            Body::Climb(_) | Body::Other => {}
         }
         self.entity = Some(entity);
         Ok(())
@@ -291,7 +308,11 @@ impl Row {
     }
 
     pub fn size(&self) -> [Hundredths; 3] {
-        match self.settings.get("size") {
+        self.vector("size")
+    }
+
+    pub fn vector(&self, name: &str) -> [Hundredths; 3] {
+        match self.settings.get(name) {
             Some(Value::Vector(size)) => *size,
             _ => [Hundredths::ZERO; 3],
         }
@@ -309,6 +330,24 @@ impl Row {
             &self.name
         };
         format!("the {} {name:?}", self.kind.name())
+    }
+}
+
+fn join_the_wheels(rows: &mut [Row]) {
+    let driven = rows.iter().filter_map(|row| match &row.body {
+        Body::Crank(crank) if !crank.drives.is_empty() => {
+            Some((crank.drives.clone(), row.id.clone()))
+        }
+        _ => None,
+    });
+    let driven: Vec<(String, String)> = driven.collect();
+    for (driven, wheel) in driven {
+        let row = rows.iter_mut().find(|row| row.id == driven);
+        match row.map(|row| &mut row.body) {
+            Some(Body::Door(door)) => door.follow(wheel),
+            Some(Body::Lift(lift)) => lift.driven_by = Some(wheel),
+            _ => {}
+        }
     }
 }
 
@@ -336,6 +375,7 @@ impl Plan {
                 .or_insert_with(|| Rc::new(kind.clone()));
             rows.push(Row::new(object, kind, setup));
         }
+        join_the_wheels(&mut rows);
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
         }
@@ -359,6 +399,14 @@ impl Plan {
         }
         if rows.iter().any(|row| matches!(row.body, Body::Loose(_))) {
             world.register::<LooseState>();
+            world.register::<tickora_physics::Body>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Crank(_))) {
+            world.register::<CrankState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Lift(_))) {
+            world.register::<tickora_physics::Lift>();
+            world.register::<LiftState>();
             world.register::<tickora_physics::Body>();
         }
         let hangs = |row: &Row| match &row.body {
@@ -400,9 +448,9 @@ impl Plan {
             })
         };
         let rows = self.rows.iter();
-        let rows: Vec<Row> = rows
-            .map(|row| new(row).unwrap_or_else(|| row.clone()))
-            .collect();
+        let rows = rows.map(|row| new(row).unwrap_or_else(|| row.clone()));
+        let mut rows: Vec<Row> = rows.collect();
+        join_the_wheels(&mut rows);
         Plan {
             named: by_name(&rows),
             rows,

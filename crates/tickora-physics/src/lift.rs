@@ -27,6 +27,8 @@ pub struct Lift {
     pub gain: Fx,
     pub slows_within: Fx,
     pub goes_up: bool,
+    #[serde(default)]
+    pub share: Option<Fx>,
     speed_now: Fx,
     is_blocked: bool,
 }
@@ -47,6 +49,7 @@ impl Lift {
             gain: Fx::from_int(100),
             slows_within: Fx::from_int(30),
             goes_up: false,
+            share: None,
             speed_now: Fx::ZERO,
             is_blocked: false,
         }
@@ -56,8 +59,26 @@ impl Lift {
         self.is_blocked
     }
 
+    pub fn goal(&self) -> Location {
+        match self.share {
+            Some(share) => plus(self.low, times(minus(self.high, self.low), share)),
+            None if self.goes_up => self.high,
+            None => self.low,
+        }
+    }
+
+    pub fn stand_still(
+        &mut self,
+        world: &mut PhysicsWorld,
+        entity: Entity,
+    ) -> Result<(), PhysicsError> {
+        self.speed_now = Fx::ZERO;
+        self.is_blocked = false;
+        world.set_speeds(entity, Location::default(), Location::default())
+    }
+
     fn velocity_from(&mut self, at: Location) -> Location {
-        let goal = if self.goes_up { self.high } else { self.low };
+        let goal = self.goal();
         let way = minus(goal, at);
         let far = along(way, way).sqrt();
         if far <= THERE {
@@ -175,6 +196,9 @@ impl Component for Lift {
         }
         hasher.write_bool(self.goes_up);
         hasher.write_bool(self.is_blocked);
+        if let Some(share) = self.share {
+            share.hash_into(hasher);
+        }
     }
 
     fn fields(&self) -> Fields {

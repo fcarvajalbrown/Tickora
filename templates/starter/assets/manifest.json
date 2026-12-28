@@ -247,6 +247,47 @@
    "piece": "ladder",
    "triangles": 192
   },
+  "lever_handle": {
+   "collision": "none",
+   "files": [
+    "meshes/lever_handle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "lever_handle",
+   "piece": "lever_handle",
+   "triangles": 36
+  },
+  "lever_plate": {
+   "collision": "none",
+   "files": [
+    "meshes/lever_plate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "lever_plate",
+   "piece": "lever_plate",
+   "triangles": 12
+  },
+  "lift_platform": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_platform.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "lift_platform",
+   "piece": "lift_platform",
+   "triangles": 60
+  },
   "loose_crate": {
    "collision": "none",
    "files": [
@@ -299,6 +340,32 @@
    "name": "stone",
    "piece": "stone",
    "triangles": 12
+  },
+  "valve_pipe": {
+   "collision": "none",
+   "files": [
+    "meshes/valve_pipe.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "valve_pipe",
+   "piece": "valve_pipe",
+   "triangles": 24
+  },
+  "valve_wheel": {
+   "collision": "none",
+   "files": [
+    "meshes/valve_wheel.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "valve_wheel",
+   "piece": "valve_wheel",
+   "triangles": 132
   },
   "wall": {
    "collision": "none",
@@ -365,6 +432,19 @@
    "name": "wall_c",
    "piece": "wall_c",
    "triangles": 140
+  },
+  "wall_ladder": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_ladder.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "wall_ladder",
+   "piece": "wall_ladder",
+   "triangles": 108
   },
   "wall_pipe": {
    "collision": "none",
@@ -448,6 +528,15 @@
   "ladder": [
    "ladder"
   ],
+  "lever_handle": [
+   "lever_handle"
+  ],
+  "lever_plate": [
+   "lever_plate"
+  ],
+  "lift_platform": [
+   "lift_platform"
+  ],
   "loose_crate": [
    "loose_crate"
   ],
@@ -459,6 +548,12 @@
   ],
   "stone": [
    "stone"
+  ],
+  "valve_pipe": [
+   "valve_pipe"
+  ],
+  "valve_wheel": [
+   "valve_wheel"
   ],
   "wall": [
    "wall"
@@ -474,6 +569,9 @@
   ],
   "wall_c": [
    "wall_c"
+  ],
+  "wall_ladder": [
+   "wall_ladder"
   ],
   "wall_pipe": [
    "wall_pipe"

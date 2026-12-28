@@ -5,7 +5,9 @@ use tickora_play::interact::{Prompt, View, looked_at};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
-use crate::{door, exit, hung, item, key, lamp, loose, note, oil, saving, trigger};
+use crate::{
+    climb, crank, door, exit, hung, item, key, lamp, lift, loose, note, oil, saving, trigger,
+};
 
 pub(crate) struct Offer {
     pub prompt: Prompt,
@@ -27,6 +29,9 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         Body::Oil(oil) => oil::offer(world, row, oil),
         Body::SavePlace(place) => saving::offer(world, row, place),
         Body::Hung(hung) => hung::offer(world, row, hung),
+        Body::Climb(it) => climb::offer(it),
+        Body::Crank(crank) => crank::offer(world, row, crank),
+        Body::Lift(lift) => lift::offer(world, row, lift),
         Body::Loose(it) => {
             let is_heavy = GrabTuning::default().way_to_move(it.weight) == Way::Drag;
             loose::offer(world, row, it, is_heavy)
@@ -41,7 +46,8 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
 
 impl Objects {
     pub fn in_hand(&self, world: &World, seen: &Seen) -> Option<(String, Prompt)> {
-        if self.has_ended() || self.is_reading() || self.in_his_hand().is_some() {
+        let is_busy = self.in_his_hand().is_some() || self.is_climbing();
+        if self.has_ended() || self.is_reading() || is_busy {
             return None;
         }
         let plan = self.plan();

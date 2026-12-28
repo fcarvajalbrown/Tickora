@@ -17,6 +17,7 @@ const FEELERS: [[f64; 2]; 5] = [
     [1.0, -1.0],
     [1.0, 1.0],
 ];
+const WALL_CM: f64 = 10.0;
 const FEELERS_WITHIN: f64 = 0.8;
 const LEAST_FALL_CM: f64 = 0.005;
 const FLOOR_SLACK_CM: f64 = 0.001;
@@ -49,6 +50,19 @@ pub(crate) fn box_corners(low: Vec3, high: Vec3) -> [Vec3; 8] {
     })
 }
 
+fn where_he_climbs(object: &Object, source: Source) -> Option<(Vec3, Vec3)> {
+    if !matches!(object.base_kind(source.kinds), "ladder" | "ledge") {
+        return None;
+    }
+    let long = |name: &str| match object.get(source.kinds, name) {
+        Some(Value::Fixed(long)) => Some(long.to_f64()),
+        _ => None,
+    };
+    let (half, height) = (long("width")? / 2.0, long("height")?);
+    let depth = long("depth").unwrap_or(WALL_CM);
+    Some(([-WALL_CM, -half, 0.0], [depth, half, height]))
+}
+
 fn placed(model: &Mat4, [x, y, z]: Vec3) -> Vec3 {
     let [x, y, z, _] = model.apply([x, y, z, 1.0]);
     [x, y, z]
@@ -66,10 +80,14 @@ pub fn corners(object: &Object, source: Source) -> Option<[Vec3; 8]> {
             })
         }));
     }
-    if let Some(size) = area_size(object, source) {
-        let axes = objects::turn(object).axes();
+    let around = area_size(object, source).map(|size| {
         let half = size.map(|side| side / 2.0);
-        return Some(box_corners(half.map(|side| -side), half).map(|corner| {
+        (half.map(|side| -side), half)
+    });
+    let around = around.or_else(|| where_he_climbs(object, source));
+    if let Some((low, high)) = around {
+        let axes = objects::turn(object).axes();
+        return Some(box_corners(low, high).map(|corner| {
             (0..3).fold(objects::place(object), |at, axis| {
                 along(at, axes[axis], corner[axis])
             })

@@ -12,7 +12,9 @@ use tickora_objects::{
     Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OnScreen, OpenLevel, Prey,
     Prompt, Scripts, Seen, Shelf, Standing, Wanted,
 };
-use tickora_physics::{Channel, Eye, PhysicsWorld, QueryParams};
+use tickora_physics::{
+    Channel, CharacterMovement, CharacterTuning, Eye, PhysicsWorld, QueryParams,
+};
 use tickora_play::mover::distance;
 use tickora_project::Meters;
 
@@ -173,6 +175,21 @@ impl Things {
         if let Some(said) = self.objects.said() {
             self.message = Some((said.to_string(), self.tick));
         }
+    }
+
+    pub fn climb(
+        &mut self,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        player: &Player,
+        body: &CharacterTuning,
+        movement: &mut CharacterMovement,
+    ) -> bool {
+        let looked_at = player.sees(physics, &[], |seen| self.objects.in_hand(world, seen));
+        let looked_at = looked_at.map(|(id, _)| id);
+        let here = (world, physics);
+        self.objects
+            .climb_or_let_go(here, looked_at.as_deref(), body, movement, player.feet)
     }
 
     pub fn grab(&mut self, world: &mut World, physics: &mut PhysicsWorld, player: &Player) -> bool {

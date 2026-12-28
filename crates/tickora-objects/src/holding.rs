@@ -12,6 +12,7 @@ use tickora_physics::{
 use tickora_play::mover::distance;
 use tickora_script::Thing;
 
+use crate::crank::{self, CrankState, Move};
 use crate::door;
 use crate::events::hash_text;
 use crate::hung::{HungPlan, HungState};
@@ -46,7 +47,15 @@ const WEIGHT_IN_FULL: Fx = Fx::from_int(3);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Grip {
     Loose(Hold),
-    Hung { speed: Fx, farthest: Fx },
+    Hung {
+        speed: Fx,
+        farthest: Fx,
+    },
+    Round {
+        speed: Fx,
+        farthest: Fx,
+        moves: Vec<Move>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,7 +170,10 @@ impl Objects {
     }
 
     pub fn is_handling(&self) -> bool {
-        matches!(self.held().map(|it| &it.grip), Some(Grip::Hung { .. }))
+        matches!(
+            self.held().map(|it| &it.grip),
+            Some(Grip::Hung { .. } | Grip::Round { .. })
+        )
     }
 
     pub fn move_hand(&mut self, yaw: i32, pitch: i32) {
@@ -231,6 +243,25 @@ impl Objects {
                     return false;
                 };
                 Grip::Loose(hold)
+            }
+            Body::Crank(crank) => {
+                if !crank::may_be_moved(self, world, row, crank) {
+                    return true;
+                }
+                let farthest =
+                    distance(feet, crank.middle()) * Fx::from_ratio(6, 5) + Fx::from_int(50);
+                if crank.is_wheel() {
+                    Grip::Round {
+                        speed: Fx::ZERO,
+                        farthest,
+                        moves: Vec::new(),
+                    }
+                } else {
+                    Grip::Hung {
+                        speed: Fx::ZERO,
+                        farthest,
+                    }
+                }
             }
             _ => {
                 let Some(hung) = hung_of(row) else {
@@ -324,9 +355,14 @@ impl Objects {
                     physics.fling(entity, speed);
                 }
             }
-            (Grip::Hung { .. }, None) => {}
+            (Grip::Hung { .. }, None) | (Grip::Round { .. }, _) => {}
         }
-        let event = if thrown.is_some() { "thrown" } else { "let_go" };
+        let is_turned = matches!(row.body, Body::Crank(_));
+        let event = if thrown.is_some() && !is_turned {
+            "thrown"
+        } else {
+            "let_go"
+        };
         self.tell_of_the_hand(row, event);
     }
 
@@ -359,30 +395,60 @@ impl Objects {
             return;
         };
         let state = row.entity.and_then(|it| world.get::<HungState>(it));
+        let turned = row.entity.and_then(|it| world.get::<CrankState>(it));
+        let turned = turned.filter(|state| !state.locked);
+        let axes = Axes::from_degrees(eye.pitch, eye.yaw, Fx::ZERO);
+        let mouse = hand.map(|it| Fx::from_int(it) / HUNDREDTHS_IN_A_RADIAN);
+        let hand = [
+            mouse[0] + walk.right * A_STEP_MOVES,
+            mouse[1] + walk.forward * A_STEP_MOVES,
+        ];
+        let is_still = hand == [Fx::ZERO; 2];
+        let next = |joint: Joint, speed: Fx, add: Fx| {
+            if is_still {
+                Fx::ZERO
+            } else {
+                next_speed(joint, speed, add)
+            }
+        };
         let goes_on = is_there
-            && match &mut held.grip {
-                Grip::Loose(hold) => match hold.way {
+            && match (&mut held.grip, &row.body) {
+                (Grip::Loose(hold), _) => match hold.way {
                     Way::Lift => physics.carry(hold, eye, &tuning),
                     Way::Drag => physics.drag(hold, &steps, &tuning),
                 },
-                Grip::Hung { speed, farthest } => match hung_of(row).zip(state) {
+                (Grip::Hung { speed, farthest }, Body::Crank(crank)) => {
+                    if let Some(state) = turned {
+                        let add = crank.pull(state, &axes, hand);
+                        *speed = next(Joint::Hinge, *speed, add);
+                    }
+                    turned.is_some() && distance(walk.feet, crank.middle()) <= *farthest
+                }
+                (
+                    Grip::Round {
+                        speed,
+                        farthest,
+                        moves,
+                    },
+                    Body::Crank(crank),
+                ) => {
+                    if is_still {
+                        *speed = Fx::ZERO;
+                    } else {
+                        let add = crank.turn(moves, &axes, hand);
+                        *speed = next_speed(Joint::Hinge, *speed, add);
+                    }
+                    turned.is_some() && distance(walk.feet, crank.middle()) <= *farthest
+                }
+                (Grip::Round { .. }, _) => false,
+                (Grip::Hung { speed, farthest }, _) => match hung_of(row).zip(state) {
                     Some((hung, state)) => {
                         let at = match hung.hang.joint {
                             Joint::Hinge => hung.hinge(),
                             Joint::Slide => hung.middle(state),
                         };
-                        let turned = hand.map(|it| Fx::from_int(it) / HUNDREDTHS_IN_A_RADIAN);
-                        let hand = [
-                            turned[0] + walk.right * A_STEP_MOVES,
-                            turned[1] + walk.forward * A_STEP_MOVES,
-                        ];
-                        let axes = Axes::from_degrees(eye.pitch, eye.yaw, Fx::ZERO);
-                        *speed = if hand == [Fx::ZERO; 2] {
-                            Fx::ZERO
-                        } else {
-                            let add = pull(hung, state, &axes, hand);
-                            next_speed(hung.hang.joint, *speed, add)
-                        };
+                        let add = pull(hung, state, &axes, hand);
+                        *speed = next(hung.hang.joint, *speed, add);
                         distance(walk.feet, at) <= *farthest
                     }
                     None => false,
@@ -398,7 +464,7 @@ impl Objects {
         match self.held()? {
             Held {
                 id,
-                grip: Grip::Hung { speed, .. },
+                grip: Grip::Hung { speed, .. } | Grip::Round { speed, .. },
             } if *id == row.id => Some(*speed),
             _ => None,
         }
@@ -453,6 +519,7 @@ impl Objects {
         body: &CharacterTuning,
         feet: Location,
     ) -> Result<(), PhysicsError> {
+        self.follow_the_lifts(world, physics);
         let plan = self.plan();
         if !plan
             .rows
@@ -553,6 +620,18 @@ impl Objects {
                 hasher.write_u8(1);
                 speed.hash_into(hasher);
                 farthest.hash_into(hasher);
+            }
+            Grip::Round {
+                speed,
+                farthest,
+                moves,
+            } => {
+                hasher.write_u8(2);
+                speed.hash_into(hasher);
+                farthest.hash_into(hasher);
+                for part in moves.iter().flatten() {
+                    part.hash_into(hasher);
+                }
             }
         }
     }

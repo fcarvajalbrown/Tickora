@@ -58,6 +58,11 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
             "swing_time",
         ],
         "drawer" | "lid" => &["loudness"],
+        "ladder" => &["height", "loudness", "width"],
+        "ledge" => &["depth", "height", "loudness", "width"],
+        "lever" => &["locked_text", "loudness", "springs_back", "sticks"],
+        "lift" => &["called_by", "gain", "loudness", "speed"],
+        "wheel" => &["locked_text", "loudness"],
         "echo_zone" => &[
             "amount", "delay", "dullness", "fade", "priority", "ring", "size",
         ],
@@ -104,7 +109,14 @@ fn needs_another_body(setting: &str, now: Option<&Value>, wanted: &Value) -> boo
 fn moves_at_once(kind: &str) -> bool {
     matches!(
         kind,
-        ANIMATED_MESH | "checkpoint" | "echo_zone" | "exit" | "sound" | "trigger"
+        ANIMATED_MESH
+            | "checkpoint"
+            | "echo_zone"
+            | "exit"
+            | "ladder"
+            | "ledge"
+            | "sound"
+            | "trigger"
     )
 }
 

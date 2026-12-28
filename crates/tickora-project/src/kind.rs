@@ -766,8 +766,12 @@ mod tests {
                 "exit",
                 "item",
                 "key",
+                "ladder",
                 "lamp_oil",
+                "ledge",
+                "lever",
                 "lid",
+                "lift",
                 "loose_thing",
                 "mesh",
                 "note",
@@ -779,7 +783,8 @@ mod tests {
                 "stair_shape",
                 "start",
                 "trigger",
-                "wedge_shape"
+                "wedge_shape",
+                "wheel"
             ]
         );
         for kind in kinds.iter().chain([kinds.world()]) {

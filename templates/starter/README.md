@@ -119,6 +119,9 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8. Two with the same `comes_along` in two levels are one, which follows you through the door |
 | `loose_thing` | Hold E or the left button to take hold of it, let go to drop it. The right button throws, the wheel moves it nearer or farther, Q with the mouse turns it. A heavy one is dragged. `levels/workshop.level.json` has crates and stones |
 | `drawer`, `lid`, a `door` with `opens_by` `drag` | Held in the same way; the mouse and your steps move them |
+| `ladder`, `ledge` | Stand at the foot of a wall, their arrow towards it. E takes hold, the keys of walking climb, E lets go. `levels/machine_room.level.json` has all of these: `--start machine_room` |
+| `lift` | Goes between its place and `moves` away from it. A press on the platform starts it, or a function |
+| `lever`, `wheel` | Held like a drawer. A lever follows the mouse towards you; a wheel turns when the mouse goes in circles, and `drives` names a door or a lift that follows it |
 | `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
@@ -126,6 +129,8 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `save_place`, `checkpoint` | As above |
 | `decal` | A stain on what its box touches. Its `material` is one with `"drawn": "decal"`; this game brings none yet |
 | `area` | Nothing here: it is a named box for the Rust code of a game. For something that happens in a place, take a `trigger` |
+
+Whether you push loose things by walking and weigh on them is `pushes_things` of the level's world, on in every new level of the editor.
 
 Music that follows the creatures is a text file in `assets/music`, named by the `music` of the level's world. `docs/design/echo-music.md` of the engine shows one.
 

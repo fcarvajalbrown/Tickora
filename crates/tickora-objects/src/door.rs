@@ -20,7 +20,7 @@ use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
 use crate::way::Person;
-use crate::{item, key};
+use crate::{crank, item, key};
 
 const THICKNESS_CM: i32 = 6;
 const WIDE_ENOUGH: Fx = Fx::from_raw(Fx::ONE.raw() / 20 * 17);
@@ -87,6 +87,7 @@ pub(crate) struct DoorPlan {
     break_sound: String,
     holds_for: u32,
     pub hung: Option<Box<HungPlan>>,
+    driven_by: Option<String>,
 }
 
 struct Leaf {
@@ -240,6 +241,7 @@ impl DoorPlan {
         };
         DoorPlan {
             hung,
+            driven_by: None,
             at: Volume::place_of(object),
             yaw: object.turn[1].to_fx(),
             half_width: width / two,
@@ -265,6 +267,13 @@ impl DoorPlan {
             break_sound: row.text("break_sound"),
             holds_for: ticks(row.number("holds_for")),
         }
+    }
+
+    pub fn follow(&mut self, wheel: String) {
+        self.driven_by = Some(wheel);
+        self.hung = None;
+        self.by_hand = false;
+        self.for_creatures = ForCreatures::Stops;
     }
 
     pub fn at_start(&self, row: &Row) -> DoorState {
@@ -639,6 +648,9 @@ pub(crate) fn act(
     if state.broken {
         return Err("it is broken");
     }
+    if door.driven_by.is_some() && !["lock", "unlock"].contains(&action) {
+        return Err("a wheel moves it");
+    }
     let opening = match action {
         "lock" => return Ok(!std::mem::replace(&mut state.locked, true)),
         "unlock" if !state.locked => return Ok(false),
@@ -709,12 +721,22 @@ pub(crate) fn step(
     physics: &PhysicsWorld,
     standing: &[Standing],
 ) -> Result<(), PhysicsError> {
+    let wheel = door.driven_by.as_deref();
+    let share = wheel.and_then(|wheel| crank::share_of(world, &objects.plan(), wheel));
     let (Some(entity), Some(state)) = (row.entity, state(world, row)) else {
         return Ok(());
     };
     state.ticks_until_locked_sound = state.ticks_until_locked_sound.saturating_sub(1);
     let swing = state.swing;
-    let goal = if state.opening { door.swing_ticks } else { 0 };
+    let goal = match share {
+        Some(_) if state.is_locked_shut() => 0,
+        Some(share) => (Fx::from_int(door.swing_ticks as i32) * share).floor_to_int() as u32,
+        None if state.opening => door.swing_ticks,
+        None => 0,
+    };
+    if share.is_some() && !state.broken && state.opening != (goal > 0) {
+        swing_to(objects, row, door, state, goal > 0, Some(Thing::Player));
+    }
     if state.broken || swing == goal {
         state.waits = false;
         return Ok(());

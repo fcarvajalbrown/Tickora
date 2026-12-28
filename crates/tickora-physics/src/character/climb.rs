@@ -274,6 +274,10 @@ impl Climb {
         &self.area
     }
 
+    pub fn is_over_the_top(&self) -> bool {
+        matches!(self.stage, Stage::OverTheTop { .. })
+    }
+
     pub fn is_on_the_ladder(&self) -> bool {
         self.stage == Stage::OnTheLadder
     }

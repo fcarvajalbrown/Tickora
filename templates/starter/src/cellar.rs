@@ -25,8 +25,7 @@ use tickora_objects::{
     Words, place_to_drop,
 };
 use tickora_physics::{
-    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, PhysicsWorld,
-    QueryParams, Struck,
+    Axes, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger, PhysicsWorld, Struck,
 };
 use tickora_play::mover::{footfall, leaning};
 use tickora_play::{Charge, Mover, Prompt, Stride};
@@ -475,8 +474,25 @@ impl Cellar {
         self.things.objects().in_his_hand()
     }
 
+    fn body(&self) -> CharacterTuning {
+        self.things.objects().his_body(tuning::body())
+    }
+
+    fn climbs_or_lets_go(&mut self, player: &things::Player) -> bool {
+        let body = self.body();
+        let mut movement: CharacterMovement = *self.player();
+        let (world, physics) = (&mut self.world, &mut self.physics);
+        let things = &mut self.things;
+        let begins = things.climb(world, physics, player, &body, &mut movement);
+        *self.edit(self.player) = movement;
+        begins
+    }
+
     fn use_nearby(&mut self) {
         let player = self.looks();
+        if self.climbs_or_lets_go(&player) {
+            return;
+        }
         let (world, physics) = (&mut self.world, &mut self.physics);
         let is_empty = world.query::<Placed>().is_empty();
         if !is_empty && self.things.grab(world, physics, &player) {
@@ -523,9 +539,11 @@ impl Cellar {
     }
 
     fn walk_among_solids(&mut self, mover: &mut Mover) -> Stride {
+        let objects = self.things.objects();
+        objects.turn_to_what_he_climbs(&tuning::WALKER, mover);
         let mut movement: CharacterMovement = *self.player();
         let mut feet: Location = *self.player();
-        let body: CharacterTuning = tuning::body();
+        let body = self.body();
         let input = CharacterInput {
             forward: mover.forward,
             right: mover.right,
@@ -554,14 +572,17 @@ impl Cellar {
             wanted: Location::new(way.x * speed, way.y * speed, Fx::ZERO),
         };
         objects.hold_on(&mut self.world, physics, &view, &walk);
-        physics.step();
-        let slowed = objects.slowed(physics, body, walk.wanted);
-        let passes = objects.not_in_his_way(&self.world);
-        let on = QueryParams {
-            channel: Channel::Characters,
-            ignore: &passes,
+        let passenger = Passenger {
+            tuning: &body,
+            movement: &movement,
+            feet,
         };
-        let step = movement.step(physics, &slowed, &mut feet, &input, &on);
+        objects
+            .drive_lifts(&mut self.world, physics, Some(passenger))
+            .expect("a lift keeps its body");
+        physics.step();
+        let him = (&mut movement, &mut feet);
+        let step = objects.move_the_player(&self.world, physics, &body, him, &input);
         objects
             .after_physics(&mut self.world, physics, &body, feet)
             .expect("a loose thing was put down before");
@@ -608,9 +629,9 @@ impl Cellar {
     }
 
     fn go_to_another_level(&mut self, rng: &mut Rng) {
-        self.things
-            .objects_mut()
-            .let_go(&mut self.world, &mut self.physics);
+        let objects = self.things.objects_mut();
+        objects.let_go(&mut self.world, &mut self.physics);
+        objects.let_go_of_the_climb();
         let Some(crossing) = self.things.run_on_leaving(&mut self.world, rng) else {
             return;
         };
