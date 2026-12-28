@@ -39,9 +39,16 @@ credits = "assets/CREDITS.md"
 server = "drowned-chapel-mcp"
 host = "drowned-chapel"
 also = ["voices/*.csv"]
+kit = "../../assets/gen/mine_kit"
 ```
 
-`folder` is the name of the player's folder, by default the title; see "Where a game keeps its files" below. `credits` is relative to the game's folder. `server` is the program with the tool server, by default the game's name with `-mcp`. `host` is the simulation the server opens first, needed only when it has several. `also` names files inside `assets` that the engine does not read but your own code does; without it they are left out. The icon is `icon.ico` in a new game, put in by its `build.rs`.
+`folder` is the name of the player's folder, by default the title; see "Where a game keeps its files" below. `credits` is relative to the game's folder. `server` is the program with the tool server, by default the game's name with `-mcp`. `host` is the simulation the server opens first, needed only when it has several. `also` names files inside `assets` that the engine does not read but your own code does; without it they are left out. `kit` names a folder of pieces outside the game's own `assets` folder; only the coal mine uses it, see below. The icon is `icon.ico` in a new game, put in by its `build.rs`.
+
+### The kit of the coal mine
+
+The new walls of the mine belong in `assets/gen/mine_kit`, as plain files. The game finds them there without a setting, in the repository and beside its program in an archive. `TICKORA_MINE_KIT` names another folder, for makers. Where there is no folder the mine is drawn with its old walls, and the archive promises nothing.
+
+When the folder is there, the archive takes it along and `package.json` says how many files it holds. `smoke.py` counts them again, and asks the packed game how many pieces it found of those its map needs. One lost file fails the check.
 
 ## Check an archive
 
