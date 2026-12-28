@@ -160,6 +160,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 ### Changed
 
 - Rooms are no longer drawn with letters: the kind `tiles` is gone. An old level that has one still opens and stays as it is, and the editor, the game and the agent's tools say what to do. No released version had the kind. A floor whose `collision` is `none` can no longer be walked on. Saved games and recordings of the starter made before this do not fit any more (`docs/design/objects.md`, step 27).
+- A game made earlier with `tickora-new` no longer compiles against this engine. To keep such a game, or one with a map of letters, as it is, stay on commit c6472148, the last with letters. Otherwise change its own files:
+  - `ways::wrong_way(file, (level, kinds), &way, there)` is now `wrong_way(&way, there)`.
+  - `Around::lights_up` is gone; `Objects::lights_the_player` says whether a placed lamp shines on the player.
+  - `Nodes::only` is gone; pass the points to keep to `Nodes::new`.
+  - `Added::too_dark_to_edit` is gone; delete the line.
+  - `Solids::new(level, rooms, person)` is now `Solids::new(level, person)`; `Muffling::new(physics, nodes, person, walls)` is now `Muffling::new(physics, share)`, the share of a sound that a wall takes.
 - A release build keeps the player's files in a folder with the game's title, such as `%LOCALAPPDATA%\El Chiflón del Diablo`, no longer in `Tickora\coal-mine`. What is in the old folder is copied once and stays there too. `Game::FOLDER` gives another name, and `tickora-new` writes it into a new game once, so that a later title does not lose the saves.
 - A packaged game for Windows has one program with its name. The `.com` for terminals is gone; the answer to an option typed in a terminal shows in a small window.
 - `.mcp.json` starts the tool server through `tools/mcp/start.py`, which says what to run when the server is not built yet. `tools/mcp/hold_talk.py` holds a whole talk with it.

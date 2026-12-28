@@ -229,7 +229,7 @@ Creatures use the same code with their own size, mass and limits.
 - The creature walks on points that `CharacterTuning::walkable` finds when the level opens. From where it starts, the body tries each neighbouring square of 40 cm, up to 10 cm beside its middle, and keeps it when it can walk there and back from every neighbour already kept. This is the idea of the path nodes below, made at the start and not in a file. A gap of 85 cm is found for a body of 70.
 - `Stalker` is unchanged in its rules and numbers. It asks a `Place` (`tickora-play/src/place.rs`) for distance, sight and the next step; the tiles of the mine are one, `Around` in `tickora-objects` is the other. It heads for the furthest of the next ten points it can walk to in a straight line.
 - Sight is a trace from its eyes to the player's eyes and chest. The same trace says whether a lamp lights him.
-- Sound is muffled when the trace from the ear to 100 cm above the source is blocked, by a fixed share. `Muffling` can also count the way round along the points of a creature; the starter does not ask for it.
+- Sound is muffled when the trace from the ear to 100 cm above the source is blocked, by a fixed share.
 - Cost on a busy Ryzen 5 5500, the starter's cellar with one stack of crates, 2,173 points: a tick 0.11 ms in the middle and 0.41 ms at the 99th percentile, a tick of sound 0.07 and 0.27 ms, opening the level 0.2 s.
 
 ## Things that move
