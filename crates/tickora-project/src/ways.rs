@@ -14,6 +14,7 @@ const EXIT: &str = "exit";
 const ARRIVAL: &str = "arrival";
 const CREATURE: &str = "creature";
 const LETTERS: &str = "tiles";
+pub const NAMES_AN_ITEM: [(&str, &str); 2] = [("item", "item"), ("door", "opens_with")];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Way {
@@ -198,10 +199,9 @@ pub fn about_creatures_that_come_along<'a>(
 }
 
 pub fn unknown_items(level: &Level, kinds: &Kinds, items: &Items) -> Vec<Warning> {
-    let named = [("item", "item"), ("door", "opens_with")];
     let warnings = level.objects().filter_map(|object| {
         let base = object.base_kind(kinds);
-        let (_, setting) = named.iter().find(|(kind, _)| *kind == base)?;
+        let (_, setting) = NAMES_AN_ITEM.iter().find(|(kind, _)| *kind == base)?;
         let item = text(object, kinds, setting);
         let reason = if item.is_empty() && base == "item" {
             "names no item, so it cannot be taken".to_string()
