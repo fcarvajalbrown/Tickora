@@ -731,8 +731,8 @@ impl Frame<'_> {
             if !wanted || distance > piece.drawn_within || left_to_the_kit {
                 continue;
             }
-            let instead = kit.map_or(StandIn::Kept, |(kit, laid)| {
-                kit.instead_of(&piece.mesh.name, piece.side, laid, kit.level(distance))
+            let instead = kit.map_or(StandIn::Kept, |(kit, _)| {
+                kit.instead_of(&piece.mesh.name, tile, piece.side, kit.level(distance))
             });
             let (mesh, color) = match instead {
                 StandIn::LeftOut => continue,
