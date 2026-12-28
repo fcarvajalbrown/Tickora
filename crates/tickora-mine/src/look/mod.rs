@@ -450,13 +450,21 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
 
-fn open_flame_shadow(camera: &PerspectiveCamera) -> SpotLight {
+fn flame_shadow(camera: &PerspectiveCamera, slope: f32) -> SpotLight {
     let mut flame = SpotLight::new(camera.location, camera.rotation);
     flame.intensity = 0.0;
     flame.cast_shadows = true;
     flame.shadow_resolution = ShadowResolution::Low;
-    flame.shadow_slope_bias_mul = LANTERN.open_shadow_slope;
+    flame.shadow_slope_bias_mul = slope;
     flame
+}
+
+fn half_open_flame(camera: &PerspectiveCamera) -> Scene3 {
+    let mut scene = Scene3::new(*camera);
+    let slopes = 2..LANTERN.open_shadow_slope as u8;
+    let flames = slopes.map(|slope| flame_shadow(camera, slope.into()));
+    scene.spots.extend(flames);
+    scene
 }
 
 pub fn stock(scene: &mut Scene3) {
@@ -467,7 +475,10 @@ pub fn stock(scene: &mut Scene3) {
     for spot in casting.skip(SHADOWED_LAMPS) {
         spot.cast_shadows = false;
     }
-    scene.spots.push(open_flame_shadow(&scene.camera));
+    let open = flame_shadow(&scene.camera, LANTERN.open_shadow_slope);
+    scene.spots.push(open);
+    let half_open = half_open_flame(&scene.camera).needs();
+    scene.levels_ahead.push(half_open);
     let objects = &assets.objects;
     let mine = assets
         .gallery
@@ -864,11 +875,7 @@ fn beam(
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
-    beam.shadow_slope_bias_mul = if shut > 0.5 {
-        1.0
-    } else {
-        lantern.open_shadow_slope
-    };
+    beam.shadow_slope_bias_mul = between(lantern.open_shadow_slope.into(), 1.0).round() as f32;
     let glow = PointLight {
         location,
         color: colour,
@@ -1517,6 +1524,25 @@ mod tests {
         assert!(flame.color[0] > 2.0 * flame.color[2]);
         assert_eq!(torch.location, hands::beam_origin(&mine, 0, view));
         assert_eq!(torch.falloff_pow, LANTERN.falloff);
+    }
+
+    #[test]
+    fn every_shadow_bias_of_a_closing_shutter_is_loaded_ahead_and_none_is_far_from_the_last() {
+        let mine = Mine::starting(7, Start::Underground);
+        let view = eye_at(mine.grid(), (1.0, 8.9), 60.0, -8.0);
+        let mut scene = scene3(&mine, 0, view);
+        let shown = half_open_flame(&scene.camera).spots;
+        let mut slopes: Vec<f32> = shown.iter().map(|it| it.shadow_slope_bias_mul).collect();
+        slopes.extend([1.0, LANTERN.open_shadow_slope]);
+        slopes.sort_by(f32::total_cmp);
+        assert!(slopes.windows(2).all(|pair| pair[1] - pair[0] == 1.0));
+        stock(&mut scene);
+        assert!(!scene.levels_ahead.is_empty());
+        for is_shut in [true, false] {
+            let mine = Mine::starting(7, Start::Underground).with_the_shutter(is_shut);
+            let (beam, _) = beam(&mine, 0, view, 1.0, &LANTERN);
+            assert!(slopes.contains(&beam.shadow_slope_bias_mul));
+        }
     }
 
     #[test]
