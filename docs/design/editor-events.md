@@ -63,21 +63,23 @@ The status bar says which file was read and what waits; Details says it for the 
 - **What wants to stay repeatable:** nothing of a file reaches the state of the running game. Its lengths and shapes are those it began with (`Rules` in `level.rs` of the starter). The recording is still marked with the tick of the first change, as after a changed step, because a later replay reads the new files.
 - **Levels, scripts and the other text files that another program changes** still wait until the game ends, because they can need a question. Material files do not wait, unless the same one has an unsaved change.
 
-How it works: one thread at a time looks at the times of the files, twice a second and ten times while something changes, reads only what changed, and makes it ready for the graphics card in pieces of 256 KB. The window's own thread gets a finished set and exchanges it. The parts: `Kept` and `again.rs` in `tickora-assets`, `ProjectAssets::look` in `tickora-level`, `ready.rs` in `tickora-render`, `watch_assets` in `tickora-editor`. No library was added: the look at changed times was there.
+How it works: one thread looks at the times of the files, twice a second and ten times while something changes, reads only what changed, and makes it ready for the graphics card in pieces of 256 KB. Then it wakes the window, whose own thread exchanges the finished set. While nothing changes, a resting editor draws nothing. The parts: `Kept` and `again.rs` in `tickora-assets`, `ProjectAssets::look` in `tickora-level`, `ready.rs` in `tickora-render`, `watch_assets` in `tickora-editor`. No library was added: the look at changed times was there.
 
 How others do it: HPL2 reloads when told to. Unreal's editor watches the content folder and imports again. Bevy's asset server watches files. Taken: watching, because a person who works in a paint program should not have to come back and press a key.
 
 A game takes part by writing `Game::wear`; the starter does. The mine and `crates/rooms` do not, so they show new files when their program is started again, and the status bar says so. The 3D view without a game shows them for every project.
 
-Measured once, release build, 960 by 540 on the PC with the RTX 3060, two other builds running: a frame usually took 1.6 to 2.0 ms. The longest in the three seconds after a save:
+Measured four times, release build, 960 by 540 on the PC with the RTX 3060, three times with nothing else running: a frame usually took 1.4 to 1.9 ms. The longest in the three seconds after a save:
 
-| Saved | Longest frame | Read after |
+| Saved | Longest frame, quiet computer | Read after |
 | --- | --- | --- |
-| Nothing | 4.1 ms | |
-| Picture of 1,024 by 1,024 | 19.6 ms | 0.58 s |
-| Material | 4.8 ms | 0.26 s |
-| Model (the creature's body) | 5.4 ms | 0.53 s |
-| Sound of 2 seconds | 10.4 ms | 0.28 s |
+| Nothing | 4.2 to 6.9 ms | |
+| Picture of 1,024 by 1,024 | 4.6 to 6.2 ms | 0.3 to 0.6 s |
+| Material | 5.4 to 10.2 ms | 0.2 to 0.5 s |
+| Model (the creature's body) | 5.5 to 6.0 ms | 0.2 to 0.4 s |
+| Sound of 2 seconds | 4.6 to 6.8 ms | 0.3 to 0.6 s |
+
+In the fourth run, just after builds and tests, one frame after the sound took 164 ms. It did not come back in the three quiet runs, and its cause was not found.
 
 Not measured: a GTX 1080, a picture above 1,024, many files at once, a project as large as the mine.
 
@@ -133,4 +135,4 @@ bash tools/build/gnu-env.sh cargo test --release -p starter-game --features edit
 bash tools/build/gnu-env.sh cargo test --release -p starter-game --features editor --test live_files -- --ignored --nocapture
 ```
 
-The second one prints the table of longest frames; run it with nothing else on the computer, and on a GTX 1080. Then somebody saves a picture from paint.net and a sound from an audio program while the game plays in a real window, and listens for a click where a playing loop changes.
+The second one prints the table of longest frames; it ran on the RTX 3060 and has still to run on a GTX 1080. Then somebody saves a picture from paint.net and a sound from an audio program while the game plays in a real window, and listens for a click where a playing loop changes.
