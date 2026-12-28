@@ -396,7 +396,7 @@ fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<
         .iter()
         .filter(|spot| spot.shape == SpotShape::Square && spot.intensity > 0.0)
         .map(|spot| (apart(arm, spot.location), spot))
-        .filter(|(away, _)| *away < ARM_LIGHT_REACH_CM)
+        .filter(|(away, spot)| *away < ARM_LIGHT_REACH_CM && share_of_its_box(spot, arm) > 0.0)
         .min_by(|(one, _), (other, _)| one.total_cmp(other));
     let (location, color, intensity) = match lamp {
         Some((away, spot)) => {
@@ -412,6 +412,7 @@ fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<
                 spot.color,
                 ARM_LIGHT
                     * near
+                    * share_of_its_box(spot, arm) as f32
                     * (spot.intensity / LAMP_INTENSITY).min(1.0)
                     * (ARM_LIGHT_OPEN + (1.0 - ARM_LIGHT_OPEN) * shut),
             )
@@ -725,6 +726,10 @@ fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
         .hypot(to[2] - from[2])
 }
 
+fn share_of_its_box(lamp: &SpotLight, at: [f64; 3]) -> f64 {
+    lamp.kept_in.map_or(1.0, |lamp_box| lamp_box.share(at))
+}
+
 pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
     let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
     let away = apart(beam.location, at).max(1.0);
@@ -735,7 +740,8 @@ pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
         f64::from(beam.spot_falloff_pow),
     );
     let reach = distance_falloff(away, beam.attenuation_radius, f64::from(beam.falloff_pow));
-    beam.intensity * (cone * reach) as f32
+    let kept = share_of_its_box(beam, at);
+    beam.intensity * (cone * reach * kept) as f32
 }
 
 fn haze_from_here(air: &places::Air, lamp: [f64; 2], eye: Eye) -> f32 {
@@ -1278,7 +1284,7 @@ fn load_assets() -> Assets {
 mod tests {
     use super::*;
     use crate::grid::Start;
-    use tickora_render::ShadowQuality;
+    use tickora_render::{LampBox, ShadowQuality};
     const FRAME_TRIANGLES: usize = 43_000;
 
     #[test]
@@ -1377,6 +1383,25 @@ mod tests {
             (1..FRAME_TRIANGLES + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
+    }
+
+    #[test]
+    fn the_arm_takes_no_light_from_a_lamp_whose_box_ends_before_it() {
+        let eye = Eye {
+            location: [0.0, 0.0, 170.0],
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let mut lamp = SpotLight::new([200.0, 0.0, 230.0], Rotator::new(-90.0, 0.0, 0.0));
+        lamp.shape = SpotShape::Square;
+        lamp.intensity = LAMP_INTENSITY;
+        let lit = |lamp: &SpotLight| arm_light(eye, std::slice::from_ref(lamp), false, 1.0);
+        let free = lit(&lamp);
+        assert!(free.is_some());
+        lamp.kept_in = Some(LampBox::between([-300.0; 3], [500.0; 3]));
+        assert_eq!(lit(&lamp), free);
+        lamp.kept_in = Some(LampBox::between([100.0, -300.0, 0.0], [500.0; 3]));
+        assert_eq!(lit(&lamp), None);
     }
 
     #[test]

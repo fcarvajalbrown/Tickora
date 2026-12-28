@@ -1071,6 +1071,7 @@ mod tests {
     use tickora_core::input::InputLog;
     use tickora_core::rng::Rng;
     use tickora_core::sim::Runner;
+    use tickora_render::LampBox;
     use tickora_render::camera::NEAR_PLANE;
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
@@ -1331,6 +1332,23 @@ mod tests {
             flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
             shut
         );
+        overhead.kept_in = Some(LampBox::between(
+            [x - 100.0, y - 100.0, z - 100.0],
+            [x + 100.0, y + 100.0, z + 100.0],
+        ));
+        assert_eq!(
+            flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
+            shut
+        );
+        overhead.kept_in = Some(LampBox::between(
+            [x + 50.0, y - 100.0, z - 100.0],
+            [x + 200.0, y + 100.0, z + 100.0],
+        ));
+        assert_eq!(
+            flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
+            open
+        );
+        overhead.kept_in = None;
         overhead.location[0] += 300.0;
         assert_eq!(
             flame_on_the_hand(eye, LAMP_REST, &[overhead.clone()], 0.0, 1.0),
