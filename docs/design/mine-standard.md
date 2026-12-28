@@ -115,6 +115,10 @@ Pass 9 looked at and pass 11 measured, for the first time with everything in one
 | The hand is a black shape before the lit cage | `walk-4` | Not looked into |
 | The ribs on the sleeve | every picture with the open lantern | Known: relief of the cloth under grazing light, not shadow |
 
+**The shutter half open** (`roads10/shutter`, three steps of its way and fully open): no combs behind the posts and no shadow come loose. These are single pictures; the movement was not watched.
+
+**The mends are in the pictures:** all of `roads10` but `no-grade` was drawn again after them. The stripes and the threads are gone, and `10` stands on its beam. Looked at whole again: the corner's lamp view, two lantern views, the first fright and the shutter; the rest on the sheet.
+
 In these pictures no light was seen to come through a wall, and nothing else to hang in the air. The rest of the mine was not looked at.
 
 ### The lantern out: `walk-3`
