@@ -232,6 +232,21 @@ The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 p
 
 The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same picture, about 3.7 ms for a GTX 1080 by the sum. The shader had worked out the highlight of every point light at every pixel, however far. The cause, the other places and what the estimate hides are in [light-reach.md](light-reach.md). The times above are from before.
 
+## Next step: the mends of the renderer, when the computer is free
+
+`overnight/renderer-mends`: built and tested by GitHub, drawn and timed by nobody. Git Bash, nothing else running.
+
+```bash
+cd C:/Projects/Tickora/work/trees/ssao && git switch overnight/renderer-mends
+export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=C:/Projects/Tickora/target/mends TICKORA_ADAPTER=hardware
+gnu() { bash tools/build/gnu-env.sh cargo "$@"; }
+```
+
+1. **How long a switch of quality stops the menu,** and that the picture after it builds nothing: `gnu test --release -p coal-mine --lib -- --ignored --nocapture a_picture_after_a_switch_of_quality`. It prints Epic, High, Medium, Low, and Epic again, which should be near 0. The first line is the whole load. Again with `TICKORA_MINE_KIT` set to the trial kit of depth in walls, `C:/Projects/Tickora/work/relief/kit`.
+2. **The shutter half open.** The bias of its shadow now goes 4, 3, 2, 1 with the shutter and no longer from 4 to 1 at once: `gnu run --release -p tickora-mine --example mine_shot -- --out work/shutter --hands hands_lantern_open hands_lantern_shutter`. Look at the edge of the shadows behind posts: no combs, and nothing that floats.
+3. **The same pictures as before,** shutter open or shut: build `mine_shot` at e2dac00a and at this branch, then `shots.sh` and `cmp.py` in `work/relief` as in the next chapter. Wanted: 0 differ.
+4. **What the copy of a scene costs** when a box is out of view (finding 7): `gnu run --release -p tickora-render --example lamp_box -- --cost 600`, the processor's time of "boxes out of view" against "no lamp". That scene is small; a level of a thousand objects has no tool yet.
+
 ## Next step: the joined branch, when the computer is free
 
 `overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. GitHub has built and tested it; nothing has been drawn or timed on a card. Git Bash, nothing else running. It needs about 3 GB of disk for builds.

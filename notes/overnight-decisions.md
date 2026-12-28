@@ -1614,3 +1614,17 @@ On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`,
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
 | How long the slowest place may take on the RTX 3060, card, slowest 1% | 9.9 ms as until now, found with the lantern shut and before lamps were made cheaper; 8.5 with the lantern open, and 9.9 never crossed; the most a GTX 1080 allows by the sum, 12.4 | nothing changed yet. Recommended: 8.5, because the program should now take about 8.1, and 9.9 would let 2 ms go unseen. The Bunker's notes here name no limit for a picture | none needed |
+
+## What a stranger found in the renderer (open, for Felipe)
+
+On `overnight/renderer-mends`. "Not found" means the notes on The Bunker and its public forerunners say nothing.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| *Depth in walls* in games made from the starter | a row with off, simple, full; also a row *Quality* with Low, Medium, High, Epic as in the mine | the first: only depth would hang on *Quality* there, so High and Epic would be the same picture | The Bunker has parallax on or off and a quality for it | `Field::Relief` out of `SETTINGS` in `templates/starter/src/screens.rs` |
+| When the shaders of another setting are built | all at the start, for every setting; at the switch, behind the menu; at the first picture that needs them | the second: the start stays short, and no stop comes in play | not found | `Game::shaders` answers 0 |
+| The lantern's shadow bias while the shutter moves | one jump in the middle, as before; steps of one, four values, two more small programs at the start; a value for every picture, which needs a program each | the second. To be judged in pictures | not found | the line `shadow_slope_bias_mul` in `beam`, `look/mod.rs` |
+| A lamp whose box is out of view, in a picture an agent takes without a size | counts, as before; is left out as in the game | the first: the agent's eye may stand elsewhere | not found | `picture: None` in `look::eye` of the starter |
+| A soft edge of a box and the creature (finding 10) | lit anywhere inside the box, as now; lit only inside the box less half its fade | nothing changed. Recommended: the second, because the player stands in the dark there | its boxes have hard edges, so the question does not arise | none needed |
+| A lamp of strength 0 that casts shadows or has haze (finding 6) | still draws its shadow map and starts the haze, as now; left out of both | nothing changed, the sentence in the CHANGELOG was corrected. The mine loads the shadow program of the open flame with such a lamp. Recommended: leave it | not found | none needed |
+| The scene is copied in a picture where a box is out of view (finding 7) | as now; the renderer takes two lists of lamps instead | nothing changed: the starter and the editor now leave such lamps out before, so only scenes made by hand, and boxes hidden by a wall, still pay. Recommended: measure first, `docs/design/mine-speed.md` has the command | not found | none needed |
