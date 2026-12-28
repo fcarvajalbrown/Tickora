@@ -5,7 +5,7 @@ use egui::Context;
 use tickora_assets::set::MESH_ENDINGS;
 use tickora_audio::import::ENDINGS as SOUND_ENDINGS;
 use tickora_core::path::AssetPath;
-use tickora_level::{MakesReady, News};
+use tickora_level::{MakesReady, News, Wakes};
 use tickora_project::{Clash, Keep, MATERIAL_ENDING};
 
 use crate::app::{EditorApp, Said};
@@ -13,7 +13,7 @@ use crate::backups::Asks;
 use crate::open::OpenProject;
 use crate::play::Play;
 
-const SECONDS_BETWEEN_LOOKS: f64 = 0.5;
+const SECONDS_BETWEEN_LOOKS: f64 = 1.0;
 const SECONDS_WHILE_UNSETTLED: f64 = 0.1;
 const MOST_NAMED: usize = 3;
 const READS_ONCE: &str = "This game reads its files once, when its program starts";
@@ -51,24 +51,30 @@ impl EditorApp {
             });
             project.read_in_the_background(makes_ready);
         }
-        let assets = project.assets();
-        let wait = if assets.is_unsettled() {
-            SECONDS_WHILE_UNSETTLED
-        } else {
-            SECONDS_BETWEEN_LOOKS
-        };
-        context.request_repaint_after(Duration::from_secs_f64(wait));
-        if !assets.is_at_work() && now - self.assets_seen_at < wait {
+        let is_early = now - self.assets_seen_at < SECONDS_WHILE_UNSETTLED;
+        if self.looks_by_frames && !project.assets().is_at_work() && is_early {
             return;
         }
         self.assets_seen_at = now;
-        if let Some(news) = project.look_at_assets() {
+        let wakes = || -> Wakes {
+            let context = context.clone();
+            Box::new(move || context.request_repaint())
+        };
+        let news = project.look_at_assets(wakes());
+        if !self.looks_by_frames && !project.assets().is_at_work() {
+            project.look_at_assets(wakes());
+        }
+        if project.others_changed() {
+            self.texts_change_until = now + SECONDS_BETWEEN_LOOKS;
+        }
+        if let Some(news) = news {
             self.tell_of_assets(&news);
             context.request_repaint();
         }
     }
 
     pub fn wait_for_assets(&mut self) {
+        self.looks_by_frames = true;
         let news = self.project.as_mut().and_then(OpenProject::wait_for_assets);
         if let Some(news) = news {
             self.tell_of_assets(&news);
@@ -115,7 +121,14 @@ impl EditorApp {
             || self.details.is_changing()
             || self.details.script.is_writing()
             || self.material.is_changing();
-        if is_busy || now - self.files_seen_at < SECONDS_BETWEEN_LOOKS {
+        let is_changing = now < self.texts_change_until;
+        let wait = if is_changing {
+            context.request_repaint_after(Duration::from_secs_f64(SECONDS_WHILE_UNSETTLED));
+            SECONDS_WHILE_UNSETTLED
+        } else {
+            SECONDS_BETWEEN_LOOKS
+        };
+        if is_busy || now - self.files_seen_at < wait {
             return;
         }
         self.files_seen_at = now;

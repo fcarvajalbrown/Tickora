@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use tickora_assets::Texts;
 use tickora_core::path::AssetPath;
-use tickora_level::{Added, MakesReady, News, ProjectAssets, Source, material_texts};
+use tickora_level::{Added, MakesReady, News, ProjectAssets, Source, Wakes, material_texts};
 use tickora_link::{Question, Shared};
 use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
@@ -151,8 +151,12 @@ impl OpenProject {
         Some(news)
     }
 
-    pub fn look_at_assets(&mut self) -> Option<News> {
-        let news = self.assets.look(self.folder.root())?;
+    pub(crate) fn others_changed(&mut self) -> bool {
+        self.assets.others_changed()
+    }
+
+    pub fn look_at_assets(&mut self, wakes: Wakes) -> Option<News> {
+        let news = self.assets.look(self.folder.root(), wakes)?;
         self.assets_came();
         Some(news)
     }

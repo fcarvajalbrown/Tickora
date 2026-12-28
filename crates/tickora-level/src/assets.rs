@@ -2,9 +2,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use tickora_assets::set::Kept;
 use tickora_assets::{
@@ -16,6 +17,9 @@ use tickora_render::texture::Content;
 use tickora_render::{Image, MaterialFile};
 
 const MOST_RESTLESS_LOOKS: u32 = 8;
+const BETWEEN_LOOKS: Duration = Duration::from_millis(500);
+const WHILE_RESTLESS: Duration = Duration::from_millis(100);
+const ANSWERS_WITHIN: Duration = Duration::from_millis(20);
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct AssetFile {
@@ -25,6 +29,41 @@ pub struct AssetFile {
 }
 
 pub type MakesReady = Arc<dyn Fn(&[(Arc<Image>, Content)]) + Send + Sync>;
+
+pub type Wakes = Box<dyn FnOnce() + Send>;
+
+struct AtWork {
+    answer: Receiver<Looked>,
+    is_wanted: Arc<AtomicBool>,
+    is_awaited: Arc<AtomicBool>,
+}
+
+impl AtWork {
+    fn hurry(&self) {
+        self.is_wanted.store(true, Ordering::Relaxed);
+    }
+
+    fn await_it(&self) {
+        self.is_awaited.store(true, Ordering::Relaxed);
+        self.hurry();
+    }
+}
+
+impl Drop for AtWork {
+    fn drop(&mut self) {
+        self.await_it();
+    }
+}
+
+fn may_go_on_after(time: Duration, is_wanted: &AtomicBool) -> bool {
+    let mut left = time;
+    while !left.is_zero() && !is_wanted.load(Ordering::Relaxed) {
+        let nap = left.min(ANSWERS_WITHIN);
+        thread::sleep(nap);
+        left -= nap;
+    }
+    !is_wanted.load(Ordering::Relaxed)
+}
 
 #[derive(Default)]
 pub struct ProjectAssets {
@@ -36,10 +75,11 @@ pub struct ProjectAssets {
     kept: Kept,
     has_looked: bool,
     makes_ready: Option<MakesReady>,
-    at_work: Option<Receiver<Looked>>,
+    at_work: Option<AtWork>,
     restless: Option<Restless>,
     waits_for_a_read: bool,
     has_a_background: bool,
+    others_changed: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -162,6 +202,37 @@ fn between(before: &[AssetFile], now: &[AssetFile]) -> BTreeSet<PathBuf> {
 }
 
 impl Job {
+    fn work_until(mut self, is_wanted: &AtomicBool) -> Looked {
+        loop {
+            let (root, set) = (self.root.clone(), self.set.clone());
+            let (before, makes_ready) = (self.before.clone(), self.makes_ready.clone());
+            let looked = self.work();
+            let (nap, seen) = match looked.found {
+                Found::Nothing(ref files) if *files == before => (BETWEEN_LOOKS, None),
+                Found::Restless(restless) => (WHILE_RESTLESS, Some(restless)),
+                _ => return looked,
+            };
+            if !may_go_on_after(nap, is_wanted) {
+                return Looked {
+                    found: seen.map_or(Found::Nothing(before), Found::Restless),
+                    must_read: looked.must_read,
+                    texts: looked.texts,
+                    kept: looked.kept,
+                };
+            }
+            self = Job {
+                root,
+                before,
+                settles: Settles::Since(seen),
+                must_read: looked.must_read,
+                texts: looked.texts,
+                kept: looked.kept,
+                set,
+                makes_ready,
+            };
+        }
+    }
+
     fn work(mut self) -> Looked {
         let folder = self.root.join(ASSET_FOLDER);
         let mut files = Vec::new();
@@ -262,23 +333,32 @@ impl ProjectAssets {
         self.take(root, looked).is_some() || came
     }
 
-    pub fn look(&mut self, root: &Path) -> Option<News> {
+    pub fn look(&mut self, root: &Path, wakes: Wakes) -> Option<News> {
         if self.at_work.is_some() {
             return self.news(root);
         }
         crate::decals::let_go();
         let settles = Settles::Since(self.restless.take());
         let job = self.job(root, settles);
-        let (tells, at_work) = mpsc::channel();
-        self.at_work = Some(at_work);
+        let (tells, answer) = mpsc::channel();
+        let is_wanted = Arc::new(AtomicBool::new(false));
+        let is_awaited = Arc::new(AtomicBool::new(false));
+        self.at_work = Some(AtWork {
+            answer,
+            is_wanted: is_wanted.clone(),
+            is_awaited: is_awaited.clone(),
+        });
         thread::spawn(move || {
-            let _ = tells.send(job.work());
+            let looked = job.work_until(&is_wanted);
+            if tells.send(looked).is_ok() && !is_awaited.load(Ordering::Relaxed) {
+                wakes();
+            }
         });
         None
     }
 
     pub fn news(&mut self, root: &Path) -> Option<News> {
-        match self.at_work.as_ref()?.try_recv() {
+        match self.at_work.as_ref()?.answer.try_recv() {
             Ok(looked) => {
                 self.at_work = None;
                 self.take(root, looked)
@@ -293,7 +373,9 @@ impl ProjectAssets {
     }
 
     pub fn finish(&mut self, root: &Path) -> Option<News> {
-        match self.at_work.take()?.recv() {
+        let at_work = self.at_work.take()?;
+        at_work.await_it();
+        match at_work.answer.recv() {
             Ok(looked) => self.take(root, looked),
             Err(_) => {
                 self.waits_for_a_read = true;
@@ -304,6 +386,10 @@ impl ProjectAssets {
 
     pub fn has_a_background(&self) -> bool {
         self.has_a_background
+    }
+
+    pub fn others_changed(&mut self) -> bool {
+        std::mem::take(&mut self.others_changed)
     }
 
     pub fn is_at_work(&self) -> bool {
@@ -319,6 +405,7 @@ impl ProjectAssets {
         let is_first = !std::mem::replace(&mut self.has_looked, true);
         let read = match looked.found {
             Found::Nothing(files) => {
+                self.others_changed |= files != self.files;
                 self.files = files;
                 return None;
             }
@@ -361,6 +448,9 @@ impl ProjectAssets {
             return true;
         }
         self.waits_for_a_read = true;
+        if let Some(at_work) = &self.at_work {
+            at_work.hurry();
+        }
         !self.has_a_background && self.refresh(root)
     }
 

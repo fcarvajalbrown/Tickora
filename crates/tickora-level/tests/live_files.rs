@@ -64,7 +64,7 @@ impl Project {
     fn news(&mut self) -> News {
         let start = Instant::now();
         while start.elapsed() < PATIENCE {
-            if let Some(news) = self.assets.look(&self.root) {
+            if let Some(news) = self.assets.look(&self.root, Box::new(|| {})) {
                 return news;
             }
             std::thread::sleep(Duration::from_millis(5));
@@ -74,7 +74,7 @@ impl Project {
 
     fn nothing_comes(&mut self) {
         for _ in 0..5 {
-            assert_eq!(self.assets.look(&self.root), None);
+            assert_eq!(self.assets.look(&self.root, Box::new(|| {})), None);
             assert_eq!(self.assets.finish(&self.root), None);
         }
     }
@@ -151,11 +151,25 @@ fn a_file_that_is_still_being_written_waits_until_it_rests() {
         let mut longer = painted(level);
         longer.extend(vec![0; usize::from(level)]);
         project.write(PAINT, &longer);
-        project.assets.look(&project.root);
+        project.assets.look(&project.root, Box::new(|| {}));
         assert_eq!(project.assets.finish(&project.root), None);
         assert!(project.assets.is_unsettled());
     }
     project.news();
     assert_eq!(project.paint().pixels[0], 22);
     project.nothing_comes();
+}
+
+#[test]
+fn a_look_goes_on_alone_and_wakes_the_window_only_when_something_changed() {
+    let mut project = Project::new("alone");
+    let (tells, woken) = std::sync::mpsc::channel();
+    let wakes = Box::new(move || tells.send(()).unwrap());
+    assert_eq!(project.assets.look(&project.root, wakes), None);
+    assert!(woken.recv_timeout(Duration::from_millis(1_500)).is_err());
+    project.write(PAINT, &painted(77));
+    woken.recv_timeout(PATIENCE).unwrap();
+    let news = project.assets.look(&project.root, Box::new(|| {})).unwrap();
+    assert_eq!(files(&news), [PAINT]);
+    assert_eq!(project.paint().pixels[0], 77);
 }
