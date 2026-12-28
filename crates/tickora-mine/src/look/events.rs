@@ -37,8 +37,8 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
 const KIT_WOOD: &str = "wood_brown";
 const OLD_WOOD: &str = "timber";
 const SAWN_END_M: f32 = 0.3;
-const SAWN_END: [u8; 4] = [70, 66, 62, 255];
-const SAWN_FACE: [u8; 4] = [118, 114, 110, 255];
+const SAWN_END: [u8; 4] = [44, 42, 40, 255];
+const SAWN_FACE: [u8; 4] = [104, 100, 96, 255];
 const COAL_TO_M: f32 = 0.9;
 const COAL_DUST: f32 = 0.5;
 
