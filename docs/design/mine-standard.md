@@ -90,9 +90,62 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The joined look, drawn
+
+Pass 9 looked at and pass 11 measured, for the first time with everything in one program (`overnight/all-drawn`, kit 31, bounce baked with it). The twenty-three views of `roads8` again, the corner's eight, and the places of the scenarios with the lantern, the creature and the first fright, all at 1920x1080 and each looked at whole: `work/night-look/roads10`, before beside now on `work/night-look/roads10.jpg`. The times are in [mine-speed.md](mine-speed.md), "The joined look, measured". The game is at step 4: whether this is the target picture is Felipe's to say.
+
+### Mended, each with one clear cause
+
+| Seen | Cause | Mend |
+| --- | --- | --- |
+| Fine stripes on the boards of the corner, in the shade of the lamp, `ca_east`, `cg_back` | The shadow map of a hanging lamp had the plain slope bias, and its light grazes the boards | Four times, as the open lantern: `LAMP_SHADOW_SLOPE`. At two a part of the stripes stays. The narrow shadows of the boards' edges stay; the broad dark patch between them went with the stripes, for it was the same fault |
+| Bright threads like hair on the upper sleeve and along the lower edge of the arm, in every picture with the open lantern | The highlight of the round light. It stands at the flame and throws no shadow, so it shone on cloth that is turned away or hidden. Without the light, or with its highlight alone at 0, they are gone | `open_round_shine` 0 where it was 0.5. The walls lose a little shine: 7% of the picture beside the arm changes by more than 8 of 255, at most by 30 |
+| A road's number in the air over its beam: `10` in the first fright, half of `16` in `walk-3` | `cap_face` took the foremost wood between 188 and 220 cm for the cap. In 19 of the 34 sets of the kit that is, on one side or both, a board that lies over the cap | Only wood that reaches under 207 cm counts. The middle of the cap now comes out between 200 and 206 cm in every set, on both sides |
+
+### Seen and left
+
+| Seen | Where | What it is |
+| --- | --- | --- |
+| **With the lantern out the road is black** | `walk-3` | See below. A choice for Felipe |
+| A dark line, 48 pixels wide and one high, in the floor 8 m ahead | `floor_b`, `floor_c`, `floor_k`, `floor_q`; `floor_k` of `roads8` has it too | A gap about 30 cm long between two pieces of floor: at `floor_k`, `--pick` finds nothing behind it. For the maker of the floor |
+| Bands across the glow under a bulb | corner, `ca_east`, `cg_back` | Most likely the haze: it is gathered at a few even steps along the look, and near the bulb the light changes faster than that. Not proved by a change. Steps laid by angle around the bulb are the usual mend, and would change every stored picture with haze |
+| Black flat hollows in a rock wall | end of the drain road, `floor_o_drain`; `floor_k_stone` | Shadow of the ledges, not holes, but it reads as holes. The same in `roads8` |
+| Rock drawn out in stairs where a ledge ends | `track_bend`, `open_s_shale`, `floor_c_lime` | Known: "Beds at other heights" in "Next step" |
+| The fuel can is of few flat pieces with a blurred picture, and the lamp by the cage too | `walk-1`, `hide-hangs`, `walk-4` | Older things beside the new walls. The can is large in the picture whenever it is carried |
+| The hand is a black shape before the lit cage | `walk-4` | Not looked into |
+| The ribs on the sleeve | every picture with the open lantern | Known: relief of the cloth under grazing light, not shadow |
+
+In these pictures no light was seen to come through a wall, and nothing else to hang in the air. The rest of the mine was not looked at.
+
+### The lantern out: `walk-3`
+
+**A player cannot find the way there.** The mean of the picture is 1.1 of 255 and 96% of it is under 4; in the stored picture it is 4.4 and 57%. On a good screen in a dark room one can guess the chalk arrow and the edge of the next frame, no more. The road around it, ticks 7700 to 8900, is the same: 1.3 to 2.1.
+
+At one dark place, `mine_shot k 5.0 11.0 90 -4 dark`, one thing changed at a time:
+
+| Light at the eye | Grade | Mean | Under 4 of 255 |
+| --- | --- | --- | --- |
+| 0.09, as it is | on | 1.5 | 91% |
+| 0.09 | off | 1.6 | 91% |
+| 0.15, as in the stored picture | on | 1.9 | 86% |
+| 0.15 | off | 2.0 | 85% |
+| 0.30 | on | 2.7 | 72% |
+| 0.45 | on | 3.4 | 64% |
+| 0.09, without the kit | on | 1.8 | 89% |
+
+So the grade is hardly the cause. The light at the eye went from 0.15 to 0.09 with the boarded road (22968f5f), and the new wood and rock give back less light than the old. Putting 0.15 back does not bring the old picture back. The stored picture also shows the old lantern, bright by itself, which counts in its mean. Nothing was changed: how dark the dark is belongs to the game, and is an open row in the log.
+
+### Without the kit
+
+189 pictures against the grade's branch (576c7d16), before the three mends: **187 are the same to the last byte, 2 differ,** the two with the open lantern (`slow2`, `slow4`), whose light was changed on purpose. All of `dream`, `mare`, `hide` and `creature` are the same. Of the mends, that of the stripes and that of the threads also reach the mine without the kit; the comparison was not run again after them.
+
+### Is it like The Bunker
+
+Closer than any picture before it when the lantern is open: rough rock and dark wood in one amber light, shade that is filled and not black, a purple cast in the dark, a floor with stones and puddles. What still tells them apart, in this order: with the lantern shut most of a picture is empty black; the roads repeat, frame after frame, with little left behind by men; the old things in the hand and by the cage. This is one maker's eye and no verdict.
+
 ## The joined look: walls, floor, rock, light and grade in one mine
 
-Four makers worked apart; `overnight/mine-look-joined` is the first program that has all of it: the faster lamps, lamp boxes, depth in walls and the grade (`overnight/grade` 576c7d16), the wood, rock, floor and track (`overnight/roads-floor` ea838fd5, kit 31) and the light of lantern and lamps (`overnight/lantern-light` c70b1641). **Nothing of the joined look has been drawn or timed on a card yet.** The sums below are arithmetic from the makers' own measurements.
+Four makers worked apart; `overnight/mine-look-joined` is the first program that has all of it: the faster lamps, lamp boxes, depth in walls and the grade (`overnight/grade` 576c7d16), the wood, rock, floor and track (`overnight/roads-floor` ea838fd5, kit 31) and the light of lantern and lamps (`overnight/lantern-light` c70b1641). It has been drawn and timed since: "The joined look, drawn", above. The sums below were made before that, from the makers' own measurements.
 
 ### What each maker had not seen
 
@@ -1633,7 +1686,9 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-**The joined look, when the computer is free.** Everything above is on `overnight/mine-look-joined`; the older branch `overnight/mine-look` is another piece of work and stays. Git Bash, nothing else running, about 3 GB of disk. Start when `work/quiet-computer.txt` is gone.
+**The joined look is drawn and measured, see "The joined look, drawn".** Next: Felipe looks at `work/night-look/roads10.jpg` and answers the open rows in the log; then the gap in the floor, the fuel can and the bands under a bulb. The commands below did it and serve again after a change.
+
+Everything above is on `overnight/mine-look-joined`; the older branch `overnight/mine-look` is another piece of work and stays. Git Bash, nothing else running, about 3 GB of disk. Start when `work/quiet-computer.txt` is gone.
 
 ```bash
 cd C:/Projects/Tickora/work/trees/lantern && git switch overnight/mine-look-joined && git pull

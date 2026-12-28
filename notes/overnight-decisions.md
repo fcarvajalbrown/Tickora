@@ -1783,3 +1783,14 @@ Two lines of work became one. Neither look was changed; these are the places whe
 | --- | --- | --- | --- |
 | Which light of a lamp in a box stays in the box | a. All of it: the beam under the shade and the faint light around the bulb (recommended, because otherwise light still goes through the wall). b. The beam only | a. No lamp of the starter has a box yet, so nothing looks different | `kept_in` in `from_under_a_shade` and `fill_of`, `templates/starter/src/look.rs` |
 | The bulb of a hanging lamp whose box is out of view | a. It flickers as when its light is drawn, so that nothing jumps at the edge of the view (recommended). b. It shines evenly | a. | `shines` in `light_level`, same file |
+
+## The joined look, drawn for the first time (open, for Felipe)
+
+On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, drawn". What The Bunker does about the light at the eye with the lantern out was not looked up again for this.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the mine is with the lantern out. Today a player cannot find the way: 96% of `walk-3` is under 4 of 255 | a. More light at the eye, 0.30, about three times today's: edges of posts can be told, the far dark stays black (recommended: the dark should frighten, not stop the player). b. 0.45. c. 0.15 as before the boarded road, hardly seen. d. As it is, black | none: d stays until he answers | `EYE_INTENSITY` in `look/mod.rs` and `eye` in `specs/mine/look/light.json`; to look first, `mine_shot --eye-light 3.3` |
+| The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
+| The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
+| The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |

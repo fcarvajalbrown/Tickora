@@ -35,6 +35,8 @@ RTX 3060 at about 1,920 MHz, no build running, new walls on. The two slowest pla
 | 3840x2160 at 75% | 15.3 | 21.9 | 31.2 | holds, with little to spare |
 | 3840x2160 at 50% | 7.5 | 10.8 | 16.7 | holds |
 
+**With the whole new look and the hunter in view,** at a slower place than those two and with the lantern open, the sum for a GTX 1080 is, in the middle and at the slowest 1%: 17.7 and 20.4 ms at 1920x1080, 24.8 and 26.1 at 2560x1440, 45.7 and 48.4 at 3840x2160, 30.4 and 33.4 at 3840x2160 and 75%. So 75% at 3840x2160 holds 30 a second but for its slowest pictures, by a hair; 70% was not measured. All sizes are in [mine-speed.md](mine-speed.md), "The joined look, measured".
+
 The pictures a frame is drawn into take 50 bytes a pixel by count: about 100 MB at 1920x1080, 415 MB at 3840x2160 and 1.7 GB at 7680x4320.
 
 **Checked:** four views of the mine at 1920x1080 are the same as those of the commit before, pixel for pixel. A view at 3840x2160 shrunk to half differs from the one drawn at 1920x1080 by less than 1 step of 255 on average. `crates/tickora-render/tests/wide.rs` draws odd, tiny, wide and tall pictures, and a device that allows 2048.

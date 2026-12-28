@@ -241,9 +241,31 @@ The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view, 600 p
 
 The slowest place went from 9.76 to 7.15 ms on the RTX 3060 with the same picture, about 3.7 ms for a GTX 1080 by the sum. The shader had worked out the highlight of every point light at every pixel, however far. The cause, the other places and what the estimate hides are in [light-reach.md](light-reach.md). The times above are from before.
 
+## The joined look, measured
+
+Walls, wood, rock, floor, light, grade, faster lamps and the mends of the renderer in one program: `overnight/all-drawn` 8d379606, kit 31. RTX 3060, nothing else running (no build or Blender in the task list at the end of any run), 600 pictures a run, the last 300 counted. The slowest place, row 7.6, column 7, looking 305 degrees, hunter in view: 216,429 triangles, 188,358 in shadow maps, 503 draws. Sum for a GTX 1080: card x 1.43 and processor x 1.25. **No GTX 1080 has run it.** Each number is the worst of its runs, three at 1920x1080 and two elsewhere.
+
+| Picture | Lantern | Card, middle | Card, slowest 1% | Processor, middle | Processor, slowest 1% | GTX 1080, middle | GTX 1080, slowest 1% | 33.3 ms |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1920x1080 | shut | 7.2 | 7.4 | 5.5 | 6.2 | 17.1 | 18.1 | holds |
+| 1920x1080 | open | 7.6 | 7.8 | 5.5 | 7.6 | 17.7 | 20.4 | holds |
+| 2560x1440 | shut | 11.8 | 12.1 | 5.5 | 6.2 | 23.7 | 24.6 | holds |
+| 2560x1440 | open | 12.5 | 12.8 | 5.5 | 6.5 | 24.8 | 26.1 | holds |
+| 3840x2160 | shut | 25.6 | 26.1 | 5.5 | 6.1 | 43.5 | 44.9 | no, about 22 a second |
+| 3840x2160 | open | 27.0 | 27.8 | 5.6 | 7.6 | 45.7 | 48.4 | no, about 21 a second |
+| 1920x1080 at 75% | open | 4.7 | 5.0 | 5.6 | 6.5 | 13.8 | 14.9 | holds |
+| 2560x1440 at 75% | open | 7.9 | 8.1 | 5.6 | 8.2 | 18.2 | 21.5 | holds |
+| 3840x2160 at 75% | shut | 15.5 | 15.8 | 5.5 | 9.0 | 29.0 | 33.4 | in the middle; the slowest 1% is just over |
+| 3840x2160 at 75% | open | 16.3 | 16.7 | 5.6 | 8.0 | 30.4 | 33.4 | in the middle; the slowest 1% is just over |
+
+- **The guess was right:** 7.6 to 7.7 ms for the card with the lantern open, and 7.6 was measured.
+- **It holds the 30 pictures a second at 1920x1080 with about 13 ms to spare,** at the slowest place known. Two other slow places are faster: row 8, column 7, 270 degrees, 6.9 ms and row 17, column 7, 0 degrees, 6.6 ms, lantern open, no hunter. The walk over all 166 tiles was not run again, so a slower place may have come with the new walls.
+- Of the 7.5 ms, surfaces take 5.7, contact shadows 0.7, bloom 0.3, smooth edges 0.2, fog 0.2, grade 0.14, mirrors 0.1, shadow maps 0.07.
+- The first three pictures after loading take 45 to 131 ms, with the card still at 375 MHz.
+
 ## Next step: the mends of the renderer, when the computer is free
 
-`overnight/renderer-mends`: built and tested by GitHub, drawn and timed by nobody. Git Bash, nothing else running.
+`overnight/renderer-mends`: built and tested by GitHub. Drawn and timed since as a part of the joined look, see the chapter above; steps 1 and 4 are still owed. Git Bash, nothing else running.
 
 ```bash
 cd C:/Projects/Tickora/work/trees/ssao && git switch overnight/renderer-mends
@@ -258,7 +280,7 @@ gnu() { bash tools/build/gnu-env.sh cargo "$@"; }
 
 ## Next step: the joined branch, when the computer is free
 
-`overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. GitHub has built and tested it; nothing has been drawn or timed on a card. Git Bash, nothing else running. It needs about 3 GB of disk for builds.
+`overnight/mine-all` joins the lamp box, light by reach, depth in walls, and the walls, floor, hands and light of all roads. Done with a later program, see "The joined look, measured"; the cost of the lamp boxes and the trial walls with depth is still owed. Git Bash, nothing else running. It needs about 3 GB of disk for builds.
 
 **Build three sets of programs.** The merge of depth in walls compiles only with the small mend after it, so that is picked onto it.
 
