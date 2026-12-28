@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **57 work for a maker without Rust, 3 work only in the mine or only from Rust, 11 work partly, 38 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **59 work for a maker without Rust, 2 work only in the mine or only from Rust, 10 work partly, 38 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -110,8 +110,8 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 60 | FBX | None | Refused by name: `tickora-assets/tests/bad_input.rs` |
 | 61 | Blending of animations | Works | The setting *Fade*: `tickora-objects/tests/animations.rs`: `one_animation_goes_over_into_the_next_and_never_jumps`. Two animations at once, for walking and turning, only from Rust (`tickora-render/tests/skin.rs`) |
 | 62 | State machines, drawn as a graph | None | |
-| 63 | Behaviour trees as a graph or as text | Rust only | A tree type and the hunter's tree as Rust constants (`tickora-play/src/tree.rs`, `hunter.rs`), used by the mine. No file, no graph |
-| 64 | A ready-made hunter with settings | Partly | A placed creature has twenty settings and the older mind (`tickora-objects/src/creature.rs` runs `Stalker`). The hunter is used only by the mine (`tickora-play/tests/hunter.rs`) |
+| 63 | Behaviour trees as a graph or as text | Works | A text file named by the creature's `tree`, a mistake told with its line: `tickora-play/src/tree.rs`, `tickora-play/tests/hunter.rs`, `starter/tests/follower.rs`: `a_creature_with_the_hunters_mind_and_the_shipped_tree_hunts_in_a_level`. No graph |
+| 64 | A ready-made hunter with settings | Works | `mind` of a placed creature is `simple` or `hunter`, with the hunter's numbers as settings: `tickora-objects/tests/creatures.rs` and the same test of the starter |
 
 ## Picture
 
