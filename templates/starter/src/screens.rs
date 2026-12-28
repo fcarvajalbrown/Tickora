@@ -14,6 +14,7 @@ pub const SETTINGS: &[Field] = &[
     Field::Brightness,
     Field::ViewWidth,
     Field::Fullscreen,
+    Field::ResolutionScale,
     Field::VSync,
     Field::FrameLimit,
     Field::Sensitivity,

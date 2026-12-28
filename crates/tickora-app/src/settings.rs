@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
-use tickora_render::{Display, tone};
+use tickora_render::Display;
+use tickora_render::tone::{self, LEAST_RESOLUTION, WHOLE_RESOLUTION};
 
 use crate::canvas::Canvas;
 use crate::font;
@@ -19,6 +20,8 @@ pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
 pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
 const SENSITIVITY_STEP: f64 = 0.1;
 const GAMMA_STEP: f64 = 0.1;
+pub const RESOLUTION_SCALE: (u32, u32) = (LEAST_RESOLUTION, WHOLE_RESOLUTION);
+const RESOLUTION_STEP: i32 = 5;
 const VIEW_WIDTH_STEP: i32 = 2;
 const LONGEST_CODE: usize = 40;
 const MARKS: [&str; 2] = ["faint", "clear"];
@@ -36,6 +39,11 @@ pub fn next_view_width(now: i32, direction: i32, (least, most): (i32, i32)) -> i
     (now + direction * VIEW_WIDTH_STEP).clamp(least, most)
 }
 
+pub fn next_resolution_scale(now: u32, direction: i32) -> u32 {
+    let next = now.saturating_add_signed(direction * RESOLUTION_STEP);
+    next.clamp(RESOLUTION_SCALE.0, RESOLUTION_SCALE.1)
+}
+
 pub fn next_sensitivity(now: f64, direction: i32) -> f64 {
     let steps = (now / SENSITIVITY_STEP).round() + f64::from(direction);
     ((steps * SENSITIVITY_STEP * 10.0).round() / 10.0).clamp(SENSITIVITY.0, SENSITIVITY.1)
@@ -45,12 +53,18 @@ pub fn share_of(now: f64, (least, most): (f64, f64)) -> f64 {
     ((now - least) / (most - least)).clamp(0.0, 1.0)
 }
 
+pub fn resolution_filled(now: u32) -> f64 {
+    let (least, most) = RESOLUTION_SCALE;
+    share_of(now.into(), (least.into(), most.into()))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
     Volume,
     Brightness,
     ViewWidth,
     Fullscreen,
+    ResolutionScale,
     VSync,
     FrameLimit,
     Sensitivity,
@@ -59,11 +73,12 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 9] = [
+    pub const ALL: [Field; 10] = [
         Field::Volume,
         Field::Brightness,
         Field::ViewWidth,
         Field::Fullscreen,
+        Field::ResolutionScale,
         Field::VSync,
         Field::FrameLimit,
         Field::Sensitivity,
@@ -74,7 +89,11 @@ impl Field {
     pub fn is_slider(self) -> bool {
         matches!(
             self,
-            Field::Volume | Field::Brightness | Field::ViewWidth | Field::Sensitivity
+            Field::Volume
+                | Field::Brightness
+                | Field::ViewWidth
+                | Field::ResolutionScale
+                | Field::Sensitivity
         )
     }
 
@@ -84,6 +103,7 @@ impl Field {
             Field::Brightness => "Brightness",
             Field::ViewWidth => "Width of the view",
             Field::Fullscreen => "Fullscreen",
+            Field::ResolutionScale => "Resolution scale",
             Field::VSync => "VSync",
             Field::FrameLimit => "Frame limit",
             Field::Sensitivity => "Mouse sensitivity",
@@ -99,6 +119,7 @@ pub struct Settings {
     pub brightness: i32,
     pub view_width: Option<i32>,
     pub fullscreen: bool,
+    pub resolution_scale: u32,
     pub vsync: bool,
     pub frame_limit: u32,
     pub sensitivity: f64,
@@ -113,6 +134,7 @@ impl Default for Settings {
             brightness: 0,
             view_width: None,
             fullscreen: false,
+            resolution_scale: RESOLUTION_SCALE.1,
             vsync: true,
             frame_limit: 0,
             sensitivity: 1.0,
@@ -125,10 +147,11 @@ impl Default for Settings {
 impl Stored for Settings {
     fn to_text(&self) -> String {
         let mut text = format!(
-            "volume={}\nbrightness={}\nfullscreen={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\n",
+            "volume={}\nbrightness={}\nfullscreen={}\nresolution_scale={}\nvsync={}\nframe_limit={}\nsensitivity={}\ninvert_y={}\n",
             self.volume,
             self.brightness,
             self.fullscreen,
+            self.resolution_scale,
             self.vsync,
             self.frame_limit,
             self.sensitivity,
@@ -148,6 +171,12 @@ impl Stored for Settings {
             "volume" => within(value, 0, VOLUME_STEPS, &mut self.volume),
             "brightness" => within(value, BRIGHTNESS.0, BRIGHTNESS.1, &mut self.brightness),
             "fullscreen" => flag(value, &mut self.fullscreen),
+            "resolution_scale" => within(
+                value,
+                RESOLUTION_SCALE.0,
+                RESOLUTION_SCALE.1,
+                &mut self.resolution_scale,
+            ),
             "vsync" => flag(value, &mut self.vsync),
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
             "sensitivity" => within(value, SENSITIVITY.0, SENSITIVITY.1, &mut self.sensitivity),
@@ -256,6 +285,7 @@ impl Chosen {
     pub fn display(&self) -> Display {
         Display {
             gamma: gamma(self.kept.brightness),
+            resolution_scale: self.kept.resolution_scale,
             ..Display::default()
         }
     }
@@ -293,6 +323,9 @@ impl Chosen {
                 kept.fullscreen = !now.fullscreen;
                 self.is_windowed = false;
             }
+            Field::ResolutionScale => {
+                kept.resolution_scale = next_resolution_scale(kept.resolution_scale, direction);
+            }
             Field::VSync => kept.vsync = !kept.vsync,
             Field::FrameLimit => {
                 kept.frame_limit = turned(&FRAME_LIMITS, kept.frame_limit, direction);
@@ -325,6 +358,7 @@ impl Chosen {
             Field::Brightness => format!("{:+}", now.brightness).replace("+0", "0"),
             Field::ViewWidth => self.view_width().to_string(),
             Field::Fullscreen => switch(now.fullscreen),
+            Field::ResolutionScale => format!("{}%", now.resolution_scale),
             Field::VSync => switch(now.vsync),
             Field::FrameLimit if now.frame_limit == 0 => switch(false),
             Field::FrameLimit => now.frame_limit.to_string(),
@@ -347,6 +381,7 @@ impl Chosen {
                 let range = whole((self.widths.least, self.widths.most));
                 Some(share_of(self.view_width().into(), range))
             }
+            Field::ResolutionScale => Some(resolution_filled(now.resolution_scale)),
             Field::Sensitivity => Some(share_of(now.sensitivity, SENSITIVITY)),
             _ => None,
         }
@@ -463,6 +498,7 @@ mod tests {
             (Field::Volume, ["0", "10"]),
             (Field::Brightness, ["-5", "+5"]),
             (Field::ViewWidth, ["60", "100"]),
+            (Field::ResolutionScale, ["25%", "100%"]),
             (Field::Sensitivity, ["0.1", "5.0"]),
         ] {
             for (direction, end) in [-1, 1].into_iter().zip(ends) {

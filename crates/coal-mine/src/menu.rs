@@ -138,9 +138,10 @@ const GRAPHICS: [Item; 18] = [
     Item::Set(Field::BeamPattern),
     Item::Back,
 ];
-const DISPLAY: [Item; 7] = [
+const DISPLAY: [Item; 8] = [
     Item::Set(Field::Language),
     Item::Set(Field::Fullscreen),
+    Item::Set(Field::ResolutionScale),
     Item::Set(Field::ViewWidth),
     Item::Set(Field::Brightness),
     Item::Set(Field::VSync),

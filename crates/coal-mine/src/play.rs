@@ -110,6 +110,7 @@ impl Play {
             gamma: settings.gamma(),
             shadow_quality: settings.graphics.shadow_filter,
             relief: settings.graphics.relief,
+            resolution_scale: settings.resolution_scale,
         }
     }
 
@@ -1015,7 +1016,10 @@ mod tests {
                     panic!("row {index} of {expected:?} is not a setting");
                 };
                 let before = play.settings().value_text(field);
-                let key = if matches!(field, Field::Volume | Field::ViewWidth) {
+                let key = if matches!(
+                    field,
+                    Field::Volume | Field::ResolutionScale | Field::ViewWidth
+                ) {
                     KeyCode::ArrowLeft
                 } else {
                     KeyCode::ArrowRight
