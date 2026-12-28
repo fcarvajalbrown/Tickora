@@ -445,12 +445,26 @@ def with_borders(rock, entry, level, relief, edges, fade):
     return mixed / total
 
 
+def met_at_edges(sides, x, z, height, coarse_x, coarse_z, coarse_height):
+    height = height.copy()
+    for rock_there, along_x, at in zip(sides, (False, True, False, True), (HALF, HALF, -HALF, -HALF)):
+        if rock_there:
+            continue
+        if along_x:
+            column, coarse = int(np.argmin(np.abs(z[0] - at))), int(np.argmin(np.abs(coarse_z[0] - at)))
+            height[:, column] = np.interp(x[:, column], coarse_x[:, coarse], coarse_height[:, coarse])
+        else:
+            row, coarse = int(np.argmin(np.abs(x[:, 0] - at))), int(np.argmin(np.abs(coarse_x[:, 0] - at)))
+            height[row] = np.interp(z[row], coarse_z[coarse], coarse_height[coarse])
+    return height
+
+
 def parse(key):
     sides, corners = key.split("_")
     return tuple(value == "1" for value in sides), tuple(value == "1" for value in corners)
 
 
-def floor(rock, kind_name, key, index, level):
+def floor(rock, kind_name, key, index, level, heights_alone=False):
     entry = rock.spec["floors"]
     sides, corners = parse(key)
     x, z = lattice(sides, entry["cells"][level], entry["under_wall_cm"])
@@ -515,6 +529,11 @@ def floor(rock, kind_name, key, index, level):
     height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow - ditch
     hollow = np.maximum(hollow, channel)
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
+    if heights_alone:
+        return x, z, height
+    coarsest = len(entry["cells"]) - 1
+    if level < coarsest:
+        height = met_at_edges(sides, x, z, height, *floor(rock, kind_name, key, index, coarsest, True))
     points = np.stack([x, height, z], axis=-1)
     normals = glb.unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
     at = points / shapes.METRE

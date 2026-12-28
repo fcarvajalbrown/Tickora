@@ -213,6 +213,24 @@ class PiecesTest(unittest.TestCase):
                     met += 1
         self.assertGreater(met, 150)
 
+    def test_a_floor_meets_its_neighbour_at_every_distance(self):
+        met = 0
+        for (name, level), made in self.made.items():
+            sides = name.split("_")[-3] if name.startswith("look_floor") else ""
+            if level == 2 or len(sides) != 4 or set(sides) - {"0", "1"}:
+                continue
+            points, coarse = centimetres(made), centimetres(self.made[name, 2])
+            for rock_there, (axis, sign) in zip(sides, ((0, 1), (2, 1), (0, -1), (2, -1))):
+                if rock_there == "1":
+                    continue
+                here = points[np.abs(points[:, axis] - sign * rock.HALF) < 0.01]
+                there = coarse[np.abs(coarse[:, axis] - sign * rock.HALF) < 0.01]
+                along, first = np.unique(np.round(there[:, 2 - axis], 2), return_index=True)
+                line = np.interp(here[:, 2 - axis], along, there[first, 1])
+                self.assertLess(np.abs(here[:, 1] - line).max(), 0.005, (name, level, axis, sign))
+                met += 1
+        self.assertGreater(met, 100)
+
 
 class LivedInRockTest(unittest.TestCase):
     def shades(self, index):
