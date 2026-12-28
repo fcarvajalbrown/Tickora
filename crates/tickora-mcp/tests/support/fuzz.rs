@@ -344,6 +344,14 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         let what = *pick(rng, &["item", "meter"]);
         arguments = json!({ "what": what, "name": "fear", "to": pick(rng, &["fear", "dread"]) });
     }
+    if name == "tickora_level_picture" && rng.chance(1, 2) {
+        let view = *pick(rng, &["lit", "lit_wireframe", "triangles", "culling", "cost"]);
+        arguments = json!({ "width": 64, "height": 64, "view_mode": view });
+        if rng.chance(1, 2) {
+            arguments["look_at"] = json!([pick(rng, &IDS)]);
+            arguments["outlines"] = json!(["collision", "triggers", "senses"]);
+        }
+    }
     if name == "tickora_read_backups" && rng.chance(1, 2) {
         arguments = json!({});
     }

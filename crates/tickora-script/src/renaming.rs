@@ -140,12 +140,12 @@ pub fn renaming(project: &Project, named: Named, from: &str, to: &str) -> Result
     if old == new {
         return Err(format!("It is called {to} already"));
     }
-    if project.text(&new).is_some() {
-        return Err(format!("{new} is already there. Choose another name"));
-    }
     let text = project
         .text(&old)
         .ok_or_else(|| format!("{old} is not in this project"))?;
+    if project.text(&new).is_some() {
+        return Err(format!("{new} is already there. Choose another name"));
+    }
     let Followed { commands, by_hand } = followed(project, named, from, to);
     let (own, others): (Vec<Command>, Vec<Command>) = commands
         .into_iter()
