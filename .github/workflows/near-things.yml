@@ -97,4 +97,5 @@ jobs:
         with:
           cache: release
       - name: Try them in the game's own tests
-        run: cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: look::near look::dressing every_tile_and_heading
+        run: |
+          cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: look::near look::dressing every_tile_and_heading
