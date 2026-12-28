@@ -363,6 +363,49 @@ class WoodAndLitterTest(unittest.TestCase):
                 self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
                 self.assertLess(painted[..., 11][foot].mean(), 0.6 * painted[..., 11][chest].mean(), (seed, style))
 
+    def test_a_split_board_is_shut_and_has_no_straight_edge_across_its_end(self):
+        for seed in range(12):
+            for wide, thick in ((16.0, 2.6), (2.6, 16.0)):
+                for rows in (1, 2):
+                    made = wood.board(np.random.default_rng(seed), 120.0, wide, thick, rows, (4.0, 5.0))
+                    self.assertEqual(shapes.open_edges(made), 0, (seed, wide, rows))
+                    self.assertGreater(shapes.volume(made), 0.0, (seed, wide, rows))
+                    points = made[..., :3].reshape(-1, 3) * shapes.METRE
+                    broad = 0 if wide > thick else 2
+                    for end in (points[points[:, 1] > 115.0 + 0.01], points[points[:, 1] < 4.0 - 0.01]):
+                        front = end[end[:, 2 - broad] > np.median(end[:, 2 - broad])]
+                        edge = np.unique(np.round(front[:, [broad, 1]], 3), axis=0)
+                        self.assertGreaterEqual(len(edge), 5, (seed, wide, rows))
+                        self.assertLess(forms.straight_run(edge, 0.2), 0.8 * 16.0, (seed, wide, rows))
+
+    def test_a_short_log_is_not_cut_square(self):
+        for seed in range(12):
+            made = wood.log(np.random.default_rng(seed), 50.0, 12.0, 8)
+            self.assertEqual(shapes.open_edges(made), 0, seed)
+            self.assertGreater(shapes.volume(made), 0.0, seed)
+            points = np.unique(np.round(made[..., :3].reshape(-1, 3) * shapes.METRE, 3), axis=0)
+            for end in (points[points[:, 1] < 25.0], points[points[:, 1] > 25.0]):
+                self.assertGreater(np.ptp(end[:, 1]), 0.7, seed)
+                self.assertLess(np.ptp(end[:, 1]), 6.0, seed)
+
+    def test_the_end_of_a_cap_is_hewn_and_its_middle_and_every_foot_stay(self):
+        lying = shapes.moved(pole(1), shapes.turn("x", 90.0), (0.0, 2.05, -1.8))
+        standing = shapes.moved(pole(2), None, (3.0, 0.0, 0.0))
+        for corners, foot in ((lying, False), (standing, True)):
+            made = wood.hewn({"pole": corners, timber.IRON: corners[:2]}, ("pole", timber.FRESH), [1, 2, 3])
+            np.testing.assert_array_equal(made[timber.IRON], corners[:2])
+            axis = 1 if foot else 2
+            before, after = corners[..., :3].reshape(-1, 3) * shapes.METRE, made["pole"][..., :3].reshape(-1, 3) * shapes.METRE
+            along = before[:, axis] - before[:, axis].min()
+            middle = (along > 20.0) & (along < 340.0)
+            np.testing.assert_allclose(after[middle], before[middle], atol=1e-9)
+            for end, stays in ((along < 0.1, foot), (along > 359.9, False)):
+                if stays:
+                    np.testing.assert_allclose(after[end], before[end], atol=1e-9)
+                else:
+                    self.assertGreater(np.ptp(after[end][:, axis]), 0.7)
+                    self.assertLess(np.abs(after[end] - before[end]).max(), 9.0)
+
     def test_no_wood_gives_back_as_much_light_as_the_palest_rock(self):
         one = SPEC["materials"]["one"]
         rock_tone = min(np.mean(one[name]["tone"]) for name in ("stone_shale", "stone_fault"))

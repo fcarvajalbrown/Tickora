@@ -70,6 +70,17 @@ CAP_UNDER_SHADE = 0.45
 CAP_UNEVEN = 0.3
 CAP_WET = 0.55
 CAP_WET_FROM = (0.35, 0.95)
+TEETH = 4
+CHOP_LEAN = (0.08, 0.3)
+CHOP_RAGGED = 0.04
+HEWN_FROM_CM = 120.0
+HEWN_REACH_CM = 9.0
+HEWN_LEAN = (0.05, 0.16)
+HEWN_RAGGED = 0.06
+HEWN_TAPER = 0.2
+HEWN_ABOVE_CM = 20.0
+SPLIT_CM = (2.5, 6.0)
+SAWN_SPLIT_CM = (1.5, 3.0)
 
 
 def frame_of(points):
@@ -166,6 +177,20 @@ def style_of(spec, kind, index):
     return KIND_STYLE.get(kind, "old")
 
 
+def chopped(made, rng, long_cm, thick_cm):
+    cut = rng.spawn(1)[0]
+    across, up, deep = np.moveaxis(made[..., :3] * shapes.METRE, -1, 0)
+    turn, out = np.arctan2(across, deep), np.hypot(across, deep)
+    moved_cm = np.zeros_like(up)
+    for end, way in ((0.0, 1.0), (long_cm, -1.0)):
+        towards, wave = cut.uniform(0.0, 2.0 * math.pi, 2)
+        lean = cut.uniform(*CHOP_LEAN) * (out * np.cos(turn - towards) + thick_cm / 2.0)
+        ragged = CHOP_RAGGED * 2.0 * out * (1.0 + np.sin(3.0 * turn + wave))
+        moved_cm += np.where(np.abs(up - end) < 0.01, way * np.maximum(lean + ragged, 0.0), 0.0)
+    made[..., 1] += moved_cm / shapes.METRE
+    return made
+
+
 def log(rng, long_cm, thick_cm, sides, rows=1):
     bumps = rng.uniform(0.9, 1.1, (rows + 1, sides))
     bend = rng.uniform(-0.012, 0.012, 2)
@@ -175,9 +200,11 @@ def log(rng, long_cm, thick_cm, sides, rows=1):
         return out * bumps[row]
 
     made = shapes.lathe([(thick_cm / 2.0 / shapes.METRE, long_cm / shapes.METRE * row / rows) for row in range(rows + 1)], sides, 1.0, 70.0, radius)
+    made = chopped(made, rng, long_cm, thick_cm)
     part = made[..., 1] / (long_cm / shapes.METRE)
     made[..., 0] += bend[0] * np.sin(math.pi * part)
     made[..., 2] += bend[1] * np.sin(math.pi * part)
+    made[..., 3:6] = shapes.smooth_normals(made[..., :3], 70.0)
     return made
 
 
@@ -196,7 +223,44 @@ def prism(long_cm, wide_cm, deep_cm, rows=1):
     return made
 
 
-def worn(rng, long_cm, wide_cm, deep_cm, rows, edges_cm, ragged_cm=0.0, twist_deg=0.0):
+def outward(triangles, middle):
+    triangles = np.asarray(triangles)
+    wrong = (np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0]) * (triangles.mean(axis=1) - middle)).sum(axis=1) < 0.0
+    return np.where(wrong[:, None, None], triangles[:, ::-1], triangles)
+
+
+def upward(triangles, way):
+    triangles = np.asarray(triangles)
+    wrong = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])[:, 1] * way < 0.0
+    return np.where(wrong[:, None, None], triangles[:, ::-1], triangles)
+
+
+def torn_end(rng, ring, way, split_cm, wide_way):
+    ring = ring if wide_way else np.roll(ring, -2, axis=0)
+    share = np.linspace(0.0, 1.0, TEETH + 1)
+    share[1:-1] += rng.uniform(-0.2, 0.2, TEETH - 1) / TEETH
+    middle = TEETH // 2
+    first = rng.uniform(0.3, 1.0, TEETH + 1)
+    edges, sides = [], []
+    for left, right, high in ((0, 7, first), (3, 4, np.clip(first + rng.uniform(-0.15, 0.15, TEETH + 1), 0.25, 1.0))):
+        for near, far in ((middle - 1, middle), (middle + 1, middle)):
+            reach = share if near < middle else 1.0 - share
+            high[middle] = min(high[middle], 0.9 * high[near] * reach[far] / reach[near])
+        edge = ring[left] + (ring[right] - ring[left]) * share[:, None]
+        edge[:, 1] += way * high * split_cm / shapes.METRE
+        edges.append(edge)
+        sides += [(ring[left], edge[at], edge[at + 1]) for at in range(middle)]
+        sides += [(ring[right], edge[at], edge[at + 1]) for at in range(middle, TEETH)]
+        sides.append((ring[left], edge[middle], ring[right]))
+    front, back = edges
+    for corners, at in (((0, 1, 2, 3), 0), ((7, 6, 5, 4), TEETH)):
+        a, b, c, d = (ring[corner] for corner in corners)
+        sides += [(a, b, front[at]), (b, back[at], front[at]), (b, c, back[at]), (c, d, back[at])]
+    faces = [triangle for at in range(TEETH) for triangle in ((front[at], front[at + 1], back[at + 1]), (front[at], back[at + 1], back[at]))]
+    return np.concatenate([outward(sides, ring.mean(axis=0)), upward(faces, way)])
+
+
+def worn(rng, long_cm, wide_cm, deep_cm, rows, edges_cm, ragged_cm=0.0, twist_deg=0.0, split_cm=(0.0, 0.0)):
     half_wide, half_deep = wide_cm / 2.0, deep_cm / 2.0
     signs = ((1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0))
     wear = np.clip(1.0 + 0.5 * np.cumsum(rng.uniform(-1.0, 1.0, (rows + 1, 4)), axis=0), 0.35, 2.4)
@@ -217,22 +281,28 @@ def worn(rng, long_cm, wide_cm, deep_cm, rows, edges_cm, ragged_cm=0.0, twist_de
         across = ring[:, 0] * math.cos(angle) - ring[:, 1] * math.sin(angle)
         deep = ring[:, 0] * math.sin(angle) + ring[:, 1] * math.cos(angle)
         up = np.full(len(ring), long_cm * part)
-        if ragged_cm and row in (0, rows):
+        split = split_cm[0] if row == 0 else split_cm[1] if row == rows else 0.0
+        if split:
+            up += split * (1.0 if row == 0 else -1.0)
+        elif ragged_cm and row in (0, rows):
             up += rng.uniform(0.0, ragged_cm, len(ring)) * (1.0 if row == 0 else -1.0)
         rings.append(np.stack([across, up, deep], axis=-1) / shapes.METRE)
-    low, high = (np.array([0.0, rings[at][:, 1].mean(), 0.0]) for at in (0, -1))
-    points = np.concatenate([shapes.quads(lower, upper) for lower, upper in zip(rings, rings[1:])] + [shapes.fan(rings[0], low)[:, ::-1], shapes.fan(rings[-1], high)])
+    ends = []
+    for at, way, split in ((0, -1.0, split_cm[0]), (-1, 1.0, split_cm[1])):
+        lid = shapes.fan(rings[at], np.array([0.0, rings[at][:, 1].mean(), 0.0]))
+        ends.append(torn_end(rng.spawn(1)[0], rings[at], way, split, wide_cm >= deep_cm) if split else lid if way > 0.0 else lid[:, ::-1])
+    points = np.concatenate([shapes.quads(lower, upper) for lower, upper in zip(rings, rings[1:])] + ends)
     flat = shapes.flat_normals(points)
     return np.concatenate([points, np.broadcast_to(flat[:, None, :], points.shape), np.zeros((*points.shape[:2], 2))], axis=-1)
 
 
-def board(rng, long_cm, wide_cm, thick_cm, rows=1):
+def board(rng, long_cm, wide_cm, thick_cm, rows=1, split_cm=(0.0, 0.0)):
     wide_cm = wide_cm * rng.uniform(0.9, 1.1)
-    if rows < 2:
+    if rows < 2 and not any(split_cm):
         made = prism(long_cm, wide_cm, thick_cm, rows)
     else:
         edge = [rng.uniform(*EDGE_WEAR) * min(wide_cm, thick_cm) ** 0.6 for _ in range(4)]
-        made = worn(rng, long_cm, wide_cm, thick_cm, rows, edge, rng.uniform(0.0, 2.2), rng.uniform(-3.0, 3.0))
+        made = worn(rng, long_cm, wide_cm, thick_cm, rows, edge, rng.uniform(0.0, 2.2), rng.uniform(-3.0, 3.0), split_cm)
     part = made[..., 1] / (long_cm / shapes.METRE)
     made[..., 2] += rng.uniform(-0.012, 0.012) * np.sin(math.pi * part)
     made[..., 0] += rng.uniform(-0.01, 0.01) * part
@@ -331,7 +401,7 @@ def squared(store, rng, piece, count, level):
     over_long = rng.uniform(298.0, 308.0)
     if level == 0:
         wide, deep = side_cm * rng.uniform(1.0, 1.15), side_cm * rng.uniform(1.0, 1.2)
-        over = worn(rng, over_long, wide, deep, 9, [rng.uniform(*EDGE_WEAR) * side_cm ** 0.6 * 1.6 for _ in range(4)], rng.uniform(0.5, 3.0), rng.uniform(-3.0, 3.0))
+        over = worn(rng, over_long, wide, deep, 9, [rng.uniform(*EDGE_WEAR) * side_cm ** 0.6 * 1.6 for _ in range(4)], rng.uniform(0.5, 3.0), rng.uniform(-3.0, 3.0), tuple(rng.spawn(1)[0].uniform(*SAWN_SPLIT_CM, 2)))
         over[..., 0] += rng.uniform(-0.025, 0.025) * np.sin(math.pi * over[..., 1] / (over_long / shapes.METRE))
     else:
         over = prism(over_long, side_cm * rng.uniform(1.0, 1.15), side_cm * rng.uniform(1.0, 1.2), rows)
@@ -369,6 +439,47 @@ def piece_of(spec, kind, index):
     return piece
 
 
+def hewn_log(points, middle, axes, rng):
+    axis = axes[0] * np.sign(axes[0][np.abs(axes[0]).argmax()])
+    along = (points - middle) @ axis
+    aside = points - middle - along[..., None] * axis
+    made = points.copy()
+    for end, way in ((float(along.min()), 1.0), (float(along.max()), -1.0)):
+        near = (along - end) * way < HEWN_REACH_CM
+        lean, turn, first, second = rng.uniform(*HEWN_LEAN), *rng.uniform(0.0, 2.0 * math.pi, 3)
+        if points[near][:, 1].mean() < HEWN_ABOVE_CM:
+            continue
+        part = np.clip(1.0 - (along - end) * way / HEWN_REACH_CM, 0.0, 1.0)
+        out = aside - aside[near].mean(axis=0)
+        one, two = out @ axes[1], out @ axes[2]
+        far = np.hypot(one, two)
+        reach = float(far[near].max())
+        angle = np.arctan2(one, two)
+        wave = 0.5 * (np.sin(2.0 * angle + first) + np.sin(5.0 * angle + second)) * np.minimum(far / reach, 1.0)
+        back = lean * (one * math.cos(turn) + two * math.sin(turn) + reach) + HEWN_RAGGED * 2.0 * reach * (1.0 + wave)
+        made += (way * part * back)[..., None] * axis - out * (HEWN_TAPER * part**2 * (1.0 + 0.5 * wave))[..., None]
+    return made
+
+
+def hewn(made, wooden, key):
+    names = sorted(name for name in made if name in wooden)
+    whole = np.concatenate([made[name] for name in names])
+    labels = scan_import.labelled(whole)
+    for label in np.unique(labels):
+        at = np.flatnonzero(labels == label)
+        points = whole[at, :, :3] * shapes.METRE
+        middle, axes, _ = frame_of(points)
+        if np.ptp((points - middle) @ axes[0]) < HEWN_FROM_CM:
+            continue
+        place = (np.round(middle / 5.0) + 1000.0).astype(int).tolist()
+        whole[at, :, :3] = hewn_log(points, middle, axes, np.random.default_rng([SEED, 97, *key, *place])) / shapes.METRE
+    found, start = dict(made), 0
+    for name in names:
+        found[name] = whole[start:start + len(made[name])]
+        start += len(made[name])
+    return found
+
+
 def timber_set(spec, store, kind, index, level):
     piece = piece_of(spec, kind, index)
     key = [spec["timber"]["seed"], list(timber.KINDS).index(kind), index]
@@ -384,6 +495,8 @@ def timber_set(spec, store, kind, index, level):
         made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
     if timber.NAILS[level] and store.picture in made and kind != "squared":
         made = timber.joined(made, timber.nails(made[store.picture], key))
+    if kind != "squared":
+        made = hewn(made, (store.picture, timber.FRESH), key)
     made = painted(made, key, style_of(spec, kind, index), store.picture, kind == "bent_cap")
     if timber.FRESH in made:
         ends = made[timber.FRESH]
@@ -512,7 +625,9 @@ def lagging_wall(spec, style, index, level):
                 short = rng.uniform(8.0, 0.45 * long) if roll > 1.0 - told["broken"] and not far else 0.0
                 tilt = rng.uniform(-1.6, 1.6) + (rng.uniform(4.0, 9.0) * rng.choice((-1.0, 1.0)) if rng.uniform() < told["slipped"] and not far else 0.0)
                 out = reach - LAG_STAKE_CM - thick_cm / 2.0 - rng.uniform(0.0, 1.2)
-                one = board(rng, long - short + 3.0, thick_cm, tall, (2, 1, 1)[level])
+                low, high = rng.spawn(1)[0].uniform(*SPLIT_CM, 2)
+                split = (low * (start > -149.0), high * (start + long - short < 149.0)) if level == 0 else (0.0, 0.0)
+                one = board(rng, long - short + 3.0, thick_cm, tall, (2, 1, 1)[level], split)
                 made.append(shapes.moved(one, shapes.turn("x", 90.0 + tilt), np.array([out, up + tall / 2.0, start - 1.5]) / shapes.METRE))
             start += long
         up += tall + rng.uniform(*told["gap_cm"]) * (2.0 if far else 1.0)

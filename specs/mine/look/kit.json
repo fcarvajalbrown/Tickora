@@ -201,7 +201,7 @@
  "lagging": {
   "what": "boards and poles laid from set to set behind the posts, where the ground is loose or the timber is new; the rock shows through where one is gone",
   "variants": 4,
-  "triangles": [1000, 380, 200],
+  "triangles": [1500, 380, 200],
   "styles": {
    "new_full": {"wood": "new", "foot_cm": [4, 18], "top_cm": [182, 200], "wide_cm": [13, 22], "gap_cm": [0.5, 5.0], "long_cm": [100, 200, 200, 300], "lost": 0.14, "broken": 0.08, "slipped": 0.06, "coal": 0.75, "shade": 0.62},
    "old_half": {"wood": "old", "foot_cm": [6, 30], "top_cm": [88, 128], "wide_cm": [12, 21], "gap_cm": [0.5, 7.0], "long_cm": [100, 100, 200, 300], "lost": 0.22, "broken": 0.14, "slipped": 0.14, "coal": 0.9, "shade": 0.8},

@@ -61,6 +61,8 @@ SLEEPER_SHADE = 0.8
 SLEEPER_SUNK_CM = 7.0
 SPLIT_END_CM = 9.0
 RAIL_ENDS_CM = (1.0, 3.5)
+RAIL_SPLIT_CM = (4.0, 5.0)
+FALLEN_SPLIT_CM = (5.0, 3.5)
 RAIL_ROWS = 2
 LAGGING_STYLES = (("old", 0.55), ("tarred", 0.3), ("sawn", 0.15))
 WIDTHS_CM = ((8.0, 13.0, 0.28), (14.0, 22.0, 0.47), (23.0, 31.0, 0.25))
@@ -224,20 +226,12 @@ def quiet(boards):
     return boards
 
 
-def split_end(board, long_cm):
-    top = board[..., 1] > (long_cm - 2.5) / shapes.METRE
-    lot = np.sin(board[..., 0] * 9173.0 + board[..., 2] * 3731.0) * 43758.5
-    board[..., 1] = np.where(top, board[..., 1] - SPLIT_END_CM / shapes.METRE * (lot - np.floor(lot)), board[..., 1])
-    board[..., 3:6] = shapes.flat_normals(board[..., :3])[:, None, :]
-    return board
-
-
-def rail_board(rng, ends, long_cm, wide_cm, thick_cm, level):
+def rail_board(rng, ends, long_cm, wide_cm, thick_cm, level, split_cm=(0.0, 0.0)):
     if level:
         return wood.board(rng, long_cm, wide_cm, thick_cm, 1)
     wide_cm = wide_cm * rng.uniform(0.9, 1.1)
     edge = [ends.uniform(*wood.EDGE_WEAR) * min(wide_cm, thick_cm) ** 0.6 for _ in range(4)]
-    made = wood.worn(ends, long_cm, wide_cm, thick_cm, RAIL_ROWS, edge, ends.uniform(*RAIL_ENDS_CM), ends.uniform(-2.0, 2.0))
+    made = wood.worn(ends, long_cm, wide_cm, thick_cm, RAIL_ROWS, edge, ends.uniform(*RAIL_ENDS_CM), ends.uniform(-2.0, 2.0), split_cm)
     part = made[..., 1] / (long_cm / shapes.METRE)
     made[..., 2] += rng.uniform(-0.012, 0.012) * np.sin(math.pi * part)
     made[..., 0] += rng.uniform(-0.01, 0.01) * part
@@ -261,20 +255,21 @@ def boards_wall(spec, index, level):
             elif inside and roll < LOST + BROKEN + ROTTEN:
                 foot = rng.uniform(14.0, 62.0)
                 long -= foot
-            one = wood.board(rng, long, wood.BOARD_THICK_CM * rng.uniform(0.8, 1.6), wide - gap, rows)
-            if inside and LOST <= roll < LOST + BROKEN and level == 0:
-                one = split_end(one, long)
+            is_broken = inside and LOST <= roll < LOST + BROKEN
+            is_rotten = inside and LOST + BROKEN <= roll < LOST + BROKEN + ROTTEN
+            split = (SPLIT_END_CM * is_rotten, SPLIT_END_CM * is_broken) if level == 0 else (0.0, 0.0)
+            one = wood.board(rng, long, wood.BOARD_THICK_CM * rng.uniform(0.8, 1.6), wide - gap, rows, split)
             lean = shapes.turn("x", rng.uniform(-2.4, 2.4)) @ shapes.turn("z", rng.uniform(-1.0, 0.4))
             groups.setdefault(style, []).append(at(one, [2.5 + rng.uniform(-0.8, 1.8), foot - 2.0, along + wide / 2.0], lean))
         along += wide
     for up in (rng.uniform(44.0, 72.0), rng.uniform(146.0, 180.0)):
         whole = rng.uniform() < 0.7 or level == timber.FAR_LEVEL
         long = 301.0 if whole else rng.uniform(120.0, 230.0)
-        rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level)
+        rail = rail_board(rng, ends, long, 4.0, rng.uniform(8.0, 14.0), level, (0.0, 0.0) if whole else RAIL_SPLIT_CM)
         start = -150.5 if whole or rng.uniform() < 0.5 else 150.5 - long
         rails.setdefault(pick(rng, BOARD_STYLES), []).append(at(rail, [5.8, up, start], shapes.turn("x", 90.0 + rng.uniform(-2.2, 2.2))))
     if level != timber.FAR_LEVEL and rng.uniform() < 0.6:
-        slipped = rail_board(rng, ends, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), level)
+        slipped = rail_board(rng, ends, rng.uniform(90.0, 150.0), 2.6, rng.uniform(11.0, 18.0), level, RAIL_SPLIT_CM)
         rails.setdefault("old", []).append(at(slipped, [7.4, rng.uniform(4.0, 40.0), rng.uniform(-90.0, 60.0)], shapes.turn("x", rng.uniform(8.0, 24.0) * rng.choice([-1.0, 1.0]))))
     boards = wooden(groups, [17, index])
     first_rail = len(boards)
@@ -476,8 +471,8 @@ def ground(across):
     return float(np.interp(150.0 - abs(across), GROUND_FAR_CM, GROUND_HIGH_CM))
 
 
-def flat(rng, long, wide, thick, place, yaw, style, seed, worn_rows=1):
-    one = wood.board(rng, long, wide, thick, worn_rows) if worn_rows > 1 else wood.prism(long, wide, thick)
+def flat(rng, long, wide, thick, place, yaw, style, seed, split_cm=(0.0, 0.0)):
+    one = wood.board(rng, long, wide, thick, 2, split_cm) if any(split_cm) else wood.prism(long, wide, thick)
     one[..., 1] -= long / 2.0 / shapes.METRE
     tilt = shapes.turn("y", yaw) @ shapes.turn("z", rng.uniform(-2.0, 2.0)) @ shapes.turn("x", 90.0)
     return wood.toned(at(one, [place[0], ground(place[1]) + thick / 2.0, place[1]], tilt), seed, style)
@@ -504,7 +499,7 @@ def handled(toned, key):
 
 
 def fallen(rng, found, along, side, out, yaw, long, level, style="old"):
-    join(found, TIMBER, handled(flat(rng, long, rng.uniform(11.0, 17.0), 2.4, [along, side * (138.0 - out)], yaw, style, [68, int(along) + 1000]), [68, int(along) + 1000]))
+    join(found, TIMBER, handled(flat(rng, long, rng.uniform(11.0, 17.0), 2.4, [along, side * (138.0 - out)], yaw, style, [68, int(along) + 1000], (0.0, 0.0) if level else FALLEN_SPLIT_CM), [68, int(along) + 1000]))
 
 
 def rail_on(rng, found, along, side, up, long, level, style):
