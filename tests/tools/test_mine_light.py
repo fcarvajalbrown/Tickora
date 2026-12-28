@@ -99,6 +99,12 @@ class MineLightTest(unittest.TestCase):
             )
             self.assertEqual(self.field("LANTERN", f"{state}_round_radius_cm"), round_it["radius"])
         self.assertEqual(self.field("LANTERN", "round_falloff"), lantern["round"]["falloff_pow"])
+        opened = lantern["open"]
+        filling = lantern["round"]["open"]
+        self.assertEqual(self.field("LANTERN", "open_dip"), opened["dip"])
+        self.assertEqual(self.field("LANTERN", "open_shadow_slope"), opened["shadow_slope_bias"])
+        self.assertEqual(self.field("LANTERN", "open_round_falloff"), filling["falloff_pow"])
+        self.assertEqual(self.field("LANTERN", "open_round_shine"), filling["shine"])
 
     def test_the_dark_is_the_one_written_down(self):
         eye = self.light["eye"]
