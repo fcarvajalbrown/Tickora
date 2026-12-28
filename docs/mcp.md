@@ -107,9 +107,17 @@ When `tickora.json` names no `first_level`, the game starts in the first level b
 - **Nothing snaps.** The numbers are taken as they are. In the editor the last chosen object goes to the grid and the others keep their distance to it.
 - **Nothing belongs to another object.** Objects have no parents, so nothing moves along that was not named: a door and its frame are two ids. A door keeps its key when either moves. After a delete, whatever pointed to a deleted object still names it, as in the editor, and `mistakes` says where.
 - **Nothing in the editor locks an object,** and one the person has hidden is changed all the same.
-- Deleting several objects asks nobody, as deleting one does not. Only files ask. **Undo brings them back only for a while:** the agent's list of steps goes when the server ends or an editor opens the project, and the editor's list goes when it closes. After that a saved deletion comes back from a backup, *File > Backups...* in the editor.
+- **Deleting many asks the person,** see below. **Undo brings them back only for a while:** the agent's list of steps goes when the server ends or an editor opens the project, and the editor's list goes when it closes. After that a saved deletion comes back from a backup, *File > Backups...* in the editor.
 - A copy or a deletion that leaves the level without a start, or with two, is told in `mistakes`: a game does not open it.
 - The answer shows the first 100 objects under `objects` and the number of all under `total`. A copy shows them all.
+
+**Deleting many objects.** The person decides what an agent may do: *Edit > Preferences* in the editor has *Allow*, *Ask* and *Deny*, and the number that counts as many. It begins with *Ask*, above 50 objects in one step.
+
+- With *Ask* the editor shows "Delete 352 of 352 objects in Cellar?", what is left, and *Delete* and *Keep*. `tickora_delete_object` answers with `answer` and `question` as `tickora_delete_file` does. A no holds two minutes for that level, for fewer objects too.
+- Deletes within five minutes count together, so three times 40 asks as well, with every agent that is linked. A deletion done again with `tickora_redo` counts, and above the number it is refused. After a yes the count begins anew.
+- With *Deny* it is refused, and so it is with *Ask* when no editor has the project open: nobody can answer. The refusal says so.
+- The setting is the person's and not the project's. It is in `editor-settings.json` in the data folder of the editor (`%LOCALAPPDATA%\Tickora\editor`, `~/.local/share/tickora/editor`). `tickora_open_project` tells it as `many_deletes`. No tool changes it, none writes to a file of that name, and one inside the project is not read.
+- Unsaved deletions that a server made alone are counted when it hands them to an editor. Above the number the rest stays undeleted, and `news` says so.
 
 All of these are one step each, made by the same code as in the editor. `templates/starter/tests/agent.rs` makes a second level with them, joins it to the first and walks from one to the other.
 
@@ -164,7 +172,7 @@ The menus and panels of the editor beside the tools, item by item. What is not i
 
 | In the editor | For an agent |
 | --- | --- |
-| *Open Project*, *Open Recent*, *Open Level*, selecting, *Hide*, *Go To*, layout, Preferences | Not wanted: the person's own view. Every tool takes the level it works in |
+| *Open Project*, *Open Recent*, *Open Level*, selecting, *Hide*, *Go To*, layout, Preferences | Not wanted: the person's own view and choices. Every tool takes the level it works in |
 | *Backups...*: see older copies and bring one back | Missing. It writes over the work of both, so it needs a question that shows what would change |
 | *Snap to Grid* for several objects | One call for each object. *Reset Turn and Size* is `"turn": [0, 0, 0]` with `"set": {"scale": null}` |
 | *Lit Wireframe*, *Triangles*, *Light Only*, *Culling*, *Graphics Cost*, *Collision*, *Triggers*, *Creature Senses* | `tickora_level_picture` has lit, unlit and wireframe. The others are drawn by code inside the editor |

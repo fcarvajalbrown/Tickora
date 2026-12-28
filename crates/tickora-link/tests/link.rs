@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
 use tickora_link::{
-    Client, Failed, Found, LinkFile, Listener, Made, Opened, Request, Shared, What, answer,
+    Client, Failed, Found, Guard, LinkFile, Listener, Made, Opened, Request, Shared, What, answer,
 };
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, Project,
@@ -139,7 +139,7 @@ fn serving<T: Send>(
             assert!(began.elapsed() < Duration::from_secs(30), "the link hangs");
             match listener.take() {
                 Some(asked) => {
-                    let (reply, did) = answer(desk, &asked.request);
+                    let (reply, did) = answer(desk, &mut Guard::default(), &asked.request);
                     made.extend(did);
                     asked.answer(reply);
                 }
@@ -362,7 +362,7 @@ fn a_change_that_takes_long_is_never_called_unmade() {
             }
         };
         std::thread::sleep(Duration::from_millis(9_300));
-        let (reply, _) = answer(&mut desk, &asked.request);
+        let (reply, _) = answer(&mut desk, &mut Guard::default(), &asked.request);
         asked.answer(reply);
         assert!(asking.join().unwrap().unwrap().0);
     });
@@ -407,7 +407,7 @@ fn an_agent_does_no_step_again_that_takes_a_file_away() {
         let delete = Command::new(&script, Edit::Script(None));
         desk.run(by, "Delete", vec![delete]).unwrap();
         assert!(desk.undo());
-        let (told, made) = answer(&mut desk, &Request::Redo);
+        let (told, made) = answer(&mut desk, &mut Guard::default(), &Request::Redo);
         assert!(told.compact().contains(why), "{by:?}: {}", told.compact());
         assert_eq!(made, None);
         assert!(desk.project.script(&script).is_some());

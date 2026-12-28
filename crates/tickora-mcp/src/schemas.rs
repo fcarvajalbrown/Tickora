@@ -523,6 +523,10 @@ fn opened_project() -> Value {
             "name": text(),
             "settings": { "type": "object" },
             "first_level": nullable(text()),
+            "many_deletes": object(
+                json!({ "rule": { "type": "string", "enum": ["allow", "ask", "deny"] }, "above": count() }),
+                &[],
+            ),
             "levels": list(level),
             "warnings": list(text()),
             "unsaved": list(text()),
@@ -612,10 +616,19 @@ fn level_step() -> Value {
             "objects": objects,
             "total": count(),
             "truncated": flag(),
+            "answer": answer(),
+            "question": nullable(count()),
             "mistakes": list(text()),
             "unsaved": list(text()),
         }),
-        &["objects", "total", "truncated", "mistakes"],
+        &[
+            "objects",
+            "total",
+            "truncated",
+            "answer",
+            "question",
+            "mistakes",
+        ],
     )
 }
 

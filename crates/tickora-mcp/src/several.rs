@@ -3,12 +3,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{Value, json};
 use tickora_core::path::AssetPath;
 use tickora_level::turning::{WORLD_AXES, turned};
-use tickora_project::{Command, Edit, Field, Hundredths, Level, Object, ObjectId};
+use tickora_link::Question;
+use tickora_project::{
+    Command, Edit, Field, Hundredths, Level, Object, ObjectId, deletion_of_objects,
+};
 
-use crate::desk::{Desk, OpenProject};
+use crate::desk::{Deleted, Desk, OpenProject};
 use crate::editing::{
     from_json, is_in, kind_named, lines_from, place_from, settings_from, step_result,
 };
+use crate::projects::{in_words, wait_from};
 use crate::scripts;
 use crate::tools::{Args, DEFAULT_QUERY_LIMIT, only, typed};
 
@@ -388,16 +392,43 @@ pub(crate) fn set(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 pub(crate) fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "id", "ids", "in_folder"])?;
+    only(
+        args,
+        &[
+            "level",
+            "id",
+            "ids",
+            "in_folder",
+            "question",
+            "wait_seconds",
+        ],
+    )?;
+    let (again, wait) = (typed(args, "question")?, wait_from(args)?);
     let open = desk.project()?;
     let file = crate::editing::chosen(open, args)?;
     let chosen = Chosen::from(open.level(&file)?, args)?;
     let had_starts = starts(open.level(&file)?);
-    let step = format!("Delete {}", chosen.shown());
-    let ids = chosen.objects.iter().map(|object| object.id().clone());
-    let commands = ids.map(|id| Command::new(&file, Edit::Delete(id)));
-    open.run(&step, commands.collect())?;
-    let mut told = step_result(open, &file, Some(&step), None);
+    let ids: Vec<ObjectId> = chosen.objects.iter().map(|it| it.id().clone()).collect();
+    let (step, commands) = deletion_of_objects(&open.project, &file, &ids)?;
+    let asks = if again.is_some() {
+        Deleted::MustAsk
+    } else {
+        open.delete(&step, commands)?
+    };
+    let (answer, step, number) = match asks {
+        Deleted::Done => (None, Some(step), None),
+        Deleted::MustAsk => {
+            let level = file.clone();
+            let about = Question::DeleteObjects { level, ids };
+            let (answer, done, number) = in_words(open.ask_the_person(&about, again, wait)?);
+            (Some(answer), done, number)
+        }
+    };
+    let mut told = step_result(open, &file, step.as_deref(), None);
+    if let Some(answer) = answer {
+        told["answer"] = json!(answer);
+        told["question"] = json!(number);
+    }
     told["total"] = json!(chosen.objects.len());
     told["mistakes"] = json!(mistakes(open, &file, had_starts));
     Ok(told)

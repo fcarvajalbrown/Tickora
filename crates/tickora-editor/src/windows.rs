@@ -1,7 +1,8 @@
 use egui::{
-    Align, ColorImage, Context, Frame, Grid, Id, Image as Picture, Layout, Modal, RichText,
-    ScrollArea, TextureHandle, TextureOptions, Ui, vec2,
+    Align, ColorImage, Context, DragValue, Frame, Grid, Id, Image as Picture, Layout, Modal,
+    RichText, ScrollArea, TextureHandle, TextureOptions, Ui, vec2,
 };
+use tickora_link::Rule;
 use tickora_render::Image;
 
 use crate::acts::{ACTS, Part};
@@ -22,6 +23,16 @@ const BACKUPS_WIDTH: f32 = 560.0;
 const MOUSE_WIDTH: f32 = 480.0;
 const MARGIN: i8 = 14;
 const KEYS_COLUMN: f32 = 120.0;
+const MOST_ABOVE: u32 = 10_000;
+const AGENT_DELETES: [(Rule, &str, &str); 3] = [
+    (Rule::Allow, "Allow", "It deletes them and you see one line"),
+    (
+        Rule::Ask,
+        "Ask",
+        "You say yes or no first. With no editor open it is refused",
+    ),
+    (Rule::Deny, "Deny", "It is refused"),
+];
 const COPIED: &str = "Copied";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -193,7 +204,28 @@ impl EditorApp {
                 chosen = Some(Order::Look(name.to_string()));
             }
         }
-        chosen
+        ui.add_space(8.0);
+        chosen.or(self.agent_deletes(ui))
+    }
+
+    fn agent_deletes(&self, ui: &mut Ui) -> Option<Order> {
+        let mut many = self.settings.get().agent_deletes;
+        let before = many;
+        ui.label("When an agent deletes many objects of a level");
+        for (rule, name, about) in AGENT_DELETES {
+            ui.radio_value(&mut many.rule, rule, name);
+            ui.indent(name, |ui| ui.weak(about));
+        }
+        ui.add_enabled_ui(many.rule != Rule::Allow, |ui| {
+            ui.horizontal(|ui| {
+                let label = ui.label("Many is more than");
+                let number = DragValue::new(&mut many.above).range(0..=MOST_ABOVE);
+                ui.add(number).labelled_by(label.id);
+                ui.label("objects");
+            });
+        });
+        ui.weak("Smaller deletes within five minutes count together. No agent can change this.");
+        (many != before).then_some(Order::AgentDeletes(many))
     }
 }
 

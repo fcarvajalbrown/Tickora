@@ -2,15 +2,17 @@ use std::path::Path;
 use std::time::Duration;
 
 use egui::{Button, Context, Key};
+use tickora_core::path::AssetPath;
 use tickora_link::{
-    Answered, Listener, Made, Opened, PlayOrder, Playing, Question, Questions, Request, What,
-    answer, refused,
+    Answered, COUNTED_TOGETHER, Listener, Made, Opened, PlayOrder, Playing, Question, Questions,
+    Request, Rule, What, answer, refused,
 };
-use tickora_project::{Author, Json, Step};
+use tickora_project::{Author, Json, ObjectId, Step};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Played, Said, kept_in};
 use crate::look;
+use crate::open::OpenProject;
 use crate::orders::Order;
 use crate::play::seed_from_the_clock;
 use crate::selection::Selection;
@@ -20,6 +22,7 @@ const APART_SECONDS: f64 = 0.5;
 const TAKEN: &str = "Another editor has this project open, so an agent works with that one";
 const RUNNING: &str = "the game is running";
 const STARTED_APART: &str = "Play in its own window";
+const NOT_ALLOWED: &str = "the person does not let an agent delete that many objects at once";
 const NO_PROJECT: &str = "the editor has no project open";
 
 pub(crate) fn named(step: &Step) -> String {
@@ -60,6 +63,7 @@ impl EditorApp {
         self.link_problem = None;
         self.agent = None;
         self.questions.forget();
+        self.guard.forget();
         self.shows_question = None;
         let (true, Some(project)) = (self.links_wanted, &self.project) else {
             return;
@@ -105,7 +109,7 @@ impl EditorApp {
             return refused(NO_PROJECT);
         };
         let before = project.file().clone();
-        let (reply, made) = answer(project, request);
+        let (reply, made) = answer(project, &mut self.guard, request);
         let left = *project.file() != before;
         if let Some(made) = made {
             self.said = Some(Said::Done(words(&made)));
@@ -121,12 +125,15 @@ impl EditorApp {
         let Some(project) = &self.project else {
             return refused(NO_PROJECT);
         };
-        let can_play = match about {
+        let may = match about {
             Question::PlayInWindow(_) => self.can_play_apart(),
+            Question::DeleteObjects { .. } if self.guard.many.rule == Rule::Deny => {
+                Err(NOT_ALLOWED.to_string())
+            }
             _ => Ok(()),
         };
         let fits = |about: &Question| {
-            can_play?;
+            may?;
             project.what_would_change(about).map(drop)
         };
         self.questions.ask(about, again, fits)
@@ -148,7 +155,16 @@ impl EditorApp {
             return Ok(STARTED_APART.to_string());
         }
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
-        project.do_as_agreed(about)
+        let done = project.do_as_agreed(about)?;
+        if let Question::DeleteObjects { level, .. } = about {
+            self.guard.forget();
+            self.agent = Some(Made {
+                what: What::Ran,
+                name: done.clone(),
+                touched: vec![(level.clone(), None)],
+            });
+        }
+        Ok(done)
     }
 
     pub(crate) fn ask_for_the_agent(&mut self, context: &Context) {
@@ -174,11 +190,22 @@ impl EditorApp {
             return;
         };
         let shown = project.file().clone();
-        let lines = project.what_would_change(&about);
+        let mut lines = project.what_would_change(&about);
+        let before = self.guard.recent();
+        if let (Question::DeleteObjects { .. }, Ok(lines), true) = (&about, &mut lines, before > 0)
+        {
+            let minutes = COUNTED_TOGETHER.as_secs() / 60;
+            lines.push(format!(
+                "It deleted {before} more in the last {minutes} minutes."
+            ));
+        }
         let is_left =
             matches!(&about, Question::DeleteFile(file) if project.is_only_on_the_disk(file));
         let (asks, yes, no) = match about {
             Question::DeleteFile(_) => ("The agent wants to delete:", "Delete", "Keep"),
+            Question::DeleteObjects { .. } => {
+                ("The agent wants to delete many objects:", "Delete", "Keep")
+            }
             Question::Settings(_) => (
                 "The agent wants to change the settings of the project:",
                 "Change",
@@ -211,6 +238,9 @@ impl EditorApp {
                 }
                 Question::DeleteFile(_) => {
                     "Undo brings it back. It leaves the disk when the project is saved."
+                }
+                Question::DeleteObjects { .. } => {
+                    "Undo brings them back while the editor stays open. A backup is made before the level is saved."
                 }
                 Question::Settings(_) => {
                     "This is written to tickora.json at once. Undo does not change it back."
@@ -341,6 +371,14 @@ impl EditorApp {
         self.agent
             .as_ref()
             .filter(|made| last.by() == Author::Agent && last.name() == made.name)
+    }
+
+    pub(crate) fn can_show_agent_step(&self) -> bool {
+        let here = self.project.as_ref().map(OpenProject::file);
+        let is_seen =
+            |(file, id): &(AssetPath, Option<ObjectId>)| id.is_some() || here != Some(file);
+        self.agent_step()
+            .is_some_and(|made| made.touched.iter().any(is_seen))
     }
 
     pub fn show_agent_step(&mut self, context: &Context) {

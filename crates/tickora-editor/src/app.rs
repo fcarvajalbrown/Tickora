@@ -12,7 +12,7 @@ use tickora_app::{PadEvent, Preview};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
 use tickora_level::add_placed_models;
-use tickora_link::{Listener, Made, Questions};
+use tickora_link::{Guard, Listener, Made, Questions};
 use tickora_objects::IS_NEW;
 use tickora_project::{Author, Command, ObjectId, material_name};
 
@@ -148,6 +148,7 @@ pub struct EditorApp {
     pub(crate) link_problem: Option<String>,
     pub(crate) agent: Option<Made>,
     pub(crate) questions: Questions,
+    pub(crate) guard: Guard,
     pub(crate) shows_question: Option<u64>,
     pub(crate) played: Option<Played>,
     pub(crate) answered_at: f64,
@@ -217,6 +218,7 @@ impl EditorApp {
             link_problem: None,
             agent: None,
             questions: Questions::default(),
+            guard: Guard::default(),
             shows_question: None,
             played: None,
             answered_at: f64::NEG_INFINITY,
@@ -312,6 +314,7 @@ impl EditorApp {
 
     pub fn with_settings(mut self, settings: SettingsFile) -> EditorApp {
         self.tools.mouse = settings.get().mouse;
+        self.guard.many = settings.get().agent_deletes;
         let look = settings.get().look.as_deref().map(ThemeFile::named);
         self.settings = settings;
         match look {
@@ -1335,7 +1338,7 @@ impl EditorApp {
                     .flatten();
                     if let Some(message) = self.message(warn) {
                         ui.label(message);
-                        if self.agent_step().is_some() {
+                        if self.can_show_agent_step() {
                             let undo = Act::Undo.known().keys_text(ui.ctx());
                             let button = ui.small_button("Show");
                             let button = button.on_hover_text(format!(

@@ -3,6 +3,7 @@ pub mod area;
 pub mod ecs;
 pub mod fx;
 pub mod hash;
+pub mod home;
 pub mod input;
 pub mod noise;
 pub mod path;

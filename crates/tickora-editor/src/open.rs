@@ -10,7 +10,7 @@ use tickora_project::folder::{ASSET_FOLDER, PROJECT_FILE};
 use tickora_project::{
     Author, Backup, Backups, Command, Copied, Edit, Json, Keep, Kinds, Level, LevelError,
     MATERIAL_ENDING, MODELS, ObjectId, Outside, Plan, Project, ProjectFile, ProjectFolder, Refusal,
-    SCRIPT_ENDING, Step, Why, deletion, is_graph, is_text_file, level_of,
+    SCRIPT_ENDING, Step, Why, deletion, deletion_of_objects, is_graph, is_text_file, level_of,
 };
 use tickora_script::check;
 use tickora_script::wiring::keeping_names;
@@ -461,6 +461,20 @@ impl OpenProject {
                 }
                 Ok(lines)
             }
+            Question::DeleteObjects { level, ids } => {
+                deletion_of_objects(&self.project, level, ids)?;
+                let from = self.project.level(level).ok_or("there is no such level")?;
+                let (all, gone) = (from.objects().len(), ids.len());
+                let left = match all - gone {
+                    1 => "1 object is left in it.".to_string(),
+                    left => format!("{left} objects are left in it."),
+                };
+                let name = from.shown_name(level);
+                Ok(vec![
+                    format!("Delete {gone} of {all} objects in {name}?"),
+                    left,
+                ])
+            }
             Question::PlayInWindow(level) => {
                 let file = level.as_ref().unwrap_or(&self.file);
                 match self.project.level(file) {
@@ -494,6 +508,12 @@ impl OpenProject {
                 self.folder.change_about(after)?;
                 self.is_another();
                 Ok(format!("Set {}", lines.join(", ")))
+            }
+            Question::DeleteObjects { level, ids } => {
+                let (name, commands) = deletion_of_objects(&self.project, level, ids)?;
+                self.run(Author::Agent, &name, commands)
+                    .map_err(|refusal| refusal.to_string())?;
+                Ok(name)
             }
             Question::PlayInWindow(_) => Err("a project does not play itself".to_string()),
         }

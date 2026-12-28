@@ -3,6 +3,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tickora_link::ManyDeletes;
 
 use crate::moves::MouseStyle;
 
@@ -16,6 +17,8 @@ pub struct Settings {
     pub mouse: MouseStyle,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub look: Option<String>,
+    #[serde(default)]
+    pub agent_deletes: ManyDeletes,
     #[serde(default)]
     recent: Vec<PathBuf>,
 }
@@ -34,6 +37,7 @@ impl Default for Settings {
             format: FORMAT.to_string(),
             mouse: MouseStyle::default(),
             look: None,
+            agent_deletes: ManyDeletes::default(),
             recent: Vec::new(),
         }
     }
