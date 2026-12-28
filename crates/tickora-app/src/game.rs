@@ -160,6 +160,10 @@ pub trait Game: Sized {
 
     fn wheel(&mut self, _turn: MouseScrollDelta) {}
 
+    fn close(&mut self) -> Action {
+        Action::Quit
+    }
+
     fn pad(&mut self, input: PadInput) -> Action {
         match menu_key(input.button, self.running()) {
             Some(code) => self.key(KeyInput {

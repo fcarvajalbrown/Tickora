@@ -611,6 +611,19 @@ impl tickora_app::Game for Play {
         Action::Stay
     }
 
+    fn close(&mut self) -> Action {
+        let asked = View::Page(Page::Confirm(Ask::Quit));
+        let before = self.view();
+        let is_over = self.ended().is_some() || self.game.stage.never_pauses();
+        if !self.menu.in_run || is_over || before == asked {
+            return Action::Quit;
+        }
+        self.pause();
+        self.menu.back();
+        self.menu.open(Page::Confirm(Ask::Quit));
+        self.acted(before)
+    }
+
     fn unplugged(&mut self) {
         if !self.game.stage.never_pauses() {
             self.pause();
@@ -885,6 +898,30 @@ mod tests {
         play.key(key(KeyCode::KeyQ, true));
         play.key(key(KeyCode::ArrowDown, true));
         assert_eq!(play.key(key(KeyCode::Enter, true)), Action::Quit);
+    }
+
+    #[test]
+    fn closing_the_window_in_a_run_asks_once_and_again_ends_the_game() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.stage_mut().set_grabbed(true);
+        run(&mut play, 5);
+        assert_eq!(play.close(), Action::ReleaseMouse);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Quit)));
+        assert_eq!(play.selected(), Some(Item::No));
+        let stopped = play.game().ticks();
+        run(&mut play, 5);
+        assert_eq!(play.game().ticks(), stopped);
+        assert_eq!(play.key(key(KeyCode::Enter, true)), Action::Stay);
+        assert_eq!(play.view(), View::Pause);
+        play.menu.open(Page::Controls);
+        assert_eq!(play.close(), Action::Stay);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Quit)));
+        assert_eq!(play.close(), Action::Quit);
+        assert_eq!(menu().close(), Action::Quit);
+        play.never_pause();
+        play.resume();
+        assert_eq!(play.close(), Action::Quit);
     }
 
     #[test]

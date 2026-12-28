@@ -116,6 +116,11 @@ impl<G: Game> Running<G> {
         self.settle(action)
     }
 
+    pub fn close(&mut self) -> Action {
+        let action = self.game.close();
+        self.settle(action)
+    }
+
     pub fn wheel(&mut self, turn: MouseScrollDelta) {
         if self.game.stage().focused() {
             self.game.wheel(turn);
@@ -321,6 +326,11 @@ mod tests {
         assert_eq!(running.frame(FRAME), Action::ReleaseMouse);
         assert_eq!(running.frame(FRAME), Action::Stay);
         assert_eq!(running.click(), Action::TakeMouse);
+    }
+
+    #[test]
+    fn closing_the_window_ends_a_game_that_does_not_ask() {
+        assert_eq!(playing().close(), Action::Quit);
     }
 
     #[test]

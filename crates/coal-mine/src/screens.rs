@@ -135,6 +135,10 @@ pub const CREDITS: [(Words, &str); 10] = [
     (Words::same(""), "Apache License 2.0"),
     (Words::new("Mixing", "Mezcla"), "Keel"),
 ];
+const NOT_SAVED: Words = Words::new(
+    "A short game. It does not save.",
+    "Un juego corto. No se guarda.",
+);
 const TONGUES: Words = Words::same("LANGUAGE, IDIOMA");
 const PAUSED: Words = Words::new("PAUSED", "EN PAUSA");
 const MARKS: [Words; 2] = [Words::new("faint", "tenue"), Words::new("clear", "clara")];
@@ -287,15 +291,13 @@ fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
     canvas.shade_left(0.75, 225.0);
     let Rule { at, size } = name_of_the_game(canvas, metrics);
     canvas.fill(at, (at.0 + size.0, at.1 + size.1), RULE);
-    let height = canvas.height as i32;
-    column(
-        canvas,
-        info,
-        metrics,
-        info.view.items(),
-        height * 52 / 100,
-        hits,
-    );
+    let top = canvas.height as i32 * 52 / 100;
+    let line = info.say(NOT_SAVED);
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let face = font::fitted(metrics.small, line, 0, room);
+    let y = (at.1 + size.1 + top - face.cap as i32) / 2;
+    shadowed(canvas, face, line, (metrics.margin, y), 0, DIM);
+    column(canvas, info, metrics, info.view.items(), top, hits);
 }
 
 fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
@@ -1039,7 +1041,7 @@ mod tests {
             .chain(MARKS)
             .chain(hud::GOAL)
             .chain(hud::KEY_HINTS)
-            .chain([RUN_SWITCHES, PAUSED, LOST, TONGUES])
+            .chain([RUN_SWITCHES, PAUSED, LOST, NOT_SAVED, TONGUES])
             .chain(outcomes.map(ending).into_iter().flat_map(|(a, b)| [a, b]))
             .chain(lines.map(|line| line.words()))
             .chain([SHE_FELL, SHE_FOLLOWED].into_iter().flat_map(|ending| {

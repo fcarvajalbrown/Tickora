@@ -172,6 +172,13 @@ impl<G: Game> App<G> {
         event_loop.exit();
     }
 
+    fn come_to_the_front(&self) {
+        if let Some(graphics) = &self.graphics {
+            graphics.window.set_minimized(false);
+            graphics.window.focus_window();
+        }
+    }
+
     fn grab(&mut self) {
         let Some(graphics) = &self.graphics else {
             return;
@@ -509,7 +516,14 @@ impl<G: Game> ApplicationHandler for App<G> {
             return;
         }
         match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
+            WindowEvent::CloseRequested if self.loading.is_some() => event_loop.exit(),
+            WindowEvent::CloseRequested => {
+                let action = self.running.close();
+                if action != Action::Quit {
+                    self.come_to_the_front();
+                }
+                self.act(event_loop, action);
+            }
             WindowEvent::Resized(size) => {
                 if let Some(graphics) = &mut self.graphics {
                     graphics
