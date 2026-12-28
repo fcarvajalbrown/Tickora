@@ -1002,9 +1002,11 @@ Levels are built from placed pieces, as in Amnesia. No level, kind or message us
 
 **The cellar, rebuilt.** First the same cellar: walls, floor, ceiling and stacks as meshes at the places where `look.rs` draws them now; start, creature, exit, door and flasks as working objects; the two lamps with their bulbs as `model` and `glow`. The door is set to `stops`, because a shut door stops the creature there today. It must be won and lost by the same ways. Its hashes and pictures are recorded anew, because the walls are now triangles and not boxes.
 
-**Built (step 26).** 352 objects, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. A test compared it with the letters piece by piece, until they went: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The key and the note come with step 28, as written below.
+**Built (step 26).** 352 objects then, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. A test compared it with the letters piece by piece, until they went: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The key and the note come with step 28, as written below.
 
-Then a second change shows what the engine can do, since every new project begins here: the door is locked and its key lies elsewhere, a note says where, one lamp goes out by a function on a trigger, a save place stands near the start and a checkpoint lies behind the door.
+**The second cellar, built (first half of step 28).** Four objects more, 356 in all, on the same map. The door to the hatch is locked. Its key lies on a plate on a crate in the oil room, under the hanging lamp, which is seen from the way in. A note beside the save lantern in the first room says so. The key's own event `taken` runs a function, and 1.5 seconds later the lamp over it goes out; no trigger is needed for that. The checkpoint stays by the oil, so it saves on the way to the key. The five sounds of step 25 play. `scenarios/win.json` reads, saves, takes the key, unlocks and climbs out. `tests/cellar.rs` lets a player be caught with the key, puts him back to the checkpoint and wins from there; a scenario file has no word for loading a save, so this one is a test.
+
+Time, before and after, with no build running (`cargo run --release --example places -- ticks`, then `time 2`; Ryzen 5 5500, RTX 3060, 1920x1080, twice each): a tick 0.022 and 0.022 ms before, 0.024 and 0.025 after, 99th percentile 0.134 and 0.136 before, 0.126 and 0.149 after. A frame from 18 places of the cellar takes 2.9 to 5.0 ms at the median in both, and no place differs by more than 0.15 ms. 37,841 triangles became 41,049.
 
 The models and sounds for that are made (step 25): `key`, `note`, `save_lantern`, `hanging_lamp` and `hanging_lamp_glow` in `meshes/things`, the last two with their origin at the light, and `door_locked`, `lock_turn`, `key`, `paper` and `save` in `audio`.
 
@@ -1030,6 +1032,26 @@ The times are guesses. Step 28 measures them with a person who has not done it b
 | 7 | Place a **trigger** around the key. Under When: *entered*, New function `darkness`, *Ceiling lamp*, *put out* |
 | 8 | Press Play. Try the door: "It is locked." Take the key, open the door, leave: "You are out." |
 | 9 | Save |
+
+**For the person who measures it.** Open: nobody has done it yet. The clock starts at click 1 and stops at click 11. What is typed is in `code`.
+
+Before, not counted: in the engine's folder `cargo run -p tickora-new -- ten-minutes`, `cd ../ten-minutes`, `cargo editor`, until the window is there.
+
+1. *File > Open Level > levels/empty_room.level.json*. *File > Save Level As...*, `Ten minutes`, Enter.
+2. Outliner, search `smc7`, click the wall it finds. Details: *Location* X `1000`. That opens the gap and closes the end of the passage.
+3. The same for four pieces, each with Ctrl+D first and then *Location* of the copy: `ge2s` X `900` (floor), `fyw3` X `900` (ceiling), `kr3g` X `900` Y `200` (wall), `vcp4` X `900` Y `400` (wall). Clear the search.
+4. *Add > Door > meshes/door_leaf.glb*. *Location* `800` `300` `0`, *Rotation* Yaw `180`, *Frame* meshes/doorway.glb, *Leaves* both, *Width* `172`, *Height* `212`, tick *Locked*.
+5. *Add > Key > meshes/things/key.glb*. *Location* `650` `650` `1`.
+6. Click the door. *Key*: choose the key.
+7. *Add > Exit*. *Location* `920` `300` `100`.
+8. *Add > Note > meshes/things/note.glb*. *Location* `20` `480` `130`. *Text*: `The key is in the dark corner.`
+9. *Add > Trigger*. *Location* `650` `650` `100`, *Size* `300` `300` `200`. **+ Add an event**, *Entered*, tick *Only the first time*. **+ Do something**, *Light > Put Out*.
+10. Alt+P, click in the view. Try the door, take the key, unlock the door with E, walk through, E.
+11. "You are out." Esc, Ctrl+S.
+
+| Who | Minutes | Slowest click | What was unclear |
+| --- | --- | --- | --- |
+| | | | |
 
 An agent does the same with `tickora_place_object`, `tickora_set_object` and `tickora_write_script`, then plays it with `tickora_step` and reads `tickora_object_events`.
 
@@ -1201,3 +1223,6 @@ Question 6 is answered: a checkpoint waits until the hunt is over. The others ar
 The twenty places of `cargo run --release --example places -- draw DIR` and the seven pictures of `scenarios/look.json` are byte for byte what they were before the bulb had its setting; `middle_room` shows a bulb. Nobody has looked at a wire of another length from near, nor at the setting in a window. In `templates/starter`:
 
 1. `cargo editor`, open the cellar, choose *Lamp by the oil* and drag *Wire Length*. The wire in the view follows. Take the tick away from *Hangs*: the bulb is gone and the warning says how to get it back.
+2. The second cellar is on `overnight/second-cellar`. Read GitHub run 52382949095 on fe19f2fe (`gh run view 52382949095`). If the job `games` fails, the reason is in `templates/starter/tests/cellar.rs` or in the changed levels of `crates/tickora-new/tests/new_game.rs`. If it is green, the branch can be merged.
+3. A person builds the small room from the list under "For the person who measures it" and writes the minutes into its table. The clicks were not tried in a window; a level with the same values was won by a scenario.
+4. Not looked at yet: the open note, the pack and the words on the screen in the new cellar, and the note in Spanish.

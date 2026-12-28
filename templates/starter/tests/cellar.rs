@@ -5,16 +5,18 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::level::{Plan, open};
 use starter_game::look::{self, Eye, place};
-use starter_game::parts::Lamp;
+use starter_game::parts::{Lamp, Outcome};
 use tickora_app::Place;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
-use tickora_core::sim::Runner;
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner};
 use tickora_mcp::Playable;
 use tickora_objects::{Objects, OilState, Wanted};
 use tickora_physics::{Channel, Placement, QueryParams, Shape};
+use tickora_play::mover::distance;
 use tickora_play::{Charge, Mover, Nodes};
 use tickora_project::{Hundredths, Object, Value};
 use tickora_render::{AdapterChoice, Display, Fog, Renderer, Scene3, ViewMode};
@@ -26,6 +28,7 @@ const BESIDE_THE_MIDDLE: [f64; 2] = [7.0, -11.0];
 const BEHIND_THE_WALLS: [u8; 4] = [255, 0, 255, 255];
 const FLOOR: &str = "meshes/floor.glb";
 const HALF_A_FLOOR: i32 = 100;
+const MOST_TICKS_OF_A_HUNT: u32 = 6_000;
 
 fn cellar() -> Plan {
     open(Place::named("cellar")).unwrap()
@@ -79,6 +82,12 @@ fn with_the_doors_open(plan: &Plan) -> Plan {
     Plan::of(level, kinds.clone(), None).unwrap()
 }
 
+fn floor_beside(nodes: &Nodes, thing: Location) -> Location {
+    let floor = Location::new(thing.x, thing.y, Fx::ZERO);
+    let close = nodes.points().filter(|point| point.z.abs() < Fx::ONE);
+    *close.min_by_key(|point| distance(**point, floor)).unwrap()
+}
+
 fn joined(nodes: &Nodes, from: Location, to: Location) -> bool {
     let near = |at| nodes.nearest(at, 90, 60);
     let Some((from, to)) = near(from).zip(near(to)) else {
@@ -90,10 +99,14 @@ fn joined(nodes: &Nodes, from: Location, to: Location) -> bool {
 #[test]
 fn the_cellar_can_be_won_and_the_door_is_in_the_way() {
     let plan = cellar();
-    let [start, creature, exit] = ["start", "creature", "exit"].map(|kind| the_only(&plan, kind));
+    let kinds = ["start", "creature", "exit", "key"];
+    let [start, creature, exit, key] = kinds.map(|kind| the_only(&plan, kind));
     let exit = Location::new(exit.x, exit.y, Fx::ZERO);
     let shut = ways(&plan);
     assert!(joined(&shut, creature, start) != joined(&shut, creature, exit));
+    let beside_the_key = floor_beside(&shut, key);
+    assert!(joined(&shut, start, beside_the_key));
+    assert!(!joined(&shut, exit, beside_the_key));
     let open = ways(&with_the_doors_open(&plan));
     assert!(joined(&open, creature, start) && joined(&open, creature, exit));
 }
@@ -179,6 +192,19 @@ fn no_gap_between_two_pieces_shows_what_is_behind_them() {
     assert!(seen_through.is_empty(), "{seen_through:?}");
 }
 
+fn waits_behind_the_door(plan: &Plan) -> bool {
+    let [start, creature] = ["start", "creature"].map(|kind| the_only(plan, kind));
+    !joined(&ways(plan), creature, start)
+}
+
+fn before(door: Location) -> Location {
+    Location::new(door.x + Fx::from_int(90), door.y, Fx::ZERO)
+}
+
+fn lock_of(door: Location) -> Location {
+    Location::new(door.x, door.y, Fx::from_int(110))
+}
+
 struct Walker {
     runner: Runner<Cellar>,
     log: InputLog<Command>,
@@ -205,6 +231,12 @@ impl Walker {
         self.saves.extend(self.runner.sim().wanted_saves());
     }
 
+    fn waits(&mut self, ticks: u32) {
+        for _ in 0..ticks {
+            self.says(&[]);
+        }
+    }
+
     fn feet(&self) -> Location {
         *self.runner.sim().player()
     }
@@ -221,12 +253,17 @@ impl Walker {
         }
     }
 
-    fn goes_to(&mut self, goal: Location) {
+    fn next_step(&self, goal: Location) -> Option<Location> {
         let goal = self.ways.nearest(goal, 200, 100).unwrap();
+        let here = self.ways.nearest(self.feet(), 100, 60).unwrap();
+        let route = self.ways.route(here, goal, 2);
+        let next = route.last().filter(|_| here != goal)?;
+        Some(Location::new(next.x, next.y, self.feet().z))
+    }
+
+    fn goes_to(&mut self, goal: Location) {
         for _ in 0..3_000 {
-            let here = self.ways.nearest(self.feet(), 100, 60).unwrap();
-            let route = self.ways.route(here, goal, 2);
-            let Some(next) = route.last().filter(|_| here != goal) else {
+            let Some(next) = self.next_step(goal) else {
                 self.says(&[Command::Move {
                     forward: 0,
                     right: 0,
@@ -237,10 +274,51 @@ impl Walker {
                 forward: 1,
                 right: 0,
             };
-            let level = Location::new(next.x, next.y, self.feet().z);
-            self.says(&[self.turns_to(level, 0.0), ahead]);
+            self.says(&[self.turns_to(next, 0.0), ahead]);
         }
         panic!("he never comes to {goal:?}, only to {:?}", self.feet());
+    }
+
+    fn saved(&self) -> Save {
+        let origin = Origin {
+            game: "test",
+            start: None,
+            seed: SEED,
+        };
+        self.runner.save(origin, &self.log).unwrap()
+    }
+
+    fn loads(&mut self, save: &Save) {
+        (self.runner, self.log) = Runner::load(Cellar::start(SEED), save).unwrap();
+    }
+
+    fn is_caught(&self) -> bool {
+        self.runner.sim().outcome() == Outcome::Caught
+    }
+
+    fn is_caught_by_the_creature_he_runs_at(&mut self) {
+        self.says(&[Command::Run(true)]);
+        for _ in 0..MOST_TICKS_OF_A_HUNT {
+            if self.is_caught() {
+                return;
+            }
+            let world = self.runner.sim().what_there_is();
+            let objects = self.runner.sim().things().objects();
+            let creature = objects.creatures(world).next().unwrap().at;
+            let ahead = Command::Move {
+                forward: 1,
+                right: 0,
+            };
+            let next = self.next_step(creature).unwrap_or(creature);
+            self.says(&[self.turns_to(next, 0.0), ahead]);
+        }
+        panic!("the creature never catches him");
+    }
+
+    fn unlocks(&mut self, door: Location) {
+        self.goes_to(before(door));
+        self.uses(lock_of(door), "unlock the door");
+        self.waits(60);
     }
 
     fn uses(&mut self, thing: Location, words: &str) {
@@ -273,4 +351,46 @@ fn he_saves_at_the_lantern_and_comes_to_the_oil_past_the_checkpoint() {
     let taken = sim.what_there_is().query::<OilState>();
     assert!(taken.iter().all(|(_, oil)| oil.taken));
     assert!(sim.player::<Charge>().left > before);
+}
+
+#[test]
+fn who_is_caught_with_the_key_goes_back_to_the_checkpoint_and_still_wins() {
+    let plan = Arc::new(cellar());
+    let kinds = ["key", "door", "exit"];
+    let [key, door, exit] = kinds.map(|kind| the_only(&plan, kind));
+    if waits_behind_the_door(&plan) {
+        return;
+    }
+    let mut walker = Walker::new();
+    walker.says(&[Command::Lamp]);
+    walker.goes_to(key);
+    assert_eq!(walker.saves, [Wanted::Checkpoint]);
+    let checkpoint = walker.saved();
+    walker.uses(key, "take the door key");
+    walker.is_caught_by_the_creature_he_runs_at();
+
+    walker.loads(&checkpoint);
+    assert!(!walker.is_caught());
+    walker.uses(key, "take the door key");
+    walker.unlocks(door);
+    walker.goes_to(Location::new(exit.x, exit.y, Fx::ZERO));
+    walker.uses(exit, "climb out");
+    assert_eq!(walker.runner.sim().outcome(), Outcome::Escaped);
+}
+
+#[test]
+fn the_door_stays_shut_without_its_key_and_the_note_says_where_it_lies() {
+    let plan = Arc::new(cellar());
+    let [note, door] = ["note", "door"].map(|kind| the_only(&plan, kind));
+    let mut walker = Walker::new();
+    walker.says(&[Command::Lamp]);
+    walker.goes_to(note);
+    walker.uses(note, "read the letter");
+    let lines = plan.words_of("note-c8nt").unwrap().text.join(" ");
+    assert!(lines.contains("under the lamp"), "{lines}");
+    walker.says(&[Command::Use]);
+    walker.goes_to(before(door));
+    walker.uses(lock_of(door), "locked");
+    let said = walker.runner.sim().message().map(|(said, _)| said);
+    assert_eq!(said, Some("It is locked."));
 }
