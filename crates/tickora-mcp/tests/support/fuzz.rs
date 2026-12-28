@@ -340,12 +340,19 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
         }
         arguments = json!({ "name": "fear", "set": set });
     }
-    if name == "tickora_rename" && rng.chance(1, 2) {
+    if name == "tickora_rename" && rng.chance(4, 5) {
         let what = *pick(rng, &["item", "meter"]);
         arguments = json!({ "what": what, "name": "fear", "to": pick(rng, &["fear", "dread"]) });
+        if rng.chance(3, 4) {
+            let id = *pick(rng, &IDS[..3]);
+            arguments = json!({ "what": "object", "name": id, "to": pick(rng, &KINDS) });
+        }
     }
     if name == "tickora_level_picture" && rng.chance(1, 2) {
-        let view = *pick(rng, &["lit", "lit_wireframe", "triangles", "culling", "cost"]);
+        let view = *pick(
+            rng,
+            &["lit", "lit_wireframe", "triangles", "culling", "cost"],
+        );
         arguments = json!({ "width": 64, "height": 64, "view_mode": view });
         if rng.chance(1, 2) {
             arguments["look_at"] = json!([pick(rng, &IDS)]);
