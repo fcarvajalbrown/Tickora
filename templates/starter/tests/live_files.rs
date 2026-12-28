@@ -49,6 +49,8 @@ const ONE_WALL: &str = r#"{
   ]
 }"#;
 
+type Saved = (&'static str, Vec<u8>);
+
 struct Desk {
     folder: PathBuf,
     editor: Screenless,
@@ -387,7 +389,7 @@ fn how_long_a_changed_file_stops_the_game() {
     desk.editor.do_not_wait_for_small_pictures();
     desk.play();
     let flask = std::fs::read(desk.folder.join("assets/meshes/creature_body.glb")).unwrap();
-    let changes: [(&str, Option<(&str, Vec<u8>)>); 5] = [
+    let changes: [(&str, Option<Saved>); 5] = [
         ("nothing", None),
         ("a picture of 1,024", Some((PICTURE, painted(BLUE)))),
         (
