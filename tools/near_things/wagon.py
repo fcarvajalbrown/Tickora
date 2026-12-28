@@ -1,0 +1,203 @@
+import math
+import random
+
+import numpy as np
+
+from forge import Work, flat, unit
+from strips import strip
+
+SHEET = "near_wagon"
+LONG, WIDE, LOW, HIGH = 0.75, 0.40, 0.27, 0.80
+WHEEL, FLANGE = 0.105, 0.128
+TILT = (math.radians(-7), math.radians(-13))
+DROP = np.array((0.0, 0.0, -0.03))
+
+
+def leaning(points):
+    a, b = TILT
+    about_x = np.array(((1, 0, 0), (0, math.cos(a), -math.sin(a)), (0, math.sin(a), math.cos(a))))
+    about_y = np.array(((math.cos(b), 0, math.sin(b)), (0, 1, 0), (-math.sin(b), 0, math.cos(b))))
+    return np.asarray(points, float) @ (about_x @ about_y).T + DROP
+
+
+def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False, False), fine=True):
+    start, end = np.asarray(start, float), np.asarray(end, float)
+    along = unit(end - start)
+    up = unit(np.asarray(up, float) - along * (np.asarray(up, float) @ along))
+    out = np.cross(along, up)
+    length = np.linalg.norm(end - start)
+    lanes = 5 if fine else 2
+    stations = 5 if fine else 1
+    bow = rng.uniform(-0.006, 0.006)
+    ends = []
+    for is_broken in broken:
+        if is_broken:
+            ends.append([rng.uniform(0.0, 0.05) + 0.16 * max(0.0, math.sin(lane * 2.1 + rng.uniform(0, 2))) for lane in range(lanes + 1)])
+        else:
+            ends.append([rng.uniform(0.0, 0.004) for _ in range(lanes + 1)])
+    top, low = strip(SHEET, face)
+    side_top, side_low = strip(SHEET, "edge")
+    base = work.shift()
+    chip = 0.004 if fine else 0.0
+    front, back = [], []
+    for step in range(stations + 1):
+        share = step / stations
+        for lane in range(lanes + 1):
+            begin, finish = ends[0][lane], length - ends[1][lane]
+            at = begin + (finish - begin) * share
+            across = (lane / lanes - 0.5) * high
+            edge = lane in (0, lanes)
+            wave = bow * math.sin(math.pi * at / length) + (rng.uniform(-0.0015, 0.0015) if fine else 0.0)
+            inset = chip if edge else 0.0
+            wane = rng.uniform(0.0, 0.004) * (1 if lane == 0 else -1) if edge and fine else 0.0
+            point = start + along * at + up * (across + wane)
+            front.append((point + out * (thick / 2 + wave - inset), at, lane))
+            back.append((point + out * (-thick / 2 + wave + inset), at, lane))
+    index = lambda step, lane: step * (lanes + 1) + lane
+    count = len(front)
+    points = [point for point, _, _ in front + back]
+    faces, places = [], []
+    place = lambda entry: (base + entry[1], low + (top - low) * entry[2] / lanes)
+    for step in range(stations):
+        for lane in range(lanes):
+            quad = (index(step, lane), index(step + 1, lane), index(step + 1, lane + 1), index(step, lane + 1))
+            faces.append(quad)
+            places.append(tuple(place(front[at]) for at in quad))
+            faces.append(tuple(at + count for at in quad[::-1]))
+            places.append(tuple((place(back[at])[0] + 0.37, place(back[at])[1]) for at in quad[::-1]))
+        for lane in (0, lanes):
+            quad = (index(step, lane), index(step + 1, lane), index(step + 1, lane) + count, index(step, lane) + count)
+            faces.append(quad)
+            places.append(((base + front[quad[0]][1], side_top), (base + front[quad[1]][1], side_top), (base + front[quad[1]][1], side_low), (base + front[quad[0]][1], side_low)))
+    end_top, end_low = strip(SHEET, "end")
+    for step in (0, stations):
+        for lane in range(lanes):
+            quad = (index(step, lane), index(step, lane + 1), index(step, lane + 1) + count, index(step, lane) + count)
+            faces.append(quad)
+            left, right = lane / lanes * high + base, (lane + 1) / lanes * high + base
+            places.append(((left, end_top), (right, end_top), (right, end_top - thick), (left, end_top - thick)))
+    work.add(points, faces, places)
+
+
+def wheel(work, middle, axis, fine=True):
+    middle, axis = np.asarray(middle, float), unit(axis)
+    helper = np.array((0.0, 0.0, 1.0)) if abs(axis[2]) < 0.9 else np.array((1.0, 0.0, 0.0))
+    side = unit(np.cross(helper, axis))
+    other = np.cross(axis, side)
+    sides = 24 if fine else 12
+    round_at = lambda out, high: [middle + axis * high + out * (math.cos(t) * side + math.sin(t) * other) for t in 2 * np.pi * np.arange(sides) / sides]
+    top, low = strip(SHEET, "wheel")
+    centre_v = (top + low) / 2
+    centre_u = (0.5 + int(work.shift() * 4)) / 4
+    flat_place = lambda out, step: (centre_u + out * 0.92 * math.cos(2 * math.pi * step / sides), centre_v + out * 0.92 * math.sin(2 * math.pi * step / sides))
+
+    def rings(levels, rim=False):
+        points = np.concatenate([round_at(out, high) for out, high in levels])
+        faces, places = [], []
+        tread_top, tread_low = strip(SHEET, "tread")
+        for row in range(len(levels) - 1):
+            for step in range(sides):
+                after = (step + 1) % sides
+                faces.append((row * sides + step, row * sides + after, (row + 1) * sides + after, (row + 1) * sides + step))
+                if rim:
+                    v = [tread_top + (tread_low - tread_top) * at / (len(levels) - 1) for at in (row, row + 1)]
+                    around = 2 * math.pi * WHEEL / sides
+                    places.append(((step * around, v[0]), ((step + 1) * around, v[0]), ((step + 1) * around, v[1]), (step * around, v[1])))
+                else:
+                    places.append((flat_place(levels[row][0], step), flat_place(levels[row][0], step + 1), flat_place(levels[row + 1][0], step + 1), flat_place(levels[row + 1][0], step)))
+        work.add(points, faces, places)
+
+    half = 0.026
+    rings(((WHEEL - 0.004, half), (WHEEL, half - 0.004), (WHEEL + 0.002, -half + 0.014), (FLANGE - 0.003, -half + 0.008), (FLANGE, -half + 0.003), (FLANGE - 0.004, -half)), rim=True)
+    for sign, outer in ((1.0, WHEEL - 0.004), (-1.0, FLANGE - 0.004)):
+        rings(((outer, sign * half), (WHEEL - 0.02, sign * half), (WHEEL - 0.024, sign * (half - 0.012)), (0.046, sign * 0.007), (0.040, sign * (half + 0.004)), (0.036, sign * (half + 0.009)), (0.021, sign * (half + 0.009)), (0.0005, sign * (half + 0.006)))[: 8 if fine else 5])
+        if fine:
+            for spoke in range(5):
+                turn = 2 * math.pi * spoke / 5 + 0.3
+                out = math.cos(turn) * side + math.sin(turn) * other
+                inner, outer_end = middle + out * 0.038 + axis * sign * 0.016, middle + out * (WHEEL - 0.02) + axis * sign * 0.017
+                work.beam("band", inner, outer_end, flat(0.016, 0.016, 0.004), np.cross(axis, out), ends=False)
+            work.rivets("band", [middle + axis * sign * (half + 0.008) + 0.029 * (math.cos(t) * side + math.sin(t) * other) for t in 2 * np.pi * np.arange(4) / 4], axis * sign, 0.005, 0.005, 5)
+
+
+def strap(work, points, wide, side, fine=True):
+    for start, end in zip(points, points[1:]):
+        work.beam("band", start, end, flat(wide, 0.007, 0.0015 if fine else 0.0), side)
+
+
+def wreck(fine=True):
+    rng = random.Random(5)
+    work = Work(SHEET)
+    boards = Work(SHEET)
+    lean = lambda *points: [leaning(point) for point in points]
+    upright = leaning((0, 0, 1)) - leaning((0, 0, 0))
+    level = leaning((0, 1, 0)) - leaning((0, 0, 0))
+    ahead = leaning((1, 0, 0)) - leaning((0, 0, 0))
+    faces = ("plank_a", "plank_b", "plank_c")
+    floor_wide = 2 * (WIDE - 0.02)
+    for lane in range(5):
+        y = -WIDE + 0.02 + floor_wide * (lane + 0.5) / 5
+        plank(boards, rng, *lean((-LONG + 0.02, y, LOW + 0.02), (LONG - 0.02, y, LOW + 0.02)), floor_wide / 5 - 0.005, 0.035, level, faces[lane % 3], (lane in (1, 3), False), fine)
+    for index, z in enumerate((0.36, 0.535, 0.71)):
+        plank(boards, rng, *lean((LONG - 0.04, -WIDE + 0.02, z), (LONG - 0.04, WIDE - 0.02, z)), 0.168, 0.035, upright, faces[index], fine=fine)
+        end = LONG - 0.05 if index < 2 else -0.05
+        plank(boards, rng, *lean((-LONG, -WIDE + 0.02, z), (end, -WIDE + 0.02, z)), 0.168, 0.035, upright, faces[(index + 1) % 3], (False, index == 2), fine)
+    plank(boards, rng, *lean((-LONG, WIDE - 0.02, 0.36), (LONG - 0.05, WIDE - 0.02, 0.36)), 0.168, 0.035, upright, "plank_b", (True, False), fine)
+    plank(boards, rng, *lean((0.0, WIDE - 0.02, 0.535), (LONG - 0.02, WIDE - 0.02, 0.535)), 0.168, 0.035, upright, "plank_c", (True, False), fine)
+    plank(boards, rng, *lean((-LONG + 0.04, -WIDE + 0.02, 0.36), (-LONG + 0.04, 0.12, 0.35)), 0.168, 0.035, upright, "plank_a", (False, True), fine)
+    for e in (-0.2, 0.2):
+        plank(boards, rng, *lean((-LONG + 0.03, e, LOW - 0.032), (LONG - 0.03, e, LOW - 0.032)), 0.062, 0.09, upright, "plank_b", fine=fine)
+    for x, e, top in ((LONG - 0.08, -WIDE, HIGH + 0.02), (-LONG + 0.08, -WIDE, HIGH - 0.08), (LONG - 0.08, WIDE, HIGH), (-LONG + 0.08, WIDE, 0.5), (0.0, -WIDE, HIGH - 0.10), (0.02, WIDE, 0.63)):
+        out = np.sign(e)
+        y = e + out * 0.003
+        start, end = lean((x, y, LOW - 0.03), (x, y, top - 0.01))
+        work.beam("band", start, end, flat(0.055, 0.008, 0.002 if fine else 0.0), ahead)
+        turn = lean((x, y, LOW - 0.03), (x, e - out * 0.16, LOW - 0.034))
+        work.beam("band", *turn, flat(0.055, 0.008, 0.002 if fine else 0.0), ahead)
+        if fine:
+            heads = [leaning((x + s, y + out * 0.004, z)) for z in (0.33, 0.39, 0.50, 0.57, 0.68, 0.74) for s in (-0.012,) if z < top - 0.03]
+            work.rivets("band", heads, level * out, 0.0105, 0.008)
+    for z in (0.45, 0.80 - 0.012):
+        run = lean((LONG - 0.018, -WIDE + 0.0, z), (LONG - 0.018, WIDE, z))
+        work.beam("band", *run, flat(0.05, 0.007, 0.0015 if fine else 0.0), upright)
+        for e in (-WIDE, WIDE) if z < 0.6 else (-WIDE,):
+            out = np.sign(e)
+            back = lean((LONG - 0.018, e + out * 0.002, z), (LONG - 0.30, e + out * 0.002, z))
+            work.beam("band", *back, flat(0.05, 0.007, 0.0015 if fine else 0.0), upright)
+            if fine:
+                work.rivets("band", [leaning((LONG - at, e + out * 0.005, z)) for at in (0.14, 0.27)], level * out, 0.0105, 0.008)
+        if fine:
+            work.rivets("band", [leaning((LONG - 0.0145, y, z)) for y in (-0.3, -0.1, 0.1, 0.3)], ahead, 0.0105, 0.008)
+    work.ring("band", leaning((LONG + 0.03, 0.0, LOW - 0.03)), level, 0.042, 0.010, 16 if fine else 8, 8 if fine else 4)
+    work.tube("band", lean((LONG - 0.12, 0.0, LOW - 0.03), (LONG - 0.02, 0.0, LOW - 0.03)), 0.014, 8 if fine else 5)
+    axle = lean((0.4, -0.365, 0.215), (0.4, 0.365, 0.215))
+    work.tube("band", axle, 0.022, 12 if fine else 6)
+    for e in (-0.2, 0.2):
+        work.beam("band", *lean((0.33, e, 0.225), (0.47, e, 0.225)), flat(0.06, 0.05, 0.01 if fine else 0.0), upright)
+    for e in (-0.3, 0.3):
+        wheel(work, leaning((0.4, e, 0.215)), level * np.sign(e), fine)
+    wheel(work, (-1.0, 0.5, 0.118), (0.25, 1.0, 0.45), fine)
+    wheel(work, (-0.55, -0.72, 0.045), (0.1, 0.12, 1.0), fine)
+    work.tube("band", [(-0.98, 0.48, 0.1), (-0.62, 0.78, 0.04)], 0.022, 12 if fine else 6)
+    plank(boards, rng, (-0.7, 0.62, 0.045), (0.45, 0.98, 0.03), 0.168, 0.035, (-0.3, 0.95, 0.03), "plank_c", (True, True), fine)
+    plank(boards, rng, (-0.95, -0.1, 0.035), (-1.25, 0.95, 0.06), 0.16, 0.035, (0.95, 0.3, 0.1), "plank_a", (True, False), fine)
+    if fine:
+        for x, y, turn in ((-0.5, -0.45, 0.4), (-1.15, -0.4, 2.0), (0.1, 0.75, 1.1)):
+            way = np.array((math.cos(turn), math.sin(turn), 0.03))
+            plank(boards, rng, np.array((x, y, 0.018)), np.array((x, y, 0.018)) + way * rng.uniform(0.18, 0.32), 0.05, 0.02, np.cross((0, 0, 1), way), "plank_b", (True, True), fine)
+    return work, boards, coal(rng, fine)
+
+
+def coal(rng, fine):
+    heap = Work("coal")
+    lumps = [(-0.86, 0.12, 0.26), (-0.72, -0.2, 0.3), (-1.05, -0.22, 0.22), (-0.6, 0.18, 0.25), (-0.35, 0.1, 0.24), (-1.18, 0.15, 0.17), (-0.95, -0.55, 0.18)]
+    for _ in range(48 if fine else 14):
+        away, turn = rng.uniform(0.0, 1.0) ** 0.7, rng.uniform(-math.pi, math.pi)
+        lumps.append((-0.85 + 0.55 * away * math.cos(turn), -0.03 + 0.68 * away * math.sin(turn), 0.15 * (1.15 - away) * rng.uniform(0.35, 1.0)))
+    for _ in range(12 if fine else 5):
+        lumps.append((rng.uniform(-0.62, 0.05), rng.uniform(-0.3, 0.3), rng.uniform(0.05, 0.12)))
+    for x, y, size in lumps:
+        inside = x > -0.66 and abs(y) < WIDE - 0.05
+        low = leaning((x, y, LOW + 0.04))[2] if inside else 0.0
+        heap.lump(rng, (x, y, low + size * 0.24), size)
+    return heap

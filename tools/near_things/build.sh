@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -W)"
+root="$(cd "$here/../.." && pwd -W)"
+blender="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.0/blender.exe}"
+sources="${SOURCES:-$root/work/near/sources}"
+made="${NEAR_WORK:-$root/work/near}/made"
+out="$root/assets/gen/near"
+jerrycan="$sources/metal_jerrycan"
+threads="${NEAR_THREADS:-4}"
+mkdir -p "$made" "$out/meshes"
+"$blender" -b -t "$threads" --python-exit-code 1 -P "$here/can.py" -- --out "$made" --model "$jerrycan/metal_jerrycan.gltf"
+"$blender" -b -t "$threads" --python-exit-code 1 -P "$here/build.py" -- --out "$made" --old "$root/assets/gen/mine/meshes"
+python "$here/paint_can.py" "$made" "$out" --model "$jerrycan"
+python "$here/sheets.py" "$out" --textures "${TEXTURES:-$sources}" --rust "${RUST:-$sources}"
+cp "$made"/near_*.glb "$out/meshes/"

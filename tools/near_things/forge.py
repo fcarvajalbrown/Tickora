@@ -1,0 +1,208 @@
+import math
+
+import bmesh
+import bpy
+import numpy as np
+
+from strips import METRES_ROUND, strip
+
+UP = np.array((0.0, 0.0, 1.0))
+
+
+def unit(vector):
+    vector = np.asarray(vector, float)
+    return vector / np.linalg.norm(vector)
+
+
+def across(along):
+    helper = UP if abs(along[2]) < 0.9 else np.array((1.0, 0.0, 0.0))
+    side = unit(np.cross(helper, along))
+    return side, np.cross(along, side)
+
+
+class Work:
+    def __init__(self, sheet):
+        self.sheet = sheet
+        self.points, self.faces, self.places = [], [], []
+        self.moved = 0
+
+    def shift(self):
+        self.moved += 1
+        return (self.moved * 0.381966) % 1.0
+
+    def add(self, points, faces, places):
+        base = len(self.points)
+        self.points += [tuple(point) for point in points]
+        self.faces += [tuple(base + corner for corner in face) for face in faces]
+        self.places += places
+
+    def grid(self, rings, us, vs, closed):
+        rings = np.asarray(rings, float)
+        rows, columns = rings.shape[:2]
+        faces, places = [], []
+        for row in range(rows - 1):
+            for column in range(columns if closed else columns - 1):
+                after = (column + 1) % columns
+                corners = ((row, column, column), (row, after, column + 1), (row + 1, after, column + 1), (row + 1, column, column))
+                faces.append(tuple(r * columns + c for r, c, _ in corners))
+                places.append(tuple((us[r], vs[p]) for r, _, p in corners))
+        self.add(rings.reshape(-1, 3), faces, places)
+
+    def tube(self, name, path, radius, sides=8, ends=True, repeats=1):
+        path = [np.asarray(point, float) for point in path]
+        radii = np.broadcast_to(radius, len(path))
+        top, low = strip(self.sheet, name)
+        lengths = np.concatenate(([0.0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(path, path[1:])])))
+        us = lengths / METRES_ROUND + self.shift()
+        rings = []
+        side = None
+        for index, middle in enumerate(path):
+            before, after = path[max(index - 1, 0)], path[min(index + 1, len(path) - 1)]
+            along = unit(after - before)
+            if side is None:
+                side, _ = across(along)
+            side = unit(side - along * (side @ along))
+            other = np.cross(along, side)
+            turn = 2 * math.pi * np.arange(sides) / sides
+            rings.append(middle + radii[index] * (np.cos(turn)[:, None] * side + np.sin(turn)[:, None] * other))
+        vs = top + (low - top) * np.arange(sides + 1) / sides
+        self.grid(rings, us, vs, True)
+        if ends:
+            self.cap(name, rings[0][::-1], us[0])
+            self.cap(name, rings[-1], us[-1])
+
+    def cap(self, name, ring, at=0.0):
+        ring = np.asarray(ring, float)
+        top, low = strip(self.sheet, name)
+        middle = ring.mean(axis=0)
+        normal = unit(sum(np.cross(a - middle, b - middle) for a, b in zip(ring, np.roll(ring, -1, axis=0))))
+        side, other = across(normal)
+        flat = np.stack([(ring - middle) @ side, (ring - middle) @ other], axis=1)
+        reach = max(np.abs(flat[:, 1]).max(), 1e-6)
+        room = min(reach / METRES_ROUND, (top - low) / 2) / reach
+        place = [(at + x / METRES_ROUND, (top + low) / 2 + y * room) for x, y in flat]
+        self.add(ring, [tuple(range(len(ring)))], [tuple(place)])
+
+    def beam(self, name, start, end, profile, side, closed=True, ends=True, cuts=None, end_name=None):
+        start, end = np.asarray(start, float), np.asarray(end, float)
+        along = unit(end - start)
+        side = unit(np.asarray(side, float) - along * (np.asarray(side, float) @ along))
+        other = np.cross(along, side)
+        shares = cuts or (0.0, 1.0)
+        base = self.shift()
+        length = np.linalg.norm(end - start)
+        ring = lambda share: np.array([start + (end - start) * share + side * x + other * y for x, y in profile["points"]])
+        rings = [ring(share) for share in shares]
+        for first, last, face_name in profile["faces"]:
+            top, low = strip(self.sheet, face_name or name)
+            picked = [at % len(profile["points"]) for at in range(first, last + 1)]
+            points = np.array([profile["points"][at] for at in picked])
+            steps = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))))
+            vs = top + (low - top) * steps / steps[-1]
+            us = [base + first * 0.13 + share * length / METRES_ROUND for share in shares]
+            self.grid([one[picked] for one in rings], us, vs, False)
+        if ends:
+            self.cap(end_name or name, rings[0][::-1], base)
+            self.cap(end_name or name, rings[-1], base)
+
+    def lathe(self, name, base, axis, profile, sides=16, rows=None):
+        base, axis = np.asarray(base, float), unit(axis)
+        side, other = across(axis)
+        top, low = rows or strip(self.sheet, name)
+        turn = 2 * math.pi * np.arange(sides) / sides
+        steps = np.concatenate(([0.0], np.cumsum([math.dist(a, b) for a, b in zip(profile, profile[1:])])))
+        vs = low + (top - low) * steps / steps[-1]
+        rings = [base + axis * high + out * (np.cos(turn)[:, None] * side + np.sin(turn)[:, None] * other) for high, out in profile]
+        widest = max(out for _, out in profile)
+        us = self.shift() + 2 * math.pi * widest / METRES_ROUND * np.arange(sides + 1) / sides
+        faces, places = [], []
+        for row in range(len(rings) - 1):
+            for column in range(sides):
+                after = (column + 1) % sides
+                faces.append((row * sides + column, row * sides + after, (row + 1) * sides + after, (row + 1) * sides + column))
+                places.append(((us[column], vs[row]), (us[column + 1], vs[row]), (us[column + 1], vs[row + 1]), (us[column], vs[row + 1])))
+        self.add(np.concatenate(rings), faces, places)
+
+    def ring(self, name, middle, axis, radius, thick, sides=16, round_sides=8):
+        middle, axis = np.asarray(middle, float), unit(axis)
+        side, other = across(axis)
+        path = [middle + radius * (math.cos(t) * side + math.sin(t) * other) for t in 2 * np.pi * np.arange(sides + 1) / sides]
+        top, low = strip(self.sheet, name)
+        rings = []
+        for index, at in enumerate(path):
+            out = unit(at - middle)
+            turn = 2 * math.pi * np.arange(round_sides) / round_sides
+            rings.append(at + thick * (np.cos(turn)[:, None] * out + np.sin(turn)[:, None] * axis))
+        us = self.shift() + 2 * math.pi * radius * np.arange(sides + 1) / sides
+        self.grid(rings, us, top + (low - top) * np.arange(round_sides + 1) / round_sides, True)
+
+    def lump(self, rng, middle, size, tile=1.5):
+        shape = np.array((1.0, rng.uniform(0.65, 0.95), rng.uniform(0.5, 0.75))) * size / 2
+        spots = np.array([[rng.gauss(0, 1) for _ in range(3)] for _ in range(16)])
+        spots = spots / np.abs(spots).max(axis=1)[:, None] ** 0.6 / np.linalg.norm(spots, axis=1)[:, None] ** 0.4 * shape
+        turn = rng.uniform(0, 2 * math.pi)
+        spots = spots @ np.array(((math.cos(turn), math.sin(turn), 0), (-math.sin(turn), math.cos(turn), 0), (0, 0, 1)))
+        work = bmesh.new()
+        for spot in spots:
+            work.verts.new(spot + np.asarray(middle, float))
+        hull = bmesh.ops.convex_hull(work, input=work.verts)
+        bmesh.ops.delete(work, geom=[one for one in hull["geom_interior"] if isinstance(one, bmesh.types.BMVert)], context="VERTS")
+        work.verts.index_update()
+        points = [np.array(vertex.co) for vertex in work.verts]
+        faces, places = [], []
+        shift = rng.uniform(0, 1), rng.uniform(0, 1)
+        for face in work.faces:
+            corners = tuple(vertex.index for vertex in face.verts)
+            main = int(np.argmax(np.abs(np.array(face.normal))))
+            kept = [axis for axis in range(3) if axis != main]
+            faces.append(corners)
+            places.append(tuple((points[at][kept[0]] / tile + shift[0], points[at][kept[1]] / tile + shift[1]) for at in corners))
+        work.free()
+        self.add(points, faces, places)
+
+    def rivets(self, name, places, axis, radius, high=None, sides=6):
+        high = high or radius * 0.6
+        for place in places:
+            self.lathe(name, place, axis, ((-0.002, radius), (high * 0.55, radius * 0.86), (high, radius * 0.4), (high * 1.05, 0.0005)), sides)
+
+    def item(self, name, sharp=38.0):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata(self.points, [], self.faces)
+        layer = mesh.uv_layers.new(name="UVMap")
+        layer.data.foreach_set("uv", np.array([place for face in self.places for place in face], np.float32).ravel())
+        mesh.materials.append(bpy.data.materials.get(self.sheet) or bpy.data.materials.new(self.sheet))
+        item = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(item)
+        bpy.context.view_layer.objects.active = item
+        for other in bpy.context.selected_objects:
+            other.select_set(False)
+        item.select_set(True)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.remove_doubles(threshold=2e-6)
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.mesh.quads_convert_to_tris()
+        bpy.ops.object.mode_set(mode="OBJECT")
+        mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
+        mesh.set_sharp_from_angle(angle=math.radians(sharp))
+        return item
+
+
+def flat(wide, thick, cut=0.0):
+    w, t = wide / 2, thick / 2
+    if cut <= 0.0:
+        return {"points": [(-w, t), (w, t), (w, -t), (-w, -t)], "faces": [(0, 1, None), (1, 2, None), (2, 3, None), (3, 4, None)]}
+    c = cut
+    points = [(-w, t - c), (-w + c, t), (w - c, t), (w, t - c), (w, c - t), (w - c, -t), (c - w, -t), (-w, c - t)]
+    return {"points": points, "faces": [(0, 3, None), (3, 4, None), (4, 7, None), (7, 8, None)]}
+
+
+def corner(wide, thick):
+    points = [(0, 0), (wide, 0), (wide, thick), (thick, thick), (thick, wide), (0, wide)]
+    return {"points": points, "faces": [(0, 1, None), (1, 2, None), (2, 3, None), (3, 4, None), (4, 5, None), (5, 6, None)]}
+
+
+def channel(high, deep, thick):
+    h, t = high / 2, thick
+    points = [(-h, 0), (h, 0), (h, deep), (h - t, deep), (h - t, t), (t - h, t), (t - h, deep), (-h, deep)]
+    return {"points": points, "faces": [(0, 1, None), (1, 2, None), (2, 3, None), (3, 4, None), (4, 5, None), (5, 6, None), (6, 7, None), (7, 8, None)]}
