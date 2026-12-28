@@ -571,8 +571,10 @@ fn the_question_about_many_objects_names_the_level_the_number_and_what_is_left()
     let about = many(ATTIC, &all);
     desk.asks(&mut client, &about, None);
     desk.idle(3);
-    let count = all.len();
-    assert!(desk.sees(&format!("Delete {count} of {count} objects in Cellar?")));
+    let (count, name_of_it) = (all.len(), "Corner of a cellar");
+    assert!(desk.sees(&format!(
+        "Delete {count} of {count} objects in {name_of_it}?"
+    )));
     assert!(desk.sees("0 objects are left in it."));
     desk.keeps_a_picture("5-asks-to-delete-many.png");
     desk.press("Keep");
@@ -582,7 +584,7 @@ fn the_question_about_many_objects_names_the_level_the_number_and_what_is_left()
     desk.asks(&mut client, &about, None);
     desk.idle(3);
     desk.press("Delete");
-    let name = format!("Delete {count} objects in Cellar");
+    let name = format!("Delete {count} objects in {name_of_it}");
     assert_eq!(
         desk.asks(&mut client, &about, Some(2)),
         Reply::Yes(name.clone())
@@ -592,7 +594,9 @@ fn the_question_about_many_objects_names_the_level_the_number_and_what_is_left()
     desk.press("Show");
     desk.idle(4);
     assert_eq!(desk.project().file().as_str(), ATTIC);
-    assert!(!desk.sees("Show"), "nothing is left to go to");
+    let texts = desk.editor.texts();
+    let has_show = texts.iter().any(|text| text.text == "Show");
+    assert!(!has_show, "nothing is left to go to");
     desk.key(Key::Z, Modifiers::COMMAND);
     assert_eq!(desk.steps(), []);
 }
