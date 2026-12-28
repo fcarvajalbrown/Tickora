@@ -245,7 +245,7 @@ gnu() { bash tools/build/gnu-env.sh cargo "$@"; }
 1. **How long a switch of quality stops the menu,** and that the picture after it builds nothing: `gnu test --release -p coal-mine --lib -- --ignored --nocapture a_picture_after_a_switch_of_quality`. It prints Epic, High, Medium, Low, and Epic again, which should be near 0. The first line is the whole load. Again with `TICKORA_MINE_KIT` set to the trial kit of depth in walls, `C:/Projects/Tickora/work/relief/kit`.
 2. **The shutter half open.** The bias of its shadow now goes 4, 3, 2, 1 with the shutter and no longer from 4 to 1 at once: `gnu run --release -p tickora-mine --example mine_shot -- --out work/shutter --hands hands_lantern_open hands_lantern_shutter`. Look at the edge of the shadows behind posts: no combs, and nothing that floats.
 3. **The same pictures as before,** shutter open or shut: build `mine_shot` at e2dac00a and at this branch, then `shots.sh` and `cmp.py` in `work/relief` as in the next chapter. Wanted: 0 differ.
-4. **What the copy of a scene costs** when a box is out of view (finding 7): `gnu run --release -p tickora-render --example lamp_box -- --cost 600`, the processor's time of "boxes out of view" against "no lamp". That scene is small; a level of a thousand objects has no tool yet.
+4. **What the copy of a scene costs** when a box is out of view (finding 7): `gnu run --release -p tickora-render --example lamp_box -- --cost 600`, the processor's time of "twenty, boxes not in view" against "no lamp". That scene is small; a level of a thousand objects has no tool yet.
 
 ## Next step: the joined branch, when the computer is free
 
