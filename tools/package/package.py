@@ -24,7 +24,7 @@ SOUNDS = ("wav", "ogg", "oga", "mp3", "flac", "json")
 MODELS = ("glb", "gltf", "bin", *PICTURES)
 ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "music": ("music.json",)}
 ASSET_TABLES = ("manifest.json", "layout.csv")
-PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
+PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",), "fonts": (".ttf", ".otf", ".txt")}
 PROJECT_FILE = "tickora.json"
 NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
 NOT_IN_A_FOLDER_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f]')
@@ -300,7 +300,7 @@ def readme(game, system, about, help_text):
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
     terminal = f"Typed in a terminal, the answer to an option shows in a small window. To read it in the terminal, send it on: \"{typed} --help | more\"." if windows else "All options work in a terminal."
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
-    more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
+    more = "".join(f", \"{inside}\"" for inside in ("fonts", "graphs", "items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 

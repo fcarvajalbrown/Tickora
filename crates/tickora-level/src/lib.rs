@@ -13,6 +13,7 @@ mod parts;
 pub mod pick;
 pub mod ray;
 mod shape;
+mod shapes;
 pub mod turning;
 pub mod view;
 

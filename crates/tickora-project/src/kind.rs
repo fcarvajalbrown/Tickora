@@ -755,8 +755,10 @@ mod tests {
                 "animated_mesh",
                 "area",
                 "arrival",
+                "box_shape",
                 "checkpoint",
                 "creature",
+                "cylinder_shape",
                 "decal",
                 "door",
                 "drawer",
@@ -774,8 +776,10 @@ mod tests {
                 "save_place",
                 "sound",
                 "spot_light",
+                "stair_shape",
                 "start",
-                "trigger"
+                "trigger",
+                "wedge_shape"
             ]
         );
         for kind in kinds.iter().chain([kinds.world()]) {

@@ -178,6 +178,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\El Chiflón del Diablo` on Wi
 | `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene |
 | `crates/tickora-link` | The local link that lets an agent's tools work inside an open editor |
 | `crates/tickora-solver`, `-physics`, `-collision` | The physics solver, bodies, the walking player and what his hand holds, and solid shapes from a level's models |
+| `crates/tickora-shapes` | Boxes, wedges, stairs and cylinders for building rooms, and the holes cut in them |
 | `crates/rooms` | A small game on physics |
 | `crates/tickora-playtest` | Bots that play a game many times and report how it went |
 | `crates/tickora-script` | The script language for objects, its words, and the check of a level's scripts; the starter runs them |

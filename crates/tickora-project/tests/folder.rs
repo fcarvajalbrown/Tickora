@@ -655,3 +655,22 @@ fn a_new_level_with_the_name_of_a_deleted_one_can_be_taken_back() {
     folder.save(&project).unwrap();
     assert!(scratch.game().join("levels/attic.level.json").exists());
 }
+
+#[test]
+#[test]
+fn a_project_names_the_font_of_its_words() {
+    let read = |rest: &str| {
+        let text = format!(r#"{{"format": "tickora-project 0", "name": "Mine"{rest}}}"#);
+        ProjectFile::read(text.as_bytes())
+    };
+    assert_eq!(read("").unwrap().font, None);
+    for file in ["fonts/House.ttf", "fonts/old/House.otf"] {
+        let about = read(&format!(r#", "font": "{file}""#)).unwrap();
+        assert_eq!(about.font.as_ref().unwrap().as_str(), file);
+        assert_eq!(ProjectFile::read(about.write().as_bytes()), Ok(about));
+    }
+    for file in ["House.ttf", "fonts/House.woff2", "fonts/../House.ttf"] {
+        let error = read(&format!(r#", "font": "{file}""#)).unwrap_err();
+        assert!(error.to_string().contains("font"), "{error}");
+    }
+}

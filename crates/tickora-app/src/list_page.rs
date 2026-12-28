@@ -1,11 +1,14 @@
+use std::cell::Cell;
+
 use crate::canvas::Canvas;
-use crate::font;
+use crate::font::Letters;
 use crate::nav::{Nav, stepped};
 use crate::paint::{Metrics, shadowed};
-use crate::screens::{Hit, Look};
+use crate::screens::{Hit, List, Look};
 use crate::sheet::wrapped;
 
 const MOST_LINES_ABOUT: usize = 2;
+const ROWS_IN_SIGHT: usize = 5;
 
 pub struct Row {
     pub label: String,
@@ -26,6 +29,8 @@ pub struct Shown<'a> {
 pub struct ListPage {
     pub selected: usize,
     pub action: usize,
+    pub scrolled: Cell<usize>,
+    pub letters: Letters,
 }
 
 impl ListPage {
@@ -46,7 +51,7 @@ impl ListPage {
     }
 
     fn hit(at: (f64, f64), size: (u32, u32), page: &ListPage, shown: &Shown) -> Option<Hit<usize>> {
-        let mut dry = Canvas::dry(size.0, size.1);
+        let mut dry = Canvas::dry(size.0, size.1).with(page.letters);
         let hits = page.draw(&mut dry, &Look::PLAIN, shown);
         hits.into_iter().find(|hit| hit.contains(at.0, at.1))
     }
@@ -67,15 +72,25 @@ impl ListPage {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, look: &Look, shown: &Shown) -> Vec<Hit<usize>> {
-        let metrics = Metrics::new(canvas.width, canvas.height);
+        let metrics = canvas.metrics();
         let (width, height) = (canvas.width as i32, canvas.height as i32);
-        let small = font::face(metrics.small);
+        let room = (width - 2 * metrics.margin).max(0) as u32;
+        let small = metrics.between((metrics.usual().small, metrics.small), |face| {
+            let lines = wrapped(face, shown.about, room).len();
+            let height_of_two = height * 12 / 100;
+            lines <= MOST_LINES_ABOUT && lines as i32 * face.line as i32 <= height_of_two
+        });
         let mut hits = Vec::new();
         canvas.veil([0, 0, 0, 130]);
         canvas.shade_left(0.85, 150.0);
         look.heading(canvas, &metrics, shown.heading, height * 9 / 100);
         let span = (height * 23 / 100, height * 66 / 100);
-        look.rows(canvas, &metrics, shown.rows, self.selected, span, &mut hits);
+        let list = List {
+            span,
+            in_sight: ROWS_IN_SIGHT,
+            scrolled: &self.scrolled,
+        };
+        look.rows(canvas, &metrics, shown.rows, self.selected, list, &mut hits);
         let left = metrics.margin;
         if shown.rows.is_empty() {
             shadowed(canvas, small, shown.empty, (left, span.0), 0, look.dim);
@@ -85,22 +100,22 @@ impl ListPage {
             let y = span.0 + line * small.line as i32 * 5 / 4;
             if y + (small.line as i32) < span.1 {
                 let room = (width - aside - metrics.margin / 2).max(0) as u32;
-                let text = small.shortened(text, room);
-                shadowed(canvas, small, &text, (aside, y), 0, look.dim);
+                let (face, text) = canvas.fitted(small.size, text, room);
+                shadowed(canvas, face, &text, (aside, y), 0, look.dim);
             }
         }
-        let room = (width - 2 * left).max(0) as u32;
         let about = wrapped(small, shown.about, room);
+        canvas.cut += about.len().saturating_sub(MOST_LINES_ABOUT);
         for (line, text) in (0..).zip(about.iter().take(MOST_LINES_ABOUT)) {
             let y = height * 69 / 100 + line * small.line as i32;
             shadowed(canvas, small, text, (left, y), 0, look.dim);
         }
         self.draw_actions(canvas, look, shown, &metrics, &mut hits);
         if let Some(message) = shown.message {
-            let message = small.shortened(message, room);
+            let (face, message) = canvas.fitted(small.size, message, room);
             shadowed(
                 canvas,
-                small,
+                face,
                 &message,
                 (left, height * 92 / 100),
                 0,
@@ -121,7 +136,7 @@ impl ListPage {
         let words: String = shown.actions.iter().map(|(word, _)| *word).collect();
         let room = canvas.width - 2 * metrics.margin as u32;
         let gaps = metrics.body * shown.actions.len() as u32 * 3 / 2;
-        let face = font::fitted(metrics.body, &words, 0, room.saturating_sub(gaps));
+        let face = metrics.fitted(metrics.body, &words, 0, room.saturating_sub(gaps));
         let (gap, line) = (
             face.size as i32 * 3 / 2,
             (metrics.height / 360).max(1) as i32,

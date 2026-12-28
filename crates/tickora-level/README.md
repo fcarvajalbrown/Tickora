@@ -33,7 +33,7 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 
 ## What is drawn
 
-- `mesh` objects, found by their file through `AssetSet::mesh_in`, `point_light`, `spot_light` and the settings of the world.
+- `mesh` objects, found by their file through `AssetSet::mesh_in`, the simple shapes of `tickora-shapes` with the holes cut in them, `point_light`, `spot_light` and the settings of the world.
 - The renderer draws at most 16 point lights and 16 spot lights, 4 of them with shadows. Lights that cannot reach the picture are left out, then the nearest are taken.
 - Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture. `area` and `start` have no shape by design, so they give no warning; `prefab` and kinds that are not known do. A `tiles` object, the map of letters of an old level, is kept as it is and says what to do instead.
 - `Lens::from_outside` stands far enough away that every mesh, area and place is in the picture, whatever its shape and field of view.

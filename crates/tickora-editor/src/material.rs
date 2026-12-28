@@ -630,7 +630,10 @@ impl MaterialPanel {
         let kinds = project.project().kinds();
         let meshes = selection.objects(level);
         let meshes: Vec<&Object> = meshes
-            .filter(|object| object.base_kind(kinds) == "mesh")
+            .filter(|object| {
+                let base = object.base_kind(kinds);
+                base == "mesh" || tickora_shapes::is_shape(base)
+            })
             .collect();
         let wears = |object: &Object| match object.get(kinds, SETTING) {
             Some(Value::Text(text)) => text.clone(),
@@ -647,7 +650,7 @@ impl MaterialPanel {
             let can = meshes.iter().any(|object| wears(object) != inside);
             let put = ui.add_enabled(can, egui::Button::new(format!("Put on {whose}")));
             let why = if meshes.is_empty() {
-                "Choose a mesh in the level first"
+                "Choose a mesh or a shape in the level first"
             } else {
                 "It has this material already"
             };

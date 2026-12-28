@@ -12,6 +12,7 @@ use tickora_physics::level::LevelWarning;
 use tickora_physics::{Axes, CollisionLevel, CollisionProfile, Form, LevelPart, PhysicalMaterial};
 use tickora_project::{Kinds, Level, Object, Value};
 use tickora_render::Imported;
+use tickora_shapes::{Shape, Shapes, is_shape};
 
 pub use file::{
     ENDING, LEVEL_ENDING, Opened, SolidFile, has_solids, is_solid, open, replace, stamp,
@@ -53,6 +54,43 @@ fn load(source: &dyn AssetSource, file: &str) -> Result<Imported, String> {
     read_model(source, file, &path, &bytes).map_err(said)
 }
 
+fn what_it_is(
+    object: &Object,
+    kinds: &Kinds,
+) -> Result<(CollisionProfile, PhysicalMaterial), String> {
+    let profile = text(object, kinds, "collision_profile")?;
+    let profile = CollisionProfile::known(profile)
+        .ok_or_else(|| format!("has the unknown profile {profile:?}"))?;
+    let material = text(object, kinds, "physical_material")?;
+    let material = PhysicalMaterial::known(material)
+        .ok_or_else(|| format!("is made of the unknown {material:?}"))?;
+    Ok((profile, material))
+}
+
+fn part_of_a_shape(
+    object: &Object,
+    kinds: &Kinds,
+    shapes: &Shapes,
+) -> Result<Option<LevelPart>, String> {
+    let shape = Shape::of(object, kinds).ok_or("has settings that do not fit its kind")?;
+    let Some(solid) = shapes.solid(object, kinds) else {
+        return Ok(None);
+    };
+    if solid.is_cut_away() {
+        return Ok(None);
+    }
+    let (profile, material) = what_it_is(object, kinds)?;
+    let triangles = solid
+        .triangles()
+        .map(|corners| corners.map(|corner| shape.placed(corner)));
+    Ok(Some(LevelPart {
+        name: title(object),
+        form: Form::Triangles(triangles.collect()),
+        material,
+        profile,
+    }))
+}
+
 fn parts_of(
     object: &Object,
     kinds: &Kinds,
@@ -65,12 +103,7 @@ fn parts_of(
     if way == "none" {
         return Ok(Vec::new());
     }
-    let profile = text(object, kinds, "collision_profile")?;
-    let profile = CollisionProfile::known(profile)
-        .ok_or_else(|| format!("has the unknown profile {profile:?}"))?;
-    let material = text(object, kinds, "physical_material")?;
-    let material = PhysicalMaterial::known(material)
-        .ok_or_else(|| format!("is made of the unknown {material:?}"))?;
+    let (profile, material) = what_it_is(object, kinds)?;
     let Some(Value::Fixed(scale)) = object.get(kinds, "scale") else {
         return Err("has no \"scale\"".to_string());
     };
@@ -147,6 +180,7 @@ fn parts_telling(
     let mut done = 0;
     let mut told = Instant::now();
     let mut slow = Vec::new();
+    let shapes = Shapes::read(level, kinds);
     let mut models = Models::new();
     let mut parts = Vec::new();
     let mut faults = Vec::new();
@@ -168,6 +202,10 @@ fn parts_telling(
                     tell(format!("{done} of {all} things read"));
                 }
             }
+            base if is_shape(base) => match part_of_a_shape(object, kinds, &shapes) {
+                Ok(part) => parts.extend(part),
+                Err(reason) => faults.push(about(reason)),
+            },
             "prefab" => warnings.push(about(
                 "is a prefab, which is not made solid yet".to_string(),
             )),

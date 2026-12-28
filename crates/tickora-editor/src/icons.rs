@@ -68,6 +68,10 @@ pub fn of_kind(kind: &str) -> &'static str {
         "loose_thing" => sign::HAND_GRABBING,
         "drawer" => sign::TRAY,
         "lid" => sign::TREASURE_CHEST,
+        "box_shape" => sign::CUBE,
+        "wedge_shape" => sign::TRIANGLE,
+        "stair_shape" => sign::STAIRS,
+        "cylinder_shape" => sign::CYLINDER,
         _ => sign::QUESTION,
     }
 }

@@ -1,5 +1,5 @@
 use crate::canvas::Canvas;
-use crate::font::{self, Face};
+use crate::font::{Face, Letters};
 use crate::nav::Nav;
 use crate::paint::Metrics;
 use crate::words::{self, Words};
@@ -14,6 +14,7 @@ const DIMMED: [u8; 4] = [0, 0, 0, 150];
 pub struct Letter<'a> {
     pub title: &'a str,
     pub text: &'a [String],
+    pub letters: Letters,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -35,18 +36,27 @@ struct Paper {
 }
 
 impl Paper {
-    fn new((width, height): (u32, u32)) -> Paper {
-        let metrics = Metrics::new(width, height);
-        let (body, heading) = (font::face(metrics.body), font::face(metrics.heading));
+    fn new((width, height): (u32, u32), letters: Letters) -> Paper {
+        let metrics = Metrics::of((width, height), letters);
+        let (body, heading) = (metrics.face(metrics.body), metrics.face(metrics.heading));
         let (width, height, unit) = (width as i32, height as i32, metrics.unit as i32);
-        let (top, bottom, margin) = (height / 12, height * 11 / 12, unit / 14);
+        let (top, bottom, margin) = if letters.is_larger() {
+            (height / 24, height * 23 / 24, unit / 20)
+        } else {
+            (height / 12, height * 11 / 12, unit / 14)
+        };
+        let across = if letters.is_larger() {
+            (unit * body.size as i32 / metrics.usual().body as i32).min(width * 9 / 10)
+        } else {
+            unit
+        };
         let line = body.line as i32;
         let heading_room = heading.line as i32 * 3 / 2;
         let room = bottom - top - 2 * margin - heading_room - 2 * line;
         Paper {
-            left: width / 2 - unit / 2,
+            left: width / 2 - across / 2,
             top,
-            right: width / 2 + unit / 2,
+            right: width / 2 + across / 2,
             bottom,
             margin,
             line,
@@ -68,16 +78,36 @@ impl Paper {
     }
 }
 
+fn broken<'a>(word: &'a str, fits: &impl Fn(&str) -> bool) -> Vec<(&'a str, bool)> {
+    let mut pieces = Vec::new();
+    let mut rest = word;
+    while !fits(rest) {
+        let ends = rest.char_indices().map(|(at, _)| at).skip(1);
+        let end = ends.take_while(|end| fits(&rest[..*end])).last();
+        let first = rest.chars().next().map_or(0, char::len_utf8);
+        let end = end.unwrap_or(first);
+        if end == rest.len() {
+            break;
+        }
+        pieces.push((&rest[..end], !pieces.is_empty()));
+        rest = &rest[end..];
+    }
+    pieces.push((rest, !pieces.is_empty()));
+    pieces
+}
+
 pub fn wrapped(face: &Face, text: &str, room: u32) -> Vec<String> {
     let mut lines = vec![String::new()];
-    for word in text.split_whitespace() {
+    let fits = |text: &str| face.width(text, 0) <= room;
+    let pieces = text.split_whitespace().flat_map(|word| broken(word, &fits));
+    for (word, goes_on) in pieces {
         let line = lines.last_mut().expect("there is always one line");
         let longer = if line.is_empty() {
             word.to_string()
         } else {
             format!("{line} {word}")
         };
-        if line.is_empty() || face.width(&longer, 0) <= room {
+        if !goes_on && (line.is_empty() || fits(&longer)) {
             *line = longer;
         } else {
             lines.push(word.to_string());
@@ -101,7 +131,7 @@ impl<'a> Letter<'a> {
     }
 
     fn farthest(&self, sheet: usize, size: (u32, u32)) -> usize {
-        let paper = Paper::new(size);
+        let paper = Paper::new(size, self.letters);
         let sheets = self.sheets();
         let lines = sheets
             .get(sheet)
@@ -152,15 +182,15 @@ impl Reader {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, letter: &Letter, close: &str, words: &Words) {
-        let paper = Paper::new((canvas.width, canvas.height));
+        let paper = Paper::new((canvas.width, canvas.height), letter.letters);
         let sheets = letter.sheets();
         let number = self.sheet.min(sheets.len().saturating_sub(1));
         canvas.veil(DIMMED);
         canvas.fill((paper.left, paper.top), (paper.right, paper.bottom), PAPER);
         let left = paper.left + paper.margin;
         let mut y = paper.top + paper.margin;
-        let title = paper.heading.shortened(letter.title, paper.room());
-        paper.heading.draw(canvas, &title, (left, y), 0, INK);
+        let (heading, title) = canvas.fitted(paper.heading.size, letter.title, paper.room());
+        heading.draw(canvas, &title, (left, y), 0, INK);
         y += paper.heading.line as i32 * 3 / 2;
         let lines = sheets.get(number).map(|sheet| paper.lines(sheet));
         let lines = lines.unwrap_or_default();
@@ -176,19 +206,24 @@ impl Reader {
         };
         let below = format!("{close}  {}{more}", words.of("close"));
         let y = paper.bottom - paper.margin - paper.line;
-        paper.body.draw(canvas, &below, (left, y), 0, FAINT_INK);
+        let mut room = paper.room();
         if sheets.len() > 1 {
             let [now, all] = [number + 1, sheets.len()].map(|sheet| sheet.to_string());
             let count = words.filled(words::SHEET_OF, &[&now, &all]);
-            let right = paper.right - paper.margin - paper.body.width(&count, 0) as i32;
+            let across = paper.body.width(&count, 0);
+            let right = paper.right - paper.margin - across as i32;
             paper.body.draw(canvas, &count, (right, y), 0, FAINT_INK);
+            room = room.saturating_sub(across + paper.body.size);
         }
+        let (face, below) = canvas.fitted(paper.body.size, &below, room);
+        face.draw(canvas, &below, (left, y), 0, FAINT_INK);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::font;
 
     const SIZE: (u32, u32) = (640, 360);
 
@@ -214,6 +249,7 @@ mod tests {
         let letter = |text| Letter {
             title: "Letter",
             text,
+            letters: Letters::default(),
         };
         assert_eq!(letter(&long[..2]).farthest(0, SIZE), 0);
         let most = letter(&long).farthest(0, SIZE);
@@ -235,6 +271,7 @@ mod tests {
         let letter = Letter {
             title: "Letter",
             text: &text,
+            letters: Letters::default(),
         };
         assert_eq!(letter.sheets(), [&text[1..3], &text[4..5], &text[6..7]]);
         let mut reader = Reader::default();
@@ -252,6 +289,7 @@ mod tests {
         let empty = Letter {
             title: "",
             text: &[],
+            letters: Letters::default(),
         };
         assert!(Reader::default().click(&empty));
     }

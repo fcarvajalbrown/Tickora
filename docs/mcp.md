@@ -150,7 +150,7 @@ A function that is more than a list of steps is told without `do`, and `tickora_
 | `tickora_read_meter`, `tickora_set_meter` | The same for meters, such as fear or air | The same |
 | `tickora_new_project` | A whole new game from the engine's starter, through the same code as *New Project* in the editor, and opened in the server. It is on the disk at once. An editor that is open keeps its own project | The same |
 | `tickora_delete_file` | Deletes a level with its script and graph, or one script, graph, material, item or meter. The person is asked first | Refused |
-| `tickora_set_project` | Changes settings in `tickora.json`: name, first level, saving, reading, language. The person is asked first. `tickora_open_project` tells how they are set | Refused |
+| `tickora_set_project` | Changes settings in `tickora.json`: name, first level, saving, reading, language, font. The person is asked first. `tickora_open_project` tells how they are set | Refused |
 | `tickora_play` | `{"do": "start"}` presses Play in the editor on the level it shows, `stop` ends it, `look` tells whether it runs, its ticks and where the recording is. A material, picture, model or sound the agent writes to `assets/` with its own file tools while the game runs is seen or heard within about a second; what is solid waits for the next Play. With `"in": "window"` it plays in a window of its own, see below | Refused; the game's own server plays it with `tickora_step` |
 | `tickora_package` | Runs `tools/package/package.py` on the open project ([packaging.md](packaging.md)). It takes minutes: `state` is `building` until it is `done`, and a second call looks again | The same |
 

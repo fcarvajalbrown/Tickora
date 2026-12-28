@@ -304,6 +304,8 @@ The inventory and journal of 0.13.0 collect every note that was read, from the s
 | `reach` | cm, 0 to 100,000 | 1,000 | Where it can no longer be heard. 0 is the same everywhere |
 | `loop` | yes or no | no | |
 | `starts_playing` | yes or no | no | |
+| `subtitle` | text | empty | What the player reads while it plays, within its reach. A loop is read for its first 5 seconds |
+| `speech` | yes or no | yes | Off is a sound: its text is shown only to a player who asks for it in Settings |
 | `loudness` | percent, 0 to 100 | 0 | Above 0 the creature hears it, at the start and once a second while it plays |
 
 | | |

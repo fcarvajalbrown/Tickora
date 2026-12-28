@@ -1458,3 +1458,33 @@ fn a_setting_that_cannot_be_read_allows_no_deletion_and_a_mark_at_its_start_is_n
         json!({ "rule": "deny", "above": 0 })
     );
 }
+
+#[test]
+fn an_agent_builds_a_wall_with_a_doorway_and_moves_the_doorway() {
+    let folder = Folder::new("shapes");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Rough" }));
+    let shot = json!({
+        "location": [-400, 0, 120], "rotation": [0, 0, 0], "fov": 75,
+        "width": 320, "height": 180,
+    });
+    let wall = json!({ "kind": "box_shape", "at": [0, 0, 0], "set": { "size": [20, 500, 250] } });
+    editor.done("tickora_place_object", wall);
+    let whole = editor.done("tickora_level_picture", shot.clone());
+    let door = json!({
+        "kind": "box_shape", "at": [0, 0, 0], "set": { "size": [60, 90, 210], "hole": true },
+    });
+    let door = editor.id_of("tickora_place_object", door);
+    let cut = editor.done("tickora_level_picture", shot);
+    assert_ne!(cut["marks"], whole["marks"]);
+    assert_eq!(cut["warnings"], json!([]));
+    let moved = json!({ "id": door, "at": [0, 400, 0] });
+    editor.done("tickora_set_object", moved);
+    editor.done("tickora_undo", json!({}));
+    editor.done("tickora_save_project", json!({}));
+    let saved = fs::read_to_string(folder.path().join(LEVEL)).unwrap();
+    assert!(saved.contains("\"size\": [60, 90, 210]") && saved.contains("\"hole\": true"));
+    let kind = editor.done("tickora_describe_kind", json!({ "kind": "stair_shape" }));
+    assert!(kind.to_string().contains("steps"));
+    assert!(editor.0.finish().success());
+}

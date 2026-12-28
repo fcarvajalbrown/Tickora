@@ -8,6 +8,7 @@ use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::home;
 use starter_game::look::{flat, place};
+use starter_game::tuning::WALKER;
 use tickora_app::session::{self, Summary};
 use tickora_app::{Game, KeyCode, KeyInput, Options, Place, Running};
 use tickora_core::input::InputLog;
@@ -391,4 +392,162 @@ fn both_levels_play_in_a_process_of_their_own_with_the_same_hash() {
         assert!(replayed.status.success(), "{text}");
         std::fs::remove_dir_all(folder).unwrap();
     }
+}
+
+fn click_with(editor: &mut Screenless, at: Pos2, which: PointerButton) {
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button: which,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    editor.frame(vec![Event::PointerMoved(at)]);
+    editor.frame(vec![press(true)]);
+    editor.frame(vec![press(false)]);
+    for _ in 0..4 {
+        editor.frame(Vec::new());
+    }
+}
+
+fn place_of(editor: &Screenless, wanted: &str) -> Rect {
+    let texts = editor.texts();
+    let found = texts.iter().rev().find(|shown| shown.text == wanted);
+    found
+        .unwrap_or_else(|| panic!("no {wanted:?} is shown"))
+        .place
+}
+
+fn add_shape(editor: &mut Screenless, words: &str, at: [f64; 3]) -> ObjectId {
+    let at = editor.app().view().sight().unwrap().point(at).unwrap();
+    click_with(editor, at, PointerButton::Secondary);
+    for word in ["Add", words] {
+        let at = place_of(editor, word).center();
+        click_with(editor, at, PointerButton::Primary);
+    }
+    match editor.app().selected() {
+        Some(Target::Object(id)) => id.clone(),
+        other => panic!("the new shape is not chosen: {other:?}"),
+    }
+}
+
+fn row_of(editor: &Screenless, label: &str) -> Rect {
+    let side = editor.app().view().place().unwrap().right();
+    let texts = editor.texts().into_iter();
+    let row = texts.filter(|shown| shown.text == label && shown.place.left() > side);
+    row.map(|shown| shown.place).next().unwrap()
+}
+
+fn type_numbers(editor: &mut Screenless, label: &str, numbers: [i32; 3]) {
+    for (part, number) in numbers.into_iter().enumerate() {
+        let row = row_of(editor, label);
+        let texts = editor.texts().into_iter();
+        let fields = texts.filter(|shown| {
+            let is_number = shown.text.parse::<f64>().is_ok();
+            let is_beside = (shown.place.center().y - row.center().y).abs() < 6.0;
+            is_number && is_beside && shown.place.left() > row.left()
+        });
+        let mut fields: Vec<Pos2> = fields.map(|shown| shown.place.center()).collect();
+        fields.sort_by(|one, other| one.x.total_cmp(&other.x));
+        click_with(editor, fields[part], PointerButton::Primary);
+        for pressed in [true, false] {
+            editor.frame(vec![key(Key::A, pressed, Modifiers::COMMAND)]);
+        }
+        editor.frame(vec![Event::Text(number.to_string())]);
+        for pressed in [true, false] {
+            editor.frame(vec![key(Key::Enter, pressed, Modifiers::NONE)]);
+        }
+        for _ in 0..4 {
+            editor.frame(Vec::new());
+        }
+    }
+}
+
+fn tick_hole(editor: &mut Screenless, id: &ObjectId) {
+    let row = row_of(editor, "Hole");
+    for step in 1..60 {
+        let at = row.right_center() + vec2(6.0 * step as f32, 0.0);
+        click_with(editor, at, PointerButton::Primary);
+        let project = editor.app().project().unwrap();
+        let object = project.level().unwrap().object(id).unwrap();
+        if object.settings().written().any(|(name, _)| name == "hole") {
+            return;
+        }
+    }
+    panic!("no box to tick beside Hole");
+}
+
+fn farthest_and_highest(editor: &mut Screenless) -> [f64; 2] {
+    editor.app_mut().play_from(SEED).unwrap();
+    let folder = editor.app().play().unwrap().folder().to_path_buf();
+    let begins = Place {
+        project: Some(&folder),
+        start: Some("empty_room"),
+    };
+    let mut runner = Runner::new(Cellar::at(1, begins).unwrap(), 1);
+    let mut log = InputLog::new();
+    let forward = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    log.push(0, forward);
+    let mut most = [0.0f64; 2];
+    for _ in 0..600 {
+        runner.run(&log, 1);
+        let [x, _, height] = place(runner.sim().player());
+        most = [most[0].max(x), most[1].max(height)];
+    }
+    editor.frame(vec![key(Key::Escape, true, Modifiers::NONE)]);
+    std::fs::remove_dir_all(folder).unwrap();
+    most
+}
+
+#[test]
+fn a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs() {
+    let mut editor = editor("empty_room");
+    editor.resize((1920, 1200));
+    let project = editor.app_mut().project_mut().unwrap();
+    let file = project.file().clone();
+    let objects = project.level().unwrap().objects();
+    let models = objects.filter(|object| object.kind() != "start");
+    let models: Vec<_> = models
+        .map(|object| tickora_project::Command::new(&file, Edit::Delete(object.id().clone())))
+        .collect();
+    project
+        .run(Author::Person, "Clear the level", models)
+        .unwrap();
+    let above = Rotator::new(-90.0, 0.0, 0.0);
+    let camera = PerspectiveCamera::new([450.0, 400.0, 1200.0], above, DEFAULT_FOV).unwrap();
+    editor.app_mut().view_mut().stand_at(camera);
+    for _ in 0..4 {
+        editor.frame(Vec::new());
+    }
+    add_shape(&mut editor, "Box Shape", [450.0, 400.0, 0.0]);
+    type_numbers(&mut editor, "Size", [1_400, 700, 20]);
+    type_numbers(&mut editor, "Location", [450, 400, -20]);
+    add_shape(&mut editor, "Stair Shape", [650.0, 400.0, 0.0]);
+    type_numbers(&mut editor, "Location", [650, 400, 0]);
+    add_shape(&mut editor, "Box Shape", [350.0, 400.0, 0.0]);
+    type_numbers(&mut editor, "Size", [20, 700, 250]);
+    type_numbers(&mut editor, "Location", [400, 400, 0]);
+
+    let stops_at = 390.0 - f64::from(WALKER.half_width_cm);
+    let [at_the_wall, height] = farthest_and_highest(&mut editor);
+    assert!((at_the_wall - stops_at).abs() < 1.0, "{at_the_wall}");
+    assert!(height < 10.0, "{height}");
+
+    let door = add_shape(&mut editor, "Box Shape", [250.0, 400.0, 0.0]);
+    type_numbers(&mut editor, "Size", [60, 100, 210]);
+    type_numbers(&mut editor, "Location", [400, 400, 0]);
+    tick_hole(&mut editor, &door);
+    assert_eq!(editor.app().view().warnings(), []);
+    let [past_the_door, height] = farthest_and_highest(&mut editor);
+    assert!(past_the_door > 780.0, "{past_the_door}");
+    assert!((195.0..210.0).contains(&height), "{height}");
+
+    type_numbers(&mut editor, "Location", [400, 600, 0]);
+    let [beside_the_door, _] = farthest_and_highest(&mut editor);
+    assert!(
+        (beside_the_door - stops_at).abs() < 1.0,
+        "{beside_the_door}"
+    );
 }

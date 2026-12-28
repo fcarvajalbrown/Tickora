@@ -1,4 +1,5 @@
 use crate::canvas::Canvas;
+use crate::font::Letters;
 use crate::list_page::{ListPage, Row, Shown};
 use crate::nav::Nav;
 use crate::screens::{Hit, Look};
@@ -39,8 +40,9 @@ pub struct PackPage {
 }
 
 impl PackPage {
-    pub fn speak(&mut self, words: &Words) {
+    pub fn speak(&mut self, words: &Words, letters: Letters) {
         self.words = words.clone();
+        self.list.letters = letters;
     }
 
     pub fn selected(&self) -> usize {
@@ -188,9 +190,11 @@ impl PackPage {
         let (rows, actions) = (contents.rows.len(), self.actions(contents));
         let mut fitted = self.clone();
         fitted.list.fit(rows, actions);
-        fitted.with_shown(contents, message, |shown| {
+        let hits = fitted.with_shown(contents, message, |shown| {
             fitted.list.draw(canvas, look, shown)
-        })
+        });
+        self.list.scrolled.set(fitted.list.scrolled.get());
+        hits
     }
 }
 
@@ -294,7 +298,7 @@ mod tests {
             let words = Words::new(&an_empty_and_a_long_language(), language);
             for first in [None, Some(0)] {
                 let mut page = PackPage::default();
-                page.speak(&words);
+                page.speak(&words, Letters::default());
                 page.first = first;
                 let mut canvas = Canvas::new(640, 360);
                 page.draw(&mut canvas, &Look::PLAIN, &contents(), None);

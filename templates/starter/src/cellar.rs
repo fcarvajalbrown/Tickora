@@ -38,7 +38,7 @@ use crate::command::Command;
 use crate::game::{Hints, words};
 use crate::level::{self, Levels, Plan};
 use crate::parts::{Lamp, Outcome, Player};
-use crate::things::{self, Things};
+use crate::things::{self, Subtitle, Things};
 use crate::{look, sounds, tuning};
 
 pub struct Cellar {
@@ -208,6 +208,10 @@ impl Cellar {
             })
         });
         words.collect()
+    }
+
+    pub fn subtitles(&self) -> Vec<Subtitle> {
+        self.things.subtitles(&self.world, self.eye())
     }
 
     pub fn message(&self) -> Option<(&str, u64)> {

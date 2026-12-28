@@ -4015,11 +4015,13 @@ dependencies = [
 name = "tickora-app"
 version = "0.7.0"
 dependencies = [
+ "ab_glyph_rasterizer",
  "cpal",
  "gilrs",
  "rtrb",
  "serde",
  "tickora-assets",
+ "skrifa",
  "tickora-audio",
  "tickora-core",
  "tickora-play",
@@ -4058,6 +4060,7 @@ dependencies = [
  "tickora-physics",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4097,6 +4100,7 @@ dependencies = [
  "tickora-project",
  "tickora-render",
  "tickora-script",
+ "tickora-shapes",
  "win32job",
  "winresource",
 ]
@@ -4111,6 +4115,7 @@ dependencies = [
  "tickora-objects",
  "tickora-project",
  "tickora-render",
+ "tickora-shapes",
 ]
 
 [[package]]
@@ -4250,6 +4255,15 @@ dependencies = [
  "rust_decimal",
  "serde",
  "tickora-core",
+ "tickora-project",
+]
+
+[[package]]
+name = "tickora-shapes"
+version = "0.7.0"
+dependencies = [
+ "tickora-core",
+ "tickora-physics",
  "tickora-project",
 ]
 
