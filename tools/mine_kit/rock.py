@@ -42,10 +42,16 @@ STEP_BEHIND_CM = (-8.0, 4.0)
 HEAP_CM = (54.0, 92.0, 230.0)
 FALL_CM = 140.0
 SIDE_NAMES = ("north", "east", "south", "west")
-BEDS_CM = (31.0, 58.0, 93.0, 127.0, 156.0, 188.0)
-BED_DEPTHS_CM = (0.0, 4.5, 1.5, 7.0, 2.0, 5.5, 0.0)
-BED_LIP_CM = 1.6
-BED_UNEVEN = 0.45
+BREAKS_CM = (52.0, 112.0, 172.0)
+BREAKS_ASIDE_CM = 8.0
+BREAKS_APART_CM = 22.0
+BREAKS_LEAN = (0.07, 0.12)
+BREAKS_RAGGED_CM = 2.5
+BREAKS_WIDE_CM = 5.0
+PROUD_CM = (0.0, 1.5)
+DEEP_CM = (4.5, 7.5)
+CROSSED = 0.65
+WALL_CREASE_DEG = 46.0
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
@@ -89,7 +95,6 @@ UNEVEN = 0.32
 DENSE_OCHRE = (1.18, 0.9, 0.56)
 DENSE_FRESH = (0.98, 1.02, 1.08)
 DENSE_WET = (0.92, 1.0, 1.05)
-SPREAD_ROWS = 2.2
 
 
 def clouds(key, along, up, size_cm, finer=3):
@@ -148,20 +153,6 @@ class Lived:
         self.shade = uneven * (1.0 - DAMP_SHADE * self.damp) * (1.0 - RUN_SHADE * self.run) * (1.0 - self.soot) * (1.0 + FRESH_LIGHT * self.fresh)
 
 
-def laid_over(points, axis):
-    steps = np.linalg.norm(np.diff(points, axis=axis), axis=-1)
-    start = np.zeros_like(np.take(steps, [0], axis=axis))
-    way = np.concatenate([start, np.cumsum(steps, axis=axis)], axis=axis)
-    more = way - points[..., 1 if axis == 0 else 2]
-    return more - gaussian_filter1d(more, SPREAD_ROWS, axis=axis, mode="nearest")
-
-
-def rock_uv(points, inside):
-    along = points[..., 2] + laid_over(points, 1) * inside
-    up = points[..., 1] + laid_over(points, 0) * inside
-    return np.stack([along / TILE, 1.0 - up / TILE], axis=-1)
-
-
 def noise(key, points, sizes_cm=BLOTCHES_CM):
     return np.clip(grime.blotches(np.random.default_rng([SEED, *key]), points, sizes_cm), -1.6, 1.6)
 
@@ -184,53 +175,47 @@ def weights(first, second, third, shade):
     return np.clip(np.stack(np.broadcast_arrays(first, second, third, shade), axis=-1), 0.0, 1.0)
 
 
-def lips(heights):
-    found = []
-    for bed in BEDS_CM:
-        below = np.flatnonzero(heights < bed)
-        if len(below) and below[-1] + 2 < len(heights) and (not found or below[-1] > found[-1] + 1):
-            found.append(int(below[-1]))
-    return found
+def break_lines(along, key):
+    rng = np.random.default_rng([SEED, 33, *key])
+    at = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
+    lines = []
+    for order, middle in enumerate(BREAKS_CM):
+        lean = rng.choice((-1.0, 1.0)) * rng.uniform(*BREAKS_LEAN)
+        line = middle + rng.uniform(-BREAKS_ASIDE_CM, BREAKS_ASIDE_CM) + lean * along + BREAKS_RAGGED_CM * noise([*key, 31, order], at, RAGGED_SIZES_CM)
+        lines.append(np.maximum(line, lines[-1] + BREAKS_APART_CM) if lines else line)
+    return lines
 
 
-def bedded(points, inside, key, sharp):
+def broken(points, inside, key):
     points = points.copy()
-    rows = lips(points[..., 1].mean(axis=1))
-    band = np.zeros(len(points), dtype=int)
-    for row in rows:
-        if sharp:
-            points[row + 1, :, 1] = points[row, :, 1] + BED_LIP_CM
-        band[row + 1:] += 1
-    along = points[0, :, 2] / shapes.METRE
-    depths = np.array(BED_DEPTHS_CM)[np.minimum(band, len(BED_DEPTHS_CM) - 1)]
-    uneven = np.stack([noise([*key, 31, bed], np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1), (40.0, 70.0, 130.0)) for bed in range(len(BED_DEPTHS_CM))])[np.minimum(band, len(BED_DEPTHS_CM) - 1)]
-    deep = depths[:, None] * np.clip(1.0 + BED_UNEVEN * uneven, 0.0, 2.0) * inside[0][None, :]
-    points[..., 0] -= deep
-    return points, rows, deep
+    up, along = points[..., 1], points[..., 2]
+    column, rows = np.arange(up.shape[1]), np.arange(len(up))[:, None]
+    over = []
+    for line in break_lines(along[0], key):
+        row = np.clip(np.abs(up - line).argmin(axis=0), 1, len(up) - 3)
+        up[row, column] = line
+        up[row + 1, column] = line + np.minimum(BREAKS_WIDE_CM, 0.7 * (up[row + 2, column] - line))
+        over.append(rows > row)
+    rng = np.random.default_rng([SEED, 34, *key])
+    first = int(rng.integers(2))
+    deep = np.zeros_like(up)
+    for band in range(len(over) + 1):
+        is_deep = (band + first) % 2 == 1
+        left = rng.uniform(*(DEEP_CM if is_deep else PROUD_CM))
+        right = rng.uniform(*(DEEP_CM if is_deep != (rng.uniform() < CROSSED) else PROUD_CM))
+        crossing = rng.uniform(-70.0, 70.0) + rng.uniform(-0.6, 0.6) * (up - 125.0)
+        wide = max(BREAK_CM, BREAK_SLANT * abs(left - right))
+        own = left + (right - left) * np.clip((along - crossing) / wide + 0.5, 0.0, 1.0)
+        deep = np.where(over[band - 1], own, deep) if band else own
+    points[..., 0] -= deep * inside
+    return points
 
 
-def bed_normals(points, rows):
-    normals = normals_of(points)
-    across = np.gradient(points, axis=1)
-    for row in rows:
-        if row > 0:
-            normals[row] = glb.unit(np.cross(points[row] - points[row - 1], across[row]))
-        if row + 2 < len(points):
-            normals[row + 1] = glb.unit(np.cross(points[row + 2] - points[row + 1], across[row + 1]))
-    return normals
-
-
-def bed_paint(paint, rows, deep, dust):
+def break_paint(paint, normals, dust):
     paint = paint.copy()
-    for row in rows:
-        step = deep[row + 1] - deep[row]
-        ledge = np.clip(step / 4.0, 0.0, 1.0)
-        roofed = np.clip(-step / 4.0, 0.0, 1.0)
-        paint[row, :, dust] = np.clip(paint[row, :, dust] + BED_DUST * ledge, 0.0, 1.0)
-        paint[row + 1, :, 3] *= 1.0 - BED_SHADOW * ledge
-        paint[row, :, 3] *= 1.0 - BED_SHADOW * roofed
-        if row > 0:
-            paint[row - 1, :, 3] *= 1.0 - 0.5 * BED_SHADOW * roofed
+    ledge, roofed = walls.eased(normals[..., 1], 0.2, 0.5), walls.eased(-normals[..., 1], 0.2, 0.5)
+    paint[..., dust] = np.clip(paint[..., dust] + 0.5 * BED_DUST * ledge, 0.0, 1.0)
+    paint[..., 3] *= 1.0 - BED_SHADOW * roofed
     return paint
 
 
@@ -347,14 +332,15 @@ class Rock:
         key = [1, list(self.spec["walls"]["kinds"]).index(kind_name), index]
         beds = kind["paint"] in BED_PAINTS
         if beds:
-            points, rows, deep = bedded(points, inside, key, level == 0)
-        normals = bed_normals(points, rows if level == 0 else []) if beds else normals_of(points[..., [0, 1, 2]])
+            points = broken(points, inside, key)
+        normals = normals_of(points)
         normals = np.where((normals[..., :1] < 0.0), -normals, normals)
-        uv = rock_uv(points, inside) if beds else np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
+        uv = np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
         paint = WALL_PAINT[kind["paint"]](kind, key, points, normals, lines, inside)
         if beds:
-            paint = bed_paint(paint, rows, deep, BED_DUST_LAYER[kind["paint"]])
-        return {kind["material"]: woven(points, normals, uv, paint, True)}
+            paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
+        made = forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)
+        return {kind["material"]: creased(made, WALL_CREASE_DEG) if beds else made}
 
     def wall_top(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
@@ -370,7 +356,7 @@ class Rock:
         tall = points.copy()
         tall[..., 1] += upper["from_cm"]
         paint = WALL_PAINT[kind["paint"]](kind, [2, list(self.spec["walls"]["kinds"]).index(kind_name), index], tall, normals, far if kind["paint"] != "lime" else lines, inside[kept])
-        return {kind["material"]: woven(points, normals, uv, paint, True)}
+        return {kind["material"]: forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)}
 
     def dense(self, kind_name, index, level):
         entry, _ = wall_entry({**self.spec, "walls_by": "dense"}, kind_name)
@@ -648,12 +634,12 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
         return {kind["material"]: wooden(woven(points, normals, uv, np.zeros((*x.shape, 0)), True), seed, "sawn", (1.0, 0.0, 0.0))}
     paint = roof_paint(kind, seed, points, normals, part, crack, caps)
     made = forms.relaid(woven(points, normals, uv, paint, True), 1, TILE)
-    return {kind["material"]: made if kind["paint"] == "brick" else shale_edges(made)}
+    return {kind["material"]: made if kind["paint"] == "brick" else creased(made)}
 
 
-def shale_edges(corners):
+def creased(corners, degrees=CREASE_DEG):
     corners = corners.copy()
-    corners[..., 3:6] = shapes.smooth_normals(corners[..., :3], CREASE_DEG)
+    corners[..., 3:6] = shapes.smooth_normals(corners[..., :3], degrees)
     return corners
 
 
@@ -683,7 +669,7 @@ def step(rock, height, index, level):
     shade = 0.4 * (1.0 + 0.3 * wave)
     paint = weights(0.3 * walls.eased(wave, 0.5, 1.2), np.full_like(along, 0.62), 0.5 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
-    return {kind["material"]: shale_edges(forms.relaid(made, 0, TILE))}
+    return {kind["material"]: creased(forms.relaid(made, 0, TILE))}
 
 
 def heap(rock, index, level, whole=False):
@@ -709,7 +695,7 @@ def heap(rock, index, level, whole=False):
     normals = glb.unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
     shade = 0.6 * (1.0 + 0.3 * lumps) * (1.0 - 0.3 * walls.eased(height, 150.0, 230.0))
     paint = weights(0.3 * (1.0 - walls.eased(shape, 0.0, 0.15)), np.full_like(x, 0.8), 0.25 * walls.eased(lumps, 0.6, 1.3), shade)
-    made = {entry["material"]: woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
+    made = {entry["material"]: forms.relaid(woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False), 1, TILE)}
     count = (5, 3, 0)[level] if whole else (4, 2, 0)[level]
     grid = rock.spec["special"].get("plate_grid", [[6, 2], [4, 1], [2, 1]])[level]
     slabs = []
@@ -720,8 +706,7 @@ def heap(rock, index, level, whole=False):
         spot = (rng.integers(2, cells - 1 if whole else cells // 3), rng.integers(2, cells - 1))
         one = shapes.moved(one, None, np.array([x[spot], height[spot] + 2.0, z[spot]]) / shapes.METRE)
         tone = np.broadcast_to(np.array([0.2, 0.62, 0.3, 0.5]), (*one.shape[:2], 4))
-        one[..., 6] = one[..., 0] / (TILE / shapes.METRE)
-        one[..., 7] = one[..., 2] / (TILE / shapes.METRE)
+        one[..., 6:8] = shapes.box_uv(one[..., :3], TILE / shapes.METRE)
         slabs.append(np.concatenate([one, tone], axis=-1))
     if slabs:
         made["look_seam"] = np.concatenate(slabs)

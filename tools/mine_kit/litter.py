@@ -39,10 +39,7 @@ def toned(rng, corners, shade):
     blots = np.clip(grime.blotches(rng, points, (5.0, 9.0, 17.0)), -1.0, 1.0)
     dusty = 0.75 + 0.25 * walls.eased(corners[..., 4], -0.3, 0.8)
     light = np.clip(shade * (1.0 + 0.25 * blots) * dusty, 0.05, 1.0)
-    turned = np.abs(corners[..., 3:6]).argmax(axis=-1)
-    one = np.where(turned == 0, points[..., 2], points[..., 0])
-    two = np.where(turned == 1, points[..., 2], points[..., 1])
-    uv = np.stack([one, two], axis=-1) * shapes.METRE / ROCK_TILE_CM + rng.uniform(0.0, 1.0, 2)
+    uv = shapes.box_uv(points, ROCK_TILE_CM / shapes.METRE) + rng.uniform(0.0, 1.0, 2)
     paint = np.concatenate([np.broadcast_to(tone, (*points.shape[:2], 3)), light[..., None]], axis=-1)
     return np.concatenate([points, corners[..., 3:6], uv, paint], axis=-1)
 

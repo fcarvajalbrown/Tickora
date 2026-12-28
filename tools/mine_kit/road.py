@@ -7,6 +7,7 @@ import numpy as np
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
     sys.path.insert(0, str(TOOLS / tool))
+import forms
 import glb
 import grime
 import shapes
@@ -204,7 +205,8 @@ def rock_back(rng, level):
             shade = np.where(over, shade * (1.0 - 0.5 * np.clip(step / 4.0, 0.0, 1.0)), shade)
             shade = np.where(under, shade * (1.0 - 0.5 * np.clip(-step / 4.0, 0.0, 1.0)), shade)
     paint = np.stack([0.75 * (1.0 - shale), 0.7 * shale, dust, shade], axis=-1)
-    made = sheet(points, np.stack([z, y], axis=-1) / (300.0 if level else BACK_PICTURE_CM), paint, (1.0, 0.0, 0.0))
+    tile = 300.0 if level else BACK_PICTURE_CM
+    made = forms.relaid(sheet(points, np.stack([z, -y], axis=-1) / tile, paint, (1.0, 0.0, 0.0)), 0, tile)
     if lips:
         made[..., 3:6] = glb.unit(made[..., 3:6] * 0.35 + shapes.flat_normals(made[..., :3])[:, None, :] * 0.65)
     return made

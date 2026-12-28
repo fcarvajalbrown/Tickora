@@ -280,6 +280,45 @@ class BrokenEdgesTest(unittest.TestCase):
                 self.assertGreater(np.ptp(edge[:, 1]), 3.0, height)
                 self.assertLess(forms.straight_run(edge, 0.7), 45.0, height)
 
+    def test_no_picture_on_a_wall_a_heap_or_a_fallen_stone_is_drawn_out(self):
+        for name in self.names:
+            parts = name.split("_")
+            for level in range(3):
+                if parts[1] == "wall" and parts[2] != "boards":
+                    kind = "_".join(parts[2:-2] if parts[-2] == "top" else parts[2:-1])
+                    make = self.rock.wall_top if parts[-2] == "top" else self.rock.wall
+                    made = make(kind, rock.LETTERS.index(parts[-1]), level)
+                elif parts[1] in ("heap", "fall"):
+                    made = rock.heap(self.rock, rock.LETTERS.index(parts[2]), level, parts[1] == "fall")
+                elif parts[1:3] == ["litter", "stones"]:
+                    made = litter.stones(self.rock, SPEC["litter"]["stones"], rock.LETTERS.index(parts[3]), level)
+                else:
+                    continue
+                for corners in made.values():
+                    self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
+
+    def test_the_breaks_of_a_wall_lean_and_no_two_walls_break_at_the_same_height(self):
+        along = np.linspace(-rock.HALF, rock.HALF, 39)
+        found = [rock.break_lines(along, [1, 3, index]) for index in range(8)]
+        for index, lines in enumerate(found):
+            for line in lines:
+                self.assertGreater(np.ptp(line), 10.0, index)
+            for low, high in zip(lines, lines[1:]):
+                self.assertGreater((high - low).min(), rock.BREAKS_APART_CM - 1e-6, index)
+        for line in range(len(rock.BREAKS_CM)):
+            self.assertGreater(np.ptp([lines[line][6] for lines in found]), 10.0, line)
+
+    def test_rows_stay_in_order_where_a_break_draws_them_together_at_every_distance(self):
+        for columns, rows in SPEC["walls"]["grid"]["layers"]:
+            up, along = np.meshgrid(np.linspace(0.0, 250.0, rows + 1), np.linspace(-150.0, 150.0, columns + 1), indexing="ij")
+            for index in range(8):
+                flat = np.stack([np.zeros_like(up), up, along], axis=-1)
+                inside = rock.walls.eased(150.0 - np.abs(along), 0.0, 40.0)
+                made = rock.broken(flat, inside, [1, 3, index])
+                self.assertGreater(np.diff(made[..., 1], axis=0).min(), 0.5, (rows, index))
+                self.assertEqual(np.abs(made[:, [0, -1], 0]).max(), 0.0, (rows, index))
+                self.assertLess(made[..., 0].min(), -4.0, (rows, index))
+
 
 class LivedInRockTest(unittest.TestCase):
     def shades(self, index):
@@ -306,17 +345,6 @@ class LivedInRockTest(unittest.TestCase):
             self.assertGreater(lived.damp[up < 8.0].mean(), 0.9, index)
             self.assertLess(lived.damp[up > 190.0].mean(), 0.05, index)
             self.assertGreaterEqual(lived.run[up > 200.0].sum(), lived.run[(up > 20.0) & (up < 58.0)].sum() - 1e-6, index)
-
-    def test_a_picture_is_not_drawn_out_over_a_ledge(self):
-        up = np.linspace(0.0, 240.0, 27)
-        points = np.stack(np.broadcast_arrays(np.where(up > 120.0, -6.0, 0.0)[:, None], up[:, None], np.linspace(-150.0, 150.0, 39)[None]), axis=-1)
-        points[14:, :, 1] -= np.linspace(7.6, 0.0, 13)[:, None]
-        high = rock.rock_uv(points, np.ones(39))[..., 1] * -rock.TILE
-        way = np.linalg.norm(np.diff(points, axis=0), axis=-1)
-        flat = np.diff(points[..., 1], axis=0)
-        ledge = int(np.argmax((way / flat)[:, 5]))
-        self.assertLess((way / np.diff(high, axis=0))[ledge, 5], 0.6 * (way / flat)[ledge, 5])
-        self.assertAlmostEqual(high[-1, 5] - high[0, 5], 240.0, delta=8.0)
 
     def test_the_boards_of_a_weak_roof_are_the_kits(self):
         made = litter.loose_boards(ROOT, 0)
