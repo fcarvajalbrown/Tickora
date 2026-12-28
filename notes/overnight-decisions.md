@@ -1742,6 +1742,7 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-32`. Judged a
 | The floor's edges | each level its own points on the shared edge, which left a dark line 8 m ahead; every level on the line of the coarsest | the second, for every floor of the mine: the bank is a little more angular at a seam | `met_at_edges` in `rock.py` on `overnight/kit` |
 | The bounce of the lamps | baked with kit 31, as the joined look; with kit 32 | the second: this branch lays the groups | bake again with `TICKORA_MINE_KIT` at kit 31 |
 | Years shown, and tools that cannot be taken | see the plan of the pass | up to 1940; no sign on them, only dust | the groups' names out of `places` in `kit.json` |
+| The axe's and the saw's makers on the credits screen | left out, which fails the test that every maker is named; named, on two more rows | named. The typeface may lack the letter of one name and would then draw its stand-in: not looked at, the typeface was not made again | two rows of `CREDITS` in `coal-mine/src/screens.rs` |
 
 ## The joined look of the mine (open, for Felipe)
 

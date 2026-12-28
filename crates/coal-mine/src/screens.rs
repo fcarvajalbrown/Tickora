@@ -114,7 +114,7 @@ pub const RULES: [Words; 3] = [
         "El haz te muestra solo a lo que alumbra.",
     ),
 ];
-pub const CREDITS: [(Words, &str); 16] = [
+pub const CREDITS: [(Words, &str); 18] = [
     (
         Words::new("A game by", "Un juego de"),
         "Felipe Carvajal Brown",
@@ -136,6 +136,8 @@ pub const CREDITS: [(Words, &str); 16] = [
     (Words::same(""), "Rahul Chaudhary"),
     (Words::same(""), "Dennis Halbeck, Blemonade"),
     (Words::same(""), "Dylan Guzman, James Ray Cock"),
+    (Words::same(""), "Ulan Cabanilla"),
+    (Words::same(""), "Konrad Sza\u{142}ankiewicz"),
     (Words::same(""), "MakeHuman"),
     (
         Words::new("Typeface", "Tipografía"),
