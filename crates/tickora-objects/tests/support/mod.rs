@@ -12,7 +12,10 @@ use tickora_objects::way::{Person, Solids};
 use tickora_objects::{
     Creature, Functions, Objects, Prey, Prompt, Room, Seen, Setup, Standing, Thing,
 };
-use tickora_physics::{BodySetup, CollisionLevel, PhysicsWorld, Placed, Placement, Shape};
+use tickora_physics::{
+    CollisionLevel, CollisionProfile, Form, LevelPart, PhysicalMaterial, PhysicsWorld, Placement,
+    Shape,
+};
 use tickora_project::{Items, Kinds, Level, Saving, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
@@ -100,12 +103,15 @@ pub fn stands(feet: Location) -> Standing {
 }
 
 pub fn solids(blocks: &[(Location, Location)]) -> Solids {
-    let shapes = blocks.iter().map(|(middle, half)| Placed {
-        shape: Shape::Box { half: *half },
-        place: Placement::at(*middle),
+    let parts = blocks.iter().map(|(middle, half)| LevelPart {
+        name: "block".to_string(),
+        form: Form::Solid(Shape::Box { half: *half }, Placement::at(*middle)),
+        material: PhysicalMaterial::default(),
+        profile: CollisionProfile::BLOCK_ALL,
     });
-    let rooms = vec![BodySetup::fixed(shapes.collect())];
-    Solids::new(CollisionLevel::default(), rooms, Person::default())
+    let built = CollisionLevel::build(&parts.collect::<Vec<_>>());
+    assert_eq!(built.faults, []);
+    Solids::new(built.level, Person::default())
 }
 
 fn wall(x: i32) -> [(Location, Location); 2] {

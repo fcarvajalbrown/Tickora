@@ -674,12 +674,12 @@ impl Word {
     }
 }
 
-const MAP_OF_LETTERS: &str = "tiles";
+pub(crate) const MAP_OF_LETTERS: &str = "tiles";
 
 pub fn no_longer_played(kind: &str) -> Option<&'static str> {
     (kind == MAP_OF_LETTERS).then_some(
         "is a map of letters, which Tickora no longer plays. Build its rooms from placed pieces, \
-         as in the cellar of a new game, or open the level with the Tickora that made it",
+         as in the cellar of a new game, then delete this object",
     )
 }
 

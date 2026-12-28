@@ -577,7 +577,7 @@ fn an_old_map_of_letters_is_kept_and_says_what_to_do() {
     let warnings = level.warnings(&Kinds::engine());
     assert_eq!(warnings.len(), 1);
     let said = warnings[0].to_string();
-    for words in ["tiles-abqy: is a map of letters", "placed pieces"] {
+    for words in ["tiles-abqy: is a map of letters", "then delete this object"] {
         assert!(said.contains(words), "{said}");
     }
 }

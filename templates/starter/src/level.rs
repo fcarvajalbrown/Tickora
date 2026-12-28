@@ -23,8 +23,8 @@ use tickora_project::ways::{
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
     Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
-    level_names, meter_file, missing_words, no_longer_played, project_items, project_languages,
-    project_meters, scripts_for, texts_of_the_game,
+    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
+    scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -34,6 +34,7 @@ use crate::{screens, sounds, tuning};
 
 const FLOOR: &str = "meshes/floor.glb";
 const UNNAMED: &str = "unnamed";
+const NO_FLOOR: &str = "there is no floor to walk on: a level needs floor meshes, and their \"collision\" may not be \"none\"";
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -113,13 +114,13 @@ impl Plan {
     }
 
     fn new(level: Level, kinds: Kinds, solid: Option<CollisionLevel>) -> Result<Plan, String> {
-        if let Some(reason) = map_of_letters(&level) {
+        if let Some(reason) = level.no_longer_played(&kinds) {
             return Err(reason);
         }
         let start = only(&level, "start")?.ok_or("the level has no start")?;
         let (at, facing) = (place(start), yaw(start));
-        let solid = solid.ok_or("there is no floor to walk on: a level needs floor meshes")?;
-        let solids = Solids::new(solid, Vec::new(), tuning::person());
+        let solid = solid.ok_or(NO_FLOOR)?;
+        let solids = Solids::new(solid, tuning::person());
         let mut warnings = about_floors(&level, &kinds);
         warnings.extend(about_lights_that_hung_by_themselves(&level, &kinds));
         let plan = Plan {
@@ -260,13 +261,6 @@ fn project(
     Project::new(kinds, [(file, level)])
         .and_then(|project| project.with_scripts(scripts))
         .map_err(|refusal| refusal.to_string())
-}
-
-fn map_of_letters(level: &Level) -> Option<String> {
-    level.objects().find_map(|object| {
-        let reason = no_longer_played(object.kind())?;
-        Some(format!("{} {reason}", object.id()))
-    })
 }
 
 fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, String> {

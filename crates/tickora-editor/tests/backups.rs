@@ -19,6 +19,24 @@ use tickora_project::{
     Why, script_of,
 };
 
+const LETTERS: &str = r#######"{
+  "format": "tickora-level 0",
+  "name": "Old cellar",
+  "objects": [
+    {
+      "id": "tiles-abqy",
+      "kind": "tiles",
+      "at": [0, 0, 0],
+      "set": {
+        "rows": [
+          "#####",
+          "#S.E#"
+        ]
+      }
+    }
+  ]
+}
+"#######;
 const FRAMES_IN_A_SECOND: usize = 12;
 const UNTIL_KEPT: usize = 11 * FRAMES_IN_A_SECOND;
 const MINE: &str = "Renamed by me";
@@ -354,4 +372,33 @@ fn undoing_a_shared_graph_leaves_the_level_on_the_screen() {
     assert_eq!(*project.file(), attic);
     project.redo().unwrap();
     assert_eq!(*project.file(), attic);
+}
+
+#[test]
+fn an_old_map_of_letters_keeps_its_bytes_through_save_as_and_the_backups() {
+    let folder = Folder::new("backups-letters");
+    cellar::write(folder.path()).unwrap();
+    std::fs::write(folder.file(cellar::LEVEL), LETTERS).unwrap();
+    let mut hands = opened(folder.path());
+    hands.choose(&["File", "Save Level As..."]);
+    hands.key(Modifiers::COMMAND, Key::A);
+    hands.writes("Attic");
+    hands.key(Modifiers::NONE, Key::Enter);
+    let copy = std::fs::read_to_string(folder.file("levels/attic.level.json")).unwrap();
+    assert_eq!(copy, LETTERS.replace("Old cellar", "Attic"));
+    let old = || std::fs::read_to_string(folder.file(cellar::LEVEL)).unwrap();
+    assert_eq!(old(), LETTERS);
+
+    rename(&mut hands, MINE);
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    project.save().unwrap();
+    assert!(old().contains(MINE));
+    let all = Backups::open(folder.path()).unwrap().all().unwrap();
+    let kept = (level_file(), LETTERS.as_bytes().to_vec());
+    let has_it = |backup: &&Backup| backup.read_files().unwrap().contains(&kept);
+    let backup = all.iter().find(has_it).unwrap();
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    assert_eq!(project.bring_back(backup, Keep::Mine), Ok(true));
+    project.save().unwrap();
+    assert_eq!(old(), LETTERS);
 }

@@ -15,16 +15,15 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
-use tickora_objects::way::{Around, Muffling};
+use tickora_objects::way::Around;
 use tickora_objects::{Creature, CreatureState, Objects};
 use tickora_physics::{Channel, CharacterMovement, CharacterTuning, QueryParams};
-use tickora_play::{Nodes, Place};
+use tickora_play::{Mode, Nodes, Place, Stalker};
 
 const AHEAD: Command = Command::Move {
     forward: 1,
     right: 0,
 };
-const LONGEST_WAIT_TICKS: u32 = 150;
 
 fn mesh(id: &str, model: &str, at: [i32; 3], yaw: i32, more: &str) -> String {
     format!(
@@ -105,11 +104,18 @@ impl Play {
         creatures.next().unwrap()
     }
 
-    fn sees_him(&self) -> bool {
+    fn stalker(&self) -> Stalker {
         let creatures = self.cellar().what_there_is().query::<CreatureState>();
-        creatures
-            .iter()
-            .any(|(_, creature)| creature.stalker.sees_quarry)
+        creatures[0].1.stalker
+    }
+
+    fn sees_him(&self) -> bool {
+        self.stalker().sees_quarry
+    }
+
+    fn waits(&self) -> bool {
+        let stalker = self.stalker();
+        stalker.timer > 0 || stalker.mode == Mode::Search
     }
 
     fn place(&self) -> [f64; 3] {
@@ -270,26 +276,16 @@ fn a_placed_wall_muffles_what_is_behind_it_and_a_crate_does_not() {
     let behind = |objects: &[String]| {
         let play = Play::new(objects);
         let cellar = play.cellar();
-        let ways = ways(cellar.plan());
-        let muffling = Muffling::new(
-            cellar.physics(),
-            Some(&ways),
-            tuning::person(),
-            tuning::WALLS_MUFFLE,
-        );
         let at = |y: i32| Location::new(Fx::from_int(1_100), Fx::from_int(y), Fx::ZERO);
         let ears = Location {
             z: Fx::from_int(165),
             ..at(700)
         };
-        muffling.occlusion(ears, at(1_300))
+        cellar.muffling().occlusion(ears, at(1_300))
     };
     let low = mesh("crates", "barrels", [1_100, 1_000, 0], 0, "");
     assert_eq!(behind(&hall(&[low])), 0);
-    let least = tuning::WALLS_MUFFLE.blocked_at_least;
-    let full = tickora_audio::mixer::UNITY;
-    let round = behind(&hall(&wall_across("")));
-    assert!((least..full).contains(&round), "{round}");
+    assert_eq!(behind(&hall(&wall_across(""))), tuning::WALLS_MUFFLE);
 }
 
 #[test]
@@ -321,14 +317,11 @@ fn a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good() {
             let before = play.creature().at;
             play.wait(1);
             let after = play.creature().at;
-            let waits = play.creature().is_searching;
+            let waits = play.waits();
             let moved = tickora_play::mover::distance(before, after).to_f64();
             travelled += moved;
             still = if moved > 0.0 || waits { 0 } else { still + 1 };
-            assert!(
-                still < LONGEST_WAIT_TICKS,
-                "seed {seed} tick {tick}: stuck at {after:?}"
-            );
+            assert!(still < 30, "seed {seed} tick {tick}: stuck at {after:?}");
             assert!(play.creature_fits(), "seed {seed} tick {tick}: {after:?}");
             if play.cellar().outcome() != Outcome::Playing {
                 break;

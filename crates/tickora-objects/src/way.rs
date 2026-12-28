@@ -5,11 +5,11 @@ use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_physics::{
-    BodySetup, Channel, CharacterTuning, CollisionLevel, Mobility, PhysicsWorld, Placement,
-    QueryParams, Shape, Size, Struck, Walkable,
+    Channel, CharacterTuning, CollisionLevel, Mobility, PhysicsWorld, Placement, QueryParams,
+    Shape, Size, Struck, Walkable,
 };
 use tickora_play::mover::{approach, distance, heading};
-use tickora_play::{Grid, GridOccluder, Nodes, OcclusionTuning, Place, Stalker, Tile};
+use tickora_play::{Grid, Nodes, Place, Stalker, Tile};
 
 use crate::door::Standing;
 
@@ -40,7 +40,6 @@ pub struct Person {
 #[derive(Clone, Debug)]
 pub struct Solids {
     level: CollisionLevel,
-    rooms: Vec<BodySetup>,
     person: Person,
     pub(crate) found: OnceLock<Found>,
 }
@@ -61,9 +60,7 @@ pub(crate) struct Walk {
 
 pub struct Muffling<'a> {
     physics: &'a PhysicsWorld,
-    ways: Option<(&'a Nodes, GridOccluder<'a>)>,
-    person: Person,
-    walls: OcclusionTuning,
+    behind_a_wall: i64,
 }
 
 fn on(channel: Channel) -> QueryParams<'static> {
@@ -122,10 +119,9 @@ impl Person {
 }
 
 impl Solids {
-    pub fn new(level: CollisionLevel, rooms: Vec<BodySetup>, person: Person) -> Solids {
+    pub fn new(level: CollisionLevel, person: Person) -> Solids {
         Solids {
             level,
-            rooms,
             person,
             found: OnceLock::new(),
         }
@@ -166,12 +162,6 @@ impl Solids {
         world
             .set_level(Some(self.level.clone()))
             .expect("the collision of a level is checked when it is built");
-        for (index, room) in (0..).zip(&self.rooms) {
-            let entity = Entity::new(u32::MAX - index, 0);
-            world
-                .spawn_body(entity, room.clone(), Placement::default())
-                .expect("a room is made of plain boxes");
-        }
         world
     }
 }
@@ -423,18 +413,10 @@ impl Place for Around<'_> {
 }
 
 impl<'a> Muffling<'a> {
-    pub fn new(
-        physics: &'a PhysicsWorld,
-        nodes: Option<&'a Nodes>,
-        person: Person,
-        walls: OcclusionTuning,
-    ) -> Muffling<'a> {
-        let ways = nodes.map(|nodes| (nodes, GridOccluder::new(nodes.grid(), walls)));
+    pub fn new(physics: &'a PhysicsWorld, behind_a_wall: i64) -> Muffling<'a> {
         Muffling {
             physics,
-            ways,
-            person,
-            walls,
+            behind_a_wall,
         }
     }
 }
@@ -443,18 +425,9 @@ impl Occluder for Muffling<'_> {
     fn occlusion(&self, listener: Location, source: Location) -> i64 {
         let lifted = above(source, LOWEST_SOUND_CM);
         let sound = on(Channel::Sound);
-        if self.physics.line_trace(listener, lifted, &sound).is_none() {
-            return 0;
+        match self.physics.line_trace(listener, lifted, &sound) {
+            None => 0,
+            Some(_) => self.behind_a_wall,
         }
-        let least = self.walls.blocked_at_least;
-        let feet = above(listener, -self.person.eyes_cm);
-        let round = self.ways.as_ref().and_then(|(nodes, ways)| {
-            let near = |at: Location| {
-                let tile = nodes.nearest(at, FAR_FROM_A_NODE_CM, self.person.arms_cm)?;
-                nodes.point(tile)
-            };
-            Some(ways.occlusion(near(feet)?, near(source)?))
-        });
-        round.unwrap_or(least).max(least)
     }
 }

@@ -189,6 +189,6 @@ Next step: `cargo fmt`, then clippy with `-D warnings` and the tests of `tickora
 
 ## Step 27: the letters are gone (`overnight/no-letters`)
 
-Done: code, tests, docs and new hashes. The run before the last had one failed test on Linux, in debug and release: `a_placed_wall_hides_the_player_and_one_that_can_be_seen_through_does_not` in `templates/starter/tests/solid.rs`. 5064034c mends it, and nothing has run that mend yet.
+Done: code, tests, docs and new hashes. Run 52338466889 passed on 5064034c.
 
-**Next step:** read run 52338466889, which tries 5064034c. All four pushes to `check/no-letters` are used. On Windows the release tests, `debug (dream)` and `debug (rest renderer)` have not finished once with this branch, because newer pushes stopped them.
+Mended after the check by a fresh reader: what to do with an old map is said to the end, also for kinds built on it and exits into it; a level whose floors all have `collision` `none` is told so; the test of muffled sound asks the game's own `Cellar::muffling`; boxes made from letters and the way round for sound left `tickora-objects`. A creature may again stand still for only 30 ticks in `a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good`: 150 had no good reason, since its waiting timer can be read from its state.
