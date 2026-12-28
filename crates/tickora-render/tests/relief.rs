@@ -326,7 +326,7 @@ fn it_draws_with_contact_shadows_and_bounced_light_too() {
     }
 }
 
-fn boxed(scene: &Scene3, kept_in: LampBox) -> Scene3 {
+fn lamplit(scene: &Scene3, kept_in: Option<LampBox>) -> Scene3 {
     let mut scene = scene.clone();
     scene.ambient = [0.0; 3];
     scene.lights = vec![PointLight {
@@ -338,7 +338,7 @@ fn boxed(scene: &Scene3, kept_in: LampBox) -> Scene3 {
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: false,
-        kept_in: Some(kept_in),
+        kept_in,
     }];
     scene
 }
@@ -352,11 +352,14 @@ fn a_lamp_in_a_box_lights_a_wall_with_depth_only_inside_the_box() {
             let wall = chalked(wall.clone(), paints);
             let around = LampBox::new([0.0; 3], [2_000.0; 3]);
             let short = LampBox::new([0.0; 3], [NEAR_CM; 3]);
-            let lit = full(&boxed(&wall, around));
-            assert!(!dark_lines(&lit).is_empty());
-            let dark = full(&boxed(&wall, short));
-            let brightest = dark.pixels.chunks_exact(4).map(|pixel| pixel[1]).max();
-            assert_eq!(brightest, Some(0));
+            let brightest = |image: &Image| {
+                let greens = image.pixels.chunks_exact(4).map(|pixel| pixel[1]);
+                greens.max().unwrap()
+            };
+            let free = full(&lamplit(&wall, None));
+            assert!(brightest(&free) > 40, "{}", brightest(&free));
+            assert!(most_apart(&full(&lamplit(&wall, Some(around))), &free) <= 1);
+            assert_eq!(brightest(&full(&lamplit(&wall, Some(short)))), 0);
         }
     }
 }
@@ -368,7 +371,8 @@ fn a_box_met_later_finds_the_pipelines_of_walls_with_depth_built() {
     for wall in [one, layered] {
         let mut ahead = chalked(wall, Paints::Covers);
         ahead.lamp_boxes_ahead = true;
-        let met = boxed(&ahead, LampBox::new([0.0; 3], [2_000.0; 3]));
+        let around = LampBox::new([0.0; 3], [2_000.0; 3]);
+        let met = lamplit(&ahead, Some(around));
         let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
         let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
         let display = Display::default();
