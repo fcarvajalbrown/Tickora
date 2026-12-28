@@ -20,7 +20,7 @@ const NEW_KINDS: [&str; 16] = [
     "sound",
     "trigger",
 ];
-const NEW_ON_LIGHTS: [&str; 9] = [
+const NEW_ON_LIGHTS: [&str; 11] = [
     "enabled",
     "lit",
     "fade",
@@ -30,6 +30,8 @@ const NEW_ON_LIGHTS: [&str; 9] = [
     "by_hand",
     "light_sound",
     "out_sound",
+    "hangs",
+    "wire_length",
 ];
 const NEW_SETTINGS: [(&str, &[&str]); 4] = [
     ("point_light", &NEW_ON_LIGHTS),

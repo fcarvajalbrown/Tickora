@@ -129,6 +129,8 @@ fn flicker_is_seen_and_changes_no_state() {
         for _ in 0..200 {
             game.step(beside(), None);
             seen.push(brightness(&game));
+            let steady = game.objects.steady_brightness(&game.world, "lamp-a");
+            assert_eq!(steady, Some(Fx::ONE));
         }
         (game.hash(), seen)
     };

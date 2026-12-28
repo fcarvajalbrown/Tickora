@@ -78,10 +78,10 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | --- | --- |
 | `start` | Where the player starts |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
-| `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
+| `spot_light` | A light that shines in a cone. Tick *Hangs* and the bulb of the starter hangs there on a wire, whichever way the light points; *Wire Length* says how far the wire goes up, and *Flicker* how much it wavers. The two lamps of the cellar are made so |
 | `save_place` | Where the player can save with E, within 1.3 m and while he looks at it. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box that saves the first time the player walks in. `size` is the whole box, around its middle |
-| `point_light` | A light with nothing to be seen around it. With the model `meshes/things/hanging_lamp.glb` and the glow `meshes/things/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
+| `point_light` | A light with nothing to be seen around it. *Hangs* does the same as on a `spot_light`. With the model `meshes/things/hanging_lamp.glb` and the glow `meshes/things/hanging_lamp_glow.glb` it is a lamp on its wire, which shines down from under its shade and casts shadows |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
 
@@ -99,7 +99,7 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `"menu"` | from the menu, at any time while he lives |
 | `"automatic"` | never himself |
 
-Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. A saved game fits only the level and the game it was made with. It does not load after you changed a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
+Checkpoints save in all three, and one reached while a creature hunts you saves once the hunt is over. Whoever dies twice within ten seconds of loading the same checkpoint finds *Go back further* first in the menu: it loads the checkpoint before that one. A saved game fits only the level and the game it was made with. It does not load after you changed a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it.
 
@@ -143,7 +143,7 @@ What is the same in every level is in `src/look.rs`: smooth pictures, contact sh
 | `meshes/things/key.glb` | Model of a `key`. It lies flat, its origin on what it lies on |
 | `meshes/things/note.glb` | Model of a `note`. It hangs upright, its origin in the middle of the sheet and at its back, and faces where the arrow points. Turn it by 90 degrees to lay it on a table |
 | `meshes/things/save_lantern.glb` | Model of a `save_place`. It glows but lights nothing, so the creature does not see you by it |
-| `meshes/things/hanging_lamp.glb` and `hanging_lamp_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The bulb is where the light is |
+| `meshes/things/hanging_lamp.glb` and `hanging_lamp_glow.glb` | `model` and `glow` of a lamp 170 cm or higher under a ceiling of 250 cm. The bulb is where the light is. Its wire is 84 cm long; with *Hangs* ticked, *Wire Length* makes it shorter or longer |
 | `meshes/things/enamel_plate.glb` | A `mesh` for a small dark thing to lie on, 0.6 cm above its origin, so that it is seen from across a room |
 | `audio/door_locked.wav`, `lock_turn.wav` | `locked_sound` and `unlock_sound` of a `door` |
 | `audio/key.wav`, `paper.wav`, `save.wav` | `sound` of a `key`, a `note` and a `save_place` |

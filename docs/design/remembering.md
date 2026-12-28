@@ -379,7 +379,8 @@ ADR 0014 stands. New is what a save holds, and dying.
 
 - `checkpoint.tksave` holds every level. So does the player's own.
 - A crossing asks for a checkpoint, in the tick after the arrival (assumed, question 3). If a creature hunts, it waits. In a project that saves only from the menu it does not.
-- **No loop of dying.** Before a new checkpoint replaces the old one, the old one is renamed `checkpoint_before.tksave`. If the player dies twice within 10 seconds after loading the same checkpoint, the screen offers "Go back further" first. This is done by the window; the simulation knows nothing of it.
+- **No loop of dying.** Before a new checkpoint replaces the old one, the old one is kept as `checkpoint_before.tksave`. If the player dies twice within 10 seconds after loading the same checkpoint, the screen offers "Go back further" first. This is done by the window; the simulation knows nothing of it.
+  As built: the new file is written first, then the old one is copied, then the new one takes its name, so a full disk costs neither. "Go back further" is the first row of the menu after such a death (Esc, or Start on a controller); *Save*, which a dead player cannot use, makes room for it. The checkpoint he went back to stays the one before until he reaches the next but one, so the one that killed him is never offered. The first checkpoint of a new game takes away the one before, which belongs to another game. The count is in `crates/tickora-app/src/further.rs`.
 - A checkpoint waits until no creature hunts, the one of a crossing too (decided by Felipe). A creature that is on its way through the door counts as hunting.
 
 ## Order in a tick, and state
@@ -503,3 +504,7 @@ The game of step 18 is El Chiflón del Diablo (`docs/research/engine-1.0-answers
 | 9 | Can the player carry a thing in his hands, such as a crate, through an exit? Needed before step 6 | **No, it is let go in front of the exit (recommended).** Each thing belongs to one level, and only the pack travels. / **Yes, the held one.** Freer play, but a level can lose a thing it needs | HPL3 has an area whose contents go along to the next map. In The Bunker a thing held or pushed through it is in the hands again on the other side. In the map change of The Dark Descent nothing of the kind was found |
 
 Question 7 of `objects.md` also weighs here: whether an old save opens after a level was changed.
+
+## Next step
+
+"Go back further" is tested without a window. Somebody should see it once, with a keyboard and with a controller: in `templates/starter`, `cargo run --release -- --start small_room --skip-menu`, take the key, so that the creature wakes; go into the store room and back, which saves two checkpoints; be caught; load the checkpoint (Esc, *Load*) and be caught within ten seconds, twice. Esc then shows *Go back further* on top, and in Spanish *Volver más atrás* (*Settings*, *Language*).

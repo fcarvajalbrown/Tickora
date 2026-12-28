@@ -120,6 +120,14 @@ impl LampPlan {
         along >= far * i128::from(cosine.raw())
     }
 
+    fn share_of_its_light(&self, state: &LampState) -> Fx {
+        if self.fade_ticks == 0 {
+            Fx::from_int(state.lit.into())
+        } else {
+            Fx::from_ratio(state.fade.into(), self.fade_ticks.into()).min(Fx::ONE)
+        }
+    }
+
     fn may_be_used(&self, state: &LampState) -> bool {
         if state.lit {
             self.may_put_out
@@ -152,21 +160,17 @@ pub(crate) fn light_at(
     let Some(state) = state.filter(|_| plan.reaches(at) && is_clear(plan.at, at)) else {
         return Shine::DARK;
     };
-    let share = if plan.fade_ticks == 0 {
-        Fx::from_int(state.lit.into())
-    } else {
-        Fx::from_ratio(state.fade.into(), plan.fade_ticks.into()).min(Fx::ONE)
-    };
+    let share = plan.share_of_its_light(state);
     plan.shine.falls_on(at).map(|part| part * share)
 }
 
-pub(crate) fn brightness(world: &World, row: &Row, plan: &LampPlan, tick: u64) -> Option<Fx> {
+pub(crate) fn steady_brightness(world: &World, row: &Row, plan: &LampPlan) -> Option<Fx> {
     let state = world.get::<LampState>(row.entity?)?;
-    let share = if plan.fade_ticks == 0 {
-        Fx::from_int(state.lit.into())
-    } else {
-        Fx::from_ratio(state.fade.into(), plan.fade_ticks.into()).min(Fx::ONE)
-    };
+    Some(plan.share_of_its_light(state))
+}
+
+pub(crate) fn brightness(world: &World, row: &Row, plan: &LampPlan, tick: u64) -> Option<Fx> {
+    let share = steady_brightness(world, row, plan)?;
     let dimmed_at = |step: u64| {
         let mut hasher = StateHasher::new();
         hash_text(&mut hasher, &row.id);

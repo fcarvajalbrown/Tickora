@@ -9,6 +9,7 @@ mod device;
 pub mod feed;
 pub mod font;
 pub mod front;
+pub mod further;
 pub mod game;
 pub mod input;
 pub mod journal_page;

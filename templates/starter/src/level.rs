@@ -29,6 +29,7 @@ use tickora_project::{
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
+use crate::hanging::about_lights_that_hung_by_themselves;
 use crate::{assets, screens, sounds, tuning};
 
 const FLOOR: &str = "meshes/floor.glb";
@@ -168,12 +169,14 @@ impl Plan {
         let (at, facing) = (place(start), yaw(start));
         let solid = solid.ok_or(NO_FLOOR)?;
         let solids = Solids::new(solid, tuning::person());
+        let mut warnings = about_floors(&level, &kinds);
+        warnings.extend(about_lights_that_hung_by_themselves(&level, &kinds));
         let rules = Rules::now();
         let plan = Plan {
             start: solids.start(at)?,
             facing,
             solids: Arc::new(solids),
-            warnings: about_floors(&level, &kinds),
+            warnings,
             saving: Saving::default(),
             reading: WhileReading::default(),
             nowhere: BTreeSet::new(),

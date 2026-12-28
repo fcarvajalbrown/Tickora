@@ -15,6 +15,7 @@ use tickora_render::{
 
 use crate::assets;
 use crate::cellar::Cellar;
+use crate::hanging::{HANGING_LAMP_FILE, Hanging, What};
 use crate::parts::{Outcome, Player};
 use crate::tuning;
 
@@ -53,9 +54,7 @@ const BULB_FILL: f32 = 0.06;
 const BULB_FILL_CM: f64 = 400.0;
 const BULB_FILL_FALLOFF: f32 = 1.5;
 const BULB_FILL_DROP_CM: f64 = 4.0;
-const HANGING_LAMP: &str = "hanging_lamp";
 const ITS_GLOW: &str = "hanging_lamp_glow";
-const HANGING_LAMP_FILE: &str = "meshes/things/hanging_lamp.glb";
 const SHADE_WIDTH: f64 = 170.0;
 const SHADE_EDGE: f32 = 2.0;
 const SPOTS_OF_THE_GAME: usize = 2;
@@ -162,10 +161,17 @@ fn place_the_things(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick
     let objects = cellar.things().objects();
     let world = cellar.what_there_is();
     for thing in objects.drawn(world) {
-        let mesh = model_of(assets, &thing);
+        let hanging = ObjectId::new(&thing.id).ok();
+        let hanging = hanging.and_then(|id| hanging_as_told(cellar, &id));
+        let hanging = hanging.filter(|it| it.what == What::LampOfTheGame);
+        let own = hanging.filter(|_| thing.glow.is_none());
+        let mesh = own.map(|it| it.mesh(assets));
+        let mesh = mesh.or_else(|| model_of(assets, &thing));
         let mut instance = MeshInstance::new(mesh.unwrap_or_else(placeholder), place(&thing.at));
-        let [pitch, yaw, roll] = thing.turn.map(Fx::to_f64);
-        instance.rotation = Rotator::new(pitch, yaw, roll);
+        if hanging.is_none() {
+            let [pitch, yaw, roll] = thing.turn.map(Fx::to_f64);
+            instance.rotation = Rotator::new(pitch, yaw, roll);
+        }
         instance.scale = thing.scale.to_f64();
         if let Some(brightness) = thing.glow {
             let color = color_of_the_light(cellar, &thing.id);
@@ -182,6 +188,11 @@ fn place_the_things(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick
         };
         pose_creature(scene, assets, &pose, place(&creature.at), tick);
     }
+}
+
+fn hanging_as_told(cellar: &Cellar, id: &ObjectId) -> Option<Hanging> {
+    let plan = cellar.plan();
+    Hanging::of(plan.level().object(id)?, plan.project().kinds())
 }
 
 fn color_of_the_light(cellar: &Cellar, id: &str) -> [f32; 3] {
@@ -288,32 +299,69 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     ));
 }
 
+fn hang(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    id: &ObjectId,
+    at: [f64; 3],
+) -> Option<What> {
+    let hanging = hanging_as_told(cellar, id)?;
+    if hanging.what != What::LampOfTheGame {
+        scene.instances.push(hanging.placed(assets, at));
+    }
+    Some(hanging.what)
+}
+
+fn share_of_the_flicker(cellar: &Cellar, id: &ObjectId) -> f64 {
+    let plan = cellar.plan();
+    let light = plan.level().object(id);
+    match light.and_then(|light| light.get(plan.project().kinds(), "flicker")) {
+        Some(Value::Fixed(percent)) => percent.to_f64() / 100.0,
+        _ => 0.0,
+    }
+}
+
 fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
     let objects = cellar.things().objects();
+    let world = cellar.what_there_is();
     let brightness = |id: &ObjectId| {
-        let placed = objects.brightness(cellar.what_there_is(), id.as_str())?;
+        let placed = objects.brightness(world, id.as_str())?;
+        Some(placed.to_f64())
+    };
+    let steady_brightness = |id: &ObjectId| {
+        let placed = objects.steady_brightness(world, id.as_str())?;
         Some(placed.to_f64())
     };
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
-    let mut points: Vec<&(ObjectId, PointLight)> = parts.points.iter().collect();
-    points.retain(|(id, _)| is_lit(id));
+    let points = parts.points.iter();
+    let (mut points, dark): (Vec<_>, Vec<_>) = points.partition(|(id, _)| is_lit(id));
+    for (id, light) in dark {
+        hang(scene, assets, cellar, id, light.location);
+    }
     points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
-    let model_of = |id: &ObjectId| {
+    let has_a_shade = |id: &ObjectId| {
         let kinds = cellar.plan().project().kinds();
         let object = cellar.plan().level().object(id);
-        object.and_then(|object| object.get(kinds, "model"))
+        let model = object.and_then(|object| object.get(kinds, "model"));
+        matches!(model, Some(Value::Text(file)) if file == HANGING_LAMP_FILE)
     };
-    let shade = Value::Text(HANGING_LAMP_FILE.to_string());
-    let has_a_shade = |id: &ObjectId| model_of(id) == Some(&shade);
     let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = *light;
-        light.intensity *= brightness(id).unwrap_or(1.0) as f32;
+        let bright = brightness(id).unwrap_or(1.0) as f32;
+        light.intensity *= bright;
         light.affected_by_ssao = true;
-        if has_a_shade(id) {
+        let hung = hang(scene, assets, cellar, id, light.location);
+        if hung == Some(What::Bulb) {
+            let (at, name) = (light.location, id.as_str());
+            let glass = GLOW * bright;
+            glow(scene, assets, ITS_GLOW, at, name, light.color, glass);
+        }
+        if hung == Some(What::Bulb) || has_a_shade(id) {
             let mut below = from_under_a_shade(&light);
             below.cast_shadows = shadows_left > 0;
             shadows_left -= usize::from(below.cast_shadows);
@@ -331,40 +379,29 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     let mut spots: Vec<(usize, &(ObjectId, SpotLight))> = spots.into_iter().enumerate().collect();
     spots.sort_by(|(_, (_, a)), (_, (_, b))| away(a.location).total_cmp(&away(b.location)));
     let (lit, dark): (Vec<_>, Vec<_>) = spots.into_iter().partition(|(_, (id, _))| is_lit(id));
-    let has_a_model = |id: &ObjectId| {
-        let model = model_of(id);
-        model.is_some_and(|model| *model != Value::Text(String::new()))
-    };
-    let hangs = |light: &SpotLight, id: &ObjectId| {
-        light.rotation.pitch == STRAIGHT_DOWN && !has_a_model(id)
-    };
-    for (_, (id, light)) in dark.into_iter().take(MOST_LEVEL_LIGHTS) {
-        if hangs(light, id) {
-            put(scene, assets, HANGING_LAMP, light.location, 0.0);
-        }
+    for (_, (id, light)) in dark {
+        hang(scene, assets, cellar, id, light.location);
     }
     let room = (MAX_SPOTS - SPOTS_OF_THE_GAME).saturating_sub(scene.spots.len());
     for (number, (id, light)) in lit.into_iter().take(MOST_LEVEL_LIGHTS.min(room)) {
         let mut light = light.clone();
         light.cast_shadows &= shadows_left > 0;
         shadows_left -= usize::from(light.cast_shadows);
-        let placed = brightness(id).unwrap_or(1.0) as f32;
-        light.intensity *= placed;
         light.affected_by_ssao = true;
-        if hangs(&light, id) {
-            let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
+        let hung = hang(scene, assets, cellar, id, light.location);
+        if hung == Some(What::Bulb) {
+            let placed = steady_brightness(id).unwrap_or(1.0) as f32;
+            light.intensity *= placed;
+            let wavers = share_of_the_flicker(cellar, id);
+            let bright = 1.0 - wavers * flicker(tick, number as u64 + 11).powi(6);
             light.intensity *= bright as f32;
-            put(scene, assets, HANGING_LAMP, light.location, 0.0);
+            let (at, name) = (light.location, id.as_str());
             let glass = GLOW * placed * bright as f32;
-            glow(
-                scene,
-                assets,
-                ITS_GLOW,
-                light.location,
-                id.as_str(),
-                light.color,
-                glass,
-            );
+            glow(scene, assets, ITS_GLOW, at, name, light.color, glass);
+        } else {
+            light.intensity *= brightness(id).unwrap_or(1.0) as f32;
+        }
+        if matches!(hung, Some(What::Bulb | What::LampOfTheGame)) {
             light.shape = SpotShape::Square;
             if scene.lights.len() < MAX_LIGHTS {
                 let fill = fill_of(light.location, light.color, light.intensity);
@@ -410,10 +447,6 @@ fn point(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Po
         cast_specular: true,
         affected_by_ssao: true,
     }
-}
-
-fn put(scene: &mut Scene3, assets: &AssetSet, mesh: &str, at: [f64; 3], yaw: f64) {
-    add(scene, assets, mesh, at, Rotator::new(0.0, yaw, 0.0));
 }
 
 fn add(scene: &mut Scene3, assets: &AssetSet, mesh: &str, at: [f64; 3], rotation: Rotator) {

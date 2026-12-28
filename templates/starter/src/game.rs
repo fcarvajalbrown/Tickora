@@ -5,7 +5,8 @@ use std::time::Duration;
 use tickora_app::bindings::{Act, FILE, Layout, Press};
 use tickora_app::canvas::Canvas;
 use tickora_app::controls_page::Said;
-use tickora_app::front::{BY_HAND, CHECKPOINT, Front, Pick, SAVES, Situation};
+use tickora_app::front::{BY_HAND, CHECKPOINT, CHECKPOINT_BEFORE, Front, Pick, SAVES, Situation};
+use tickora_app::further::Further;
 use tickora_app::game::menu_key;
 use tickora_app::input::{Held, MouseLook};
 use tickora_app::journal_page::{JournalPage, Turned};
@@ -13,7 +14,7 @@ use tickora_app::nav::{Nav, nav};
 use tickora_app::pack_page::{Asked, PackPage};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
 use tickora_app::report::{note, tell};
-use tickora_app::saves::{Kept, Written};
+use tickora_app::saves::{Kept, Older, Written};
 use tickora_app::settings::Chosen;
 use tickora_app::sheet::{Letter, Reader, translated, wrapped};
 use tickora_app::{
@@ -205,6 +206,7 @@ pub struct Window {
     before: [f64; 3],
     arrived: Option<u64>,
     saves: Option<Saves>,
+    further: Further,
     uses_unsaved: Vec<(u64, u16)>,
     front: Front,
     title: String,
@@ -280,6 +282,7 @@ impl Game for Window {
                 .data
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
+            further: Further::default(),
             uses_unsaved: Vec::new(),
             front: Front::new(settings, SETTINGS),
             title: level::name_of_the_game(options.project.as_deref())
@@ -503,6 +506,7 @@ impl Game for Window {
         if restarted {
             (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
             self.uses_unsaved.clear();
+            self.further.began_anew();
             commands.retain(|command| !matches!(command, Command::NotSaved { .. }));
         }
         let down = |key| i8::from(self.controls.is_down(&self.held, key));
@@ -556,6 +560,7 @@ impl Game for Window {
             self.before = eyes(self.stage.sim());
         }
         self.follow_the_screen();
+        self.count_a_quick_death();
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
     }
@@ -734,6 +739,7 @@ impl Window {
         Situation {
             save_is_offered: cellar.plan().saving == Saving::Menu,
             is_playing: cellar.outcome() == Outcome::Playing,
+            may_go_back_further: self.further.is_offered(),
         }
     }
 
@@ -837,13 +843,28 @@ impl Window {
         Action::Stay
     }
 
+    fn count_a_quick_death(&mut self) {
+        if self.stage.sim().outcome() != Outcome::Caught {
+            return;
+        }
+        let saves = self.saves.as_ref();
+        let is_there = || saves.is_some_and(|saves| saves.read(CHECKPOINT_BEFORE).is_ok());
+        self.further.died(self.stage.ticks(), is_there);
+    }
+
     fn save(&mut self, name: &str) -> Result<(), String> {
         let saves = self
             .saves
             .as_mut()
             .ok_or("There is no folder to save in.")?;
         let save = self.stage.to_save(Self::NAME);
-        saves.write_behind(name, save.map_err(|error| error.to_string())?);
+        let save = save.map_err(|error| error.to_string())?;
+        let older = if name == CHECKPOINT {
+            self.further.older()
+        } else {
+            Older::Replaced
+        };
+        saves.write_behind_over(name, save, older);
         Ok(())
     }
 
@@ -871,6 +892,9 @@ impl Window {
     }
 
     fn settle(&mut self, written: Written) {
+        if written.name == CHECKPOINT && written.result.is_ok() {
+            self.further.wrote_a_checkpoint();
+        }
         if written.name == BY_HAND {
             let uses = std::mem::take(&mut self.uses_unsaved).into_iter();
             let (settled, waiting): (Vec<_>, Vec<_>) =
@@ -903,7 +927,11 @@ impl Window {
             .saves
             .as_mut()
             .ok_or("There is no folder with saves.")?;
-        let save = saves.read_the_newest(name)?;
+        let save = saves.read_the_newest(name);
+        for one in saves.written() {
+            self.settle(one);
+        }
+        let save = save?;
         let place = Place {
             project: self.project.as_deref(),
             start: save.start.as_deref(),
@@ -926,6 +954,7 @@ impl Window {
         self.notice = None;
         self.arrived = None;
         self.loaded = true;
+        self.further.loaded(name, self.stage.ticks());
         Ok(())
     }
 
