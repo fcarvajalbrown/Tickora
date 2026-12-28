@@ -209,7 +209,7 @@ If something breaks, write a comment here with what you were doing. The game als
 
 - Windows 10 or newer, 64-bit.
 - A graphics card with a DirectX 12 driver.
-- `[About X MB of free space, from the unpacked archive.]`
+- `[About 160 MB of free space. Measure again with the new walls.]`
 - We want it to run on a GTX 1080. Nobody has tried it on one yet. The game picks its first quality by the kind of card. If it is slow, lower Quality or Resolution scale in the settings.
 
 Unpack the whole zip, then open coal-mine.exe. Windows may say "Windows protected your PC", because the program is not signed. `[Choose "More info", then "Run anyway".]`
@@ -274,7 +274,7 @@ Si algo falla, deja un comentario aquí y cuenta qué estabas haciendo. El juego
 
 - Windows 10 o más nuevo, de 64 bits.
 - Una tarjeta gráfica con controlador DirectX 12.
-- `[Unos X MB de espacio libre, medidos en la carpeta descomprimida.]`
+- `[Unos 160 MB de espacio libre. Medir de nuevo con los muros nuevos.]`
 - Queremos que funcione en una GTX 1080. Nadie la ha probado todavía en esa tarjeta. El juego elige la primera calidad según el tipo de tarjeta. Si anda lento, baja la calidad o la escala de resolución en los ajustes.
 
 Descomprime el zip completo y abre coal-mine.exe. Puede que Windows avise que protegió tu PC, porque el programa no está firmado. `[Elige "Más información" y después "Ejecutar de todas formas".]`
@@ -355,7 +355,7 @@ No clip exists, and no tool in the repository records one. Felipe records his ow
 | Updates from the command line | [`butler push`](https://itch.io/docs/butler/pushing.html) | [`gh release create`](https://cli.github.com/manual/gh_release_create) | Not looked up |
 | Catch | A form asks about generative AI; see the open choices | No page for players | [A demo hangs on a base game, and both page and build are reviewed](https://partner.steamgames.com/doc/store/application/demos). There is no base game yet |
 
-The archive of GitHub's run 52252193498 was 106.33 MB for Windows and 148.54 MB unpacked, 77.16 of them the program for coding agents; the new walls are not in it. That is far below every limit. Game Jolt was looked at too: its limits and upload tool could not be confirmed, so it is left out.
+The Windows archive of GitHub's run 52301794330, made from e2ea1dd7, is 115.92 MB and 158.81 MB unpacked, 81.42 of them the program for coding agents; the new walls are not in it. That is far below every limit. Game Jolt was looked at too: its limits and upload tool could not be confirmed, so it is left out.
 
 What others did:
 
