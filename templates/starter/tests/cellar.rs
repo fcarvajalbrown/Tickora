@@ -60,7 +60,7 @@ fn floors(plan: &Plan) -> Vec<&Object> {
 fn ways(plan: &Plan) -> Nodes {
     let mut world = World::new();
     let mut objects = Objects::open(&plan.setup(), &mut world).unwrap();
-    let solids = plan.solids.as_ref().unwrap().way();
+    let solids = &plan.solids;
     let warnings = objects.place_creatures(&mut world, solids, SEED).unwrap();
     assert_eq!(warnings, []);
     let creature = of_kind(plan, "creature").next().unwrap().id().to_string();
@@ -123,7 +123,7 @@ fn the_creature_reaches_every_room_and_leaves_no_floor() {
 #[test]
 fn nobody_falls_through_the_floor_where_two_pieces_meet() {
     let plan = cellar();
-    let physics = plan.solids.as_ref().unwrap().physics();
+    let physics = plan.solids.physics();
     let on = QueryParams::on(Channel::Characters);
     let pebble = Shape::Sphere { radius: Fx::ONE };
     let mut holes = Vec::new();
@@ -164,7 +164,6 @@ fn no_gap_between_two_pieces_shows_what_is_behind_them() {
                 at: [x + BESIDE_THE_MIDDLE[0], y + BESIDE_THE_MIDDLE[1], EYES_CM],
                 yaw,
                 pitch,
-                creature: None,
             };
             let scene = without_light_and_air(&cellar, eye);
             let (display, unlit) = (Display::default(), ViewMode::Unlit);

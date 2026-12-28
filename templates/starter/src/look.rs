@@ -3,8 +3,8 @@ use std::sync::{Arc, LazyLock};
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_objects::{Drawn, Objects};
-use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
+use tickora_objects::Drawn;
+use tickora_play::{Charge, Mover};
 use tickora_project::{ObjectId, Value};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::surface::glow_picture_name;
@@ -15,9 +15,7 @@ use tickora_render::{
 
 use crate::assets::ASSETS;
 use crate::cellar::Cellar;
-use crate::layout::{DOOR, EXIT, STACK};
-use crate::parts::{Door, Gait, Outcome, Player};
-use crate::things::Things;
+use crate::parts::{Outcome, Player};
 use crate::tuning;
 
 const HEAD_CM: f64 = 172.0;
@@ -64,16 +62,6 @@ const SPOTS_OF_THE_GAME: usize = 2;
 const MOST_LEVEL_LIGHTS: usize = 12;
 const LEVEL_LIGHTS_WITH_SHADOWS: usize = 2;
 
-const SKY_COLOR: [f32; 3] = [0.5, 0.68, 1.0];
-const SKY_LIGHT: f32 = 8.0;
-const SKY_CM: f64 = 620.0;
-const SKY_HEIGHT_CM: f64 = 347.0;
-
-const PLAIN_WALL: &str = "wall_a";
-const WALLS: [&str; 5] = [PLAIN_WALL, "wall_c", PLAIN_WALL, "wall_b", PLAIN_WALL];
-const DOOR_LEAF_CM: f64 = 86.0;
-const DOOR_OPENS_TO: f64 = 96.0;
-
 static BLACK: LazyLock<Arc<Image>> = LazyLock::new(|| {
     Arc::new(Image {
         width: 1,
@@ -82,17 +70,10 @@ static BLACK: LazyLock<Arc<Image>> = LazyLock::new(|| {
     })
 });
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Roof {
-    On,
-    Off,
-}
-
 pub struct Eye {
     pub at: [f64; 3],
     pub yaw: f64,
     pub pitch: f64,
-    pub creature: Option<[f64; 3]>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -101,7 +82,6 @@ pub fn eye(cellar: &Cellar) -> Eye {
         at: place(&cellar.eye()),
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
-        creature: cellar.creature().map(place),
     }
 }
 
@@ -110,8 +90,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     let ended = cellar.player::<Player>();
     let mut at = eye.at;
     let mut facing = Rotator::new(eye.pitch, eye.yaw, 0.0);
-    let hunter = eye.creature.or_else(|| nearest_placed(cellar, at));
-    if let (Outcome::Caught, Some(creature)) = (ended.outcome, hunter) {
+    if let (Outcome::Caught, Some(creature)) = (ended.outcome, nearest_creature(cellar, at)) {
         let fallen = (f64::from(ended.ended_ticks) / 50.0).min(1.0).powi(2);
         let to = [creature[0] - at[0], creature[1] - at[1]];
         at[2] -= 95.0 * fallen;
@@ -131,18 +110,11 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     scene.tick = tick;
     draw_as_the_mine_does(&mut scene, assets);
     scene.textures.insert("void".to_string(), BLACK.clone());
-    if plan.has_letters {
-        build_rooms(&mut scene, assets, cellar.grid(), Roof::On);
-    }
-    furnish(&mut scene, assets, cellar, eye.creature, tick);
     let meshes = plan.parts().meshes.iter();
     scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
-    if let Some(objects) = cellar.things().map(Things::objects) {
-        place_the_things(&mut scene, assets, cellar, objects, tick);
-    }
+    place_the_things(&mut scene, assets, cellar, tick);
     light_lamp(&mut scene, cellar, tick);
     light_level(&mut scene, assets, cellar, tick);
-    light_exit(&mut scene, assets, cellar.grid());
     scene
 }
 
@@ -162,8 +134,8 @@ fn draw_as_the_mine_does(scene: &mut Scene3, assets: &AssetSet) {
     };
 }
 
-fn nearest_placed(cellar: &Cellar, eye: [f64; 3]) -> Option<[f64; 3]> {
-    let creatures = cellar.things()?.objects().creatures(cellar.what_there_is());
+fn nearest_creature(cellar: &Cellar, eye: [f64; 3]) -> Option<[f64; 3]> {
+    let creatures = cellar.things().objects().creatures(cellar.what_there_is());
     let away = |at: &[f64; 3]| (at[0] - eye[0]).hypot(at[1] - eye[1]);
     creatures
         .map(|creature| place(&creature.at))
@@ -185,13 +157,8 @@ fn model_of(assets: &AssetSet, thing: &Drawn) -> Option<Arc<Mesh>> {
     posed.or_else(|| assets.mesh_in(&file).ok().cloned())
 }
 
-fn place_the_things(
-    scene: &mut Scene3,
-    assets: &AssetSet,
-    cellar: &Cellar,
-    objects: &Objects,
-    tick: u64,
-) {
+fn place_the_things(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
+    let objects = cellar.things().objects();
     let world = cellar.what_there_is();
     for thing in objects.drawn(world) {
         let mesh = model_of(assets, &thing);
@@ -223,119 +190,6 @@ fn color_of_the_light(cellar: &Cellar, id: &str) -> [f32; 3] {
     let mut lights = points.chain(spots);
     let found = lights.find(|(owner, _)| owner.as_str() == id);
     found.map_or([1.0; 3], |(_, color)| color)
-}
-
-pub fn without_the_roof(cellar: &Cellar, assets: &AssetSet) -> Vec<MeshInstance> {
-    let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), FIELD_OF_VIEW);
-    let mut scene = Scene3::new(camera.expect("the place is finite"));
-    build_rooms(&mut scene, assets, cellar.grid(), Roof::Off);
-    furnish(&mut scene, assets, cellar, eye(cellar).creature, 0);
-    scene.instances
-}
-
-fn furnish(
-    scene: &mut Scene3,
-    assets: &AssetSet,
-    cellar: &Cellar,
-    creature: Option<[f64; 3]>,
-    tick: u64,
-) {
-    hang_door(scene, assets, cellar);
-    for (_, at) in cellar.flasks() {
-        let [x, y] = flat(&at);
-        put(scene, assets, "flask", [x, y, 0.0], 30.0);
-    }
-    let state = cellar.creature::<Gait>().zip(cellar.creature::<Stalker>());
-    if let Some((at, (gait, stalker))) = creature.zip(state) {
-        let length = f64::from(tuning::CREATURE.stride_cm);
-        let pose = Pose {
-            yaw: gait.yaw,
-            steps: f64::from(gait.steps) + stalker.stride.to_f64() / length,
-            reaches_out: stalker.sees_quarry,
-        };
-        pose_creature(scene, assets, &pose, at, tick);
-    }
-}
-
-fn build_rooms(scene: &mut Scene3, assets: &AssetSet, grid: &Grid, roof: Roof) {
-    let half = f64::from(grid.tile_cm()) / 2.0;
-    let is_rock = |tile: Tile| grid.cell(tile) == b'#';
-    for tile in grid.tiles().filter(|tile| !is_rock(*tile)) {
-        let [x, y] = flat(&grid.centre(tile));
-        let scatter = usize::try_from(tile.row * 7 + tile.column * 13).unwrap_or(0);
-        let quarter = 90.0 * (scatter % 4) as f64;
-        put(scene, assets, "floor", [x, y, 0.0], quarter);
-        let above = if grid.has_mark(tile, EXIT) {
-            "hatch"
-        } else {
-            "ceiling"
-        };
-        if roof == Roof::On {
-            put(scene, assets, above, [x, y, 0.0], 0.0);
-        }
-        for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
-            if !is_rock(neighbour) {
-                continue;
-            }
-            let [wall_x, wall_y] = flat(&grid.centre(neighbour));
-            let (dx, dy) = ((x - wall_x) / 2.0 / half, (y - wall_y) / 2.0 / half);
-            let yaw = dy.atan2(dx).to_degrees();
-            let wall = if grid.has_mark(tile, DOOR) {
-                PLAIN_WALL
-            } else {
-                WALLS[(scatter + side * 3) % WALLS.len()]
-            };
-            let foot = [x - dx * half, y - dy * half, 0.0];
-            put(scene, assets, wall, foot, yaw);
-        }
-        if grid.has_mark(tile, STACK) {
-            let stack = if scatter % 2 == 0 {
-                "crates"
-            } else {
-                "barrels"
-            };
-            put(scene, assets, stack, [x, y, 0.0], quarter);
-        }
-        if grid.has_mark(tile, EXIT) {
-            let yaw = toward_walls(grid, tile);
-            put(scene, assets, "ladder", [x, y, 0.0], yaw);
-        }
-    }
-}
-
-fn toward_walls(grid: &Grid, tile: Tile) -> f64 {
-    let walls = tile.neighbours().into_iter();
-    let [x, y] = walls
-        .filter(|side| grid.blocks_walking(*side))
-        .fold([0, 0], |[x, y], side| {
-            [x + tile.row - side.row, y + side.column - tile.column]
-        });
-    f64::from(y).atan2(f64::from(x)).to_degrees()
-}
-
-fn hang_door(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar) {
-    let grid = cellar.grid();
-    let (Some(door), Some(tile)) = (cellar.door::<Door>(), grid.marked(DOOR).pop()) else {
-        return;
-    };
-    let beside = Tile {
-        column: tile.column + 1,
-        ..tile
-    };
-    let yaw: f64 = if grid.cell(beside) == b'#' { 0.0 } else { 90.0 };
-    let [x, y] = flat(&grid.centre(tile));
-    put(scene, assets, "doorway", [x, y, 0.0], yaw);
-    let swung = f64::from(door.swing) / f64::from(tuning::DOOR_SWING_TICKS);
-    let open = DOOR_OPENS_TO * swung * swung * (3.0 - 2.0 * swung);
-    let (sin, cos) = yaw.to_radians().sin_cos();
-    for (side, leaf_yaw) in [(1.0, open), (-1.0, 180.0 - open)] {
-        let hinge = [
-            x - sin * DOOR_LEAF_CM * side,
-            y + cos * DOOR_LEAF_CM * side,
-            0.0,
-        ];
-        put(scene, assets, "door_leaf", hinge, yaw + leaf_yaw);
-    }
 }
 
 struct Pose {
@@ -437,9 +291,9 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
-    let objects = cellar.things().map(Things::objects);
+    let objects = cellar.things().objects();
     let brightness = |id: &ObjectId| {
-        let placed = objects?.brightness(cellar.what_there_is(), id.as_str())?;
+        let placed = objects.brightness(cellar.what_there_is(), id.as_str())?;
         Some(placed.to_f64())
     };
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
@@ -452,7 +306,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         object.and_then(|object| object.get(kinds, "model"))
     };
     let shade = Value::Text(HANGING_LAMP_FILE.to_string());
-    let has_a_shade = |id: &ObjectId| objects.is_some() && model_of(id) == Some(&shade);
+    let has_a_shade = |id: &ObjectId| model_of(id) == Some(&shade);
     let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
         let mut light = *light;
@@ -478,7 +332,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     let (lit, dark): (Vec<_>, Vec<_>) = spots.into_iter().partition(|(_, (id, _))| is_lit(id));
     let has_a_model = |id: &ObjectId| {
         let model = model_of(id);
-        objects.is_some() && model.is_some_and(|model| *model != Value::Text(String::new()))
+        model.is_some_and(|model| *model != Value::Text(String::new()))
     };
     let hangs = |light: &SpotLight, id: &ObjectId| {
         light.rotation.pitch == STRAIGHT_DOWN && !has_a_model(id)
@@ -542,27 +396,6 @@ fn fill_of([x, y, z]: [f64; 3], color: [f32; 3], intensity: f32) -> PointLight {
         falloff_pow: BULB_FILL_FALLOFF,
         ..point(below, color, intensity * BULB_FILL, BULB_FILL_CM)
     }
-}
-
-fn light_exit(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
-    let Some(exit) = grid.marked(EXIT).pop() else {
-        return;
-    };
-    let [x, y] = flat(&grid.centre(exit));
-    let above = [x, y, 0.0];
-    glow(scene, assets, "hatch_sky", above, "sky", SKY_COLOR, GLOW);
-    scene.spots.push(SpotLight {
-        color: SKY_COLOR,
-        intensity: SKY_LIGHT,
-        attenuation_radius: SKY_CM,
-        falloff_pow: 1.2,
-        fov: 66.0,
-        cast_shadows: true,
-        shadow_resolution: ShadowResolution::Medium,
-        haze: 0.035,
-        affected_by_ssao: true,
-        ..SpotLight::new([x, y, SKY_HEIGHT_CM], Rotator::new(-88.0, 40.0, 0.0))
-    });
 }
 
 fn point(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> PointLight {

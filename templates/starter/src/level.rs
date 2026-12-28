@@ -8,13 +8,12 @@ use tickora_assets::Folder;
 use tickora_audio::Score;
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
-use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{NOTHING_ADDED, Parts, Source};
+use tickora_objects::way::Solids;
 use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
-use tickora_play::Grid;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::ways::{
@@ -24,58 +23,26 @@ use tickora_project::ways::{
 use tickora_project::{
     Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
     Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
-    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
-    scripts_for, texts_of_the_game,
+    level_names, meter_file, missing_words, no_longer_played, project_items, project_languages,
+    project_meters, scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
-use crate::layout::{self, START};
-use crate::screens;
-use crate::solid::Solids;
-use crate::sounds;
-use crate::tuning::{START_YAW, TILE_CM};
+use crate::{screens, sounds, tuning};
 
 const FLOOR: &str = "meshes/floor.glb";
-const A_STEP_CM: i64 = 10;
 const UNNAMED: &str = "unnamed";
-const PLAYED_AMONG_LETTERS: [&str; 4] = ["point_light", "spot_light", "save_place", "checkpoint"];
-const QUIET_AMONG_LETTERS: [&str; 12] = [
-    "enabled",
-    "times",
-    "once",
-    "sound",
-    "model",
-    "glow",
-    "lit",
-    "fade",
-    "flicker",
-    "by_hand",
-    "light_sound",
-    "out_sound",
-];
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 #[derive(Clone)]
-pub struct Checkpoint {
-    pub id: String,
-    middle: Location,
-    half: [Fx; 3],
-}
-
-#[derive(Clone)]
 pub struct Plan {
-    pub grid: Grid,
     pub start: Location,
     pub facing: i32,
-    pub lamps: Vec<Location>,
-    pub has_letters: bool,
-    pub solids: Option<Arc<Solids>>,
+    pub solids: Arc<Solids>,
     pub saving: Saving,
     pub reading: WhileReading,
-    pub save_places: Vec<Location>,
-    pub checkpoints: Vec<Checkpoint>,
     pub warnings: Vec<Warning>,
     nowhere: BTreeSet<ObjectId>,
     pub items: Items,
@@ -145,68 +112,23 @@ impl Plan {
     }
 
     fn new(level: Level, kinds: Kinds, solid: Option<CollisionLevel>) -> Result<Plan, String> {
-        let start = only(&level, "start")?;
-        let (grid, start, facing) = match (only(&level, "tiles")?, start) {
-            (Some(tiles), None) => {
-                let grid = drawn_with_letters(tiles, &kinds)?;
-                let start = grid.centre(grid.marked(START)[0]);
-                (grid, start, START_YAW)
-            }
-            (None, Some(start)) => {
-                let floors = floors(&level, &kinds);
-                let grid = if floors.is_empty() && solid.is_some() {
-                    layout::nothing()?
-                } else {
-                    layout::around(&floors)?
-                };
-                (grid, place(start), yaw(start))
-            }
-            (Some(_), Some(start)) => {
-                return Err(format!(
-                    "the letter S already says where the player starts, so {} has to go",
-                    start.id()
-                ));
-            }
-            (None, None) => return Err("the level has no start".to_string()),
-        };
-        let has_letters = only(&level, "tiles")?.is_some();
-        let has_shapes = solid.is_some();
-        let is_drawn = has_letters || solid.is_none();
-        let solid = solid.or_else(|| (!has_letters).then(CollisionLevel::default));
-        let (start, solids) = match solid {
-            Some(solid) => {
-                let (solids, start) =
-                    Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
-                (start, Some(Arc::new(solids)))
-            }
-            None => (Location::new(start.x, start.y, Fx::ZERO), None),
-        };
-        let lights = level
-            .objects()
-            .filter(|object| matches!(object.base_kind(&kinds), "point_light" | "spot_light"));
-        let mut warnings = about_floors(&level, &kinds, only(&level, "tiles")?, has_shapes);
-        if has_letters {
-            warnings.extend(without_effect(&level, &kinds));
+        if let Some(reason) = map_of_letters(&level) {
+            return Err(reason);
         }
+        let start = only(&level, "start")?.ok_or("the level has no start")?;
+        let (at, facing) = (place(start), yaw(start));
+        let solid = solid.ok_or("there is no floor to walk on: a level needs floor meshes")?;
+        let solids = Solids::new(solid, Vec::new(), tuning::person());
         let plan = Plan {
-            lamps: lights.map(place).collect(),
-            has_letters,
-            warnings,
-            solids,
+            start: solids.start(at)?,
+            facing,
+            solids: Arc::new(solids),
+            warnings: about_floors(&level, &kinds),
             saving: Saving::default(),
             reading: WhileReading::default(),
             nowhere: BTreeSet::new(),
             items: Items::default(),
             meters: Meters::default(),
-            save_places: of_base(&level, &kinds, "save_place").map(place).collect(),
-            checkpoints: if has_letters {
-                checkpoints(&level, &kinds)?
-            } else {
-                Vec::new()
-            },
-            grid,
-            start,
-            facing,
             file: AssetPath::new(&level_file(UNNAMED))?,
             project: project(
                 kinds,
@@ -216,9 +138,7 @@ impl Plan {
             )?,
             parts: OnceLock::new(),
         };
-        if plan.solids.is_some() && !plan.has_letters {
-            Objects::open(&plan.setup(), &mut World::new())?;
-        }
+        Objects::open(&plan.setup(), &mut World::new())?;
         Ok(plan)
     }
 
@@ -249,13 +169,9 @@ impl Plan {
     }
 
     fn find_the_ways_of_the_creatures(&self) -> Result<(), String> {
-        let solids = self.solids.as_ref().filter(|_| !self.has_letters);
-        let Some(solids) = solids else {
-            return Ok(());
-        };
         let mut world = World::new();
         let mut objects = Objects::open(&self.setup(), &mut world)?;
-        if let Err(reason) = objects.place_creatures(&mut world, solids.way(), 0) {
+        if let Err(reason) = objects.place_creatures(&mut world, &self.solids, 0) {
             eprintln!("{}: no creature moves: {reason}", self.level().name);
         }
         Ok(())
@@ -285,7 +201,7 @@ impl Plan {
 
     pub fn has_notes(&self) -> bool {
         let kinds = self.project.kinds();
-        !self.has_letters && of_base(self.level(), kinds, "note").next().is_some()
+        of_base(self.level(), kinds, "note").next().is_some()
     }
 
     pub fn words_of(&self, note: &str) -> Option<Words> {
@@ -295,11 +211,6 @@ impl Plan {
     pub fn parts(&self) -> &Parts {
         self.parts.get_or_init(|| {
             let mut parts = self.source().parts();
-            let tiles = only(self.level(), "tiles").ok().flatten();
-            let tiles = tiles.map(|tiles| tiles.id().to_string());
-            parts
-                .warnings
-                .retain(|warning| tiles.is_none() || warning.object != tiles);
             parts.warnings.extend(self.warnings.iter().cloned());
             for warning in &parts.warnings {
                 eprintln!("{}: {warning}", self.level().name);
@@ -323,19 +234,6 @@ impl Plan {
     }
 }
 
-impl Checkpoint {
-    pub fn holds(&self, at: Location) -> bool {
-        let away = [
-            at.x - self.middle.x,
-            at.y - self.middle.y,
-            at.z - self.middle.z,
-        ];
-        away.iter()
-            .zip(self.half)
-            .all(|(away, half)| away.abs() <= half)
-    }
-}
-
 fn of_kind<'a>(level: &'a Level, kind: &'a str) -> impl Iterator<Item = &'a Object> {
     level.objects().filter(move |object| object.kind() == kind)
 }
@@ -350,70 +248,6 @@ fn of_base<'a>(
         .filter(move |object| object.base_kind(kinds) == base)
 }
 
-fn checkpoints(level: &Level, kinds: &Kinds) -> Result<Vec<Checkpoint>, String> {
-    let read = |object: &Object| {
-        let id = object.id();
-        if object.turn != [Hundredths::ZERO; 3] {
-            return Err(format!("{id}: a checkpoint cannot be turned in this game"));
-        }
-        let Some(Value::Vector(size)) = object.get(kinds, "size") else {
-            return Err(format!("{id} has no size"));
-        };
-        Ok(Checkpoint {
-            id: id.to_string(),
-            middle: place(object),
-            half: size.map(|side| side.to_fx() / Fx::from_int(2)),
-        })
-    };
-    of_base(level, kinds, "checkpoint").map(read).collect()
-}
-
-fn plays_only_without_letters(object: &Object, kinds: &Kinds) -> bool {
-    let kind = kinds.get(object.kind());
-    kind.is_some_and(|kind| kind.is_working() && !PLAYED_AMONG_LETTERS.contains(&kind.base()))
-}
-
-fn quiet_parts(object: &Object, kinds: &Kinds) -> Vec<String> {
-    let base = kinds.get(object.base_kind(kinds));
-    let differs = |name: &&str| {
-        let plain = base.and_then(|kind| kind.setting(name)?.default.as_ref());
-        plain.is_some_and(|plain| object.get(kinds, name) != Some(plain))
-    };
-    let settings = QUIET_AMONG_LETTERS.into_iter().filter(differs);
-    let has_lines = object.lines(kinds).next().is_some();
-    settings
-        .chain(has_lines.then_some("on"))
-        .map(|name| format!("{name:?}"))
-        .collect()
-}
-
-fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
-    let about = |object: &Object| {
-        if plays_only_without_letters(object, kinds) {
-            return Some("does nothing here: a level drawn with letters plays only its letters, lights, save places and checkpoints".to_string());
-        }
-        let is_played = PLAYED_AMONG_LETTERS.contains(&object.base_kind(kinds));
-        let quiet = quiet_parts(object, kinds);
-        (is_played && !quiet.is_empty()).then(|| {
-            format!(
-                "is played here without its {}, which work only in a level without letters",
-                quiet.join(", ")
-            )
-        })
-    };
-    let warnings = level.objects().filter_map(|object| {
-        Some(Warning {
-            object: Some(object.id().to_string()),
-            reason: about(object)?,
-        })
-    });
-    let of_the_level = (!level.on().is_empty()).then(|| Warning {
-        object: None,
-        reason: "the functions under \"on\" of the level do not run here: a level drawn with letters runs no functions".to_string(),
-    });
-    warnings.chain(of_the_level).collect()
-}
-
 fn project(
     kinds: Kinds,
     file: AssetPath,
@@ -423,6 +257,13 @@ fn project(
     Project::new(kinds, [(file, level)])
         .and_then(|project| project.with_scripts(scripts))
         .map_err(|refusal| refusal.to_string())
+}
+
+fn map_of_letters(level: &Level) -> Option<String> {
+    level.objects().find_map(|object| {
+        let reason = no_longer_played(object.kind())?;
+        Some(format!("{} {reason}", object.id()))
+    })
 }
 
 fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, String> {
@@ -437,78 +278,18 @@ fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, Strin
     }
 }
 
-fn drawn_with_letters(tiles: &Object, kinds: &Kinds) -> Result<Grid, String> {
-    let id = tiles.id();
-    if tiles.at != [Hundredths::ZERO; 3] || tiles.turn != [Hundredths::ZERO; 3] {
-        return Err(format!("{id} should stay at 0, 0, 0 and not be turned"));
-    }
-    if tiles.get(kinds, "tile") != Some(&Value::Whole(TILE_CM.into())) {
-        return Err(format!("{id}: this game's tiles are {TILE_CM} cm wide"));
-    }
-    let Some(Value::Lines(rows)) = tiles.get(kinds, "rows") else {
-        return Err(format!("{id} has no rows"));
-    };
-    layout::parse(&rows.join("\n")).map_err(|error| format!("{id}: {error}"))
-}
-
 fn floor_meshes<'a>(level: &'a Level, kinds: &'a Kinds) -> impl Iterator<Item = &'a Object> {
     let floor = Value::Text(FLOOR.to_string());
     let objects = level.objects();
     objects.filter(move |object| object.get(kinds, "mesh") == Some(&floor))
 }
 
-fn is_at_the_height_of_the_ground(floor: &Object) -> bool {
-    floor.at[2].count().abs() <= A_STEP_CM * Hundredths::whole(1).count()
-}
-
-fn floors(level: &Level, kinds: &Kinds) -> Vec<[i64; 2]> {
-    floor_meshes(level, kinds)
-        .filter(|floor| is_at_the_height_of_the_ground(floor))
-        .map(|floor| [floor.at[0], floor.at[1]].map(|part| part.to_fx().floor_to_int()))
-        .collect()
-}
-
-fn about_floors(
-    level: &Level,
-    kinds: &Kinds,
-    letters: Option<&Object>,
-    by_shape: bool,
-) -> Vec<Warning> {
-    let tile = i64::from(TILE_CM) * Hundredths::whole(1).count();
-    let reason = |floor: &Object| {
-        if by_shape {
-            let no_shape = !tickora_collision::is_solid(floor, kinds);
-            return no_shape.then(|| {
-                "is a floor nobody can walk on: its \"collision\" is \"none\"".to_string()
-            });
-        }
-        if let Some(letters) = letters {
-            return Some(format!(
-                "is only seen: the letters of {} say where one can walk",
-                letters.id()
-            ));
-        }
-        let [x, y, z] = floor.at;
-        if !is_at_the_height_of_the_ground(floor) {
-            return Some(format!(
-                "is a floor nobody can walk on: it lies at height {z} cm, and this game walks at 0"
-            ));
-        }
-        let middle = [x, y].map(|at| at.count().div_euclid(tile) * tile + tile / 2);
-        if middle == [x.count(), y.count()] {
-            return None;
-        }
-        let [x, y] = middle.map(|at| at / Hundredths::whole(1).count());
-        Some(format!(
-            "is not walked on where it is seen: this game walks on squares of {TILE_CM} cm, \
-             and this floor opens the one with its middle at {x}, {y}"
-        ))
-    };
-    let warnings = floor_meshes(level, kinds).filter_map(|floor| {
-        Some(Warning {
-            object: Some(floor.id().to_string()),
-            reason: reason(floor)?,
-        })
+fn about_floors(level: &Level, kinds: &Kinds) -> Vec<Warning> {
+    let floors = floor_meshes(level, kinds);
+    let without_a_shape = floors.filter(|floor| !tickora_collision::is_solid(floor, kinds));
+    let warnings = without_a_shape.map(|floor| Warning {
+        object: Some(floor.id().to_string()),
+        reason: "is a floor nobody can walk on: its \"collision\" is \"none\"".to_string(),
     });
     warnings.collect()
 }
@@ -617,9 +398,6 @@ fn solid_file(level: &str) -> String {
 }
 
 fn behind(level: &Level, kinds: &Kinds) -> Vec<AssetPath> {
-    if of_kind(level, "tiles").next().is_some() {
-        return Vec::new();
-    }
     ways_out(level, kinds)
         .into_iter()
         .map(|way| way.into)
@@ -687,15 +465,14 @@ fn know_where_the_exits_lead(
     torn: &BTreeMap<AssetPath, String>,
 ) {
     let mut told = Vec::new();
-    for (file, plan) in plans.iter().filter(|(_, plan)| !plan.has_letters) {
-        let (level, kinds) = (plan.level(), plan.project.kinds());
-        for way in ways_out(level, kinds) {
+    for (file, plan) in &*plans {
+        for way in ways_out(plan.level(), plan.project.kinds()) {
             let there = plans.get(&way.into);
             let there = there.map(|plan| (plan.level(), plan.project.kinds()));
             let is_torn = torn.get(&way.into);
             let is_torn =
                 is_torn.map(|why| format!("leads to a level that cannot be played: {why}"));
-            let wrong = is_torn.or_else(|| wrong_way(file, (level, kinds), &way, there));
+            let wrong = is_torn.or_else(|| wrong_way(&way, there));
             told.extend(wrong.map(|reason| (file.clone(), way.exit, reason)));
         }
     }
@@ -710,7 +487,7 @@ fn know_where_the_exits_lead(
         plan.nowhere.insert(exit);
     }
     let mut about = Vec::new();
-    for (file, plan) in plans.iter().filter(|(_, plan)| !plan.has_letters) {
+    for (file, plan) in &*plans {
         let others = plans.iter().filter(|(other, _)| *other != file);
         let others = others.map(|(_, plan)| (plan.level(), plan.project.kinds()));
         let level = (plan.level(), plan.project.kinds());

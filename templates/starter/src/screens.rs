@@ -21,8 +21,6 @@ pub const SETTINGS: &[Field] = &[
     Field::Language,
 ];
 
-pub const A_WAY_OUT: &str = "Get out through the hatch.";
-pub const A_CREATURE: &str = "It can hear you.";
 pub const SAVED: &str = "Saved.";
 pub const SAVING: &str = "Saving...";
 pub const FROM_BEFORE_A_CHANGE: &str =
@@ -33,9 +31,7 @@ pub const CAUGHT: &str = "It found you.";
 pub const TO_START_AGAIN: &str = "{1} to start again";
 pub const FOR_THE_MENU: &str = "{1} for the menu";
 
-const WORDS: [&str; 13] = [
-    A_WAY_OUT,
-    A_CREATURE,
+const WORDS: [&str; 10] = [
     SAVED,
     SAVING,
     FROM_BEFORE_A_CHANGE,
@@ -46,7 +42,6 @@ const WORDS: [&str; 13] = [
     FOR_THE_MENU,
     "Not saved: {1}",
     "climb out",
-    "something is in the doorway",
 ];
 
 pub fn words() -> BTreeSet<String> {

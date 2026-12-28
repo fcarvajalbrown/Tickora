@@ -42,7 +42,7 @@ impl Bot {
 
     fn bundle(&self) -> Drawn {
         let cellar = self.runner.sim();
-        let objects = cellar.things().unwrap().objects();
+        let objects = cellar.things().objects();
         let mut drawn = objects.drawn(cellar.what_there_is());
         drawn.find(|it| it.id == BUNDLE).unwrap()
     }
@@ -53,7 +53,7 @@ impl Bot {
 
     fn lamp(&self) -> Option<Fx> {
         let cellar = self.runner.sim();
-        let objects = cellar.things().unwrap().objects();
+        let objects = cellar.things().objects();
         objects.brightness(cellar.what_there_is(), LAMP)
     }
 
@@ -83,7 +83,7 @@ fn the_bundle_shrinks_from_who_comes_near_and_calms_down_with_the_same_hash_ever
     assert_eq!(bot.lamp(), Some(Fx::ONE));
     assert_eq!(most_at_once, 2);
     assert_eq!(bot.bundle().poses.len(), 1);
-    assert_eq!(bot.runner.sim().things().unwrap().mistakes().count(), 0);
+    assert_eq!(bot.runner.sim().things().mistakes().count(), 0);
     let hash = bot.runner.state_hash();
     assert_eq!(hash, HASH_ON_EVERY_SYSTEM, "{hash}");
 }

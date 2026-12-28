@@ -132,7 +132,7 @@ impl Bot {
 
     fn drawn(&self) -> Vec<Drawn> {
         let cellar = self.cellar();
-        let objects = cellar.things().unwrap().objects();
+        let objects = cellar.things().objects();
         objects.drawn(cellar.what_there_is()).collect()
     }
 }
@@ -151,12 +151,12 @@ fn he_comes_back_and_finds_the_room_as_he_left_it() {
     bot.takes_the_oil();
     assert!(bot.cellar().player::<Charge>().left > oil);
     let waiting = |bot: &Bot| {
-        let objects = bot.cellar().things().unwrap().objects();
+        let objects = bot.cellar().things().objects();
         objects.waiting().first().map(|call| call.ticks_left)
     };
     assert_eq!(waiting(&bot), None);
     bot.goes_back();
-    let objects = bot.cellar().things().unwrap().objects();
+    let objects = bot.cellar().things().objects();
     let world = bot.cellar().what_there_is();
     assert_eq!(
         objects.brightness(world, "point_light-w8de"),
@@ -177,7 +177,7 @@ fn he_comes_back_and_finds_the_room_as_he_left_it() {
     bot.wait(1);
     bot.goes_to_the_store_room_again();
     assert!(bot.drawn().iter().all(|it| it.id != "lamp_oil-st5f"));
-    let mistakes = bot.cellar().things().unwrap().objects().trace();
+    let mistakes = bot.cellar().things().objects().trace();
     assert_eq!(mistakes.filter(is_mistake).count(), 0);
     assert_eq!(bot.cellar().outcome(), Outcome::Playing);
     let hash = bot.runner.state_hash();
@@ -368,6 +368,6 @@ fn a_change_of_the_first_level_waits_for_the_player_who_is_in_another_one() {
     bot.goes_back();
     let there = bot.cellar().plan().level().object(&lamp).unwrap();
     assert_eq!(there.name, "Torch");
-    assert_eq!(bot.cellar().things().unwrap().mistakes().count(), 0);
+    assert_eq!(bot.cellar().things().mistakes().count(), 0);
     std::fs::remove_dir_all(root).unwrap();
 }
