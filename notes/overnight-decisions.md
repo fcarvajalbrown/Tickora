@@ -1546,3 +1546,15 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunk
 | The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
 | The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
 | The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
+
+## What people left behind, the trial in roads a, r and f (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-32`, not finished. The Bunker sets one large dark thing against a wall, a few small pale ones beside it, and leaves the floor bare after that.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The old stones, split boards and pipe stubs | left; taken from the walls of the groups; from the whole horse road too | the third: the slowest place looks down that road | `cleared_roads` in `kit.json`, then `lay.py` |
+| The manger's length | 120 cm, through the posts; 66 cm, between two posts | the second: the road's sets stand a metre apart | `manger` in `left.py` |
+| The saw in the half cut log | across the way, as one saws; steep, handle up | the second: nothing may stand further than 35 cm from the wall | `saw_place` in `left.py` |
+| Shadows | every group casts; only the own thing of a road | the second. What The Bunker does was not looked up | `NO_SHADOW` in `look/laid.rs` |
+| Years shown, and tools that cannot be taken | see the plan of the pass | up to 1940; no sign on them, only dust | the groups' names out of `places` in `kit.json` |

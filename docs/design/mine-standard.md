@@ -1510,7 +1510,23 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 
 ## Next step
 
-The rock is built and drawn (twentieth part). Start from kit folder `work/kit-made-31`, kit branch `overnight/kit`, and this branch. Another worker has `LANTERN`, `beam()`, `ROADS` in `look/mod.rs` and `look/bounce.rs` on `overnight/lantern-light`: leave those until it is joined, then draw the twenty-three views again.
+Pass 8, what people left behind, is begun and stopped halfway: the computer was needed for something else. Start from the kit branch `overnight/kit`, this branch and the unfinished kit folder `work/kit-made-32`. Kit 31 is finished and stays as it is.
+
+**Verified:** `mine_shot` and `mine_walk_cost` were built from this code and stand in `work/things/bin`. The eight groups were made once and drawn once (`work/things/t1`, `t2`), and read as what they are: collar, bridle and manger best.
+
+**Not verified:** every change to `left.py` after that drawing was made by reading, and never run. It mends five faults seen in the pictures: the stretcher lay in the shadow of its own coarse mesh (`CASTER_BEHIND_CM`), the saw stood in the log with its tip up, the axe lay along the wrong axis, leather, rings and canvas were too bright, the chain's links too large. No cost is measured, no test was run, neither the kit's nor the engine's.
+
+In this order, when `work/quiet-computer.txt` is gone:
+
+1. `bash C:/Projects/Tickora/work/things/kit.sh look_things_` makes the groups again; `kit.sh measure look_things_` holds them against their limits. The sheet of pictures is made.
+2. `cd C:/Projects/Tickora/work/things; VIEWS=views2.txt bash shots2.sh t3` draws them near. Look at each at full size and mend. Still unseen near: the axe, the saw in the log, the log stack's round ends, the bucket, the tin under the bag, the horseshoes.
+3. `bash cost.sh` measures, with no build running, kit 31, the cleared walls alone, and the groups, in turn. The limit at that place is 9.65 ms, and 9.9 for any picture.
+4. Tests: the kit's `test_mine_kit.py`, `lay.py --check --made --marks`, then `bash build.sh test --release -p tickora-mine --lib`, `cargo fmt --check`, clippy. Add tests that no group reaches further than 35 cm from its wall and that every group touches ground or wall.
+5. `TreeEnd003` and `TreeEnd005` of ambientCG, CC0, are listed in `work/cc0/kit_sources.json` only: add them to the repository's list and make `CREDITS.md` again with `tools/credits/build_credits.py`, which also adds the axe and the saw.
+6. The views of `views.txt` into `work/night-look/roads9/after` (before is there, but `things_a_stretcher`, `_a_end`, `_a_bag`, `_r_stack`, `_r_saw`, `_f_manger`, `_f_driver` were turned since and need a new before with `KIT` at kit 31 and `SHOT` at `work/rock/bin/mine_shot.exe`; `things_f_watering` has none), then the sheet `things.jpg`: before, after, The Bunker.
+
+
+**After that, from the twentieth part.** Another worker has `LANTERN`, `beam()`, `ROADS` in `look/mod.rs` and `look/bounce.rs` on `overnight/lantern-light`: leave those until it is joined, then draw the twenty-three views again.
 
 1. **Judge the pictures**: `work/night-look/rock.jpg` and `roads8`, by someone who did not make them.
 2. **Beds at other heights**: `BEDS_CM` in `rock.py` is one list for every wall; a tilt of 2 to 5 cm a tile inside, back to level at the edges, would break the line.
