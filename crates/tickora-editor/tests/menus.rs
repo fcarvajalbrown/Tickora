@@ -689,6 +689,11 @@ fn preferences_say_what_an_agent_may_do_with_many_objects_and_keep_it() {
     hands.choose(&["Deny"]);
     let kept = SettingsFile::open(&file).get().agent_deletes;
     assert_eq!((kept.rule, kept.above), (Rule::Deny, 50));
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("\u{feff}{text}")).unwrap();
+    let marked = SettingsFile::open(&file);
+    assert_eq!(marked.problem(), None);
+    assert_eq!(marked.get().agent_deletes, kept);
     std::fs::write(&file, r#"{"format": "tickora-editor-settings 0"}"#).unwrap();
     let old = SettingsFile::open(&file);
     assert_eq!(old.problem(), None);

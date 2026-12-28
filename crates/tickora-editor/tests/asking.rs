@@ -19,7 +19,8 @@ use tickora_editor::play::SESSION;
 use tickora_editor::settings::SettingsFile;
 use tickora_link::{Client, Failed, Found, ManyDeletes, PlayOrder, Question, Reply, Rule};
 use tickora_project::{
-    Author, Backup, Backups, Command, Edit, Field, Json, Level, ObjectId, Saving, Why,
+    Author, Backup, Backups, Command, Edit, Field, Hundredths, Json, Level, Object, ObjectId,
+    Saving, Why,
 };
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::Walker;
@@ -220,6 +221,20 @@ impl Desk {
     fn renames(&mut self, level: &str, id: &ObjectId, name: &str) {
         let edit = Edit::Change(id.clone(), Field::Name(name.to_string()));
         self.person(level, vec![edit]);
+    }
+
+    fn agent_renames(&mut self, client: &mut Client, id: &ObjectId, name: &str) {
+        let level = AssetPath::new(cellar::LEVEL).unwrap();
+        let edit = Edit::Change(id.clone(), Field::Name(name.to_string()));
+        let commands = vec![Command::new(&level, edit)];
+        self.while_asked(|| client.run("Rename", &commands).unwrap());
+    }
+
+    fn agent_works_for_a_night(&mut self, client: &mut Client, id: &ObjectId) {
+        for turn in 0..30 {
+            self.agent_renames(client, id, &format!("Turn {turn}"));
+            self.while_asked(|| client.save().unwrap());
+        }
     }
 
     fn closes_and_has(self, words: &str) -> bool {
@@ -580,6 +595,9 @@ fn an_agreed_deletion_can_be_undone_and_done_again_with_a_save_after_each() {
     desk.asks(&mut client, &about(ATTIC), None);
     desk.idle(3);
     desk.press("Delete");
+    let kept = desk.backups(Why::Taken)[0].read_files().unwrap();
+    let copy = (AssetPath::new(ATTIC).unwrap(), before.clone());
+    assert!(kept.contains(&copy), "a copy is made before it goes");
     desk.key(Key::S, Modifiers::COMMAND);
     assert!(!desk.is_on_disk(ATTIC));
     for _ in 0..2 {
@@ -838,6 +856,7 @@ fn an_agent_takes_nothing_unsaved_when_no_backup_can_be_made() {
     let mut client = desk.link();
     let ids = desk.ids();
     desk.renames(cellar::LEVEL, &ids[0], WORK);
+    let desk_folder = desk.folder.path().to_path_buf();
     let place = desk.folder.file("work/editor/backups");
     std::fs::remove_dir_all(&place).unwrap();
     std::fs::write(&place, "in the way").unwrap();
@@ -855,6 +874,24 @@ fn an_agent_takes_nothing_unsaved_when_no_backup_can_be_made() {
     let answer = desk.while_asked(|| client.ask_the_person(&question, Some(1)));
     assert!(matches!(answer, Err(Failed::Refused(_))), "{answer:?}");
     assert_eq!(desk.ids(), ids);
+
+    let settings = || std::fs::read(desk_folder.join("tickora.json")).unwrap();
+    let before = settings();
+    let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
+    desk.asks(&mut client, &menu, None);
+    desk.idle(12);
+    desk.press("Change");
+    let answer = desk.while_asked(|| client.ask_the_person(&menu, Some(2)));
+    assert!(matches!(answer, Err(Failed::Refused(_))), "{answer:?}");
+    assert_eq!(settings(), before);
+
+    let level = || std::fs::read_to_string(desk_folder.join(cellar::LEVEL)).unwrap();
+    let saved = desk.while_asked(|| client.save());
+    assert!(matches!(saved, Err(Failed::Refused(_))), "{saved:?}");
+    assert!(!level().contains(WORK));
+    desk.project().save().unwrap();
+    assert!(level().contains(WORK), "the person can still save");
+    assert!(desk.project().backup_problem().is_some());
 }
 
 #[test]
@@ -864,13 +901,7 @@ fn many_saves_of_an_agent_leave_the_last_version_of_the_person_among_the_backups
     let ids = desk.ids();
     desk.renames(cellar::LEVEL, &ids[0], WORK);
     desk.key(Key::S, Modifiers::COMMAND);
-    let level = AssetPath::new(cellar::LEVEL).unwrap();
-    for turn in 0..30 {
-        let name = Field::Name(format!("Turn {turn}"));
-        let commands = vec![Command::new(&level, Edit::Change(ids[0].clone(), name))];
-        desk.while_asked(|| client.run("Rename", &commands).unwrap());
-        desk.while_asked(|| client.save().unwrap());
-    }
+    desk.agent_works_for_a_night(&mut client, &ids[0]);
     assert!(desk.closes_and_has(WORK));
 }
 
@@ -907,4 +938,159 @@ fn a_no_holds_for_a_part_of_the_same_objects_and_so_does_a_question_that_waits()
     let commands = delete(ATTIC, &ids[..1]);
     let ran = desk.while_asked(|| asker.run("Delete", &commands));
     assert!(matches!(ran, Err(Failed::Refused(_))), "{ran:?}");
+}
+
+#[test]
+fn work_that_an_agent_deleted_stays_after_many_rounds_of_work_by_both() {
+    let mut desk = Desk::with_backups("asking-rounds");
+    let mut client = desk.link();
+    let ids = desk.ids();
+    desk.renames(cellar::LEVEL, &ids[0], WORK);
+    let commands = delete(cellar::LEVEL, &ids[..1]);
+    desk.while_asked(|| client.run("Delete", &commands).unwrap());
+    for round in 0..25 {
+        desk.renames(cellar::LEVEL, &ids[1], &format!("Mine {round}"));
+        desk.agent_renames(&mut client, &ids[1], &format!("Theirs {round}"));
+    }
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn work_of_the_person_that_the_agent_saved_outlives_its_night() {
+    for was_played in [false, true] {
+        let mut desk = Desk::with_backups(&format!("asking-saved-by-agent-{was_played}"));
+        let mut client = desk.link();
+        let id = desk.ids()[0].clone();
+        desk.renames(cellar::LEVEL, &id, WORK);
+        if was_played {
+            desk.project().back_up_before_play();
+        }
+        desk.while_asked(|| client.save().unwrap());
+        desk.agent_works_for_a_night(&mut client, &id);
+        assert!(desk.closes_and_has(WORK), "played: {was_played}");
+    }
+}
+
+#[test]
+fn what_undo_and_redo_of_the_person_bring_back_is_his_unsaved_work() {
+    for goes_back in [1, 2] {
+        let mut desk = Desk::with_backups(&format!("asking-history-{goes_back}"));
+        let mut client = desk.link();
+        let id = desk.ids()[0].clone();
+        for name in ["First", WORK, "Later"] {
+            desk.renames(cellar::LEVEL, &id, name);
+        }
+        desk.key(Key::S, Modifiers::COMMAND);
+        for _ in 0..goes_back {
+            desk.key(Key::Z, Modifiers::COMMAND);
+        }
+        if goes_back == 2 {
+            desk.key(Key::S, Modifiers::COMMAND);
+            desk.project().redo().unwrap();
+        }
+        desk.agent_renames(&mut client, &id, "Theirs");
+        desk.while_asked(|| client.save().unwrap());
+        assert!(desk.closes_and_has(WORK), "steps back: {goes_back}");
+    }
+}
+
+#[test]
+fn many_changes_by_another_program_leave_the_version_of_the_person() {
+    let mut desk = Desk::with_backups("asking-another");
+    let id = desk.ids()[0].clone();
+    desk.renames(cellar::LEVEL, &id, WORK);
+    desk.key(Key::S, Modifiers::COMMAND);
+    let file = desk.folder.file(cellar::LEVEL);
+    let mine = std::fs::read_to_string(&file).unwrap();
+    for turn in 1..=30 {
+        let theirs = mine.replace(WORK, &"x".repeat(turn));
+        std::fs::write(&file, theirs).unwrap();
+        assert!(desk.project().read_again().unwrap().is_some(), "{turn}");
+    }
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn what_is_typed_when_the_question_comes_is_in_the_backup_of_an_agreed_deletion() {
+    let mut desk = Desk::with_backups("asking-typed-agreed");
+    let mut client = desk.link();
+    let level = desk.project().level().unwrap();
+    let bulb = level.objects().find(|object| object.name == "Bulb");
+    let id = bulb.unwrap().id().clone();
+    desk.press("Bulb");
+    desk.key(Key::F2, Modifiers::NONE);
+    desk.key(Key::A, Modifiers::COMMAND);
+    desk.editor.frame(vec![Event::Text(WORK.to_string())]);
+    desk.idle(2);
+    assert_eq!(desk.steps(), [], "it is typed and not yet entered");
+    desk.asks(&mut client, &many(cellar::LEVEL, &[id]), None);
+    desk.idle(3);
+    desk.press("Delete");
+    desk.while_asked(|| client.save().unwrap());
+    assert!(desk.closes_and_has(WORK));
+}
+
+#[test]
+fn a_file_that_is_only_on_the_disk_is_kept_before_it_goes() {
+    let mut desk = Desk::with_backups("asking-only-on-disk");
+    let mut client = desk.link();
+    let new = "levels/new.level.json";
+    let file = AssetPath::new(new).unwrap();
+    let create = Command::new(&file, Edit::CreateFile(Level::new("New")));
+    desk.while_asked(|| client.run("New", &[create]).unwrap());
+    desk.person(new, vec![Edit::NameLevel(WORK.to_string())]);
+    desk.while_asked(|| client.save().unwrap());
+    desk.project().undo().unwrap();
+    desk.while_asked(|| client.undo().unwrap());
+    assert!(desk.backups(Why::Taken).is_empty());
+    desk.asks(&mut client, &about(new), None);
+    desk.idle(3);
+    desk.press("Delete");
+    let kept = desk.backups(Why::Taken)[0].read_files().unwrap();
+    let bytes = std::fs::read(desk.folder.file(new)).unwrap();
+    assert!(kept.contains(&(file, bytes)));
+}
+
+#[test]
+fn a_no_holds_against_undo_and_redo_of_the_agent_too() {
+    let mut desk = Desk::new("asking-no-history");
+    let app = desk.editor.app_mut();
+    app.let_agents_ask_again_after(Duration::from_secs(60));
+    let mut client = desk.link();
+    let level = AssetPath::new(cellar::LEVEL).unwrap();
+    let id = ObjectId::new("point_light-aaaa").unwrap();
+    let lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
+    let place = vec![Command::new(&level, Edit::Create(lamp))];
+    desk.while_asked(|| client.run("Place", &place).unwrap());
+    desk.asks(&mut client, &many(cellar::LEVEL, &[id]), None);
+    desk.idle(12);
+    desk.press("Keep");
+    let undone = desk.while_asked(|| client.undo());
+    let Err(Failed::Refused(why)) = undone else {
+        panic!("{undone:?}");
+    };
+    assert!(why.contains("said no"), "{why}");
+    assert_eq!(desk.steps().len(), 1);
+}
+
+#[test]
+fn a_deletion_the_agent_took_back_is_not_done_again_after_a_no() {
+    let mut desk = Desk::new("asking-no-redo");
+    let app = desk.editor.app_mut();
+    app.let_agents_ask_again_after(Duration::from_secs(60));
+    let mut client = desk.link();
+    let ids = desk.ids();
+    let commands = delete(cellar::LEVEL, &ids[..1]);
+    desk.while_asked(|| client.run("Delete", &commands).unwrap());
+    desk.while_asked(|| client.undo().unwrap());
+    desk.asks(&mut client, &many(cellar::LEVEL, &ids[..1]), None);
+    desk.idle(3);
+    desk.press("Keep");
+    let again = desk.while_asked(|| client.redo());
+    let Err(Failed::Refused(why)) = again else {
+        panic!("{again:?}");
+    };
+    assert!(why.contains("said no"), "{why}");
+    assert_eq!(desk.ids(), ids);
 }

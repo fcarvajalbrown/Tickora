@@ -27,8 +27,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - An agent that saves without an editor open keeps the files it writes over as a backup, listed in the editor under *File > Backups...*, and is told when a level lost more than half its objects (`docs/mcp.md`).
 - `scenario --new-hashes` writes new end hashes into a recorded game after a level was changed, when everything else in it still holds (`docs/scenarios.md`).
 - `scenario --seeds 40` tries other seeds for a recorded game and says which still end as the file says; with `--new-hashes` it writes the first of them (`docs/scenarios.md`).
-- An agent can delete a file (`tickora_delete_file`) or change a setting of the project (`tickora_set_project`) only after the person said yes in a window of the editor. The window says when the game starts in the level that would go. A no holds for a part of the same objects too.
-- Before an agent deletes or writes over work the person has not saved, it is kept as a backup, and many saves of an agent no longer push the person's versions out of the backups. With no editor open both are refused.
+- An agent can delete a file (`tickora_delete_file`) or change a setting of the project (`tickora_set_project`) only after the person said yes in a window of the editor. With no editor open both are refused. The window says when the game starts in the level that would go. A no holds for a part of the same objects too.
+- Before an agent deletes or writes over work the person has not saved, it is kept as a backup for 30 days, and an agent's save that cannot keep what it writes over is refused. Many saves of an agent no longer push the person's versions out of the backups.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
 - A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.

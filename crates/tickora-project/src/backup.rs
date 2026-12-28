@@ -290,7 +290,8 @@ fn thinned(backups: &[(Backup, u64)], held: &BTreeSet<PathBuf>, now: u64) -> Vec
         let day = backup.seconds / DAY;
         let is_last_of_its_day = days.insert((day, backup.why.is_of_saved_work(), share));
         let is_recent = (now / DAY).saturating_sub(day) < DAYS_KEPT;
-        let fits = is_new || (is_last_of_its_day && is_recent);
+        let stays = is_last_of_its_day || backup.why == Why::Taken;
+        let fits = is_new || (stays && is_recent);
         if free(backup) && (!fits || bytes + size > MOST_BYTES) {
             gone.push(backup.clone());
         } else {
@@ -298,6 +299,20 @@ fn thinned(backups: &[(Backup, u64)], held: &BTreeSet<PathBuf>, now: u64) -> Vec
         }
     }
     gone
+}
+
+fn last_of_the_person(backups: &[Backup]) -> BTreeSet<PathBuf> {
+    let mut seen = BTreeSet::new();
+    let mut last = BTreeSet::new();
+    let own = |it: &&Backup| it.by == By::Person && it.why.is_of_saved_work();
+    for backup in backups.iter().filter(own) {
+        for file in backup.files() {
+            if seen.insert(file) {
+                last.insert(backup.folder.clone());
+            }
+        }
+    }
+    last
 }
 
 impl Backups {
@@ -540,9 +555,11 @@ impl Backups {
     }
 
     fn thin(&self) -> Result<(), String> {
+        let all = self.all()?;
         let held = self.newest.values().map(|newest| newest.folder.clone());
-        let held: BTreeSet<PathBuf> = held.collect();
-        let all = self.all()?.into_iter();
+        let mut held: BTreeSet<PathBuf> = held.collect();
+        held.extend(last_of_the_person(&all));
+        let all = all.into_iter();
         let all: Vec<(Backup, u64)> = all
             .map(|backup| {
                 let bytes = backup.bytes();
@@ -618,6 +635,24 @@ mod tests {
         assert!(person.iter().all(is_kept) && is_kept(&taken));
         let left = all.iter().filter(|it| is_kept(it) && it.0.by == By::Agent);
         assert_eq!(left.count(), NEWEST_KEPT);
+    }
+
+    #[test]
+    fn what_an_agent_took_away_stays_a_month_and_takes_no_place_from_the_person() {
+        let today = 20_000 * DAY;
+        let taken = (0..60).map(|ago| at(today + 900 - ago, Why::Taken));
+        let taken: Vec<(Backup, u64)> = taken.collect();
+        let saves = [3, 2, 1].map(|after| at(today + after, Why::Save));
+        let all: Vec<(Backup, u64)> = taken.iter().chain(&saves).cloned().collect();
+        assert_eq!(thinned(&all, &BTreeSet::new(), today), []);
+        let later = today + (DAYS_KEPT + 1) * DAY;
+        let gone = thinned(&taken, &BTreeSet::new(), later);
+        let old = taken[NEWEST_KEPT..].iter().map(|(it, _)| it.clone());
+        assert_eq!(gone, old.collect::<Vec<Backup>>());
+        let large = |ago| (at(today - ago, Why::Taken).0, MOST_BYTES / 2);
+        let full = [large(0), large(1), large(2)];
+        let gone = thinned(&full, &BTreeSet::new(), today);
+        assert_eq!(gone, [full[2].0.clone()]);
     }
 
     #[test]
