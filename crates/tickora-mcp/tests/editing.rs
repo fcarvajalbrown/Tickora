@@ -934,6 +934,11 @@ fn without_an_editor_nothing_is_deleted_set_or_played_and_the_reason_is_told() {
             "tickora_undo",
         ),
         (
+            "tickora_delete_file",
+            json!({ "file": LEVEL }),
+            "The game starts in this level",
+        ),
+        (
             "tickora_set_project",
             json!({ "set": { "name": "Attic" } }),
             "you can still change levels",

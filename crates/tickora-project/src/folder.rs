@@ -142,6 +142,7 @@ pub struct ProjectFolder {
     pub(crate) stamps: BTreeMap<AssetPath, Stamp>,
     pub(crate) doubts: BTreeMap<AssetPath, Option<Vec<u8>>>,
     may_go: BTreeSet<AssetPath>,
+    has_left: BTreeSet<AssetPath>,
     taken_back: BTreeSet<AssetPath>,
     from_before: BTreeSet<AssetPath>,
     warnings: Vec<Warning>,
@@ -618,6 +619,7 @@ impl ProjectFolder {
             stamps: BTreeMap::new(),
             doubts: BTreeMap::new(),
             may_go: BTreeSet::new(),
+            has_left: BTreeSet::new(),
             taken_back: BTreeSet::new(),
             from_before: BTreeSet::new(),
             warnings: Vec::new(),
@@ -835,6 +837,22 @@ impl ProjectFolder {
         levels.chain(scripts.map(|(file, saved)| (file, saved.origin)))
     }
 
+    pub fn start_without(&self, project: &Project, file: &AssetPath) -> Option<String> {
+        if self.is_the_first_level(file) {
+            return Some(format!(
+                "The game starts in this level. Once it is gone from the disk, the game does not start until first_level in {PROJECT_FILE} names another one."
+            ));
+        }
+        if self.first_level(project) != Some(file) {
+            return None;
+        }
+        let mut levels = project.levels().map(|(file, _)| file);
+        let next = levels.find(|other| *other != file)?;
+        Some(format!(
+            "The game starts in this level, the first by name. Once it is gone from the disk, the game starts in {next}."
+        ))
+    }
+
     fn is_the_first_level(&self, file: &AssetPath) -> bool {
         self.about.first_level.as_ref() == Some(file)
     }
@@ -946,8 +964,12 @@ impl ProjectFolder {
 
     pub fn was_undone(&mut self, step: &Step) {
         for file in agreed_deletions(step) {
-            if self.may_go.remove(&file) {
+            let was_waiting = self.may_go.remove(&file);
+            let had_left = self.has_left.remove(&file);
+            if was_waiting || had_left {
                 self.taken_back.insert(file);
+            } else {
+                self.taken_back.remove(&file);
             }
         }
     }
@@ -1049,6 +1071,9 @@ impl ProjectFolder {
                 is_ours: !was_there && !self.from_before.contains(&file),
                 ..Origin::default()
             };
+            if !matches!(content, Content::Gone) {
+                self.has_left.remove(&file);
+            }
             match content {
                 Content::About(_) => {
                     self.about_is_new = false;
@@ -1073,7 +1098,9 @@ impl ProjectFolder {
                 }
                 Content::Gone => {
                     self.forget(&file);
-                    self.may_go.remove(&file);
+                    if self.may_go.remove(&file) {
+                        self.has_left.insert(file.clone());
+                    }
                 }
             }
             written.push(file);
@@ -1088,6 +1115,10 @@ impl ProjectFolder {
         if level.or(script).is_some_and(|origin| !origin.is_ours) {
             self.from_before.insert(file.clone());
         }
+    }
+
+    pub(crate) fn was_taken_away_by_another(&mut self, file: &AssetPath) {
+        self.from_before.remove(file);
     }
 
     fn see_whose_work_is_saved(

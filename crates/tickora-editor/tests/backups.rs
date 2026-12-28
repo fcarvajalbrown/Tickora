@@ -15,8 +15,8 @@ use hands::Hands;
 use tickora_core::path::AssetPath;
 use tickora_editor::settings::SettingsFile;
 use tickora_project::{
-    Author, BACKUP_FOLDER, Backup, Backups, Command, Edit, Field, Kinds, Level, ObjectId, Why,
-    script_of,
+    Author, BACKUP_FOLDER, Backup, Backups, Command, Edit, Field, Keep, Kinds, Level, ObjectId,
+    Why, script_of,
 };
 
 const FRAMES_IN_A_SECOND: usize = 12;
@@ -304,6 +304,38 @@ fn a_saved_level_taken_back_is_in_the_backup_before_it_leaves_and_redo_brings_it
     project.redo().unwrap();
     project.save().unwrap();
     assert_eq!(std::fs::read(folder.file(new.file.as_str())).unwrap(), yard);
+}
+
+#[test]
+fn a_level_brought_back_after_another_program_took_it_can_be_taken_back_again() {
+    let (folder, hands) = room("backups-brought-back");
+    let attic = AssetPath::new("levels/attic.level.json").unwrap();
+    std::fs::copy(folder.file(cellar::LEVEL), folder.file(attic.as_str())).unwrap();
+    drop(hands);
+    let mut hands = opened(folder.path());
+    let bytes = std::fs::read(folder.file(attic.as_str())).unwrap();
+    std::fs::remove_file(folder.file(attic.as_str())).unwrap();
+    hands.idle(4 * FRAMES_IN_A_SECOND);
+    let project = hands.editor.app_mut().project_mut().unwrap();
+    assert!(project.project().level(&attic).is_none());
+    let all = project.backups().unwrap().all().unwrap();
+    let has_it = |backup: &&Backup| {
+        let files = backup.read_files().unwrap();
+        files.iter().any(|(file, _)| *file == attic)
+    };
+    let backup = all.iter().find(has_it).unwrap().clone();
+    assert_eq!(project.bring_back(&backup, Keep::Mine), Ok(true));
+    project.save().unwrap();
+    assert_eq!(std::fs::read(folder.file(attic.as_str())).unwrap(), bytes);
+    project.undo().unwrap();
+    project.save().unwrap();
+    assert!(!folder.file(attic.as_str()).exists());
+    project.undo().unwrap();
+    project.save().unwrap();
+    assert_eq!(std::fs::read(folder.file(attic.as_str())).unwrap(), bytes);
+    project.redo().unwrap();
+    project.save().unwrap();
+    assert!(!folder.file(attic.as_str()).exists());
 }
 
 #[test]

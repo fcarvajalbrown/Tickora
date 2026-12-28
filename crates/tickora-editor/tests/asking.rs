@@ -162,6 +162,21 @@ impl Desk {
         self.click(at.center());
     }
 
+    fn press_twice(&mut self, words: &str) {
+        let texts = self.editor.texts();
+        let button = texts.iter().rev().find(|text| text.text == words).unwrap();
+        let pos = button.place.center();
+        self.editor.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false, true, false] {
+            self.editor.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+    }
+
     fn key(&mut self, key: Key, modifiers: Modifiers) {
         for pressed in [true, false] {
             self.editor.frame(vec![Event::Key {
@@ -444,6 +459,8 @@ fn the_question_of_the_agent_waits_behind_the_one_about_files() {
     let played = desk.while_asked(|| client.play(PlayOrder::Start));
     assert!(matches!(played, Err(Failed::Refused(_))));
     desk.press("Decide Later");
+    assert!(!desk.sees(DELETES), "a second click must not answer it");
+    desk.idle(12);
     assert!(desk.sees(DELETES) && !desk.sees(FILES));
     desk.press("Keep");
     assert_eq!(desk.asks(&mut client, &about(ITEM), Some(1)), Reply::No);
@@ -479,34 +496,73 @@ fn play_by_the_agent_makes_the_same_backup_as_the_button() {
 
 #[test]
 fn a_double_click_on_one_question_does_not_answer_the_next() {
-    let mut desk = Desk::new("asking-double");
+    const MANY: &str = "The agent wants to delete many objects:";
+    const SET: &str = "The agent wants to change";
+    let mut desk = Desk::with_many("asking-double", Rule::Ask, 2);
     let mut client = desk.link();
+    let ids = desk.ids();
     let menu = Question::Settings(Json::parse(r#"{"saving": "menu"}"#).unwrap());
-    desk.asks(&mut client, &about(ITEM), None);
-    desk.asks(&mut client, &menu, None);
-    desk.idle(3);
-    let texts = desk.editor.texts();
-    let yes = texts
-        .iter()
-        .rev()
-        .find(|text| text.text == "Delete")
-        .unwrap();
-    let at = yes.place.center();
-    let press = |pressed| Event::PointerButton {
-        pos: at,
-        button: PointerButton::Primary,
-        pressed,
-        modifiers: Modifiers::NONE,
-    };
-    desk.editor.frame(vec![Event::PointerMoved(at)]);
-    for pressed in [true, false, true, false] {
-        desk.editor.frame(vec![press(pressed)]);
+    let here = many(cellar::LEVEL, &ids);
+    let there = many(ATTIC, &ids);
+    let mut number = 0;
+    for (first, next, title) in [
+        (about(ITEM), menu, SET),
+        (here.clone(), there.clone(), MANY),
+        (there, about(ATTIC), DELETES),
+        (about(ATTIC), here, MANY),
+    ] {
+        let before = desk.steps().len();
+        desk.asks(&mut client, &first, None);
+        desk.asks(&mut client, &next, None);
+        number += 2;
+        desk.idle(12);
+        desk.press_twice("Delete");
+        assert!(!desk.sees(title), "{next:?}");
+        desk.idle(12);
+        assert!(desk.sees(title), "{next:?}");
+        let answer = desk.asks(&mut client, &next, Some(number));
+        assert_eq!(answer, Reply::Waiting(number));
+        assert_eq!(desk.steps().len(), before + 1);
+        assert_eq!(desk.project().folder().about().saving, None);
+        desk.key(Key::Escape, Modifiers::NONE);
+        desk.project().undo().unwrap();
     }
-    assert!(!desk.sees("The agent wants to change"));
+}
+
+#[test]
+fn the_question_says_that_the_game_starts_in_the_level() {
+    const STARTS: &str = "The game starts in this level";
+    let mut desk = Desk::new("asking-start");
+    let mut client = desk.link();
+    desk.asks(&mut client, &about(ATTIC), None);
+    desk.idle(3);
+    assert!(desk.sees(ATTIC) && !desk.sees(STARTS));
+    desk.press("Keep");
+    desk.asks(&mut client, &about(cellar::LEVEL), None);
     desk.idle(12);
-    assert!(desk.sees("The agent wants to change"));
-    assert_eq!(desk.asks(&mut client, &menu, Some(2)), Reply::Waiting(2));
-    assert_eq!(desk.project().folder().about().saving, None);
+    assert!(desk.sees(STARTS));
+    assert!(desk.sees("until first_level in tickora.json names another one"));
+    desk.keeps_a_picture("7-asks-to-delete-the-first-level.png");
+}
+
+#[test]
+fn an_agreed_deletion_can_be_undone_and_done_again_with_a_save_after_each() {
+    let mut desk = Desk::with_backups("asking-back-and-forth");
+    let mut client = desk.link();
+    let before = std::fs::read(desk.folder.file(ATTIC)).unwrap();
+    desk.asks(&mut client, &about(ATTIC), None);
+    desk.idle(3);
+    desk.press("Delete");
+    desk.key(Key::S, Modifiers::COMMAND);
+    assert!(!desk.is_on_disk(ATTIC));
+    for _ in 0..2 {
+        desk.key(Key::Z, Modifiers::COMMAND);
+        desk.key(Key::S, Modifiers::COMMAND);
+        assert_eq!(std::fs::read(desk.folder.file(ATTIC)).unwrap(), before);
+        desk.project().redo().unwrap();
+        desk.project().save().unwrap();
+        assert!(!desk.is_on_disk(ATTIC));
+    }
 }
 
 #[test]

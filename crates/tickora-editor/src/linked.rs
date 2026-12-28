@@ -171,14 +171,15 @@ impl EditorApp {
         let Some(waiting) = self.questions.first() else {
             return;
         };
+        let now = context.input(|input| input.time);
         if self.is_asking_for_the_person() {
+            self.answered_at = now;
             return;
         }
         let is_busy = context.input(|input| input.pointer.any_down()) || self.view.is_steering();
         if self.shows_question != Some(waiting.number) && is_busy {
             return;
         }
-        let now = context.input(|input| input.time);
         let left = APART_SECONDS - (now - self.answered_at);
         if self.shows_question.is_none() && left > 0.0 {
             context.request_repaint_after(Duration::from_secs_f64(left));

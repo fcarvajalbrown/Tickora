@@ -438,12 +438,15 @@ impl OpenProject {
 
     pub(crate) fn what_would_change(&self, about: &Question) -> Result<Vec<String>, String> {
         match about {
-            Question::DeleteFile(file) if self.is_only_on_the_disk(file) => {
-                Ok(vec![file.to_string()])
-            }
             Question::DeleteFile(file) => {
-                let commands = deletion(&self.project, file)?.into_iter();
-                Ok(commands.map(|command| command.file.to_string()).collect())
+                let files = if self.is_only_on_the_disk(file) {
+                    vec![file.to_string()]
+                } else {
+                    let commands = deletion(&self.project, file)?.into_iter();
+                    commands.map(|command| command.file.to_string()).collect()
+                };
+                let start = self.folder.start_without(&self.project, file);
+                Ok(files.into_iter().chain(start).collect())
             }
             Question::Settings(set) => {
                 let (before, after) = (self.folder.about(), self.settings_after(set)?);
