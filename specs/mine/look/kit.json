@@ -152,8 +152,8 @@
    "open": {"lowest_cm": -12, "highest_cm": 18, "what": "no caps under it: crossings, bends, and roofs high above the timber"}
   },
   "kinds": {
-   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "plates": [5, 4], "what": "stepped like broken slate"},
-   "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-7, -4, 0, 3, 6, 9, 13], "plates": [8, 7], "what": "coal left in the roof, broken small"},
+   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "plates": [3, 3], "what": "stepped like broken slate"},
+   "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-7, -4, 0, 3, 6, 9, 13], "plates": [5, 4], "what": "coal left in the roof, broken small"},
    "brick": {"material": "look_brick", "paint": "brick", "steps_cm": [-1, 0, 0, 1, 0, 2, 0], "plates": [3, 3], "arch_cm": 26, "what": "a low arch of brick, sooted"},
    "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "triangles": [2600, 900, 320], "what": "boards laid over the caps, sagging between them, each board a shape of its own"}
   },

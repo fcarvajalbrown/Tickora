@@ -9,6 +9,7 @@ from scipy.ndimage import gaussian_filter
 ROOT = Path(__file__).resolve().parents[2]
 for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
+import forms
 import glb
 import lay
 import left
@@ -230,6 +231,54 @@ class PiecesTest(unittest.TestCase):
                 self.assertLess(np.abs(here[:, 1] - line).max(), 0.005, (name, level, axis, sign))
                 met += 1
         self.assertGreater(met, 100)
+
+
+class BrokenEdgesTest(unittest.TestCase):
+    MOST_STRETCH = 1.8
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rock = kit().rock()
+        cls.names = [name for name in mine_kit.wanted(SPEC, ROOT)]
+
+    def test_the_measures_know_a_stretched_picture_and_a_straight_edge(self):
+        flat = np.array([[[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]])
+        corners = np.concatenate([flat, np.zeros((1, 3, 3)), np.array([[[0.0, 0.0], [0.0, -1.0], [1.0, 0.0]]]) / 3.0], axis=-1)
+        self.assertAlmostEqual(float(forms.stretch(corners, rock.TILE)[0]), 1.0, places=6)
+        corners[..., 7] /= 4.0
+        self.assertAlmostEqual(float(forms.stretch(corners, rock.TILE)[0]), 4.0, places=6)
+        self.assertAlmostEqual(forms.straight_run([[0.0, 0.0], [10.0, 0.1], [20.0, 0.0], [30.0, 9.0]], 0.5), 20.0, places=6)
+
+    def test_no_picture_on_a_roof_or_on_the_face_between_two_roofs_is_drawn_out(self):
+        for name in self.names:
+            parts = name.split("_")
+            if parts[1] != "roof" or parts[2] == "boards":
+                continue
+            for level in range(3):
+                made = rock.step(self.rock, float(parts[3]), "ab".index(parts[4]), level) if parts[2] == "step" else rock.roof(self.rock, *parts[2:6], level)
+                for corners in made.values():
+                    self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
+
+    def test_no_large_part_of_a_roof_lies_on_one_level(self):
+        for name in self.names:
+            parts = name.split("_")
+            if parts[1] != "roof" or parts[2] not in ("shale", "coal"):
+                continue
+            corners = next(iter(rock.roof(self.rock, *parts[2:6], 0).values()))
+            points = corners[..., :3] * shapes.METRE
+            size = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1)
+            level = np.ptp(points[..., 1], axis=1) < 0.05
+            self.assertLess(size[level].sum() / size.sum(), 0.04, name)
+
+    def test_the_lower_edge_between_two_roofs_is_broken_and_has_a_side_behind_it(self):
+        for height in (45, 80, 150):
+            for index in range(2):
+                corners = rock.step(self.rock, float(height), index, 0)[road.SEAM]
+                points = corners[..., :3].reshape(-1, 3) * shapes.METRE
+                self.assertLess(points[:, 0].min(), -7.0, height)
+                edge = np.unique(np.round(points[(points[:, 1] < 0.0) & (points[:, 0] > 0.0)][:, [2, 1]], 3), axis=0)
+                self.assertGreater(np.ptp(edge[:, 1]), 3.0, height)
+                self.assertLess(forms.straight_run(edge, 0.7), 45.0, height)
 
 
 class LivedInRockTest(unittest.TestCase):
