@@ -145,7 +145,8 @@ impl EditorApp {
             || self.view.is_steering()
             || self.details.is_changing()
             || self.details.script.is_writing()
-            || self.material.is_changing();
+            || self.material.is_changing()
+            || self.carried.is_changing();
         let is_changing = now < self.texts_change_until;
         let wait = if is_changing {
             context.request_repaint_after(Duration::from_secs_f64(SECONDS_WHILE_UNSETTLED));

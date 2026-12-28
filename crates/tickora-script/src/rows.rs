@@ -9,6 +9,7 @@ use crate::{Language, Mistake};
 const INDENT: &str = "    ";
 const PLACES_OF_A_NUMBER: usize = 2;
 const PER_WHOLE: i64 = 100;
+const WORDS_ABOUT_ITEMS: [&str; 4] = ["has", "count_of", "give", "take_away"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whom {
@@ -478,13 +479,25 @@ impl Script {
     }
 
     pub fn call_objects(&mut self, names: impl Fn(&str) -> Option<String>) -> Result<(), Mistake> {
+        self.call(&["object"], names)
+    }
+
+    pub fn call_items(&mut self, names: impl Fn(&str) -> Option<String>) -> Result<(), Mistake> {
+        self.call(&WORDS_ABOUT_ITEMS, names)
+    }
+
+    fn call(
+        &mut self,
+        words: &[&str],
+        names: impl Fn(&str) -> Option<String>,
+    ) -> Result<(), Mistake> {
         let mut changes = Vec::new();
         let texts = [self.text.as_str()];
         let mut before = [Token::EOF, Token::EOF];
         for (token, at) in Tokens::of(self.language.engine(), &texts) {
             let [word, paren] = &before;
             let is_named = *paren == Token::LeftParen
-                && matches!(word, Token::Identifier(word) if word.as_str() == "object");
+                && matches!(word, Token::Identifier(word) if words.contains(&word.as_str()));
             if let (true, Token::StringConstant(name)) = (is_named, &token)
                 && let (Some(new), Some(start)) = (names(name), offset(&self.text, at))
             {
@@ -646,6 +659,20 @@ mod tests {
         assert_eq!(
             script.text(),
             "fn a(me, who) { object( \"A \\\"lamp\\\"\" ).put_out(); say(\"object(Lamp) Lamp\"); if object(\"A \\\"lamp\\\"\").is_lit { object(\"Door\").shut(); } }"
+        );
+    }
+
+    #[test]
+    fn a_new_name_of_an_item_reaches_every_word_about_items_and_nothing_else() {
+        let mut script = read(
+            "fn a(me, who) { if has(\"rag\") { give(\"rag\", 2); } take_away( \"rag\", count_of(\"rag\")); say(\"rag\"); object(\"rag\").open(); }",
+        );
+        script
+            .call_items(|name| (name == "rag").then(|| "cloth".to_string()))
+            .unwrap();
+        assert_eq!(
+            script.text(),
+            "fn a(me, who) { if has(\"cloth\") { give(\"cloth\", 2); } take_away( \"cloth\", count_of(\"cloth\")); say(\"rag\"); object(\"rag\").open(); }"
         );
     }
 

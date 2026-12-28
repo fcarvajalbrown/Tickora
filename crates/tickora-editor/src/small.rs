@@ -307,7 +307,9 @@ impl SmallPictures {
                 state.write_u64(own.map_or(0, |texture| texture.image.pixel_hash()));
                 dressed(ball, assets, content, &mut state)
             }
-            Sort::Level | Sort::Sound => return Err("it has no picture".to_string()),
+            Sort::Level | Sort::Sound | Sort::Item | Sort::Meter => {
+                return Err("it has no picture".to_string());
+            }
         };
         Ok(Job {
             kept_as: KeptAs {

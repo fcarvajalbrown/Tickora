@@ -69,7 +69,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 36 | Breakables | None | |
 | 37 | Path nodes placed by hand | None | No such kind |
 | 38 | Automatic path finding | Works | `starter/tests/solid.rs`: `the_creature_goes_round_a_placed_wall_and_catches_the_player`; `tickora-objects/tests/points.rs` |
-| 39 | A generic meter that drives screen effects, sounds and events | Partly | A meter file moves by rules, runs a function or ends the game at a mark, and comes along into every level (`starter/tests/carried.rs`: `his_pack_his_pages_and_his_meters_come_along_into_every_level`). Its `shows` list (dark edges, grain, less colour, sound) and its `on_screen` word are read by nothing. No meter ships in the starter, the guide does not mention them, and the editor has no panel |
+| 39 | A generic meter that drives screen effects, sounds and events | Partly | A meter file moves by rules, runs a function or ends the game at a mark, and comes along into every level (`starter/tests/carried.rs`: `his_pack_his_pages_and_his_meters_come_along_into_every_level`). Its `shows` list (dark edges, grain, less colour, sound) and its `on_screen` word are read by nothing. No meter ships in the starter, the guide mentions them only in passing. The editor has a panel, Meter |
 | 40 | Inventory | Works | `starter/tests/screens.rs`: `a_bot_goes_through_every_screen_and_finds_its_setting_after_a_restart` |
 | 41 | Item combining | Works | `starter/tests/screens.rs`: `a_controller_and_the_mouse_combine_and_use_and_turn_the_sheets_of_a_letter` |
 | 42 | Journal pages | Works | same two tests |

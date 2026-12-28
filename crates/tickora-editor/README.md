@@ -31,6 +31,8 @@ Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes 
 
 The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
 
+The folders `items` and `meters` are shown too when the project has any. A click on one opens the panel **Item** or **Meter**, which *Window* opens as well. There they are made, changed, renamed and deleted; a new name is followed in the other items, the levels and the scripts, and deleting asks first. `docs/design/remembering.md`, "The panels", has the rest.
+
 Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. A mesh whose top is at its origin, such as a floor, lies level with that ground instead of on it. The whole drag is one step; Escape gives it up. Any GLB or glTF file under `assets/meshes` can be dragged; it needs no line in `assets/manifest.json`.
 
 A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, view, grid and step sizes, also after the editor is closed.

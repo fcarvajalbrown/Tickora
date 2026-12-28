@@ -79,6 +79,8 @@ pub fn of_file(sort: Sort) -> &'static str {
         Sort::Texture => sign::IMAGE,
         Sort::Material => sign::PAINT_BRUSH,
         Sort::Sound => sign::SPEAKER_HIGH,
+        Sort::Item => sign::BACKPACK,
+        Sort::Meter => sign::GAUGE,
     }
 }
 

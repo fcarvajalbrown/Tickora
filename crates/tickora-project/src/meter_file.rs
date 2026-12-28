@@ -82,7 +82,7 @@ pub enum OnScreen {
     Always,
 }
 
-const WHILES: [(&str, While); 7] = [
+pub const WHILES: [(&str, While); 7] = [
     ("always", While::Always),
     ("in_the_dark", While::InTheDark),
     ("in_the_light", While::InTheLight),
@@ -91,14 +91,14 @@ const WHILES: [(&str, While); 7] = [
     ("creature_near", While::CreatureNear),
     ("hunted", While::Hunted),
 ];
-const GOINGS: [(&str, Going); 2] = [("up", Going::Up), ("down", Going::Down)];
-const EFFECTS: [(&str, Effect); 4] = [
+pub const GOINGS: [(&str, Going); 2] = [("up", Going::Up), ("down", Going::Down)];
+pub const EFFECTS: [(&str, Effect); 4] = [
     ("dark_edges", Effect::DarkEdges),
     ("grain", Effect::Grain),
     ("less_colour", Effect::LessColour),
     ("sound", Effect::Sound),
 ];
-const ON_SCREEN: [(&str, OnScreen); 3] = [
+pub const ON_SCREEN: [(&str, OnScreen); 3] = [
     ("never", OnScreen::Never),
     ("when_it_moves", OnScreen::WhenItMoves),
     ("always", OnScreen::Always),

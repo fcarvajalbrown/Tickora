@@ -5,7 +5,9 @@ use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
-use tickora_project::{MATERIAL_ENDING, material_name};
+use tickora_project::{ITEM_ENDING, MATERIAL_ENDING, METER_ENDING, material_name};
+
+use crate::carried::Thing;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Sort {
@@ -14,6 +16,8 @@ pub enum Sort {
     Texture,
     Material,
     Sound,
+    Item,
+    Meter,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -65,6 +69,7 @@ pub struct Content {
     folders: BTreeMap<String, Folder>,
     places: BTreeMap<AssetPath, usize>,
     levels: Vec<AssetPath>,
+    carried: Vec<AssetPath>,
 }
 
 impl Sort {
@@ -75,12 +80,19 @@ impl Sort {
             Sort::Texture => "Texture",
             Sort::Material => "Material",
             Sort::Sound => "Sound",
+            Sort::Item => "Item",
+            Sort::Meter => "Meter",
         }
     }
 
     fn of_asset(file: &AssetPath) -> Option<Sort> {
         if material_name(file).is_some() {
             return Some(Sort::Material);
+        }
+        match Thing::of(file) {
+            Some(Thing::Item) => return Some(Sort::Item),
+            Some(Thing::Meter) => return Some(Sort::Meter),
+            None => {}
         }
         let ending = file.ending()?;
         match ending.as_str() {
@@ -97,6 +109,8 @@ impl ContentFile {
         let name = match sort {
             Sort::Level => path.file_name().trim_end_matches(LEVEL_ENDING),
             Sort::Material => path.file_name().trim_end_matches(MATERIAL_ENDING),
+            Sort::Item => path.file_name().trim_end_matches(ITEM_ENDING),
+            Sort::Meter => path.file_name().trim_end_matches(METER_ENDING),
             Sort::Mesh | Sort::Texture | Sort::Sound => path.stem(),
         }
         .to_string();
@@ -160,6 +174,9 @@ impl Content {
             }
         }
         for path in unsaved {
+            if Thing::of(path).is_some() {
+                content.carried.push(path.clone());
+            }
             if let Some(sort) = Sort::of_asset(path) {
                 content
                     .files
@@ -197,6 +214,11 @@ impl Content {
 
     pub fn has_levels<'a>(&self, levels: impl Iterator<Item = &'a AssetPath>) -> bool {
         self.levels.iter().eq(levels)
+    }
+
+    pub fn has_carried<'a>(&self, texts: impl Iterator<Item = &'a AssetPath>) -> bool {
+        let carried = texts.filter(|file| Thing::of(file).is_some());
+        self.carried.iter().eq(carried)
     }
 
     pub fn has_folder(&self, path: &str) -> bool {

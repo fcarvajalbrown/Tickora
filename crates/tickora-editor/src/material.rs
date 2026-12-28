@@ -36,7 +36,7 @@ const FIELD_OF_VIEW: f64 = 30.0;
 const ROOM_AROUND: f64 = 1.08;
 const WALL_TURNED: f64 = 20.0;
 const LINES_AROUND: usize = 2;
-const SCROLL_BAR: f32 = 8.0;
+pub(crate) const SCROLL_BAR: f32 = 8.0;
 const GONE: &str = "the material is no longer in the project";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,7 +215,7 @@ pub(crate) fn write(
     run_text(project, file, &name, text)
 }
 
-fn run_text(
+pub(crate) fn run_text(
     project: &mut OpenProject,
     file: &AssetPath,
     name: &str,
@@ -673,23 +673,27 @@ impl MaterialPanel {
     }
 }
 
-fn mistakes(ui: &mut Ui, text: &str, found: &[Mistake]) {
+pub(crate) fn mistake_at(ui: &mut Ui, text: &str, mistake: &Mistake) {
     let warning = look::of(ui.ctx()).colors.warning;
-    for mistake in found {
-        ui.colored_label(
-            warning,
-            format!("Line {}: {}", mistake.line, mistake.reason),
-        );
-        let first = mistake.line.saturating_sub(LINES_AROUND).max(1);
-        let lines = text.lines().enumerate().skip(first - 1);
-        for (at, line) in lines.take(2 * LINES_AROUND + 1) {
-            let words = egui::RichText::new(format!("{:>3}  {line}", at + 1)).monospace();
-            if at + 1 == mistake.line {
-                ui.colored_label(warning, words);
-            } else {
-                ui.weak(words);
-            }
+    ui.colored_label(
+        warning,
+        format!("Line {}: {}", mistake.line, mistake.reason),
+    );
+    let first = mistake.line.saturating_sub(LINES_AROUND).max(1);
+    let lines = text.lines().enumerate().skip(first - 1);
+    for (at, line) in lines.take(2 * LINES_AROUND + 1) {
+        let words = egui::RichText::new(format!("{:>3}  {line}", at + 1)).monospace();
+        if at + 1 == mistake.line {
+            ui.colored_label(warning, words);
+        } else {
+            ui.weak(words);
         }
+    }
+}
+
+fn mistakes(ui: &mut Ui, text: &str, found: &[Mistake]) {
+    for mistake in found {
+        mistake_at(ui, text, mistake);
         ui.weak("Until this is mended the surface is drawn without the file. Undo takes back a change from outside");
     }
 }

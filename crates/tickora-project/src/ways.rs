@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 
 use tickora_core::path::AssetPath;
 
+use crate::command::{Command, Edit, Field};
 use crate::error::Warning;
 use crate::folder::level_name;
 use crate::id::ObjectId;
@@ -13,6 +14,9 @@ use crate::project::Project;
 const EXIT: &str = "exit";
 const ARRIVAL: &str = "arrival";
 const CREATURE: &str = "creature";
+const LEADS_TO: &str = "leads_to";
+const ARRIVES_AT: &str = "arrives_at";
+pub const NAMES_AN_ITEM: [(&str, &str); 2] = [("item", "item"), ("door", "opens_with")];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Way {
@@ -47,8 +51,8 @@ pub fn ways_out(level: &Level, kinds: &Kinds) -> Vec<Way> {
     let ways = exits.filter_map(|exit| {
         Some(Way {
             exit: exit.id().clone(),
-            into: AssetPath::new(text(exit, kinds, "leads_to")).ok()?,
-            arrives_at: text(exit, kinds, "arrives_at").to_string(),
+            into: AssetPath::new(text(exit, kinds, LEADS_TO)).ok()?,
+            arrives_at: text(exit, kinds, ARRIVES_AT).to_string(),
         })
     });
     ways.collect()
@@ -99,6 +103,61 @@ pub fn arrival<'a>(
     }
 }
 
+fn name_to_arrive_at(level: &Level, kinds: &Kinds, id: &ObjectId, name: &str) -> String {
+    let mut others = arrivals(level, kinds).filter(|it| it.id() != id);
+    let is_taken = others.any(|it| it.name == name || it.id().as_str() == name);
+    if name.is_empty() || is_taken {
+        id.to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+fn is_left_alone(commands: &[Command], file: &AssetPath, exit: &ObjectId) -> bool {
+    let touches = |edit: &Edit| match edit {
+        Edit::DeleteFile | Edit::MoveFile(_) => true,
+        Edit::Delete(id) => id == exit,
+        Edit::Change(id, Field::Setting(name, _)) => {
+            id == exit && [LEADS_TO, ARRIVES_AT].contains(&name.as_str())
+        }
+        _ => false,
+    };
+    let mut own = commands.iter().filter(|command| command.file == *file);
+    !own.any(|command| touches(&command.edit))
+}
+
+pub fn exits_that_follow(project: &Project, commands: &[Command]) -> Vec<Command> {
+    let kinds = project.kinds();
+    let mut more = Vec::new();
+    for command in commands {
+        let Edit::Change(id, Field::Name(name)) = &command.edit else {
+            continue;
+        };
+        let Some(level) = project.level(&command.file) else {
+            continue;
+        };
+        let mut all = arrivals(level, kinds);
+        let Some(before) = all.find(|it| it.id() == id).map(|it| &it.name) else {
+            continue;
+        };
+        let was_found = arrival(&command.file, level, kinds, before);
+        let is_it = matches!(was_found, Ok(Some(found)) if found.id() == id);
+        if !is_it || before == name {
+            continue;
+        }
+        let after = Value::Text(name_to_arrive_at(level, kinds, id, name));
+        for (file, from) in project.levels() {
+            let ways = ways_out(from, kinds).into_iter();
+            let ways = ways.filter(|way| way.into == command.file && way.arrives_at == *before);
+            for way in ways.filter(|way| is_left_alone(commands, file, &way.exit)) {
+                let field = Field::Setting(ARRIVES_AT.to_string(), Some(after.clone()));
+                more.push(Command::new(file, Edit::Change(way.exit, field)));
+            }
+        }
+    }
+    more
+}
+
 pub fn wrong_way(way: &Way, into: Option<(&Level, &Kinds)>) -> Option<String> {
     let Some((into, kinds)) = into else {
         return Some(format!(
@@ -123,9 +182,9 @@ pub fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
                     .setting("ending")
                     .and_then(|setting| setting.default.as_ref())
         });
-        let reason = if is_set("arrives_at") && !is_set("leads_to") {
+        let reason = if is_set(ARRIVES_AT) && !is_set(LEADS_TO) {
             "names an arrival but no level, so it wins the game"
-        } else if is_set("leads_to") && has_an_ending {
+        } else if is_set(LEADS_TO) && has_an_ending {
             "leads to another level, so its ending is never shown"
         } else {
             return None;
@@ -183,10 +242,9 @@ pub fn about_creatures_that_come_along<'a>(
 }
 
 pub fn unknown_items(level: &Level, kinds: &Kinds, items: &Items) -> Vec<Warning> {
-    let named = [("item", "item"), ("door", "opens_with")];
     let warnings = level.objects().filter_map(|object| {
         let base = object.base_kind(kinds);
-        let (_, setting) = named.iter().find(|(kind, _)| *kind == base)?;
+        let (_, setting) = NAMES_AN_ITEM.iter().find(|(kind, _)| *kind == base)?;
         let item = text(object, kinds, setting);
         let reason = if item.is_empty() && base == "item" {
             "names no item, so it cannot be taken".to_string()
