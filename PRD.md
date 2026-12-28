@@ -114,7 +114,6 @@ None. Open source only. Success is measured by stars, public games built on the 
 - Closed engine study. Policy, decided by Felipe: study open sources, public documentation and the binaries of games he owns and names. Findings are kept as notes, and a function that serves Tickora may be ported to Rust from its decompiled logic. No assets, identifiers or strings are copied, and copy protection is never bypassed. `CLAUDE.md` holds the working rules.
 - GPL code. id Tech 3 and the HPL engines are GPL. Learn from the architecture. Copying code would make this engine GPL.
 - Assets. Ship only original or permissively licensed assets. Take-Two sent a DMCA notice against the re3 and reVC projects and later sued their developers, which shows the exposure.
-- Legal advice. This document flags legal risk and does not give legal advice. Consult a qualified lawyer before any public release.
 
 ## 10. Testing and Acceptance Criteria
 
@@ -136,7 +135,7 @@ Test strategy:
 Thin slices, approved by Felipe: each version ends in something visible, with what others depend on first. Live status is in `ROADMAP.md`, finished versions are in `docs/ROADMAP-HISTORY.md`.
 
 - 0.1.0 to 0.7.0, finished: simulation core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer, audio.
-- 0.8.0 to 0.10.0: a mine that looks close to Amnesia: The Bunker, played from start to end, then the first public download, after legal review.
+- 0.8.0 to 0.10.0: a mine that looks close to Amnesia: The Bunker, played from start to end, then the first public download.
 - 0.11.0 to 0.13.0: placed objects drawn and heard, a person and an agent in one level, levels that remember.
 - 0.14.0 to 0.18.0: grabbing and throwing, settings and accessibility in every game, glass and mirrors, Blueprints.
 - 0.19.0 to 0.28.0: creatures, sound, water and carts, building by hand, file import, cutscenes, lasting projects, the editor download.
@@ -147,5 +146,4 @@ Thin slices, approved by Felipe: each version ends in something visible, with wh
 - Star target, and the timeframe for it.
 - Whether console and mobile ports and an asset marketplace are non-goals.
 - Whether "an agent builds and proves a game from one prompt in CI" is an acceptance criterion. It is the demo hook but was not chosen as acceptance.
-- How the lawyer should handle clean-room separation for a solo developer, and when to engage one.
 - The list of reused libraries and their license compatibility.

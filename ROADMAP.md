@@ -93,7 +93,7 @@ Done and moved to the history: the agent asks before it deletes files or changes
 | Several levels; the others stand still, a marked creature follows; checkpoints | In Progress: works in the starter on `main`; "Go back further" after two quick deaths is finished on `overnight/maker-next`, waits for Felipe | `docs/design/remembering.md` steps 1 to 8, 14, 17b; ADR 0010, 0018 |
 | Inventory, combining, notes and journal | In Progress: works in every new game; groups of pages, tasks and values of the whole game are missing | same, steps 9, 10, 12, 13 |
 | Meters for health, fear, oxygen, battery | In Progress: files and rules are on `main`. Bar, effects on the screen, sound and a sample are finished on `overnight/meters-comfort`, waits for Felipe. No words for scripts | same, step 11; ADR 0019 |
-| Items and meters in the editor and for an agent; limits measured | In Progress: on `main` an event can ask for, give and take an item, and an agent makes both. The panels Item and Meter are finished on `overnight/maker-next`, waits for Felipe. The limits of step 17 are not measured | same, steps 15 to 17 |
+| Items and meters in the editor and for an agent; limits measured | In Progress: on `main` an event can ask for, give and take an item, and a change of level is timed (`docs/design/levels.md`), and an agent makes both. The panels Item and Meter are finished on `overnight/maker-next`, waits for Felipe. The limits of step 17 are not measured | same, steps 15 to 17 |
 | The first part of the paid game, El Chiflón, made in the editor | Not Started | `docs/research/five-dollar-game.md` |
 
 ## 0.14.0 to 1.0.0
