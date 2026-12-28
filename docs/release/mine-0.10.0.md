@@ -24,7 +24,7 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 2 | Run the debug tests on Windows and the changed crates on Linux with the shutter | `notes/creatures.md:132` (C) |
 | 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
-| 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
+| 5 | Measure the frame time with the lantern out, as a beam and as a glow. Begun on `overnight/all-drawn`, not on `main`: by an estimate for a GTX 1080 the slowest known place takes 18 ms as a beam and 20 as a glow, of 33.3. With the new walls the lantern out is not measured, nor a walk through every place | `docs/design/mine-speed.md` on that branch |
 | 6 | **Done.** Run the package workflow for the first time | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
 | 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |

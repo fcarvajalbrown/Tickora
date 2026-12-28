@@ -23,7 +23,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Three levels to begin with: the cellar, an empty room to build something of your own in, where nothing hunts you, and a small room that is won with a key.
+Seven levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other five are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, and `graph_room`, whose trigger runs a graph. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room
@@ -105,7 +105,7 @@ The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again
 
 You fall where there is no floor, and after a long fall you are back at the start.
 
-The creature sees you from far when you stand near any light of the level.
+The creature sees you from far when a burning light of the level shines on you with nothing in between.
 
 A level plays all of these, and its functions too. The *Add* menu of the editor lists them; for a door, a key, a note, oil or a sound it asks for the model or the sound first. A door copied together with its key opens with the new key.
 
