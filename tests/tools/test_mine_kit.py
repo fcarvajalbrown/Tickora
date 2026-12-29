@@ -503,6 +503,38 @@ class BrokenEdgesTest(unittest.TestCase):
                 self.assertLess(size[level].sum() / size.sum(), 0.2, index)
 
 
+class CalmWallsTest(unittest.TestCase):
+    KINDS = [name for name, kind in SPEC["walls"]["kinds"].items() if kind["material"] == road.SEAM]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rock = kit().rock()
+
+    def test_rock_of_the_seam_is_the_scan_of_the_shale_road_with_a_weaker_relief(self):
+        materials = SPEC["materials"]
+        good = materials["one"][materials["layers"]["look_shale"]["layers"][1]]
+        for name in materials["layers"][road.SEAM]["layers"]:
+            self.assertEqual(materials["one"][name]["picture"], good["picture"], name)
+            self.assertLess(materials["one"][name]["bumps"], 0.75 * good["bumps"], name)
+
+    def test_the_face_above_the_seam_is_nearly_flat(self):
+        self.assertEqual(len(self.KINDS), 3)
+        for kind in self.KINDS:
+            for index in range(SPEC["walls"]["pieces"]):
+                _, points, lines, _ = self.rock.wall_points(kind, index, 0)
+                above = points[points[..., 1].min(axis=1) > lines[0].max() + 8.0]
+                self.assertGreater(len(above), 3, (kind, index))
+                bend = np.abs(np.diff(above[:, 5:-5, 0], 2, axis=1))
+                self.assertLess(np.quantile(bend, 0.95), 1.2, (kind, index))
+
+    def test_the_rows_of_a_wall_stay_in_order_where_the_coal_is_cut_back(self):
+        for kind in self.KINDS:
+            for index in range(SPEC["walls"]["pieces"]):
+                for level in range(3):
+                    points = self.rock.wall_points(kind, index, level)[1]
+                    self.assertGreater(np.diff(points[..., 1], axis=0).min(), 0.3, (kind, index, level))
+
+
 class LivedInRockTest(unittest.TestCase):
     def shades(self, index):
         up, along = np.mgrid[238.0:2.0:-4.0, -148.0:149.0:4.0]

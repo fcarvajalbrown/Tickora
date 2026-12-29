@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
@@ -89,6 +89,9 @@ BREAKS_RAGGED_SIZES_CM = (17.0, 27.0, 43.0)
 CHIPPED_CM = 2.5
 CHIPPED_SIZES_CM = (15.0, 22.0, 37.0)
 BREAKS_WIDE_CM = 5.0
+SEAM_RAGGED_CM = 3.0
+SEAM_BACK_CM = (2.5, 4.5)
+SEAM_EDGE_CM = (0.5, 2.5)
 PROUD_CM = (0.0, 1.5)
 DEEP_CM = (4.5, 7.5)
 CROSSED = 0.65
@@ -288,6 +291,22 @@ def broken(points, inside, key):
     return points
 
 
+def seam_line(line, along, inside, key):
+    at = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
+    return line + SEAM_RAGGED_CM * noise([*key, 39], at, BREAKS_RAGGED_SIZES_CM) * inside
+
+
+def cut_back(points, line, inside, key):
+    points = points.copy()
+    up = points[..., 1]
+    column, rows = np.arange(up.shape[1]), np.arange(len(up))[:, None]
+    row = np.clip(np.abs(up - line).argmin(axis=0), 1, len(up) - 3)
+    up[row, column] = line
+    up[row + 1, column] = line + np.minimum(BREAKS_WIDE_CM, 0.7 * (up[row + 2, column] - line))
+    points[..., 0] -= np.random.default_rng([SEED, 39, *key]).uniform(*SEAM_BACK_CM) * (rows <= row) * inside
+    return points
+
+
 def break_paint(paint, normals, dust):
     paint = paint.copy()
     ledge, roofed = walls.eased(normals[..., 1], 0.2, 0.5), walls.eased(-normals[..., 1], 0.2, 0.5)
@@ -301,7 +320,8 @@ def seam_paint(kind, key, points, normals, lines, inside):
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     lived = Lived(key, points, inside)
-    coal = 1.0 - walls.eased(up, lines[0] - 4.0, lines[0] + 4.0)
+    low, high = SEAM_EDGE_CM if "calm_cm" in kind else (-4.0, 4.0)
+    coal = 1.0 - walls.eased(up, lines[0] + low, lines[0] + high)
     shale_part = walls.eased(up, lines[1] - 3.0, lines[2] + 3.0)
     band = (1.0 - coal) * (1.0 - shale_part)
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
@@ -379,10 +399,17 @@ class Rock:
             self.known[key] = make()
         return self.known[key]
 
+    def calmed(self, calm_cm):
+        rocks = {rock: self.heights[rock] for rock in walls.ROCKS}
+        if not calm_cm:
+            return rocks
+        return {rock: gaussian_filter(height, calm_cm / TILE * len(height), mode="wrap") for rock, height in rocks.items()}
+
     def wall_fields(self, kind_name):
         entry, _ = wall_entry(self.spec, kind_name)
-        key = (entry["out_cm"], entry["in_cm"], entry["form_cm"], self.spec["walls_by"])
-        fields = self.once(("wall", *key), lambda: walls.depth_fields(entry, {rock: self.heights[rock] for rock in walls.ROCKS}))
+        calm = self.spec["walls"]["kinds"][kind_name].get("calm_cm", 0.0)
+        key = (entry["out_cm"], entry["in_cm"], entry["form_cm"], self.spec["walls_by"], calm)
+        fields = self.once(("wall", *key), lambda: walls.depth_fields(entry, self.calmed(calm)))
         places = self.once(("places", kind_name), lambda: walls.borders(entry, fields[0]))
         return entry, fields, places
 
@@ -406,8 +433,12 @@ class Rock:
 
     def wall_points(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index, level)
+        key = self.wall_key(kind_name, index)
+        if "calm_cm" in kind:
+            line = seam_line(lines[0], points[0, :, 2], inside[0], key)
+            return kind, cut_back(points, line, inside, key), lines + (line - lines[0]), inside
         if kind["paint"] in BED_PAINTS:
-            points = broken(points, inside, self.wall_key(kind_name, index))
+            points = broken(points, inside, key)
         return kind, points, lines, inside
 
     def wall_key(self, kind_name, index):
