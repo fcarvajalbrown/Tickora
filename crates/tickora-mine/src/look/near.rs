@@ -7,7 +7,7 @@ use tickora_render::{Image, Material, Mesh};
 use super::gallery::Normals;
 use crate::shared;
 
-const CLOSE_CM: f64 = 420.0;
+const CLOSE_CM: f64 = 700.0;
 const FARTHER_CM: f64 = 900.0;
 
 macro_rules! embedded {
@@ -234,7 +234,7 @@ mod tests {
         let farther = near.generator.farther.as_ref().unwrap();
         let few = of(farther);
         assert!(few * 8 <= of(&near.generator.close), "{few}");
-        let seen = [100.0, 500.0, 1_000.0].map(|away| &near.generator.seen_from(away).name);
+        let seen = [100.0, 800.0, 1_000.0].map(|away| &near.generator.seen_from(away).name);
         assert_eq!(
             seen,
             [

@@ -1881,3 +1881,9 @@ On `overnight/generator`; `docs/design/near-things.md`, "The generator". Made an
 | How the engine turns the wheel, whose axle is 24 cm higher than the crankshaft | a. A closed chain case between them (recommended: nothing the game uses moves). b. Another engine with its shaft at the wheel's height | a. The old one had a slanting rod | `chain_case` in `engine.py` |
 | Coarser models | a. From 4.2 m and from 9 m (recommended). b. Only one, as the wagon has | a. | `FARTHER_CM` in `look/near.rs` |
 | The pale rack beside it | a. Hewn pit timbers in the wagon's dark wood, three with a broken end, lying as before (recommended). b. Round logs with bark | a. | `logs.py`, `LOGS` in `look/dressing.rs` |
+
+## From where the things nearest the eye are drawn whole (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Distance at which generator, wagon, cage and the like take their coarser form | a. 7 m (recommended: at 4.2 m the dial of the generator had ten corners, and the wagon was seen to change). b. 4.2 m, as first built | a. More triangles in a frame; the time is not measured | HPL2 keeps one form for most things; HPL3's distances are not known to us | `CLOSE_CM` in `look/near.rs` |
