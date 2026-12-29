@@ -8,6 +8,7 @@ from scipy.ndimage import gaussian_filter1d
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
     sys.path.insert(0, str(TOOLS / tool))
+import debris
 import forms
 import glb
 import grime
@@ -36,7 +37,7 @@ SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
-STEP_HANGS_CM = 9.0
+STEP_HANGS_CM = 7.0
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
@@ -49,7 +50,10 @@ BREAKS_CM = (52.0, 112.0, 172.0)
 BREAKS_ASIDE_CM = 8.0
 BREAKS_APART_CM = 22.0
 BREAKS_LEAN = (0.07, 0.12)
-BREAKS_RAGGED_CM = 2.5
+BREAKS_RAGGED_CM = 4.0
+BREAKS_RAGGED_SIZES_CM = (17.0, 27.0, 43.0)
+CHIPPED_CM = 2.5
+CHIPPED_SIZES_CM = (15.0, 22.0, 37.0)
 BREAKS_WIDE_CM = 5.0
 PROUD_CM = (0.0, 1.5)
 DEEP_CM = (4.5, 7.5)
@@ -70,6 +74,11 @@ WET_SHADE = 0.3
 BANK_ALONG_CM = (35.0, 60.0, 110.0)
 BANK_LUMPS_CM = (18.0, 27.0, 40.0)
 UNLIKE_CM = (70.0, 115.0)
+ALCOVE_HALF_CM = 108.0
+ALCOVE_TOP_CM = 97.0
+ALCOVE_DEEP_CM = 100.0
+ALCOVE_RISES_CM = 26.0
+ALCOVE_DARK = 0.5
 STRAIGHT = "0101"
 LIVED_SEED = 319
 DAMP_LINE_CM = 40.0
@@ -174,6 +183,34 @@ def normals_of(points):
     return glb.unit(np.cross(np.gradient(points, axis=0), np.gradient(points, axis=1)))
 
 
+def outward(normals):
+    return np.where(normals[..., :1] < 0.0, -normals, normals)
+
+
+def behind(points, nearer):
+    points = points.copy()
+    out, up, along = np.moveaxis(points, -1, 0)
+    least = out.copy()
+    for other in nearer:
+        there, height, place = np.moveaxis(other, -1, 0)
+        tall = np.diff(up, axis=0).max() + np.diff(height, axis=0).max()
+        wide = np.diff(along, axis=1).max() + np.diff(place, axis=1).max()
+        near = (np.abs(up[..., None] - height.ravel()) <= tall) & (np.abs(along[..., None] - place.ravel()) <= wide)
+        least = np.minimum(least, np.where(near, there.ravel(), np.inf).min(axis=-1))
+    points[..., 0] = np.where(np.abs(along) < HALF - 0.01, least, out)
+    return points
+
+
+def hollowed(key, points):
+    up, along = points[..., 1], points[..., 2]
+    at = np.stack([np.zeros_like(up), up, along], axis=-1) / shapes.METRE
+    side, top, rough = (noise([*key, part], at, RAGGED_SIZES_CM) for part in range(41, 44))
+    wide = walls.eased(ALCOVE_HALF_CM + 7.0 * side - np.abs(along), 0.0, 14.0)
+    under = walls.eased(ALCOVE_TOP_CM + 6.0 * top - up, 0.0, 12.0)
+    ground = np.clip(up / ALCOVE_RISES_CM, 0.0, 1.0)
+    return ALCOVE_DEEP_CM * wide * under * ground * (1.0 + 0.07 * rough)
+
+
 def weights(first, second, third, shade):
     return np.clip(np.stack(np.broadcast_arrays(first, second, third, shade), axis=-1), 0.0, 1.0)
 
@@ -184,7 +221,7 @@ def break_lines(along, key):
     lines = []
     for order, middle in enumerate(BREAKS_CM):
         lean = rng.choice((-1.0, 1.0)) * rng.uniform(*BREAKS_LEAN)
-        line = middle + rng.uniform(-BREAKS_ASIDE_CM, BREAKS_ASIDE_CM) + lean * along + BREAKS_RAGGED_CM * noise([*key, 31, order], at, RAGGED_SIZES_CM)
+        line = middle + rng.uniform(-BREAKS_ASIDE_CM, BREAKS_ASIDE_CM) + lean * along + BREAKS_RAGGED_CM * noise([*key, 31, order], at, BREAKS_RAGGED_SIZES_CM)
         lines.append(np.maximum(line, lines[-1] + BREAKS_APART_CM) if lines else line)
     return lines
 
@@ -193,11 +230,14 @@ def broken(points, inside, key):
     points = points.copy()
     up, along = points[..., 1], points[..., 2]
     column, rows = np.arange(up.shape[1]), np.arange(len(up))[:, None]
+    flat = np.stack([along[0], np.zeros_like(along[0]), np.zeros_like(along[0])], axis=-1) / shapes.METRE
+    chipped = np.zeros_like(up)
     over = []
-    for line in break_lines(along[0], key):
+    for order, line in enumerate(break_lines(along[0], key)):
         row = np.clip(np.abs(up - line).argmin(axis=0), 1, len(up) - 3)
         up[row, column] = line
         up[row + 1, column] = line + np.minimum(BREAKS_WIDE_CM, 0.7 * (up[row + 2, column] - line))
+        chipped[row, column] = chipped[row + 1, column] = CHIPPED_CM * np.clip(noise([*key, 37, order], flat, CHIPPED_SIZES_CM), 0.0, 1.0)
         over.append(rows > row)
     rng = np.random.default_rng([SEED, 34, *key])
     first = int(rng.integers(2))
@@ -210,7 +250,7 @@ def broken(points, inside, key):
         wide = max(BREAK_CM, BREAK_SLANT * abs(left - right))
         own = left + (right - left) * np.clip((along - crossing) / wide + 0.5, 0.0, 1.0)
         deep = np.where(over[band - 1], own, deep) if band else own
-    points[..., 0] -= deep * inside
+    points[..., 0] -= (deep + chipped) * inside
     return points
 
 
@@ -330,36 +370,72 @@ class Rock:
         lines = walls.layer_lines(entry["kinds"][kind_name], (entry["seed"], entry["seed"] + 1 + index), along[0], window)
         return kind, points, lines, inside
 
-    def wall(self, kind_name, index, level):
+    def wall_points(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index, level)
-        key = [1, list(self.spec["walls"]["kinds"]).index(kind_name), index]
+        if kind["paint"] in BED_PAINTS:
+            points = broken(points, inside, self.wall_key(kind_name, index))
+        return kind, points, lines, inside
+
+    def wall_key(self, kind_name, index):
+        return [1, list(self.spec["walls"]["kinds"]).index(kind_name), index]
+
+    def is_farthest(self, level):
+        return level == len(self.spec["levels"]) - 1
+
+    def behind_nearer(self, make, name, points, level):
+        if not self.is_farthest(level):
+            return points
+        return behind(points, [self.once((name, nearer), lambda: make(nearer)) for nearer in range(level)])
+
+    def shown_wall(self, kind_name, index, level, points):
+        return self.behind_nearer(lambda nearer: self.wall_points(kind_name, index, nearer)[1], ("wall points", kind_name, index), points, level)
+
+    def wall(self, kind_name, index, level):
+        kind, points, lines, inside = self.wall_points(kind_name, index, level)
+        return self.skinned(kind, self.wall_key(kind_name, index), self.shown_wall(kind_name, index, level, points), points, lines, inside, level)
+
+    def skinned(self, kind, key, points, painted_as, lines, inside, level, darker=1.0):
         beds = kind["paint"] in BED_PAINTS
-        if beds:
-            points = broken(points, inside, key)
-        normals = normals_of(points)
-        normals = np.where((normals[..., :1] < 0.0), -normals, normals)
+        normals = outward(normals_of(painted_as))
         uv = np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
-        paint = WALL_PAINT[kind["paint"]](kind, key, points, normals, lines, inside)
+        paint = WALL_PAINT[kind["paint"]](kind, key, painted_as, normals, lines, inside)
         if beds:
             paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
+        paint[..., 3] *= darker
         made = forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)
         return {kind["material"]: broken_flat(made, WALL_CREASE_DEG[level]) if beds else made}
 
-    def wall_top(self, kind_name, index, level):
+    def alcove(self, kind_name, index, level):
+        kind, points, lines, inside = self.wall_points(kind_name, index, level)
+        key = [9, *self.wall_key(kind_name, index)]
+        deep = hollowed(key, points)
+        shown = self.shown_wall(kind_name, index, level, points).copy()
+        painted_as = points.copy()
+        shown[..., 0] -= deep
+        painted_as[..., 0] -= deep
+        made = self.skinned(kind, key, shown, painted_as, lines, inside, level, 1.0 - ALCOVE_DARK * walls.eased(deep, 8.0, 80.0))
+        return {material: creased(corners, CREASE_DEG[level]) for material, corners in made.items()}
+
+    def top_points(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
         upper = self.spec["walls"]["upper"]
         rows = points[..., 1][:, 0]
         kept = rows >= walls.WALL_CM - upper["tall_cm"]
         points = points[kept].copy()
         points[..., 1] = (points[..., 1] - points[0, 0, 1]) * upper["tall_cm"] / (walls.WALL_CM - points[0, 0, 1])
-        normals = normals_of(points)
-        normals = np.where((normals[..., :1] < 0.0), -normals, normals)
+        return kind, points, lines, inside[kept]
+
+    def wall_top(self, kind_name, index, level):
+        kind, points, lines, inside = self.top_points(kind_name, index, level)
+        upper = self.spec["walls"]["upper"]
+        normals = outward(normals_of(points))
         uv = np.stack([points[..., 2] / TILE, 1.0 - (points[..., 1] + upper["from_cm"]) / TILE], axis=-1)
         far = np.full_like(lines, -1000.0)
         tall = points.copy()
         tall[..., 1] += upper["from_cm"]
-        paint = WALL_PAINT[kind["paint"]](kind, [2, list(self.spec["walls"]["kinds"]).index(kind_name), index], tall, normals, far if kind["paint"] != "lime" else lines, inside[kept])
-        return {kind["material"]: forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)}
+        paint = WALL_PAINT[kind["paint"]](kind, [2, list(self.spec["walls"]["kinds"]).index(kind_name), index], tall, normals, far if kind["paint"] != "lime" else lines, inside)
+        shown = self.behind_nearer(lambda nearer: self.top_points(kind_name, index, nearer)[1], ("top points", kind_name, index), points, level)
+        return {kind["material"]: forms.relaid(woven(shown, normals, uv, paint, True), 0, TILE)}
 
     def dense(self, kind_name, index, level):
         entry, _ = wall_entry({**self.spec, "walls_by": "dense"}, kind_name)
@@ -469,7 +545,7 @@ def parse(key):
     return tuple(value == "1" for value in sides), tuple(value == "1" for value in corners)
 
 
-def floor(rock, kind_name, key, index, level, heights_alone=False):
+def floor(rock, kind_name, key, index, level, heights_alone=False, bare=()):
     entry = rock.spec["floors"]
     sides, corners = parse(key)
     x, z = lattice(sides, entry["cells"][level], entry["under_wall_cm"])
@@ -555,7 +631,12 @@ def floor(rock, kind_name, key, index, level, heights_alone=False):
     rubble = np.maximum(np.maximum(walls.eased(ragged, low * 0.5, high + 40.0), heaped), kind.get("strewn", 0.0) * walls.eased(one - two, 0.2, 0.9))
     shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - kind.get("wet_shade", ruts["wet_shade"]) * mud) * (1.0 + 0.25 * two) * kind.get("shade", 1.0) * (1.0 - kind.get("bank_shade", 0.0) * heaped)
     paint = weights(0.7 * trodden, 0.8 * rubble, 0.95 * mud, shade)
-    return {kind.get("material", entry["material"]): woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)}
+    made = woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)
+
+    def ground_at(at_x, at_z):
+        return float(height[np.abs(x[:, 0] - at_x).argmin(), np.abs(z[0] - at_z).argmin()])
+
+    return {kind.get("material", entry["material"]): np.concatenate([made, debris.feet(seed, level, sides, corners, bare, ground_at)])}
 
 
 def jittered(x, z, seed, cells):
@@ -673,7 +754,7 @@ def step(rock, height, index, level):
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
     wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
-    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
+    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.2 * jag, -1.3, 1.3)
     up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
@@ -685,7 +766,7 @@ def step(rock, height, index, level):
     shade = 0.3 * (1.0 + 0.3 * wave)
     paint = weights(0.3 * walls.eased(wave, 0.5, 1.2), np.full_like(along, 0.62), 0.5 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
-    return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level])}
+    return {kind["material"]: np.concatenate([creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), debris.lip(seed, level)])}
 
 
 def heap(rock, index, level, whole=False):
@@ -722,7 +803,7 @@ def heap(rock, index, level, whole=False):
         spot = (rng.integers(2, cells - 1 if whole else cells // 3), rng.integers(2, cells - 1))
         one = shapes.moved(one, None, np.array([x[spot], height[spot] + 2.0, z[spot]]) / shapes.METRE)
         tone = np.broadcast_to(np.array([0.2, 0.62, 0.3, 0.5]), (*one.shape[:2], 4))
-        one[..., 6:8] = shapes.box_uv(one[..., :3], TILE / shapes.METRE)
+        one[..., 6:8] = forms.wrapped(one[..., :3], TILE / shapes.METRE)
         slabs.append(np.concatenate([one, tone], axis=-1))
     if slabs:
         made["look_seam"] = np.concatenate(slabs)

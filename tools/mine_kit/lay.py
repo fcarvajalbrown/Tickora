@@ -344,6 +344,15 @@ def cleared(mine):
     return {f"{row},{column}": sorted(sides) for (row, column), sides in sorted(found.items()) if sides}
 
 
+def kept_bare(table, name):
+    found = set()
+    for tile, sides in table["cleared"].items():
+        for piece in table["tiles"][tile]:
+            if piece[0] == name:
+                found.update((side - int(piece[4] // 90)) % 4 for side in sides)
+    return sorted(found)
+
+
 def cable_yaw(mine, tile):
     north, east, south, west = (not mine.open((tile[0] + row, tile[1] + column)) for row, column in ((-1, 0), (0, 1), (1, 0), (0, -1)))
     if east and not (north and south and west):

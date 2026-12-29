@@ -1,13 +1,36 @@
-import numpy as np
+import math
 
+import numpy as np
+from scipy.spatial import ConvexHull
+
+import glb
 import scan_import
 import shapes
 
-STEEP = 0.6
-STEEPEST = 0.5
+STEEP = 0.8
+STEEPEST = 0.7
 LEAST_FACES = 6
 KNEE = 0.5
+ASLANT = math.sqrt(0.5)
 TURNED = {(0, 1): (1, 1.0), (0, 2): (0, -1.0), (1, 0): (0, -1.0), (1, 2): (1, -1.0)}
+WAYS = glb.unit(np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [1, 0, 1], [1, 0, -1], [0, 1, 1], [0, 1, -1]], dtype=float))
+ACROSS = glb.unit(np.cross(np.where(np.abs(WAYS[:, 1:2]) > 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]]), WAYS))
+RISING = np.cross(WAYS, ACROSS)
+
+
+def wrapped(points, tile):
+    best = np.abs(shapes.flat_normals(points) @ WAYS.T).argmax(axis=1)
+    return np.stack([np.einsum("ijk,ik->ij", points, axes[best]) for axes in (ACROSS, RISING)], axis=-1) / tile
+
+
+def lump(rng, size_cm, count):
+    points = glb.unit(rng.normal(size=(count, 3))) * rng.uniform(0.75, 1.0, (count, 1)) * np.asarray(size_cm) / 2.0 / shapes.METRE
+    corners_of = points[ConvexHull(points).simplices]
+    normals = np.cross(corners_of[:, 1] - corners_of[:, 0], corners_of[:, 2] - corners_of[:, 0])
+    inward = (normals * (corners_of.mean(axis=1) - points.mean(axis=0))).sum(axis=1) < 0.0
+    corners_of[inward] = corners_of[inward][:, ::-1]
+    flat = shapes.flat_normals(corners_of)
+    return np.concatenate([corners_of, np.broadcast_to(flat[:, None], corners_of.shape), np.zeros((*corners_of.shape[:2], 2))], axis=-1)
 
 
 def settled(height, low, high):
@@ -31,16 +54,20 @@ def relaid(corners, plain, tile_cm):
     flat = shapes.flat_normals(corners[..., :3])
     others = np.abs(flat)
     others[:, plain] = -1.0
-    axis = np.where(aside(corners, np.abs(flat[:, plain])), others.argmax(axis=1), plain)
+    towards = np.abs(flat[:, plain])
+    axis = np.where(aside(corners, towards), others.argmax(axis=1), plain)
+    aslant = ASLANT * (towards + others.max(axis=1)) > others.max(axis=1)
     facing = 1.0 if flat[:, plain].sum() >= 0.0 else -1.0
+    own = np.where(aslant, np.where(flat[:, plain] >= 0.0, 1.0, -1.0), facing)
     made = corners.copy()
     for lost in range(3):
         at = np.flatnonzero(axis == lost)
         if lost == plain or not len(at):
             continue
         column, way = TURNED[plain, lost]
-        turn = way * facing * np.where(flat[at, lost] >= 0.0, 1.0, -1.0)
-        made[at, :, 6 + column] = turn[:, None] * corners[at, :, plain] * shapes.METRE / tile_cm
+        turn = way * own[at] * np.where(flat[at, lost] >= 0.0, 1.0, -1.0)
+        side = turn[:, None] * corners[at, :, plain] * shapes.METRE / tile_cm
+        made[at, :, 6 + column] = np.where(aslant[at][:, None], ASLANT * (corners[at, :, 6 + column] + side), side)
     return made
 
 

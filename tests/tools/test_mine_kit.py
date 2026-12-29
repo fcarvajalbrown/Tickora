@@ -9,6 +9,7 @@ from scipy.ndimage import gaussian_filter
 ROOT = Path(__file__).resolve().parents[2]
 for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
+import debris
 import forms
 import glb
 import lay
@@ -17,6 +18,7 @@ import litter
 import mine_kit
 import road
 import rock
+import scan_import
 import shapes
 import timber
 import track
@@ -234,7 +236,7 @@ class PiecesTest(unittest.TestCase):
 
 
 class BrokenEdgesTest(unittest.TestCase):
-    MOST_STRETCH = 2.01
+    MOST_STRETCH = 1.48
 
     @classmethod
     def setUpClass(cls):
@@ -291,11 +293,94 @@ class BrokenEdgesTest(unittest.TestCase):
                 elif parts[1] in ("heap", "fall"):
                     made = rock.heap(self.rock, rock.LETTERS.index(parts[2]), level, parts[1] == "fall")
                 elif parts[1:3] == ["litter", "stones"]:
-                    made = litter.stones(self.rock, SPEC["litter"]["stones"], rock.LETTERS.index(parts[3]), level)
+                    made = litter.stones(SPEC["litter"]["stones"], rock.LETTERS.index(parts[3]), level)
+                elif parts[1:3] in (["litter", "alcove"], ["litter", "weak"]):
+                    made = {material: corners for material, corners in litter.piece(SPEC, self.rock, ROOT, name, level).items() if material != wood.TIMBER}
                 else:
                     continue
                 for corners in made.values():
                     self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
+
+    def lumps(self, corners):
+        labels = scan_import.labelled(corners)
+        whole = np.bincount(labels).argmax()
+        return [corners[labels == label][..., :3].reshape(-1, 3) * shapes.METRE for label in np.unique(labels) if label != whole]
+
+    def test_a_picture_is_laid_true_on_a_face_that_leans_half_way(self):
+        points = np.array([[[0.0, 0.0, 0.0], [-0.1, 0.1, 0.0], [0.0, 0.0, 0.1]]])
+        points = np.concatenate([points, np.array([[[0.0, 0.0, 0.0], [0.1, 0.1, 0.0], [0.0, 0.0, 0.1]]])])
+        uv = np.stack([points[..., 2], 1.0 - points[..., 1]], axis=-1) * shapes.METRE / rock.TILE
+        corners = np.concatenate([points, np.zeros_like(points), uv], axis=-1)
+        self.assertGreater(forms.stretch(corners, rock.TILE).min(), 1.4)
+        many = np.repeat(corners, forms.LEAST_FACES, axis=0)
+        self.assertLess(forms.stretch(forms.relaid(many, 0, rock.TILE), rock.TILE).max(), 1.01)
+
+    def test_broken_lumps_of_many_sizes_hang_along_the_edge_between_two_roofs_with_gaps(self):
+        gaps = []
+        for height in SPEC["roofs"]["steps_cm"]:
+            for index in range(2):
+                lumps = self.lumps(rock.step(self.rock, float(height), index, 0)[road.SEAM])
+                self.assertGreater(len(lumps), 7, (height, index))
+                long = [float(np.ptp(lump[:, 2])) for lump in lumps]
+                self.assertGreater(max(long), 1.8 * min(long), (height, index))
+                self.assertGreater(np.ptp([lump[:, 1].min() for lump in lumps]), 3.0, (height, index))
+                self.assertGreaterEqual(min(lump[:, 1].min() for lump in lumps), debris.LIP_LOWEST_CM - 0.01, (height, index))
+                spans = sorted((lump[:, 2].min(), lump[:, 2].max()) for lump in lumps)
+                gaps += [after[0] - before[1] for before, after in zip(spans, spans[1:])]
+        self.assertGreater(max(gaps), 10.0)
+
+    def test_loose_rock_lies_at_the_foot_of_walls_uneven_and_never_in_the_way(self):
+        table = lay.laid(SPEC, ROOT)
+        clear = RULES["clear_half_width_cm"]
+        empty = []
+        for name in (name for name in self.names if name.startswith("look_floor")):
+            _, _, kind, key, corner, letter = name.split("_")
+            bare = lay.kept_bare(table, name)
+            corners = next(iter(rock.floor(self.rock, kind, f"{key}_{corner}", rock.LETTERS.index(letter), 0, bare=bare).values()))
+            lumps = self.lumps(corners)
+            for side, (axis, sign) in enumerate(((0, 1), (2, 1), (0, -1), (2, -1))):
+                along = [lump[:, 2 - axis].mean() for lump in lumps if (sign * lump[:, axis]).min() > clear]
+                if key[side] == "1" and side not in bare:
+                    self.assertGreater(len(along), 3, (name, side))
+                    empty.append(int((np.histogram(along, bins=12, range=(-rock.HALF, rock.HALF))[0] == 0).sum()))
+                if side in bare:
+                    self.assertEqual([at for at in along if abs(at) < clear], [], (name, side))
+            for lump in lumps:
+                self.assertGreater(np.abs(lump[:, [0, 2]]).max(axis=1).min(), clear, name)
+        self.assertGreater(min(empty), 0)
+        self.assertGreater(np.mean(empty), 4.0)
+
+    def test_what_people_left_has_no_loose_rock_before_it(self):
+        table = lay.laid(SPEC, ROOT)
+        for row, column, side in SPEC["left"]["places"].values():
+            floor = next(piece for piece in table["tiles"][f"{row},{column}"] if piece[0].startswith("look_floor"))
+            self.assertIn((side - int(floor[4] // 90)) % 4, lay.kept_bare(table, floor[0]), (row, column))
+
+    def test_the_wall_that_casts_the_shadow_never_stands_before_the_wall_that_is_seen(self):
+        far = len(SPEC["levels"]) - 1
+        for name in (name for name in self.names if name.startswith("look_wall") and "boards" not in name and "_top_" not in name):
+            kind, index = "_".join(name.split("_")[2:-1]), rock.LETTERS.index(name[-1])
+            near, casting = (next(iter(self.rock.wall(kind, index, level).values()))[..., :3] * shapes.METRE for level in (0, far))
+            seen = np.unique(near.reshape(-1, 3), axis=0)
+            seen = seen[np.abs(seen[:, 2]) < rock.HALF - 40.0]
+            low, high = casting.min(axis=1), casting.max(axis=1)
+            over = ((seen[:, None, 1:] >= low[None, :, 1:]) & (seen[:, None, 1:] <= high[None, :, 1:])).all(axis=-1)
+            before = np.where(over, high[None, :, 0], -np.inf).max(axis=1) - seen[:, 0]
+            self.assertLess(before.max(), 0.05, name)
+
+    def test_an_alcove_is_a_deep_hollow_in_the_kits_own_rock_that_meets_any_wall(self):
+        for name in SPEC["litter"]["alcoves"]:
+            for level, least in enumerate((1500, 500, 250)):
+                made = litter.piece(SPEC, self.rock, ROOT, f"look_litter_{name}", level)
+                points = centimetres(made)
+                self.assertGreater(mine_kit.count(made), least, (name, level))
+                self.assertLess(points[:, 0].min(), -85.0, (name, level))
+                self.assertLess(points[:, 0].max(), RULES["solid_reach_from_wall_cm"], (name, level))
+                ends = points[np.abs(np.abs(points[:, 2]) - rock.HALF) < 0.01]
+                self.assertTrue(len(ends) and np.abs(ends[:, 0]).max() < 0.01, (name, level))
+                hollow = points[points[:, 0] < -40.0]
+                self.assertLess(np.abs(hollow[:, 2]).max(), 125.0, (name, level))
+                self.assertLess(hollow[:, 1].max(), 115.0, (name, level))
 
     def test_the_breaks_of_a_wall_lean_and_no_two_walls_break_at_the_same_height(self):
         along = np.linspace(-rock.HALF, rock.HALF, 39)

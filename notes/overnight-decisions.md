@@ -1272,3 +1272,15 @@ Tested, built and drawn on GitHub (run 52439674637), not yet seen in the game. W
 | Pale axe cuts on dark wood | darker and fainter; taken out; as today | nothing built, the file is another branch's. Darker and fainter is recommended | none needed |
 | Gaps beside low brick arches, and pale rock between coal roofs | leave, as kit 32 has them; one face for each kind of roof below it, 10 to 20 more meshes | left. A face for each kind is recommended, once the size allows it | none needed |
 | Sharp or soft light on the breaks of a wall | sharp, 1.1 MB more, looks like a painted ribbon; soft | soft | `WALL_CREASE_DEG` in `rock.py` |
+
+## The kit's covered edges: open
+
+Built on `overnight/kit` as kit 34, not yet run or seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: simple walls, chipped corners, and posts, skirting or rubble where two surfaces meet.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the loose rock at the walls belongs | in the floor's mesh, no draw call more, but the same floor shows the same stones; pieces of its own laid by the rule, freer, more draw calls | in the floor's mesh | `debris.feet` in `floor`, `rock.py` |
+| The alcoves | the old mesh with a new picture; the kit's wall with a hollow in it | the kit's wall, because the old boxes were what the judge saw | `alcove` in `litter.py` |
+| How far a picture may be drawn out | 2.0, as before; 1.48, with more seams where the picture changes side; three pictures mixed in the shader, which costs time on every pixel | 1.48 | `STEEP`, `STEEPEST` in `forms.py` |
+| Black holes in lit walls | the kit's far wall set behind the near one; the renderer casts with the mesh that is seen, about five times the triangles in the shadow of near walls | the first is built. The second is recommended as well, once its time is measured | `behind_nearer` in `rock.py` |
+| Triangles | floors 2,000 and roof steps 420 near, as before; 2,800 and 840 | the second, near the eye only | `kit.json` |

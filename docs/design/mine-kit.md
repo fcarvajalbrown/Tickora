@@ -32,7 +32,7 @@ Lines are those of commit 11f63ae5. The judged pictures were drawn with kit 31.
 | The line where two roofs meet | Rises and falls by up to 6 cm, the same for every piece, where it was ruled | `swell` in `rock.py` |
 | Face between a high and a low roof | 30 columns; a lower edge that hangs 3 to 12 cm, in waves; behind it a side that runs up into the low roof, so it has thickness | `step` |
 | Ledges | Three breaks in a wall, each leaning 4 to 7 degrees, never at one height in two walls; bands 0 to 1.5 or 4.5 to 7.5 cm back; in most bands the depth changes along the wall at a slanting line. The same lines at all three distances | `break_lines`, `broken` |
-| The picture | A face turned more than 53 degrees from its surface takes the picture from its own side; a lone small patch only past 60. No picture is drawn out more than twice. Walls, upper walls, roofs, faces between roofs, heaps, falls, loose stones, and the rock behind boards | `relaid` in `forms.py` |
+| The picture | See "Covered edges" for the limits of today; at kit 33 a picture could still be drawn out twice. Walls, upper walls, roofs, faces between roofs, heaps, falls, loose stones, and the rock behind boards | `relaid` in `forms.py` |
 | Ends of caps | The last 9 cm thinner and cut askew. No triangle more. Posts are as they were | `hewn` in `wood.py` |
 | Short logs: packing, cribs, poles | Ends chopped askew. No triangle more | `chopped` |
 | Boards that end in sight | Torn into four teeth of 2.5 to 9 cm: the lagging, broken and rotten wall boards, short rails, planks on the ground, sawn beams. 18 triangles more an end, near level only | `torn_end` in `wood.py` |
@@ -98,6 +98,48 @@ for v in "floor_c_lime 13.0 2.0 0 -12 torch" "open_s_shale 6.0 20.1 300 -6 open"
 
 And `play/walk-1`, from the scenario `mine-look` as in `work/drawn/after2.sh`. Each beside its picture in `work/night-look/judge10`, then beside The Bunker. Last, the time, with nothing else running, kit 32 and kit 33 in turn, against 8.5 ms on this card: `mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`.
 
+## Covered edges, kit 34
+
+From the judgement of kit 33 (`work/night-look/judge11/judgement.md`, 5.5 of 10). Written without running anything: tests, sizes and pictures come from GitHub first.
+
+### What the pictures showed, and the cause
+
+| Fault, and where | Cause |
+| --- | --- |
+| Boxes with cut edges, 03 at 1480 to 1920, 04 at 0 to 350 | Not a wall of the kit. It is the alcove, `look_litter_alcove_a` and `_b`: the old mine's mesh of about 170 triangles for 3 m of wall, with its old picture. The game puts it in place of the wall. Blender's views never showed it, because they draw only `laid.json` |
+| Drawn out rock at the same place, and the lower lip like rope | The same mesh. The test of stretching never looked at alcoves, nor at the stones and slabs of a weak roof |
+| Drawn out rock on the kit's walls, 04 at 1700,400 and 15 at 1600,250 | The limit itself was loose: a face kept the wall's picture until it was drawn out 1.67 times, a patch of fewer than six faces until 2.0, and a loose stone could reach 1.73. The test allowed 2.01 |
+| Flat slab, 15 at 560 to 1410, and stones like sliced cylinders, 15 at 1210,750 | `litter.py`: plates with a flat top and upright sides |
+| Lower edge of the roof like cut paper, 09 at 550 to 1330 | `step` in `rock.py`: the edge is one row of points 10 cm apart |
+| Black holes with hard edges, 16 | Shadow. The same wall in 03, from the same place, is whole. See below |
+
+### The black holes in 16
+
+`crates/tickora-mine/src/look/gallery.rs`, `tunnel`, on `overnight/mine-next`: every piece casts its shadow with `piece.mesh(kit.far())`, the coarsest mesh, whatever mesh is seen. The far wall has points 18 to 21 cm apart, the near one 8 to 10 cm. Where the near wall is hollow, the far wall stands some centimetres before it and shades it. This is read from the code and the two pictures; no picture was drawn without the shadow to prove it.
+
+- **In the kit, done:** the far mesh of a wall lies behind the two nearer ones everywhere but in the last 21 cm at each end, where walls meet on one plane. Its paint is as before.
+- **For the renderer, not done:** cast with the mesh that is seen for walls, tops of walls, alcoves and heaps nearer than 8 m, `piece.mesh(level)` in place of `piece.mesh(kit.far())`. Then ledges also cast their own shadow. The cost is about 2,000 triangles in place of 400 for each near wall and shadowed light; measure it on the GTX 1080. Floors and roofs cast no shadow, so the loose rock at the foot of a wall casts none.
+
+### What was written
+
+| Form | Now | Where |
+| --- | --- | --- |
+| Edge between two roofs | Broken lumps of 7 to 30 cm, at different depths, never more than 13 cm below the lower roof; gaps of up to 36 cm here and there. The edge behind them has weaker teeth | `lip` in `debris.py` |
+| Foot of a wall, inner corners and corners of rock | One or two heaps to a wall: one large stone, then crumbs; bare between them. All within 33 cm of the wall. Part of the floor's mesh, in the floor's material, so no draw call more | `feet` in `debris.py` |
+| Before what people left | A floor leaves a side bare when any tile that uses it has things left there, or is in `cleared` | `kept_bare` in `lay.py` |
+| Alcoves | The kit's own wall with a hollow 1 m deep, 2.2 m wide and 1 m high pressed into it, with a ragged rim, and fallen rock before it | `alcove` in `rock.py`, `alcoves` in `kit.json` |
+| Stones and slabs of a weak roof | Broken lumps in the place of plates | `stones`, `loose` in `litter.py` |
+| Breaks in a wall | More ragged, the lip chipped by up to 2.5 cm. No triangle more | `broken` in `rock.py` |
+| The picture | A face takes a picture of its own from 37 degrees, laid along the slope when it leans half way, from the side when it is steeper; small patches from 46. Never drawn out more than 1.48 times. Loose stones 1.23 | `relaid`, `wrapped` in `forms.py` |
+
+**Limits raised:** floors 2,000 to 2,800 triangles near and 800 to 900 in the middle; roof steps 420 to 840 and 180 to 380. Far limits are as they were. The kit may pass 59 MB by 1 to 3 MB; this is an estimate.
+
 ## Next step
 
-Draw the views above in the game and measure the time. Then a face between roofs for each kind of roof, for `s02` and `e04`.
+Run RUN_NUMBER of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view RUN_NUMBER`. Nothing of kit 34 was run before it.
+
+- **If the tests fail:** all new ones are in `BrokenEdgesTest` of `tests/tools/test_mine_kit.py`. Mend the form, not the limit. Likely first: a straight stretch of the edge between roofs (raise `STEP_HANGS_CM` or lower `LIP_BARE_CM`), triangles (`STONES`, `LIP_MOST` in `debris.py`), too few bare places at a wall (`SPREAD_CM`).
+- **If the kit is too large** (`sizes.txt` in the artifact `kit-small`; `look_floor` was 4.3 MB, `look_roof` 5.6, `look_wall` 9.9): fewer `STONES` first, then `LIP_MOST`.
+- **If it passes, look at** `s01` to `s04`, `e02` (lumps along the roof's edge: rock, not beads on a string), `e04`, `e09` (walls: no cloth, no saw teeth where the picture changes), `e01`, `e10` (loose rock at the foot of the walls: lighter than the floor, not floating), `t01` to `t05` (nothing before what people left).
+- **Blender does not draw** alcoves, stones and weak roofs. They show only in the game: 03, 04, 15 and 16 of `work/night-look/mine-next/kit33/now`, drawn again with the new `kit-made`. In 16 look whether the black holes are gone. If not, the renderer's change above is needed.
+- Then the time of a frame on this card, when nothing else runs. Then a face between roofs for each kind of roof, for `s02` and `e04`.

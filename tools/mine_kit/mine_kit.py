@@ -53,6 +53,9 @@ class Kit:
         told = self.spec["sources"]
         return self.once("heights", lambda: {name: walls.relief(surface_bake.picture(self.sources / told[name], "Displacement", "L", walls.FIELD_SIZE)) for name in ("coal", "shale", "floor")})
 
+    def laid(self):
+        return self.once("laid", lambda: lay.laid(self.spec, self.root))
+
     def rock(self):
         return self.once("rock", lambda: rock.Rock(self.spec, self.heights()))
 
@@ -90,7 +93,7 @@ class Kit:
         if parts[0] == "rock":
             return made.dense("_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
         if parts[0] == "floor":
-            return rock.floor(made, parts[1], f"{parts[2]}_{parts[3]}", lay.LETTERS.index(parts[4]), level)
+            return rock.floor(made, parts[1], f"{parts[2]}_{parts[3]}", lay.LETTERS.index(parts[4]), level, bare=lay.kept_bare(self.laid(), name))
         if parts[0] == "roof" and parts[1] == "step":
             return rock.step(made, float(parts[2]), lay.LETTERS.index(parts[3]), level)
         if parts[0] == "roof" and self.spec["roofs"]["kinds"][parts[1]]["paint"] == "boards":
@@ -116,7 +119,7 @@ class Kit:
         if parts[0] == "litter":
             return litter.piece(self.spec, made, self.root, name, level)
         if parts[0] == "things":
-            return left.piece(self, self.once("laid", lambda: lay.laid(self.spec, self.root)), name, level)
+            return left.piece(self, self.laid(), name, level)
         if parts[0] == "jack":
             return wood.dirty_jack(level)
         raise ValueError(f"no piece is called {name}")
@@ -199,7 +202,7 @@ def measure(spec, kit, names):
             triangles = count(made)
             wrong = in_the_way(spec, name, made)
             if name.startswith(left.START):
-                site = left.site_of(kit, kit.once("laid", lambda: lay.laid(spec, kit.root)), name)
+                site = left.site_of(kit, kit.laid(), name)
                 wrong = "; ".join(left.faults(site, made, spec["rules"]["solid_reach_from_wall_cm"], level == 0))
             over += triangles > most[level] or bool(wrong)
             print(f"{name}{ending}: {triangles} of {most[level]} triangles{' TOO MANY' if triangles > most[level] else ''}, {', '.join(sorted(made))}{' WRONG: ' + wrong if wrong else ''}", flush=True)
