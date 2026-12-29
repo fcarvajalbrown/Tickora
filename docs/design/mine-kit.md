@@ -177,10 +177,11 @@ No limit on triangles was raised; the joints are new pieces with their own limit
 
 ## Next step
 
-Run 52518332013 of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52518332013`. Nothing of kit 34 was run before it.
+Run 52531438420 of the workflow `art`, job `kit`, on `overnight/art-wood`, commit c9d9d47f: `gh run view 52531438420`. Nothing of kit 35 was run before it, on this computer or elsewhere.
 
-- **If the tests fail:** all new ones are in `BrokenEdgesTest` of `tests/tools/test_mine_kit.py`. Mend the form, not the limit. Likely first: a straight stretch of the edge between roofs (raise `STEP_HANGS_CM` or lower `LIP_BARE_CM`), triangles (`STONES`, `LIP_MOST` in `debris.py`), too few bare places at a wall (`SPREAD_CM`).
-- **If the kit is too large** (`sizes.txt` in the artifact `kit-small`; `look_floor` was 4.3 MB, `look_roof` 5.6, `look_wall` 9.9): fewer `STONES` first, then `LIP_MOST`.
-- **If it passes, look at** `s01` to `s04`, `e02` (lumps along the roof's edge: rock, not beads on a string), `e04`, `e09` (walls: no cloth, no saw teeth where the picture changes), `e01`, `e10` (loose rock at the foot of the walls: lighter than the floor, not floating), `t01` to `t05` (nothing before what people left).
-- **Blender does not draw** alcoves, stones and weak roofs. They show only in the game: 03, 04, 15 and 16 of `work/night-look/mine-next/kit33/now`, drawn again with the new `kit-made`. In 16 look whether the black holes are gone. If not, the renderer's change above is needed.
-- Then the time of a frame on this card, when nothing else runs. Then a face between roofs for each kind of roof, for `s02` and `e04`.
+- **If `lay.py --check` or `test_the_stored_table_is_what_the_rule_gives` fails:** `laid.json` was written by a text script after the same rule, because no Python could run here. Run `python -I tools/mine_kit/lay.py` once and commit the table.
+- **If another test fails:** mend the form, not the limit. Likely first: a straight stretch of the edge between roofs, now with fewer lumps to break it (raise `STEP_HANGS_CM`, or the 0.4 before `jag` in `step`); the size or number of lumps (`LIP_LARGE_CM`, `LIP_BARE_CM`); a joint whose middle is too even or too flat (`JOINT_STEP_CM`, `JOINT_OUT_CM`), or whose picture is drawn out (lower `JOINT_STEP_CM`); the torn track's start (`BURIED_CM`).
+- **If the kit is too large** (`sizes.txt` in the artifact `kit-small`; before, 61.4 MB in all): `variants` of `joints` to 1 and write the table again, then `JOINT_GRID`.
+- **If it passes, look at** `e11` (corners and the line between brick and coal: broken rock, not a pipe or a column), `e12` (rails: rust and a worn top, half in dirt, no ruled end), `e13` (heap: low, slabs lying in it, loose stones), `s01` to `s04` (few thick dark lumps), `e01`, `e03`, `e09` (rock: no level lines, and cracks where the picture changes that do not look like a drawn net; if they do, raise `SEAM_SHADE`), `r01`, `r02` and `e06` (wood: quiet grain, no stretched stripes), `t01` to `t05` (no joint through what people left).
+- **Then the game**, with the new `laid.json` and `kit-made` together: 02, 03, 09, 13, 14, 16, 17 and 19 again, beside those of `all1/now`. Then the time of a frame on this card with nothing else running, kit 34 and kit 35 in turn, for the joints' draw calls.
+- Still open from kit 34: whether the black holes of 16 are gone, and a face between roofs for each kind of roof.
