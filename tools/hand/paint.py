@@ -304,11 +304,11 @@ def skin(made, out, quality):
     blotch = cloudy(points, (38, 38, 38), 7)
     fine = cloudy(points, (420, 420, 420), 13, 3)
     pores = smooth(0.62, 0.78, noise(points, (950, 950, 950), 89))
-    smudge = smooth(0.52, 0.6, 0.7 * cloudy(points, (75, 75, 75), 97, 3) + 0.3 * fine)
+    smudge = smooth(0.47, 0.68, 0.7 * cloudy(points, (75, 75, 75), 97, 3) + 0.3 * fine)
     nail_rims = smooth(0.02, 0.3, nails) * (1 - smooth(0.6, 0.95, nails))
     hidden = smooth(0.2, 0.75, 1.0 - shade[inside])
     worn = np.clip(knuckles + 0.5 * veins, 0.0, 1.0)
-    coal = 0.13 + 0.5 * smooth(0.42, 0.66, blotch) + 0.42 * smudge + 0.95 * creased + 0.4 * hidden + 0.05 * on_finger + 0.14 * between + 0.42 * gaps + 0.95 * np.maximum(rim, nail_rims) + 0.25 * pores + 0.16 * plates + 0.35 * (fine - 0.5) - 0.12 * worn
+    coal = 0.13 + 0.5 * smooth(0.36, 0.74, blotch) + 0.42 * smudge + 0.95 * creased + 0.4 * hidden + 0.05 * on_finger + 0.14 * between + 0.6 * gaps + 0.95 * np.maximum(rim, nail_rims) + 0.25 * pores + 0.16 * plates + 0.35 * (fine - 0.5) - 0.12 * worn
     coal = coal * (1 - 0.7 * scars)
     under_the_nail = smooth(0.35, 0.6, cloudy(points, (520, 520, 520), 61, 2)) * smooth(0.3, 0.9, nails)
     coal = np.clip(coal * (1.0 - 0.3 * smooth(0.5, 0.95, nails)) + 0.3 * under_the_nail, 0.0, 1.0)
