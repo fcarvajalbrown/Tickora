@@ -23,12 +23,12 @@ ALONG_M = 0.7
 SAWN_M = 0.6
 FLAT = 2.2
 STYLES = {
-    "old": {"grey": (0.55, 1.0), "bark": 0.0, "shade": (0.3, 0.85), "smoke": (0.6, 0.95), "damp": 0.9},
-    "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
+    "old": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.3, 0.8), "smoke": (0.6, 0.95), "damp": 0.9},
+    "new": {"grey": (0.4, 0.75), "bark": 0.0, "shade": (0.5, 0.85), "smoke": (0.2, 0.45), "damp": 0.9},
     "bark": {"grey": (0.3, 0.7), "bark": 0.8, "shade": (0.28, 0.68), "smoke": (0.5, 0.85), "damp": 0.9},
-    "sawn": {"grey": (0.6, 1.0), "bark": 0.0, "shade": (0.28, 0.75), "smoke": (0.5, 0.85), "damp": 0.8},
-    "limed": {"grey": (0.56, 0.72), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.25, 0.5), "damp": 0.75},
-    "tarred": {"grey": (0.0, 0.3), "bark": 1.0, "shade": (0.45, 0.7), "smoke": (0.2, 0.4), "damp": 0.5},
+    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.28, 0.75), "smoke": (0.5, 0.85), "damp": 0.9},
+    "limed": {"grey": (0.56, 0.72), "bark": 0.0, "shade": (0.7, 0.95), "smoke": (0.25, 0.5), "damp": 0.9},
+    "tarred": {"grey": (0.3, 0.6), "bark": 1.0, "shade": (0.45, 0.7), "smoke": (0.2, 0.4), "damp": 0.9},
 }
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
@@ -85,6 +85,16 @@ HEWN_TAPER = 0.14
 HEWN_LYING = 0.7
 SPLIT_CM = (2.5, 6.0)
 SAWN_SPLIT_CM = (1.5, 3.0)
+FOOT_DAMP_CM = (24.0, 48.0)
+FOOT_DAMP_SHADE = 0.72
+OWN_TONE = 0.5
+OWN_ROUND_TONE = 0.25
+EDGE_WIDE_CM = 1.4
+EDGE_LONG_CM = 6.0
+EDGE_PALE_FROM = (-1.0, 0.0)
+EDGE_PALE_CM = (13.0, 29.0, 53.0)
+EDGE_PALE = 0.45
+UNSEEN_ABOVE = 0.3
 
 
 def frame_of(points):
@@ -111,7 +121,7 @@ def island_tone(rng, style, points, normals, upright):
     start, deep = rng.uniform(60.0, 130.0), rng.uniform(*told["smoke"]) if told["smoke"][1] else 0.0
     if upright:
         smoke = deep * walls.eased(up + 13.0 * two, start, 215.0)
-        damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 6.0, rng.uniform(35.0, 85.0)))
+        damp = told["damp"] * (1.0 - walls.eased(up + 6.0 * three, *FOOT_DAMP_CM))
     else:
         smoke = deep * (0.55 + 0.45 * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9)) * walls.eased(up, 120.0, 200.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 4.0, 30.0))
@@ -130,7 +140,7 @@ def island_tone(rng, style, points, normals, upright):
     bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
     patch = patch * (1.0 - HANDLED_BROWN * touched)
     black = np.maximum(np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark), DIRT_BLACK * dirt)
-    shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - np.maximum(0.6 * damp, DIRT_SHADE * dirt)) * (1.0 - HANDLED_SHADE * touched) + dust * 0.4
+    shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - np.maximum(FOOT_DAMP_SHADE * damp, DIRT_SHADE * dirt)) * (1.0 - HANDLED_SHADE * touched) + dust * 0.4
     if not upright:
         run = walls.eased(two + 0.6 * three, *CAP_WET_FROM)
         shade = shade * (1.0 + CAP_UNEVEN * one) * (1.0 - CAP_WET * run)
@@ -166,7 +176,23 @@ def toned(corners, seed, style="old", grain=None):
         ends = np.abs(normals @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > END_FACES
         made[at, :, 10] = np.where(ends, np.maximum(made[at, :, 10], END_BLACK), made[at, :, 10])
         made[at, :, 11] = np.where(ends, made[at, :, 11] * END_SHADE, made[at, :, 11])
+        own = np.random.default_rng([SEED, 107, *seed, *place])
+        reach = OWN_TONE if flat else OWN_ROUND_TONE
+        made[at, :, 11] = np.clip(made[at, :, 11] * math.exp(own.uniform(-reach, reach)), 0.03, 1.0)
+        if flat:
+            made[at] = with_worn_edges(own, made[at])
     return made
+
+
+def with_worn_edges(rng, corners):
+    points = corners[..., :3] * shapes.METRE
+    long = np.linalg.norm(points - np.roll(points, 1, axis=1), axis=-1).max(axis=1)
+    wide = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1) / np.maximum(long, 1e-6)
+    edge = (wide < EDGE_WIDE_CM) & (long > EDGE_LONG_CM)
+    pale = walls.eased(grime.blotches(rng, corners[..., :3], EDGE_PALE_CM), *EDGE_PALE_FROM) * edge[:, None]
+    corners[..., 10] *= 1.0 - 0.8 * pale
+    corners[..., 11] = np.maximum(corners[..., 11], EDGE_PALE * pale)
+    return corners
 
 
 def painted(made, key, style, store_picture, thin=False):
@@ -514,7 +540,7 @@ def timber_set(spec, store, kind, index, level):
 
 def packing(spec, height, index, level):
     rng = np.random.default_rng([SEED, 11, int(height), index])
-    sides = (8, 4, 3)[level]
+    sides = (16, 4, 3)[level]
     made, up, across = [], -1.5, False
     layers = max(1, round(height / 12.5))
     tall = height / layers
@@ -530,7 +556,8 @@ def packing(spec, height, index, level):
                 round_cm = tall * rng.uniform(0.82, 1.05)
                 made.append(lying(log(rng, long, round_cm, sides), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
-    return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
+    made = toned(np.concatenate(made), [11, int(height), index], "old")
+    return {TIMBER: made[shapes.flat_normals(made[..., :3])[:, 1] < UNSEEN_ABOVE] if level == 0 else made}
 
 
 def quoin(spec, store, index, level):

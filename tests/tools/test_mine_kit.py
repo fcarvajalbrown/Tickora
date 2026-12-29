@@ -609,6 +609,49 @@ class OldMaterialsTest(unittest.TestCase):
         self.assertGreater(near, 12)
 
 
+class WornWoodTest(unittest.TestCase):
+    def test_soot_and_damp_on_wood_keep_the_grain_of_the_wood(self):
+        one = SPEC["materials"]["one"]
+        layers = SPEC["materials"]["layers"][wood.TIMBER]["layers"]
+        self.assertEqual({one[name]["picture"] for name in layers}, {"kit_wood"})
+        self.assertEqual({one[name]["bumps"] for name in layers}, {1.3})
+
+    def test_a_post_is_black_with_damp_up_to_the_knee_in_every_style(self):
+        for style in wood.STYLES:
+            low, above = [], []
+            for seed in range(8):
+                painted = wood.toned(pole(1), [93, seed], style)
+                up = painted[..., 1] * shapes.METRE
+                low.append(painted[..., 11][(up > 14.0) & (up < 24.0)].mean())
+                above.append(painted[..., 11][(up > 138.0) & (up < 160.0)].mean())
+            self.assertLess(np.mean(low), 0.4 * np.mean(above), style)
+
+    def test_no_two_boards_have_one_tone_and_their_edges_are_pale_in_places(self):
+        tones, edges = [], []
+        for index in range(4):
+            for island in scan_import.islands(wood.boards_wall(SPEC, index, 0)[wood.TIMBER]):
+                if len(island) < 40:
+                    continue
+                points = island[..., :3] * shapes.METRE
+                long = np.linalg.norm(points - np.roll(points, 1, axis=1), axis=-1).max(axis=1)
+                wide = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1) / long
+                chest = (points[..., 1].mean(axis=1) > 80.0) & (long > 20.0)
+                tones.append(island[chest & (wide > 5.0)][..., 11].mean())
+                edges.append(island[chest & (wide < 1.4)][..., 11] / tones[-1])
+        self.assertGreater(np.std(np.log(tones)), 0.25)
+        edges = np.concatenate(edges)
+        self.assertGreater((edges > 1.5).mean(), 0.12)
+        self.assertGreater((edges < 1.2).mean(), 0.15)
+
+    def test_the_ends_of_the_logs_on_a_cap_are_round_near_the_eye(self):
+        for height in SPEC["timber"]["packing"]["heights_cm"]:
+            corners = wood.packing(SPEC, float(height), 0, 0)[wood.TIMBER]
+            ends = corners[np.abs(shapes.flat_normals(corners[..., :3])[:, 0]) > 0.45]
+            around = [len(np.unique(island[..., :3].reshape(-1, 3).round(4), axis=0)) for island in scan_import.islands(ends) if len(island) > 3]
+            self.assertGreater(len(around), 10, height)
+            self.assertGreaterEqual(np.median(around), 16, height)
+
+
 class WoodAndLitterTest(unittest.TestCase):
     def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
         post = pole(1)
