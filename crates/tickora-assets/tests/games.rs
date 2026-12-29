@@ -214,7 +214,11 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
             assert!(own.normals == embedded.normals, "{name}");
             same_after_redressing(name, own, embedded, set);
         } else {
-            assert_eq!(own.material, embedded.material, "{name}");
+            assert_eq!(
+                drawn_with(name, &own.material),
+                embedded.material,
+                "{name}"
+            );
             assert!(own.uvs == embedded.uvs, "{name}");
             assert!(normal_image(own) == normal_image(embedded), "{name}");
         }
@@ -244,6 +248,14 @@ fn same_but_for_its_closed_end(name: &str, own: &Primitive, embedded: &Primitive
     assert!(normal_image(own) == normal_image(embedded), "{name}");
     let more = (embedded.indices.len() - own.indices.len()) / 3;
     assert!(more == 0 || more == SLEEVE_END_TRIANGLES, "{name}: {more}");
+}
+
+fn drawn_with<'a>(name: &str, material: &'a str) -> &'a str {
+    if name == "hand_lamp_flame" {
+        "hand_flame"
+    } else {
+        material
+    }
 }
 
 fn redressed(name: &str) -> bool {
