@@ -239,7 +239,7 @@ Nothing here tells the story. All is within 35 cm of a wall and rests on the gro
 
 ## Next step
 
-**Kit 38 first:** read the newest run of `art` on `overnight/art-wood`, job `kit` (`gh run list --workflow art --branch overnight/art-wood`). If its commit is still 52511632, kit 38 was not sent: a push there stops run 52568265830 of kit 37, so wait for that one, then `git push origin overnight/kit:overnight/art-wood`. Look at `u01` to `u05`: a sack that reads as a stone gets a lower `size`; a thing too clean, `USED_SHADE` and `USED_TIN` in `left.py`. Then in the game 03, 14, 16 and 19, and the test of the heaviest view: if it is over, take parts out of the group named, never raise the limit. What follows is of kit 37.
+**Kit 38 first:** read run **52580797484** of `art`, job `kit`. Kit 37 passed as run 52568265830. Look at `u01` to `u05`: a sack that reads as a stone gets a lower `size`; a thing too clean, `USED_SHADE` and `USED_TIN` in `left.py`. Then in the game 03, 14, 16 and 19, and the test of the heaviest view: if it is over, take parts out of the group named, never raise the limit. What follows is of kit 37.
 
 Run **52567851354** of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52567851354`. It was still running when this was written, so nothing of kit 37 is tested or seen. Kit 36 passed as run 52545217293.
 
