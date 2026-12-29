@@ -258,7 +258,7 @@ def boards_wall(spec, index, level):
             is_broken = inside and LOST <= roll < LOST + BROKEN
             is_rotten = inside and LOST + BROKEN <= roll < LOST + BROKEN + ROTTEN
             split = (SPLIT_END_CM * is_rotten, SPLIT_END_CM * is_broken) if level == 0 else (0.0, 0.0)
-            one = wood.board(rng, long, wood.BOARD_THICK_CM * rng.uniform(0.8, 1.6), wide - gap, rows, split)
+            one = wood.board(rng, long, wood.BOARD_THICK_CM * rng.uniform(0.8, 1.6), wide - gap, rows - any(split), split)
             lean = shapes.turn("x", rng.uniform(-2.4, 2.4)) @ shapes.turn("z", rng.uniform(-1.0, 0.4))
             groups.setdefault(style, []).append(at(one, [2.5 + rng.uniform(-0.8, 1.8), foot - 2.0, along + wide / 2.0], lean))
         along += wide

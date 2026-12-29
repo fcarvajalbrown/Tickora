@@ -9,8 +9,8 @@ TURNED = {(0, 1): (1, 1.0), (0, 2): (0, -1.0), (1, 0): (0, -1.0), (1, 2): (1, -1
 
 def settled(height, low, high):
     lower, upper = KNEE * low, KNEE * high
-    below = lower + (low - lower) * np.tanh((height - lower) / (low - lower))
-    above = upper + (high - upper) * np.tanh((height - upper) / (high - upper))
+    under, over = np.maximum((height - lower) / (low - lower), 0.0), np.maximum((height - upper) / (high - upper), 0.0)
+    below, above = lower + (low - lower) * under / (1.0 + under), upper + (high - upper) * over / (1.0 + over)
     return np.where(height < lower, below, np.where(height > upper, above, height))
 
 
