@@ -58,7 +58,7 @@ The rules, the hashed state, places and collision are not touched. The dream kee
 
 ## How to build
 
-On GitHub, without this computer: push to the branch `check-art/near-things`. `.github/workflows/near-things.yml` fetches the sources, makes everything with Blender 5.0.1, compares the meshes with those held (`compare.py`), draws 28 views (`draw.py`) and runs the game's tests of the hands, the near things and the wagon with the new files in place. It takes about 15 minutes. `gh run download <run>` brings `near-small` (views, sizes) and `near-made` (the files), which are copied over `assets/gen` by hand.
+On GitHub, without this computer: push to the branch `check-art/near-things`. `.github/workflows/near-things.yml` fetches the sources, makes everything with Blender 5.0.1, compares the meshes with those held (`compare.py`), draws 27 views (`draw.py`) and runs the game's tests of the hands, the near things and the wagon with the new files in place. It takes about 15 minutes. `gh run download <run>` brings `near-small` (views, sizes) and `near-made` (the files), which are copied over `assets/gen` by hand.
 
 Here: `bash tools/near_things/build.sh`, with `metal_jerrycan`, `green_metal_rust`, `rough_wood` and `rust_coarse_01` in `work/near/sources`. `SOURCES`, `TEXTURES`, `RUST`, `NEAR_WORK` and `MINER_WORK` name other folders. The hand is made too when `SKIN` is set; when it names the picture of the skin, skin and sleeve are painted again too.
 
@@ -91,11 +91,18 @@ Runs 52393673720 and 52401246465, before the things were made again. The near th
 
 ## Next step
 
-**First, the hand and the sleeve.** The code of commit d513efd1 was written without running any of it: no Python, Blender or cargo ran here. Run 52517978153 of `near-things` makes and tries it.
+**First, the hand and the sleeve.** Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.
 
-1. `gh run view 52517978153`. If a step is red, `gh run view 52517978153 --log-failed`, mend, push again to `check-art/near-things`. The last step is green when the two new tests fail on the old hand; read in its log that they fail by their numbers and not for another reason. `cargo fmt --check` and clippy were not run either.
-2. `gh run download 52517978153 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt` read the lines `grip:`. No finger should show the bends 60, 90 or 50 of `MISSED`, which mean it never touched; the wrist should be under 30 degrees.
-3. Look at `hand_eye`, `hand_thumb`, `hand_fingers`, `hand_beside`, `pour_eye`, `pour_near`: four fingers round the bar, the thumb beside them and not through the can, knuckles in a row, no skin folded over at the wrist, the sleeve clear of the can and out of the picture at the lower right. Then `lamp_eye`, `lamp_near`, `lamp_sleeve`: the left hand keeps its shape, no white nails, no black sides of fingers, the weave nearly lost, folds and dirt seen. The old pictures are in run 52425350326.
+What was wrong, measured on the files of the first run:
+
+- **The bar in the test.** The handle is round only from 3 cm on one side of its middle to 5 cm on the other. The test measured 4 cm to each side and took in the flare at the end, 1.45 cm. It measures 3 cm now; the bar there is about 1.15 by 1.0, and the limits 0.7 to 1.3 stay.
+- **The fingers.** That fault hid another: the little finger did not come back under the bar, and the first two ended only at its middle. Each joint was closed until it touched, one after the other, so a joint could stop the next. Now all bends of a finger are tried together (`Finger` in `grip.py`). The 0.4 cm behind the middle is asked only of the two middle fingers: the bones of the first finger are 77 mm long and of the little one 58, too short for it round this bar. All four must still come under it.
+- **The thumb** began inside the bar. It is opened until it is out, then closed until it touches. A new test, `no_finger_and_no_thumb_goes_into_the_bar`, holds it there.
+- **The black end of the sleeve and the red test of the near plane are one fault.** The arm turns with the eye, so it is the same at every pitch: the near plane cut the sleeve inside the picture. The fist is held a ninth further out along the same line of sight, and the forearm comes from further right. By reckoning on the old mesh the cut is 0.6 to 2.4 cm outside the picture at rest and walking, and 1 to 2 when he pours, where it was 5 inside; a new test holds the pouring too. The view `eye_looks_down` is gone: it turned the eye without the arm, which the game never does.
+
+1. `gh run view 52521757189`. If a step is red, `gh run view 52521757189 --log-failed`, mend, push again to `check-art/near-things`. Most in doubt: whether the little finger comes under the bar, and the wrist, reckoned at 23 degrees of 30. `cargo fmt --check` and clippy were not run.
+2. `gh run download 52521757189 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt` read the lines `grip:`. The tips of fingers 3 and 4 should be under -4 mm, and nothing of the thumb deeper than about 2 mm; a thumb bend of -60 means it never came free.
+3. Look at `hand_eye`, `hand_thumb`, `hand_fingers`, `hand_beside`, `pour_eye`, `pour_near`: four fingers round the bar, the thumb beside them and not through the can, no skin folded over at the wrist, the sleeve clear of the can, no black end at the lower right or, when he pours, at the upper right. Then `lamp_eye`, `lamp_near`, `lamp_sleeve`: the left hand keeps its shape, no white nails, no black sides of fingers, the weave nearly lost, folds and dirt seen. The old pictures are in run 52425350326.
 4. When they are right, copy `hand/meshes/hand_carry.glb`, and `hand_flesh*` and `hand_sleeve*` of `hand/textures` and `hand/normals`, from `near-made` over `assets/gen/hand`. Leave the rest. Commit and push. Until then the branch holds the old hand, and the two new tests are expected to be red in the whole check.
 5. The torn lower edge the judge saw on the left sleeve (`11_can_near`, 175-215, 940-980) is the deep fold inside the elbow in the mesh of `hand_lamp`. It is not mended, because that hand was to be left alone.
 
