@@ -172,7 +172,10 @@ mod tests {
         assert!(end(1, 0.0, f64::min) < high);
         for mesh in [&gallery.hung.shade, &gallery.hung.bulb] {
             let part = &mesh.primitives[0];
-            assert_eq!(winds_outwards(part), winds_outwards(&gallery.lamp.primitives[0]));
+            assert_eq!(
+                winds_outwards(part),
+                winds_outwards(&gallery.lamp.primitives[0])
+            );
             assert!(mesh.triangle_count() < 1_100, "{}", mesh.triangle_count());
         }
     }

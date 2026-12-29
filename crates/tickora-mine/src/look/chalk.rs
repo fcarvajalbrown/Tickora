@@ -458,7 +458,8 @@ mod tests {
 
     fn chalk_of(number: &RoadNumber, grid: &Grid, set: &MeshInstance, stain: &Stain) -> Vec<Face> {
         let model = set.model();
-        let (marks, _) = Marks::cut(&[set.mesh.clone()], &model, std::slice::from_ref(stain));
+        let mesh = std::slice::from_ref(&set.mesh);
+        let (marks, _) = Marks::cut(mesh, &model, std::slice::from_ref(stain));
         let here = centre(grid, number.tile);
         let mut chalk = Vec::new();
         for cut in marks.iter().flat_map(Marks::levels).flatten() {
@@ -512,7 +513,7 @@ mod tests {
                 })
             };
             let points = sign.samples([aside, up]);
-            let seen = points.iter().filter(|at| reads(*at)).count();
+            let seen = points.iter().filter(|at| reads(at)).count();
             if seen < LEAST_SEEN {
                 missed.push(format!("{:?} {sign:?}: {seen} of 9", number.tile));
             }
@@ -583,12 +584,16 @@ mod tests {
         assert!((15..60).contains(&numbers.len()), "{}", numbers.len());
         for number in &numbers {
             let along = tunnel_yaw(&grid, number.tile).unwrap();
-            let pieces = [laid::Piece::set_of(round_set("look_set_round"), along + NUDGED)];
+            let pieces = [laid::Piece::set_of(
+                round_set("look_set_round"),
+                along + NUDGED,
+            )];
             let near = [(number.tile, pieces.as_slice())];
             let stains = number.stains(&grid, &near, &LOOK).unwrap();
             assert_eq!(stains.len(), number.signs.len());
             let set = placed(&grid, number.tile, &pieces[0]);
-            let (marks, reached) = Marks::cut(&[set.mesh.clone()], &set.model(), &stains);
+            let mesh = std::slice::from_ref(&set.mesh);
+            let (marks, reached) = Marks::cut(mesh, &set.model(), &stains);
             for one in &reached {
                 assert!(one.triangles > 0 && one.left_out == 0, "{:?}", number.tile);
             }

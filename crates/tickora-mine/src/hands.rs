@@ -1618,11 +1618,12 @@ mod tests {
                 let long = dot(apart, apart).sqrt();
                 assert_eq!(near.len(), far.len(), "{}", arm.name);
                 for (one, other) in near.iter().zip(far) {
-                    let [from, to] = [(one, middles[0]), (other, middles[1])].map(|(at, middle)| {
-                        let at = sleeve.positions[*at].map(f64::from);
-                        let spoke = [0, 1, 2].map(|i| at[i] - middle[i]);
-                        dot(spoke, spoke).sqrt()
-                    });
+                    let [from, to] =
+                        [(one, middles[0]), (other, middles[1])].map(|(at, middle)| {
+                            let at = sleeve.positions[*at].map(f64::from);
+                            let spoke = [0, 1, 2].map(|i| at[i] - middle[i]);
+                            dot(spoke, spoke).sqrt()
+                        });
                     let steep = (to - from).abs() / long;
                     assert!(steep < STEEPEST, "{}: {steep} at {}", arm.name, pair[0].0);
                 }
