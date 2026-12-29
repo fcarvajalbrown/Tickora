@@ -101,7 +101,9 @@ def plain(name, folder, members, layer):
     nodes = Nodes(material.node_tree)
     shader = next(node for node in material.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
     link = material.node_tree.links.new
-    color = nodes.picture(folder / members["color_picture"], "sRGB")
+    color = nodes.picture(folder / members["color_picture"], "sRGB") if "color_picture" in members else nodes.new("ShaderNodeRGB").outputs[0]
+    if "color_picture" not in members:
+        color.default_value = (1.0, 1.0, 1.0, 1.0)
     if "color" in members:
         color = nodes.vector("MULTIPLY", color, (*members["color"], ))
     if layer is not None:
