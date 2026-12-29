@@ -153,12 +153,7 @@ struct Piece {
 }
 
 pub(super) struct Dressing {
-                let on_the_kit = kit.and_then(|kit| number.on_the_cap(grid, kit.pieces(number.tile)?));
-            let (places, out) = match on_the_kit {
-                Some(places) => (places, CHALK_PROUD_CM),
-                None => (self.on_the_old_cap(&number), -CHALK_SUNK_CM),
-            };
-: Kit,
+    kit: Kit,
     pieces: BTreeMap<Tile, Vec<Piece>>,
     alcoves: BTreeMap<(Tile, usize), Arc<Mesh>>,
 }
