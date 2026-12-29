@@ -94,7 +94,6 @@ EDGE_LONG_CM = 6.0
 EDGE_PALE_FROM = (-1.0, 0.0)
 EDGE_PALE_CM = (13.0, 29.0, 53.0)
 EDGE_PALE = 0.45
-UNSEEN_ABOVE = 0.3
 
 
 def frame_of(points):
@@ -558,8 +557,7 @@ def packing(spec, height, index, level):
                 round_cm = tall * rng.uniform(0.82, 1.05)
                 made.append(lying(log(rng, long, round_cm, sides), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
-    made = toned(np.concatenate(made), [11, int(height), index], "old")
-    return {TIMBER: made[shapes.flat_normals(made[..., :3])[:, 1] < UNSEEN_ABOVE] if level == 0 else made}
+    return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
 
 
 def quoin(spec, store, index, level):

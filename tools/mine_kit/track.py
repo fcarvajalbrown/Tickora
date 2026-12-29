@@ -22,6 +22,7 @@ LEVELS = 3
 HEAD = ((-1.2, 0.0), (-1.2, 4.4), (-3.0, 4.9), (-3.0, 6.4), (-2.5, 7.0), (-0.8, 7.0), (0.8, 7.0), (2.5, 7.0), (3.0, 6.4), (3.0, 4.9), (1.2, 4.4), (1.2, 0.0))
 BLOCK = ((-1.5, 0.0), (-3.0, 7.0), (-0.8, 7.0), (0.8, 7.0), (3.0, 7.0), (1.5, 0.0))
 LINE_CM = 0.8
+IRON_TILE_M = 0.8
 RUST = np.array([0.13, 0.075, 0.05])
 RUST_DEEP = np.array([0.085, 0.05, 0.036])
 WORN = np.array([0.3, 0.28, 0.25])
@@ -440,13 +441,13 @@ def piece(spec, name, level):
             worn.append(line)
     points, normals, unsunk = np.concatenate(iron_points), np.concatenate(iron_normals), np.concatenate(unsunk)
     bright = WRECK_BRIGHT if wreck else 1.0
-    iron = np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1), shapes.box_uv(points / shapes.METRE, shapes.METAL_TILE), rail_colours(unsunk, normals, foot, key, bright * np.concatenate(worn), tall)], axis=-1)
+    iron = np.concatenate([points / shapes.METRE, normals[:, None, :].repeat(3, axis=1), shapes.box_uv(points / shapes.METRE, IRON_TILE_M), rail_colours(unsunk, normals, foot, key, bright * np.concatenate(worn), tall)], axis=-1)
     extra = small_iron(way, told, laid, joint, level, foot, ends)
     if extra:
         extra = np.concatenate(extra)
         cm = extra[..., :3] * shapes.METRE
         flat = extra[:, 0, 3:6]
-        iron = np.concatenate([iron, np.concatenate([extra, shapes.box_uv(extra[..., :3], shapes.METAL_TILE), rail_colours(cm, flat, foot - 2.0, [*key, 3], np.zeros(len(cm)))], axis=-1)])
+        iron = np.concatenate([iron, np.concatenate([extra, shapes.box_uv(extra[..., :3], IRON_TILE_M), rail_colours(cm, flat, foot - 2.0, [*key, 3], np.zeros(len(cm)))], axis=-1)])
     made[told["material"]] = np.concatenate(made[told["material"]])
     made[IRON] = iron
     if len(timber):

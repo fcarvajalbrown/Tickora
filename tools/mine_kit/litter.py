@@ -37,6 +37,10 @@ BARE_PART = 0.8
 COAL_TONE = (0.9, 0.06, 0.04)
 SHALE_TONE = (0.12, 0.8, 0.12)
 WEAK_CORNERS = (30, 16, 8)
+WEAK_FACE_CM = 26.0
+WEAK_BITE = 0.2
+WEAK_BITES_CM = (9.0, 16.0, 29.0)
+WEAK_BITE_FROM = (-0.4, 1.1)
 STONE_CORNERS = (22, 12, 8)
 CHIP_CORNERS = (14, 8, 0)
 
@@ -123,6 +127,31 @@ def longest_way(points):
     return long, edges[int(np.argmin(spans))]
 
 
+def finer(points, most_cm):
+    after = np.roll(points, -1, axis=1)
+    cuts, middles = np.linalg.norm(after - points, axis=-1) * shapes.METRE > most_cm, (points + after) / 2.0
+    made = []
+    for triangle, cut, middle in zip(points, cuts, middles):
+        a, b, c = triangle
+        ab, bc, ca = middle
+        if cut.all():
+            made += [(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)]
+            continue
+        ring = [corner for side in range(3) for corner in ((triangle[side], middle[side]) if cut[side] else (triangle[side],))]
+        start = int(cut.argmax()) + 1 if cut.any() else 0
+        ring = ring[start:] + ring[:start]
+        made += [(ring[0], ring[at], ring[at + 1]) for at in range(1, len(ring) - 1)]
+    return np.array(made)
+
+
+def chipped(rng, corners):
+    points = finer(corners[..., :3], WEAK_FACE_CM)
+    middle = corners[..., :3].reshape(-1, 3).mean(axis=0)
+    bite = WEAK_BITE * walls.eased(grime.blotches(rng, points, WEAK_BITES_CM), *WEAK_BITE_FROM)
+    points = middle + (points - middle) * (1.0 - bite)[..., None]
+    return np.concatenate([points, np.broadcast_to(shapes.flat_normals(points)[:, None], points.shape), np.zeros((*points.shape[:2], 2))], axis=-1)
+
+
 def loose(root, level):
     found = old_islands(root, LOOSE)
     made = []
@@ -135,6 +164,7 @@ def loose(root, level):
         long, wide = (size[at] for at in range(3) if at != thin)
         turn = {0: shapes.turn("z", 90.0), 1: np.eye(3), 2: shapes.turn("x", 90.0)}[thin]
         one = shapes.moved(forms.lump(rng, (long * 1.1, max(size[thin], 6.0), wide * 1.1), WEAK_CORNERS[level]), turn, middle)
+        one = chipped(np.random.default_rng([SEED, 6, order]), one) if level == 0 else one
         made.append(toned(rng, one, rng.uniform(0.36, 0.6)))
     return {STONE: np.concatenate(made), wood.TIMBER: loose_boards(root, level)}
 

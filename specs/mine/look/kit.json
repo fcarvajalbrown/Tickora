@@ -14,8 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png", "veins": 1.2}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png", "weather": {"sharpen": 0.9, "sharpen_pixels": 1.6}}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01", "weather": {"hues": [[0.97, 1.0, 1.04], [1.05, 0.99, 0.86]], "patches": [0.15, 0.5], "cracks": [0.05, 0.2], "sharpen": 1.6, "sharpen_pixels": 2.0, "what": "old lime, yellowed in patches, its grain lifted"}}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4, "weather": {"hues": [[0.93, 1.0, 1.1], [1.11, 0.985, 0.78]], "patches": [0.12, 0.5], "cracks": [0.12, 0.4], "sharpen": 0.9, "sharpen_pixels": 1.6, "what": "cold grey rock with warm patches, rust where water came through some of the cracks, and the finest detail lifted"}}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.45, "splits": {"count": 14, "long": [0.12, 0.5], "wide": [0.0015, 0.005], "dark": 0.8, "deep": 0.9, "what": "cracks that opened along the grain as the wood dried"}, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.38, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
-  "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [24.0, 60.0], "ragged": 0.09, "ragged_cm": [1.5, 6.0], "gone": 0.2, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [66, 64, 61], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01", "weather": {"hues": [[0.97, 1.0, 1.04], [1.05, 0.99, 0.86]], "patches": [0.15, 0.5], "cracks": [0.05, 0.2], "sharpen": 1.6, "sharpen_pixels": 2.0, "what": "old lime, yellowed in patches, its grain lifted"}}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4, "weather": {"hues": [[0.93, 1.0, 1.1], [1.11, 0.985, 0.78]], "patches": [0.12, 0.5], "cracks": [0.12, 0.4], "sharpen": 0.9, "sharpen_pixels": 1.6, "what": "cold grey rock with warm patches, rust where water came through some of the cracks, and the finest detail lifted"}}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.45, "splits": {"count": 14, "long": [0.12, 0.5], "wide": [0.0015, 0.005], "dark": 0.8, "deep": 0.9, "what": "cracks that opened along the grain as the wood dried"}, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.38, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_iron": {"folder": "rusty_metal_02", "size": 512, "saturation": 0.4, "even": 0.55, "rough_least": 0.6}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
  },
@@ -53,7 +52,7 @@
    "stone_rust": {"picture": "kit_stone", "tone": [70, 50, 38], "rough": 1.0, "bumps": 1.1},
    "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.1},
    "look_dense": {"picture": "kit_stone", "tone": [63, 64, 67], "rough": 1.0, "bumps": 1.1},
-   "lime_flaked": {"picture": "kit_lime_flaked", "surface": "kit_lime", "color": [1.0, 1.0, 1.0], "rough": 1.0, "bumps": 1.2},
+   "lime_flaked": {"picture": "kit_lime", "color": [0.55, 0.62, 0.94], "rough": 1.0, "bumps": 1.2},
    "fault_rust": {"picture": "wall_coal", "color": [2.0, 1.0, 0.57], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.9, 0.86, 0.82], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.44, 0.4, 0.38], "rough": 1.0, "bumps": 2.0},
@@ -77,7 +76,7 @@
    "spoil_stone": {"picture": "kit_spoil", "tone": [52, 50, 49], "rough": 1.0, "bumps": 1.8},
    "spoil_bark": {"picture": "kit_bark", "tone": [50, 43, 37], "rough": 1.0, "bumps": 1.2},
    "spoil_brick": {"picture": "kit_spoil", "tone": [60, 42, 36], "rough": 1.0, "bumps": 1.6},
-   "rail_iron": {"picture": "kit_mud", "tone": [125, 122, 115], "rough": 0.7, "bumps": 0.3, "what": "iron without the metal number, which turned black where nothing is mirrored: its corners carry rust, dirt and the worn top"},
+   "rail_iron": {"picture": "kit_iron", "tone": [125, 122, 115], "rough": 0.7, "bumps": 0.3, "what": "iron without the metal number, which turned black where nothing is mirrored: its corners carry rust, dirt and the worn top"},
    "pipe_rust": {"picture": "kit_mud", "tone": [44, 34, 28], "rough": 1.0, "bumps": 0.8},
    "wood_limed": {"picture": "kit_wood", "tone": [100, 97, 91], "rough": 1.0, "shine": 0.1, "bumps": 1.9},
    "wood_grey": {"picture": "kit_wood", "tone": [86, 87, 88], "rough": 1.0, "shine": 0.1, "bumps": 1.9},
@@ -97,7 +96,7 @@
    "coal_glitter": {"material": "look_seam", "paint": "seam", "coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7, "out_cm": 9.0, "in_cm": 8.0, "form_cm": 3.0, "most_cm": 10.0, "calm_cm": 14.0, "shine": 1.0, "what": "the face of the seam: coal to above the head, broken in cubes"},
    "shale_low": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "lean_cm": 5.0, "calm_cm": 14.0, "what": "shale that presses in at the top, a foot of coal"},
    "shale_held": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 2.5, "in_cm": 3.0, "form_cm": 1.0, "most_cm": 10.0, "back_cm": 7.0, "calm_cm": 14.0, "what": "the same shale cut back a hand behind pole lagging, so that the poles lie before it and not in it"},
-   "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "calm_cm": 14.0, "what": "rock under old white lime, flaked off low down and in the hollows"},
+   "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "calm_cm": 14.0, "triangles": [6000, 1800, 400], "what": "rock under old white lime, broad and calm, lost in one or two large pieces that rise from the floor where posts stand"},
    "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "pale stone with rust red streaks, no coal"},
    "brick": {"material": "look_brick", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "what": "old brick that bulges, soot high up, lost faces low down"},
    "brick_wet": {"material": "look_brick_damp", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "wet": 0.7, "what": "the same brick where water runs down it"},
@@ -183,7 +182,7 @@
    "new": {"variants": 5, "triangles": [1400, 500, 100], "what": "pale peeled logs with clean saw cuts"},
    "round_logs": {"variants": 5, "triangles": [1800, 600, 120], "what": "thick logs with their bark, leaning a little"}
   },
-  "packing": {"heights_cm": [12, 25, 40], "triangles": [900, 200, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
+  "packing": {"heights_cm": [12, 25, 40], "triangles": [1100, 200, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
   "quoin": {"variants": 3, "triangles": [700, 260, 60], "what": "a post and a heap at a corner of rock, where two walls meet"}
  },
  "falls": {
@@ -229,7 +228,7 @@
  },
  "litter": {
   "what": "what stands in for the old mine's loose things on a tile of the kit, one for one and in the same place: stones and chips at the foot of a wall, a patch of split boards, the drain's iron pipe, and the stones and hanging slabs that warn of a weak roof",
-  "triangles": [2600, 1000, 530],
+  "triangles": [3800, 1000, 530],
   "stones": {"variants": 3, "slabs": [3, 6], "chips": 11},
   "alcoves": {"alcove_a": {"wall": "coal_two_sides", "index": 8}, "alcove_b": {"wall": "coal_under_shale", "index": 9}},
   "boards": "patch",
@@ -339,7 +338,7 @@
    "look_things_used_l_b": [{"plank": 92, "along": -46, "yaw": -4}, {"vessel": "can", "along": -40, "out": 16}, {"sack": 1, "along": 44, "size": [9, 15, 5], "shade": 0.95}],
    "look_things_used_m_a": [{"tool": "spade", "along": -46, "tilt": -4}, {"vessel": "bucket", "along": 46}, {"lumps": 10, "along": -52, "spread": 16}, {"tin": "cup", "along": 70, "out": 20}],
    "look_things_used_n_a": [{"vessel": "can", "along": 38}, {"vessel": "can", "along": 56, "tipped": true, "out": 20, "yaw": 15}, {"sack": 1, "along": -42, "size": [9, 14, 4], "shade": 0.5}, {"tin": "cup", "along": 22}],
-   "look_things_used_o_a": [{"tool": "spade", "along": -62, "yaw": -6}, {"plank": 96, "along": -92, "tilt": 15, "out": 27}, {"pole": 128, "along": -74, "tilt": -12, "out": 24}, {"vessel": "bucket", "along": -26, "tipped": true, "yaw": 20, "out": 17}, {"lumps": 12, "along": -66, "spread": 18}],
+   "look_things_used_o_a": [{"tool": "spade", "along": -62, "yaw": -6}, {"plank": 96, "along": -92, "tilt": 15, "out": 27}, {"waling": 276, "high": 124}, {"vessel": "bucket", "along": -26, "tipped": true, "yaw": 20, "out": 17}, {"lumps": 12, "along": -66, "spread": 18}],
    "look_things_used_p_a": [{"coil": 1, "along": 44}, {"vessel": "lantern", "along": 70}, {"wedges": 4, "along": -46}, {"tool": "axe", "along": -34, "tilt": 5}],
    "look_things_used_p_b": [{"tool": "pick", "along": 44, "tilt": 3}, {"log": 70, "along": -46, "thick": 13, "style": "old"}, {"chips": 9, "along": -40}, {"tin": "flask", "along": 66}],
    "look_things_used_q_a": [{"tool": "spade", "along": -45, "yaw": 4}, {"sack": 1, "along": 36, "size": [9, 12, 5]}, {"sack": 1, "along": 62, "size": [8, 11, 4], "shade": 0.85}, {"lumps": 7, "along": -50, "spread": 18}],

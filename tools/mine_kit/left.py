@@ -52,6 +52,9 @@ SAW_STEEL = (0.5, 0.47, 0.44)
 AXE_HELVE = (0.62, 0.56, 0.5)
 FOOT_CM = 9.0
 WELD_CM = 0.05
+WALING_POST_AT = 0.4
+WALING_POST_SUNK_CM = 3.0
+WALING_POST_LET_IN_CM = 2.0
 SAMPLE_CM = 2.0
 STALKS_REACH_CM = 34.5
 POSTS = "look_set_"
@@ -1051,6 +1054,19 @@ def used_pole(kit, site, rng, level, told, found, key):
         put(found, TIMBER, timber(made, key, told.get("style", "bark"), 1.0))
 
 
+def used_waling(kit, site, rng, level, told, found, key):
+    if level == FAR:
+        return
+    long, thick, high = told["waling"], told.get("thick", 16.0), told["high"]
+    sides = (14, 7)[level]
+    out = max(site.face(up, along, 12.0) for up in (24.0, 70.0, high) for along in np.linspace(-long / 2.0, long / 2.0, 7)) + thick / 2.0
+    made = [wood.lying(wood.log(rng, long, thick, sides, 3), "z", (out, high, 0.0), 0.0, long)]
+    for along in (-WALING_POST_AT * long, WALING_POST_AT * long):
+        foot = site.ground(out, along) - WALING_POST_SUNK_CM
+        made.append(moved(wood.log(rng, high - thick / 2.0 + WALING_POST_LET_IN_CM - foot, 0.9 * thick, sides, 2), [out, foot, along]))
+    put(found, TIMBER, timber(np.concatenate(made), key, "old", 1.0))
+
+
 def used_plank(kit, site, rng, level, told, found, key):
     long, wide, thick = told["plank"], told.get("wide", 15.0), 2.6
     if level == 0:
@@ -1108,7 +1124,7 @@ def used_chips(kit, site, rng, level, told, found, key):
 
 USED = {
     "tool": used_tool, "vessel": used_vessel, "tin": used_tin, "bottle": used_bottle, "coil": used_coil, "sack": used_sack, "heap": used_heap, "wedges": used_wedges,
-    "box": used_box, "log": used_log, "pole": used_pole, "plank": used_plank, "brush": used_brush, "lumps": used_lumps, "chips": used_chips,
+    "box": used_box, "log": used_log, "pole": used_pole, "waling": used_waling, "plank": used_plank, "brush": used_brush, "lumps": used_lumps, "chips": used_chips,
 }
 
 

@@ -11,6 +11,7 @@ STEEP = 0.8
 STEEPEST = 0.7
 LEAST_FACES = 6
 KNEE = 0.5
+INSIDE_OUT_M3 = 1e-6
 SEAM_SHADE = 0.6
 SHADE_AT = 11
 ASLANT = math.sqrt(0.5)
@@ -36,6 +37,23 @@ def hull(points):
     corners_of[inward] = corners_of[inward][:, ::-1]
     flat = shapes.flat_normals(corners_of)
     return np.concatenate([corners_of, np.broadcast_to(flat[:, None], corners_of.shape), np.zeros((*corners_of.shape[:2], 2))], axis=-1)
+
+
+def faced_out(corners):
+    if not len(corners):
+        return corners
+    made, labels = corners.copy(), scan_import.labelled(corners)
+    for label in np.unique(labels):
+        at = np.flatnonzero(labels == label)
+        island = made[at]
+        if shapes.volume(island) < -INSIDE_OUT_M3 and not shapes.open_edges(island):
+            island = island[:, ::-1].copy()
+            island[..., 3:6] *= -1.0
+            made[at] = island
+    points = made[..., :3]
+    faces = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+    away = (faces * made[..., 3:6].mean(axis=1)).sum(axis=1) < 0.0
+    return np.where(away[:, None, None], made[:, ::-1], made)
 
 
 def settled(height, low, high):
