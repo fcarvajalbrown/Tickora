@@ -268,7 +268,41 @@ Level pass 7, breaking repetition. From `work/night-look/judge14/judgement.md` (
 
 **Rust must change, not done here:** the square orange post of 17 at 1740,650 is most likely the game's own brace, in `wood_brown` times `PROP_IN_THE_KIT` (0.85, 0.71, 0.5) in `crates/tickora-mine/src/look/events.rs`. `wood_brown` is darker and greyer now, but that factor still makes it orange: about 0.66, 0.64, 0.6 would not.
 
+## Wood without its gloss, broken corners, calm walls, kit 40
+
+Level pass 7. From `work/night-look/judge15/judgement.md` (5.5 of 10), faults 2, 3 and 5. **The Bunker:** a post stands where two walls meet, with rubble at its foot; the wood is dark with sharp grain; plaster falls low down and at corners, and large areas stay calm. This time the pieces were drawn in Blender with their real surfaces and one warm light at the lantern's place.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Timber smooth and blurred, 01 at 945,650 | **Not** texture coordinates or sharpness: 14 to 17 pixels a centimetre on the square and the round post. The wood was so dark (light given back: 0.004 to 0.01) that the even gloss of every surface, about 0.015, was brighter than its picture. Light from the front showed the gloss, light from the side the relief: so the far round post looked good | `shine` 0.1 in place of 0.5 on the four wood surfaces, and the wood itself lighter to make up for it; relief 1.9. One change for every board, post and beam | `wood_*` in `kit.json`, `ORDER` in `mine_kit.py` |
+| Plain ends | The end of a round or square log took one row of pixels, drawn out over the whole end | The end has a flat picture of its own | `lids` in `wood.py` |
+| Corner like a column of boxes, 03, 13, 16 | The laid stones of kit 39 | Gone. In a corner: a post with rubble, or only rubble. Where one rock goes on as another: a post. Round the edge of a block of rock: the rock itself in chips of 3 to 34 cm, no level joint, past the ruled end of the wall | `joint`, `broken_edge`, `bitten`, `standing_post` in `rock.py` |
+| Jigsaw lime, 02 | Holes over 40 per cent of the picture, 10 to 50 cm, and soft square patches of the mesh over them | Holes over 20 per cent, 24 to 60 cm, a calmer edge; the soft patches are gone; one bare band at the foot | `kit_lime_flaked` in `kit.json`, `LIME_*` in `rock.py` |
+| Brick patches at one size, 12 | Lost plaster at any height | Large at the foot, few above the chest | `PLASTER_*` in `rock.py` |
+| Red smears, 02 | Most likely the rule "rust below the pins of the cable": its colour, size and place fit | The rule is gone, and "ochre beside that water", most likely the orange in 03 | `mine.marks.json` |
+| Small stains everywhere | Rules by the square metre | Half or a third as many, larger, low or from the roof: plaster, fresh rock, damp, lime, soot, drips, water edges; on timber water, soot, salt, nails, scuffs | `mine.marks.json` |
+
+**The ruled squares of rock in 09** were not found in a mesh. In the picture their edges look like shadows of the post and the boards, which stand before the rock and are lit from the hand. That is a reading of the picture, not a test. If they were stones of kit 39, they are gone.
+
+**Cost, by count**, all pieces laid, kit 39 to kit 40: near 1,907,037 to about 1,905,000 triangles; middle 703,617 to about 694,000; far, which casts the shadows, 263,647 to 245,536. Within three tiles of the densest place the far form falls by 8.5 per cent, within five by 8.4, and by 3 per cent where it falls least. From 238,230 that makes about 218,000 in the shadow maps, and 231,000 at worst. **This is a share, not a run of the test.** Most of it comes from the far walls: 13 by 13 squares in place of 14 by 14.
+
+**Seen in Blender:** 01, 02, 03, 12, 13 and two close looks at corners (`j01` to `j21` in `kit_views.json`). `draw_mine.py` now knows `shine`. **Not seen:** stains, which Blender does not lay, and anything in the game. 132 tests pass here.
+
+**The game must be built again for the rules of the stains, and the baked light made again**: the wood gives back more light than before.
+
+**Not done here:** every other dark surface that leaves `shine` out should have the same fault in part, coal and soot first; not checked. The stone was left alone, as asked.
+
 ## Next step
+
+**Kit 40 first:** the newest run of `art` on `overnight/art-wood`, job `kit`, made without drawings. Draw the game with it and look at:
+
+- 01, 09, 12, 13, 17: grain sharp from the front too; wood not too light (`tone` of `wood_*`), and the game's own braces, which use `wood_brown` with a factor of their own.
+- 03, 13, 16: posts in the corners. Doubt: a post may stand where the roof is higher than 2.4 m and end in the air.
+- 02, 12: lime and plaster calm. Doubt: the holes of the lime are still of like size, for the picture repeats every metre.
+- 03: the pale run on the end wall without its orange.
+- The tests of the heaviest view and of the shadow maps.
+
+What follows is of kit 39 and before.
 
 **Kit 39 first:** run **52593756309** of `art`, job `kit`, made without drawings. Draw the game with it and look at:
 

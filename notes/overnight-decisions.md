@@ -2043,3 +2043,16 @@ Built on `overnight/kit` as kit 39, not yet seen when this was written. What Amn
 | Breaks across shale, lime and fault stone | keep; smooth like the coal walls | smooth: the breaks made the straight patch of 17 | take `calm_cm` out of those four kinds in `kit.json` |
 | Soot on wood | the picture of bark; the wood's own picture, dark | the second, so that the grain stays; logs with bark now show wood grain too | `wood_black` in `kit.json` |
 | Where the groups that stood in a hollow go | next to it; the other side of the road; away | 1,17 north and 7,15 south, the nearest whole walls | `left.places` in `kit.json` |
+
+## The kit's wood, corners and dirt: open
+
+Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Amnesia does, from The Bunker's pictures: posts at corners with rubble below, dark wood with sharp grain, plaster lost low down, large calm areas.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Why wood looked smooth, and what to change | a sharper picture; stronger relief alone; less gloss and lighter wood | the third, with some relief: the gloss was brighter than the picture | `shine`, `tone`, `bumps` of `wood_*` in `kit.json` |
+| A corner where two walls meet | laid stones; a post in each; a post in about half, the others only rubble | the third, so that corners differ | `way == "in" and index == 0` in `rock.py` |
+| The edge of a block of rock | a second post; loose stones; the rock broken in chips | the third, because a post already stands before most of them | `EDGE_*` in `rock.py` |
+| Rust below the pins of the cable | darker; gone | gone, the judge asked for it | the rule in `mine.marks.json` |
+| How much small dirt | as before; about half, larger and low; none | the second | the rules in `mine.marks.json`, `LIME_*` and `PLASTER_*` in `rock.py` |
+| Triangles given back | fewer sets; coarser walls far away; fewer things | far walls of 13 by 13 squares: they are only seen from far, but shadows of walls are a little coarser | `grid` under `walls` in `kit.json` |
