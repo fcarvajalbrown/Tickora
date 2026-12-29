@@ -588,7 +588,8 @@ impl Plan<'_> {
             if kit.is_some_and(|kit| kit.has_a_laid_number(number.tile)) {
                 continue;
             }
-            let on_the_kit = kit.and_then(|kit| number.on_the_cap(grid, kit.pieces(number.tile)?));
+            let on_the_kit =
+                kit.and_then(|kit| number.on_a_post(grid, &kit.near_the_number(&number)));
             let (places, out) = match on_the_kit {
                 Some(places) => (places, CHALK_PROUD_CM),
                 None => (self.on_the_old_cap(&number), -CHALK_SUNK_CM),

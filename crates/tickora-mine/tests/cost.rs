@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use tickora_mine::component::Generator;
 use tickora_mine::{Dream, Mine, Start, Tile, creature, look};
 use tickora_render::atmosphere::HAZE_STEPS;
@@ -124,6 +126,7 @@ struct Counting {
     renderer: Renderer,
     target: OffscreenSurface,
     most: [(u32, String); COUNTED.len()],
+    sent_late: BTreeSet<String>,
 }
 
 impl Counting {
@@ -134,13 +137,19 @@ impl Counting {
             renderer,
             target,
             most: std::array::from_fn(|_| (0, String::new())),
+            sent_late: BTreeSet::new(),
         }
     }
 
     fn look(&mut self, place: &str, tick_after: impl Fn(u64) -> Scene3) {
         let scene = tick_after(0);
+        let not_there: Vec<_> = (scene.textures.iter())
+            .filter(|(_, picture)| !self.target.holds(picture))
+            .collect();
         let first = draw(&self.renderer, &mut self.target, &scene);
         let second = draw(&self.renderer, &mut self.target, &tick_after(2));
+        let sent = (not_there.into_iter()).filter(|(_, picture)| self.target.holds(picture));
+        self.sent_late.extend(sent.map(|(name, _)| name.clone()));
         let counts = counted(&scene, &first, &second);
         for (most, count) in self.most.iter_mut().zip(counts) {
             if count > most.0 {
@@ -160,7 +169,8 @@ impl Counting {
                 ));
             }
         }
-        assert!(over.is_empty(), "{}", over.join("\n"));
+        let late = &self.sent_late;
+        assert!(over.is_empty(), "{}\nsent late: {late:?}", over.join("\n"));
     }
 }
 

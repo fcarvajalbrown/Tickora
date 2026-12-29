@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
@@ -150,6 +151,10 @@ impl OffscreenSurface {
 
     pub fn cached_texture_bytes(&self) -> u64 {
         self.painter.shelf.bytes()
+    }
+
+    pub fn holds(&self, picture: &Arc<Image>) -> bool {
+        self.painter.shelf.holds(picture)
     }
 
     pub fn cost(&self) -> FrameCost {

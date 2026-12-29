@@ -35,6 +35,11 @@ impl Shelf {
         self.pictures.values().map(|picture| picture.bytes).sum()
     }
 
+    pub(super) fn holds(&self, picture: &Arc<Image>) -> bool {
+        let place = Arc::as_ptr(picture) as usize;
+        self.pictures.keys().any(|(known, _, _)| *known == place)
+    }
+
     pub(super) fn start_frame(&mut self) {
         self.uploaded = 0;
         self.uploaded_kb = 0;
