@@ -17,6 +17,7 @@ from dress import duplicate, group_mask, largest, whole
 from miner import activate, direction, human, palm_normal, palm_signs, spin, still
 
 from folds import CUFF_AT, FOREARM_M, SLEEVE_END, SLEEVE_POWER, big_folds, held_folds
+from form import formed
 from grip import close_on_a_bar
 from holds import POSES
 from wire import close_on_a_wire
@@ -336,10 +337,12 @@ def frame(first, second):
     return Matrix((x, y, x.cross(y))).transposed()
 
 
-def placed(rig, spec, held=None):
+def placed(rig, spec, held=None, lies=None):
     middle, bar, wrist, knuckle = hand_axes(rig)
     if held is not None:
         middle = rig.pose.bones[f"metacarpal2.{SIDE}"].matrix @ held
+    if lies is not None:
+        bar = rig.pose.bones[f"metacarpal2.{SIDE}"].matrix.to_3x3() @ lies
     fore = -direction(rig.pose.bones[f"lowerarm02.{SIDE}"])
     if spec["kind"] == "grip":
         now, origin = frame(bar, fore), middle
@@ -374,15 +377,15 @@ def posed(rig, signs, skin, sleeve, name):
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
     if "wire" in spec:
-        held = close_on_a_wire(rig, signs, SIDE, skin, spec)
+        held, lies = close_on_a_wire(rig, signs, SIDE, skin, spec)
     elif "bar" in spec:
-        held = close_on_a_bar(rig, signs, SIDE, skin, spec)
+        held, lies = close_on_a_bar(rig, signs, SIDE, skin, spec)
     else:
-        held = None
+        held = lies = None
         curl(rig, signs, spec)
         for _ in range(3):
             aim_wrist(rig, spec)
-    place = placed(rig, spec, held)
+    place = placed(rig, spec, held, lies)
     made = []
     for item, material in ((skin, SKIN), (sleeve, SLEEVE)):
         modifier = item.modifiers.new("rig", "ARMATURE")
@@ -390,19 +393,21 @@ def posed(rig, signs, skin, sleeve, name):
         modifier.use_deform_preserve_volume = True
         copy = still(item, f"{name}_{material}")
         item.modifiers.remove(modifier)
+        if material == SKIN:
+            formed(copy, rig, SIDE, signs[SIDE])
         copy.data.transform(place)
         if spec.get("mirror"):
             copy.data.transform(Matrix.Scale(-1.0, 4, (0.0, 1.0, 0.0)))
             copy.data.flip_normals()
         if "straight" in spec and material == SLEEVE:
             x, y, z = Vector(spec["forearm"]).normalized()
+            copy.data.polygons.foreach_set("use_smooth", np.ones(len(copy.data.polygons), bool))
             laid_straight(copy, (x, -y if spec.get("mirror") else y, z))
         copy.matrix_world = Matrix.Identity(4)
         while len(copy.data.uv_layers) > 1:
             copy.data.uv_layers.remove(next(layer for layer in copy.data.uv_layers if layer.name != "atlas"))
         copy.data.materials.clear()
         copy.data.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
-        copy.data.polygons.foreach_set("use_smooth", np.ones(len(copy.data.polygons), bool))
         made.append(copy)
     elbow = place @ rig.pose.bones[f"lowerarm01.{SIDE}"].head
     wrist = place @ rig.pose.bones[f"wrist.{SIDE}"].head

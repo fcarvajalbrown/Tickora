@@ -86,15 +86,18 @@ def close_on_a_wire(rig, signs, side, skin, spec):
     wire = Wire.arched(spec)
     knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"] - bar * spec["aside"]
     on_wire = knuckles - up * spec["under_the_knuckles"]
-    for finger in FINGERS:
+    for finger in spec["free"]:
+        for joint, bend in enumerate(spec["fist"][finger], 1):
+            spin(bones[f"finger{finger}-{joint}.{side}"], bar, -bend)
+    for finger in (finger for finger in FINGERS if finger not in spec["free"]):
         hold = (wire, flesh, finger, on_wire, bar, ahead, up, spec["wire"])
         closed = FingerInAFist(spec["fist"][finger], *hold)
         bends = closed.close()
         gaps = [round(gap * 1000.0, 1) for gap in closed.gaps(closed.bent(bends))]
         print("wire: finger", finger, "bends", bends, "millimetres from the wire at each bone", gaps, "beside the middle", round(float(closed.sides.mean()) * 1000.0, 1))
-    Thumb(flesh, normal, ahead, bar, wire.placed(on_wire, axes), spec["wire"]).fold(spec["thumb_bends"])
+    Thumb(flesh, normal, ahead, bar, wire.placed(on_wire, axes), spec["wire"]).fold(spec["thumb_bends"], spec["thumb_over"])
     held = bones[f"metacarpal2.{side}"].matrix.inverted() @ on_wire
     tilt = math.radians(spec["knuckles_up"])
     straighten_wrist(rig, side, bar, ahead * math.cos(tilt) - up * math.sin(tilt), spec)
     print("wire: below the knuckles", round((knuckles - on_wire).length, 4), "wrist", round(wrist_bend(rig, side), 1))
-    return held
+    return held, None

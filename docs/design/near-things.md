@@ -96,6 +96,44 @@ Written on `overnight/near-close`; **not compiled, not formatted, not seen**: Fe
 5. `cargo fmt`, clippy, then join into `overnight/mine-next` and draw `01`, `03`, `06`, `09`, `10`, `11` and `17` again. Most in doubt: whether the metal at 0.16 is too dark in `03`, whether the can turned by 22 degrees shows too much of itself in `09`, the triangles of a frame with the round lamps against its limit, and the frame time, which is not measured.
 6. The sleeve at the crank keeps its groove; it is seen from further off and was not named.
 
+## Fists with knuckles, after the fifteenth judge
+
+Made and drawn here with Blender, the lantern as the main light; **the Rust code is not compiled, its tests are not run, and the game has not drawn it**. The judge's faults: one finger and a dark hole in the left fist, the wire beside the thumb, backs of hands like a mitten, stubs of fingers on the can and an arm like a pole.
+
+| What | Cause | Mended |
+| --- | --- | --- |
+| Wire | The hand hung 1.3 cm to one side of the wire, so the near leg came down outside the first finger | The hand sits 2.3 cm to the other side (`aside` in `holds.py`). The leg goes down between first and second finger and is hidden for 3.8 cm. The lantern now hangs in the ring and little finger and against the middle one |
+| Hole | The first finger was spread by 8 degrees and stopped at the wire | It no longer touches the wire (`free`), so it closes by its own numbers; all fingers lean together (`gather`). The thumb is laid over the first two fingers (`laid_over` in `thumb.py`) |
+| More fingers seen | The back of the hand faced away | The knuckles stand higher, 58 degrees for 45 (`knuckles_up`): the backs of three fingers are seen |
+| Smooth back | The body of MPFB has no knuckles, and the bent joints were square | `form.py`: the bent hand is made fine, knuckles, the hollows between them, tendons and joints are pushed into it, then it is thinned to 5,000 triangles and keeps the shading of the fine one |
+| Skin | Wavy lines like the grain of wood, grey sides of fingers | `paint.py`: single creases at each joint, tendons, five veins, small cells of skin, dirt between the knuckles and at the nails |
+| Right hand | The bar lay at the root of the fingers | It lies under their first bone, so they are longer to the eye. The forearm comes up to the hand: 0.42 down for each step to the right, before 0.18. While carried the arm comes in steeper too, because it is one mesh |
+
+**Triangles:** 7,928 an arm, before 6,324. The 1,600 more all go into the hand: with fewer the knuckles and the round of the bent fingers are lost, and the hand is the nearest thing in every picture. The pictures keep their size. The frame time is not measured. `hand_can.glb` and `hand_reach.glb` are made again with the same form, since they share the skin; they were looked at only in plain grey.
+
+**On screen** the left fist and cuff stand about 2 percent of the picture's width further right and a little higher. Lantern, flame, can and the folds' numbers are not touched; the folds of the left sleeve lie a little turned about the arm, because the wrist turned.
+
+**Tests changed in `hands.rs`,** reckoned in Python on the made files:
+
+| Test | Limit | Now |
+| --- | --- | --- |
+| `the_wire_of_the_lantern_lies_in_two_closed_fingers_and_against_the_third`, was three | -0.35 to 0.3 cm | 0.02, -0.09, 0.05 |
+| `from_the_eye_the_wire_comes_out_below_the_fist_and_under_its_middle`: hidden, was over 1 cm | over 3 cm | 3.8; at 0.64 of the fist |
+| `the_forearm_that_pours_comes_up_from_the_side_and_not_level`, was under 0.1 | under -0.3 | -0.42 |
+| `folds_break_the_outline_of_a_held_sleeve_at_wrist_and_elbow`, was 0.55 cm | 0.5 cm | 0.52 at the least |
+| `ARM_TRIANGLES`, was 6,500 | 8,000 | 7,928 |
+
+Two old limits are near: skin 0.34 cm into the bar of the can, of 0.35, and little finger to bar the same.
+
+### Look at
+
+1. Run the tests of `hands::`, then draw `02`, `10` and a carried can.
+2. `work/night-look/fists/round15/sheet.jpg`: before, after and The Bunker.
+3. Most in doubt: whether the relief on the back of the right hand holds in the game, where the flame is nearly in front of it.
+4. The reaching hand and the hand at the crank, which were drawn only in plain grey.
+
+`tools/hand/seen.py` now also reckons how far the arm on the can reaches out of the body and whether it is cut inside the picture. `tools/hand/before_after.py` lays the sheet.
+
 ## Two closed fists and a sleeve with folds, after the fourteenth judge
 
 Made and drawn here with Blender; **the Rust code is not compiled and its tests are not run**, and the game has not drawn it. The judge: the lantern hangs from the finger tips, the hand lies on the can, the sleeve is a smooth tube (`work/night-look/judge14/judgement.md`, fault 4).

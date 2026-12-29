@@ -2,7 +2,7 @@ import math
 from itertools import product
 
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from miner import direction, palm_normal, spin
 from thumb import FINGER_GIVES_M, FINGERS, Thumb
@@ -75,13 +75,13 @@ def side_by_side(bones, side, bar, ahead, up, gather=(0.0, 0.0, 0.0, 0.0)):
         spin(bone, up, math.degrees(math.atan2(now.dot(bar), now.dot(ahead))) - aside)
 
 
-def laid_in_the_palm(flesh, knuckles, bar, up, radius):
+def laid_in_the_palm(flesh, knuckles, bar, up, radius, least):
     palm = np.any([flesh.part(f"metacarpal{index}") for index in METACARPALS], axis=0)
     points = flesh.now()[palm]
     depth = DEEPEST_M
     while depth > radius and gap(points, knuckles - up * depth, bar, radius) > PALM_GIVES_M:
         depth -= DEPTH_STEP_M
-    return knuckles - up * depth
+    return knuckles - up * max(depth, least)
 
 
 class Finger:
@@ -120,10 +120,11 @@ class Finger:
         behind = max(float(points[self.parts[2], 0].min()), -BEHIND_IS_ENOUGH_M)
         return behind + GAPS_COUNT * sum(max(gap, 0.0) for gap in gaps)
 
-    def close(self):
+    def close(self, at_the_knuckle=MOST[0]):
+        limits = (at_the_knuckle, *MOST[1:])
         self.deepest = min(FINGER_GIVES_M, self.gaps(self.bent((0, 0, 0)))[0])
-        best = min(product(*(range(0, most + 1, WIDE_STEP) for most in MOST)), key=self.looseness)
-        near = [range(max(bend - WIDE_STEP, 0), min(bend + WIDE_STEP, most) + 1) for bend, most in zip(best, MOST)]
+        best = min(product(*(range(0, most + 1, WIDE_STEP) for most in limits)), key=self.looseness)
+        near = [range(max(bend - WIDE_STEP, 0), min(bend + WIDE_STEP, most) + 1) for bend, most in zip(best, limits)]
         best = min(product(*near), key=self.looseness)
         for bone, bend in zip(self.bones, best):
             spin(bone, self.bar, -bend)
@@ -188,19 +189,22 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     flesh = Flesh(skin, rig, side)
     bones = rig.pose.bones
     normal, heads, bar, ahead, up = hand_frame(rig, signs, side)
-    side_by_side(bones, side, bar, ahead, up)
+    askew = Matrix.Rotation(math.radians(spec["askew"]), 3, up)
+    bar, ahead = askew @ bar, askew @ ahead
+    side_by_side(bones, side, bar, ahead, up, spec["gather"])
     knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"]
-    on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"])
-    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close() for finger in FINGERS}
+    on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"], spec["under_the_knuckles"])
+    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger]) for finger in FINGERS}
     tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
     fold_thumb(flesh, normal, ahead, (on_bar, near), bar, spec["bar"])
-    held = bones[f"metacarpal2.{side}"].matrix.inverted() @ on_bar
+    hand = bones[f"metacarpal2.{side}"].matrix.copy()
+    held, lies = hand.inverted() @ on_bar, hand.to_3x3().inverted() @ bar
     straighten_wrist(rig, side, bar, level, spec)
     print("grip: bends", bends, "bar below the knuckles", round((knuckles - on_bar).length, 4), "tilt", tilt, "wrist", round(wrist_bend(rig, side), 1))
     points = flesh.now()
     on_bar = bones[f"metacarpal2.{side}"].matrix @ held
-    bar = (bones[f"finger2-1.{side}"].head - bones[f"finger5-1.{side}"].head).normalized()
+    bar = (bones[f"metacarpal2.{side}"].matrix.to_3x3() @ lies).normalized()
     for finger in (1, *FINGERS):
         gaps = [round(gap(points[flesh.part(f"finger{finger}-{joint}")], on_bar, bar, spec["bar"]) * 1000.0, 1) for joint in (1, 2, 3)]
         print("grip: finger", finger, "millimetres from the bar at each bone", gaps)
-    return held
+    return held, lies

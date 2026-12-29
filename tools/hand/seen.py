@@ -17,6 +17,10 @@ HALF_WIDE = math.tan(math.radians(40.0))
 HALF_HIGH = HALF_WIDE * 9.0 / 16.0
 BEYOND_CM = 20.0
 FIST_CM = 9.0
+CAN_SET_DOWN, CAN_REACH = np.array([-23.0, -11.0, -39.0]), np.array([9.0, -6.0, 4.0])
+SCALE, BODY_CM = 0.34, 35.0
+PITCHES = (-80.0, -30.0, 0.0, 45.0, 80.0)
+BOBS = ((0.0, 0.0, 0.0), (0.0, 0.6, 3.0), (0.0, -0.8, -3.0), (-2.5, -0.8, -8.0))
 SPOUT_CM = np.array([14.0, -3.6, 43.0])
 
 
@@ -116,6 +120,38 @@ def lamp(folder):
         print("lamp: lowered", lowered, "the cut sleeve is out of the picture by", round(cut_in_the_picture(carried_on(arm["hand_sleeve"]) + LAMP_REST + away), 2))
 
 
+def smooth(value):
+    share = min(max(value, 0.0), 1.0)
+    return share * share * (3.0 - 2.0 * share)
+
+
+def ways_of_the_can(steps=41):
+    for share in np.linspace(0.0, 1.0, steps):
+        lowered = max(1.0 - 3.0 * share, 0.0)
+        yield "set down", CAN_LEANS * lowered, CAN_TURNS * lowered, 0.0, CAN_SET_DOWN * share
+        kept = 1.0 - 0.4 * share
+        yield "reaching", CAN_LEANS * kept, CAN_TURNS * kept, 0.0, CAN_REACH * share
+        filling = smooth(share / 0.3) * (1.0 - smooth((share - 0.7) / 0.3))
+        for name, below in (("poured", 0.0), ("poured last", smooth((share - 0.65) / 0.35))):
+            kept = max(1.0 - max(3.0 * below, filling), 0.0)
+            yield name, CAN_LEANS * kept + CAN_LEANS_POURED * filling, CAN_TURNS * kept, CAN_POURS * filling, CAN_AT_THE_FILLER * filling + CAN_SET_DOWN * below
+
+
+def inside_the_body(arm):
+    points = np.concatenate([arm["hand_flesh"], carried_on(arm["hand_sleeve"])]).reshape(-1, 3)
+    furthest, cut = {}, {}
+    for name, lean, turn, pour, away in ways_of_the_can():
+        for bob in BOBS:
+            at = tipped(yawed(leaned(points, lean), turn), pour) + CAN_REST + away + np.array(bob)
+            for pitch in PITCHES:
+                level = leaned(at, pitch)
+                furthest[name] = max(furthest.get(name, 0.0), float(np.hypot(level[:, 0], level[:, 1]).max()) * SCALE)
+            shown = (at[:, 0] > 0.0) & (at[:, 0] < NEAR_CM) & (np.abs(at[:, 1]) < at[:, 0] * HALF_WIDE) & (np.abs(at[:, 2]) < at[:, 0] * HALF_HIGH)
+            cut[name] = cut.get(name, 0) + int(shown.sum())
+    for name in furthest:
+        print("can:", name, "the arm reaches", round(furthest[name], 1), "of", BODY_CM, "cm; corners cut inside the picture", cut[name])
+
+
 def can(folder):
     arm = triangles(folder / "hand_carry.glb")
     body = np.concatenate(list(triangles(GEN / "near" / "meshes" / "near_can.glb").values()))
@@ -154,6 +190,7 @@ def can(folder):
         lean, turn = CAN_LEANS * (1 - share) + CAN_LEANS_POURED * share, CAN_TURNS * (1 - share)
         points = tipped(yawed(leaned(sleeve, lean), turn), CAN_POURS * share) + CAN_REST + CAN_AT_THE_FILLER * share
         print("can: poured", share, "the cut sleeve is out of the picture by", round(cut_in_the_picture(points), 2))
+    inside_the_body(arm)
     tip = poured(yawed((SPOUT_CM - CAN_HANDLE) * CAN_SCALE, CAN_YAW))
     print("can: the spout is at", np.round(tip, 2), "right", round(float(tip[1] / tip[0]), 3), "up", round(float(tip[2] / tip[0]), 3))
 
