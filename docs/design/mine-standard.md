@@ -2239,10 +2239,10 @@ Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a bui
 
 **The two pictures** are, by reading, `iron_surface` and `steel_surface`. The kit brings them for two materials the mine already had. `look::stock` put the plain materials back over the real ones, and a plain material asks for no such picture. The game puts the real surfaces on after `stock`, so it was not touched; the test and `mine_walk_cost` were. `stock` now keeps the materials the scene has, and the test names every picture sent late.
 
-**Found beside it, not mended**
+**Found beside it, mended**
 
-- `real_surface` takes every name that ends in `_wet` for a creature's skin, so the kit's `brick_red_wet` loses its colour and its bumps.
-- `pins` in `look/marks.rs` multiplies by 100 a mesh that is already in centimetres, so rust at the pins of the cables lands nowhere.
+- `real_surface` takes every name that ends in `_wet` for a creature's skin, so the kit's `brick_red_wet` lost its colour and its bumps. Only the names of creatures do now.
+- `pins` in `look/marks.rs` multiplies by 100 a mesh that is already in centimetres, so rust at the pins of the cables landed nowhere. It reads centimetres now.
 
 **Next step**
 

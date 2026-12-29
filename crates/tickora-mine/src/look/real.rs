@@ -49,7 +49,7 @@ const BY_NAME: [(&str, Material); 33] = [
 const BY_PART: [(&str, Material); 4] = [
     ("_skin", Material::surface(0.0, 0.55).shining(0.45)),
     ("_belly", Material::surface(0.0, 0.6).shining(0.45)),
-    ("_wet", Material::surface(0.0, 0.2).shining(0.55)),
+    ("mare_wet", Material::surface(0.0, 0.2).shining(0.55)),
     ("_eye", Material::surface(0.0, 0.1).shining(0.6)),
 ];
 
@@ -91,6 +91,7 @@ mod tests {
         assert!(real_surface("mare_wet").unwrap().rough < real_surface("mare_skin").unwrap().rough);
         assert_eq!(real_surface("hide_eye").unwrap().rough, 0.1);
         assert_eq!(real_surface("void"), None);
+        assert_eq!(real_surface("brick_red_wet"), None);
         let mut materials = BTreeMap::from([
             ("rock".to_string(), Material::MATTE),
             ("void".to_string(), Material::MATTE),
