@@ -1948,3 +1948,13 @@ Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs
 | The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
 | Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |
 | How bright the wagon's boards and all iron near the eye are | a. Their pictures times 0.5, 0.54, 0.58 and 0.4, 0.46, 0.5: old wood, brown rust (recommended). b. As painted, one bright orange a judge named | a. | The Bunker: grey, cold surfaces, colour from the lamp or one important thing | `near_wagon`, `near_iron` in `DULL`, `tools/hand/paint.py`, and their two material files |
+
+## Two closed fists and the sleeve (open, for Felipe)
+
+On `overnight/fists`; `docs/design/near-things.md`, "Two closed fists and a sleeve with folds". Seen in Blender, not yet in the game.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the lantern hangs in the left hand | a. Turned by 50 degrees, the fist seen from the thumb's side (recommended: the wire crosses the palm). b. Turned by 67: the wire in the middle, but a tube before the flame. c. Not turned, as before | a. | The hand closes round what it holds and the thumb presses (`steam-1`, `steam-4`) | `LANTERN_TURNS` in `hands.rs` and `tools/hand/holds.py`, then make the hand again |
+| How the arm pours | a. Forearm from the side, fist and can lean 36 degrees to the eye (recommended: the fingers are seen). b. Forearm from above, as before | a. | Not looked up: no picture of pouring in our references | `CAN_LEANS_POURED`, `CAN_AT_THE_FILLER` in `hands.rs`; `forearm` of `hand_carry` in `holds.py` |
+| How strong the folds of the sleeve are | a. 5 to 9.5 mm (recommended: the outline breaks). b. 4 to 7.5 mm: calmer, hardly seen from the eye | a. | Wrapped cloth with a broken outline (`steam-1`) | `HELD_FOLDS` in `tools/hand/folds.py` |

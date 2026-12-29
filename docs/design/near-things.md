@@ -96,9 +96,42 @@ Written on `overnight/near-close`; **not compiled, not formatted, not seen**: Fe
 5. `cargo fmt`, clippy, then join into `overnight/mine-next` and draw `01`, `03`, `06`, `09`, `10`, `11` and `17` again. Most in doubt: whether the metal at 0.16 is too dark in `03`, whether the can turned by 22 degrees shows too much of itself in `09`, the triangles of a frame with the round lamps against its limit, and the frame time, which is not measured.
 6. The sleeve at the crank keeps its groove; it is seen from further off and was not named.
 
+## Two closed fists and a sleeve with folds, after the fourteenth judge
+
+Made and drawn here with Blender; **the Rust code is not compiled and its tests are not run**, and the game has not drawn it. The judge: the lantern hangs from the finger tips, the hand lies on the can, the sleeve is a smooth tube (`work/night-look/judge14/judgement.md`, fault 4).
+
+| What | Cause | Mended |
+| --- | --- | --- |
+| Left hand | The bow lay in the plane of the picture and the arm came along it, so no bend of the fingers could look closed. The palm was also never laid on the wire: the check asked for a gap under -2 mm, but a wire of 1.2 mm cannot give one, so the wire ran through the knuckles | The lantern turns by 50 degrees about its upright axis (`LANTERN_TURNS` in `hands.rs` and `holds.py`). Tin, flame and light stay. The wire lies 2 cm under the knuckles, the fingers close as a fist (`fist` in `holds.py`), and the forearm comes from below. The eye sees the fist from the thumb's side, with the wire coming out under it |
+| Right hand, pouring | The arm is fixed to the can, so tipping the can by 58 degrees threw the forearm up to the right, and the eye saw only the back of the hand | The forearm runs nearly along the axis the can tips about, so it stays at the side. Fist and can lean 36 degrees towards the eye while pouring (`CAN_LEANS_POURED`); the spout stays over the filler (`CAN_AT_THE_FILLER`). The bar runs across the palm, as before |
+| Right hand, carrying | The hand lay flat | The bar sits 3 mm deeper in the hand and the heel is lifted by 4 degrees |
+| Sleeve | `hands.rs` laid the sleeve straight and pressed its folds flat | `laid_straight` in `arm.py` does it instead, with eleven folds of 5 to 9.5 mm (`HELD_FOLDS`), so Blender shows what the game draws. The cuff hangs 8 mm open below. The picture of the cloth has its dirt in the same folds |
+
+Triangles are the same, 6,324 an arm. No rule and no hashed state is touched. `hand_can.glb` and `hand_reach.glb` came out the same but for rounding and were left.
+
+**Tests**, reckoned beforehand in Python on the made and the old files:
+
+| Test in `hands.rs` | Today's form | Now |
+| --- | --- | --- |
+| `from_the_eye_the_wire_comes_out_under_the_middle_of_the_fist`: between 0.25 and 0.75 of a fist 9 cm wide | 0.78 | 0.73 |
+| `at_least_three_fingers_on_the_can_are_seen_carrying_and_pouring`: corners seen of each finger, pouring | 27, 0, 0, 0 | 49, 24, 7, 2 |
+| `the_forearm_that_pours_comes_from_the_side_and_not_from_above`: rise for each step to the right | 0.47 | -0.18 |
+| `folds_break_the_outline_of_a_held_sleeve_at_wrist_and_elbow`: hill to hollow at the elbow, over 0.55 cm | 0.36 to 0.45 | 0.59 to 0.82 |
+| `the_cuff_of_a_held_sleeve_hangs_open_below_the_wrist`: further below than above, over 0.2 cm | -0.2 | 0.3 to 0.4 |
+
+The first is the narrowest: a fist seen from the thumb's side has more hand behind the wire than fingers before it. `tools/hand/seen.py` measures the wire, the fingers, the cut of the sleeves and the spout from the eye without the game.
+
+### Look at
+
+1. Run the tests of `hands::`, then draw `03`, `09`, `10` and `17`.
+2. `work/night-look/fists/sheet.jpg` has the views from the eye above `steam-1` and `steam-4`.
+3. Most in doubt: one side tube of the lantern now stands close beside the flame, right of it; whether the glow still reads. If not, turn less: 40 in both files, and make the hand again.
+4. In `10` the can is seen more from above than before.
+5. The folds in the flame's light: no black band at the elbow. The steepest is 0.35, the limit of the old test 0.4.
+
 ## The pour
 
-The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moves 3 aside and 13.5 up now, and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
+The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moved 3 aside and 13.5 up then (now `CAN_AT_THE_FILLER`), and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
 
 ## What stays as it was
 
