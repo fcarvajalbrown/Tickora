@@ -2,7 +2,7 @@
 
 Level pass 7 of `game-production-steps`, hero objects. An outside judge named four of them: the fuel can and the fist over it, the lamp beside the cage, the cage, the broken wagon (`work/night-look/judge10/judgement.md`, point 2).
 
-**Not finished.** The first models were looked at in Blender only. They have not been drawn by the game, compared with The Bunker or measured on the card: Felipe began to play before the first build was done. See "Next step".
+**Not finished.** The models are made and pass their tests. They have been looked at in Blender only: not yet drawn by the game, compared with The Bunker in its light or measured on the card, because Felipe plays on this computer. See "Next step".
 
 ## What each is and where it comes from
 
@@ -10,10 +10,11 @@ Level pass 7 of `game-production-steps`, hero objects. An outside judge named fo
 | --- | --- | --- | --- |
 | Fuel can, in the hand and on the ground | Poly Haven `metal_jerrycan`, Sean Buckley, CC0. The middle bar of its handle is made round and narrower; its red is faded and painted again with worn edges, rust, mud at the foot and grime at the handle | 6,000 and 899 | 768 |
 | The hand on it | The player's own arm, a new pose `hand_carry` | 6,324, as before | 6,324 |
-| Cage | Made by script: angle iron posts with foot plates and gussets, channel beams, round bars, some bent, rivets, a cable with clamps. The floor is the old one | 7,424 and 954 | under 1,300 |
-| Gate of the shaft | Made by script | 2,508 and 146 | not counted |
+| Cage | Made by script: angle iron posts with foot plates and gussets, channel beams, round bars, some bent, rivets, a cable with clamps. The floor is the old one | 7,572 and 954 | under 1,300 |
+| Gate of the shaft | Made by script | 2,740 and 146 | not counted |
 | Bell beside the cage, its bracket and cord, and the guide rails behind | Made by script. What the judge took for a lamp of six flat faces is the signal bell | 2,994 and 430, the old timber included | not counted |
-| Wagon | Made by script: planks with thickness and split ends, iron bands with bolts, wheels with flange and five spokes, coal in lumps | 12,444 and 2,684 | 528 |
+| Wagon | Made by script: planks with thickness and split ends, iron bands with bolts, wheels with flange and five spokes, coal in lumps | 12,898 and 2,471 | 528 |
+| Crank box and its handle | Made by script | 2,068 and 324 | 446 |
 
 No free model was found for the cage, the bell or the wagon: the survey in `scanned-models.md` says so, and Poly Haven's list of 522 models was searched again by name and tag. Poly Haven's `metal_jerrycan_green` was seen in that list and not compared.
 
@@ -37,35 +38,41 @@ The rules, the hashed state, places and collision are not touched. The dream kee
 
 ## How to build
 
-`bash tools/near_things/build.sh`, with the downloads in `work/near/sources`; the arm with `bash tools/hand/build.sh arm hand_carry --no-bake --skin <picture>`, then copy the mesh to `assets/gen/hand/meshes`.
+On GitHub, without this computer: push to the branch `check-art/near-things`. `.github/workflows/near-things.yml` fetches the sources, makes everything with Blender 5.0.1, compares the meshes with those held (`compare.py`), draws 23 views (`draw.py`) and runs the game's tests of the hands, the near things and the wagon with the new files in place. It takes about 15 minutes. `gh run download <run>` brings `near-small` (views, sizes) and `near-made` (the files), which are copied over `assets/gen` by hand.
 
-## Written, to be made again in Blender
+Here: `bash tools/near_things/build.sh`, with `metal_jerrycan`, `green_metal_rust`, `rough_wood` and `rust_coarse_01` in `work/near/sources`. `SOURCES`, `TEXTURES`, `RUST`, `NEAR_WORK` and `MINER_WORK` name other folders. The hand is made too when `SKIN` is set; its picture is not read, because the skin is not baked again.
 
-The scripts were changed while no program could run. The meshes in `assets/gen/near` are still the first ones.
+The sources are Poly Haven's at 1k, and MPFB 2.0.18 from extensions.blender.org, checked by its SHA-256.
 
-- **Coal** (`lump`, `coal` and `dust` in `forge.py` and `wagon.py`): balls cut by planes and chipped, the three greatest with 320 small faces, in place of hulls of 16 points; a low heap of coal dust under them, of the mine's `culm`. By count the wagon comes to about 12,960 triangles; the test allows 13,000.
-- **Crank box** (`crank` in `cage.py`): back plate, box with a rim above and below, lid with bolts, bearing, pawl, round pipe. It has no mesh yet, so the game still draws the old one.
+A mesh whose script did not change came out of GitHub's Blender byte for byte as the one made here. The three pictures of the can differ by a few bytes, so the held ones stay.
 
-- **The hand** (`hand_carry` in `holds.py`): the forearm drops more steeply. As made, the sleeve still shows where the eye cuts it off, 10 cm ahead; `the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane` is red until the arm is made again. Worked out, it then passes below the picture with about 1.7 to spare in the hand's units.
-- **The wagon's loose board** is turned in: it reached 155 cm from the middle of the tile, of 150 allowed. `the_wrecked_cart_lies_inside_its_own_tile` is red until then.
+## Made again on GitHub
 
-One command makes all of them:
+Run 52410133420 made what was owed; its pictures showed new faults, which run 52412022158 made again. The files in `assets/gen` are from the second.
 
-```
-SKIN=C:/Projects/Tickora/work/hand/skins/middleage_lightskinned_male_diffuse.png MINER_WORK=C:/Projects/Tickora/work/trees/flame/work/miner SOURCES=C:/Projects/Tickora/work/models-in TEXTURES=C:/Projects/Tickora/work/cc0 RUST=C:/Projects/Tickora/work/things/cc0 NEAR_WORK=C:/Projects/Tickora/work/near bash tools/near_things/build.sh
-```
+- **Wagon**, 12,898 and 2,471 triangles: broken coal over dust, crumbs along the dust's rim, splinters with two teeth and no longer like combs, and the loose board inside its tile. `the_wrecked_cart_lies_inside_its_own_tile` is green.
+- **Crank box**, 1,248 and 212, and its **handle**, 820 and 112: a ratchet with slanted teeth, a forged arm, a nut and a turned wooden grip, as thick and in the same place as the old one. It is in the game, in `lift` of `look/events.rs`; the axle, the turn and the place of the grip are the old ones. The dream keeps the old box and handle.
+- **Cage** 7,572 and **gate** 2,740: their bars are round, with closed ends.
+- **The hand** on the can: the forearm drops below the picture.
 
-Then the crank box is put in: name `meshes/near_crank.glb` and `meshes/near_crank_far.glb` in `look/near.rs`, give `Near` a `crank`, and draw it in `lift` of `look/events.rs` where `hand_winch` gives the old box. The handle stays. The dream keeps the old box.
+Behind the sleeve the same test had a second fault. The new can hangs 3.5 lower than the old one, so when it comes up from the ground or is held low at the crank, with the eye looking up, it reached out of the body. `CAN_SET_DOWN` in `hands.rs` was changed for it, and the test of the can that comes from below now measures from that number. Run 52413946338: all 25 tests of the hands, the near things and the wagon are green, and the meshes came out as those held.
+
+## Looked at
+
+Every view of both runs, beside `steam-1`. These are drawings by Blender in a plain light, not by the game.
+
+- The fingers close round the middle bar and their tips come out under it. Seen from the player's eye it reads as a hand that carries.
+- Edges of plates, beams and planks are chamfered. The crank is the best of them.
+- **Still weak:** the hand has one dull brown over skin and nails, where The Bunker's has light, dirt and creases; the wrist is bent sharply; the dust beside the wagon is flat with a hard rim; the large lumps of coal have smooth faces in Blender; the cut ends of planks show stripes; the yellow paint is soft from near.
 
 ## What GitHub found, and mended
 
-Runs 52393673720 and 52401246465. Four tests stay red in the release job on Linux: the two that wait for Blender, the baked light, and the stored pictures. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
+Runs 52393673720 and 52401246465, before the things were made again. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
 
 ## Next step
 
-1. When no game runs and 11.5 GB are free: run the command above and look at the wagon and the crank box, then put the box in.
-2. Build `mine_shot` in `target/near`. Run `work/near/shots.sh <program> after`, and the same with `work/things/bin/mine_shot.exe` into `before`. The kit is kit 32; `KIT=<folder>` names another.
-3. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`; mend; lay `work/night-look/near-things.jpg`.
-4. Measure `mine_walk_cost` before and after, at the slowest place, the cage and the wagon.
-5. Delete `target/near`.
-6. After the branches are joined, bake the light once: the wagon is part of it, so `tests/bounce.rs` may be red until then.
+1. When no game runs on this computer and 11.5 GB are free: build `mine_shot` in `target/near`. Run `work/near/shots.sh <program> after`, and the same with `work/things/bin/mine_shot.exe` into `before`. The kit is kit 32; `KIT=<folder>` names another.
+2. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`, the crank with a hand on it too; mend; lay `work/night-look/near-things.jpg`.
+3. Measure `mine_walk_cost` before and after, at the slowest place, the cage and the wagon. The frame time is not measured yet.
+4. Delete `target/near`.
+5. After the branches are joined, bake the light once: the wagon is part of it, so `tests/bounce.rs` is red until then. The stored pictures wait for Felipe's yes.
