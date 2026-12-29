@@ -192,6 +192,22 @@
   ]
  },
  {
+  "asset": "rust_coarse_01",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rust_coarse_01/rust_coarse_01_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rust_coarse_01",
+  "licence": "CC0 1.0",
+  "author": "Dimitrios Savva, Rico Cilliers",
+  "sha256": "6d6398e74ebfe2d4ecda4655016e1d7351a6f2e6dc5770da819868637dbdd5c1",
+  "files": [
+   "rust_coarse_01_1k_AmbientOcclusion.jpg",
+   "rust_coarse_01_1k_Color.jpg",
+   "rust_coarse_01_1k_Displacement.jpg",
+   "rust_coarse_01_1k_NormalGL.jpg",
+   "rust_coarse_01_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "rusty_metal_02",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_02/rusty_metal_02_diff_1k.jpg",

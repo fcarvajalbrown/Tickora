@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && { pwd -W 2>/dev/null || pwd; })"
+root="$(cd "$here/../.." && { pwd -W 2>/dev/null || pwd; })"
+blender="${BLENDER:-/c/Program Files/Blender Foundation/Blender 5.0/blender.exe}"
+sources="${SOURCES:-$root/work/near/sources}"
+made="${NEAR_WORK:-$root/work/near}/made"
+out="$root/assets/gen/near"
+jerrycan="$sources/metal_jerrycan"
+threads="${NEAR_THREADS:-4}"
+mkdir -p "$made" "$out/meshes"
+"$blender" -b -t "$threads" --python-exit-code 1 -P "$here/can.py" -- --out "$made" --model "$jerrycan/metal_jerrycan.gltf"
+"$blender" -b -t "$threads" --python-exit-code 1 -P "$here/build.py" -- --out "$made" --old "$root/assets/gen/mine/meshes"
+python "$here/paint_can.py" "$made" "$out" --model "$jerrycan"
+python "$here/sheets.py" "$out" --textures "${TEXTURES:-$sources}" --rust "${RUST:-$sources}"
+cp "$made"/near_*.glb "$out/meshes/"
+if [ -n "${SKIN:-}" ]; then
+    HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm hand_carry --no-bake --skin "$SKIN"
+    cp "$made/hand_carry.glb" "$root/assets/gen/hand/meshes/"
+fi

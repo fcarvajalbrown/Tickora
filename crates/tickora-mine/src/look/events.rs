@@ -4,7 +4,7 @@ use tickora_play::collapse::Stage;
 use tickora_render::{FogArea, Mesh, MeshInstance, Primitive, Rotator};
 
 use super::{
-    Eye, Frame, TILE, centre, gallery, hash, in_view, laid, objects, opening_yaw, tunnel_yaw,
+    Eye, Frame, TILE, centre, gallery, hash, in_view, laid, near, objects, opening_yaw, tunnel_yaw,
 };
 use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
@@ -290,14 +290,18 @@ impl Frame<'_> {
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
         let yaw = opening_yaw(self.grid(), tile);
         let parts: &objects::Objects = &self.assets.objects;
-        self.place(&parts.lift_landing, [x, y, 0.0], yaw);
-        self.instances
-            .extend(parts.hand_winch([x, y], yaw, *self.mine.crank()));
+        let away = (x - self.eye.location[0]).hypot(y - self.eye.location[1]);
+        let near = near::near();
+        self.place(near.landing.seen_from(away), [x, y, 0.0], yaw);
+        self.place(near.crank.seen_from(away), [x, y, 0.0], yaw);
+        let [_, mut handle] = parts.hand_winch([x, y], yaw, *self.mine.crank());
+        handle.mesh = near.crank_handle.seen_from(away).clone();
+        self.instances.push(handle);
         if !self.mine.cage_is_here() {
-            self.place(&parts.lift_gate, [x, y, 0.0], yaw);
+            self.place(near.gate.seen_from(away), [x, y, 0.0], yaw);
         }
         if let Some(height) = cage_height(self.mine) {
-            self.place(&parts.lift, [x, y, height], yaw);
+            self.place(near.cage.seen_from(away), [x, y, height], yaw);
         }
         self.point([x, y, 195.0], [0.5, 0.72, 1.0], 1.0, 420.0);
         if let Some(from_the_shaft) = self.lights.last_mut() {

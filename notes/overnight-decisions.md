@@ -1815,3 +1815,16 @@ On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, draw
 | The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
 | The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
 | The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |
+
+## The things nearest the eye (open, for Felipe)
+
+On `overnight/near-things`; `docs/design/near-things.md`. Not drawn by the game yet. Our notes and pictures of The Bunker show its hands and tools close, and no fuel can carried like this was looked for.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which fuel can | a. Poly Haven's pressed steel can with three bars to its handle, the middle one made round (recommended: a modeller's work, the size of the old one). b. A can made by script with a single round handle | a. | `can.py` in `tools/near_things` |
+| How the can is held | a. Seen from its broad side, spout to the left where the lantern lights it (recommended: spout, cap and grip are all in view). b. Spout to the right, as before | a. It is tipped to the left when poured | `CAN_YAW` in `hands.rs`, `hand_carry` in `holds.py` |
+| The number pressed in the can, 20L | a. Left, it is part of the pressed steel (recommended). b. Smoothed away | a. | the relief picture in `paint_can.py` |
+| The cage in the dream | a. The old one, so that the dream's picture stays (recommended until he has seen the new one). b. The new one there too | a. | `cage` in `look/dream.rs` |
+| The old can, wagon and cage files | a. Left, as the old hand files were (recommended: the tools and their tests stay as they are). b. Taken out with their specs | a. | delete them from `specs/mine` and build the kit again |
+| Triangles of a frame without the kit | a. Two limits: the place and the arm 42,232, which is the old 43,000 less the old can, and the near things 14,000 plus the can in the hand (recommended: each says by name what has grown). b. One flat, higher limit. The heaviest frame has 53,017 in all. c. A coarser can in the hand | a. | `PLACE_AND_ARM` and `NEAR_THINGS` in `look/mod.rs` |

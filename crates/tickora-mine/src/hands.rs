@@ -12,7 +12,7 @@ use tickora_render::{
 
 use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::dream::Dream;
-use crate::look::Eye;
+use crate::look::{Eye, near};
 use crate::movement::{RUN_STRIDE_CM, STATION_TUNING, WALK_STRIDE_CM};
 use crate::objects::{FRESH_WOOD, Grip};
 use crate::shared;
@@ -31,12 +31,11 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [50.0, 17.0, -12.5];
+const CAN_REST: [f64; 3] = [54.0, 17.0, -16.0];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
-const CAN_SET_DOWN: [f64; 3] = [-12.0, -4.0, -46.0];
-const CAN_ARM_PITCH: f64 = 46.0;
-const CAN_ARM_YAW: f64 = -18.0;
-const CAN_AT_THE_FILLER: [f64; 3] = [10.0, 12.0, 9.0];
+const CAN_SET_DOWN: [f64; 3] = [-20.0, -9.0, -42.0];
+const CAN_YAW: f64 = -100.0;
+const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 3.0, 17.0];
 const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
@@ -71,7 +70,7 @@ const REACH_ROLL: f64 = 28.0;
 const REACH_PITCH: f64 = 8.0;
 const REACH_YAW: f64 = 22.0;
 const CAN_SCALE: f64 = 0.8;
-const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
+const CAN_HANDLE: [f64; 3] = [-1.6, 0.3, 44.2];
 const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
@@ -713,7 +712,7 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
         scene.instances.extend(carried_can().map(|mesh| {
             let mut instance = held_at(mesh, offset, 0.0);
-            instance.rotation.roll = pose.pouring;
+            instance.rotation.roll = -pose.pouring;
             instance
         }));
     }
@@ -906,6 +905,7 @@ const HANDS: Embedded = Embedded {
         "materials/hand_flesh.material.json",
         "materials/hand_sleeve.material.json",
         "meshes/hand_can.glb",
+        "meshes/hand_carry.glb",
         "meshes/hand_lamp.glb",
         "meshes/hand_lamp_flame.glb",
         "meshes/hand_lamp_shutter.glb",
@@ -934,6 +934,14 @@ fn held(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh>
     let mut mesh = Mesh::clone(mesh);
     for primitive in &mut mesh.primitives {
         shared::normal_map(primitive);
+        turned(primitive, turn);
+    }
+    Arc::new(mesh)
+}
+
+fn turned_whole(mesh: &Mesh, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    for primitive in &mut mesh.primitives {
         turned(primitive, turn);
     }
     Arc::new(mesh)
@@ -1003,10 +1011,6 @@ pub(crate) fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
     }
 }
 
-fn gripping_the_handle(p: [f64; 3]) -> [f64; 3] {
-    yawed(pitched([p[0], -p[2], p[1]], CAN_ARM_PITCH), CAN_ARM_YAW)
-}
-
 fn upright(p: [f64; 3]) -> [f64; 3] {
     p
 }
@@ -1030,8 +1034,10 @@ fn open_palm(p: [f64; 3]) -> [f64; 3] {
 }
 
 fn hanging_can(p: [f64; 3]) -> [f64; 3] {
-    let [x, y, z] = [0, 1, 2].map(|i| (p[i] - CAN_HANDLE[i]) * CAN_SCALE);
-    [-y, x, z]
+    yawed(
+        [0, 1, 2].map(|i| (p[i] - CAN_HANDLE[i]) * CAN_SCALE),
+        CAN_YAW,
+    )
 }
 
 fn assets() -> &'static Assets {
@@ -1045,10 +1051,10 @@ fn assets() -> &'static Assets {
             flame: held(&set, "hand_lamp_flame", upright),
             shutter: held(&set, "hand_lamp_shutter", upright),
             can_arm: Arc::new(leading_out_of_view(
-                straightened(&held(&set, "hand_can", gripping_the_handle)),
+                straightened(&held(&set, "hand_carry", upright)),
                 CAN_SLEEVE_BEYOND_CM,
             )),
-            can: rig!("fuel_can", hanging_can),
+            can: turned_whole(&near::near().can.close, hanging_can),
             reach_arm: arm(&set, "hand_reach", open_palm),
             crank_arm: crank_arm(&held(&set, "hand_can", upright)),
             prop_arm: arm(&set, "hand_can", behind_the_haft),
@@ -1477,6 +1483,51 @@ mod tests {
     }
 
     #[test]
+    fn the_fist_is_closed_round_the_bar_of_the_can_and_not_through_it() {
+        let [arm, _] = carried_can();
+        let bar = yawed([1.0, 0.0, 0.0], CAN_YAW);
+        let beside = [bar[1], -bar[0], 0.0];
+        let flesh = arm.primitives.iter().find(|p| p.material == "hand_flesh");
+        let round: Vec<[f64; 2]> = (flesh.unwrap().positions.iter())
+            .map(|at| at.map(f64::from))
+            .filter(|at| dot(*at, bar).abs() < 3.0)
+            .map(|at| [dot(at, beside), at[2]])
+            .collect();
+        let nearest = round.iter().map(|[x, z]| x.hypot(*z));
+        let nearest = nearest.fold(f64::MAX, f64::min);
+        assert!(nearest > 0.35, "{nearest} cm from the middle of the bar");
+        for (name, side) in [
+            ("over", [0.0, 1.0]),
+            ("under", [0.0, -1.0]),
+            ("before", [1.0, 0.0]),
+            ("behind", [-1.0, 0.0]),
+        ] {
+            let held = round.iter().any(|[x, z]| {
+                let out = x.hypot(*z);
+                out < 2.4 && x * side[0] + z * side[1] > 0.8 * out
+            });
+            assert!(held, "nothing of the hand {name} the bar");
+        }
+    }
+
+    #[test]
+    fn the_spout_is_over_the_filler_when_the_can_is_poured() {
+        const SPOUT_CM: [f64; 3] = [14.0, -3.6, 43.0];
+        const FILLER_CM: [f64; 3] = [-55.0, 13.0, 129.5];
+        const NEAREST_CM: f64 = 150.0 + HALF_WIDTH_CM as f64;
+        let hand = [0, 1, 2].map(|i| CAN_REST[i] + CAN_AT_THE_FILLER[i]);
+        let tip = rolled(hanging_can(SPOUT_CM), -CAN_POURS);
+        let [ahead, right, up] = [0, 1, 2].map(|i| hand[i] + tip[i]);
+        for stands in [NEAREST_CM, f64::from(crate::power::GENERATOR_REACH_CM)] {
+            let away = stands + FILLER_CM[1];
+            let aside = right / ahead + FILLER_CM[0] / away;
+            let above = up / ahead - (FILLER_CM[2] - look::EYE_HEIGHT_CM) / away;
+            assert!(aside.abs() < 0.03, "{stands}: {aside}");
+            assert!((0.0..0.05).contains(&above), "{stands}: {above}");
+        }
+    }
+
+    #[test]
     fn a_can_comes_from_below_and_is_poured_before_it_goes() {
         let fetch = |ticks| {
             played(&[
@@ -1489,7 +1540,7 @@ mod tests {
             let runner = fetch(ticks);
             pose(runner.sim(), runner.tick(), false).carrying.unwrap()[2]
         };
-        assert!(height(1) < CAN_REST[2] - 44.0);
+        assert!(height(1) < CAN_REST[2] + CAN_SET_DOWN[2] + 2.0);
         for ticks in 1..REACH_TICKS {
             let step = height(ticks + 1) - height(ticks);
             assert!((-1.0..7.0).contains(&step), "{ticks}: {step}");
@@ -1508,7 +1559,7 @@ mod tests {
         };
         assert!(at(REACH_TICKS).pouring.abs() < 1.0);
         assert!(at(REACH_TICKS / 2).pouring > CAN_POURS * 0.9);
-        assert!(at(1).carrying.unwrap()[2] < CAN_REST[2] - 44.0);
+        assert!(at(1).carrying.unwrap()[2] < CAN_REST[2] + CAN_SET_DOWN[2] + 2.0);
         assert!(at(0).carrying.is_none());
     }
 

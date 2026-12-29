@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 use super::blocks::{BLOCK_BYTES, Blocks, Place};
 use super::cost::FrameCost;
 use super::packed::{self, Parts, Shape};
-use super::pages::{Kept, Pages};
+use super::pages::{Kept, Pages, ROOM_AFTER_LOADING_BYTES};
 use super::sight::{self, Sight, Solid};
 use super::stream::Stream;
 use crate::math::{Mat4, Vec3};
@@ -494,6 +494,11 @@ impl Geometry {
             }
             entry.bytes = Vec::new();
         }
+    }
+
+    pub(super) fn leave_room(&mut self, device: &wgpu::Device, cost: &mut FrameCost) {
+        self.pages
+            .leave_room(device, ROOM_AFTER_LOADING_BYTES, cost);
     }
 
     pub(super) fn page(&self, page: usize) -> &wgpu::Buffer {

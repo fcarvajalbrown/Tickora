@@ -5,7 +5,9 @@ use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::laid::StandIn;
-use super::{Frame, centre, hash, laid, load_texture, material, quarter, straight, tunnel_yaw};
+use super::{
+    Frame, centre, hash, laid, load_texture, material, near, quarter, straight, tunnel_yaw,
+};
 use crate::grid::{
     CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
 };
@@ -87,7 +89,7 @@ macro_rules! meshes {
     };
 }
 
-const MESHES: [(&str, &[u8]); 45] = meshes![
+const MESHES: [(&str, &[u8]); 44] = meshes![
     "alcove_a",
     "alcove_b",
     "barricade",
@@ -100,7 +102,6 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "cable_over",
     "cable_source",
     "cable_wall",
-    "cart_wreck",
     "chalk_0",
     "chalk_1",
     "chalk_2",
@@ -135,9 +136,10 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "shovel",
 ];
 
-const SOILED_PIECES: [&str; 4] = ["brace_", "planks_", "pipe_stub", "cart_wreck"];
+const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
 const BRACE: &str = "brace_";
+const WRECK: &str = "cart_wreck";
 const CABLE: &str = "cable_";
 
 struct Piece {
@@ -176,6 +178,7 @@ impl Kit {
             let closed = &meshes[name];
             meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE));
         }
+        meshes.insert(WRECK, near::near().wagon.close.clone());
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
         Kit { meshes, plaques }
     }
@@ -384,7 +387,7 @@ impl Plan<'_> {
         for tile in self.grid.marked(CART_WRECK) {
             let [x, y] = centre(self.grid, tile);
             let at = [x + WRECK_SHIFT_CM[0], y + WRECK_SHIFT_CM[1], 0.0];
-            self.add(tile, "cart_wreck", at, WRECK_YAW, ALWAYS_CM);
+            self.add(tile, WRECK, at, WRECK_YAW, ALWAYS_CM);
         }
     }
 
@@ -738,6 +741,9 @@ impl Frame<'_> {
             let (mesh, color) = match instead {
                 StandIn::LeftOut => continue,
                 StandIn::Kit(mesh) => (mesh, None),
+                StandIn::Kept if Arc::ptr_eq(&piece.mesh, &near::near().wagon.close) => {
+                    (near::near().wagon.seen_from(distance), None)
+                }
                 StandIn::Kept => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
             };
             let mut instance = MeshInstance::new(mesh.clone(), piece.location);
@@ -836,7 +842,7 @@ mod tests {
     fn the_wrecked_cart_lies_inside_its_own_tile() {
         let grid = Grid::mine();
         let wrecks: Vec<(Tile, &Piece)> = pieces()
-            .filter(|(_, piece)| piece.mesh.name == "dress_cart_wreck")
+            .filter(|(_, piece)| piece.mesh.name == "near_wagon_wreck")
             .collect();
         assert_eq!(wrecks.len(), 1);
         let (tile, wreck) = wrecks[0];

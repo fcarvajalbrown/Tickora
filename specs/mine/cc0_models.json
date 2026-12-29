@@ -26,6 +26,19 @@
   }
  },
  {
+  "name": "metal_jerrycan",
+  "author": "Sean Buckley",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/metal_jerrycan",
+  "files": {
+   "metal_jerrycan.bin": "d84ce2528b28a477c5309fc289a50a3deb61287265a787bd728e639c5230408c",
+   "metal_jerrycan.gltf": "7ae6f2aa0b7f35e38baa89c1c243312848391a9d1c0e67acf02aa7dac32599ff",
+   "textures/metal_jerrycan_arm_1k.jpg": "fda20dd47d809fd5bd4cd29cd11e77fc2de97bd35569a7efb51fbf78705e659c",
+   "textures/metal_jerrycan_diff_1k.jpg": "64781939c4b3f739c52c335d26473def75d736173f3cc11a50ac2876d511d123",
+   "textures/metal_jerrycan_nor_gl_1k.jpg": "88dd8f6566cc5faa8fee658777115b518642508f23ffa1917128dba9539ae14d"
+  }
+ },
+ {
   "name": "picke_dirty_01",
   "author": "Dennis Halbeck",
   "licence": "CC0 1.0",
