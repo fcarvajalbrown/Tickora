@@ -1260,7 +1260,6 @@ The first three rows are taken as answered, because he put the new roadmap in pl
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
 
-
 ## The look of the mine (open, for Felipe)
 
 The plan is `docs/design/mine-look.md`, its data `specs/mine/look/`. The game reads none of it yet.
@@ -1305,7 +1304,6 @@ The plan is `docs/design/bunker-air.md`. Nothing of it is built. The Bunker's ow
 | Height pictures | white is high; white is deep | white is high, as our scans have it | HPL3: white is deep | turn the picture over while reading |
 | Dust and drops before working objects | yes; wait for objects step 12 | yes, they need no actions | not applicable | the order in "Build steps" |
 | Drops and their sound in the mine | the puddle is chosen when the count starts, so the drop is seen falling; sound and picture apart | the first. It changes the mine's hash once. Not built | not found | leave `drips` in `soundscape.rs` as it is |
-
 
 ## The time of a frame (open, for Felipe)
 
@@ -1408,7 +1406,6 @@ Only proposed, not done:
 | How stains paint | a. Most stains cover and carry their own shine (recommended). b. Most darken and keep the wall's shine, as planned before | Planned as a. This changes the row "How a stain is painted" above | A stain is blended into colour, bumps, shine and gloss | `paints` of each kind in `stains.json` |
 | Dust | a. At each lamp, 80 specks of 2 to 3 cm and 5 soft clouds, none round the eye (recommended). b. A box of 4 m round the eye with motes of 0.15 to 0.4 cm, as planned before | Planned as a | As a; its box round the eye is off | The names `DUST_*` in `bunker-air.md` |
 | The creature's gauges | a. Presence as the hunter's own gauge in place of the director's menace and budget, and a circle of interest for where it goes, with our sum for hearing and the lessons kept (recommended). b. The director as written, the game's rates only as a check | Nothing changed | Presence that fills and drains by the generator; one circle of interest | Does not apply |
-
 
 ## Playing while drawing (open, for Felipe)
 
@@ -1828,3 +1825,14 @@ On `overnight/near-things`; `docs/design/near-things.md`. Not drawn by the game 
 | The cage in the dream | a. The old one, so that the dream's picture stays (recommended until he has seen the new one). b. The new one there too | a. | `cage` in `look/dream.rs` |
 | The old can, wagon and cage files | a. Left, as the old hand files were (recommended: the tools and their tests stay as they are). b. Taken out with their specs | a. | delete them from `specs/mine` and build the kit again |
 | Triangles of a frame without the kit | a. Two limits: the place and the arm 42,232, which is the old 43,000 less the old can, and the near things 14,000 plus the can in the hand (recommended: each says by name what has grown). b. One flat, higher limit. The heaviest frame has 53,017 in all. c. A coarser can in the hand | a. | `PLACE_AND_ARM` and `NEAR_THINGS` in `look/mod.rs` |
+
+## Light that reaches further, and the dark (open, for Felipe)
+
+On `overnight/light-fills`; `docs/design/mine-standard.md`, "The light that stopped dead". Not all of it is drawn yet; that page says what.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| **How dark the mine is with the lantern out.** Takes the place of the row under "The joined look, drawn for the first time" | a. Near walls, the arm and, while the generator is off, the far openings about three times as bright, in dim cold blue, the road between black (recommended: the player finds the way and the dark still frightens). By the numbers it may still be too dark, so it is drawn at one, two and three times this strength. b. A plain stronger light at the eye, 0.45, in the old colour. c. As it was, 0.09, black | a, **not yet seen in a picture**; the sheet `dark-choices.jpg` is still to be made | by its trailers: dim blue walls at both sides, a faint glow at the end, the hand in blue; the middle black | revert the commit "with the lantern out near walls and the arm, and without the generator far openings, show in dim cold blue"; the strength alone is `NIGHT_INTENSITY` |
+| How far the open lantern reaches | the fifth power at 48; the fifth at 30, near walls as before and less ground; the ninth, as before | the first (recommended: the ground 2 to 4 m ahead rises from 25 to 44 of 255, and the far wall from 3.5 to 13) | ground by torch 64 to 71 | `open_falloff` in `look/mod.rs` and `falloff_pow` in `light.json`, 9 |
+| How bright a shaded bulb is from near | white with a soft glow; dimmed as before, beige | white | white bulb, soft glow, lit shade | `seen` in `ceiling_lamps`, `look/mod.rs` |
+| Light back from the floor in the boarded road | 7, as much as in the other roads; 1, as measured, sides black | 7, **not yet seen in a picture** | light boxes whose brightness the level's maker sets | `bounce` in `BOARDED`, `places.rs`, 1 |

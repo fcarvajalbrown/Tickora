@@ -221,6 +221,71 @@ New tests: no group reaches further than 35 cm from its wall at any level; every
 
 **After the merge nothing was run here** but the two builds of `bake_light`, `mine_shot` and `mine_walk_cost`: no library test, no `bounce`, no `cost`. GitHub ran the merged code on `check/roads-floor` (run 52393944462, at ff85ed3e): both lint jobs and nine others pass, three fail and each only in `every_picture_of_the_mine_is_like_its_stored_one`, the stored pictures of the old look; one Windows release job had not ended when this was written. The run before it also failed the test that every maker is named on the credits screen, for the axe and the saw; they are named now.
 
+## The light that stopped dead
+
+Pass 9, final light, on `overnight/light-fills`, after the judgement that marked the mine 4.5 of 10. The game is at step 4. **Work stopped half way because the computer was needed: what is drawn and what is not is said in each row. No frame time was measured after these changes.** One thing was changed at a time, kit 31, 1920x1080; "ground" and "far" are the judge's own boxes, 0 to 255.
+
+| Seen | Cause | Change | Drawn |
+| --- | --- | --- | --- |
+| Black ground ahead of the open lantern | Its reach. The light fell with the ninth power of the way left to 900 cm: at 3 m a twelfth and at 4 m a sixtieth of what it is at 1.1 m. Not the tin, the hand or the can: without the lantern's shadows, and without shadows of what is held, `floor_o_drain_open` stays 25.2 and `walk-1` 5.1. Not the contact shadow on the beam either, 5.1 | `open_falloff` 5 where it was 9 | Yes, by trial with the same number: ground 25.2 to 43.9 in `floor_o_drain_open`, 5.1 to 17.8 in `walk-1` |
+| Opening the lantern darkens the far wall | Two lights, not a fault of shadow: shut, a narrow beam with a reach of 13 m; open, the flame, which gave nothing at 6 m by the same ninth power. `floor_n_brick` does not change because that view is drawn without the shut lantern: a ceiling lamp lights its wall | the same number | Yes: far wall 3.5 to 13.4 in `floor_o_drain_open`; shut it is 31. It is still darker than by the beam, because a round flame spreads and a beam does not |
+| Beige bulbs | `glass_share` dims a bulb near the eye, to a tenth at 1.9 m, so that a bare bulb does not fill the picture with glow. The bulb under a shade is drawn at 0.4 of the size and was dimmed as much | a bulb under a shade is not dimmed by nearness | By trial with ten times the bulb's number, which at that distance is the same: white, soft glow. Closer than 1.9 m, and at 3 to 6 m, not drawn |
+| Inside of the shade dull | not found yet | none. `HOUSING`, the light in the shade, is the next trial | No |
+| Roof and posts beside a lit floor get nothing, corner views | The bounce is there and is baked; the boarded road uses it at 1 with a lamp of 5, the other roads at 14 with 2.5: seven times less comes back | `bounce` 7 in `BOARDED` | **No** |
+| Thin black line in four floors | A gap in the kit, see below | none | Yes |
+| Lantern out: black | "The way through the dark", below | dim cold blue near the player and at far openings, its own commit | **No** |
+
+### The line at 960,555
+
+It is the floor. It also shows with `--unlit`, so it is no light. It leaves when the eye moves 90 cm forward or looks 4 degrees higher, so it is not fixed to the screen; the four views only share their height, their tilt and a place in the middle of a tile, and the joint 7.5 m ahead then falls exactly on row 555. `--pick 960,555` meets nothing there, one row up and down it meets floor.
+
+**Where:** the joint of two floor pieces, at 150 cm from the middle of the tile, where a near piece meets a `_mid` one, for instance `look_floor_stone_0101_0000_a` and `look_floor_stone_0011_1000_b_mid`. Between -15.5 and 15.5 cm across, the near piece's edge lies at -0.12 to -0.07 cm and the `_mid` one's at -0.04: a slit under a millimetre high and 31 cm wide. `coal` has the same heights. **For the kit's maker:** give both levels the same heights along the joint, or a lip that goes under the neighbour.
+
+### The way through the dark
+
+`night` in `light.json`; one number, `NIGHT_INTENSITY`, sets all of it. **Nothing of this has been seen in a picture.** With the lantern out or run down:
+
+- The light at the eye is cold blue, reaches 550 cm as before and falls a little faster.
+- While the generator is off, every end, bend and crossing in sight has a faint light of the same strength at 150 cm over the floor. While it runs, the lamps are the goals. In all six black pictures of the judge no bulb burns.
+- The light at the eye gives way within 6 to 4.5 m of a ceiling lamp while the generator runs. In the unlit roads of a running mine it stays.
+- The arm has no light of its own: the one at the eye already makes it 3.5 times as bright.
+
+Worked out, brightness of the colour times strength times falloff, before the surface. The trial is the picture with 0.45 at the eye in the old colour, `work/drawn/trial/dark/eye45`: by eye the hand, one wall and a chalk number can just be told there, and the middle is black.
+
+| Distance | Before, 0.09 | Now, one time | Two times | Three times | The trial, 0.45 |
+| --- | --- | --- | --- | --- | --- |
+| The hand | 0.056 | 0.196 | 0.39 | 0.59 | 0.28 |
+| 1 m | 0.047 | 0.151 (3.2) | 0.30 | 0.45 | 0.24 |
+| 1.5 m, a side wall | 0.042 | 0.126 (3.0) | 0.25 | 0.38 | 0.21 |
+| 2 m | 0.037 | 0.103 (2.8) | 0.21 | 0.31 | 0.18 |
+| 3 m | 0.026 | 0.062 (2.4) | 0.13 | 0.19 | 0.13 |
+| 4 m | 0.016 | 0.029 (1.8) | 0.06 | 0.09 | 0.08 |
+| 4.5 m | 0.011 | 0.016 (1.5) | 0.03 | 0.05 | 0.05 |
+
+So the light on a near wall is three times what it was, nowhere darker, and even at three times the middle, from 4 m on, is no brighter than in the trial. **By light alone one time stays under the trial, so it may well still look black; two times passes it.** That is why the first drawing compares the three. An opening 9 m off had only the fog's own faint glow. With its light, and rock that gives back 5 to 10 parts of 100, it is about 2.7 to 4.5 times that. In the boarded road the fog lets a sixteenth through, so an opening there will hardly show.
+
+**No box.** The first try kept each light in its tile by a lamp box. That cut the light off in a straight line on the floor, and would have built a second set of shader programs at the first dark moment. A reach of 210 cm needs none: the corner of a tile is 212 cm from its middle, so no tile across a corner is reached, and behind a wall lie 3 m of rock. It reaches 60 cm into the open tiles beside it, which is wanted.
+
+**No jump.** Nothing counts to three any more. The first try also lit openings while the generator ran; in long roads the lamps had then taken all 16 places for lights, and one opening went out at 0.9 of its strength. The test found it on GitHub. Each light fades in from 2 to 4.5 m, so it comes up as the light at the eye leaves it and does not go out when it is nearly reached, and out from 18 to 24 m. `walking_a_road_in_the_dark_no_cold_light_jumps` walks every road under ground in steps of 20 cm, with the generator on and off. A light may change by at most 0.15 of its strength in a step, unless its own tile has just come into sight. Two moments are not covered: switching the lantern off is one step, as a switch is; and in the half second in which the lamps die with the generator, a road with many lamps may have no place yet for its farthest openings, which then come at once.
+
+### Do pale things burn out
+
+Worked out, not drawn. At 1 m the flame is 1.6 times as strong; with the round light, which did not change, a surface gets about 1.45 times the light. Through exposure, curve and grade, only what has a red of about 214 or more today would reach the end of the scale.
+
+- **The lime of `open_c_old_lime`: no.** The judge's brightest twentieth has a brightness of 127, a red of about 165; that becomes about 191.
+- **The pale board in `cc_wall`: not white, but flatter.** By eye its brightest part has a red near 200; that becomes about 227, near the top of the curve, where grain loses contrast. If it does, take 30 with the fifth power, which keeps the old strength near the flame.
+
+### Next step
+
+When the computer is free, in this order. Scripts are in `work/reach`; `tune.patch` there holds the switches of the trials and `exp.sh` draws with them.
+
+1. Build `mine_shot`, `mine_walk_cost` and `tickora-mine-mcp` from `overnight/light-fills` with `build.sh final mcp`, then draw every view of `work/night-look/judge10` with it. Before is `judge10` itself.
+2. Look first at `cc_wall` (pale board) and `open_c_old_lime` (lime), then `open_s_shale`, `ca_east`, `cb_west`, `cg_back` (bounce 7) and `floor_f_drain` (bulb). If the board loses its grain, 30 with the fifth power gives ground 13.6 in `walk-1`. The commands for the joined program, with kit 32, are in `work/night-look/before-drawing.md`, section 7.
+3. Measure with `judge10/scratch/measure.py` and `more.py`, and make `work/night-look/reach.jpg`.
+4. The dark, without another build: `mine_shot --eye-light 1`, `2` and `3` before `dark_1 5.0 11.0 90 -4 dark`, and the same with `13.0 7.0 0 -4 dark`; it scales every cold light. Beside them the trial at 0.45, on `work/night-look/dark-choices.jpg`. Then `walk-3` and `dark-7700` to `dark-8900` with the strength chosen.
+5. Try `HOUSING` 12 and 30 for the inside of the shade.
+6. Frame times at row 7.6, column 7, 305 degrees, with the creature, lantern open and shut: 7.6 ms in the middle and 7.8 slowest before; the limit is 8.5.
+
 ## The joined look, drawn
 
 Pass 9 looked at and pass 11 measured, for the first time with everything in one program (`overnight/all-drawn`, kit 31, bounce baked with it). The twenty-three views of `roads8` again, the corner's eight, and the places of the scenarios with the lantern, the creature and the first fright, all at 1920x1080 and each looked at whole: `work/night-look/roads10`, before beside now on `work/night-look/roads10.jpg`. The times are in [mine-speed.md](mine-speed.md), "The joined look, measured". The game is at step 4: whether this is the target picture is Felipe's to say.
@@ -238,7 +303,7 @@ Pass 9 looked at and pass 11 measured, for the first time with everything in one
 | Seen | Where | What it is |
 | --- | --- | --- |
 | **With the lantern out the road is black** | `walk-3` | See below. A choice for Felipe |
-| A dark line, 48 pixels wide and one high, in the floor 8 m ahead | `floor_b`, `floor_c`, `floor_k`, `floor_q`; `floor_k` of `roads8` has it too | A gap about 30 cm long between two pieces of floor: at `floor_k`, `--pick` finds nothing behind it. For the maker of the floor |
+| A dark line, 48 pixels wide and one high, in the floor 8 m ahead | `floor_b`, `floor_c`, `floor_k`, `floor_q` | A slit between a near and a `_mid` piece of floor. Proved in "The light that stopped dead" |
 | Bands across the glow under a bulb | corner, `ca_east`, `cg_back` | Most likely the haze: it is gathered at a few even steps along the look, and near the bulb the light changes faster than that. Not proved by a change. Steps laid by angle around the bulb are the usual mend, and would change every stored picture with haze |
 | Black flat hollows in a rock wall | end of the drain road, `floor_o_drain`; `floor_k_stone` | Shadow of the ledges, not holes, but it reads as holes. The same in `roads8` |
 | Rock drawn out in stairs where a ledge ends | `track_bend`, `open_s_shale`, `floor_c_lime` | Known: "Beds at other heights" in "Next step" |
@@ -1831,7 +1896,6 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 6. **Then the other sixteen roads,** by the recipe of the twenty-first part and the table of `work/night-look/things-plan.md`, two or three roads a session, each judged and measured before the next.
 
 Scratch files: `work/things`. `kit.sh NAMES`, `kit.sh measure NAMES` and `kit.sh pictures` make and check parts of kit 32; `examples.sh` builds the two programs; `views.txt` holds the forty views; `crop.py` cuts a picture for judging; `vary.sh NAMES` measures with groups left out.
-
 
 **The joined look is drawn and measured, see "The joined look, drawn".** Next: Felipe looks at `work/night-look/roads10.jpg` and answers the open rows in the log; then the gap in the floor, the fuel can and the bands under a bulb. The commands below did it and serve again after a change.
 

@@ -92,7 +92,7 @@ const BOARDED: Air = Air {
     falloff: 1.5,
     shade_keeps: 0.035,
     fog_height_falloff: 0.0,
-    bounce: 1.0,
+    bounce: 7.0,
     haze_by_distance: [(0.0, 1.0); 4],
     glint: 0.0,
 };
