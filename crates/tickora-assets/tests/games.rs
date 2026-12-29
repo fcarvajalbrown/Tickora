@@ -24,10 +24,12 @@ const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const SLEEVE_END_TRIANGLES: usize = 24;
 const AT_THE_CRANK: &str = "hand_can";
-const REMADE: [&str; 5] = [
+const REMADE: [&str; 7] = [
     "dress_cart_wreck",
     "fuel_can",
     "lift",
+    "lift_crank",
+    "lift_crank_handle",
     "lift_gate",
     "lift_landing",
 ];
