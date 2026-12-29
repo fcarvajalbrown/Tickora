@@ -14,3 +14,5 @@ both 1 14_wreck_switch 3.0 6.55 90 -30 open
 both 1 15_floor_c_lime 13.0 2.0 0 -12 torch
 both 1 16_floor_o_drain 13.0 8.4 90 -14 torch
 both 1 17_open_s_shale 6.0 20.1 300 -6 open
+both 1 18_generator 10.0 11.4 270 -20 open
+both 1 19_wagon_edge 3.1 7.55 90 -40 open
