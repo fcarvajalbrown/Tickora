@@ -126,6 +126,7 @@ impl Events {
         self.rubble
             .iter()
             .chain([&self.rubble_vault, &self.slab, &self.weak_roof])
+            .chain(laid::kit().map(|_| &self.prop_aged))
     }
 }
 
