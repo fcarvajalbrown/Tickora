@@ -55,6 +55,13 @@ class Flesh:
         share = (self.rest[:, :3] - head) @ (tail - head) / ((tail - head) @ (tail - head))
         return chosen & (share > beyond)
 
+    def thickness(self, name):
+        bone = self.rig.data.bones[f"{name}.{self.side}"]
+        head, tail = np.array(bone.head_local), np.array(bone.tail_local)
+        axis = (tail - head) / np.linalg.norm(tail - head)
+        off = self.rest[self.part(name), :3] - head
+        return float(np.median(np.linalg.norm(off - (off @ axis)[:, None] * axis, axis=1)))
+
 
 def gap(points, on_bar, bar, radius):
     off = points - np.array(on_bar)
@@ -63,11 +70,11 @@ def gap(points, on_bar, bar, radius):
     return float((np.linalg.norm(off, axis=1) - radius).min())
 
 
-def side_by_side(bones, side, bar, ahead, up):
-    for finger in FINGERS:
+def side_by_side(bones, side, bar, ahead, up, gather=(0.0, 0.0, 0.0, 0.0)):
+    for finger, aside in zip(FINGERS, gather):
         bone = bones[f"finger{finger}-1.{side}"]
         now = direction(bone)
-        spin(bone, up, math.degrees(math.atan2(now.dot(bar), now.dot(ahead))))
+        spin(bone, up, math.degrees(math.atan2(now.dot(bar), now.dot(ahead))) - aside)
 
 
 def laid_in_the_palm(flesh, knuckles, bar, up, radius):
@@ -94,7 +101,7 @@ class Finger:
         self.bones = [flesh.rig.pose.bones[name] for name in names]
         self.heads = [(across @ np.array([*bone.head, 1.0]))[:2] for bone in self.bones]
         self.bar, self.radius = bar, radius
-        self.deepest = min(FINGER_GIVES_M, self.gaps(self.bent((0, 0, 0)))[0])
+        self.sides = (flesh.now()[chosen] - np.array(on_bar)) @ np.array(bar)
 
     def bent(self, bends):
         points, turn = self.still.copy(), np.eye(3)
@@ -116,6 +123,7 @@ class Finger:
         return behind + GAPS_COUNT * sum(max(gap, 0.0) for gap in gaps)
 
     def close(self):
+        self.deepest = min(FINGER_GIVES_M, self.gaps(self.bent((0, 0, 0)))[0])
         best = min(product(*(range(0, most + 1, WIDE_STEP) for most in MOST)), key=self.looseness)
         near = [range(max(bend - WIDE_STEP, 0), min(bend + WIDE_STEP, most) + 1) for bend, most in zip(best, MOST)]
         best = min(product(*near), key=self.looseness)
@@ -183,8 +191,7 @@ def wrist_bend(rig, side):
     return math.degrees(hand.angle(direction(bones[f"lowerarm02.{side}"])))
 
 
-def close_on_a_bar(rig, signs, side, skin, spec):
-    flesh = Flesh(skin, rig, side)
+def hand_frame(rig, signs, side):
     bones = rig.pose.bones
     normal = palm_normal(rig, side, signs[side])
     heads = [bones[f"finger{finger}-1.{side}"].head.copy() for finger in FINGERS]
@@ -193,6 +200,13 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     ahead = (ahead - bar * ahead.dot(bar)).normalized()
     up = bar.cross(ahead)
     assert up.dot(normal) < 0.0
+    return normal, heads, bar, ahead, up
+
+
+def close_on_a_bar(rig, signs, side, skin, spec):
+    flesh = Flesh(skin, rig, side)
+    bones = rig.pose.bones
+    normal, heads, bar, ahead, up = hand_frame(rig, signs, side)
     side_by_side(bones, side, bar, ahead, up)
     knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"]
     on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"])
