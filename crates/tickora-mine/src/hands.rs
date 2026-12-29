@@ -78,9 +78,13 @@ const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const SLEEVE: &str = "hand_sleeve";
 const SLEEVE_ELBOW: f64 = 0.75;
 const SLEEVE_BENDS_FROM: f64 = 0.4;
+const SLEEVE_ROUNDS_OVER: f64 = 0.2;
+const SLEEVE_WIDENS: f64 = 0.23;
+const SLEEVE_DENT_CM: f64 = 0.35;
+const SLEEVE_DENTS_KEPT: f64 = 0.35;
 const SLEEVE_LONG_CM: f64 = 28.8;
 const SLEEVE_BEYOND_CM: f64 = 72.0;
-const CAN_SLEEVE_BEYOND_CM: f64 = 20.0;
+const HELD_SLEEVE_BEYOND_CM: f64 = 20.0;
 const UPPER_ARM_GIRTH_CM: f64 = 5.4;
 const BEHIND_THE_SHOULDER_CM: f64 = 20.0;
 const FALL_CM: f64 = 40.0;
@@ -401,6 +405,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
             straight,
             girth: ring.girth * cap.cos(),
             cap: -cap,
+            round: 0.0,
         }
     });
     let far = UPPER_ARM_CM + BEHIND_THE_SHOULDER_CM;
@@ -417,6 +422,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
             straight: 1.0,
             girth: UPPER_ARM_GIRTH_CM * front.cos() * back.cos(),
             cap: front - back,
+            round: 0.0,
         }
     });
     upper.name = format!("{}_upper", arm.name);
@@ -438,13 +444,17 @@ fn straightened(arm: &Mesh) -> Mesh {
         return arm.clone();
     };
     let rings = rings(sleeve);
+    let bend = &ring_at(&rings, SLEEVE_BENDS_FROM).1;
     let [cuff, elbow] =
         [SLEEVE_BENDS_FROM, SLEEVE_ELBOW].map(|part| middle_of(sleeve, &ring_at(&rings, part).1));
+    let slim = girth_of(sleeve, bend, cuff);
     let axes = axes_along(unit([0, 1, 2].map(|i| cuff[i] - elbow[i])));
     let start = axes.map(|axis| dot(axis, cuff));
     let straight = resleeved(&aimed(arm, axes), |ring| {
         let bent = ring.part > SLEEVE_BENDS_FROM;
         let beyond = (ring.part - SLEEVE_BENDS_FROM) * SLEEVE_LONG_CM;
+        let round = smooth((ring.part - SLEEVE_BENDS_FROM) / SLEEVE_ROUNDS_OVER);
+        let even = slim * (1.0 + SLEEVE_WIDENS * (ring.part - SLEEVE_BENDS_FROM).max(0.0));
         Laid {
             middle: if bent {
                 [start[0] - beyond, start[1], start[2]]
@@ -452,12 +462,15 @@ fn straightened(arm: &Mesh) -> Mesh {
                 ring.middle
             },
             straight: smooth(ring.part / SLEEVE_BENDS_FROM),
-            girth: ring.girth,
+            girth: ring.girth + (even - ring.girth) * round,
             cap: 0.0,
+            round,
         }
     });
     let back = [0, 1, 2].map(|i| axes.map(|axis| axis[i]));
-    aimed(&straight, back)
+    let mut whole = aimed(&straight, back);
+    relit(&mut whole, SLEEVE_BENDS_FROM);
+    whole
 }
 
 fn quarter_turn(part: f64) -> f64 {
@@ -508,6 +521,14 @@ fn middle_of(sleeve: &Primitive, ring: &[usize]) -> [f64; 3] {
     })
 }
 
+fn girth_of(sleeve: &Primitive, ring: &[usize], middle: [f64; 3]) -> f64 {
+    let far = ring.iter().map(|vertex| {
+        let spoke = [0, 1, 2].map(|i| f64::from(sleeve.positions[*vertex][i]) - middle[i]);
+        dot(spoke, spoke).sqrt()
+    });
+    far.sum::<f64>() / ring.len() as f64
+}
+
 struct Ring {
     part: f64,
     middle: [f64; 3],
@@ -519,6 +540,7 @@ struct Laid {
     straight: f64,
     girth: f64,
     cap: f64,
+    round: f64,
 }
 
 fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
@@ -542,14 +564,7 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         let from_the_middle = |vertex: usize, at: &[[f32; 3]]| {
             [0, 1, 2].map(|i| f64::from(at[vertex][i]) - middle[i])
         };
-        let girth = ring
-            .iter()
-            .map(|vertex| {
-                let spoke = from_the_middle(*vertex, &sleeve.positions);
-                dot(spoke, spoke).sqrt()
-            })
-            .sum::<f64>()
-            / ring.len() as f64;
+        let girth = girth_of(sleeve, ring, middle);
         let to = laid(&Ring {
             part: *part,
             middle,
@@ -564,9 +579,10 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         });
         let swung = |v: [f64; 3]| turned_by(then, now.map(|axis| dot(axis, v)));
         for &vertex in ring {
-            let spoke = swung(from_the_middle(vertex, &sleeve.positions));
             let size = to.girth / girth.max(1e-9);
-            sleeve.positions[vertex] = [0, 1, 2].map(|i| (to.middle[i] + spoke[i] * size) as f32);
+            let spoke = swung(from_the_middle(vertex, &sleeve.positions)).map(|v| v * size);
+            let spoke = rounded(spoke, wanted, to.girth, to.round);
+            sleeve.positions[vertex] = [0, 1, 2].map(|i| (to.middle[i] + spoke[i]) as f32);
             let normal = swung(sleeve.normals[vertex].map(f64::from));
             let (sin, cos) = to.cap.sin_cos();
             let ahead = [sin, 0.0, 0.0];
@@ -580,6 +596,48 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         }
     }
     mesh
+}
+
+fn rounded(spoke: [f64; 3], along: [f64; 3], girth: f64, round: f64) -> [f64; 3] {
+    let lean = dot(spoke, along);
+    let out = [0, 1, 2].map(|i| spoke[i] - along[i] * lean);
+    let far = dot(out, out).sqrt().max(1e-9);
+    let dent = SLEEVE_DENT_CM * ((far - girth) * SLEEVE_DENTS_KEPT / SLEEVE_DENT_CM).tanh();
+    let reach = far + (girth + dent - far) * round;
+    [0, 1, 2].map(|i| along[i] * lean * (1.0 - round) + out[i] / far * reach)
+}
+
+fn relit(arm: &mut Mesh, beyond: f64) {
+    let Some(sleeve) = arm
+        .primitives
+        .iter_mut()
+        .find(|part| part.material == SLEEVE)
+    else {
+        return;
+    };
+    let key = |vertex: usize| sleeve.positions[vertex].map(|v| (v * 1_000.0).round() as i64);
+    let mut facing: BTreeMap<[i64; 3], [f64; 3]> = BTreeMap::new();
+    for face in sleeve.indices.chunks(3) {
+        let face = [0, 1, 2].map(|corner| face[corner] as usize);
+        let [a, b, c] = face.map(|vertex| sleeve.positions[vertex].map(f64::from));
+        let edge = |to: [f64; 3]| [0, 1, 2].map(|i| to[i] - a[i]);
+        let normal = cross(edge(b), edge(c));
+        for vertex in face {
+            let sum = facing.entry(key(vertex)).or_default();
+            *sum = [0, 1, 2].map(|i| sum[i] + normal[i]);
+        }
+    }
+    let bent: Vec<(usize, [f64; 3])> = (0..sleeve.positions.len())
+        .filter(|vertex| 1.0 - f64::from(sleeve.uvs[*vertex][1]) > beyond)
+        .filter_map(|vertex| Some((vertex, unit(*facing.get(&key(vertex))?))))
+        .collect();
+    let agree: f64 = bent
+        .iter()
+        .map(|(vertex, normal)| dot(*normal, sleeve.normals[*vertex].map(f64::from)))
+        .sum();
+    for (vertex, normal) in bent {
+        sleeve.normals[vertex] = normal.map(|v| (v * agree.signum()) as f32);
+    }
 }
 
 fn aimed(arm: &Mesh, axes: [[f64; 3]; 3]) -> Mesh {
@@ -957,6 +1015,11 @@ fn arm(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> 
     Arc::new(leading_out_of_view(arm, SLEEVE_BEYOND_CM))
 }
 
+fn held_arm(set: &AssetSet, name: &str) -> Arc<Mesh> {
+    let arm = straightened(&held(set, name, upright));
+    Arc::new(leading_out_of_view(arm, HELD_SLEEVE_BEYOND_CM))
+}
+
 fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
@@ -1051,14 +1114,11 @@ fn assets() -> &'static Assets {
         let set = AssetSet::load_what_works(&HANDS).with_normal_maps();
         let textures = set.textures.iter();
         Assets {
-            lamp_arm: arm(&set, "hand_lamp", upright),
+            lamp_arm: held_arm(&set, "hand_lamp"),
             lantern: held(&set, "hand_lantern", upright),
             flame: held(&set, "hand_lamp_flame", upright),
             shutter: held(&set, "hand_lamp_shutter", upright),
-            can_arm: Arc::new(leading_out_of_view(
-                straightened(&held(&set, "hand_carry", upright)),
-                CAN_SLEEVE_BEYOND_CM,
-            )),
+            can_arm: held_arm(&set, "hand_carry"),
             can: turned_whole(&near::near().can.close, hanging_can),
             reach_arm: arm(&set, "hand_reach", open_palm),
             crank_arm: crank_arm(&held(&set, "hand_can", upright)),
@@ -1455,6 +1515,35 @@ mod tests {
             for at in open {
                 let away = [0, 1, 2].map(|i| at[i] - cuff[i]);
                 assert!(dot(away, away).sqrt() < 6.0, "{}: {away:?}", arm.name);
+            }
+        }
+    }
+
+    #[test]
+    fn no_groove_runs_across_a_held_sleeve_at_the_elbow() {
+        const FROM: f64 = 0.45;
+        const STEEPEST: f64 = 0.4;
+        for arm in [&assets().lamp_arm, &assets().can_arm] {
+            let sleeve = sleeve_of(arm).unwrap();
+            let bends: Vec<(f64, Vec<usize>)> = (rings(sleeve).into_iter())
+                .filter(|(part, _)| *part > FROM)
+                .collect();
+            assert!(bends.len() > 10, "{}: {}", arm.name, bends.len());
+            for pair in bends.windows(2) {
+                let [near, far] = [&pair[0].1, &pair[1].1];
+                let middles = [near, far].map(|ring| middle_of(sleeve, ring));
+                let apart = [0, 1, 2].map(|i| middles[1][i] - middles[0][i]);
+                let long = dot(apart, apart).sqrt();
+                assert_eq!(near.len(), far.len(), "{}", arm.name);
+                for (one, other) in near.iter().zip(far) {
+                    let [from, to] = [(one, middles[0]), (other, middles[1])].map(|(at, middle)| {
+                        let at = sleeve.positions[*at].map(f64::from);
+                        let spoke = [0, 1, 2].map(|i| at[i] - middle[i]);
+                        dot(spoke, spoke).sqrt()
+                    });
+                    let steep = (to - from).abs() / long;
+                    assert!(steep < STEEPEST, "{}: {steep} at {}", arm.name, pair[0].0);
+                }
             }
         }
     }
