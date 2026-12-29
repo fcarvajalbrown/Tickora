@@ -34,7 +34,7 @@ The spout points to the left, towards the lantern, so the can is tipped to the l
 
 ## What stays as it was
 
-The rules, the hashed state, places and collision are not touched. The dream keeps the old cage, gate and bell, so its picture should not change; that is not verified by a drawing.
+The rules, the hashed state, places and collision are not touched. The dream keeps the old cage, gate and bell, so its picture should not change; that is not verified by a drawing. All six stored pictures of the dream differ on this branch, before the crank and after it with the same end state; which change moved them was not looked for.
 
 ## How to build
 
