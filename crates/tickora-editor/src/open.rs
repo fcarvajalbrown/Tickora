@@ -18,7 +18,7 @@ use tickora_script::renaming::renaming;
 use tickora_script::wiring::keeping_names;
 
 use crate::carried::told;
-use crate::returning::{backup_named, what_comes_back};
+use crate::returning::{coming, set_anew, starts_there};
 
 const BRINGS_BACK: &str = "Bring back a backup";
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -515,12 +515,8 @@ impl OpenProject {
 
     fn settings_after(&self, set: &Json) -> Result<ProjectFile, String> {
         let about = self.folder.about().with(set)?;
-        match &about.first_level {
-            Some(file) if self.project.level(file).is_none() => {
-                Err(format!("there is no level {file} for the game to start in"))
-            }
-            _ => Ok(about),
-        }
+        starts_there(&about, &self.project)?;
+        Ok(about)
     }
 
     pub(crate) fn what_would_change(&self, about: &Question) -> Result<Vec<String>, String> {
@@ -536,16 +532,7 @@ impl OpenProject {
                 Ok(files.into_iter().chain(start).collect())
             }
             Question::Settings(set) => {
-                let (before, after) = (self.folder.about(), self.settings_after(set)?);
-                let told = |value: Option<Json>| {
-                    value.map_or_else(|| "the usual".to_string(), |value| value.compact())
-                };
-                let pairs = before.settings().into_iter().zip(after.settings());
-                let changes = pairs.filter(|(before, after)| before != after);
-                let lines = changes.map(|((name, before), (_, after))| {
-                    format!("{name}: from {} to {}", told(before), told(after))
-                });
-                let lines: Vec<String> = lines.collect();
+                let lines = set_anew(self.folder.about(), &self.settings_after(set)?);
                 if lines.is_empty() {
                     return Err("the project is set like this already".to_string());
                 }
@@ -572,7 +559,7 @@ impl OpenProject {
                     None => Err(format!("there is no level {file}")),
                 }
             }
-            Question::BringBack(name) => what_comes_back(self, name),
+            Question::BringBack(name) => Ok(coming(self, name)?.lines(self)),
         }
     }
 
@@ -858,8 +845,7 @@ impl OpenProject {
     }
 
     fn bring_back_as_agreed(&mut self, name: &str) -> Result<String, String> {
-        let backup = backup_named(self, name)?;
-        let plan = self.plan_to_bring_back(&backup, Keep::Mine)?;
+        let plan = coming(self, name)?.plan;
         let now = self.project.clone();
         self.keep_what_goes(Why::Taken, &now, &[])?;
         self.put_back(plan, Author::Agent)?;

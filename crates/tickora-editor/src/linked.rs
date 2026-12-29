@@ -5,8 +5,8 @@ use std::time::Duration;
 use egui::{Button, Context, Key};
 use tickora_core::path::AssetPath;
 use tickora_link::{
-    Answered, COUNTED_TOGETHER, Listener, Made, Opened, PlayOrder, Playing, Question, Questions,
-    Request, Rule, What, answer, deletes, refused,
+    Answered, COUNTED_TOGETHER, Guard, Listener, Made, Opened, PlayOrder, Playing, Question,
+    Questions, Request, Rule, What, answer, deletes, refused,
 };
 use tickora_project::{Author, Command, Json, ObjectId, Step};
 
@@ -17,6 +17,7 @@ use crate::open::OpenProject;
 use crate::orders::Order;
 use crate::outside::also_undone;
 use crate::play::seed_from_the_clock;
+use crate::returning::coming;
 use crate::selection::Selection;
 use crate::windows::modal;
 
@@ -27,8 +28,21 @@ const TAKEN: &str = "Another editor has this project open, so an agent works wit
 const RUNNING: &str = "the game is running";
 const STARTED_APART: &str = "Play in its own window";
 const NOT_ALLOWED: &str = "the person does not let an agent delete that many objects at once";
+const TO_READ: &str = "tickora_read_backups still tells what is in the backup.";
 const STILL_WRITING: &str = "what the person is writing does not fit yet";
 const NO_PROJECT: &str = "the editor has no project open";
+
+pub(crate) type Told = ((u64, u64), Result<Vec<String>, String>);
+
+fn may_bring_back(project: &OpenProject, name: &str, guard: &Guard) -> Result<(), String> {
+    let gone = coming(project, name)?.taken_away(project.project());
+    guard.check_not_held_back(&gone)?;
+    if guard.many.rule == Rule::Deny {
+        let checked = guard.check(gone.len());
+        checked.map_err(|stopped| stopped.why(TO_READ))?;
+    }
+    Ok(())
+}
 
 pub(crate) fn named(step: &Step) -> String {
     match step.by() {
@@ -70,6 +84,7 @@ impl EditorApp {
         self.questions.forget();
         self.guard.forget();
         self.shows_question = None;
+        self.told_of_question = None;
         let (true, Some(project)) = (self.links_wanted, &self.project) else {
             return;
         };
@@ -168,9 +183,13 @@ impl EditorApp {
             }
             _ => Ok(()),
         };
+        self.guard.held_back = self.questions.held_back();
         let fits = |about: &Question| {
             may?;
-            project.what_would_change(about).map(drop)
+            match about {
+                Question::BringBack(name) => may_bring_back(project, name, &self.guard),
+                about => project.what_would_change(about).map(drop),
+            }
         };
         self.questions.ask(about, again, fits)
     }
@@ -242,7 +261,14 @@ impl EditorApp {
             return;
         };
         let shown = project.file().clone();
-        let mut lines = project.what_would_change(&about);
+        let at = (number, project.revision());
+        let known = self.told_of_question.take();
+        let known = known.filter(|(known, _)| *known == at);
+        let told = known.unwrap_or_else(|| (at, project.what_would_change(&about)));
+        let mut lines = told.1.clone();
+        if matches!(about, Question::BringBack(_)) {
+            self.told_of_question = Some(told);
+        }
         let before = self.guard.recent();
         if let (Question::DeleteObjects { .. }, Ok(lines), true) = (&about, &mut lines, before > 0)
         {

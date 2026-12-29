@@ -31,6 +31,7 @@ use crate::files::hear;
 use crate::game::LinkedGame;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
+use crate::linked::Told;
 use crate::look::{self, ThemeFile};
 use crate::making::Making;
 use crate::material::MaterialPanel;
@@ -155,6 +156,7 @@ pub struct EditorApp {
     pub(crate) questions: Questions,
     pub(crate) guard: Guard,
     pub(crate) shows_question: Option<u64>,
+    pub(crate) told_of_question: Option<Told>,
     pub(crate) played: Option<Played>,
     pub(crate) answered_at: f64,
     pub(crate) starts_play: bool,
@@ -229,6 +231,7 @@ impl EditorApp {
             questions: Questions::default(),
             guard: Guard::default(),
             shows_question: None,
+            told_of_question: None,
             played: None,
             answered_at: f64::NEG_INFINITY,
             starts_play: false,

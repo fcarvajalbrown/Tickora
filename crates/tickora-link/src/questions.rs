@@ -173,7 +173,7 @@ impl Answered {
             Answered::Yes(done) => object(vec![ok, answer("yes"), ("done", text(done))]),
             Answered::No => object(vec![ok, answer("no")]),
             Answered::Failed(why) => refused(&format!(
-                "the person said yes, but it could not be done: {why}"
+                "the person said yes, but this went wrong: {why}"
             )),
         }
     }

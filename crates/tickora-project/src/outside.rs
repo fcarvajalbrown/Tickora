@@ -162,6 +162,12 @@ impl Plan {
         self.others.iter().map(|(file, _)| file)
     }
 
+    pub fn bytes_at_once(&self, wanted: &str) -> Option<&[u8]> {
+        let mut others = self.others.iter();
+        let (_, bytes) = others.find(|(file, _)| file.as_str() == wanted)?;
+        Some(bytes)
+    }
+
     fn change(&mut self, file: &AssetPath, fine: Vec<Edit>, whole: Vec<Edit>) {
         let command = |edit| Command::new(file, edit);
         self.fine.extend(fine.into_iter().map(command));
@@ -625,16 +631,26 @@ impl ProjectFolder {
             paths.push(path);
         }
         let ran = plan.run(project, by, name)?;
-        let wrote = !others.is_empty();
+        let mut done = Vec::new();
+        if ran {
+            done.push(format!("the step {name:?}, which Undo takes back"));
+        }
         for ((file, bytes), path) in others.into_iter().zip(paths) {
-            write_whole(&path, &bytes)
-                .map_err(|error| format!("{file} cannot be written: {error}"))?;
+            if let Err(error) = write_whole(&path, &bytes) {
+                self.look_at_the_words_again(project);
+                let mut why = format!("{file} cannot be written: {error}");
+                if !done.is_empty() {
+                    why = format!("{why}; already done: {}", done.join(", "));
+                }
+                return Err(why);
+            }
+            done.push(file.to_string());
             if let Some(stamp) = stamp(&path) {
                 self.stamps.insert(file.clone(), stamp);
             }
             self.other_is_now(file, Some(bytes));
         }
         self.look_at_the_words_again(project);
-        Ok(ran || wrote)
+        Ok(!done.is_empty())
     }
 }

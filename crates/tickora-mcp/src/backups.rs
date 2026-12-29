@@ -28,7 +28,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_bring_back",
-            "Bring back all files of a backup. It writes over what is there now, so the Tickora editor asks the person first and shows what would change; nothing happens before the answer is yes, and with no editor open it is refused. A no holds for every backup for two minutes. After a yes it is one step that can be undone, but tickora.json, own kinds and languages are written at once. What is not in the backup stays, and so does what changed since work that was never saved. What is there now is kept as a backup first. answer is yes, no or waiting.",
+            "Bring back all files of a backup. It writes over what is there now, so the Tickora editor asks the person first and shows what would change; nothing happens before the answer is yes, and with no editor open it is refused. A no holds for every backup for two minutes. A no to deleting objects, and Deny in Preferences, hold for the objects a backup takes away too. After a yes it is one step that can be undone, but tickora.json, own kinds and languages are written at once. What is not in the backup stays, and so does what changed since work that was never saved. What is there now is kept as a backup first. answer is yes, no or waiting.",
             json!({
                 "backup": text("The name of a backup from tickora_read_backups."),
                 "question": projects::question_number(),

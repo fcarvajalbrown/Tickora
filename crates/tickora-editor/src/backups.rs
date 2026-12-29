@@ -8,7 +8,7 @@ use crate::orders::Order;
 use crate::outside::also_undone;
 
 pub(crate) const SECONDS_UNTIL_KEPT: f64 = 10.0;
-const MOST_SHOWN: usize = 8;
+pub(crate) const MOST_SHOWN: usize = 8;
 const TALLEST_LIST: f32 = 320.0;
 
 pub(crate) enum Asks {
