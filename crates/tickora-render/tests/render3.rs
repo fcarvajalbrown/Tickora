@@ -537,7 +537,7 @@ fn spot_light(spot: &SpotLight, point: [f64; 3], gobo: [f64; 3]) -> [f64; 3] {
         distance,
         spot.attenuation_radius,
         f64::from(spot.falloff_pow),
-    );
+    ) * light::near_share(distance, f64::from(spot.near_soft));
     let power = f64::from(spot.spot_falloff_pow);
     let shade = f64::from(spot.shade);
     let off_centre = match spot.shape {
@@ -619,6 +619,24 @@ fn spot_falloff_power_tightens_the_pool() {
         spot_light(&spot, wall_point(pixel), [1.0; 3]),
     );
     assert!(luma(tight.pixel(pixel.0, pixel.1)) < luma(soft.pixel(pixel.0, pixel.1)));
+}
+
+#[test]
+fn a_soft_spot_spares_the_wall_by_the_distance_to_it() {
+    let mut spot = spot_at_eye();
+    let plain = render_lit(&wall(vec![spot.clone()], Vec::new()));
+    spot.near_soft = 100.0;
+    let soft = render_lit(&wall(vec![spot.clone()], Vec::new()));
+    for (ndc_x, ndc_y) in [(0.0, 0.05), (0.35, 0.05), (0.5, -0.2)] {
+        let pixel = pixel_of(ndc_x, ndc_y);
+        expect_pixel(
+            &soft,
+            pixel,
+            spot_light(&spot, wall_point(pixel), [1.0; 3]),
+        );
+    }
+    let (x, y) = pixel_of(0.0, 0.05);
+    assert!(luma(soft.pixel(x, y)) < luma(plain.pixel(x, y)));
 }
 
 #[test]

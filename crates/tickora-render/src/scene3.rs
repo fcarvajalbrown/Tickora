@@ -28,7 +28,7 @@ pub const MAX_GOBO_SIDE: u32 = 256;
 pub const DEFAULT_SPOT_RADIUS: f64 = 10000.0;
 pub const MAX_SHADOW_SPOTS: usize = 6;
 pub const POINT_LIGHT_SIZE: usize = 64;
-pub const SPOT_LIGHT_SIZE: usize = 176;
+pub const SPOT_LIGHT_SIZE: usize = 192;
 pub const LIGHT_BYTES_SIZE: usize =
     48 + MAX_LIGHTS * POINT_LIGHT_SIZE + MAX_SPOTS * SPOT_LIGHT_SIZE;
 
@@ -134,6 +134,7 @@ pub struct SpotLight {
     pub intensity: f32,
     pub attenuation_radius: f64,
     pub falloff_pow: f32,
+    pub near_soft: f32,
     pub fov: f64,
     pub aspect: f64,
     pub near_plane: f64,
@@ -163,6 +164,7 @@ impl SpotLight {
             intensity: 1.0,
             attenuation_radius: DEFAULT_SPOT_RADIUS,
             falloff_pow: light::DEFAULT_FALLOFF_POW as f32,
+            near_soft: 0.0,
             fov: light::DEFAULT_SPOT_FOV,
             aspect: light::DEFAULT_SPOT_ASPECT,
             near_plane: light::DEFAULT_SPOT_NEAR_PLANE,
@@ -265,6 +267,9 @@ impl SpotLight {
         }
         if !(self.shadow_fade.is_finite() && (0.0..=1.0).contains(&self.shadow_fade)) {
             return Err("spot light shadow_fade must be from 0 to 1".to_string());
+        }
+        if !(self.near_soft.is_finite() && self.near_soft >= 0.0) {
+            return Err("spot light near_soft must be finite and at least 0".to_string());
         }
         if !(self.haze.is_finite() && self.haze >= 0.0) {
             return Err("spot light haze must be finite and at least 0".to_string());
@@ -736,6 +741,10 @@ impl Scene3 {
                         spot.shadow_fade,
                         spot.shade,
                         spot.shade_keeps,
+                        spot.near_soft,
+                        0.0,
+                        0.0,
+                        0.0,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
@@ -1125,16 +1134,19 @@ mod tests {
             values[20..24],
             [0.0, 256.0, lamp.shadow_texel_slope() as f32, 800.0]
         );
-        assert_eq!(values[24..], [0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(values[24..28], [0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(values[28..], [0.0; 4]);
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
         scene.spots[0].shape = SpotShape::Square;
         scene.spots[0].shadow_fade = 0.25;
         scene.spots[0].shade = 0.125;
+        scene.spots[0].near_soft = 100.0;
         let bytes = scene
             .light_bytes(&scene.camera, ShadowQuality::High)
             .unwrap();
         let values = floats(&bytes[spots + 64..spots + SPOT_LIGHT_SIZE]);
-        assert_eq!(values[24..], [1.0, 0.25, 0.125, 0.0]);
+        assert_eq!(values[24..28], [1.0, 0.25, 0.125, 0.0]);
+        assert_eq!(values[28..], [100.0, 0.0, 0.0, 0.0]);
     }
 
     #[test]
@@ -1277,7 +1289,7 @@ mod tests {
         let mut scene = scene(Vec::new());
         scene.spots = vec![spot(); MAX_SPOTS + 1];
         assert!(packed(&scene).is_err());
-        let bad: [fn(&mut SpotLight); 19] = [
+        let bad: [fn(&mut SpotLight); 21] = [
             |s| {
                 s.cast_shadows = true;
                 s.near_plane = s.attenuation_radius;
@@ -1295,6 +1307,8 @@ mod tests {
             |s| s.near_plane = -1.0,
             |s| s.attenuation_radius = 0.0,
             |s| s.falloff_pow = 0.0,
+            |s| s.near_soft = -1.0,
+            |s| s.near_soft = f32::NAN,
             |s| s.spot_falloff_pow = f32::NAN,
             |s| s.intensity = -1.0,
             |s| s.location[0] = f64::NAN,

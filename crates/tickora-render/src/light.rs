@@ -103,6 +103,14 @@ pub fn distance_falloff(distance: f64, radius: f64, falloff_pow: f64) -> f64 {
     (1.0 - distance / radius).max(0.0).powf(falloff_pow)
 }
 
+pub fn near_share(distance: f64, near_soft: f64) -> f64 {
+    if near_soft <= 0.0 {
+        return 1.0;
+    }
+    let away = distance * distance;
+    away / (away + near_soft * near_soft)
+}
+
 pub fn spot_cone(cos_theta: f64, fov: f64, spot_falloff_pow: f64) -> f64 {
     let cos_half = (fov.to_radians() / 2.0).cos();
     let t = ((1.0 - cos_theta) / (1.0 - cos_half)).clamp(0.0, 1.0);
@@ -393,6 +401,16 @@ mod tests {
                 linear * linear
             ));
         }
+    }
+
+    #[test]
+    fn a_soft_light_is_spared_near_and_kept_far_and_a_plain_one_is_whole() {
+        assert_eq!(near_share(0.0, 0.0), 1.0);
+        assert_eq!(near_share(55.0, 0.0), 1.0);
+        assert_eq!(near_share(0.0, 100.0), 0.0);
+        assert!(close(near_share(100.0, 100.0), 0.5));
+        assert!(close(near_share(200.0, 100.0), 0.8));
+        assert!(near_share(900.0, 100.0) > 0.98);
     }
 
     #[test]

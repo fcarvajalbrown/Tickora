@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **A soft start for a spot light.** `SpotLight::near_soft`, in centimetres, holds back the light on what is near and leaves the rest: at that distance half is left, at twice the distance four fifths. At 0, the default, a picture stays as it was. The mine's open lantern uses it, so that a wall at arm's length keeps its texture. A `SpotLight { .. }` written out in full needs the new field. Levels and the editor do not have it yet.
 - **A picture at once.** A game shows its title and a line that moves while it reads its files, and fills while they go to the graphics card. Before, the window stayed empty until all was loaded. The window appears with that picture and answers while the game loads. `Game::read_ahead` reads files on another thread, `Game::waiting` draws another picture, and `Game::meets` tells a game its graphics card before it loads.
 - **The first start of the mine** fills the screen, asks for English or Spanish once, and sets the quality by the kind of graphics card. What a player chooses is kept.
 - **Closing the window of the mine in a run asks once,** in the menu of the game, as leaving by the menu does. A second close ends it. The first screen says that the game does not save. `Game::close` answers for a game; without it the window closes as before.

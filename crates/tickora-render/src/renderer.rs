@@ -139,6 +139,7 @@ struct Spot {
     specular: vec4<f32>,
     shadow_layer_side_texel_far: vec4<f32>,
     square_fade: vec4<f32>,
+    near_soft: vec4<f32>,
 }
 
 BOX_STRUCT
@@ -235,6 +236,14 @@ fn raised(base: f32, power: f32) -> f32 {
 
 fn distance_falloff(distance: f32, radius: f32, power: f32) -> f32 {
     return raised(1.0 - distance / radius, power);
+}
+
+fn near_share(distance: f32, near_soft: f32) -> f32 {
+    if near_soft <= 0.0 {
+        return 1.0;
+    }
+    let away = distance * distance;
+    return away / (away + near_soft * near_soft);
 }
 
 BOX_FUNCTIONS
@@ -420,7 +429,8 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         if distance >= spot.position_radius.w {
             continue;
         }
-        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x) BOX_DIMS;
+        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x)
+            * near_share(distance, spot.near_soft.x) BOX_DIMS;
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
         if spot.falloff_cone_layer_near.z >= 0.0 {
