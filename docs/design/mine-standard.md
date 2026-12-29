@@ -2151,3 +2151,23 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
 | The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
 | The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
+
+## All parts in one branch, first pictures
+
+On `overnight/mine-next`: the walls and floors of kit 32, the things nearest the eye and the light, joined and drawn by GitHub on its software card, because this computer was in use. Pictures, numbers and what is still ugly: `work/night-look/mine-next/mine-next.md`. **Not accepted, nothing timed, no stored picture recorded.**
+
+- **The software card can be trusted for brightness.** The state before these changes, drawn there, has the mean and the brightest twentieth of the real card's pictures within 0.1 of 255 in the six views compared, and the share below 4 within one percent.
+- **Refuted:** the flame does not burn the pale board or the lime; ground 44 and far wall 13 in `floor_o_drain_open`; bulbs are white; in `ca_east` 21 percent are below 4 where it was 46; the glow under a lamp leaves shade and beams readable; no ruled edge at a far opening; the can stands on its ground.
+- **Not refuted:** the dark is still black at the strength that is built in, 1.9 percent of `dark_1` seen. Twice gives 9.3 and three times 17.8, where The Bunker has 8 to 12. The gate's bars are one even orange and its rail clean yellow. The change of the wagon at 4.2 m is seen: teeth, spokes and ring go.
+- **Not settled:** where the can pours, because the generator is not in that view; the wagon's coal, which is out of sight there.
+- **New:** a brick wall close to the lantern burns out in `hands_pour_15_power`.
+
+**To draw again:** push the branch to `check-art/mine-next`. `.github/workflows/mine-pictures.yml` makes the kit or takes it from the run named in `KIT_RUN`, bakes, draws the views of `tools/mine_pictures/views.txt` and lays the sheets, in about 20 minutes. Fetch `mine-pictures-small` and `baked`.
+
+### Next step
+
+1. When the kit with broken edges is whole on `overnight/art-wood`: join its table (`lay.py`), put its run into `KIT_RUN`, push to `check-art/mine-next`, commit the new `kit.tkp` with the kit's name, and look at `walk-1` and `floor_o_drain_open` first.
+2. The dark: Felipe picks from `dark-choices.jpg`; then multiply `NIGHT_INTENSITY` by his number.
+3. The burnt brick: try the flame at 30 with the fifth power in `hands_pour_15_power`, beside `walk-1` for the ground.
+4. A view with the generator and one over the wagon's edge in `views.txt`, for the two doubts that are not settled.
+5. On this computer, when it is free: the times of `before-drawing.md`, section 7, and one look at the dark on its screen.
