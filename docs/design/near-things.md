@@ -89,6 +89,40 @@ Every view of both runs, beside `steam-1`. These are drawings by Blender in a pl
 
 Runs 52393673720 and 52401246465, before the things were made again. The near things brought the plain material numbers of their files for timber, coal and tread and put them over the mine's own; only the three of their own are taken now. A name in the credits was too wide for the smallest window. A walk opened a new page of mesh memory on the way: loading leaves 4 MB of room for it now (`leave_room` in the renderer), at most one page of 16 MB more.
 
+## The generator
+
+Written, not yet made or seen: no line of it was run here. It is the thing the player comes back to, and it was a model of a few flat faces beside new brick and rock. The pale rack at its right is the pile of pit timbers before the coal face (`dress_logs`, tile 10, 11); it is made again too.
+
+| Thing | Source | Triangles reckoned, not counted: close, from 4.2 m, from 9 m | Was |
+| --- | --- | --- | --- |
+| Body: cast base, crankcase with cover and maker's plate, seven fins, head, exhaust, chain case, belt, dynamo, cable drum, tank, panel | `tools/near_things/engine.py` | 7,080, 1,550, 650 | 2,654 |
+| Flywheel, 78.6 cm over a round rim, five bent spokes, balance weight | `flywheel` in the same file | 1,040, 220 | 370 |
+| Needle | `needle` in the same file | 90 | 56 |
+| Timbers: five hewn, three with a broken end, two slats, iron dogs | `tools/near_things/logs.py` | 800, 100 | 140 |
+
+**No free model serves.** Poly Haven's list has two that come near, both CC0: `portable_generator`, a modern one in a tube frame, and `old_military_compressor`, 79,042 triangles on wheels, with a finned head and a belt but without flywheel, dynamo, dial or filler. A web search found no free stationary engine.
+
+**Size.** The place and the outer size of the old one are kept. Its wheel is 31 inches. A maker's table of small engines gives 27 inches for 8 horsepower and 30 for 12 to 15, at 425 to 400 turns a minute ([Novo, Gas Engine Magazine](https://www.gasenginemagazine.com/gas-engines/novo-specification-sheet-no-2/)). The other parts have no drawing behind them; their sizes are those of the old model or chosen.
+
+**What The Bunker does.** In `work/bunker-compare/ref/gameplay-demo/096s.jpg`: a long grey-green casting with soft edges and sunk covers, rust in specks, an aged cream dial, a bare bulb, an open copper funnel for the fuel, corrugated cable. Taken from it: the enamel's colour, the dial that is no longer white, the funnel.
+
+**What the game uses, and where it stays.** Wheel, needle and green lamp keep their axles (`WHEEL_CM`, `GAUGE_CM`, `STATUS_LAMP_CM` in `objects.rs`), the dial its sweep from 60 degrees left to 60 right with the red part at the empty end, the filler its place at -55, 13, 129.5 (`FILLER_CM`). The mesh of the lamp's glass is the old one. Sounds, the pilot light, collision and hashed state are not touched.
+
+**Pictures.** One new set at 1024, `near_engine`: a strip of enamelled casting at true size, 50 cm high, strips of worn edge, oily iron, bright steel, leather and copper, and four faces: dial, dynamo's end, plate, pulley. Edges of castings take the worn strip. The glass of the dial is a smooth, shining surface and not a pane: needle and dial would need a see-through material. The rest uses `near_iron` and, for the timbers, `near_wagon`.
+
+**Tests.** `objects.rs`: the funnel is open and its rim is where the spout comes; wheel, needle and lamp have room. `near.rs`: at most 9,000 triangles for body, wheel and needle, the coarser levels at most a third and an eighth, the outer size within 1 to 3 cm of the old.
+
+### Next step
+
+**The branch does not compile until the made files are copied in**, because the game embeds them.
+
+1. Run 52524342823 on `check-art/generator` makes them. `gh run view 52524342823`; if a step is red, `gh run view 52524342823 --log-failed`, mend, push to `overnight/generator` and `check-art/generator`. Most in doubt: the triangle counts, `WEIGHTED_NORMAL` in `softened`, the size of the timbers, `cargo fmt` and clippy, which were not run.
+2. `gh run download 52524342823 -n near-small -D <new folder>` and `-n near-made -D <another>`. Counts and sizes are in `build.txt` and `compare.txt`.
+3. Look at `engine_eye`, `engine_whole`, `engine_gauge`, `engine_filler`, `engine_wheel`, `engine_cylinder`, `engine_dynamo`, `engine_above`, `logs_eye`, `logs_ends`, `far_engine`, `far_engine_farther`, `far_logs` and the sheet `near_engine.jpg`, beside the picture of The Bunker. Look for: dial and plate the right way round and not mirrored, the red at the left, needle before the dial, lamp in its ring; faces turned inside out; the belt round both pulleys; the cable clear of the drum's flange; paint worn in patches and not everywhere; timbers as dark as the wagon.
+4. When they are right, copy from `near-made` over `assets/gen/near`: `meshes/near_generator*.glb`, `meshes/near_logs*.glb`, `textures/near_engine*.jpg`, `normals/near_engine.jpg`, `materials/near_engine.material.json`. Leave the hand and the rest. Commit and push.
+5. Join with `overnight/mine-next`: both change the same lines of `dressing` in `look/dressing.rs`. Keep `level_of` first and the kit's boards in its `None`. `draw.py` differs too.
+6. With the game not running: draw `18_generator` again, with the spout over the funnel, and measure the frame time at 10, 11.4, 270 before and after. It is not measured. The baked light and the stored pictures that show the machine wait, as for the rest.
+
 ## Next step
 
 **First, the hand and the sleeve.** Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.

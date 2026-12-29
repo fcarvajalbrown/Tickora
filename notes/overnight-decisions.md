@@ -1815,3 +1815,18 @@ On `overnight/near-things`; `docs/design/near-things.md`. Not drawn by the game 
 | The skin of both hands | a. Lighter, with redder knuckles, pale and sallow places and darker nails (recommended: the judge named one brown). b. Only the right hand, which needs pictures of its own | a. The left hand changes in colour, not in shape | `SKIN`, `WARM`, `SALLOW`, `PALE`, `NAIL` in `paint.py` |
 | How far out the can is held | a. A ninth further out on the same line of sight, the forearm from further right (recommended: the sleeve is cut outside the picture and the wrist stays nearly straight; the can is a tenth smaller in the picture). b. As near as before, the forearm falling steeply, with a bent wrist | a. Not seen yet | `CAN_REST`, `CAN_SET_DOWN`, `CAN_AT_THE_FILLER` in `hands.rs`, before `[54, 17, -16]`, `[-20, -9, -42]`, `[6, 3, 17]`; `forearm` of `hand_carry` in `holds.py` |
 | How far the fingers go round the can's bar | a. All four under it, the two middle ones 0.4 cm past its middle (recommended: the first and the little finger of this hand are too short for more). b. All four past the middle, with a thinner bar | a. | `LONG_FINGERS` in the tests of `hands.rs` |
+
+## The generator and the pit timbers (open, for Felipe)
+
+On `overnight/generator`; `docs/design/near-things.md`, "The generator". Not seen yet. The Bunker's generator is a long grey-green casting with soft edges, rust in specks, an aged cream dial and an open copper funnel (`work/bunker-compare/ref/gameplay-demo/096s.jpg`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the model comes from | a. Made by script, with every part where the old one had it (recommended: no free model has flywheel, dynamo, dial and filler, and the moving parts must not move). b. Poly Haven's `old_military_compressor` cut up for its finned head | a. | `engine.py` in `tools/near_things` |
+| Its colour | a. Dark grey-green enamel with rust and oil, as The Bunker's (recommended). b. Bare dark iron, as before | a. | `ENAMEL` in `sheets.py` |
+| The dial | a. Aged cream with ticks, 0, 1/2 and 1 and a red end, as The Bunker's (recommended: the white one burnt out in the picture). b. White, as before | a. | `CREAM` and `dial` in `sheets.py` |
+| The glass over it | a. The dial itself shines like glass (recommended: a pane needs a see-through material). b. A real pane, once the engine draws one | a. | `dial` in `sheets.py` |
+| The filler | a. An open brass funnel, as The Bunker's (recommended: the spout has something to meet). b. A neck with a cap, as before | a. Same place, tested | `tank` in `engine.py` |
+| How the engine turns the wheel, whose axle is 24 cm higher than the crankshaft | a. A closed chain case between them (recommended: nothing the game uses moves). b. Another engine with its shaft at the wheel's height | a. The old one had a slanting rod | `chain_case` in `engine.py` |
+| Coarser models | a. From 4.2 m and from 9 m (recommended). b. Only one, as the wagon has | a. | `FARTHER_CM` in `look/near.rs` |
+| The pale rack beside it | a. Hewn pit timbers in the wagon's dark wood, three with a broken end, lying as before (recommended). b. Round logs with bark | a. | `logs.py`, `LOGS` in `look/dressing.rs` |
