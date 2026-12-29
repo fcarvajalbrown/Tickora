@@ -1898,3 +1898,9 @@ On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, m
 | How the left hand holds the lantern | a. The wire as it is, each finger closed on its own part of the arch (recommended: lantern and light do not move). b. A wooden grip or a flat top on the wire: an easier hold, but another lantern | a. | `hand_lamp` in `tools/hand/holds.py` |
 | Which arms get the new sleeve | a. All four (recommended: they share one picture, whose folds must lie on those of the mesh). b. Only the two always seen | a. | the names after `arm` in `tools/near_things/build.sh` |
 | Scars on the skin | a. Six thin pale ones, on both hands alike (recommended: one picture serves both). b. None | a. | `SCARS` in `tools/hand/paint.py` |
+
+## The wagon in the old mine, and road numbers in chalk (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Where the wagon takes its coarser form when the mine is drawn without the kit. Whole at 4.24 m, across a corner, it put the look at row 2, column 7, south 744 triangles over 85,000 | a. 4.2 m without the kit, 5.5 m with it (recommended: the players' look does not change, and the old look has the smaller limit). b. 4.2 m in both: teeth and spokes were seen to go. c. A middle form, made in Blender | a. | HPL2 keeps one form for most things; HPL3's distances are not known to us | `WAGON_CLOSE_IN_THE_OLD_MINE_CM` in `look/near.rs` |
