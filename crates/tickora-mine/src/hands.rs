@@ -33,6 +33,7 @@ const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [57.0, 19.0, -19.0];
 const CAN_LEANS: f64 = 24.0;
+const CAN_TURNS: f64 = -22.0;
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [-23.0, -11.0, -39.0];
 const CAN_YAW: f64 = -100.0;
@@ -63,8 +64,10 @@ const BARE_FLAME_FROM_FLAME: [f64; 3] = [-13.0, 19.0, 27.0];
 const BARE_FLAME_INTENSITY: f32 = 36.0;
 const BARE_FLAME_RADIUS_CM: f64 = 16.0;
 const LAMP_OUTSHINES_THE_FLAME: f32 = 4.0;
-const FLAME_LIT: [f32; 4] = [12.0, 7.0, 2.2, 1.0];
-const FLAME_OUT: [f32; 4] = [0.02, 0.015, 0.01, 1.0];
+const METAL_BY_A_BARE_FLAME: f32 = 0.16;
+const FLAME: &str = "hand_flame";
+const FLAME_LIT: [f32; 3] = [3.6, 2.1, 0.66];
+const FLAME_OUT: [f32; 3] = [0.004, 0.003, 0.002];
 const LAMP_ROLL: f64 = 12.0;
 const LAMP_PITCH: f64 = 8.0;
 const REACH_ROLL: f64 = 28.0;
@@ -78,9 +81,13 @@ const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const SLEEVE: &str = "hand_sleeve";
 const SLEEVE_ELBOW: f64 = 0.75;
 const SLEEVE_BENDS_FROM: f64 = 0.4;
+const SLEEVE_ROUNDS_OVER: f64 = 0.2;
+const SLEEVE_WIDENS: f64 = 0.23;
+const SLEEVE_DENT_CM: f64 = 0.35;
+const SLEEVE_DENTS_KEPT: f64 = 0.35;
 const SLEEVE_LONG_CM: f64 = 28.8;
 const SLEEVE_BEYOND_CM: f64 = 72.0;
-const CAN_SLEEVE_BEYOND_CM: f64 = 20.0;
+const HELD_SLEEVE_BEYOND_CM: f64 = 20.0;
 const UPPER_ARM_GIRTH_CM: f64 = 5.4;
 const BEHIND_THE_SHOULDER_CM: f64 = 20.0;
 const FALL_CM: f64 = 40.0;
@@ -312,11 +319,7 @@ fn arm_at_the_crank(mine: &impl Bearer, eye: Eye, reach: f64) -> [MeshInstance; 
         let right = cross(up, forward);
         let near = [0, 1, 2].map(|i| eye.location[i] + to[i] * SCALE);
         let mut instance = MeshInstance::new(mesh.clone(), near);
-        instance.rotation = Rotator::new(
-            forward[2].asin().to_degrees(),
-            forward[1].atan2(forward[0]).to_degrees(),
-            (-right[2]).atan2(up[2]).to_degrees(),
-        );
+        instance.rotation = rotation_of([forward, right, up]);
         instance.scale = SCALE;
         instance
     };
@@ -401,6 +404,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
             straight,
             girth: ring.girth * cap.cos(),
             cap: -cap,
+            round: 0.0,
         }
     });
     let far = UPPER_ARM_CM + BEHIND_THE_SHOULDER_CM;
@@ -417,6 +421,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
             straight: 1.0,
             girth: UPPER_ARM_GIRTH_CM * front.cos() * back.cos(),
             cap: front - back,
+            round: 0.0,
         }
     });
     upper.name = format!("{}_upper", arm.name);
@@ -438,13 +443,17 @@ fn straightened(arm: &Mesh) -> Mesh {
         return arm.clone();
     };
     let rings = rings(sleeve);
+    let bend = &ring_at(&rings, SLEEVE_BENDS_FROM).1;
     let [cuff, elbow] =
         [SLEEVE_BENDS_FROM, SLEEVE_ELBOW].map(|part| middle_of(sleeve, &ring_at(&rings, part).1));
+    let slim = girth_of(sleeve, bend, cuff);
     let axes = axes_along(unit([0, 1, 2].map(|i| cuff[i] - elbow[i])));
     let start = axes.map(|axis| dot(axis, cuff));
     let straight = resleeved(&aimed(arm, axes), |ring| {
         let bent = ring.part > SLEEVE_BENDS_FROM;
         let beyond = (ring.part - SLEEVE_BENDS_FROM) * SLEEVE_LONG_CM;
+        let round = smooth((ring.part - SLEEVE_BENDS_FROM) / SLEEVE_ROUNDS_OVER);
+        let even = slim * (1.0 + SLEEVE_WIDENS * (ring.part - SLEEVE_BENDS_FROM).max(0.0));
         Laid {
             middle: if bent {
                 [start[0] - beyond, start[1], start[2]]
@@ -452,12 +461,15 @@ fn straightened(arm: &Mesh) -> Mesh {
                 ring.middle
             },
             straight: smooth(ring.part / SLEEVE_BENDS_FROM),
-            girth: ring.girth,
+            girth: ring.girth + (even - ring.girth) * round,
             cap: 0.0,
+            round,
         }
     });
     let back = [0, 1, 2].map(|i| axes.map(|axis| axis[i]));
-    aimed(&straight, back)
+    let mut whole = aimed(&straight, back);
+    relit(&mut whole, SLEEVE_BENDS_FROM);
+    whole
 }
 
 fn quarter_turn(part: f64) -> f64 {
@@ -508,6 +520,14 @@ fn middle_of(sleeve: &Primitive, ring: &[usize]) -> [f64; 3] {
     })
 }
 
+fn girth_of(sleeve: &Primitive, ring: &[usize], middle: [f64; 3]) -> f64 {
+    let far = ring.iter().map(|vertex| {
+        let spoke = [0, 1, 2].map(|i| f64::from(sleeve.positions[*vertex][i]) - middle[i]);
+        dot(spoke, spoke).sqrt()
+    });
+    far.sum::<f64>() / ring.len() as f64
+}
+
 struct Ring {
     part: f64,
     middle: [f64; 3],
@@ -519,6 +539,7 @@ struct Laid {
     straight: f64,
     girth: f64,
     cap: f64,
+    round: f64,
 }
 
 fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
@@ -542,14 +563,7 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         let from_the_middle = |vertex: usize, at: &[[f32; 3]]| {
             [0, 1, 2].map(|i| f64::from(at[vertex][i]) - middle[i])
         };
-        let girth = ring
-            .iter()
-            .map(|vertex| {
-                let spoke = from_the_middle(*vertex, &sleeve.positions);
-                dot(spoke, spoke).sqrt()
-            })
-            .sum::<f64>()
-            / ring.len() as f64;
+        let girth = girth_of(sleeve, ring, middle);
         let to = laid(&Ring {
             part: *part,
             middle,
@@ -564,9 +578,10 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         });
         let swung = |v: [f64; 3]| turned_by(then, now.map(|axis| dot(axis, v)));
         for &vertex in ring {
-            let spoke = swung(from_the_middle(vertex, &sleeve.positions));
             let size = to.girth / girth.max(1e-9);
-            sleeve.positions[vertex] = [0, 1, 2].map(|i| (to.middle[i] + spoke[i] * size) as f32);
+            let spoke = swung(from_the_middle(vertex, &sleeve.positions)).map(|v| v * size);
+            let spoke = rounded(spoke, wanted, to.girth, to.round);
+            sleeve.positions[vertex] = [0, 1, 2].map(|i| (to.middle[i] + spoke[i]) as f32);
             let normal = swung(sleeve.normals[vertex].map(f64::from));
             let (sin, cos) = to.cap.sin_cos();
             let ahead = [sin, 0.0, 0.0];
@@ -580,6 +595,48 @@ fn resleeved(arm: &Mesh, laid: impl Fn(&Ring) -> Laid) -> Mesh {
         }
     }
     mesh
+}
+
+fn rounded(spoke: [f64; 3], along: [f64; 3], girth: f64, round: f64) -> [f64; 3] {
+    let lean = dot(spoke, along);
+    let out = [0, 1, 2].map(|i| spoke[i] - along[i] * lean);
+    let far = dot(out, out).sqrt().max(1e-9);
+    let dent = SLEEVE_DENT_CM * ((far - girth) * SLEEVE_DENTS_KEPT / SLEEVE_DENT_CM).tanh();
+    let reach = far + (girth + dent - far) * round;
+    [0, 1, 2].map(|i| along[i] * lean * (1.0 - round) + out[i] / far * reach)
+}
+
+fn relit(arm: &mut Mesh, beyond: f64) {
+    let Some(sleeve) = arm
+        .primitives
+        .iter_mut()
+        .find(|part| part.material == SLEEVE)
+    else {
+        return;
+    };
+    let key = |vertex: usize| sleeve.positions[vertex].map(|v| (v * 1_000.0).round() as i64);
+    let mut facing: BTreeMap<[i64; 3], [f64; 3]> = BTreeMap::new();
+    for face in sleeve.indices.chunks(3) {
+        let face = [0, 1, 2].map(|corner| face[corner] as usize);
+        let [a, b, c] = face.map(|vertex| sleeve.positions[vertex].map(f64::from));
+        let edge = |to: [f64; 3]| [0, 1, 2].map(|i| to[i] - a[i]);
+        let normal = cross(edge(b), edge(c));
+        for vertex in face {
+            let sum = facing.entry(key(vertex)).or_default();
+            *sum = [0, 1, 2].map(|i| sum[i] + normal[i]);
+        }
+    }
+    let bent: Vec<(usize, [f64; 3])> = (0..sleeve.positions.len())
+        .filter(|vertex| 1.0 - f64::from(sleeve.uvs[*vertex][1]) > beyond)
+        .filter_map(|vertex| Some((vertex, unit(*facing.get(&key(vertex))?))))
+        .collect();
+    let agree: f64 = bent
+        .iter()
+        .map(|(vertex, normal)| dot(*normal, sleeve.normals[*vertex].map(f64::from)))
+        .sum();
+    for (vertex, normal) in bent {
+        sleeve.normals[vertex] = normal.map(|v| (v * agree.signum()) as f32);
+    }
 }
 
 fn aimed(arm: &Mesh, axes: [[f64; 3]; 3]) -> Mesh {
@@ -699,30 +756,31 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
-    let held_at = |mesh: &Arc<Mesh>, offset: [f64; 3], pitch: f64| {
+    let held_at = |mesh: &Arc<Mesh>, offset: [f64; 3]| {
         let mut instance = MeshInstance::new(mesh.clone(), world(eye, offset.map(|v| v * SCALE)));
-        instance.rotation = Rotator::new(eye.pitch + pitch, eye.yaw, 0.0);
+        instance.rotation = Rotator::new(eye.pitch, eye.yaw, 0.0);
         instance.scale = SCALE;
         instance
     };
     if let Some(offset) = pose.propping {
         scene.instances.extend([
-            held_at(&assets.prop_arm, offset, 0.0),
+            held_at(&assets.prop_arm, offset),
             MeshInstance {
                 color: Some(FRESH_WOOD),
-                ..held_at(&assets.prop, offset, 0.0)
+                ..held_at(&assets.prop, offset)
             },
         ]);
     }
+    let turns = CAN_TURNS * pose.leaning / CAN_LEANS;
     if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
         scene.instances.extend(carried_can().map(|mesh| {
-            let mut instance = held_at(mesh, offset, pose.leaning);
-            instance.rotation.roll = -pose.pouring;
+            let mut instance = held_at(mesh, offset);
+            instance.rotation = held_so(eye, Rotator::new(pose.leaning, turns, -pose.pouring));
             instance
         }));
     }
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
-        let mut instance = held_at(mesh, offset, 0.0);
+        let mut instance = held_at(mesh, offset);
         instance.color = color;
         scene.instances.push(instance);
     };
@@ -730,23 +788,27 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     let shining = held && lamp_on && mine.lamp().charge > 0;
     let brightness = crate::look::lamp_brightness(mine.lamp().charge);
     let flame = if shining {
-        [0, 1, 2, 3].map(|i| {
-            if i < 3 {
-                FLAME_LIT[i] * brightness
-            } else {
-                FLAME_LIT[i]
-            }
-        })
+        FLAME_LIT.map(|part| part * brightness)
     } else {
         FLAME_OUT
     };
+    scene.materials.insert(FLAME.to_string(), burning(flame));
     if held {
+        let shut = mine.lamp().shut_part();
+        let bare = if shining {
+            bare_part(eye, pose.lamp, &scene.spots, shut)
+        } else {
+            0.0
+        };
+        let own = |mesh: &Mesh| mesh.primitives[0].base_color;
         place(&assets.lamp_arm, pose.lamp, None);
-        place(&assets.lantern, pose.lamp, None);
-        place(&assets.flame, pose.lamp, Some(flame));
-        let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
+        let metal = behind_its_own_flame(own(&assets.lantern), bare);
+        place(&assets.lantern, pose.lamp, Some(metal));
+        place(&assets.flame, pose.lamp, None);
+        let open = SHUTTER_SLIDES_CM * (1.0 - smooth(shut));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
-        place(&assets.shutter, at, Some(SHUTTER_METAL));
+        let tin = behind_its_own_flame(SHUTTER_METAL, bare);
+        place(&assets.shutter, at, Some(tin));
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -768,6 +830,38 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     }
 }
 
+fn beside_the_flame(eye: Eye, lamp: [f64; 3], part: f64) -> [f64; 3] {
+    let local: [f64; 3] = std::array::from_fn(|i| {
+        let away = GLOW_FROM_FLAME[i] + (BARE_FLAME_FROM_FLAME[i] - GLOW_FROM_FLAME[i]) * part;
+        (lamp[i] + FLAME_LOCAL[i] + away) * SCALE
+    });
+    world(eye, local)
+}
+
+fn bare_part(eye: Eye, lamp: [f64; 3], spots: &[SpotLight], shut: f64) -> f32 {
+    let overhead = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square)
+        .map(|spot| crate::look::lit_by(spot, beside_the_flame(eye, lamp, 0.0)))
+        .fold(0.0, f32::max);
+    let open = 1.0 - smooth(shut) as f32;
+    open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0)
+}
+
+fn behind_its_own_flame(color: [f32; 4], bare: f32) -> [f32; 4] {
+    let kept = 1.0 + (METAL_BY_A_BARE_FLAME - 1.0) * bare;
+    let [red, green, blue, cover] = color;
+    [red * kept, green * kept, blue * kept, cover]
+}
+
+fn burning(glow: [f32; 3]) -> Material {
+    Material {
+        color: [0.0; 3],
+        ..Material::MATTE
+    }
+    .glowing(glow)
+}
+
 fn flame_on_the_hand(
     eye: Eye,
     lamp: [f64; 3],
@@ -775,22 +869,9 @@ fn flame_on_the_hand(
     shut: f64,
     brightness: f32,
 ) -> PointLight {
-    let from_flame = |part: f64| {
-        let local: [f64; 3] = std::array::from_fn(|i| {
-            let away = GLOW_FROM_FLAME[i] + (BARE_FLAME_FROM_FLAME[i] - GLOW_FROM_FLAME[i]) * part;
-            (lamp[i] + FLAME_LOCAL[i] + away) * SCALE
-        });
-        world(eye, local)
-    };
-    let overhead = spots
-        .iter()
-        .filter(|spot| spot.shape == SpotShape::Square)
-        .map(|spot| crate::look::lit_by(spot, from_flame(0.0)))
-        .fold(0.0, f32::max);
-    let open = 1.0 - smooth(shut) as f32;
-    let bare = open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0);
+    let bare = bare_part(eye, lamp, spots, shut);
     PointLight {
-        location: from_flame(f64::from(bare)),
+        location: beside_the_flame(eye, lamp, f64::from(bare)),
         color: [1.0, 0.8, 0.52],
         intensity: (GLOW_INTENSITY + (BARE_FLAME_INTENSITY - GLOW_INTENSITY) * bare) * brightness,
         attenuation_radius: GLOW_RADIUS_CM
@@ -812,6 +893,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     keep_or_add(&mut scene.materials, &assets.materials);
+    (scene.materials).insert(FLAME.to_string(), burning(FLAME_OUT));
     let meshes = [
         &assets.lamp_arm,
         &assets.lantern,
@@ -835,6 +917,19 @@ fn fallen(player: &Player, tick: u64) -> f64 {
         return 0.0;
     }
     smooth(tick.saturating_sub(player.ended) as f64 / f64::from(FALL_TICKS))
+}
+
+fn rotation_of([forward, right, up]: [[f64; 3]; 3]) -> Rotator {
+    Rotator::new(
+        forward[2].clamp(-1.0, 1.0).asin().to_degrees(),
+        forward[1].atan2(forward[0]).to_degrees(),
+        (-right[2]).atan2(up[2]).to_degrees(),
+    )
+}
+
+fn held_so(eye: Eye, turned: Rotator) -> Rotator {
+    let seen = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    rotation_of(turned.axes().map(|axis| turned_by(seen, axis)))
 }
 
 fn world(eye: Eye, local: [f64; 3]) -> [f64; 3] {
@@ -957,6 +1052,19 @@ fn arm(set: &AssetSet, name: &str, turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> 
     Arc::new(leading_out_of_view(arm, SLEEVE_BEYOND_CM))
 }
 
+fn held_arm(set: &AssetSet, name: &str) -> Arc<Mesh> {
+    let arm = straightened(&held(set, name, upright));
+    Arc::new(leading_out_of_view(arm, HELD_SLEEVE_BEYOND_CM))
+}
+
+fn all_of(mesh: &Mesh, material: &str) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    for primitive in &mut mesh.primitives {
+        primitive.material = material.to_string();
+    }
+    Arc::new(mesh)
+}
+
 fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
@@ -1051,14 +1159,11 @@ fn assets() -> &'static Assets {
         let set = AssetSet::load_what_works(&HANDS).with_normal_maps();
         let textures = set.textures.iter();
         Assets {
-            lamp_arm: arm(&set, "hand_lamp", upright),
+            lamp_arm: held_arm(&set, "hand_lamp"),
             lantern: held(&set, "hand_lantern", upright),
-            flame: held(&set, "hand_lamp_flame", upright),
+            flame: all_of(&held(&set, "hand_lamp_flame", upright), FLAME),
             shutter: held(&set, "hand_lamp_shutter", upright),
-            can_arm: Arc::new(leading_out_of_view(
-                straightened(&held(&set, "hand_carry", upright)),
-                CAN_SLEEVE_BEYOND_CM,
-            )),
+            can_arm: held_arm(&set, "hand_carry"),
             can: turned_whole(&near::near().can.close, hanging_can),
             reach_arm: arm(&set, "hand_reach", open_palm),
             crank_arm: crank_arm(&held(&set, "hand_can", upright)),
@@ -1375,6 +1480,43 @@ mod tests {
     }
 
     #[test]
+    fn the_flame_is_as_bright_wherever_it_burns_and_its_own_metal_stays_dark() {
+        let runner = played(&[(40, vec![Command::Lamp, Command::Shutter])]);
+        let mine = runner.sim();
+        assert!(mine.lamp().shut_part() < 0.01);
+        let eye = look::eye(mine);
+        let lamp = pose(mine, runner.tick(), true).lamp;
+        let mut dark = look::scene3(mine, runner.tick(), eye);
+        dark.instances.clear();
+        dark.spots.clear();
+        let mut lit = dark.clone();
+        let mut overhead = SpotLight::new(
+            beside_the_flame(eye, [lamp[0], lamp[1], lamp[2] + 300.0], 0.0),
+            Rotator::new(-90.0, 0.0, 0.0),
+        );
+        overhead.shape = SpotShape::Square;
+        overhead.intensity = 50.0;
+        overhead.attenuation_radius = 500.0;
+        overhead.fov = 150.0;
+        lit.spots.push(overhead);
+        let colour = |scene: &Scene3, of: &Arc<Mesh>| {
+            let mut found = scene.instances.iter();
+            found.find(|at| Arc::ptr_eq(&at.mesh, of)).unwrap().color
+        };
+        for scene in [&mut dark, &mut lit] {
+            add(scene, mine, runner.tick(), eye, true);
+            assert_eq!(colour(scene, &assets().flame), None);
+            let flame = scene.materials[FLAME];
+            assert_eq!(flame.color, [0.0; 3]);
+            assert_eq!(flame.glow, FLAME_LIT);
+        }
+        let [by_the_flame, by_a_lamp] =
+            [&dark, &lit].map(|scene| colour(scene, &assets().shutter).unwrap()[0]);
+        assert_eq!(by_a_lamp, SHUTTER_METAL[0]);
+        assert!(by_the_flame < 0.2 * by_a_lamp, "{by_the_flame}");
+    }
+
+    #[test]
     fn the_lamp_hand_sinks_when_the_lamp_is_off_and_the_right_hand_only_shows_when_busy() {
         let on = played(&[(40, vec![Command::Lamp])]);
         let off = played(&[(40, vec![])]);
@@ -1455,6 +1597,35 @@ mod tests {
             for at in open {
                 let away = [0, 1, 2].map(|i| at[i] - cuff[i]);
                 assert!(dot(away, away).sqrt() < 6.0, "{}: {away:?}", arm.name);
+            }
+        }
+    }
+
+    #[test]
+    fn no_groove_runs_across_a_held_sleeve_at_the_elbow() {
+        const FROM: f64 = 0.45;
+        const STEEPEST: f64 = 0.4;
+        for arm in [&assets().lamp_arm, &assets().can_arm] {
+            let sleeve = sleeve_of(arm).unwrap();
+            let bends: Vec<(f64, Vec<usize>)> = (rings(sleeve).into_iter())
+                .filter(|(part, _)| *part > FROM)
+                .collect();
+            assert!(bends.len() > 10, "{}: {}", arm.name, bends.len());
+            for pair in bends.windows(2) {
+                let [near, far] = [&pair[0].1, &pair[1].1];
+                let middles = [near, far].map(|ring| middle_of(sleeve, ring));
+                let apart = [0, 1, 2].map(|i| middles[1][i] - middles[0][i]);
+                let long = dot(apart, apart).sqrt();
+                assert_eq!(near.len(), far.len(), "{}", arm.name);
+                for (one, other) in near.iter().zip(far) {
+                    let [from, to] = [(one, middles[0]), (other, middles[1])].map(|(at, middle)| {
+                        let at = sleeve.positions[*at].map(f64::from);
+                        let spoke = [0, 1, 2].map(|i| at[i] - middle[i]);
+                        dot(spoke, spoke).sqrt()
+                    });
+                    let steep = (to - from).abs() / long;
+                    assert!(steep < STEEPEST, "{}: {steep} at {}", arm.name, pair[0].0);
+                }
             }
         }
     }
@@ -1756,7 +1927,7 @@ mod tests {
     }
 
     #[test]
-    fn the_wire_of_the_lantern_lies_in_the_crook_of_four_closed_fingers() {
+    fn the_wire_of_the_lantern_lies_in_the_crook_of_three_closed_fingers() {
         const A_FINGERS_LENGTH_CM: f64 = 8.0;
         const BELOW_THE_WEBS_CM: f64 = 0.8;
         const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
@@ -1783,7 +1954,8 @@ mod tests {
             })
             .collect();
         fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(fingers.len(), 4, "{fingers:?}");
+        fingers.retain(|finger| finger.0 < Wire::HALF_WIDE_CM);
+        assert_eq!(fingers.len(), 3, "{fingers:?}");
         for (finger, (_, gap, behind)) in fingers.iter().enumerate() {
             assert!((-0.35..0.3).contains(gap), "{fingers:?}");
             let furthest = if LONG_FINGERS.contains(&finger) {
@@ -1797,6 +1969,24 @@ mod tests {
             let apart = pair[1].0 - pair[0].0;
             assert!((1.2..2.8).contains(&apart), "{fingers:?}");
         }
+    }
+
+    #[test]
+    fn the_wire_leaves_the_fist_between_the_first_two_fingers() {
+        const LEG_CM: [f64; 2] = [3.2, 4.0];
+        const A_FINGER_CM: f64 = 0.9;
+        let assets = assets();
+        let wire = Wire::of(&assets.lantern);
+        let top = -least(&wire.middle, |at| -at[2]);
+        let skin = surface(flesh_of(&assets.lamp_arm), 4);
+        let level: Vec<[f64; 3]> = (skin.into_iter())
+            .filter(|at| (0.3..2.5).contains(&wire.seen(*at)[1]))
+            .filter(|at| (0.5..2.0).contains(&(top - at[2])))
+            .collect();
+        let outside = -least(&level, |at| -at[1]);
+        assert!(outside > LEG_CM[1] + A_FINGER_CM, "{outside}");
+        let inside = level.iter().filter(|at| at[1] < LEG_CM[0]);
+        assert!(inside.count() > 20);
     }
 
     #[test]
@@ -1871,7 +2061,7 @@ mod tests {
         let bar = Bar::of(can);
         let flesh = flesh_of(arm);
         let on_the_picture = |at: [f32; 3]| {
-            let at = pitched(at.map(f64::from), -CAN_LEANS);
+            let at = yawed(pitched(at.map(f64::from), -CAN_LEANS), CAN_TURNS);
             let [depth, right, up] = [0, 1, 2].map(|i| CAN_REST[i] + at[i]);
             [right / depth, up / depth, 1.0 / depth]
         };
@@ -1918,6 +2108,28 @@ mod tests {
     }
 
     #[test]
+    fn the_eye_looks_along_the_handle_and_sees_the_fingers_from_the_side() {
+        const ALONG: f64 = 0.7;
+        let runner = played(&[
+            (120, vec![turn(), walk(1)]),
+            (20, vec![walk(0)]),
+            (200, vec![Command::Use]),
+        ]);
+        let mine = runner.sim();
+        let eye = look::eye(mine);
+        let scene = look::scene3(mine, runner.tick(), eye);
+        let [arm, _] = carried_can();
+        let held = (scene.instances.iter())
+            .find(|instance| Arc::ptr_eq(&instance.mesh, arm))
+            .expect("the player carries the can");
+        let bar = turned_by(held.rotation.axes(), yawed([1.0, 0.0, 0.0], CAN_YAW));
+        let sight = unit([0, 1, 2].map(|i| held.location[i] - eye.location[i]));
+        let level = |v: [f64; 3]| unit([v[0], v[1], 0.0]);
+        let along = dot(level(bar), level(sight));
+        assert!(along < -ALONG, "{along}");
+    }
+
+    #[test]
     fn the_spout_is_over_the_filler_when_the_can_is_poured() {
         use crate::objects::FILLER_CM;
         const SPOUT_CM: [f64; 3] = [14.0, -3.6, 43.0];
@@ -1931,6 +2143,33 @@ mod tests {
             let above = up / ahead - (FILLER_CM[2] - look::EYE_HEIGHT_CM) / away;
             assert!(aside.abs() < 0.03, "{stands}: {aside}");
             assert!((0.0..0.05).contains(&above), "{stands}: {above}");
+        }
+    }
+
+    #[test]
+    fn the_cap_of_the_can_is_one_round_lid_without_spikes() {
+        const MIDDLE: [f64; 3] = [13.6, -3.6, 41.5];
+        const SECTORS: usize = 24;
+        const MOST_UNEVEN_CM: f64 = 0.5;
+        let up = unit([0.277, 0.0, 0.961]);
+        let ahead = [up[2], 0.0, -up[0]];
+        for mesh in [&near::near().can.close, &near::near().can.far] {
+            let mut highest = [f64::MIN; SECTORS];
+            for at in surface(&mesh.primitives[0], 6) {
+                let off = [0, 1, 2].map(|i| at[i] - MIDDLE[i]);
+                let [x, y, high] = [dot(off, ahead), off[1], dot(off, up)];
+                if (2.0..2.4).contains(&x.hypot(y)) && x.abs() > 0.8 {
+                    let turn = (y.atan2(x) / TAU).rem_euclid(1.0);
+                    let sector = &mut highest[(turn * SECTORS as f64) as usize % SECTORS];
+                    *sector = sector.max(high);
+                }
+            }
+            let seen = highest.iter().filter(|high| **high > f64::MIN);
+            let low = seen.clone().copied().fold(f64::MAX, f64::min);
+            let top = seen.clone().copied().fold(f64::MIN, f64::max);
+            assert!(seen.count() > SECTORS / 2, "{}: {highest:?}", mesh.name);
+            assert!(low > 0.0, "{}: {highest:?}", mesh.name);
+            assert!(top - low < MOST_UNEVEN_CM, "{}: {highest:?}", mesh.name);
         }
     }
 
@@ -2003,6 +2242,25 @@ mod tests {
 
         fn is_rock(&self, _: Fx, _: Fx) -> bool {
             false
+        }
+    }
+
+    #[test]
+    fn the_tin_round_the_lantern_is_dented_between_its_rib_and_its_rims() {
+        const MIDDLE_CM: [f64; 2] = [25.0, -12.5];
+        const PLAIN_CM: f64 = 7.55;
+        const DENT_CM: f64 = 0.25;
+        const BANDS_CM: [[f64; 2]; 2] = [[7.5, 11.1], [12.5, 16.2]];
+        for [low, high] in BANDS_CM {
+            let mut dented = BTreeSet::new();
+            for at in &assets().shutter.primitives[0].positions {
+                let [x, y, z] = at.map(f64::from);
+                let [x, z] = [x - MIDDLE_CM[0], z - MIDDLE_CM[1]];
+                if (low..high).contains(&z) && x.hypot(y) < PLAIN_CM - DENT_CM {
+                    dented.insert((y.atan2(x).to_degrees() / 25.0).round() as i64);
+                }
+            }
+            assert!(dented.len() >= 3, "{low} to {high}: {dented:?}");
         }
     }
 

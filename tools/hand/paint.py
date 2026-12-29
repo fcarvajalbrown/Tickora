@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import tin
 from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
 
 COAL = np.array((0.012, 0.012, 0.013))
@@ -24,6 +25,19 @@ SCARS = (
     ("finger2-1", 0.55, 0.001, 0.009, 72.0),
     ("finger3-2", 0.4, -0.002, 0.007, 50.0),
     ("finger1-2", 0.5, 0.002, 0.011, -40.0),
+)
+TIN = np.array((0.085, 0.079, 0.07))
+TIN_BARE = np.array((0.27, 0.255, 0.23))
+TIN_RUSTY = np.array((0.06, 0.03, 0.016))
+TIN_MUD = np.array((0.05, 0.036, 0.024))
+TIN_RUST = "rust_coarse_01"
+TIN_SCRATCHES = (
+    (0.05, 0.03, 0.5, 0.03, 0.9),
+    (0.095, 0.07, -0.35, 0.042, 0.7),
+    (0.13, 0.015, 1.1, 0.026, 0.8),
+    (0.16, 0.09, -0.7, 0.03, 1.0),
+    (0.12, 0.062, 0.15, 0.05, 0.5),
+    (0.2, 0.04, 2.0, 0.024, 0.7),
 )
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
@@ -345,24 +359,44 @@ def lantern(made, out, model, quality):
 
 
 def shutter(out, textures, size, quality):
-    folder = Path(textures) / "rusty_metal_02"
-    tone = decoded(picture(folder / "rusty_metal_02_1k_Color.jpg", size))
-    rough = picture(folder / "rusty_metal_02_1k_Roughness.jpg", size)[..., 0]
-    shade = picture(folder / "rusty_metal_02_1k_AmbientOcclusion.jpg", size)[..., 0]
+    folder = Path(textures) / TIN_RUST
+    tone = decoded(picture(folder / f"{TIN_RUST}_1k_Color.jpg", size))
+    grain = picture(folder / f"{TIN_RUST}_1k_Displacement.jpg", size)[..., 0]
     rows, columns = np.meshgrid(np.arange(size), np.arange(size), indexing="ij")
-    u, v = (columns + 0.5) / size, 1.0 - (rows + 0.5) / size
-    flat = np.stack([u.ravel(), v.ravel(), np.zeros(size * size)], axis=1)
-    runs = cloudy(np.stack([u.ravel() * 30.0, np.zeros(size * size), np.zeros(size * size)], axis=1), (1, 1, 1), 5, 3).reshape(size, size) * 0.6 + 0.4 * cloudy(flat, (6, 6, 1), 9, 3).reshape(size, size)
-    soot = np.clip(0.25 + smooth(0.6, 1.0, v) * 0.7 + 0.5 * smooth(0.45, 0.8, runs) + 0.3 * (1 - smooth(0.0, 0.08, v)), 0.0, 1.0)
-    worn = (1 - smooth(0.0, 0.035, np.minimum(np.abs(v - 0.04), np.abs(v - 0.96)))) * 0.5
-    grey = tone.mean(axis=2, keepdims=True)
-    colour = (tone * 0.45 + grey * 0.55) * 0.22
-    colour = colour * (1 - 0.85 * soot[..., None]) + COAL * 0.85 * soot[..., None]
-    colour = colour * (1 - worn[..., None]) + np.array((0.11, 0.105, 0.095)) * worn[..., None]
-    surface = np.stack([shade, np.clip(rough * (1 - soot) + 0.92 * soot - 0.3 * worn, 0.15, 1.0), np.clip(0.35 + 0.6 * worn - 0.3 * soot, 0.0, 1.0)], axis=-1)
+    along, high = (columns + 0.5) / size * tin.ROUND_M, (1.0 - (rows + 0.5) / size) * tin.HIGH_M
+    flat = np.stack([along.ravel(), high.ravel(), np.zeros(size * size)], axis=1)
+    field = lambda scale, seed, octaves=4: cloudy(flat, scale, seed, octaves).reshape(size, size)
+    fine, blotch = field((420, 420, 1), 5, 3), field((38, 38, 1), 7)
+    runs = field((190, 14, 1), 9, 3)
+    rim = np.minimum(high, tin.HIGH_M - high)
+    rib = np.abs(high - tin.RIB_M)
+    dents = tin.pushed_in(along, high)
+    lip = np.hypot(*np.gradient(dents, tin.HIGH_M / size, tin.ROUND_M / size))
+    rubbed = np.exp(-((np.minimum(np.abs(rim - 0.003), rib) / 0.0013) ** 2)) + 0.45 * smooth(0.16, 0.3, lip)
+    bare = smooth(0.62, 0.8, rubbed * (0.75 + 0.9 * (fine - 0.5)) + 0.35 * blotch)
+    scratches = np.zeros((size, size))
+    for start, up, slant, long, deep in TIN_SCRATCHES:
+        run = (along - start) * np.cos(slant) + (high - up) * np.sin(slant)
+        off = (high - up) * np.cos(slant) - (along - start) * np.sin(slant)
+        scratches = np.maximum(scratches, deep * np.exp(-((off / 0.00035) ** 2)) * ((run > 0.0) & (run < long)))
+    crease = np.exp(-(((rib - 0.0045) / 0.002) ** 2)) + np.exp(-(((rim - 0.007) / 0.002) ** 2))
+    rust = np.clip(smooth(0.48, 0.64, 0.6 * blotch + 0.4 * fine) + 0.5 * crease * smooth(0.35, 0.6, fine), 0.0, 1.0)
+    soot = 0.75 * smooth(0.055, tin.HIGH_M, high + 0.03 * (blotch - 0.5))
+    mud = smooth(0.4, 0.55, 0.5 * runs + 0.5 * blotch) * (1.0 - smooth(0.01, 0.06, high)) + 0.35 * smooth(0.52, 0.7, runs)
+    dirt = np.clip(soot + 0.7 * mud + 0.35 * crease + 45.0 * dents * smooth(0.4, 0.7, blotch), 0.0, 0.9) * (1.0 - 0.8 * bare)
+    colour = TIN * (0.75 + 0.5 * fine)[..., None]
+    red = tone / tone.mean(axis=(0, 1)) * TIN_RUSTY
+    colour = colour * (1 - 0.85 * rust[..., None]) + red * 0.85 * rust[..., None]
+    colour = colour * (1 - dirt[..., None]) + (COAL * 1.3 + TIN_MUD * mud[..., None]) * dirt[..., None]
+    shown = np.clip(bare + 0.6 * scratches, 0.0, 1.0)
+    colour = colour * (1 - shown[..., None]) + TIN_BARE * shown[..., None]
+    rough = np.clip(0.55 + 0.35 * rust + 0.35 * dirt - 0.2 * shown, 0.3, 1.0)
+    metal = np.clip(0.75 * (1 - rust) * (1 - dirt) + 0.2 * shown, 0.0, 1.0)
+    height = 0.0004 * rust * (grain - 0.5) + 0.00012 * (fine - 0.5) - 0.00015 * scratches - 0.0006 * dents / 0.0045 * smooth(0.45, 0.6, blotch)
+    print("tin: colour mean", np.round(colour.mean(axis=(0, 1)), 4), "bare", round(float(bare.mean()), 3), "rust", round(float(rust.mean()), 3), "dirt", round(float(dirt.mean()), 3), "lip", round(float(lip.max()), 3))
     write(out / "textures" / "hand_shutter.jpg", encoded(colour), quality)
-    write(out / "textures" / "hand_shutter_surface.jpg", surface, quality)
-    write(out / "normals" / "hand_shutter.jpg", picture(folder / "rusty_metal_02_1k_NormalGL.jpg", size), quality)
+    write(out / "textures" / "hand_shutter_surface.jpg", np.stack([1.0 - 0.35 * np.clip(crease, 0.0, 1.0), rough, metal], axis=-1), quality)
+    write(out / "normals" / "hand_shutter.jpg", relief(height, tin.ROUND_M / size, tin.HIGH_M / size), quality)
     material(out / "materials" / "hand_shutter.material.json", "hand_shutter")
 
 
@@ -396,7 +430,7 @@ def main():
     parser = argparse.ArgumentParser(description="Paint the pictures of the player's skin and sleeve: colour, relief and surface, from what arm.py baked in the rest pose.")
     parser.add_argument("made")
     parser.add_argument("out")
-    parser.add_argument("--only", choices=("skin", "sleeve", "lantern"))
+    parser.add_argument("--only", choices=("skin", "sleeve", "lantern", "tin"))
     parser.add_argument("--model", default="C:/Projects/Tickora/work/hand/models/Lantern_01")
     parser.add_argument("--textures", default="C:/Projects/Tickora/work/cc0")
     parser.add_argument("--sleeve-size", type=int, default=2048)
@@ -409,8 +443,9 @@ def main():
         sleeve(out, args.sleeve_size, args.quality)
     if args.only in (None, "lantern"):
         lantern(made, out, args.model, args.quality)
-        shutter(out, args.textures, 512, args.quality)
         glass(out, 512)
+    if args.only in (None, "tin"):
+        shutter(out, args.textures, 512, args.quality)
     if args.only is None:
         copy_meshes(made, out)
 

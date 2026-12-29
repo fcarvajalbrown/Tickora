@@ -21,6 +21,9 @@ if [ -n "${SKIN:-}" ]; then
     fi
     HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm hand_lamp hand_can hand_carry hand_reach "${bake[@]}" --skin "$SKIN"
     cp "$made"/hand_{lamp,can,carry,reach}.glb "$root/assets/gen/hand/meshes/"
+    HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" lantern
+    cp "$made/hand_lamp_shutter.glb" "$root/assets/gen/hand/meshes/"
+    python "$here/../hand/paint.py" "$made" "$root/assets/gen/hand" --only tin --textures "${RUST:-$sources}"
     if [ -f "$SKIN" ]; then
         python "$here/../hand/paint.py" "$made" "$root/assets/gen/hand" --only skin
         python "$here/../hand/paint.py" "$made" "$root/assets/gen/hand" --only sleeve

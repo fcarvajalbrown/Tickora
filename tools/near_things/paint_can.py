@@ -15,6 +15,7 @@ RUST_DARK = np.array((0.034, 0.016, 0.009))
 STEEL = np.array((0.2, 0.19, 0.175))
 MUD = np.array((0.05, 0.036, 0.024))
 FADED = np.array((0.17, 0.05, 0.032))
+DULL = np.array((0.07, 0.029, 0.021))
 
 
 def picture(path, size):
@@ -48,8 +49,10 @@ def can(made, model, out, quality):
     handle = smooth(0.415, 0.432, z) * smooth(-0.11, -0.09, x) * (1 - smooth(0.12, 0.14, x))
     held = handle * (1 - smooth(0.02, 0.028, np.abs(y + 0.003))) * smooth(-0.2, 0.5, normals[:, 2])
     foot = 1 - smooth(0.0, 0.075, z + 0.05 * (blotch - 0.5))
-    paint = crisp * 0.62
+    low = 1 - smooth(0.05, 0.27, z + 0.14 * (blotch - 0.5))
+    paint = crisp * 0.54
     paint = laid(paint, FADED * np.clip(light, 0.4, 1.8)[:, None], 0.35 + 0.35 * smooth(0.45, 0.7, blotch))
+    paint = laid(paint, DULL * np.clip(light, 0.4, 1.6)[:, None], 0.7 * low)
     wear = np.clip(edge * 0.55 + held * 0.75 + foot * 0.3 + 0.55 * (fine - 0.5) + 0.35 * (blotch - 0.5) + 0.25 * (grain - 0.5), 0.0, 1.0)
     chipped = smooth(0.36, 0.41, wear)
     rim = smooth(0.29, 0.36, wear) * (1 - chipped)
@@ -62,7 +65,7 @@ def can(made, model, out, quality):
     colour = laid(colour, STEEL * (0.7 + 0.6 * grain)[:, None], bare * 0.85)
     weep = smooth(0.52, 0.72, runs) * smooth(0.02, 0.2, z) * (1 - smooth(0.33, 0.4, z)) * (np.abs(normals[:, 2]) < 0.5) * 0.5
     colour = laid(colour, RUST_DARK * 1.6, weep)
-    grime = np.clip(foot * 0.85 + handle * (1 - bare) * 0.55 * smooth(0.35, 0.65, blotch) + 0.5 * smooth(0.3, 0.9, normals[:, 2]) * smooth(0.35, 0.7, blotch) * (1 - bare) + (1 - kind[:, 0]) * 0.8, 0.0, 0.92)
+    grime = np.clip(foot * 0.85 + low * (0.12 + 0.4 * smooth(0.45, 0.65, fine)) + handle * (1 - bare) * 0.55 * smooth(0.35, 0.65, blotch) + 0.5 * smooth(0.3, 0.9, normals[:, 2]) * smooth(0.35, 0.7, blotch) * (1 - bare) + (1 - kind[:, 0]) * 0.8, 0.0, 0.92)
     colour = laid(colour, laid(np.broadcast_to(MUD, paint.shape), COAL, smooth(0.35, 0.65, blotch)), grime)
     rough = np.clip(0.52 + 0.3 * (fine - 0.5) + 0.35 * chipped + 0.25 * weep, 0.0, 1.0)
     rough = np.where(bare > 0, rough * (1 - bare) + 0.38 * bare, rough) * (1 - grime) + 0.93 * grime

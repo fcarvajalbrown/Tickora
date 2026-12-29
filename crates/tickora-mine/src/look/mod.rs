@@ -6,6 +6,7 @@ mod ending;
 mod events;
 mod gallery;
 pub mod grading;
+mod hung;
 mod laid;
 mod marks;
 pub(crate) mod near;
@@ -725,10 +726,21 @@ impl Frame<'_> {
                     let [red, green, blue] = DEAD_GLASS_GLINT.map(|part| DEAD_GLASS + part * glint);
                     [red, green, blue, 1.0]
                 };
-                self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
-                if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
-                    glass.scale = SHADED_BULB;
-                    glass.location[2] -= SHADED_BULB_DROP_CM;
+                let hung = &assets.gallery.hung;
+                let away = apart([x, y, top], self.eye.location);
+                if shaded && away < hung::ROUND_WITHIN_CM {
+                    let at = [x, y, top - SHADED_BULB_DROP_CM];
+                    self.place_with_shadow(&hung.bulb, None, at, 0.0);
+                    if let Some(glass) = self.instances.last_mut() {
+                        glass.color = Some(bulb);
+                    }
+                    self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
+                } else {
+                    self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                    if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
+                        glass.scale = SHADED_BULB;
+                        glass.location[2] -= SHADED_BULB_DROP_CM;
+                    }
                 }
             }
             if power <= 0.0 {

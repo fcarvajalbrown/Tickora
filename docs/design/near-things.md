@@ -69,6 +69,33 @@ None of the new code was run or compiled here, nor formatted by `cargo fmt`.
 4. When they are right, copy from `near-made` over `assets/gen/hand`: `meshes/hand_lamp.glb`, `hand_can.glb`, `hand_carry.glb`, `hand_reach.glb`; `textures/hand_flesh.jpg`, `hand_flesh_surface.jpg`, `hand_sleeve.jpg`, `hand_sleeve_surface.jpg`; `normals/hand_flesh.jpg`, `hand_sleeve.jpg`. Leave the lantern and `near`. Commit and push. Until then the tests of the wire are expected to be red on this branch.
 5. Run `cargo fmt`, join into `overnight/mine-next`, and draw `09_walk_1`, `03_floor_o_drain_open`, `10_hands_pour_15_power` and `11_can_near` again.
 
+## What the player holds, mended after the thirteenth judge
+
+Written on `overnight/near-close`; **not compiled, not formatted, not seen**: Felipe's game was running. The judge gave what is near the eye 5 of 10 (`work/night-look/judge13/judgement.md`, faults 2 and 4).
+
+| Fault | Cause | Mended |
+| --- | --- | --- |
+| Black band across both sleeves | A real groove in the mesh: a hollow and four folds of up to 6 mm lie round the elbow, one after the other, and its far side faces away from the flame. The mine has no light that comes from everywhere, so what no lamp meets is black. `lamp_sleeve.png` of run 52532079442 shows the groove in Blender too | `straightened` in `hands.rs` lays both held sleeves straight and round from 0.4 of their length on, keeps a third of each dent, 3.5 mm at most, and works out the normals again |
+| The wire passes the fingertip | The first finger lay where the wire falls steeply and could not close on it: bends of 0, 69, 42 beside 3, 110, 76 for the second | The hand sits 1 cm further to the right on the wire (`aside`), the first finger is spread by 14 degrees and closes outside the wire (`beside`), three close round it. Lantern, flame and shutter are not moved |
+| The right hand lies on the can | The eye looked across the handle, on the back of the hand, and the thumb pointed ahead | Fist and can turn by 22 degrees (`CAN_TURNS`), so that the eye looks along the handle; the turn goes with the lean while he pours. The thumb closes over the first two fingers (`tools/hand/thumb.py`, used for both hands now) |
+| Haze on glass and frame | Two things. The flame was a lit surface of colour 12: under a hanging lamp or the strong light for the hand it shone many times brighter than in `17_open_s_shale`, and the bloom spread over the glass. And the light of 36 that stands before the hand lit the outside of the lantern from the front | The flame gives its own light, the same everywhere (`FLAME_LIT`, material `hand_flame`). Metal, glass and tin take 0.16 of the light that is there for the hand (`METAL_BY_A_BARE_FLAME`). No light of the scene was changed, so walls and hand keep theirs |
+| The tin is plain, light above and dark below | The same light for the hand, cut off by the rib. The mesh had no corners between rib and rims, so its dents did not show | Six dents, rust, soot at the top, mud at the foot, scratches, rims rubbed bright (`tools/hand/tin.py`, `shutter` in `paint.py`). Where a hanging lamp lights it, as in `01_cc_wall`, the edge of light stays: it is a real shadow |
+| The hanging lamp has corners | The kit's shade has 20 sides, the bulb is the old one of 8 sides, made smaller | `look/hung.rs`: a shade of 48 sides with a rolled rim laid over the kit's, and a bulb of 24, up to 7 m from the eye. 1,584 triangles a lamp, none in the shadow maps. The lights are as they were |
+| The can's cap is spikes, its red too clean | The model's cap with its lever was broken up when triangles were taken away | `tools/near_things/cap.py`: cap and lever are cut off, and a round dented lid with a bail is laid on, painted from a flat side of the can. The can keeps its 6,000 and 900 triangles. The red is duller and ends in mud (`low` in `paint_can.py`) |
+
+### Next step
+
+1. Run 52569121197 on `check-art/near-things` makes the files, draws them and runs the tests. `gh run view 52569121197`; when red, `gh run view 52569121197 --log-failed`, mend, push again to `check-art/near-things`.
+2. `gh run download 52569121197 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt`:
+   - `wire: finger 2` should be near 12, 96, 58, and none of its gaps under -3.5; `wire: finger 3` to `5` near 0 at one bone at least.
+   - `thumb: turns` comes twice: tip within 3 mm of both fingers, deepest not under -3.5.
+   - `cap: corners the paint is read from` and `furthest off`: over 0.02 means that the flat side is not one piece of the picture there; move `PAINT_FROM`.
+   - `tin:` shares of bare, rust and dirt: none at 0 or over 0.6.
+3. Look at `lamp_eye`, `lamp_near`, `lamp_thumb`, `lamp_tin`; `hand_eye`, `hand_thumb`, `hand_fingers`; `can_cap`, `can_above`, `can_whole`. Wire out between the first two fingers; a fist on the can; one round lid with nothing floating beside it and no hole under it. The groove in `lamp_sleeve` is still there: only the game lays the sleeve straight.
+4. When they are right, copy from `near-made`: `hand/meshes/hand_lamp.glb`, `hand_carry.glb`, `hand_lamp_shutter.glb`, `hand/textures/hand_shutter.jpg`, `hand_shutter_surface.jpg`, `hand/normals/hand_shutter.jpg` over `assets/gen/hand`; `near/meshes/near_can.glb`, `near_can_far.glb`, `near/textures/near_can.jpg`, `near_can_surface.jpg`, `near/normals/near_can.jpg` over `assets/gen/near`. Leave the rest. Until then these tests are expected to be red outside that run: the wire (two), the tin, the cap.
+5. `cargo fmt`, clippy, then join into `overnight/mine-next` and draw `01`, `03`, `06`, `09`, `10`, `11` and `17` again. Most in doubt: whether the metal at 0.16 is too dark in `03`, whether the can turned by 22 degrees shows too much of itself in `09`, the triangles of a frame with the round lamps against its limit, and the frame time, which is not measured.
+6. The sleeve at the crank keeps its groove; it is seen from further off and was not named.
+
 ## The pour
 
 The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moves 3 aside and 13.5 up now, and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
@@ -139,7 +166,7 @@ Run 52524342823 made and drew them, the pictures were looked at, and the files a
 
 ## Next step
 
-**First, the run in "Both hands and the sleeve, made again" above.** What follows here is the round before it, already joined. Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.
+**First, the run in "What the player holds, mended after the thirteenth judge" above.** What follows here is the round before it, already joined. Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.
 
 What was wrong, measured on the files of the first run:
 

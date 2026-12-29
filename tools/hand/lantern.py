@@ -10,15 +10,14 @@ from mathutils import Matrix
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "miner"))
+sys.path.insert(0, str(HERE))
 
+import tin
 from miner import activate
 
 AT = (0.25, 0.0, -0.125)
 BAIL_TOP = 0.28
 BRASS, GLASS, SHUTTER, FLAME = "hand_lantern", "hand_glass", "hand_shutter", "flame"
-SHUTTER_ARC = (80.0, 280.0)
-SHUTTER_OUT = 0.0755
-SHUTTER_SPAN = (0.065, 0.171)
 FLAME_SHAPE = ((0.08, 0.0), (0.083, 0.0045), (0.09, 0.0075), (0.098, 0.0068), (0.108, 0.0042), (0.116, 0.0018), (0.122, 0.0))
 DENTS = ((0.03, 0.4, 0.016, 0.004), (0.045, 2.3, 0.02, 0.005), (0.02, 4.1, 0.014, 0.003), (0.2, 1.2, 0.016, 0.004), (0.215, 3.6, 0.02, 0.005), (0.05, 5.4, 0.012, 0.003))
 
@@ -128,28 +127,30 @@ def baked(item, size):
 
 def shutter():
     steps = 40
-    low, high = SHUTTER_SPAN
+    low, high = tin.SPAN_M
     middle = (low + high) / 2.0
-    rows = [(low, 0.0012), (low + 0.002, 0.0024), (low + 0.004, 0.0012), (low + 0.006, 0.0), (middle - 0.004, 0.0), (middle - 0.002, 0.0014), (middle, 0.002), (middle + 0.002, 0.0014), (middle + 0.004, 0.0), (high - 0.006, 0.0), (high - 0.004, 0.0012), (high - 0.002, 0.0024), (high, 0.0012)]
+    lips = ((0.0, 0.0012), (0.003, 0.0024), (0.006, 0.0))
+    rows = [(low + up, lip) for up, lip in lips] + [(low + up, 0.0) for up in (0.018, 0.034)]
+    rows += [(middle - 0.004, 0.0), (middle, 0.0018), (middle + 0.004, 0.0)]
+    rows += [(high - up, 0.0) for up in (0.034, 0.018)] + [(high - up, lip) for up, lip in reversed(lips)]
     vertices, faces, places = [], [], []
     for side, thick in ((0, 0.0), (1, -0.0012)):
         for step in range(steps + 1):
             share = step / steps
-            turn = math.radians(SHUTTER_ARC[0] + (SHUTTER_ARC[1] - SHUTTER_ARC[0]) * share)
-            dent = -0.004 * math.exp(-(((share - 0.33) / 0.07) ** 2)) - 0.003 * math.exp(-(((share - 0.7) / 0.05) ** 2))
+            turn = math.radians(tin.ARC[0] + (tin.ARC[1] - tin.ARC[0]) * share)
             for row, (high, lip) in enumerate(rows):
-                bowed = dent * math.exp(-(((high - 0.11 - 0.03 * (share > 0.5)) / 0.02) ** 2))
-                out = SHUTTER_OUT + lip + thick + bowed
+                bowed = -float(tin.pushed_in(share * tin.ROUND_M, high - low))
+                out = tin.OUT_M + lip + thick + bowed
                 vertices.append((out * math.cos(turn), out * math.sin(turn), high))
     count = len(rows)
     index = lambda side, step, row: side * (steps + 1) * count + step * count + row
-    span = SHUTTER_SPAN[1] - SHUTTER_SPAN[0]
+    span = tin.SPAN_M[1] - tin.SPAN_M[0]
     for side in (0, 1):
         for step in range(steps):
             for row in range(count - 1):
                 quad = (index(side, step, row), index(side, step + 1, row), index(side, step + 1, row + 1), index(side, step, row + 1))
                 faces.append(quad if side == 0 else quad[::-1])
-                at = lambda s, r: (s / steps, (rows[r][0] - SHUTTER_SPAN[0]) / span)
+                at = lambda s, r: (s / steps, (rows[r][0] - tin.SPAN_M[0]) / span)
                 where = (at(step, row), at(step + 1, row), at(step + 1, row + 1), at(step, row + 1))
                 places.append(where if side == 0 else where[::-1])
     for step in range(steps):
@@ -217,10 +218,10 @@ def export(items, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Make the lantern the player carries from Poly Haven's Lantern_01: fitted to the hand, dented, made coarser, with a tin shutter and a flame.")
+    parser = argparse.ArgumentParser(description="Make the lantern the player carries from Poly Haven's Lantern_01: fitted to the hand, dented, made coarser, with a tin shutter and a flame. Without --model only the shutter is made.")
     parser.add_argument("--out", required=True)
     parser.add_argument("--textures", required=True)
-    parser.add_argument("--model", required=True)
+    parser.add_argument("--model")
     parser.add_argument("--triangles", type=int, default=5900)
     parser.add_argument("--glass-triangles", type=int, default=420)
     parser.add_argument("--size", type=int, default=1024)
@@ -228,6 +229,9 @@ def main():
     folder = Path(args.out)
     for item in list(bpy.data.objects):
         bpy.data.objects.remove(item)
+    if args.model is None:
+        print(json.dumps(export((shutter(),), folder / "hand_lamp_shutter.glb")))
+        return
     brass, glass, facts = lantern(args)
     for name, values in baked(brass, args.size).items():
         np.save(folder / f"lantern_{name}.npy", values.astype(np.float32))

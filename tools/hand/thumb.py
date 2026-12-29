@@ -1,0 +1,79 @@
+import math
+from itertools import product
+
+import numpy as np
+from mathutils import Vector
+
+from miner import direction, spin
+
+FINGERS = (2, 3, 4, 5)
+FINGER_GIVES_M = -0.0012
+INTO_COSTS = 8.0
+EFFORT_COSTS = 0.00003
+ALONG_A_BONE = np.linspace(0.0, 1.0, 6)
+THUMB_TURNS = (range(-60, 41, 10), range(0, 61, 10), range(0, 61, 15), range(0, 76, 15))
+THUMB_STEPS = (5, 5, 2, 2, 1, 1)
+THUMB_LIMITS = ((-60, 45), (0, 65), (0, 65), (0, 80))
+OVER = (2, 3)
+
+
+def about(axis, degrees):
+    x, y, z = axis
+    turn = math.radians(degrees)
+    cross = np.array([[0.0, -z, y], [z, 0.0, -x], [-y, x, 0.0]])
+    return np.eye(3) + math.sin(turn) * cross + (1.0 - math.cos(turn)) * cross @ cross
+
+
+class Thumb:
+    def __init__(self, flesh, normal, ahead, bar, wire_ends, wire_radius):
+        bones = flesh.rig.pose.bones
+        self.bones = [bones[f"finger1-{joint}.{flesh.side}"] for joint in (1, 2, 3)]
+        self.joints = [np.array(bone.head) for bone in self.bones] + [np.array(self.bones[2].tail)]
+        lower = direction(self.bones[1])
+        self.normal = normal
+        self.down = lower.cross((normal + ahead * 0.6).normalized()).normalized()
+        self.across = lower.cross((normal * 0.6 - bar).normalized()).normalized()
+        self.thick = np.repeat([flesh.thickness(f"finger1-{joint}") for joint in (1, 2, 3)], len(ALONG_A_BONE))
+        names = [f"finger{finger}-{joint}" for finger in FINGERS for joint in (1, 2, 3)]
+        held = [bones[f"{name}.{flesh.side}"] for name in names]
+        starts, ends = wire_ends
+        self.starts = np.vstack([[np.array(bone.head) for bone in held], starts])
+        self.lines = np.vstack([[np.array(bone.tail) for bone in held], ends]) - self.starts
+        self.round = np.array([flesh.thickness(name) for name in names] + [wire_radius] * len(starts))
+        self.over = [[names.index(f"finger{finger}-{joint}") for joint in (2, 3)] for finger in OVER]
+
+    def spots(self, turns):
+        swing, down, second, third = turns
+        first = about(self.down, down) @ about(self.normal, swing)
+        across = first @ np.array(self.across)
+        middle = about(across, second) @ first
+        last = about(across, third) @ middle
+        joints = [self.joints[0]]
+        for turn, start, end in zip((first, middle, last), self.joints, self.joints[1:]):
+            joints.append(joints[-1] + turn @ (end - start))
+        return np.vstack([start + ALONG_A_BONE[:, None] * (end - start) for start, end in zip(joints, joints[1:])])
+
+    def gaps(self, turns):
+        off = self.spots(turns)[:, None, :] - self.starts
+        share = np.clip((off * self.lines).sum(axis=2) / (self.lines**2).sum(axis=1), 0.0, 1.0)
+        return np.linalg.norm(off - share[..., None] * self.lines, axis=2) - self.thick[:, None] - self.round
+
+    def looseness(self, turns):
+        gaps = self.gaps(turns)
+        tip = gaps[-len(ALONG_A_BONE):]
+        away = sum(max(float(tip[:, over].min()), 0.0) for over in self.over)
+        into = np.maximum(FINGER_GIVES_M - gaps.min(axis=0), 0.0).sum()
+        return away + INTO_COSTS * float(into) + EFFORT_COSTS * sum(abs(turn) for turn in turns)
+
+    def fold(self):
+        best = min(product(*THUMB_TURNS), key=self.looseness)
+        for step in THUMB_STEPS:
+            near = [[turn for turn in (at - step, at, at + step) if low <= turn <= high] for at, (low, high) in zip(best, THUMB_LIMITS)]
+            best = min(product(*near), key=self.looseness)
+        swing, down, second, third = best
+        across = Vector(about(self.down, down) @ about(self.normal, swing) @ np.array(self.across))
+        gaps = self.gaps(best)
+        for bone, axis, degrees in ((self.bones[0], self.normal, swing), (self.bones[0], self.down, down), (self.bones[1], across, second), (self.bones[2], across, third)):
+            spin(bone, axis, degrees)
+        over = [round(float(gaps[-len(ALONG_A_BONE):][:, chosen].min()) * 1000.0, 1) for chosen in self.over]
+        print("thumb: turns", best, "tip from the first and second finger", over, "deepest", round(float(gaps.min()) * 1000.0, 1), "millimetres")
