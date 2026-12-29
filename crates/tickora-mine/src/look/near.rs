@@ -28,6 +28,10 @@ const NEAR: Embedded = Embedded {
         "meshes/near_cage_far.glb",
         "meshes/near_can.glb",
         "meshes/near_can_far.glb",
+        "meshes/near_crank.glb",
+        "meshes/near_crank_far.glb",
+        "meshes/near_crank_handle.glb",
+        "meshes/near_crank_handle_far.glb",
         "meshes/near_gate.glb",
         "meshes/near_gate_far.glb",
         "meshes/near_landing.glb",
@@ -64,6 +68,8 @@ impl Thing {
 pub(crate) struct Near {
     pub can: Thing,
     pub cage: Thing,
+    pub crank: Thing,
+    pub crank_handle: Thing,
     pub gate: Thing,
     pub landing: Thing,
     pub wagon: Thing,
@@ -76,6 +82,8 @@ impl Near {
         [
             &self.can,
             &self.cage,
+            &self.crank,
+            &self.crank_handle,
             &self.gate,
             &self.landing,
             &self.wagon,
@@ -111,6 +119,8 @@ fn load() -> Near {
     Near {
         can: thing("near_can"),
         cage: thing("near_cage"),
+        crank: thing("near_crank"),
+        crank_handle: thing("near_crank_handle"),
         gate: thing("near_gate"),
         landing: thing("near_landing"),
         wagon: thing("near_wagon_wreck"),

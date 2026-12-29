@@ -293,8 +293,10 @@ impl Frame<'_> {
         let away = (x - self.eye.location[0]).hypot(y - self.eye.location[1]);
         let near = near::near();
         self.place(near.landing.seen_from(away), [x, y, 0.0], yaw);
-        self.instances
-            .extend(parts.hand_winch([x, y], yaw, *self.mine.crank()));
+        self.place(near.crank.seen_from(away), [x, y, 0.0], yaw);
+        let [_, mut handle] = parts.hand_winch([x, y], yaw, *self.mine.crank());
+        handle.mesh = near.crank_handle.seen_from(away).clone();
+        self.instances.push(handle);
         if !self.mine.cage_is_here() {
             self.place(near.gate.seen_from(away), [x, y, 0.0], yaw);
         }
