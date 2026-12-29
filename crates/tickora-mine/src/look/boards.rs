@@ -42,10 +42,9 @@ pub(super) fn on_one_board(mut stain: Stain, wall: &MeshInstance) -> Option<Stai
         return None;
     }
     let share = (ink / (INK_SHARE * wide.max(high))).min(1.0);
-    let axes = stain.bounds.across_up_off();
-    for axis in 0..3 {
-        stain.bounds.centre[axis] += axes[0][axis] * across + axes[1][axis] * up;
-    }
+    let [aside, above, _] = stain.bounds.across_up_off();
+    let centre = stain.bounds.centre;
+    stain.bounds.centre = [0, 1, 2].map(|at| centre[at] + aside[at] * across + above[at] * up);
     stain.bounds.size[0] *= share;
     stain.bounds.size[1] *= share;
     Some(stain)
