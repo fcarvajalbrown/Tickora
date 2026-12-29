@@ -719,7 +719,10 @@ impl Frame<'_> {
                 let hung = &assets.gallery.hung;
                 if shaded {
                     let at = [x, y, top - SHADED_BULB_DROP_CM];
-                    self.glowing(&hung.bulb, at, 0.0, bulb);
+                    self.place_with_shadow(&hung.bulb, None, at, 0.0);
+                    if let Some(glass) = self.instances.last_mut() {
+                        glass.color = Some(bulb);
+                    }
                     let away = apart([x, y, top], self.eye.location);
                     if away < hung::ROUND_WITHIN_CM {
                         self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
