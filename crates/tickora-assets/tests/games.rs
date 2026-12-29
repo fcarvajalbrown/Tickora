@@ -24,9 +24,13 @@ const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const SLEEVE_END_TRIANGLES: usize = 24;
 const AT_THE_CRANK: &str = "hand_can";
-const REMADE: [&str; 7] = [
+const REMADE: [&str; 11] = [
     "dress_cart_wreck",
+    "dress_logs",
     "fuel_can",
+    "generator",
+    "generator_needle",
+    "generator_wheel",
     "lift",
     "lift_crank",
     "lift_crank_handle",
@@ -420,9 +424,6 @@ fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
     let set = loaded("mine");
     let embedded = objects::load();
     for mesh in [
-        &embedded.generator,
-        &embedded.wheel,
-        &embedded.needle,
         &embedded.status_lamp,
         &embedded.lift,
     ] {

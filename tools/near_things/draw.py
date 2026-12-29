@@ -14,6 +14,8 @@ LAMP_REST, LAMP_ROLL, LAMP_PITCH = Vector((0.44, 0.215, -0.12)), 12.0, 8.0
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
 CRANK_AXLE = Vector((1.47, 1.22, 0.94))
+FLYWHEEL, GAUGE, STATUS_LAMP = Vector((0.70, 0.36, 0.52)), Vector((-0.36, 0.30, 0.98)), Vector((-0.58, 0.30, 0.98))
+NEEDLE_LEANS = 25.0
 NEAR_PLANE = 0.1 / 0.34
 EYE_ANGLE = 80.0
 
@@ -57,9 +59,26 @@ SCENES = {
         ("close", (1.85, 0.95, 1.15), (1.42, 1.22, 0.95), 42.0),
         ("whole_post", (3.0, 0.4, 1.6), (1.4, 1.22, 1.3), 60.0),
     ),
+    "engine": (
+        ("eye", (0.35, 2.0, 1.6), (0.0, 0.0, 0.75), 62.0),
+        ("whole", (-1.5, 2.3, 1.7), (0.0, 0.0, 0.75), 55.0),
+        ("gauge", (-0.42, 1.05, 1.12), (-0.45, 0.28, 0.98), 42.0),
+        ("filler", (-0.2, 0.75, 1.65), (-0.55, -0.13, 1.25), 38.0),
+        ("wheel", (1.15, 1.35, 0.95), (0.62, 0.3, 0.52), 48.0),
+        ("cylinder", (0.75, 1.15, 1.25), (0.22, 0.0, 0.72), 45.0),
+        ("dynamo", (-0.95, 1.35, 0.8), (-0.55, 0.1, 0.3), 50.0),
+        ("above", (0.0, 0.3, 3.2), (0.0, 0.0, 0.5), 48.0),
+    ),
+    "logs": (
+        ("eye", (1.5, 0.6, 1.6), (0.2, -0.3, 0.6), 65.0),
+        ("ends", (0.95, -1.0, 1.1), (0.2, -0.75, 0.75), 55.0),
+    ),
     "far": (
         ("wagon", (-2.9, 2.9, 1.7), (0.0, 0.0, 0.4), 45.0),
         ("lift", (5.2, 0.6, 1.7), (0.0, 0.0, 1.2), 55.0),
+        ("engine", (0.6, 4.4, 1.7), (0.0, 0.0, 0.7), 40.0),
+        ("engine_farther", (1.0, 9.0, 1.7), (0.0, 0.0, 0.7), 20.0),
+        ("logs", (4.4, 0.6, 1.7), (0.2, 0.0, 0.6), 45.0),
     ),
 }
 
@@ -127,6 +146,17 @@ def ground():
     bpy.context.active_object.data.materials.append(material)
 
 
+def generator(near, materials, end, wheel_end):
+    body = load(near / f"near_generator{end}.glb", materials)
+    wheel = load(near / f"near_generator_wheel{wheel_end}.glb", materials)
+    needle = load(near / "near_generator_needle.glb", materials)
+    lamp = load(GEN / "mine" / "meshes" / "generator_led.glb", materials)
+    moved(wheel, Matrix.Translation(FLYWHEEL))
+    moved(needle, Matrix.Translation(GAUGE) @ Matrix.Rotation(math.radians(-NEEDLE_LEANS), 4, "Y"))
+    moved(lamp, Matrix.Translation(STATUS_LAMP))
+    return [*body, *wheel, *needle, *lamp]
+
+
 def staged(scene, near, hand):
     materials = {}
     thing = lambda name: load(near / f"{name}.glb", materials)
@@ -152,6 +182,10 @@ def staged(scene, near, hand):
         thing("near_gate"), thing("near_landing"), thing("near_crank"), handle()
     elif scene == "crank":
         thing("near_landing"), thing("near_crank"), handle()
+    elif scene == "engine":
+        generator(near, materials, "", "")
+    elif scene == "logs":
+        thing("near_logs")
 
 
 def drawn(scene, views, args, prepare=None):
@@ -193,7 +227,7 @@ def drawn(scene, views, args, prepare=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Draw the things nearest the eye as they were made: the can in the fist from the player's own eye with the game's near plane, the wagon, the cage, the gate, the crank box, and the coarser meshes from afar.")
+    parser = argparse.ArgumentParser(description="Draw the things nearest the eye as they were made: the can in the fist from the player's own eye with the game's near plane, the wagon, the cage, the gate, the crank box, the generator, the stacked timbers, and the coarser meshes from afar.")
     parser.add_argument("scenes", nargs="*")
     parser.add_argument("--out", required=True)
     parser.add_argument("--near", type=Path, default=GEN / "near" / "meshes")
@@ -208,7 +242,7 @@ def main():
         if scene == "far":
             ground()
             materials = {}
-            shown = {"wagon": load(args.near / "near_wagon_wreck_far.glb", materials), "lift": [item for name in ("cage", "landing", "crank") for item in load(args.near / f"near_{name}_far.glb", materials)]}
+            shown = {"wagon": load(args.near / "near_wagon_wreck_far.glb", materials), "lift": [item for name in ("cage", "landing", "crank") for item in load(args.near / f"near_{name}_far.glb", materials)], "engine": generator(args.near, materials, "_far", "_far"), "engine_farther": generator(args.near, materials, "_farther", "_far"), "logs": load(args.near / "near_logs_far.glb", materials)}
 
             def prepare(name):
                 for group, items in shown.items():

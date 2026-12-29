@@ -12,6 +12,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "miner"))
 
 import cage
+import engine
+import logs
 import wagon
 from miner import activate
 
@@ -59,7 +61,7 @@ def export(items, path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build the cage, its gate, the crank box with its handle, the bell beside it and the broken wagon, near and far, from round bars, plates, planks and wheels.")
+    parser = argparse.ArgumentParser(description="Build the cage, its gate, the crank box with its handle, the bell beside it, the broken wagon and the stacked timbers, near and far, and the generator with its flywheel and needle, from round bars, castings, plates, planks and wheels.")
     parser.add_argument("--out", required=True)
     parser.add_argument("--old", required=True)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -74,6 +76,7 @@ def main():
             "near_crank": lambda: [cage.crank(fine).item("crank")],
             "near_crank_handle": lambda: [work.item(name) for work, name in zip(cage.crank_handle(fine), ("iron", "grip"))],
             "near_landing": lambda: [cage.bell(fine).item("bell")],
+            "near_logs": lambda: [logs.stack(fine).item("logs", 50.0)],
             "near_wagon_wreck": lambda: [work.item(name, sharp) for work, name, sharp in zip(wagon.wreck(fine), ("iron", "wood", "coal", "dust"), (38.0, 50.0, 24.0, 60.0))],
         }
         for name, make in makers.items():
@@ -82,6 +85,11 @@ def main():
                 old, materials = KEPT[name]
                 items += kept(args.old, old, materials)
             counts[f"{name}{end}"] = export(items, folder / f"{name}{end}.glb")
+    for end, level in (("", engine.NEAREST), ("_far", engine.NEARER), ("_farther", engine.FAR_ENOUGH)):
+        counts[f"near_generator{end}"] = export(engine.items(engine.body(level)), folder / f"near_generator{end}.glb")
+    for end, level in (("", engine.NEAREST), ("_far", engine.NEARER)):
+        counts[f"near_generator_wheel{end}"] = export(engine.items(engine.flywheel(level)), folder / f"near_generator_wheel{end}.glb")
+    counts["near_generator_needle"] = export(engine.items([engine.needle()]), folder / "near_generator_needle.glb")
     print(json.dumps(counts))
 
 

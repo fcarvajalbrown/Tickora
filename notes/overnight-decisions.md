@@ -1866,3 +1866,18 @@ On `overnight/mine-next`; `docs/design/mine-standard.md`, "The lantern near and 
 | How strong the axe cuts are | a. Opacity 0.35 to 0.55 and as dark as the old wood (recommended: the judge saw them as stuck on). b. As before, pale and nearly full | a. | our notes do not name axe cuts; its stains sit in the surface and take its light | the rule "axe cuts" in `mine.marks.json` and `CUTS_IN_OLD_WOOD` in `look/marks.rs` |
 | Braces and planks of the mine's own on the kit's roads | a. The kit's brown wood (recommended: the same wood as the boards behind). b. The old picture, only darker, still blurred. c. Left out | a. | not looked up | `BOARDS` in `look/dressing.rs` |
 | How light a set prop is on the kit's roads. It was made lighter so that a player can tell it from old timber | a. 0.4 of that lightness, still lighter than the wood round it (recommended). b. As before, orange beside dark wood. c. Like the old timber, no sign for the player | a. The prop in the hand and on the ground is unchanged | not looked up | `PROP_IN_THE_KIT` in `look/events.rs` |
+
+## The generator and the pit timbers (open, for Felipe)
+
+On `overnight/generator`; `docs/design/near-things.md`, "The generator". Made and drawn by run 52524342823, not yet drawn by the game. The Bunker's generator is a long grey-green casting with soft edges, rust in specks, an aged cream dial and an open copper funnel (`work/bunker-compare/ref/gameplay-demo/096s.jpg`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the model comes from | a. Made by script, with every part where the old one had it (recommended: no free model has flywheel, dynamo, dial and filler, and the moving parts must not move). b. Poly Haven's `old_military_compressor` cut up for its finned head | a. | `engine.py` in `tools/near_things` |
+| Its colour | a. Dark grey-green enamel with rust and oil, as The Bunker's (recommended). b. Bare dark iron, as before | a. | `ENAMEL` in `sheets.py` |
+| The dial | a. Aged cream with ticks, 0, 1/2 and 1 and a red end, as The Bunker's (recommended: the white one burnt out in the picture). b. White, as before | a. | `CREAM` and `dial` in `sheets.py` |
+| The glass over it | a. The dial itself shines like glass (recommended: a pane needs a see-through material). b. A real pane, once the engine draws one | a. | `dial` in `sheets.py` |
+| The filler | a. An open brass funnel, as The Bunker's (recommended: the spout has something to meet). b. A neck with a cap, as before | a. Same place, tested | `tank` in `engine.py` |
+| How the engine turns the wheel, whose axle is 24 cm higher than the crankshaft | a. A closed chain case between them (recommended: nothing the game uses moves). b. Another engine with its shaft at the wheel's height | a. The old one had a slanting rod | `chain_case` in `engine.py` |
+| Coarser models | a. From 4.2 m and from 9 m (recommended). b. Only one, as the wagon has | a. | `FARTHER_CM` in `look/near.rs` |
+| The pale rack beside it | a. Hewn pit timbers in the wagon's dark wood, three with a broken end, lying as before (recommended). b. Round logs with bark | a. | `logs.py`, `LOGS` in `look/dressing.rs` |
