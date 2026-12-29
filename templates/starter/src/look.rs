@@ -384,7 +384,9 @@ fn bounced_light(cellar: &Cellar, eye: [f64; 3], tick: u64) -> Indirect {
             return brightness_of(cellar, id).unwrap_or(1.0) as f32;
         }
         let point = parts.points.iter().find(|(id, _)| id.as_str() == lamp);
-        point.map_or(0.0, |(id, _)| brightness_of(cellar, id).unwrap_or(1.0) as f32)
+        point.map_or(0.0, |(id, _)| {
+            brightness_of(cellar, id).unwrap_or(1.0) as f32
+        })
     };
     light.bounced(eye, brightness).indirect
 }
