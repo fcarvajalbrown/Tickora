@@ -251,16 +251,21 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 
 ### Another name
 
-`{"what": "item", "name": "rag", "to": "cloth"}` moves the file and follows the name in other items, in levels and in scripts, as one step. `what` is `item`, `meter` or `object`; an arrival is an object, and the exits that lead to it follow. `by_hand` names the files where the old name may still stand, such as a script that keeps it in a variable. The person is not asked, because nothing is lost: what the file held is in the new one, and the old one is kept as a backup. After a no to deleting an item, it cannot be renamed for two minutes. After an undo in the editor, call the tool again: `tickora_redo` does not take a file away there. A rename made with no editor open and not saved leaves the old file in place when an editor opens, and `news` says so.
+`{"what": "item", "name": "rag", "to": "cloth"}` moves the file and follows the name in other items, in levels and in scripts, as one step. `what` is `item`, `meter` or `object`; an arrival is an object, and the exits that lead to it follow. `by_hand` names what was left as it is and may still have the old name: a script or graph with the name in backticks, in two pieces such as `"ra" + "g"`, or in a text; an item file that cannot be read; a level with letters, which is no longer played, whose item or exit names it. When another object has the new name already, it is named there too, with the scripts that may mean either. Nobody looks at the Rust code of the game, at recorded games, at saved games and at names a script makes from variables: they may still have the old name, a recorded game may end with another hash, and `not_looked_at` says so in every answer. The person is not asked, because nothing is lost: what the file held is in the new one, and the old one is kept as a backup. After a no to deleting an item, it cannot be renamed for two minutes. After an undo in the editor, call the tool again: `tickora_redo` does not take a file away there. A rename made with no editor open and not saved leaves the old file in place when an editor opens, and `news` says so.
 
 ### Bringing a backup back
 
 `tickora_read_backups` lists the backups with their age and who wrote them. With `backup` it compares each file in it with the project as it is now, and with `file` too it reads that file, so an agent can take over one object by hand.
 
-`tickora_bring_back` asks the person. The window says when the backup was made, which files change, and how many objects each level has now and had then. A no holds for every backup for two minutes. After a yes:
+`tickora_bring_back` asks the person. The window says first how many objects go away, then when the backup was made and which files change: levels with the number of objects now and then, those that lose most first, then scripts, items and meters, and assets last. It names eight files and says how many more there are, and how many objects those lose. The settings that change in `tickora.json` are named too; a backup whose first level would not be there is refused. A no holds for every backup for two minutes.
+
+What a backup takes away is a deletion too. After a no to deleting objects or a level, and while such a question waits, a backup that takes one of those objects away is refused. With *Deny* in *Preferences* it is refused when it takes away more objects than the number there.
+
+After a yes:
 
 - Everything as it is now is kept first, with what the person has not saved and what was undone. If that cannot be written, nothing changes.
 - The files come back as one step of the agent, which either can undo. They are written with the next save.
+- When one of the files that are written at once cannot be written, the answer says what was done before it.
 - `tickora.json`, own kinds and languages are written at once and are no step, as when the person does it. The window names them.
 - A file that is not in the backup stays. In a backup of work that was never saved, what changed since then stays as it is now. To take the backup's version there, the person uses *File > Backups...*, which asks about each.
 
