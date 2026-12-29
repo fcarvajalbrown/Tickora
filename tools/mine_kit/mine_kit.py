@@ -35,7 +35,6 @@ LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 FLAKE_SEED = 733
 STREAK_SEED = 739
 WEATHER_SEED = 743
-BEND_SEED = 751
 SPLIT_SEED = 757
 VEIN_WIDE = 0.012
 SPLIT_WANDER = 0.006
@@ -295,40 +294,15 @@ def weathered(color, told, size):
     return np.clip(color * sharp[..., None] * (cold * (1.0 - warm) + ochre * warm), 0.0, 1.0)
 
 
-def bend(told, size):
-    rng = np.random.default_rng([BEND_SEED, size])
-    return [told["by"] * size * np.clip(waves(rng, size, size * told["waves"][1], size * told["waves"][0]), -2.0, 2.0) for _ in range(2)]
-
-
-def bent(picture, shifts):
-    size = len(picture)
-    down, across = np.meshgrid(np.arange(size), np.arange(size), indexing="ij")
-    row, column = down + shifts[0], across + shifts[1]
-    top, left = np.floor(row).astype(int), np.floor(column).astype(int)
-    low, right = (row - top)[..., None], (column - left)[..., None]
-    at = lambda one, two: picture[(top + one) % size, (left + two) % size]
-    return (at(0, 0) * (1.0 - right) + at(0, 1) * right) * (1.0 - low) + (at(1, 0) * (1.0 - right) + at(1, 1) * right) * low
-
-
-def without_veins(color, told, size):
+def without_veins(color, darker, size):
     fine = np.log(np.maximum(color @ LUMA, 1e-3))
     proud = np.clip(fine - blurred(fine, size * VEIN_WIDE), 0.0, 1.0)
-    return color * np.exp(-told["veins"] * proud)[..., None]
+    return color * np.exp(-darker * proud)[..., None]
 
 
 def read_picture(path):
     with Image.open(path) as opened:
         return np.asarray(opened.convert("RGB"), dtype=np.float64) / 255.0
-
-
-def bend_pictures(told, out, name, size):
-    shifts = bend(told, size)
-    for folder, ending, quality in (("textures", "", surface_bake.COLOUR_QUALITY), ("textures", "_surface", surface_bake.COLOUR_QUALITY), ("normals", "", surface_bake.BUMP_QUALITY)):
-        path = out / folder / f"{name}{ending}.jpg"
-        made = bent(read_picture(path), shifts)
-        if (folder, ending) == ("textures", ""):
-            made = without_veins(made, told, size)
-        surface_bake.saved(made, path, quality)
 
 
 def splits(told, size):
@@ -389,8 +363,9 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         if again or not (out / "textures" / f"{name}.jpg").exists():
             given = {"rock": spec["sources"][entry["rock"]], "rock_like": entry["like"], "grid": [[spec["floors"]["cells"][0]]]}
             scan_import.put_rock(given, root, sources, out, "rock", size, name)
-            if "bent" in entry:
-                bend_pictures(entry["bent"], out, name, size)
+            if "veins" in entry:
+                path = out / "textures" / f"{name}.jpg"
+                surface_bake.saved(without_veins(read_picture(path), entry["veins"], size), path, surface_bake.COLOUR_QUALITY)
             if "weather" in entry:
                 path = out / "textures" / f"{name}.jpg"
                 with Image.open(path) as opened:

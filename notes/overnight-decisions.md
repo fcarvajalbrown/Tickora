@@ -1296,4 +1296,5 @@ Built on `overnight/kit` as kit 35, not yet seen when this was written. What Amn
 | Rock of the face between two roofs | a face for each kind of roof, up to 10 meshes more; one dark face, half coal and half shale | one dark face, for the size of the kit | `STEP_TONE`, `STEP_SHADE` in `rock.py`, `LIP_TONE` in `debris.py` |
 | Rails | the metal material, as before, black without mirrored light; a plain one with painted rust and worn top | the plain one | `IRON` in `track.py` |
 | How deep rails lie | on the dirt; half in it | half | `bank_cm` under `rail` in `kit.json` |
-| Straight lines in the scans of rock | keep; bend them in the picture, no cost in the game; another scan | bend them | `bent` in `kit.json` |
+| Under side of the lower roof beside a higher one | lit as before; a dark under face 30 cm deep; darker roofs everywhere | the under face, and shade on what hangs near the edge | `STEP_UNDER_CM`, `HANGING_DARK` in `rock.py` |
+| Straight lines in the scans of rock | keep, with darker veins; bend them in the picture; bend only near corners, which draws the picture out; another scan | keep: bending was tried in kit 35 and looked like wax | `veins` in `kit.json` |

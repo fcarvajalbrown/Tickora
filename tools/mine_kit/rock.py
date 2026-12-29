@@ -35,14 +35,20 @@ EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
-STEP_GRID = ((30, 6), (12, 3), (6, 2))
-STEP_HANGS_CM = 9.0
+STEP_GRID = ((44, 6), (12, 3), (6, 2))
+STEP_HANGS_CM = 8.0
+CHIP_CM = ((0.0, 1.0), (2.4, 4.4))
+CHIP_RUNS = (1, 3)
+HANGING_CM = (2.0, 9.0)
+HANGING_FROM_EDGE_CM = (35.0, 90.0)
+HANGING_DARK = 0.6
 STEP_SHADE = 0.22
 STEP_TONE = (0.5, 0.45)
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
-STEP_BEHIND_CM = (-8.0, 12.0)
+STEP_BEHIND_CM = (2.0, 12.0)
+STEP_UNDER_CM = (-28.0, 4.0, -3.0)
 EDGE_SWELL_CM = 3.0
 HEAP_CM = (62.0, 64.0, 230.0)
 MOUNDS = 3
@@ -768,6 +774,9 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
     if kind["paint"] == "boards":
         return {kind["material"]: wooden(woven(points, normals, uv, np.zeros((*x.shape, 0)), True), seed, "sawn", (1.0, 0.0, 0.0))}
     paint = roof_paint(kind, seed, points, normals, part, crack, caps)
+    if edges and kind["paint"] != "brick":
+        nearest = np.min([away for away, _ in edges], axis=0)
+        paint[..., 3] *= 1.0 - HANGING_DARK * walls.eased(-height, *HANGING_CM) * (1.0 - walls.eased(nearest, *HANGING_FROM_EDGE_CM))
     made = forms.relaid(woven(points, normals, uv, paint, True), 1, TILE)
     return {kind["material"]: made if kind["paint"] == "brick" else creased(made, CREASE_DEG[level])}
 
@@ -781,7 +790,7 @@ def creased(corners, degrees):
 def broken_flat(corners, degrees):
     corners, flat = corners.copy(), shapes.flat_normals(corners[..., :3])[:, None, :]
     turned = (corners[..., 3:6] * flat).sum(axis=-1, keepdims=True) < math.cos(math.radians(degrees))
-    corners[..., 3:6] = np.where(turned.any(axis=1, keepdims=True), flat, corners[..., 3:6])
+    corners[..., 3:6] = np.where(turned, glb.unit(corners[..., 3:6] + flat), corners[..., 3:6])
     return corners
 
 
@@ -790,21 +799,34 @@ def wooden(corners, seed, style, grain):
     return wood.toned(corners, seed, style, grain)
 
 
+def chips(seed, count):
+    rng = np.random.default_rng([SEED, 38, *seed])
+    found, deep = [], int(rng.integers(2))
+    while len(found) < count:
+        found += rng.uniform(*CHIP_CM[deep], int(rng.integers(*CHIP_RUNS))).tolist()
+        deep = 1 - deep
+    return np.array(found[:count])
+
+
 def step(rock, height, index, level):
     entry = rock.spec["roofs"]
     columns, rows = STEP_GRID[level]
     seed = [7, int(height), index]
     rng = np.random.default_rng([SEED, 17, *seed])
-    row, along = np.meshgrid(np.arange(rows + 1, dtype=float), np.linspace(-HALF - 8.0, HALF + 8.0, columns + 1), indexing="ij")
+    row, along = np.meshgrid(np.arange(rows + 2, dtype=float), np.linspace(-HALF - 8.0, HALF + 8.0, columns + 1), indexing="ij")
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
     wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
     low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
-    up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
+    if level == 0:
+        low = low - chips(seed, columns + 1)
+    up = np.clip((row - 2.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
     depth = 5.0 + 2.0 * noise([*seed, 1], at) + 2.5 * noise([*seed, 3], at, STEP_FORMS_CM) + 3.0 * (1.0 - up)
-    tall[0], depth[0] = STEP_BEHIND_CM[1], STEP_BEHIND_CM[0]
+    under, uneven, hangs = STEP_UNDER_CM
+    tall[1], depth[1] = hangs + 0.4 * (low[1] - hangs), under + uneven * wave[1]
+    tall[0], depth[0] = STEP_BEHIND_CM[1], depth[1] - STEP_BEHIND_CM[0]
     points = np.stack([depth, tall, along], axis=-1)
     normals = normals_of(points)
     kind = entry["kinds"]["shale"]

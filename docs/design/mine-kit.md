@@ -175,13 +175,24 @@ No limit on triangles was raised; the joints are new pieces with their own limit
 - **Painted strokes and the X**, 01 at 1565,240 and 05 at 1580,720, are stains, in `specs/mine/look/marks/mine.marks.json`: darker, and broken by the grain.
 - **Many-sided log ends**, 12 at 550,80, are not mended.
 
+## Rock as scanned, dark rails, chipped roof edge, kit 36
+
+Kit 35 passed and was drawn in the game (`work/night-look/mine-next/all2/now/`). Corners and heap were better. Three things were not, and are changed here; where this section and the one before differ, this one holds.
+
+| Fault in kit 35 | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Rock swirls like melted wax, 09 and 19 | The scans of coal and shale were bent by up to 5 cm over waves of 30 cm | Nothing is bent. Shale is the scan as it was; in the coal only the pale veins are darker. The scan's level lines are therefore back, less pale | `without_veins` in `mine_kit.py`, `veins` in `kit.json` |
+| Rails like birch twigs, 09 and 19 | The whole head was nearly white, broken by rust spots of 4 cm, and only 4 cm broad | Dark brown rust, a head 6 cm broad, one line 1.6 cm wide along it, dull, broken only where dirt lies | `HEAD`, `rail_colours` in `track.py` |
+| Edge of the roof like cut paper, 09 at 560 to 1330,270 to 360 | Points 10 cm apart in smooth waves; and the bright part is the under side of the lower roof, seen past the edge | Points 7 cm apart, chipped every 7 to 14 cm. A dark under face reaches back 30 cm below the lower roof. What hangs from a roof near an open edge is in the shade | `chips`, `step`, `HANGING_DARK` in `rock.py` |
+| Black triangle, 19 at 985,150 | Most likely one face of the wall lit by its own flat direction while its neighbours are lit smoothly, so the lamp misses it. Read from the code, not proved: a true hole would need `--pick` | Such a face turns only half way | `broken_flat` in `rock.py` |
+
+No limit was raised. `laid.json` is the same as in kit 35.
+
 ## Next step
 
-Run 52531438420 of the workflow `art`, job `kit`, on `overnight/art-wood`, commit c9d9d47f: `gh run view 52531438420`. Nothing of kit 35 was run before it, on this computer or elsewhere.
+Run RUNID of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view RUNID`. Nothing of kit 36 was run before it.
 
-- **If `lay.py --check` or `test_the_stored_table_is_what_the_rule_gives` fails:** `laid.json` was written by a text script after the same rule, because no Python could run here. Run `python -I tools/mine_kit/lay.py` once and commit the table.
-- **If another test fails:** mend the form, not the limit. Likely first: a straight stretch of the edge between roofs, now with fewer lumps to break it (raise `STEP_HANGS_CM`, or the 0.4 before `jag` in `step`); the size or number of lumps (`LIP_LARGE_CM`, `LIP_BARE_CM`); a joint whose middle is too even or too flat (`JOINT_STEP_CM`, `JOINT_OUT_CM`), or whose picture is drawn out (lower `JOINT_STEP_CM`); the torn track's start (`BURIED_CM`).
-- **If the kit is too large** (`sizes.txt` in the artifact `kit-small`; before, 61.4 MB in all): `variants` of `joints` to 1 and write the table again, then `JOINT_GRID`.
-- **If it passes, look at** `e11` (corners and the line between brick and coal: broken rock, not a pipe or a column), `e12` (rails: rust and a worn top, half in dirt, no ruled end), `e13` (heap: low, slabs lying in it, loose stones), `s01` to `s04` (few thick dark lumps), `e01`, `e03`, `e09` (rock: no level lines, and cracks where the picture changes that do not look like a drawn net; if they do, raise `SEAM_SHADE`), `r01`, `r02` and `e06` (wood: quiet grain, no stretched stripes), `t01` to `t05` (no joint through what people left).
-- **Then the game**, with the new `laid.json` and `kit-made` together: 02, 03, 09, 13, 14, 16, 17 and 19 again, beside those of `all1/now`. Then the time of a frame on this card with nothing else running, kit 34 and kit 35 in turn, for the joints' draw calls.
-- Still open from kit 34: whether the black holes of 16 are gone, and a face between roofs for each kind of roof.
+- **If a test fails:** mend the form, not the limit. Likely first: triangles of the step between roofs (832 of 840 at most; lower `LIP_MOST`), chips of its edge (`CHIP_CM`), how much hangs near an open edge, contrast of the rail's line (`WORN`, `RUST` in `track.py`).
+- **If it passes, look at** `e12` (rails: dark, one thin line), `e13`, `e03` and `e09` (rock as scanned, no swirl), `s01` to `s04` and `e02` (roof edge: chipped, dark below, no row of teeth; from the lower side the under face must look like rock and not a shelf).
+- **Then the game:** 09, 13, 14, 16 and 19 beside those of `all2/now`. In 19 look at 985,150: if the black triangle is still there, run `mine_shot --pick` on it. In 16 see whether the scan's level lines are too plain again.
+- Then the time of a frame on this card with nothing else running, kit 34 and kit 36 in turn, for the joints' draw calls. Still open: a face between roofs for each kind of roof.
