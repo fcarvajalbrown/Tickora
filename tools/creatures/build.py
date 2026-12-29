@@ -15,15 +15,9 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 MOST_MISSED = 0.002
-<<<<<<< HEAD
-LEAST_SLOPE = 0.2
-SHELL_ROUNDS = 12
-SMALLEST_SHELL = 60
-=======
 LEAST_SLOPE = 0.5
 SHELL_ROUNDS = 12
 SMALLEST_SHELL = 40
->>>>>>> origin/overnight/mine-next
 TRIM_SHADE = 0.45
 SAME_SHAPE_CAGE = 0.0006
 NEAR_CAGE = 0.004
@@ -34,11 +28,7 @@ PYTHON = os.environ["CREATURE_PYTHON"]
 sys.path.insert(0, str(HERE))
 
 from detail import fine, kept, key_of
-<<<<<<< HEAD
-from sdf import nearest_on, to_path
-=======
 from sdf import nearest_on, to_path, whole_line
->>>>>>> origin/overnight/mine-next
 
 
 def mesh_object(name, points, faces):
@@ -487,11 +477,6 @@ def bake(pairs, creature, textures, size, folder, work, key):
             picture.pixels.foreach_get(pixels)
             return pixels.reshape(size, size, 4)[::-1, :, :3].copy()
 
-<<<<<<< HEAD
-        results[kind] = kept(work, f"bake_{kind}", key_of(key, kind, size, samples), baked)["picture"]
-        if kind == "colour":
-            stop_at_holes(results[kind], masks, drawn)
-=======
         def baked():
             shots = {}
             for index, (high, low, cages) in enumerate(pairs):
@@ -513,7 +498,6 @@ def bake(pairs, creature, textures, size, folder, work, key):
     results = chosen
     stop_at_holes(results["place"], masks, pixels_used)
     stop_at_strays(results["place"], masks[0], places[0], getattr(creature, "STRAY", STRAY), creature.SKELETON)
->>>>>>> origin/overnight/mine-next
     trimmed = widened(masks[1], 2)[..., None] if len(masks) > 1 else False
     shade = np.where(trimmed, np.maximum(results["shade"][..., :1], TRIM_SHADE), results["shade"][..., :1])
     albedo = np.clip(results["colour"] * (1 - creature.SHADE + creature.SHADE * shade), 0, 1)
@@ -735,38 +719,22 @@ def smooth_shells(labels, pairs):
 
 def lay_out(item, creature, body_faces, margin):
     centres = np.array([polygon.center for polygon in item.data.polygons])[:body_faces]
-<<<<<<< HEAD
-=======
     normals = np.array([polygon.normal for polygon in item.data.polygons])[:body_faces]
->>>>>>> origin/overnight/mine-next
     work = bmesh.new()
     work.from_mesh(item.data)
     work.edges.ensure_lookup_table()
     beside = [(edge.index, *(face.index for face in edge.link_faces)) for edge in work.edges if len(edge.link_faces) == 2]
     work.free()
     beside = np.array([row for row in beside if max(row[1:]) < body_faces])
-<<<<<<< HEAD
-    labels, names = smooth_shells(creature.shell_of(centres), beside[:, 1:])
-    seams = np.zeros(len(item.data.edges), bool)
-=======
     labels, names = smooth_shells(creature.shell_of(centres, normals), beside[:, 1:])
     seams = np.empty(len(item.data.edges), bool)
     item.data.edges.foreach_get("use_seam", seams)
->>>>>>> origin/overnight/mine-next
     seams[beside[names[beside[:, 1]] != names[beside[:, 2]], 0]] = True
     item.data.edges.foreach_set("use_seam", seams)
     print("shells", len(np.unique(names)), "smallest", int(np.unique(names, return_counts=True)[1].min()), "faces")
     bpy.ops.object.mode_set(mode="EDIT")
-<<<<<<< HEAD
-    choose_faces(item, 0, body_faces)
-    bpy.ops.uv.unwrap(method="ANGLE_BASED", fill_holes=True, margin=0.0)
-    choose_faces(item, body_faces, len(item.data.polygons))
-    bpy.ops.uv.smart_project(angle_limit=np.radians(75), island_margin=margin)
-    choose_faces(item, 0, len(item.data.polygons))
-=======
     choose_faces(item, 0, len(item.data.polygons))
     bpy.ops.uv.unwrap(method="MINIMUM_STRETCH", fill_holes=True, iterations=12, no_flip=True, margin=0.0)
->>>>>>> origin/overnight/mine-next
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=margin)
@@ -880,10 +848,7 @@ def main():
         bpy.ops.uv.smart_project(angle_limit=np.radians(getattr(creature, "UV_ANGLE", 75)), island_margin=margin, area_weight=0.6)
         bpy.ops.object.mode_set(mode="OBJECT")
     room_of(low)
-<<<<<<< HEAD
-=======
     print("laid out after", round(time.perf_counter()), "s")
->>>>>>> origin/overnight/mine-next
     low.data.vertices.foreach_set("co", places.ravel())
     low.data.update()
     for modifier in low.modifiers:

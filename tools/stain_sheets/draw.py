@@ -77,11 +77,7 @@ def soot(shape, rng, long=1.0):
     x, y = places(shape)
     away = np.hypot(x * long, y) + (noise(shape, rng, 3, 5) - 0.5) * 0.6
     inside = 1.0 - ramp(0.68, 0.98, np.maximum(np.abs(x), np.abs(y)) + (noise(shape, rng, 5, 3) - 0.5) * 0.12)
-<<<<<<< HEAD
-    return {"alpha": (1.0 - ramp(0.1, 1.05, away)) ** 1.2 * (0.7 + 0.3 * noise(shape, rng, 24, 3)) * inside}
-=======
     return {"alpha": (1.0 - ramp(0.1, 1.05, away)) ** 1.2 * (0.35 + 0.65 * ramp(0.25, 0.75, noise(shape, rng, 8, 5))) * (0.75 + 0.25 * noise(shape, rng, 40, 3)) * inside}
->>>>>>> origin/overnight/mine-next
 
 
 def pool(shape, rng):
@@ -103,15 +99,6 @@ def lime_run(shape, rng, runs=5):
     across = (np.arange(wide) + 0.5) / wide
     alpha = np.zeros(shape)
     for run in range(runs):
-<<<<<<< HEAD
-        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.14, 0.86) + np.interp(down, np.linspace(0, 1, 13), np.cumsum(rng.normal(0.0, 0.008, 13)))
-        length = rng.uniform(0.3, 0.95) ** 1.2
-        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.03, rng.uniform(0.012, 0.04), rng.uniform(0.008, 0.022), 0.003])
-        body = np.exp(-np.abs((across[None, :] - middle[:, None]) / thick[:, None]) ** 3)
-        alpha = np.maximum(alpha, rng.uniform(0.35, 1.0) * body * (1.0 - ramp(length * 0.5, length, down))[:, None])
-    crust = ramp(0.25, 0.7, 0.5 * noise(shape, rng, 40, 3) + 0.6 * noise(shape, rng, 7, 4))
-    alpha *= crust * ramp(0.0, 0.1, down)[:, None]
-=======
         drift = np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.022, 9)))
         wobble = np.interp(down, np.linspace(0, 1, 41), rng.normal(0.0, 0.006, 41))
         middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.18, 0.82) + drift + wobble
@@ -126,7 +113,6 @@ def lime_run(shape, rng, runs=5):
     alpha *= crust * ramp(0.0, 0.12, down)[:, None]
     edge = ramp(0.0, 0.1, across) * ramp(0.0, 0.1, 1.0 - across)
     alpha = soft(alpha * edge[None, :], max(shape) / 300.0)
->>>>>>> origin/overnight/mine-next
     return {"alpha": alpha, "height": alpha * (0.6 + 0.4 * noise(shape, rng, 30, 3))}
 
 
@@ -168,9 +154,6 @@ def axe(shape, rng, cuts=3):
         bite = ramp(0.0, 0.7, inside + 0.5 * (fibres(shape, rng, 6) - 0.5))
         alpha = np.maximum(alpha, bite * rng.uniform(0.6, 1.0) * np.clip(1.0 + 0.7 * over / thick, 0.25, 1.0))
         height = np.minimum(height, -bite * np.clip(1.0 + over / thick, 0.15, 1.0))
-<<<<<<< HEAD
-    return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height}
-=======
     tone = np.clip(1.25 + 0.95 * height, 0.35, 1.2) * (0.75 + 0.5 * fibres(shape, rng, 8))
     return {"alpha": alpha * (0.7 + 0.3 * noise(shape, rng, 40, 3)) * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y)))), "height": height, "tone": tone}
 
@@ -211,7 +194,6 @@ def grease(shape, rng, strokes=5):
         smear = 1.0 - (1.0 - smear) * (1.0 - body * rng.uniform(0.5, 0.95))
     worn = 0.45 + 0.55 * ramp(0.25, 0.7, 0.6 * noise(shape, rng, 9, 4) + 0.4 * fibres(shape, rng, 6).T[: shape[0], : shape[1]] if shape[0] == shape[1] else noise(shape, rng, 9, 4))
     return {"alpha": smear * worn * (1.0 - ramp(0.8, 0.97, np.maximum(np.abs(x), np.abs(y))))}
->>>>>>> origin/overnight/mine-next
 
 
 def split(shape, rng, forks=2):
@@ -229,8 +211,6 @@ def split(shape, rng, forks=2):
     return {"alpha": np.clip(gap + 0.35 * soft(gap, shape[1] / 24.0), 0.0, 1.0)}
 
 
-<<<<<<< HEAD
-=======
 def nail(shape, rng, run=1.0, heads=1):
     high, wide = shape
     x, y = places(shape)
@@ -253,7 +233,6 @@ def nail(shape, rng, run=1.0, heads=1):
     return {"alpha": np.clip(alpha, 0.0, 1.0) * edge}
 
 
->>>>>>> origin/overnight/mine-next
 def grain_of(shape, rng):
     return 0.45 * noise(shape, rng, 140, 2) + 0.3 * noise(shape, rng, 28, 3) + 0.45 * noise(shape, rng, 5, 3)
 
@@ -310,12 +289,8 @@ def chalk(shape, rng, mark="tally", count=5, digits="4", way="right", thicker=1.
         return {"alpha": grained(soft(board.values(), shape[0] / 60.0), shape, rng, 0.35)}
     else:
         raise ValueError(f"no chalk mark is called {mark}")
-<<<<<<< HEAD
-    return {"alpha": grained(soft(board.values(), 1.0), shape, rng, 0.38)}
-=======
     drawn = grained(soft(board.values(), 1.0), shape, rng, 0.38)
     return {"alpha": rubbed(drawn, shape, rng) if worn else drawn}
->>>>>>> origin/overnight/mine-next
 
 
 FINGERS = (((0.385, 0.49), 0.29, -0.14), ((0.475, 0.465), 0.325, -0.03), ((0.565, 0.48), 0.30, 0.08), ((0.65, 0.525), 0.235, 0.22))
@@ -415,8 +390,4 @@ def boot(shape, rng, press=0.8, nails=True, left=False, wrapped=False):
     return {"alpha": np.clip(grained(soft(values, shape[0] / 500.0), shape, rng, wear), 0.0, 1.0)}
 
 
-<<<<<<< HEAD
-KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "split": split, "chalk": chalk, "hand": hand, "boot": boot}
-=======
 KINDS = {"soot": soot, "pool": pool, "water_edge": water_edge, "lime_run": lime_run, "scrape": scrape, "axe": axe, "gouge": gouge, "grease": grease, "split": split, "nail": nail, "chalk": chalk, "hand": hand, "boot": boot}
->>>>>>> origin/overnight/mine-next

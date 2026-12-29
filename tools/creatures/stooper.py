@@ -2,11 +2,7 @@ import numpy as np
 
 from detail import folds, hollows, pucker, threads
 from rig import Skeleton
-<<<<<<< HEAD
-from sdf import Field, Noise, nearest_on, smoothstep, spline, taper, to_path, unit, vertex_normals
-=======
 from sdf import Field, Noise, nearest_on, side_of_a_box, smoothstep, spline, taper, to_path, unit, vertex_normals
->>>>>>> origin/overnight/mine-next
 
 NAME = "stooper"
 STEP = 0.003
@@ -157,11 +153,6 @@ def build_bones():
 J = {name: np.array(at, float) for name, at in build_joints().items()}
 SKELETON = Skeleton(J, build_bones())
 SKULL = np.array((0.08, 0, 2.55))
-<<<<<<< HEAD
-WARPS = [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.60, "scale": 2.2} for _s in SIDES]
-for _s in SIDES:
-    for _path, _scale, _outer in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.9, 0.12), ((f"knee_{_s}", f"ankle_{_s}"), 1.7, 0.105)):
-=======
 
 
 def toe_path(side, n):
@@ -180,22 +171,15 @@ WARPS += [{"centre": J[f"ankle_{_s}"] * 0.4 + J[f"ball_{_s}"] * 0.6, "inner": 0.
 WARPS += [{"centre": (J[f"ball_{_s}"] + J[f"toe_{_s}"]) / 2, "inner": 0.09, "outer": 0.36, "scale": 1.6} for _s in SIDES]
 for _s in SIDES:
     for _path, _scale, _outer in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.75, 0.25), ((f"knee_{_s}", f"ankle_{_s}"), 1.35, 0.14)):
->>>>>>> origin/overnight/mine-next
         _line = [J[_name] for _name in _path]
         _line[0] = _line[0] * 0.85 + _line[1] * 0.15
         _line[-1] = _line[-1] * 0.92 + _line[-2] * 0.08
         WARPS.append({"path": _line, "inner": 0.05, "outer": _outer, "scale": _scale})
-<<<<<<< HEAD
-WARPS.append({"centre": SKULL, "inner": 0.15, "outer": 0.30, "scale": 1.5})
-CLOSER = [{"centre": SKULL, "inner": 0.15, "outer": 0.34, "scale": 1.7}]
-CLOSER += [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.42, "scale": 1.35} for _s in SIDES]
-=======
 WARPS.append({"centre": (J["shoulder_l"] + J["shoulder_r"]) / 2, "inner": 0.27, "outer": 0.85, "scale": 1.4})
 WARPS.append({"path": [J["nape"], J["throat"], J["skull"]], "inner": 0.08, "outer": 0.32, "scale": 1.5})
 WARPS.append({"centre": SKULL, "inner": 0.16, "outer": 0.50, "scale": 1.5})
 CLOSER = [{"centre": SKULL, "inner": 0.15, "outer": 0.50, "scale": 1.7}]
 CLOSER += [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.60, "scale": 1.35} for _s in SIDES]
->>>>>>> origin/overnight/mine-next
 MOUTH = np.array((0.178, 0, 2.425))
 SOCKETS = [np.array((0.150, y * 0.039, 2.553)) for y in (1, -1)]
 CREASED = (("elbow", "arm", 0.085, 0.0075), ("wrist", "fore", 0.055, 0.0055), ("knee", "thigh", 0.095, 0.0085), ("ankle", "shin", 0.070, 0.0065))
@@ -250,10 +234,7 @@ def sculpt(step):
         f.tube([(0.075, 0.014 * y, 2.075), (0.055, 0.10 * y, 2.105), (-0.02, 0.19 * y, 2.105)], [0.013, 0.011, 0.014], 0.016)
         f.tube([(-0.115, 0.05 * y, 2.09), (-0.135, 0.105 * y, 1.99), (-0.112, 0.10 * y, 1.86)], [0.018, 0.03, 0.012], 0.02, flat=(0.6, 1.3), up=(1, 0, 0))
         f.tube([(-0.115, 0.055 * y, 2.075), (-0.085, 0.15 * y, 2.10), (-0.035, 0.205 * y, 2.095)], [0.013, 0.015, 0.018], 0.02)
-<<<<<<< HEAD
-=======
         f.ball((-0.022, 0.150 * y, 2.082), (0.050, 0.050, 0.014), 0.015)
->>>>>>> origin/overnight/mine-next
         f.tube([(0.03, 0.09 * y, 1.40), (-0.02, 0.118 * y, 1.375), (-0.075, 0.075 * y, 1.36)], [0.014, 0.017, 0.012], 0.02)
         f.tube([(0.07, 0.06 * y, 2.0), (0.035, 0.14 * y, 2.0), (-0.03, 0.215 * y, 2.03)], [0.012, 0.026, 0.02], 0.03)
         f.ball(J[f"shoulder_{s}"], (0.042, 0.045, 0.042), 0.04)
@@ -457,14 +438,9 @@ def extras():
 
 
 def shells():
-<<<<<<< HEAD
-    front, up = np.array((1.0, 0, 0)), np.array((0, 0, 1.0))
-    found = [("trunk", ["root", "belly", "ribs", "chest", "nape"], front), ("neck", ["nape", "throat", "skull"], front), ("head", ["skull", "crown"], front), ("jaw", ["hinge", "chin"], front)]
-=======
     front, left, up = np.array((1.0, 0, 0)), np.array((0, 1.0, 0)), np.array((0, 0, 1.0))
     found = [("trunk", [start, end], front) for start, end in (("root", "belly"), ("belly", "ribs"), ("ribs", "chest"), ("chest", "nape"))]
     found += [("neck", ["nape", "throat"], left), ("neck", ["throat", "skull"], left), ("head", ["skull", "crown"], front), ("jaw", ["hinge", "chin"], left)]
->>>>>>> origin/overnight/mine-next
     for s in SIDES:
         reach = unit(J[f"f1a_{s}"] - J[f"wrist_{s}"])
         lift = unit(np.cross(reach, (1, 0, 0)))
@@ -477,11 +453,7 @@ def shells():
 SHELL_WIDTH = {"trunk": 2.6, "head": 1.8, "neck": 1.2, "jaw": 0.9, "thigh": 1.3, "palm": 1.4}
 
 
-<<<<<<< HEAD
-def shell_of(centres):
-=======
 def shell_of(centres, normals):
->>>>>>> origin/overnight/mine-next
     parts = shells()
     away = np.stack([to_path(centres, path) / SHELL_WIDTH.get(name, 1.0) for name, path, _ in parts], axis=1)
     nearest = away.argmin(axis=1)
@@ -490,11 +462,8 @@ def shell_of(centres, normals):
         mine = nearest == index
         side[mine] = (centres[mine] - nearest_on(centres[mine], path)) @ facing > 0
     labels = nearest * 2 + side
-<<<<<<< HEAD
-=======
     jaw = next(index for index, part in enumerate(parts) if part[0] == "jaw")
     labels = np.where(nearest == jaw, 2 * len(parts) + 2 + side_of_a_box(normals), labels)
->>>>>>> origin/overnight/mine-next
     mouth = inside_mouth(centres)
     return np.where(mouth, 2 * len(parts) + (centres[:, 2] > 2.424), labels)
 
