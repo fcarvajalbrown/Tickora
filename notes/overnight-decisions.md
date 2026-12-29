@@ -1848,3 +1848,14 @@ On `overnight/mine-next`: the new walls and floors, the things nearest the eye, 
 | How the new makers fit on the credits screen, which holds eighteen rows on the smallest window | a. Two short names on one row, all makers of models together (recommended: no row is added and no letter gets smaller). b. A row for each, twenty rows, smaller letters | a. | our notes do not say, not looked up | `CREDITS` in `coal-mine/src/screens.rs` |
 | On which kit the first pictures are drawn | a. Kit 32, which the roads are laid out and baked for (recommended: one thing changes at a time). b. The newer kit with broken edges, once it is whole | a. | nothing to compare | `KIT_RUN` in `.github/workflows/mine-pictures.yml` names the run to take a kit from |
 | What stands beside the kit with broken edges | a. The pictures already drawn with kit 32, and only the three new views drawn with it (recommended: the same pictures as were looked at, and less to draw). b. Every view drawn again with kit 32 | a. | nothing to compare | `BEFORE_RUN` in `.github/workflows/mine-pictures.yml` |
+
+## The lantern near walls, cuts and pale wood (open, for Felipe)
+
+On `overnight/mine-next`; `docs/design/mine-standard.md`, "The lantern near and far, cuts and pale wood". Not drawn yet.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the open lantern stops burning walls within a metre | a. A soft start, half the light at 100 cm, and a little more light beyond 2 m (recommended: near walls get a third, the ground ahead loses nothing). b. A weaker flame: the ground ahead darkens too. c. The Bunker's even light: roads become bright to their end | a. | The Bunker: c, 2.5 strong with the power 0.5 over 12 m, no soft start | `open_near_soft_cm` 0, `open_falloff` 5, `open_intensity` 48 in `look/mod.rs`, and `light.json` |
+| How strong the axe cuts are | a. Opacity 0.35 to 0.55 and as dark as the old wood (recommended: the judge saw them as stuck on). b. As before, pale and nearly full | a. | our notes do not name axe cuts; its stains sit in the surface and take its light | the rule "axe cuts" in `mine.marks.json` and `CUTS_IN_OLD_WOOD` in `look/marks.rs` |
+| Braces and planks of the mine's own on the kit's roads | a. The kit's brown wood (recommended: the same wood as the boards behind). b. The old picture, only darker, still blurred. c. Left out | a. | not looked up | `BOARDS` in `look/dressing.rs` |
+| How light a set prop is on the kit's roads. It was made lighter so that a player can tell it from old timber | a. 0.4 of that lightness, still lighter than the wood round it (recommended). b. As before, orange beside dark wood. c. Like the old timber, no sign for the player | a. The prop in the hand and on the ground is unchanged | not looked up | `PROP_IN_THE_KIT` in `look/events.rs` |

@@ -2164,15 +2164,42 @@ On `overnight/mine-next`: the walls and floors of kit 32, the things nearest the
 
 **To draw again:** push the branch to `check-art/mine-next`. `.github/workflows/mine-pictures.yml` makes the kit or takes it from the run named in `KIT_RUN`, bakes, draws the views of `tools/mine_pictures/views.txt` and lays the sheets, in about 20 minutes. Fetch `mine-pictures-small` and `baked`.
 
+### The lantern near and far, cuts and pale wood
+
+Pass 9, final light, with a little of pass 7, after the judge's faults 3 and 4 (`work/night-look/judge11/judgement.md`, 5.5 of 10). **Written without a build, a test or a picture: nothing here is seen or proved yet.** Each change is a commit of its own.
+
+**Why the flame burnt.** Not the falloff: it hardly rises towards the flame, 35 at 55 cm against 25 at 110 cm. The strength of 48, which the ground at 3 m needs, is simply too much for a wall within a metre. Red reaches white at about 1.5 in linear light, exposure counted, and the burnt places get two to four times that, judged by eye from their blue. A weaker flame or an even falloff cannot mend it: with 2 m kept as it is, even a light that does not fall at all is only 2.4 times weaker at 55 cm.
+
+**What was done.** `SpotLight::near_soft`: the light is multiplied by d² / (d² + s²). The open lantern has s = 100 cm, 47 strong, fourth power (it was 48, fifth). The round light and the shut lantern are as they were. At more than 100 cm the wall would become darker straight before the flame than beside it.
+
+| From the flame, beam and round light on the beam's axis | Before | Now | Seen in |
+| --- | --- | --- | --- |
+| 55 cm | 39.4 | 12.9 | the brick of `10_hands_pour_15_power`, distance guessed from the size of its bricks |
+| 110 cm | 28.8 | 19.1 | walls beside the player; the rock of `17_open_s_shale` lies between this row and the one above |
+| 200 cm | 16.4 | 16.5 | ground ahead |
+| 300 cm | 8.0 | 10.0 | ground and walls of `03_floor_o_drain_open` |
+| 400 cm | 3.1 | 4.8 | the same |
+| 600 cm, beam alone | 0.20 | 0.56 | the end of `03`, where the light died |
+
+**What Amnesia does.** HPL3 has no such softening. The Bunker's hand lantern is 2.5 strong with the power 0.5 over 12 m, so near and far differ little and nothing burns. Taken over with 2 m kept, our flame would be about four times as bright at 4 m and the end of a road would no longer be dark.
+
+**Cost: not measured.** One comparison for each spot that reaches a pixel, and a multiplication and a division for the lantern; 256 bytes more for each picture. No light, no shadow map and no draw was added. The haze of a light does not know `near_soft`; the open lantern has no haze.
+
+**Axe cuts.** Opacity 0.35 to 0.55 in `mine.marks.json`. The sheet's colour is 142,120,92 in the kit that is drawn, not 82,65,49 as `mine-kit.md` says, so the stain is multiplied down to about 50,42,34 in `look/marks.rs`, without a new sheet. The tallies in chalk are left.
+
+**Pale planks, two causes.**
+
+- The plank of `01_cc_wall` and `05_ca_east` is by its shape `dress_brace_*`, the mine's own, in the old small `timber` picture at 0.3 of its colour. The kit's wood was darkened later and it was not. On roads of the kit, braces and planks now take the kit's `wood_brown` at the tone the weak roof's boards had.
+- The post of `17_open_s_shale` is most likely the propped roof at (5, 20): `prop_set` is drawn at 2.1, 1.75, 1.25 of its colour so that a player tells a prop from old timber. On roads of the kit it is now 0.85, 0.71, 0.5, still lighter than the wood round it. Neither piece was proved with `--pick`.
+
 ### Next step
 
-1. **Read run 52514218970** of `mine-pictures` (commit a094fd77), which bakes and draws the kit with broken edges. Its kit is `kit-made` of run 52439674637, from `overnight/kit` 592d0374. Nothing else had to be joined: `laid.json` is the same file on both branches, and the kit has the same file names as kit 32. If it failed, mend and push again to `check-art/mine-next`.
-   - **Fetch** `gh run download 52514218970 -n mine-pictures-small -D C:/Projects/Tickora/work/night-look/mine-next/kit33` and `gh run download 52514218970 -n baked -D C:/Projects/Tickora/work/night-look/mine-next/baked33`. GitHub keeps them 14 days.
-   - **Commit the baked light:** `baked33/kit.tkp` to `assets/gen/mine/light/kit.tkp`, with the kit's run in the message. Until then the file there belongs to kit 32. `baked33/mine.tkp` must be the same as `assets/gen/mine/light/mine.tkp`; if not, find out why first.
-   - **Look at** `mine-next.jpg`, each view before (kit 32) and now, then whole in `kit33/before` and `kit33/now`. First `09_walk_1` and `03_floor_o_drain_open`; then the edges the judge named: `15_floor_c_lime` (no flat slabs under the roof, no rock drawn out in lines), `16_floor_o_drain` (no level rows with black slots), `04_floor_f_drain`, `17_open_s_shale` (no rock pulled like taffy). Also look for the faults the kit's own page still names: folds like cloth where a break is seen from the side, a pale face between two roofs.
-   - **The dark** is on `dark.jpg`, two views at three times the strength that is built in, both kits. `numbers.txt` has the shares; The Bunker has 8 to 12 percent seen, `dark_1` had 17.8 with kit 32.
-   - "Before" is the pictures of run 52415477596; only the three views numbered 15 to 17 are drawn anew with its kit and the program of a2378b13.
-2. The dark: Felipe picks, from `dark-choices.jpg` of the run before and `dark.jpg` of this one; then multiply `NIGHT_INTENSITY` by his number.
-3. The burnt brick: try the flame at 30 with the fifth power in `hands_pour_15_power`, beside `walk-1` for the ground.
-4. A view with the generator and one over the wagon's edge in `views.txt`, for the two doubts that are not settled.
-5. On this computer, when it is free: the times of `before-drawing.md`, section 7, and one look at the dark on its screen.
+1. **Read the run of `mine-pictures` named in "The run" below.** Before is run 52514218970; the kit is the same. If it does not build, mend that first: no compiler has seen this code.
+   - **Fetch** `gh run download RUN -n mine-pictures-small -D C:/Projects/Tickora/work/night-look/mine-next/lantern`, and `baked` if its `kit.tkp` differs from `assets/gen/mine/light/kit.tkp`; no change here should alter it.
+   - **The lantern is refuted if** in `10_hands_pour_15_power` or `17_open_s_shale` a large area is still flat yellow or above 235 of 255; if "ground" in `03_floor_o_drain_open` is under 44.0 or "far" under 13.2; if the wall shows a dark spot before the flame with a brighter ring; if the can in the hand or the shield turns black; if the end of the road in `03` no longer reads as dark. Then try s = 60 with 41, which holds back less.
+   - **The cuts are refuted if** they still read as pale leaves in `02`, `05` and `17`, or if they are now black holes. If the pale strokes are still there, they are not the cuts: `--pick`.
+   - **The planks are refuted if** the one in `01` and `05` is still lighter or more blurred than the boards behind it, or black; the post in `17` if it is unchanged, which means it is another piece, or if a prop can no longer be told from old timber.
+   - **The two doubts:** `18_generator` shows spout height and filler, but not the can being poured; `19_wagon_edge` should show the wagon's coal. If the eye stands in the wagon, go back to column 7.4.
+2. **Tests:** push the branch to `check/mine-next` once; `mine-pictures` runs none. New or changed: `a_soft_light_is_spared_near...` and the packing of spots in `tickora-render`, `a_soft_spot_spares_the_wall...` in `tests/render3.rs`, `an_open_lantern_throws_shadows...`, `only_axe_cuts_are_darkened...`, `test_mine_light.py`. Stored pictures of the mine with the open lantern will differ; none was recorded.
+3. The dark: Felipe picks, from `dark-choices.jpg` and `dark.jpg`; then multiply `NIGHT_INTENSITY` by his number.
+4. On this computer, when it is free: the times of `before-drawing.md`, section 7, lantern open and shut, before and after `near_soft`, and one look at the dark on its screen.
