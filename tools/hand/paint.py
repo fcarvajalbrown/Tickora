@@ -10,12 +10,16 @@ from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_fol
 
 COAL = np.array((0.012, 0.012, 0.013))
 COAL_MOST = 0.68
-SKIN = np.array((0.064, 0.038, 0.028))
+WARM = np.array((1.5, 0.92, 0.86))
+SALLOW = np.array((1.04, 1.02, 0.8))
+PALE = np.array((1.12, 1.16, 1.2))
+SKIN = np.array((0.088, 0.05, 0.036))
 DULL = {"hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
-NAIL = np.array((0.26, 0.2, 0.16))
+NAIL = np.array((0.15, 0.1, 0.078))
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
-THREAD_M = 0.0015
+THREAD_M = 0.00072
+WEAVE_M = 0.00004
 
 
 def smooth(low, high, value):
@@ -133,13 +137,14 @@ def skin(made, out, quality):
     creased = np.zeros(len(points))
     on_finger = np.zeros(len(points))
     between = np.zeros(len(points))
+    knuckles = np.zeros(len(points))
     palm = np.array(facts["palm"])
     wobble = cloudy(points, (260, 260, 260), 3, 2)
     for finger in range(1, 6):
         for joint in (1, 2, 3):
             head, tail = bones[f"finger{finger}-{joint}"]
             along, off, length = line_fields(points, head, tail)
-            here = (1 - smooth(0.009, 0.016, off)) * ((along > -0.004) & (along < length + 0.006))
+            here = (1 - smooth(0.009, 0.016, off)) * smooth(-0.01, 0.002, along) * (1 - smooth(length - 0.001, length + 0.009, along))
             on_finger = np.maximum(on_finger, here)
             side = np.cross((tail - head) / length, palm)
             side /= np.linalg.norm(side)
@@ -151,6 +156,7 @@ def skin(made, out, quality):
             near = np.exp(-((along / wide) ** 2)) * (1 - smooth(0.011, 0.017, off))
             lines = np.exp(-((((along / pitch + 1.3 * (wobble - 0.5)) % 1.0) - 0.5) / 0.2) ** 2)
             fold = near * lines * (0.35 + 0.65 * back)
+            knuckles = np.maximum(knuckles, np.exp(-((along / 0.0085) ** 2)) * (1 - smooth(0.012, 0.02, off)) * back)
             height -= deep * fold
             creased = np.maximum(creased, fold)
             if joint == 1:
@@ -176,12 +182,15 @@ def skin(made, out, quality):
     blotch = cloudy(points, (38, 38, 38), 7)
     fine = cloudy(points, (420, 420, 420), 13, 3)
     hidden = smooth(0.2, 0.75, 1.0 - shade[inside])
-    coal = 0.34 + 0.52 * smooth(0.4, 0.62, blotch) + 0.55 * creased + 0.5 * hidden + 0.16 * on_finger + 0.6 * between + 0.75 * rim + 0.3 * (fine - 0.5)
-    coal = np.clip(coal * (1.0 - 0.45 * smooth(0.5, 0.95, nails)), 0.0, 1.0)
+    coal = 0.16 + 0.42 * smooth(0.42, 0.7, blotch) + 0.8 * creased + 0.4 * hidden + 0.08 * on_finger + 0.34 * between + 0.9 * rim + 0.35 * (fine - 0.5)
+    under_the_nail = smooth(0.35, 0.6, cloudy(points, (520, 520, 520), 61, 2)) * smooth(0.3, 0.9, nails)
+    coal = np.clip(coal * (1.0 - 0.3 * smooth(0.5, 0.95, nails)) + 0.3 * under_the_nail, 0.0, 1.0)
     tone = photo[inside]
-    tone = tone / tone.mean(axis=0) * SKIN
-    red = smooth(0.3, 0.9, on_finger * back) * 0.12
-    tone = tone * np.stack([1.0 + red, 1.0 - 0.3 * red, 1.0 - 0.4 * red], axis=1)
+    tone = (tone / tone.mean(axis=0)) ** 1.5 * SKIN
+    red = np.clip(knuckles + 0.4 * smooth(0.5, 0.75, cloudy(points, (55, 55, 55), 67, 3)), 0.0, 1.0)[:, None]
+    sallow = smooth(0.45, 0.7, cloudy(points, (30, 30, 30), 71, 3))[:, None]
+    pale = 0.7 * smooth(0.5, 0.72, cloudy(points, (85, 85, 85), 73, 3))[:, None]
+    tone = tone * (1 + (WARM - 1) * red) * (1 + (SALLOW - 1) * sallow) * (1 + (PALE - 1) * pale)
     tone = tone * (1 - 0.75 * smooth(0.3, 0.9, nails)[:, None]) + NAIL * 0.75 * smooth(0.3, 0.9, nails)[:, None]
     tone = tone * (1 - 0.9 * coal[:, None]) + COAL * 0.9 * coal[:, None]
     tone = tone * (0.5 + 0.5 * shade[inside])[:, None]
@@ -219,27 +228,30 @@ def sleeve(out, size, quality):
     over = ((warp + weft) % 2.0) * 2.0 - 1.0
     thick_warp = lattice(np.stack([warp, warp * 0, warp * 0], axis=-1).astype(np.int64), 3)
     thick_weft = lattice(np.stack([weft, weft * 0, weft * 0], axis=-1).astype(np.int64), 5)
-    weave = 0.00016 * over * np.sin(np.pi * (round_m / THREAD_M % 1.0)) * np.sin(np.pi * (along / THREAD_M % 1.0))
-    weave *= 0.7 + 0.6 * np.where(over > 0, thick_warp, thick_weft)
+    weave = WEAVE_M * over * np.sin(np.pi * (round_m / THREAD_M % 1.0)) * np.sin(np.pi * (along / THREAD_M % 1.0))
+    weave *= 0.8 + 0.4 * np.where(over > 0, thick_warp, thick_weft)
     crumple = field((60, 190, 1), 9, 3)
-    creases = 0.0011 * (crumple - 0.5) + 0.0005 * (field((150, 320, 1), 31, 2) - 0.5)
+    creases = 0.0015 * (crumple - 0.5) + 0.0007 * (field((150, 320, 1), 31, 2) - 0.5)
     hem = 0.0006 * (1 - smooth(0.012, 0.014, along)) + 0.0004 * (1 - smooth(0.0, 0.0015, np.abs(along - 0.012)))
     stitch = np.exp(-(((along - 0.0095) / 0.0006) ** 2)) * (((round_m / 0.0032) % 1.0) < 0.62)
     seam_at = np.abs(u - 0.75) * ROUND_M
     seam = 0.0005 * np.exp(-((seam_at / 0.0022) ** 2)) - 0.0003 * np.exp(-(((seam_at - 0.0035) / 0.0006) ** 2)) * (((along / 0.0032) % 1.0) < 0.62)
     fine = weave + creases + hem - 0.0003 * stitch + seam + wrinkles(u, v)
     big = big_folds(u, v) + wrinkles(u, v)
-    valley = np.clip((blurred(big, 30) - big) / 0.003, 0.0, 1.0)
-    ridge = np.clip((big - blurred(big, 30)) / 0.003, 0.0, 1.0)
+    wide = round(30 * (size / 1024) ** 2)
+    round_about = blurred(big, wide)
+    valley = np.clip((round_about - big) / 0.003, 0.0, 1.0)
+    ridge = np.clip((big - round_about) / 0.003, 0.0, 1.0)
     blotch = field((16, 16, 1), 7)
     smear = field((45, 12, 1), 17, 3)
-    thread = 0.86 + 0.28 * np.where(over > 0, thick_warp, thick_weft) + 500.0 * weave
-    tone = LINEN[None, None, :] * thread[..., None]
+    thread = 0.95 + 0.1 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M
+    faded = smooth(0.4, 0.75, field((22, 14, 1), 47, 3))
+    tone = LINEN[None, None, :] * (thread * (0.85 + 0.45 * faded + 0.35 * ridge))[..., None]
     stain = smooth(0.52, 0.78, field((9, 9, 1), 41))
     tone = tone * (1 - 0.6 * stain[..., None]) + SWEAT * 0.6 * stain[..., None]
     cuff = 1 - smooth(0.0, 0.07, along)
     under = np.exp(-((((u - 0.75 + 0.5) % 1.0 - 0.5) / 0.2) ** 2))
-    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.35 * smooth(0.55, 0.85, smear) + 0.2 * valley + 0.25 * under + 0.3 * smooth(0.0002, 0.0005, -creases) - 0.15 * ridge
+    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.4 * valley + 0.25 * under + 0.3 * smooth(0.0002, 0.0005, -creases) - 0.25 * ridge
     coal = np.clip(coal, 0.0, COAL_MOST)
     tone = tone * (1 - 0.86 * coal[..., None]) + COAL * 0.86 * coal[..., None]
     frayed = (1 - smooth(0.0, 0.004, along)) * (field((900, 300, 1), 53, 2) > 0.55)
@@ -331,6 +343,12 @@ def glass(out, size):
     print("glass: shown share", round(float(there.mean()), 3))
 
 
+def copy_meshes(made, out):
+    (out / "meshes").mkdir(parents=True, exist_ok=True)
+    for name in ("hand_lamp", "hand_can", "hand_reach", "hand_lantern", "hand_lamp_shutter", "hand_lamp_flame"):
+        shutil.copyfile(made / f"{name}.glb", out / "meshes" / f"{name}.glb")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Paint the pictures of the player's skin and sleeve: colour, relief and surface, from what arm.py baked in the rest pose.")
     parser.add_argument("made")
@@ -338,7 +356,7 @@ def main():
     parser.add_argument("--only", choices=("skin", "sleeve", "lantern"))
     parser.add_argument("--model", default="C:/Projects/Tickora/work/hand/models/Lantern_01")
     parser.add_argument("--textures", default="C:/Projects/Tickora/work/cc0")
-    parser.add_argument("--sleeve-size", type=int, default=1024)
+    parser.add_argument("--sleeve-size", type=int, default=2048)
     parser.add_argument("--quality", type=int, default=86)
     args = parser.parse_args()
     made, out = Path(args.made), Path(args.out)
@@ -350,9 +368,8 @@ def main():
         lantern(made, out, args.model, args.quality)
         shutter(out, args.textures, 512, args.quality)
         glass(out, 512)
-    (out / "meshes").mkdir(parents=True, exist_ok=True)
-    for name in ("hand_lamp", "hand_can", "hand_reach", "hand_lantern", "hand_lamp_shutter", "hand_lamp_flame"):
-        shutil.copyfile(made / f"{name}.glb", out / "meshes" / f"{name}.glb")
+    if args.only is None:
+        copy_meshes(made, out)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,9 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 GEN = ROOT / "assets" / "gen"
-CAN_REST = Vector((0.54, -0.17, -0.16))
+CAN_REST = Vector((0.60, -0.19, -0.18))
+CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.06, -0.025, 0.18)), -58.0
+LAMP_REST, LAMP_ROLL, LAMP_PITCH = Vector((0.44, 0.215, -0.12)), 12.0, 8.0
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
 CRANK_AXLE = Vector((1.47, 1.22, 0.94))
@@ -18,11 +20,19 @@ EYE_ANGLE = 80.0
 SCENES = {
     "hand": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
-        ("eye_looks_down", (0.0, 0.0, 0.0), (0.8, -0.2, -0.45), EYE_ANGLE),
         ("beside", CAN_REST + Vector((-0.1, 0.4, 0.15)), CAN_REST, 40.0),
         ("fingers", CAN_REST + Vector((0.38, 0.12, 0.08)), CAN_REST, 40.0),
         ("above", CAN_REST + Vector((-0.05, -0.02, 0.45)), CAN_REST, 40.0),
         ("thumb", CAN_REST + Vector((-0.12, 0.32, 0.3)), CAN_REST, 32.0),
+    ),
+    "pour": (
+        ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("near", CAN_POURS_AT + Vector((-0.3, 0.3, 0.1)), CAN_POURS_AT, 45.0),
+    ),
+    "lamp": (
+        ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("near", (0.36, 0.0, 0.12), (0.62, 0.21, 0.02), 50.0),
+        ("sleeve", (0.3, 0.02, 0.1), (0.4, 0.28, -0.05), 50.0),
     ),
     "wagon": (
         ("open_side", (-1.9, 1.9, 1.6), (0.0, 0.0, 0.4), 60.0),
@@ -120,9 +130,16 @@ def ground():
 def staged(scene, near, hand):
     materials = {}
     thing = lambda name: load(near / f"{name}.glb", materials)
-    if scene == "hand":
-        moved(load(hand / "hand_carry.glb", materials), Matrix.Translation(CAN_REST))
-        held = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(CAN_TURN), 4, "Z") @ Matrix.Scale(CAN_SCALE, 4) @ Matrix.Translation(-CAN_HANDLE)
+    if scene == "lamp":
+        tipped = Matrix.Rotation(math.radians(LAMP_PITCH), 4, "Y") @ Matrix.Rotation(math.radians(LAMP_ROLL), 4, "X")
+        moved(load(hand / "hand_lamp.glb", materials), Matrix.Translation(LAMP_REST) @ tipped)
+        return
+    if scene in ("hand", "pour"):
+        fist = Matrix.Translation(CAN_REST)
+        if scene == "pour":
+            fist = Matrix.Translation(CAN_POURS_AT) @ Matrix.Rotation(math.radians(CAN_POURS), 4, "X")
+        moved(load(hand / "hand_carry.glb", materials), fist)
+        held = fist @ Matrix.Rotation(math.radians(CAN_TURN), 4, "Z") @ Matrix.Scale(CAN_SCALE, 4) @ Matrix.Translation(-CAN_HANDLE)
         moved(thing("near_can"), held)
         return
     ground()
@@ -164,7 +181,7 @@ def drawn(scene, views, args, prepare=None):
         camera.data.angle = math.radians(angle)
         camera.location = eye
         camera.rotation_euler = looking.to_track_quat("-Z", "Y").to_euler()
-        if scene == "hand":
+        if scene in ("hand", "pour", "lamp"):
             lamp.location, lamp.data.energy = (0.5, 0.28, 0.05), 16.0
         else:
             left = Vector((0.0, 0.0, 1.0)).cross(looking).normalized()
