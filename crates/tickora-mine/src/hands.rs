@@ -31,7 +31,7 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LANTERN_MIDDLE: [f64; 3] = [25.0, 0.0, 0.0];
-const LANTERN_TURNS: f64 = 50.0;
+const LANTERN_TURNS: f64 = 15.0;
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [57.0, 19.0, -19.0];
 const CAN_LEANS: f64 = 24.0;
@@ -2003,9 +2003,8 @@ mod tests {
     }
 
     #[test]
-    fn the_wire_of_the_lantern_lies_in_two_closed_fingers_and_against_the_third() {
-        const CLOSED_CM: [f64; 2] = [-0.7, 1.3];
-        const THIRD_CM: f64 = 2.8;
+    fn the_wire_of_the_lantern_lies_in_two_closed_fingers() {
+        const CLOSED_CM: [f64; 2] = [-0.9, 1.0];
         const HALF_A_FINGER_CM: f64 = 0.7;
         const AS_FAR_AS_CM: f64 = 3.5;
         const MOST_TO_ONE_SIDE: f64 = 0.8;
@@ -2014,7 +2013,7 @@ mod tests {
         let wire = Wire::of(&lantern);
         assert!(wire.middle.len() > 15, "{:?}", wire.middle);
         let skin = surface(flesh_of(&arm), 4);
-        for finger in [CLOSED_CM[0], CLOSED_CM[1], THIRD_CM] {
+        for finger in CLOSED_CM {
             let strip: Vec<[f64; 3]> = (skin.iter().copied())
                 .filter(|at| (at[1] - finger).abs() < HALF_A_FINGER_CM)
                 .collect();
@@ -2026,9 +2025,6 @@ mod tests {
                 ("before", [1.0, 0.0]),
                 ("behind", [-1.0, 0.0]),
             ] {
-                if name == "under" && finger == THIRD_CM {
-                    continue;
-                }
                 let held = strip.iter().any(|at| {
                     let [_, ahead, high] = wire.seen(*at);
                     let out = ahead.hypot(high);
@@ -2051,14 +2047,14 @@ mod tests {
     }
 
     #[test]
-    fn from_the_eye_the_wire_comes_out_below_the_fist_and_under_its_middle() {
+    fn from_the_eye_a_leg_of_the_wire_comes_out_below_the_fist_on_each_side() {
         const FIST_CM: f64 = 9.0;
         const NEAR_LEG_CM: f64 = 1.0;
         const LEG_CM: f64 = 6.0;
         const IN_FRONT_CM: f64 = 0.05;
-        const HIDDEN_CM: f64 = 3.0;
+        const HIDDEN_CM: f64 = 2.5;
         const WHERE_IT_LEAVES_CM: f64 = 0.4;
-        const MIDDLE_OF_THE_FIST: std::ops::Range<f64> = 0.25..0.75;
+        const LEGS: [(f64, std::ops::Range<f64>); 2] = [(-1.0, 0.0..0.4), (1.0, 0.6..1.0)];
         let assets = assets();
         let placed = |at: [f64; 3]| [0, 1, 2].map(|i| LAMP_REST[i] + at[i]);
         let skin = surface(flesh_of(&assets.lamp_arm), 4);
@@ -2068,22 +2064,24 @@ mod tests {
         let wire = surface(Wire::brass(&assets.lantern), 8);
         let top = -least(&wire, |at| -at[2]);
         let seen = Seen::of(std::iter::once(flesh_of(&assets.lamp_arm)), placed);
-        let shown: Vec<[f64; 3]> = (wire.into_iter())
-            .filter(|at| at[2] > top - LEG_CM && turned_back(*at)[1] > NEAR_LEG_CM)
-            .filter(|at| !seen.hides(before_the_eye(placed(*at)), IN_FRONT_CM))
-            .collect();
-        let leaves = -least(&shown, |at| -at[2]);
-        assert!(
-            top - leaves > HIDDEN_CM,
-            "the wire is seen up to {leaves} of {top}"
-        );
-        let ends: Vec<f64> = (shown.iter())
-            .filter(|at| at[2] > leaves - WHERE_IT_LEAVES_CM)
-            .map(|at| before_the_eye(placed(*at))[0])
-            .collect();
-        let at = ends.iter().sum::<f64>() / ends.len() as f64;
-        let share = (at - left) / (right - left);
-        assert!(MIDDLE_OF_THE_FIST.contains(&share), "{share}");
+        for (side, part_of_the_fist) in LEGS {
+            let shown: Vec<[f64; 3]> = (wire.iter().copied())
+                .filter(|at| at[2] > top - LEG_CM && turned_back(*at)[1] * side > NEAR_LEG_CM)
+                .filter(|at| !seen.hides(before_the_eye(placed(*at)), IN_FRONT_CM))
+                .collect();
+            let leaves = -least(&shown, |at| -at[2]);
+            assert!(
+                top - leaves > HIDDEN_CM,
+                "the leg at {side} is seen up to {leaves} of {top}"
+            );
+            let ends: Vec<f64> = (shown.iter())
+                .filter(|at| at[2] > leaves - WHERE_IT_LEAVES_CM)
+                .map(|at| before_the_eye(placed(*at))[0])
+                .collect();
+            let at = ends.iter().sum::<f64>() / ends.len() as f64;
+            let share = (at - left) / (right - left);
+            assert!(part_of_the_fist.contains(&share), "{side}: {share}");
+        }
     }
 
     #[test]

@@ -8,7 +8,7 @@ import trimesh
 ROOT = Path(__file__).resolve().parent.parent.parent
 GEN = ROOT / "assets" / "gen"
 LAMP_REST = np.array([44.0, -21.5, -12.0])
-LANTERN_TURNS = 50.0
+LANTERN_TURNS = 15.0
 CAN_REST, CAN_AT_THE_FILLER = np.array([57.0, 19.0, -19.0]), np.array([9.0, 0.4, 20.3])
 CAN_LEANS, CAN_TURNS, CAN_POURS, CAN_LEANS_POURED = 24.0, -22.0, 58.0, 36.0
 CAN_HANDLE, CAN_SCALE, CAN_YAW = np.array([-1.6, 0.3, 44.2]), 0.8, -100.0

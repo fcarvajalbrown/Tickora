@@ -1,4 +1,4 @@
-LANTERN_TURNS = -50.0
+LANTERN_TURNS = -15.0
 LANTERN_ARCH = (
     (0.0, 0.0),
     (0.006, 0.0013),
@@ -18,10 +18,10 @@ POSES = {
         "wire": 0.0012,
         "arch": LANTERN_ARCH,
         "arch_turns": LANTERN_TURNS,
-        "knuckles_up": 58.0,
+        "knuckles_up": 25.0,
         "knuckles_bend": 14.0,
         "past_the_knuckles": -0.017,
-        "aside": 0.023,
+        "aside": 0.0,
         "under_the_knuckles": 0.02,
         "free": (2,),
         "fist": {2: (48, 95, 50), 3: (58, 104, 62), 4: (58, 104, 62), 5: (54, 100, 60)},
@@ -29,9 +29,9 @@ POSES = {
         "thumb_bends": (12, 62),
         "gather": (-5.0, -2.0, 2.0, 6.0),
         "at": (0.25, 0.0, 0.1538),
-        "first": (-0.766, -0.643, 0.0),
-        "second": (-0.5, 0.56, -0.66),
-        "forearm": (-0.5, 0.56, -0.66),
+        "first": (-0.2, -0.98, 0.0),
+        "second": (-0.6, 0.5, -0.6),
+        "forearm": (-0.6, 0.5, -0.6),
         "eye": (-0.44, -0.215, 0.12),
         "toward": (0.5, -0.215, 0.05),
     },
