@@ -48,6 +48,27 @@ Written, not yet seen. Both are painted by `tools/hand/paint.py`, and both hands
 - **Skin:** baked again from the same MakeHuman picture. Its own light and dark count for more, knuckles are redder, there are sallow and pale places, coal lies in creases, round and under the nails, and the sides of the fingers are no longer black. The nails were nearly white and are darker.
 - **Sleeve:** threads of 0.72 mm where they were 1.5, a quarter as high; pictures of 2048 where they were 1024, so that a thread has four pixels. Creases, faded places, worn ridges and dirt in the folds are stronger. The mesh of the sleeve is as it was.
 
+## Both hands and the sleeve, made again
+
+Written and sent to GitHub as run 52532079442; not seen yet. A blind judge put this first: the left hand does not hold the lantern's wire, its fingers are one form and too clean, and the sleeve is lumpy like plaster. In The Bunker (`work/bunker-compare/ref/steam-1.jpg`, `steam-3.jpg`) fingers stand apart, coal and blood lie in creases, and the cloth has long folds round the arm and a weave.
+
+- **Left hand.** The wire is no straight bar: read from the mesh, it is 2.4 mm thick and falls 9 mm at 18 mm from its middle and 24 mm at 34. `tools/hand/wire.py` closes each finger round its own part of that arch (`LANTERN_ARCH` in `holds.py`), lets the fingers lean together, turns the fist 12 degrees and lifts the knuckles 30, and lays the thumb over the first two fingers. Lantern, flame and shutter are not touched.
+- **Right hand.** The hold is the old one. From the eye the ring finger and the little finger could not be seen at all: the hand lies flat on two bars and was looked at from 17 degrees above. Fist and can now lean 24 degrees towards the eye (`CAN_LEANS`), 3 cm nearer and 1 lower. Reckoned on the held mesh, points of the four fingers seen go from 12, 3, 0, 0 to 54, 35, 11, 6. The lean goes away while he pours, sets down or takes the can.
+- **Sleeve.** The lumps were noise 1.5 mm high and 5 to 17 mm wide in the relief, the same in every direction. Folds in the mesh were also narrower than its rows, which gave the torn edge inside the elbow. Now folds are long, lower and run round the arm from cuff and elbow; the seam puckers, the cuff has loose threads, single threads are thicker, and dirt lies at cuff, seam, elbow and underside.
+- **Skin.** Less red; lines over the knuckles broken and shallower, the net on the back fainter; coal in creases, pores and round the nails, with smudges; six thin pale scars; darker between the fingers.
+
+Pictures are as large as before, and the triangles should be the same 6,324 for an arm. Tests in `hands.rs`: `the_wire_of_the_lantern_lies_in_the_crook_of_four_closed_fingers`, `no_finger_and_no_thumb_goes_through_the_wire_of_the_lantern`, `the_wrist_under_the_lantern_is_nearly_straight`, `the_sleeve_of_the_lamp_hand_is_cut_outside_the_picture`, `at_least_three_fingers_on_the_can_are_seen_from_the_eye`.
+
+### Next step
+
+None of the new code was run or compiled here, nor formatted by `cargo fmt`.
+
+1. `gh run view 52532079442`. If it is red, `gh run view 52532079442 --log-failed`, mend, push to `check-art/hand`. A push there stops a run that is still going.
+2. `gh run download 52532079442 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt` read the lines `wire:`. Every finger should have a bone within 3 mm of the wire and none deeper than 3.5; the tip of the thumb should be near 0 from both fingers. Most in doubt: the first and the little finger, where the wire falls steeply, and the thumb beside the wire's leg. The numbers to turn are `past_the_knuckles`, `knuckles_bend` and `gather` in `holds.py`.
+3. Look at `lamp_eye`, `lamp_near`, `lamp_thumb`, `lamp_fingers`, `lamp_above`: wire in the crook of the fingers, thumb over them, knuckles apart, no fold of skin at the wrist, no lumps and no black end on the sleeve. Then `hand_eye`, `hand_above`, `pour_eye`: at least three fingers, the lean not odd. Then `hand_flesh.jpg` and `hand_sleeve.jpg`. Compare with `steam-1` and `steam-3`.
+4. When they are right, copy from `near-made` over `assets/gen/hand`: `meshes/hand_lamp.glb`, `hand_can.glb`, `hand_carry.glb`, `hand_reach.glb`; `textures/hand_flesh.jpg`, `hand_flesh_surface.jpg`, `hand_sleeve.jpg`, `hand_sleeve_surface.jpg`; `normals/hand_flesh.jpg`, `hand_sleeve.jpg`. Leave the lantern and `near`. Commit and push. Until then the tests of the wire are expected to be red on this branch.
+5. Run `cargo fmt`, join into `overnight/mine-next`, and draw `09_walk_1`, `03_floor_o_drain_open`, `10_hands_pour_15_power` and `11_can_near` again.
+
 ## The pour
 
 The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moves 3 aside and 13.5 up now, and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
@@ -118,7 +139,7 @@ Run 52524342823 made and drew them, the pictures were looked at, and the files a
 
 ## Next step
 
-**First, the hand and the sleeve.** Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.
+**First, the run in "Both hands and the sleeve, made again" above.** What follows here is the round before it, already joined. Run 52517978153 made the hand; its pictures looked right, two tests were red and the thumb went 8 mm into the bar. Run 52521757189 makes it again with these mended. The new code was written without running any of it here.
 
 What was wrong, measured on the files of the first run:
 
