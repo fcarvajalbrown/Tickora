@@ -2259,4 +2259,4 @@ Commit 026c4087 without the can's lid, 1920x1080, no build and no game running, 
 | `look 7.6 7.0 305 --frames 400 --hunter`, the slowest place with the creature | 7.2 to 7.5 ms, surfaces 5.4 to 5.7 of it | middle 17.2 ms, slowest 1% 18.4 ms, of 33.3 |
 | `walk`, 12,540 pictures through every tile | at most 6.7 ms at a tile | middle 9.5 ms, slowest 1% 14.1 ms, of 33.3 |
 
-Five pictures of the walk are over 33.3 ms. Four are the first ones, with the card still asleep at 285 MHz. The fifth is at row 4.9, column 18.0, yaw 101: the processor takes 33 ms once while 10.9 MB go to the card. Three more send 5.5 MB and take 20 ms. What is sent there is not looked up yet; a player would feel the longest one as a single missed picture.
+The only pictures of the walk over 33.3 ms are the first nine, with the card still asleep at 337 MHz. An earlier run also had five late pictures, up to 37 ms: textures of 1024 sent during the walk. That was the measuring tool, which put the real surfaces on only after loading; the game puts them on before. The tool does now too.

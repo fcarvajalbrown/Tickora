@@ -758,6 +758,9 @@ fn main() -> Result<(), String> {
         None => look::staged(&mine, 0, first, generator, lamp_on),
     };
     look::stock(&mut everything);
+    if !options.without.contains("real-surfaces") {
+        look::real_surfaces(&mut everything.materials);
+    }
     everything.post.smooth_edges = true;
     let read_ms = loading.elapsed().as_secs_f64() * 1000.0;
     say_memory("with every file read");
