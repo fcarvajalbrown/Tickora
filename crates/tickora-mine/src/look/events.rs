@@ -4,7 +4,8 @@ use tickora_play::collapse::Stage;
 use tickora_render::{FogArea, Mesh, MeshInstance, Primitive, Rotator};
 
 use super::{
-    Eye, Frame, TILE, centre, gallery, hash, in_view, laid, near, objects, opening_yaw, tunnel_yaw,
+    Eye, Frame, TILE, centre, dressing, gallery, hash, in_view, laid, near, objects, opening_yaw,
+    tunnel_yaw,
 };
 use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
@@ -36,7 +37,6 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
 
 pub(super) const KIT_WOOD: &str = "wood_brown";
 const KIT_TIMBER: &str = "look_timber";
-const PROP_IN_THE_KIT: [f32; 4] = [0.6, 0.54, 0.44, 1.0];
 const OLD_WOOD: &str = "timber";
 const SAWN_END_M: f32 = 0.3;
 const SAWN_END: [u8; 4] = [44, 42, 40, 255];
@@ -91,6 +91,7 @@ pub(super) struct Events {
     slab: Arc<Mesh>,
     weak_roof: Arc<Mesh>,
     weak_roof_aged: Arc<Mesh>,
+    prop_aged: Arc<Mesh>,
 }
 
 macro_rules! mesh_file {
@@ -117,6 +118,7 @@ impl Events {
             slab: mesh_file!(normals, "rubble_slab"),
             weak_roof: mesh_file!(normals, "weak_roof"),
             weak_roof_aged: aged(&mesh_file!(normals, "weak_roof")),
+            prop_aged: dressing::of_kit_wood(&mesh_file!(normals, "prop_set")),
         }
     }
 
@@ -243,14 +245,14 @@ impl Frame<'_> {
                     self.place(stones, [x, y, 0.0], yaw);
                 }
                 if roof.is_propped() {
-                    let mesh = self.assets.objects.prop_set.clone();
-                    let mut held = MeshInstance::new(mesh, [x, y, 0.0]);
-                    held.rotation = Rotator::new(0.0, yaw, 0.0);
-                    held.color = Some(if in_the_kit {
-                        PROP_IN_THE_KIT
+                    let (mesh, tone) = if in_the_kit {
+                        (&self.assets.events.prop_aged, dressing::BOARDS_TONE)
                     } else {
-                        FRESH_WOOD
-                    });
+                        (&self.assets.objects.prop_set, FRESH_WOOD)
+                    };
+                    let mut held = MeshInstance::new(mesh.clone(), [x, y, 0.0]);
+                    held.rotation = Rotator::new(0.0, yaw, 0.0);
+                    held.color = Some(tone);
                     self.instances.push(held);
                 }
             }

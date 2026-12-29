@@ -2076,3 +2076,9 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | Rust below the pins of the cable | darker; gone | gone, the judge asked for it | the rule in `mine.marks.json` |
 | How much small dirt | as before; about half, larger and low; none | the second | the rules in `mine.marks.json`, `LIME_*` and `PLASTER_*` in `rock.py` |
 | Triangles given back | fewer sets; coarser walls far away; fewer things | far walls of 13 by 13 squares: they are only seen from far, but shadows of walls are a little coarser | `grid` under `walls` in `kit.json` |
+
+## The wood that is not of the kit (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Wagon, stack of logs and the prop under a weak roof, smooth beside the new timber | a. Less gloss and more relief for the wagon and the logs; the prop takes the kit's old wood, so it no longer stands out as fresh (recommended). b. The prop stays fresh and orange, so that a player sees at once that it was set | a. The player sets the prop, and sees and hears it done | Wood dark with sharp grain; things to use stand out by light and place | `near_wagon.material.json`, `prop_aged` in `look/events.rs` |

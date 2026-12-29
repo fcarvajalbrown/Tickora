@@ -133,7 +133,7 @@ const MESHES: [(&str, &[u8]); 44] = meshes![
 const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
 const BOARDS: [&str; 2] = ["dress_brace_", "dress_planks_"];
-const BOARDS_TONE: [f32; 4] = [0.41, 0.39, 0.38, 1.0];
+pub(super) const BOARDS_TONE: [f32; 4] = [0.41, 0.39, 0.38, 1.0];
 const BRACE: &str = "brace_";
 const WRECK: &str = "cart_wreck";
 const LOGS: &str = "logs";
@@ -198,7 +198,7 @@ impl Kit {
     }
 }
 
-fn of_kit_wood(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+pub(super) fn of_kit_wood(mesh: &Arc<Mesh>) -> Arc<Mesh> {
     let mut mesh = Mesh::clone(mesh);
     for primitive in &mut mesh.primitives {
         primitive.material = KIT_WOOD.to_string();
