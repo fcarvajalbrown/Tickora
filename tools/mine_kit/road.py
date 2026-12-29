@@ -77,6 +77,11 @@ BACK_PICTURE_CM = 150.0
 PORCELAIN = (0.3, 0.29, 0.26)
 HOOK_IRON = (0.06, 0.05, 0.045)
 LINE_OUT_CM = 6.5
+LINE_BOX_CM = (8.0, 5.6)
+LINE_BOX_BEYOND_CM = 3.0
+LINE_BOX_OUT_CM = 3.2
+LINE_BOX_DARK = 0.4
+LINE_ENDS_CM = HALF - 4.0
 LAGGING_OVER_CM = 9.0
 SMALL_FROM_LEVEL = 2
 SECTIONS = (12, 8, 5)
@@ -606,14 +611,14 @@ def things(spec, index, level, scans):
 def wall_line(spec, index, level):
     told = spec["line"]
     rng = np.random.default_rng([SEED, 79, index])
-    high = told["high_cm"] + rng.uniform(-4.0, 4.0)
-    stops = [-HALF, -100.0 + rng.uniform(-12.0, 12.0), rng.uniform(-14.0, 14.0), 100.0 + rng.uniform(-12.0, 12.0), HALF]
+    high = told["high_cm"]
+    stops = [-LINE_ENDS_CM, -100.0 + rng.uniform(-12.0, 12.0), rng.uniform(-14.0, 14.0), 100.0 + rng.uniform(-12.0, 12.0), LINE_ENDS_CM]
     path = []
     for near, far in zip(stops, stops[1:]):
         sag = rng.uniform(*told["sag_cm"]) * (far - near) / 100.0
         for part in np.linspace(0.0, 1.0, (6, 4, 2)[level])[:-1]:
             path.append([LINE_OUT_CM, high - sag * math.sin(math.pi * part), near + (far - near) * part])
-    path.append([LINE_OUT_CM, high, HALF])
+    path.append([LINE_OUT_CM, high, LINE_ENDS_CM])
     found = {}
     join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.55, rng, 0.0, 0.2))
     if index % 3 == 1 and level < SMALL_FROM_LEVEL:
@@ -625,9 +630,13 @@ def wall_line(spec, index, level):
             knob = at(spun([(0.0, 0.0), (1.9, 0.3), (2.3, 1.6), (1.4, 2.4), (2.1, 3.3), (1.6, 4.4), (0.0, 4.6)], (6, 4)[level]), [LINE_OUT_CM, high - 1.6, along])
             join(found, GLOSS, tinted(pin, HOOK_IRON, 0.7, rng, 0.5, 0.2))
             join(found, GLOSS, tinted(knob, PORCELAIN, 0.9, rng, 0.0, 0.45))
+        wide, deep = LINE_BOX_CM
+        for end in (-1.0, 1.0):
+            box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, end * (HALF - deep / 2.0)])
+            join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.35, rng, 0.12, 0.6))
     if index % 4 == 2 and level == 0:
         drop = rng.uniform(-60.0, 60.0)
-        loose = [[LINE_OUT_CM - 0.5 * part, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
+        loose = [[LINE_OUT_CM - 8.0 * part**3, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
         join(found, GLOSS, tinted(rod(loose, told["thick_cm"] * 0.7, 3), CABLE, 0.45, rng, 0.0, 0.2))
     made = joined(found)
     for corners in made.values():

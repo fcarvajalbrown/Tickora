@@ -117,9 +117,42 @@ COAL_ON_LEDGES = 0.55
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
-LIME_LOW = 1.3
-LIME_LOW_CM = (30.0, 95.0)
-LIME_BARE_FROM = (0.95, 1.15)
+LOSS_SEED = 223
+LOSS_FOOT_CM = 26.0
+LOSS_FOOT_ROUGH_CM = 9.0
+LOSS_ROUGH_CM = 13.0
+LOSS_RAGGED_CM = 44.0
+LOSS_AT_CM = (-100.0, 0.0, 100.0)
+LOSS_SHIFT_CM = 14.0
+LOSS_COUNTS = (1, 2, 2)
+LOSS_HALF_CM = (34.0, 66.0)
+LOSS_TALL_CM = (62.0, 158.0)
+LOSS_LEAN = 0.25
+LOSS_SECOND = 0.65
+LOSS_KEPT_FROM_THE_ENDS_CM = 60.0
+LOSS_WORN_SIZE_CM = 70.0
+LOSS_WORN_FROM = (-0.5, 0.7)
+LOSS_WORN_CM = 9.0
+LOSS_DIRTY_CM = 12.0
+LOSS_DIRT = 0.45
+LOSS_DIRTY = 0.35
+LOSS_UNDER_CM = 7.0
+LOSS_UNDER = 0.35
+LOSS_THICK_CM = 1.3
+LOSS_SHADOW_BEHIND_CM = 0.8
+LOSS_FINER_CM = 4.0
+LOSS_LIP = (0.6, 0.3, 0.3, 0.4)
+LEAST_FACE_M2 = 1e-9
+CRACKS = 2
+CRACK_STEPS = (9, 20)
+CRACK_STEP_CM = 4.5
+CRACK_TURN = 0.35
+CRACK_FORK = 0.8
+CRACK_HALF_CM = (0.34, 0.05)
+CRACK_LIFT_CM = 0.2
+CRACK_PAINT = (0.0, 0.45, 0.5, 0.1)
+CRACK_WITHIN_CM = 138.0
+CRACK_BELOW_THE_TOP_CM = 35.0
 PLASTER_LOW = 1.7
 PLASTER_LOW_CM = (30.0, 125.0)
 PLASTER_LOST_FROM = (1.4, 1.7)
@@ -311,20 +344,174 @@ def seam_paint(kind, key, points, normals, lines, inside):
     return weights(0.62 * coal + dusted, 0.62 * shale_part * (1.0 - 0.8 * ochre), band * (0.6 + 0.3 * walls.eased(one + 0.6 * three, -0.9, 0.5)) + 0.75 * ochre, shade)
 
 
-def lime_paint(kind, key, points, normals, lines, inside):
-    up, depth = points[..., 1], points[..., 0]
+def loss_spots(key):
+    rng = np.random.default_rng([SEED, LOSS_SEED, *key])
+    found = []
+    for order, spot in enumerate(rng.permutation(LOSS_AT_CM)[: int(rng.choice(LOSS_COUNTS))]):
+        share = LOSS_SECOND if order else 1.0
+        middle, half, tall = spot + rng.uniform(-LOSS_SHIFT_CM, LOSS_SHIFT_CM), share * rng.uniform(*LOSS_HALF_CM), share * rng.uniform(*LOSS_TALL_CM)
+        found.append((middle, half, tall, rng.uniform(-LOSS_LEAN, LOSS_LEAN)))
+    return found
+
+
+def losses(key, up, along, inside):
+    ragged = clouds([*key, 211], along, up, LOSS_RAGGED_CM, 4) * inside
+    found = LOSS_FOOT_CM + LOSS_FOOT_ROUGH_CM * ragged - up
+    for middle, half, tall, lean in loss_spots(key):
+        away = np.hypot((along - middle - lean * up) / half, np.maximum(up, 0.0) / tall)
+        found = np.maximum(found, (1.0 - away) * min(half, tall) + LOSS_ROUGH_CM * ragged - LOSS_KEPT_FROM_THE_ENDS_CM * (1.0 - inside))
+    return found
+
+
+def sharpness(key, up, along, inside):
+    return (1.0 - walls.eased(clouds([*key, 213], along, up, LOSS_WORN_SIZE_CM, 2), *LOSS_WORN_FROM)) * inside
+
+
+def lime_paint(kind, key, points, normals, lines, inside, bare=None):
+    up, along = points[..., 1], points[..., 2]
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     top = kind["lime_to_cm"]
-    lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 4.5, 7.5))
+    loss, sharp = losses(key, up, along, inside), sharpness(key, up, along, inside)
+    soft = 0.5 * (1.0 - sharp) * np.exp(-((loss / LOSS_WORN_CM) ** 2))
+    gone = np.where(loss > 0.0 if bare is None else bare, 1.0 - soft, soft)
+    dirty = np.exp(-((loss / LOSS_DIRTY_CM) ** 2)) * (1.0 - gone)
+    under = np.exp(-((loss / LOSS_UNDER_CM) ** 2)) * gone * sharp
+    lime = (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - gone)
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
     lived = Lived(key, points, inside)
-    bare = walls.eased(0.6 * two + LIME_LOW * (1.0 - walls.eased(up, *LIME_LOW_CM)), *LIME_BARE_FROM)
-    lime = lime * (1.0 - bare)
     foot = 1.0 - walls.eased(up + 14.0 * one, 14.0, 44.0)
     smoke = walls.eased(up + 16.0 * three, *LIME_SOOT_FROM_CM)
-    shade = (0.56 + 0.3 * lime) * (1.0 - 0.6 * smoke) * (1.0 + 0.1 * two) * lived.shade
-    return weights(0.9 * lime * (1.0 - 0.7 * smoke), 0.62 * (1.0 - lime), 0.9 * foot + 0.7 * ledge + 0.8 * smoke * lime + 0.5 * lived.ochre * lime, shade)
+    shade = (0.56 + 0.3 * lime) * (1.0 - 0.6 * smoke) * (1.0 + 0.1 * two) * lived.shade * (1.0 - LOSS_DIRTY * dirty) * (1.0 - LOSS_UNDER * under)
+    return weights(0.9 * lime * (1.0 - 0.7 * smoke), 0.62 * (1.0 - lime), 0.9 * foot + 0.7 * ledge + 0.8 * smoke * lime + 0.5 * lived.ochre * lime + LOSS_DIRT * dirty, shade)
+
+
+def quartered(corners):
+    a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
+    ab, bc, ca = (a + b) / 2.0, (b + c) / 2.0, (c + a) / 2.0
+    return np.concatenate([np.stack(three, axis=1) for three in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])
+
+
+def with_area(corners):
+    points = corners[..., :3]
+    return corners[np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1) / 2.0 > LEAST_FACE_M2]
+
+
+def parted(corners, value):
+    over = value > 0.0
+    count = over.sum(axis=1)
+    mixed = (count == 1) | (count == 2)
+    lone_over = count[mixed] == 1
+    lone = np.where(lone_over, over[mixed].argmax(axis=1), (~over[mixed]).argmax(axis=1))
+    order = (lone[:, None] + np.arange(3)) % 3
+    turned, level = np.take_along_axis(corners[mixed], order[..., None], axis=1), np.take_along_axis(value[mixed], order, axis=1)
+    tip, near, far = turned[:, 0], turned[:, 1], turned[:, 2]
+    first = tip + (near - tip) * (level[:, 0] / (level[:, 0] - level[:, 1]))[:, None]
+    second = tip + (far - tip) * (level[:, 0] / (level[:, 0] - level[:, 2]))[:, None]
+    tips = np.stack([tip, first, second], axis=1)
+    rests = np.stack([np.stack([first, near, far], axis=1), np.stack([first, far, second], axis=1)], axis=1)
+    below = np.concatenate([corners[count == 0], tips[~lone_over], rests[lone_over].reshape(-1, 3, corners.shape[-1])])
+    above = np.concatenate([corners[count == 3], tips[lone_over], rests[~lone_over].reshape(-1, 3, corners.shape[-1])])
+    towards = np.where(lone_over[:, None], tip[:, :3], (near[:, :3] + far[:, :3]) / 2.0)
+    return with_area(below), with_area(above), first, second, towards
+
+
+def inside_of(points_cm):
+    return walls.eased(HALF - np.abs(points_cm[..., 2]), 0.0, 40.0)
+
+
+def lost_depth(key, points_cm):
+    return LOSS_THICK_CM * sharpness(key, points_cm[..., 1], points_cm[..., 2], inside_of(points_cm))
+
+
+def limed(kind, key, corners, bare):
+    points, normals = corners[..., :3] * shapes.METRE, glb.unit(corners[..., 3:6])
+    paint = break_paint(lime_paint(kind, key, points, normals, None, inside_of(points), bare), normals, BED_DUST_LAYER["lime"])
+    paint[..., 3] *= corners[..., 11]
+    if bare:
+        points[..., 0] -= lost_depth(key, points)
+    return np.concatenate([points / shapes.METRE, normals, corners[..., 6:8], paint], axis=-1)
+
+
+def lip(key, first, second, towards):
+    a, b = first[:, :3] * shapes.METRE, second[:, :3] * shapes.METRE
+    long = np.linalg.norm(b - a, axis=1)
+    deep = np.stack([lost_depth(key, a), lost_depth(key, b)], axis=1)
+    kept = (long > 0.05) & (deep.min(axis=1) > 0.1)
+    a, b, long, deep, towards, start = a[kept], b[kept], long[kept], deep[kept], towards[kept] * shapes.METRE, first[kept][:, 6:8]
+    back = np.array([1.0, 0.0, 0.0])
+    normals = glb.unit(np.cross(b - a, back))
+    normals = np.where(((towards - (a + b) / 2.0) * normals).sum(axis=1, keepdims=True) < 0.0, -normals, normals)
+    ring = np.stack([a, b, b - deep[:, 1:] * back, a - deep[:, :1] * back], axis=1)
+    wide, none = np.linalg.norm((b - a)[:, 1:], axis=1), np.zeros_like(long)
+    uv = start[:, None] + np.stack([np.stack([none, wide, wide, none], axis=1), ring[:, :1, 0] - ring[..., 0]], axis=-1) / TILE
+    whole = np.concatenate([ring / shapes.METRE, np.broadcast_to(normals[:, None], ring.shape), uv, np.broadcast_to(LOSS_LIP, (*ring.shape[:2], 4))], axis=-1)
+    return facing_as_lit(np.concatenate([whole[:, [0, 1, 2]], whole[:, [0, 2, 3]]]))
+
+
+def facing_as_lit(corners):
+    points = corners[..., :3]
+    faces = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+    away = (faces * corners[..., 3:6].mean(axis=1)).sum(axis=1) < 0.0
+    return np.where(away[:, None, None], corners[:, ::-1], corners)
+
+
+def depth_at(corners, places):
+    points = corners[..., :3] * shapes.METRE
+    flat = points[..., [2, 1]]
+    a, one, two = flat[:, 0], flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0]
+    whole = one[:, 0] * two[:, 1] - one[:, 1] * two[:, 0]
+    seen = np.abs(whole) > 1e-6
+    points, a, one, two, whole = points[seen], a[seen], one[seen], two[seen], whole[seen]
+    away = places[:, None] - a[None]
+    first = (away[..., 0] * two[:, 1] - away[..., 1] * two[:, 0]) / whole
+    second = (one[:, 0] * away[..., 1] - one[:, 1] * away[..., 0]) / whole
+    over = (first >= -1e-6) & (second >= -1e-6) & (first + second <= 1.0 + 1e-6)
+    out = points[:, 0, 0] + first * (points[:, 1, 0] - points[:, 0, 0]) + second * (points[:, 2, 0] - points[:, 0, 0])
+    return np.where(over, out, -np.inf).max(axis=1)
+
+
+def crack_line(rng, start, heading, steps):
+    headings = heading + np.cumsum(rng.normal(size=steps) * CRACK_TURN)
+    headings = heading + np.clip(headings - heading, -0.9, 0.9)
+    moves = CRACK_STEP_CM * np.stack([np.cos(headings), np.sin(headings)], axis=-1)
+    return np.concatenate([[start], start + np.cumsum(moves, axis=0)]), headings
+
+
+def crack_lines(key):
+    rng = np.random.default_rng([SEED, LOSS_SEED, 7, *key])
+    found = []
+    for middle, half, tall, lean in loss_spots(key):
+        for order in range(CRACKS):
+            turned = rng.uniform(0.35, 1.45) if order else rng.uniform(1.7, 2.8)
+            up = 0.8 * tall * math.sin(turned)
+            start = np.array([middle + lean * up + 0.8 * half * math.cos(turned), up])
+            line, headings = crack_line(rng, start, turned, int(rng.integers(*CRACK_STEPS)))
+            found.append(line)
+            fork = len(headings) // 2
+            found.append(crack_line(rng, line[fork], headings[fork] + rng.choice((-1.0, 1.0)) * CRACK_FORK, max(3, fork))[0])
+    return found
+
+
+def cracks(kind, key, lime):
+    made = [np.zeros((0, 3, 12))]
+    for line in crack_lines(key):
+        at = np.stack([np.zeros(len(line)), line[:, 1], line[:, 0]], axis=-1)
+        depth = depth_at(lime, line)
+        kept = np.isfinite(depth) & (np.abs(line[:, 0]) < CRACK_WITHIN_CM) & (line[:, 1] < kind["lime_to_cm"] - CRACK_BELOW_THE_TOP_CM)
+        ahead = glb.unit(np.gradient(line, axis=0))
+        aside = np.stack([np.zeros(len(line)), ahead[:, 0], -ahead[:, 1]], axis=-1) * np.linspace(*CRACK_HALF_CM, len(line))[:, None]
+        at[:, 0] = np.where(kept, depth, 0.0) + CRACK_LIFT_CM
+        steps = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(at, axis=0), axis=1))])
+        sides = []
+        for way in (-1.0, 1.0):
+            uv = np.stack([steps, way * np.linspace(*CRACK_HALF_CM, len(line))], axis=-1) / TILE
+            sides.append(np.concatenate([(at + way * aside) / shapes.METRE, np.broadcast_to([1.0, 0.0, 0.0], at.shape), uv, np.broadcast_to(CRACK_PAINT, (len(line), 4))], axis=-1))
+        left, right = sides
+        whole = kept[:-1] & kept[1:]
+        made.append(np.stack([left[:-1], left[1:], right[1:]], axis=1)[whole])
+        made.append(np.stack([left[:-1], right[1:], right[:-1]], axis=1)[whole])
+    return facing_as_lit(np.concatenate(made))
 
 
 def fault_paint(kind, key, points, normals, lines, inside):
@@ -434,7 +621,29 @@ class Rock:
 
     def wall(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_points(kind_name, index, level)
-        return self.skinned(kind, self.wall_key(kind_name, index), self.shown_wall(kind_name, index, level, points), points, lines, inside, level)
+        key, shown = self.wall_key(kind_name, index), self.shown_wall(kind_name, index, level, points)
+        if kind["paint"] == "lime" and not self.is_farthest(level):
+            return {kind["material"]: self.flaked(kind, key, points, level)}
+        if kind["paint"] == "lime":
+            shown = shown - (LOSS_THICK_CM + LOSS_SHADOW_BEHIND_CM) * inside[..., None] * np.array([1.0, 0.0, 0.0])
+        return self.skinned(kind, key, shown, points, lines, inside, level)
+
+    def flaked(self, kind, key, points, level):
+        uv = np.stack([points[..., 2] / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
+        made = forms.relaid(woven(points, outward(normals_of(points)), uv, np.ones((*points.shape[:2], 4)), True), 0, TILE)
+
+        def loss_at(corners):
+            at = corners[..., :3] * shapes.METRE
+            return losses(key, at[..., 1], at[..., 2], inside_of(at))
+
+        if level == 0:
+            loss = loss_at(made)
+            near = (np.abs(loss).min(axis=1) < LOSS_FINER_CM) | ((loss.min(axis=1) <= 0.0) & (loss.max(axis=1) > 0.0))
+            made = np.concatenate([made[~near], quartered(made[near])])
+        lime, stone, first, second, towards = parted(made, loss_at(made))
+        faces = np.concatenate([limed(kind, key, lime, False), limed(kind, key, stone, True)])
+        parts = [broken_flat(faces, WALL_CREASE_DEG[level]), lip(key, first, second, towards)]
+        return np.concatenate([*parts, cracks(kind, key, lime)] if level == 0 else parts)
 
     def skinned(self, kind, key, points, painted_as, lines, inside, level, darker=1.0):
         beds = kind["paint"] in BED_PAINTS

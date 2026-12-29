@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, label
 
 ROOT = Path(__file__).resolve().parents[2]
 for tool in ("scan_import", "mine_kit"):
@@ -198,6 +198,30 @@ class PiecesTest(unittest.TestCase):
         again = kit()
         for name in self.names[::9]:
             self.assertEqual(glb.written(name, again.piece(name, 0)), glb.written(name, self.made[name, 0]), name)
+
+    def test_every_face_of_every_piece_looks_the_way_it_is_lit_and_no_closed_part_is_inside_out(self):
+        for (name, level), made in self.made.items():
+            for material, corners in made.items():
+                points = corners[..., :3]
+                faces = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+                self.assertGreater((faces * corners[..., 3:6].mean(axis=1)).sum(axis=1).min(), -1e-9, (name, level, material))
+                for island in scan_import.islands(corners):
+                    if shapes.volume(island) < -forms.INSIDE_OUT_M3:
+                        self.assertGreater(shapes.open_edges(island), 0, (name, level, material))
+
+    def test_the_logs_on_a_cap_are_shut_on_every_side(self):
+        for (name, level), made in self.made.items():
+            if name.startswith("look_packing"):
+                self.assertEqual(shapes.open_edges(made[wood.TIMBER]), 0, (name, level))
+
+    def test_a_cable_ends_in_a_box_at_both_ends_of_its_wall(self):
+        for name in (name for name in self.names if name.startswith("look_line")):
+            points = centimetres(self.made[name, 0])
+            for way in (-1.0, 1.0):
+                end = points[way * points[:, 2] > rock.HALF - 0.01]
+                self.assertGreater(np.ptp(end[:, 1]), 10.0, name)
+                self.assertLess(end[:, 0].min(), 0.0, name)
+                self.assertGreater(end[:, 0].max(), road.LINE_OUT_CM, name)
 
     def test_every_pole_of_the_lagging_ends_behind_a_stake_at_every_distance(self):
         stakes = len(wood.POLE_STAKES_CM)
@@ -564,6 +588,45 @@ class CalmWallsTest(unittest.TestCase):
                 for level in range(3):
                     points = self.rock.wall_points(kind, index, level)[1]
                     self.assertGreater(np.diff(points[..., 1], axis=0).min(), 0.3, (kind, index, level))
+
+
+class LostLimeTest(unittest.TestCase):
+    PIECES = SPEC["walls"]["pieces"]
+
+    def lost(self, index):
+        up, along = np.mgrid[1.5:200.0:3.0, -148.5:150.0:3.0]
+        key = kit().rock().wall_key("limewash", index)
+        return up, along, rock.losses(key, up, along, rock.walls.eased(rock.HALF - np.abs(along), 0.0, 40.0))
+
+    def test_lime_is_lost_in_few_large_pieces_that_rise_from_the_floor(self):
+        for index in range(self.PIECES):
+            up, _, loss = self.lost(index)
+            parts, count = label(loss > 0.0)
+            sizes = np.bincount(parts.ravel())[1:]
+            self.assertGreater(sizes.max() / sizes.sum(), 0.8, (index, count))
+            self.assertTrue((parts[0] == sizes.argmax() + 1).mean() > 0.9, index)
+            self.assertLess((loss[(up > 60.0) & (up < 190.0)] > 0.0).mean(), 0.5, index)
+
+    def test_no_two_walls_lose_their_lime_alike_and_all_meet_at_their_edges(self):
+        found = [np.maximum(self.lost(index)[2], -25.0) for index in range(self.PIECES)]
+        for one in range(self.PIECES):
+            np.testing.assert_allclose(found[one][:, 0], found[0][:, 0], atol=1.5)
+            for other in range(one):
+                self.assertGreater(((found[one] > 0.0) != (found[other] > 0.0)).mean(), 0.02, (one, other))
+
+    def test_the_picture_of_the_lime_holds_no_loss_of_its_own(self):
+        self.assertEqual(SPEC["materials"]["one"]["lime_flaked"]["picture"], "kit_lime")
+        self.assertNotIn("flaked", SPEC["pictures"])
+
+    def test_the_edge_of_the_lime_is_cut_into_the_wall_and_has_a_thickness(self):
+        made = kit().rock()
+        for index in range(self.PIECES):
+            corners = made.wall("limewash", index, 0)["look_lime"]
+            key = made.wall_key("limewash", index)
+            points = corners[..., :3] * shapes.METRE
+            loss = rock.losses(key, points[..., 1], points[..., 2], rock.inside_of(points))
+            self.assertLess(np.minimum(loss.max(axis=1), -loss.min(axis=1)).max(), 5.0, index)
+            self.assertGreater(rock.lost_depth(key, points).max(), 0.8, index)
 
 
 class LivedInRockTest(unittest.TestCase):

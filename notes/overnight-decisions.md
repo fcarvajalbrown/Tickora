@@ -2096,3 +2096,15 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | --- | --- | --- | --- | --- |
 | How the left hand holds the wire | a. The hand lies over the wire, which comes out on both sides (recommended). b. The palm towards the eye with four fingers over the wire: more fingers, but an odd hand. c. As before, from the thumb's side | a, because it is the only one that reads at once at its size on the screen and leaves the lantern free | In The Bunker (`steam-1`) the left hand is seen from its back, with the thing it holds coming out beside the fingers | `hand_lamp` in `holds.py`, `LANTERN_TURNS` in three files, `hand_lamp.glb` |
 | What holds the tin | a. Two straps with loops on the wire handle, which slide with the tin (recommended). b. Rods fixed to the lantern: a new mesh and more code | a, because it needs no new file and is right open and shut; not seen yet | Not looked up | `hangers` in `tin.py` |
+
+## The lime, the wires and the end wall of the kit: open
+
+Built on `overnight/kit` as kit 42, not yet seen. What Amnesia does, from The Bunker's pictures: calm plaster lost in a large piece low down or at a corner, cracks that lead to it, cables that end in a box or a lamp.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How large losses are made | a picture of the whole wall, coarser and one more in memory; soft paint at the corners of the mesh; the edge cut into the mesh | the third: sharp near the eye, different on every wall, one picture less; about 2,500 triangles more on a near wall | `flaked` in `rock.py`, with the older picture in `kit.json` |
+| How dark the lime is | 0.67 of its light; 0.55; 0.41, a full third darker on the screen | 0.55, because the lamp is to be made weaker near the wall as well | `color` of `lime_flaked` in `kit.json` |
+| Where a wire ends | bent into a hole; a knob; half a junction box at each end of a wall | the box: two halves make one where the wire goes on, so `laid.json` need not change | `LINE_BOX_*` in `road.py` |
+| Seam of the coal on the end wall of 16 | a heap of rubble; a log on two posts | the log: few triangles, and it hides the whole line | `waling` in `look_things_used_o_a` in `kit.json` |
+| Picture of the rails | mud, less light; rusty metal made even | rusty metal | `rail_iron` in `kit.json` |
