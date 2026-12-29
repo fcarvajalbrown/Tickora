@@ -190,7 +190,7 @@ No limit was raised. `laid.json` is the same as in kit 35.
 
 ## Next step
 
-Run RUNID of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view RUNID`. Nothing of kit 36 was run before it.
+Run 52545217293 of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52545217293`. Nothing of kit 36 was run before it.
 
 - **If a test fails:** mend the form, not the limit. Likely first: triangles of the step between roofs (832 of 840 at most; lower `LIP_MOST`), chips of its edge (`CHIP_CM`), how much hangs near an open edge, contrast of the rail's line (`WORN`, `RUST` in `track.py`).
 - **If it passes, look at** `e12` (rails: dark, one thin line), `e13`, `e03` and `e09` (rock as scanned, no swirl), `s01` to `s04` and `e02` (roof edge: chipped, dark below, no row of teeth; from the lower side the under face must look like rock and not a shelf).
