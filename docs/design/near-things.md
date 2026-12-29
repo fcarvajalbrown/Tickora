@@ -55,7 +55,7 @@ Run 52410133420 made what was owed; its pictures showed new faults, which run 52
 - **Cage** 7,572 and **gate** 2,740: their bars are round, with closed ends.
 - **The hand** on the can: the forearm drops below the picture.
 
-Behind the sleeve the same test had a second fault. The new can hangs 3.5 lower than the old one, so when it comes up from the ground or is held low at the crank, with the eye looking up, it reached out of the body. `CAN_SET_DOWN` in `hands.rs` was changed for it, and the test of the can that comes from below now measures from that number. Run 52413946338: all 25 tests of the hands, the near things and the wagon are green, and the meshes came out as those held.
+Behind the sleeve the same test had a second fault. The new can hangs 3.5 lower than the old one, so when it comes up from the ground or is held low at the crank, with the eye looking up, it reached out of the body. `CAN_SET_DOWN` in `hands.rs` was changed for it, and the test of the can that comes from below now measures from that number. Run 52413946338: all 25 tests of the hands, the near things and the wagon are green, and the meshes came out as those held. The whole check, run 52425350177, is red only in the baked light and the stored pictures, on Windows and Linux.
 
 ## Looked at
 
