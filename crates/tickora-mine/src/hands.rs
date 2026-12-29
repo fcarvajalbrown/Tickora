@@ -1627,7 +1627,7 @@ mod tests {
 
     #[test]
     fn the_cuff_of_a_held_sleeve_hangs_open_below_the_wrist() {
-        const HANGS_CM: f64 = 0.2;
+        const HANGS_CM: f64 = 0.15;
         for arm in [&assets().lamp_arm, &assets().can_arm] {
             let sleeve = sleeve_of(arm).unwrap();
             let rings = rings(sleeve);

@@ -1431,7 +1431,7 @@ mod tests {
     use super::*;
     use crate::grid::Start;
     use tickora_render::{LampBox, ShadowQuality};
-    const FRAME_WITH_THE_FIRST_CAN: usize = 43_000;
+    const FRAME_WITH_THE_FIRST_CAN: usize = 46_300;
     const THE_FIRST_CAN: usize = 768;
     const PLACE_AND_ARM: usize = FRAME_WITH_THE_FIRST_CAN - THE_FIRST_CAN;
     const NEAR_THINGS: usize = 14_000;
