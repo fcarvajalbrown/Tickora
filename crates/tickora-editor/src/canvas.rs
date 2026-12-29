@@ -1,7 +1,7 @@
 use egui::TextureId;
 use egui_wgpu::{RenderState, wgpu};
 use tickora_app::Picture;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{BakedLight, Lens, LevelView, Source};
 use tickora_render::{
     Display, EffectCost, GraphicsDevice, Ground, Inspector, Lines, OffscreenSurface,
     PerspectiveCamera, Renderer, ViewMode, surface_size,
@@ -31,6 +31,7 @@ pub struct Shot<'a> {
     pub shade: Shade,
     pub ground: Option<&'a Ground>,
     pub lines: &'a [Lines],
+    pub light: Option<&'a BakedLight>,
 }
 
 fn filter(drawn: (u32, u32), shown: (u32, u32)) -> wgpu::FilterMode {
@@ -150,7 +151,10 @@ impl Canvas {
     pub fn draw(&mut self, source: Source, shot: &Shot<'_>) -> Result<LevelView, String> {
         let (width, height) = self.surface.size();
         let camera = shot.camera;
-        let level = LevelView::new(source, Lens::new(camera, width, height));
+        let mut level = LevelView::new(source, Lens::new(camera, width, height));
+        if let Some(light) = shot.light {
+            level = level.with_light(light, source);
+        }
         if shot.shade == Shade::Cost {
             self.draw_the_cost(&level, &camera)?;
         } else {

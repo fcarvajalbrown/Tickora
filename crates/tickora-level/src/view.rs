@@ -3,10 +3,12 @@ use std::sync::Arc;
 
 use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
 use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning, no_longer_played};
+use tickora_render::ambient::MAX_PROBES;
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
 use tickora_shapes::{Shapes, is_shape};
 
+use crate::baking::BakedLight;
 use crate::decals::Decal;
 use crate::lens::Lens;
 use crate::lights;
@@ -188,6 +190,25 @@ impl LevelView {
             marks,
             warnings,
         }
+    }
+
+    pub fn with_light(mut self, light: &BakedLight, source: Source) -> LevelView {
+        let brightness = |id: &str| {
+            let id = ObjectId::new(id).ok();
+            let lamp = id.and_then(|id| source.level.object(&id));
+            let is_lit = lamp.is_some_and(|lamp| {
+                !source.hidden.contains(lamp.id())
+                    && lamp.get(source.kinds, "lit") != Some(&Value::Flag(false))
+            });
+            f32::from(u8::from(is_lit))
+        };
+        let bounced = light.bounced(self.lens.camera.location, brightness);
+        self.scene.indirect = bounced.indirect;
+        self.warnings.extend(cap_warning(
+            bounced.left_out,
+            &format!("light boxes are too far away to be drawn; the nearest {MAX_PROBES} are"),
+        ));
+        self
     }
 
     pub fn scene(&self) -> &Scene3 {

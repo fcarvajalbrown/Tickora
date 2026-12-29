@@ -29,6 +29,7 @@ mod keys;
 pub mod layout;
 mod leads;
 mod legend;
+pub mod light;
 mod linked;
 mod links;
 pub mod look;

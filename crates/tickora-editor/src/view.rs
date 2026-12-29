@@ -423,6 +423,7 @@ impl View {
                 shade: wanted.shade,
                 ground: ground.as_ref(),
                 lines: &lines,
+                light: project.light(),
             };
             let level = canvas.draw(source, &shot)?;
             self.icons = overlay::icons(&level);

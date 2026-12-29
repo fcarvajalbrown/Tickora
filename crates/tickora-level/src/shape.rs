@@ -25,7 +25,7 @@ const FLOOR_SLACK_CM: f64 = 0.001;
 fn area_size(object: &Object, source: Source) -> Option<Vec3> {
     if !matches!(
         object.base_kind(source.kinds),
-        "area" | "checkpoint" | "decal" | "echo_zone" | "exit" | "trigger"
+        "area" | "checkpoint" | "decal" | "echo_zone" | "exit" | "light_box" | "trigger"
     ) {
         return None;
     }

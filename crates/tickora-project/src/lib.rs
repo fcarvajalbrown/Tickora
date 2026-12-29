@@ -20,6 +20,8 @@ pub mod kind;
 pub mod kind_file;
 pub mod language_file;
 pub mod level;
+mod light_file;
+mod light_kind;
 pub mod line;
 mod machine_kinds;
 pub mod member_text;
@@ -69,6 +71,10 @@ pub use language_file::{
     project_languages, texts_in_a_level, texts_in_a_script, texts_of_the_game,
 };
 pub use level::{Level, Object};
+pub use light_file::{
+    LIGHT_ENDING, LightBytes, level_of_light, light_of, light_text, read_light_text,
+};
+pub use light_kind::LIGHT_BOX;
 pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
 pub use meter_file::{
     Effect, Going, METER_ENDING, METER_FOLDER, METER_MEMBERS, Mark, Meter, Meters, Move, OnScreen,

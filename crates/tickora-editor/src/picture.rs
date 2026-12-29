@@ -308,6 +308,7 @@ impl Screenless {
         if self.waits {
             self.app.browser().pictures().wait();
             self.app.wait_for_assets();
+            self.app.wait_for_the_look_at_the_light();
         }
         let (width, height) = self.size;
         let scale = self.context.pixels_per_point();

@@ -4,6 +4,7 @@ use crate::command::{Command, Edit};
 use crate::folder::level_file;
 use crate::kind::Value;
 use crate::level::Level;
+use crate::light_file::light_of;
 use crate::project::Project;
 use crate::script::{graph_of, script_of};
 
@@ -66,6 +67,11 @@ pub fn copied_level(project: &Project, from: &AssetPath, name: &str) -> Result<N
             commands.push(Command::new(&to, copy));
         }
     }
+    if let (Some(from), Some(to)) = (light_of(from), light_of(&file))
+        && let Some(light) = project.light(&from)
+    {
+        commands.push(Command::new(&to, Edit::Light(Some(light.clone()))));
+    }
     Ok(NewLevel {
         step: format!("Save level {name}"),
         commands,
@@ -83,7 +89,9 @@ fn free(project: &Project, file: AssetPath) -> Result<AssetPath, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::deletion::deletion;
     use crate::kind::Kinds;
+    use crate::light_file::LightBytes;
     use crate::project::Author;
 
     fn cellar() -> (Project, AssetPath) {
@@ -101,6 +109,25 @@ mod tests {
         let store = "levels/coal_store_2.level.json";
         assert_eq!(file(" Coal: store/2 ").as_deref(), Ok(store));
         assert!(file(" ../ ").is_err() && file("").is_err());
+    }
+
+    #[test]
+    fn the_baked_light_goes_with_a_copy_and_with_a_level_taken_away() {
+        let (project, from) = cellar();
+        let light = light_of(&from).unwrap();
+        let bytes = LightBytes::from(&b"light"[..]);
+        let lights = [(light.clone(), bytes.clone())];
+        let mut project = project.with_lights(lights).unwrap();
+        let copy = copied_level(&project, &from, "Attic").unwrap();
+        project
+            .run(Author::Person, &copy.step, copy.commands)
+            .unwrap();
+        assert_eq!(project.light(&light_of(&copy.file).unwrap()), Some(&bytes));
+        let gone = deletion(&project, &from).unwrap();
+        project.run(Author::Person, "Delete", gone).unwrap();
+        assert_eq!(project.light(&light), None);
+        project.undo().unwrap();
+        assert_eq!(project.light(&light), Some(&bytes));
     }
 
     #[test]

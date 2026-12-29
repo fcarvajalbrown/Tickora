@@ -6,6 +6,7 @@ use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::kind::Value;
 use crate::level::{Level, Object};
+use crate::light_file::LightBytes;
 use crate::line::Line;
 use crate::number::Hundredths;
 
@@ -22,6 +23,7 @@ pub enum Edit {
     MoveFile(AssetPath),
     Script(Option<String>),
     Text(Option<String>),
+    Light(Option<LightBytes>),
     NameLevel(String),
     World(String, Option<Value>),
     On(Vec<Line>),
@@ -106,7 +108,8 @@ impl Level {
             | Edit::DeleteFile
             | Edit::MoveFile(_)
             | Edit::Script(_)
-            | Edit::Text(_) => {
+            | Edit::Text(_)
+            | Edit::Light(_) => {
                 return Err(LevelError::new("a level cannot change its own file"));
             }
         })

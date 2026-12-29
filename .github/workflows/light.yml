@@ -1,0 +1,84 @@
+name: light
+
+on:
+  push:
+    branches: ["light/**"]
+    paths: [".github/workflows/light.yml", "crates/**", "templates/**", "tools/package/**", "Cargo.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: light
+  cancel-in-progress: true
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  light:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: debug
+      - run: cargo fmt --check
+      - name: Compile everything that changed
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p tickora-render -p tickora-project -p tickora-level -p tickora-link -p tickora-mcp -p tickora-editor -p starter-game --all-targets --features starter-game/editor -- -D warnings
+      - name: Bake rooms and keep their files
+        if: ${{ !cancelled() }}
+        run: |
+          cargo test --no-fail-fast -p tickora-render --lib -- bake probes
+          cargo test --no-fail-fast -p tickora-project -p tickora-level -p tickora-link
+      - name: Bake in the editor with clicks
+        if: ${{ !cancelled() }}
+        env:
+          TICKORA_EDITOR_PICTURES: ${{ github.workspace }}/target/light-pictures
+        run: |
+          mkdir -p "$TICKORA_EDITOR_PICTURES"
+          cargo test --no-fail-fast -p tickora-editor --test light --test menus --test details --test kinds
+      - name: See the light in the starter
+        if: ${{ !cancelled() }}
+        env:
+          STARTER_SCREENS: ${{ github.workspace }}/target/light-pictures
+        run: cargo test --no-fail-fast -p starter-game --test light --test levels -- --nocapture
+      - name: Time the command, and let the packager meet an old light
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          cp -r templates/starter/assets target/tmp/baked-light/
+          for room in same-light baked-light; do
+            for threads in 1 4; do
+              cargo run -q --release -p tickora-level --bin bake_light -- --threads $threads target/tmp/$room | tee -a target/light-pictures/times.txt
+            done
+          done
+          sed -i 's/"intensity": 3.5/"intensity": 3.6/' target/tmp/baked-light/levels/small_room.level.json
+          cat > target/tmp/old_light.py <<'END'
+          import sys
+          from pathlib import Path
+
+          sys.path.insert(0, "tools/package")
+          import package
+
+          for room, wanted in (("same-light", ""), ("baked-light", "levels/small_room.light.tkp is older than the level. Bake the light again.")):
+              folder = Path("target/tmp", room).resolve()
+              said = ""
+              try:
+                  package.check_light({"folder": folder, "project": package.project_files(folder)})
+              except package.PackageError as error:
+                  said = str(error)
+              print(f"{room}: {said or 'fine'}")
+              if said != wanted:
+                  sys.exit(1)
+          END
+          python target/tmp/old_light.py | tee -a target/light-pictures/times.txt
+          cat target/light-pictures/times.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: light-pictures
+          path: target/light-pictures

@@ -128,6 +128,7 @@ A level plays all of these, and its functions too. The *Add* menu of the editor 
 | `lamp_oil` | Fills the lamp |
 | `trigger`, `sound` | Run the functions named under `on`. A sound is heard, and calls the creature. Its `reach` is rounded up to 6, 12, 24 or 48 m, and 0 is heard everywhere |
 | `echo_zone` | A box in which your steps and every sound with a place echo while you are in it. `ring` is how many seconds a clap takes to fade: 0.4 for a small room, 1.8 for a hall, 4.5 for a cave |
+| `light_box` | Laid around a room, it holds the light that floor and walls throw back, once you choose *Bake Light* in the editor. The game reads it from `levels/<name>.light.tkp`, and it goes out with its lamp |
 | `save_place`, `checkpoint` | As above |
 | `decal` | A stain on what its box touches. Its `material` is one with `"drawn": "decal"`; this game brings none yet |
 | `area` | Nothing here: it is a named box for the Rust code of a game. For something that happens in a place, take a `trigger` |

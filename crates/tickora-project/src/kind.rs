@@ -772,6 +772,7 @@ mod tests {
                 "lever",
                 "lid",
                 "lift",
+                "light_box",
                 "loose_thing",
                 "mesh",
                 "note",

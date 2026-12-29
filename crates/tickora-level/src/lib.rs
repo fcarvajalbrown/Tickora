@@ -2,6 +2,7 @@
 
 mod animations;
 pub mod assets;
+mod baking;
 mod decals;
 pub mod lens;
 mod lights;
@@ -18,6 +19,7 @@ pub mod turning;
 pub mod view;
 
 pub use assets::{AssetFile, MakesReady, News, ProjectAssets, Wakes, material_texts};
+pub use baking::{BakedLight, Baking, Bounced, has_light_boxes};
 pub use lens::Lens;
 pub use models::add_placed_models;
 pub use outside::start_camera;

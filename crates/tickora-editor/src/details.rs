@@ -6,14 +6,15 @@ use egui::color_picker::{Alpha, color_edit_button_hsva};
 use egui::ecolor::Hsva;
 use egui::style::ScrollStyle;
 use egui::{
-    Align, Align2, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key, Label,
-    Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense, StrokeKind,
-    TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Align, Align2, Button, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key,
+    Label, Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense,
+    StrokeKind, TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Object, Type, Unit, Value};
+use tickora_project::{Author, Command, Edit, LIGHT_BOX, Object, Type, Unit, Value};
 use tickora_script::wiring;
 
+use crate::acts::Act;
 use crate::carried;
 use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
@@ -22,6 +23,7 @@ use crate::fields::{
 use crate::files::{self, Files};
 use crate::icons;
 use crate::leads;
+use crate::light::Light;
 use crate::look;
 use crate::material;
 use crate::open::OpenProject;
@@ -96,6 +98,7 @@ pub struct Details {
     pub(crate) files: Files,
     pub(crate) opens_script: bool,
     pub(crate) began: Option<String>,
+    pub(crate) bakes: bool,
 }
 
 impl Typing {
@@ -365,6 +368,22 @@ impl Details {
             ui.strong(what);
             ui.weak(id);
         });
+        let is_about_light = match target {
+            Target::World => true,
+            Target::Object(id) => level
+                .object(id)
+                .is_some_and(|it| it.base_kind(project.project().kinds()) == LIGHT_BOX),
+            Target::Material(_) | Target::Carried(_) => false,
+        };
+        if is_about_light {
+            ui.horizontal(|ui| {
+                let can_bake = !project.is_baking() && *project.light_now() != Light::NoBox;
+                let about = Act::BakeLight.known();
+                let button = ui.add_enabled(can_bake, Button::new(about.name).small());
+                self.bakes |= button.on_hover_text(about.about).clicked();
+                ui.weak(project.light_says());
+            });
+        }
         let chosen = selection.objects(level).count();
         if chosen > 1 {
             ui.weak(format!("{chosen} selected; a change goes to all of them"));

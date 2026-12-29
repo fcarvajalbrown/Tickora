@@ -2,6 +2,7 @@ use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit};
 use crate::id::ObjectId;
+use crate::light_file::light_of;
 use crate::project::{Author, Project, Step};
 use crate::script::{graph_of, script_of};
 
@@ -13,8 +14,10 @@ pub fn deletion(project: &Project, file: &AssetPath) -> Result<Vec<Command>, Str
         let beside = [script_of(file), graph_of(file)].into_iter().flatten();
         let beside = beside.filter(|beside| project.script(beside).is_some());
         let beside = beside.map(|beside| Command::new(&beside, Edit::Script(None)));
+        let light = light_of(file).filter(|light| project.light(light).is_some());
+        let light = light.map(|light| Command::new(&light, Edit::Light(None)));
         let level = Command::new(file, Edit::DeleteFile);
-        return Ok(std::iter::once(level).chain(beside).collect());
+        return Ok(std::iter::once(level).chain(beside).chain(light).collect());
     }
     if project.script(file).is_some() {
         return Ok(vec![Command::new(file, Edit::Script(None))]);

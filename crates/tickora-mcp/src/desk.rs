@@ -16,7 +16,7 @@ use tickora_link::{
 use tickora_project::{
     Author, Backups, By, Command, Edit, GRAPH_ENDING, Hundredths, ITEM_ENDING, Kinds, Level,
     MATERIAL_ENDING, METER_ENDING, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step, Why,
-    check_takes_no_file_away, level_of, project_kinds,
+    check_takes_no_file_away, level_of, project_kinds, read_light_text,
 };
 use tickora_script::wiring::keeping_names;
 
@@ -189,9 +189,14 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
             level.map_err(|error| format!("{file}: {error}"))?,
         ));
     }
+    let mut lights = Vec::with_capacity(content.lights.len());
+    for (file, text) in &content.lights {
+        lights.push((file.clone(), read_light_text(text)?));
+    }
     Project::new(kinds.clone(), levels)
         .and_then(|project| project.with_scripts(content.scripts.clone()))
         .and_then(|project| project.with_texts(content.texts.clone()))
+        .and_then(|project| project.with_lights(lights))
         .map_err(|refusal| refusal.to_string())
 }
 

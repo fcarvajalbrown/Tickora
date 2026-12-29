@@ -18,11 +18,12 @@ use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::language_file::{missing_words, project_languages, texts_of_the_game};
 use crate::level::Level;
+use crate::light_file::{LIGHT_ENDING, LightBytes, SavedLights, level_of_light, light_of};
 use crate::member_text::{members, with_member, without_member};
 use crate::meter_file::{meter_file, meters_of};
 use crate::origin::{Origin, a_step_made_it, another_worked_in_it};
 use crate::outside::{Stamp, stamp};
-use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
+use crate::project::{Author, LEVEL_ENDING, LEVEL_FOLDER, Project, Step, check_not_taken};
 use crate::read;
 use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, level_of, script_of};
 use crate::text_file::{TEXT_FILES, all_texts, is_text_file, text_of};
@@ -144,6 +145,8 @@ pub struct ProjectFolder {
     about_is_new: bool,
     pub(crate) saved: BTreeMap<AssetPath, Saved>,
     pub(crate) scripts: BTreeMap<AssetPath, SavedScript>,
+    lights: SavedLights,
+    light_stamps: BTreeMap<AssetPath, Stamp>,
     kind_files: KindFiles,
     pub(crate) others: BTreeMap<AssetPath, Vec<u8>>,
     pub(crate) stamps: BTreeMap<AssetPath, Stamp>,
@@ -163,6 +166,8 @@ enum Content<'a> {
     Level(&'a Level),
     Script(&'a str),
     Gone,
+    Light(&'a LightBytes),
+    NoLight,
 }
 
 struct Pending<'a> {
@@ -640,6 +645,8 @@ impl ProjectFolder {
             about_is_new,
             saved: BTreeMap::new(),
             scripts: BTreeMap::new(),
+            lights: SavedLights::default(),
+            light_stamps: BTreeMap::new(),
             kind_files: KindFiles::new(),
             others: BTreeMap::new(),
             stamps: BTreeMap::new(),
@@ -722,7 +729,74 @@ impl ProjectFolder {
         let project = project
             .with_scripts(texts)
             .map_err(|refusal| refusal.to_string())?;
-        self.read_text_files(project)
+        let project = self.read_text_files(project)?;
+        self.light_stamps = self.stamps_of_lights(&project)?;
+        self.lights = self.lights_on_disk(&project)?;
+        let lights = self.lights.0.clone();
+        project
+            .with_lights(lights)
+            .map_err(|refusal| refusal.to_string())
+    }
+
+    fn lights_on_disk(&self, project: &Project) -> Result<SavedLights, String> {
+        let files = files_in(&self.root, LEVEL_FOLDER, &[LIGHT_ENDING], &mut Vec::new())?;
+        let mut found = SavedLights::default();
+        for file in files {
+            let has_a_level = level_of_light(&file).is_some_and(|it| project.level(&it).is_some());
+            if has_a_level && let Some(bytes) = contents(&place(&self.root, &file)?, &file)? {
+                found.0.insert(file, bytes.into());
+            }
+        }
+        Ok(found)
+    }
+
+    fn stamps_of_lights(&self, project: &Project) -> Result<BTreeMap<AssetPath, Stamp>, String> {
+        let files = files_in(&self.root, LEVEL_FOLDER, &[LIGHT_ENDING], &mut Vec::new())?;
+        let stamps = files.into_iter().filter_map(|file| {
+            project.level(&level_of_light(&file)?)?;
+            let stamp = stamp(&self.root.join(file.as_str()))?;
+            Some((file, stamp))
+        });
+        Ok(stamps.collect())
+    }
+
+    pub fn has_other_lights(&mut self, project: &Project) -> Result<bool, String> {
+        let stamps = self.stamps_of_lights(project)?;
+        if stamps == self.light_stamps {
+            return Ok(false);
+        }
+        let found = self.lights_on_disk(project)?;
+        let is_other = found.0 != self.lights.0;
+        if !is_other {
+            self.light_stamps = stamps;
+        }
+        Ok(is_other)
+    }
+
+    pub fn read_lights_again(&mut self, project: &mut Project) -> Result<Vec<AssetPath>, String> {
+        let stamps = self.stamps_of_lights(project)?;
+        let found = self.lights_on_disk(project)?;
+        let known = self.lights.0.keys();
+        let gone = known.filter(|file| !found.0.contains_key(*file));
+        let gone = gone.map(|file| Command::new(file, Edit::Light(None)));
+        let changed = found
+            .0
+            .iter()
+            .filter(|(file, bytes)| self.lights.differs(file, bytes))
+            .map(|(file, bytes)| Command::new(file, Edit::Light(Some(bytes.clone()))));
+        let commands: Vec<Command> = gone.chain(changed).collect();
+        if commands.is_empty() {
+            return Ok(Vec::new());
+        }
+        let files: Vec<AssetPath> = commands.iter().map(|it| it.file.clone()).collect();
+        let names: Vec<&str> = files.iter().map(AssetPath::as_str).collect();
+        let name = format!("Read {} again", names.join(" and "));
+        project
+            .run(Author::Outside, &name, commands)
+            .map_err(|refusal| refusal.to_string())?;
+        self.lights = found;
+        self.light_stamps = stamps;
+        Ok(files)
     }
 
     fn saved_texts(&self) -> Vec<(AssetPath, String)> {
@@ -931,10 +1005,10 @@ impl ProjectFolder {
             .map(|(file, _)| file);
         let no_scripts = self.scripts_gone(project).map(|(file, _)| file);
         let levels = self.gone(project).chain(changed);
-        about
-            .into_iter()
-            .chain(levels.chain(no_scripts).chain(scripts).cloned())
-            .collect()
+        let lights = self.lights.changed(project).map(|(file, _)| file);
+        let lights = self.lights.gone(project).chain(lights);
+        let files = levels.chain(no_scripts).chain(scripts).chain(lights);
+        about.into_iter().chain(files.cloned()).collect()
     }
 
     pub fn changes(&self, project: &Project) -> Vec<Command> {
@@ -958,6 +1032,12 @@ impl ProjectFolder {
             if self.script_differs(file, text) {
                 commands.push(Command::new(file, whole_text(file, Some(text.to_string()))));
             }
+        }
+        for file in self.lights.gone(project) {
+            commands.push(Command::new(file, Edit::Light(None)));
+        }
+        for (file, bytes) in self.lights.changed(project) {
+            commands.push(Command::new(file, Edit::Light(Some(bytes.clone()))));
         }
         commands
     }
@@ -1052,7 +1132,7 @@ impl ProjectFolder {
     }
 
     pub fn save_level(&mut self, project: &Project, file: &AssetPath) -> Result<(), String> {
-        let beside = [script_of(file), graph_of(file)];
+        let beside = [script_of(file), graph_of(file), light_of(file)];
         self.write_files(project, |other| {
             other == file || beside.iter().flatten().any(|it| it == other)
         })
@@ -1083,6 +1163,16 @@ impl ProjectFolder {
                 pending.push(self.pending(file.clone(), Content::Gone)?);
             }
         }
+        for (file, bytes) in self.lights.changed(project) {
+            if is_wanted(file) {
+                pending.push(self.pending(file.clone(), Content::Light(bytes))?);
+            }
+        }
+        for file in self.lights.gone(project) {
+            if is_wanted(file) {
+                pending.push(self.pending(file.clone(), Content::NoLight)?);
+            }
+        }
         let mut written = Vec::with_capacity(pending.len());
         for Pending {
             file,
@@ -1093,7 +1183,7 @@ impl ProjectFolder {
         } in pending
         {
             let done = match content {
-                Content::Gone => remove(&path),
+                Content::Gone | Content::NoLight => remove(&path),
                 _ => write_whole(&path, &bytes),
             };
             done.map_err(|error| half_saved(&file, &error, &written))?;
@@ -1136,6 +1226,12 @@ impl ProjectFolder {
                     if self.may_go.remove(&file) {
                         self.has_left.insert(file.clone());
                     }
+                }
+                Content::Light(light) => {
+                    self.lights.0.insert(file.clone(), light.clone());
+                }
+                Content::NoLight => {
+                    self.lights.0.remove(&file);
                 }
             }
             written.push(file);
@@ -1193,7 +1289,9 @@ impl ProjectFolder {
         let meters = meters.map(|(name, meter)| (plain(&meter_file(name)), meter.write()));
         let carried = items.chain(meters);
         let carried = carried.map(|(file, text)| (file, text.into_bytes()));
-        for (file, bytes) in texts.chain(kinds).chain(carried) {
+        let lights = project.lights();
+        let lights = lights.map(|(file, bytes)| (file.clone(), bytes.to_vec()));
+        for (file, bytes) in texts.chain(kinds).chain(carried).chain(lights) {
             let path = place(root, &file)?;
             write_whole(&path, &bytes)
                 .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
@@ -1207,14 +1305,16 @@ impl ProjectFolder {
             Content::About(text) => text.clone().into_bytes(),
             Content::Level(level) => level.write().into_bytes(),
             Content::Script(text) => text.as_bytes().to_vec(),
-            Content::Gone => Vec::new(),
+            Content::Light(bytes) => bytes.to_vec(),
+            Content::Gone | Content::NoLight => Vec::new(),
         };
         let level = self.saved.get(&file).map(|saved| saved.bytes.as_slice());
         let script = self.scripts.get(&file).map(|saved| saved.text.as_bytes());
-        let known = level.or(script);
+        let light = self.lights.0.get(&file).map(|saved| &**saved);
+        let known = level.or(script).or(light);
         let found = contents(&path, &file)?;
         let is_done = match &content {
-            Content::Gone => found.is_none(),
+            Content::Gone | Content::NoLight => found.is_none(),
             _ => found.as_ref() == Some(&bytes),
         };
         if found.as_deref() != known && !is_done {

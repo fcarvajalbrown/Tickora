@@ -1,11 +1,13 @@
 use crate::ambient::{Irradiance, Probe, ProbeBox};
+use crate::math::Vec3;
 
-pub const MAX_PROBE_SETS: usize = 64;
-pub const MAX_SET_NAME: usize = 64;
+pub const MAX_PROBE_SETS: usize = 256;
+pub const MAX_SET_NAME: usize = 96;
 pub const FORMAT_VERSION: u32 = 2;
 
 const MAGIC: &[u8; 4] = b"TKPR";
 const BOX_VALUES: usize = 10;
+const FADES_OVER: f64 = 0.1;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProbeSet {
@@ -51,6 +53,14 @@ impl<'a> Reader<'a> {
         }
         Ok(values)
     }
+}
+
+fn distance_to(bounds: &ProbeBox, eye: Vec3) -> f64 {
+    let outside = [0, 1, 2].map(|axis| {
+        let away = (eye[axis] - f64::from(bounds.centre[axis])).abs();
+        (away - f64::from(bounds.half[axis])).max(0.0)
+    });
+    outside.iter().map(|side| side * side).sum::<f64>().sqrt()
 }
 
 impl ProbeField {
@@ -238,6 +248,36 @@ impl ProbeField {
         }
     }
 
+    pub fn near(&self, eye: Vec3, levels: &[(usize, f32)], most: usize) -> Vec<Probe> {
+        if self.boxes.len() <= most {
+            return (0..self.boxes.len())
+                .map(|index| self.lit(index, levels))
+                .collect();
+        }
+        let mut found: Vec<(f64, usize)> = self
+            .boxes
+            .iter()
+            .enumerate()
+            .map(|(index, bounds)| (distance_to(bounds, eye), index))
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let reach = found[most].0;
+        found.truncate(most);
+        found.sort_by_key(|(_, index)| *index);
+        found
+            .into_iter()
+            .map(|(away, index)| {
+                let left = (reach - away) / (reach * FADES_OVER).max(f64::MIN_POSITIVE);
+                let share = left.clamp(0.0, 1.0) as f32;
+                let mut probe = self.lit(index, levels);
+                for value in probe.light.0.as_flattened_mut() {
+                    *value *= share;
+                }
+                probe
+            })
+            .collect()
+    }
+
     pub fn without_faint(mut self, below: f32) -> Self {
         for light in self.sets.iter_mut().flat_map(|set| &mut set.lights) {
             if light.0.as_flattened().iter().all(|v| v.abs() < below) {
@@ -389,5 +429,30 @@ mod tests {
         assert_eq!(kept.lit(2, &[(0, 2.0)]).light, Irradiance::default());
         assert_eq!(kept.set_index("a"), Some(0));
         assert_eq!(kept.set_index("b"), None);
+    }
+
+    #[test]
+    fn the_nearest_boxes_are_taken_and_the_farthest_of_them_fade() {
+        let boxes: Vec<ProbeBox> = (0..10)
+            .map(|index| ProbeBox::new([index as f32 * 100.0, 0.0, 0.0], [50.0; 3], 10.0))
+            .collect();
+        let set = ProbeSet {
+            name: "a".to_string(),
+            lights: vec![Irradiance::flat([1.0; 3]); 10],
+        };
+        let field = ProbeField::new(1, boxes, vec![set]).unwrap();
+        let near = |x: f64, most: usize| -> Vec<(f32, f32)> {
+            let near = field.near([x, 0.0, 0.0], &[(0, 1.0)], most);
+            near.iter()
+                .map(|probe| (probe.bounds.centre[0], probe.light.0[0][0]))
+                .collect()
+        };
+        assert_eq!(near(0.0, 10).len(), 10);
+        assert_eq!(near(900.0, 3), [(700.0, 1.0), (800.0, 1.0), (900.0, 1.0)]);
+        assert_eq!(near(0.0, 3), [(0.0, 1.0), (100.0, 1.0), (200.0, 1.0)]);
+        let far = near(-10_000.0, 3);
+        assert_eq!(far[0].0, 0.0);
+        assert!(far[0].1 > far[1].1 && far[1].1 > far[2].1, "{far:?}");
+        assert!(far[2].1 > 0.0);
     }
 }

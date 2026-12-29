@@ -2,11 +2,11 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
-use tickora_level::{Lens, LevelView, Source, start_camera};
+use tickora_level::{BakedLight, Lens, LevelView, Source, start_camera};
 use tickora_project::{
     Answers, COPIED_ASIDE_CM, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line,
     NewLevel, Object, ObjectId, Reading, Setting, Type, Unit, Warning, Word, aside, copied_level,
-    copies, moved, named,
+    copies, light_of, moved, named,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
@@ -749,9 +749,14 @@ fn picture(desk: &mut Desk, args: &Args) -> Answer {
     if matches!(shot.view, View::Top(_)) {
         return Err("a level is drawn in perspective; give a perspective camera".to_string());
     }
+    let light = light_of(&file).and_then(|light| open.project.light(&light).cloned());
+    let light = light.and_then(|bytes| BakedLight::read(&bytes).ok());
     let source = open.source(&file)?;
     let camera = shot.view.perspective(&viewpoint(source, &shot)?)?;
-    let view = LevelView::new(source, Lens::new(camera, shot.width, shot.height));
+    let mut view = LevelView::new(source, Lens::new(camera, shot.width, shot.height));
+    if let Some(light) = &light {
+        view = view.with_light(light, source);
+    }
     let capture = shot::capture_scene(view.scene(), &shot)?;
     let png = capture.image.to_png()?;
     if let Some(target) = &target {

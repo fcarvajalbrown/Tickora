@@ -11,7 +11,7 @@ use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
-use tickora_level::{NOTHING_ADDED, Parts, Source};
+use tickora_level::{BakedLight, NOTHING_ADDED, Parts, Source};
 use tickora_objects::way::Solids;
 use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
@@ -49,6 +49,7 @@ pub struct Plan {
     nowhere: BTreeSet<ObjectId>,
     pub items: Items,
     pub meters: Meters,
+    pub light: Option<Arc<BakedLight>>,
     project: Project,
     file: AssetPath,
     parts: PartsShown,
@@ -182,6 +183,7 @@ impl Plan {
             nowhere: BTreeSet::new(),
             items: Items::default(),
             meters: Meters::default(),
+            light: None,
             file: AssetPath::new(&level_file(UNNAMED))?,
             project: project(
                 kinds,
@@ -616,6 +618,13 @@ fn open_one(project_folder: Option<&Path>, file: &str, bytes: &[u8]) -> Result<P
     let plan = Plan::kept_in(bytes, kinds, Some(&solids));
     let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
     plan.warnings.extend(told);
+    match BakedLight::beside(&folder(project_folder), &AssetPath::new(file)?) {
+        Ok(light) => plan.light = light.map(Arc::new),
+        Err(reason) => {
+            let object = None;
+            plan.warnings.push(Warning { object, reason });
+        }
+    }
     let about = about(project_folder)?;
     let (items, told) = project_items(&folder(project_folder));
     plan.warnings.extend(told);

@@ -4,14 +4,15 @@ use tickora_app::head::Shake;
 use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
+use tickora_level::Parts;
 use tickora_objects::Drawn;
 use tickora_play::{Charge, Mover};
 use tickora_project::{ObjectId, Value};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::surface::glow_picture_name;
 use tickora_render::{
-    Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
+    Encode, Fog, GoboRef, Image, Indirect, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::assets;
@@ -119,6 +120,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
     let plan = cellar.plan();
     let mut scene = plan.empty_scene(camera);
+    scene.indirect = bounced_light(cellar, at, tick);
     scene.background = BACKGROUND;
     scene.tick = tick;
     draw_as_the_mine_does(&mut scene, assets);
@@ -339,20 +341,59 @@ fn share_of_the_flicker(cellar: &Cellar, id: &ObjectId) -> f64 {
     }
 }
 
+fn waver(cellar: &Cellar, id: &ObjectId, tick: u64, number: usize) -> f32 {
+    let wavers = share_of_the_flicker(cellar, id);
+    (1.0 - wavers * flicker(tick, number as u64 + 11).powi(6)) as f32
+}
+
+fn brightness_of(cellar: &Cellar, id: &ObjectId) -> Option<f64> {
+    let objects = cellar.things().objects();
+    let placed = objects.brightness(cellar.what_there_is(), id.as_str())?;
+    Some(placed.to_f64())
+}
+
+fn steady_brightness_of(cellar: &Cellar, id: &ObjectId) -> Option<f64> {
+    let objects = cellar.things().objects();
+    let placed = objects.steady_brightness(cellar.what_there_is(), id.as_str())?;
+    Some(placed.to_f64())
+}
+
+fn numbered_spots(parts: &Parts) -> Vec<(usize, &(ObjectId, SpotLight))> {
+    let mut spots: Vec<&(ObjectId, SpotLight)> = parts.spots.iter().collect();
+    spots.sort_by(|(_, a), (_, b)| {
+        let ([ax, ay, _], [bx, by, _]) = (a.location, b.location);
+        bx.total_cmp(&ax).then(ay.total_cmp(&by))
+    });
+    spots.into_iter().enumerate().collect()
+}
+
+fn bounced_light(cellar: &Cellar, eye: [f64; 3], tick: u64) -> Indirect {
+    let Some(light) = &cellar.plan().light else {
+        return Indirect::default();
+    };
+    let parts = cellar.plan().parts();
+    let spots = numbered_spots(&parts);
+    let brightness = |lamp: &str| {
+        let spot = spots.iter().find(|(_, (id, _))| id.as_str() == lamp);
+        if let Some((number, (id, _))) = spot {
+            let hanging = hanging_as_told(cellar, id);
+            if hanging.is_some_and(|it| it.what == What::Bulb) {
+                let steady = steady_brightness_of(cellar, id).unwrap_or(1.0) as f32;
+                return steady * waver(cellar, id, tick, *number);
+            }
+            return brightness_of(cellar, id).unwrap_or(1.0) as f32;
+        }
+        let point = parts.points.iter().find(|(id, _)| id.as_str() == lamp);
+        point.map_or(0.0, |(id, _)| brightness_of(cellar, id).unwrap_or(1.0) as f32)
+    };
+    light.bounced(eye, brightness).indirect
+}
+
 fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64) {
     let eye = scene.camera.location;
     let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
     let parts = cellar.plan().parts();
-    let objects = cellar.things().objects();
-    let world = cellar.what_there_is();
-    let brightness = |id: &ObjectId| {
-        let placed = objects.brightness(world, id.as_str())?;
-        Some(placed.to_f64())
-    };
-    let steady_brightness = |id: &ObjectId| {
-        let placed = objects.steady_brightness(world, id.as_str())?;
-        Some(placed.to_f64())
-    };
+    let brightness = |id: &ObjectId| brightness_of(cellar, id);
     let is_lit = |id: &ObjectId| brightness(id).is_none_or(|bright| bright > 0.0);
     let points = parts.points.iter();
     let (mut points, dark): (Vec<_>, Vec<_>) = points.partition(|(id, _)| is_lit(id));
@@ -388,12 +429,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         scene.lights.push(light);
     }
 
-    let mut spots: Vec<&(ObjectId, SpotLight)> = parts.spots.iter().collect();
-    spots.sort_by(|(_, a), (_, b)| {
-        let ([ax, ay, _], [bx, by, _]) = (a.location, b.location);
-        bx.total_cmp(&ax).then(ay.total_cmp(&by))
-    });
-    let mut spots: Vec<(usize, &(ObjectId, SpotLight))> = spots.into_iter().enumerate().collect();
+    let mut spots = numbered_spots(&parts);
     spots.sort_by(|(_, (_, a)), (_, (_, b))| away(a.location).total_cmp(&away(b.location)));
     let (lit, dark): (Vec<_>, Vec<_>) = spots.into_iter().partition(|(_, (id, _))| is_lit(id));
     for (_, (id, light)) in dark {
@@ -407,13 +443,12 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
         light.affected_by_ssao = true;
         let hung = hang(scene, assets, cellar, id, light.location);
         if hung == Some(What::Bulb) {
-            let placed = steady_brightness(id).unwrap_or(1.0) as f32;
+            let placed = steady_brightness_of(cellar, id).unwrap_or(1.0) as f32;
             light.intensity *= placed;
-            let wavers = share_of_the_flicker(cellar, id);
-            let bright = 1.0 - wavers * flicker(tick, number as u64 + 11).powi(6);
-            light.intensity *= bright as f32;
+            let bright = waver(cellar, id, tick, number);
+            light.intensity *= bright;
             let (at, name) = (light.location, id.as_str());
-            let glass = GLOW * placed * bright as f32;
+            let glass = GLOW * placed * bright;
             glow(scene, assets, ITS_GLOW, at, name, light.color, glass);
         } else {
             light.intensity *= brightness(id).unwrap_or(1.0) as f32;

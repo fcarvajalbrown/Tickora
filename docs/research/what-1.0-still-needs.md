@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **59 work for a maker without Rust, 2 work only in the mine or only from Rust, 10 work partly, 38 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **60 work for a maker without Rust, 1 works only in the mine or only from Rust, 10 work partly, 38 are not there.** Features differ much in size, so this is no measure of the work left.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing, the first without its panel), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **Nothing here was run.** No test, build or render was started while this page was written, because the computer was in use. Every state below is read from code and from the name and body of a test. The run of GitHub for this commit, 52019358469, was still waiting; the last full run of `main` that passed, 52010483553, is two commits older.
@@ -122,7 +122,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 67 | Glass | None | The material file accepts the word and draws it solid, with the note "glass is not built yet" (`tickora-render/src/surface.rs`) |
 | 68 | Cut-out materials | Works | `tickora-render/tests/materials.rs`: `a_cut_out_shows_what_is_behind_its_holes_and_nothing_else`; reached through a material file (`tickora-editor/tests/outside.rs`) |
 | 69 | Glowing materials | Works | `tickora-render/tests/materials.rs`: `glow_shows_in_a_black_room_with_its_set_brightness` |
-| 70 | Baked light with bounces | Rust only | The baker is in `tickora-render/src/bake.rs`; only the mine bakes and reads a file (`tickora-mine/examples/bake_light.rs`, `src/look/bounce.rs`). No level made in the editor can be baked |
+| 70 | Baked light with bounces | Works | *Bake Light* in the editor (`tickora-editor/tests/light.rs`), the command `bake_light` (`tickora-level/tests/baking.rs`), and the starter draws the file (`starter/tests/light.rs`) |
 | 71 | Very basic mirrors and reflections | None | `mirror` and `reflection` are reserved words of the material file |
 | 72 | Materials of metal and roughness, made with textures and sliders | Works | `tickora-editor/tests/material.rs`: a material is opened, changed with a slider, undone and saved by clicks; an agent does the same (`tickora-mcp/tests/editing.rs`). Play keeps the materials it began with |
 

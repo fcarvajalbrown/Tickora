@@ -150,6 +150,7 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
         "lever",
         "lid",
         "lift",
+        "light_box",
         "loose_thing",
         "note",
         "sound",

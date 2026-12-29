@@ -38,6 +38,10 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 - Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture. `area` and `start` have no shape by design, so they give no warning; `prefab` and kinds that are not known do. A `tiles` object, the map of letters of an old level, is kept as it is and says what to do instead.
 - `Lens::from_outside` stands far enough away that every mesh, area and place is in the picture, whatever its shape and field of view.
 
+## Bounced light
+
+`Baking::of` takes the static part of a level and its light boxes, `bake` works the light out and `is_of` says whether a file is still that of the level. `BakedLight::bounced` gives the `Indirect` for one frame from where the eye is and how bright each lamp is now, and `LevelView::with_light` puts it in the picture. The program `bake_light` does this for a project. See `docs/design/bake-light.md`.
+
 ## In a game
 
 A game that draws its own scene takes a level apart with the same `Source`. `Source::parts` gives the meshes, point lights and spot lights with the id of each, in the order of the ids, and warnings in words. `Source::empty_scene` gives a scene with the settings of the world, the materials and the textures. The game in `templates/starter` does this in `src/level.rs` and `src/look.rs`.

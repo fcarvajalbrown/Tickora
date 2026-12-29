@@ -1,7 +1,7 @@
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Json, ObjectId, Project, SCRIPT_ENDING, Step, check_takes_no_file_away,
-    is_graph, is_text_file,
+    is_graph, is_text_file, light_text,
 };
 
 use crate::many::{Guard, Rule, Stopped, deletes};
@@ -158,11 +158,14 @@ fn state(shared: &impl Shared, guard: &Guard, have: Option<u64>) -> Json {
         .functions()
         .map(|(file, script)| (file, script.to_string()));
     let whole = project.texts().map(|(file, text)| (file, text.to_string()));
+    let lights = project.lights();
+    let lights = lights.map(|(file, bytes)| (file, light_text(bytes)));
     ok(
         vec![
             ("levels", texts(levels)),
             ("scripts", texts(scripts)),
             ("texts", texts(whole)),
+            ("lights", texts(lights)),
             many,
         ],
         shared,

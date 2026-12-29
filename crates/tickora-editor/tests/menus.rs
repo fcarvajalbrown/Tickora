@@ -293,6 +293,7 @@ fn the_ground_menu_adds_every_kind_that_games_play_where_the_click_was() {
         ("lift", vec!["Add", "Lift", "meshes/flask.glb"]),
         ("lever", vec!["Add", "Lever", "meshes/flask.glb"]),
         ("wheel", vec!["Add", "Wheel", "meshes/flask.glb"]),
+        ("light_box", vec!["Add", "Light Box"]),
         ("box_shape", vec!["Add", "Box Shape"]),
         ("wedge_shape", vec!["Add", "Wedge Shape"]),
         ("stair_shape", vec!["Add", "Stair Shape"]),

@@ -20,13 +20,14 @@ const SEES_DARK: Color = [120, 150, 255, 255];
 const HEARS: Color = [110, 230, 230, 255];
 const CATCHES: Color = [255, 80, 70, 255];
 const ASLEEP_ALPHA: u8 = 90;
-const VOLUMES: [&str; 7] = [
+const VOLUMES: [&str; 8] = [
     "area",
     "checkpoint",
     "echo_zone",
     "exit",
     "ladder",
     "ledge",
+    "light_box",
     "trigger",
 ];
 const CREATURE: &str = "creature";

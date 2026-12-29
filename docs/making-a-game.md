@@ -50,6 +50,16 @@ You need no models for the first rough version of a room.
 
 Press Play and walk through it. `docs/design/room-shapes.md` has all the settings.
 
+### Light that comes back from the walls
+
+A lamp alone leaves the corners black. Bake the light that floor and walls throw back:
+
+1. Right click on the floor, **Add**, **Light Box**. Under **Size** type the size of the room, wall to wall and floor to ceiling.
+2. **Edit**, **Bake Light**. You can go on working; the status line shows the share that is done.
+3. Click the World in the Outliner. Its first line says `Light: baked`, and `Light: older than the level` after you moved a wall or a lamp. Then bake again.
+
+`docs/design/bake-light.md` has the settings and the same as a command.
+
 ## A first scare, with clicks only
 
 The player walks in, the door falls shut, the lamp goes out and something sounds. No text file is touched.

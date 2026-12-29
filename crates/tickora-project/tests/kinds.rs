@@ -357,6 +357,7 @@ fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
         ("animated_mesh", "", kind("animated_mesh")),
         ("trigger", r#""size": 3"#, kind("trigger")),
         ("echo_zone", r#""ring": "long""#, kind("echo_zone")),
+        ("light_box", r#""bevel": "wide""#, kind("light_box")),
         ("exit", r#""ending": 3"#, kind("exit")),
         ("creature", r#""asleep": "deeply""#, kind("creature")),
         ("point_light", r#""model": "lamp""#, setting("model")),

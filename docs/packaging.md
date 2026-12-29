@@ -23,7 +23,7 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 | `tickora.json`, `levels/`, `scripts/`, `kinds/`, `items/`, `meters/` | Only for a game with levels in files; all but `levels/` only when it has any |
 | `package.json` | Name, version and revision, which the server's `doctor` compares with its own |
 
-A game's credits are packed as written. The archive names the engine and where its code is, and holds its licences in `licences/tickora`; [LICENSING.md](../LICENSING.md) says which one a game needs. The command stops before it builds when a level, item, kind or meter names a model or sound that the game does not have. It also stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
+A game's credits are packed as written. The archive names the engine and where its code is, and holds its licences in `licences/tickora`; [LICENSING.md](../LICENSING.md) says which one a game needs. The command stops before it builds when a level, item, kind or meter names a model or sound that the game does not have. It stops too when the baked light of a level is missing or older than the level ([design/bake-light.md](design/bake-light.md)). It also stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
 
 Building the same commit again on the same computer, with the same toolchain, gives the same archive byte for byte. Another toolchain, folder or version of Python's zlib can change it.
 
