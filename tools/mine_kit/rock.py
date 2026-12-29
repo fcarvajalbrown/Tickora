@@ -109,10 +109,10 @@ COAL_ON_LEDGES = 0.55
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
+SOOT_EDGE = (0.8, 1.0)
 WET_RUNS_CM = (11.0, 19.0, 37.0)
 WET_FROM = (0.7, 1.15)
-WET_COAL = 0.7
-WET_SHADE = 0.3
+WET_SHADE = 0.15
 BANK_ALONG_CM = (35.0, 60.0, 110.0)
 BANK_LUMPS_CM = (18.0, 27.0, 40.0)
 UNLIKE_CM = (70.0, 115.0)
@@ -124,28 +124,22 @@ ALCOVE_DARK = 0.5
 STRAIGHT = "0101"
 LIVED_SEED = 319
 DAMP_LINE_CM = 40.0
-DAMP_LINE_FROM_TO = (0.5, 2.2)
+DAMP_LINE_FROM_TO = (0.5, 1.2)
 DAMP_EDGE_CM = 7.0
-DAMP_SHADE = 0.8
+DAMP_SHADE = 0.4
 TIDE_CM = 9.0
-POSTS_ALONG_CM = (-100.0, 0.0, 100.0)
 RUNS = (0, 1, 1, 1, 2)
 RUN_WIDE_CM = (9.0, 27.0)
 RUN_FOOT_CM = (0.0, 110.0)
-RUN_SHADE = 0.86
-RESTS = (1, 2, 2, 3)
-RESTED_HIGH_CM = (138.0, 168.0)
-RESTED_WIDE_CM = (17.0, 30.0)
-RESTED_TALL_CM = (42.0, 72.0)
-RESTED_SOOT = 0.97
+RUN_SHADE = 0.35
 SMOKED_FROM_CM = (158.0, 222.0)
-SMOKED = 0.8
+SMOKED = 0.4
 OCHRE_CM = 62.0
 OCHRE_FROM = (0.95, 1.5)
 FRESH_CM = 44.0
 FRESH_FROM = (1.25, 1.45)
 FRESH_LIGHT = 0.7
-UNEVEN = 0.32
+UNEVEN = 0.16
 DENSE_OCHRE = (1.18, 0.9, 0.56)
 DENSE_FRESH = (0.98, 1.02, 1.08)
 DENSE_WET = (0.92, 1.0, 1.05)
@@ -188,16 +182,7 @@ class Lived:
             falls = walls.eased(up, foot - 6.0, foot + 34.0) * inside
             self.run = np.maximum(self.run, (1.0 - walls.eased(away, wide - 5.0, wide + 5.0)) * falls)
             beside = np.maximum(beside, np.exp(-(((away - wide - 7.0) / 8.0) ** 2)) * falls * walls.eased(ragged, -0.7, 0.8))
-        rested = np.zeros_like(up)
-        for post in rng.choice(POSTS_ALONG_CM, int(rng.choice(RESTS)), replace=False):
-            middle = post + rng.choice((-1.0, 1.0)) * rng.uniform(23.0, 37.0)
-            wide, tall, high = (rng.uniform(*span) for span in (RESTED_WIDE_CM, RESTED_TALL_CM, RESTED_HIGH_CM))
-            over = np.maximum(up - high, 0.0) / tall
-            under = np.maximum(high - up, 0.0) / (0.3 * tall)
-            aside = (along - middle + 6.0 * ragged) / (wide * (1.0 + 0.8 * over))
-            rested = np.maximum(rested, np.exp(-(aside**2) - over**2 - under**2) * rng.uniform(0.6, 1.0))
-        smoked = SMOKED * walls.eased(up + 24.0 * slow + 9.0 * ragged, *SMOKED_FROM_CM)
-        self.soot = np.maximum(RESTED_SOOT * rested * inside, smoked)
+        self.soot = SMOKED * walls.eased(up + 24.0 * slow + 9.0 * ragged, *SMOKED_FROM_CM)
         spots = walls.eased(clouds([*key, 93], along, up, OCHRE_CM), *OCHRE_FROM) * inside
         self.ochre = np.clip(spots + 0.7 * tide * inside + 0.8 * beside, 0.0, 1.0) * (1.0 - 0.8 * self.soot) * (1.0 - self.run)
         torn = walls.eased(clouds([*key, 94], along, up, FRESH_CM, 2), *FRESH_FROM) * inside
@@ -323,14 +308,13 @@ def break_paint(paint, normals, dust):
 def seam_paint(kind, key, points, normals, lines, inside):
     up, depth = points[..., 1], points[..., 0]
     at = points / shapes.METRE
-    one, two, three = (noise([*key, part], at) * inside for part in range(3))
+    one, three = (noise([*key, part], at) * inside for part in (0, 2))
     lived = Lived(key, points, inside)
     low, high = SEAM_EDGE_CM if "calm_cm" in kind else (-4.0, 4.0)
     coal = 1.0 - walls.eased(up, lines[0] + low, lines[0] + high)
     shale_part = walls.eased(up, lines[1] - 3.0, lines[2] + 3.0)
     band = (1.0 - coal) * (1.0 - shale_part)
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
-    parting = walls.eased(two, 0.6, 1.1)
     hollow = 1.0 - walls.eased(depth, -5.0, -1.5)
     shade = 0.84 * (1.0 - 0.35 * hollow) * (1.0 + 0.15 * one) * lived.shade
     shade = shade * (1.0 + 0.25 * kind.get("shine", 0.0) * coal)
@@ -339,8 +323,7 @@ def seam_paint(kind, key, points, normals, lines, inside):
     shade = shade * (1.0 - WET_SHADE * wet)
     ochre = lived.ochre * (1.0 - 0.75 * coal)
     dusted = COAL_ON_LEDGES * ledge * (1.0 - coal)
-    sooted = walls.eased(lived.soot, 0.35, 0.95)
-    return weights(0.62 * coal + dusted + 0.8 * sooted * (1.0 - coal) + 0.3 * shale_part * walls.eased(-two, 0.7, 1.2) * (1.0 - lived.fresh) + WET_COAL * wet, (0.62 * shale_part + 0.4 * coal * parting) * (1.0 - 0.6 * wet) * (1.0 - 0.8 * ochre) * (1.0 - 0.7 * sooted), 0.9 * band * walls.eased(one + 0.6 * three, -0.9, 0.5) + 0.75 * ochre, shade)
+    return weights(0.62 * coal + dusted, 0.62 * shale_part * (1.0 - 0.8 * ochre), band * (0.6 + 0.3 * walls.eased(one + 0.6 * three, -0.9, 0.5)) + 0.75 * ochre, shade)
 
 
 def lime_paint(kind, key, points, normals, lines, inside):
@@ -377,11 +360,15 @@ def brick_paint(kind, key, points, normals, lines, inside):
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     lost = np.maximum(walls.eased(-depth, 0.6, 2.2), np.maximum((1.0 - walls.eased(up + 20.0 * one, 20.0, 85.0)) * walls.eased(two, -0.4, 0.5), walls.eased(one - 0.4 * three, 0.3, 0.95)))
-    soot = np.maximum(walls.eased(up + 22.0 * three, *PLASTER_SOOT_FROM_CM), 0.75 * walls.eased(three + 0.5 * two, 0.25, 1.1))
+    high, rested = walls.eased(up + 22.0 * three, *PLASTER_SOOT_FROM_CM), three + 0.5 * two
+    if "soot" in kind:
+        soot = kind["soot"] * np.maximum(high, walls.eased(rested, *SOOT_EDGE))
+    else:
+        soot = np.maximum(high, 0.75 * walls.eased(rested, 0.25, 1.1))
     wet = kind.get("wet", 0.0)
     runs = noise([*key, 7], at * np.array([1.0, 0.1, 1.0]), (11.0, 19.0, 37.0)) * inside
     damp = wet * walls.eased(runs + 0.4 * one, -0.2, 0.8)
-    shade = 0.82 * (1.0 - 0.45 * soot) * (1.0 - 0.5 * damp) * (1.0 - 0.3 * (1.0 - walls.eased(up, 0.0, 40.0))) * (1.0 + 0.2 * one)
+    shade = 0.82 * (1.0 - 0.45 * soot) * (1.0 - kind.get("damp_shade", 0.5) * damp) * (1.0 - 0.3 * (1.0 - walls.eased(up, 0.0, 40.0))) * (1.0 + 0.2 * one)
     return weights(0.62 * (1.0 - lost), 0.9 * lost, 0.9 * soot + 0.5 * walls.eased(normals[..., 1], 0.12, 0.45), shade)
 
 
@@ -760,9 +747,9 @@ def roof_paint(kind, seed, points, normals, part, crack, caps):
     edge = 1.0 - walls.eased(crack, 0.0, 9.0)
     shade = 0.5 * (1.0 - 0.5 * np.clip(near_cap, 0.0, 1.0)) * (1.0 + 0.35 * one)
     if kind["paint"] == "shale":
-        return weights(0.3 + 0.4 * walls.eased(two, 0.0, 1.2), 0.62, 0.45 * edge * part, shade)
+        return weights(0.15, 0.62, 0.45 * edge * part, shade)
     if kind["paint"] == "coal":
-        return weights(0.62, 0.55 * walls.eased(two, 0.3, 1.0), 0.4 * edge * part, shade * 1.25)
+        return weights(0.62, 0.25 * walls.eased(two, 0.3, 1.0), 0.4 * edge * part, shade * 1.25)
     if kind["paint"] == "brick":
         return weights(0.62 * (1.0 - walls.eased(one, 0.5, 1.1)), 0.7 * walls.eased(one, 0.5, 1.1), 0.75 + 0.2 * two, shade * 1.1)
     return None

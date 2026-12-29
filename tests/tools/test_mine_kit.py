@@ -516,13 +516,35 @@ class LivedInRockTest(unittest.TestCase):
         points = np.stack([np.zeros_like(up), up, along], axis=-1)
         return up, along, rock.Lived([1, 3, index], points, rock.walls.eased(150.0 - np.abs(along), 0.0, 40.0))
 
-    def test_every_wall_has_dark_marks_and_clean_rock_between_them(self):
+    def test_nothing_dark_lies_on_a_wall_like_a_cloud(self):
         for index in range(8):
             up, _, lived = self.shades(index)
             chest = (up > 60.0) & (up < 190.0)
-            dark = (lived.shade[chest] < 0.35).mean()
-            self.assertTrue(0.04 < dark < 0.75, (index, dark))
+            self.assertGreater(np.quantile(lived.shade[chest], 0.05), 0.25, index)
             self.assertGreater((lived.shade[chest] > 0.7).mean(), 0.15, index)
+            self.assertLess(lived.shade[up < 5.0].mean(), 0.8 * lived.shade[chest].mean(), index)
+
+    def test_coal_is_a_seam_with_a_sharp_edge_and_none_of_it_lies_in_the_shale(self):
+        made = kit().rock()
+        for name in CalmWallsTest.KINDS:
+            for index in range(8):
+                kind, points, lines, inside = made.wall_points(name, index, 0)
+                normals = np.broadcast_to([1.0, 0.0, 0.0], points.shape)
+                coal = rock.seam_paint(kind, made.wall_key(name, index), points, normals, lines, inside)[..., 0]
+                up = points[..., 1]
+                self.assertGreater(coal[up < lines[0] - 0.01].min(), 0.6, (name, index))
+                self.assertLess(coal[up > lines[0] + 2.6].max(), 0.01, (name, index))
+
+    def test_soot_on_old_plaster_is_thin_and_the_oiled_brick_keeps_its_own(self):
+        up, along = np.mgrid[238.0:2.0:-4.0, -148.0:149.0:4.0]
+        points = np.stack([np.zeros_like(up), up, along], axis=-1)
+        normals = np.broadcast_to([1.0, 0.0, 0.0], points.shape)
+        kinds = SPEC["walls"]["kinds"]
+        for name in ("brick", "brick_wet"):
+            for index in range(8):
+                paint = rock.brick_paint(kinds[name], [1, 7, index], points, normals, None, np.ones_like(up))
+                self.assertLess(paint[..., 2].max(), 0.45, (name, index))
+        self.assertNotIn("soot", kinds["brick_oiled"])
 
     def test_walls_meet_with_the_same_marks_at_their_edges(self):
         edges = [self.shades(index)[2].shade[:, 0] for index in range(8)]
