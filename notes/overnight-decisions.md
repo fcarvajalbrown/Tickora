@@ -1908,3 +1908,11 @@ On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, m
 | How worn the chalk is | a. Colour 128,125,114, strokes 0.8 cm, broken by the grain and rubbed by a sleeve (recommended, to be judged in a picture). b. 93,91,85, half of the tallies: by reckoning too faint once it is also rubbed thin | a. | Not looked up for The Bunker's own chalk | `number` in `specs/mine/look/stains.json` |
 | Room for the new sheet, 5.6 MB with its smaller copies, where 219.5 of 220 MB were planned | a. The tallies are planned at 1024 instead of 2048, the size already in the game (recommended: nothing changes on the screen). b. Raise the limit | a. | Not known | `sheet` of `chalk` in `stains.json` |
 | How far a number is seen on the kit | a. 18 m, as every stain (recommended). b. 9 m, as the meshes were | a. | Not known | `STAINED_LEVELS` in `look/marks.rs`, for all stains |
+
+## Road numbers on posts (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Where a road number stands in the kit. On a cap its upper half is hidden: sets stand 1 m apart, their undersides at 193 cm, and from an eye at 170 cm the cap before covers what lies over about 201 cm three metres away | a. On a post, digits and arrow one under the other from 166 cm down, each about 12 cm high (recommended: read whole from 1.5 and 3 m, and a post never hides the next). b. On the cap, only where the set before is missing: few such tiles, so most numbers go. c. Smaller on the lowest part of the cap: about 6 cm high, too small | a. | The Bunker teaches the way with signs (`docs/research/bunker-comparison.md`); at what height its own marks stand was not looked up | the commit that brings `on_a_post` in `look/chalk.rs` |
+| Which post | a. The left one for an arrow to the left, else the right one; if a sign is not seen whole there, the other, then the next set of the tile (recommended). b. Always the right one | a. | Not known | `first` in `on_a_post` |
+| How large the arrows to the side are | a. 11 cm long, so that they fit a thin post (recommended). b. 13 cm, as drawn on the sheet: the ends turn away on a post of 14 cm | a. | Not known | `CELL_OF_A_TURN_CM` |

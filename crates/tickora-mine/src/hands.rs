@@ -12,7 +12,7 @@ use tickora_render::{
 
 use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::dream::Dream;
-use crate::look::{Eye, near};
+use crate::look::{Eye, keep_or_add, near};
 use crate::movement::{RUN_STRIDE_CM, STATION_TUNING, WALK_STRIDE_CM};
 use crate::objects::{FRESH_WOOD, Grip};
 use crate::shared;
@@ -811,7 +811,7 @@ pub fn carried_can() -> [&'static Arc<Mesh>; 2] {
 pub(crate) fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
-    scene.materials.extend(assets.materials.clone());
+    keep_or_add(&mut scene.materials, &assets.materials);
     let meshes = [
         &assets.lamp_arm,
         &assets.lantern,

@@ -9,7 +9,7 @@ use tickora_render::decal::{Marks, Stain};
 use tickora_render::surface::bumps_picture_name;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Scene3};
 
-use super::chalk;
+use super::chalk::{self, RoadNumber};
 use super::gallery::{Rail, rail_on};
 use super::marks::{self, Spot, Standing};
 use crate::grid::{Grid, Tile};
@@ -388,10 +388,26 @@ fn road_numbers(table: &Table, set: &AssetSet, grid: &Grid) -> BTreeMap<Place, V
     };
     let laid = chalk::road_numbers(grid).into_iter().filter_map(|number| {
         let place = (number.tile.row, number.tile.column);
-        let stains = number.stains(grid, table.tiles.get(&place)?, look)?;
+        let stains = number.stains(grid, &near_the_number(&table.tiles, &number), look)?;
         Some((place, stains))
     });
     laid.collect()
+}
+
+pub(super) fn near_the_number<'a>(
+    tiles: &'a BTreeMap<Place, Vec<Piece>>,
+    number: &RoadNumber,
+) -> Vec<(Tile, &'a [Piece])> {
+    let pieces = |tile: Tile| Some((tile, tiles.get(&(tile.row, tile.column))?.as_slice()));
+    let near = [number.tile, number.tile_before()];
+    near.into_iter().filter_map(pieces).collect()
+}
+
+#[cfg(test)]
+pub(super) fn tiles_of_the_table(
+    mesh: impl Fn(&str) -> Option<Arc<Mesh>>,
+) -> BTreeMap<Place, Vec<Piece>> {
+    read(TABLE, mesh).unwrap().tiles
 }
 
 fn starts() -> impl Iterator<Item = PathBuf> {
@@ -426,6 +442,10 @@ impl Kit {
     pub(super) fn pieces(&self, tile: Tile) -> Option<&[Piece]> {
         let pieces = self.table.tiles.get(&(tile.row, tile.column))?;
         Some(pieces)
+    }
+
+    pub(super) fn near_the_number(&self, number: &RoadNumber) -> Vec<(Tile, &[Piece])> {
+        near_the_number(&self.table.tiles, number)
     }
 
     pub(super) fn has_a_laid_number(&self, tile: Tile) -> bool {

@@ -202,10 +202,17 @@ jobs:
         with:
           name: kit-used
           path: work/kit
+      - name: Lay the stain sheets of the project into the kit
+        run: cp -rn assets/gen/stains/. work/kit/
       - name: Hold the frame to its limits with the kit
         run: |
           export TICKORA_MINE_KIT="$PWD/work/kit"
           cargo test --release -p tickora-mine --test cost -- --nocapture
+      - name: Read every road number on the posts of the kit
+        if: ${{ !cancelled() }}
+        run: |
+          export TICKORA_MINE_KIT="$PWD/work/kit"
+          cargo test --release -p tickora-mine --lib road_number -- --nocapture
 
   sheets:
     needs: [before, now]

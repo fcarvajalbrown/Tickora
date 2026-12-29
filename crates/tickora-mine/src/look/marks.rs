@@ -31,7 +31,7 @@ const SEEP_ALONG_CM: f64 = 115.0;
 const SEEP_UP_CM: [f64; 2] = [168.0, 214.0];
 const BESIDE_A_SEEP_CM: [f64; 2] = [24.0, 46.0];
 const CABLE: &str = "look_line_";
-const PIN_BEHIND_M: f32 = -0.01;
+const PIN_BEHIND_CM: f32 = -1.0;
 const PIN_WIDE_CM: f64 = 10.0;
 const AMOUNTS: [(&str, f64); 9] = [
     ("look_floor_wet_", 1.6),
@@ -92,9 +92,9 @@ fn pins(piece: &Standing<'_>) -> Vec<[f64; 2]> {
         .take(1)
         .flat_map(|mesh| &mesh.primitives);
     for [out, along, up] in corners.flat_map(|part| part.positions.iter().copied()) {
-        let at = [f64::from(along) * 100.0, f64::from(up) * 100.0];
+        let at = [f64::from(along), f64::from(up)];
         let known = |pin: &[f64; 2]| (pin[0] - at[0]).abs() < PIN_WIDE_CM;
-        if out < PIN_BEHIND_M && !found.iter().any(known) {
+        if out < PIN_BEHIND_CM && !found.iter().any(known) {
             found.push(at);
         }
     }
@@ -301,6 +301,38 @@ mod tests {
         assert_eq!(of("marks/chalk"), [1.0; 3]);
         let rules = Rules::parse(FILE, RULES).unwrap();
         assert!(rules.rules.iter().any(|rule| rule.material == CUTS));
+    }
+
+    #[test]
+    fn the_pins_of_a_cable_are_found_where_its_mesh_has_them() {
+        let pin = |along: f32| {
+            [
+                [-2.0, along, 180.0],
+                [6.0, along + 1.0, 180.0],
+                [-2.0, along + 1.0, 181.0],
+            ]
+        };
+        let cable = tickora_render::Primitive {
+            material: "look_iron".to_string(),
+            base_color: [1.0; 4],
+            positions: [pin(-60.0), pin(70.0)].concat(),
+            normals: vec![[1.0, 0.0, 0.0]; 6],
+            uvs: vec![[0.0; 2]; 6],
+            colors: Vec::new(),
+            indices: (0..6).collect(),
+            normal_map: None,
+        };
+        let mesh = tickora_render::Mesh {
+            name: "look_line_a".to_string(),
+            primitives: vec![cable],
+        };
+        let found = pins(&Standing {
+            name: "look_line_a",
+            levels: &[mesh.into()],
+            at: [0.0; 3],
+            yaw: 0.0,
+        });
+        assert_eq!(found, [[-60.0, 180.0], [70.0, 180.0]]);
     }
 
     #[test]

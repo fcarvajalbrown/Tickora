@@ -495,10 +495,19 @@ pub fn read_ahead() {
     stock(&mut Scene3::new(eye.camera()));
 }
 
+pub(crate) fn keep_or_add(
+    known: &mut BTreeMap<String, Material>,
+    more: &BTreeMap<String, Material>,
+) {
+    for (name, material) in more {
+        known.entry(name.clone()).or_insert(*material);
+    }
+}
+
 pub fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
-    scene.materials.extend(assets.materials.clone());
+    keep_or_add(&mut scene.materials, &assets.materials);
     let casting = scene.spots.iter_mut().filter(|spot| spot.cast_shadows);
     for spot in casting.skip(SHADOWED_LAMPS) {
         spot.cast_shadows = false;
@@ -1638,6 +1647,19 @@ mod tests {
             .collect();
         assert!(flicker.len() > 1);
         assert_eq!(lamp_power(low, tile, 40), lamp_power(low, tile, 40));
+    }
+
+    #[test]
+    fn what_is_loaded_ahead_keeps_the_real_surfaces_of_the_first_scene() {
+        let mine = Mine::starting(7, Start::Underground);
+        let mut scene = scene3(&mine, 0, eye(&mine));
+        real_surfaces(&mut scene.materials);
+        let mut everything = scene.clone();
+        stock(&mut everything);
+        for name in assets().materials.keys() {
+            let ahead = everything.materials[name];
+            assert_eq!(ahead, scene.materials[name], "{name}");
+        }
     }
 
     #[test]

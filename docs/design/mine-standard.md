@@ -2228,3 +2228,24 @@ Pass 7, marks, on `overnight/marks`. **Written without a build, a test or a pict
 2. **Put the sheet in:** `gh run download 52556834236 -n number-sheet`, its `textures` and `materials` into `assets/gen/stains`, commit. A kit made before it has no such sheet: `mine-pictures` lays the project's sheets into the kit it takes; any other kit must be made again or get the two files.
 3. **Read run 52556833110 of `ci` on `check/marks`.** Expected red: the stored pictures. The test of the limit should pass. New tests: `look/chalk.rs`, the wagon in `look/near.rs`, `NumberTest`.
 4. **Then `check-art/mine-next`,** after merging: `01_cc_wall` near 860,75 and at 1565 to 1715,240 to 270, and `05_ca_east`. Refuted if a sign is cut off at the edge of a cap, is mirrored, or cannot be read from two metres with the lantern. The kit's baked light must be made again, because the number meshes were in it.
+
+### Road numbers on posts, and two pictures loaded late
+
+Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a build, a test or a picture: nothing here is seen or proved yet.**
+
+**Why half a number was seen.** Neither the stain nor its height was at fault. The caps of the kit stand 1 m apart with their undersides at 193 cm, and the eye is at 170 cm. Seen from three metres, the cap before covers all that lies over about 201 cm, and a number on a cap had its middle there. The flat meshes stood in the same place, so they looked cut too. `docs/research/bunker-audits.md` had met this with the old caps.
+
+**What was done.** `on_a_post` in `look/chalk.rs` writes the number on a post of the same tile, read downwards: digits, then the arrow. It looks at the meshes of this tile and of the one before, from 1.5 m and from 3 m, and takes the first post on which nine points of every sign are seen; if there is none, the best one. Meaning and direction are as before. Without the kit the old meshes stay on the old caps, with the same fault. Things that are not pieces of the kit, such as shovels and plaques, are not looked at. The time this adds to loading is not measured.
+
+**The two pictures** are, by reading, `iron_surface` and `steel_surface`. The kit brings them for two materials the mine already had. `look::stock` put the plain materials back over the real ones, and a plain material asks for no such picture. The game puts the real surfaces on after `stock`, so it was not touched; the test and `mine_walk_cost` were. `stock` now keeps the materials the scene has, and the test names every picture sent late.
+
+**Found beside it, mended**
+
+- `real_surface` takes every name that ends in `_wet` for a creature's skin, so the kit's `brick_red_wet` lost its colour and its bumps. Only the names of creatures do now.
+- `pins` in `look/marks.rs` multiplies by 100 a mesh that is already in centimetres, so rust at the pins of the cables landed nowhere. It reads centimetres now.
+
+**Next step**
+
+1. **Read run 52567740746 of `ci` on `check/marks`,** commit 795da68e. No compiler has seen this code: mend the build first. A blank line in `look/mod.rs` was missing in that commit, so `cargo fmt --check` is red there; the branch has it. New tests: four on road numbers in `look/chalk.rs`, one on loading ahead in `look/mod.rs`. Expected red besides: the stored pictures that show a number.
+2. **Read run 52567749601 of `mine-pictures`,** same commit, job `limits`: "0 pictures sent after loading", or the names of those sent late; then the step that reads every road number on the posts of the kit, which names each tile and sign seen on fewer than 8 of 9 points.
+3. **Look at `01_cc_wall`:** the number should stand on a post, digits over arrow, whole. Refuted if a sign is cut, lies across a gap, is mirrored, or hides behind something that is not of the kit.
