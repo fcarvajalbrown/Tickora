@@ -1259,7 +1259,7 @@ The first three rows are taken as answered, because he put the new roadmap in pl
 
 ## The kit's large forms: open
 
-Written while the computer was in use; nothing of it has been run or seen. What Amnesia does, from the judge's reading of The Bunker's store pictures and trailer: plain flat walls, every edge chipped, numbers and stains worn into the surface.
+Tested, built and drawn on GitHub (run 52439674637), not yet seen in the game. What Amnesia does, from the judge's reading of The Bunker's store pictures and trailer: plain flat walls, every edge chipped, numbers and stains worn into the surface.
 
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
@@ -1270,3 +1270,5 @@ Written while the computer was in use; nothing of it has been run or seen. What 
 | Near triangles of the lagging | 1,000; 1,500, for torn ends | 1,500, near level only | `triangles` under `lagging` in `kit.json` |
 | Numbers on the caps | marks laid on the wood by the engine; a curved mesh in the kit; as today | nothing built. Marks are recommended: they follow any cap. Needs Rust and a new sheet of stains | none needed |
 | Pale axe cuts on dark wood | darker and fainter; taken out; as today | nothing built, the file is another branch's. Darker and fainter is recommended | none needed |
+| Gaps beside low brick arches, and pale rock between coal roofs | leave, as kit 32 has them; one face for each kind of roof below it, 10 to 20 more meshes | left. A face for each kind is recommended, once the size allows it | none needed |
+| Sharp or soft light on the breaks of a wall | sharp, 1.1 MB more, looks like a painted ribbon; soft | soft | `WALL_CREASE_DEG` in `rock.py` |
