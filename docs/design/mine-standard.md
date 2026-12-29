@@ -2249,3 +2249,14 @@ Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a bui
 1. **Read run 52567740746 of `ci` on `check/marks`,** commit 795da68e. No compiler has seen this code: mend the build first. A blank line in `look/mod.rs` was missing in that commit, so `cargo fmt --check` is red there; the branch has it. New tests: four on road numbers in `look/chalk.rs`, one on loading ahead in `look/mod.rs`. Expected red besides: the stored pictures that show a number.
 2. **Read run 52567749601 of `mine-pictures`,** same commit, job `limits`: "0 pictures sent after loading", or the names of those sent late; then the step that reads every road number on the posts of the kit, which names each tile and sign seen on fewer than 8 of 9 points.
 3. **Look at `01_cc_wall`:** the number should stand on a post, digits over arrow, whole. Refuted if a sign is cut, lies across a gap, is mirrored, or hides behind something that is not of the kit.
+
+### Frame time of the joined mine, kit 36, on the RTX 3060
+
+Commit 026c4087 without the can's lid, 1920x1080, no build and no game running, the card at about 1,920 MHz. The sum for a GTX 1080 is card x 1.43 and processor x 1.25. **No GTX 1080 has run it.**
+
+| Measured | Card | Whole picture, by sum for a GTX 1080 |
+| --- | --- | --- |
+| `look 7.6 7.0 305 --frames 400 --hunter`, the slowest place with the creature | 7.2 to 7.5 ms, surfaces 5.4 to 5.7 of it | middle 17.2 ms, slowest 1% 18.4 ms, of 33.3 |
+| `walk`, 12,540 pictures through every tile | at most 6.7 ms at a tile | middle 9.5 ms, slowest 1% 14.1 ms, of 33.3 |
+
+Five pictures of the walk are over 33.3 ms. Four are the first ones, with the card still asleep at 285 MHz. The fifth is at row 4.9, column 18.0, yaw 101: the processor takes 33 ms once while 10.9 MB go to the card. Three more send 5.5 MB and take 20 ms. What is sent there is not looked up yet; a player would feel the longest one as a single missed picture.
