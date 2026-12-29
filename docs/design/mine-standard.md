@@ -2194,8 +2194,8 @@ Pass 9, final light, with a little of pass 7, after the judge's faults 3 and 4 (
 
 ### Next step
 
-1. **Read the run of `mine-pictures` named in "The run" below.** Before is run 52514218970; the kit is the same. If it does not build, mend that first: no compiler has seen this code.
-   - **Fetch** `gh run download RUN -n mine-pictures-small -D C:/Projects/Tickora/work/night-look/mine-next/lantern`, and `baked` if its `kit.tkp` differs from `assets/gen/mine/light/kit.tkp`; no change here should alter it.
+1. **Read run 52519430041 of `mine-pictures` (commit d950f3c6).** Before is run 52514218970; the kit is the same. If it does not build, mend that first: no compiler has seen this code.
+   - **Fetch** `gh run download 52519430041 -n mine-pictures-small -D C:/Projects/Tickora/work/night-look/mine-next/lantern`, and `baked` if its `kit.tkp` differs from `assets/gen/mine/light/kit.tkp`; no change here should alter it.
    - **The lantern is refuted if** in `10_hands_pour_15_power` or `17_open_s_shale` a large area is still flat yellow or above 235 of 255; if "ground" in `03_floor_o_drain_open` is under 44.0 or "far" under 13.2; if the wall shows a dark spot before the flame with a brighter ring; if the can in the hand or the shield turns black; if the end of the road in `03` no longer reads as dark. Then try s = 60 with 41, which holds back less.
    - **The cuts are refuted if** they still read as pale leaves in `02`, `05` and `17`, or if they are now black holes. If the pale strokes are still there, they are not the cuts: `--pick`.
    - **The planks are refuted if** the one in `01` and `05` is still lighter or more blurred than the boards behind it, or black; the post in `17` if it is unchanged, which means it is another piece, or if a prop can no longer be told from old timber.
