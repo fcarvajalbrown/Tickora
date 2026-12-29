@@ -350,7 +350,7 @@ impl Post {
     }
 }
 
-fn depth_at([a, b, c]: &[[f64; 3]; 3], [aside, up]: [f64; 2]) -> Option<f64> {
+pub(super) fn depth_at([a, b, c]: &[[f64; 3]; 3], [aside, up]: [f64; 2]) -> Option<f64> {
     let turn = |from: &[f64; 3], to: &[f64; 3]| {
         (from[1] - aside) * (to[2] - up) - (from[2] - up) * (to[1] - aside)
     };
