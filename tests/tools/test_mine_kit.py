@@ -522,7 +522,7 @@ class LivedInRockTest(unittest.TestCase):
             chest = (up > 60.0) & (up < 190.0)
             self.assertGreater(np.quantile(lived.shade[chest], 0.05), 0.25, index)
             self.assertGreater((lived.shade[chest] > 0.7).mean(), 0.15, index)
-            self.assertLess(lived.shade[up < 5.0].mean(), 0.8 * lived.shade[chest].mean(), index)
+            self.assertLess(lived.shade[up < 8.0].mean(), 0.8 * lived.shade[chest].mean(), index)
 
     def test_coal_is_a_seam_with_a_sharp_edge_and_none_of_it_lies_in_the_shale(self):
         made = kit().rock()
