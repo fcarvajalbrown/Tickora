@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
+use super::events::KIT_WOOD;
 use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::laid::StandIn;
 use super::{
@@ -138,6 +139,8 @@ const MESHES: [(&str, &[u8]); 44] = meshes![
 
 const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
+const BOARDS: [&str; 2] = ["dress_brace_", "dress_planks_"];
+const BOARDS_TONE: [f32; 4] = [0.41, 0.39, 0.38, 1.0];
 const BRACE: &str = "brace_";
 const WRECK: &str = "cart_wreck";
 const CABLE: &str = "cable_";
@@ -163,6 +166,7 @@ pub(super) struct Dressing {
 struct Kit {
     meshes: BTreeMap<&'static str, Arc<Mesh>>,
     plaques: [Arc<Mesh>; PLAQUES],
+    in_kit_wood: BTreeMap<String, Arc<Mesh>>,
 }
 
 impl Kit {
@@ -180,12 +184,31 @@ impl Kit {
         }
         meshes.insert(WRECK, near::near().wagon.close.clone());
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
-        Kit { meshes, plaques }
+        let boards = meshes
+            .values()
+            .filter(|mesh| BOARDS.iter().any(|start| mesh.name.starts_with(start)))
+            .filter(|_| laid::kit().is_some());
+        let in_kit_wood = boards
+            .map(|mesh| (mesh.name.clone(), of_kit_wood(mesh)))
+            .collect();
+        Kit {
+            meshes,
+            plaques,
+            in_kit_wood,
+        }
     }
 
     fn mesh(&self, name: &str) -> &Arc<Mesh> {
         &self.meshes[name]
     }
+}
+
+fn of_kit_wood(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Mesh::clone(mesh);
+    for primitive in &mut mesh.primitives {
+        primitive.material = KIT_WOOD.to_string();
+    }
+    Arc::new(mesh)
 }
 
 fn sawn(mesh: &Arc<Mesh>) -> Arc<Mesh> {
@@ -233,7 +256,10 @@ fn lettered(blank: &Mesh, row: usize) -> Arc<Mesh> {
 
 impl Dressing {
     pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
-        self.kit.meshes.values().chain(&self.kit.plaques)
+        let kit = &self.kit;
+        (kit.meshes.values())
+            .chain(&kit.plaques)
+            .chain(kit.in_kit_wood.values())
     }
 
     pub(super) fn alcove(&self, tile: Tile, side: usize) -> Option<&Arc<Mesh>> {
@@ -738,13 +764,18 @@ impl Frame<'_> {
             let instead = kit.map_or(StandIn::Kept, |(kit, _)| {
                 kit.instead_of(&piece.mesh.name, tile, piece.side, kit.level(distance))
             });
+            let boards = self.assets.dressing.kit.in_kit_wood.get(&piece.mesh.name);
+            let boards = boards.filter(|_| in_the_kit);
             let (mesh, color) = match instead {
                 StandIn::LeftOut => continue,
                 StandIn::Kit(mesh) => (mesh, None),
                 StandIn::Kept if Arc::ptr_eq(&piece.mesh, &near::near().wagon.close) => {
                     (near::near().wagon.seen_from(distance), None)
                 }
-                StandIn::Kept => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+                StandIn::Kept => match boards {
+                    Some(boards) => (boards, Some(BOARDS_TONE)),
+                    None => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+                },
             };
             let mut instance = MeshInstance::new(mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
