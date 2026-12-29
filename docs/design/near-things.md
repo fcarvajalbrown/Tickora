@@ -85,8 +85,8 @@ Written on `overnight/near-close`; **not compiled, not formatted, not seen**: Fe
 
 ### Next step
 
-1. Run RUN_NUMBER on `check-art/near-things` makes the files, draws them and runs the tests. `gh run view RUN_NUMBER`; when red, `gh run view RUN_NUMBER --log-failed`, mend, push again to `check-art/near-things`.
-2. `gh run download RUN_NUMBER -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt`:
+1. Run 52569121197 on `check-art/near-things` makes the files, draws them and runs the tests. `gh run view 52569121197`; when red, `gh run view 52569121197 --log-failed`, mend, push again to `check-art/near-things`.
+2. `gh run download 52569121197 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt`:
    - `wire: finger 2` should be near 12, 96, 58, and none of its gaps under -3.5; `wire: finger 3` to `5` near 0 at one bone at least.
    - `thumb: turns` comes twice: tip within 3 mm of both fingers, deepest not under -3.5.
    - `cap: corners the paint is read from` and `furthest off`: over 0.02 means that the flat side is not one piece of the picture there; move `PAINT_FROM`.
