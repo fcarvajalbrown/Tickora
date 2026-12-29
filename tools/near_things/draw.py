@@ -8,9 +8,10 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 GEN = ROOT / "assets" / "gen"
-CAN_REST = Vector((0.60, -0.19, -0.18))
-CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.06, -0.025, 0.18)), -58.0
-LAMP_REST, LAMP_ROLL, LAMP_PITCH = Vector((0.44, 0.215, -0.12)), 12.0, 8.0
+CAN_REST, CAN_LEANS = Vector((0.57, -0.19, -0.19)), 24.0
+CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.09, -0.025, 0.19)), -58.0
+LAMP_REST = Vector((0.44, 0.215, -0.12))
+LAMP_FIST = LAMP_REST + Vector((0.25, 0.0, 0.154))
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
 CRANK_AXLE = Vector((1.47, 1.22, 0.94))
@@ -33,7 +34,10 @@ SCENES = {
     ),
     "lamp": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
-        ("near", (0.36, 0.0, 0.12), (0.62, 0.21, 0.02), 50.0),
+        ("near", LAMP_FIST + Vector((-0.24, -0.2, 0.08)), LAMP_FIST, 40.0),
+        ("thumb", LAMP_FIST + Vector((-0.03, -0.36, 0.0)), LAMP_FIST, 32.0),
+        ("fingers", LAMP_FIST + Vector((0.34, -0.12, 0.02)), LAMP_FIST, 32.0),
+        ("above", LAMP_FIST + Vector((-0.12, 0.0, 0.34)), LAMP_FIST, 32.0),
         ("sleeve", (0.3, 0.02, 0.1), (0.4, 0.28, -0.05), 50.0),
     ),
     "wagon": (
@@ -161,11 +165,10 @@ def staged(scene, near, hand):
     materials = {}
     thing = lambda name: load(near / f"{name}.glb", materials)
     if scene == "lamp":
-        tipped = Matrix.Rotation(math.radians(LAMP_PITCH), 4, "Y") @ Matrix.Rotation(math.radians(LAMP_ROLL), 4, "X")
-        moved(load(hand / "hand_lamp.glb", materials), Matrix.Translation(LAMP_REST) @ tipped)
+        moved([*load(hand / "hand_lamp.glb", materials), *load(hand / "hand_lantern.glb", materials)], Matrix.Translation(LAMP_REST))
         return
     if scene in ("hand", "pour"):
-        fist = Matrix.Translation(CAN_REST)
+        fist = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(-CAN_LEANS), 4, "Y")
         if scene == "pour":
             fist = Matrix.Translation(CAN_POURS_AT) @ Matrix.Rotation(math.radians(CAN_POURS), 4, "X")
         moved(load(hand / "hand_carry.glb", materials), fist)
