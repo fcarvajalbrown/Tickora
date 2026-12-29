@@ -2192,6 +2192,15 @@ Pass 9, final light, with a little of pass 7, after the judge's faults 3 and 4 (
 - The plank of `01_cc_wall` and `05_ca_east` is by its shape `dress_brace_*`, the mine's own, in the old small `timber` picture at 0.3 of its colour. The kit's wood was darkened later and it was not. On roads of the kit, braces and planks now take the kit's `wood_brown` at the tone the weak roof's boards had.
 - The post of `17_open_s_shale` is most likely the propped roof at (5, 20): `prop_set` is drawn at 2.1, 1.75, 1.25 of its colour so that a player tells a prop from old timber. On roads of the kit it is now 0.85, 0.71, 0.5, still lighter than the wood round it. Neither piece was proved with `--pick`.
 
+### The generator and the pit timbers, joined
+
+`overnight/generator` is merged into `overnight/mine-next`, with the files made by run 52524342823. How they were made: `near-things.md`, "The generator".
+
+- **Which piece is drawn.** On the kit's roads the mine's own braces and planks take the kit's wood. The timbers do not: `dressing` in `look/dressing.rs` asks `level_of` first, so timbers and wagon keep the wagon's dark wood (`near_wagon`) and their coarser models, with no tone laid over them. Only then come the kit's boards, then the darkened old pieces.
+- **Compared after the merge.** Every line that either side added is in the joined files, apart from the arms of that one `match`, which are written together, and one line broken anew for rustfmt.
+- **The baked light is older than the mine now.** `bake_scene` takes the dressing, so the timbers are in it; the generator, its wheel and its needle are not, and never were. `the_light_file_is_the_one_this_mine_bakes` will be red until the light is baked again. That is done once, after the new wall kit of run 52518332013.
+- **Not run here:** no compiler, rustfmt or clippy has seen the joined code.
+
 ### Next step
 
 1. **Read run 52519430041 of `mine-pictures` (commit d950f3c6).** Before is run 52514218970; the kit is the same. If it does not build, mend that first: no compiler has seen this code.
@@ -2203,3 +2212,4 @@ Pass 9, final light, with a little of pass 7, after the judge's faults 3 and 4 (
 2. **Tests:** push the branch to `check/mine-next` once; `mine-pictures` runs none. New or changed: `a_soft_light_is_spared_near...` and the packing of spots in `tickora-render`, `a_soft_spot_spares_the_wall...` in `tests/render3.rs`, `an_open_lantern_throws_shadows...`, `only_axe_cuts_are_darkened...`, `test_mine_light.py`. Stored pictures of the mine with the open lantern will differ; none was recorded.
 3. The dark: Felipe picks, from `dark-choices.jpg` and `dark.jpg`; then multiply `NIGHT_INTENSITY` by his number.
 4. On this computer, when it is free: the times of `before-drawing.md`, section 7, lantern open and shut, before and after `near_soft`, and one look at the dark on its screen.
+5. **Generator and timbers:** read the run of `ci` on `check/mine-next`. Expected red: the baked light and the stored pictures. Anything else is a fault of the joining. When the wall kit is in, bake both light files, push to `check-art/mine-next` and look at `18_generator`: the spout over the open funnel, the dial readable, the timbers beside it as dark as the old wood round them. The frame time at 10, 11.4, 270, before and after, is not measured.

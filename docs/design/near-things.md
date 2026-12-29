@@ -91,14 +91,14 @@ Runs 52393673720 and 52401246465, before the things were made again. The near th
 
 ## The generator
 
-Written, not yet made or seen: no line of it was run here. It is the thing the player comes back to, and it was a model of a few flat faces beside new brick and rock. The pale rack at its right is the pile of pit timbers before the coal face (`dress_logs`, tile 10, 11); it is made again too.
+Made and drawn by run 52524342823; the made files are in `assets/gen/near`. It is the thing the player comes back to, and it was a model of a few flat faces beside new brick and rock. The pale rack at its right is the pile of pit timbers before the coal face (`dress_logs`, tile 10, 11); it is made again too.
 
-| Thing | Source | Triangles reckoned, not counted: close, from 4.2 m, from 9 m | Was |
+| Thing | Source | Triangles counted: close, from 4.2 m, from 9 m | Was |
 | --- | --- | --- | --- |
-| Body: cast base, crankcase with cover and maker's plate, seven fins, head, exhaust, chain case, belt, dynamo, cable drum, tank, panel | `tools/near_things/engine.py` | 7,080, 1,550, 650 | 2,654 |
-| Flywheel, 78.6 cm over a round rim, five bent spokes, balance weight | `flywheel` in the same file | 1,040, 220 | 370 |
-| Needle | `needle` in the same file | 90 | 56 |
-| Timbers: five hewn, three with a broken end, two slats, iron dogs | `tools/near_things/logs.py` | 800, 100 | 140 |
+| Body: cast base, crankcase with cover and maker's plate, seven fins, head, exhaust, chain case, belt, dynamo, cable drum, tank, panel | `tools/near_things/engine.py` | 7,062, 1,538, 638 | 2,654 |
+| Flywheel, 78.6 cm over a round rim, five bent spokes, balance weight | `flywheel` in the same file | 1,036, 216 | 370 |
+| Needle | `needle` in the same file | 88 | 56 |
+| Timbers: five hewn, three with a broken end, two slats, iron dogs | `tools/near_things/logs.py` | 656, 100 | 140 |
 
 **No free model serves.** Poly Haven's list has two that come near, both CC0: `portable_generator`, a modern one in a tube frame, and `old_military_compressor`, 79,042 triangles on wheels, with a finned head and a belt but without flywheel, dynamo, dial or filler. A web search found no free stationary engine.
 
@@ -114,14 +114,7 @@ Written, not yet made or seen: no line of it was run here. It is the thing the p
 
 ### Next step
 
-**The branch does not compile until the made files are copied in**, because the game embeds them.
-
-1. Run 52524342823 on `check-art/generator` makes them. `gh run view 52524342823`; if a step is red, `gh run view 52524342823 --log-failed`, mend, push to `overnight/generator` and `check-art/generator`. Most in doubt: the triangle counts, `WEIGHTED_NORMAL` in `softened`, the size of the timbers, `cargo fmt` and clippy, which were not run.
-2. `gh run download 52524342823 -n near-small -D <new folder>` and `-n near-made -D <another>`. Counts and sizes are in `build.txt` and `compare.txt`.
-3. Look at `engine_eye`, `engine_whole`, `engine_gauge`, `engine_filler`, `engine_wheel`, `engine_cylinder`, `engine_dynamo`, `engine_above`, `logs_eye`, `logs_ends`, `far_engine`, `far_engine_farther`, `far_logs` and the sheet `near_engine.jpg`, beside the picture of The Bunker. Look for: dial and plate the right way round and not mirrored, the red at the left, needle before the dial, lamp in its ring; faces turned inside out; the belt round both pulleys; the cable clear of the drum's flange; paint worn in patches and not everywhere; timbers as dark as the wagon.
-4. When they are right, copy from `near-made` over `assets/gen/near`: `meshes/near_generator*.glb`, `meshes/near_logs*.glb`, `textures/near_engine*.jpg`, `normals/near_engine.jpg`, `materials/near_engine.material.json`. Leave the hand and the rest. Commit and push.
-5. Join with `overnight/mine-next`: both change the same lines of `dressing` in `look/dressing.rs`. Keep `level_of` first and the kit's boards in its `None`. `draw.py` differs too.
-6. With the game not running: draw `18_generator` again, with the spout over the funnel, and measure the frame time at 10, 11.4, 270 before and after. It is not measured. The baked light and the stored pictures that show the machine wait, as for the rest.
+Run 52524342823 made and drew them, the pictures were looked at, and the files are joined into `overnight/mine-next`. What is left is in `mine-standard.md`, "The generator and the pit timbers, joined": the baked light, `18_generator` drawn again by the game with the spout over the funnel, and the frame time at 10, 11.4, 270 before and after, which is not measured.
 
 ## Next step
 
