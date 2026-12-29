@@ -77,9 +77,10 @@ BACK_PICTURE_CM = 150.0
 PORCELAIN = (0.3, 0.29, 0.26)
 HOOK_IRON = (0.06, 0.05, 0.045)
 LINE_OUT_CM = 6.5
-LINE_BOX_CM = (10.4, 7.0)
-LINE_BOX_BEYOND_CM = 4.5
+LINE_BOX_CM = (8.0, 5.6)
+LINE_BOX_BEYOND_CM = 3.0
 LINE_BOX_OUT_CM = 3.2
+LINE_BOX_DARK = 0.4
 LINE_ENDS_CM = HALF - 4.0
 LAGGING_OVER_CM = 9.0
 SMALL_FROM_LEVEL = 2
@@ -632,7 +633,7 @@ def wall_line(spec, index, level):
         wide, deep = LINE_BOX_CM
         for end in (-1.0, 1.0):
             box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, end * (HALF - deep / 2.0)])
-            join(found, GLOSS, tinted(box, HOOK_IRON, 0.5, rng, 0.5, 0.3))
+            join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.35, rng, 0.12, 0.6))
     if index % 4 == 2 and level == 0:
         drop = rng.uniform(-60.0, 60.0)
         loose = [[LINE_OUT_CM - 8.0 * part**3, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
