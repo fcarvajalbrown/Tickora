@@ -14,7 +14,7 @@ FIELD_OF_VIEW = 80.0
 REACH_TILES = 11
 SMOOTHNESS = 0.25
 PLAIN_SPECULAR = 0.5
-RAILS = {"straight": "look_rail", "swerve": "gallery_rail_swerve", "curve": "gallery_rail_curve"}
+RAILS = {"straight": "look_rail_a", "swerve": "look_rail_swerve", "curve": "look_rail_curve"}
 LIGHTS = {"lit": ("bulbs", "open"), "glow": ("open",), "lamp": ("open",), "torch": ("shut", "spill"), "new": ("open",)}
 SPILL = 45.0
 SIDES = ((-1, 0), (0, 1), (1, 0), (0, -1))
@@ -263,7 +263,7 @@ def build(table, shelf, eye, way):
             found = rail_on(way, way.index(tile))
             if found:
                 kind, yaw = found
-                shelf.put(RAILS[kind] + (ending if kind == "straight" else ""), placed(x, y, 0.0, yaw))
+                shelf.put(RAILS[kind] + ending, placed(x, y, 0.0, yaw))
         if key in table["lamps_cm"]:
             for name in ("gallery_lamp", "gallery_lamp_bulb"):
                 shelf.put(name, placed(x, y, table["lamps_cm"][key], 0.0))

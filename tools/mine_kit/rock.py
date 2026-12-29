@@ -341,7 +341,7 @@ class Rock:
         if beds:
             paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
         made = forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)
-        return {kind["material"]: creased(made, WALL_CREASE_DEG) if beds else made}
+        return {kind["material"]: broken_flat(made, WALL_CREASE_DEG) if beds else made}
 
     def wall_top(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
@@ -641,6 +641,13 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
 def creased(corners, degrees=CREASE_DEG):
     corners = corners.copy()
     corners[..., 3:6] = shapes.smooth_normals(corners[..., :3], degrees)
+    return corners
+
+
+def broken_flat(corners, degrees):
+    corners, flat = corners.copy(), shapes.flat_normals(corners[..., :3])[:, None, :]
+    turned = (corners[..., 3:6] * flat).sum(axis=-1, keepdims=True) < math.cos(math.radians(degrees))
+    corners[..., 3:6] = np.where(turned.any(axis=1, keepdims=True), flat, corners[..., 3:6])
     return corners
 
 
