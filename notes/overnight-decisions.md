@@ -2082,3 +2082,15 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | Question | Options | Taken | What Amnesia does | Undo |
 | --- | --- | --- | --- | --- |
 | Wagon, stack of logs and the prop under a weak roof, smooth beside the new timber | a. Less gloss and more relief for the wagon and the logs; the prop takes the kit's old wood, so it no longer stands out as fresh (recommended). b. The prop stays fresh and orange, so that a player sees at once that it was set | a. The player sets the prop, and sees and hears it done | Wood dark with sharp grain; things to use stand out by light and place | `near_wagon.material.json`, `prop_aged` in `look/events.rs` |
+
+## The lime, the wires and the end wall of the kit: open
+
+Built on `overnight/kit` as kit 42, not yet seen. What Amnesia does, from The Bunker's pictures: calm plaster lost in a large piece low down or at a corner, cracks that lead to it, cables that end in a box or a lamp.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How large losses are made | a picture of the whole wall, coarser and one more in memory; soft paint at the corners of the mesh; the edge cut into the mesh | the third: sharp near the eye, different on every wall, one picture less; about 2,500 triangles more on a near wall | `flaked` in `rock.py`, with the older picture in `kit.json` |
+| How dark the lime is | 0.67 of its light; 0.55; 0.41, a full third darker on the screen | 0.55, because the lamp is to be made weaker near the wall as well | `color` of `lime_flaked` in `kit.json` |
+| Where a wire ends | bent into a hole; a knob; half a junction box at each end of a wall | the box: two halves make one where the wire goes on, so `laid.json` need not change | `LINE_BOX_*` in `road.py` |
+| Seam of the coal on the end wall of 16 | a heap of rubble; a log on two posts | the log: few triangles, and it hides the whole line | `waling` in `look_things_used_o_a` in `kit.json` |
+| Picture of the rails | mud, less light; rusty metal made even | rusty metal | `rail_iron` in `kit.json` |

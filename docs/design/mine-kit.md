@@ -292,7 +292,34 @@ Level pass 7. From `work/night-look/judge15/judgement.md` (5.5 of 10), faults 2,
 
 **Not done here:** every other dark surface that leaves `shine` out should have the same fault in part, coal and soot first; not checked. The stone was left alone, as asked.
 
+## Broad lime, shut logs, wires that end in a box, kit 42
+
+Level pass 7. From `work/night-look/judge16/judgement.md` (places 6.5 of 10), faults 2 and 5, and the rails of fault 4. **The Bunker** (`steam-0`): plaster calm over broad areas, lost in one large piece low down and at a corner, with cracks that lead to it.
+
+**State: written, not run.** The pictures of kit 41 were drawn in Blender at the angles of 02, 12, 13, 15, 16 and 19, and every mesh of kit 41 was measured. Then the computer was needed for something else: nothing of kit 42 was built, tested or seen here.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Lime like a cow hide, 02 and 15 | The holes were in `kit_lime_flaked`, a picture that repeats every metre | That picture is gone. Each wall has one or two losses of its own that rise from the floor where posts stand (-100, 0, 100 cm), cut into the mesh, 1.3 cm deep, sharp in places and worn away in others, a dirty rim, cracks that lead to them. Lime gives back 0.55 of the light it did, which is about a quarter darker on the screen | `losses`, `lime_paint`, `parted`, `lip`, `cracks` in `rock.py` |
+| Log ends in 12 open | **Not** the winding: the game draws both sides of every triangle (`cull_mode: None`), and no log of kit 41 is inside out. `packing` left out every face that looks up by more than 0.3, and a chopped end leans up by that much, so the ends themselves were left out | Every face stays | `packing` in `wood.py` |
+| Other parts inside out | Nine closed parts in the boarded roofs, the road's things and two used groups | Turned when the piece is made; a test over the pieces | `faced_out` in `forms.py` |
+| Flat slab under the roof in 15 | Most likely a stone of the weak roof, `look_litter_weak`: a hull of 30 points, up to a metre wide. It is not in the kit's own drawing of that place | Long edges cut in two, the surface bitten | `chipped` in `litter.py` |
+| Seam across the end wall in 16 | The level edge of the coal at 124 cm | A log on two posts before it, in the group that stands there; the leaning pole is gone | `used_waling` in `left.py` |
+| Wires that end in the air, 03 | A line ran to the edge of its wall whether or not another followed, each at a height of its own | One height; half a junction box at each end of a wall, so two walls make a whole one; the loose wire goes into the wall | `wall_line` in `road.py` |
+| Rails striped | The picture of mud, whose dark lumps lie about 10 cm apart, lightened 2.6 times | A calm picture of rusty metal | `kit_iron`, `rail_iron` in `kit.json` |
+
+**Not of the kit, so not mended:**
+
+- The light wood in 13 at 140,530 and 14 at 240,450: by reading, a diagonal brace of the old mine, `dress_brace_*`. `dressing.rs` leaves braces out on bare rock but keeps them on boarded walls, in `wood_brown` with coordinates made for another picture. It is absent from the kit's own drawing of the place. To mend: `left_to_the_kit` true for a brace on every tile of the kit.
+- The coal lumps in the wagon, 19 at 930,575: part of `near_wagon_wreck`, made by `tools/near_things`.
+
+**Triangles, reckoned:** far forms the same number, so the shadow maps stay at 236,360. Near, a limed wall may grow from about 2,000 to 4,500 (limit 6,000), a high packing to 1,088, a weak roof to at most 3,800. `laid.json` is the same.
+
 ## Next step
+
+**Kit 42 first:** the newest run of `art` on `overnight/art-wood`, job `kit`. Its tests were written and not run: read them before the pictures. Most likely to fail: the number of triangles of a near limed wall, the stretch of the picture on it, and the share of the largest loss. Then draw the game at 02, 03, 12, 13, 15, 16 and look for: thin cracks of light along the cut edge of the lime, crack lines that hang before the wall, boxes that look like a pair every three metres, a log that goes through the leaning plank in 16.
+
+What follows is of kit 40 and before.
 
 **Kit 40 first:** the newest run of `art` on `overnight/art-wood`, job `kit`, made without drawings. Draw the game with it and look at:
 
