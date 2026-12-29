@@ -2213,3 +2213,18 @@ Pass 9, final light, with a little of pass 7, after the judge's faults 3 and 4 (
 3. The dark: Felipe picks, from `dark-choices.jpg` and `dark.jpg`; then multiply `NIGHT_INTENSITY` by his number.
 4. On this computer, when it is free: the times of `before-drawing.md`, section 7, lantern open and shut, before and after `near_soft`, and one look at the dark on its screen.
 5. **Generator and timbers:** read the run of `ci` on `check/mine-next`. Expected red: the baked light and the stored pictures. Anything else is a fault of the joining. When the wall kit is in, bake both light files, push to `check-art/mine-next` and look at `18_generator`: the spout over the open funnel, the dial readable, the timbers beside it as dark as the old wood round them. The frame time at 10, 11.4, 270, before and after, is not measured.
+
+### The wagon's limit and the road numbers
+
+Pass 7, marks, on `overnight/marks`. **Written without a build, a test or a picture: nothing here is seen or proved yet.**
+
+**744 triangles too many at row 2, column 7, south.** Found by reading: it is none of the generator, the timbers and the hands. The generator and the timbers are out of sight there, and the arms have as many triangles as before. It is the wagon at row 3, column 8, 424 cm away across a corner: 12,898 triangles whole and 2,471 coarse. Whole things began at 420 cm when the test passed; at 550 and at 700 the wagon is whole, so both gave the same number. Without the kit the wagon alone now becomes coarse at 420 cm again. With the kit, whose limit is 250,000, it stays at 550. The limits are as they were. Whether another place without the kit is over is not known, because the test names only the worst.
+
+**Road numbers.** `look/chalk.rs` says which road has which number and arrow, by the rule there was before. On a tile of the kit each sign is a stain, cut to the cap at the height the cap has under that sign. It needs the material `marks/number` in the kit; until then, and without the kit, the old meshes are drawn. Nothing hashed changes. The time of a frame is not measured.
+
+**Next step**
+
+1. **Read run 52556834236 of `number-sheet`.** `gh run download 52556834236 -n number-look` and look: every digit readable, thin, broken along the grain. Too faint or too whole: `rubbed` in `tools/stain_sheets/draw.py`, `color` and `thicker` of `number` in `stains.json`, then push to `check-art/marks`.
+2. **Put the sheet in:** `gh run download 52556834236 -n number-sheet`, its `textures` and `materials` into `assets/gen/stains`, commit. A kit made before it has no such sheet: `mine-pictures` lays the project's sheets into the kit it takes; any other kit must be made again or get the two files.
+3. **Read run 52556833110 of `ci` on `check/marks`.** Expected red: the stored pictures. The test of the limit should pass. New tests: `look/chalk.rs`, the wagon in `look/near.rs`, `NumberTest`.
+4. **Then `check-art/mine-next`,** after merging: `01_cc_wall` near 860,75 and at 1565 to 1715,240 to 270, and `05_ca_east`. Refuted if a sign is cut off at the edge of a cap, is mirrored, or cannot be read from two metres with the lantern. The kit's baked light must be made again, because the number meshes were in it.
