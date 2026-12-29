@@ -1074,6 +1074,7 @@ mod tests {
     use crate::grid::Grid;
     use crate::look;
     use crate::movement::HALF_WIDTH_CM;
+    use std::collections::BTreeSet;
     use tickora_core::input::InputLog;
     use tickora_core::rng::Rng;
     use tickora_core::sim::Runner;
@@ -1508,6 +1509,138 @@ mod tests {
             });
             assert!(held, "nothing of the hand {name} the bar");
         }
+    }
+
+    struct Bar {
+        along: [f64; 3],
+        ahead: [f64; 3],
+        middle: [f64; 2],
+        half: [f64; 2],
+    }
+
+    impl Bar {
+        fn of(can: &Mesh) -> Self {
+            let along = yawed([1.0, 0.0, 0.0], CAN_YAW);
+            let ahead = [-along[1], along[0], 0.0];
+            let section: Vec<[f64; 2]> = (can.primitives.iter())
+                .flat_map(|part| part.positions.iter().map(|p| p.map(f64::from)))
+                .filter(|at| dot(*at, along).abs() < 4.0)
+                .map(|at| [dot(at, ahead), at[2]])
+                .filter(|[beside, high]| beside.abs() < 2.5 && *high > -2.0)
+                .collect();
+            let ends = [0, 1].map(|axis| {
+                let values = section.iter().map(|at| at[axis]);
+                let low = values.clone().fold(f64::MAX, f64::min);
+                (low, values.fold(f64::MIN, f64::max))
+            });
+            Self {
+                along,
+                ahead,
+                middle: ends.map(|(low, high)| f64::midpoint(low, high)),
+                half: ends.map(|(low, high)| (high - low) / 2.0),
+            }
+        }
+
+        fn seen(&self, at: [f64; 3]) -> [f64; 3] {
+            [
+                dot(at, self.along),
+                dot(at, self.ahead) - self.middle[0],
+                at[2] - self.middle[1],
+            ]
+        }
+
+        fn gap(&self, [_, beside, high]: [f64; 3]) -> f64 {
+            let out = beside.hypot(high);
+            out - out / (beside / self.half[0]).hypot(high / self.half[1])
+        }
+    }
+
+    fn pieces_below(flesh: &Primitive, bar: &Bar) -> Vec<Vec<[f64; 3]>> {
+        let key = |vertex: u32| flesh.positions[vertex as usize].map(|v| (v * 1_000.0) as i64);
+        let seen = |vertex: u32| bar.seen(flesh.positions[vertex as usize].map(f64::from));
+        let mut piece_of: BTreeMap<[i64; 3], usize> = BTreeMap::new();
+        let mut pieces: Vec<BTreeMap<[i64; 3], [f64; 3]>> = Vec::new();
+        for face in flesh.indices.chunks(3) {
+            if face.iter().any(|vertex| seen(*vertex)[2] > 0.0) {
+                continue;
+            }
+            let mut whole: BTreeMap<_, _> = face.iter().map(|v| (key(*v), seen(*v))).collect();
+            let met: BTreeSet<usize> = (whole.keys())
+                .filter_map(|at| piece_of.get(at).copied())
+                .collect();
+            for index in met {
+                whole.append(&mut pieces[index]);
+            }
+            piece_of.extend(whole.keys().map(|at| (*at, pieces.len())));
+            pieces.push(whole);
+        }
+        (pieces.into_iter())
+            .filter(|piece| !piece.is_empty())
+            .map(|piece| piece.into_values().collect())
+            .collect()
+    }
+
+    fn flesh_of(arm: &Mesh) -> &Primitive {
+        (arm.primitives.iter())
+            .find(|part| part.material == "hand_flesh")
+            .expect("the arm has a hand")
+    }
+
+    #[test]
+    fn four_fingers_side_by_side_touch_the_bar_and_come_back_under_it() {
+        let [arm, can] = carried_can();
+        let bar = Bar::of(can);
+        assert!(bar.half.iter().all(|half| (0.7..1.3).contains(half)));
+        let under = |at: &[f64; 3]| at[1].abs() < bar.half[0] && at[2] < -bar.half[1];
+        let mut fingers: Vec<(f64, f64, f64, f64)> = pieces_below(flesh_of(arm), &bar)
+            .into_iter()
+            .filter(|piece| piece.iter().any(under))
+            .map(|piece| {
+                let least = |of: &dyn Fn(&[f64; 3]) -> f64| {
+                    piece.iter().map(of).fold(f64::MAX, f64::min)
+                };
+                let across = piece.iter().map(|at| at[0]).sum::<f64>() / piece.len() as f64;
+                let gap = least(&|at| bar.gap(*at));
+                (across, gap, least(&|at| at[1]), -least(&|at| -at[1]))
+            })
+            .collect();
+        fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(fingers.len(), 4, "{fingers:?}");
+        for (_, gap, behind, before) in &fingers {
+            assert!((-0.35..0.3).contains(gap), "{fingers:?}");
+            assert!(*behind < -0.4 && *before > bar.half[0], "{fingers:?}");
+        }
+        for pair in fingers.windows(2) {
+            let apart = pair[1].0 - pair[0].0;
+            assert!((1.2..2.8).contains(&apart), "{fingers:?}");
+        }
+    }
+
+    #[test]
+    fn the_wrist_over_the_can_is_nearly_straight() {
+        const MOST_DEGREES: f64 = 30.0;
+        let [arm, can] = carried_can();
+        let bar = Bar::of(can);
+        let flesh = flesh_of(arm);
+        let slice = |near: f64, far: f64| {
+            let chosen: Vec<[f64; 3]> = (flesh.positions.iter())
+                .map(|at| at.map(f64::from))
+                .filter(|at| {
+                    let [across, beside, high] = bar.seen(*at);
+                    high > 0.0 && across.abs() < 4.5 && (near..far).contains(&-beside)
+                })
+                .collect();
+            let count = chosen.len().max(1) as f64;
+            [0, 1, 2].map(|i| chosen.iter().map(|at| at[i]).sum::<f64>() / count)
+        };
+        let [knuckles, heel] = [slice(1.0, 3.0), slice(7.0, 9.0)];
+        let sleeve = sleeve_of(arm).unwrap();
+        let rings = rings(sleeve);
+        let [cuff, further] = [0.05, 0.35].map(|part| middle_of(sleeve, &ring_at(&rings, part).1));
+        let hand = unit([0, 1, 2].map(|i| knuckles[i] - heel[i]));
+        let forearm = unit([0, 1, 2].map(|i| cuff[i] - further[i]));
+        let bend = dot(hand, forearm).clamp(-1.0, 1.0).acos().to_degrees();
+        assert!(bend < MOST_DEGREES, "the wrist bends {bend} degrees");
     }
 
     #[test]
