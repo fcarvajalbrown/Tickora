@@ -16,9 +16,10 @@ env:
   PYTHONUNBUFFERED: "1"
   CARGO_PROFILE_DEV_DEBUG: "0"
   TICKORA_ADAPTER: software
-  KIT_RUN: ""
+  KIT_RUN: "52439674637"
   KIT_COMMIT: 11f63ae550dede90940004fa3d0340364d97543c
-  BEFORE: 5bec4ba1
+  BEFORE: a2378b13
+  BEFORE_RUN: "52415477596"
   SIZE: 1920x1080
 
 jobs:
@@ -100,9 +101,8 @@ jobs:
           retention-days: 14
 
   before:
-    needs: kit
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,22 +112,28 @@ jobs:
         uses: actions/cache@v4
         with:
           path: target/pictures/before
-          key: mine-next-before-${{ env.BEFORE }}-${{ env.KIT_RUN || env.KIT_COMMIT }}-${{ env.SIZE }}-${{ hashFiles('tools/mine_pictures/views.txt', 'tools/mine_pictures/walk.json') }}
+          key: mine-next-before-${{ env.BEFORE }}-${{ env.BEFORE_RUN }}-${{ env.SIZE }}-${{ hashFiles('tools/mine_pictures/draw.sh', 'tools/mine_pictures/views.txt', 'tools/mine_pictures/walk.json') }}
       - uses: ./.github/actions/setup
         if: steps.before.outputs.cache-hit != 'true'
         with:
           cache: release
-      - uses: actions/download-artifact@v4
+      - name: Take the pictures and the kit of the run before
         if: steps.before.outputs.cache-hit != 'true'
-        with:
-          name: kit-used
-          path: work/kit
-      - name: Draw the mine as the real card drew it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          gh run download "$BEFORE_RUN" --repo "$GITHUB_REPOSITORY" --name pictures-now --dir target/pictures/before
+          gh run download "$BEFORE_RUN" --repo "$GITHUB_REPOSITORY" --name kit-used --dir work/kit
+          cat work/kit/which.txt
+          rm -f target/pictures/before/*_x[12].png
+          ls target/pictures/before
+      - name: Draw the views that run did not have
         if: steps.before.outputs.cache-hit != 'true'
         run: |
           set -e
           git worktree add -q work/before "$BEFORE"
-          (cd work/before && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p tickora-mine --example mine_shot && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p tickora-mine-mcp)
+          (cd work/before && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p tickora-mine --example mine_shot)
           export TICKORA_MINE_KIT="$PWD/work/kit"
           bash tools/mine_pictures/draw.sh target/release both target/pictures/before "$SIZE"
       - uses: actions/upload-artifact@v4
@@ -209,9 +215,9 @@ jobs:
             cp "$path" "work/pairs/${name}_1_before.png"
             cp "work/pictures/now/$name.png" "work/pairs/${name}_2_now.png"
           done
-          cp work/pictures/now/*_x[123].png work/dark/
+          cp work/pairs/*_x3_*.png work/dark/
           python -I tools/contact_sheet/contact_sheet.py work/pairs --out work/small/mine-next.jpg --columns 4 --width 720
-          python -I tools/contact_sheet/contact_sheet.py work/dark --out work/small/dark-choices.jpg --columns 3 --width 960
+          python -I tools/contact_sheet/contact_sheet.py work/dark --out work/small/dark.jpg --columns 2 --width 960
           du -sh work/small
       - uses: actions/upload-artifact@v4
         with:

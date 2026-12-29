@@ -10,7 +10,7 @@ mkdir -p "$out"
 
 while read -r -u 3 who strength name view; do
   [ "$who" = both ] || [ "$set_drawn" = now ] || continue
-  [ ! -s "$out/$name.png" ] || continue
+  [ ! -s "$out/$name.png" ] && [ ! -s "$out/10_$name.png" ] || continue
   if [ "$view" = --hands ]; then
     order=(--hands "$name")
   else
@@ -23,11 +23,13 @@ while read -r -u 3 who strength name view; do
   echo "$name took $((SECONDS - started)) s to draw on this processor"
 done 3< <(tr -d '\r' < "$here/views.txt")
 
-walk="$out/walk"
-mkdir -p "$walk"
-cp "$here/walk.json" "$walk/walk.json"
-"$programs/tickora-mine-mcp" scenario --record "$walk/walk.json"
-picture=$(find "$walk/pictures" -name '*.png' | head -1)
-cp "$picture" "$out/09_walk_1.png"
-rm -r "$walk"
-mv "$out/hands_pour_15_power.png" "$out/10_hands_pour_15_power.png"
+if [ ! -s "$out/09_walk_1.png" ]; then
+  walk="$out/walk"
+  mkdir -p "$walk"
+  cp "$here/walk.json" "$walk/walk.json"
+  "$programs/tickora-mine-mcp" scenario --record "$walk/walk.json"
+  picture=$(find "$walk/pictures" -name '*.png' | head -1)
+  cp "$picture" "$out/09_walk_1.png"
+  rm -r "$walk"
+fi
+[ ! -s "$out/hands_pour_15_power.png" ] || mv "$out/hands_pour_15_power.png" "$out/10_hands_pour_15_power.png"
