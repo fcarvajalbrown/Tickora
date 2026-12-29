@@ -1,0 +1,51 @@
+name: number-sheet
+
+on:
+  push:
+    branches: [check-art/marks]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: number-sheet
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - run: python -m pip install -q -r tools/requirements.txt
+      - name: Test the drawer of stains
+        run: python -I -m unittest discover -s tests/tools -p test_stain_sheets.py
+      - name: Make the sheet of the road numbers
+        if: ${{ !cancelled() }}
+        run: |
+          set -e
+          python -I tools/stain_sheets/stain_sheets.py --look --largest 1024 --only number
+          python -I tools/stain_sheets/stain_sheets.py --budget
+          ls -lR work/stains/made
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: number-look
+          path: work/stains/made/look
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: number-sheet
+          path: |
+            work/stains/made
+            !work/stains/made/look
+          retention-days: 14
