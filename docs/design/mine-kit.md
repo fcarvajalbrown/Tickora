@@ -188,11 +188,31 @@ Kit 35 passed and was drawn in the game (`work/night-look/mine-next/all2/now/`).
 
 No limit was raised. `laid.json` is the same as in kit 35.
 
+## Quiet rock, a log over the roof edge, coal as a seam, kit 37
+
+From `work/night-look/judge13/judgement.md` (5.5 of 10), faults 1, 3 and 5. This pass takes away. Written without running anything here. **The Bunker:** nearly flat walls with quiet surfaces; detail at broken corners and in a few cracks; a dark place has a cause.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Rock like foil, 03, 09, 16, 19 | These walls and roofs are `look_seam`: the scans `dark_rock` and `dark_rock_02`, full of creases, normals 0.9 and 1.6. The good rock of 17 is `look_shale`: the scan `rock_face_03` (`kit_stone`). Which wall 07 shows was not found | `look_seam` takes `kit_stone` in three tones, normals 0.9 to 1.1. The good walls keep 1.6 | `materials` in `kit.json` |
+| Folds in the shape | The relief of the same scans, and three breaks across every wall | The three coal walls have their relief smoothed over 14 cm and one break, where the coal ends and is cut back 2.5 to 4.5 cm. Other walls are as they were | `calm_cm`, `cut_back` in `rock.py` |
+| Level seams, 16 at y 345 and 440 | Most likely straight lines in the scan `dark_rock`: the breaks of the mesh lean, these do not. Read from the pictures, not proved | That scan is no longer on these walls | as above |
+| Roof hem like cloth, 09, 03 | One thin edge of rock in full view, with loose lumps under it | The edge ends at the lower roof, behind a round log 18 to 22 cm thick that goes into both walls. The lumps are gone | `bearer`, `step` in `rock.py` |
+| Black clouds on rock, 03, 16 | Masks painted on the corners of the mesh, 8 to 10 cm apart, so always soft: soot 97 per cent dark at chest height where no lamp is, and coal mixed into the shale by noise, by wet streaks and by soot | Those are gone. Smoke under the roof, runs of water, damp and unevenness at half strength or less; damp stays near the floor. Coal ends within 2.5 cm | `Lived`, `seam_paint` |
+| Black clouds on plaster, 12 | Soot by noise, up to 75 per cent, and dark damp | Soot 45 per cent with a sharp edge, damp half. The oiled brick of 10 is as it was | `soot`, `damp_shade` in `kit.json` |
+| Dark patches on the floor, 03 at 900,900 | Mud of the wet road | Half as dark; no other floor changed | `wet_shade` of `drain` |
+| One brown | Old wood was up to nine tenths brown; the pipe was orange | Old wood grey and darker at the foot; pipe dark brown with bare iron on its joints; coal and shale cooler | `STYLES` in `wood.py`, `rusty` in `litter.py` |
+| Ruled ends, 13 and 19 | The ground of the torn track faded along straight lines; the heap was cut off at both sides | Ragged outline with 42 small stones over it; the heap runs out under the floor at its sides, half its stones lie at its foot | `scattered` in `track.py`, `mounds`, `strewn` in `rock.py` |
+
+`laid.json` is not changed. No limit was raised. By count, a step between roofs has at most 560 triangles near (832 before), 132 and 34; the torn track has 336 more near and 112 more in the middle, none far. The other pieces keep their number, or nearly. A step now has two materials, so one draw call more each: not measured.
+
+**Not in the kit:** the wagon's planks and the gate's orange iron are other files. Stains laid by the engine (`mine.marks.json`) are not on this branch and were not changed; a cloud that is still there may be one of them, and `mine_shot --pick` tells. The baked light must be baked again, because walls and roof steps changed.
+
 ## Next step
 
-Run 52545217293 of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52545217293`. Nothing of kit 36 was run before it.
+Run **52567851354** of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52567851354`. It was still running when this was written, so nothing of kit 37 is tested or seen. Kit 36 passed as run 52545217293.
 
-- **If a test fails:** mend the form, not the limit. Likely first: triangles of the step between roofs (832 of 840 at most; lower `LIP_MOST`), chips of its edge (`CHIP_CM`), how much hangs near an open edge, contrast of the rail's line (`WORN`, `RUST` in `track.py`).
-- **If it passes, look at** `e12` (rails: dark, one thin line), `e13`, `e03` and `e09` (rock as scanned, no swirl), `s01` to `s04` and `e02` (roof edge: chipped, dark below, no row of teeth; from the lower side the under face must look like rock and not a shelf).
-- **Then the game:** 09, 13, 14, 16 and 19 beside those of `all2/now`. In 19 look at 985,150: if the black triangle is still there, run `mine_shot --pick` on it. In 16 see whether the scan's level lines are too plain again.
-- Then the time of a frame on this card with nothing else running, kit 34 and kit 36 in turn, for the joints' draw calls. Still open: a face between roofs for each kind of roof.
+- **If a test fails:** likely first are the new limits in `CalmWallsTest`, `LivedInRockTest` and `OldMaterialsTest`, which were reckoned and not run. Mend the form, or the number if the form is right in the pictures.
+- **If it passes, look at** `e04`, `e09`, `e10` and `e11` (rock calm, coal one dark band with a sharp broken edge, not black), `s01` to `s04` and `e02` (log over the roof edge, its ends in the rock and not in the air), `e12` and `e13` (stones over the ends), `e03` (must be as good as before).
+- **Then the game:** 03, 09, 12, 13, 16, 17 and 19 beside those of `all4/now`. Doubts: coal too dark in dark rooms (`seam_coal` tone), walls now too plain, a log under a brick arch.
+- Then the time of a frame on this card with nothing else running, kit 34 and kit 37 in turn. Still open: a face between roofs for each kind of roof.

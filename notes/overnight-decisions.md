@@ -1298,3 +1298,16 @@ Built on `overnight/kit` as kit 35, not yet seen when this was written. What Amn
 | How deep rails lie | on the dirt; half in it | half | `bank_cm` under `rail` in `kit.json` |
 | Under side of the lower roof beside a higher one | lit as before; a dark under face 30 cm deep; darker roofs everywhere | the under face, and shade on what hangs near the edge | `STEP_UNDER_CM`, `HANGING_DARK` in `rock.py` |
 | Straight lines in the scans of rock | keep, with darker veins; bend them in the picture; bend only near corners, which draws the picture out; another scan | keep: bending was tried in kit 35 and looked like wax | `veins` in `kit.json` |
+
+## The kit's quiet rock: open
+
+Built on `overnight/kit` as kit 37, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: nearly flat walls, quiet surfaces, detail only at broken corners and a few cracks, dark places with a cause, grey materials.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Rock of the coal walls and most roofs | the two creased scans with weaker normals; the scan of the shale road, already in the kit, in darker tones | the second, because the judge named that rock the best | `seam_coal`, `seam_shale`, `seam_pale` in `kit.json` |
+| Shape of the coal walls | three breaks and full relief, as before; smoothed, with one break where the coal ends; quite flat | the second | take `calm_cm` out of `kit.json` |
+| Lower edge between two roofs | another shape of rock; boards; packed stone; a round log from wall to wall | the log, few triangles and it hides the whole edge; one draw call more | `bearer` in `rock.py` |
+| Soot at chest height on rock | half as strong; gone | gone, because no lamp is there | `Lived` in `rock.py` |
+| Soot on plaster and brick | as before; 45 per cent with a sharp edge, but not on the oiled brick | the second | `soot` under `brick` and `brick_wet` in `kit.json` |
+| Old wood | brown and grey mixed; mostly grey | mostly grey | `STYLES` in `wood.py` |
