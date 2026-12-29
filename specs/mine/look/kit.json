@@ -41,20 +41,20 @@
   },
   "stains": {
    "marks/ochre": {"like": "marks/rust", "color": [1.7, 1.15, 0.6], "opacity": 0.8, "what": "iron that water left as it dried, paler and yellower than rust"},
-   "marks/broken": {"like": "marks/plaster", "color": [1.5, 1.6, 1.75], "opacity": 0.85, "what": "a face where a piece of rock came off not long ago: paler and colder than the old one"}
+   "marks/broken": {"like": "marks/plaster", "color": [0.8, 0.84, 0.92], "opacity": 0.7, "what": "a face where a piece of rock came off not long ago: paler and colder than the old one"}
   },
   "one": {
    "seam_coal": {"picture": "kit_stone", "tone": [52, 53, 57], "rough": 0.75, "bumps": 0.9},
-   "seam_shale": {"picture": "kit_stone", "tone": [96, 98, 102], "rough": 1.0, "bumps": 1.1},
-   "seam_pale": {"picture": "kit_stone", "tone": [104, 101, 95], "rough": 1.0, "bumps": 1.1},
-   "stone_shale": {"picture": "kit_stone", "tone": [100, 101, 102], "rough": 1.0, "bumps": 1.6},
-   "stone_fault": {"picture": "kit_stone", "tone": [97, 95, 91], "rough": 1.0, "bumps": 1.6},
-   "stone_ochre": {"picture": "kit_stone", "tone": [108, 82, 55], "rough": 1.0, "bumps": 1.6},
-   "stone_rust": {"picture": "kit_stone", "tone": [90, 63, 47], "rough": 1.0, "bumps": 1.6},
-   "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.6},
-   "look_dense": {"picture": "kit_stone", "tone": [84, 85, 88], "rough": 1.0, "bumps": 1.6},
+   "seam_shale": {"picture": "kit_stone", "tone": [72, 74, 78], "rough": 1.0, "bumps": 1.1},
+   "seam_pale": {"picture": "kit_stone", "tone": [80, 79, 75], "rough": 1.0, "bumps": 1.1},
+   "stone_shale": {"picture": "kit_stone", "tone": [74, 76, 78], "rough": 1.0, "bumps": 1.1},
+   "stone_fault": {"picture": "kit_stone", "tone": [72, 71, 68], "rough": 1.0, "bumps": 1.1},
+   "stone_ochre": {"picture": "kit_stone", "tone": [84, 66, 47], "rough": 1.0, "bumps": 1.1},
+   "stone_rust": {"picture": "kit_stone", "tone": [70, 50, 38], "rough": 1.0, "bumps": 1.1},
+   "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.1},
+   "look_dense": {"picture": "kit_stone", "tone": [63, 64, 67], "rough": 1.0, "bumps": 1.1},
    "lime_flaked": {"picture": "kit_lime_flaked", "surface": "kit_lime", "color": [1.0, 1.0, 1.0], "rough": 1.0, "bumps": 1.2},
-   "fault_rust": {"picture": "wall_coal", "color": [3.4, 1.7, 0.95], "rough": 1.0},
+   "fault_rust": {"picture": "wall_coal", "color": [2.0, 1.0, 0.57], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.9, 0.86, 0.82], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.44, 0.4, 0.38], "rough": 1.0, "bumps": 2.0},
    "brick_soot": {"picture": "floor_rock", "color": [0.3, 0.33, 0.42], "rough": 1.0, "bumps": 0.5},
@@ -95,10 +95,10 @@
    "coal_two_sides": {"material": "look_seam", "paint": "seam", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the chest, the pale band, shale above"},
    "coal_under_shale": {"material": "look_seam", "paint": "seam", "coal_top_cm": 88, "pale_cm": 20, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the hip, thick shale"},
    "coal_glitter": {"material": "look_seam", "paint": "seam", "coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7, "out_cm": 9.0, "in_cm": 8.0, "form_cm": 3.0, "most_cm": 10.0, "calm_cm": 14.0, "shine": 1.0, "what": "the face of the seam: coal to above the head, broken in cubes"},
-   "shale_low": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "lean_cm": 5.0, "what": "shale that presses in at the top, a foot of coal"},
-   "shale_held": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 2.5, "in_cm": 3.0, "form_cm": 1.0, "most_cm": 10.0, "back_cm": 7.0, "what": "the same shale cut back a hand behind pole lagging, so that the poles lie before it and not in it"},
-   "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "what": "rock under old white lime, flaked off low down and in the hollows"},
-   "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "what": "pale stone with rust red streaks, no coal"},
+   "shale_low": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "lean_cm": 5.0, "calm_cm": 14.0, "what": "shale that presses in at the top, a foot of coal"},
+   "shale_held": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 2.5, "in_cm": 3.0, "form_cm": 1.0, "most_cm": 10.0, "back_cm": 7.0, "calm_cm": 14.0, "what": "the same shale cut back a hand behind pole lagging, so that the poles lie before it and not in it"},
+   "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "calm_cm": 14.0, "what": "rock under old white lime, flaked off low down and in the hollows"},
+   "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "pale stone with rust red streaks, no coal"},
    "brick": {"material": "look_brick", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "what": "old brick that bulges, soot high up, lost faces low down"},
    "brick_wet": {"material": "look_brick_damp", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "wet": 0.7, "what": "the same brick where water runs down it"},
    "brick_oiled": {"material": "look_brick_oiled", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.0, "most_cm": 5.0, "wet": 0.4, "what": "the same brick black with oil to the shoulder"},
@@ -192,8 +192,8 @@
  },
  "joints": {
   "variants": 2,
-  "triangles": [400, 130, 40],
-  "what": "a broken, rounded edge of rock over the line where two walls meet: in a corner, and where a wall of one rock goes on as another. It is painted like the end of the wall it belongs to"
+  "triangles": [400, 170, 50],
+  "what": "stones laid up over the line where two walls meet: in a corner, round the edge of a block of rock where a road turns off, and where a wall of one rock goes on as another, with a few loose ones at the foot. They are painted like the end of the wall they belong to"
  },
  "rail": {
   "triangles": [2600, 640, 170], "straight": 3, "sleepers_cm": [56, 110, 13, 7], "gauge_cm": 60, "top_cm": 3.4, "sunk_cm": [-1.2, 0.2], "rail_cm": 6.0, "bank_cm": 4.0, "bank_wide_cm": 9.0, "most_high_cm": 9.4,

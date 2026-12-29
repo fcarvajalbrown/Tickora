@@ -17,6 +17,13 @@ LOOSE = ("coal", "rock", "slate")
 LOOSE_WOOD = "timber"
 ALCOVE_MOUTH_CM = 85.0
 WOOD_ROWS = (7, 1, 1)
+MOUTH_HIGH_CM = 91.0
+MOUTH_PROP_CM = (13.0, 16.5)
+MOUTH_OUT_CM = 4.0
+MOUTH_AT_CM = (104.0, 109.0)
+MOUTH_LINTEL_CM = (244.0, 262.0)
+MOUTH_SIDES = (12, 7, 4)
+MOUTH_ROWS = (3, 2, 1)
 POSTS_CM = (-100.0, 0.0, 100.0)
 CLEAR_OF_A_POST_CM = 17.0
 ROCK_TILE_CM = 300.0
@@ -136,7 +143,21 @@ def alcove(spec, rock, told, level):
     made = rock.alcove(told["wall"], told["index"], level)
     material = spec["walls"]["kinds"][told["wall"]]["material"]
     fallen = debris.mouth([told["index"]], level, ALCOVE_MOUTH_CM, ground_cm)
-    return {**made, material: np.concatenate([made[material], fallen])}
+    return {**made, material: np.concatenate([made[material], fallen]), wood.TIMBER: mouth_timber(told["index"], level)}
+
+
+def mouth_timber(index, level):
+    rng = np.random.default_rng([SEED, 13, index])
+    sides, rows = MOUTH_SIDES[level], MOUTH_ROWS[level]
+    made = []
+    for side in (-1.0, 1.0):
+        prop = wood.log(rng.spawn(1)[0], MOUTH_HIGH_CM + 6.0, rng.uniform(*MOUTH_PROP_CM), sides, rows)
+        made.append(shapes.moved(prop, shapes.turn("x", side * rng.uniform(0.5, 3.5)), np.array([MOUTH_OUT_CM, -6.0, side * rng.uniform(*MOUTH_AT_CM)]) / shapes.METRE))
+    long = rng.uniform(*MOUTH_LINTEL_CM)
+    lintel = wood.log(rng.spawn(1)[0], long, rng.uniform(*MOUTH_PROP_CM) + 2.0, sides, rows)
+    lintel = wood.lying(lintel, "z", (0.0, 0.0, 0.0), 0.0, long)
+    made.append(shapes.moved(lintel, shapes.turn("x", rng.uniform(-1.5, 1.5)), np.array([MOUTH_OUT_CM, MOUTH_HIGH_CM + 6.0, rng.uniform(-5.0, 5.0)]) / shapes.METRE))
+    return wood.toned(np.concatenate(made), [97, index], "old")
 
 
 def rusty(corners, key, bare=0.0):

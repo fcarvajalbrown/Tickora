@@ -137,7 +137,7 @@ class LaidTest(unittest.TestCase):
             right = (side + 1) % 4
             beside = (tile[0] + lay.SIDES[right][0], tile[1] + lay.SIDES[right][1])
             corner = [-lay.CORNERS[side][0] * lay.HALF_CM, lay.CORNERS[side][1] * lay.HALF_CM]
-            joints = [piece for piece in self.table["tiles"][f"{tile[0]},{tile[1]}"] if piece[0].startswith("look_joint") and piece[1:3] == corner and piece[4] == (side * 90.0 + 180.0) % 360.0]
+            joints = [piece for piece in self.table["tiles"][f"{tile[0]},{tile[1]}"] if piece[0].startswith(("look_joint_in", "look_joint_line")) and piece[1:3] == corner and piece[4] == (side * 90.0 + 180.0) % 360.0]
             there = seen.get((tile, right)) or seen.get((beside, side))
             rocky = there is not None and any(lay.of_loose_rock(SPEC, name) for name in (here, there))
             meets = (tile, right) in seen or there is not None and lay.family(SPEC, here) != lay.family(SPEC, there)
@@ -412,44 +412,44 @@ class BrokenEdgesTest(unittest.TestCase):
                 self.assertLess(np.abs(hollow[:, 2]).max(), 125.0, (name, level))
                 self.assertLess(hollow[:, 1].max(), 115.0, (name, level))
 
-    def test_the_breaks_of_a_wall_lean_and_no_two_walls_break_at_the_same_height(self):
-        along = np.linspace(-rock.HALF, rock.HALF, 39)
-        found = [rock.break_lines(along, [1, 3, index]) for index in range(8)]
-        for index, lines in enumerate(found):
-            for line in lines:
-                self.assertGreater(np.ptp(line), 10.0, index)
-            for low, high in zip(lines, lines[1:]):
-                self.assertGreater((high - low).min(), rock.BREAKS_APART_CM - 1e-6, index)
-        for line in range(len(rock.BREAKS_CM)):
-            self.assertGreater(np.ptp([lines[line][6] for lines in found]), 10.0, line)
+    def test_the_line_between_coal_and_stone_is_level_and_broken_in_small_steps(self):
+        for name, kind in SPEC["walls"]["kinds"].items():
+            if "calm_cm" not in kind:
+                continue
+            for index in range(SPEC["walls"]["pieces"]):
+                _, points, lines, _ = self.rock.wall_points(name, index, 0)
+                self.assertLess(np.abs(lines[0] - kind["coal_top_cm"]).max(), 2.5, (name, index))
+                self.assertGreater(len(np.unique(lines[0].round(2))), 5, (name, index))
+                self.assertGreater((np.diff(lines[0]) == 0.0).mean(), 0.2, (name, index))
+                self.assertLess(np.abs(points[..., 1] - lines[0]).max(axis=1).min(), 1e-6, (name, index))
 
-    def test_rows_stay_in_order_where_a_break_draws_them_together_at_every_distance(self):
-        for columns, rows in SPEC["walls"]["grid"]["layers"]:
-            up, along = np.meshgrid(np.linspace(0.0, 250.0, rows + 1), np.linspace(-150.0, 150.0, columns + 1), indexing="ij")
-            for index in range(8):
-                flat = np.stack([np.zeros_like(up), up, along], axis=-1)
-                inside = rock.walls.eased(150.0 - np.abs(along), 0.0, 40.0)
-                made = rock.broken(flat, inside, [1, 3, index])
-                self.assertGreater(np.diff(made[..., 1], axis=0).min(), 0.5, (rows, index))
-                self.assertEqual(np.abs(made[:, [0, -1], 0]).max(), 0.0, (rows, index))
-                self.assertLess(made[..., 0].min(), -4.0, (rows, index))
-
-    def test_the_edge_over_a_joint_is_broken_ends_behind_both_walls_and_keeps_out_of_the_way(self):
+    def test_stones_over_a_joint_are_laid_up_unevenly_and_keep_out_of_the_way(self):
         for name in (name for name in self.names if name.startswith("look_joint")):
             way, kind, index = name.split("_")[2], "_".join(name.split("_")[3:-1]), rock.LETTERS.index(name[-1])
             for level in range(3):
                 corners = next(iter(self.rock.joint(way, kind, index, level).values()))
                 self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
-                key = [10, list(SPEC["walls"]["kinds"]).index(kind), index, int(way == "in")]
-                points, _ = rock.joint_points(key, way == "in", *rock.JOINT_GRID[level], rock.JOINT_BEHIND_CM * (level == 2))
-                self.assertLess(points[..., [0, 2]].max(), RULES["solid_reach_from_wall_cm"], (name, level))
-                first, last = points[:, 0], points[:, -1]
-                behind = (first[:, 2], last[:, 0]) if way == "in" else (first[:, 0], last[:, 0])
-                self.assertLess(max(edge.max() for edge in behind), -1.0, (name, level))
-                if level == 0:
-                    middle = np.hypot(points[:, 4, 0], points[:, 4, 2]) if way == "in" else points[:, 4, 0]
-                    self.assertGreater(middle.min(), 2.0, name)
-                    self.assertGreater(np.ptp(middle), 3.0, name)
+                points = corners[..., :3].reshape(-1, 3) * shapes.METRE
+                self.assertLess(points[points[:, 1] > 30.0][:, [0, 2]].max(), 34.0, (name, level))
+                self.assertLess(points[:, 1].min(), 0.0, (name, level))
+                self.assertGreater(points[:, 1].max(), 235.0, (name, level))
+            key = [10, list(SPEC["walls"]["kinds"]).index(kind), index, rock.STACK_WAYS.index(way)]
+            outline = np.array([(edge, high[0]) for low, high in rock.courses(way, key, 0) for edge in (low[1], high[1])])
+            self.assertLess(forms.straight_run(outline, 1.0), 60.0, name)
+            self.assertGreater(len(scan_import.islands(self.rock.joint(way, kind, index, 0)[SPEC["walls"]["kinds"][kind]["material"]])), 12, name)
+
+    def test_the_mouth_of_an_alcove_stands_behind_two_props_and_a_log(self):
+        for name in SPEC["litter"]["alcoves"]:
+            for level in range(3):
+                made = litter.piece(SPEC, self.rock, ROOT, f"look_litter_{name}", level)
+                wooden = made[wood.TIMBER][..., :3].reshape(-1, 3) * shapes.METRE
+                for side in (-1.0, 1.0):
+                    prop = wooden[(wooden[:, 2] * side > 90.0) & (wooden[:, 1] < 60.0)]
+                    self.assertLess(prop[:, 1].min(), 0.0, (name, level))
+                    self.assertLess(prop[:, 2].min() if side > 0.0 else -prop[:, 2].max(), 102.0, (name, level))
+                    self.assertGreater(prop[:, 2].max() if side > 0.0 else -prop[:, 2].min(), 108.0, (name, level))
+                log = wooden[np.abs(wooden[:, 2]) > 119.0]
+                self.assertTrue(80.0 < log[:, 1].min() < 95.0 and log[:, 1].max() > 98.0, (name, level))
 
     def test_where_a_picture_changes_side_the_rock_is_dark_like_a_crack(self):
         flat = np.array([[[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]], [[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 1.0]]])
@@ -485,16 +485,19 @@ class CalmWallsTest(unittest.TestCase):
     def setUpClass(cls):
         cls.rock = kit().rock()
 
-    def test_rock_of_the_seam_is_the_scan_of_the_shale_road_with_a_weaker_relief(self):
+    def test_all_rock_is_one_scan_with_a_weak_relief_and_darker_than_sandstone(self):
         materials = SPEC["materials"]
-        good = materials["one"][materials["layers"]["look_shale"]["layers"][1]]
-        for name in materials["layers"][road.SEAM]["layers"]:
-            self.assertEqual(materials["one"][name]["picture"], good["picture"], name)
-            self.assertLess(materials["one"][name]["bumps"], 0.75 * good["bumps"], name)
+        for layers in (road.SEAM, "look_shale", "look_fault"):
+            for name in materials["layers"][layers]["layers"]:
+                entry = materials["one"][name]
+                self.assertEqual(entry["picture"], "kit_stone", name)
+                self.assertLessEqual(entry["bumps"], 1.1, name)
+                self.assertLess(np.mean(entry["tone"]), 82.0, name)
 
     def test_the_face_above_the_seam_is_nearly_flat(self):
-        self.assertEqual(len(self.KINDS), 3)
-        for kind in self.KINDS:
+        rocky = [name for name, kind in SPEC["walls"]["kinds"].items() if kind.get("paint") in rock.BED_PAINTS]
+        self.assertEqual(len(rocky), 7)
+        for kind in rocky:
             for index in range(SPEC["walls"]["pieces"]):
                 _, points, lines, _ = self.rock.wall_points(kind, index, 0)
                 above = points[points[..., 1].min(axis=1) > lines[0].max() + 8.0]

@@ -330,6 +330,31 @@ def named_walls(mine, tile):
     return [(side, next(names)) for side, rock in enumerate(mine.rock_sides(tile)) if rock]
 
 
+def outer_corners(mine, seen):
+    found = {}
+    for (tile, side), name in seen.items():
+        for step in (1, 3):
+            ahead = (side + step) % 4
+            past = (tile[0] + SIDES[ahead][0], tile[1] + SIDES[ahead][1])
+            if mine.open(past) and mine.open((past[0] + SIDES[side][0], past[1] + SIDES[side][1])):
+                found.setdefault((past, side if step == 3 else (side + 3) % 4), []).append((tile, name))
+    return found
+
+
+def outer_joints(mine, seen):
+    found = {}
+    for (past, corner), faces in sorted(outer_corners(mine, seen).items()):
+        rocks = [name for _, name in sorted(faces) if of_loose_rock(mine.spec, name)]
+        if not rocks:
+            continue
+        tile = past if past in mine.tiles else min(faces)[0]
+        row, column = CORNERS[corner]
+        pick = (past[0] + past[1] + corner) % mine.spec["joints"]["variants"]
+        at = [(tile[0] - past[0]) * 2.0 * HALF_CM - row * HALF_CM, (past[1] - tile[1]) * 2.0 * HALF_CM + column * HALF_CM]
+        found.setdefault(tile, []).append([f"look_joint_out_{rock_kind(rocks[0])}_{letter(pick)}", *at, 0.0, (corner * 90.0 + 180.0) % 360.0])
+    return found
+
+
 def joints_of(mine, tile, seen):
     found = []
     for side in range(4):
@@ -452,8 +477,9 @@ def laid(spec, root):
         if not any(piece[0] == hung["piece"] for piece in tiles[key]):
             tiles[key].append([hung["piece"], 0.0, 0.0, lamps[key] - hung["level_cm"], cable_yaw(mine, tile)])
     seen = walls_by_side(mine)
+    outer = outer_joints(mine, seen)
     for tile in mine.tiles:
-        tiles[f"{tile[0]},{tile[1]}"].extend(joints_of(mine, tile, seen))
+        tiles[f"{tile[0]},{tile[1]}"].extend(joints_of(mine, tile, seen) + outer.get(tile, []))
     return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps, "cleared": cleared(mine)}
 
 
