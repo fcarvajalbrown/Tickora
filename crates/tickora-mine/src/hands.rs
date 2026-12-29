@@ -33,7 +33,7 @@ const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [54.0, 17.0, -16.0];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
-const CAN_SET_DOWN: [f64; 3] = [-15.0, -4.0, -46.0];
+const CAN_SET_DOWN: [f64; 3] = [-20.0, -9.0, -42.0];
 const CAN_YAW: f64 = -100.0;
 const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 3.0, 17.0];
 const CAN_POURS: f64 = 58.0;
@@ -1540,7 +1540,7 @@ mod tests {
             let runner = fetch(ticks);
             pose(runner.sim(), runner.tick(), false).carrying.unwrap()[2]
         };
-        assert!(height(1) < CAN_REST[2] - 44.0);
+        assert!(height(1) < CAN_REST[2] + CAN_SET_DOWN[2] + 2.0);
         for ticks in 1..REACH_TICKS {
             let step = height(ticks + 1) - height(ticks);
             assert!((-1.0..7.0).contains(&step), "{ticks}: {step}");
@@ -1559,7 +1559,7 @@ mod tests {
         };
         assert!(at(REACH_TICKS).pouring.abs() < 1.0);
         assert!(at(REACH_TICKS / 2).pouring > CAN_POURS * 0.9);
-        assert!(at(1).carrying.unwrap()[2] < CAN_REST[2] - 44.0);
+        assert!(at(1).carrying.unwrap()[2] < CAN_REST[2] + CAN_SET_DOWN[2] + 2.0);
         assert!(at(0).carrying.is_none());
     }
 
