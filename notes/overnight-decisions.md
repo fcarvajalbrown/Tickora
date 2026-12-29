@@ -1311,3 +1311,13 @@ Built on `overnight/kit` as kit 37, not yet seen when this was written. What Amn
 | Soot at chest height on rock | half as strong; gone | gone, because no lamp is there | `Lived` in `rock.py` |
 | Soot on plaster and brick | as before; 45 per cent with a sharp edge, but not on the oiled brick | the second | `soot` under `brick` and `brick_wet` in `kit.json` |
 | Old wood | brown and grey mixed; mostly grey | mostly grey | `STYLES` in `wood.py` |
+
+## What people left in the roads: open
+
+Built on `overnight/kit` as kit 38. What Amnesia does: The Bunker keeps small groups of litter with bare floor between (the judge's reading of `steam-0` and `steam-2`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How many groups | one in each room the judge named; one in reach of every tile; clutter everywhere | the second, 24 groups: nobody walks 9 m without a trace, and three quarters of the tiles stay empty | lines `look_things_used_*` in `kit.json`, then `lay.py` |
+| What lies there | tools and food of miners; also papers, cards, clothes with names | only tools, tins, bottles, sacks: nothing that tells the story | `used` in `kit.json` |
+| What throws a shadow | the seen shape; a stick or a drum; nothing | a stick or a drum, because shadow maps have 3,764 triangles left | `stick`, `drum` in `left.py` |

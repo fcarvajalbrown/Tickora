@@ -208,7 +208,38 @@ From `work/night-look/judge13/judgement.md` (5.5 of 10), faults 1, 3 and 5. This
 
 **Not in the kit:** the wagon's planks and the gate's orange iron are other files. Stains laid by the engine (`mine.marks.json`) are not on this branch and were not changed; a cloud that is still there may be one of them, and `mine_shot --pick` tells. The baked light must be baked again, because walls and roof steps changed.
 
+## What people left, in every road, kit 38
+
+Level pass 8, set dressing. From `work/night-look/judge13/judgement.md`, fault 5: many views have no trace of a person. **The Bunker:** small groups of litter, the rest of the floor empty.
+
+**What was bare.** `python tools/mine_kit/lay.py --bare` names every tile from which nothing a person left is seen: three tiles ahead (9 m) and round the first corners. It counts what stands in `left` in `kit.json` and the things of the boarded road, and not the wreck, the generator, the game's three old shovels or its sacking. Before: 122 of 166 tiles, in 14 places: b, c, d, e, g, h, i, j, k, l, m, o, p, q, s and the machine room n were bare in whole or in part; a, f and r were not. Now: none.
+
+**24 groups**, `look_things_used_*`, one or two to a place, at least two tiles from any other. Each is a line of three to six parts in `left.used` of `kit.json`; the first is the one clear thing.
+
+| Place | Group |
+| --- | --- |
+| b, long haulage | sledge, rope, flask, plank; at the barricade a box, two planks, a cup |
+| c, white gallery | bucket with a brush and spilled lime, a sack; further south a pole, a cup, a sack |
+| d, props | two thin props, wedges, axe, chips |
+| e, crushed gallery | broken log, sledge on the floor, wedges |
+| g, cart loop | two spades and coal; a plank, a tipped can, rope; at the wreck a pick, a tipped bucket, coal |
+| h, i | box, axe, can, wedges; box upside down, bottle, cup, sack; in the side road a log, saw, flask |
+| j, k, l | burnt-out lantern, rope, sledge; pick, coal, flask, sack; a log to sit on, two bottles, flask, cloth; plank, can, sack |
+| m, n | spade, bucket, coal, cup; two cans, a black rag, cup |
+| o, the end wall of 03 and 16 | spade, bucket on a plank, rope |
+| p, q, s | rope, lantern, wedges, axe; pick, log, flask; short spade, two sacks to kneel on, coal; sack, can, bottle; saw, log, wedges, sawdust |
+
+Nothing here tells the story. All is within 35 cm of a wall and rests on the ground or touches what does; grid and collision are as they were. New forms: sack, rope coil, wedges, box, brush. The rest are the scans and tins the kit had.
+
+**Cost.** All 24 near: about 13,000 triangles, at most 1,800 each, 600 in the middle. The shadow is thrown by sticks and drums, at most 52 triangles a group; sacks, chips, cups and bottles throw none or nearly none. Each group is two to four draw calls. **Frame time and the triangles of the heaviest view are not measured.**
+
+**Checked here:** 76 tests pass, `mine_kit.py --measure --only look_things` finds none of 32 pieces over its limit, afloat, in a post or in the way, with the real scans. `tools/mine_kit/left_sheet.py` draws the groups in plain colours without Blender; seen: every thing reads but the sack, which may still look like a flat stone until its cloth is on it.
+
+`laid.json` **is changed**: 24 pieces more, and other bare sides of floors. It goes into the game only with a kit made from this commit, or those tiles fall back to the old look. The baked light must be made again.
+
 ## Next step
+
+**Kit 38 first:** read the newest run of `art` on `overnight/art-wood`, job `kit` (`gh run list --workflow art --branch overnight/art-wood`). If its commit is still 52511632, kit 38 was not sent: a push there stops run 52568265830 of kit 37, so wait for that one, then `git push origin overnight/kit:overnight/art-wood`. Look at `u01` to `u05`: a sack that reads as a stone gets a lower `size`; a thing too clean, `USED_SHADE` and `USED_TIN` in `left.py`. Then in the game 03, 14, 16 and 19, and the test of the heaviest view: if it is over, take parts out of the group named, never raise the limit. What follows is of kit 37.
 
 Run **52567851354** of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52567851354`. It was still running when this was written, so nothing of kit 37 is tested or seen. Kit 36 passed as run 52545217293.
 
