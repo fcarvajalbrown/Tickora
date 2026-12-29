@@ -12,6 +12,7 @@ INTO_COSTS = 8.0
 EFFORT_COSTS = 0.00003
 ALONG_A_BONE = np.linspace(0.0, 1.0, 6)
 THUMB_TURNS = (range(-60, 41, 10), range(0, 61, 10), range(0, 61, 15), range(0, 76, 15))
+THUMB_TRIES = 24
 THUMB_STEPS = (5, 5, 2, 2, 1, 1)
 THUMB_LIMITS = ((-60, 45), (0, 65), (0, 65), (0, 80))
 OVER = (2, 3)
@@ -65,11 +66,17 @@ class Thumb:
         into = np.maximum(FINGER_GIVES_M - gaps.min(axis=0), 0.0).sum()
         return away + INTO_COSTS * float(into) + EFFORT_COSTS * sum(abs(turn) for turn in turns)
 
-    def fold(self):
-        best = min(product(*THUMB_TURNS), key=self.looseness)
+    def settled(self, best, limits):
         for step in THUMB_STEPS:
-            near = [[turn for turn in (at - step, at, at + step) if low <= turn <= high] for at, (low, high) in zip(best, THUMB_LIMITS)]
+            near = [[turn for turn in (at - step, at, at + step) if low <= turn <= high] for at, (low, high) in zip(best, limits)]
             best = min(product(*near), key=self.looseness)
+        return best
+
+    def fold(self, least_bends=(0, 0)):
+        limits = (*THUMB_LIMITS[:2], *((least, most) for least, (_, most) in zip(least_bends, THUMB_LIMITS[2:])))
+        allowed = [[turn for turn in turns if low <= turn <= high] for turns, (low, high) in zip(THUMB_TURNS, limits)]
+        starts = sorted(product(*allowed), key=self.looseness)[:THUMB_TRIES]
+        best = min((self.settled(start, limits) for start in starts), key=self.looseness)
         swing, down, second, third = best
         across = Vector(about(self.down, down) @ about(self.normal, swing) @ np.array(self.across))
         gaps = self.gaps(best)

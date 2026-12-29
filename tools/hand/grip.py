@@ -141,7 +141,7 @@ def turned_about(head, degrees):
 def tilted_over(flesh, on_bar, bar, ahead, up, spec):
     skin = np.any([flesh.part(name) for name in ("wrist", *(f"metacarpal{index}" for index in METACARPALS))], axis=0)
     points = flesh.now()[skin]
-    for degrees in range(MOST_TILT + 1):
+    for degrees in range(spec["heel_up"], MOST_TILT + 1):
         turn = math.radians(degrees)
         level = ahead * math.cos(turn) + up * math.sin(turn)
         near = on_bar - level * spec["next_bar"]
