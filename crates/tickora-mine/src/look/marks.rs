@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use tickora_core::rng::Rng;
-use tickora_render::decal::{DecalBox, DecalLook, Marks};
+use tickora_render::decal::{DecalBox, DecalLook, Marks, Stain};
 use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
 use tickora_render::{Mesh, MeshInstance, Rotator};
 
@@ -44,6 +44,8 @@ const AMOUNTS: [(&str, f64); 9] = [
     ("look_floor_lime_", 0.55),
     ("look_floor_bark_", 0.55),
 ];
+const CUTS: &str = "marks/axe";
+const CUTS_IN_OLD_WOOD: [f32; 3] = [0.1, 0.1, 0.112];
 pub(super) const STAINED_LEVELS: usize = 2;
 
 pub(super) struct Standing<'a> {
@@ -144,6 +146,13 @@ fn thinned(rules: &Rules, amount: f64) -> Rules {
     rules
 }
 
+fn aged(mut stain: Stain) -> Stain {
+    if &*stain.material == CUTS {
+        stain.color = CUTS_IN_OLD_WOOD;
+    }
+    stain
+}
+
 fn things(spot: &Spot<'_>, sides: &[[f64; 2]; 4]) -> Vec<(String, &'static str, [f64; 3])> {
     let [x, y] = spot.middle;
     let mut found = vec![("way/middle".to_string(), "way", [x, y, HIP_CM])];
@@ -240,7 +249,7 @@ pub(super) fn laid(
                 stained.said.push(said);
             }
         }
-        let stains = layout.laid.into_iter().map(|laid| laid.stain);
+        let stains = layout.laid.into_iter().map(|laid| aged(laid.stain));
         let stains: Vec<_> = stains.collect();
         stained.stains += stains.len();
         let placed: Vec<(&MeshInstance, Vec<Arc<Mesh>>)> = (instances.iter().zip(&spot.pieces))
@@ -258,6 +267,7 @@ pub(super) fn laid(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tickora_render::decal::Paints;
 
     const TABLE: &str = include_str!("../../../../specs/mine/look/laid.json");
     const FLOOR: &str = "look_floor_";
@@ -276,6 +286,20 @@ mod tests {
                 rule.name
             );
         }
+    }
+
+    #[test]
+    fn only_axe_cuts_are_darkened_to_the_old_wood_and_their_rule_names_them() {
+        let bounds = DecalBox {
+            centre: [0.0; 3],
+            rotation: Rotator::default(),
+            size: [10.0; 3],
+        };
+        let of = |material| aged(Stain::new(material, Paints::Covers, bounds)).color;
+        assert_eq!(of(CUTS), CUTS_IN_OLD_WOOD);
+        assert_eq!(of("marks/chalk"), [1.0; 3]);
+        let rules = Rules::parse(FILE, RULES).unwrap();
+        assert!(rules.rules.iter().any(|rule| rule.material == CUTS));
     }
 
     #[test]
