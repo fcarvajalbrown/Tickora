@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 import tin
-from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
+from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, held_folds, wrinkles
 
 COAL = np.array((0.012, 0.012, 0.013))
 COAL_MOST = 0.68
@@ -296,7 +296,7 @@ def sleeve(out, size, quality):
     frayed = along < thread_ends
     loose = frayed & (np.floor(warp / 2.0) % 2.0 == 0.0)
     fine = weave + round_the_arm + hem - 0.0003 * stitch + seam + pucker + wrinkles(u, v) - 0.0003 * (frayed & ~loose)
-    big = big_folds(u, v) + wrinkles(u, v)
+    big = held_folds(u, v) + wrinkles(u, v)
     wide = round(30 * (size / 1024) ** 2)
     round_about = blurred(big, wide)
     valley = np.clip((round_about - big) / 0.0025, 0.0, 1.0)

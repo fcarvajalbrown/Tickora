@@ -7,11 +7,17 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "hand"))
+
+from holds import LANTERN_TURNS
+
 GEN = ROOT / "assets" / "gen"
 CAN_REST, CAN_LEANS, CAN_TURNS = Vector((0.57, -0.19, -0.19)), 24.0, 22.0
-CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.09, -0.025, 0.19)), -58.0
+CAN_POURS_AT, CAN_POURS, CAN_LEANS_POURED = CAN_REST + Vector((0.09, -0.004, 0.203)), -58.0, 36.0
 LAMP_REST = Vector((0.44, 0.215, -0.12))
 LAMP_FIST = LAMP_REST + Vector((0.25, 0.0, 0.154))
+LANTERN_MIDDLE = Vector((0.25, 0.0, 0.0))
+LIGHT_FOR_THE_HAND = LAMP_REST + Vector((0.12, -0.19, 0.255))
 SHUTTER_OPEN = Vector((0.0, 0.0, -0.09))
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
@@ -24,6 +30,7 @@ EYE_ANGLE = 80.0
 SCENES = {
     "hand": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("held", (0.0, 0.0, 0.0), CAN_REST, 30.0),
         ("beside", CAN_REST + Vector((-0.1, 0.4, 0.15)), CAN_REST, 40.0),
         ("fingers", CAN_REST + Vector((0.38, 0.12, 0.08)), CAN_REST, 40.0),
         ("above", CAN_REST + Vector((-0.05, -0.02, 0.45)), CAN_REST, 40.0),
@@ -31,10 +38,12 @@ SCENES = {
     ),
     "pour": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("held", (0.0, 0.0, 0.0), CAN_POURS_AT, 30.0),
         ("near", CAN_POURS_AT + Vector((-0.3, 0.3, 0.1)), CAN_POURS_AT, 45.0),
     ),
     "lamp": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
+        ("held", (0.0, 0.0, 0.0), LAMP_FIST - Vector((0.0, -0.03, 0.04)), 24.0),
         ("near", LAMP_FIST + Vector((-0.24, -0.2, 0.08)), LAMP_FIST, 40.0),
         ("thumb", LAMP_FIST + Vector((-0.03, -0.36, 0.0)), LAMP_FIST, 32.0),
         ("fingers", LAMP_FIST + Vector((0.34, -0.12, 0.02)), LAMP_FIST, 32.0),
@@ -172,13 +181,15 @@ def staged(scene, near, hand):
     materials = {}
     thing = lambda name: load(near / f"{name}.glb", materials)
     if scene == "lamp":
-        moved([*load(hand / "hand_lamp.glb", materials), *load(hand / "hand_lantern.glb", materials)], Matrix.Translation(LAMP_REST))
+        turned = Matrix.Translation(LANTERN_MIDDLE) @ Matrix.Rotation(math.radians(LANTERN_TURNS), 4, "Z") @ Matrix.Translation(-LANTERN_MIDDLE)
+        moved(load(hand / "hand_lamp.glb", materials), Matrix.Translation(LAMP_REST))
+        moved(load(hand / "hand_lantern.glb", materials), Matrix.Translation(LAMP_REST) @ turned)
         moved(load(hand / "hand_lamp_shutter.glb", materials), Matrix.Translation(LAMP_REST + SHUTTER_OPEN))
         return
     if scene in ("hand", "pour"):
         fist = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(CAN_TURNS), 4, "Z") @ Matrix.Rotation(math.radians(-CAN_LEANS), 4, "Y")
         if scene == "pour":
-            fist = Matrix.Translation(CAN_POURS_AT) @ Matrix.Rotation(math.radians(CAN_POURS), 4, "X")
+            fist = Matrix.Translation(CAN_POURS_AT) @ Matrix.Rotation(math.radians(CAN_POURS), 4, "X") @ Matrix.Rotation(math.radians(-CAN_LEANS_POURED), 4, "Y")
         moved(load(hand / "hand_carry.glb", materials), fist)
         held = fist @ Matrix.Rotation(math.radians(CAN_TURN), 4, "Z") @ Matrix.Scale(CAN_SCALE, 4) @ Matrix.Translation(-CAN_HANDLE)
         moved(thing("near_can"), held)
@@ -229,7 +240,7 @@ def drawn(scene, views, args, prepare=None):
         camera.location = eye
         camera.rotation_euler = looking.to_track_quat("-Z", "Y").to_euler()
         if scene in ("hand", "pour", "lamp"):
-            lamp.location, lamp.data.energy = (0.5, 0.28, 0.05), 16.0
+            lamp.location, lamp.data.energy = LIGHT_FOR_THE_HAND, 16.0
         else:
             left = Vector((0.0, 0.0, 1.0)).cross(looking).normalized()
             lamp.location = eye + left * 0.35 - Vector((0.0, 0.0, 0.1))
@@ -245,6 +256,7 @@ def main():
     parser.add_argument("--out", required=True)
     parser.add_argument("--near", type=Path, default=GEN / "near" / "meshes")
     parser.add_argument("--hand", type=Path, default=GEN / "hand" / "meshes")
+    parser.add_argument("--views", nargs="*")
     parser.add_argument("--samples", type=int, default=40)
     parser.add_argument("--width", type=int, default=960)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -263,7 +275,7 @@ def main():
                         item.hide_render = group != name
         else:
             staged(scene, args.near, args.hand)
-        drawn(scene, SCENES[scene], args, prepare)
+        drawn(scene, [view for view in SCENES[scene] if args.views is None or view[0] in args.views], args, prepare)
 
 
 if __name__ == "__main__":

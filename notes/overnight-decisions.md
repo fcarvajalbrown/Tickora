@@ -1955,3 +1955,13 @@ Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs
 | --- | --- | --- | --- | --- |
 | How orange the open lantern's light is | a. 1.0, 0.68, 0.4: stone stays grey, rust brown, paint yellow (recommended). b. 1.0, 0.52, 0.18 as before: everything near it one orange brown | a. | `steam-0`, `steam-2`, `steam-4`: warm light in which things keep their own colour | `open_colour` in `LANTERN`, `look/mod.rs` |
 | How bright a wall within arm's reach gets | a. Softer near the flame, `open_near_soft_cm` 130, as bright as before from 2 m on (recommended). b. 100 as before | a. | Near light in The Bunker is warm but small; how HPL3 limits it is not known to us | the same place |
+
+## Two closed fists and the sleeve (open, for Felipe)
+
+On `overnight/fists`; `docs/design/near-things.md`, "Two closed fists and a sleeve with folds". Seen in Blender, not yet in the game.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the lantern hangs in the left hand | a. Turned by 50 degrees, the fist seen from the thumb's side (recommended: the wire crosses the palm). b. Turned by 67: the wire in the middle, but a tube before the flame. c. Not turned, as before | a. | The hand closes round what it holds and the thumb presses (`steam-1`, `steam-4`) | `LANTERN_TURNS` in `hands.rs` and `tools/hand/holds.py`, then make the hand again |
+| How the arm pours | a. Forearm from the side, fist and can lean 36 degrees to the eye (recommended: the fingers are seen). b. Forearm from above, as before | a. | Not looked up: no picture of pouring in our references | `CAN_LEANS_POURED`, `CAN_AT_THE_FILLER` in `hands.rs`; `forearm` of `hand_carry` in `holds.py` |
+| How strong the folds of the sleeve are | a. 5 to 9.5 mm (recommended: the outline breaks). b. 4 to 7.5 mm: calmer, hardly seen from the eye | a. | Wrapped cloth with a broken outline (`steam-1`) | `HELD_FOLDS` in `tools/hand/folds.py` |

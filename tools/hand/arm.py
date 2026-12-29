@@ -16,7 +16,7 @@ sys.path.insert(0, str(HERE))
 from dress import duplicate, group_mask, largest, whole
 from miner import activate, direction, human, palm_normal, palm_signs, spin, still
 
-from folds import CUFF_AT, SLEEVE_END, SLEEVE_POWER, big_folds
+from folds import CUFF_AT, FOREARM_M, SLEEVE_END, SLEEVE_POWER, big_folds, held_folds
 from grip import close_on_a_bar
 from holds import POSES
 from wire import close_on_a_wire
@@ -27,6 +27,9 @@ SKIN_REACH = 0.34
 SLEEVE_ROUND, SLEEVE_ALONG = 24, 60
 EVEN_PASSES = 24
 FINGERS = (2, 3, 4, 5)
+STEADY_ROW = 12
+LINING_M, LINING_IS_PAINTED = 0.02, (0.01, 0.0112)
+CUFF_HANGS_M, CUFF_WIDER_M, CLOTH_HANGS_M = 0.008, 0.003, 0.004
 
 
 def bone_line(rig, name):
@@ -256,6 +259,39 @@ def bake_skin(skin, args):
     return found
 
 
+def laid_straight(sleeve, along):
+    points = np.array([vertex.co for vertex in sleeve.data.vertices])
+    rings = points[: (SLEEVE_ALONG + 1) * SLEEVE_ROUND].reshape(SLEEVE_ALONG + 1, SLEEVE_ROUND, 3)
+    lip = points[(SLEEVE_ALONG + 1) * SLEEVE_ROUND :]
+    along = np.array(along)
+    start = rings[0].mean(axis=0)
+    first = rings[0, 0] - start
+    first -= along * (first @ along)
+    first /= np.linalg.norm(first)
+    second = np.cross(along, first)
+    second *= np.sign((rings[0, SLEEVE_ROUND // 4] - start) @ second)
+    rows, columns = np.meshgrid(np.arange(SLEEVE_ALONG + 1), np.arange(SLEEVE_ROUND), indexing="ij")
+    u, v = columns / SLEEVE_ROUND, (rows / SLEEVE_ALONG) ** SLEEVE_POWER
+    spokes = first * np.cos(2.0 * math.pi * u)[..., None] + second * np.sin(2.0 * math.pi * u)[..., None]
+    slim = float(np.linalg.norm(lip - lip.mean(axis=0), axis=1).mean())
+    reach = slim + CUFF_WIDER_M + 0.012 * v + held_folds(u, v)
+    below = np.clip(-spokes[..., 2], 0.0, 1.0)
+    reach += below * (CUFF_HANGS_M * np.exp(-((v / 0.09) ** 2)) + CLOTH_HANGS_M * np.sin(math.pi * np.clip(v / 0.5, 0.0, 1.0)))
+    steady = rings[STEADY_ROW].mean(axis=0)
+    middle = steady - along * ((steady - start) @ along)
+    share = np.clip(rows[:, 0] / STEADY_ROW, 0.0, 1.0)[:, None]
+    centres = start * (1.0 - share) + middle * share + along * (v[:, 0] * (SLEEVE_END - CUFF_AT) * FOREARM_M)[:, None]
+    rings = centres[:, None, :] + spokes * reach[..., None]
+    lip = centres[0] + spokes[0] * slim + along * LINING_M
+    sleeve.data.vertices.foreach_set("co", np.vstack([rings.reshape(-1, 3), lip]).astype(np.float32).ravel())
+    places = sleeve.data.uv_layers["atlas"].data
+    for face in sleeve.data.polygons[SLEEVE_ALONG * SLEEVE_ROUND :]:
+        for loop in face.loop_indices:
+            inside = sleeve.data.loops[loop].vertex_index >= (SLEEVE_ALONG + 1) * SLEEVE_ROUND
+            places[loop].uv[1] = LINING_IS_PAINTED[int(inside)]
+    sleeve.data.update()
+
+
 def marks_of(rig, signs):
     bones = {}
     for bone in rig.data.bones:
@@ -358,6 +394,9 @@ def posed(rig, signs, skin, sleeve, name):
         if spec.get("mirror"):
             copy.data.transform(Matrix.Scale(-1.0, 4, (0.0, 1.0, 0.0)))
             copy.data.flip_normals()
+        if "straight" in spec and material == SLEEVE:
+            x, y, z = Vector(spec["forearm"]).normalized()
+            laid_straight(copy, (x, -y if spec.get("mirror") else y, z))
         copy.matrix_world = Matrix.Identity(4)
         while len(copy.data.uv_layers) > 1:
             copy.data.uv_layers.remove(next(layer for layer in copy.data.uv_layers if layer.name != "atlas"))
