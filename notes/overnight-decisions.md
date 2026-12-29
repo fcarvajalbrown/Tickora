@@ -1908,3 +1908,17 @@ On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, m
 | How worn the chalk is | a. Colour 128,125,114, strokes 0.8 cm, broken by the grain and rubbed by a sleeve (recommended, to be judged in a picture). b. 93,91,85, half of the tallies: by reckoning too faint once it is also rubbed thin | a. | Not looked up for The Bunker's own chalk | `number` in `specs/mine/look/stains.json` |
 | Room for the new sheet, 5.6 MB with its smaller copies, where 219.5 of 220 MB were planned | a. The tallies are planned at 1024 instead of 2048, the size already in the game (recommended: nothing changes on the screen). b. Raise the limit | a. | Not known | `sheet` of `chalk` in `stains.json` |
 | How far a number is seen on the kit | a. 18 m, as every stain (recommended). b. 9 m, as the meshes were | a. | Not known | `STAINED_LEVELS` in `look/marks.rs`, for all stains |
+
+## What the player holds, after the thirteenth judge (open, for Felipe)
+
+On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds, mended after the thirteenth judge". Not seen yet.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How bright the lantern's own metal is beside its flame | a. 0.16 of the light that stands there for the hand (recommended: dark metal and a small flame, as in `17_open_s_shale`). b. The whole, as before: pale and foggy. c. None: black where no lamp hangs | a. | The Bunker's lantern is dark iron with a thin bright edge and a small flame (`steam-4`) | `METAL_BY_A_BARE_FLAME` in `hands.rs` |
+| How the flame shines | a. By its own light, the same everywhere (recommended). b. As a surface other lights light, as before | a. | `steam-4` shows a small flame without a wide glow; how HPL3 draws it is not known to us | `burning` and `FLAME_LIT` in `hands.rs` |
+| Where the wire leaves the left hand | a. Between first and second finger, the hand 1 cm further right (recommended: the lantern stays). b. Outside all four, as before | a. | Fingers wrap what is held, with the thumb over it (`steam-1`) | `aside`, `beside`, `gather` in `tools/hand/holds.py` |
+| How the fist on the can comes into view | a. Fist and can turn by 22 degrees as well as lean (recommended). b. Only the lean, as before | a. | The hand is seen from the side of thumb and first finger (`steam-1`) | `CAN_TURNS` in `hands.rs`, and in `draw.py` |
+| How the sleeves run past the elbow | a. Straight, the elbow outside the picture (recommended: no groove). b. Bent, with a lower fold | a. | The sleeve leaves the picture without an elbow (`steam-1`, `steam-4`) | `held_arm` in `hands.rs` |
+| Who makes the round shade of the hanging lamp | a. The game lays it over the kit's own, near the eye (recommended: another agent holds the kit's tools). b. The kit makes its shade rounder: fewer triangles, later | a. | Not looked up | `hung.rs`, `ceiling_lamps` in `look/mod.rs` |
+| What the can's cap is | a. A round lid with a bail, without the lever (recommended: reads at once). b. The model's cap whole, which takes triangles from the handle | a. | The Bunker's fuel can has round screw caps (`steam-3`) | `cap.py` |
