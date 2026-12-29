@@ -30,7 +30,7 @@ RAGGED_CM = 4.0
 RAGGED_SIZES_CM = (23.0, 31.0, 47.0)
 JITTER = 0.3
 CAP_SLANT_CM = 22.0
-CREASE_DEG = (25.0, 38.0, 50.0)
+CREASE_DEG = (30.0, 50.0, 90.0)
 EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
@@ -54,7 +54,7 @@ BREAKS_WIDE_CM = 5.0
 PROUD_CM = (0.0, 1.5)
 DEEP_CM = (4.5, 7.5)
 CROSSED = 0.65
-WALL_CREASE_DEG = (24.0, 46.0, 60.0)
+WALL_CREASE_DEG = (46.0, 180.0, 180.0)
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
@@ -682,7 +682,7 @@ def step(rock, height, index, level):
     points = np.stack([depth, tall, along], axis=-1)
     normals = normals_of(points)
     kind = entry["kinds"]["shale"]
-    shade = 0.4 * (1.0 + 0.3 * wave)
+    shade = 0.3 * (1.0 + 0.3 * wave)
     paint = weights(0.3 * walls.eased(wave, 0.5, 1.2), np.full_like(along, 0.62), 0.5 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
     return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level])}

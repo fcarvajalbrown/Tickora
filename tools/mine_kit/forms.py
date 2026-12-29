@@ -1,8 +1,11 @@
 import numpy as np
 
+import scan_import
 import shapes
 
-STEEP = 0.5
+STEEP = 0.6
+STEEPEST = 0.5
+LEAST_FACES = 6
 KNEE = 0.5
 TURNED = {(0, 1): (1, 1.0), (0, 2): (0, -1.0), (1, 0): (0, -1.0), (1, 2): (1, -1.0)}
 
@@ -14,11 +17,21 @@ def settled(height, low, high):
     return np.where(height < lower, below, np.where(height > upper, above, height))
 
 
+def aside(corners, towards):
+    turned = towards < STEEP
+    steep = np.flatnonzero(turned)
+    if len(steep):
+        labels = scan_import.labelled(corners[steep])
+        lone = np.bincount(labels)[labels] < LEAST_FACES
+        turned[steep[lone & (towards[steep] >= STEEPEST)]] = False
+    return turned
+
+
 def relaid(corners, plain, tile_cm):
     flat = shapes.flat_normals(corners[..., :3])
     others = np.abs(flat)
     others[:, plain] = -1.0
-    axis = np.where(np.abs(flat[:, plain]) < STEEP, others.argmax(axis=1), plain)
+    axis = np.where(aside(corners, np.abs(flat[:, plain])), others.argmax(axis=1), plain)
     facing = 1.0 if flat[:, plain].sum() >= 0.0 else -1.0
     made = corners.copy()
     for lost in range(3):
