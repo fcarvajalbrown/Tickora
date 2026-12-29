@@ -88,7 +88,8 @@ fn with_the_lamp_out(root: &Path) -> Runner<Cellar> {
 }
 
 fn picture(cellar: &Cellar, eye: Eye, name: &str) -> Image {
-    let scene = look::scene(cellar, 0, eye);
+    let mut scene = look::scene(cellar, 0, eye);
+    scene.post.smooth_edges = false;
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let (width, height) = SIZE;
     let display = Display::default();
@@ -190,8 +191,8 @@ fn the_bounced_light_goes_out_with_its_lamp_and_the_game_does_not_know_of_it() {
         assert_eq!(games[0].state_hash(), games[1].state_hash());
     }
     let at_last = roof(&games[1]);
-    assert!(at_last * 4.0 < at_first, "{at_first} {at_last}");
-    assert!(at_last > 0.0);
+    assert!(at_first > 0.0);
+    assert_eq!(at_last, 0.0);
 }
 
 #[test]
