@@ -25,7 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
-use tickora_render::light::{distance_falloff, glass_share, spot_cone};
+use tickora_render::light::{distance_falloff, glass_share, near_share, spot_cone};
 use tickora_render::{
     Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
@@ -149,7 +149,7 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.52, 0.18],
-    open_intensity: 48.0,
+    open_intensity: 47.0,
     open_radius_cm: 900.0,
     open_round_intensity: 5.0,
     open_round_radius_cm: 450.0,
@@ -157,7 +157,8 @@ const LANTERN: Lantern = Lantern {
     open_round_shine: 0.0,
     falloff: 0.5,
     round_falloff: 2.0,
-    open_falloff: 5.0,
+    open_falloff: 4.0,
+    open_near_soft_cm: 100.0,
     open_fov: 150.0,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
@@ -194,6 +195,7 @@ struct Lantern {
     falloff: f32,
     round_falloff: f32,
     open_falloff: f32,
+    open_near_soft_cm: f64,
     open_fov: f64,
     open_dip: f64,
     open_shadow_slope: f32,
@@ -851,7 +853,8 @@ pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
         beam.fov,
         f64::from(beam.spot_falloff_pow),
     );
-    let reach = distance_falloff(away, beam.attenuation_radius, f64::from(beam.falloff_pow));
+    let reach = distance_falloff(away, beam.attenuation_radius, f64::from(beam.falloff_pow))
+        * near_share(away, f64::from(beam.near_soft));
     let kept = share_of_its_box(beam, at);
     beam.intensity * (cone * reach * kept) as f32
 }
@@ -970,6 +973,7 @@ fn beam(
     beam.intensity = between(lantern.open_intensity, lantern.shut_intensity) as f32 * charge;
     beam.attenuation_radius = between(lantern.open_radius_cm, lantern.shut_radius_cm);
     beam.falloff_pow = between(f64::from(lantern.open_falloff), f64::from(lantern.falloff)) as f32;
+    beam.near_soft = between(lantern.open_near_soft_cm, 0.0) as f32;
     beam.fov = between(lantern.open_fov, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
@@ -1683,7 +1687,7 @@ mod tests {
     }
 
     #[test]
-    fn an_open_lantern_throws_shadows_from_where_the_flame_is_seen_and_weakens_fast() {
+    fn an_open_lantern_throws_shadows_from_where_the_flame_is_seen_and_spares_what_is_near() {
         let mine = Mine::starting(7, Start::Underground);
         let grid = mine.grid();
         let view = eye_at(grid, (1.0, 8.9), 60.0, -8.0);
@@ -1703,8 +1707,13 @@ mod tests {
                     spot.attenuation_radius,
                     f64::from(spot.falloff_pow),
                 )
+                * near_share(away, f64::from(spot.near_soft))
         };
-        assert!(lit(&flame, 110.0) > 2.5 * lit(&flame, 250.0));
+        assert!(lit(&flame, 55.0) < 10.0);
+        assert!(lit(&flame, 110.0) > 3.0 * lit(&flame, 400.0));
+        for (away, before) in [(200.0, 13.6), (300.0, 6.3), (400.0, 2.5)] {
+            assert!(lit(&flame, away) > before, "{away}");
+        }
         assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));
         assert!(lit(&flame, 110.0) > 4.0 * lit(&torch, 110.0));
         assert!(flame.color[0] > 2.0 * flame.color[2]);
