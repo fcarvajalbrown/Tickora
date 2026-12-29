@@ -2,9 +2,9 @@
   "format": "tickora-material",
   "version": 0,
   "color": [
-    1.0,
-    1.0,
-    1.0
+    0.4,
+    0.46,
+    0.5
   ],
   "color_picture": "textures/near_iron.jpg",
   "metal": 1.0,

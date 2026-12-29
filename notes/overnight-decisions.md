@@ -1947,3 +1947,4 @@ Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs
 | Which of the two stays | the one over the timbers; the one beside the machine | the second | `SIGNS` in `dressing.rs` |
 | The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
 | Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |
+| How bright the wagon's boards and all iron near the eye are | a. Their pictures times 0.5, 0.54, 0.58 and 0.4, 0.46, 0.5: old wood, brown rust (recommended). b. As painted, one bright orange a judge named | a. | The Bunker: grey, cold surfaces, colour from the lamp or one important thing | `near_wagon`, `near_iron` in `DULL`, `tools/hand/paint.py`, and their two material files |
