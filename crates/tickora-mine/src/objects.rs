@@ -224,8 +224,8 @@ mod tests {
                     assert!((5.5..6.5).contains(&reach), "{}: {reach}", mesh.name);
                 }
             }
-            let covered = (rim.iter())
-                .any(|at| (at[0] - FILLER_CM[0]).hypot(at[1] - FILLER_CM[1]) < 4.0);
+            let covered =
+                (rim.iter()).any(|at| (at[0] - FILLER_CM[0]).hypot(at[1] - FILLER_CM[1]) < 4.0);
             assert!(!covered, "{}", mesh.name);
         }
     }

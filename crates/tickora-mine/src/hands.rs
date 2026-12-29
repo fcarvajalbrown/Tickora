@@ -1598,9 +1598,8 @@ mod tests {
             .into_iter()
             .filter(|piece| piece.iter().any(under))
             .map(|piece| {
-                let least = |of: &dyn Fn(&[f64; 3]) -> f64| {
-                    piece.iter().map(of).fold(f64::MAX, f64::min)
-                };
+                let least =
+                    |of: &dyn Fn(&[f64; 3]) -> f64| piece.iter().map(of).fold(f64::MAX, f64::min);
                 let across = piece.iter().map(|at| at[0]).sum::<f64>() / piece.len() as f64;
                 let gap = least(&|at| bar.gap(*at));
                 (across, gap, least(&|at| at[1]), -least(&|at| -at[1]))
