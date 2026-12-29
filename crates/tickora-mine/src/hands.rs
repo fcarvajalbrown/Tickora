@@ -1757,6 +1757,7 @@ mod tests {
 
     #[test]
     fn the_wire_of_the_lantern_lies_in_the_crook_of_four_closed_fingers() {
+        const A_FINGERS_LENGTH_CM: f64 = 8.0;
         const BELOW_THE_WEBS_CM: f64 = 0.8;
         const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
         let assets = assets();
@@ -1771,6 +1772,7 @@ mod tests {
         let mut fingers: Vec<(f64, f64, f64)> = pieces_below(flesh, below)
             .into_iter()
             .filter(|piece| piece.iter().any(|at| at[1] > 0.6 && at[2] > -1.5))
+            .filter(|piece| least(piece, |at| at[1]) > -A_FINGERS_LENGTH_CM)
             .map(|piece| {
                 let across = piece.iter().map(|at| at[0]).sum::<f64>() / piece.len() as f64;
                 let strip = (skin.iter().copied())
