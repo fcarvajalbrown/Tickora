@@ -2082,3 +2082,10 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | Question | Options | Taken | What Amnesia does | Undo |
 | --- | --- | --- | --- | --- |
 | Wagon, stack of logs and the prop under a weak roof, smooth beside the new timber | a. Less gloss and more relief for the wagon and the logs; the prop takes the kit's old wood, so it no longer stands out as fresh (recommended). b. The prop stays fresh and orange, so that a player sees at once that it was set | a. The player sets the prop, and sees and hears it done | Wood dark with sharp grain; things to use stand out by light and place | `near_wagon.material.json`, `prop_aged` in `look/events.rs` |
+
+## Light near and far, after the sixteenth judge (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How bright the lantern makes a wall within two metres | a. A third less at one metre, a fifth less at two, the same at three, a little more beyond (recommended). b. As before, near walls turn cream | a. | Light keeps its colour and falls away quickly | `open_intensity` 54 and `open_near_soft_cm` 210 in `LANTERN` |
+| The green lamp of the generator | a. Half as strong, no haze round it (recommended). b. As before, a green cloud over the panel | a. | Small lamps are points, not clouds | `RUNNING_LAMP` in `objects.rs` |

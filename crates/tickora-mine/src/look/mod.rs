@@ -122,9 +122,10 @@ const GLINT_REACH_CM: f64 = 3_600.0;
 const SHADED_BULB: f64 = 0.4;
 const SHADED_BULB_DROP_CM: f64 = 12.0;
 const NEAR_BULB: f32 = 0.4;
-const ENAMEL: [f32; 4] = [0.5, 0.46, 0.39, 1.0];
+const ENAMEL: [f32; 4] = [0.8, 0.72, 0.6, 1.0];
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
+const HOUSING_FALLOFF: f32 = 2.6;
 const HOUSING_RADIUS_CM: f64 = 22.0;
 const FILL_OVER_FLOOR_CM: f64 = 110.0;
 const FILL_INTENSITY: f32 = 0.8;
@@ -154,7 +155,7 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.68, 0.4],
-    open_intensity: 44.0,
+    open_intensity: 54.0,
     open_radius_cm: 900.0,
     open_round_intensity: 5.0,
     open_round_radius_cm: 450.0,
@@ -163,7 +164,7 @@ const LANTERN: Lantern = Lantern {
     falloff: 0.5,
     round_falloff: 2.0,
     open_falloff: 4.0,
-    open_near_soft_cm: 130.0,
+    open_near_soft_cm: 210.0,
     open_fov: 150.0,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
@@ -965,7 +966,7 @@ fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
         glow.affected_by_ssao = false;
         glow.intensity = air.housing * power;
         glow.attenuation_radius = air.housing_reach;
-        glow.falloff_pow = 1.0;
+        glow.falloff_pow = HOUSING_FALLOFF;
     }
     (spot, glow)
 }
@@ -1755,12 +1756,12 @@ mod tests {
                 * near_share(away, f64::from(spot.near_soft))
         };
         assert!(lit(&flame, 55.0) < 6.0);
-        assert!(lit(&flame, 110.0) > 2.5 * lit(&flame, 400.0));
-        for (away, before) in [(200.0, 8.1), (300.0, 3.8), (400.0, 1.5)] {
+        assert!(lit(&flame, 110.0) > 1.5 * lit(&flame, 400.0));
+        for (away, before) in [(200.0, 6.5), (300.0, 4.9), (400.0, 2.7)] {
             assert!(lit(&flame, away) > before, "{away}");
         }
         assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));
-        assert!(lit(&flame, 110.0) > 4.0 * lit(&torch, 110.0));
+        assert!(lit(&flame, 110.0) > 2.5 * lit(&torch, 110.0));
         assert!(flame.color[0] > 2.0 * flame.color[2]);
         assert_eq!(torch.location, hands::beam_origin(&mine, 0, view));
         assert_eq!(torch.falloff_pow, LANTERN.falloff);
