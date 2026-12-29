@@ -2166,8 +2166,13 @@ On `overnight/mine-next`: the walls and floors of kit 32, the things nearest the
 
 ### Next step
 
-1. When the kit with broken edges is whole on `overnight/art-wood`: join its table (`lay.py`), put its run into `KIT_RUN`, push to `check-art/mine-next`, commit the new `kit.tkp` with the kit's name, and look at `walk-1` and `floor_o_drain_open` first.
-2. The dark: Felipe picks from `dark-choices.jpg`; then multiply `NIGHT_INTENSITY` by his number.
+1. **Read run 52514218970** of `mine-pictures` (commit a094fd77), which bakes and draws the kit with broken edges. Its kit is `kit-made` of run 52439674637, from `overnight/kit` 592d0374. Nothing else had to be joined: `laid.json` is the same file on both branches, and the kit has the same file names as kit 32. If it failed, mend and push again to `check-art/mine-next`.
+   - **Fetch** `gh run download 52514218970 -n mine-pictures-small -D C:/Projects/Tickora/work/night-look/mine-next/kit33` and `gh run download 52514218970 -n baked -D C:/Projects/Tickora/work/night-look/mine-next/baked33`. GitHub keeps them 14 days.
+   - **Commit the baked light:** `baked33/kit.tkp` to `assets/gen/mine/light/kit.tkp`, with the kit's run in the message. Until then the file there belongs to kit 32. `baked33/mine.tkp` must be the same as `assets/gen/mine/light/mine.tkp`; if not, find out why first.
+   - **Look at** `mine-next.jpg`, each view before (kit 32) and now, then whole in `kit33/before` and `kit33/now`. First `09_walk_1` and `03_floor_o_drain_open`; then the edges the judge named: `15_floor_c_lime` (no flat slabs under the roof, no rock drawn out in lines), `16_floor_o_drain` (no level rows with black slots), `04_floor_f_drain`, `17_open_s_shale` (no rock pulled like taffy). Also look for the faults the kit's own page still names: folds like cloth where a break is seen from the side, a pale face between two roofs.
+   - **The dark** is on `dark.jpg`, two views at three times the strength that is built in, both kits. `numbers.txt` has the shares; The Bunker has 8 to 12 percent seen, `dark_1` had 17.8 with kit 32.
+   - "Before" is the pictures of run 52415477596; only the three views numbered 15 to 17 are drawn anew with its kit and the program of a2378b13.
+2. The dark: Felipe picks, from `dark-choices.jpg` of the run before and `dark.jpg` of this one; then multiply `NIGHT_INTENSITY` by his number.
 3. The burnt brick: try the flame at 30 with the fifth power in `hands_pour_15_power`, beside `walk-1` for the ground.
 4. A view with the generator and one over the wagon's edge in `views.txt`, for the two doubts that are not settled.
 5. On this computer, when it is free: the times of `before-drawing.md`, section 7, and one look at the dark on its screen.
