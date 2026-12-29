@@ -140,6 +140,7 @@ const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
 const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
 const BRACE: &str = "brace_";
 const WRECK: &str = "cart_wreck";
+const LOGS: &str = "logs";
 const CABLE: &str = "cable_";
 
 struct Piece {
@@ -179,6 +180,7 @@ impl Kit {
             meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE));
         }
         meshes.insert(WRECK, near::near().wagon.close.clone());
+        meshes.insert(LOGS, near::near().logs.close.clone());
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
         Kit { meshes, plaques }
     }
@@ -362,7 +364,7 @@ impl Plan<'_> {
     fn landmarks(&mut self) {
         let mut on_walls = vec![
             (COAL_FACE, "coal_face", TIMBER_CM),
-            (COAL_FACE, "logs", TIMBER_CM),
+            (COAL_FACE, LOGS, TIMBER_CM),
             (BARRICADE, "barricade", ALWAYS_CM),
         ];
         on_walls
@@ -741,10 +743,10 @@ impl Frame<'_> {
             let (mesh, color) = match instead {
                 StandIn::LeftOut => continue,
                 StandIn::Kit(mesh) => (mesh, None),
-                StandIn::Kept if Arc::ptr_eq(&piece.mesh, &near::near().wagon.close) => {
-                    (near::near().wagon.seen_from(distance), None)
-                }
-                StandIn::Kept => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+                StandIn::Kept => match near::near().level_of(&piece.mesh, distance) {
+                    Some(mesh) => (mesh, None),
+                    None => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+                },
             };
             let mut instance = MeshInstance::new(mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);

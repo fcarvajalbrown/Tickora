@@ -498,9 +498,6 @@ pub fn stock(scene: &mut Scene3) {
         .chain(assets.dressing.meshes())
         .chain(assets.events.meshes());
     let meshes = mine.chain([
-        &objects.generator,
-        &objects.wheel,
-        &objects.needle,
         &objects.status_lamp,
         &objects.lift,
         &objects.lift_landing,
@@ -716,7 +713,9 @@ impl Frame<'_> {
         }
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
         let yaw = opening_yaw(self.grid(), tile) + 90.0;
-        let (parts, panel) = self.assets.objects.generator([x, y], yaw, generator);
+        let away = apart([x, y, 0.0], self.eye.location);
+        let objects = &self.assets.objects;
+        let (parts, panel) = objects.generator([x, y], yaw, away, generator);
         self.instances.extend(parts);
         self.lights.push(panel);
     }
@@ -1487,7 +1486,6 @@ mod tests {
             &gallery.vault_shell,
             &gallery.vault_fittings,
             &assets.objects.lift,
-            &assets.objects.generator,
         ]);
         for primitive in meshes.flat_map(|mesh| &mesh.primitives) {
             let name = primitive.material.as_str();

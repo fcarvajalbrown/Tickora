@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
 
 use crate::component::{Crank, Generator};
-use crate::look::{load_mesh, load_texture, material};
+use crate::look::{load_mesh, load_texture, material, near};
 use crate::power::{CRANK_TUNING, MAX_FUEL};
 
 const WHEEL_CM: [f64; 3] = [70.0, -36.0, 52.0];
@@ -11,6 +11,8 @@ const GAUGE_CM: [f64; 3] = [-36.0, -30.0, 98.0];
 const STATUS_LAMP_CM: [f64; 3] = [-58.0, -30.0, 98.0];
 const CRANK_AXLE_CM: [f64; 3] = [147.0, -122.0, 94.0];
 const CRANK_GRIP_CM: [f64; 3] = [15.0, 0.0, 24.0];
+#[cfg(test)]
+pub(crate) const FILLER_CM: [f64; 3] = [-55.0, 13.0, 129.5];
 const DIAL_SWEEP: f64 = 60.0;
 const WHEEL_DEGREES_PER_TICK: u32 = 7;
 const RUNNING_LAMP: [f32; 4] = [0.2, 7.0, 0.9, 1.0];
@@ -24,9 +26,6 @@ const STOPPED_PILOT: ([f32; 3], f32) = ([1.0, 0.15, 0.1], 1.5);
 pub const FRESH_WOOD: [f32; 4] = [2.1, 1.75, 1.25, 1.0];
 
 pub struct Objects {
-    pub generator: Arc<Mesh>,
-    pub wheel: Arc<Mesh>,
-    pub needle: Arc<Mesh>,
     pub status_lamp: Arc<Mesh>,
     pub lift: Arc<Mesh>,
     pub lift_landing: Arc<Mesh>,
@@ -60,9 +59,6 @@ macro_rules! texture {
 
 pub fn load() -> Objects {
     Objects {
-        generator: object!("generator"),
-        wheel: object!("generator_wheel"),
-        needle: object!("generator_needle"),
         status_lamp: object!("generator_led"),
         lift: object!("lift"),
         lift_landing: object!("lift_landing"),
@@ -159,16 +155,18 @@ impl Objects {
         &self,
         at: [f64; 2],
         yaw: f64,
+        away_cm: f64,
         state: Generator,
     ) -> ([MeshInstance; 4], PointLight) {
+        let near = near::near();
         let wheel = placed(
-            &self.wheel,
+            near.generator_wheel.seen_from(away_cm),
             offset(at, yaw, WHEEL_CM),
             yaw,
             wheel_pitch(state.fuel),
         );
         let needle = placed(
-            &self.needle,
+            &near.generator_needle,
             offset(at, yaw, GAUGE_CM),
             yaw,
             needle_pitch(state.fuel),
@@ -191,7 +189,8 @@ impl Objects {
             affected_by_ssao: false,
             kept_in: None,
         };
-        let body = placed(&self.generator, [at[0], at[1], 0.0], yaw, 0.0);
+        let body = near.generator.seen_from(away_cm);
+        let body = placed(body, [at[0], at[1], 0.0], yaw, 0.0);
         ([body, wheel, needle, lamp], panel)
     }
 }
@@ -199,6 +198,63 @@ impl Objects {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn points(mesh: &Mesh) -> impl Iterator<Item = [f64; 3]> {
+        (mesh.primitives.iter())
+            .flat_map(|part| &part.positions)
+            .map(|at| at.map(f64::from))
+    }
+
+    #[test]
+    fn the_filler_is_open_and_ends_where_the_spout_comes() {
+        let near = near::near();
+        for mesh in [&near.generator.close, &near.generator.far] {
+            let above: Vec<[f64; 3]> = points(mesh)
+                .filter(|at| (at[0] - FILLER_CM[0]).hypot(at[1] - FILLER_CM[1]) < 7.0)
+                .collect();
+            let top = above.iter().map(|at| at[2]).fold(f64::MIN, f64::max);
+            assert!((top - FILLER_CM[2]).abs() < 0.1, "{}: {top}", mesh.name);
+            let rim: Vec<_> = above.iter().filter(|at| top - at[2] < 0.1).collect();
+            for axis in 0..2 {
+                let ends = |sign: f64| {
+                    let along = rim.iter().map(|at| sign * (at[axis] - FILLER_CM[axis]));
+                    along.fold(f64::MIN, f64::max)
+                };
+                for reach in [ends(1.0), ends(-1.0)] {
+                    assert!((5.5..6.5).contains(&reach), "{}: {reach}", mesh.name);
+                }
+            }
+            let covered = (rim.iter())
+                .any(|at| (at[0] - FILLER_CM[0]).hypot(at[1] - FILLER_CM[1]) < 4.0);
+            assert!(!covered, "{}", mesh.name);
+        }
+    }
+
+    #[test]
+    fn wheel_needle_and_lamp_sit_free_before_the_new_body() {
+        let near = near::near();
+        let body: Vec<[f64; 3]> = points(&near.generator.close).collect();
+        let within = |middle: [f64; 3], reach: f64| {
+            body.iter()
+                .filter(move |at| (at[0] - middle[0]).hypot(at[2] - middle[2]) < reach)
+                .map(|at| at[1])
+                .fold(f64::MAX, f64::min)
+        };
+        let dial = within(GAUGE_CM, 12.9);
+        let needle = points(&near.generator_needle).map(|at| GAUGE_CM[1] + at[1]);
+        assert!(needle.fold(f64::MIN, f64::max) < dial - 0.3, "{dial}");
+        assert!((GAUGE_CM[1] - dial).abs() < 1.0, "{dial}");
+        let glass = within(STATUS_LAMP_CM, 3.0);
+        let objects = load();
+        let lamp = points(&objects.status_lamp).map(|at| STATUS_LAMP_CM[1] + at[1]);
+        assert!(lamp.fold(f64::MAX, f64::min) < glass - 1.0, "{glass}");
+        let rim = body.iter().filter(|at| {
+            let away = (at[0] - WHEEL_CM[0]).hypot(at[2] - WHEEL_CM[2]);
+            (30.0..39.5).contains(&away) && (at[1] - WHEEL_CM[1]).abs() < 4.8
+        });
+        assert_eq!(rim.count(), 0);
+        assert!(within(WHEEL_CM, 5.0) < WHEEL_CM[1], "the shaft reaches the hub");
+    }
 
     #[test]
     fn the_needle_sweeps_from_empty_to_full_and_the_wheel_stops_with_the_fuel() {

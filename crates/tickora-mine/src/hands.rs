@@ -1680,8 +1680,8 @@ mod tests {
 
     #[test]
     fn the_spout_is_over_the_filler_when_the_can_is_poured() {
+        use crate::objects::FILLER_CM;
         const SPOUT_CM: [f64; 3] = [14.0, -3.6, 43.0];
-        const FILLER_CM: [f64; 3] = [-55.0, 13.0, 129.5];
         const NEAREST_CM: f64 = 150.0 + HALF_WIDTH_CM as f64;
         let hand = [0, 1, 2].map(|i| CAN_REST[i] + CAN_AT_THE_FILLER[i]);
         let tip = rolled(hanging_can(SPOUT_CM), -CAN_POURS);
