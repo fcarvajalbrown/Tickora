@@ -1354,6 +1354,7 @@ Added by the check of the plan. None of them was looked up in Alien: Isolation o
 | --- | --- | --- | --- | --- |
 | How sharpness is measured | a. The blur measure of Crete and others, as in scikit-image (recommended: published, and a dark picture is not called soft). b. The mean step between neighbouring pixels divided by brightness, as first proposed (simpler, but noise in dark parts counts more) | a, not run yet | Does not apply | `sharpness` in `tools/shot_luminance/shot_pairs.py` |
 | When a number counts as close | a. 5 for most, 10 for contrast, 0.5 for white, chosen by hand (recommended until ten pairs exist). b. Limits from two pictures of the same place in The Bunker | a | Two pictures of one stop would show how much its own numbers move | `MEASURES` in the same file |
+
 ## A faster CI (open, for Felipe)
 
 Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --json jobs`) and on the job logs of the first. The new workflow has not run on GitHub yet, so every time marked "expected" is arithmetic from these numbers.
@@ -1916,6 +1917,7 @@ On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, m
 | Where a road number stands in the kit. On a cap its upper half is hidden: sets stand 1 m apart, their undersides at 193 cm, and from an eye at 170 cm the cap before covers what lies over about 201 cm three metres away | a. On a post, digits and arrow one under the other from 166 cm down, each about 12 cm high (recommended: read whole from 1.5 and 3 m, and a post never hides the next). b. On the cap, only where the set before is missing: few such tiles, so most numbers go. c. Smaller on the lowest part of the cap: about 6 cm high, too small | a. | The Bunker teaches the way with signs (`docs/research/bunker-comparison.md`); at what height its own marks stand was not looked up | the commit that brings `on_a_post` in `look/chalk.rs` |
 | Which post | a. The left one for an arrow to the left, else the right one; if a sign is not seen whole there, the other, then the next set of the tile (recommended). b. Always the right one | a. | Not known | `first` in `on_a_post` |
 | How large the arrows to the side are | a. 11 cm long, so that they fit a thin post (recommended). b. 13 cm, as drawn on the sheet: the ends turn away on a post of 14 cm | a. | Not known | `CELL_OF_A_TURN_CM` |
+
 ## What the player holds, after the thirteenth judge (open, for Felipe)
 
 On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds, mended after the thirteenth judge". Not seen yet.
