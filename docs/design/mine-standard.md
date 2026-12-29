@@ -2244,4 +2244,8 @@ Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a bui
 - `real_surface` takes every name that ends in `_wet` for a creature's skin, so the kit's `brick_red_wet` loses its colour and its bumps.
 - `pins` in `look/marks.rs` multiplies by 100 a mesh that is already in centimetres, so rust at the pins of the cables lands nowhere.
 
-**Next step:** read the runs named below, tests first.
+**Next step**
+
+1. **Read run 52567740746 of `ci` on `check/marks`,** commit 795da68e. No compiler has seen this code: mend the build first. A blank line in `look/mod.rs` was missing in that commit, so `cargo fmt --check` is red there; the branch has it. New tests: four on road numbers in `look/chalk.rs`, one on loading ahead in `look/mod.rs`. Expected red besides: the stored pictures that show a number.
+2. **Read run 52567749601 of `mine-pictures`,** same commit, job `limits`: "0 pictures sent after loading", or the names of those sent late; then the step that reads every road number on the posts of the kit, which names each tile and sign seen on fewer than 8 of 9 points.
+3. **Look at `01_cc_wall`:** the number should stand on a post, digits over arrow, whole. Refuted if a sign is cut, lies across a gap, is mirrored, or hides behind something that is not of the kit.
