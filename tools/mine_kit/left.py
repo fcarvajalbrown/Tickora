@@ -11,8 +11,10 @@ from scipy.spatial import cKDTree
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
     sys.path.insert(0, str(TOOLS / tool))
+import forms
 import glb
 import grime
+import litter
 import road
 import shapes
 import things_sheet
@@ -61,6 +63,13 @@ LOW_BEYOND_REACH_CM = 3.0
 RESTS_WITHIN_CM = 2.5
 TOUCHES_WITHIN_CM = 3.0
 SUNK_AT_MOST_CM = 9.0
+USED_START = START + "used_"
+USED_SHADE = (0.72, 0.7, 0.68)
+USED_TIN = np.array([0.55, 0.52, 0.48])
+HEAPS = {"lime": (0.72, 0.7, 0.64), "sawdust": SAWDUST}
+VESSEL_TRIANGLES = {"bucket": (520, 170), "can": (210, 80), "lantern": (640,)}
+LANTERN_CM = ((5.6, 0.0), (5.9, 5.0), (3.8, 7.0), (4.3, 13.0), (3.3, 19.0), (4.6, 21.0), (1.2, 26.0))
+VESSELS = {"bucket": (0.74, 17.5, 37.0), "can": (1.0, 6.2, 15.0), "lantern": (1.0, 6.1, 27.0)}
 
 
 def solid(corners):
@@ -311,6 +320,10 @@ def nail(rng, at_cm, long_cm=9.0):
     out, up, along = at_cm
     made = tube([[out - 3.0, up, along], [out + long_cm - 1.5, up + 0.6, along], [out + long_cm, up + 1.9, along]], 0.45, 5)
     return skin(rng, made, "metal", OLD_IRON, 0.4, 0.3, 0.1)
+
+
+TOOL_STANDS = {"spade": turned(y=90.0), "pick": turned(y=90.0) @ turned(z=180.0), "sledge": turned(y=90.0) @ turned(z=180.0), "axe": turned(x=180.0), "saw": turned(x=90.0)}
+TOOL_LIES = {"spade": turned(x=90.0), "sledge": turned(x=90.0), "axe": turned(x=90.0) @ turned(y=90.0), "saw": turned(z=90.0)}
 
 
 def scan(kit, name, count):
@@ -834,6 +847,280 @@ def horseshoe(level):
     return strap(path, 1.1, 2.3, (1.0, 0.0, 0.0))
 
 
+def fits_the_wall(site, posed, out):
+    points = posed[..., :3].reshape(-1, 3) * shapes.METRE
+    high = points[points[:, 1] > points[:, 1].min() + 0.9 * np.ptp(points[:, 1])]
+    low = points[points[:, 1] < points[:, 1].min() + 0.15 * np.ptp(points[:, 1])]
+    shift = out - low[:, 0].max()
+    middle = high.mean(axis=0)
+    return shift, high[:, 0].min() + shift - site.face(middle[1], middle[2], max(4.0, np.ptp(high[:, 2]) / 2.0))
+
+
+def against_the_wall(site, corners, along, out, tilt):
+    best = None
+    for lean in np.arange(4.0, 34.0, 1.0):
+        posed = moved(corners, [0.0, 0.0, along], turned(z=lean) @ turned(x=tilt))
+        posed = moved(posed, [0.0, site.ground(out - 4.0, along) - posed[..., 1].min() * shapes.METRE, 0.0])
+        shift, gap = fits_the_wall(site, posed, out)
+        if best is None or abs(gap - 0.4) < best[0]:
+            best = (abs(gap - 0.4), moved(posed, [shift, 0.0, 0.0]))
+    return site.rests(best[1], 0.6)
+
+
+def on_the_floor(site, corners, along, out, yaw):
+    posed = moved(corners, [0.0, 0.0, 0.0], turned(y=yaw))
+    points = posed[..., :3].reshape(-1, 3) * shapes.METRE
+    middle = (points[:, 2].min() + points[:, 2].max()) / 2.0
+    return site.rests(moved(posed, [out - points[:, 0].max(), 0.0, along - middle]), 0.9)
+
+
+def stick(corners):
+    points = corners[..., :3].reshape(-1, 3)
+    middle = points.mean(axis=0)
+    ahead = np.linalg.svd(points - middle, full_matrices=False)[2][0]
+    far = (points - middle) @ ahead
+    return tube(np.stack([middle + ahead * far.min(), middle + ahead * far.max()]) * shapes.METRE, 2.4, 3)
+
+
+def used_tool(kit, site, rng, level, told, found, key):
+    name = told["tool"]
+    lies = "yaw" in told
+    near = min(level, 1)
+    if name in SCAN_TRIANGLES:
+        whole = scan(kit, name, SCAN_TRIANGLES[name][near])
+    else:
+        whole = kit.scan(name, near)
+    whole = moved(whole[..., :8], [0.0, 0.0, 0.0], (TOOL_LIES if lies else TOOL_STANDS)[name])
+    out = told.get("out", 33.0)
+    whole = on_the_floor(site, whole, told["along"], out, told["yaw"]) if lies else against_the_wall(site, whole, told["along"], out, told.get("tilt", 0.0))
+    whole[..., 3:6] = glb.unit(whole[..., 3:6])
+    if level == FAR:
+        shadow_of(found, rng, stick(whole))
+    elif name in SCAN_TRIANGLES:
+        color = SAW_STEEL if name == "saw" else AXE_HELVE
+        put(found, SHEET, skin(rng, whole, name, color, 0.4, 0.5, 0.4, site.ground(out - 4.0, told["along"]), things_sheet.placed(whole[..., 6:8] % 1.0, name)))
+    else:
+        put(found, road.SCAN + name, skin(rng, whole, name, USED_SHADE, 0.45, 0.5, 0.4, site.ground(out - 4.0, told["along"])))
+
+
+def drum(site, out, along, wide_cm, high_cm):
+    made = shapes.lathe([(wide_cm / shapes.METRE, 0.0), (wide_cm / shapes.METRE, high_cm / shapes.METRE)], 5, 1.0, 60.0)
+    return site.rests(moved(made, [out, 0.0, along]), 0.6)
+
+
+def used_vessel(kit, site, rng, level, told, found, key):
+    name = told["vessel"]
+    size, wide, high = VESSELS[name]
+    along, out = told["along"], told.get("out", 33.5 - wide * size)
+    if level == FAR:
+        shadow_of(found, rng, drum(site, out, along, wide * size * 0.86, (wide * 1.7 if told.get("tipped") else high) * size))
+        return
+    if level >= len(VESSEL_TRIANGLES[name]):
+        plain = shapes.lathe([(far / shapes.METRE, up / shapes.METRE) for far, up in LANTERN_CM], 7, 1.0, 40.0)
+        put(found, SHEET, skin(rng, site.rests(moved(plain, [out, 0.0, along]), 0.9), "metal", OLD_IRON, 0.5, 0.4, 0.4))
+        return
+    whole = kit.once(("vessel", name, level), lambda: kit.shrink(kit.scan(name, 0)[..., :8], VESSEL_TRIANGLES[name][level])).copy()
+    whole[..., :3] *= size
+    turn = turned(y=told.get("yaw", 40.0)) @ (turned(x=90.0) if told.get("tipped") else np.eye(3))
+    whole = moved(whole, [0.0, 0.0, 0.0], turn)
+    points = whole[..., :3].reshape(-1, 3) * shapes.METRE
+    middle = (points.min(axis=0) + points.max(axis=0)) / 2.0
+    whole = site.rests(moved(whole, [out - middle[0], 0.0, along - middle[2]]), 0.9)
+    whole[..., 3:6] = glb.unit(whole[..., 3:6])
+    put(found, road.SCAN + name, skin(rng, whole, name, USED_SHADE, 0.45, 0.5, 0.5, float(whole[..., 1].min()) * shapes.METRE))
+
+
+def used_tin(kit, site, rng, level, told, found, key):
+    along, out = told["along"], told.get("out", 25.0 if told["tin"] == "flask" else 21.0)
+    if level == FAR:
+        return
+    made = charra(site, rng, out, along, level, 0.0) if told["tin"] == "flask" else scoop(site, rng, level, out, along)
+    made[..., 8:11] *= USED_TIN
+    put(found, SHEET, made)
+
+
+def used_bottle(kit, site, rng, level, told, found, key):
+    if level == FAR:
+        return
+    along, out = told["along"], told.get("out", 22.0)
+    road.bottle(rng, found, [out, site.ground(out, along) + 3.1, along], told.get("yaw", 20.0), level)
+
+
+def used_coil(kit, site, rng, level, told, found, key):
+    along, out = told["along"], told.get("out", 18.5)
+    if level == FAR:
+        shadow_of(found, rng, drum(site, out, along, 12.0, 4.0))
+        return
+    turns, count, sides = ((3.4, 58, 5), (3.4, 26, 3))[level]
+    part = np.linspace(0.0, 1.0, count)
+    angles = part * turns * 2.0 * math.pi + rng.uniform(0.0, 6.0)
+    wide = 12.4 - 1.5 * part + 0.9 * np.sin(angles * 0.63)
+    path = np.stack([out + wide * np.cos(angles), 1.0 + 4.6 * part + 0.5 * np.sin(angles * 1.7), along + wide * 1.12 * np.sin(angles)], axis=-1)
+    path[:, 1] += [site.ground(point[0], point[2]) for point in path]
+    put(found, SHEET, skin(rng, tube(path, 1.25, sides, False, (0.0, 1.0, 0.0)), "cloth", ROPE, 0.05, 0.55, 0.25))
+
+
+def used_sack(kit, site, rng, level, told, found, key):
+    along, out = told["along"], told.get("out", 20.0)
+    wide, long, high = told.get("size", (12.0, 20.0, 8.0))
+    around, rows = ((26, 8), (12, 5), (6, 2))[level]
+    turns, parts = road.grid_of(np.linspace(0.0, 2.0 * math.pi, around + 1), np.linspace(0.0, 1.0, rows))
+    start = rng.uniform(0.0, 6.0, 3)
+    wobble = 1.0 + 0.1 * np.sin(2.0 * turns + start[0]) + 0.07 * np.sin(5.0 * turns + start[1])
+    square = (np.abs(np.cos(turns)) ** 3.2 + np.abs(np.sin(turns)) ** 3.2) ** (-1.0 / 3.2)
+    x = out + wide * parts * wobble * square * np.cos(turns) * 0.9
+    z = along + long * parts * wobble * square * np.sin(turns) * 0.9
+    folds = np.sin(7.0 * turns + 3.0 * parts + start[2]) * parts + 0.8 * np.sin(z / 2.9 + 0.3 * x + start[0]) * (1.0 - parts)
+    up = high * (0.62 + 0.3 * folds * (level == 0)) * np.clip(1.0 - parts**5.0, 0.0, 1.0) ** 0.5 - 0.5 * parts
+    ground = np.vectorize(site.ground)(x, z)
+    made = ribbon_sheet(np.stack([x, ground + up, z], axis=-1), (0.0, 1.0, 0.0))
+    if level == FAR:
+        shadow_of(found, rng, slim(made))
+        return
+    put(found, SHEET, skin(rng, made, "cloth", np.array(SACK) * told.get("shade", 1.1), 0.05, 0.6, 0.45, site.ground(out, along)))
+
+
+def used_heap(kit, site, rng, level, told, found, key):
+    if level < FAR:
+        heap(found, site, rng, (told.get("out", 23.0), told["along"]), told.get("size", (10.0, 15.0)), told.get("high", 2.6), "dust", HEAPS[told["heap"]], level)
+
+
+def clear_of_posts(site, rng, place):
+    for _ in range(12):
+        made = place(rng)
+        if site.behind_a_post(made[..., :3].reshape(-1, 3) * shapes.METRE).mean() < 0.1:
+            break
+    return made
+
+
+def used_wedges(kit, site, rng, level, told, found, key):
+    if level == FAR:
+        return
+    made = []
+    for order in range(told["wedges"]):
+        long, wide, thick = rng.uniform(13.0, 19.0), rng.uniform(4.5, 6.5), rng.uniform(3.2, 4.6)
+        one = moved(wood.prism(long, wide, thick), [0.0, -long / 2.0, 0.0])
+        one[..., 2] *= 0.56 - 0.44 * one[..., 1] / (long / 2.0 / shapes.METRE)
+        one[..., 3:6] = shapes.flat_normals(one[..., :3])[:, None, :]
+        middle = told["along"] + (order - (told["wedges"] - 1) / 2.0) * 9.0
+
+        def place(own, one=one, middle=middle):
+            turn = turned(y=own.uniform(0.0, 180.0)) @ turned(x=90.0)
+            return site.rests(moved(one, [own.uniform(13.0, 25.0), 0.0, middle + own.uniform(-4.0, 4.0)], turn), 0.5)
+
+        made.append(clear_of_posts(site, rng, place))
+    put(found, TIMBER, timber(np.concatenate(made), key, "old", 1.25))
+
+
+def used_box(kit, site, rng, level, told, found, key):
+    along, out, long, wide, high = told["along"], told.get("out", 20.0), 40.0, 23.0, 21.0
+    if level == FAR:
+        one = moved(wood.prism(long * 0.86, wide * 0.86, high * 0.86), [0.0, high * 0.43, -long * 0.43], turned(x=90.0))
+        shadow_of(found, rng, site.rests(moved(one, [out, 0.0, along]), 0.6))
+        return
+    boards = []
+    rows = (0, 1) if level == 0 else (0,)
+    tall = high / len(rows)
+    for row in rows:
+        up = tall * (row + 0.5)
+        for side in (-1.0, 1.0):
+            size = long + rng.uniform(-1.0, 1.0)
+            boards.append(moved(wood.prism(size, 1.8, tall - 0.8), [side * (wide / 2.0 - 0.9), up, -size / 2.0], turned(x=90.0)))
+            boards.append(moved(wood.prism(wide - 3.4, 1.8, tall - 0.8), [-(wide - 3.4) / 2.0, up, side * (long / 2.0 - 2.4)], turned(y=90.0) @ turned(x=90.0)))
+    lid = high - 1.0 if told.get("upturned") else 1.0
+    for side in (-1.0, 1.0) if level == 0 else (0.0,):
+        broad = (wide - 4.4) / (2.0 if level == 0 else 1.0)
+        boards.append(moved(wood.prism(long - 3.8, broad, 1.6), [side * (wide - 3.2) / 4.0, lid, -(long - 3.8) / 2.0], turned(x=90.0)))
+    made = site.rests(moved(np.concatenate(boards), [out, 0.0, along], turned(y=told.get("yaw", 4.0))), 0.9)
+    put(found, TIMBER, timber(made, key, "old", 1.05))
+
+
+def used_log(kit, site, rng, level, told, found, key):
+    long, thick, along, out = told["log"], told.get("thick", 11.0), told["along"], told.get("out", 19.0)
+    sides = (12, 7, 4)[level]
+    up = max(site.ground(out, along + part * long) for part in (-0.45, 0.0, 0.45)) + thick / 2.0 - 1.2 + told.get("up", 0.0)
+    put_log(found, rng, key, long, thick, [out, up, along], turned(y=told.get("yaw", 2.0)) @ turned(x=90.0), sides, 1, None if level == FAR else told.get("style", "bark"), "sawn_bark", 0.9)
+
+
+def used_pole(kit, site, rng, level, told, found, key):
+    made = moved(wood.log(rng, told["pole"], told.get("thick", 7.0), (8, 5, 3)[level]), [0.0, 0.0, 0.0])
+    made = against_the_wall(site, made[..., :8], told["along"], told.get("out", 31.0), told.get("tilt", 0.0))
+    if level == FAR:
+        shadow_of(found, rng, stick(made))
+    else:
+        put(found, TIMBER, timber(made, key, told.get("style", "bark"), 1.0))
+
+
+def used_plank(kit, site, rng, level, told, found, key):
+    long, wide, thick = told["plank"], told.get("wide", 15.0), 2.6
+    if level == 0:
+        made = wood.board(rng, long, wide, thick, 2, (4.0, 9.0))
+    else:
+        made = wood.prism(long, wide, thick)
+    made = on_the_floor(site, moved(made[..., :8], [0.0, 0.0, 0.0], turned(x=90.0)), told["along"], told.get("out", 31.0), told.get("yaw", 4.0))
+    if level < FAR:
+        put(found, TIMBER, timber(made, key, "old", 1.1))
+
+
+def used_brush(kit, site, rng, level, told, found, key):
+    if level == FAR:
+        return
+    along, out = told["along"], told.get("out", 20.0)
+    foot = site.ground(out, along)
+    handle = tube([[out + 3.0, foot + 2.0, along - 4.0], [out - 6.0, foot + 46.0, along + 7.0]], 1.3, (7, 4)[level])
+    put(found, TIMBER, timber(handle, key, "old", 1.3))
+
+
+def used_lumps(kit, site, rng, level, told, found, key):
+    if level == FAR:
+        return
+    made = []
+    for order in range(told["lumps"] if level == 0 else told["lumps"] // 3):
+        size = rng.uniform(4.0, 9.5) * rng.uniform(0.7, 1.0, 3)
+        lump = forms.lump(rng, size, (12, 7)[level])
+
+        def place(own, lump=lump):
+            along = told["along"] + np.clip(own.normal(), -1.6, 1.6) * told.get("spread", 14.0)
+            return site.rests(moved(lump, [own.uniform(12.0, 29.0), 0.0, along]), 0.8)
+
+        made.append(litter.toned(rng, clear_of_posts(site, rng, place), rng.uniform(0.3, 0.5)))
+    put(found, litter.STONE, np.concatenate(made))
+
+
+def used_chips(kit, site, rng, level, told, found, key):
+    if level:
+        return
+    made = []
+    for _ in range(told["chips"]):
+        long = rng.uniform(4.0, 15.0)
+        one = moved(wood.prism(long, rng.uniform(1.4, 4.0), rng.uniform(0.5, 1.2)), [0.0, -long / 2.0, 0.0])
+
+        def place(own, one=one):
+            along = told["along"] + np.clip(own.normal(), -1.6, 1.6) * told.get("spread", 16.0)
+            return site.rests(moved(one, [own.uniform(12.0, 27.0), 0.0, along], turned(y=own.uniform(0.0, 180.0)) @ turned(x=90.0)), 0.4)
+
+        made.append(clear_of_posts(site, rng, place))
+    put(found, TIMBER, timber(np.concatenate(made), key, "old", 1.3))
+
+
+USED = {
+    "tool": used_tool, "vessel": used_vessel, "tin": used_tin, "bottle": used_bottle, "coil": used_coil, "sack": used_sack, "heap": used_heap, "wedges": used_wedges,
+    "box": used_box, "log": used_log, "pole": used_pole, "plank": used_plank, "brush": used_brush, "lumps": used_lumps, "chips": used_chips,
+}
+
+
+def kind_of(told):
+    return next(kind for kind in USED if kind in told)
+
+
+def used(kit, site, level, parts):
+    found = {}
+    for order, told in enumerate(parts):
+        key = [*site.key, 61, order]
+        USED[kind_of(told)](kit, site, np.random.default_rng([SEED, *key]), level, told, found, key)
+    return found
+
+
 MADE = {
     "look_things_own_a": stretcher, "look_things_small_a_a": timbermen, "look_things_small_a_b": bag,
     "look_things_own_r": log_stack, "look_things_small_r_a": saw_place,
@@ -918,8 +1205,11 @@ def site_of(kit, table, name):
 
 
 def piece(kit, table, name, level):
-    if name not in MADE:
+    parts = kit.spec["left"]["used"].get(name)
+    if name not in MADE and parts is None:
         raise ValueError(f"no piece is called {name}")
     site = site_of(kit, table, name)
+    if parts is not None:
+        return road.joined(used(kit, site, level, parts))
     rng = np.random.default_rng([SEED, *site.key, level])
     return road.joined(MADE[name](kit, site, rng, level))

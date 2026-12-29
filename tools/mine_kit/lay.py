@@ -369,6 +369,26 @@ def plates_of(mine, tile):
     return found
 
 
+def seen_from(mine, tile, reach):
+    found = {tile}
+    for row, column in SIDES:
+        for step in range(1, reach + 1):
+            ahead = (tile[0] + row * step, tile[1] + column * step)
+            if not mine.open(ahead):
+                break
+            found.add(ahead)
+            beside = [(ahead[0] + column, ahead[1] + row), (ahead[0] - column, ahead[1] - row)]
+            found.update(other for other in beside if step < reach and mine.open(other))
+    return found
+
+
+def bare(mine, starts=("",)):
+    told = mine.spec["left"]
+    used = {(row, column) for name, (row, column, _) in told["places"].items() if name.startswith(tuple(starts))}
+    used |= {tuple(tile) for tile in told["seen_elsewhere"]}
+    return [tile for tile in mine.tiles if not used & seen_from(mine, tile, told["seen_within_tiles"])]
+
+
 def left_on(spec, tile):
     found = []
     for name, (row, column, side) in spec.get("left", {}).get("places", {}).items():
@@ -553,10 +573,17 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--check", action="store_true", help="write nothing; fail if the stored table differs or two sets within ten are alike")
     parser.add_argument("--names", action="store_true", help="print the pieces the table asks for")
+    parser.add_argument("--bare", action="store_true", help="write nothing; print each place and its tiles from which nothing a person left is seen")
     parser.add_argument("--made", type=Path, help="with --check: a made kit folder; fail if a piece the table names has no file there at some distance or a material has no file")
     parser.add_argument("--marks", type=Path, help="with --made: the mine's stain rules; fail if a material of a laid piece is named by no rule and is not listed as bare")
     args = parser.parse_args(argv)
     spec = json.loads((args.root / args.spec).read_text(encoding="utf-8"))
+    if args.bare:
+        mine = Mine(spec, args.root)
+        found = bare(mine)
+        for place in sorted({mine.letter(tile) for tile in found}):
+            print(place, *(f"{row},{column}" for row, column in found if mine.letter((row, column)) == place))
+        return 1 if found else 0
     table = laid(spec, args.root)
     made = text(table)
     path = args.root / spec["laid"]

@@ -24,6 +24,11 @@
   {"name": "t02_small_a_b", "row": 18.0, "column": 3.2, "yaw": 270, "pitch": -24, "light": "glow"},
   {"name": "t03_own_r", "row": 15.0, "column": 18.8, "yaw": 90, "pitch": -24, "light": "glow"},
   {"name": "t04_own_f", "row": 7.8, "column": 3.0, "yaw": 180, "pitch": -24, "light": "glow"},
-  {"name": "t05_small_f_b", "row": 8.2, "column": 6.0, "yaw": 0, "pitch": -24, "light": "glow"}
+  {"name": "t05_small_f_b", "row": 8.2, "column": 6.0, "yaw": 0, "pitch": -24, "light": "glow"},
+  {"name": "u01_o_end", "row": 13.0, "column": 8.4, "yaw": 90, "pitch": -14, "light": "glow"},
+  {"name": "u02_wreck", "row": 3.0, "column": 6.4, "yaw": 90, "pitch": -14, "light": "glow"},
+  {"name": "u03_c_bucket", "row": 13.0, "column": 2.0, "yaw": 0, "pitch": -12, "light": "glow"},
+  {"name": "u04_m_spade", "row": 8.2, "column": 11.5, "yaw": 60, "pitch": -14, "light": "glow"},
+  {"name": "u05_n_rags", "row": 10.9, "column": 11.0, "yaw": 120, "pitch": -18, "light": "glow"}
  ]
 }

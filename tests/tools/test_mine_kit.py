@@ -821,6 +821,39 @@ class LeftTest(unittest.TestCase):
             self.assertTrue(mine.rock_sides((row, column))[side], name)
             self.assertIn(mine.letter((row, column)), name.split("_")[3], name)
 
+    def test_something_a_person_left_is_seen_from_every_tile(self):
+        mine = lay.Mine(SPEC, ROOT)
+        self.assertEqual(lay.bare(mine), [])
+        without = lay.bare(mine, ("look_things_own", "look_things_small"))
+        self.assertGreater(len(without), 100)
+        for tile in ((13, 9), (3, 6), (3, 8), (13, 2)):
+            self.assertIn(tile, without)
+
+    def test_used_groups_are_small_all_different_and_stand_apart(self):
+        used, places = SPEC["left"]["used"], SPEC["left"]["places"]
+        self.assertEqual(sorted(used), sorted(name for name in places if name.startswith(left.USED_START)))
+        clear = {}
+        for name, parts in used.items():
+            self.assertTrue(3 <= len(parts) <= 6, (name, len(parts)))
+            clear[name] = json.dumps(sorted((left.kind_of(told), told[left.kind_of(told)]) for told in parts), default=str)
+        self.assertEqual(len(set(clear.values())), len(clear))
+        mine = lay.Mine(SPEC, ROOT)
+        for name in used:
+            row, column, side = places[name]
+            self.assertNotIn(mine.cell((row, column)), lay.WEAK, name)
+            for other, (beside, across, _) in places.items():
+                if other != name:
+                    self.assertGreaterEqual(abs(beside - row) + abs(across - column), 2, (name, other))
+        taken = {(row, column) for row, column, _ in places.values()}
+        self.assertLess(len(taken), len(mine.tiles) / 4)
+
+    def test_used_groups_throw_their_shadow_from_a_handful_of_triangles(self):
+        far = len(SPEC["levels"]) - 1
+        self.assertLessEqual(SPEC["left"]["triangles"]["used"][far], 90)
+        for name in SPEC["left"]["used"]:
+            made, _ = self.made(name, far)
+            self.assertEqual(list(made), [left.SHEET], name)
+
 
 class MadeTest(unittest.TestCase):
     def test_a_tile_without_a_floor_or_with_two_is_named(self):
