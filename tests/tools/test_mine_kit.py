@@ -388,18 +388,18 @@ class WoodAndLitterTest(unittest.TestCase):
                 self.assertGreater(np.ptp(end[:, 1]), 0.7, seed)
                 self.assertLess(np.ptp(end[:, 1]), 6.0, seed)
 
-    def test_the_end_of_a_cap_is_hewn_and_its_middle_and_every_foot_stay(self):
+    def test_the_ends_of_a_cap_are_hewn_and_its_middle_and_every_post_stay(self):
         lying = shapes.moved(pole(1), shapes.turn("x", 90.0), (0.0, 2.05, -1.8))
         standing = shapes.moved(pole(2), None, (3.0, 0.0, 0.0))
-        for corners, foot in ((lying, False), (standing, True)):
+        for corners, upright in ((lying, False), (standing, True)):
             made = wood.hewn({"pole": corners, timber.IRON: corners[:2]}, ("pole", timber.FRESH), [1, 2, 3])
             np.testing.assert_array_equal(made[timber.IRON], corners[:2])
-            axis = 1 if foot else 2
+            axis = 1 if upright else 2
             before, after = corners[..., :3].reshape(-1, 3) * shapes.METRE, made["pole"][..., :3].reshape(-1, 3) * shapes.METRE
             along = before[:, axis] - before[:, axis].min()
             middle = (along > 20.0) & (along < 340.0)
             np.testing.assert_allclose(after[middle], before[middle], atol=1e-9)
-            for end, stays in ((along < 0.1, foot), (along > 359.9, False)):
+            for end, stays in ((along < 0.1, upright), (along > 359.9, upright)):
                 if stays:
                     np.testing.assert_allclose(after[end], before[end], atol=1e-9)
                 else:

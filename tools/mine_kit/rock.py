@@ -30,13 +30,14 @@ RAGGED_CM = 4.0
 RAGGED_SIZES_CM = (23.0, 31.0, 47.0)
 JITTER = 0.3
 CAP_SLANT_CM = 22.0
-CREASE_DEG = (30.0, 50.0, 90.0)
+CREASE_DEG = (35.0, 50.0, 90.0)
 EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
 STEP_HANGS_CM = 9.0
+STEP_HAUNCH_CM = (3.0, 11.0, 13.5)
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
@@ -54,7 +55,7 @@ BREAKS_WIDE_CM = 5.0
 PROUD_CM = (0.0, 1.5)
 DEEP_CM = (4.5, 7.5)
 CROSSED = 0.65
-WALL_CREASE_DEG = (46.0, 180.0, 180.0)
+WALL_CREASE_DEG = (60.0, 180.0, 180.0)
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
@@ -674,6 +675,8 @@ def step(rock, height, index, level):
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
     wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
     low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
+    beside = STEP_HAUNCH_CM[0] + STEP_HAUNCH_CM[1] * (np.abs(along) / 120.0) ** 1.5
+    low = np.minimum(low, 1.5 * jag - np.minimum(beside, STEP_HAUNCH_CM[2] - 2.4))
     up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE

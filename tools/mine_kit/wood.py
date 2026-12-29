@@ -77,8 +77,8 @@ HEWN_FROM_CM = 120.0
 HEWN_REACH_CM = 9.0
 HEWN_LEAN = (0.05, 0.16)
 HEWN_RAGGED = 0.06
-HEWN_TAPER = 0.2
-HEWN_ABOVE_CM = 20.0
+HEWN_TAPER = 0.14
+HEWN_LYING = 0.7
 SPLIT_CM = (2.5, 6.0)
 SAWN_SPLIT_CM = (1.5, 3.0)
 
@@ -447,8 +447,6 @@ def hewn_log(points, middle, axes, rng):
     for end, way in ((float(along.min()), 1.0), (float(along.max()), -1.0)):
         near = (along - end) * way < HEWN_REACH_CM
         lean, turn, first, second = rng.uniform(*HEWN_LEAN), *rng.uniform(0.0, 2.0 * math.pi, 3)
-        if points[near][:, 1].mean() < HEWN_ABOVE_CM:
-            continue
         part = np.clip(1.0 - (along - end) * way / HEWN_REACH_CM, 0.0, 1.0)
         out = aside - aside[near].mean(axis=0)
         one, two = out @ axes[1], out @ axes[2]
@@ -469,7 +467,7 @@ def hewn(made, wooden, key):
         at = np.flatnonzero(labels == label)
         points = whole[at, :, :3] * shapes.METRE
         middle, axes, _ = frame_of(points)
-        if np.ptp((points - middle) @ axes[0]) < HEWN_FROM_CM:
+        if np.ptp((points - middle) @ axes[0]) < HEWN_FROM_CM or abs(axes[0][1]) > HEWN_LYING:
             continue
         place = (np.round(middle / 5.0) + 1000.0).astype(int).tolist()
         whole[at, :, :3] = hewn_log(points, middle, axes, np.random.default_rng([SEED, 97, *key, *place])) / shapes.METRE
