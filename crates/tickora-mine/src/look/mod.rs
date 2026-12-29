@@ -118,6 +118,7 @@ const GLASS_IN_A_BEAM: f32 = 10.0;
 const DEAD_GLASS: f32 = 0.25;
 const DEAD_GLASS_GLINT: [f32; 3] = [5.0, 4.2, 3.0];
 const GLINT_REACH_CM: f64 = 3_600.0;
+const SHADED_BULB: f64 = 0.4;
 const SHADED_BULB_DROP_CM: f64 = 12.0;
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
@@ -717,18 +718,20 @@ impl Frame<'_> {
                     [red, green, blue, 1.0]
                 };
                 let hung = &assets.gallery.hung;
-                if shaded {
+                let away = apart([x, y, top], self.eye.location);
+                if shaded && away < hung::ROUND_WITHIN_CM {
                     let at = [x, y, top - SHADED_BULB_DROP_CM];
                     self.place_with_shadow(&hung.bulb, None, at, 0.0);
                     if let Some(glass) = self.instances.last_mut() {
                         glass.color = Some(bulb);
                     }
-                    let away = apart([x, y, top], self.eye.location);
-                    if away < hung::ROUND_WITHIN_CM {
-                        self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
-                    }
+                    self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
                 } else {
                     self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                    if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
+                        glass.scale = SHADED_BULB;
+                        glass.location[2] -= SHADED_BULB_DROP_CM;
+                    }
                 }
             }
             if power <= 0.0 {
