@@ -1,0 +1,325 @@
+# The mine's kit: large forms with broken edges
+
+Step 4 of `game-production-steps`, the target picture, for the whole mine; level passes 6 (architecture) and 7 (breaking repetition). The page is about the pieces made by `tools/mine_kit/`. What the kit is and how it is laid stands in [target-corner.md](target-corner.md), the older choices in [kit-open-choices.md](kit-open-choices.md).
+
+**Question of the step:** can we finish art this good, and does it run? A blind judge gave the mine 4.5 of 10 beside The Bunker (`work/night-look/judge10/judgement.md`). The heaviest fault: roof slabs, ledges and beam ends are blocks with a picture stretched over them.
+
+**The Bunker:** its walls are simple and flat, and every edge is chipped and crumbling. So: few breaks, large and slanting; the picture laid again on steep faces; every edge broken.
+
+## The cause of each fault
+
+Lines are those of commit 11f63ae5. The judged pictures were drawn with kit 31.
+
+| Fault, and where it is seen | Cause |
+| --- | --- |
+| Flat slabs under the roof, `floor_c_lime` at 930,95 and 460,165 | `rock.py:622`: heights beyond the limit of the roof are cut off flat, so three of the seven step heights end on one level plane |
+| Straight edges of those slabs | `rock.py:556` `plates`: 20 or 56 small level plates on a square grid of points, with 2 cm between one height and the next; the break always runs along a line of the grid |
+| Rock drawn out in lines like a map, `floor_c_lime` at 1360,60 | `rock.py:625`: the picture is laid from above only. A side 30 cm high in one 12 cm cell gets 12 cm of picture |
+| The roof drops to each cap in 5 cm | `rock.py:27` `EDGE_CM` |
+| The slab with a saw-cut edge, `play/walk-1` at 1000,270 | `rock.py:643` `step`, the face where a high roof meets a low one: 14 columns of 21 cm, and a lower edge that is one row of points with nothing behind it |
+| Level rows of rock with black slots, `floor_o_drain` at 950,350 | `rock.py:186` `bedded`: six lips at the same six heights in every wall, each 1.6 cm high and up to 5.5 cm deep, from one end of the wall to the other |
+| Rock pulled like taffy, `open_s_shale` at 1500,680 | `rock.py:141` `laid_over`: each row of points stretches its picture by its own amount, so the rows slide against each other |
+| Stretched sides of fallen slabs, stones and lumps | `rock.py:695`: laid from above whatever way the slab lies; `litter.py:42`: the side is chosen for each corner, so one triangle can use two |
+| Beam ends as a clean disc | `scan_import/timber.py:118` `shut` closes a scanned pole with a flat lid; `wood.py:169` `log` ends in one flat ring |
+| Boards with saw-cut ends in the middle of a wall, `open_c_old_lime` at 1150,570 | `wood.py:221`: an end moves by at most 2.2 cm and only at the four corners of the board, so its edge is one straight line |
+| The line on the floor at 960,555 | Mended in 11f63ae5, which is kit 32; the judge saw kit 31 |
+
+## What was written
+
+| Form | Now | Where |
+| --- | --- | --- |
+| Roof slabs | Shale has 9 slabs in a tile (was 20), coal 20 (was 56). Each lies askew by up to 5 degrees. The break between two is ragged and slants. The points inside a tile are moved off their straight lines. Near its limit a height bends over and is no longer cut. The slope down to a cap is 27 cm wide | `plates`, `jittered`, `roof` in `rock.py`; `settled` in `forms.py` |
+| The line where two roofs meet | Rises and falls by up to 6 cm, the same for every piece, where it was ruled | `swell` in `rock.py` |
+| Face between a high and a low roof | 30 columns; a lower edge that hangs 3 to 12 cm, in waves; behind it a side that runs up into the low roof, so it has thickness | `step` |
+| Ledges | Three breaks in a wall, each leaning 4 to 7 degrees, never at one height in two walls; bands 0 to 1.5 or 4.5 to 7.5 cm back; in most bands the depth changes along the wall at a slanting line. The same lines at all three distances | `break_lines`, `broken` |
+| The picture | See "Covered edges" for the limits of today; at kit 33 a picture could still be drawn out twice. Walls, upper walls, roofs, faces between roofs, heaps, falls, loose stones, and the rock behind boards | `relaid` in `forms.py` |
+| Ends of caps | The last 9 cm thinner and cut askew. No triangle more. Posts are as they were | `hewn` in `wood.py` |
+| Short logs: packing, cribs, poles | Ends chopped askew. No triangle more | `chopped` |
+| Boards that end in sight | Torn into four teeth of 2.5 to 9 cm: the lagging, broken and rotten wall boards, short rails, planks on the ground, sawn beams. 18 triangles more an end, near level only | `torn_end` in `wood.py` |
+
+**Edges between pieces:** roofs end on one shared line, and a wall ends flat on its plane at every distance.
+
+### What GitHub ran
+
+The job `kit` of `.github/workflows/art.yml`, on the branch `overnight/art-wood`. It now also fetches what people left (the axe, the saw, the tools) and the newer walls' pictures, takes the stains from `overnight/roads-floor`, and draws each judged place in Blender beside kit 32's meshes (`specs/mine/look/kit_views.json`).
+
+| Run | Result |
+| --- | --- |
+| 52409849531, 52410963262, 52412093926 | Tests failed: roof flat near its limit, a board wall 4 triangles over, a board narrower than its own gap (an old fault) |
+| 52413438098, 52413916239 | Tests pass, the kit is built, 59.55 MB; the drawing failed on surfaces of one colour and on the old rail |
+| 52414533948 | All passed. Seen: a lip like saw teeth, a ruled line between roofs |
+| 52423750779 | Lip ran straight for 49 cm, over the test's 45 |
+| 52424228012 | All passed. Seen: breaks lit sharp look like painted ribbons; 60.61 MB |
+| 52432897706 | All passed. Seen: a slit under a cap, from a shortened post |
+| 52438907308, 52439171220 | A try to close the gap beside brick arches brought a straight edge of 52, then 64 cm. Taken out |
+| **52439674637** | **All passed: 47 tests; 338 pieces, none over its triangles; no left-behind thing floats or stands too far out; kit 58.86 MB (kit 32: 58.99)** |
+
+Pictures of the last run, before and now: `work/night-look/edges/4/`. Blender's light is not the game's: they show shape and picture, not tone.
+
+**Better than kit 32:** no boxes under the roof (`e01`, `e02`), no level shelves (`e03`, `e06`), no ruled line between roofs (`e02`), no bare corners at the crushed road's roof (`04`).
+
+**Still wrong, worst first:**
+
+- `e09`, right wall: folds like hanging cloth where a break is seen from the side. Less stretched than before, still soft. Breaks there want chipped edges, which the triangles of a wall (all used) do not allow; stones laid along them would.
+- `s02`: black gaps beside a low brick arch where a high roof meets it. Kit 32 has them too. The face needs to know which roof lies below it; today one face serves all.
+- `e04`: the same face is pale shale in roads of coal, and reads as a plank from afar. Same remedy.
+- `t01`: a point of rock comes through a lagging board near the floor. Kit 32 has another at that wall.
+- `e06`: a dark square beside the first insulator, where the picture changes side at the end of a break.
+- Roofs are a little soft, more like worn rock than broken slate.
+
+**One limit was raised:** the near lagging from 1,000 to 1,500 triangles, for the torn ends. It is open in `notes/overnight-decisions.md`. How many it really uses was not read.
+
+### Not in the kit: what others must change
+
+| Fault | Cause | Change |
+| --- | --- | --- |
+| Wall numbers as flat cut-outs, broken into sticks in `cc_wall` at 1640,255 | `chalk_mark` in `crates/tickora-mine/src/look/dressing.rs:583` places flat meshes of `tools/meshkit/dressing.py:306` at the depth of the old mine's caps. The kit's caps are round and stand elsewhere, so part of each number is inside the wood and part in the air | Draw them as marks laid on the wood by the engine's stain system, which follows the round cap. The stain drawer can already draw digits and an arrow (`tools/stain_sheets/draw.py:170`); the sheet needs all ten digits and three arrows, at about half of today's 186,182,170, and `chalk_mark` must place a mark in place of a mesh. A curved mesh in the kit was not made: it would still need Rust, and still miss caps that differ in thickness and turn |
+| Pale chips like leaves, `open_c_old_lime` at 1010,300 | Most likely the axe cuts, by their shape and place; not proved with `--pick`. Rule "axe cuts" in `specs/mine/look/marks/mine.marks.json:27` on `overnight/roads-floor`, opacity 0.8 to 1.0, colour 82,65,49 in `stains.json`. The wood under them was later darkened from about 110 to 45, the marks were not | Opacity 0.35 to 0.55 and colour 50,42,34, then look |
+| Black holes at 935,840 and 1140,838 and the bar at 780,587 in `track_lit_road` | Not found | `mine_shot --pick` at the three places. The holes lie at the joint of two pieces of track |
+| Leaning planks with square ends in `open_c_old_lime` | Not found which mesh; no kit piece has this shape | `--pick` at 480,250 |
+
+## What still needs this computer
+
+Only the pictures in the game and the time of a frame. The made kit is the artifact `kit-made` of run 52439674637 (kept 14 days); it also holds pictures of the old corner. Or make it here: no `work/quiet-computer.txt`, no `HITMAN3.exe` in `tasklist`, no `work/measuring.txt`, 10 GB free. One line at a time, in Git Bash.
+
+```bash
+W=C:/Projects/Tickora/work; P=C:/Projects/Tickora/.venv/Scripts/python.exe; K=$W/kit-made-33
+cd $W/trees/look
+cp -r $W/kit-made-32 $K
+$P tools/mine_kit/mine_kit.py --root . --sources $W/models-in --surfaces $W/cc0 --stains $W/trees/through/assets/gen/stains --out $K --again --meshes-only
+```
+
+Then the game, with a `mine_shot` built from the joined look (`$W/drawn/mended/mine_shot.exe`, if it is still there); each line is a view of `work/rock/views.txt`:
+
+```bash
+N=$W/night-look/kit33; S=$W/drawn/mended/mine_shot.exe
+for v in "floor_c_lime 13.0 2.0 0 -12 torch" "open_s_shale 6.0 20.1 300 -6 open" "floor_o_drain_open 13.0 8.4 90 -14 open" "floor_o_drain 13.0 8.4 90 -14 torch" "floor_f_drain 8.0 3.4 90 -14 lit" "open_c_old_lime 12.0 2.1 300 -6 open" "open_e_poles 10.0 6.9 250 -6 open" "open_k_fault 5.1 11.0 30 -6 open" "floor_k_stone 5.0 11.0 90 -12 torch" "track_lit_road 3.0 15.0 90 -14 lit"; do TICKORA_MINE_KIT=$K $S --out $N --size 1920x1080 $v; done
+```
+
+And `play/walk-1`, from the scenario `mine-look` as in `work/drawn/after2.sh`. Each beside its picture in `work/night-look/judge10`, then beside The Bunker. Last, the time, with nothing else running, kit 32 and kit 33 in turn, against 8.5 ms on this card: `mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`.
+
+## Covered edges, kit 34
+
+From the judgement of kit 33 (`work/night-look/judge11/judgement.md`, 5.5 of 10). Written without running anything: tests, sizes and pictures come from GitHub first.
+
+### What the pictures showed, and the cause
+
+| Fault, and where | Cause |
+| --- | --- |
+| Boxes with cut edges, 03 at 1480 to 1920, 04 at 0 to 350 | Not a wall of the kit. It is the alcove, `look_litter_alcove_a` and `_b`: the old mine's mesh of about 170 triangles for 3 m of wall, with its old picture. The game puts it in place of the wall. Blender's views never showed it, because they draw only `laid.json` |
+| Drawn out rock at the same place, and the lower lip like rope | The same mesh. The test of stretching never looked at alcoves, nor at the stones and slabs of a weak roof |
+| Drawn out rock on the kit's walls, 04 at 1700,400 and 15 at 1600,250 | The limit itself was loose: a face kept the wall's picture until it was drawn out 1.67 times, a patch of fewer than six faces until 2.0, and a loose stone could reach 1.73. The test allowed 2.01 |
+| Flat slab, 15 at 560 to 1410, and stones like sliced cylinders, 15 at 1210,750 | `litter.py`: plates with a flat top and upright sides |
+| Lower edge of the roof like cut paper, 09 at 550 to 1330 | `step` in `rock.py`: the edge is one row of points 10 cm apart |
+| Black holes with hard edges, 16 | Shadow. The same wall in 03, from the same place, is whole. See below |
+
+### The black holes in 16
+
+`crates/tickora-mine/src/look/gallery.rs`, `tunnel`, on `overnight/mine-next`: every piece casts its shadow with `piece.mesh(kit.far())`, the coarsest mesh, whatever mesh is seen. The far wall has points 18 to 21 cm apart, the near one 8 to 10 cm. Where the near wall is hollow, the far wall stands some centimetres before it and shades it. This is read from the code and the two pictures; no picture was drawn without the shadow to prove it.
+
+- **In the kit, done:** the far mesh of a wall lies behind the two nearer ones everywhere but in the last 21 cm at each end, where walls meet on one plane. Its paint is as before.
+- **For the renderer, not done:** cast with the mesh that is seen for walls, tops of walls, alcoves and heaps nearer than 8 m, `piece.mesh(level)` in place of `piece.mesh(kit.far())`. Then ledges also cast their own shadow. The cost is about 2,000 triangles in place of 400 for each near wall and shadowed light; measure it on the GTX 1080. Floors and roofs cast no shadow, so the loose rock at the foot of a wall casts none.
+
+### What was written
+
+| Form | Now | Where |
+| --- | --- | --- |
+| Edge between two roofs | Broken lumps of 7 to 30 cm, at different depths, never more than 13 cm below the lower roof; gaps of up to 36 cm here and there. The edge behind them has weaker teeth | `lip` in `debris.py` |
+| Foot of a wall, inner corners and corners of rock | One or two heaps to a wall: one large stone, then crumbs; bare between them. All within 33 cm of the wall. Part of the floor's mesh, in the floor's material, so no draw call more | `feet` in `debris.py` |
+| Before what people left | A floor leaves a side bare when any tile that uses it has things left there, or is in `cleared` | `kept_bare` in `lay.py` |
+| Alcoves | The kit's own wall with a hollow 1 m deep, 2.2 m wide and 1 m high pressed into it, with a ragged rim, and fallen rock before it | `alcove` in `rock.py`, `alcoves` in `kit.json` |
+| Stones and slabs of a weak roof | Broken lumps in the place of plates | `stones`, `loose` in `litter.py` |
+| Breaks in a wall | More ragged, the lip chipped by up to 2.5 cm. No triangle more | `broken` in `rock.py` |
+| The picture | A face takes a picture of its own from 37 degrees, laid along the slope when it leans half way, from the side when it is steeper; small patches from 46. Never drawn out more than 1.48 times. Loose stones 1.23 | `relaid`, `wrapped` in `forms.py` |
+
+**Limits raised:** floors 2,000 to 2,800 triangles near and 800 to 900 in the middle; roof steps 420 to 840 and 180 to 380. Far limits are as they were. The kit may pass 59 MB by 1 to 3 MB; this is an estimate.
+
+## Corners, heap, rails and wood, kit 35
+
+From the judgement of the mine with kit 34 (`work/night-look/judge12/judgement.md`, places 6 of 10), faults 2, 4 and 5. Written without running anything here. Kit 34 passed as run 52518332013: 53 tests, no piece over its triangles, 61.4 MB.
+
+### What the pictures showed, and the cause
+
+Pictures are those of `work/night-look/mine-next/all1/now/`.
+
+| Fault, and where | Cause |
+| --- | --- |
+| Ruled upright line, 16 at 690,340 to 545 | Two walls of the kit in one plane: brick of tile 12,10 beside coal of tile 13,10. Every wall ends flat, and nothing covered the line. The map has 15 such places |
+| Ruled corners, 03 at 1240,140 | Two flat ends meet at a right angle. Only corners that stand out had a post |
+| Level lines across the same wall, 16 at y 345 and 440 | Most likely the scan itself: `wall_coal` holds six nearly straight level lines and pale raised veins. Read from the picture file, not proved |
+| Seam, 17 at 370 to 500,405 | Most likely the place where the picture changes to one laid from the side, at the third break of the wall. A stain with a straight edge is the other candidate; `--pick` would tell |
+| Lumps like torn paper, 03 at 700 to 1110,60 to 105 | `lip` in `debris.py`: up to 30 thin hulls of 7 to 10 points in pale shale, below a pale face, in a road of coal |
+| Slabs hovering on a cone, 19 | The kit's own heap, `look_heap_b` at tile 3,8, not the old mesh. `heap` in `rock.py` set plates with flat tops and upright sides on the surface, turned without regard to its slope |
+| Flat black rails, 13 and 14 | The kit's own `look_rail_wreck` at tile 3,8, neither the old mesh nor the wagon. Black most likely because the material `iron` is metal, and metal shows only what it mirrors. The ruled line: only the far end of the piece was faded into the ground |
+| Printed grain, 02, 09, 17 | The picture was drawn out: 1 m of height against 0.4 to 0.5 m around a post. Soot streaks took up to 78 per cent of its light, and the brown layer was far more orange than the grey |
+
+### What was written
+
+| Form | Now | Where |
+| --- | --- | --- |
+| Corners and lines between walls | A new piece, `look_joint_in_*` and `look_joint_line_*`: a broken, rounded edge from floor to roof, in blocks, wider at its foot. It ends behind both walls, is painted like the end of the wall it belongs to, and is dark along its edges. In a corner of two walls of rock; in a line where the rock or its layers change. Brick beside brick and boards beside boards stay as they are | `joint` in `rock.py`, `joints_of` in `lay.py`, `joints` in `kit.json` |
+| Where a picture changes side | Darkened like a crack, on walls, roofs, faces and heaps | `cracked` in `forms.py` |
+| The scans of coal and shale | Their straight lines are bent, their pale veins darkened, and the relief of the coal is lower | `bend_pictures` in `mine_kit.py`, `bent` in `kit.json` |
+| Edge between two roofs | At most nine lumps, as thick as they hang. They and the face are darker and half coal, half shale, because one face serves every roof | `lip`, `step` |
+| Heap | Three low mounds, at most 75 cm high; five lumps of rock lying along the slope and sunk in it; about 30 separate stones. The great fall has the same slabs and stones | `mounds`, `sunk_slabs`, `strewn` |
+| Rails, everywhere | Dirt banked to about half their height. Material `rail_iron`, which is no metal, with rust on the sides and a worn top broken by rust | `banked`, `rail_colours` in `track.py` |
+| The torn track | Both ends go under the ground, rails and first sleeper too | `ground`, `sagging` |
+| Wood | The same scale along and around a post, within a third. Streaks take at most 34 per cent of the light, the brown is greyer, cracks run along the grain in colour and relief, and dirt lies across it | `ALONG_M`, `island_tone` in `wood.py`, `splits` in `mine_kit.py` |
+
+No limit on triangles was raised; the joints are new pieces with their own limit of 400, 130 and 40. They should add 1 to 1.5 MB, and the thinned lumps give part of it back. This is an estimate, and the kit was already 2 MB over the 59 wished for. Each joint is one draw call more, two or three in most views: **the time of a frame was not measured.**
+
+### Not in the kit: what others must change
+
+- **The table and the meshes go together.** `laid.json` names the new pieces. If the game takes it without the new `kit-made`, every tile with a joint is drawn in the old look. If it takes only the meshes, no joint is seen.
+- **The baked light** of `overnight/mine-next` was baked with kit 34. The heap, the corners and the rails have moved a little: bake again after joining.
+- **Painted strokes and the X**, 01 at 1565,240 and 05 at 1580,720, are stains, in `specs/mine/look/marks/mine.marks.json`: darker, and broken by the grain.
+- **Many-sided log ends**, 12 at 550,80, are not mended.
+
+## Rock as scanned, dark rails, chipped roof edge, kit 36
+
+Kit 35 passed and was drawn in the game (`work/night-look/mine-next/all2/now/`). Corners and heap were better. Three things were not, and are changed here; where this section and the one before differ, this one holds.
+
+| Fault in kit 35 | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Rock swirls like melted wax, 09 and 19 | The scans of coal and shale were bent by up to 5 cm over waves of 30 cm | Nothing is bent. Shale is the scan as it was; in the coal only the pale veins are darker. The scan's level lines are therefore back, less pale | `without_veins` in `mine_kit.py`, `veins` in `kit.json` |
+| Rails like birch twigs, 09 and 19 | The whole head was nearly white, broken by rust spots of 4 cm, and only 4 cm broad | Dark brown rust, a head 6 cm broad, one line 1.6 cm wide along it, dull, broken only where dirt lies | `HEAD`, `rail_colours` in `track.py` |
+| Edge of the roof like cut paper, 09 at 560 to 1330,270 to 360 | Points 10 cm apart in smooth waves; and the bright part is the under side of the lower roof, seen past the edge | Points 7 cm apart, chipped every 7 to 14 cm. A dark under face reaches back 30 cm below the lower roof. What hangs from a roof near an open edge is in the shade | `chips`, `step`, `HANGING_DARK` in `rock.py` |
+| Black triangle, 19 at 985,150 | Most likely one face of the wall lit by its own flat direction while its neighbours are lit smoothly, so the lamp misses it. Read from the code, not proved: a true hole would need `--pick` | Such a face turns only half way | `broken_flat` in `rock.py` |
+
+No limit was raised. `laid.json` is the same as in kit 35.
+
+## Quiet rock, a log over the roof edge, coal as a seam, kit 37
+
+From `work/night-look/judge13/judgement.md` (5.5 of 10), faults 1, 3 and 5. This pass takes away. Written without running anything here. **The Bunker:** nearly flat walls with quiet surfaces; detail at broken corners and in a few cracks; a dark place has a cause.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Rock like foil, 03, 09, 16, 19 | These walls and roofs are `look_seam`: the scans `dark_rock` and `dark_rock_02`, full of creases, normals 0.9 and 1.6. The good rock of 17 is `look_shale`: the scan `rock_face_03` (`kit_stone`). Which wall 07 shows was not found | `look_seam` takes `kit_stone` in three tones, normals 0.9 to 1.1. The good walls keep 1.6 | `materials` in `kit.json` |
+| Folds in the shape | The relief of the same scans, and three breaks across every wall | The three coal walls have their relief smoothed over 14 cm and one break, where the coal ends and is cut back 2.5 to 4.5 cm. Other walls are as they were | `calm_cm`, `cut_back` in `rock.py` |
+| Level seams, 16 at y 345 and 440 | Most likely straight lines in the scan `dark_rock`: the breaks of the mesh lean, these do not. Read from the pictures, not proved | That scan is no longer on these walls | as above |
+| Roof hem like cloth, 09, 03 | One thin edge of rock in full view, with loose lumps under it | The edge ends at the lower roof, behind a round log 18 to 22 cm thick that goes into both walls. The lumps are gone | `bearer`, `step` in `rock.py` |
+| Black clouds on rock, 03, 16 | Masks painted on the corners of the mesh, 8 to 10 cm apart, so always soft: soot 97 per cent dark at chest height where no lamp is, and coal mixed into the shale by noise, by wet streaks and by soot | Those are gone. Smoke under the roof, runs of water, damp and unevenness at half strength or less; damp stays near the floor. Coal ends within 2.5 cm | `Lived`, `seam_paint` |
+| Black clouds on plaster, 12 | Soot by noise, up to 75 per cent, and dark damp | Soot 45 per cent with a sharp edge, damp half. The oiled brick of 10 is as it was | `soot`, `damp_shade` in `kit.json` |
+| Dark patches on the floor, 03 at 900,900 | Mud of the wet road | Half as dark; no other floor changed | `wet_shade` of `drain` |
+| One brown | Old wood was up to nine tenths brown; the pipe was orange | Old wood grey and darker at the foot; pipe dark brown with bare iron on its joints; coal and shale cooler | `STYLES` in `wood.py`, `rusty` in `litter.py` |
+| Ruled ends, 13 and 19 | The ground of the torn track faded along straight lines; the heap was cut off at both sides | Ragged outline with 42 small stones over it; the heap runs out under the floor at its sides, half its stones lie at its foot | `scattered` in `track.py`, `mounds`, `strewn` in `rock.py` |
+
+`laid.json` is not changed. No limit was raised. By count, a step between roofs has at most 560 triangles near (832 before), 132 and 34; the torn track has 336 more near and 112 more in the middle, none far. The other pieces keep their number, or nearly. A step now has two materials, so one draw call more each: not measured.
+
+**Not in the kit:** the wagon's planks and the gate's orange iron are other files. Stains laid by the engine (`mine.marks.json`) are not on this branch and were not changed; a cloud that is still there may be one of them, and `mine_shot --pick` tells. The baked light must be baked again, because walls and roof steps changed.
+
+## What people left, in every road, kit 38
+
+Level pass 8, set dressing. From `work/night-look/judge13/judgement.md`, fault 5: many views have no trace of a person. **The Bunker:** small groups of litter, the rest of the floor empty.
+
+**What was bare.** `python tools/mine_kit/lay.py --bare` names every tile from which nothing a person left is seen: three tiles ahead (9 m) and round the first corners. It counts what stands in `left` in `kit.json` and the things of the boarded road, and not the wreck, the generator, the game's three old shovels or its sacking. Before: 122 of 166 tiles, in 14 places: b, c, d, e, g, h, i, j, k, l, m, o, p, q, s and the machine room n were bare in whole or in part; a, f and r were not. Now: none.
+
+**24 groups**, `look_things_used_*`, one or two to a place, at least two tiles from any other. Each is a line of three to six parts in `left.used` of `kit.json`; the first is the one clear thing.
+
+| Place | Group |
+| --- | --- |
+| b, long haulage | sledge, rope, flask, plank; at the barricade a box, two planks, a cup |
+| c, white gallery | bucket with a brush and spilled lime, a sack; further south a pole, a cup, a sack |
+| d, props | two thin props, wedges, axe, chips |
+| e, crushed gallery | broken log, sledge on the floor, wedges |
+| g, cart loop | two spades and coal; a plank, a tipped can, rope; at the wreck a pick, a tipped bucket, coal |
+| h, i | box, axe, can, wedges; box upside down, bottle, cup, sack; in the side road a log, saw, flask |
+| j, k, l | burnt-out lantern, rope, sledge; pick, coal, flask, sack; a log to sit on, two bottles, flask, cloth; plank, can, sack |
+| m, n | spade, bucket, coal, cup; two cans, a black rag, cup |
+| o, the end wall of 03 and 16 | spade, bucket on a plank, rope |
+| p, q, s | rope, lantern, wedges, axe; pick, log, flask; short spade, two sacks to kneel on, coal; sack, can, bottle; saw, log, wedges, sawdust |
+
+Nothing here tells the story. All is within 35 cm of a wall and rests on the ground or touches what does; grid and collision are as they were. New forms: sack, rope coil, wedges, box, brush. The rest are the scans and tins the kit had.
+
+**Cost.** All 24 near: about 13,000 triangles, at most 1,800 each, 600 in the middle. The shadow is thrown by sticks and drums, at most 52 triangles a group; sacks, chips, cups and bottles throw none or nearly none. Each group is two to four draw calls. **Frame time and the triangles of the heaviest view are not measured.**
+
+**Checked here:** 76 tests pass, `mine_kit.py --measure --only look_things` finds none of 32 pieces over its limit, afloat, in a post or in the way, with the real scans. `tools/mine_kit/left_sheet.py` draws the groups in plain colours without Blender; seen: every thing reads but the sack, which may still look like a flat stone until its cloth is on it.
+
+`laid.json` **is changed**: 24 pieces more, and other bare sides of floors. It goes into the game only with a kit made from this commit, or those tiles fall back to the old look. The baked light must be made again.
+
+## Covered edges, wood with its grain, mixed groups, kit 39
+
+Level pass 7, breaking repetition. From `work/night-look/judge14/judgement.md` (6 of 10), faults 1, 2 and 5. **The Bunker:** every corner is chipped, and where two things meet there is a post, a skirting or rubble; wood is grey, dark in its cracks and pale at its edges; things lie in mixed groups against walls.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Knife-straight wall end, 03 at 435,300 | Where a road turns off, two walls end in one upright line. `lay.outer_corners` finds all of these on the map; nothing covered them but a post 19 cm away | Laid stones round every such edge with rock on a side, 2 to 7.5 cm proud, five loose ones at the foot. Brick corners keep their post | `outer_joints` in `lay.py`, `courses` in `rock.py` |
+| Bent edge like cloth, 16 at 655,330 and 1200,330 | The cover of a corner was one smooth sheet with a wavy outline | The same laid stones, there and where one rock goes on as another. The sheet is gone | `Rock.joint` |
+| Box corner, 03 at 1495,650; cut sheet, 13 at 1700,560 | Both are alcoves of the game, at 13,9 south and 4,7 east: read from the rule in `dressing.rs` | Two props and a log before the mouth of both alcove pieces | `mouth_timber` in `litter.py` |
+| Straight pale patch, 17 at 380 to 790,405 | A break across the wall: its steep faces take their picture from another side | No wall has such breaks now. Shale, lime and fault stone are smoothed like the coal walls | `calm_cm` in `kit.json` |
+| Stretched marks beside it, 17 at 1500,420 | Not stretched: at most 1.42 in the made mesh. Most likely the strong relief of the picture under grazing light | Relief 1.1 in place of 1.6 on all stone | `bumps` in `kit.json` |
+| Teeth between coal and stone, 03 and 13 | The line wandered up to 8.5 cm, and the row of the mesh that carries it changed from column to column | Level within 2 cm, in pieces of 16 to 46 cm, on one row | `seam_line`, `cut_back` |
+| Stone pale as sandstone | Tones | The planner's darker tones; fault stone, dense rock and the stone under lime follow by the same share | `kit.json` |
+| Pale round patch, 17 at 255,30 | Most likely the stain `marks/broken`, lighter than the stone was | About half as light, thinner | `stains` in `kit.json` |
+| Beams blurred beside posts | Not their size: 17 pixels a centimetre on both. Beams are sooted, and soot was the picture of bark with weak relief, which hid the grain | Soot and damp are the same wood, dark | `wood_black` in `kit.json` |
+| Clean wood of one tone | Tones close together, no worn edges | Greyer; each board its own tone; black damp to 24 cm, gone at 48; pale broken line on the narrow edge faces of boards and squared wood | `toned`, `with_worn_edges` in `wood.py` |
+| Many-sided log ends, 12 | 8 sides | 16 near the eye; faces that look up, unseen from the road, are left out | `packing` |
+| Things in a row | One line of whole things | 03, 11 and 14: tool, broken board, fallen vessel and coal together at one place of the wall. The group of 11 stands at 3,2 now, before the can | `left.used` in `kit.json` |
+| Empty tub, bare floor, 19 | | Up to 130 small coals on the ground north of the tub, under 3 cm. The tub itself is not in the kit | `spilled` in `track.py` |
+| Striped, wavy rails | Rust in spots of 4 to 21 cm on a mesh with a point every 30 cm; the bend began at 40 per cent | Spots over 180 cm; straight to 62 per cent | `RUST_CM`, `TORN_FROM` in `track.py` |
+
+**Groups and hollows.** `look_things_used_h_a` and `look_things_used_l_a` stood where the game digs an alcove. They are at 1,17 north and 7,15 south now. `left.hollows` in `kit.json` lists the 30 walls with an alcove, worked out once from the rule in `dressing.rs`; a test and `lay.py --check` refuse a group there. If that rule or the map changes, the list must be made again.
+
+**Cost, by count.** All pieces laid: near 1,875,435 to 1,907,037 triangles, far (the form that casts the shadow) 262,608 to 263,636. The first commit alone fails one test on the tone of limed wood; the second mends it. The most any straight look down a road gains is about 3,800 near and middle together, by a rough count that ignores what is hidden. The alcoves are not in that count: each has about 300 more near, 48 more far. Limits raised: packing near 620 to 900, joints middle 130 to 170 and far 40 to 50. **Frame time, the heaviest view and the shadow maps are not measured**; the shadow maps have 3,764 triangles left, so look at that test first.
+
+**Checked here:** 84 tests pass, of 13 new or changed ones 12 fail on kit 38, three of these only because what they ask did not exist there; the one on damp up to the knee passes on kit 38 too, and `mine_kit.py --measure` with the real scans finds no piece over its limit. Shapes were looked at in plain grey without pictures: nobody has seen the stone or the wood with its surface.
+
+`laid.json` **is changed**. It goes into the game only with the kit made from this commit. The baked light must be made again.
+
+**Rust must change, not done here:** the square orange post of 17 at 1740,650 is most likely the game's own brace, in `wood_brown` times `PROP_IN_THE_KIT` (0.85, 0.71, 0.5) in `crates/tickora-mine/src/look/events.rs`. `wood_brown` is darker and greyer now, but that factor still makes it orange: about 0.66, 0.64, 0.6 would not.
+
+## Wood without its gloss, broken corners, calm walls, kit 40
+
+Level pass 7. From `work/night-look/judge15/judgement.md` (5.5 of 10), faults 2, 3 and 5. **The Bunker:** a post stands where two walls meet, with rubble at its foot; the wood is dark with sharp grain; plaster falls low down and at corners, and large areas stay calm. This time the pieces were drawn in Blender with their real surfaces and one warm light at the lantern's place.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Timber smooth and blurred, 01 at 945,650 | **Not** texture coordinates or sharpness: 14 to 17 pixels a centimetre on the square and the round post. The wood was so dark (light given back: 0.004 to 0.01) that the even gloss of every surface, about 0.015, was brighter than its picture. Light from the front showed the gloss, light from the side the relief: so the far round post looked good | `shine` 0.1 in place of 0.5 on the four wood surfaces, and the wood itself lighter to make up for it; relief 1.9. One change for every board, post and beam | `wood_*` in `kit.json`, `ORDER` in `mine_kit.py` |
+| Plain ends | The end of a round or square log took one row of pixels, drawn out over the whole end | The end has a flat picture of its own | `lids` in `wood.py` |
+| Corner like a column of boxes, 03, 13, 16 | The laid stones of kit 39 | Gone. In a corner: a post with rubble, or only rubble. Where one rock goes on as another: a post. Round the edge of a block of rock: the rock itself in chips of 3 to 34 cm, no level joint, past the ruled end of the wall | `joint`, `broken_edge`, `bitten`, `standing_post` in `rock.py` |
+| Jigsaw lime, 02 | Holes over 40 per cent of the picture, 10 to 50 cm, and soft square patches of the mesh over them | Holes over 20 per cent, 24 to 60 cm, a calmer edge; the soft patches are gone; one bare band at the foot | `kit_lime_flaked` in `kit.json`, `LIME_*` in `rock.py` |
+| Brick patches at one size, 12 | Lost plaster at any height | Large at the foot, few above the chest | `PLASTER_*` in `rock.py` |
+| Red smears, 02 | Most likely the rule "rust below the pins of the cable": its colour, size and place fit | The rule is gone, and "ochre beside that water", most likely the orange in 03 | `mine.marks.json` |
+| Small stains everywhere | Rules by the square metre | Half or a third as many, larger, low or from the roof: plaster, fresh rock, damp, lime, soot, drips, water edges; on timber water, soot, salt, nails, scuffs | `mine.marks.json` |
+
+**The ruled squares of rock in 09** were not found in a mesh. In the picture their edges look like shadows of the post and the boards, which stand before the rock and are lit from the hand. That is a reading of the picture, not a test. If they were stones of kit 39, they are gone.
+
+**Cost, by count**, all pieces laid, kit 39 to kit 40: near 1,907,037 to about 1,905,000 triangles; middle 703,617 to about 694,000; far, which casts the shadows, 263,647 to 245,536. Within three tiles of the densest place the far form falls by 8.5 per cent, within five by 8.4, and by 3 per cent where it falls least. From 238,230 that makes about 218,000 in the shadow maps, and 231,000 at worst. **This is a share, not a run of the test.** Most of it comes from the far walls: 13 by 13 squares in place of 14 by 14.
+
+**Seen in Blender:** 01, 02, 03, 12, 13 and two close looks at corners (`j01` to `j21` in `kit_views.json`). `draw_mine.py` now knows `shine`. **Not seen:** stains, which Blender does not lay, and anything in the game. 132 tests pass here.
+
+**The game must be built again for the rules of the stains, and the baked light made again**: the wood gives back more light than before.
+
+**Not done here:** every other dark surface that leaves `shine` out should have the same fault in part, coal and soot first; not checked. The stone was left alone, as asked.
+
+## Next step
+
+**Kit 40 first:** the newest run of `art` on `overnight/art-wood`, job `kit`, made without drawings. Draw the game with it and look at:
+
+- 01, 09, 12, 13, 17: grain sharp from the front too; wood not too light (`tone` of `wood_*`), and the game's own braces, which use `wood_brown` with a factor of their own.
+- 03, 13, 16: posts in the corners. Doubt: a post may stand where the roof is higher than 2.4 m and end in the air.
+- 02, 12: lime and plaster calm. Doubt: the holes of the lime are still of like size, for the picture repeats every metre.
+- 03: the pale run on the end wall without its orange.
+- The tests of the heaviest view and of the shadow maps.
+
+What follows is of kit 39 and before.
+
+**Kit 39 first:** run **52593756309** of `art`, job `kit`, made without drawings. Draw the game with it and look at:
+
+- 03, 13, 16: stones at the corners. Doubt: they may look like a built pier or a zip. Then `STACK_OUT_CM` lower, `STACK_TALL_CM` wider.
+- 03 and 13 right: props before the alcoves, and none of them in a post of a set.
+- 17: no patch, no black marks; the wall may be too plain now.
+- 01, 09, 12: beams as sharp as the posts; wood not too dark with the darker lantern (`tone` of `wood_grey`, `wood_black`).
+- 11, 14, 19: the groups and the spilled coal; a coal in the tub's wheel would be wrong.
+- The tests of the heaviest view and of the shadow maps.
+
+What follows is of kit 38 and before.
+
+**Kit 38 first:** read run **52580797484** of `art`, job `kit`. Kit 37 passed as run 52568265830. Look at `u01` to `u05`: a sack that reads as a stone gets a lower `size`; a thing too clean, `USED_SHADE` and `USED_TIN` in `left.py`. Then in the game 03, 14, 16 and 19, and the test of the heaviest view: if it is over, take parts out of the group named, never raise the limit. What follows is of kit 37.
+
+Run **52567851354** of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52567851354`. It was still running when this was written, so nothing of kit 37 is tested or seen. Kit 36 passed as run 52545217293.
+
+- **If a test fails:** likely first are the new limits in `CalmWallsTest`, `LivedInRockTest` and `OldMaterialsTest`, which were reckoned and not run. Mend the form, or the number if the form is right in the pictures.
+- **If it passes, look at** `e04`, `e09`, `e10` and `e11` (rock calm, coal one dark band with a sharp broken edge, not black), `s01` to `s04` and `e02` (log over the roof edge, its ends in the rock and not in the air), `e12` and `e13` (stones over the ends), `e03` (must be as good as before).
+- **Then the game:** 03, 09, 12, 13, 16, 17 and 19 beside those of `all4/now`. Doubts: coal too dark in dark rooms (`seam_coal` tone), walls now too plain, a log under a brick arch.
+- Then the time of a frame on this card with nothing else running, kit 34 and kit 37 in turn. Still open: a face between roofs for each kind of roof.

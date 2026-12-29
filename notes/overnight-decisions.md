@@ -1983,3 +1983,94 @@ On `overnight/fists`; `docs/design/near-things.md`, "Fists with knuckles". Seen 
 | --- | --- | --- | --- | --- |
 | The inside of a lamp's shade | a. White enamel lit by the bulb (recommended). b. Dark metal as before | a. | `steam-0`: the inside of the shade is bright, the bulb hardly brighter | `lining` in `look/hung.rs`, `ENAMEL` in `look/mod.rs` |
 | How strong the bulb's glow is from near | a. 40 of 100 of before, so that the shade is seen (recommended). b. As before, a round smudge over the shade | a. | A small glow, the shade's outline stays | `NEAR_BULB` in `look/mod.rs` |
+
+## The kit's large forms: open
+
+Tested, built and drawn on GitHub (run 52439674637), not yet seen in the game. What Amnesia does, from the judge's reading of The Bunker's store pictures and trailer: plain flat walls, every edge chipped, numbers and stains worn into the surface.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Slabs of a roof | many small level steps, as before; few large ones that lie askew; a flat roof with chipped edges only, nearest The Bunker | few large ones askew, because a mine's roof is broken rock | `plates` under `roofs` in `kit.json`, `PLATE_TILT` in `rock.py` |
+| Ledges in the rock walls | six level shelves, as before; three leaning breaks; flat walls | three leaning breaks | `BREAKS_CM`, `BREAKS_LEAN` in `rock.py` |
+| The picture on steep faces | stretched; spread over the neighbours, as before; laid again from the side, with a jump at the edge; three pictures mixed in the shader, which costs time on every pixel | laid again from the side: no cost for each pixel | `relaid` in `forms.py` |
+| Ends of round timber | a flat lid, as before; bent by the script with no more triangles; own modelled ends | bent by the script | `hewn` and `chopped` in `wood.py` |
+| Near triangles of the lagging | 1,000; 1,500, for torn ends | 1,500, near level only | `triangles` under `lagging` in `kit.json` |
+| Numbers on the caps | marks laid on the wood by the engine; a curved mesh in the kit; as today | nothing built. Marks are recommended: they follow any cap. Needs Rust and a new sheet of stains | none needed |
+| Pale axe cuts on dark wood | darker and fainter; taken out; as today | nothing built, the file is another branch's. Darker and fainter is recommended | none needed |
+| Gaps beside low brick arches, and pale rock between coal roofs | leave, as kit 32 has them; one face for each kind of roof below it, 10 to 20 more meshes | left. A face for each kind is recommended, once the size allows it | none needed |
+| Sharp or soft light on the breaks of a wall | sharp, 1.1 MB more, looks like a painted ribbon; soft | soft | `WALL_CREASE_DEG` in `rock.py` |
+
+## The kit's covered edges: open
+
+Built on `overnight/kit` as kit 34, not yet run or seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: simple walls, chipped corners, and posts, skirting or rubble where two surfaces meet.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the loose rock at the walls belongs | in the floor's mesh, no draw call more, but the same floor shows the same stones; pieces of its own laid by the rule, freer, more draw calls | in the floor's mesh | `debris.feet` in `floor`, `rock.py` |
+| The alcoves | the old mesh with a new picture; the kit's wall with a hollow in it | the kit's wall, because the old boxes were what the judge saw | `alcove` in `litter.py` |
+| How far a picture may be drawn out | 2.0, as before; 1.48, with more seams where the picture changes side; three pictures mixed in the shader, which costs time on every pixel | 1.48 | `STEEP`, `STEEPEST` in `forms.py` |
+| Black holes in lit walls | the kit's far wall set behind the near one; the renderer casts with the mesh that is seen, about five times the triangles in the shadow of near walls | the first is built. The second is recommended as well, once its time is measured | `behind_nearer` in `rock.py` |
+| Triangles | floors 2,000 and roof steps 420 near, as before; 2,800 and 840 | the second, near the eye only | `kit.json` |
+
+## The kit's corners, heap, rails and wood: open
+
+Built on `overnight/kit` as kit 35, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: corners are chipped, seams sit behind timber and skirting, rubble lies in low uneven piles, wood is grey-brown with splits.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What covers a corner or a line between two walls | a post at each; a heap at the foot only; a broken edge of the same rock from floor to roof, one draw call more each | the broken edge, because the ruled line runs the whole height and posts already stand every metre | `joints_of` in `lay.py`, then write `laid.json` again |
+| Corners of brick | covered with rock; left | left, because a built wall has straight corners | `of_loose_rock` in `lay.py` |
+| Rock of the face between two roofs | a face for each kind of roof, up to 10 meshes more; one dark face, half coal and half shale | one dark face, for the size of the kit | `STEP_TONE`, `STEP_SHADE` in `rock.py`, `LIP_TONE` in `debris.py` |
+| Rails | the metal material, as before, black without mirrored light; a plain one with painted rust and worn top | the plain one | `IRON` in `track.py` |
+| How deep rails lie | on the dirt; half in it | half | `bank_cm` under `rail` in `kit.json` |
+| Under side of the lower roof beside a higher one | lit as before; a dark under face 30 cm deep; darker roofs everywhere | the under face, and shade on what hangs near the edge | `STEP_UNDER_CM`, `HANGING_DARK` in `rock.py` |
+| Straight lines in the scans of rock | keep, with darker veins; bend them in the picture; bend only near corners, which draws the picture out; another scan | keep: bending was tried in kit 35 and looked like wax | `veins` in `kit.json` |
+
+## The kit's quiet rock: open
+
+Built on `overnight/kit` as kit 37, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: nearly flat walls, quiet surfaces, detail only at broken corners and a few cracks, dark places with a cause, grey materials.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Rock of the coal walls and most roofs | the two creased scans with weaker normals; the scan of the shale road, already in the kit, in darker tones | the second, because the judge named that rock the best | `seam_coal`, `seam_shale`, `seam_pale` in `kit.json` |
+| Shape of the coal walls | three breaks and full relief, as before; smoothed, with one break where the coal ends; quite flat | the second | take `calm_cm` out of `kit.json` |
+| Lower edge between two roofs | another shape of rock; boards; packed stone; a round log from wall to wall | the log, few triangles and it hides the whole edge; one draw call more | `bearer` in `rock.py` |
+| Soot at chest height on rock | half as strong; gone | gone, because no lamp is there | `Lived` in `rock.py` |
+| Soot on plaster and brick | as before; 45 per cent with a sharp edge, but not on the oiled brick | the second | `soot` under `brick` and `brick_wet` in `kit.json` |
+| Old wood | brown and grey mixed; mostly grey | mostly grey | `STYLES` in `wood.py` |
+
+## What people left in the roads: open
+
+Built on `overnight/kit` as kit 38. What Amnesia does: The Bunker keeps small groups of litter with bare floor between (the judge's reading of `steam-0` and `steam-2`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How many groups | one in each room the judge named; one in reach of every tile; clutter everywhere | the second, 24 groups: nobody walks 9 m without a trace, and three quarters of the tiles stay empty | lines `look_things_used_*` in `kit.json`, then `lay.py` |
+| What lies there | tools and food of miners; also papers, cards, clothes with names | only tools, tins, bottles, sacks: nothing that tells the story | `used` in `kit.json` |
+| What throws a shadow | the seen shape; a stick or a drum; nothing | a stick or a drum, because shadow maps have 3,764 triangles left | `stick`, `drum` in `left.py` |
+
+## The kit's covered edges, wood and stone tones: open
+
+Built on `overnight/kit` as kit 39, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: chipped corners, a post or rubble where two things meet, grey split wood with pale edges, things in mixed groups, middle and dark tones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the stone is | as before, near 100 of 255; darker, 72 to 80, tried in the game by the planner in 17 and 03; as dark as coal | the second: the stone looked like sandstone. Fault stone, dense rock and the stone under lime follow by the same share | `tone` of `seam_*`, `stone_*`, `look_dense`, `fault_rust` in `kit.json` |
+| What covers an edge where a road turns off | a second post; a heap at the foot; laid stones from floor to roof | laid stones, because the line runs the whole height and a post already stands there | `outer_joints` in `lay.py`, then write `laid.json` again |
+| Mouth of an alcove | stones; two props and a log | props and a log: they hide the side edges and the top edge for few triangles | `mouth_timber` in `litter.py` |
+| Breaks across shale, lime and fault stone | keep; smooth like the coal walls | smooth: the breaks made the straight patch of 17 | take `calm_cm` out of those four kinds in `kit.json` |
+| Soot on wood | the picture of bark; the wood's own picture, dark | the second, so that the grain stays; logs with bark now show wood grain too | `wood_black` in `kit.json` |
+| Where the groups that stood in a hollow go | next to it; the other side of the road; away | 1,17 north and 7,15 south, the nearest whole walls | `left.places` in `kit.json` |
+
+## The kit's wood, corners and dirt: open
+
+Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Amnesia does, from The Bunker's pictures: posts at corners with rubble below, dark wood with sharp grain, plaster lost low down, large calm areas.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Why wood looked smooth, and what to change | a sharper picture; stronger relief alone; less gloss and lighter wood | the third, with some relief: the gloss was brighter than the picture | `shine`, `tone`, `bumps` of `wood_*` in `kit.json` |
+| A corner where two walls meet | laid stones; a post in each; a post in about half, the others only rubble | the third, so that corners differ | `way == "in" and index == 0` in `rock.py` |
+| The edge of a block of rock | a second post; loose stones; the rock broken in chips | the third, because a post already stands before most of them | `EDGE_*` in `rock.py` |
+| Rust below the pins of the cable | darker; gone | gone, the judge asked for it | the rule in `mine.marks.json` |
+| How much small dirt | as before; about half, larger and low; none | the second | the rules in `mine.marks.json`, `LIME_*` and `PLASTER_*` in `rock.py` |
+| Triangles given back | fewer sets; coarser walls far away; fewer things | far walls of 13 by 13 squares: they are only seen from far, but shadows of walls are a little coarser | `grid` under `walls` in `kit.json` |

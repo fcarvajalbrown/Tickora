@@ -15,6 +15,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import"):
     sys.path.insert(0, str(TOOLS / tool))
 import glb
+import grime
 import material_file
 import surface_bake
 import walls
@@ -30,12 +31,16 @@ def points_of(corners):
     return points, order.reshape(-1, 3)
 
 
-def islands(corners):
+def labelled(corners):
     points, faces = points_of(corners)
     pairs = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]])
     links = coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(points), len(points)))
     _, labels = connected_components(links, directed=False)
-    of_face = labels[faces[:, 0]]
+    return labels[faces[:, 0]]
+
+
+def islands(corners):
+    of_face = labelled(corners)
     found = [corners[of_face == label] for label in np.unique(of_face)]
     return sorted(found, key=lambda island: tuple(np.round(island[..., :3].reshape(-1, 3).min(axis=0), SAME_POINT)))
 
@@ -52,7 +57,7 @@ def clipped(corners, axis, level, above):
                 ring.append(here)
             if (a >= 0.0) != (b >= 0.0):
                 ring.append(here + (there - here) * (a / (a - b)))
-        kept.append(np.array([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]).reshape(-1, 3, 8))
+        kept.append(np.array([[ring[0], ring[i], ring[i + 1]] for i in range(1, len(ring) - 1)]).reshape(-1, 3, corners.shape[-1]))
     cut = np.concatenate(kept)
     cut[..., 3:6] = glb.unit(cut[..., 3:6])
     return cut
@@ -153,10 +158,16 @@ def with_normals(small, whole):
     return small
 
 
-def put_picture(source, target, role, size):
+def without_green(values):
+    values = values.copy()
+    values[..., 1] = np.minimum(values[..., 1], (values[..., 0] + values[..., 2]) / 2.0)
+    return values
+
+
+def put_picture(source, target, role, size, dead=False):
     with Image.open(source) as opened:
         wide = max(opened.size) > size
-    if not wide:
+    if not wide and not dead:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         return
@@ -165,18 +176,19 @@ def put_picture(source, target, role, size):
         values = surface_bake.bumps(source, size)
     else:
         with Image.open(source) as opened:
-            values = np.asarray(opened.convert("RGB").resize((size, size), Image.Resampling.BOX), dtype=np.float32) / 255.0
+            values = np.asarray(opened.convert("RGB").resize((min(size, opened.width), min(size, opened.height)), Image.Resampling.BOX), dtype=np.float32) / 255.0
+        values = without_green(values) if dead else values
     surface_bake.saved(values, target, quality)
 
 
-def put_pictures(out, name, source, material, size):
+def put_pictures(out, name, source, material, size, dead=False):
     pictures, metal, rough = source.pictures(material)
     members = {"metal": float(metal), "rough": float(rough)}
     for role, folder, ending, member in (("color", "textures", "", "color_picture"), ("surface", "textures", "_surface", "surface_picture"), ("bumps", "normals", "", "bumps_picture")):
         if role not in pictures:
             continue
         served = f"{folder}/{name}{ending}{pictures[role].suffix.lower()}"
-        put_picture(pictures[role], out / served, role, size)
+        put_picture(pictures[role], out / served, role, size, dead and role == "color")
         members[member] = served
     material_file.write(out, name, members)
 
@@ -214,11 +226,11 @@ def import_pieces(spec, sources, out, only, largest, again):
         if not again and material_there(out, name):
             continue
         entry = spec["pictures"][name]
-        put_pictures(out, name, glb.Source(sources / entry["file"]), entry["material"], min(entry["size"], largest))
+        put_pictures(out, name, glb.Source(sources / entry["file"]), entry["material"], min(entry["size"], largest), entry.get("moss") == "dead")
 
 
-def put_rock(entry, root, sources, out, rock, size):
-    name = f"wall_{rock}"
+def put_rock(entry, root, sources, out, rock, size, name=None):
+    name = name or f"wall_{rock}"
     made = walls.skin(entry, root, sources, rock, size)
     surface_bake.saved(made["color"], out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
     surface_bake.saved(made["surface"], out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
@@ -252,7 +264,7 @@ def build_walls(spec, root, sources, out, largest, again):
         fields = walls.depth_fields(entry, walls.heights(entry, sources))
         places = walls.borders(entry, fields[0])
         for kind, index, level in wanted:
-            put_mesh(out, walls.piece_name(kind, index, spec["levels"][level]), walls.wall(entry, entry["kinds"][kind], fields[level], places, index, *entry["grid"][level]))
+            put_mesh(out, walls.piece_name(kind, index, spec["levels"][level]), grime.dusty_rock("wall", index, walls.wall(entry, entry["kinds"][kind], fields[level], places, index, *entry["grid"][level])))
     for kind in entry["kinds"]:
         put_wall_set(spec, kind, out)
 
