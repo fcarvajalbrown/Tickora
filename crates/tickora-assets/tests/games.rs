@@ -214,11 +214,8 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
             assert!(own.normals == embedded.normals, "{name}");
             same_after_redressing(name, own, embedded, set);
         } else {
-            assert_eq!(
-                drawn_with(name, &own.material),
-                embedded.material,
-                "{name}"
-            );
+            let drawn = drawn_with(name, &own.material);
+            assert_eq!(drawn, embedded.material, "{name}");
             assert!(own.uvs == embedded.uvs, "{name}");
             assert!(normal_image(own) == normal_image(embedded), "{name}");
         }
