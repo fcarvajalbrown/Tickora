@@ -2,7 +2,7 @@ import numpy as np
 
 import shapes
 
-STEEP = 0.6
+STEEP = 0.5
 KNEE = 0.5
 TURNED = {(0, 1): (1, 1.0), (0, 2): (0, -1.0), (1, 0): (0, -1.0), (1, 2): (1, -1.0)}
 

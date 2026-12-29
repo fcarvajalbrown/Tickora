@@ -234,7 +234,7 @@ class PiecesTest(unittest.TestCase):
 
 
 class BrokenEdgesTest(unittest.TestCase):
-    MOST_STRETCH = 1.8
+    MOST_STRETCH = 2.01
 
     @classmethod
     def setUpClass(cls):

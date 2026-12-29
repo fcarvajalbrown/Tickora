@@ -30,14 +30,15 @@ RAGGED_CM = 4.0
 RAGGED_SIZES_CM = (23.0, 31.0, 47.0)
 JITTER = 0.3
 CAP_SLANT_CM = 22.0
-CREASE_DEG = 38.0
+CREASE_DEG = (25.0, 38.0, 50.0)
 EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
-STEP_HANGS_CM = 10.0
-STEP_JAG_CM = (11.0, 15.0, 19.0)
+STEP_HANGS_CM = 9.0
+STEP_WAVES_CM = (43.0, 71.0, 113.0)
+STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
 STEP_BEHIND_CM = (-8.0, 4.0)
 HEAP_CM = (54.0, 92.0, 230.0)
@@ -52,7 +53,7 @@ BREAKS_WIDE_CM = 5.0
 PROUD_CM = (0.0, 1.5)
 DEEP_CM = (4.5, 7.5)
 CROSSED = 0.65
-WALL_CREASE_DEG = 46.0
+WALL_CREASE_DEG = (24.0, 46.0, 60.0)
 BED_PAINTS = ("seam", "lime", "fault")
 BED_DUST = 0.55
 BED_SHADOW = 0.5
@@ -341,7 +342,7 @@ class Rock:
         if beds:
             paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
         made = forms.relaid(woven(points, normals, uv, paint, True), 0, TILE)
-        return {kind["material"]: broken_flat(made, WALL_CREASE_DEG) if beds else made}
+        return {kind["material"]: broken_flat(made, WALL_CREASE_DEG[level]) if beds else made}
 
     def wall_top(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
@@ -635,10 +636,10 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
         return {kind["material"]: wooden(woven(points, normals, uv, np.zeros((*x.shape, 0)), True), seed, "sawn", (1.0, 0.0, 0.0))}
     paint = roof_paint(kind, seed, points, normals, part, crack, caps)
     made = forms.relaid(woven(points, normals, uv, paint, True), 1, TILE)
-    return {kind["material"]: made if kind["paint"] == "brick" else creased(made)}
+    return {kind["material"]: made if kind["paint"] == "brick" else creased(made, CREASE_DEG[level])}
 
 
-def creased(corners, degrees=CREASE_DEG):
+def creased(corners, degrees):
     corners = corners.copy()
     corners[..., 3:6] = shapes.smooth_normals(corners[..., :3], degrees)
     return corners
@@ -664,8 +665,8 @@ def step(rock, height, index, level):
     row, along = np.meshgrid(np.arange(rows + 1, dtype=float), np.linspace(-HALF - 8.0, HALF + 8.0, columns + 1), indexing="ij")
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
-    wave, jag = noise(seed, line, (23.0, 41.0, 77.0)), noise([*seed, 2], line, STEP_JAG_CM)
-    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(0.7 * wave + 0.7 * jag, -1.2, 1.2)
+    wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
+    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.3 * jag, -1.3, 1.3)
     up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
@@ -677,7 +678,7 @@ def step(rock, height, index, level):
     shade = 0.4 * (1.0 + 0.3 * wave)
     paint = weights(0.3 * walls.eased(wave, 0.5, 1.2), np.full_like(along, 0.62), 0.5 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
-    return {kind["material"]: creased(forms.relaid(made, 0, TILE))}
+    return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level])}
 
 
 def heap(rock, index, level, whole=False):
