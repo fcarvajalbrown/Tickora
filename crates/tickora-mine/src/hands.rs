@@ -64,8 +64,10 @@ const BARE_FLAME_FROM_FLAME: [f64; 3] = [-13.0, 19.0, 27.0];
 const BARE_FLAME_INTENSITY: f32 = 36.0;
 const BARE_FLAME_RADIUS_CM: f64 = 16.0;
 const LAMP_OUTSHINES_THE_FLAME: f32 = 4.0;
-const FLAME_LIT: [f32; 4] = [12.0, 7.0, 2.2, 1.0];
-const FLAME_OUT: [f32; 4] = [0.02, 0.015, 0.01, 1.0];
+const METAL_BY_A_BARE_FLAME: f32 = 0.16;
+const FLAME: &str = "hand_flame";
+const FLAME_LIT: [f32; 3] = [3.6, 2.1, 0.66];
+const FLAME_OUT: [f32; 3] = [0.004, 0.003, 0.002];
 const LAMP_ROLL: f64 = 12.0;
 const LAMP_PITCH: f64 = 8.0;
 const REACH_ROLL: f64 = 28.0;
@@ -769,9 +771,9 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
             },
         ]);
     }
+    let turns = CAN_TURNS * pose.leaning / CAN_LEANS;
     if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
         scene.instances.extend(carried_can().map(|mesh| {
-    let turns = CAN_TURNS * pose.leaning / CAN_LEANS;
             let mut instance = held_at(mesh, offset);
             instance.rotation = held_so(eye, Rotator::new(pose.leaning, turns, -pose.pouring));
             instance
@@ -786,23 +788,27 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     let shining = held && lamp_on && mine.lamp().charge > 0;
     let brightness = crate::look::lamp_brightness(mine.lamp().charge);
     let flame = if shining {
-        [0, 1, 2, 3].map(|i| {
-            if i < 3 {
-                FLAME_LIT[i] * brightness
-            } else {
-                FLAME_LIT[i]
-            }
-        })
+        FLAME_LIT.map(|part| part * brightness)
     } else {
         FLAME_OUT
     };
+    scene.materials.insert(FLAME.to_string(), burning(flame));
     if held {
+        let shut = mine.lamp().shut_part();
+        let bare = if shining {
+            bare_part(eye, pose.lamp, &scene.spots, shut)
+        } else {
+            0.0
+        };
+        let own = |mesh: &Mesh| mesh.primitives[0].base_color;
         place(&assets.lamp_arm, pose.lamp, None);
-        place(&assets.lantern, pose.lamp, None);
-        place(&assets.flame, pose.lamp, Some(flame));
-        let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
+        let metal = behind_its_own_flame(own(&assets.lantern), bare);
+        place(&assets.lantern, pose.lamp, Some(metal));
+        place(&assets.flame, pose.lamp, None);
+        let open = SHUTTER_SLIDES_CM * (1.0 - smooth(shut));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
-        place(&assets.shutter, at, Some(SHUTTER_METAL));
+        let tin = behind_its_own_flame(SHUTTER_METAL, bare);
+        place(&assets.shutter, at, Some(tin));
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -824,6 +830,38 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     }
 }
 
+fn beside_the_flame(eye: Eye, lamp: [f64; 3], part: f64) -> [f64; 3] {
+    let local: [f64; 3] = std::array::from_fn(|i| {
+        let away = GLOW_FROM_FLAME[i] + (BARE_FLAME_FROM_FLAME[i] - GLOW_FROM_FLAME[i]) * part;
+        (lamp[i] + FLAME_LOCAL[i] + away) * SCALE
+    });
+    world(eye, local)
+}
+
+fn bare_part(eye: Eye, lamp: [f64; 3], spots: &[SpotLight], shut: f64) -> f32 {
+    let overhead = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square)
+        .map(|spot| crate::look::lit_by(spot, beside_the_flame(eye, lamp, 0.0)))
+        .fold(0.0, f32::max);
+    let open = 1.0 - smooth(shut) as f32;
+    open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0)
+}
+
+fn behind_its_own_flame(color: [f32; 4], bare: f32) -> [f32; 4] {
+    let kept = 1.0 + (METAL_BY_A_BARE_FLAME - 1.0) * bare;
+    let [red, green, blue, cover] = color;
+    [red * kept, green * kept, blue * kept, cover]
+}
+
+fn burning(glow: [f32; 3]) -> Material {
+    Material {
+        color: [0.0; 3],
+        ..Material::MATTE
+    }
+    .glowing(glow)
+}
+
 fn flame_on_the_hand(
     eye: Eye,
     lamp: [f64; 3],
@@ -831,22 +869,9 @@ fn flame_on_the_hand(
     shut: f64,
     brightness: f32,
 ) -> PointLight {
-    let from_flame = |part: f64| {
-        let local: [f64; 3] = std::array::from_fn(|i| {
-            let away = GLOW_FROM_FLAME[i] + (BARE_FLAME_FROM_FLAME[i] - GLOW_FROM_FLAME[i]) * part;
-            (lamp[i] + FLAME_LOCAL[i] + away) * SCALE
-        });
-        world(eye, local)
-    };
-    let overhead = spots
-        .iter()
-        .filter(|spot| spot.shape == SpotShape::Square)
-        .map(|spot| crate::look::lit_by(spot, from_flame(0.0)))
-        .fold(0.0, f32::max);
-    let open = 1.0 - smooth(shut) as f32;
-    let bare = open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0);
+    let bare = bare_part(eye, lamp, spots, shut);
     PointLight {
-        location: from_flame(f64::from(bare)),
+        location: beside_the_flame(eye, lamp, f64::from(bare)),
         color: [1.0, 0.8, 0.52],
         intensity: (GLOW_INTENSITY + (BARE_FLAME_INTENSITY - GLOW_INTENSITY) * bare) * brightness,
         attenuation_radius: GLOW_RADIUS_CM
@@ -868,6 +893,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
+    (scene.materials).insert(FLAME.to_string(), burning(FLAME_OUT));
     let meshes = [
         &assets.lamp_arm,
         &assets.lantern,
@@ -891,6 +917,19 @@ fn fallen(player: &Player, tick: u64) -> f64 {
         return 0.0;
     }
     smooth(tick.saturating_sub(player.ended) as f64 / f64::from(FALL_TICKS))
+}
+
+fn rotation_of([forward, right, up]: [[f64; 3]; 3]) -> Rotator {
+    Rotator::new(
+        forward[2].clamp(-1.0, 1.0).asin().to_degrees(),
+        forward[1].atan2(forward[0]).to_degrees(),
+        (-right[2]).atan2(up[2]).to_degrees(),
+    )
+}
+
+fn held_so(eye: Eye, turned: Rotator) -> Rotator {
+    let seen = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    rotation_of(turned.axes().map(|axis| turned_by(seen, axis)))
 }
 
 fn world(eye: Eye, local: [f64; 3]) -> [f64; 3] {
@@ -917,19 +956,6 @@ fn pitched(p: [f64; 3], degrees: f64) -> [f64; 3] {
 fn yawed(p: [f64; 3], degrees: f64) -> [f64; 3] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
-}
-
-fn rotation_of([forward, right, up]: [[f64; 3]; 3]) -> Rotator {
-    Rotator::new(
-        forward[2].clamp(-1.0, 1.0).asin().to_degrees(),
-        forward[1].atan2(forward[0]).to_degrees(),
-        (-right[2]).atan2(up[2]).to_degrees(),
-    )
-}
-
-fn held_so(eye: Eye, turned: Rotator) -> Rotator {
-    let seen = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-    rotation_of(turned.axes().map(|axis| turned_by(seen, axis)))
 }
 
 fn tilted(p: [f64; 3]) -> [f64; 3] {
@@ -1031,6 +1057,14 @@ fn held_arm(set: &AssetSet, name: &str) -> Arc<Mesh> {
     Arc::new(leading_out_of_view(arm, HELD_SLEEVE_BEYOND_CM))
 }
 
+fn all_of(mesh: &Mesh, material: &str) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    for primitive in &mut mesh.primitives {
+        primitive.material = material.to_string();
+    }
+    Arc::new(mesh)
+}
+
 fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
@@ -1127,7 +1161,7 @@ fn assets() -> &'static Assets {
         Assets {
             lamp_arm: held_arm(&set, "hand_lamp"),
             lantern: held(&set, "hand_lantern", upright),
-            flame: held(&set, "hand_lamp_flame", upright),
+            flame: all_of(&held(&set, "hand_lamp_flame", upright), FLAME),
             shutter: held(&set, "hand_lamp_shutter", upright),
             can_arm: held_arm(&set, "hand_carry"),
             can: turned_whole(&near::near().can.close, hanging_can),
@@ -1443,6 +1477,43 @@ mod tests {
             flame_on_the_hand(eye, LAMP_REST, &[overhead], 0.0, 1.0),
             open
         );
+    }
+
+    #[test]
+    fn the_flame_is_as_bright_wherever_it_burns_and_its_own_metal_stays_dark() {
+        let runner = played(&[(40, vec![Command::Lamp, Command::Shutter])]);
+        let mine = runner.sim();
+        assert!(mine.lamp().shut_part() < 0.01);
+        let eye = look::eye(mine);
+        let lamp = pose(mine, runner.tick(), true).lamp;
+        let mut dark = look::scene3(mine, runner.tick(), eye);
+        dark.instances.clear();
+        dark.spots.clear();
+        let mut lit = dark.clone();
+        let mut overhead = SpotLight::new(
+            beside_the_flame(eye, [lamp[0], lamp[1], lamp[2] + 300.0], 0.0),
+            Rotator::new(-90.0, 0.0, 0.0),
+        );
+        overhead.shape = SpotShape::Square;
+        overhead.intensity = 50.0;
+        overhead.attenuation_radius = 500.0;
+        overhead.fov = 150.0;
+        lit.spots.push(overhead);
+        let colour = |scene: &Scene3, of: &Arc<Mesh>| {
+            let mut found = scene.instances.iter();
+            found.find(|at| Arc::ptr_eq(&at.mesh, of)).unwrap().color
+        };
+        for scene in [&mut dark, &mut lit] {
+            add(scene, mine, runner.tick(), eye, true);
+            assert_eq!(colour(scene, &assets().flame), None);
+            let flame = scene.materials[FLAME];
+            assert_eq!(flame.color, [0.0; 3]);
+            assert_eq!(flame.glow, FLAME_LIT);
+        }
+        let [by_the_flame, by_a_lamp] =
+            [&dark, &lit].map(|scene| colour(scene, &assets().shutter).unwrap()[0]);
+        assert_eq!(by_a_lamp, SHUTTER_METAL[0]);
+        assert!(by_the_flame < 0.2 * by_a_lamp, "{by_the_flame}");
     }
 
     #[test]
@@ -2018,6 +2089,28 @@ mod tests {
     }
 
     #[test]
+    fn the_eye_looks_along_the_handle_and_sees_the_fingers_from_the_side() {
+        const ALONG: f64 = 0.7;
+        let runner = played(&[
+            (120, vec![turn(), walk(1)]),
+            (20, vec![walk(0)]),
+            (200, vec![Command::Use]),
+        ]);
+        let mine = runner.sim();
+        let eye = look::eye(mine);
+        let scene = look::scene3(mine, runner.tick(), eye);
+        let [arm, _] = carried_can();
+        let held = (scene.instances.iter())
+            .find(|instance| Arc::ptr_eq(&instance.mesh, arm))
+            .expect("the player carries the can");
+        let bar = turned_by(held.rotation.axes(), yawed([1.0, 0.0, 0.0], CAN_YAW));
+        let sight = unit([0, 1, 2].map(|i| held.location[i] - eye.location[i]));
+        let level = |v: [f64; 3]| unit([v[0], v[1], 0.0]);
+        let along = dot(level(bar), level(sight));
+        assert!(along < -ALONG, "{along}");
+    }
+
+    #[test]
     fn the_spout_is_over_the_filler_when_the_can_is_poured() {
         use crate::objects::FILLER_CM;
         const SPOUT_CM: [f64; 3] = [14.0, -3.6, 43.0];
@@ -2088,28 +2181,6 @@ mod tests {
         fn carries_a_prop(&self) -> bool {
             false
         }
-    #[test]
-    fn the_eye_looks_along_the_handle_and_sees_the_fingers_from_the_side() {
-        const ALONG: f64 = 0.7;
-        let runner = played(&[
-            (120, vec![turn(), walk(1)]),
-            (20, vec![walk(0)]),
-            (200, vec![Command::Use]),
-        ]);
-        let mine = runner.sim();
-        let eye = look::eye(mine);
-        let scene = look::scene3(mine, runner.tick(), eye);
-        let [arm, _] = carried_can();
-        let held = (scene.instances.iter())
-            .find(|instance| Arc::ptr_eq(&instance.mesh, arm))
-            .expect("the player carries the can");
-        let bar = turned_by(held.rotation.axes(), yawed([1.0, 0.0, 0.0], CAN_YAW));
-        let sight = unit([0, 1, 2].map(|i| held.location[i] - eye.location[i]));
-        let level = |v: [f64; 3]| unit([v[0], v[1], 0.0]);
-        let along = dot(level(bar), level(sight));
-        assert!(along < -ALONG, "{along}");
-    }
-
 
         fn deed(&self) -> Option<Deed> {
             Some(Deed::Pour)
