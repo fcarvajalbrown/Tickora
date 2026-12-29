@@ -2246,6 +2246,25 @@ mod tests {
     }
 
     #[test]
+    fn the_tin_round_the_lantern_is_dented_between_its_rib_and_its_rims() {
+        const MIDDLE_CM: [f64; 2] = [25.0, -12.5];
+        const PLAIN_CM: f64 = 7.55;
+        const DENT_CM: f64 = 0.25;
+        const BANDS_CM: [[f64; 2]; 2] = [[7.5, 11.1], [12.5, 16.2]];
+        for [low, high] in BANDS_CM {
+            let mut dented = BTreeSet::new();
+            for at in &assets().shutter.primitives[0].positions {
+                let [x, y, z] = at.map(f64::from);
+                let [x, z] = [x - MIDDLE_CM[0], z - MIDDLE_CM[1]];
+                if (low..high).contains(&z) && x.hypot(y) < PLAIN_CM - DENT_CM {
+                    dented.insert((y.atan2(x).to_degrees() / 25.0).round() as i64);
+                }
+            }
+            assert!(dented.len() >= 3, "{low} to {high}: {dented:?}");
+        }
+    }
+
+    #[test]
     fn each_arm_keeps_to_its_triangle_budget() {
         let assets = assets();
         for mesh in [&assets.lamp_arm, &assets.can_arm, &assets.reach_arm] {

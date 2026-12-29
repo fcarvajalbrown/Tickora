@@ -86,7 +86,7 @@ jobs:
       - name: Draw them
         if: ${{ !cancelled() }}
         env:
-          SCENES: ${{ github.ref_name == 'check-art/generator' && 'engine logs far' || github.ref_name == 'check-art/hand' && 'hand pour lamp' || '' }}
+          SCENES: ${{ github.ref_name == 'check-art/generator' && 'engine logs far' || github.ref_name == 'check-art/hand' && 'hand pour lamp can' || '' }}
         run: |
           time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/near_things/draw.py -- $SCENES --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
           grep "^drawn\|^no picture" work/draw.log

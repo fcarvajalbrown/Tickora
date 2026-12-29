@@ -8,10 +8,11 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 GEN = ROOT / "assets" / "gen"
-CAN_REST, CAN_LEANS = Vector((0.57, -0.19, -0.19)), 24.0
+CAN_REST, CAN_LEANS, CAN_TURNS = Vector((0.57, -0.19, -0.19)), 24.0, 22.0
 CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.09, -0.025, 0.19)), -58.0
 LAMP_REST = Vector((0.44, 0.215, -0.12))
 LAMP_FIST = LAMP_REST + Vector((0.25, 0.0, 0.154))
+SHUTTER_OPEN = Vector((0.0, 0.0, -0.09))
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
 CRANK_AXLE = Vector((1.47, 1.22, 0.94))
@@ -39,6 +40,12 @@ SCENES = {
         ("fingers", LAMP_FIST + Vector((0.34, -0.12, 0.02)), LAMP_FIST, 32.0),
         ("above", LAMP_FIST + Vector((-0.12, 0.0, 0.34)), LAMP_FIST, 32.0),
         ("sleeve", (0.3, 0.02, 0.1), (0.4, 0.28, -0.05), 50.0),
+        ("tin", (0.1, 0.1, 0.0), (0.69, 0.215, -0.22), 24.0),
+    ),
+    "can": (
+        ("cap", (0.42, 0.3, 0.72), (0.13, 0.036, 0.42), 24.0),
+        ("above", (0.1, 0.04, 0.95), (0.13, 0.036, 0.42), 20.0),
+        ("whole", (0.75, 0.75, 1.0), (0.0, 0.0, 0.22), 36.0),
     ),
     "wagon": (
         ("open_side", (-1.9, 1.9, 1.6), (0.0, 0.0, 0.4), 60.0),
@@ -166,9 +173,10 @@ def staged(scene, near, hand):
     thing = lambda name: load(near / f"{name}.glb", materials)
     if scene == "lamp":
         moved([*load(hand / "hand_lamp.glb", materials), *load(hand / "hand_lantern.glb", materials)], Matrix.Translation(LAMP_REST))
+        moved(load(hand / "hand_lamp_shutter.glb", materials), Matrix.Translation(LAMP_REST + SHUTTER_OPEN))
         return
     if scene in ("hand", "pour"):
-        fist = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(-CAN_LEANS), 4, "Y")
+        fist = Matrix.Translation(CAN_REST) @ Matrix.Rotation(math.radians(CAN_TURNS), 4, "Z") @ Matrix.Rotation(math.radians(-CAN_LEANS), 4, "Y")
         if scene == "pour":
             fist = Matrix.Translation(CAN_POURS_AT) @ Matrix.Rotation(math.radians(CAN_POURS), 4, "X")
         moved(load(hand / "hand_carry.glb", materials), fist)
@@ -177,7 +185,9 @@ def staged(scene, near, hand):
         return
     ground()
     handle = lambda: moved(thing("near_crank_handle"), Matrix.Translation(CRANK_AXLE))
-    if scene == "wagon":
+    if scene == "can":
+        thing("near_can")
+    elif scene == "wagon":
         thing("near_wagon_wreck")
     elif scene == "cage":
         thing("near_cage"), thing("near_landing"), thing("near_crank"), handle()
