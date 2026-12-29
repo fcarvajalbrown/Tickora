@@ -33,6 +33,7 @@ const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [57.0, 19.0, -19.0];
 const CAN_LEANS: f64 = 24.0;
+const CAN_TURNS: f64 = -22.0;
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [-23.0, -11.0, -39.0];
 const CAN_YAW: f64 = -100.0;
@@ -316,11 +317,7 @@ fn arm_at_the_crank(mine: &impl Bearer, eye: Eye, reach: f64) -> [MeshInstance; 
         let right = cross(up, forward);
         let near = [0, 1, 2].map(|i| eye.location[i] + to[i] * SCALE);
         let mut instance = MeshInstance::new(mesh.clone(), near);
-        instance.rotation = Rotator::new(
-            forward[2].asin().to_degrees(),
-            forward[1].atan2(forward[0]).to_degrees(),
-            (-right[2]).atan2(up[2]).to_degrees(),
-        );
+        instance.rotation = rotation_of([forward, right, up]);
         instance.scale = SCALE;
         instance
     };
@@ -757,30 +754,31 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
-    let held_at = |mesh: &Arc<Mesh>, offset: [f64; 3], pitch: f64| {
+    let held_at = |mesh: &Arc<Mesh>, offset: [f64; 3]| {
         let mut instance = MeshInstance::new(mesh.clone(), world(eye, offset.map(|v| v * SCALE)));
-        instance.rotation = Rotator::new(eye.pitch + pitch, eye.yaw, 0.0);
+        instance.rotation = Rotator::new(eye.pitch, eye.yaw, 0.0);
         instance.scale = SCALE;
         instance
     };
     if let Some(offset) = pose.propping {
         scene.instances.extend([
-            held_at(&assets.prop_arm, offset, 0.0),
+            held_at(&assets.prop_arm, offset),
             MeshInstance {
                 color: Some(FRESH_WOOD),
-                ..held_at(&assets.prop, offset, 0.0)
+                ..held_at(&assets.prop, offset)
             },
         ]);
     }
     if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
         scene.instances.extend(carried_can().map(|mesh| {
-            let mut instance = held_at(mesh, offset, pose.leaning);
-            instance.rotation.roll = -pose.pouring;
+    let turns = CAN_TURNS * pose.leaning / CAN_LEANS;
+            let mut instance = held_at(mesh, offset);
+            instance.rotation = held_so(eye, Rotator::new(pose.leaning, turns, -pose.pouring));
             instance
         }));
     }
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
-        let mut instance = held_at(mesh, offset, 0.0);
+        let mut instance = held_at(mesh, offset);
         instance.color = color;
         scene.instances.push(instance);
     };
@@ -919,6 +917,19 @@ fn pitched(p: [f64; 3], degrees: f64) -> [f64; 3] {
 fn yawed(p: [f64; 3], degrees: f64) -> [f64; 3] {
     let (sin, cos) = degrees.to_radians().sin_cos();
     [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
+}
+
+fn rotation_of([forward, right, up]: [[f64; 3]; 3]) -> Rotator {
+    Rotator::new(
+        forward[2].clamp(-1.0, 1.0).asin().to_degrees(),
+        forward[1].atan2(forward[0]).to_degrees(),
+        (-right[2]).atan2(up[2]).to_degrees(),
+    )
+}
+
+fn held_so(eye: Eye, turned: Rotator) -> Rotator {
+    let seen = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    rotation_of(turned.axes().map(|axis| turned_by(seen, axis)))
 }
 
 fn tilted(p: [f64; 3]) -> [f64; 3] {
@@ -1960,7 +1971,7 @@ mod tests {
         let bar = Bar::of(can);
         let flesh = flesh_of(arm);
         let on_the_picture = |at: [f32; 3]| {
-            let at = pitched(at.map(f64::from), -CAN_LEANS);
+            let at = yawed(pitched(at.map(f64::from), -CAN_LEANS), CAN_TURNS);
             let [depth, right, up] = [0, 1, 2].map(|i| CAN_REST[i] + at[i]);
             [right / depth, up / depth, 1.0 / depth]
         };
@@ -2077,6 +2088,28 @@ mod tests {
         fn carries_a_prop(&self) -> bool {
             false
         }
+    #[test]
+    fn the_eye_looks_along_the_handle_and_sees_the_fingers_from_the_side() {
+        const ALONG: f64 = 0.7;
+        let runner = played(&[
+            (120, vec![turn(), walk(1)]),
+            (20, vec![walk(0)]),
+            (200, vec![Command::Use]),
+        ]);
+        let mine = runner.sim();
+        let eye = look::eye(mine);
+        let scene = look::scene3(mine, runner.tick(), eye);
+        let [arm, _] = carried_can();
+        let held = (scene.instances.iter())
+            .find(|instance| Arc::ptr_eq(&instance.mesh, arm))
+            .expect("the player carries the can");
+        let bar = turned_by(held.rotation.axes(), yawed([1.0, 0.0, 0.0], CAN_YAW));
+        let sight = unit([0, 1, 2].map(|i| held.location[i] - eye.location[i]));
+        let level = |v: [f64; 3]| unit([v[0], v[1], 0.0]);
+        let along = dot(level(bar), level(sight));
+        assert!(along < -ALONG, "{along}");
+    }
+
 
         fn deed(&self) -> Option<Deed> {
             Some(Deed::Pour)
