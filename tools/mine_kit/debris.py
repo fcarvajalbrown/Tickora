@@ -9,6 +9,7 @@ SEED = 971
 HALF = walls.TILE_CM / 2.0
 CORNERS = ((1, 1), (-1, 1), (-1, -1), (1, -1))
 SMALL_CM = 10.0
+SMALL_CORNERS = 7
 LIP_CORNERS = 14
 BLOTS_CM = (5.0, 9.0, 17.0)
 NOTHING = np.zeros((0, 3, 12))
