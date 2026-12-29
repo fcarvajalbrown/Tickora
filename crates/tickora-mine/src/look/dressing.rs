@@ -55,8 +55,7 @@ const DRAIN: [(i32, i32, usize, &str); 4] = [
 ];
 const SACKING: [(i32, i32, usize); 4] = [(14, 7, WEST), (5, 16, EAST), (9, 2, EAST), (2, 13, WEST)];
 const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 13, SOUTH), (17, 9, NORTH)];
-const SIGNS: [(i32, i32, usize, Notice); 4] = [
-    (10, 10, NORTH, Notice::Winches),
+const SIGNS: [(i32, i32, usize, Notice); 3] = [
     (11, 10, WEST, Notice::Winches),
     (17, 3, NORTH, Notice::LiftRight),
     (8, 14, EAST, Notice::LiftLeft),
@@ -757,6 +756,44 @@ mod tests {
         }
         for (row, column) in WET_TILES {
             assert!(!grid.blocks_walking(Tile::new(row, column)));
+        }
+    }
+
+    fn is_in_sight(grid: &Grid, eye: [f64; 2], sign: [f64; 2]) -> bool {
+        let away = (sign[0] - eye[0]).hypot(sign[1] - eye[1]);
+        let steps = (away / 10.0) as usize;
+        (1..steps).all(|step| {
+            let part = step as f64 * 10.0 / away;
+            let at = [0, 1].map(|axis| eye[axis] + (sign[axis] - eye[axis]) * part);
+            !grid.is_rock(super::super::tile_under(grid, at[0], at[1]))
+        })
+    }
+
+    #[test]
+    fn no_sign_hangs_twice_within_one_view() {
+        const WIDEST_VIEW: f64 = 110.0;
+        let grid = Grid::mine();
+        let signs: Vec<(&str, [f64; 2])> = pieces()
+            .filter(|(_, piece)| piece.mesh.name.starts_with("dress_plaque_"))
+            .map(|(_, piece)| {
+                let out = offset([piece.location[0], piece.location[1]], piece.yaw, 5.0, 0.0);
+                (piece.mesh.name.as_str(), out)
+            })
+            .collect();
+        assert_eq!(signs.len(), SIGNS.len() + HUNG_SIGNS.len());
+        for tile in dressed_tiles(&grid) {
+            let eye = centre(&grid, tile);
+            for (index, (name, at)) in signs.iter().enumerate() {
+                for (_, other) in signs[index + 1..].iter().filter(|(other, _)| other == name) {
+                    let both = [*at, *other];
+                    if !both.iter().all(|sign| is_in_sight(&grid, eye, *sign)) {
+                        continue;
+                    }
+                    let [one, two] = both.map(|[x, y]| (y - eye[1]).atan2(x - eye[0]).to_degrees());
+                    let apart = (one - two + 180.0).rem_euclid(360.0) - 180.0;
+                    assert!(apart.abs() > WIDEST_VIEW, "{name} twice from {tile:?}");
+                }
+            }
         }
     }
 
