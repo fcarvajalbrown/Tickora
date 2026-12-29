@@ -26,6 +26,32 @@ pub struct Renaming {
     pub by_hand: Vec<String>,
 }
 
+fn without_joints(text: &str) -> String {
+    let is_quote = |it: Option<char>| matches!(it, Some('"' | '`'));
+    let mut joined = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find('+') {
+        let (before, after) = (rest[..at].trim_end(), rest[at + 1..].trim_start());
+        if is_quote(before.chars().next_back()) && is_quote(after.chars().next()) {
+            joined.push_str(&before[..before.len() - 1]);
+            rest = &after[1..];
+        } else {
+            joined.push_str(&rest[..=at]);
+            rest = &rest[at + 1..];
+        }
+    }
+    joined + rest
+}
+
+pub fn may_name(text: &str, name: &str) -> bool {
+    let quoted = format!("{name:?}");
+    let is_put_together = || {
+        let told = without_joints(text).replace('`', "\"");
+        told.contains(&quoted)
+    };
+    text.contains(&quoted) || is_put_together()
+}
+
 fn is_an_item(file: &AssetPath) -> bool {
     file.as_str().starts_with(ITEM_FOLDER) && file.as_str().ends_with(ITEM_ENDING)
 }
@@ -102,9 +128,8 @@ fn follow_in_levels(project: &Project, [old, new]: [&str; 2], found: &mut Follow
 }
 
 fn follow_in_scripts(project: &Project, [old, new]: [&str; 2], found: &mut Followed) {
-    let quoted = format!("{old:?}");
     for (file, text) in project.scripts() {
-        if !text.contains(&quoted) {
+        if !may_name(text, old) {
             continue;
         }
         let script = Script::read(file.as_str(), text).and_then(|mut script| {
@@ -112,7 +137,7 @@ fn follow_in_scripts(project: &Project, [old, new]: [&str; 2], found: &mut Follo
             Ok(script.into_text())
         });
         let after = script.unwrap_or_else(|_| text.to_string());
-        if after.contains(&quoted) {
+        if may_name(&after, old) {
             found.by_hand.push(file.to_string());
         }
         if after != text {
@@ -121,7 +146,7 @@ fn follow_in_scripts(project: &Project, [old, new]: [&str; 2], found: &mut Follo
         }
     }
     for (file, text) in project.graphs() {
-        if text.contains(&quoted) {
+        if may_name(text, old) {
             found.by_hand.push(file.to_string());
         }
     }
@@ -192,6 +217,27 @@ mod tests {
         ];
         let project = Project::new(Kinds::engine(), []).unwrap();
         project.with_texts(texts).unwrap()
+    }
+
+    #[test]
+    fn a_name_is_seen_in_every_kind_of_quotes_and_in_pieces() {
+        for told in [
+            "give(\"rag\", 1);",
+            "give(`rag`, 1);",
+            "give(\"ra\" + \"g\", 1);",
+            "give(\"r\"\n    + `a`+\"g\", 1 + 2);",
+            "say(\"rag\" + \" is wet\");",
+        ] {
+            assert!(may_name(told, "rag"), "{told}");
+        }
+        for other in [
+            "give(\"rags\", 1 + 1);",
+            "let rag = 1; rag += 2;",
+            "give(\"ra\", \"g\");",
+            "+",
+        ] {
+            assert!(!may_name(other, "rag"), "{other}");
+        }
     }
 
     #[test]

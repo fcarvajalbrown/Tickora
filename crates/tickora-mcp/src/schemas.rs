@@ -763,6 +763,7 @@ fn renamed() -> Value {
             "step": nullable(text()),
             "changed": list(text()),
             "by_hand": list(text()),
+            "not_looked_at": text(),
             "unsaved": list(text()),
         }),
         &[],

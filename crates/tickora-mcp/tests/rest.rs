@@ -137,6 +137,49 @@ fn an_arrival_gets_a_new_name_and_the_exit_of_the_other_level_follows() {
 }
 
 #[test]
+fn a_rename_names_what_it_could_not_follow() {
+    let folder = Folder::new("rest-left");
+    let old = "levels/old.level.json";
+    let shared = "scripts/doors.rhai";
+    let level = |name: &str, objects: &str| {
+        format!(r#"{{"format": "tickora-level 0", "name": "{name}", "objects": [{objects}]}}"#)
+    };
+    let arrivals = r#"{"id": "arrival-a", "kind": "arrival", "name": "Stairs", "at": [0, 0, 0]},
+        {"id": "arrival-b", "kind": "arrival", "name": "Ladder", "at": [0, 0, 0]}"#;
+    let letters = r##"{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {"rows": ["#S#"]}},
+        {"id": "exit-b", "kind": "exit", "at": [0, 0, 0],
+         "set": {"leads_to": "levels/main.level.json", "arrives_at": "Stairs"}}"##;
+    let rag = r#"{"format": "tickora-item 0", "label": "rag", "model": "a.glb"}"#;
+    let own = "fn found(me, who) {\n    give(\"ra\" + \"g\", 1);\n}\n";
+    let doors = "fn opens(me, who) {\n    give(`rag`, 1);\n    object(`Stairs`).open();\n}\n";
+    for (file, text) in [
+        (LEVEL, level("Main", arrivals)),
+        (old, level("Old", letters)),
+        (RAG, rag.to_string()),
+        ("levels/main.rhai", own.to_string()),
+        (shared, doors.to_string()),
+    ] {
+        let path = folder.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let mut agent = Agent::start(&folder.path());
+    agent.done("tickora_open_project", json!({ "create": "Room" }));
+
+    let item = json!({ "what": "item", "name": "rag", "to": "cloth" });
+    let renamed = agent.done("tickora_rename", item);
+    assert_eq!(renamed["by_hand"], json!(["levels/main.rhai", shared]));
+    let beside = renamed["not_looked_at"].as_str().unwrap();
+    for words in ["Rust", "recorded games", "saved games", "variables"] {
+        assert!(beside.contains(words), "{beside}");
+    }
+    let arrival = json!({ "what": "object", "level": LEVEL, "name": "Stairs", "to": "Ladder" });
+    let renamed = agent.done("tickora_rename", arrival);
+    let other = format!("{LEVEL}: arrival-b is called Ladder too");
+    assert_eq!(renamed["by_hand"], json!([other, old, shared]));
+}
+
+#[test]
 fn objects_go_to_a_grid_of_the_size_that_is_asked_for() {
     let folder = Folder::new("rest-snap");
     let mut agent = Agent::start(&folder.path());

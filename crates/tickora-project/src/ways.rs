@@ -160,6 +160,15 @@ pub fn exits_that_follow(project: &Project, commands: &[Command]) -> Vec<Command
     more
 }
 
+pub fn exits_that_stay(project: &Project, into: &AssetPath, name: &str) -> Vec<AssetPath> {
+    let kinds = project.kinds();
+    let leads_there = |way: &Way| way.into == *into && way.arrives_at == name;
+    let kept = project.levels().filter(|(_, from)| {
+        from.no_longer_played(kinds).is_some() && ways_out(from, kinds).iter().any(leads_there)
+    });
+    kept.map(|(file, _)| file.clone()).collect()
+}
+
 pub fn wrong_way(way: &Way, into: Option<(&Level, &Kinds)>) -> Option<String> {
     let Some((into, kinds)) = into else {
         return Some(format!(
