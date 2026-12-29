@@ -167,7 +167,7 @@ class Work:
             ring = []
             for side in range(sides):
                 turn = 2 * math.pi * side / sides
-                out = share * rng.uniform(0.75, 1.0)
+                out = share * rng.uniform(0.68, 1.0)
                 rise = high * (1.0 - share) * rng.uniform(0.7, 1.2) + (0.001 if share == 1.0 else 0.0)
                 ring.append(np.asarray(middle, float) + (long * out * math.cos(turn), wide * out * math.sin(turn), rise))
             rings.append(ring)

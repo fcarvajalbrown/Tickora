@@ -12,7 +12,7 @@ CAN_REST = Vector((0.54, -0.17, -0.16))
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
 CRANK_AXLE = Vector((1.47, 1.22, 0.94))
-NEAR_PLANE = 0.1
+NEAR_PLANE = 0.1 / 0.34
 EYE_ANGLE = 80.0
 
 SCENES = {
@@ -126,7 +126,7 @@ def staged(scene, near, hand):
         moved(thing("near_can"), held)
         return
     ground()
-    handle = lambda: moved(load(GEN / "mine" / "meshes" / "lift_crank_handle.glb", materials), Matrix.Translation(CRANK_AXLE))
+    handle = lambda: moved(thing("near_crank_handle"), Matrix.Translation(CRANK_AXLE))
     if scene == "wagon":
         thing("near_wagon_wreck")
     elif scene == "cage":
@@ -148,7 +148,7 @@ def drawn(scene, views, args, prepare=None):
     world = bpy.data.worlds.new("dark")
     show.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.4
+    world.node_tree.nodes["Background"].inputs[1].default_value = 0.7
     camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
     lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "POINT"))
     lamp.data.color, lamp.data.shadow_soft_size = (1.0, 0.78, 0.55), 0.04
@@ -165,11 +165,11 @@ def drawn(scene, views, args, prepare=None):
         camera.location = eye
         camera.rotation_euler = looking.to_track_quat("-Z", "Y").to_euler()
         if scene == "hand":
-            lamp.location, lamp.data.energy = (0.5, 0.28, 0.05), 7.0
+            lamp.location, lamp.data.energy = (0.5, 0.28, 0.05), 16.0
         else:
             left = Vector((0.0, 0.0, 1.0)).cross(looking).normalized()
             lamp.location = eye + left * 0.35 - Vector((0.0, 0.0, 0.1))
-            lamp.data.energy = 22.0 * looking.length_squared
+            lamp.data.energy = 60.0 * looking.length_squared
         show.render.filepath = str(Path(args.out) / f"{scene}_{name}.png")
         bpy.ops.render.render(write_still=True)
         print("drawn", scene, name, flush=True)

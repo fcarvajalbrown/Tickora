@@ -12,6 +12,7 @@ WHEEL, FLANGE = 0.105, 0.128
 TILT = (math.radians(-7), math.radians(-13))
 DROP = np.array((0.0, 0.0, -0.03))
 GREATEST = (0, 1, 3)
+NARROW = 0.08
 
 
 def leaning(points):
@@ -27,7 +28,7 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
     up = unit(np.asarray(up, float) - along * (np.asarray(up, float) @ along))
     out = np.cross(along, up)
     length = np.linalg.norm(end - start)
-    lanes = 5 if fine else 2
+    lanes = 5 if fine and high > NARROW else 2
     stations = 5 if fine else 1
     bow = rng.uniform(-0.006, 0.006)
     ends = []
@@ -198,6 +199,9 @@ def coal(rng, fine):
         small.append((-0.85 + 0.42 * away * math.cos(turn), -0.03 + 0.62 * away * math.sin(turn), 0.13 * (1.15 - away) * rng.uniform(0.35, 1.0)))
     for _ in range(10 if fine else 5):
         small.append((rng.uniform(-0.62, 0.05), rng.uniform(-0.3, 0.3), rng.uniform(0.05, 0.12)))
+    for crumb in range(12 if fine else 0):
+        turn = 2 * math.pi * (crumb + rng.uniform(0.0, 0.8)) / 12
+        small.append((-0.9 + 0.3 * math.cos(turn), -0.05 + 0.5 * math.sin(turn), rng.uniform(0.025, 0.06)))
 
     def lies(x, y):
         inside = x > -0.66 and abs(y) < WIDE - 0.05
@@ -212,5 +216,5 @@ def coal(rng, fine):
 
 def dust(rng, fine):
     ground = Work("culm")
-    ground.spill(rng, (-0.9, -0.05, 0.0), 0.4, 0.62, 0.035, 14 if fine else 7)
+    ground.spill(rng, (-0.9, -0.05, 0.0), 0.36, 0.6, 0.03, 26 if fine else 7)
     return ground

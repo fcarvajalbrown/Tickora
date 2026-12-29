@@ -3,6 +3,7 @@ import math
 import numpy as np
 
 from forge import Work, channel, corner, flat
+from strips import strip
 
 FRONT, BACK, SIDE = 1.20, -1.28, 1.31
 MIDDLE = (FRONT + BACK) / 2
@@ -11,12 +12,12 @@ SHEET = "near_iron"
 BENT = {("side", 1, 5): 0.02, ("side", -1, 2): -0.016, ("back", 0, 4): 0.018, ("back", 0, 7): -0.012}
 
 
-def bar(work, start, end, radius, fine, bent=0.0, along=(1.0, 0.0, 0.0), name="bar_a"):
+def bar(work, start, end, radius, fine, bent=0.0, along=(1.0, 0.0, 0.0), name="bar_a", ends=False):
     start, end = np.asarray(start, float), np.asarray(end, float)
     path = [start, end]
     if bent and fine:
         path = [start + (end - start) * share + np.asarray(along) * bent * math.sin(math.pi * share) for share in (0.0, 0.25, 0.5, 0.75, 1.0)]
-    work.tube(name, path, radius, 8 if fine else 5, ends=False)
+    work.tube(name, path, radius, 10 if fine else 5, ends=ends)
 
 
 def cage(fine=True):
@@ -61,8 +62,6 @@ def cage(fine=True):
 
 
 def gusset(work, plate, out):
-    from strips import strip
-
     top, low = strip(SHEET, "plate_b")
     lifted = [point + out * 0.006 for point in plate]
     middle = np.mean(plate, axis=0)
@@ -152,7 +151,7 @@ def gate(fine=True):
         work.beam(name, (x, -side, z), (x, side, z), flat(0.09, 0.05, cut), (0.0, 0.0, 1.0))
     for index in range(11):
         y = -side + 0.05 + (2 * side - 0.1) * index / 10
-        bar(work, (x + 0.04, y, 0.06), (x + 0.04, y, 1.26), 0.013, fine, 0.02 if index == 7 else 0.0, (0.0, 1.0, 0.0), "bar_a" if index % 2 else "bar_b")
+        bar(work, (x + 0.04, y, 0.06), (x + 0.04, y, 1.26), 0.013, fine, 0.02 if index == 7 else 0.0, (0.0, 1.0, 0.0), "bar_a" if index % 2 else "bar_b", ends=fine)
         if fine:
             for z in (0.16, 1.12):
                 work.rivets("plate_a", [(x - 0.026, y, z)], (-1, 0, 0), 0.011)
@@ -210,7 +209,7 @@ def crank(fine=True):
     work.beam("plate_b", (post + 0.006, 1.285, axle[2] - 0.23), (post + 0.006, 1.285, axle[2] + 0.23), flat(0.19, 0.012, cut), side)
     middle = np.array((post + 0.072, axle[1], 0.0))
     work.beam("plate_b", middle + up * foot, middle + up * head, flat(0.15, 0.10, 0.008 if fine else 0.0), side)
-    for high in (foot + 0.006, head - 0.006):
+    for high in (foot + 0.002, head - 0.002):
         work.beam("plate_a", middle + up * (high - 0.006), middle + up * (high + 0.006), flat(0.17, 0.12, cut), side)
     lid = post + 0.126
     work.beam("plate_b", (lid, axle[1], foot + 0.03), (lid, axle[1], head - 0.03), flat(0.13, 0.009, 0.002 if fine else 0.0), side)
@@ -219,7 +218,7 @@ def crank(fine=True):
     work.tube("bar_b", pawl if fine else pawl[::2], (0.009, 0.012, 0.007) if fine else 0.01, 8 if fine else 4)
     work.tube("bar_a", [(post + 0.075, 1.36, axle[2] + 0.02), (post + 0.075, 1.285, axle[2] + 0.02)], 0.028, 12 if fine else 5)
     pipe = [(post + 0.075, 1.36, axle[2]), (post + 0.075, 1.366, axle[2] + 0.1), (post + 0.075, 1.37, 1.30), (post + 0.075, 1.37, 2.42)]
-    work.tube("bar_a", pipe, 0.012, 8 if fine else 4)
+    work.tube("bar_a", pipe, 0.012, 10 if fine else 4)
     if fine:
         work.rivets("bar_b", [(post + 0.012, 1.285 + y, axle[2] + z) for y in (-0.075, 0.075) for z in (-0.205, 0.205)], ahead, 0.012, 0.01)
         work.rivets("bar_b", [(lid + 0.0045, axle[1] + y, axle[2] + z) for y in (-0.052, 0.052) for z in (-0.118, 0.118)], ahead, 0.009, 0.008)
@@ -227,3 +226,60 @@ def crank(fine=True):
         for high in (1.45, 1.95):
             work.ring("plate_a", (post + 0.075, 1.37, high), up, 0.015, 0.006, 10, 5)
     return work
+
+
+def ratchet(work, fine):
+    teeth = 12
+    if not fine:
+        work.lathe("plate_b", (-0.012, 0.0, 0.0), (1, 0, 0), ((0.0, 0.001), (0.0, 0.092), (0.02, 0.092), (0.02, 0.001)), 8)
+        return
+    outline = []
+    for tooth in range(teeth):
+        for share, out in ((0.0, 0.081), (0.86, 0.099)):
+            turn = 2 * math.pi * (tooth + share) / teeth
+            outline.append((out * math.cos(turn), out * math.sin(turn)))
+    rings = [[(x, a, b) for a, b in outline] for x in (-0.012, 0.008)]
+    around = np.arange(len(outline) + 1) * 0.022
+    top, low = strip(SHEET, "bar_b")
+    faces, places = [], []
+    count = len(outline)
+    for step in range(count):
+        after = (step + 1) % count
+        faces.append((step, after, after + count, step + count))
+        places.append(((around[step], top), (around[step + 1], top), (around[step + 1], low), (around[step], low)))
+    work.add(rings[0] + rings[1], faces, places)
+    work.cap("plate_b", rings[0][::-1])
+    work.cap("plate_b", rings[1])
+
+
+def arm(work, fine):
+    stations = ((-0.036, 0.028), (-0.022, 0.05), (0.022, 0.05), (0.062, 0.036), (0.2, 0.029), (0.222, 0.038), (0.256, 0.038), (0.27, 0.022))
+    if not fine:
+        work.beam("plate_a", (0.075, 0.0, -0.036), (0.075, 0.0, 0.27), flat(0.036, 0.016), (0.0, 1.0, 0.0))
+        return
+    rings = [[(0.075 + out, across, high) for across, out in flat(wide, 0.016, 0.003)["points"]] for high, wide in stations]
+    top, low = strip(SHEET, "plate_a")
+    sides = len(rings[0])
+    work.grid(rings, [high for high, _ in stations], top + (low - top) * np.arange(sides + 1) / sides, True)
+    work.cap("plate_a", rings[0][::-1])
+    work.cap("plate_a", rings[-1])
+
+
+def crank_handle(fine=True):
+    work, wood = Work(SHEET), Work("timber")
+    ahead, reach = (1, 0, 0), 0.24
+    ratchet(work, fine)
+    arm(work, fine)
+    if not fine:
+        work.tube("bar_a", [(0.0, 0.0, 0.0), (0.1, 0.0, 0.0)], 0.022, 5)
+        wood.lathe("grip", (0.09, 0.0, reach), ahead, ((0.0, 0.017), (0.05, 0.0215), (0.124, 0.014), (0.125, 0.001)), 6, (0.0, 0.17))
+        return work, wood
+    work.lathe("plate_a", (0.0, 0.0, 0.0), ahead, ((0.006, 0.04), (0.013, 0.04), (0.018, 0.027), (0.068, 0.025)), 16)
+    work.lathe("bar_a", (0.082, 0.0, 0.0), ahead, ((0.0, 0.026), (0.004, 0.026), (0.005, 0.02)), 16)
+    work.lathe("bar_a", (0.086, 0.0, 0.0), ahead, ((0.0, 0.019), (0.012, 0.019), (0.014, 0.016), (0.014, 0.001)), 6)
+    work.lathe("bar_b", (0.1, 0.0, 0.0), ahead, ((-0.001, 0.01), (0.006, 0.01), (0.008, 0.007), (0.008, 0.001)), 10)
+    work.lathe("bar_a", (0.082, 0.0, reach), ahead, ((0.0, 0.017), (0.007, 0.017), (0.009, 0.013)), 12)
+    work.lathe("plate_a", (0.0, 0.0, reach), ahead, ((0.19, 0.0165), (0.19, 0.0185), (0.203, 0.018), (0.204, 0.009)), 12)
+    work.lathe("bar_b", (0.0, 0.0, reach), ahead, ((0.203, 0.01), (0.211, 0.009), (0.215, 0.005), (0.215, 0.0005)), 10)
+    wood.lathe("grip", (0.09, 0.0, reach), ahead, ((0.0, 0.008), (0.0, 0.0165), (0.006, 0.0185), (0.03, 0.0205), (0.062, 0.0215), (0.088, 0.02), (0.102, 0.0178)), 14, (0.0, 0.17))
+    return work, wood
