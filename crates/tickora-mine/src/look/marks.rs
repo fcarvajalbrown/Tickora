@@ -62,6 +62,7 @@ pub(super) struct Spot<'a> {
     pub lamp_cm: Option<f64>,
     pub rail_yaw: Option<f64>,
     pub pieces: Vec<Standing<'a>>,
+    pub numbers: Vec<Stain>,
 }
 
 pub(super) struct Stained {
@@ -250,7 +251,7 @@ pub(super) fn laid(
             }
         }
         let stains = layout.laid.into_iter().map(|laid| aged(laid.stain));
-        let stains: Vec<_> = stains.collect();
+        let stains: Vec<_> = stains.chain(spot.numbers.iter().cloned()).collect();
         stained.stains += stains.len();
         let placed: Vec<(&MeshInstance, Vec<Arc<Mesh>>)> = (instances.iter().zip(&spot.pieces))
             .map(|(instance, piece)| {
@@ -364,6 +365,7 @@ mod tests {
                         standing(floor, [0.0; 3]),
                         standing(wall, [-150.0, 0.0, 0.0]),
                     ],
+                    numbers: Vec::new(),
                 };
                 let found = seeps_and_iron(&spot);
                 assert!(
@@ -394,6 +396,7 @@ mod tests {
             lamp_cm: Some(222.0),
             rail_yaw: Some(0.0),
             pieces: Vec::new(),
+            numbers: Vec::new(),
         };
         let sides = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
         let found = things(&spot, &sides);

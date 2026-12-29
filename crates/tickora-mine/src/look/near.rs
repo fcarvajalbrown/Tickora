@@ -5,10 +5,12 @@ use tickora_assets::{AssetSet, Embedded};
 use tickora_render::{Image, Material, Mesh};
 
 use super::gallery::Normals;
+use super::laid;
 use crate::shared;
 
 const CLOSE_CM: f64 = 550.0;
 const FARTHER_CM: f64 = 900.0;
+const WAGON_CLOSE_IN_THE_OLD_MINE_CM: f64 = 420.0;
 
 macro_rules! embedded {
     ($($file:literal,)*) => {
@@ -67,11 +69,12 @@ pub(crate) struct Thing {
     pub close: Arc<Mesh>,
     pub far: Arc<Mesh>,
     pub farther: Option<Arc<Mesh>>,
+    pub close_cm: f64,
 }
 
 impl Thing {
     pub fn seen_from(&self, away_cm: f64) -> &Arc<Mesh> {
-        if away_cm < CLOSE_CM {
+        if away_cm < self.close_cm {
             return &self.close;
         }
         let farther = self.farther.as_ref().filter(|_| away_cm >= FARTHER_CM);
@@ -133,6 +136,14 @@ pub(crate) fn near() -> &'static Near {
     NEAR_THINGS.get_or_init(load)
 }
 
+fn wagon_close_cm(in_the_kit: bool) -> f64 {
+    if in_the_kit {
+        CLOSE_CM
+    } else {
+        WAGON_CLOSE_IN_THE_OLD_MINE_CM
+    }
+}
+
 fn load() -> Near {
     let normals = Normals::load();
     let set = AssetSet::load_what_works(&NEAR).with_normal_maps();
@@ -151,6 +162,7 @@ fn load() -> Near {
         close: mesh(name.to_string()),
         far: mesh(format!("{name}_far")),
         farther: None,
+        close_cm: CLOSE_CM,
     };
     Near {
         can: thing("near_can"),
@@ -166,7 +178,10 @@ fn load() -> Near {
         generator_wheel: thing("near_generator_wheel"),
         landing: thing("near_landing"),
         logs: thing("near_logs"),
-        wagon: thing("near_wagon_wreck"),
+        wagon: Thing {
+            close_cm: wagon_close_cm(laid::kit().is_some()),
+            ..thing("near_wagon_wreck")
+        },
         textures: (set.textures.iter())
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect(),
@@ -260,6 +275,21 @@ mod tests {
         ] {
             let now = fills(mesh);
             assert!(fill_the_same(now, old, most), "{} {now:?}", mesh.name);
+        }
+    }
+
+    #[test]
+    fn the_wagon_seen_across_a_corner_is_whole_in_the_kit_and_coarse_in_the_old_mine() {
+        let across_a_corner_cm = 300.0_f64.hypot(300.0);
+        assert!(across_a_corner_cm < wagon_close_cm(true));
+        assert!(across_a_corner_cm > wagon_close_cm(false));
+        let near = near();
+        let wagon = near.wagon.seen_from(across_a_corner_cm);
+        let whole = Arc::ptr_eq(wagon, &near.wagon.close);
+        assert_eq!(whole, laid::kit().is_some(), "{}", wagon.name);
+        for thing in near.things() {
+            let is_the_wagon = Arc::ptr_eq(&thing.close, &near.wagon.close);
+            assert!(is_the_wagon || thing.close_cm == CLOSE_CM);
         }
     }
 

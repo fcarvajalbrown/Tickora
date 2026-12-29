@@ -155,6 +155,8 @@ jobs:
         with:
           name: kit-used
           path: work/kit
+      - name: Lay the stain sheets of the project into the kit
+        run: cp -rn assets/gen/stains/. work/kit/
       - name: Bake the light that comes back, without the kit and with it
         run: |
           set -e
