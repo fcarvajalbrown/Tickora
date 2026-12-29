@@ -91,6 +91,16 @@ Runs 52393673720 and 52401246465, before the things were made again. The near th
 
 ## Next step
 
+**First, the hand and the sleeve.** The code of commit d513efd1 was written without running any of it: no Python, Blender or cargo ran here. Run 52517978153 of `near-things` makes and tries it.
+
+1. `gh run view 52517978153`. If a step is red, `gh run view 52517978153 --log-failed`, mend, push again to `check-art/near-things`. The last step is green when the two new tests fail on the old hand; read in its log that they fail by their numbers and not for another reason. `cargo fmt --check` and clippy were not run either.
+2. `gh run download 52517978153 -n near-small -D <new folder>` and `-n near-made -D <another>`. In `build.txt` read the lines `grip:`. No finger should show the bends 60, 90 or 50 of `MISSED`, which mean it never touched; the wrist should be under 30 degrees.
+3. Look at `hand_eye`, `hand_thumb`, `hand_fingers`, `hand_beside`, `pour_eye`, `pour_near`: four fingers round the bar, the thumb beside them and not through the can, knuckles in a row, no skin folded over at the wrist, the sleeve clear of the can and out of the picture at the lower right. Then `lamp_eye`, `lamp_near`, `lamp_sleeve`: the left hand keeps its shape, no white nails, no black sides of fingers, the weave nearly lost, folds and dirt seen. The old pictures are in run 52425350326.
+4. When they are right, copy `hand/meshes/hand_carry.glb`, and `hand_flesh*` and `hand_sleeve*` of `hand/textures` and `hand/normals`, from `near-made` over `assets/gen/hand`. Leave the rest. Commit and push. Until then the branch holds the old hand, and the two new tests are expected to be red in the whole check.
+5. The torn lower edge the judge saw on the left sleeve (`11_can_near`, 175-215, 940-980) is the deep fold inside the elbow in the mesh of `hand_lamp`. It is not mended, because that hand was to be left alone.
+
+**Then, on this computer:**
+
 1. When no game runs on this computer and 11.5 GB are free: build `mine_shot` in `target/near`. Run `work/near/shots.sh <program> after`, and the same with `work/things/bin/mine_shot.exe` into `before`. The kit is kit 32; `KIT=<folder>` names another.
 2. Look at every picture at full size beside `steam-1`, `steam-2` and `steam-4`, the crank with a hand on it too; mend; lay `work/night-look/near-things.jpg`.
 3. Measure `mine_walk_cost` before and after, at the slowest place, the cage and the wagon. The frame time is not measured yet.
