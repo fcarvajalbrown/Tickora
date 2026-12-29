@@ -22,6 +22,7 @@ fn cube() -> Mesh {
         normals: Vec::new(),
         uvs: Vec::new(),
         indices: Vec::new(),
+        colors: Vec::new(),
         normal_map: None,
     };
     let mut parts = [part("dark", DARK), part("loud", LOUD)];

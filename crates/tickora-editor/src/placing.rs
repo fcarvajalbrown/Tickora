@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{LevelView, Source, Surface, along, corners, dot};
-use tickora_project::{Edit, Hundredths, Object, ObjectId, Value};
+use tickora_project::{
+    ANIMATED_MESH, Edit, Hundredths, Kind, Object, ObjectId, Setting, Type, Value,
+};
 
 use crate::content::{ContentFile, Sort};
 use crate::deeds::{self, Deed};
@@ -30,9 +32,27 @@ pub(crate) struct Placing {
     pub placed: Result<Object, String>,
 }
 
+fn kind_for(file: &ContentFile, source: Source) -> &'static str {
+    let moves = |inside: AssetPath| source.assets.moving_in(&inside).is_some();
+    if file.in_assets().is_some_and(moves) {
+        ANIMATED_MESH
+    } else {
+        KIND
+    }
+}
+
+fn of_the_model(id: &ObjectId, kind: &str, mesh: &Value, source: Source) -> Result<Object, String> {
+    let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
+    object
+        .set(source.kinds, "mesh", mesh.clone())
+        .map_err(|error| error.to_string())?;
+    Ok(object)
+}
+
 impl Placing {
     pub fn new(carried: Arc<Carried>, project: &OpenProject) -> Option<Placing> {
-        let id = deeds::fresh_id(KIND, project.level()?);
+        let source = project.source()?;
+        let id = deeds::fresh_id(kind_for(&carried.file, source), project.level()?);
         Some(Placing {
             carried,
             id,
@@ -74,16 +94,14 @@ impl Placing {
                     file.path
                 )
             })?;
-        let mut object = Object::new(self.id.clone(), KIND, [Hundredths::ZERO; 3]);
-        object.name = file.name.clone();
         let mesh = Value::Text(inside.as_str().to_string());
-        object
-            .set(source.kinds, "mesh", mesh)
-            .map_err(|error| error.to_string())?;
+        let standing = of_the_model(&self.id, KIND, &mesh, source)?;
         let place = match view.surface_under(pixel, Some(&self.id)) {
-            Some(surface) => resting(&object, source, surface, snap),
-            None => on_open_ground(&object, source, open_air(sight, pixel), snap),
+            Some(surface) => resting(&standing, source, surface, snap),
+            None => on_open_ground(&standing, source, open_air(sight, pixel), snap),
         };
+        let mut object = of_the_model(&self.id, kind_for(file, source), &mesh, source)?;
+        object.name = file.name.clone();
         for (part, wanted) in object.at.iter_mut().zip(place) {
             *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
         }
@@ -142,8 +160,8 @@ pub(crate) fn onto(
     let reach = objects
         .iter()
         .flat_map(|object| match corners(object, source) {
-            Some(corners) => corners.to_vec(),
-            None => vec![place(object)],
+            Some(corners) if object.base_kind(source.kinds) != "decal" => corners.to_vec(),
+            _ => vec![place(object)],
         })
         .map(|corner| {
             dot(
@@ -155,6 +173,18 @@ pub(crate) fn onto(
         .unwrap_or(0.0);
     let to = along(on_the_grid(surface, snap), surface.normal, -reach);
     Ok([0, 1, 2].map(|axis| to[axis] - main[axis]))
+}
+
+pub(crate) fn needed_file(kind: &Kind) -> Option<(&str, &[String])> {
+    let mut needed = kind.settings().filter(|it| it.default.is_none());
+    needed.find_map(|it| match &it.takes {
+        Type::Asset { endings, .. } => Some((it.name.as_str(), endings.as_slice())),
+        _ => None,
+    })
+}
+
+fn is_needed_text(setting: &&Setting) -> bool {
+    setting.default.is_none() && matches!(setting.takes, Type::Lines { .. })
 }
 
 pub(crate) fn add(
@@ -169,23 +199,33 @@ pub(crate) fn add(
     let base = kinds.base_of(kind);
     let id = deeds::fresh_id(kind, level);
     let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
-    let rows = kinds.get(kind).and_then(|kind| kind.setting("rows"));
-    let needs_rows = rows.is_some_and(|rows| rows.default.is_none());
     let mut set = |name: &str, value: Value| {
         object
             .set(kinds, name, value)
             .map_err(|error| error.to_string())
     };
+    let settings = kinds.get(kind).into_iter().flat_map(|kind| kind.settings());
+    for text in settings.filter(is_needed_text) {
+        let lines = match base {
+            "tiles" => vec![FIRST_TILES.to_string()],
+            _ => Vec::new(),
+        };
+        set(&text.name, Value::Lines(lines))?;
+    }
     if let Some(file) = file {
-        let setting = if base == KIND { "mesh" } else { "file" };
+        let needed = kinds.get(kind).and_then(needed_file);
+        let (setting, _) = needed.ok_or_else(|| format!("{} takes no file", title(kind)))?;
         set(setting, Value::Text(file.as_str().to_string()))?;
-        let name = file.file_name();
-        object.name = name.split('.').next().unwrap_or(name).to_string();
-    } else if base == "tiles" && needs_rows {
-        set("rows", Value::Lines(vec![FIRST_TILES.to_string()]))?;
+        if matches!(base, "mesh" | "prefab" | ANIMATED_MESH) {
+            let name = file.file_name();
+            object.name = name.split('.').next().unwrap_or(name).to_string();
+        }
     }
     if base == "spot_light" {
         object.turn[0] = Hundredths::whole(-90);
+    }
+    if base == "decal" {
+        object.turn = facing(surface.normal).ok_or("That surface has no side")?;
     }
     let mut objects = [object];
     let mut to = onto(&objects, project, surface, snap)?;
@@ -195,13 +235,28 @@ pub(crate) fn add(
     for (part, wanted) in objects[0].at.iter_mut().zip(to) {
         *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
     }
-    let what = match file {
-        Some(_) => objects[0].name.clone(),
-        None => title(kind),
+    let what = match objects[0].name.as_str() {
+        "" => title(kind),
+        name => name.to_string(),
     };
     let edits = objects.into_iter().map(Edit::Create).collect();
     let name = format!("Add {what}");
     Ok((Deed { name, edits }, id))
+}
+
+fn facing([x, y, z]: [f64; 3]) -> Option<[Hundredths; 3]> {
+    let pitch = z.clamp(-1.0, 1.0).acos().to_degrees();
+    let level = x.hypot(y) < FLAT;
+    let yaw = if level {
+        0.0
+    } else {
+        (-y).atan2(-x).to_degrees()
+    };
+    Some([
+        Hundredths::nearest(pitch)?,
+        Hundredths::nearest(yaw)?,
+        Hundredths::ZERO,
+    ])
 }
 
 fn on_the_grid(surface: Surface, snap: Snap) -> [f64; 3] {
@@ -261,6 +316,15 @@ mod tests {
             normal,
         };
         on_the_grid(surface, STEPS)
+    }
+
+    #[test]
+    fn a_stain_lies_flat_on_what_it_is_dropped_on() {
+        let turn = |normal| facing(normal).unwrap().map(Hundredths::to_f64);
+        assert_eq!(turn(UP), [0.0, 0.0, 0.0]);
+        assert_eq!(turn([-1.0, 0.0, 0.0])[..2], [90.0, 0.0]);
+        assert_eq!(turn([0.0, 1.0, 0.0]), [90.0, -90.0, 0.0]);
+        assert_eq!(turn([0.0, 0.0, -1.0]), [180.0, 0.0, 0.0]);
     }
 
     #[test]

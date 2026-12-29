@@ -11,7 +11,13 @@ import sys
 from pathlib import Path
 
 PARTS = {
-    "dream": {"tickora-mine-mcp/dream", "tickora-mine/drawing", "tickora-mine/events"},
+    "dream": {
+        "tickora-mine-mcp/dream",
+        "tickora-mine-mcp/through",
+        "tickora-mine/cost",
+        "tickora-mine/drawing",
+        "tickora-mine/events",
+    },
     "scenarios": {"tickora-mine-mcp/scenario", "tickora-editor/look", "tickora-mcp/scenario"},
     "editor": {
         "tickora-editor/select",
@@ -19,6 +25,15 @@ PARTS = {
         "coal-mine/graphics",
         "tickora-mine/tickora_mine",
         "tickora-level/sample",
+    },
+    "renderer": {
+        "tickora-render/tickora_render",
+        "tickora-render/frame_cost",
+        "tickora-render/inspect",
+        "tickora-render/many_renderers",
+        "tickora-render/shared_device",
+        "tickora-render/ssao",
+        "tickora-render/stains",
     },
 }
 REST = "rest"

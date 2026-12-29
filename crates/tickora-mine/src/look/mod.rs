@@ -1,27 +1,41 @@
+mod boards;
+pub mod bounce;
+mod chalk;
 pub mod dream;
 mod dressing;
 mod ending;
 mod events;
 mod gallery;
+pub mod grading;
+mod hung;
+mod laid;
+mod marks;
+pub(crate) mod near;
+mod places;
 mod real;
+mod specks;
 mod surface;
 mod tools;
 
+pub use bounce::Supply;
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
+pub use laid::SWITCH as KIT_SWITCH;
+pub use places::mine_wide_again;
 pub use real::{real_surface, real_surfaces};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
+use tickora_render::light::{distance_falloff, glass_share, near_share, spot_cone};
 use tickora_render::{
-    Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, Ssao,
+    Bloom, DrawnIn, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
-use crate::creature;
+use crate::creature::{self, Poses};
 use crate::gobo;
 use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
@@ -34,10 +48,12 @@ pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
 pub const MAX_LIT_LAMPS: usize = 9;
-pub const SHADOWED_LAMPS: usize = 1;
+pub const SHADOWED_LAMPS: usize = 5;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
-const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const EXPOSURE: f32 = 0.75;
+const WHITE_POINT: f32 = 1.137;
+const AMBIENT: [f32; 3] = [0.0, 0.0, 0.0];
 const FOG: Fog = Fog {
     start: 250.0,
     end: 2_200.0,
@@ -45,7 +61,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0021, 0.0020, 0.0024],
+    color: [0.006, 0.004, 0.0015],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -53,15 +69,19 @@ pub const CONTACT_SHADOWS: Ssao = Ssao {
 };
 const POST: Post = Post {
     bloom: Bloom {
-        strength: 12.0,
-        threshold: 11.2,
+        strength: 2.0,
+        threshold: 1.95,
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
-    vignette: 0.35,
-    saturation: 0.75,
+    vignette: 0.5,
+    saturation: 0.95,
+    mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
     smooth_edges: false,
+    encode: Encode::Srgb,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -76,27 +96,115 @@ const YARD_TOP_CM: f64 = 1_060.0;
 const YARD_FOOT_CM: f64 = 440.0;
 
 const LAMP_DROP_CM: f64 = 27.0;
-const LAMP_RADIUS_CM: f64 = 520.0;
-const LAMP_INTENSITY: f32 = 22.0;
+const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
+const LAMP_INTENSITY: f32 = 10.0;
+const LAMP_RADIUS_CM: f64 = 500.0;
+const LAMP_FALLOFF: f32 = 0.5;
+const LAMP_FOV: f64 = 135.0;
+const LAMP_CONE_FALLOFF: f32 = 0.5;
+const LAMP_HAZE: f32 = 0.0018;
+const LAMP_SHADOW_SLOPE: f32 = 4.0;
+const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
+    ShadowResolution::High,
+    ShadowResolution::Medium,
+    ShadowResolution::Low,
+];
+const LAMP_SHADOW_REACH_CM: f64 = 1_800.0;
+const LAMP_SHADOW_FADE_FROM_CM: f64 = 1_400.0;
 const GLOW_DROP_CM: f64 = 31.0;
-const GLOW_RADIUS_CM: f64 = 520.0;
-const GLOW_INTENSITY: f32 = 3.6;
+const GLOW_INTENSITY: f32 = 0.3;
+const GLOW_RADIUS_CM: f64 = 400.0;
+const GLOW_FALLOFF: f32 = 1.5;
+const GLASS_IN_A_BEAM: f32 = 10.0;
+const DEAD_GLASS: f32 = 0.25;
+const DEAD_GLASS_GLINT: [f32; 3] = [5.0, 4.2, 3.0];
+const GLINT_REACH_CM: f64 = 3_600.0;
+const SHADED_BULB: f64 = 0.4;
+const SHADED_BULB_DROP_CM: f64 = 12.0;
+const HOUSING_DROP_CM: f64 = 19.0;
+const HOUSING_INTENSITY: f32 = 3.0;
+const HOUSING_RADIUS_CM: f64 = 22.0;
+const FILL_OVER_FLOOR_CM: f64 = 110.0;
+const FILL_INTENSITY: f32 = 0.8;
+pub const FILL_RADIUS_CM: f64 = 330.0;
+const FILL_FALLOFF: f32 = 1.7;
+const FILLED_LAMPS: usize = 4;
+const DUSTY_LAMPS: usize = 1;
+pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
+const EYE_INTENSITY: f32 = 0.09;
+const EYE_RADIUS_CM: f64 = 550.0;
+pub const NIGHT_COLOUR: [f32; 3] = [0.38, 0.6, 1.0];
+const NIGHT_INTENSITY: f32 = 0.35;
+const NIGHT_FALLOFF: f32 = 1.5;
+const LAMPLIGHT_CM: f64 = 450.0;
+const LAMPLIGHT_ENDS_CM: f64 = 600.0;
+const OPENING_RADIUS_CM: f64 = 210.0;
+const OPENING_HIGH_CM: f64 = 150.0;
+const OPENING_FROM_CM: f64 = 200.0;
+const OPENING_FULL_CM: f64 = 450.0;
+const OPENING_FADES_CM: f64 = 1_800.0;
+const OPENING_ENDS_CM: f64 = 2_400.0;
 
+const LANTERN: Lantern = Lantern {
+    shut_colour: [1.0, 0.73, 0.43],
+    shut_intensity: 2.5,
+    shut_radius_cm: 1_300.0,
+    shut_round_intensity: 0.6,
+    shut_round_radius_cm: 400.0,
+    open_colour: [1.0, 0.68, 0.4],
+    open_intensity: 44.0,
+    open_radius_cm: 900.0,
+    open_round_intensity: 5.0,
+    open_round_radius_cm: 450.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 0.0,
+    falloff: 0.5,
+    round_falloff: 2.0,
+    open_falloff: 4.0,
+    open_near_soft_cm: 130.0,
+    open_fov: 150.0,
+    open_dip: 20.0,
+    open_shadow_slope: 4.0,
+    open_at_the_flame: true,
+    occluded: true,
+};
+const ARM_FROM_EYE_CM: [f64; 3] = [13.0, -6.0, -8.0];
+const ARM_LIGHT: f32 = 4.5;
+const ARM_LIGHT_OPEN: f32 = 0.2;
+const ARM_LIGHT_MOST: f32 = 0.6;
+const ARM_LEAK: f32 = 0.15;
+const ARM_LIGHT_AWAY_CM: [f64; 3] = [6.0, 6.0, 6.0];
+const ARM_LIGHT_RADIUS_CM: f64 = 30.0;
+const ARM_LIGHT_REACH_CM: f64 = 700.0;
 const TORCH_AIM_CM: f64 = 700.0;
-const TORCH_RADIUS_CM: f64 = 1_300.0;
-const TORCH_INTENSITY: f64 = 8.0;
 const TORCH_FOV: f64 = 53.0;
-const OPEN_COLOUR: [f32; 3] = [1.0, 0.84, 0.62];
-const OPEN_INTENSITY: f64 = 2.6;
-const OPEN_RADIUS_CM: f64 = 900.0;
-const OPEN_FOV: f64 = 124.0;
-const ROUND_INTENSITY: f64 = 1.3;
-const ROUND_RADIUS_CM: f64 = 800.0;
-const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 1] = [("timber", 100)];
 const TORCH_HAZE: f64 = 0.0004;
-const LAMP_HAZE: f32 = 0.007;
+
+struct Lantern {
+    shut_colour: [f32; 3],
+    shut_intensity: f64,
+    shut_radius_cm: f64,
+    shut_round_intensity: f64,
+    shut_round_radius_cm: f64,
+    open_colour: [f32; 3],
+    open_intensity: f64,
+    open_radius_cm: f64,
+    open_round_intensity: f64,
+    open_round_radius_cm: f64,
+    open_round_falloff: f32,
+    open_round_shine: f32,
+    falloff: f32,
+    round_falloff: f32,
+    open_falloff: f32,
+    open_near_soft_cm: f64,
+    open_fov: f64,
+    open_dip: f64,
+    open_shadow_slope: f32,
+    open_at_the_flame: bool,
+    occluded: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -137,16 +245,57 @@ pub fn eye(mine: &Mine) -> Eye {
 }
 
 pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
+    let generator: &Generator = mine.get(mine.generator());
+    scene3_supplied(mine, tick, eye, Supply::of(generator.running))
+}
+
+pub fn scene3_supplied(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    scene3_with(mine, tick, eye, supply, Poses::Drawn)
+}
+
+pub fn scene3_to_repose(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    scene3_with(mine, tick, eye, supply, Poses::LeftToTheCaller)
+}
+
+fn scene3_with(mine: &Mine, tick: u64, eye: Eye, supply: Supply, poses: Poses) -> Scene3 {
     if let Some(asleep) = mine.dream() {
-        return dream::scene(asleep, tick, eye);
+        return dream::scene(asleep, tick, eye, poses);
     }
     let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
     let eye = events::shaken(mine, tick, eye);
-    staged(mine, tick, eye, *generator, lamp.on)
+    staged_with(mine, tick, eye, *generator, lamp.on, supply, poses)
 }
 
 pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: bool) -> Scene3 {
+    let supply = Supply::of(generator.running);
+    staged_supplied(mine, tick, eye, generator, lamp_on, supply)
+}
+
+pub fn staged_supplied(
+    mine: &Mine,
+    tick: u64,
+    eye: Eye,
+    machine: Generator,
+    lamp_on: bool,
+    supply: Supply,
+) -> Scene3 {
+    staged_with(mine, tick, eye, machine, lamp_on, supply, Poses::Drawn)
+}
+
+fn staged_with(
+    mine: &Mine,
+    tick: u64,
+    eye: Eye,
+    machine: Generator,
+    lamp_on: bool,
+    supply: Supply,
+    poses: Poses,
+) -> Scene3 {
+    let generator = Generator {
+        running: supply.part() > 0.0,
+        ..machine
+    };
     let assets = assets();
     let lamp_on = lamp_on && mine.has_lamp();
     let seen = tiles_shown_from(mine.grid(), eye);
@@ -155,12 +304,13 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         mine,
         eye,
         sight: Sight::of(eye),
+        supply: supply.part(),
         instances: Vec::new(),
         lights: Vec::new(),
         spots: Vec::new(),
     };
     let lamps = lamps_by_distance(mine.grid(), &seen, eye);
-    let casting = casting_lamps(&lamps, generator);
+    let casting = casting_lamps(mine.grid(), eye, &lamps, generator);
     let mut shown = Vec::new();
     for tile in mine.grid().tiles() {
         let in_view = seen.contains(&tile) && in_view(mine.grid(), &frame.sight, tile);
@@ -178,12 +328,20 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&lamps, generator, tick);
     frame.vault(&seen, &lamps, generator, tick);
-    frame.generator(&seen, generator);
+    frame.generator(&seen, machine);
     frame.lift(&seen);
     frame.cans(&seen);
     frame.tools(&seen);
+    if !lamp_on || lamp_brightness(mine.lamp_charge().0) <= 0.0 {
+        frame.openings(&seen);
+    }
     let sight = frame.sight;
+    let indirect = bounce::baked(mine.grid()).map_or_else(Default::default, |bounce| {
+        bounce.indirect(mine.grid(), &seen, eye, &frame.spots, &frame.lights)
+    });
+    bounce::keep_the_glass(&mut frame.instances, &indirect);
     let daylight = surface::daylight(eye);
+    let here = places::look_at(mine.grid(), eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
     let mut scene = Scene3 {
         background: if outside {
@@ -191,9 +349,9 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         } else {
             [0, 0, 0, 255]
         },
-        ambient: surface::ambient(AMBIENT, daylight),
-        exposure: 1.0,
-        white_point: 11.2,
+        ambient: surface::ambient(here.ambient, daylight),
+        exposure: here.exposure,
+        white_point: WHITE_POINT,
         instances: frame.instances,
         lights: frame.lights,
         spots: frame.spots,
@@ -201,28 +359,105 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         gobos: assets.gobos.clone(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
-        fog: surface::fog(FOG, daylight),
+        fog: surface::fog(here.fog, daylight),
         fog_areas: events::dust(mine, &seen),
-        post: POST,
+        indirect,
+        post: here.post,
+        effects: grading::effects(),
         ssao: CONTACT_SHADOWS,
         tick,
         ..Scene3::new(eye.camera())
     };
+    laid::dress(&mut scene);
     let monster = mine.location(mine.monster());
     let lair = mine.grid().tile_at(monster.x, monster.y);
     let casting = casting_into_view(mine.grid(), casting, &shown);
     if seen.contains(&lair) && monster_shows(mine.grid(), &sight, &shown, &casting, lair) {
-        creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
+        let body = creature::Body::of(mine, tick, eye.location);
+        match poses {
+            Poses::Drawn => creature::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => creature::stand_in(&mut scene, &body),
+        }
     }
     let hanging = creature::hide::Body::of(mine, tick, eye.location).filter(|_| {
         let at = mine.hide_location();
         seen.contains(&mine.grid().tile_at(at.x, at.y))
     });
     if let Some(body) = hanging {
-        creature::hide::appear(&mut scene, &body);
+        match poses {
+            Poses::Drawn => creature::hide::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => creature::hide::stand_in(&mut scene),
+        }
+    }
+    let passing = creature::passing::body_of(mine, tick);
+    match poses {
+        Poses::Drawn => creature::passing::join(&mut scene, passing),
+        Poses::LeftToTheCaller => creature::passing::stand_in(&mut scene, passing),
     }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
+    let shut = hands::Bearer::lamp(mine).shut_part() as f32;
+    if let Some(light) = arm_light(eye, &scene.spots, lamp_on, shut) {
+        scene
+            .lights
+            .truncate(tickora_render::scene3::MAX_LIGHTS - 1);
+        scene.lights.push(light);
+    }
     scene
+}
+
+fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<PointLight> {
+    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let arm: [f64; 3] = std::array::from_fn(|i| {
+        eye.location[i]
+            + forward[i] * ARM_FROM_EYE_CM[0]
+            + right[i] * ARM_FROM_EYE_CM[1]
+            + up[i] * ARM_FROM_EYE_CM[2]
+    });
+    let lamp = spots
+        .iter()
+        .filter(|spot| spot.shape == SpotShape::Square && spot.intensity > 0.0)
+        .map(|spot| (apart(arm, spot.location), spot))
+        .filter(|(away, spot)| *away < ARM_LIGHT_REACH_CM && share_of_its_box(spot, arm) > 0.0)
+        .min_by(|(one, _), (other, _)| one.total_cmp(other));
+    let (location, color, intensity) = match lamp {
+        Some((away, spot)) => {
+            let location = std::array::from_fn(|i| {
+                arm[i]
+                    + (spot.location[i] - arm[i]) / away * ARM_LIGHT_AWAY_CM[0]
+                    + right[i] * ARM_LIGHT_AWAY_CM[1]
+                    + up[i] * ARM_LIGHT_AWAY_CM[2]
+            });
+            let near = ((1.0 - away / ARM_LIGHT_REACH_CM) as f32).min(ARM_LIGHT_MOST);
+            (
+                location,
+                spot.color,
+                ARM_LIGHT
+                    * near
+                    * share_of_its_box(spot, arm) as f32
+                    * (spot.intensity / LAMP_INTENSITY).min(1.0)
+                    * (ARM_LIGHT_OPEN + (1.0 - ARM_LIGHT_OPEN) * shut),
+            )
+        }
+        None if lamp_on => (
+            std::array::from_fn(|i| {
+                arm[i] + right[i] * ARM_LIGHT_AWAY_CM[1] + up[i] * ARM_LIGHT_AWAY_CM[2]
+            }),
+            LANTERN.shut_colour,
+            ARM_LEAK,
+        ),
+        None => return None,
+    };
+    Some(PointLight {
+        location,
+        color,
+        intensity,
+        attenuation_radius: ARM_LIGHT_RADIUS_CM,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
+        affected_by_ssao: false,
+        kept_in: None,
+    })
 }
 
 pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool {
@@ -231,15 +466,58 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
     let sight = Sight::of(eye);
     let mut shown = seen.clone();
     shown.retain(|tile| in_view(grid, &sight, *tile));
-    let casting = casting_into_view(grid, casting_lamps(&lamps, generator), &shown);
+    let casting = casting_into_view(grid, casting_lamps(grid, eye, &lamps, generator), &shown);
     seen.iter()
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
+}
+
+fn flame_shadow(camera: &PerspectiveCamera, slope: f32) -> SpotLight {
+    let mut flame = SpotLight::new(camera.location, camera.rotation);
+    flame.intensity = 0.0;
+    flame.cast_shadows = true;
+    flame.shadow_resolution = ShadowResolution::Low;
+    flame.shadow_slope_bias_mul = slope;
+    flame
+}
+
+fn half_open_flame(camera: &PerspectiveCamera) -> Scene3 {
+    let mut scene = Scene3::new(*camera);
+    let slopes = 2..LANTERN.open_shadow_slope as u8;
+    let flames = slopes.map(|slope| flame_shadow(camera, slope.into()));
+    scene.spots.extend(flames);
+    scene
+}
+
+pub fn read_ahead() {
+    let eye = Eye {
+        location: [0.0, 0.0, EYE_HEIGHT_CM],
+        yaw: 0.0,
+        pitch: 0.0,
+    };
+    stock(&mut Scene3::new(eye.camera()));
+}
+
+pub(crate) fn keep_or_add(
+    known: &mut BTreeMap<String, Material>,
+    more: &BTreeMap<String, Material>,
+) {
+    for (name, material) in more {
+        known.entry(name.clone()).or_insert(*material);
+    }
 }
 
 pub fn stock(scene: &mut Scene3) {
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
-    scene.materials.extend(assets.materials.clone());
+    keep_or_add(&mut scene.materials, &assets.materials);
+    let casting = scene.spots.iter_mut().filter(|spot| spot.cast_shadows);
+    for spot in casting.skip(SHADOWED_LAMPS) {
+        spot.cast_shadows = false;
+    }
+    let open = flame_shadow(&scene.camera, LANTERN.open_shadow_slope);
+    scene.spots.push(open);
+    let half_open = half_open_flame(&scene.camera).needs();
+    scene.levels_ahead.push(half_open);
     let objects = &assets.objects;
     let mine = assets
         .gallery
@@ -248,11 +526,7 @@ pub fn stock(scene: &mut Scene3) {
         .chain(assets.dressing.meshes())
         .chain(assets.events.meshes());
     let meshes = mine.chain([
-        &objects.generator,
-        &objects.wheel,
-        &objects.needle,
         &objects.status_lamp,
-        &objects.fuel_can,
         &objects.lift,
         &objects.lift_landing,
         &objects.lift_gate,
@@ -261,9 +535,11 @@ pub fn stock(scene: &mut Scene3) {
         &objects.prop,
         &objects.prop_set,
     ]);
+    let meshes = meshes.chain(near::near().meshes());
     scene
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+    laid::stock(scene);
     creature::stock(scene);
     creature::hide::stock(scene);
     creature::mare::stock(scene);
@@ -276,6 +552,7 @@ struct Frame<'a> {
     mine: &'a Mine,
     eye: Eye,
     sight: Sight,
+    supply: f32,
     instances: Vec<MeshInstance>,
     lights: Vec<PointLight>,
     spots: Vec<SpotLight>,
@@ -292,6 +569,28 @@ impl Frame<'_> {
         self.instances.push(instance);
     }
 
+    fn place_with_shadow(
+        &mut self,
+        seen: &Arc<Mesh>,
+        casting: Option<&Arc<Mesh>>,
+        location: [f64; 3],
+        yaw: f64,
+    ) {
+        self.place(seen, location, yaw);
+        if casting.is_some_and(|casting| Arc::ptr_eq(seen, casting)) {
+            return;
+        }
+        if let Some(instance) = self.instances.last_mut() {
+            instance.drawn_in = DrawnIn::Picture;
+        }
+        if let Some(casting) = casting {
+            self.place(casting, location, yaw);
+            if let Some(instance) = self.instances.last_mut() {
+                instance.drawn_in = DrawnIn::Shadows;
+            }
+        }
+    }
+
     fn glowing(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, color: [f32; 4]) {
         self.place(mesh, location, yaw);
         if let Some(instance) = self.instances.last_mut() {
@@ -300,70 +599,181 @@ impl Frame<'_> {
     }
 
     fn point(&mut self, location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) {
+        self.fading(location, color, intensity, radius, 1.0);
+    }
+
+    fn fading(
+        &mut self,
+        location: [f64; 3],
+        color: [f32; 3],
+        intensity: f32,
+        radius: f64,
+        falloff_pow: f32,
+    ) {
         self.lights.push(PointLight {
             location,
             color,
             intensity,
             attenuation_radius: radius,
-            falloff_pow: 1.0,
+            falloff_pow,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
+            kept_in: None,
         });
+    }
+
+    fn dark_at(&self, [x, y]: [f64; 2]) -> f32 {
+        let grid = self.grid();
+        let nearest = grid
+            .tiles()
+            .filter(|tile| grid.cell(*tile) == b'o' || laid::lamp_cm(*tile).is_some())
+            .map(|tile| {
+                let [lamp_x, lamp_y] = centre(grid, tile);
+                (x - lamp_x).hypot(y - lamp_y)
+            })
+            .fold(f64::INFINITY, f64::min);
+        let lit = (LAMPLIGHT_ENDS_CM - nearest) / (LAMPLIGHT_ENDS_CM - LAMPLIGHT_CM);
+        1.0 - self.supply * lit.clamp(0.0, 1.0) as f32
+    }
+
+    fn sight(&mut self, share: f32) {
+        self.point(
+            self.eye.location,
+            EYE_COLOUR,
+            EYE_INTENSITY * share,
+            EYE_RADIUS_CM,
+        );
+        if let Some(sight) = self.lights.last_mut() {
+            sight.cast_specular = false;
+        }
+    }
+
+    fn sight_in_the_dark(&mut self) {
+        let [x, y, _] = self.eye.location;
+        let dark = self.dark_at([x, y]);
+        if dark < 1.0 {
+            self.sight(1.0 - dark);
+        }
+        if dark > 0.0 {
+            self.lights.push(PointLight {
+                falloff_pow: NIGHT_FALLOFF,
+                ..cold_light(self.eye.location, dark, EYE_RADIUS_CM)
+            });
+        }
+    }
+
+    fn openings(&mut self, seen: &[Tile]) {
+        let eye = self.eye.location;
+        let mut openings: Vec<(f64, PointLight)> = seen
+            .iter()
+            .filter(|tile| !straight(self.grid(), **tile) && !self.grid().on_surface(**tile))
+            .map(|&tile| {
+                let [x, y] = centre(self.grid(), tile);
+                let away = (x - eye[0]).hypot(y - eye[1]);
+                let share = opening_share(away) * (1.0 - self.supply);
+                let place = [x, y, OPENING_HIGH_CM];
+                (away, cold_light(place, share, OPENING_RADIUS_CM))
+            })
+            .filter(|(_, light)| light.intensity > 0.0)
+            .collect();
+        openings.sort_by(|(one, _), (other, _)| one.total_cmp(other));
+        let room = (tickora_render::scene3::MAX_LIGHTS - 1).saturating_sub(self.lights.len());
+        let shown = openings.into_iter().take(room).map(|(_, light)| light);
+        self.lights.extend(shown);
     }
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
+            self.sight_in_the_dark();
             return;
         }
-        let (beam, glow) = beam(self.mine, tick, eye, charge);
+        self.sight(1.0);
+        let (beam, glow) = beam(self.mine, tick, eye, charge, &LANTERN);
         self.spots.push(beam);
         self.lights.push(glow);
     }
 
     fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
         let assets = self.assets;
+        let lantern = self.spots.first().cloned();
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = roof_cm(self.grid(), tile);
+            let top = lamp_top(self.grid(), tile);
             let power = if index < MAX_LIT_LAMPS {
-                lamp_power(generator, tile, tick)
+                lamp_power(generator, tile, tick) * self.supply
             } else {
                 0.0
             };
+            let air = places::air(tile);
+            let shaded = air.shade > 0.0;
             if in_view(self.grid(), &self.sight, tile) {
-                self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                if !shaded {
+                    self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                }
                 let bulb = if generator.running {
-                    let shine = power.max(0.05);
-                    [30.0 * shine, 22.0 * shine, 12.0 * shine, 1.0]
+                    let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
+                    let seen = if shaded { 1.0 } else { glass_share(away) };
+                    let held = lantern.as_ref().map_or(0.0, |beam| {
+                        lit_by(beam, [x, y, top - LAMP_DROP_CM]) * GLASS_IN_A_BEAM
+                    });
+                    let shine = power.max(0.05) * seen * air.bulb / (1.0 + held);
+                    [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
-                    [0.25, 0.25, 0.25, 1.0]
+                    let at = [x, y, top - LAMP_DROP_CM];
+                    let glint = lantern.as_ref().map_or(0.0, |beam| glint(beam, at)) * air.glint;
+                    let [red, green, blue] = DEAD_GLASS_GLINT.map(|part| DEAD_GLASS + part * glint);
+                    [red, green, blue, 1.0]
                 };
-                self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                let hung = &assets.gallery.hung;
+                let away = apart([x, y, top], self.eye.location);
+                if shaded && away < hung::ROUND_WITHIN_CM {
+                    let at = [x, y, top - SHADED_BULB_DROP_CM];
+                    self.place_with_shadow(&hung.bulb, None, at, 0.0);
+                    if let Some(glass) = self.instances.last_mut() {
+                        glass.color = Some(bulb);
+                    }
+                    self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
+                } else {
+                    self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                    if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
+                        glass.scale = SHADED_BULB;
+                        glass.location[2] -= SHADED_BULB_DROP_CM;
+                    }
+                }
             }
             if power <= 0.0 {
                 continue;
             }
-            let mut spot =
-                SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
-            spot.color = [1.0, 0.78, 0.45];
-            spot.intensity = LAMP_INTENSITY * power;
-            spot.attenuation_radius = LAMP_RADIUS_CM;
-            spot.fov = 165.0;
-            spot.spot_falloff_pow = 1.1;
-            spot.cast_shadows = index < SHADOWED_LAMPS;
-            spot.shadow_resolution = ShadowResolution::Low;
-            spot.haze = LAMP_HAZE;
+            let (mut spot, glow) = hung_lamp(self.grid(), tile, power);
+            let near = lamp_shadow(self.grid(), self.eye, tile);
+            spot.shadow_fade = near;
+            spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
+            spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
+            spot.haze = air.haze * haze_from_here(&air, [x, y], self.eye);
             self.spots.push(spot);
-            self.point(
-                [x, y, top - GLOW_DROP_CM],
-                [1.0, 0.75, 0.4],
-                GLOW_INTENSITY * power,
-                GLOW_RADIUS_CM,
-            );
+            if glow.intensity > 0.0 {
+                self.lights.push(glow);
+            }
+            if index < DUSTY_LAMPS && apart([x, y, top], self.eye.location) < specks::REACH_CM {
+                self.instances
+                    .extend(specks::under([x, y, 0.0], tick, self.eye.location));
+            }
+            if index < FILLED_LAMPS && near > 0.0 {
+                self.lights.push(PointLight {
+                    location: [x, y, FILL_OVER_FLOOR_CM],
+                    color: air.lamp,
+                    intensity: air.fill * power * near,
+                    attenuation_radius: FILL_RADIUS_CM,
+                    falloff_pow: FILL_FALLOFF,
+                    specular_color: None,
+                    cast_specular: false,
+                    affected_by_ssao: true,
+                    kept_in: None,
+                });
+            }
         }
     }
 
@@ -387,7 +797,7 @@ impl Frame<'_> {
             .collect();
         let mouth = run.remove(0);
         let lit = if generator.running { lamps.len() } else { 0 };
-        let power = lamp_power(generator, foot, tick);
+        let power = lamp_power(generator, foot, tick) * self.supply;
         let vault = gallery::vault(mouth, &run, 0.0, power, lit);
         self.instances.extend(vault.instances);
         self.lights.extend(vault.lights);
@@ -401,14 +811,15 @@ impl Frame<'_> {
         }
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
         let yaw = opening_yaw(self.grid(), tile) + 90.0;
-        let (parts, panel) = self.assets.objects.generator([x, y], yaw, generator);
+        let away = apart([x, y, 0.0], self.eye.location);
+        let objects = &self.assets.objects;
+        let (parts, panel) = objects.generator([x, y], yaw, away, generator);
         self.instances.extend(parts);
         self.lights.push(panel);
     }
 
     fn cans(&mut self, seen: &[Tile]) {
         let mine = self.mine;
-        let assets = self.assets;
         for (entity, can) in mine.world().query::<FuelCan>() {
             if can.ticks == 0 {
                 continue;
@@ -417,52 +828,198 @@ impl Frame<'_> {
             let tile = mine.grid().tile_at(at.x, at.y);
             if seen.contains(&tile) {
                 let yaw = f64::from((hash(tile, 9) % 360) as u32);
-                self.place(
-                    &assets.objects.fuel_can,
-                    [at.x.to_f64(), at.y.to_f64(), 0.0],
-                    yaw,
-                );
+                let at = [at.x.to_f64(), at.y.to_f64(), 0.0];
+                let away = apart(at, self.eye.location);
+                self.place(near::near().can.seen_from(away), at, yaw);
             }
         }
     }
+}
+
+fn opening_share(away: f64) -> f32 {
+    let near = (away - OPENING_FROM_CM) / (OPENING_FULL_CM - OPENING_FROM_CM);
+    let far = (OPENING_ENDS_CM - away) / (OPENING_ENDS_CM - OPENING_FADES_CM);
+    near.min(far).clamp(0.0, 1.0) as f32
+}
+
+fn cold_light(location: [f64; 3], share: f32, attenuation_radius: f64) -> PointLight {
+    PointLight {
+        location,
+        color: NIGHT_COLOUR,
+        intensity: NIGHT_INTENSITY * share,
+        attenuation_radius,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
+        affected_by_ssao: true,
+        kept_in: None,
+    }
+}
+
+fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
+    (to[0] - from[0])
+        .hypot(to[1] - from[1])
+        .hypot(to[2] - from[2])
+}
+
+fn share_of_its_box(lamp: &SpotLight, at: [f64; 3]) -> f64 {
+    lamp.kept_in.map_or(1.0, |lamp_box| lamp_box.share(at))
+}
+
+pub(crate) fn lit_by(beam: &SpotLight, at: [f64; 3]) -> f32 {
+    let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
+    let away = apart(beam.location, at).max(1.0);
+    let [forward, _, _] = beam.rotation.axes();
+    let cone = spot_cone(
+        dot(to, forward) / away,
+        beam.fov,
+        f64::from(beam.spot_falloff_pow),
+    );
+    let reach = distance_falloff(away, beam.attenuation_radius, f64::from(beam.falloff_pow))
+        * near_share(away, f64::from(beam.near_soft));
+    let kept = share_of_its_box(beam, at);
+    beam.intensity * (cone * reach * kept) as f32
+}
+
+fn haze_from_here(air: &places::Air, lamp: [f64; 2], eye: Eye) -> f32 {
+    let away = (lamp[0] - eye.location[0]).hypot(lamp[1] - eye.location[1]);
+    let curve = air.haze_by_distance;
+    let Some(next) = curve.iter().position(|(at, _)| away < *at) else {
+        return curve[curve.len() - 1].1;
+    };
+    if next == 0 {
+        return curve[0].1;
+    }
+    let ((from, low), (to, high)) = (curve[next - 1], curve[next]);
+    let part = ((away - from) / (to - from)) as f32;
+    low + (high - low) * part * part * (3.0 - 2.0 * part)
+}
+
+fn glint(beam: &SpotLight, at: [f64; 3]) -> f32 {
+    let to = [0, 1, 2].map(|i| at[i] - beam.location[i]);
+    let away = apart(beam.location, at).max(1.0);
+    let [forward, _, _] = beam.rotation.axes();
+    let cone = spot_cone(
+        dot(to, forward) / away,
+        beam.fov,
+        f64::from(beam.spot_falloff_pow),
+    );
+    let reach = distance_falloff(away, GLINT_REACH_CM, 1.0);
+    (cone * reach) as f32 * glass_share(away)
+}
+
+fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
+    let mut spot = SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
+    spot.color = LAMP_COLOUR;
+    spot.intensity = LAMP_INTENSITY * power;
+    spot.attenuation_radius = LAMP_RADIUS_CM;
+    spot.falloff_pow = LAMP_FALLOFF;
+    spot.fov = LAMP_FOV;
+    spot.spot_falloff_pow = LAMP_CONE_FALLOFF;
+    spot.shape = SpotShape::Square;
+    spot.affected_by_ssao = true;
+    let glow = PointLight {
+        location: [x, y, top - GLOW_DROP_CM],
+        color: LAMP_COLOUR,
+        intensity: GLOW_INTENSITY * power,
+        attenuation_radius: GLOW_RADIUS_CM,
+        falloff_pow: GLOW_FALLOFF,
+        specular_color: None,
+        cast_specular: true,
+        affected_by_ssao: true,
+        kept_in: None,
+    };
+    (spot, glow)
+}
+
+fn lamp_top(grid: &Grid, tile: Tile) -> f64 {
+    laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(grid, tile))
+}
+
+fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
+    let [x, y] = centre(grid, tile);
+    let top = lamp_top(grid, tile);
+    let air = places::air(tile);
+    let (mut spot, mut glow) = lamp_lights([x, y, top], power);
+    spot.fov = air.fov;
+    spot.shade = air.shade;
+    spot.shadow_slope_bias_mul = LAMP_SHADOW_SLOPE;
+    spot.spot_falloff_pow = air.cone_falloff;
+    spot.shade_keeps = air.shade_keeps;
+    spot.falloff_pow = air.falloff;
+    spot.attenuation_radius = air.reach;
+    spot.intensity *= air.power;
+    spot.color = air.lamp;
+    glow.color = air.lamp;
+    glow.intensity = air.glow * power;
+    if air.shade > 0.0 {
+        glow.location[2] = top - HOUSING_DROP_CM;
+        glow.intensity = air.housing * power;
+        glow.attenuation_radius = air.housing_reach;
+        glow.falloff_pow = 1.0;
+    }
+    (spot, glow)
 }
 
 fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
 
-fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotLight, PointLight) {
-    let location = hands::beam_origin(bearer, tick, eye);
-    let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-    let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
-    let aim = Rotator::new(
-        to[2].atan2(to[0].hypot(to[1])).to_degrees(),
-        to[1].atan2(to[0]).to_degrees(),
-        0.0,
-    );
+fn beam(
+    bearer: &impl hands::Bearer,
+    tick: u64,
+    eye: Eye,
+    charge: f32,
+    lantern: &Lantern,
+) -> (SpotLight, PointLight) {
     let shut = bearer.lamp().shut_part();
     let shut = shut * shut * (3.0 - 2.0 * shut);
     let between = |open: f64, closed: f64| open + (closed - open) * shut;
-    let tint = |open: [f32; 3]| blend(open, TORCH_COLOUR, shut as f32);
+    let lens = hands::beam_origin(bearer, tick, eye);
+    let location = if lantern.open_at_the_flame {
+        let flame = hands::flame_place(bearer, tick, eye);
+        [0, 1, 2].map(|i| between(flame[i], lens[i]))
+    } else {
+        lens
+    };
+    let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
+    let aim = Rotator::new(
+        to[2].atan2(to[0].hypot(to[1])).to_degrees() - between(lantern.open_dip, 0.0),
+        to[1].atan2(to[0]).to_degrees(),
+        0.0,
+    );
+    let colour = blend(lantern.open_colour, lantern.shut_colour, shut as f32);
     let mut beam = SpotLight::new(location, aim);
-    beam.color = tint(OPEN_COLOUR);
-    beam.intensity = between(OPEN_INTENSITY, TORCH_INTENSITY) as f32 * charge;
-    beam.attenuation_radius = between(OPEN_RADIUS_CM, TORCH_RADIUS_CM);
-    beam.fov = between(OPEN_FOV, TORCH_FOV);
+    beam.color = colour;
+    beam.intensity = between(lantern.open_intensity, lantern.shut_intensity) as f32 * charge;
+    beam.attenuation_radius = between(lantern.open_radius_cm, lantern.shut_radius_cm);
+    beam.falloff_pow = between(f64::from(lantern.open_falloff), f64::from(lantern.falloff)) as f32;
+    beam.near_soft = between(lantern.open_near_soft_cm, 0.0) as f32;
+    beam.fov = between(lantern.open_fov, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
+    beam.affected_by_ssao = lantern.occluded;
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
+    beam.shadow_slope_bias_mul = between(lantern.open_shadow_slope.into(), 1.0).round() as f32;
     let glow = PointLight {
-        location: eye.location,
-        color: tint(OPEN_COLOUR),
-        intensity: between(ROUND_INTENSITY, 0.08) as f32 * charge,
-        attenuation_radius: between(ROUND_RADIUS_CM, 420.0),
-        falloff_pow: 1.0,
-        specular_color: None,
+        location,
+        color: colour,
+        intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
+            * charge,
+        attenuation_radius: between(lantern.open_round_radius_cm, lantern.shut_round_radius_cm),
+        falloff_pow: between(
+            f64::from(lantern.open_round_falloff),
+            f64::from(lantern.round_falloff),
+        ) as f32,
+        specular_color: Some(
+            colour.map(|part| part * between(f64::from(lantern.open_round_shine), 1.0) as f32),
+        ),
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     };
     (beam, glow)
 }
@@ -582,17 +1139,26 @@ fn casting_into_view(grid: &Grid, mut casting: Vec<Tile>, shown: &[Tile]) -> Vec
     casting
 }
 
-fn casting_lamps(lamps: &[Tile], generator: Generator) -> Vec<Tile> {
+fn casting_lamps(grid: &Grid, eye: Eye, lamps: &[Tile], generator: Generator) -> Vec<Tile> {
     if !generator.running {
         return Vec::new();
     }
-    lamps.iter().take(SHADOWED_LAMPS).copied().collect()
+    let near = lamps.iter().take(SHADOWED_LAMPS).copied();
+    near.filter(|lamp| lamp_shadow(grid, eye, *lamp) > 0.0)
+        .collect()
+}
+
+fn lamp_shadow(grid: &Grid, eye: Eye, lamp: Tile) -> f32 {
+    let [x, y] = centre(grid, lamp);
+    let away = (x - eye.location[0]).hypot(y - eye.location[1]);
+    let left = (LAMP_SHADOW_REACH_CM - away) / (LAMP_SHADOW_REACH_CM - LAMP_SHADOW_FADE_FROM_CM);
+    left.clamp(0.0, 1.0) as f32
 }
 
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
     let mut lamps: Vec<(f64, Tile)> = seen
         .iter()
-        .filter(|tile| grid.cell(**tile) == b'o')
+        .filter(|tile| grid.cell(**tile) == b'o' || laid::lamp_cm(**tile).is_some())
         .map(|&tile| {
             let [x, y] = centre(grid, tile);
             let distance = (x - eye.location[0]).hypot(y - eye.location[1]);
@@ -846,6 +1412,8 @@ fn load_assets() -> Assets {
     assets.materials.extend(assets.surface.materials());
     assets.textures.extend(objects::textures());
     assets.materials.extend(objects::materials());
+    assets.textures.extend(near::near().textures.clone());
+    assets.materials.extend(near::near().materials.clone());
     assets
 }
 
@@ -853,7 +1421,11 @@ fn load_assets() -> Assets {
 mod tests {
     use super::*;
     use crate::grid::Start;
-    use tickora_render::ShadowQuality;
+    use tickora_render::{LampBox, ShadowQuality};
+    const FRAME_WITH_THE_FIRST_CAN: usize = 43_000;
+    const THE_FIRST_CAN: usize = 768;
+    const PLACE_AND_ARM: usize = FRAME_WITH_THE_FIRST_CAN - THE_FIRST_CAN;
+    const NEAR_THINGS: usize = 14_000;
 
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
@@ -893,16 +1465,18 @@ mod tests {
         let mut most_with_the_hide = 0;
         let grid = mine.grid();
         let hangs = crate::hide::where_it_may_hang(grid, &power::lit_tiles(grid));
+        let mut most_near = 0;
+        let is_near = |instance: &&MeshInstance| instance.mesh.name.starts_with("near_");
         let count = |instances: &[MeshInstance]| -> usize {
             instances
                 .iter()
+                .filter(|instance| !is_near(instance))
                 .map(|instance| instance.mesh.triangle_count())
                 .sum()
         };
-        let burden: usize = hands::carried_can()
-            .map(|mesh| mesh.triangle_count())
-            .iter()
-            .sum();
+        let [arm, can] = hands::carried_can();
+        let burden = arm.triangle_count();
+        let near_with_the_can = NEAR_THINGS + can.triangle_count();
         assert!(burden > 0);
         for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
             for (heading, pitch) in
@@ -916,6 +1490,9 @@ mod tests {
                 scene
                     .instances
                     .retain(|instance| !instance.mesh.name.starts_with("monster"));
+                let near = scene.instances.iter().filter(is_near);
+                let near: usize = near.map(|instance| instance.mesh.triangle_count()).sum();
+                most_near = most_near.max(near + can.triangle_count());
                 let triangles = count(&scene.instances) + burden;
                 most = most.max(triangles);
                 if can_show_the_monster(grid, view, generator) {
@@ -940,17 +1517,125 @@ mod tests {
             }
         }
         println!(
-            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
+            "without the near things, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
-        assert!(most < 25_000, "{most} triangles");
+        assert!(most < PLACE_AND_ARM, "{most} triangles");
         assert!(
-            most_with_the_monster < 25_000 + creature::MOST_TRIANGLES_NEAR,
+            most_near < near_with_the_can,
+            "{most_near} triangles of near things"
+        );
+        assert!(
+            most_with_the_monster < PLACE_AND_ARM + creature::MOST_TRIANGLES_NEAR,
             "{most_with_the_monster} triangles with the monster"
         );
         assert!(
-            (1..25_000 + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
+            (1..PLACE_AND_ARM + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
+    }
+
+    #[test]
+    fn the_arm_takes_no_light_from_a_lamp_whose_box_ends_before_it() {
+        let eye = Eye {
+            location: [0.0, 0.0, 170.0],
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let mut lamp = SpotLight::new([200.0, 0.0, 230.0], Rotator::new(-90.0, 0.0, 0.0));
+        lamp.shape = SpotShape::Square;
+        lamp.intensity = LAMP_INTENSITY;
+        let lit = |lamp: &SpotLight| arm_light(eye, std::slice::from_ref(lamp), false, 1.0);
+        let free = lit(&lamp);
+        assert!(free.is_some());
+        lamp.kept_in = Some(LampBox::between([-300.0; 3], [500.0; 3]));
+        assert_eq!(lit(&lamp), free);
+        lamp.kept_in = Some(LampBox::between([100.0, -300.0, 0.0], [500.0; 3]));
+        assert_eq!(lit(&lamp), None);
+    }
+
+    #[test]
+    fn a_cold_light_of_an_opening_reaches_no_tile_across_a_corner() {
+        let half = TILE / 2.0;
+        assert!(OPENING_RADIUS_CM < half.hypot(half));
+    }
+
+    #[test]
+    fn walking_a_road_in_the_dark_no_cold_light_jumps() {
+        type Cold = (f32, BTreeMap<Tile, f32>, Vec<Tile>);
+        const STEPS: u32 = 15;
+        const MOST: f32 = 0.15 * NIGHT_INTENSITY;
+        let mine = Mine::starting(7, Start::Underground);
+        let grid = mine.grid();
+        let walkable = |tile: Tile| !grid.blocks_walking(tile) && !grid.on_surface(tile);
+        let mut most_openings = 0;
+        for running in [false, true] {
+            let generator = Generator {
+                running,
+                fuel: 1_000,
+            };
+            let cold = |view: Eye| -> Cold {
+                let lights = staged(&mine, 0, view, generator, false).lights;
+                let cold = lights.into_iter().filter(|it| it.color == NIGHT_COLOUR);
+                let (at_the_eye, openings): (Vec<_>, Vec<_>) =
+                    cold.partition(|it| it.location == view.location);
+                let at_the_eye: f32 = at_the_eye.iter().map(|it| it.intensity).sum();
+                let openings: BTreeMap<Tile, f32> = openings
+                    .iter()
+                    .map(|it| {
+                        let tile = tile_under(grid, it.location[0], it.location[1]);
+                        (tile, it.intensity)
+                    })
+                    .collect();
+                (at_the_eye, openings, tiles_shown_from(grid, view))
+            };
+            for from in grid.tiles().filter(|tile| walkable(*tile)) {
+                let [_, right, down, _] = from.neighbours();
+                for to in [right, down].into_iter().filter(|tile| walkable(*tile)) {
+                    let mut last: Option<Cold> = None;
+                    for step in 0..=STEPS {
+                        let part = f64::from(step) / f64::from(STEPS);
+                        let row = f64::from(from.row) + f64::from(to.row - from.row) * part;
+                        let column =
+                            f64::from(from.column) + f64::from(to.column - from.column) * part;
+                        let now = cold(eye_at(grid, (row, column), 0.0, 0.0));
+                        most_openings = most_openings.max(now.1.len());
+                        if let Some((eye, openings, seen)) = &last {
+                            let (eye_now, openings_now, seen_now) = &now;
+                            let jump = eye_now - eye;
+                            assert!(jump.abs() <= MOST, "at the eye, {row} {column}: {jump}");
+                            for tile in seen.iter().filter(|tile| seen_now.contains(tile)) {
+                                let of = |all: &BTreeMap<Tile, f32>| {
+                                    all.get(tile).copied().unwrap_or(0.0)
+                                };
+                                let jump = of(openings_now) - of(openings);
+                                assert!(
+                                    jump.abs() <= MOST,
+                                    "{tile:?} from {row} {column}, running {running}: {jump}"
+                                );
+                            }
+                        }
+                        last = Some(now);
+                    }
+                }
+            }
+        }
+        println!("at most {most_openings} openings shine at once");
+        assert!(most_openings > 1);
+    }
+
+    #[test]
+    fn a_bulb_is_lit_by_the_lantern_only_inside_its_beam_and_less_far_off() {
+        let mut beam = SpotLight::new([0.0, 0.0, 150.0], Rotator::new(0.0, 0.0, 0.0));
+        beam.intensity = LANTERN.shut_intensity as f32;
+        beam.attenuation_radius = LANTERN.shut_radius_cm;
+        beam.falloff_pow = LANTERN.falloff;
+        beam.fov = TORCH_FOV;
+        let [forward, _, _] = beam.rotation.axes();
+        let ahead = |cm: f64| [0, 1, 2].map(|i| beam.location[i] + forward[i] * cm);
+        assert!(lit_by(&beam, ahead(300.0)) > lit_by(&beam, ahead(900.0)));
+        assert!(lit_by(&beam, ahead(900.0)) > 0.0);
+        assert_eq!(lit_by(&beam, ahead(-300.0)), 0.0);
+        assert_eq!(lit_by(&beam, ahead(2_000.0)), 0.0);
     }
 
     #[test]
@@ -978,6 +1663,19 @@ mod tests {
     }
 
     #[test]
+    fn what_is_loaded_ahead_keeps_the_real_surfaces_of_the_first_scene() {
+        let mine = Mine::starting(7, Start::Underground);
+        let mut scene = scene3(&mine, 0, eye(&mine));
+        real_surfaces(&mut scene.materials);
+        let mut everything = scene.clone();
+        stock(&mut everything);
+        for name in assets().materials.keys() {
+            let ahead = everything.materials[name];
+            assert_eq!(ahead, scene.materials[name], "{name}");
+        }
+    }
+
+    #[test]
     fn surfaces_filter_and_share_one_normal_map_per_material() {
         let assets = assets();
         let mut maps: BTreeMap<&str, &Arc<Image>> = BTreeMap::new();
@@ -991,8 +1689,6 @@ mod tests {
             &gallery.vault_shell,
             &gallery.vault_fittings,
             &assets.objects.lift,
-            &assets.objects.generator,
-            &assets.objects.fuel_can,
         ]);
         for primitive in meshes.flat_map(|mesh| &mesh.primitives) {
             let name = primitive.material.as_str();
@@ -1022,6 +1718,88 @@ mod tests {
         let mine = Mine::starting(7, Start::Underground);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);
+    }
+
+    #[test]
+    fn an_open_lantern_throws_shadows_from_where_the_flame_is_seen_and_spares_what_is_near() {
+        let mine = Mine::starting(7, Start::Underground);
+        let grid = mine.grid();
+        let view = eye_at(grid, (1.0, 8.9), 60.0, -8.0);
+        let open = Mine::starting(7, Start::Underground).with_the_shutter(false);
+        let (flame, round) = beam(&open, 0, view, 1.0, &LANTERN);
+        let mine = mine.with_the_shutter(true);
+        let (torch, _) = beam(&mine, 0, view, 1.0, &LANTERN);
+        assert!(flame.cast_shadows);
+        let ahead = apart(flame.location, view.location);
+        assert!((60.0..90.0).contains(&ahead), "{ahead}");
+        assert_eq!(round.location, flame.location);
+        assert!(flame.intensity < 12.0 * round.intensity);
+        let lit = |spot: &SpotLight, away: f64| {
+            let [red, green, blue] = spot.color.map(f64::from);
+            f64::from(spot.intensity)
+                * (0.2126 * red + 0.7152 * green + 0.0722 * blue)
+                * tickora_render::light::distance_falloff(
+                    away,
+                    spot.attenuation_radius,
+                    f64::from(spot.falloff_pow),
+                )
+                * near_share(away, f64::from(spot.near_soft))
+        };
+        assert!(lit(&flame, 55.0) < 6.0);
+        assert!(lit(&flame, 110.0) > 2.5 * lit(&flame, 400.0));
+        for (away, before) in [(200.0, 8.1), (300.0, 3.8), (400.0, 1.5)] {
+            assert!(lit(&flame, away) > before, "{away}");
+        }
+        assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));
+        assert!(lit(&flame, 110.0) > 4.0 * lit(&torch, 110.0));
+        assert!(flame.color[0] > 2.0 * flame.color[2]);
+        assert_eq!(torch.location, hands::beam_origin(&mine, 0, view));
+        assert_eq!(torch.falloff_pow, LANTERN.falloff);
+    }
+
+    #[test]
+    fn every_shadow_bias_of_a_closing_shutter_is_loaded_ahead_and_none_is_far_from_the_last() {
+        let mine = Mine::starting(7, Start::Underground);
+        let view = eye_at(mine.grid(), (1.0, 8.9), 60.0, -8.0);
+        let mut scene = scene3(&mine, 0, view);
+        let shown = half_open_flame(&scene.camera).spots;
+        let mut slopes: Vec<f32> = shown.iter().map(|it| it.shadow_slope_bias_mul).collect();
+        slopes.extend([1.0, LANTERN.open_shadow_slope]);
+        slopes.sort_by(f32::total_cmp);
+        assert!(slopes.windows(2).all(|pair| pair[1] - pair[0] == 1.0));
+        stock(&mut scene);
+        assert!(!scene.levels_ahead.is_empty());
+        for is_shut in [true, false] {
+            let mine = Mine::starting(7, Start::Underground).with_the_shutter(is_shut);
+            let (beam, _) = beam(&mine, 0, view, 1.0, &LANTERN);
+            assert!(slopes.contains(&beam.shadow_slope_bias_mul));
+        }
+    }
+
+    #[test]
+    fn the_flame_s_light_never_stands_in_a_wall() {
+        let mine = Mine::starting(7, Start::Underground).with_the_shutter(false);
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            for (row, column) in [
+                (0.0, 0.0),
+                (-0.38, 0.0),
+                (0.38, 0.0),
+                (0.0, -0.38),
+                (0.0, 0.38),
+            ] {
+                for heading in 0..8 {
+                    let place = (f64::from(tile.row) + row, f64::from(tile.column) + column);
+                    let view = eye_at(grid, place, f64::from(heading) * 45.0, 0.0);
+                    let at = hands::flame_place(&mine, 0, view);
+                    let inside = grid.tile_at(
+                        tickora_core::fx::Fx::from_int(at[0].floor() as i32),
+                        tickora_core::fx::Fx::from_int(at[1].floor() as i32),
+                    );
+                    assert!(!grid.is_rock(inside), "{tile:?} {place:?} {heading}");
+                }
+            }
+        }
     }
 
     #[test]

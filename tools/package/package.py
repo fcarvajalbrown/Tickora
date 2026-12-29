@@ -14,12 +14,20 @@ import zipfile
 from pathlib import Path
 
 ENGINE = Path(__file__).resolve().parents[2]
-RELAY = "console-relay"
 LICENCE_FILE = re.compile(r"(un)?licen[sc]e|copying|copyright|notice", re.IGNORECASE)
 APACHE = ENGINE / "assets/fonts/special-elite/LICENSE.txt"
 FONT_NOTES = {"special-elite": "Special Elite by Brian J. Bonislawsky, Astigmatic (http://www.astigmatic.com), Apache License 2.0. The game holds it as pictures of its letters, drawn from the original file."}
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 WINDOWS_PROGRAM = 2
+PICTURES = ("png", "jpg", "jpeg")
+SOUNDS = ("wav", "ogg", "oga", "mp3", "flac", "json")
+MODELS = ("glb", "gltf", "bin", *PICTURES)
+ASSET_ENDINGS = {"meshes": MODELS, "textures": (*PICTURES, "json"), "materials": (*PICTURES, "json"), "normals": PICTURES, "gobos": PICTURES, "audio": SOUNDS, "music": ("music.json",)}
+ASSET_TABLES = ("manifest.json", "layout.csv")
+PROJECT_ENDINGS = {"levels": (".level.json", ".tkc", ".rhai", ".graph.json"), "scripts": (".rhai",), "graphs": (".graph.json",), "kinds": (".kind.json",), "items": (".item.json",), "meters": (".meter.json",), "languages": (".json",)}
+PROJECT_FILE = "tickora.json"
+NAMED_ASSET = re.compile(rf"(?:{'|'.join(ASSET_ENDINGS)})/.+\.[a-z0-9]+")
+NOT_IN_A_FOLDER_NAME = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f-\x9f]')
 ENGINE_SOURCE = "https://github.com/fcarvajalbrown/Tickora"
 RULE = "\n" + "-" * 78 + "\n"
 
@@ -72,10 +80,12 @@ def describe(manifest, metadata):
     credits = folder / options.get("credits", "assets/CREDITS.md")
     if not credits.is_file():
         raise PackageError(f"no credits at {credits}")
+    title = options.get("title", game["name"].replace("-", " ").title())
     return {
         "name": game["name"],
         "version": game["version"],
-        "title": options.get("title", game["name"].replace("-", " ").title()),
+        "title": title,
+        "players_folder": options.get("folder", title),
         "id": game["id"],
         "server": server,
         "server_package": owner["name"],
@@ -83,16 +93,92 @@ def describe(manifest, metadata):
         "host": options.get("host"),
         "credits": credits,
         "assets": folder / "assets" if (folder / "assets").is_dir() else None,
+        "also": options.get("also", []),
+        "kit": options.get("kit"),
         "project": project_files(folder),
         "folder": folder,
         "engine": next(p["version"] for p in metadata["packages"] if p["name"] == "tickora-core"),
     }
 
 
+def hidden(name):
+    return any(part.startswith(".") for part in name.split("/"))
+
+
+def is_game_asset(name):
+    inside, _, rest = name.partition("/")
+    if hidden(name):
+        return False
+    if not rest:
+        return name in ASSET_TABLES or bool(LICENCE_FILE.match(name))
+    return name.lower().endswith(tuple(f".{ending}" for ending in ASSET_ENDINGS.get(inside, ()))) or bool(LICENCE_FILE.match(Path(name).name))
+
+
+def asset_files(folder, credits=None, also=()):
+    found = {p.relative_to(folder).as_posix(): p for p in sorted(folder.rglob("*")) if p.is_file() and p != credits}
+    asked = {p.relative_to(folder).as_posix() for pattern in also for p in folder.glob(pattern) if p.is_file()}
+    kept = {name: path for name, path in found.items() if name in asked or is_game_asset(name)}
+    return kept, sorted(found.keys() - kept.keys())
+
+
+def kit_files(folder, kit):
+    if not kit or not (folder / kit).is_dir():
+        return {}, []
+    kept, left_out = asset_files(folder / kit)
+    if not kept:
+        raise PackageError(f"the kit at {folder / kit} has no piece in it")
+    inside = re.sub(r"^(\.\./)+", "", kit)
+    return {f"{inside}/{name}": path for name, path in kept.items()}, [f"{inside}/{name}" for name in left_out]
+
+
+def is_project_file(name):
+    inside, _, rest = name.partition("/")
+    return name == PROJECT_FILE or (bool(rest) and not hidden(name) and rest.endswith(PROJECT_ENDINGS.get(inside, ("/",))))
+
+
 def project_files(folder):
-    kept = [("levels", "*.level.json"), ("levels", "*.tkc"), ("levels", "*.rhai"), ("scripts", "*.rhai"), ("kinds", "*.kind.json")]
-    files = [folder / "tickora.json", *(file for inside, names in kept for file in sorted((folder / inside).rglob(names)))]
-    return {p.relative_to(folder).as_posix(): p for p in files if p.is_file()}
+    files = [folder / PROJECT_FILE, *(file for inside, endings in PROJECT_ENDINGS.items() for ending in endings for file in sorted((folder / inside).rglob(f"*{ending}")))]
+    names = {p.relative_to(folder).as_posix(): p for p in files if p.is_file()}
+    return {name: path for name, path in names.items() if is_project_file(name)}
+
+
+def texts_in(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, (dict, list)):
+        for inner in value.values() if isinstance(value, dict) else value:
+            yield from texts_in(inner)
+
+
+def names_other_files(name):
+    return name.endswith(".json") and (is_project_file(name) or name.startswith("assets/music/"))
+
+
+def missing_files(files):
+    missing = []
+    for name, data in sorted(files.items()):
+        if not names_other_files(name):
+            continue
+        try:
+            said = json.loads(data)
+        except ValueError as error:
+            raise PackageError(f"{name} cannot be read: {error}") from error
+        named = {f"assets/{text}" for text in texts_in(said) if NAMED_ASSET.fullmatch(text)}
+        if name == PROJECT_FILE and said.get("first_level"):
+            named.add(said["first_level"])
+        missing += [f"{wanted}, named in {name}" for wanted in sorted(named - files.keys())]
+    return missing
+
+
+def size_table(files, archive_size):
+    groups = {}
+    for name, data in files.items():
+        parts = name.split("/")
+        group = name if len(parts) == 1 else "/".join(parts[:2 if parts[0] == "assets" and len(parts) > 2 else 1])
+        groups[group] = groups.get(group, 0) + len(data)
+    whole = sum(groups.values())
+    rows = [("archive", archive_size), ("unpacked", whole), *sorted(groups.items(), key=lambda row: (-row[1], row[0]))]
+    return "\n".join(f"{size / 1e6:9.2f} MB  {name}" for name, size in rows)
 
 
 def revision(folder):
@@ -203,10 +289,15 @@ def toolchain_notices(target):
 
 def font_notices():
     files = {}
-    for folder in sorted(p for p in (ENGINE / "assets/fonts").iterdir() if p.is_dir()):
-        text = (folder / "LICENSE.txt").read_text(encoding="utf-8")
-        files[f"fonts/{folder.name}.txt"] = f"{FONT_NOTES[folder.name]}\n{RULE}\n{text}".encode()
+    for name, note in FONT_NOTES.items():
+        text = (ENGINE / "assets/fonts" / name / "LICENSE.txt").read_text(encoding="utf-8")
+        files[f"fonts/{name}.txt"] = f"{note}\n{RULE}\n{text}".encode()
     return files
+
+
+def data_folder(game, system):
+    name = NOT_IN_A_FOLDER_NAME.sub("", game["players_folder"]).rstrip(". ").lstrip() or game["name"]
+    return f"%LOCALAPPDATA%\\{name}" if system == "windows" else f"~/.local/share/{name}"
 
 
 def readme(game, system, about, help_text):
@@ -214,14 +305,13 @@ def readme(game, system, about, help_text):
     program = f"{game['name']}.exe" if windows else f"./{game['name']}"
     typed = f".\\{game['name']}" if windows else f"./{game['name']}"
     server = f".\\{game['server']}" if windows else f"./{game['server']}"
-    data = f"%LOCALAPPDATA%\\Tickora\\{game['name']}" if windows else f"~/.local/share/tickora/{game['name']}"
+    data = data_folder(game, system)
     needs = "64-bit Windows 10 or newer and a graphics card with a DirectX 12 driver" if windows else "64-bit Linux with X11 or Wayland, a graphics card with a Vulkan driver, ALSA (the package libasound2 or alsa-lib) and libudev (the package libudev1 or systemd-libs)"
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
-    terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
-    which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
-    beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
-    more = "".join(f", \"{inside}\"" for inside in ("kinds", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
+    terminal = f"Typed in a terminal, the answer to an option shows in a small window. To read it in the terminal, send it on: \"{typed} --help | more\"." if windows else "All options work in a terminal."
+    beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] or about.get("kit") else ""
+    more = "".join(f", \"{inside}\"" for inside in ("items", "kinds", "languages", "meters", "scripts") if any(name.startswith(f"{inside}/") for name in game["project"] or {}))
     beside = f"\nKeep the folders \"assets\"{more} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 
@@ -231,7 +321,7 @@ START
 
 Unpack the whole archive, then open {program}.
 It needs {needs}.
-{which}{beside}
+{beside}
 CONTROLS AND OPTIONS
 
 {help_text.strip()}
@@ -298,8 +388,6 @@ def built_programs(game, target, features, build_folder, jobs, manifest):
     ending = ".exe" if system == "windows" else ""
     programs = {name + ending: made[name].read_bytes() for name in (game["name"], game["server"])}
     if system == "windows":
-        relay = cargo_build(["--manifest-path", ENGINE / "Cargo.toml", "-p", RELAY], game, target, build_folder, jobs)
-        programs[f"{game['name']}.com"] = relay[RELAY].read_bytes()
         programs[f"{game['name']}.exe"] = with_subsystem(programs[f"{game['name']}.exe"], WINDOWS_PROGRAM)
     for name, data in programs.items():
         leaks = find_leaks(data, [folder for folder, _ in private_folders(game)])
@@ -321,9 +409,18 @@ def package(manifest, out=None, jobs=None):
     metadata = read_metadata(manifest, target, features)
     game = describe(manifest, metadata)
     work = Path(metadata["target_directory"]) / "package"
+    kept, left_out = asset_files(game["assets"], game["credits"], game["also"]) if game["assets"] else ({}, [])
+    kit, left_out_of_the_kit = kit_files(game["folder"], game["kit"])
+    content = {f"assets/{name}": path.read_bytes() for name, path in kept.items()} | {name: path.read_bytes() for name, path in kit.items()} | {name: path.read_bytes() for name, path in game["project"].items()}
+    missing = missing_files(content)
+    if missing:
+        raise PackageError("the game names files it does not have:\n" + "\n".join(missing))
     programs, help_text = built_programs(game, target, features, work / "build", jobs, manifest)
     about = {"game": game["name"], "title": game["title"], "version": game["version"], "engine": game["engine"], "revision": revision(game["folder"]), "target": target}
     about |= {"host": game["host"]} if game["host"] else {}
+    also = [f"assets/{name}" for name in kept if not is_game_asset(name)]
+    about |= {"also": also} if also else {}
+    about |= {"kit": len(kit)} if kit else {}
     texts = {
         "README.txt": readme(game, system, about, help_text).encode(),
         "CREDITS.md": game["credits"].read_bytes(),
@@ -334,17 +431,14 @@ def package(manifest, out=None, jobs=None):
         "licences/crates.txt": crate_notices(linked_crates(metadata, [game["id"], game["server_id"]])).encode(),
     }
     texts |= {f"licences/{name}": data for name, data in (toolchain_notices(target) | font_notices()).items()}
-    if game["assets"]:
-        texts |= {f"assets/{p.relative_to(game['assets']).as_posix()}": p.read_bytes() for p in game["assets"].rglob("*") if p.is_file() and p != game["credits"]}
-    texts |= {name: path.read_bytes() for name, path in game["project"].items()}
-    files = {name: (data, False) for name, data in texts.items()} | {name: (data, True) for name, data in programs.items()}
+    files = {name: (data, False) for name, data in (texts | content).items()} | {name: (data, True) for name, data in programs.items()}
     top = f"{game['name']}-{game['version']}"
     name = f"{top}-{system}-{target.split('-')[0]}"
     archive, data = (f"{name}.zip", zip_bytes(files, top)) if system == "windows" else (f"{name}.tar.gz", tar_bytes(files, top))
     out = out or work
     out.mkdir(parents=True, exist_ok=True)
     (out / archive).write_bytes(data)
-    return out / archive, files, hashlib.sha256(data).hexdigest()
+    return out / archive, files, hashlib.sha256(data).hexdigest(), left_out + left_out_of_the_kit
 
 
 def parse_args(argv=None):
@@ -358,11 +452,13 @@ def parse_args(argv=None):
 def main(argv=None):
     args = parse_args(argv)
     try:
-        archive, files, digest = package(args.game, args.out, args.jobs)
+        archive, files, digest, left_out = package(args.game, args.out, args.jobs)
     except (PackageError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
-    print(f"{archive}\n{len(files)} files, {archive.stat().st_size / 1e6:.1f} MB\nsha256 {digest}")
+    print(f"{archive}\n{len(files)} files\nsha256 {digest}\n{size_table({name: data for name, (data, _) in files.items()}, archive.stat().st_size)}")
+    if left_out:
+        print("left out of assets, because the engine does not read them:\n" + "\n".join(f"  {name}" for name in left_out))
     return 0
 
 

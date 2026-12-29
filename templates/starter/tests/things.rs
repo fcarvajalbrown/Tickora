@@ -1,6 +1,9 @@
+mod letters;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use letters::the_old_cellar;
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::level::{self, Plan};
@@ -14,6 +17,7 @@ use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::{Origin, Runner};
+use tickora_mcp::Playable;
 use tickora_play::{Charge, Mover};
 
 const SMALL_ROOM: &str = "small_room";
@@ -344,7 +348,7 @@ fn a_door_works_on_floors_without_a_shape_too() {
 
 #[test]
 fn letters_say_that_other_things_do_nothing_among_them() {
-    let plan = level::open(Place::default()).unwrap();
+    let plan = level::open(the_old_cellar()).unwrap();
     assert!(plan.warnings.is_empty());
     let mut level = plan.level().clone();
     let id = tickora_project::ObjectId::new("sound-a").unwrap();
@@ -529,4 +533,33 @@ fn a_sound_starts_over_when_it_is_played_again_and_never_repeats_under_a_note() 
     play.says(Command::Use);
     play.wait(12);
     assert!(seed(&play).is_some());
+}
+
+#[test]
+fn steps_ring_inside_an_echo_zone_and_the_state_of_the_game_does_not_know() {
+    let in_a_room_with = |amount: u32| {
+        let zone = format!(
+            r#"{{"id": "echo_zone-a", "kind": "echo_zone", "at": [550, 300, 150], "set": {{"size": [400, 600, 400], "amount": {amount}}}}}"#
+        );
+        Play::new(open_ground(&[&zone]))
+    };
+    let (mut rings, mut is_dry) = (in_a_room_with(100), in_a_room_with(0));
+    let mut mixers = [Cellar::mixer(), Cellar::mixer()];
+    let mut echo_begins_at = None;
+    for play in [&mut rings, &mut is_dry] {
+        play.turn_to(0, 0);
+        play.says(AHEAD);
+    }
+    for _ in 0..120 {
+        rings.wait(1);
+        is_dry.wait(1);
+        assert_eq!(rings.runner.state_hash(), is_dry.runner.state_hash());
+        let wet = Cellar::sound(&mut mixers[0], rings.cellar());
+        let dry = Cellar::sound(&mut mixers[1], is_dry.cellar());
+        if echo_begins_at.is_none() && wet.frames != dry.frames {
+            echo_begins_at = Some(rings.at()[0]);
+        }
+    }
+    let begins_at = echo_begins_at.expect("the steps are heard in the zone");
+    assert!((350..550).contains(&begins_at), "{begins_at}");
 }

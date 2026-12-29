@@ -2,10 +2,12 @@ use tickora_app::canvas::Canvas;
 use tickora_app::font::{self, Face};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::{Readout, ReadoutWords};
-use tickora_app::{Device, Names, PadButton};
+use tickora_app::screens::{self, Columns, Knob, Look};
+pub use tickora_app::screens::{DARK_MARK, LIGHT_MARK, calibration, clock};
+use tickora_app::{Device, Names, PadButton, Waiting};
 use tickora_mine::words::Ending;
 use tickora_mine::{Language, Outcome, Words};
-use tickora_render::{ViewMode, tone};
+use tickora_render::ViewMode;
 
 use crate::hud;
 use crate::input::TAB_BUTTONS;
@@ -13,9 +15,9 @@ use crate::menu::{Ask, Item, Page, Tab, View};
 use crate::settings::{Field, Settings};
 
 pub const TITLE: [&str; 2] = ["EL CHIFL\u{d3}N", "DEL DIABLO"];
-pub const AMBER: [u8; 4] = [218, 172, 74, 255];
+pub const AMBER: [u8; 4] = Look::PLAIN.chosen;
 const RED: [u8; 4] = [164, 62, 48, 255];
-const RULE: [u8; 4] = [92, 86, 76, 255];
+const RULE: [u8; 4] = Look::PLAIN.rule;
 pub const BLACKOUT_TICKS: u64 = 60;
 pub const END_TEXT_TICKS: u64 = 45;
 const END_FADE_TICKS: u64 = 30;
@@ -23,10 +25,6 @@ const DAWN_TICKS: u64 = 90;
 const TITLE_AT: u64 = 180;
 const LINES_AT: [u64; 2] = [270, 390];
 const SUMMARY_AT: u64 = 540;
-const BAR_CELLS: i32 = 10;
-pub const DARK_MARK: f64 = 0.002;
-pub const LIGHT_MARK: f64 = 0.025;
-
 pub const CONTROLS: [(Words, Words); 10] = [
     (Words::same("W A S D"), Words::new("Walk", "Caminar")),
     (Words::same("Mouse"), Words::new("Look", "Mirar")),
@@ -116,7 +114,7 @@ pub const RULES: [Words; 3] = [
         "El haz te muestra solo a lo que alumbra.",
     ),
 ];
-pub const CREDITS: [(Words, &str); 10] = [
+pub const CREDITS: [(Words, &str); 18] = [
     (
         Words::new("A game by", "Un juego de"),
         "Felipe Carvajal Brown",
@@ -129,7 +127,18 @@ pub const CREDITS: [(Words, &str); 10] = [
         "Rob Tuytel, Rico Cilliers",
     ),
     (Words::same(""), "Dario Barresi, colormass"),
+    (Words::same(""), "Amal Kumar, Dimitrios Savva"),
     (Words::same(""), "Poly Haven"),
+    (
+        Words::new("Stains", "Manchas"),
+        "Joost Vanhoutte, Texture Ninja",
+    ),
+    (Words::new("Models", "Modelos"), "Rajil Jose Macatangay"),
+    (Words::same(""), "Rahul Chaudhary, MakeHuman"),
+    (Words::same(""), "Dennis Halbeck, Blemonade"),
+    (Words::same(""), "Dylan Guzman, James Ray Cock"),
+    (Words::same(""), "Konrad Sza\u{142}ankiewicz"),
+    (Words::same(""), "Ulan Cabanilla, Sean Buckley"),
     (
         Words::new("Typeface", "Tipografía"),
         "Special Elite, Astigmatic",
@@ -137,6 +146,11 @@ pub const CREDITS: [(Words, &str); 10] = [
     (Words::same(""), "Apache License 2.0"),
     (Words::new("Mixing", "Mezcla"), "Keel"),
 ];
+const NOT_SAVED: Words = Words::new(
+    "A short game. It does not save.",
+    "Un juego corto. No se guarda.",
+);
+const TONGUES: Words = Words::same("LANGUAGE, IDIOMA");
 const PAUSED: Words = Words::new("PAUSED", "EN PAUSA");
 const MARKS: [Words; 2] = [Words::new("faint", "tenue"), Words::new("clear", "clara")];
 const LOST: Words = Words::new("This run will be lost.", "Vas a perder esta partida.");
@@ -161,27 +175,11 @@ pub fn readout_words(language: Language) -> ReadoutWords {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hit {
-    pub from: (i32, i32),
-    pub to: (i32, i32),
-    pub index: usize,
-    pub step: Option<i32>,
-    pub tab: Option<Tab>,
-}
+pub type Hit = screens::Hit<Tab>;
 
 impl Info<'_> {
     fn say(&self, words: Words) -> &'static str {
         words.within(self.settings.language)
-    }
-}
-
-impl Hit {
-    pub fn contains(&self, x: f64, y: f64) -> bool {
-        x >= f64::from(self.from.0)
-            && x < f64::from(self.to.0)
-            && y >= f64::from(self.from.1)
-            && y < f64::from(self.to.1)
     }
 }
 
@@ -206,13 +204,6 @@ pub struct Info<'a> {
     pub readout: Option<&'a Readout>,
 }
 
-pub fn calibration(gamma: f32) -> [u8; 2] {
-    [DARK_MARK, LIGHT_MARK].map(|linear| {
-        let mapped = tone::tone_map(linear, tone::DEFAULT_EXPOSURE, tone::DEFAULT_WHITE_POINT);
-        tone::encode_byte(mapped, f64::from(gamma))
-    })
-}
-
 pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
     let metrics = Metrics::new(canvas.width, canvas.height);
     let mut hits = Vec::new();
@@ -235,6 +226,7 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
                 Page::Settings(tab) => settings(canvas, info, &metrics, tab, &mut hits),
                 Page::Controls => controls(canvas, info, &metrics, &mut hits),
                 Page::Credits => credits(canvas, info, &metrics, &mut hits),
+                Page::Language => languages(canvas, info, &metrics, &mut hits),
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
             }
         }
@@ -246,14 +238,6 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
     hits
 }
 
-fn marker(canvas: &mut Canvas, metrics: &Metrics, (x, y): (i32, i32), cap: u32) {
-    let line = (metrics.height / 360).max(1) as i32;
-    let middle = y + cap as i32 / 2;
-    let length = metrics.body as i32 * 3 / 4;
-    let end = x - metrics.body as i32 / 2;
-    canvas.fill((end - length, middle), (end, middle + line), AMBER);
-}
-
 fn column(
     canvas: &mut Canvas,
     info: &Info,
@@ -262,40 +246,9 @@ fn column(
     top: i32,
     hits: &mut Vec<Hit>,
 ) {
-    let face = font::face(metrics.body);
-    let tracking = face.size / 14;
-    let step = (face.size * 7 / 4) as i32;
-    let widest = items
-        .iter()
-        .map(|item| face.width(info.say(item.label()), tracking))
-        .max()
-        .unwrap_or(0) as i32;
-    let x = metrics.margin;
-    let pad = metrics.body as i32;
-    for (index, item) in items.iter().enumerate() {
-        let y = top + index as i32 * step;
-        let chosen = index == info.selected;
-        if chosen {
-            marker(canvas, metrics, (x, y), face.cap);
-        }
-        let color = if chosen { AMBER } else { TEXT };
-        shadowed(
-            canvas,
-            face,
-            info.say(item.label()),
-            (x, y),
-            tracking,
-            color,
-        );
-        let above = (step - face.cap as i32) / 2;
-        hits.push(Hit {
-            from: (x - pad, y - above),
-            to: (x + widest + pad, y - above + step),
-            index,
-            step: None,
-            tab: None,
-        });
-    }
+    let labels: Vec<&str> = items.iter().map(|item| info.say(item.label())).collect();
+    let selected = Some(info.selected);
+    Look::PLAIN.column(canvas, metrics, &labels, selected, top, hits);
 }
 
 fn title_face(metrics: &Metrics, room: u32) -> &'static Face {
@@ -309,9 +262,12 @@ fn title_face(metrics: &Metrics, room: u32) -> &'static Face {
     }
 }
 
-fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
-    canvas.veil([0, 0, 0, 40]);
-    canvas.shade_left(0.75, 225.0);
+struct Rule {
+    at: (i32, i32),
+    size: (i32, i32),
+}
+
+fn name_of_the_game(canvas: &mut Canvas, metrics: &Metrics) -> Rule {
     let (width, height) = (canvas.width as i32, canvas.height as i32);
     let room = (width - 2 * metrics.margin) as u32;
     let face = title_face(metrics, room);
@@ -329,19 +285,30 @@ fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         .map(|part| face.width(part, tracking))
         .max()
         .unwrap_or(0) as i32;
-    canvas.fill(
-        (metrics.margin, under),
-        (metrics.margin + length, under + line),
-        RULE,
-    );
-    column(
-        canvas,
-        info,
-        metrics,
-        info.view.items(),
-        height * 52 / 100,
-        hits,
-    );
+    Rule {
+        at: (metrics.margin, under),
+        size: (length, line),
+    }
+}
+
+pub fn waiting(canvas: &mut Canvas, waiting: &Waiting) {
+    let metrics = Metrics::new(canvas.width, canvas.height);
+    let rule = name_of_the_game(canvas, &metrics);
+    waiting.line(canvas, rule.at, rule.size);
+}
+
+fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    canvas.veil([0, 0, 0, 40]);
+    canvas.shade_left(0.75, 225.0);
+    let Rule { at, size } = name_of_the_game(canvas, metrics);
+    canvas.fill(at, (at.0 + size.0, at.1 + size.1), RULE);
+    let top = canvas.height as i32 * 52 / 100;
+    let line = info.say(NOT_SAVED);
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let face = font::fitted(metrics.small, line, 0, room);
+    let y = (at.1 + size.1 + top - face.cap as i32) / 2;
+    shadowed(canvas, face, line, (metrics.margin, y), 0, DIM);
+    column(canvas, info, metrics, info.view.items(), top, hits);
 }
 
 fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
@@ -361,16 +328,7 @@ fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
 }
 
 fn heading(canvas: &mut Canvas, metrics: &Metrics, text: &str, y: i32) {
-    let room = canvas.width - 2 * metrics.margin as u32;
-    let face = font::fitted(metrics.heading, text, metrics.heading / 10, room);
-    shadowed(
-        canvas,
-        face,
-        text,
-        (metrics.margin, y),
-        face.size / 10,
-        TEXT,
-    );
+    Look::PLAIN.heading(canvas, metrics, text, y);
 }
 
 fn back(canvas: &mut Canvas, info: &Info, metrics: &Metrics, y: i32, hits: &mut Vec<Hit>) {
@@ -475,59 +433,46 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
             _ => None,
         })
         .collect();
-    let step = (body * 7 / 4).min(height * 60 / 100 / fields.len().max(1) as i32);
+    let side_x = (width * 61 / 100).max(value_x + group + body * 2);
+    let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
+    let beside = side_width >= metrics.unit as i32 * 36 / 100;
+    let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
+    let below = if tab == Tab::Display && !beside {
+        box_height
+    } else {
+        0
+    };
+    let room = height * 60 / 100 - below;
+    let step = (body * 7 / 4).min(room / fields.len().max(1) as i32);
     let top = height * 26 / 100;
     let above = (step - face.cap as i32) / 2;
+    let look = Look::PLAIN;
+    let columns = Columns {
+        label: label_x,
+        value: value_x,
+        group,
+    };
     for (index, &field) in fields.iter().enumerate() {
         let y = top + index as i32 * step;
-        let chosen = index == info.selected;
-        let color = if chosen { AMBER } else { TEXT };
-        let soft = if chosen { AMBER } else { DIM };
-        if chosen {
-            marker(canvas, metrics, (label_x, y), face.cap);
-        }
-        shadowed(
-            canvas,
-            face,
-            info.say(field.label()),
-            (label_x, y),
-            0,
-            color,
-        );
-        face.draw(canvas, "<", (value_x, y), 0, soft);
-        let close = value_x + group - face.width(">", 0) as i32;
-        face.draw(canvas, ">", (close, y), 0, soft);
-        value(canvas, info, field, face, (value_x, y), group, color);
-        let (from, to) = (y - above, y - above + step);
-        for (left, right, turn) in [
-            (label_x - body, value_x - body / 2, None),
-            (value_x - body / 2, value_x + body * 3 / 2, Some(-1)),
-            (value_x + body * 3 / 2, close - body, None),
-            (close - body, value_x + group + body / 2, Some(1)),
-        ] {
-            hits.push(Hit {
-                from: (left, from),
-                to: (right, to),
-                index,
-                step: turn,
-                tab: None,
-            });
-        }
+        let knob = Knob {
+            label: info.say(field.label()),
+            value: &info.settings.value_text(field),
+            filled: info.settings.filled(field),
+        };
+        let row = (index, index == info.selected);
+        look.knob(canvas, metrics, columns, (y, step), row, &knob, hits);
     }
     let rows_end = top + fields.len() as i32 * step;
     let mut back_y = rows_end + metrics.body as i32 / 2;
     if tab == Tab::Display {
-        let side_x = (width * 61 / 100).max(value_x + group + body * 2);
-        let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
-        let beside = side_width >= metrics.unit as i32 * 36 / 100;
-        let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
         let panel = if beside {
             (side_x, top - above, side_width, box_height)
         } else {
             back_y = rows_end + box_height + step / 3;
             (value_x, rows_end, group, box_height)
         };
-        calibration_panel(canvas, info, metrics, panel);
+        let shown = (info.settings.gamma(), MARKS.map(|mark| info.say(mark)));
+        look.calibration_panel(canvas, metrics, shown, panel);
     }
     if tab == Tab::Engine {
         let rows = info
@@ -538,7 +483,9 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         for (index, (name, shown)) in rows.iter().enumerate() {
             let y = rows_end + step / 2 + index as i32 * line;
             shadowed(canvas, face, name, (label_x, y), 0, DIM);
-            let room = canvas.width - (value_x + metrics.margin / 2) as u32;
+            let room = canvas
+                .width
+                .saturating_sub((value_x + metrics.margin / 2) as u32);
             let fitted = font::fitted(metrics.small, shown, 0, room);
             shadowed(
                 canvas,
@@ -557,76 +504,6 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         let line = font::fitted(metrics.small, info.say(field.help()), 0, room);
         let y = height - line.line as i32 - line.size as i32 / 4;
         shadowed(canvas, line, info.say(field.help()), (label_x, y), 0, DIM);
-    }
-}
-
-fn value(
-    canvas: &mut Canvas,
-    info: &Info,
-    field: Field,
-    face: &Face,
-    (x, y): (i32, i32),
-    group: i32,
-    color: [u8; 4],
-) {
-    let text = info.settings.value_text(field);
-    let text_width = face.width(&text, 0) as i32;
-    let inner = x + face.size as i32 * 3 / 2;
-    let inner_width = group - face.size as i32 * 3;
-    let Some(filled) = info.settings.filled(field) else {
-        let face = font::fitted(face.size, &text, 0, inner_width as u32);
-        let text_width = face.width(&text, 0) as i32;
-        let at = inner + (inner_width - text_width) / 2;
-        shadowed(canvas, face, &text, (at, y), 0, color);
-        return;
-    };
-    let slot = face.width("0.0", 0) as i32;
-    let bar = inner_width - slot - face.size as i32 / 2;
-    let cell = (bar / BAR_CELLS).max(2);
-    let gap = (cell / 4).max(1);
-    let lit = (filled * f64::from(BAR_CELLS)).round() as i32;
-    for index in 0..BAR_CELLS {
-        let left = inner + index * cell;
-        let tone = if index < lit {
-            color
-        } else {
-            faded(RULE, 0.55)
-        };
-        canvas.fill((left, y), (left + cell - gap, y + face.cap as i32), tone);
-    }
-    let at = inner + inner_width - text_width;
-    shadowed(canvas, face, &text, (at, y), 0, color);
-}
-
-fn calibration_panel(
-    canvas: &mut Canvas,
-    info: &Info,
-    metrics: &Metrics,
-    (x, y, width, height): (i32, i32, i32, i32),
-) {
-    let line = (metrics.height / 720).max(1) as i32;
-    canvas.fill(
-        (x - line, y - line),
-        (x + width + line, y + height + line),
-        faded(RULE, 0.7),
-    );
-    canvas.fill((x, y), (x + width, y + height), [0, 0, 0, 255]);
-    let side = height * 34 / 100;
-    for (index, (byte, caption)) in calibration(info.settings.gamma())
-        .into_iter()
-        .zip(MARKS.map(|mark| info.say(mark)))
-        .enumerate()
-    {
-        let centre = x + width * (2 * index as i32 + 1) / 4 + width / 24 * (1 - 2 * index as i32);
-        let top = y + height * 22 / 100;
-        canvas.fill(
-            (centre - side / 2, top),
-            (centre + side / 2, top + side),
-            [byte, byte, byte, 255],
-        );
-        let face = font::fitted(metrics.small, caption, 0, width as u32 * 9 / 20);
-        let at = centre - face.width(caption, 0) as i32 / 2;
-        face.draw(canvas, caption, (at, y + height * 74 / 100), 0, DIM);
     }
 }
 
@@ -690,10 +567,23 @@ fn credits(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<H
         height * 10 / 100,
     );
     let face = font::face(metrics.small);
-    let step = (face.size as i32 * 3 / 2).min(height * 60 / 100 / CREDITS.len() as i32);
+    let step = (face.size as i32 * 3 / 2).min(height * 64 / 100 / CREDITS.len() as i32);
     let rows = CREDITS.map(|(what, who)| (info.say(what), who));
     table(canvas, metrics, &rows, height * 23 / 100, step);
     back(canvas, info, metrics, height * 90 / 100, hits);
+}
+
+fn languages(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+    let height = canvas.height as i32;
+    heading(canvas, metrics, info.say(TONGUES), height * 32 / 100);
+    column(
+        canvas,
+        info,
+        metrics,
+        info.view.items(),
+        height * 55 / 100,
+        hits,
+    );
 }
 
 fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: &mut Vec<Hit>) {
@@ -715,10 +605,6 @@ fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: 
         height * 55 / 100,
         hits,
     );
-}
-
-pub fn clock(seconds: u64) -> String {
-    format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 pub fn ending(outcome: Outcome) -> (Words, Words) {
@@ -917,7 +803,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
         let x = (width - text_width) / 2;
         let chosen = index == info.selected;
         if chosen {
-            marker(canvas, metrics, (x, y), face.cap);
+            Look::PLAIN.marker(canvas, metrics, (x, y), face.cap);
         }
         let color = if chosen { AMBER } else { TEXT };
         shadowed(
@@ -966,13 +852,16 @@ mod tests {
         assert!((26..=42).contains(&at_default[1]), "{at_default:?}");
     }
 
-    const SIZES: [(u32, u32); 7] = [
+    const SIZES: [(u32, u32); 10] = [
         (320, 240),
         (640, 360),
         (800, 600),
         (1280, 720),
         (1920, 1080),
         (2048, 1152),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
         (720, 1280),
     ];
 
@@ -991,6 +880,7 @@ mod tests {
             [
                 Page::Controls,
                 Page::Credits,
+                Page::Language,
                 Page::Confirm(Ask::Restart),
                 Page::Confirm(Ask::Leave),
                 Page::Confirm(Ask::Quit),
@@ -1157,12 +1047,12 @@ mod tests {
             .chain(Field::ALL.map(Field::label))
             .chain(Field::ALL.map(Field::help))
             .chain(CONTROLS.into_iter().flat_map(|(key, does)| [key, does]))
-            .chain(CREDITS.map(|(what, who)| if who.is_empty() { PAUSED } else { what }))
+            .chain((CREDITS.into_iter()).flat_map(|(what, who)| [what, Words::same(who)]))
             .chain(RULES)
             .chain(MARKS)
             .chain(hud::GOAL)
             .chain(hud::KEY_HINTS)
-            .chain([RUN_SWITCHES, PAUSED, LOST])
+            .chain([RUN_SWITCHES, PAUSED, LOST, NOT_SAVED, TONGUES])
             .chain(outcomes.map(ending).into_iter().flat_map(|(a, b)| [a, b]))
             .chain(lines.map(|line| line.words()))
             .chain([SHE_FELL, SHE_FOLLOWED].into_iter().flat_map(|ending| {
@@ -1201,6 +1091,49 @@ mod tests {
                 font::face(metrics.title).size
             );
         }
+    }
+
+    #[test]
+    fn the_waiting_picture_has_the_title_where_the_menu_has_it() {
+        for (width, height) in SIZES {
+            for loaded in [None, Some(0.0), Some(0.5), Some(1.0)] {
+                let mut canvas = Canvas::new(width, height);
+                let since = std::time::Duration::from_millis(700);
+                waiting(&mut canvas, &Waiting { since, loaded });
+                assert_eq!(canvas.spilled, 0, "{width}x{height}");
+                let lit = canvas.rects.iter().filter(|rect| rect.color == AMBER);
+                assert_eq!(lit.count(), usize::from(loaded != Some(0.0)));
+                let mut menu = Canvas::new(width, height);
+                name_of_the_game(&mut menu, &Metrics::new(width, height));
+                assert!(canvas.rects.starts_with(&menu.rects));
+            }
+        }
+    }
+
+    #[test]
+    fn every_maker_in_the_lists_of_the_mine_is_named() {
+        let lists = [
+            include_str!("../../../specs/mine/bigsoundbank.json"),
+            include_str!("../../../specs/mine/cc0_models.json"),
+            include_str!("../../../specs/mine/cc0_textures.json"),
+            include_str!("../../../specs/mine/look/stains_cc0.json"),
+            include_str!("../../../specs/mine/surface/cc0_textures.json"),
+        ];
+        let told = include_str!("../../../assets/gen/mine/CREDITS.md");
+        let named: Vec<&str> = CREDITS
+            .iter()
+            .flat_map(|(_, who)| who.split(", "))
+            .collect();
+        for list in lists {
+            let authors = list.split("\"author\": \"").skip(1);
+            let authors: Vec<&str> = authors.filter_map(|rest| rest.split('"').next()).collect();
+            assert!(!authors.is_empty());
+            for author in authors.iter().flat_map(|author| author.split(", ")) {
+                assert!(named.contains(&author), "{author} is not in the game");
+                assert!(told.contains(author), "{author} is not in CREDITS.md");
+            }
+        }
+        assert!(named.contains(&"MakeHuman") && told.contains("MakeHuman"));
     }
 
     #[test]

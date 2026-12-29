@@ -6,10 +6,10 @@ use tickora_play::mover::{approach, clear_of};
 use tickora_play::{Collapse, CollapseTuning, Spot};
 
 use super::{Mine, grounded, place, put};
-use crate::component::{Outcome, Player};
+use crate::component::{Monster, Outcome, Player};
 use crate::grid::{FALLEN_ARCH, FALLEN_ROOF, Grid, PROPPED_ROOF, Tile, WEAK_ROOF};
 use crate::words::Words;
-use crate::{movement, power, sounds};
+use crate::{monster, movement, power, sounds};
 
 pub const ROOF_LOUDNESS: Fx = Fx::from_int(3);
 pub const WEAK_WARNING_TICKS: u32 = 90;
@@ -140,6 +140,9 @@ impl Mine {
                 self.carry_through(state.tile);
                 continue;
             }
+            if falls_now && self.falls_on_the_monster(state.tile) {
+                continue;
+            }
             let (state, fell) = self.step_roof(roof);
             if fell {
                 self.bury(state.tile, self.location(roof), is_entrance);
@@ -179,7 +182,6 @@ impl Mine {
         self.refresh_hunting_ground();
         self.lamplight = power::lit_tiles(&self.grid);
         self.play(sounds::ROOF_FALL, at);
-        self.move_monster_off(tile);
         let here = self.player_tile();
         if here == tile {
             self.edit::<Player>(self.player).outcome = Outcome::Crushed;
@@ -210,6 +212,26 @@ impl Mine {
             })
             .min()
             .map_or(self.grid.centre(tile), |(_, next)| self.grid.centre(next))
+    }
+
+    pub(super) fn lies_on_the_monster(&self, tile: Tile) -> bool {
+        let at = self.location(self.monster);
+        let monster: &Monster = self.get(self.monster);
+        monster.hunter.is_burdened() && self.grid.tile_at(at.x, at.y) == tile
+    }
+
+    fn falls_on_the_monster(&mut self, tile: Tile) -> bool {
+        let at = self.location(self.monster);
+        if self.grid.tile_at(at.x, at.y) != tile {
+            return false;
+        }
+        let before: Monster = *self.get(self.monster);
+        if !before.hunter.is_burdened() {
+            monster::pin(&mut self.world, self.monster, tile);
+            self.play(sounds::ROOF_FALL, self.grid.centre(tile));
+            self.monster_is_pinned(before.mode);
+        }
+        true
     }
 
     pub(super) fn move_monster_off(&mut self, tile: Tile) {
@@ -262,5 +284,122 @@ impl Mine {
                 "CRACKED ROOF, DO NOT RUN",
                 "TECHO AGRIETADO, NO CORRAS",
             ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tickora_core::rng::Rng;
+    use tickora_core::sim::{Runner, Sim as _};
+
+    use super::*;
+    use crate::Command;
+    use crate::component::{Act, Belt, Director, Mode};
+    use crate::monster::{BACKS_CM_PER_TICK, PINNED_TICKS};
+    use crate::power::Action;
+
+    const HALL: &str = "##########\n#SwM...LG#\n##########\n";
+    const CUPBOARD: &str = "##########\n#S...LG#w#\n#M########\n##########\n";
+    const ROOF: Tile = Tile::new(1, 2);
+    const LEAVES_TICKS: u32 = PINNED_TICKS + 150 / BACKS_CM_PER_TICK as u32 + 2;
+
+    fn under(layout: &str, roof: Tile, player: Location) -> Mine {
+        let grid = Grid::parse(layout).unwrap();
+        let mut mine = Mine::with_grid(grid, Rng::from_seed(3));
+        *mine.edit(mine.monster) = mine.grid.centre(roof);
+        *mine.edit(mine.player) = player;
+        mine.edit::<Monster>(mine.monster).hunter.act = Act::Chase;
+        mine.edit::<Monster>(mine.monster).mode = Mode::Hunt;
+        let index = mine.roofs().position(|state| state.tile == roof).unwrap();
+        mine.crack(mine.roofs[index], 1);
+        mine
+    }
+
+    fn beside() -> Location {
+        Grid::parse(HALL).unwrap().centre(Tile::new(1, 1))
+    }
+
+    fn wait(runner: &mut Runner<Mine>, ticks: u32) {
+        runner.run(&tickora_core::input::InputLog::new(), u64::from(ticks));
+    }
+
+    fn monster_tile(mine: &Mine) -> Tile {
+        let at = mine.location(mine.monster);
+        mine.grid.tile_at(at.x, at.y)
+    }
+
+    #[test]
+    fn a_roof_stays_on_the_back_of_the_monster_until_it_is_out() {
+        let mut runner = Runner::new(under(HALL, ROOF, beside()), 3);
+        wait(&mut runner, 1);
+        assert_eq!(runner.sim().get::<Director>(runner.sim().monster).shaken, 1);
+        for tick in 1..PINNED_TICKS {
+            let mine = runner.sim();
+            let monster: &Monster = mine.get(mine.monster);
+            assert!(monster.is_pinned(), "{tick}");
+            assert_eq!(monster.mode, Mode::Search);
+            assert_eq!(monster_tile(mine), ROOF);
+            assert!(!mine.hunting_ground.blocks_walking(ROOF));
+            wait(&mut runner, 1);
+        }
+        wait(&mut runner, LEAVES_TICKS - PINNED_TICKS);
+        let mine = runner.sim();
+        assert_eq!(monster_tile(mine), Tile::new(1, 3));
+        assert!(mine.hunting_ground.blocks_walking(ROOF));
+        assert_eq!(mine.outcome(), Outcome::Playing);
+        wait(&mut runner, 2_000);
+        assert_eq!(runner.sim().outcome(), Outcome::Playing);
+    }
+
+    #[test]
+    fn a_player_still_under_the_roof_when_the_monster_leaves_is_crushed() {
+        let mut aside = Grid::parse(HALL).unwrap().centre(ROOF);
+        aside.x += Fx::from_int(100);
+        let mut runner = Runner::new(under(HALL, ROOF, aside), 3);
+        wait(&mut runner, PINNED_TICKS);
+        assert_eq!(runner.sim().outcome(), Outcome::Playing);
+        wait(&mut runner, LEAVES_TICKS - PINNED_TICKS);
+        assert_eq!(runner.sim().outcome(), Outcome::Crushed);
+    }
+
+    #[test]
+    fn nobody_props_the_roof_that_lies_on_the_monster() {
+        let mut mine = under(HALL, ROOF, beside());
+        let offers = |mine: &Mine| matches!(mine.action(), Some(Action::SetProp(_)));
+        mine.step(0, &[], &mut Rng::from_seed(3));
+        mine.edit::<Belt>(mine.player).prop.take(1, 1);
+        assert!(!offers(&mine));
+        mine.edit::<Monster>(mine.monster).hunter.act = Act::Comb;
+        assert!(offers(&mine));
+        mine.apply(Command::Use);
+        assert!(mine.roofs().all(Collapse::is_propped));
+    }
+
+    #[test]
+    fn a_monster_with_no_way_out_is_never_buried() {
+        let closed = Tile::new(1, 8);
+        let mut runner = Runner::new(under(CUPBOARD, closed, beside()), 3);
+        for _ in 0..3 * PINNED_TICKS {
+            wait(&mut runner, 1);
+            let mine = runner.sim();
+            assert_eq!(monster_tile(mine), closed);
+            assert!(!mine.grid.blocks_walking(closed));
+        }
+    }
+
+    #[test]
+    fn a_pinned_monster_is_part_of_the_hash_and_repeats() {
+        let play = || {
+            let mut runner = Runner::new(under(HALL, ROOF, beside()), 3);
+            (0..LEAVES_TICKS)
+                .map(|_| {
+                    wait(&mut runner, 1);
+                    runner.state_hash()
+                })
+                .collect::<Vec<_>>()
+        };
+        let hashes = play();
+        assert_eq!(hashes, play());
+        assert!(hashes.windows(2).all(|pair| pair[0] != pair[1]));
     }
 }

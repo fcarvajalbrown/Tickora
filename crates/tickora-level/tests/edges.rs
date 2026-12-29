@@ -3,11 +3,13 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source};
+use tickora_level::view::SHADOWED_SPOTS;
+use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source, lamp_box};
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Value};
-use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{
-    AdapterChoice, Display, PerspectiveCamera, Renderer, Rotator, Scene3, SpotLight, ViewMode,
+    AdapterChoice, Display, LampBox, PerspectiveCamera, Renderer, Rotator, Scene3, SpotLight,
+    ViewMode,
 };
 
 const SIDE: u32 = 64;
@@ -120,6 +122,9 @@ fn every_value_a_level_may_hold_can_be_drawn() {
                 let on = Value::Flag(true);
                 light.set(&KINDS, "cast_shadows", on).unwrap();
             }
+            if name.starts_with("box_") {
+                light.set(&KINDS, "in_box", Value::Flag(true)).unwrap();
+            }
             light.set(&KINDS, &name, value.clone()).unwrap();
             let level = level([light, mesh("aaaa", "crates", [300, 0, -70])]);
             draw(view(&level).scene()).unwrap_or_else(|e| panic!("{name} {value:?}: {e}"));
@@ -191,6 +196,41 @@ fn a_turned_and_scaled_mesh_is_met_where_it_is() {
 }
 
 #[test]
+fn a_lamp_box_lies_along_the_level_whatever_way_its_lamp_points() {
+    let whole = |parts: [i16; 3]| Value::Vector(parts.map(Hundredths::whole));
+    let mut lamp = object("spot_light", "aaaa", [100, 20, 200]);
+    lamp.turn = [-90, 45, 0].map(Hundredths::whole);
+    lamp.set(&KINDS, "box_size", whole([400, 300, 250]))
+        .unwrap();
+    lamp.set(&KINDS, "box_offset", whole([50, 0, -75])).unwrap();
+    assert_eq!(lamp_box(&lamp, &KINDS), None);
+    assert_eq!(view(&level([lamp.clone()])).scene().spots[0].kept_in, None);
+    lamp.set(&KINDS, "in_box", Value::Flag(true)).unwrap();
+    let wanted = LampBox::new([150.0, 20.0, 125.0], [400.0, 300.0, 250.0]);
+    assert_eq!(lamp_box(&lamp, &KINDS), Some(wanted));
+    let kept_in = view(&level([lamp])).scene().spots[0].kept_in;
+    assert_eq!(kept_in, Some(wanted));
+}
+
+#[test]
+fn a_lamp_whose_box_is_out_of_view_gives_its_place_to_another() {
+    let mut objects = Vec::new();
+    for number in 0..MAX_LIGHTS + 1 {
+        let name = format!("p{number:02}");
+        objects.push(object("point_light", &name, [300, 0, 0]));
+    }
+    let boxed = &mut objects[0];
+    boxed.set(&KINDS, "in_box", Value::Flag(true)).unwrap();
+    let behind = Value::Vector([-1_300, 0, 0].map(Hundredths::whole));
+    boxed.set(&KINDS, "box_offset", behind).unwrap();
+    let level = level(objects);
+    let view = view(&level);
+    assert_eq!(view.scene().lights.len(), MAX_LIGHTS);
+    assert!(view.scene().lights.iter().all(|it| it.kept_in.is_none()));
+    assert_eq!(view.warnings(), []);
+}
+
+#[test]
 fn a_crowd_of_lights_keeps_the_nearest_and_says_so() {
     let count = 20;
     let mut objects = Vec::new();
@@ -215,7 +255,7 @@ fn a_crowd_of_lights_keeps_the_nearest_and_says_so() {
     );
     let casting = scene.spots.iter().filter(|spot| spot.cast_shadows);
     let casting = places(casting.map(|spot| spot.location).collect());
-    assert_eq!(casting, kept[kept.len() - MAX_SHADOW_SPOTS..]);
+    assert_eq!(casting, kept[kept.len() - SHADOWED_SPOTS..]);
     assert_eq!(view.warnings().len(), 3, "{:?}", view.warnings());
     draw(scene).unwrap();
 }
@@ -266,4 +306,16 @@ fn a_surface_seen_from_inside_its_mesh_faces_the_eye_too() {
     let surface = view.surface_under([32.0, 32.0], None).unwrap();
     assert!((90.0..110.0).contains(&surface.depth), "{surface:?}");
     assert!(surface.normal[0] < -0.9, "{surface:?}");
+}
+
+#[test]
+fn a_level_with_a_lamp_box_announces_it_even_with_the_lamp_out() {
+    let mut lamp = object("point_light", "lamp", [-900, 0, 0]);
+    lamp.set(&KINDS, "lit", Value::Flag(false)).unwrap();
+    assert!(!view(&level([lamp.clone()])).scene().lamp_boxes_ahead);
+    lamp.set(&KINDS, "in_box", Value::Flag(true)).unwrap();
+    let boxed = level([lamp]);
+    let boxed = view(&boxed);
+    assert!(boxed.scene().lights.is_empty());
+    assert!(boxed.scene().needs().lamp_boxes());
 }

@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tickora_assets::{AssetPath, AssetSet, Problem};
+use tickora_assets::{AssetPath, AssetSet, Folder, Problem};
 use tickora_audio::{Pick, Source};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
@@ -19,8 +19,24 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const CREATURE: &str = "monster_";
+const MADE_IN_CODE: &str = "dust_specks";
 const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
+const SLEEVE_END_TRIANGLES: usize = 24;
+const AT_THE_CRANK: &str = "hand_can";
+const REMADE: [&str; 11] = [
+    "dress_cart_wreck",
+    "dress_logs",
+    "fuel_can",
+    "generator",
+    "generator_needle",
+    "generator_wheel",
+    "lift",
+    "lift_crank",
+    "lift_crank_handle",
+    "lift_gate",
+    "lift_landing",
+];
 const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
@@ -36,6 +52,12 @@ fn folder(name: &str) -> PathBuf {
 
 fn loaded(name: &str) -> AssetSet {
     AssetSet::from_folder(folder(name)).unwrap()
+}
+
+fn loaded_as_it_lies(name: &str) -> AssetSet {
+    let set = AssetSet::load_what_works(&Folder::open(folder(name)).unwrap()).with_normal_maps();
+    assert_eq!(set.warnings().collect::<Vec<_>>(), Vec::<String>::new());
+    set
 }
 
 #[test]
@@ -146,15 +168,17 @@ fn mine_scenes() -> Vec<Scene3> {
         yaw: -9_000,
         pitch: 0,
     };
-    let fetch_and_pour = [
+    let fetch_pour_and_stop = [
         (40, vec![west, Command::Lamp, walk(1)]),
         (1, vec![walk(0), Command::Use]),
         (40, vec![walk(-1)]),
         (1, vec![walk(0), Command::Use]),
+        (40, vec![]),
+        (5, vec![Command::Use]),
     ];
     let mut scenes = Vec::new();
-    for steps in 1..=fetch_and_pour.len() {
-        let runner = played(&fetch_and_pour[..steps]);
+    for steps in 1..=fetch_pour_and_stop.len() {
+        let runner = played(&fetch_pour_and_stop[..steps]);
         let mine = runner.sim();
         scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
     }
@@ -175,10 +199,14 @@ fn mine_scenes() -> Vec<Scene3> {
 
 fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
     let name = &own.name;
-    let posed = name.starts_with("hand_") || name == "fuel_can";
+    let posed = name.starts_with("hand_");
     assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
     for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
         let backless = redressed(name) && only_lost_its_back(own, embedded);
+        if name.starts_with("hand_") && own.material == "hand_sleeve" {
+            same_but_for_its_closed_end(name, own, embedded);
+            continue;
+        }
         assert!(own.indices == embedded.indices || backless, "{name}");
         assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
         assert!(posed || own.positions == embedded.positions, "{name}");
@@ -186,10 +214,44 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
             assert!(own.normals == embedded.normals, "{name}");
             same_after_redressing(name, own, embedded, set);
         } else {
-            assert_eq!(own.material, embedded.material, "{name}");
+            let drawn = drawn_with(name, &own.material);
+            assert_eq!(drawn, embedded.material, "{name}");
             assert!(own.uvs == embedded.uvs, "{name}");
             assert!(normal_image(own) == normal_image(embedded), "{name}");
         }
+    }
+}
+
+fn same_thing_near_the_eye(own: &Mesh, embedded: &Mesh) {
+    let name = &own.name;
+    assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
+    for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
+        assert_eq!(own.material, embedded.material, "{name}");
+        assert!(own.indices == embedded.indices, "{name}");
+        assert!(own.uvs == embedded.uvs, "{name}");
+        assert!(
+            embedded.normal_map.is_some() || own.material == "void",
+            "{name}"
+        );
+        let in_the_hand = name == "near_can";
+        assert!(in_the_hand || own.positions == embedded.positions, "{name}");
+    }
+}
+
+fn same_but_for_its_closed_end(name: &str, own: &Primitive, embedded: &Primitive) {
+    assert_eq!(own.material, embedded.material, "{name}");
+    assert!(embedded.indices.starts_with(&own.indices), "{name}");
+    assert!(embedded.uvs.starts_with(&own.uvs), "{name}");
+    assert!(normal_image(own) == normal_image(embedded), "{name}");
+    let more = (embedded.indices.len() - own.indices.len()) / 3;
+    assert!(more == 0 || more == SLEEVE_END_TRIANGLES, "{name}: {more}");
+}
+
+fn drawn_with<'a>(name: &str, material: &'a str) -> &'a str {
+    if name == "hand_lamp_flame" {
+        "hand_flame"
+    } else {
+        material
     }
 }
 
@@ -296,9 +358,13 @@ fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set:
 fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     let set = loaded("mine");
     let surface = loaded("surface");
+    let hand = loaded_as_it_lies("hand");
+    let near = loaded_as_it_lies("near");
+    let mut seen_near = BTreeSet::new();
     let mut seen = BTreeSet::new();
     let mut identical = BTreeSet::new();
     let mut checked = BTreeSet::new();
+    let mut seen_held = BTreeSet::new();
     let mut seen_above = BTreeSet::new();
     let scenes = mine_scenes();
     for instance in scenes.iter().flat_map(|scene| &scene.instances) {
@@ -307,6 +373,9 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             continue;
         }
         if mesh.name.starts_with(CREATURE) || mesh.name.ends_with(SLOPED_COPY) {
+            continue;
+        }
+        if mesh.name.starts_with(MADE_IN_CODE) {
             continue;
         }
         if mesh.name.starts_with(LETTERED) {
@@ -324,6 +393,16 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             seen_above.insert(mesh.name.as_str());
             continue;
         }
+        if let Ok(own) = hand.mesh(&mesh.name) {
+            same_surface(own, mesh, &hand);
+            seen_held.insert(mesh.name.as_str());
+            continue;
+        }
+        if let Ok(own) = near.mesh(&mesh.name) {
+            same_thing_near_the_eye(own, mesh);
+            seen_near.insert(mesh.name.as_str());
+            continue;
+        }
         let own = set.mesh(&mesh.name).unwrap();
         same_surface(own, mesh, &set);
         seen.insert(mesh.name.as_str());
@@ -335,11 +414,17 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     for name in surface.meshes.keys() {
         assert!(seen_above.contains(name.as_str()), "{name} never appears");
     }
-    for name in set.meshes.keys().map(String::as_str) {
+    for name in near.meshes.keys() {
+        assert!(seen_near.contains(name.as_str()), "{name} never appears");
+    }
+    for name in hand.meshes.keys().filter(|name| *name != AT_THE_CRANK) {
+        assert!(seen_held.contains(name.as_str()), "{name} never appears");
+    }
+    let replaced = |name: &&str| hand.meshes.contains_key(*name) || REMADE.contains(name);
+    let names = set.meshes.keys().map(String::as_str);
+    for name in names.filter(|name| !replaced(name)) {
         assert!(seen.contains(name), "{name} never appears");
-        let posed = name.starts_with("hand_");
-        let altered = posed || redressed(name);
-        assert!(altered || identical.contains(name), "{name}");
+        assert!(redressed(name) || identical.contains(name), "{name}");
     }
 }
 
@@ -347,14 +432,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
 fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
     let set = loaded("mine");
     let embedded = objects::load();
-    for mesh in [
-        &embedded.generator,
-        &embedded.wheel,
-        &embedded.needle,
-        &embedded.status_lamp,
-        &embedded.fuel_can,
-        &embedded.lift,
-    ] {
+    for mesh in [&embedded.status_lamp, &embedded.lift] {
         assert!(set.mesh(&mesh.name).unwrap() == mesh, "{}", mesh.name);
     }
     let mut maps: Vec<&Arc<Image>> = Vec::new();
@@ -378,6 +456,8 @@ fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
 fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     let set = loaded("mine");
     let surface = loaded("surface");
+    let hand = loaded_as_it_lies("hand");
+    let near = loaded_as_it_lies("near");
     let mut embedded: BTreeMap<String, Arc<Image>> = BTreeMap::new();
     for scene in mine_scenes() {
         embedded.extend(scene.textures);
@@ -387,7 +467,10 @@ fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     for (name, image) in &embedded {
         let renamed = RENAMED_TEXTURES.iter().find(|(drawn, _)| drawn == name);
         let file = renamed.map_or(name.as_str(), |(_, file)| file);
-        if let Ok(own) = surface.texture(file) {
+        if let Ok(own) = (surface.texture(file))
+            .or_else(|_| hand.texture(file))
+            .or_else(|_| near.texture(file))
+        {
             assert!(own.image == *image, "{name}");
             continue;
         }

@@ -1,6 +1,6 @@
 # How other games made a hunter think
 
-The reading behind `docs/design/hunter-mind.md`.
+The reading behind `story/design/hunter-mind.md`.
 
 How each line is marked:
 

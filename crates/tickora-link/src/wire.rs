@@ -87,6 +87,10 @@ impl Line {
         })
     }
 
+    pub fn stream(&self) -> &TcpStream {
+        self.reader.get_ref()
+    }
+
     pub fn read(&mut self, longest: usize) -> Result<Option<Json>, String> {
         let mut bytes = Vec::new();
         let mut limited = (&mut self.reader).take(longest as u64 + 1);

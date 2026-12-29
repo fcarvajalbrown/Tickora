@@ -1,0 +1,278 @@
+mod talk;
+
+use std::fs;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use serde_json::{Value, json};
+use starter_game::added;
+use starter_game::game::Window;
+use talk::{Agent, a_copy_of_the_game};
+use tickora_core::path::AssetPath;
+use tickora_editor::egui::{Event, Modifiers, PointerButton};
+use tickora_editor::game::LinkedGame;
+use tickora_editor::layout::LayoutFile;
+use tickora_editor::open::OpenProject;
+use tickora_editor::picture::Screenless;
+use tickora_render::{AdapterChoice, GraphicsDevice};
+
+const SIZE: (u32, u32) = (960, 540);
+const EDITOR: &str = env!("CARGO_BIN_EXE_starter-game-editor");
+const NEVER_DONE: u64 = 1_000_000;
+const PATIENCE: Duration = Duration::from_secs(120);
+const EMPTY_ROOM: &str = "levels/empty_room.level.json";
+const COAL_STORE: &str = "levels/coal_store.level.json";
+const FUSE: &str = "items/spare_fuse.item.json";
+const ROOM: &str = "levels/small_room.level.json";
+const FEAR: &str = "meters/dread.meter.json";
+
+struct Both {
+    editor: Screenless,
+    agent: Agent,
+}
+
+impl Both {
+    fn call(&mut self, tool: &str, arguments: Value) -> Value {
+        let (editor, agent) = (&mut self.editor, &mut self.agent);
+        std::thread::scope(|scope| {
+            let asking = scope.spawn(|| agent.call(tool, arguments));
+            let began = Instant::now();
+            while !asking.is_finished() {
+                assert!(began.elapsed() < PATIENCE, "{tool} hangs");
+                editor.frame(Vec::new());
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            asking.join().unwrap()
+        })
+    }
+
+    fn person_presses(&mut self, words: &str) {
+        for _ in 0..3 {
+            self.editor.frame(Vec::new());
+        }
+        let texts = self.editor.texts();
+        let button = texts.iter().rev().find(|text| text.text == words);
+        let at = button.unwrap().place.center();
+        self.editor.frame(vec![Event::PointerMoved(at)]);
+        for pressed in [true, false] {
+            self.editor.frame(vec![Event::PointerButton {
+                pos: at,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+    }
+}
+
+#[test]
+fn an_agent_adds_an_item_and_a_meter_and_plays_them_in_the_editor() {
+    let game = a_copy_of_the_game("agent");
+    let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut project = OpenProject::open(&game.0).unwrap();
+    project.show_level(&AssetPath::new(ROOM).unwrap()).unwrap();
+    let linked = LinkedGame::new::<Window>(&game.0).adding(added::to_the_level);
+    let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
+        .unwrap()
+        .with_game(Some(linked));
+    editor.frame(Vec::new());
+    editor.app_mut().link_agents();
+    let agent = Agent::start(&game.0);
+    let mut both = Both { editor, agent };
+
+    let opened = both.call("tickora_open_project", json!({}));
+    assert_eq!(opened["editor"]["linked"], true, "{opened}");
+    let fuse = json!({ "label": "spare fuse", "model": "meshes/flask.glb" });
+    let set = json!({ "name": "spare_fuse", "set": fuse });
+    let made = both.call("tickora_set_item", set);
+    assert_eq!(made["warnings"], json!([]));
+    let dread = json!({ "label": "Dread", "moves": [{ "while": "always", "by": 1 }] });
+    let set = json!({ "name": "dread", "set": dread });
+    both.call("tickora_set_meter", set);
+    let place = json!({
+        "level": ROOM, "kind": "item", "at": [150, 400, 5], "set": { "item": "spare_fuse" },
+    });
+    let placed = both.call("tickora_place_object", place);
+    let id = placed["object"]["id"].as_str().unwrap().to_string();
+
+    let playing = both.call("tickora_play", json!({ "do": "start" }));
+    assert_eq!(playing["playing"], true);
+    for _ in 0..30 {
+        both.editor.frame(Vec::new());
+    }
+    let ended = both.call("tickora_play", json!({ "do": "stop" }));
+    assert!(ended["ticks"].as_u64().unwrap() > 0, "{ended}");
+    assert_eq!(ended["broke"], Value::Null);
+    let kept = game.0.join(ended["kept"].as_str().unwrap());
+    assert!(kept.join(FUSE).is_file() && kept.join(FEAR).is_file());
+    assert_eq!(ended["level"], ROOM);
+    assert!(fs::read_to_string(kept.join(ROOM)).unwrap().contains(&id));
+    assert!(!game.0.join(FUSE).exists(), "nothing was saved yet");
+
+    both.call("tickora_save_project", json!({}));
+    assert!(game.0.join(FUSE).is_file());
+    let mut delete = json!({ "file": FUSE, "wait_seconds": 0 });
+    let asked = both.call("tickora_delete_file", delete.clone());
+    assert_eq!(asked["answer"], "waiting");
+    both.person_presses("Delete");
+    delete["question"] = asked["question"].clone();
+    let told = both.call("tickora_delete_file", delete);
+    assert_eq!(told["answer"], "yes");
+    both.call("tickora_save_project", json!({}));
+    assert!(!game.0.join(FUSE).exists());
+}
+
+fn makes_a_second_level_and_joins_it(call: &mut dyn FnMut(&str, Value) -> Value) {
+    call("tickora_open_project", json!({}));
+    let made = call("tickora_new_level", json!({ "name": "Coal store" }));
+    assert_eq!(made["level"], COAL_STORE);
+    let room = call(
+        "tickora_list_objects",
+        json!({ "level": EMPTY_ROOM, "limit": 1_000 }),
+    );
+    let ids: Vec<&Value> = room["objects"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|object| object["kind"] != "start")
+        .map(|object| &object["id"])
+        .collect();
+    let copied = call(
+        "tickora_copy_objects",
+        json!({ "level": EMPTY_ROOM, "ids": ids, "to": COAL_STORE }),
+    );
+    assert_eq!(copied["objects"].as_array().unwrap().len(), ids.len());
+    for place in [
+        json!({ "level": COAL_STORE, "kind": "start", "at": [650, 650, 0] }),
+        json!({ "level": COAL_STORE, "kind": "arrival", "name": "By the coal", "at": [600, 300, 0] }),
+        json!({
+            "level": EMPTY_ROOM, "kind": "exit", "at": [350, 400, 100],
+            "set": { "leave_by": "walking_in", "leads_to": COAL_STORE, "arrives_at": "By the coal" },
+        }),
+    ] {
+        call("tickora_place_object", place);
+    }
+    let flask = json!({
+        "level": COAL_STORE, "kind": "mesh", "at": [400, 200, 90],
+        "set": { "mesh": "meshes/flask.glb" },
+    });
+    let flask = call("tickora_place_object", flask)["object"]["id"].clone();
+    let drop = json!({ "level": COAL_STORE, "id": flask, "drop_to_floor": true });
+    let dropped = call("tickora_set_object", drop);
+    let height = dropped["object"]["at"][2].as_f64().unwrap();
+    assert!((-1.0..=20.0).contains(&height), "{dropped}");
+    for level in [EMPTY_ROOM, COAL_STORE] {
+        let listed = call(
+            "tickora_list_objects",
+            json!({ "level": level, "kind": "exit" }),
+        );
+        assert_eq!(listed["warnings"], json!([]));
+        let checked = call("tickora_check", json!({ "level": level }));
+        assert_eq!(checked["mistakes"], json!([]));
+    }
+    let saved = call("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([COAL_STORE, EMPTY_ROOM]));
+}
+
+fn walks_from_one_level_to_the_other(call: &mut dyn FnMut(&str, Value) -> Value) {
+    let place = |call: &mut dyn FnMut(&str, Value) -> Value| {
+        let player = call("tickora_get_entity", json!({ "index": 0, "generation": 0 }));
+        let parts = player["components"].as_array().unwrap().iter();
+        let mut parts = parts.filter(|part| part["name"] == "location");
+        let fields = parts.next().unwrap()["fields"].clone();
+        ["x", "y"].map(|axis| fields[axis].as_f64().unwrap().round())
+    };
+    let exits = |call: &mut dyn FnMut(&str, Value) -> Value| {
+        let found = call("tickora_query", json!({ "components": ["exit"] }));
+        found["total"].as_u64().unwrap()
+    };
+    call("tickora_reset", json!({ "seed": 1, "start": "empty_room" }));
+    assert_eq!((place(call), exits(call)), ([150.0, 400.0], 1));
+    let walk = json!([{ "type": "move", "forward": 1, "right": 0 }]);
+    call("tickora_step", json!({ "ticks": 20, "inputs": walk }));
+    assert_eq!(exits(call), 1);
+    let stand = json!([{ "type": "move", "forward": 0, "right": 0 }]);
+    call("tickora_step", json!({ "ticks": 40 }));
+    call("tickora_step", json!({ "ticks": 1, "inputs": stand }));
+    assert_eq!(exits(call), 0, "still in the first level");
+    let [x, y] = place(call);
+    assert!(x >= 600.0 && y == 300.0, "{x} {y}");
+}
+
+fn takes_a_level_back_after_the_walk(call: &mut dyn FnMut(&str, Value) -> Value, game: &Path) {
+    let made = call(
+        "tickora_new_level",
+        json!({ "name": "Trial", "copy_of": COAL_STORE }),
+    );
+    let trial = made["level"].as_str().unwrap();
+    call("tickora_save_project", json!({}));
+    let start = json!({ "seed": 1, "start": "trial" });
+    call("tickora_reset", start);
+    let walk = json!([{ "type": "move", "forward": 1, "right": 0 }]);
+    call("tickora_step", json!({ "ticks": 20, "inputs": walk }));
+    call("tickora_undo", json!({}));
+    call(
+        "tickora_set_level",
+        json!({ "level": COAL_STORE, "name": "Coal cellar" }),
+    );
+    let saved = call("tickora_save_project", json!({}));
+    assert_eq!(saved["written"], json!([COAL_STORE, trial]));
+    assert!(!game.join(trial).exists() && game.join(COAL_STORE).exists());
+    call("tickora_reset", json!({ "seed": 1, "start": "coal_store" }));
+}
+
+#[test]
+fn an_agent_alone_makes_a_second_level_and_walks_into_it() {
+    let game = a_copy_of_the_game("two-levels");
+    let mut agent = Agent::start(&game.0);
+    let mut call = |tool: &str, arguments: Value| agent.call(tool, arguments);
+    makes_a_second_level_and_joins_it(&mut call);
+    walks_from_one_level_to_the_other(&mut call);
+    takes_a_level_back_after_the_walk(&mut call, &game.0);
+}
+
+#[test]
+fn with_the_editor_open_the_second_level_is_joined_walked_and_played_in_a_window() {
+    let game = a_copy_of_the_game("two-levels-linked");
+    let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let project = OpenProject::open(&game.0).unwrap();
+    let shown = project.file().to_string();
+    let linked = LinkedGame::new::<Window>(&game.0)
+        .adding(added::to_the_level)
+        .with_program(Path::new(EDITOR));
+    let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
+        .unwrap()
+        .with_game(Some(linked))
+        .with_play_apart(NEVER_DONE);
+    editor.frame(Vec::new());
+    editor.app_mut().link_agents();
+    let agent = Agent::start(&game.0);
+    let mut both = Both { editor, agent };
+    let mut call = |tool: &str, arguments: Value| both.call(tool, arguments);
+    makes_a_second_level_and_joins_it(&mut call);
+    walks_from_one_level_to_the_other(&mut call);
+    takes_a_level_back_after_the_walk(&mut call, &game.0);
+
+    let mut play = json!({ "do": "start", "in": "window", "level": COAL_STORE, "wait_seconds": 0 });
+    let asked = both.call("tickora_play", play.clone());
+    assert_eq!(
+        (&asked["answer"], &asked["playing"]),
+        (&json!("waiting"), &json!(false))
+    );
+    both.person_presses("Play");
+    play["question"] = asked["question"].clone();
+    let playing = both.call("tickora_play", play);
+    assert_eq!(
+        (&playing["answer"], &playing["in"]),
+        (&json!("yes"), &json!("window"))
+    );
+    assert_eq!(playing["level"], COAL_STORE);
+    let still = both.editor.app_mut().project_mut().unwrap();
+    assert_eq!(still.file().as_str(), shown);
+    let ended = both.call("tickora_play", json!({ "do": "stop" }));
+    assert_eq!(
+        (&ended["playing"], &ended["broke"]),
+        (&json!(false), &Value::Null)
+    );
+    assert_eq!(ended["level"], COAL_STORE);
+}

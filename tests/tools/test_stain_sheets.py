@@ -107,6 +107,46 @@ class DrawTest(unittest.TestCase):
             self.assertGreater(first.max(), 0.3, name)
 
 
+class NumberTest(unittest.TestCase):
+    SHAPE = (240, 240)
+
+    def drawn(self, seed=1, **options):
+        return draw.chalk(self.SHAPE, np.random.default_rng(seed), **options)["alpha"]
+
+    def test_every_digit_can_be_written_and_none_looks_like_another(self):
+        solid = {}
+        for digit in "0123456789":
+            made = self.drawn(mark="digits", digits=digit, thicker=1.7)
+            self.assertGreater(made.max(), 0.7, digit)
+            solid[digit] = cut.soft(made, 6.0)
+        for one in solid:
+            for other in solid:
+                if one < other:
+                    self.assertGreater(np.abs(solid[one] - solid[other]).max(), 0.12, one + other)
+
+    def test_an_arrow_has_its_head_on_the_side_it_points_to(self):
+        half = self.SHAPE[0] // 2
+        ink = {way: self.drawn(mark="arrow", way=way, thicker=1.5) for way in ("right", "left", "ahead")}
+        self.assertGreater(ink["right"][:, half:].sum(), 1.3 * ink["right"][:, :half].sum())
+        self.assertGreater(ink["left"][:, :half].sum(), 1.3 * ink["left"][:, half:].sum())
+        self.assertGreater(ink["ahead"][:half].sum(), 1.3 * ink["ahead"][half:].sum())
+
+    def test_worn_chalk_is_rubbed_thin_and_still_there(self):
+        for entry in SPEC["kinds"]["number"]["pieces"]:
+            options = entry["options"]
+            self.assertTrue(options["worn"])
+            fresh = self.drawn(**{**options, "worn": False})
+            worn = self.drawn(**options)
+            self.assertTrue((worn <= fresh + 1e-9).all())
+            self.assertLess(worn.sum(), 0.9 * fresh.sum(), options)
+            self.assertGreater(worn.sum(), 0.35 * fresh.sum(), options)
+
+    def test_the_numbers_are_darker_than_tallies_and_fit_a_sheet_of_1024(self):
+        kind = SPEC["kinds"]["number"]
+        self.assertLess(max(kind["color"]), 0.75 * max(SPEC["kinds"]["chalk"]["color"]))
+        self.assertLessEqual(max(kind["sheet"]), 1024)
+
+
 class SheetTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -221,13 +261,25 @@ class MineListTest(unittest.TestCase):
         self.assertEqual(seen, set(SPEC["kinds"]))
         self.assertEqual(len({json.dumps(lists) for lists in SPEC["places"].values()}), len(places))
 
+    def test_a_cross_in_chalk_is_broad_and_worn_and_no_line_of_it_is_whole(self):
+        crosses = [index for index, entry in enumerate(SPEC["kinds"]["chalk"]["pieces"]) if entry["options"]["mark"] == "cross"]
+        self.assertEqual(crosses, [8, 9])
+        with Image.open(ROOT / "assets/gen/stains/textures/marks/chalk.png") as sheet:
+            alpha = np.asarray(sheet.getchannel("A"), dtype=float) / 255.0
+        side = alpha.shape[0] // 4
+        for index in crosses:
+            cell = alpha[index // 4 * side:(index // 4 + 1) * side, index % 4 * side:(index % 4 + 1) * side]
+            inked = cell[cell > 0.05]
+            self.assertLess(float(np.mean(inked > 0.8)), 0.18, index)
+            self.assertGreater(float(cell.sum()) / side**2, 0.01, index)
+
     def test_chalk_writes_no_words(self):
         for entry in SPEC["kinds"]["chalk"]["pieces"]:
             self.assertRegex(entry["options"].get("digits", "1"), re.compile(r"^[0-9]{1,2}$"))
 
     def test_the_sheets_stay_inside_their_memory(self):
         total = sum(stain_sheets.texels(SPEC, name, 2048) for name in SPEC["kinds"]) * stain_sheets.LEVELS * 4 / stain_sheets.MEGABYTE
-        self.assertLess(total, 210)
+        self.assertLess(total, 220)
 
 
 if __name__ == "__main__":

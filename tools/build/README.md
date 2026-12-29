@@ -16,4 +16,4 @@ It runs the steps of `night_builds.json` one at a time: first the final code, th
 - It deletes nothing. When disk or memory is short, the step is left out and the table says what is missing.
 - Do not click into its window: Windows halts a program while its text is selected.
 - First trial, in this order: `python -I -m unittest discover -s tests/tools -p test_night_builds.py`, `--dry-run`, `--only final-format`. Then `--only final-build`, touch the mouse a minute after it started, and see in the Task Manager that no `cargo.exe` or `rustc.exe` is left.
-- Not in it: Linux, Blender bakes, frame times, `pitch-mine`, and the stain pictures, whose `--fetch` writes to `specs/`.
+- Not in it: Linux, Blender bakes, frame times, and the stain pictures, whose `--fetch` writes to `specs/`.

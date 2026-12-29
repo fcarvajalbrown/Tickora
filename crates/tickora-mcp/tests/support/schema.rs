@@ -158,6 +158,14 @@ pub fn validate_result(
     Ok(())
 }
 
+const NEEDS_A_GAME_OR_AN_EDITOR: [&str; 5] = [
+    "tickora_new_project",
+    "tickora_delete_file",
+    "tickora_set_project",
+    "tickora_play",
+    "tickora_package",
+];
+
 pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value) {
     let audio_scenario = json!({
         "host": host,
@@ -231,6 +239,38 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "name": "Hall", "set": { "fog_density": 0.5 } }),
         ),
         ("tickora_set_level", json!({ "name": "Hall" })),
+        ("tickora_read_script", json!({})),
+        (
+            "tickora_set_event",
+            json!({
+                "when": "started", "once": true,
+                "do": [{ "say": "Run." }, { "wait": 1.5 }, { "object": "level", "action": "lose" }],
+            }),
+        ),
+        ("tickora_read_script", json!({})),
+        ("tickora_check", json!({})),
+        ("tickora_read_material", json!({})),
+        (
+            "tickora_set_material",
+            json!({ "name": "rock", "set": { "rough": 0.3, "color": [1, 0.5, 0.5] } }),
+        ),
+        ("tickora_read_material", json!({ "name": "rock" })),
+        ("tickora_read_item", json!({})),
+        (
+            "tickora_set_item",
+            json!({ "name": "fuse", "set": { "label": "fuse", "model": "meshes/a.glb" } }),
+        ),
+        ("tickora_read_item", json!({ "name": "fuse" })),
+        ("tickora_read_meter", json!({})),
+        (
+            "tickora_set_meter",
+            json!({ "name": "fear", "set": { "label": "Fear" } }),
+        ),
+        ("tickora_read_meter", json!({ "name": "fear" })),
+        (
+            "tickora_write_script",
+            json!({ "text": "fn level_started(me, who) { if true { say(\"No.\"); } }" }),
+        ),
         (
             "tickora_place_object",
             json!({
@@ -249,6 +289,11 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ),
         ("tickora_undo", json!({})),
         ("tickora_redo", json!({})),
+        ("tickora_new_level", json!({ "name": "Yard" })),
+        (
+            "tickora_new_level",
+            json!({ "name": "Zone", "copy_of": "levels/main.level.json" }),
+        ),
     ];
     let folder = Folder::new(&format!("schemas-{host}"));
     for era in [
@@ -272,6 +317,16 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         let id = &listed["structuredContent"]["objects"][0]["id"];
         for (tool, arguments) in [
             ("tickora_set_object", json!({ "id": id, "at": [1, 2, 3] })),
+            (
+                "tickora_copy_objects",
+                json!({ "ids": [id], "move_by": [0, 0, 5] }),
+            ),
+            (
+                "tickora_set_object",
+                json!({ "ids": [id], "move_by": [0, 0, 5] }),
+            ),
+            ("tickora_delete_object", json!({ "ids": [id] })),
+            ("tickora_undo", json!({})),
             ("tickora_delete_object", json!({ "id": id })),
             ("tickora_save_project", json!({})),
         ] {
@@ -282,6 +337,7 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             called.insert(tool.to_string());
         }
         std::fs::remove_dir_all(folder.path().join("room")).unwrap();
+        called.extend(NEEDS_A_GAME_OR_AN_EDITOR.map(str::to_string));
         assert_eq!(called, schemas.keys().cloned().collect());
         assert!(client.finish().success());
     }

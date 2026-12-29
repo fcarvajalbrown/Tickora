@@ -1,0 +1,141 @@
+use std::path::PathBuf;
+use std::time::Instant;
+
+use starter_game::cellar::Cellar;
+use starter_game::look::{self, Eye};
+use tickora_app::Place;
+use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
+
+const USAGE: &str = "places (draw DIR | time [ROUNDS]) [WIDTH HEIGHT]\n\
+Twenty places of the starter with the lamp lit, drawn without a window. \
+draw writes one picture of each; time prints the median and the 99th percentile of a frame of each.";
+const USUAL: (u32, u32) = (1920, 1080);
+const WARMING_FRAMES: usize = 40;
+const HELD_FRAMES: usize = 60;
+const EYES_CM: f64 = 165.0;
+
+struct View {
+    name: &'static str,
+    level: &'static str,
+    at: [f64; 2],
+    yaw: f64,
+    pitch: f64,
+}
+
+const fn view(name: &'static str, level: &'static str, at: [f64; 2], yaw: f64, pitch: f64) -> View {
+    View {
+        name,
+        level,
+        at,
+        yaw,
+        pitch,
+    }
+}
+
+const PLACES: [View; 20] = [
+    view("start", "cellar", [2_540.0, 260.0], 140.0, -8.0),
+    view("hall", "cellar", [1_300.0, 1_120.0], 90.0, -4.0),
+    view("way_out", "cellar", [300.0, 960.0], -90.0, 4.0),
+    view("lantern", "cellar", [2_540.0, 560.0], -159.0, -6.0),
+    view("lantern_near", "cellar", [2_040.0, 420.0], -138.0, -28.0),
+    view("ring", "cellar", [2_100.0, 1_060.0], 0.0, -10.0),
+    view("ring_corner", "cellar", [2_500.0, 1_900.0], 180.0, -6.0),
+    view("oil", "cellar", [2_330.0, 2_540.0], 128.0, -20.0),
+    view("oil_room", "cellar", [2_540.0, 2_860.0], -140.0, -4.0),
+    view("middle_room", "cellar", [930.0, 1_500.0], 20.0, 2.0),
+    view("pillars", "cellar", [1_330.0, 2_860.0], -150.0, -8.0),
+    view("west", "cellar", [900.0, 340.0], 30.0, -6.0),
+    view("door", "cellar", [1_120.0, 900.0], 180.0, -4.0),
+    view("hatch", "cellar", [520.0, 640.0], -120.0, 16.0),
+    view("small_room", "small_room", [120.0, 180.0], 50.0, -4.0),
+    view("key", "small_room", [490.0, 500.0], 43.0, -36.0),
+    view("key_near", "small_room", [600.0, 604.0], 43.0, -66.0),
+    view("note", "small_room", [150.0, 440.0], 163.0, -14.0),
+    view("lamp", "small_room", [460.0, 330.0], 130.0, 14.0),
+    view("workshop", "workshop", [110.0, 340.0], -50.0, -14.0),
+];
+
+fn scenes() -> Result<Vec<(&'static str, Scene3)>, String> {
+    PLACES
+        .into_iter()
+        .map(|view| {
+            let cellar = Cellar::at(1, Place::named(view.level))?;
+            let [x, y] = view.at;
+            let eye = Eye {
+                at: [x, y, EYES_CM],
+                yaw: view.yaw,
+                pitch: view.pitch,
+                ..look::eye(&cellar)
+            };
+            Ok((view.name, look::scene(&cellar, 0, eye)))
+        })
+        .collect()
+}
+
+fn draw(renderer: &Renderer, folder: PathBuf, (width, height): (u32, u32)) -> Result<(), String> {
+    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    for (name, scene) in scenes()? {
+        let display = Display::default();
+        let lit = ViewMode::Lit;
+        let (image, _) = renderer.render3(&scene, &scene.camera, lit, &display, width, height)?;
+        let file = folder.join(format!("{name}.png"));
+        std::fs::write(&file, image.to_png()?).map_err(|error| error.to_string())?;
+        println!("{}", file.display());
+    }
+    Ok(())
+}
+
+fn time(renderer: &Renderer, rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
+    let mut target = renderer.offscreen(width, height)?;
+    let scenes = scenes()?;
+    let mut times = vec![Vec::new(); scenes.len()];
+    for _ in 0..rounds {
+        for ((_, scene), times) in scenes.iter().zip(&mut times) {
+            for frame in 0..WARMING_FRAMES + HELD_FRAMES {
+                let started = Instant::now();
+                let display = Display::default();
+                let lit = ViewMode::Lit;
+                renderer.draw3(&mut target, scene, &scene.camera, lit, &display, &[])?;
+                if frame >= WARMING_FRAMES {
+                    times.push(started.elapsed().as_secs_f64() * 1_000.0);
+                }
+            }
+        }
+    }
+    println!("{}, {width}x{height}", renderer.info().name);
+    for ((name, scene), times) in scenes.iter().zip(&mut times) {
+        times.sort_by(f64::total_cmp);
+        let meshes = scene.instances.iter();
+        let triangles: usize = meshes.map(|it| it.mesh.triangle_count()).sum();
+        println!(
+            "{name:<12} median_ms {:6.3}  p99_ms {:6.3}  triangles {triangles}",
+            times[times.len() / 2],
+            times[(times.len() - 1) * 99 / 100],
+        );
+    }
+    Ok(())
+}
+
+fn main() -> Result<(), String> {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let number = |at: usize| -> Result<Option<u32>, String> {
+        let given = arguments.get(at).map(|given| given.parse());
+        given.transpose().map_err(|_| USAGE.to_string())
+    };
+    let size = match (number(2)?, number(3)?) {
+        (Some(width), Some(height)) => (width, height),
+        _ => USUAL,
+    };
+    let renderer = Renderer::new(AdapterChoice::from_env()?)?;
+    match arguments.first().map(String::as_str) {
+        Some("draw") => {
+            let folder = arguments.get(1).ok_or(USAGE)?;
+            draw(&renderer, PathBuf::from(folder), size)
+        }
+        Some("time") => {
+            let rounds = number(1)?.unwrap_or(5).max(1);
+            time(&renderer, rounds as usize, size)
+        }
+        _ => Err(USAGE.to_string()),
+    }
+}

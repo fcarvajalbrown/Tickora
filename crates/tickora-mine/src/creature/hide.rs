@@ -2,7 +2,10 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_render::{Image, Layer, Material, MeshInstance, Scene3};
 
-use super::{Detailed, Joint, TICKS_A_SECOND, apart, flag, material, mix, smooth, towards, turn};
+use super::{
+    Detailed, Joint, TICKS_A_SECOND, apart, flag, material, mix, smooth, towards, turn,
+    without_a_body,
+};
 use crate::component::Hide;
 use crate::hide::{DROP_TICKS, Stage};
 use crate::shared;
@@ -178,6 +181,10 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     scene.instances.push(instance);
 }
 
+pub(crate) fn stand_in(scene: &mut Scene3) {
+    scene.instances.push(without_a_body(MESH_NAME));
+}
+
 pub fn repose(scene: &mut Scene3, body: Option<&Body>) {
     if let (true, Some(body)) = (vanish(scene), body) {
         appear(scene, body);
@@ -217,7 +224,7 @@ fn materials() -> [(String, Material); 3] {
     [
         material("hide_skin", 0.34, 0.62),
         material("hide_belly", 0.20, 0.60),
-        material("hide_wet", 0.75, 0.80),
+        material("hide_wet", 1.6, 0.65),
     ]
 }
 

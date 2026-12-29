@@ -105,6 +105,7 @@ fn lamplit(camera: PerspectiveCamera) -> Result<Scene3, String> {
             specular_color: None,
             cast_specular: false,
             affected_by_ssao: true,
+            kept_in: None,
         }],
         spots: vec![lamp([430.0, -110.0, 272.0], [1.0, 0.78, 0.5], 2.5, 900.0)],
         textures: textures(&TEXTURES)?,

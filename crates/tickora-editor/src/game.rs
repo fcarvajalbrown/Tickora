@@ -5,7 +5,8 @@ use std::sync::Once;
 use std::time::Duration;
 
 use tickora_app::{
-    Action, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture, Running,
+    Action, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture, Place,
+    Running,
 };
 use tickora_level::{Added, Source};
 use tickora_project::Warning;
@@ -28,9 +29,11 @@ pub trait Guest {
     fn frame(&mut self, elapsed: Duration) -> Action;
     fn draw(&mut self, width: u32, height: u32) -> Picture;
     fn everything(&mut self, width: u32, height: u32) -> Picture;
+    fn to_load(&mut self, width: u32, height: u32) -> Option<Picture>;
     fn record_to(&mut self, path: PathBuf);
     fn open_sound(&mut self);
     fn ticks(&self) -> u64;
+    fn change(&mut self, project: &Path, start: &str) -> Result<(), String>;
 }
 
 impl<G: Game> Guest for Running<G> {
@@ -78,6 +81,10 @@ impl<G: Game> Guest for Running<G> {
         Running::everything(self, width, height)
     }
 
+    fn to_load(&mut self, width: u32, height: u32) -> Option<Picture> {
+        Running::to_load(self, width, height)
+    }
+
     fn record_to(&mut self, path: PathBuf) {
         self.game_mut().stage_mut().record_to(path);
     }
@@ -88,6 +95,16 @@ impl<G: Game> Guest for Running<G> {
 
     fn ticks(&self) -> u64 {
         self.game().stage().ticks()
+    }
+
+    fn change(&mut self, project: &Path, start: &str) -> Result<(), String> {
+        Running::change(
+            self,
+            Place {
+                project: Some(project),
+                start: Some(start),
+            },
+        )
     }
 }
 

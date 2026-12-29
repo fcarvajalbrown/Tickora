@@ -29,7 +29,7 @@ use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::{Play, SESSION};
-use tickora_project::{Author, Command, Edit, Field, Hundredths, ObjectId};
+use tickora_project::{Author, Backups, Command, Edit, Field, Hundredths, ObjectId, Why};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::{ASKED_FOR_SOUND, Does, NOTCH, RIGHT_DOWN, RIGHT_UP, Walker, points_at};
 
@@ -483,7 +483,8 @@ fn a_click_beside_the_view_gives_the_keys_to_the_editor() {
     let mut desk = Desk::new("play-beside");
     desk.start();
     desk.click_the_view();
-    assert!(desk.play().has_the_keyboard());
+    desk.key(Key::M, true, Modifiers::NONE);
+    assert!(desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
     desk.click(pos2(SIZE.0 as f32 - 20.0, SIZE.1 as f32 / 2.0));
     assert!(!desk.play().has_the_keyboard());
 }
@@ -586,6 +587,45 @@ fn a_question_takes_the_keys_from_the_game() {
     desk.editor.app_mut().close(Panel::Viewport);
     drop(desk.editor);
     assert_eq!(done(&played), []);
+}
+
+#[test]
+fn a_script_changed_just_before_play_is_the_one_that_is_played() {
+    let mut desk = Desk::new("play-script");
+    let file = cellar::LEVEL.replace(".level.json", ".rhai");
+    let text = "fn f(me, who) {}";
+    std::fs::write(desk.folder.file(&file), text).unwrap();
+    let played = desk.start();
+    assert_eq!(std::fs::read_to_string(played.join(&file)).unwrap(), text);
+}
+
+#[test]
+fn a_backup_is_made_before_each_play_and_none_when_nothing_changed() {
+    let mut desk = Desk::new("play-backup");
+    desk.editor.app_mut().keep_backups();
+    let file = cellar::LEVEL.replace(".level.json", ".rhai");
+    let script = AssetPath::new(&file).unwrap();
+    for text in ["fn one(me, who) {}", "fn two(me, who) {}"] {
+        let words = Edit::Script(Some(text.to_string()));
+        let commands = vec![Command::new(&script, words)];
+        let project = desk.project();
+        project.run(Author::Person, "Write", commands).unwrap();
+        for _ in 0..2 {
+            desk.start();
+            desk.click_the_view();
+            desk.key(Key::Escape, true, Modifiers::NONE);
+            assert!(!desk.is_playing());
+        }
+    }
+    let all = Backups::open(desk.folder.path()).unwrap().all().unwrap();
+    let before_play = all.iter().filter(|it| it.why() == Why::Play);
+    let kept = before_play.map(|it| it.read_files().unwrap());
+    let kept: Vec<Vec<(AssetPath, Vec<u8>)>> = kept.collect();
+    let copy = |text: &str| vec![(script.clone(), text.as_bytes().to_vec())];
+    assert_eq!(
+        kept,
+        [copy("fn two(me, who) {}"), copy("fn one(me, who) {}")]
+    );
 }
 
 #[test]

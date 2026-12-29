@@ -20,7 +20,8 @@ use crate::term::Term;
 use crate::{thread, tty};
 use vte::ansi;
 
-/// Max bytes to read from the PTY before forced terminal synchronization.
+/// Bytes the pipe of a Windows console holds.
+#[cfg(windows)]
 pub(crate) const READ_BUFFER_SIZE: usize = 0x10_0000;
 
 /// Max bytes to read from the PTY while the terminal is locked.
@@ -139,7 +140,7 @@ where
                 Some(terminal) => terminal,
                 None => terminal.insert(match self.terminal.try_lock_unfair() {
                     // Force block if we are at the buffer size limit.
-                    None if unprocessed >= READ_BUFFER_SIZE => self.terminal.lock_unfair(),
+                    None if unprocessed >= buf.len() => self.terminal.lock_unfair(),
                     None => continue,
                     Some(terminal) => terminal,
                 }),
@@ -205,7 +206,7 @@ where
     pub fn spawn(mut self) -> JoinHandle<(Self, State)> {
         thread::spawn_named("PTY reader", move || {
             let mut state = State::default();
-            let mut buf = [0u8; READ_BUFFER_SIZE];
+            let mut buf = [0u8; MAX_LOCKED_READ];
 
             let poll_opts = PollMode::Level;
             let mut interest = PollingEvent::readable(0);

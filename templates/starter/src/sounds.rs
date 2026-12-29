@@ -1,8 +1,9 @@
 use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
+use tickora_assets::AssetPath;
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SoundId,
+    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, Score, SoundBank, SoundDef, SoundId,
     SubmixId, Variation,
 };
 use tickora_core::fx::Fx;
@@ -23,7 +24,9 @@ const ONCE: [(&str, i32); 9] = [
     ("caught", EVERYWHERE),
     ("escaped", EVERYWHERE),
 ];
+const MADE_BY_THE_PLAYER: [&str; 3] = ["step_walk", "step_run", "lamp"];
 const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
+const NUMBERED_LAST: [&str; 5] = ["door_locked", "key", "lock_turn", "paper", "save"];
 const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
 
 pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
@@ -39,7 +42,9 @@ pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
     let mut sounds: Vec<(String, &str, i32, Envelope)> = own
         .map(|(name, reach, envelope)| (name.to_string(), name, reach, envelope))
         .collect();
-    for recording in ASSETS.sounds.keys() {
+    let mut recordings: Vec<&String> = ASSETS.sounds.keys().collect();
+    recordings.sort_by_key(|name| NUMBERED_LAST.contains(&name.as_str()));
+    for recording in recordings {
         for reach in PLACED_REACHES {
             for (is_loop, envelope) in [(false, Envelope::default()), (true, fades)] {
                 sounds.push((
@@ -114,7 +119,15 @@ fn add(
         attenuation,
         submix: SubmixId::MASTER,
     };
-    bank.add(name, sound).map(|_| ())
+    let id = bank.add(name, sound)?;
+    if MADE_BY_THE_PLAYER.contains(&name) {
+        bank.set_echo(id, Fx::ONE);
+    }
+    Ok(())
+}
+
+pub fn music(file: &str) -> Option<&'static Arc<Score>> {
+    ASSETS.music.get(&AssetPath::new(file).ok()?)
 }
 
 pub fn ticks_of(file: &str) -> Option<u32> {

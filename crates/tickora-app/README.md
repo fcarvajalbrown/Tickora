@@ -81,6 +81,7 @@ fn wall() -> Mesh {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0; 2]; 4],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: None,
         }],
     }
@@ -167,6 +168,7 @@ impl Game for LookAround {
                 specular_color: None,
                 cast_specular: true,
                 affected_by_ssao: false,
+                kept_in: None,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
@@ -175,6 +177,7 @@ impl Game for LookAround {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: self.stage.ticks(),
             ..Scene3::new(camera)
         };
@@ -193,7 +196,9 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `shaders`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
+
+`preload` adds to the first scene what the game will draw later, and the window builds it all before the first picture. `shaders` is a number that changes with every setting that needs other shaders, such as *Depth in walls*. The first time the window sees a new number it loads again, before the next picture, so the stop falls behind the menu.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
 
@@ -215,6 +220,12 @@ A game that reads its levels from files can set `HAS_PROJECT`. `--project FOLDER
 
 The same keys and frame times give the same hashes in a window and here.
 
+## A picture the renderer refuses
+
+`Scene3::check` says what the renderer refuses, such as an exposure of 0. When a game hands one over, the window keeps the last good picture and the game goes on. The reason goes to the console once and to `log.txt` at most once a second. After a whole second with nothing but refused pictures the game ends and says why.
+
+`pictures::play_in_pictures` finds such a picture before a player does: it plays a game with a bot, asks about every tick and draws those around each change. [Making a game](../../docs/making-a-game.md#10-see-that-every-picture-can-be-drawn) shows it.
+
 ## Command line
 
 | Option | Effect |
@@ -235,9 +246,11 @@ The same keys and frame times give the same hashes in a window and here.
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read. A name alone is looked for among the saved sessions |
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
-Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\Tickora\<NAME>` on Windows and `~/.local/share/tickora/<NAME>` on Linux. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
+Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\<FOLDER>` on Windows and `~/.local/share/<FOLDER>` on Linux, where `Game::FOLDER` is the title unless the game says otherwise, without the characters a folder cannot have. `data::home` copies what an older build kept in `Tickora/<NAME>` there once and leaves the old folder as it was. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
 
-`Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write_behind` keeps it without stopping the game and `written` says when it is on the disk or why it is not, `read_the_newest` waits for it and reads it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `templates/starter/src/pause.rs` is one way.
+`Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write_behind` keeps it without stopping the game and `written` says when it is on the disk or why it is not, `read_the_newest` waits for it and reads it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `Front` offers the two of `front::SAVES`.
+
+The screens every game needs are here too. `Front` is the title, the pause, the list of saves and the settings; `PackPage` and `JournalPage` show rows the game gives them and answer what was asked for; `Reader` draws a letter and starts a new sheet at a row `[new_page]`. `settings::Chosen` keeps the settings in `settings.txt`. `screens::Look` holds the colours of all of them. `Words` gives each of them its texts in the language the player chose, from the `Language`s given to `Chosen::with_languages`; `docs/design/words.md` has the file. They change nothing in the simulation themselves. `templates/starter/src/game.rs` uses all of it, and the coal mine draws its own menus with the same `Look`.
 
 When a tick panics, the session keeps the hashes of the last whole tick and the reason, as `broke=` in the `.txt`. `--replay` then runs that tick too and prints `broke in tick N: reason`. It is a match when the same reason comes back. What the simulation looks like halfway through that tick is not compared, and `replay_lines` is left out.
 

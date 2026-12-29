@@ -56,7 +56,8 @@ impl Bot {
         let still_near = way(self.grid(), lift).is_none_or(|now| {
             way(&fallen, lift).is_some_and(|steps| steps <= now + LONGER_WAY_TILES)
         });
-        let worth_it = still_near && after >= before.saturating_add(WORTH_DROPPING_TILES);
+        let cuts_it_off = after >= before.saturating_add(WORTH_DROPPING_TILES);
+        let worth_it = still_near && (cuts_it_off || self.would_land_on_it(roof, hunter.tile));
         if worth_it {
             self.watch(&KNOCK);
         }
@@ -69,6 +70,11 @@ impl Bot {
             self.tally.add("knocks tried", 1);
             self.use_it();
         }
+    }
+
+    fn would_land_on_it(&self, roof: Tile, hunter: Tile) -> bool {
+        let one_step = roof.neighbours().contains(&hunter);
+        one_step && self.tile() != hunter && self.gap(roof) < self.gap(self.tile())
     }
 
     fn bare_roofs(&self) -> Vec<Tile> {

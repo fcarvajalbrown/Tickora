@@ -22,8 +22,8 @@
   },
   "ignored_changes": ["*.md", "docs", "notes", "assets/brand/press", "tools/build", "tests/tools/test_night_builds.py"],
   "trees": {
-    "merge": {"folder": "work/trees/merge", "target": "target/merge", "branch": "overnight/merge", "head": "7883cede4ec3b9036ce1832bc1a397c09780f28b"},
-    "joined": {"folder": "work/trees/joined", "target": "target/joined", "branch": "overnight/joined", "head": "5010ebd378c2892f7eeea0e07f87732e7ec6fbc4"},
+    "merge": {"folder": "work/trees/merge", "target": "target/merge", "branch": "overnight/merge", "head": "70dfa22b6f3e76832cf23eb4d5e30f07ea9299a1"},
+    "joined": {"folder": "work/trees/joined", "target": "target/joined", "branch": "overnight/joined", "head": "a25450a1dac9f92dcb6aea226b0b331dce9ffba4"},
     "corner": {"folder": "work/trees/models", "target": "target/models", "branch": "overnight/corner-kit", "head": "71e0e2dce31abe59ada5637bd32a5e2d95f48c80"}
   },
   "steps": [

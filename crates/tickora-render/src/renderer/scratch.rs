@@ -9,6 +9,7 @@ pub(super) enum Slot {
     Light,
     Depth,
     Aired,
+    Mirrored,
     Haze,
     Normals,
     HalfDepth,
@@ -17,6 +18,7 @@ pub(super) enum Slot {
     Bloom(usize),
     BloomAcross(usize),
     Shown(wgpu::TextureFormat),
+    Lowered(wgpu::TextureFormat),
 }
 
 type Kept = ((u32, u32), wgpu::TextureView);
@@ -57,7 +59,7 @@ impl Scratch {
             Slot::HalfDepth => HALF_DEPTH_FORMAT,
             Slot::OpenHalf(_) => OPEN_HALF_FORMAT,
             Slot::Open => OPEN_FORMAT,
-            Slot::Shown(format) => format,
+            Slot::Shown(format) | Slot::Lowered(format) => format,
             _ => LIGHT_FORMAT,
         };
         let view = self
@@ -65,6 +67,12 @@ impl Scratch {
             .create_view(&wgpu::TextureViewDescriptor::default());
         kept.insert(slot, (size, view.clone()));
         view
+    }
+
+    pub(super) fn made(&self, slot: Slot, size: (u32, u32)) -> Option<wgpu::TextureView> {
+        let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        let (made, view) = kept.get(&slot)?;
+        (*made == size).then(|| view.clone())
     }
 
     pub(super) fn shadow_maps(&self, device: &wgpu::Device, side: u32, count: u32) -> ShadowMaps {
@@ -106,6 +114,11 @@ impl Scratch {
         layers: u32,
     ) -> wgpu::Texture {
         self.made.fetch_add(1, Ordering::Relaxed);
+        let read = if format == LIGHT_FORMAT {
+            wgpu::TextureUsages::COPY_SRC
+        } else {
+            wgpu::TextureUsages::empty()
+        };
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some("tickora scratch"),
             size: wgpu::Extent3d {
@@ -117,7 +130,9 @@ impl Scratch {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | read,
             view_formats: &[],
         })
     }

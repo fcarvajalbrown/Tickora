@@ -1,15 +1,19 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
-use tickora_assets::{AssetPath, AssetSet, placeholder};
-use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
-use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
-use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_assets::{AssetPath, AssetSet, material_name, placeholder};
+use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning};
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
+use tickora_render::{Mesh, MeshInstance, PointLight, Scene3, SpotLight};
 
+use crate::decals::Decal;
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
 use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
+
+pub const SHADOWED_SPOTS: usize = 4;
 
 #[derive(Clone, Copy)]
 pub struct Source<'a> {
@@ -34,7 +38,25 @@ pub(crate) enum Part {
     StandIn(MeshInstance, String),
     Point(PointLight),
     Spot(SpotLight),
+    Decal(Decal),
     Nothing,
+}
+
+type InPlace = (Arc<Mesh>, String);
+
+fn dressed(mesh: &Arc<Mesh>, table: Table, assets: &AssetSet) -> Result<Arc<Mesh>, InPlace> {
+    let Some(file) = table.text("material").filter(|file| !file.is_empty()) else {
+        return Ok(mesh.clone());
+    };
+    let name = AssetPath::new(file).ok();
+    let name = name.as_ref().and_then(material_name);
+    match name.filter(|name| assets.materials.contains_key(*name)) {
+        Some(name) => Ok(assets.dressed(mesh, name)),
+        None => {
+            let reason = format!("shows the material of its model: {file} is not there");
+            Err((mesh.clone(), reason))
+        }
+    }
 }
 
 fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String> {
@@ -43,8 +65,8 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
         Ok(mesh) if mesh.triangle_count() == 0 => {
             return Err(format!("{file} has no triangles"));
         }
-        Ok(mesh) => Ok(mesh.clone()),
-        Err(error) => Err(format!("is drawn as a placeholder: {error}")),
+        Ok(mesh) => dressed(mesh, table, assets),
+        Err(error) => Err((placeholder(), format!("is drawn as a placeholder: {error}"))),
     };
     let scale = table.fixed("scale").ok_or("has no scale")?;
     let placed = |mesh| {
@@ -55,7 +77,7 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
     };
     Ok(match mesh {
         Ok(mesh) => Part::Mesh(placed(mesh)),
-        Err(reason) => Part::StandIn(placed(placeholder()), reason),
+        Err((mesh, reason)) => Part::StandIn(placed(mesh), reason),
     })
 }
 
@@ -78,6 +100,9 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
             .ok_or_else(|| unfit.to_string()),
         "spot_light" => objects::spot_light(object, table)
             .map(Part::Spot)
+            .ok_or_else(|| unfit.to_string()),
+        "decal" => objects::decal(object, table)
+            .map(Part::Decal)
             .ok_or_else(|| unfit.to_string()),
         "tiles" | "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
@@ -107,8 +132,18 @@ impl LevelView {
                 Mark::new(&lens, object, kind, objects::place(object))
             })
             .collect();
-        let points = parts.points.into_iter().map(|(_, light)| light).collect();
-        let spots = parts.spots.into_iter().map(|(_, light)| light).collect();
+        let has_letters = source.level.objects().any(|it| it.kind() == "tiles");
+        let is_lit = |id: &ObjectId| {
+            let lit = source
+                .level
+                .object(id)
+                .and_then(|it| it.get(source.kinds, "lit"));
+            has_letters || lit != Some(&Value::Flag(false))
+        };
+        let points = parts.points.into_iter().filter(|(id, _)| is_lit(id));
+        let points = points.map(|(_, light)| light).collect();
+        let spots = parts.spots.into_iter().filter(|(id, _)| is_lit(id));
+        let spots = spots.map(|(_, light)| light).collect();
         let points = lights::points(points, &lens);
         let (spots, without_shadows) = lights::spots(spots, &lens);
         scene.lights = points.lights;
@@ -126,7 +161,7 @@ impl LevelView {
                 cap_warning(
                     without_shadows,
                     &format!(
-                        "spot lights are drawn without their shadows; the nearest {MAX_SHADOW_SPOTS} have them"
+                        "spot lights are drawn without their shadows; the nearest {SHADOWED_SPOTS} have them"
                     ),
                 ),
             ]
@@ -174,6 +209,12 @@ impl LevelView {
         let meshes = self.owners.iter().zip(&self.scene.instances);
         let others = meshes.filter(|(id, _)| Some(*id) != except);
         pick::surface(&self.lens, pixel, others.map(|(_, instance)| instance))
+    }
+
+    pub fn material_under(&self, pixel: [f64; 2], id: &ObjectId) -> Option<String> {
+        let meshes = self.owners.iter().zip(&self.scene.instances);
+        let own = meshes.filter(|(owner, _)| *owner == id);
+        pick::material(&self.lens, pixel, own.map(|(_, instance)| instance))
     }
 
     pub fn object_at(&self, pixel: [f64; 2]) -> Option<ObjectId> {

@@ -1,30 +1,4 @@
 {
- "materials": {
-  "bone": {
-   "specular": 0.05,
-   "specular_power": 0.5
-  },
-  "hide": {
-   "specular": 0.12,
-   "specular_power": 0.6
-  },
-  "iron": {
-   "specular": 0.16,
-   "specular_power": 0.5
-  },
-  "rock": {
-   "specular": 0.03,
-   "specular_power": 0.4
-  },
-  "slate": {
-   "specular": 0.11,
-   "specular_power": 0.55
-  },
-  "timber": {
-   "specular": 0.015,
-   "specular_power": 0.3
-  }
- },
  "meshes": {
   "barrels": {
    "collision": "none",
@@ -40,31 +14,18 @@
    "piece": "barrels",
    "triangles": 528
   },
-  "bulb": {
+  "cabinet": {
    "collision": "none",
    "files": [
-    "meshes/bulb.glb"
+    "meshes/cabinet.glb"
    ],
    "instance": false,
    "materials": [
-    "iron"
+    "timber"
    ],
-   "name": "bulb",
-   "piece": "bulb",
-   "triangles": 56
-  },
-  "bulb_glow": {
-   "collision": "none",
-   "files": [
-    "meshes/bulb_glow.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "bulb_glow",
-   "piece": "bulb",
-   "triangles": 64
+   "name": "cabinet",
+   "piece": "cabinet",
+   "triangles": 72
   },
   "ceiling": {
    "collision": "none",
@@ -78,6 +39,33 @@
    "name": "ceiling",
    "piece": "ceiling",
    "triangles": 36
+  },
+  "chest": {
+   "collision": "none",
+   "files": [
+    "meshes/chest.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "chest",
+   "piece": "chest",
+   "triangles": 60
+  },
+  "chest_lid": {
+   "collision": "none",
+   "files": [
+    "meshes/chest_lid.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "chest_lid",
+   "piece": "chest_lid",
+   "triangles": 24
   },
   "crates": {
    "collision": "none",
@@ -178,6 +166,20 @@
    "piece": "doorway",
    "triangles": 48
   },
+  "drawer": {
+   "collision": "none",
+   "files": [
+    "meshes/drawer.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "drawer",
+   "piece": "drawer",
+   "triangles": 72
+  },
   "flask": {
    "collision": "none",
    "files": [
@@ -245,6 +247,72 @@
    "piece": "ladder",
    "triangles": 192
   },
+  "loose_crate": {
+   "collision": "none",
+   "files": [
+    "meshes/loose_crate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "loose_crate",
+   "piece": "loose_crate",
+   "triangles": 156
+  },
+  "note_post": {
+   "collision": "none",
+   "files": [
+    "meshes/note_post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "note_post",
+   "piece": "note_post",
+   "triangles": 52
+  },
+  "offcut": {
+   "collision": "none",
+   "files": [
+    "meshes/offcut.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "offcut",
+   "piece": "offcut",
+   "triangles": 36
+  },
+  "stone": {
+   "collision": "none",
+   "files": [
+    "meshes/stone.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "stone",
+   "piece": "stone",
+   "triangles": 12
+  },
+  "wall": {
+   "collision": "none",
+   "files": [
+    "meshes/wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall",
+   "piece": "wall",
+   "triangles": 140
+  },
   "wall_a": {
    "collision": "none",
    "files": [
@@ -272,6 +340,19 @@
    "piece": "wall_b",
    "triangles": 168
   },
+  "wall_buttress": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_buttress.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_buttress",
+   "piece": "wall_buttress",
+   "triangles": 164
+  },
   "wall_c": {
    "collision": "none",
    "files": [
@@ -284,18 +365,51 @@
    "name": "wall_c",
    "piece": "wall_c",
    "triangles": 140
+  },
+  "wall_pipe": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_pipe.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rock"
+   ],
+   "name": "wall_pipe",
+   "piece": "wall_pipe",
+   "triangles": 192
+  },
+  "wide_door": {
+   "collision": "none",
+   "files": [
+    "meshes/wide_door.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "wide_door",
+   "piece": "wide_door",
+   "triangles": 132
   }
  },
  "pieces": {
   "barrels": [
    "barrels"
   ],
-  "bulb": [
-   "bulb_glow",
-   "bulb"
+  "cabinet": [
+   "cabinet"
   ],
   "ceiling": [
    "ceiling"
+  ],
+  "chest": [
+   "chest"
+  ],
+  "chest_lid": [
+   "chest_lid"
   ],
   "crates": [
    "crates"
@@ -318,6 +432,9 @@
   "doorway": [
    "doorway"
   ],
+  "drawer": [
+   "drawer"
+  ],
   "flask": [
    "flask"
   ],
@@ -331,14 +448,38 @@
   "ladder": [
    "ladder"
   ],
+  "loose_crate": [
+   "loose_crate"
+  ],
+  "note_post": [
+   "note_post"
+  ],
+  "offcut": [
+   "offcut"
+  ],
+  "stone": [
+   "stone"
+  ],
+  "wall": [
+   "wall"
+  ],
   "wall_a": [
    "wall_a"
   ],
   "wall_b": [
    "wall_b"
   ],
+  "wall_buttress": [
+   "wall_buttress"
+  ],
   "wall_c": [
    "wall_c"
+  ],
+  "wall_pipe": [
+   "wall_pipe"
+  ],
+  "wide_door": [
+   "wide_door"
   ]
  }
 }

@@ -60,6 +60,9 @@ pub struct Toy {
     pub buttons: Vec<ButtonInput>,
     pub wheel: WheelSteps,
     pub pads: Vec<PadInput>,
+    pub paints: fn(u64, &mut Scene3),
+    pub loads_after: Option<u64>,
+    pub shaders: u64,
 }
 
 impl Game for Toy {
@@ -105,6 +108,9 @@ impl Game for Toy {
             buttons: Vec::new(),
             wheel: WheelSteps::new(20.0),
             pads: Vec::new(),
+            paints: |_, _| {},
+            loads_after: None,
+            shaders: 0,
         }
     }
 
@@ -158,13 +164,23 @@ impl Game for Toy {
         false
     }
 
+    fn is_loading(&self) -> bool {
+        self.loads_after == Some(self.stage.ticks())
+    }
+
     fn draw(&self, _: u32, _: u32) -> Picture {
         let ahead = Rotator::new(0.0, 0.0, 0.0);
         let camera = PerspectiveCamera::new([0.0; 3], ahead, 80.0).unwrap();
-        Picture::new(Scene3::new(camera), Vec::new())
+        let mut scene = Scene3::new(camera);
+        (self.paints)(self.stage.ticks(), &mut scene);
+        Picture::new(scene, Vec::new())
     }
 
     fn preload(&self, scene: &mut Scene3) {
         scene.ambient = [1.0; 3];
+    }
+
+    fn shaders(&self) -> u64 {
+        self.shaders
     }
 }

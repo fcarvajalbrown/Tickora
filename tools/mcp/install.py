@@ -11,7 +11,7 @@ ENDING = ".exe" if os.name == "nt" else ""
 
 def target_folder():
     given = os.environ.get("CARGO_TARGET_DIR")
-    return Path(given) if given else ROOT / "target"
+    return ROOT / (given or "target")
 
 
 def main():

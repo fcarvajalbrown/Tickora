@@ -380,3 +380,21 @@ fn calls_that_a_full_tick_put_off_count_as_waiting_calls() {
     let last = game.mistakes().pop().unwrap();
     assert!(last.contains("256 calls are waiting already"), "{last}");
 }
+
+#[test]
+fn a_name_that_two_objects_share_is_refused_and_an_id_still_finds_each() {
+    let twin = LAMP.replace("a2b3", "c4d5");
+    let on = r#", "on": [{"when": "started", "run": "f"}]"#;
+    let mistakes = |wanted: &str| {
+        let text = format!("fn f(me, who) {{ object(\"{wanted}\").put_out(); }}");
+        let mut game = game(on, &[LAMP, &twin], &[(SCRIPT, &text)]);
+        game.step(away(), None);
+        game.mistakes().join("\n")
+    };
+    let said = mistakes("Corridor lamp");
+    assert!(
+        said.contains("two objects are called \"Corridor lamp\""),
+        "{said}"
+    );
+    assert_eq!(mistakes("spot_light-c4d5"), "");
+}

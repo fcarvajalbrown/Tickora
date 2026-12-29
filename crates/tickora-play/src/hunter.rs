@@ -13,6 +13,21 @@ use crate::stalker::{Lure, Mode, Report, Senses, StalkerTuning, pick_near, sees,
 use crate::tree::Node;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Burden {
+    pub pinned_ticks: u32,
+    pub reach_cm: i32,
+    pub backs_cm_per_tick: Fx,
+}
+
+impl Burden {
+    pub const NONE: Burden = Burden {
+        pinned_ticks: 0,
+        reach_cm: 0,
+        backs_cm_per_tick: Fx::ZERO,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HunterTuning {
     pub body: StalkerTuning,
     pub notice_full: u32,
@@ -28,6 +43,7 @@ pub struct HunterTuning {
     pub stay_ticks: u32,
     pub leave_tiles: u32,
     pub clear_tiles: u32,
+    pub burden: Burden,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -42,6 +58,8 @@ pub enum Act {
     Comb,
     Track,
     Chase,
+    Pinned,
+    BackOut,
 }
 
 impl Act {
@@ -56,6 +74,8 @@ impl Act {
             Act::Comb => "comb",
             Act::Track => "track",
             Act::Chase => "chase",
+            Act::Pinned => "pinned",
+            Act::BackOut => "back_out",
         }
     }
 
@@ -63,7 +83,7 @@ impl Act {
         match self {
             Act::Prowl | Act::Sweep | Act::Lurk | Act::Withdraw | Act::Leave => Mode::Patrol,
             Act::Answer => Mode::Investigate,
-            Act::Comb => Mode::Search,
+            Act::Comb | Act::Pinned | Act::BackOut => Mode::Search,
             Act::Track | Act::Chase => Mode::Hunt,
         }
     }
@@ -190,6 +210,74 @@ impl Hunter {
         self.act.mode()
     }
 
+    pub fn is_burdened(&self) -> bool {
+        matches!(self.act, Act::Pinned | Act::BackOut)
+    }
+
+    pub fn pin(&mut self, tuning: &HunterTuning, here: Tile) -> Lesson {
+        if self.is_burdened() || tuning.burden.pinned_ticks == 0 {
+            return Lesson::default();
+        }
+        let shaken_at = (self.mode() == Mode::Hunt).then_some(here);
+        self.act = Act::Pinned;
+        self.timer = tuning.burden.pinned_ticks;
+        self.target = here;
+        self.sees_quarry = false;
+        self.notice = 0;
+        self.spots = 0;
+        self.leaving = false;
+        Lesson {
+            shaken_at,
+            order_done: false,
+        }
+    }
+
+    fn bear_the_roof(
+        &mut self,
+        tuning: &HunterTuning,
+        place: &impl Place,
+        from: Location,
+        senses: Senses,
+    ) -> Report {
+        let quarry = senses.quarry.at;
+        let here = place.tile_of(from);
+        let before = self.mode();
+        let mut to = from;
+        if self.act == Act::Pinned {
+            self.timer = self.timer.saturating_sub(1);
+            if self.timer == 0 {
+                self.act = Act::BackOut;
+                self.target = way_out(place, here, quarry);
+            }
+        } else {
+            to = place.step_towards(from, self.target, tuning.burden.backs_cm_per_tick);
+            if to == from {
+                self.look_about(tuning, here, senses.shunned_light.is_some());
+            }
+        }
+        Report {
+            to,
+            before,
+            after: self.mode(),
+            alerted: false,
+            footfall: footfall(&mut self.stride, distance(from, to), tuning.body.stride_cm),
+            caught: distance(to, quarry) <= Fx::from_int(tuning.burden.reach_cm)
+                && place.within_arms(&to, &quarry),
+        }
+    }
+
+    fn look_about(&mut self, tuning: &HunterTuning, here: Tile, shy: bool) {
+        let temper = if shy {
+            tuning.body.shy
+        } else {
+            tuning.body.bold
+        };
+        self.act = Act::Comb;
+        self.lost_at = here;
+        self.target = here;
+        self.timer = temper.search_ticks;
+    }
+
     pub fn step(
         &mut self,
         tuning: &HunterTuning,
@@ -199,6 +287,10 @@ impl Hunter {
         brief: Brief,
         rng: &mut Rng,
     ) -> (Report, Lesson) {
+        if self.is_burdened() {
+            let report = self.bear_the_roof(tuning, place, from, senses);
+            return (report, Lesson::default());
+        }
         let body = &tuning.body;
         let quarry = senses.quarry;
         let grid = place.grid();
@@ -369,7 +461,7 @@ impl Hunter {
         self.timer = 0;
         self.drawn = shy;
         match act {
-            Act::Chase | Act::Track | Act::Answer => self.spots = 0,
+            Act::Chase | Act::Track | Act::Answer | Act::Pinned | Act::BackOut => self.spots = 0,
             Act::Comb => {
                 self.lost_at = ground.here;
                 self.target = ground.here;
@@ -414,7 +506,7 @@ impl Hunter {
         };
         let arrived = ground.here == self.target;
         match act {
-            Act::Chase | Act::Track | Act::Answer => {}
+            Act::Chase | Act::Track | Act::Answer | Act::Pinned | Act::BackOut => {}
             Act::Comb => {
                 let begins = ground.here == self.lost_at;
                 self.timer = if begins { 0 } else { tuning.listen_ticks };
@@ -496,6 +588,14 @@ impl Hunter {
         }
         hasher.write_len_prefixed(self.sent.map_or("none", Order::name).as_bytes());
     }
+}
+
+fn way_out(place: &impl Place, here: Tile, quarry: Location) -> Tile {
+    here.neighbours()
+        .into_iter()
+        .filter(|tile| !place.grid().blocks_walking(*tile))
+        .max_by_key(|tile| (distance(place.centre(*tile), quarry), *tile))
+        .unwrap_or(here)
 }
 
 fn noticed(tuning: &HunterTuning, notice: u32, seen: bool, from: Location, at: Location) -> u32 {

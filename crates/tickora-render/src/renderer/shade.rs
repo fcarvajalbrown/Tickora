@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use super::layers::{Layered, Numbers};
 use crate::image::Image;
 use crate::texture::Content;
 
@@ -9,34 +10,93 @@ pub(super) struct Pictures<'a> {
     pub normal: Option<&'a Arc<Image>>,
     pub surface: Option<&'a Arc<Image>>,
     pub glow: Option<&'a Arc<Image>>,
+    pub height: Option<&'a Arc<Image>>,
     pub cut_out: bool,
+    pub layered: Option<Layered<'a>>,
+    pub stain: bool,
 }
 
-impl<'a> Pictures<'a> {
-    pub(super) fn all(&self) -> [Option<&'a Arc<Image>>; 4] {
-        [self.albedo, self.normal, self.surface, self.glow]
-    }
+pub(super) fn bumped_layout(device: &wgpu::Device, more: &[u32]) -> wgpu::BindGroupLayout {
+    let mut entries = vec![
+        super::texture_entry(0),
+        wgpu::BindGroupLayoutEntry {
+            binding: 1,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        },
+        super::texture_entry(2),
+        super::texture_entry(3),
+        super::texture_entry(4),
+    ];
+    entries.extend(more.iter().map(|at| super::texture_entry(*at)));
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("tickora albedo and normal map"),
+        entries: &entries,
+    })
+}
 
-    pub(super) fn with_contents(&self) -> [(Option<&'a Arc<Image>>, Content); 4] {
+pub(super) type Places = (Vec<usize>, Option<Numbers>);
+
+impl<'a> Pictures<'a> {
+    pub(super) fn with_contents(&self) -> Vec<(Option<&'a Arc<Image>>, Content)> {
+        if let Some(layered) = &self.layered {
+            let own = [
+                (self.albedo, Content::Colour),
+                (self.surface, Content::Data),
+                (self.glow, Content::Normal),
+            ];
+            return match self.stain {
+                true => own
+                    .into_iter()
+                    .chain(layered.without_colours())
+                    .chain(layered.raised())
+                    .collect(),
+                false => layered.with_contents().chain(layered.raised()).collect(),
+            };
+        }
         let colour = match self.cut_out {
             true => Content::CutOut,
             false => Content::Colour,
         };
-        [
+        let last = match self.stain {
+            true => Content::Normal,
+            false => Content::Colour,
+        };
+        let mut all = vec![
             (self.albedo, colour),
             (self.normal, Content::Normal),
             (self.surface, Content::Data),
-            (self.glow, Content::Colour),
-        ]
+            (self.glow, last),
+        ];
+        all.extend(self.height.map(|height| (Some(height), Content::Height)));
+        all
+    }
+
+    pub(super) fn is_raised(&self) -> bool {
+        self.height.is_some()
+            || self
+                .layered
+                .is_some_and(|layered| layered.heights.is_some())
     }
 
     pub(super) fn is_empty(&self) -> bool {
-        self.all().iter().all(Option::is_none)
+        self.layered.is_none()
+            && self
+                .with_contents()
+                .iter()
+                .all(|(image, _)| image.is_none())
     }
 
-    pub(super) fn places(&self) -> [usize; 4] {
-        self.all()
-            .map(|image| image.map_or(0, |image| Arc::as_ptr(image) as usize))
+    pub(super) fn places(&self) -> Places {
+        let places = self
+            .with_contents()
+            .into_iter()
+            .map(|(image, _)| image.map_or(0, |image| Arc::as_ptr(image) as usize));
+        (
+            places.collect(),
+            self.layered.map(|layered| layered.numbers),
+        )
     }
 }
 
@@ -44,6 +104,10 @@ pub(super) const SURFACE_FUNCTIONS: &str = "
 const LEAST_ROUGH: f32 = 0.089;
 const MOST_SPREAD: f32 = 0.18;
 const MOST_LIGHT: f32 = 60000.0;
+const LAMP_IMAGE_CORE: f32 = 0.00006;
+const LAMP_IMAGE_EDGE: f32 = 0.00013;
+const LAMP_IMAGE_LIGHT: f32 = 60.0;
+const LAMP_IMAGE_GLARE: f32 = 0.025;
 
 struct Shade {
     f0: vec3<f32>,
@@ -108,6 +172,17 @@ fn highlight(shade: Shade, normal: vec3<f32>, direction: vec3<f32>, to_camera: v
     let rim5 = rim * rim * rim * rim * rim;
     let fresnel = shade.f0 + (1.0 - shade.f0) * rim5;
     return fresnel * (spread * seen * n_l);
+}
+
+fn lamp_image(shade: Shade, normal: vec3<f32>, direction: vec3<f32>, to_camera: vec3<f32>) -> vec3<f32> {
+    if dot(normal, direction) <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let away = 1.0 - dot(reflect(-to_camera, normal), direction);
+    let disc = 1.0 - smoothstep(LAMP_IMAGE_CORE, LAMP_IMAGE_EDGE, away);
+    let rim = 1.0 - shade.facing;
+    let fresnel = shade.f0 + (1.0 - shade.f0) * rim * rim * rim * rim * rim;
+    return fresnel * (disc * LAMP_IMAGE_LIGHT) + LAMP_IMAGE_GLARE * highlight(shade, normal, direction, to_camera);
 }
 
 fn mirrored_direction(normal: vec3<f32>, to_camera: vec3<f32>, rough: f32) -> vec3<f32> {

@@ -1,5 +1,8 @@
+mod letters;
+
 use std::sync::Arc;
 
+use letters::the_old_cellar;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
@@ -159,6 +162,7 @@ fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
     let opening = |start: &str| {
         let mut window = Window::new(1, &options(start));
         window.focus(true);
+        window.tick();
         window.draw(640, 360).overlay.len()
     };
     assert_eq!(opening(ROOM), 0);
@@ -293,7 +297,7 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
 
 #[test]
 fn a_lamp_of_the_level_is_what_the_creature_sees_by_and_what_is_drawn() {
-    let cellar = Cellar::start(1);
+    let cellar = Cellar::at(1, the_old_cellar()).unwrap();
     let plan = cellar.plan();
     let lamps: Vec<[f64; 2]> = plan.lamps.iter().map(look::flat).collect();
     let drawn = picture(&cellar).spots;
@@ -333,7 +337,7 @@ fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
     let shadows = scene.spots.iter().filter(|spot| spot.cast_shadows).count();
     assert_eq!(
         (scene.spots.len(), scene.lights.len(), shadows),
-        (13, 13, 3)
+        (13, 16, 3)
     );
     let farthest = |x: f64| x <= 210.0;
     assert!(
@@ -391,7 +395,7 @@ fn a_level_without_any_ambient_light_can_still_be_drawn() {
 
 #[test]
 fn letters_with_nothing_solid_among_them_play_as_they_always_have() {
-    let mut runner = Runner::new(Cellar::start(1), 1);
+    let mut runner = Runner::new(Cellar::at(1, the_old_cellar()).unwrap(), 1);
     let mut log = InputLog::new();
     let look = |yaw| Command::Look { yaw, pitch: 0 };
     let forward = Command::Move {
@@ -474,7 +478,7 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         said.starts_with("kinds/iron_door.kind.json is not used"),
         "{said}"
     );
-    assert!(plan.checkpoints[0].holds(there));
+    assert_eq!(saves(), 1);
     assert!(starter_game::level::saved_with(place).is_some());
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -9,7 +9,8 @@ use super::{Mine, place, put};
 use crate::component::{Hide, Lamp, Mode, Monster, Player};
 use crate::grid::{Grid, Tile};
 use crate::hands::LAMP_EASE_TICKS;
-use crate::hide::{Cue, Felt, draw_places, perch};
+use crate::hide::{CALM_TICKS, Cue, Felt, draw_places, perch};
+use crate::monster::Calm;
 use crate::sounds;
 
 pub const SCREAM_LOUDNESS: Fx = Fx::from_raw(11 << 29);
@@ -47,9 +48,22 @@ impl Mine {
         self
     }
 
+    pub fn with_the_can_taken(mut self) -> Self {
+        self.edit::<Hide>(self.hide).the_can_is_taken();
+        self
+    }
+
     pub fn without_the_hide(mut self) -> Self {
         *self.edit::<Hide>(self.hide) = Hide::with_places(Vec::new());
         self
+    }
+
+    pub(super) fn calm(&self) -> Calm {
+        match self.hide().calm {
+            0 => Calm::No,
+            CALM_TICKS => Calm::Begins,
+            _ => Calm::Lasts,
+        }
     }
 
     pub(super) fn startle(&mut self) {

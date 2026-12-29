@@ -2,13 +2,22 @@ use std::collections::BTreeMap;
 
 use tickora_render::Material;
 
-const BY_NAME: [(&str, Material); 31] = [
+const SOILED_CUTWOOD: [f32; 3] = [0.3, 0.3, 0.33];
+
+const BY_NAME: [(&str, Material); 33] = [
     ("brass", Material::surface(1.0, 0.32)),
     ("brick", Material::surface(0.0, 0.8).shining(0.45)),
     ("cable", Material::surface(0.0, 0.5)),
     ("chalk", Material::surface(0.0, 0.95).shining(0.3)),
     ("coal", Material::surface(0.0, 0.38).shining(0.6)),
     ("culm", Material::surface(0.0, 0.75).shining(0.45)),
+    (
+        "cutwood",
+        Material {
+            color: SOILED_CUTWOOD,
+            ..Material::surface(0.0, 0.92).shining(0.3)
+        },
+    ),
     ("dial", Material::surface(0.0, 0.6)),
     ("enamel", Material::surface(0.0, 0.25).shining(0.6)),
     ("flesh", Material::surface(0.0, 0.6).shining(0.45)),
@@ -32,6 +41,7 @@ const BY_NAME: [(&str, Material); 31] = [
     ("wet", Material::surface(0.0, 0.18)),
     ("wrap", Material::surface(0.0, 0.95).shining(0.2)),
     ("yellow", Material::surface(0.0, 0.5)),
+    ("hide_wet", Material::surface(0.0, 0.15).shining(1.0)),
     ("stooper_skin", Material::surface(0.0, 0.55).shining(0.45)),
     ("stooper_wet", Material::surface(0.0, 0.2).shining(0.55)),
 ];
@@ -39,7 +49,7 @@ const BY_NAME: [(&str, Material); 31] = [
 const BY_PART: [(&str, Material); 4] = [
     ("_skin", Material::surface(0.0, 0.55).shining(0.45)),
     ("_belly", Material::surface(0.0, 0.6).shining(0.45)),
-    ("_wet", Material::surface(0.0, 0.2).shining(0.55)),
+    ("mare_wet", Material::surface(0.0, 0.2).shining(0.55)),
     ("_eye", Material::surface(0.0, 0.1).shining(0.6)),
 ];
 
@@ -81,6 +91,7 @@ mod tests {
         assert!(real_surface("mare_wet").unwrap().rough < real_surface("mare_skin").unwrap().rough);
         assert_eq!(real_surface("hide_eye").unwrap().rough, 0.1);
         assert_eq!(real_surface("void"), None);
+        assert_eq!(real_surface("brick_red_wet"), None);
         let mut materials = BTreeMap::from([
             ("rock".to_string(), Material::MATTE),
             ("void".to_string(), Material::MATTE),

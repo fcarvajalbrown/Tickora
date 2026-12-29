@@ -1,5 +1,6 @@
 mod check;
 mod collision;
+mod moving;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use crate::image::Image;
 use crate::mesh::{
     Mesh, NormalMap, Primitive, gltf_direction_to_unreal, gltf_to_unreal, vertex_tangents,
 };
+use crate::skin::SkinnedMesh;
 use crate::surface::{self, Material as Surface};
 use crate::texture::Content;
 
@@ -56,6 +58,7 @@ pub struct Imported {
     pub dropped: Vec<String>,
     pub collision: Vec<CollisionPiece>,
     pub both_sides: bool,
+    pub moving: Option<SkinnedMesh>,
 }
 
 pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String> {
@@ -84,7 +87,8 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         both_sides: false,
     };
     let primitives = reader.scene(&document)?;
-    reader.look_for_the_rest(&document);
+    let moving = reader.moving(name, &document);
+    reader.look_for_the_rest(&document, moving.is_some());
     let finite = primitives.iter().all(|primitive| {
         let points = primitive.positions.iter().chain(&primitive.normals);
         points.flatten().all(|value| value.is_finite())
@@ -108,6 +112,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         dropped: reader.dropped,
         collision: reader.collision,
         both_sides: reader.both_sides,
+        moving,
     })
 }
 
@@ -240,6 +245,7 @@ struct Shape {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     sets: Vec<Vec<[f32; 2]>>,
+    colors: Vec<[u8; 4]>,
     indices: Vec<u32>,
 }
 
@@ -262,9 +268,16 @@ impl Shape {
             .iter()
             .map(|set| self.indices.iter().map(|at| set[*at as usize]).collect())
             .collect();
+        let colors = match self.colors.is_empty() {
+            true => Vec::new(),
+            false => (self.indices.iter())
+                .map(|at| self.colors[*at as usize])
+                .collect(),
+        };
         Shape {
             normals,
             sets,
+            colors,
             indices: (0..positions.len() as u32).collect(),
             positions,
         }
@@ -382,11 +395,7 @@ impl<'a> Reader<'a> {
             .ok_or_else(|| format!("the collision shape {name:?} has no corners"))
     }
 
-    fn bones(&mut self, skin: &gltf::Skin, places: &[Matrix]) -> Vec<Matrix> {
-        note(
-            &mut self.dropped,
-            "has a skeleton, which is not used; the model stands still in the pose it was saved in",
-        );
+    fn bones(&self, skin: &gltf::Skin, places: &[Matrix]) -> Vec<Matrix> {
         let reader = skin.reader(|buffer| self.data(&buffer));
         let mut undo = reader
             .read_inverse_bind_matrices()
@@ -402,9 +411,16 @@ impl<'a> Reader<'a> {
             .collect()
     }
 
-    fn look_for_the_rest(&mut self, document: &Document) {
+    fn look_for_the_rest(&mut self, document: &Document, moves: bool) {
         let dropped = &mut self.dropped;
+        if !moves && document.skins().len() > 0 {
+            note(
+                dropped,
+                "has a skeleton, which is not used; the model stands still in the pose it was saved in",
+            );
+        }
         match document.animations().len() {
+            _ if moves => {}
             0 => {}
             1 => note(dropped, "has an animation, which is not played"),
             count => note(
@@ -454,11 +470,11 @@ impl<'a> Reader<'a> {
         }
         if primitive
             .attributes()
-            .any(|(meaning, _)| matches!(meaning, Semantic::Colors(_)))
+            .any(|(meaning, _)| matches!(meaning, Semantic::Colors(1..)))
         {
             note(
                 &mut self.dropped,
-                "has colours painted on its corners, which are not shown",
+                "has more than one set of colours painted on its corners; only the first is shown",
             );
         }
         let Some(shape) = self.shape(primitive, place, bones, &label)? else {
@@ -542,6 +558,7 @@ impl<'a> Reader<'a> {
             positions: shape.positions,
             normals: shape.normals,
             uvs,
+            colors: shape.colors,
             indices: shape.indices,
             normal_map,
         }))
@@ -696,6 +713,10 @@ impl<'a> Reader<'a> {
             .map_while(|set| reader.read_tex_coords(set))
             .map(|set| set.into_f32().collect())
             .collect();
+        let colors: Vec<[u8; 4]> = reader
+            .read_colors(0)
+            .map(|colors| colors.into_rgba_u8().collect())
+            .unwrap_or_default();
         let listed: Vec<u32> = match reader.read_indices() {
             Some(indices) => indices.into_u32().collect(),
             None => (0..points.len() as u32).collect(),
@@ -703,6 +724,7 @@ impl<'a> Reader<'a> {
         let same = |count: usize| count == points.len();
         if !normals.as_ref().is_none_or(|normals| same(normals.len()))
             || !sets.iter().all(|set| same(set.len()))
+            || !(colors.is_empty() || same(colors.len()))
         {
             return Err(format!("primitive {label:?}: attribute counts differ"));
         }
@@ -740,6 +762,7 @@ impl<'a> Reader<'a> {
                 .map(|(at, normal)| gltf_direction_to_unreal(motion(at).normal(*normal)))
                 .collect(),
             sets,
+            colors,
             indices,
         };
         Ok(Some(if normals.is_some() {

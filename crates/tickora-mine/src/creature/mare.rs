@@ -7,7 +7,7 @@ use tickora_render::{Image, Layer, Mesh, MeshInstance, PointLight, Rotator, Scen
 use super::room::{self, NECK_JOINTS};
 use super::{
     Detailed, Joint, TICKS_A_SECOND, apart, beam_on, material, mix, smooth, sub, towards, turn,
-    unit,
+    unit, without_a_body,
 };
 use crate::component::{Outcome, Player};
 use crate::dream::Dream;
@@ -28,18 +28,29 @@ const STEPS_ASIDE_CM: f64 = 20.0;
 const COMES_BACK_CM: f64 = 8.0;
 const FAR_MESH_FROM_CM: f64 = 1_000.0;
 const NECK_BONES: [&str; NECK_JOINTS] = ["neck1", "neck2", "neck3", "neck4", "head"];
+const NECK_LINE_CM: [[f32; 3]; NECK_JOINTS + 1] = [
+    [50.0, 0.0, 118.0],
+    [72.0, 0.0, 133.0],
+    [92.0, 0.0, 150.0],
+    [109.0, 0.0, 163.0],
+    [124.0, 0.0, 172.0],
+    [160.0, 0.0, 136.0],
+];
 const MOVING_CM: f64 = 0.5;
 const CHANGES_A_TICK: f64 = 1.0 / 16.0;
 const STRIKES_FROM_CM: f64 = 330.0;
 const STRIKES_FULL_CM: f64 = 170.0;
 const STRIKES_TICKS: f64 = 14.0;
 const PITCHES_A_TICK: f64 = 0.55;
+const SHADE: [f32; 4] = [0.16, 0.16, 0.18, 1.0];
 const RIM_COLOUR: [f32; 3] = [0.56, 0.68, 0.86];
 const RIM_INTENSITY: f32 = 2.4;
 const RIM_RADIUS_CM: f64 = 520.0;
 const RIM_FROM_CM: f64 = 420.0;
 const FAR_FROM_CM: f64 = 900.0;
 const FAR_SHINE: f64 = 4.5;
+const GLEAMS: f64 = 3.0;
+const GLEAMS_BEHIND: f64 = 0.3;
 const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
 const STAND: usize = 0;
 const LISTEN: usize = 1;
@@ -47,6 +58,12 @@ const WALK: usize = 2;
 const HUNT: usize = 3;
 const STRIKE: usize = 4;
 const FALL: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Backdrop {
+    Lamp,
+    Gleam(f64),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
@@ -61,9 +78,14 @@ pub struct Body {
     pub aside: [f64; 2],
     way: Option<f64>,
     caught: bool,
+    backdrop: Option<Backdrop>,
 }
 
 impl Body {
+    fn stood(&self) -> [f64; 2] {
+        [self.at[0] + self.aside[0], self.at[1] + self.aside[1]]
+    }
+
     pub fn of(dream: &Dream, tick: u64, eye: [f64; 3]) -> Option<Body> {
         let mare = dream.mare().filter(|mare| mare.stage != Stage::Asleep)?;
         let at = dream.mare_location()?;
@@ -114,24 +136,62 @@ impl Body {
         let way = room::way_along(tile).filter(|_| !free);
         let heading = room::heading_along(way, wanted, wanted, true);
         let bend = room::bend_to(way, heading, wanted);
-        let aside = if free {
-            [0.0; 2]
-        } else {
-            room::aside(dream.grid(), tile, [at[0], at[1]], heading, bend)
-        };
-        Some(Body {
+        let body = Body {
             at,
             heading,
             bend,
-            aside,
+            aside: [0.0; 2],
             way,
+            backdrop: None,
             weights,
             gait: mare.gait.to_f64(),
             strike,
             pitch,
             time: tick as f64,
             caught,
-        })
+        };
+        let aside = if free {
+            [0.0; 2]
+        } else {
+            let neck = body.neck_line();
+            room::aside(dream.grid(), tile, [at[0], at[1]], heading, &neck)
+        };
+        Some(Body { aside, ..body })
+    }
+
+    pub fn walking_by(at: [f64; 3], heading: f64, gait: f64, tick: u64) -> Body {
+        let mut weights = [0.0; CLIPS.len()];
+        weights[WALK] = 1.0;
+        Body {
+            at,
+            heading,
+            weights,
+            gait,
+            strike: 0.0,
+            pitch: 0.0,
+            time: tick as f64,
+            bend: 0.0,
+            aside: [0.0; 2],
+            way: None,
+            caught: false,
+            backdrop: None,
+        }
+    }
+
+    pub fn against(self, backdrop: Backdrop) -> Body {
+        Body {
+            backdrop: Some(backdrop),
+            ..self
+        }
+    }
+
+    pub fn stepping_to(self, next: Body, along: f64) -> Body {
+        let stepped = (next.gait - self.gait).rem_euclid(1.0);
+        let next = Body {
+            gait: self.gait + stepped,
+            ..next
+        };
+        self.between(next, along)
     }
 
     pub fn posed_as(mut self, clip: &str, along: f64) -> Body {
@@ -165,6 +225,34 @@ impl Body {
         })
     }
 
+    fn neck_line(&self) -> Vec<[f64; 2]> {
+        let parts = parts();
+        let last = NECK_JOINTS - 1;
+        let asked: Vec<(usize, [f32; 3])> = NECK_LINE_CM
+            .iter()
+            .enumerate()
+            .map(|(at, point)| (parts.neck[at.min(last)], *point))
+            .collect();
+        let line = parts.skin.near.carried(&self.layers(), &asked);
+        let flat = |at: &[f32; 3]| [at[0], at[1]].map(f64::from);
+        let line: Vec<[f64; 2]> = line.iter().map(flat).collect();
+        let (sine, cosine) = (self.bend / NECK_JOINTS as f64).to_radians().sin_cos();
+        let mut bent = line.clone();
+        for joint in (0..NECK_JOINTS).rev() {
+            let from = line[joint];
+            for at in &mut bent[joint + 1..] {
+                let [x, y] = [at[0] - from[0], at[1] - from[1]];
+                *at = [
+                    from[0] + x * cosine - y * sine,
+                    from[1] + x * sine + y * cosine,
+                ];
+            }
+        }
+        bent.iter()
+            .map(|[ahead, right]| [ahead * SCALE - STANDS_BACK_CM, right * SCALE])
+            .collect()
+    }
+
     fn after(self, truth: Body, grid: &Grid) -> Body {
         let moves = [truth.at[0] - self.at[0], truth.at[1] - self.at[1]];
         let moved = moves[0].hypot(moves[1]);
@@ -189,24 +277,28 @@ impl Body {
             room::bend_to(truth.way, heading, wanted),
             BENDS_A_TICK,
         );
-        let (aside, step) = if truth.caught || truth.weights[FALL] > 0.0 {
-            ([0.0; 2], COMES_BACK_CM)
-        } else {
-            let at = [truth.at[0], truth.at[1]];
-            let tile = room::tile_under(grid, at);
-            (room::aside(grid, tile, at, heading, bend), STEPS_ASIDE_CM)
-        };
         let stepped = (truth.gait - self.gait).rem_euclid(1.0);
-        Body {
+        let next = Body {
             heading,
             bend,
-            aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
             weights: std::array::from_fn(|clip| {
                 towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
             }),
             gait: self.gait + stepped,
             strike: towards(self.strike, truth.strike, 1.0 / STRIKES_TICKS),
             ..truth
+        };
+        let (aside, step) = if truth.caught || truth.weights[FALL] > 0.0 {
+            ([0.0; 2], COMES_BACK_CM)
+        } else {
+            let at = [truth.at[0], truth.at[1]];
+            let tile = room::tile_under(grid, at);
+            let aside = room::aside(grid, tile, at, heading, &next.neck_line());
+            (aside, STEPS_ASIDE_CM)
+        };
+        Body {
+            aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
+            ..next
         }
     }
 
@@ -265,7 +357,7 @@ impl Gait {
 pub fn appear(scene: &mut Scene3, body: &Body) {
     let parts = parts();
     parts.dress(scene);
-    let stood = [body.at[0] + body.aside[0], body.at[1] + body.aside[1]];
+    let stood = body.stood();
     let mut root = Joint::ground(stood, body.heading);
     root.origin[2] = body.at[2];
     let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
@@ -274,14 +366,30 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
+    instance.color = (body.backdrop == Some(Backdrop::Lamp)).then_some(SHADE);
     scene.instances.push(instance);
+    rim(scene, body);
+}
+
+pub(crate) fn stand_in(scene: &mut Scene3, body: &Body) {
+    scene.instances.push(without_a_body(MESH_NAME));
+    rim(scene, body);
+}
+
+fn rim(scene: &mut Scene3, body: &Body) {
+    if body.backdrop == Some(Backdrop::Lamp) {
+        return;
+    }
+    let stood = body.stood();
     let chest = [stood[0], stood[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
     let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);
     let away = sub(chest, scene.camera.location);
     let far = away[0].hypot(away[1]);
     let across = smooth((far - FAR_FROM_CM) / 600.0);
-    let (strength, side) = if across > lit {
+    let (strength, side) = if let Some(Backdrop::Gleam(part)) = body.backdrop {
+        (GLEAMS * part, GLEAMS_BEHIND)
+    } else if across > lit {
         (across * FAR_SHINE, -1.0)
     } else {
         (lit, 1.0)
@@ -301,6 +409,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }

@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
+use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
-use tickora_audio::component::{self as audio, Listener, SoundEmitter};
-use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
+use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
+use tickora_audio::{Block, Mixer, Mood, MusicCue, Occluder, SoundId, Surroundings, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -17,9 +18,13 @@ use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
 use tickora_objects::way::{Around, Muffling};
-use tickora_objects::{Page, Placed};
+use tickora_objects::{
+    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, Placed, Shelf, Walk,
+    Words, place_to_drop,
+};
 use tickora_physics::{
-    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, PhysicsWorld,
+    QueryParams, Struck,
 };
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
@@ -34,7 +39,7 @@ use crate::assets::ASSETS;
 use crate::command::Command;
 use crate::game::{Hints, words};
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
-use crate::level::{self, Plan};
+use crate::level::{self, Levels, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
 use crate::solid::Solids;
 use crate::things::{self, Things};
@@ -67,6 +72,8 @@ impl Action {
 }
 
 pub struct Cellar {
+    levels: Arc<Levels>,
+    shelf: Shelf,
     plan: Arc<Plan>,
     grid: Grid,
     physics: Option<PhysicsWorld>,
@@ -84,6 +91,15 @@ pub struct Cellar {
 
 impl Cellar {
     pub fn new(plan: Arc<Plan>, sound_rng: Rng) -> Cellar {
+        Cellar::among(Arc::new(Levels::only(plan)), sound_rng)
+    }
+
+    pub fn among(levels: Arc<Levels>, sound_rng: Rng) -> Cellar {
+        let first = levels.first().clone();
+        Cellar::in_level(levels, first, sound_rng)
+    }
+
+    fn in_level(levels: Arc<Levels>, plan: Arc<Plan>, sound_rng: Rng) -> Cellar {
         let grid = plan.grid.clone();
         let mut world = World::new();
         world.register::<Player>();
@@ -120,6 +136,18 @@ impl Cellar {
             ),
         );
         put(&mut world, player, Listener::default());
+        if !plan.items.is_empty() && !plan.has_letters {
+            world.register::<Pack>();
+            put(&mut world, player, Pack::default());
+        }
+        if !plan.meters.is_empty() {
+            world.register::<MeterStates>();
+            put(&mut world, player, MeterStates::at_start(&plan.meters));
+        }
+        if levels.are_several() || plan.has_notes() {
+            world.register::<Journal>();
+            put(&mut world, player, Journal::default());
+        }
         if let Some((creature, tile)) = creature {
             put(&mut world, creature, Stalker::at(tile));
             put(&mut world, creature, Gait::default());
@@ -135,6 +163,8 @@ impl Cellar {
             put(&mut world, flask, Flask);
         }
         let mut cellar = Cellar {
+            levels,
+            shelf: Shelf::default(),
             plan,
             grid,
             physics: None,
@@ -193,8 +223,22 @@ impl Cellar {
     }
 
     pub fn at(seed: u64, place: Place) -> Result<Cellar, String> {
-        let plan = Arc::new(level::open(place)?);
-        Ok(Cellar::new(plan, audio::audio_rng(seed)))
+        let levels = Arc::new(level::open_all(place)?);
+        Ok(Cellar::among(levels, audio::audio_rng(seed)))
+    }
+
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        let refused = || "This level takes changes when it starts".to_string();
+        let things = self.things.as_mut().ok_or_else(refused)?;
+        let first = self.levels.first();
+        let is_here = first.file() == self.plan.file();
+        let plan = Arc::new(first.changed(place)?);
+        self.levels = Arc::new(self.levels.with_first(plan.clone()));
+        if is_here {
+            things.change(&plan);
+            self.plan = plan;
+        }
+        Ok(())
     }
 
     pub fn plan(&self) -> &Plan {
@@ -210,6 +254,59 @@ impl Cellar {
 
     pub fn page(&self) -> Option<Page<'_>> {
         self.things.as_ref()?.objects().page()
+    }
+
+    pub fn on_screen(&self) -> Option<OnScreen> {
+        self.things.as_ref()?.objects().on_screen()
+    }
+
+    pub fn contents(&self) -> Contents {
+        let items = &self.plan.items;
+        let pack = self.world.get::<Pack>(self.player);
+        let held = pack.map_or(&[][..], Pack::rows);
+        let row = |held: &tickora_objects::Held| {
+            let item = items.get(&held.item)?;
+            let goes_with = |other: &str, is_the_same_row: bool| {
+                items.made_of(&held.item, other).is_some() && (!is_the_same_row || held.count > 1)
+            };
+            Some(Carried {
+                label: item.label.clone(),
+                count: held.count,
+                about: item.text.clone(),
+                can_use: !item.gives.is_empty() || !item.run.is_empty(),
+                can_drop: item.can_drop,
+                goes_with: pack
+                    .map_or(&[][..], Pack::rows)
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, other)| goes_with(&other.item, std::ptr::eq(*other, held)))
+                    .map(|(row, _)| row)
+                    .collect(),
+            })
+        };
+        let things = self.things.as_ref();
+        let keys = things.map(|things| things.objects().keys_in_hand(&self.world));
+        Contents {
+            rows: held
+                .iter()
+                .map(|held| row(held).unwrap_or_default())
+                .collect(),
+            keys: keys.unwrap_or_default(),
+        }
+    }
+
+    pub fn pages(&self) -> Vec<Words> {
+        let journal = self.world.get::<Journal>(self.player);
+        let pages = journal.map_or(&[][..], Journal::pages).iter();
+        let words = pages.map(|page| {
+            let plan = self.levels.get(&page.level);
+            let words = plan.and_then(|plan| plan.words_of(&page.note));
+            words.unwrap_or_else(|| Words {
+                title: page.note.clone(),
+                text: Vec::new(),
+            })
+        });
+        words.collect()
     }
 
     pub fn message(&self) -> Option<(&str, u64)> {
@@ -243,10 +340,18 @@ impl Cellar {
     fn looks(&self) -> things::Player {
         let mover = self.player::<Mover>();
         let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        let at = self.eye();
+        let movement = self.world.get::<CharacterMovement>(self.player);
+        let floor = movement.and_then(|it| it.floor).map(|floor| floor.struck);
         things::Player {
             feet: *self.player(),
-            eye: self.eye(),
+            eye: at,
             gaze: Axes::from_degrees(pitch, yaw, Fx::ZERO).forward,
+            view: Eye { at, pitch, yaw },
+            stands_on: match floor {
+                Some(Struck::Body(entity)) => Some(entity),
+                _ => None,
+            },
         }
     }
 
@@ -282,6 +387,31 @@ impl Cellar {
 
     pub fn outcome(&self) -> Outcome {
         self.player::<Player>().outcome
+    }
+
+    pub fn mood(&self) -> Mood {
+        if let Some(things) = &self.things {
+            return things.objects().mood(&self.world);
+        }
+        match self.creature::<Stalker>().map(|it| it.mode) {
+            Some(Mode::Hunt) => Mood::Hunted,
+            Some(Mode::Investigate | Mode::Search) => Mood::Searched,
+            _ => Mood::Calm,
+        }
+    }
+
+    fn surroundings<'a>(&self, occluder: &'a dyn Occluder) -> Surroundings<'a> {
+        let is_playing = self.outcome() == Outcome::Playing;
+        let score = self.plan.music().filter(|_| is_playing);
+        let things = self.things.as_ref();
+        Surroundings {
+            occluder: Some(occluder),
+            echo: things.and_then(|it| it.objects().echo_at(&self.world, self.eye())),
+            music: score.map(|score| MusicCue {
+                score,
+                mood: self.mood(),
+            }),
+        }
     }
 
     pub fn lamp_shines(&self) -> bool {
@@ -345,10 +475,10 @@ impl Cellar {
         self.play_from_the_bank(id, at);
     }
 
-    fn play_from_the_bank(&mut self, id: SoundId, at: Location) {
+    fn play_from_the_bank(&mut self, id: SoundId, at: Location) -> Entity {
         let (world, rng) = (&mut self.world, &mut self.sound_rng);
         audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
-            .expect("the sound is in the bank");
+            .expect("the sound is in the bank")
     }
 
     fn play_forever(&mut self, sound: &str, source: Entity) {
@@ -365,8 +495,12 @@ impl Cellar {
         things.keep_what_is_said();
         let begins = things.begins_to_sound();
         let around = things.goes_on_sounding(&self.world);
-        for (id, at) in begins {
-            self.play_from_the_bank(id, at);
+        for (id, at, strength) in begins {
+            let sound = self.play_from_the_bank(id, at);
+            if strength < Fx::ONE {
+                let sound = self.edit::<PlaySound>(sound);
+                sound.gain *= strength;
+            }
         }
         let placed = self.world.query::<Placed>().into_iter();
         let wanted = placed.map(|(entity, placed)| {
@@ -403,13 +537,22 @@ impl Cellar {
 
     fn apply(&mut self, command: Command) {
         if command == Command::Restart {
-            *self = Cellar::new(self.plan.clone(), self.sound_rng.clone());
+            *self = Cellar::among(self.levels.clone(), self.sound_rng.clone());
             return;
         }
         if self.outcome() != Outcome::Playing {
             return;
         }
         if self.is_reading() && matches!(command, Command::Look { .. } | Command::Lamp) {
+            return;
+        }
+        if self.is_leaving() && command == Command::Use {
+            return;
+        }
+        if let (Command::Look { yaw, pitch }, Some(things)) = (command, &mut self.things)
+            && things.objects().is_handling()
+        {
+            things.objects_mut().move_hand(yaw, pitch);
             return;
         }
         let mover = self.edit::<Mover>(self.player);
@@ -435,11 +578,85 @@ impl Cellar {
                 }
             }
             Command::Restart => {}
+            Command::Pack => self.put_on_screen(OnScreen::Pack),
+            Command::Journal => self.put_on_screen(OnScreen::Journal),
+            Command::Page(number) => self.put_on_screen(OnScreen::Page(number.into())),
+            Command::Close => {
+                if let Some(things) = &mut self.things {
+                    things.close_the_screen();
+                }
+            }
+            Command::UseItem(_) | Command::Combine { .. } | Command::Drop(_) => {
+                self.handle(command);
+            }
+            Command::LetGo | Command::Throw | Command::Turn { .. } | Command::Farther { .. } => {
+                self.move_what_he_holds(command);
+            }
         }
+    }
+
+    fn put_on_screen(&mut self, wanted: OnScreen) {
+        let is_open = self.on_screen() == Some(wanted);
+        let Some(things) = &mut self.things else {
+            return;
+        };
+        if is_open {
+            things.close_the_screen();
+        } else {
+            things.put_on_screen(&self.world, wanted);
+        }
+    }
+
+    fn handle(&mut self, command: Command) {
+        let at: Location = *self.player();
+        let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
+        let forward = Axes::from_degrees(Fx::ZERO, yaw, Fx::ZERO).forward;
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) else {
+            return;
+        };
+        let (objects, world) = (things.objects_mut(), &mut self.world);
+        match command {
+            Command::UseItem(row) => {
+                objects.use_carried(world, &self.plan.meters, row.into(), at);
+            }
+            Command::Combine { row, with } => {
+                objects.combine_carried(world, (row.into(), with.into()), at);
+            }
+            Command::Drop(row) => {
+                let place = place_to_drop(physics, at, forward);
+                objects.drop_carried(world, row.into(), place);
+            }
+            _ => {}
+        }
+    }
+
+    fn move_what_he_holds(&mut self, command: Command) {
+        let view = self.looks().view;
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) else {
+            return;
+        };
+        let (objects, world) = (things.objects_mut(), &mut self.world);
+        match command {
+            Command::LetGo => objects.let_go(world, physics),
+            Command::Throw => objects.throw(world, physics, &view),
+            Command::Turn { yaw, pitch } => objects.turn_held(yaw, pitch),
+            Command::Farther { notches } => objects.hold_farther(notches),
+            _ => {}
+        }
+    }
+
+    pub fn holds(&self) -> Option<&str> {
+        self.things.as_ref()?.objects().in_his_hand()
     }
 
     fn use_nearby(&mut self) {
         let player = self.looks();
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut())
+            && !self.world.query::<Placed>().is_empty()
+            && things.grab(&mut self.world, physics, &player)
+        {
+            return;
+        }
         if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) {
             let oil = things.use_looked_at(&mut self.world, physics, &player);
             self.edit::<Charge>(self.player).fill(oil);
@@ -470,6 +687,15 @@ impl Cellar {
         self.hang_the_door();
         self.play(sound, *self.get(door));
         self.make_noise(tuning::DOOR_LOUDNESS);
+    }
+
+    fn end_as_the_level_says(&mut self) {
+        let ending = self.things.as_ref().and_then(Things::ending);
+        match ending.map(|ending| ending.won) {
+            Some(true) => self.end(Outcome::Escaped, "escaped"),
+            Some(false) => self.end(Outcome::Caught, "caught"),
+            None => {}
+        }
     }
 
     fn end(&mut self, outcome: Outcome, sound: &str) {
@@ -516,10 +742,43 @@ impl Cellar {
             running: mover.running,
             ..CharacterInput::default()
         };
+        let view = self.looks().view;
         let physics = self.physics.as_mut().expect("the level has solid things");
+        let mut objects = self.things.as_mut().map(Things::objects_mut);
+        let speed = if input.running {
+            body.run_speed
+        } else {
+            body.walk_speed
+        };
+        let way = input.direction();
+        let [ahead, aside] = input.lean.unwrap_or([
+            Fx::from_int(input.forward.into()),
+            Fx::from_int(input.right.into()),
+        ]);
+        let walk = Walk {
+            feet,
+            forward: ahead,
+            right: aside,
+            wanted: Location::new(way.x * speed, way.y * speed, Fx::ZERO),
+        };
+        if let Some(objects) = &mut objects {
+            objects.hold_on(&mut self.world, physics, &view, &walk);
+        }
         physics.step();
-        let on = QueryParams::on(Channel::Characters);
-        let step = movement.step(physics, &body, &mut feet, &input, &on);
+        let slowed = objects.as_ref();
+        let slowed = slowed.map_or(body, |it| it.slowed(physics, body, walk.wanted));
+        let passes = objects.as_ref();
+        let passes = passes.map_or_else(Vec::new, |it| it.not_in_his_way(&self.world));
+        let on = QueryParams {
+            channel: Channel::Characters,
+            ignore: &passes,
+        };
+        let step = movement.step(physics, &slowed, &mut feet, &input, &on);
+        if let Some(objects) = &mut objects {
+            objects
+                .after_physics(&mut self.world, physics, &body, feet)
+                .expect("a loose thing was put down before");
+        }
         if movement.fall_speed >= body.fastest_fall {
             feet = self.plan.start;
             movement = CharacterMovement::standing(&body, feet);
@@ -632,10 +891,138 @@ impl Cellar {
         }
     }
 
+    pub fn is_leaving(&self) -> bool {
+        let playing = self.outcome() == Outcome::Playing;
+        playing && self.things.as_ref().is_some_and(Things::is_leaving)
+    }
+
+    pub fn shelf(&self) -> &Shelf {
+        &self.shelf
+    }
+
+    fn go_to_another_level(&mut self, rng: &mut Rng) {
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) else {
+            return;
+        };
+        things.objects_mut().let_go(&mut self.world, physics);
+        let Some(crossing) = things.run_on_leaving(&mut self.world, rng) else {
+            return;
+        };
+        let plan = self.levels.get(&crossing.into).cloned();
+        let plan = plan.expect("the exits of a level are tried when it is read");
+        let mut next = Cellar::in_level(self.levels.clone(), plan, self.sound_rng.clone());
+        let (is_return, met) = self
+            .hand_over_to(&mut next, &crossing)
+            .unwrap_or_else(|error| panic!("{error}"));
+        let arrival = next.arrive(&crossing);
+        if let Some(things) = &mut next.things {
+            let arriving = Arriving {
+                from: self.plan.file().as_str(),
+                sound: arrival.as_ref().map_or("", |it| &it.sound),
+                is_return,
+                saves: next.plan.saving != Saving::Menu,
+            };
+            let feet = *next.world.get(next.player).expect("he stands somewhere");
+            things.arrive(&mut next.world, feet, &arriving);
+            if let Some(physics) = &mut next.physics {
+                let open = (&mut next.world, physics);
+                things.nobody_behind_the_door(&mut next.shelf, &crossing, feet, open, &met);
+            }
+        }
+        *self = next;
+        self.sound_the_things();
+    }
+
+    fn hand_over_to(
+        &mut self,
+        next: &mut Cellar,
+        crossing: &Crossing,
+    ) -> Result<(bool, BTreeSet<String>), SaveError> {
+        let feet: Location = *self.player();
+        next.shelf = std::mem::take(&mut self.shelf);
+        std::mem::swap(&mut next.takes, &mut self.takes);
+        let apart = || SaveError::misfit("the level", "it has nothing solid");
+        let here = self.things.as_mut().zip(self.physics.as_mut());
+        let (before, physics) = here.ok_or_else(apart)?;
+        let there = next.things.as_mut().zip(next.physics.as_mut());
+        let (things, there) = there.ok_or_else(apart)?;
+        let open = (&mut self.world, &mut *physics);
+        let met = before.who_follows(&mut next.shelf, crossing, feet, open, things);
+        let carried = before.put_away(&mut next.shelf, self.player, &mut self.world, physics)?;
+        let player = (next.player, carried);
+        let is_return = things.take_out(&mut next.shelf, player, &mut next.world, there, before)?;
+        Ok((is_return, met))
+    }
+
+    pub fn elsewhere(&self) -> impl Iterator<Item = Cellar> {
+        let others = self.levels.all();
+        let others = others.filter(|plan| plan.file() != self.plan.file());
+        let opened = |plan: &Arc<Plan>| {
+            Cellar::in_level(self.levels.clone(), plan.clone(), self.sound_rng.clone())
+        };
+        others.map(opened)
+    }
+
+    fn at_the_start(&self) -> Arrival {
+        Arrival {
+            at: self.plan.start,
+            yaw: Fx::from_ratio(self.plan.facing.into(), 100),
+            sound: String::new(),
+        }
+    }
+
+    fn arrive(&mut self, crossing: &Crossing) -> Option<Arrival> {
+        let things = self.things.as_ref()?;
+        let arrival = things.arrival(&crossing.arrives_at).map(|mut arrival| {
+            if arrival.sound.is_empty() {
+                arrival.sound.clone_from(&crossing.sound);
+            }
+            arrival
+        });
+        let arrival = arrival.unwrap_or_else(|| Arrival {
+            sound: crossing.sound.clone(),
+            ..self.at_the_start()
+        });
+        let solids = self.plan.solids.as_ref()?;
+        let physics = self.physics.as_ref()?;
+        let feet = solids.way().room_to_stand(physics, arrival.at);
+        let feet = feet.unwrap_or(self.plan.start);
+        let yaw = arrival.yaw_in_hundredths();
+        *self.edit(self.player) = feet;
+        *self.edit(self.player) = CharacterMovement::standing(&tuning::body(), feet);
+        let mover = self.edit::<Mover>(self.player);
+        *mover = Mover {
+            forward: mover.forward,
+            right: mover.right,
+            lean: mover.lean,
+            running: mover.running,
+            ..Mover::default()
+        };
+        mover.turn(&tuning::WALKER, yaw, 0);
+        Some(arrival)
+    }
+
+    fn check_the_levels_put_away(&self) -> Result<(), SaveError> {
+        for away in self.shelf.away() {
+            let gone = || SaveError::misfit(away.level(), "no exit leads there any more");
+            let plan = self.levels.get(away.level()).ok_or_else(gone)?.clone();
+            let rng = self.sound_rng.clone();
+            let mut there = Cellar::in_level(self.levels.clone(), plan, rng);
+            let open = there.things.as_mut().zip(there.physics.as_mut());
+            let (things, physics) = open.ok_or_else(gone)?;
+            things
+                .fits(away, &mut there.world, physics)
+                .map_err(|error| SaveError::misfit(away.level(), error))?;
+        }
+        Ok(())
+    }
+
     fn play_things(&mut self, mut things: Things, rng: &mut Rng) -> Things {
         let feet: Location = *self.player();
         let physics = self.physics.as_mut().expect("things stand among solids");
         things.run(&mut self.world, physics, feet, rng);
+        let start = self.at_the_start();
+        things.who_comes_in(&mut self.shelf, &mut self.world, &start);
         self.things = Some(things);
         let stands_still = |cellar: &Cellar| {
             let things = cellar.things.as_ref();
@@ -651,6 +1038,15 @@ impl Cellar {
         let physics = self.physics.as_ref().expect("things stand among solids");
         if goes_on {
             things.hunt(&mut self.world, physics, &player, lamp_shines);
+            let is_running = self.player::<Mover>().running;
+            let meters = &self.plan.meters;
+            things.move_meters(
+                &mut self.world,
+                physics,
+                meters,
+                &player,
+                (lamp_shines, is_running),
+            );
         } else {
             things.hear_later(&self.world);
         }
@@ -689,20 +1085,19 @@ impl Sim for Cellar {
         if let Some(things) = &mut self.things {
             things.begin_tick(tick);
         }
+        let leaves = self.is_leaving();
         for event in inputs {
             self.apply(event.input);
         }
         if self.outcome() == Outcome::Playing {
-            if let Some(things) = self.things.take() {
+            if leaves && self.is_leaving() {
+                self.go_to_another_level(rng);
+                self.end_as_the_level_says();
+            } else if let Some(things) = self.things.take() {
                 let things = self.play_things(things, rng);
-                let ending = things.ending().map(|ending| ending.won);
                 self.things = Some(things);
                 self.sound_the_things();
-                match ending {
-                    Some(true) => self.end(Outcome::Escaped, "escaped"),
-                    Some(false) => self.end(Outcome::Caught, "caught"),
-                    None => {}
-                }
+                self.end_as_the_level_says();
             } else {
                 self.walk();
                 self.burn();
@@ -747,6 +1142,7 @@ impl Sim for Cellar {
         if self.checkpoint_waits {
             hasher.write_len_prefixed(CHECKPOINT_WAITS.as_bytes());
         }
+        self.shelf.hash_into(hasher);
     }
 
     fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -759,6 +1155,7 @@ impl Sim for Cellar {
             things.save(parts)?;
         }
         parts.put("sound", &(&self.takes, &self.sound_rng))?;
+        self.shelf.save(parts)?;
         if self.checkpoint_waits {
             parts.put(CHECKPOINT_WAITS, &true)?;
         }
@@ -766,6 +1163,16 @@ impl Sim for Cellar {
     }
 
     fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        let shelf = Shelf::load(parts)?;
+        let here = shelf.here().unwrap_or(self.levels.first().file().as_str());
+        if here != self.plan.file().as_str() {
+            let plan = self.levels.get(here).cloned();
+            let plan =
+                plan.ok_or_else(|| SaveError::misfit(here, "no exit leads there any more"))?;
+            *self = Cellar::in_level(self.levels.clone(), plan, self.sound_rng.clone());
+        }
+        self.shelf = shelf;
+        self.check_the_levels_put_away()?;
         self.world.load(parts)?;
         self.grid.load(parts)?;
         if let Some(physics) = &mut self.physics {
@@ -773,6 +1180,7 @@ impl Sim for Cellar {
         }
         if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) {
             things.load(parts, &self.world, physics)?;
+            things.know_who_is_here(&self.shelf);
         }
         (self.takes, self.sound_rng) = parts.take("sound")?;
         self.passed = parts.take("checkpoints")?;
@@ -831,10 +1239,10 @@ impl Playable for Cellar {
                 tuning::person(),
                 tuning::WALLS_MUFFLE,
             );
-            return mixer.render_occluded(&cellar.world, &muffling);
+            return mixer.render_in(&cellar.world, &cellar.surroundings(&muffling));
         }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
-        mixer.render_occluded(&cellar.world, &walls)
+        mixer.render_in(&cellar.world, &cellar.surroundings(&walls))
     }
 }
 
@@ -857,7 +1265,12 @@ mod tests {
 
     #[test]
     fn a_checkpoint_among_letters_waits_until_the_hunt_is_over_also_after_a_load() {
-        let open = || Cellar::at(1, Place::default()).unwrap();
+        let folder = level::home().join("tests/letters");
+        let letters = Place {
+            project: Some(&folder),
+            start: None,
+        };
+        let open = || Cellar::at(1, letters).unwrap();
         let mut cellar = open();
         let plan = cellar.plan.clone();
         let mut middles = plan.grid.tiles().map(|tile| plan.grid.centre(tile));

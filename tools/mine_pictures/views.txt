@@ -1,0 +1,18 @@
+both 1 01_cc_wall 1.0 8.9 60 -8 open
+both 1 02_open_c_old_lime 12.0 2.1 300 -6 open
+both 1 03_floor_o_drain_open 13.0 8.4 90 -14 open
+both 1 04_floor_f_drain 8.0 3.4 90 -14 lit
+both 1 05_ca_east 1.0 8.0 90 -4 lit
+both 1 06_bulb_under 1.0 8.7 90 35 lit
+both 3 07_dark_1_x3 5.0 11.0 90 -4 dark
+both 3 08_dark_far_x3 13.0 7.0 0 -4 dark
+both 1 hands_pour_15_power --hands
+both 1 11_can_near 3.5 2.0 0 -45 open
+both 1 12_cage_near 2.2 23.0 0 -4 open
+both 1 13_wreck_near 3.0 6.7 90 -30 open
+both 1 14_wreck_switch 3.0 6.55 90 -30 open
+both 1 15_floor_c_lime 13.0 2.0 0 -12 torch
+both 1 16_floor_o_drain 13.0 8.4 90 -14 torch
+both 1 17_open_s_shale 6.0 20.1 300 -6 open
+both 1 18_generator 10.0 11.4 270 -20 open
+both 1 19_wagon_edge 3.1 7.55 90 -40 open

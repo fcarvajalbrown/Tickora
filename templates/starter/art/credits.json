@@ -1,4 +1,27 @@
 {
- "header": ["Art and sound of this game"],
- "sections": [{"title": "Sound", "from": "synth_sources", "path": "art/synth.json"}, {"title": "Textures", "from": "textures", "path": "art/cc0_textures.json"}]
+ "header": [
+  "Art and sound of this game"
+ ],
+ "sections": [
+  {
+   "title": "Sound",
+   "from": "synth_sources",
+   "path": "art/synth.json"
+  },
+  {
+   "title": "Sound",
+   "from": "synth_sources",
+   "path": "art/synth_things.json"
+  },
+  {
+   "title": "Models",
+   "from": "named_sources",
+   "path": "art/cc0_models.json"
+  },
+  {
+   "title": "Textures",
+   "from": "textures",
+   "path": "art/cc0_textures.json"
+  }
+ ]
 }

@@ -19,6 +19,7 @@ use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
 use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
+use tickora_link::{ManyDeletes, Rule};
 use tickora_project::{Hundredths, Kinds, Level, Value};
 
 const HEAD: &str = "mesh-head";
@@ -212,7 +213,7 @@ fn copy_and_paste_go_through_the_clipboard_as_text() {
     let pasted: Vec<_> = hands.app().selection().objects(level).cloned().collect();
     let head = hands.object(HEAD);
     let copy = pasted.iter().find(|it| it.kind() == "mesh").unwrap();
-    assert_eq!((&copy.name, copy.turn), (&head.name, head.turn));
+    assert_eq!((copy.name.as_str(), copy.turn), ("Head 3", head.turn));
     let aside = copy.at[0].to_f64() - head.at[0].to_f64();
     assert_eq!(aside, 20.0, "each paste stands beside the last");
 
@@ -243,7 +244,7 @@ fn paste_here_asks_for_the_clipboard_and_puts_it_where_the_click_was() {
     }]));
     assert!(asked.contains(&ViewportCommand::RequestPaste));
     paste(&mut hands, &text);
-    assert_eq!(hands.steps(), ["Paste Flask"]);
+    assert_eq!(hands.steps(), ["Paste Flask 2"]);
     let Some(tickora_editor::fields::Target::Object(id)) = hands.selected() else {
         panic!("nothing is selected");
     };
@@ -266,19 +267,28 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        let plays = !tickora_editor::fields::NOT_PLAYED_YET.contains(&kind.name());
-        assert_eq!(hands.shows(&name), plays, "{name}");
+        assert!(hands.shows(&name), "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);
     let floor = [-100.0, 0.0, 0.0];
     for (kind, words) in [
         ("area", vec!["Add", "Area"]),
+        ("decal", vec!["Add", "Decal"]),
         ("start", vec!["Add", "Start"]),
         ("point_light", vec!["Add", "Point Light"]),
         ("spot_light", vec!["Add", "Spot Light"]),
         ("tiles", vec!["Add", "Tiles"]),
         ("mesh", vec!["Add", "Mesh", "meshes/flask.glb"]),
+        ("creature", vec!["Add", "Creature"]),
+        ("door", vec!["Add", "Door", "meshes/door_leaf.glb"]),
+        ("exit", vec!["Add", "Exit"]),
+        ("key", vec!["Add", "Key", "meshes/flask.glb"]),
+        ("lamp_oil", vec!["Add", "Lamp Oil", "meshes/flask.glb"]),
+        ("note", vec!["Add", "Note", "meshes/flask.glb"]),
+        ("sound", vec!["Add", "Sound", "audio/caught.wav"]),
+        ("trigger", vec!["Add", "Trigger"]),
+        ("echo_zone", vec!["Add", "Echo Zone"]),
     ] {
         let mut hands = self::hands();
         hands.editor.app_mut().tools_mut().place.on = false;
@@ -377,6 +387,7 @@ fn switches_and_choices_in_a_menu_show_what_is_on() {
     hands.choose(&["View", "Unlit"]);
     assert_eq!(hands.app().tools().shade, Shade::Unlit);
     hands.choose(&["View"]);
+    assert!(hands.shows("Creature Senses"));
     hands.keep_picture("view-menu");
     hands.choose(&["Turn"]);
     assert_eq!(hands.app().tools().tool, Tool::Turn);
@@ -485,11 +496,11 @@ fn an_editor_without_a_project_greets_with_the_last_ones() {
 #[test]
 fn a_new_project_starts_with_the_horror_game_or_an_empty_room() {
     let folder = Folder::new("menus-new");
-    for (start, first) in [
+    for (start, shown) in [
         ("A small horror game", "levels/cellar.level.json"),
         ("An empty room", "levels/empty_room.level.json"),
     ] {
-        let place = folder.file(if first.contains("cellar") {
+        let place = folder.file(if shown.contains("cellar") {
             "one"
         } else {
             "two"
@@ -507,7 +518,9 @@ fn a_new_project_starts_with_the_horror_game_or_an_empty_room() {
         assert!(place.join("my-game/tickora.json").exists());
         assert!(place.join("my-game/src/main.rs").exists());
         let project = hands.app().project().unwrap();
-        assert_eq!(project.file().as_str(), first);
+        assert_eq!(project.file().as_str(), shown);
+        let first = project.folder().about().first_level.as_ref().unwrap();
+        assert_eq!(first.as_str(), "levels/cellar.level.json");
         assert!(!hands.objects().is_empty());
     }
 }
@@ -548,6 +561,9 @@ fn new_level_and_save_as_write_what_they_say() {
     cellar::write(folder.path()).unwrap();
     let script = cellar::LEVEL.replace(".level.json", ".rhai");
     std::fs::write(folder.file(&script), "fn f(me, who) {}").unwrap();
+    let graph = r#"{"format": "tickora-graph 0", "functions": {}}"#;
+    let own = cellar::LEVEL.replace(".level.json", ".graph.json");
+    std::fs::write(folder.file(&own), graph).unwrap();
     let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
     let first = std::fs::read(folder.file(cellar::LEVEL)).unwrap();
     hands.editor.app_mut().select(Some(target(HEAD)));
@@ -561,6 +577,8 @@ fn new_level_and_save_as_write_what_they_say() {
     assert!(folder.file("levels/second_try.level.json").exists());
     let copy = std::fs::read_to_string(folder.file("levels/second_try.rhai")).unwrap();
     assert_eq!(copy, "fn f(me, who) {}");
+    let copy = std::fs::read_to_string(folder.file("levels/second_try.graph.json")).unwrap();
+    assert_eq!(copy, graph);
     assert_eq!(hands.objects().len(), count);
     assert_eq!(std::fs::read(folder.file(cellar::LEVEL)).unwrap(), first);
 
@@ -658,4 +676,26 @@ fn nothing_that_can_be_clicked_is_without_a_word_about_it() {
     let free = ACTS.iter().filter(|known| known.needs == Needs::Nothing);
     assert_eq!(free.count(), 6);
     assert!(without.shows("No level is open"));
+}
+
+#[test]
+fn preferences_say_what_an_agent_may_do_with_many_objects_and_keep_it() {
+    let folder = Folder::new("menus-agent-deletes");
+    let file = folder.file("editor-settings.json");
+    let mut hands = Hands::with(None, SettingsFile::open(&file), (1280, 1000));
+    hands.choose(&["Edit", "Preferences..."]);
+    assert!(hands.shows("Many is more than") && hands.shows("50"));
+    hands.keep_picture("preferences");
+    hands.choose(&["Deny"]);
+    let kept = SettingsFile::open(&file).get().agent_deletes;
+    assert_eq!((kept.rule, kept.above), (Rule::Deny, 50));
+    let text = std::fs::read_to_string(&file).unwrap();
+    std::fs::write(&file, format!("\u{feff}{text}")).unwrap();
+    let marked = SettingsFile::open(&file);
+    assert_eq!(marked.problem(), None);
+    assert_eq!(marked.get().agent_deletes, kept);
+    std::fs::write(&file, r#"{"format": "tickora-editor-settings 0"}"#).unwrap();
+    let old = SettingsFile::open(&file);
+    assert_eq!(old.problem(), None);
+    assert_eq!(old.get().agent_deletes, ManyDeletes::default());
 }

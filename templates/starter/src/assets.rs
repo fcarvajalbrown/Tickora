@@ -1,7 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use tickora_assets::{AssetSet, Folder};
+use tickora_assets::{AssetPath, AssetSet, Folder};
+use tickora_objects::ticks_of_seconds;
 
 const INSIDE: [&str; 2] = ["manifest.json", "meshes"];
 
@@ -37,4 +38,9 @@ pub fn find() -> Option<PathBuf> {
         .chain(around_the_program)
         .map(|folder| folder.join("assets"))
         .find(|assets| INSIDE.iter().any(|inside| assets.join(inside).exists()))
+}
+
+pub fn ticks_of_an_animation(file: &str, animation: &str) -> Option<u32> {
+    let file = AssetPath::new(file).ok()?;
+    ticks_of_seconds(ASSETS.animation_seconds(&file, animation)?)
 }

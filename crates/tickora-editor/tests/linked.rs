@@ -9,12 +9,12 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use common::Folder;
-use egui::{Event, Key, Modifiers};
+use egui::{Event, Key, Modifiers, PointerButton};
 use tickora_core::path::AssetPath;
 use tickora_editor::fields::Target;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
-use tickora_link::{Client, Failed, Found, LinkFile};
+use tickora_link::{Client, Failed, Found, LinkFile, Question};
 use tickora_project::{Author, Command, Edit, Field, Hundredths, Level, Object, ObjectId};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
@@ -48,7 +48,7 @@ impl Desk {
         let folder = Folder::new(name);
         cellar::write(folder.path()).unwrap();
         let project = OpenProject::open(folder.path()).unwrap();
-        let size = (1280, 720);
+        let size = (1280, 960);
         let mut editor = Screenless::new(&GRAPHICS, roomy::layout(), Some(project), size).unwrap();
         let turn = Rotator::new(-16.0, -39.0, 0.0);
         let camera = PerspectiveCamera::new([-420.0, 330.0, 230.0], turn, DEFAULT_FOV).unwrap();
@@ -79,6 +79,22 @@ impl Desk {
             ]);
         }
         self.idle(3);
+    }
+
+    fn click(&mut self, words: &str) {
+        let texts = self.editor.texts();
+        let button = texts.iter().rev().find(|text| text.text == words);
+        let pos = button.unwrap().place.center();
+        self.editor.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.editor.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        self.idle(4);
     }
 
     fn link(&self) -> Client {
@@ -282,6 +298,7 @@ fn the_agent_saves_through_the_editor_and_each_side_outlives_the_other() {
         desk.idle(1);
     }
     assert_eq!(desk.steps().len(), 2);
+    desk.idle(1);
     assert!(!desk.shows("Agent linked"));
 
     let mut client = desk.link();
@@ -298,12 +315,20 @@ fn when_the_agent_removes_the_open_level_another_is_shown_and_undo_brings_it_bac
     desk.editor.app_mut().select(Some(Target::Object(id(HEAD))));
     desk.idle(3);
     let attic = AssetPath::new("levels/attic.level.json").unwrap();
-    let commands = [
-        Command::new(&attic, Edit::CreateFile(Level::new("Attic"))),
-        Command::new(&file(), Edit::DeleteFile),
-    ];
-    desk.while_asked(|| client.run("Remove", &commands).unwrap());
-    desk.idle(4);
+    let create = Command::new(&attic, Edit::CreateFile(Level::new("Attic")));
+    desk.while_asked(|| client.run("Attic", &[create]).unwrap());
+    let delete = Command::new(&file(), Edit::DeleteFile);
+    let refused = desk.while_asked(|| client.run("Remove", &[delete]));
+    let Err(Failed::Refused(why)) = refused else {
+        panic!("the level went away without a question");
+    };
+    assert!(why.contains("tickora_delete_file"), "{why}");
+    assert_eq!(*desk.project().file(), file());
+    assert_eq!(desk.steps().len(), 1);
+    let about = Question::DeleteFile(file());
+    desk.while_asked(|| client.ask_the_person(&about, None).unwrap());
+    desk.idle(3);
+    desk.click("Delete");
     assert_eq!(*desk.project().file(), attic);
     assert_eq!(desk.editor.app().selected(), None);
     desk.press(Modifiers::COMMAND, Key::Z);

@@ -6,4 +6,7 @@ The link between an open Tickora editor and the `-mcp` program of an agent, so b
 - The agent's program calls `Client::find` with the same folder before each tool call. It asks for the `state`, and sends changes with `run`, `undo`, `redo` and `save`.
 - A step made over the link is the agent's. The agent takes back the last step only when it made it.
 
-A link carries commands on levels and scripts and nothing else. Before the secret is right the editor sends nothing and closes.
+- `Client::ask_the_person` puts a question in the editor: may this file be deleted, may these settings change. `Questions` keeps them until the person has answered, and the editor does what was agreed.
+- `Client::play` presses Play and Stop in the editor.
+
+A link carries these and commands on levels and texts, and nothing else. Before the secret is right the editor sends nothing and closes.

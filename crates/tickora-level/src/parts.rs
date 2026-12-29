@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 
-use tickora_project::{ObjectId, Warning};
+use tickora_project::{ObjectId, Value, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
 
+use crate::animations;
+use crate::decals;
 use crate::objects::{self, Table};
 use crate::view::{Part, Source, part};
 
@@ -44,16 +46,23 @@ fn about(object: Option<&ObjectId>, reason: impl Into<String>) -> Warning {
 impl Source<'_> {
     pub fn parts(self) -> Parts {
         let mut parts = Parts::default();
+        let mut decals = Vec::new();
         for object in self.level.objects() {
             if self.hidden.contains(object.id()) {
                 continue;
             }
             let id = object.id();
+            let reasons = animations::about(object, self).into_iter();
+            let reasons = reasons.map(|reason| about(Some(id), reason));
+            parts.warnings.extend(reasons);
             let added = self.added.meshes_of(id);
             if !added.is_empty() {
                 let added = added.iter().map(|instance| (id.clone(), instance.clone()));
                 parts.meshes.extend(added);
-                continue;
+                let base = object.base_kind(self.kinds);
+                if !matches!(base, "point_light" | "spot_light") {
+                    continue;
+                }
             }
             let part = part(object, self).unwrap_or_else(|reason| {
                 parts.warnings.push(about(Some(id), reason));
@@ -80,12 +89,22 @@ impl Source<'_> {
                     }
                     parts.spots.push((id.clone(), light));
                 }
+                Part::Decal(decal) => decals.push((id.clone(), decal)),
                 Part::Nothing => {}
             }
             parts.without_mesh.push(id.clone());
         }
+        for (id, reason) in decals::stick(&mut parts.meshes, &decals, self.assets) {
+            parts.warnings.push(about(Some(&id), reason));
+        }
         parts.warnings.extend(self.added.warnings.iter().cloned());
         parts
+    }
+
+    pub fn has_lamp_boxes(self) -> bool {
+        let in_box = Some(&Value::Flag(true));
+        let mut objects = self.level.objects();
+        objects.any(|object| object.get(self.kinds, "in_box") == in_box)
     }
 
     pub fn empty_scene(self, camera: PerspectiveCamera) -> (Scene3, Vec<Warning>) {
@@ -107,6 +126,7 @@ impl Source<'_> {
             }
             scene.fog = Fog::default();
         }
+        scene.lamp_boxes_ahead = self.has_lamp_boxes();
         scene.materials = self.assets.materials.clone();
         scene.textures = self
             .assets
@@ -114,6 +134,7 @@ impl Source<'_> {
             .iter()
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect();
+        scene.textures.extend(decals::bumps(self.assets));
         (scene, warnings)
     }
 }

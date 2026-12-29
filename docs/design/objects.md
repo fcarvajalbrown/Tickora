@@ -143,7 +143,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 ## The kinds
 
-New kinds: `exit`, `door`, `key`, `note`, `sound`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
+New kinds: `exit`, `door`, `key`, `note`, `sound`, `animated_mesh`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
 
 `lamp_oil` is not on the list in the verdict, but the cellar has flasks and cannot become placed objects without it. A button or switch is not a kind of its own: it is a trigger with a prompt, placed over a model.
 
@@ -161,13 +161,16 @@ Where the player gets out.
 | `locked` | yes or no | no | A locked exit cannot be used until a function unlocks it |
 | `locked_text` | text | It will not open. | Shown when tried while locked |
 | `ending` | text | You are out. | Shown on the end screen |
+| `leads_to` | a level file | none | The level behind it. Without one it wins the game |
+| `arrives_at` | text | empty | Name or id of an `arrival` in that level. Empty: its `start` |
+| `followed` | yes or no | yes | Whether a creature that comes along can follow the player this way |
 | `sound` | sound file | none | Played on leaving |
 
 | | |
 | --- | --- |
 | Each tick | With `walking_in`: looks whether the player's feet are inside the box |
 | Events | `used`, `tried_locked` |
-| Actions | `lock`, `unlock`, common |
+| Actions | `lock`, `unlock`, `leave`, common |
 | Readings | `is_locked` |
 | State | locked, on |
 | Seen and heard | The end screen. The exit draws nothing: the hatch or ladder is a mesh the maker places |
@@ -175,7 +178,7 @@ Where the player gets out.
 | Editor | A green outline and a door-with-arrow icon |
 | Messages | Warning when a level has working objects other than lights, save places and checkpoints but no exit and no function calls `win`: "This level cannot be won. Place an exit." With step 6, which reads the functions. Lights alone do not count, or every level from before would warn |
 
-An exit wins the game. Whether it can lead to another level in this work or later is open question 1. A setting for it would be empty by default, so levels made before it keep their meaning.
+An exit wins the game, or leads to another level when `leads_to` names one. The other end is an `arrival`: a place and an arrow, with a `sound` for who comes through. See `levels.md`.
 
 ### Door
 
@@ -193,9 +196,11 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | `opens_to` | degrees, 5 to 170 | 96 | How far it swings |
 | `swing_time` | seconds, 0.05 to 60 | 0.67 | Time from shut to open |
 | `starts_open` | yes or no | no | |
-| `opens_by` | `hand`, `events` | `hand` | `hand`: the player opens and shuts it with Use. `events`: only a function or the creature moves it, such as a gate with a lever. A third value, `drag`, comes with the hinge |
+| `opens_by` | `hand`, `drag`, `events` | `hand` | `hand`: one press of Use opens or shuts it. `drag`: the player takes hold of it and moves it with the mouse, for a door of one leaf; a double door set to `drag` opens by a press. `events`: only a function or the creature moves it, such as a gate with a lever |
 | `locked` | yes or no | no | |
 | `key` | a key in this level | none | The key that unlocks it. None: no key is needed, and if it is locked only a function can unlock it. Several doors may name the same key |
+| `opens_with` | name of an item | empty | An item in the pack that unlocks it. It works in every level, a `key` only in its own |
+| `takes_it` | yes or no | no | Whether that item is gone from the pack after it |
 | `locked_text` | text | It is locked. | Shown when tried without the key |
 | `creature` | `opens`, `breaks`, `stops` | `opens` | `opens`: opens it when it is not locked, and stops at it when it is. `breaks`: also smashes it when locked. `stops`: never gets through while it is shut. Whether the default lets it open unlocked doors is open question 2 |
 | `holds_for` | seconds, 0.5 to 600 | 8 | How long it stands against a creature that breaks it |
@@ -221,7 +226,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 
 The creature stops at a locked door unless that door is set to `breaks`. When it can see over the door, it comes up to it and reaches over: a player within `catches_at` of it is caught (Felipe's answer, `tile_to_reach_over_a_door` in `creature.rs`). A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
-In the first build the leaf moves on a set path and is solid. With physics step 31 it gets a real hinge and `opens_by` gets `drag`. The other settings, events and state names stay.
+A door that opens by a press moves on a set path and is solid. With `drag` it hangs on a real hinge: `docs/design/physics.md`, "As built: the hand". The other settings, events and state names are the same.
 
 ### Key
 
@@ -318,6 +323,53 @@ Its length comes from the file in whole ticks, rounded up. It plays for exactly 
 
 A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 
+### Animated mesh
+
+A model that moves with the animations in its file: bones, or whole parts that slide and turn. After the props of HPL2, where any entity plays the animations of its model.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `mesh` | model file | needed | |
+| `scale` | number, 0.01 to 1,000 | 1 | |
+| `starts_playing` | yes or no | yes | The first animation plays from the start. If not, its moment at `starts_at` is shown |
+| `starts_at` | seconds | 0 | How far into the first animation it begins |
+| `starts_anywhere` | yes or no | yes | A loop that plays from the start begins at a moment of its own, so that two of the same do not move in step |
+| `fade` | seconds, 0 to 10 | 0.3 | Time in which one animation goes over into the next |
+| `animation` | text | empty | Name in the file. Empty is the first there |
+| `loop` | yes or no | yes | |
+| `speed` | percent, 1 to 1,000 | 100 | |
+| `mark` | seconds | 0 | A moment that is told, counted from the start of the animation. 0 is none |
+| `animation_2`, `animation_3` | text | empty | Two more animations |
+| `loop_2`, `loop_3` | yes or no | no | |
+| `speed_2`, `speed_3` | percent, 1 to 1,000 | 100 | |
+| `mark_2`, `mark_3` | seconds | 0 | |
+
+| | |
+| --- | --- |
+| Each tick | Moves the animation on by its speed, and the fade |
+| Events | `finished`, `finished_2`, `finished_3` (never for a loop), `marked`, `marked_2`, `marked_3` |
+| Actions | `play`, `play_2`, `play_3` (from the start), `stop`, common |
+| Readings | `is_playing`, `is_playing_2`, `is_playing_3` |
+| State | For the animation that plays and for each that still fades out: which one, how far in ticks, its share of the pose, whether it runs. At most four. Fixed point |
+| Playing what plays already | Changes nothing, so a loop is not thrown back to its start |
+| At its end, or stopped | Keeps the pose it has |
+| Switched off | Stands still, and goes on from there |
+| While a note stops the world | Stands still |
+| Creature, player | Walk through it. A door or an invisible solid mesh stops them |
+| Without a model, or with an unknown animation | The stand-in, or the pose of the file. The animation counts as 1 second, so `finished` still happens |
+| Editor | The model in the pose it begins with; it moves while playing |
+| Messages | "has no animation \"wave\"; it has \"walk\", \"stand\"", "has no animation, so it stands still", "its \"mark\" is at 4 seconds, but the animation ends after 1.20" (warnings). A `mesh` whose file has animations is told too |
+
+The pose is worked out for the picture and never hashed. The length comes from the file in whole ticks, and the game hands it over when it opens the level (`Setup::animation_ticks`), as it does for sounds. The state is there only in a level that has such an object, so the hashes and saves of others stay as they were.
+
+| HPL2 and Amnesia | Here |
+| --- | --- |
+| `PlayPropAnimation(prop, animation, fade, loop, callback)` in `LuxScriptHandler.cpp` | `play`, `play_2`, `play_3`. Actions take no values, so names, loop and fade are settings, and the callback is the event `finished` |
+| `iLuxProp::UpdateAnimation` in `LuxProp.cpp` calls back only for an animation that does not loop | The same |
+| `cMeshEntity::PlayFadeTo` in `MeshEntity.cpp` fades every active animation out while the new one fades in | The same, with the last four |
+| `cAnimationEvent` in `MeshEntity.cpp` fires when the time passes it, and plays a sound | One marked moment for each animation, told as an event, which can play a sound or do anything else |
+| `RandomizeAnimationStart` in `LuxProp.cpp`, on by default, begins the first animation at a random moment | `starts_anywhere`, on by default. The moment comes from the id of the object and not from chance, so it is the same in every game and in the editor |
+
 ### Trigger
 
 A box nobody sees that notices things.
@@ -345,6 +397,30 @@ A box nobody sees that notices things.
 | Editor | Yellow outline, target icon |
 | Messages | "runs no function and has no message, so it does nothing" (warning). "waits for a creature, but this level has none" (warning) |
 
+### Echo zone
+
+A box in which sounds with a place echo while the player's ears are in it. `docs/design/echo-music.md` says how it sounds and what it costs.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `size` | width, depth, height in cm | 600, 600, 300 | The box may be turned in every direction |
+| `ring` | seconds, 0.1 to 20 | 1.5 | How long a clap takes to fall by 60 decibels |
+| `dullness` | percent, 0 to 100 | 30 | How much faster the high tones fade |
+| `amount` | percent, 0 to 400 | 35 | How loud the echo is beside the sound. 0 is a room without one |
+| `delay` | seconds, 0 to 0.1 | 0.01 | Time until the echo begins |
+| `fade` | seconds, 0 to 60 | 1 | Time to change to this echo, and to none on the way out |
+| `priority` | whole number, 0 to 100 | 0 | Where zones overlap the higher one counts, and of two alike the smaller box |
+
+| | |
+| --- | --- |
+| Each tick | Nothing. The mixer asks which zone the ears are in |
+| Events | none |
+| Actions | common |
+| Readings | common |
+| State | on or off |
+| Creature | Hears nothing of it |
+| Editor | Outline with the triggers, an icon with waves |
+
 ### Lights with a state
 
 `point_light` and `spot_light` keep all their settings and gain these.
@@ -368,7 +444,7 @@ A box nobody sees that notices things.
 | State | lit or not, ticks of fade. The fade also ends while the lamp is switched off as an object |
 | Prompt | "light the lamp", "put out the lamp" |
 | Reach | A box of 20 cm at its place |
-| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
+| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between, and inside its box when `in_box` is on ([lamp-box.md](lamp-box.md)). A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
 
@@ -389,6 +465,8 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `sees_dark_to` | cm, 0 to 100,000 | 220 | A player in the dark |
 | `sees_wide` | degrees, 10 to 180 | 120 | |
 | `gives_up_after` | seconds, 0 to 600 | 4 | Searching before it prowls again |
+| `comes_along` | text | empty | A name. Creatures of one name in different levels are one creature, which follows the player through the door while it hunts him |
+| `comes_after` | seconds, 0.5 to 60 | 3 | The least time between his arrival and its own |
 | `catches_at` | cm, 20 to 500 | 95 | |
 | `ending` | text | It found you. | |
 | `alert_sound`, `breath_sound`, `caught_sound` | sound file | none | |
@@ -407,7 +485,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
 | Touching a door or a loose thing | It walks out to the nearest free place on its own side |
 | Solid | A door waits for it. The player does not bump into it |
-| Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
+| Its look | The starter draws its own creature in every one of them. A model setting can come now that placed models move, see "Animated mesh" |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
@@ -419,6 +497,64 @@ It finds its way on points, never on letters. As built in step 14:
 - A door that is broken or open closes nothing.
 
 What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
+
+### Item
+
+A thing for the pack: a fuse, a crowbar, a piece of cloth. What it is stands in its own file, `items/<name>.item.json`; see `levels.md`, "Items".
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `item` | name of an item | empty | Its file in `items/`, without folder and ending |
+| `count` | 1 to 99 | 1 | How many lie here |
+| `model` | model file | none | How it looks here |
+
+What fits is taken and the rest stays. The pack goes with the player into every level. There is no picture of the pack yet, and nothing in it can be used by hand, combined or dropped in the game; a door that `opens_with` it finds it by itself.
+
+### Loose thing
+
+A crate, a brick, a bottle. It falls, tumbles and comes to rest, and the player picks it up, turns it, throws it or drags it. `docs/design/physics.md` says how.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of its underside |
+| `shape` | `box`, `barrel`, `ball` | `box` | Its simple outline, which is what falls and rolls |
+| `size` | three lengths, cm | 30, 30, 30 | Full size of the outline: depth, width, height |
+| `weight` | kilograms, 0.05 to 1,000 | 5 | Up to 35 it is carried, above that dragged |
+| `physical_material` | `default`, `wood`, `stone`, `metal`, `flesh` | `default` | Grip, bounce and how loud it lands |
+| `can_be_held` | yes or no | yes | |
+| `hit_sound` | sound file | none | When it strikes something, louder the harder it does |
+| `hard_hit_sound` | sound file | none | In its place for a hard blow |
+| `loudness` | percent, 0 to 100 | 100 | To the creature, beside what weight, speed and material give |
+
+### Drawer
+
+It slides out along its forward arrow. What lies in it moves along.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of its underside |
+| `size` | three lengths, cm | 50, 45, 16 | Full size of the open box: depth, width, height |
+| `opens_to` | cm, 1 to 300 | 35 | How far it slides out |
+| `weight` | kilograms | 4 | |
+| `starts_open` | yes or no | no | |
+| `open_sound` | sound file | none | |
+| `shut_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 40 | Opened or shut hard; gently is a fifth of it |
+
+### Lid
+
+It turns around the edge its place lies on and falls shut when it is let go before it stands upright.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of the edge with the hinge |
+| `size` | three lengths, cm | 50, 80, 4 | Full size: depth from the hinge, width, thickness |
+| `opens_to` | degrees, 5 to 170 | 100 | Past 90 it stays open |
+| `weight` | kilograms | 6 | |
+| `starts_open` | yes or no | no | |
+| `open_sound` | sound file | none | |
+| `shut_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 40 | Opened or shut hard; gently is a fifth of it |
 
 ### Lamp oil
 
@@ -571,6 +707,8 @@ A script file holds functions and nothing else. A function that an object runs t
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
+| `has("fuse")`, `count_of("fuse")` | Whether, and how many, the player carries |
+| `give("fuse", 1)`, `take_away("fuse", 1)` | Answers how many it could. A name that is no item is a mistake, told when the function runs |
 | `dice(6)` | 1 to 6, from the game's seed |
 | `round(x)`, `floor(x)`, `min`, `max`, `abs` | |
 
@@ -591,18 +729,23 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 
 | Kind | Events | Actions besides `switch_on` and `switch_off` | Readings besides `is_on` |
 | --- | --- | --- | --- |
-| `exit` | `used`, `tried_locked` | `lock`, `unlock` | `is_locked` |
+| `exit` | `used`, `tried_locked` | `lock`, `unlock`, `leave` | `is_locked` |
 | `door` | `opened`, `shut`, `unlocked`, `tried_locked`, `broken` | `open`, `shut`, `toggle`, `lock`, `unlock` | `is_open`, `is_locked`, `is_broken` |
 | `key` | `taken`, `used` | `take` | `is_carried`, `is_taken` |
 | `note` | `read`, `closed` | `show` | `is_read` |
 | `sound` | `started`, `finished` | `play`, `stop` | `is_playing` |
+| `animated_mesh` | `finished`, `finished_2`, `finished_3`, `marked`, `marked_2`, `marked_3` | `play`, `play_2`, `play_3`, `stop` | `is_playing`, `is_playing_2`, `is_playing_3` |
 | `trigger` | `entered`, `left`, `looked_at`, `used` | none | `is_occupied` |
+| `echo_zone` | none | none | none |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
+| `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard` | none | `is_held` |
+| `drawer`, `lid` | `grabbed`, `let_go`, `thrown`, `opened`, `shut` | `open`, `shut` | `is_held`, `is_open` |
+| `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
-| the level | `started` | `win`, `lose` | none |
+| the level | `started`, `entered`, `left` | `win`, `lose` | none |
 
 These names are a promise. Once a release has them they are not renamed, because levels, scripts and graphs use them.
 
@@ -706,6 +849,8 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 ## In the editor
 
 ### The section When
+
+As built, with the choices made on the way, in [editor-events.md](editor-events.md).
 
 The Details panel of a working object gets a section **When**, and so does the level when nothing is selected.
 
@@ -814,6 +959,21 @@ All limits of Rhai are set by us, always. Its own defaults differ between a debu
 
 Measured once in a throwaway program on the Ryzen 5 5500 under Windows, busy with other work: 1.6 microseconds for a function with one action and one `after`, 0.21 ms for an endless loop until 10,000 operations. Step 1 measured it properly, in `docs/research/rhai-proof.md`: 1.6 microseconds for three actions, 0.3 to 0.9 ms for an endless loop, 1.5 ms for a tick filled to its limit by counting.
 
+**Step 24, measured: the 2 ms are missed when functions fill the tick.** One level with 1,000 working objects, 4,096 lines, 256 waiting calls and 8 creatures, 900 ticks, Ryzen 5 5500 under Windows. The two runs that agree, with another agent's build (four compilers) beside them:
+
+| What runs in every tick | Median ms | p99 ms | Of that p99, functions |
+| --- | --- | --- | --- |
+| No function | 0.72, 0.72 | 1.12, 1.22 | 0.02, 0.02 |
+| Five endless loops that count, 50,000 operations | 2.42, 2.54 | 3.59, 3.57 | 2.24, 2.27 |
+| Five endless loops that join long texts | 4.95, 4.93 | 10.29, 10.19 | 8.94, 8.86 |
+| 1,137 small functions of 44 operations, more waiting | 13.16, 13.13 | 26.06, 25.95 | 23.63, 23.73 |
+
+- The objects, lines, waiting calls and creatures fit. Creatures take the most of it, about 0.8 ms at p99.
+- The 50,000 operations of a tick cost the rest. A word such as `object("Lamp")` or `.shut()` counts as few operations and costs far more than a sum. The language alone takes about 7 microseconds for such a small function, measured with words that do nothing.
+- Finding an object by name walked the whole level. An index of names halved the last row, from 42 ms at p99.
+- No limit has changed. What to do is an open question in `notes/overnight-decisions.md`.
+- `cargo run --release -p tickora-objects --example cost` measures again. It counts all of a tick for the objects and its hash, but no walking player, sound or picture.
+
 A model for a door or lamp costs what a mesh costs today. Nothing here adds work for the graphics card beyond the models and lights a maker places, so the GTX 1080 rule is not touched.
 
 ## Letter maps go away
@@ -836,9 +996,11 @@ Levels are built from placed pieces, as in Amnesia. No new level, kind or messag
 
 **The cellar, rebuilt.** First the same cellar: walls, floor, ceiling and stacks as meshes at the places where `look.rs` draws them now; start, creature, exit, door and flasks as working objects; the two lamps with their bulbs as `model` and `glow`. The door is set to `stops`, because a shut door stops the creature there today. It must be won and lost by the same ways. Its hashes and pictures are recorded anew, because the walls are now triangles and not boxes.
 
+**Built (step 26).** 352 objects, 341 of them pieces of ten kinds on a grid of 2 m, in a folder for each room; the ceilings have a folder of their own, so that one click opens the rooms from above. `tests/old_and_new.rs` of the starter compares it with the letters piece by piece: the same places and turns. Three new walls (`wall`, `wall_pipe`, `wall_buttress`) are the old ones with two thin strips behind them, because the background showed through single pixels where a wall meets the floor or the ceiling; `tests/cellar.rs` looks for such gaps from every floor. The old cellar is in `tests/letters` of the starter, a project folder that only tests open. The key and the note come with step 28, as written below.
+
 Then a second change shows what the engine can do, since every new project begins here: the door is locked and its key lies elsewhere, a note says where, one lamp goes out by a function on a trigger, a save place stands near the start and a checkpoint lies behind the door.
 
-Missing for that, and to be made: models of a key, a note and a save lantern; sounds of a locked door, a lock turning, a key, paper and saving. The bulb and its glow are exported again with their origin at the light.
+The models and sounds for that are made (step 25): `key`, `note`, `save_lantern`, `hanging_lamp` and `hanging_lamp_glow` in `meshes/things`, the last two with their origin at the light, and `door_locked`, `lock_turn`, `key`, `paper` and `save` in `audio`.
 
 ## Levels that exist already
 
@@ -998,6 +1160,20 @@ Each is easy to turn round before its step is built.
 | `reading` is one setting for the project | Also a setting on each note |
 | An event acts one tick later | In the same tick, with a guard against circles |
 | One file for each project kind | One file for all |
+
+### Open choices about animated meshes
+
+Built as recommended and open for Felipe. What Amnesia does is from its public source, HPL2.
+
+| Choice | Built | Other options | Why | What Amnesia does | To undo |
+| --- | --- | --- | --- | --- | --- |
+| A kind of its own, or the kind `mesh` (architecture) | A kind `animated_mesh` | `mesh` gains the settings and becomes a working object | A working `mesh` would change the hash and the saves of every level, and a level holds 1,000 working objects at most | Every entity can play the animations of its model | Rename the kind in the levels that use it; the state and the drawing stay |
+| How an action says which animation | Three numbered ones, each with settings: `play`, `play_2`, `play_3` | Actions with a value, `play("walk")`; or a list of any length | Actions take no values anywhere yet, and the editor and the agent offer these by themselves | The script names it: `PlayPropAnimation(prop, animation, fade, loop, callback)` | Add an action with a value beside them; `play` keeps its meaning |
+| Where a loop begins | At a moment made from the object's id, `starts_anywhere` on | From the seed of the game; or at `starts_at`, with the flag off | Two copies are out of step without a thought, and the same in every run and in the editor | At random, `RandomizeAnimationStart` on by default | Change the default in `animated_kind.rs` |
+| The pose after the end and after `stop` | It keeps the pose it has | Back to the pose of the file | Nothing jumps, and a lid that opened stays open | At its end the same. There is no action to stop a prop | One line in `animation.rs` |
+| How many moments are told | One for each animation, set on the object | Moments written into the model or into a file beside it | Nothing else to edit | A list for each animation, in the file of the entity | The setting stays when a list comes |
+| Whether it is solid | No | Its first pose as a solid shape; or boxes on its bones | Solid shapes that move with bones are work on physics | Bodies in the file of the entity, joined to bones | Nothing to undo |
+| A model with animations dropped into the 3D view | It becomes an `animated_mesh` | A `mesh`, with a warning, as before | The maker drops in a model that moves, and it moves. *Add > Mesh* still makes a still one, and the warning says so there | Every entity of a model with animations can play them | One function, `kind_for` in `placing.rs` |
 
 ## Open questions for Felipe
 

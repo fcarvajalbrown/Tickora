@@ -39,6 +39,7 @@ fn floor(normal: [f32; 3], normal_map: Option<NormalMap>) -> MeshInstance {
             normals: vec![normal; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map,
         }],
     };
@@ -63,8 +64,11 @@ fn scene(floor: MeshInstance, indirect: Indirect) -> Scene3 {
         indirect,
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::new(-40.0, 0.0, 0.0), 90.0).unwrap(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 

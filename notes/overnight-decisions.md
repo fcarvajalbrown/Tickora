@@ -321,7 +321,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
 - **Old files are read from `work/` and not moved.** The first change of a setting writes the new file. Reverse: `newer_or_older` in the same file.
 - **The package command turns the console window off, not the source,** by setting the subsystem in the finished `.exe`, as Microsoft's `editbin` does. `cargo run --release` keeps its terminal output. Reverse: `with_subsystem` in `package.py`, and `windows_subsystem` in each `main.rs`.
-- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Explorer can show both under one name, so `README.txt` says that the one with its own icon is the game. Reverse: drop the relay from `built_programs`.
+- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Explorer can show both under one name, so `README.txt` says that the one with its own icon is the game. Reverse: drop the relay from `built_programs`. **No longer used:** the package has one program now, and nothing calls `tools/console_relay`. It stays in the repository for the time being. To be rid of it, delete the folder and its name in `members` in `Cargo.toml`.
 - **The message box is shown by PowerShell on Windows and by zenity, kdialog or xmessage on Linux,** for the same reason. Nobody has seen it yet, because it is a window. Reverse: `show` in `crates/tickora-app/src/report.rs`.
 - **The program is linked to its C runtime when built with the Visual Studio tools,** so a player needs no redistributable. Reverse: `rust_flags` in `package.py`.
 - **The starter finds `assets` from the running program, no longer from a path fixed at build time,** which would put a folder name of the builder into the program. A build with a target folder outside the game has to be started by cargo. Reverse: `folder` in `templates/starter/src/assets.rs`.
@@ -1006,10 +1006,10 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | Who makes the clip | he records his own play; a new tool draws a saved session frame by frame | he records, since he has to play it anyway. The tool is worth building when a second clip is needed | Section 4 |
 | The unsigned program | publish unsigned and explain Windows' warning; sign it first | unsigned. ROADMAP puts signed programs in 0.31.0. Some Windows 11 PCs may refuse it | Sign the `.exe` before packing |
 | The tool server inside the player's zip | keep it; leave it out of the zip for players | keep it for now: `smoke.py` uses it to check the archive, and `README.txt` explains it. It is one more program that a player does not need | A setting in `tools/package/package.py` |
-| Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
 | Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 
 Answered since, in "Answered by Felipe before Hitman": the folder for settings, one program, and the slider for the angle of view.
+Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
 
 ## The two endings (open, for Felipe)
 
@@ -1185,6 +1185,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The README on GitHub | A corrected one now, the new monsters when their code is published |
 | Where materials are kept | One small text file each (ADR 0016) |
 | How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
+| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
 | Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
 | Items and meters | One small text file each (ADR 0019) |
 | Small choices while he is away | Agents take the recommended one and log it |
@@ -1217,7 +1218,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | When builds may run | Only while he plays nothing and is away |
 | El Chiflón del Diablo | Polish it: "i think that might be a winner". Not yet the final choice of the paid game |
 | Descriptions of sounds and things in brackets | He hates them, they feel unnecessary: out |
-| The look | "it looks like amnesia 1 not amnesia the bunker": flat surfaces, simple shapes, empty clean rooms, wrong light, all tunnels look the same, people look like placeholders. He loves that they appear in different light: keep it. He saw only one monster |
+| The look | "it looks like amnesia 1 not amnesia the bunker": flat surfaces, simple shapes, empty clean rooms, wrong light, all tunnels look the same. He saw only one monster |
 | When the Bunker look comes | All of it before the first download |
 | How | The whole mine, pass by pass, in the steps of a studio (`game-production-steps` skill) |
 | Comparison with The Bunker | He installs it and takes about 10 screenshots; the strongest model studies its program with the Ghidra tools |
@@ -1226,7 +1227,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 
 ## Answers given earlier
 
-They stood in `notes/open-questions.md`, which now holds only what is open.
+They stood in `story/notes/open-questions.md`, which now holds only what is open.
 
 | Question | His answer |
 | --- | --- |
@@ -1256,6 +1257,714 @@ The first three rows are taken as answered, because he put the new roadmap in pl
 | The tunnel in the README for `main` | a frame of an earlier test run, 960x540, with the braces and debris of today and the lamp of `main`; the old press picture without them; the new one with the shutter | the first, compared with the new one: only the lamp and small light differences | `gallery.jpg` on `docs/readme` |
 | The agent's run in the README for `main` | values that a scenario of that code checks (hunt at tick 1141); the values of 88afaf9; the old values | the first, because neither set can be proved for `main` by reading | "How an agent uses it" on `docs/readme` |
 | The dream and the small creature in the README | say they exist, as on `docs/readme`; keep them as a surprise | say it, on `docs/readme` only | two lines in "The coal mine" |
+| Live editing with the agent | Right after placed objects are drawn and heard |
+| The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
+
+## The look of the mine (open, for Felipe)
+
+The plan is `docs/design/mine-look.md`, its data `specs/mine/look/`. The game reads none of it yet.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| How places become different | each place its own list of walls, timber and things; more variants in today's lottery | its own list, because an even mix looks the same everywhere | keep `walls` in `look/dressing.rs` as it is, delete `specs/mine/look` |
+| Order of light and surfaces | dark and light before surfaces; surfaces first | light first, because it decides which shapes are seen | move pass 3 behind pass 6 in the plan; the skill sets this order |
+| Which corner is the target picture | the crushed gallery; the machine room; the crossroads | the crushed gallery: rock, timber, dirt and light at once, and it lies on the way to the lift. The steps ask for such a corner before the passes | choose another camera of `views.json` in the plan |
+| Change of the grid | none; a crib on tile 13,17; real bends | none, since each changes hashes, bots and stored pictures | set the tile to a solid sign in `layout.txt` and record again |
+| The dome at the crossroads and the deep slot | into the rock, drawn only; flat as now | drawn only | the `roof_cm` and `into_rock_cm` of both places |
+| The Hide in every game | certain once after the second can; by chance, about half of the games | certain once. Not built | leave `hide.rs` as it is |
+| The Mare before the dream | hooves twice and one glimpse at the cage; only heard; hunts in the mine | hooves and one glimpse, because half of the players never reach the dream. Not built. The hooves at the lift that `creatures.md` names are not in the code either | leave out both |
+| Start at the cage after the second death | offer it; never | only written down | nothing to undo |
+| Bounced light with 96 probes for 166 tiles | one box over two tiles in straight galleries; send only the near ones | the second: a frame needs 56 to 60. See "Stains, light, grading, depth and dust" | lay larger boxes and bake again |
+| Colour grading | add it as HPL3 does it, a picture that remaps colours; only sliders | planned in `bunker-air.md`, steps C1 to C5. Not built | leave `saturation` as the only number |
+| When the Hide becomes certain | second can poured, 54% of games at most; first can taken, 93% | not chosen; the first can taken is recommended, since the aim is 95% | the row of the Hide in section 5 of the plan |
+| When everybody hears the Mare | at the manger, which is off the way, and at the cage, 67%; also at a moment every game has | not chosen; also when the first can is taken is recommended | leave the two places |
+| Three pairs of galleries that share wall and timber (b and g, e and s, f and l) | other timber for one of each; another wall; leave them | not chosen; other timber is recommended, as the kinds are planned anyway | `sets` in `places.json` |
+| The broken cap | a flat V, 37 cm with the cap, under a roof of 230; the roof opened above it for a deep V | the flat V, because nothing may hang below 192.9 cm; the opening is recommended if the corner looks tame | `high_cm` and `roof_cm` of e |
+| If the frame is too slow | cut relief, then near distance and things, then the dust cloud and glass; cut creatures first; lower the picture size | the first order, in "Does it fit" | the order there |
+| The target corner without stains and dust in the engine | thin meshes by hand first; wait for steps A1 to A5 and E1 | by hand first, so that the question is answered weeks earlier | wait, and judge once |
+
+## Stains, light, grading, depth and dust (open, for Felipe)
+
+The plan is `docs/design/bunker-air.md`. Nothing of it is built. The Bunker's own values are not read yet; "HPL2" and "SOMA" below are Frictional's source and wiki.
+
+| Question | Options | Taken meanwhile | What Amnesia does | How to undo |
+| --- | --- | --- | --- | --- |
+| Order of the five parts | stains, bounced light, grading, depth, dust; dust before depth; grading first because it is smallest | the first, by how much of the picture each changes | not applicable | change the order in "Build steps"; only the steps with the same letter depend on each other, and D2 on A2 |
+| How a stain is painted | two ways, darken and cover; always lit as its own sheet; always only darken | two ways: darkening keeps the wall's bumps and is cheap, covering is needed for chalk and damp | HPL2 writes only colour, so the wall keeps its bumps; the blend is a choice of the material | drop `paints`, keep the pipeline that covers |
+| Stains on doors and carts | they move with the thing they were cut from; only on what stands still | they move, because pieces belong to the placed mesh | HPL2 cuts them as a mesh of their own in the world | leave `marks` off for kinds that move |
+| Stains by rule | a rules file and a box; only by hand; a button that scatters once | rules, because about 1,300 stains are too many to place by hand, with a button that turns them into placed ones | found nothing about rules; its editor turns and picks a stain by chance while placing | do not build A4; the mine's stains are then placed by hand |
+| Probes for 161 to 166 tiles | one for each tile and the near ones sent; one box over two tiles. This corrects the row in "The look of the mine" | one for each tile: a frame needs 56 to 60 of 96 by count, so the engine needs no change | one box for a room, in SOMA's one public example | lay larger boxes and bake again |
+| When light is baked | by a button, or by itself in the editor two seconds after a change; at each start of the game | the first; a packed game with old light is an error | baked in advance; how was not found | bake while loading, about 0.1 s for the mine before walls got denser |
+| The lantern's bounce | none, the small light round the eye stands in; a light where the beam lands | none, because it would jump at each post | a small point light with each lamp | add the light in `look/mod.rs` |
+| How a grade is made | sliders, and a strip from a paint program beside them; only strips; only sliders | both: a strip of 16 cells is too coarse for a picture as dark as ours | HPL3: only the strip of 16 cells | drop `picture`, or the sliders |
+| Where a grade is kept | one small file each, `grades/<name>.grade.json`; inside the level | one file, as materials are. A new kind of file, so it may deserve an ADR | a picture named in the level's settings | write the members into `world` and `look_area` |
+| Grade and exposure of a place | one box, `look_area`, for both; two kinds of boxes | one box, so that they fade together | HPL3's exposure area has no grade; the grade belongs to the level | split the kind |
+| White point of the mine | 3.5 with exposure 0.66; 11.2 with 1.0 as today | 11.2 until he has seen both on the ten pictures, step C2; 3.5 recommended for trying | SOMA's first level stores 3.5 | one number in `look_numbers.rs` |
+| Depth in walls | relief for 0.3 to 2.5 cm, real shape above; only real shape | relief, measured first; it is the first to go if time is short | HPL2 and HPL3 have both a simple and a relief method, with a switch | leave `height_picture` out of the materials |
+| Height pictures | white is high; white is deep | white is high, as our scans have it | HPL3: white is deep | turn the picture over while reading |
+| Dust and drops before working objects | yes; wait for objects step 12 | yes, they need no actions | not applicable | the order in "Build steps" |
+| Drops and their sound in the mine | the puddle is chosen when the count starts, so the drop is seen falling; sound and picture apart | the first. It changes the mine's hash once. Not built | not found | leave `drips` in `soundscape.rs` as it is |
+
+## The time of a frame (open, for Felipe)
+
+The page is `docs/design/frame-time.md`. Nothing of it is built or measured.
+
+| Question | Options | Taken meanwhile | What Amnesia does | How to undo |
+| --- | --- | --- | --- | --- |
+| Processor and card at the same time | a queue of two frames, which saves 8 ms or more in the slowest frames but lets the mouse answer about one frame later; a queue of one as built; a setting | not built. Two is recommended, because without it the slowest frames can pass 33.3 ms; try the mouse once in the window | Amnesia 1 sends its frame off and goes on; its call that waits for the card is commented out. HPL3 not found | `desired_maximum_frame_latency` back to 1 |
+| What is saved before any art is made simpler | depth kept, far lamps skipped, meshes settled while loading, creatures posed on the card; simpler art first | the first, because the picture stays the same | HPL2 draws depth first and each lamp only inside its own shape, but poses on the processor | leave out the step |
+| Art before the measurements | the target corner now, art in number after runs 1 to 3; all art waits; no waiting | the first: a finer mesh can be made simpler by a script, so the corner is not lost | not applicable | the order in the plan |
+| What is cut on the card if it is still too slow | relief, then shorter distances and walls of 4,000, then dust at half size, then a smaller picture as a setting; the smaller picture first | the first order | HPL3 has a switch for relief; SOMA asked for 720p on a weak computer | the table "If it is still too slow" |
+
+## The pictures of the stains (open, for Felipe)
+
+The list is `specs/mine/look/stains.json`, the plan "The pictures" in `docs/design/bunker-air.md`. No full sheet is made yet. What The Bunker's own stain pictures look like in number and size is not read.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| Where the stains come from | photographs of one person, Texture Ninja; ready decals of ambientCG; all drawn by formula | Texture Ninja, because they are real walls, and what is simple in nature is drawn | name other pictures in `stains.json` |
+| How many variants | eight of most kinds, sixteen of chalk, four of lime and water edges; four of each; sixteen of each | the first, about one of each in sight at a time | change `cells`, `sheet` and `pieces` of a kind |
+| Size of the sheets | 2048 for what is seen near, 1024 for what is soft: 204 MB; all at most 1024: 70 MB | the first | `--largest 1024` |
+| Hand prints and boot marks | drawn; Felipe photographs his own hand in black paint and a boot; left out | drawn, because no free picture was found. A photograph would be better | name the photograph in `stains.json` |
+| Bumps of stains | lime, plaster and scratches have them; none; cracks too | the first. Cracks darken only, so they need no second layer of light | give or take `bumps_cm`, and `paints` for cracks |
+| Dirt at the foot of a wall | the rule keeps it low enough that its straight side is under the floor; a new member `stands` in the rules file | the first, it needs no engine change | add the member in step A4 |
+| Colour of dirt | as in the photograph, a little green; a fixed coal black | as in the photograph until the look sheet is judged | give `dirt` a `color` |
+| Photographs fetched too early | keep the 25 that the list uses; delete them | kept, 373 MB in the ignored `work/cc0/texture_ninja` of the `release` tree. 85 full files, 1.2 GB, came down by mistake while previews were looked for; the other 60 are deleted | delete the folder; `--fetch` brings them back |
+
+Added by the check of the plan. None of them was looked up in Alien: Isolation or Amnesia for this.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| How it answers a player who outruns it and then creeps on the same way | its map also gains weight where a walking player could be by now, on the side he ran to; it runs faster; nothing | nothing yet: the plan names it as the open way to beat it | does not apply |
+| Creeping, a new way to walk | a held key, 120 cm a second; no creeping, only standing still | the key | the row in the loudness table |
+| A second glimpse of light within 10 s | it walks toward him; it stands still again | it walks | the line on the gauge in "Light" |
+| Whether a checkpoint also waits for the search after a hunt | yes; only for the hunt, 10 s after it was last sure | yes | "When exactly a hunt ends" |
+| Whether tension falls after its top while he still perceives the hunter | yes; no, and the rest may never come | yes | the line on menace |
+
+## What The Bunker's own files change
+
+| Question | Options | Built | The Bunker | Undo |
+| --- | --- | --- | --- | --- |
+| How metal and rough surfaces shine | a. Keep our newer formula, GGX, and set lamps and surfaces so that the picture matches (recommended: material pictures from scans are made for it). b. Follow the game's older Blinn-Phong | GGX, not compiled yet | Blinn-Phong | One function in `surface.rs` |
+| The shape of a spot lamp's light | a. Take the game's square form (recommended: its lamp numbers then work as they stand). b. Keep our form with the cosine and find new numbers | The cosine form | The square form | One function in the light shader; stored pictures change with either |
+
+## Our pictures beside The Bunker's
+
+| Question | Options | Built | The Bunker | Undo |
+| --- | --- | --- | --- | --- |
+| How sharpness is measured | a. The blur measure of Crete and others, as in scikit-image (recommended: published, and a dark picture is not called soft). b. The mean step between neighbouring pixels divided by brightness, as first proposed (simpler, but noise in dark parts counts more) | a, not run yet | Does not apply | `sharpness` in `tools/shot_luminance/shot_pairs.py` |
+| When a number counts as close | a. 5 for most, 10 for contrast, 0.5 for white, chosen by hand (recommended until ten pairs exist). b. Limits from two pictures of the same place in The Bunker | a | Two pictures of one stop would show how much its own numbers move | `MEASURES` in the same file |
+## A faster CI (open, for Felipe)
+
+Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --json jobs`) and on the job logs of the first. The new workflow has not run on GitHub yet, so every time marked "expected" is arithmetic from these numbers.
+
+| Job before | Whole job | Compiling | Tests |
+| --- | --- | --- | --- |
+| Windows debug | 84 to 85 min | 10 min | 67 min; Python tests 4 and clippy 2 more |
+| Windows release | 37 to 47 min | 12 min | 10 min; the starter's editor 6, a new game 6, scenario pictures 2.5 more |
+| Linux debug | 35 to 40 min | 4 min | 32 min |
+| Linux release | 17 to 28 min | not split out | not split out |
+
+- Five programs are half of the Windows debug tests: `tickora-mine-mcp` dream 691 s, scenario 605 s and playtest 226 s, `tickora-editor` look 310 s and select 310 s. All 185 programs together take 4,019 s.
+- There was no cache at all (`actions/cache/usage` says 0). The last crate from outside compiles 3 min 45 s into the 10 minutes, so a cache saves less than that in each job.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the debug tests are split | by program, each machine building everything; by crate with `-p`; one build handed to `cargo-nextest` on several machines | by program: `tools/build/run_part.py` is Cargo's runner and skips what another part runs. Four parts on Windows, two on Linux, expected 29 and 22 min. A program nobody listed runs in `rest`. With `-p` Cargo may choose other features, and nextest gives each test its own process, so both change what is tested | the `debug` job in `ci.yml` |
+| The release job | leave it whole; put the starter's editor, the new game and the pictures in a job of their own | their own job, `games`. Expected on Windows: release 23 to 30 min, games at most 32 | the `games` job |
+| Python tests, format and clippy | in the debug job; a job of their own | their own, `lint`, expected 8 min on Windows | the `lint` job |
+| Debug information in CI | full; lines only; none | none. A panic still names its file and line; a backtrace has no line numbers. The saving is not measured | `CARGO_PROFILE_DEV_DEBUG` in `ci.yml` |
+| Cache of compiled crates | none; `Swatinem/rust-cache`; the whole `target` | rust-cache, crates from outside only. It is saved on `main` alone, because other branches can read that one and the limit is 10 GB, so the first hits come after the first run on `main`. A new Rust release or a change of `Cargo.lock` or a `Cargo.toml` changes its key | the last step of `.github/actions/setup/action.yml` |
+| A push that changes only text | run everything; skip the workflow; skip only the code jobs | `changes` compares with `main` (on `main`, with the commit before) and skips debug, release and games when only `.md` files of `docs`, `notes` and the root differ and that commit has a passed run. `lint` always runs. The run still ends in success, which `main-when-green.sh` needs | `tools/build/code-changed.sh` |
+
+**The release tests on Windows (answered by Felipe: "Two halves").** The branches of the mine run into the limit of an hour: runs 52143067765 and 52149765071 were cut. The build took 18 to 26 minutes, the tests of a mine branch 30 to 38 when they came to their end (runs 52109471744 and 52138133581), 18 without it (52133485194). Linux needs 18 minutes for all of it and stays whole. On the code of `main` (run 52227597650) the halves took 25 and 19 minutes, 10 of each to build, and ran the same 3,076 test names as the last whole run (52042484348). With the mine, `light-joined` cf89a2f6 (run 52237062819), they took 33 and 48 minutes. Every one of the 1,454 tests that the cut run 52149765071 still reached is in one of them, and against the whole Linux job only the same four tests that Linux has alone are missing. `rest` is the longer half there: the mine has `tickora-mine/cost`, which `main` does not, so list it under `dream` when the mine is joined.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Release tests that outgrow their hour | split them in two jobs with `run_part.py` (recommended: half the tests in each, so there is room to grow, and the answer comes sooner); raise the limit to 90 minutes, which costs no machine but makes every run wait for it; leave it, and mine branches never get a whole answer | split, and he chose it: "Two halves". One job runs the parts `dream scenarios editor renderer`, the other `rest`. `renderer` is new: seven programs of `tickora-render`, which make the halves equal and stay beside `rest` in debug. A program nobody listed still runs in `rest`. A run has 14 jobs | revert the commit "ci: the release tests on Windows run in two jobs" |
+| Each half builds everything again | build twice (recommended); one job builds and both halves fetch its files; build less, with `-p` | twice: 20 to 28 more machine minutes in a run of about 285 to 295, free for a public repository, and one more of the 20 jobs GitHub runs at a time. A shared build saves those minutes, but both halves wait for it and for a large upload and download, whose size is not measured, and Cargo builds again when the files of a fresh checkout look newer, unless another tool runs the tests, which changes how they run | the same commit |
+
+Only proposed, not done:
+
+| Proposal | Saves | Risk, and whether a check is lost |
+| --- | --- | --- |
+| Bring over 5a11ef1 of `overnight/merge` (core, play and mine at `opt-level = 2` in debug) | most: measured on this PC, dream tests 231 to 28 s and playtest 212 to 41 s | the build may take longer. All checks stay. It changes one line of the old `ci.yml`, the limit of 90 minutes, so that line will conflict: keep the new file. Balance the parts again afterwards |
+| No second run on `main` for a commit that already passed | about 85 min of machines for each publish, no waiting | loses a second try: e8b3e74 passed on the branch and failed on `main` |
+| `rust-lld` as the linker on Windows | not measured; about 190 programs are linked | crashes and symbols may differ from what players get. Try it in one part first |
+| Fewer, larger test programs in one crate | not measured; fewer links | tests that count on a process of their own, such as saving and many renderers, would share one |
+| The five slowest debug programs only in release | 36 min of Windows machine time | loses the overflow checks and debug assertions in those tests |
+| Walls: dense scans or three mixed layers | a. Walls of 2,000 triangles that carry only shape above 10 cm, with three layers (solid, broken, dust) mixed by vertex colour, and relief for the rest (recommended: the mixing is what stops a wall from repeating, it is one draw where four pictures were four, and fine triangles cost the most pixels). b. Keep walls of 8,000 triangles in up to four pictures, as he decided for the scans. c. Both: dense walls with three layers | Planned as a; `assets.json` and `budget.json` changed to 2,000, 1,500 and 2,000. Nothing built. This touches his earlier decision of about a million triangles in view | A straight wall of 274 polygons, one material of three layers by vertex colour, height scale 0.05, about three stains on a wall piece | Revert the commit "the mine's light set after The Bunker's numbers, walls at 2,000 triangles" for the two files; "Walls" in `docs/design/bunker-look-order.md` says what then changes |
+| A material kind for three layers | a. A fifth kind of drawing, `layers`, with three picture arrays (recommended). b. Bake the mix into one large picture for each wall. c. None | Planned as a; not built. It adds a kind to the material file, so his answer may become an ADR | A material type that mixes three layers by vertex colour, blend smoothness 0.25 | Leave the kind out; walls keep one picture |
+| Tone of the mine | a. Exposure 0.75 and white point 1.137, the game's formula in ours, with the exact sRGB curve (recommended: sure as arithmetic). b. White 3.5 with exposure 0.66, the earlier trial. c. 11.2 and 1.0 as today | Planned as a, in `specs/mine/look/light.json`. This replaces the row "White point of the mine" above | Key 0.5, exposure 0, white cut 3.5, through a formula with a gain; sRGB | Three numbers in `look/mod.rs` |
+| The bulb's reach and width | a. 500 cm and 150 degrees (recommended: from our roof of 220 cm the game's usual 100 degrees lights no wall above 97 cm, and 500 keeps the ring of 450 cm the rules count as lit). b. The game's usual 350 cm and 100 degrees | Planned as a | 350 cm (350 to 500) and 100 degrees (20 to 150) | Two numbers in `light.json` |
+| The colour of bulbs and lantern | a. Bulbs (1, 0.92, 0.72) and lantern (1, 0.73, 0.43), the game's (recommended). b. Ours, (1, 0.78, 0.45) and (1, 0.84, 0.62) | Planned as a | As a | Two colours in `light.json` |
+| Strength of the fog | a. The game's hue at our own strength, (0.006, 0.0038, 0.0014), so the far end of a dark gallery is about 14 of 255 (recommended: the game's file does not say how thick its fog is at a distance, and at full strength it would end the dark). b. The game's (0.14, 0.09, 0.03) as it stands. c. Today's blue-grey | Planned as a | (0.14, 0.09, 0.03), capped at 0.78, to 40 m; density in a unit not understood | One colour in `light.json` |
+| Saturation and vignette of the whole game | a. 1.0 and 0, and each place's grade does it (recommended). b. 0.75 and 0.35 as today | Planned as a | Neither is in its tone pass; one lookup for each level | Two numbers in `look/mod.rs` |
+| Bulbs with a shadow | a. Every bulb within 18 m, five at most, 256 wide, kept (recommended). b. One, as today | Planned as a; `MAX_SHADOW_SPOTS` would go from 4 to 6 | 43 of 74 spots in one wing, fading out at 18 m | `SHADOWED_LAMPS` back to 1 |
+| More bulbs in the mine | a. Keep the 22, judge the long haulage after step 2 (recommended: bulbs are part of the rules, the bots and the hashes). b. Add dim bulbs between them. c. Add lights that are only drawn | Nothing changed | 74 spots and 116 round lights in one wing | Does not apply |
+| Haze of the bulbs | a. A fog box under each lit bulb, marched haze kept for the lantern and as a setting (recommended: it is what the game does, and the setting still shows what the engine can do). b. Marched haze for every bulb, as built | Planned as a | No marched light; fog boxes and flat sprites | `LAMP_HAZE` back to 0.007 |
+| How stains paint | a. Most stains cover and carry their own shine (recommended). b. Most darken and keep the wall's shine, as planned before | Planned as a. This changes the row "How a stain is painted" above | A stain is blended into colour, bumps, shine and gloss | `paints` of each kind in `stains.json` |
+| Dust | a. At each lamp, 80 specks of 2 to 3 cm and 5 soft clouds, none round the eye (recommended). b. A box of 4 m round the eye with motes of 0.15 to 0.4 cm, as planned before | Planned as a | As a; its box round the eye is off | The names `DUST_*` in `bunker-air.md` |
+| The creature's gauges | a. Presence as the hunter's own gauge in place of the director's menace and budget, and a circle of interest for where it goes, with our sum for hearing and the lessons kept (recommended). b. The director as written, the game's rates only as a check | Nothing changed | Presence that fills and drains by the generator; one circle of interest | Does not apply |
+
+## Playing while drawing (open, for Felipe)
+
+A bot now plays the mine from the lamp room to the morning, through both endings and every death, while its pictures are drawn as the window draws them. With the code before the mend of the dream it stops at "the dream begins, tick 7292: exposure must be finite and above 0, got 0".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What the window does when a picture is refused | a. Keep the last good picture, write the reason to the log at most once a second and to the console once, end the game only after a whole second of refused pictures (recommended: one bad picture is not worth a lost game, and a frozen window must not last). b. End at once, as before. c. Draw a plain error picture | a. A stall counts for at most a tenth of a second of the whole second. A first picture that is refused no longer stops the window from opening | `crates/tickora-app/src/refusals.rs` and `refused` in `window.rs` |
+| Where the function for other games lives | a. `tickora_app::pictures`, which every game already uses (recommended: no new crate to name). b. A crate of its own, only for tests | a. The game's program holds the code but never calls it | Move `pictures.rs` |
+| How a refused picture between two drawn ones is found | a. Ask the renderer about every tick, draw 12 to 20 ticks before and after each change and one in 60 or 120 elsewhere (recommended). b. Draw every tick | a. A fault that only shows in the drawn pixels of a quiet stretch can be missed | `Showing` |
+| Faster drawing tests in debug | a. `tickora-render`, `tickora-app`, `coal-mine` and `tickora-mine-mcp` at `opt-level = 2` in debug, with every check on, as core, play and mine already are (recommended). b. Leave them | a. On this PC playing and drawing the mine took 93 s in place of 199 s, with the same pictures | The last eight tables of `Cargo.toml` |
+| The most lights in one picture of the mine | a. The glow of the lamp in the hand takes the place of the last light when there are already 16 (recommended: one more is refused). b. Leave it | a. No place in the mine was found where it happens; 14 lights and the two of the monster are the most counted in the code | One line in `hands.rs` |
+
+On GitHub, with software drawing, the test of the mine runs in the part `dream` of the debug job and takes 134 s on Windows (run 51948146664). The software drawing of this PC loses its device, so here it was only run on the graphics card.
+
+Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
+
+## Functions that fill a tick (open, for Felipe)
+
+A tick for a full level should take under 2 ms. It takes 1.2 without functions, 3.6 with loops that count to the limit, and 26 with 1,137 small functions, which is longer than the 16.7 ms a tick has. Numbers: `docs/design/objects.md`, Limits. Nothing was changed.
+
+| Question | Options | What Amnesia does | Recommended | How to undo |
+| --- | --- | --- | --- | --- |
+| What to do about functions that use up the 50,000 operations of a tick | let each word that asks or moves an object count for more operations, about 20, and lower the limit of a tick to about 15,000; only lower the limit of a tick, to about 1,700, less than one function may use today; keep the limits and accept slow ticks | not looked up | the first: the limit then follows the time, and a level that never fills a tick plays as before. The two numbers are worked out from the table, not tried; loops that join long texts would still take about 2.7 ms and need a cost of their own | put the numbers of `limits` in `crates/tickora-script/src/language.rs` back |
+
+## The hanging creature of the starter
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which model hangs in `hanging_room` | a. The one the mine shows close by, `hide.glb`, 26,208 triangles and 1.03 MB (recommended: the black patches were the inner side of the light model coming through its skin, and no picture mends that). Git already holds the file, so the repository does not grow; each new game does, by 0.8 MB. With two of them a frame takes about 1.5 to 2 ms more of the processor on this PC. b. Keep `hide_far.glb`, 2,400 triangles, with the new skin and the patches. c. Mend the light model in Blender | a | Copy `assets/gen/creatures/hide_far.glb` over `templates/starter/assets/meshes/moving/bundle.glb` |
+| How large its skin is | a. 512 pixels with 256 colours, 119 KB, like the other pictures (recommended). b. 256 pixels, as blocky as before. c. 1024 pixels, 453 KB | a | `--size` in the command in `docs/assets.md` |
+
+## Tools for an agent (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| When does a file the person agreed to delete leave the disk | a. When the project is saved, and undo brings it back before and after (recommended: the same as every other change). b. At once | a. The window says so | `let_go` in `folder.rs` |
+| Can a changed setting of the project be undone | a. No, it is written at once and the window says so (recommended for now: the list of steps holds levels and texts, and `tickora.json` in it is a change of structure). b. Yes, as a step like any other | a | `change_about` in `folder.rs` |
+| What the agent may delete | a. Levels, scripts, graphs, materials, items and meters (recommended: only these come back with undo). b. Models, pictures and sounds too | a | `deletion.rs` |
+| Does Play by the agent ask first | a. No, it is the Play button, and the status bar names the agent (recommended: his answer names only deleting and settings). b. Yes | a | `play_for_the_agent` in `linked.rs` |
+| Settings and deleting with no editor open | a. Refused, as the design says (recommended). b. The server asks through the agent's own program | a | `asked` in `projects.rs` |
+
+Names, small: `tickora_read_item`, `tickora_set_item`, `tickora_read_meter`, `tickora_set_meter`, `tickora_new_project`, `tickora_delete_file`, `tickora_set_project`, `tickora_play` with `do`, `tickora_package` with `jobs`; `question` and `wait_seconds` where a person or a build is waited for.
+
+## Files from outside and backups (open, for Felipe)
+
+The first option of each is the one built; the reasons and tests are in `docs/design/editor.md`, Files from outside and backups.
+
+| Question | Options | Undo |
+| --- | --- | --- |
+| How changes are noticed | a. Changed times, once a second while the editor is in use (recommended: no new library, and a game's files are few). b. The libraries `notify` and `notify-debouncer-full`, named in "What we reuse": the editor would also notice while it lies idle in the background | `watch_files` in `outside.rs` |
+| A script or material changed on both sides | a. Ask, as for a setting (recommended: neither text is lost without a word). b. The text on disk wins and Undo brings yours back, as it was before | `Joining::text` in `both.rs` |
+| One answer for all | a. One answer for everything in the question (recommended: short, and rare). b. One for each setting | `Asks::Outside` |
+| How often unsaved work is copied | a. 10 seconds after a step (recommended: little is lost, and a level is a small file). b. After each step. c. Every minute | `SECONDS_UNTIL_KEPT` |
+| How many backups stay | a. 20, then one a day for 30 days, 500 MB (recommended). b. More, for a long project without git. c. A setting in Preferences | `NEWEST_KEPT`, `DAYS_KEPT`, `MOST_BYTES` |
+| When a backup cannot be written | a. Saving and Play go on, with a warning in the status bar (recommended: a full disk must not stop a save that still fits). b. Stop and ask | `back_up` in `open.rs` |
+
+## Left by the check of the joined branch (open, for Felipe)
+
+| Question | Options | Now |
+| --- | --- | --- |
+| May the agent stop a game that the person started | a. Yes, `stop` is the Stop button, and the recording is kept (recommended: it goes with "Does Play by the agent ask first"). b. Only a game that the agent started | a. `play_for_the_agent` in `linked.rs` |
+| Backups after the clock of the computer was far ahead once | a. Later backups go on from the last one, so the order is right, but the times are wrong and only about the newest 20 stay (recommended: the program cannot tell which time was the wrong one, and with a clock that was set far back the other ways throw away good copies). b. Give the ones from the future a time of today when the project is opened. c. Say it in *Backups...* and let the person choose | a. `Backups::write` in `backup.rs` |
+
+## Small things of the starter (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Whether the starter plays the five new sounds | a. Name them on the key, the note and the door of the small room and record the hashes again (recommended: a key taken in silence is worse than two new numbers). b. Leave them as files a maker can choose | b, because no hash was to change. With them the pinned hashes in `tests/store_room.rs` and `tests/screens.rs` change | `sound` of `key-x7mp` and `note-t3xa`, `locked_sound` and `unlock_sound` of `door-n7qe` in `small_room.level.json` |
+| A new sound file changes the replay hash of old recordings, because sounds are numbered by the alphabet and the number is hashed | a. Hash the name of a sound in place of its number, once, with new hashes (recommended: every maker who adds a sound meets this). b. Leave it | b. The five new ones are numbered last in the starter, `NUMBERED_LAST` in `src/sounds.rs`, so no hash changed | That constant and the line that sorts by it |
+| Whether the save lantern lights the room | a. It only glows (recommended for now: a light there would let the creature see the player from far, which changes the cellar). b. A weak light with it | a | Add a `point_light` at the lantern in `cellar.level.json` |
+| Saving in the cellar is silent, because a level with letters ignores the `sound` of a `save_place` | a. Wait until the cellar is made of placed pieces, step 26 (recommended). b. Play it from `cellar.rs` now | a | Does not apply |
+| The glass of the bulb | a. Milky glass, dusty when it is off and white-hot when it is lit (recommended until clear glass is drawn, step 9 of `docs/design/surfaces.md`). b. Smudges cut out with a bare filament: it read as shards. c. The old eight-sided white bulb | a | `lamp_pictures`, `pear` and `hot_glass` in `tools/small_things/lamps.py` |
+| Which lamp hangs in the starter | a. One in every level, the cellar too: a bulb under a green enamel shade, white inside, rusty at the rim (recommended: the shade shows where the light comes from and why the ceiling is dark). b. The dark iron cone with a small bulb. c. A bare bulb without a shade | a. The other two and the old `bulb` are gone; a level's own lamp points straight down and has no model, or names `meshes/things/hanging_lamp.glb` | `HANGING_LAMP` in `src/look.rs`, `model` and `glow` in `levels/` |
+| What key and note lie on | a. A board and an enamel plate under the key and a post behind the note (recommended: both were placed in the air, 5 cm over the floor and 13 cm off the wall, and may not move). b. Move them and record the hashes again | a | `mesh-c5ut`, `mesh-c7pl` and `mesh-p5st` in `small_room.level.json`, `mesh-p5st` in `graph_room.level.json` |
+| How the key is found in a dark room | a. It lies on a white enamel plate, the palest thing on the floor from 2 m on (recommended: the old iron key stays dark and reads against it). b. A pale, shining key on the bare board: seen from 1 m, not from 2. c. A lamp beside it: the creature would see the player there, and the hashes change | a | Take `mesh-c7pl` out of `small_room.level.json` |
+| How strong the save lantern glows | a. 15 in place of 9, because the new light is half as bright and it has to be found across the cellar (recommended). b. 30: it covers its own shape from near | a | `glow` of `save_lantern` in `templates/starter/art/things.json` |
+
+## Answered by Felipe before he went to sleep
+
+| Question | His answer |
+| --- | --- |
+| Which game is sold | El Chiflón del Diablo, the mine |
+| Walls: The Bunker's way at about 2,000 triangles with three blended layers, or dense rock at about 8,000 | "Show me both first": one gallery is made both ways, he chooses from pictures. The lamps do not wait for it |
+| When every player surely meets the small Hide | Once, soon after the first fuel can is taken; the Mare's hooves and a glimpse of her at that moment |
+| The preview of the crushed gallery | "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2": shapes stand, wood much darker, coal dust and soot, before anything goes into the game |
+| The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
+| Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |
+
+## One program and the player's folder (open, for Felipe)
+
+Built after his answers to 5.1, a folder with the game's name, and 5.2, one program instead of an `.exe` and a `.com` of the same name.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The tool server inside the player's zip | keep it; leave it out of the zip and offer it as a second download; leave it out | kept, because 5.2 asked only about the `.com`. It is more than half of the mine's zip. Leaving it out means `smoke.py` needs another way to record sessions | The Dark Descent has no such program | `built_programs` in `tools/package/package.py` |
+| Which name the folder has | the title, `El Chiflón del Diablo`; the name of the program, `coal-mine` | the title, because the question said that players know the game and look for its name | A folder of the player, never the game's own (`LuxBase.cpp`); its name was not read | `FOLDER` in `crates/coal-mine/src/play.rs`, and `title` in its `Cargo.toml` |
+| How older files come along | copy once and keep the old folder; read the old folder in place | copied, with their times, so "Continue" still finds the newest save | Not known | `moved_in` in `crates/tickora-app/src/data.rs` |
+
+## How a new game looks (open, for Felipe)
+
+Decided by him: like the mine with the effects on, and plain letters. The rows are choices made while building it. `cargo run --release -p starter-game --example places -- draw FOLDER` draws eleven places, `-- time` measures them.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| The plain letters | a. Wait for `overnight/ci-once`, where a game names its font file, then use Inter, which the editor has (recommended). b. A second baked font of about 1 MB and a switch in `tickora-app` now | a. `main` has one baked font for every game, the typewriter. New games keep it until then | Nothing to undo |
+| How strong the player's lamp is | a. A little stronger than the mine's: beam 3.2 in place of 2.5, round light 0.5 in place of 0.25, because no lamp or arm is seen in the hand (recommended). b. The mine's numbers | a. | `LAMP_BEAM` and `LAMP_SPILL` in `templates/starter/src/look.rs` |
+| The light a bulb throws on the ceiling | a. 6 percent of its strength, twice the mine's, in place of bounced light, which only the mine has baked (recommended). b. The mine's 3 percent | a. | `BULB_FILL` in the same file |
+| Lamps in the levels without letters | a. They stay `point_light`, get a lamp as their model, and `look.rs` draws that model as a shaded lamp with shadows (recommended: no recording changes). b. Make them `spot_light`: the editor would show the same, but the hash of every recording there changes. c. Bare points without shadows, as before | a. The editor's 3D view shows a point light until Play | Take `model` and `glow` out of the lamps in `levels/` |
+| Size of the pictures | a. 256 pixels for 2 m, smoothed; twice as sharp as the mine's rock (recommended: a new game stays small). b. 512: sharper close to a wall, about 1 to 2 MB more, estimated | a. | `size` in `templates/starter/art/psx_bake.json`, then `psx_bake.py` |
+| Colour of the wood and stone | a. Wood much greyer, stone greyer and lighter, near the mine's (recommended). b. The orange wood | a. | `tint` and `saturation` in the same file |
+| A new level made in the editor | a. It keeps the plain defaults of `world`, and the starter's README says to copy the cellar's (recommended for now). b. Other defaults in the engine: every level that leaves them out changes | a. | Nothing to undo |
+
+Frame time on the RTX 3060 at 1920x1080, median of 300 frames, in ms, `main` and then the look with the small things: start 2.9 and 4.0, hall 3.4 and 4.6, way out 2.6 and 3.7, lantern 2.7 and 3.9, small room 1.8 and 3.9, key 1.3 and 3.5, note 0.9 and 2.9, workshop 1.3 and 3.6. Other builds ran on the machine. Times 1.43 that is at most 6.5 ms on a GTX 1080, where 33 are allowed; no GTX 1080 has run it. The look and the small things make a new game 1.6 MB larger, from 7.9 to 9.4 MB, most of it the pictures of the small things and five sounds.
+
+## The cellar from placed pieces (open, for Felipe)
+
+Step 26 of `docs/design/objects.md`, on `overnight/cellar-pieces`. The old cellar stays in `templates/starter/tests/letters` until he has looked at the new one. Pictures: `work/night-look/cellar.jpg`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Key and note in the cellar | a. With step 28, where the door gets its lock (recommended). b. Now, with an open door, so the key would open nothing. c. Now with a locked door: the winning way changes in the same step | a. The task named both a key and a note and "plays as before"; the cellar never had either, and the design puts them in step 28 | Not looked at | Nothing to undo |
+| Size of a piece | a. 2 m, the pieces the starter had (recommended: one size to learn, any room can be built). b. Also 4 m walls and floors: fewer objects, but two sizes to fit together | a. | Finished models on a grid, about 1,000 in a level | Nothing to undo |
+| Pinholes along floor and ceiling | a. New walls with a thin strip behind (recommended). b. The old walls: single dark pixels, as every other room has today. c. Mend `wall_a`, `wall_b` and `wall_c`: every other room gets it too, and its solid file and old saves change | a. | Not known | `mesh` of the walls in the level |
+| Where the ceilings are in the list | a. One folder `Ceilings` with a folder for each room (recommended: one click opens all rooms from above). b. Inside each room: eight clicks | a. | Not known | `folder` in the level |
+| Which way the door swings | a. Away from the player who comes to it (recommended: it never stops at him). b. Towards him, as the letters drew it | a. | Not looked at | `turn` of the door, 180 |
+| The game that `win.json` and `look.json` record | a. Another seed, 2 in place of 1 (recommended: the way and the walk stay the same). b. Seed 1 with another way or a pause | a. The creature now walks between points 40 cm apart and not from square to square, so with seed 1 it comes into the corridor at that moment. Over 200 seeds the same walk escapes 50 times, 59 times in the old cellar | - | `seed` in both files |
+| The first two sentences on the screen | a. A function of the level says them, `levels/cellar.rhai` (recommended: a maker changes them without Rust). b. Rust code for every level with an exit | a. They show one after the other and not together | Not looked at | The `on` of the level |
+| Daylight under the hatch | a. A light like any other, so the creature sees a player who stands in it (recommended). b. Not seen, as before: needs a setting that lights do not have | a. | Not looked at | Nothing to undo |
+
+Frame time on the RTX 3060 at 1920x1080 in fourteen places, median: the slowest place was 5.0 ms (middle room) and is 4.9 ms (oil room), at most 7.0 ms on a GTX 1080 by the factor 1.43; no GTX 1080 has run it. A tick was 0.003 ms and is 0.11 ms, 0.26 ms at the 99th percentile, because the walls are now shapes of the physics. A new game grows from 9.4 to 10.3 MB, most of it `levels/cellar.tkc`.
+
+An agent widened the oil room by 2 m and put a door in its passage: 16 changes, 4 walls moved, 10 pieces and 2 parts of a door placed. The tests of the cellar passed on the result. In the editor several pieces are chosen and moved at once; no person has timed it.
+
+Missing settings and tools that were felt: the frame of a door is a thing apart, because the `frame` of a `door` is drawn but not solid; sounds behind walls in a level of pieces are damped by the walls alone and not by the way around them.
+
+## Levels and Play in a window for an agent (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| Does Play in its own window by the agent ask first | a. Yes, each time, as for settings (recommended: a window on your screen is another matter than Play in the 3D view, and it can come while you type). b. No, as Play in the 3D view. c. Once for each time the editor is open | a | `play` in `projects.rs` and `ask_for_the_agent` in `linked.rs` |
+| Where that window opens | a. Without the keyboard and not full screen; the game waits for a click (recommended: nothing you type goes into the game). b. In front and active after your yes | a. On Linux the desktop decides about the keyboard | `--in-background` in `apart.rs` |
+| May the agent play a level the editor does not show | a. Yes in its own window, no in the 3D view, which stays yours (recommended). b. In both | a | `level` in `play` of `projects.rs` |
+| A copy of a level by the agent | a. A step that is saved with the project, as all its changes (recommended). b. On the disk at once, as *Save Level As* | a | `new_level` in `editing.rs` |
+| A new level that becomes the first by name, in a project whose `tickora.json` names none | a. It is told and nothing more, as for a person (recommended: every game from the starter names its first level). b. Ask, as for the setting. c. *New Level* writes the first level down | a | The words in `editing.rs` |
+| How long a no of the person holds | a. Two minutes for the same question, and for Play in a window whatever the level (recommended: long enough not to be nagged, short enough when you change your mind and tell the agent). b. Until the editor closes. c. Not at all, as before | a | `RESTS_AFTER_NO` in `questions.rs` |
+| A level the agent made, with saved work of a person in it, is taken back | a. The file stays, nothing is saved until somebody decides, and the message says how (recommended: work is never lost in silence). b. All else is saved and the file stays as a level. c. It goes, with a backup | a | `may_be_taken_back` in `origin.rs` |
+| The solid shapes (`.tkc`) of a level that goes | a. They stay, the game wrote them (recommended: harmless, and the project never knew them). b. They go too | a | `docs/mcp.md` |
+| Backups for an agent | a. A tool that lists them, and one that brings one back after a question (recommended, not built: it needs a question that shows what is lost). b. Never, only the person | Not built | |
+
+Names, small: `tickora_new_level` with `name` and `copy_of`; `tickora_copy_objects` with `level`, `ids`, `to` and `move_by`; `drop_to_floor` in `tickora_set_object`; `file` in `tickora_read_script` and `tickora_write_script`; `in`, `level`, `question` and `wait_seconds` in `tickora_play`.
+
+## One change to many objects by an agent (open, for Felipe)
+
+On `overnight/maker-tools`, which joins `overnight/cellar-pieces` and `overnight/agent-levels`. "Amnesia" is its public level editor, `HPL2/tools/editors/common/EditorSelection.cpp`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| The point several objects turn about | a. The last one in the list, as our editor does with the last one chosen, or a point the agent gives (recommended: person and agent get the same). b. The middle of all of them, in the editor too | a. For a folder the point must be given, because a folder has no last one | The middle of the box around them | `Shift::from` in `several.rs` of `tickora-mcp` |
+| Snapping | a. None, the numbers are taken as they are (recommended: an agent knows the numbers it wants). b. The first one to the grid, as when a person drags | a | A switch for its grid | A `snap` in the same place |
+| Deleting many objects | **Answered by Felipe: "Hybrid of 1 snd 3"**, that is "ask above 50" and "a setting". Before: never asked, because undo brings it back, which was only half true | Built: *Allow*, *Ask* or *Deny* in *Preferences*, at first *Ask* above 50 objects, both to be changed. With no editor open it is refused above the number | Not looked at | `many.rs` in `tickora-link` |
+| Folders inside a folder that is moved to another name | a. They keep their names below the new one (recommended: a room keeps its floor and walls apart). b. All go into the one new folder, as Details in the editor does for several objects | a. Only with `in_folder`; with a list all go into the one folder. The editor cannot do this yet | Not looked at | `folder_of` in `several.rs` |
+| All of `at` for several objects | a. Refused, as they would stand in one place (recommended). b. Allowed, as Details allows it | a | Not looked at | `check_fits_several` in `several.rs` |
+| The frame of a door is drawn but not solid | a. Make it solid for every door that names one (recommended, not built). b. A setting on the door, off at first. c. Leave it: the frame stays a mesh of its own, as in the starter | c for now, because it was only to be looked at | Not looked at | Nothing to undo |
+
+What a solid frame would change: `is_solid`, `stamp` and `parts_of` in `crates/tickora-collision` read only objects built on `mesh`; a door with a `frame` would add the parts of that model at the place of the door. No level in this repository sets `frame`, so with a stamp that counts only doors that have one, no `.tkc` here changes. In a maker's level that sets it, the `.tkc` is made again, and since the print of the solid level is part of the hashed state, its recordings and saves no longer fit. A frame narrower than its passage can also close the way for the creature. Putting the starter's frame into its door would be one object less in the doorway and new recordings.
+
+The oil room again, through the tools: 3 changes in place of 16. Four walls moved, ten pieces copied, door and frame copied. `templates/starter/tests/agent.rs` makes them. The tests of the cellar pass on the result, once `tests/cellar.rs` opened every door: it opened only the first by id, so a second door made it fail or not by chance.
+
+When several tests start the editor at once on a busy PC, its first picture of the 352 pieces took longer than the 8 seconds the link waits, and the agent was told that the editor is busy. The tests now draw one picture before the agent comes. With a real window an agent could meet the same in the first seconds; it links again at a later call.
+
+The agent's picture of a level showed no door leaves because the code that draws the models of placed things was in `tickora-editor` alone, and the server drew a level with nothing added. It is in `tickora-level` now and both call it. The rooms of a map in letters still come only from the game's own editor.
+
+### Small choices about deleting many objects (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How long small deletes count together | a. Five minutes (recommended: longer than a row of calls, short enough to forget earlier work). b. Two minutes, as a no holds. c. Until the editor closes | a. For all agents that are linked together | `COUNTED_TOGETHER` in `many.rs` |
+| What a no covers | a. Any many objects of that level for two minutes (recommended: one object fewer is no new question). b. Only the same objects | a | `is_like` in `questions.rs` |
+
+### Work of the person and an agent's saves (open, for Felipe)
+
+| Question | Options | Taken, and why | Undo |
+| --- | --- | --- | --- |
+| How the person's versions stay among the backups through an agent's night | a. A share of its own for each writer: the newest 20 and one a day for the person, for an agent, for another program, and for what an agent took away (recommended: nobody can push another's out). b. One share, and the last save of the person never removed: simpler, but holds one version only. c. More than 20 for all | a | `share` and `thinned` in `backup.rs` |
+| How it is known who wrote a file | a. A small text file beside the backups, `last-written-by.txt` (recommended: a server that is started anew each hour still knows its own work). b. Kept in memory only: each new start then counts once as the person. **This is a new small file,** in a folder git ignores; without it everything counts as the person's | a | `WRITERS` in `backup.rs` |
+| When a backup of the person's unsaved work cannot be written | a. The agent's step is refused, and so is its save when what is on the disk cannot be kept first (recommended: nothing is lost, and the person can still work and save). b. It is done with a warning, as his own saving is | a | `only_with_a_backup` in `open.rs` |
+| How long a copy of what an agent took away stays | a. 30 days, however many there are, unless the 500 MB are full (recommended: one busy day must not end it). b. The newest 20 | a | `thinned` in `backup.rs` |
+| The person's last version of each file | a. Never removed, like the newest copy of a file (recommended: one version of each file, so little room). b. Only the shares | a | `last_of_the_person` in `backup.rs` |
+| What a no holds back | a. The objects it was about, for two minutes and while the question waits; for a level, all its objects (recommended). b. Every deletion in that level | a | `HeldBack` in `questions.rs` |
+| A no after the editor has closed | a. The server of the agent that was told no keeps it for the two minutes (recommended). b. Written into a file, so that every agent's server knows it: a new file | a | `noes` in `desk.rs` |
+| The job `games` on GitHub took 55 of its 60 minutes on Windows | a. Two jobs, one for the starter and one for a new game, as Felipe chose for the release tests (recommended). b. A longer limit | a. No step is left out: a test counts them. Linux stays one job | `games` in `ci.yml` |
+| A settings file that cannot be read, with no editor open | a. No object can be deleted, and the answer names the file (recommended: what the person set is not known). b. *Ask* above 50. The editor itself still starts with *Ask* above 50 and shows a warning | a. A mark at the start of the file is no mistake | `many_deletes_of_the_person` in `desk.rs` |
+
+A way round that stays: an agent with its own file tools can change any file of the person, this setting and the level itself too. The tools of the engine cannot. A server that is started anew begins its count anew, when no editor is open.
+
+### After the check of the branch
+
+- **A change of the person overwritten in the moment before** is only looked at. The server sends finished places; a person's move that comes after its last look is replaced without a word, and undo of the agent's step brings it back. A number would mend it: the state already carries `revision`, so `Request::Run` would send the one the server last saw, and the editor would refuse a change to an object or setting that another step touched since. Refusing every older number is about 40 lines in `serve.rs`, `client.rs` and `desk.rs`, and one more try by the agent, but refuses also when the person changed something else. Refusing only what was touched needs the editor to remember which step made which number: about 100 lines more. An old server without the number would still be taken. Estimates, not built.
+- **New games** no longer get `old_and_new.rs`, the two recordings of the old cellar and `wider_room.rs`, because a maker's first change breaks them for good. `tests/letters` itself still goes along: `levels.rs`, `rules.rs`, `saving.rs`, `things.rs`, `editor.rs` and a test in `src/cellar.rs` play the old cellar, whatever the maker does to the new one. All of it goes with step 27.
+
+## The corner of the boarded road
+
+- **Open, nine choices:** the eye's own light, haze under bulbs, the fill, the fog's colour, vignette and saturation, specks, light for the whole mine or one place, floor tints, things laid by hand. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/mine-standard.md`.
+- **Open, eight more, from the second half:** the fill's reach, the fog's colour again, haze in the long haulage (view 03 is worse than before and was not mended), soot on every cap, a damp floor in the boarded road, scans in place of made things, the new arm, the shutter's surface. Same table.
+- The corner's third part, light: twelve choices (the shade as a number on the light, where it is drawn, its cone, the bulb in the dish, the housing light, air by place, the long haulage's haze, the boarded road's air, how places meet, reflections, where water stands, the dish's depth) are open in the table at the end of `docs/design/mine-standard.md`, each with its options and how to undo it.
+- **Open, eight choices, the player's hand, sleeve and lantern:** which lantern, bare hand or glove, the sleeve down or turned up, the size of the pictures, the old hand files, the glass as a cut-out, the arm darkened near a hanging lamp, a frame's triangle limit. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/player-hand.md`.
+- **Open, five more, the hand's mending:** the arm in its full colour near a hanging lamp, another name for the skin's material or a change to `real_surfaces`, the lantern open or shut in the judged view, the size of a shaded lamp's bulb, how the colour grade switch is tested. Same table.
+
+## The limit of each effect (open, for Felipe)
+
+Measured in `docs/design/mine-speed.md`. All are in `crates/tickora-mine/tests/cost.rs`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Limits of counts | a quarter to a third over today's most; tighter; none | with the kit 900 draws of 696, 250,000 triangles of 207,000, 240,000 in shadow maps of 183,000, 330 stained pieces of 255, 10 lamps of 9, 80 haze steps of 64, 32 mirror steps of 32; the mine without the kit and the dream have their own | the three `MOST_` lists |
+| Limits of times on an RTX 3060, ms | about a quarter over today's; by a budget of 33.3 ms | surfaces 11.5 of 9.3, contact shadows 0.92 of 0.73, mirrors 0.36 of 0.29, fog 0.32 of 0.25, smooth edges 0.28 of 0.21, shadow maps 0.15 of 0.10 (0.12 in a walk), bloom and grading 0.12 of 0.09 each | `MOST_MS` |
+| Where times are held | asked for by name on an RTX 3060; in every test run | asked for by name: GitHub has no card, and a test that fails by chance is worse than none | the `ignore` line |
+| Pose a creature once in a picture | leave it; change the call between the game and the look | changed: about 1.1 ms for a GTX 1080 with the hunter near, the pictures are the same files | revert the `perf(mine)` commit |
+
+## The joined mine (open, for Felipe)
+
+On `overnight/mine-joined`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the kit of walls and floors reaches players. Today the game finds it only through `TICKORA_MINE_KIT`: a clone or the zip shows the old walls, floors and timber, no stains and no lamp dishes, with the new hand, air and grade | a. commit the made kit once under `assets/gen` when its look is approved, and load it without the variable (recommended: ADR 0004 keeps made files there and ADR 0025 allows loose files). It is 47 MB, 37 packed, beside 84 MB today, and every new version stays in the history. b. first make its 25 MB of meshes and 23 MB of pictures smaller, then a. c. keep it out of git, attach it to a release and put it in the zip while packaging: a clone still shows the old mine | nothing built. ADR 0004 says made files are committed and must stay small; it does not say whether 47 MB is small | none needed |
+| The 14 stored pictures of the mine | record them again, on Windows and Linux; leave them until the look is approved | left. All 14 differ, every other check of the four scenarios passes. Recording means this look becomes the one that tests hold | none needed |
+| What the colour grade does outside the boarded road | 5% of the colour out, as now, which nobody sees; more; no switch | as it was | `saturation` in `POST`, `look/mod.rs` |
+| The dream's limits in `tests/cost.rs` | a quarter over the new hand; a simpler hand in the dream | 36,000 and 40,000 | `MOST_IN_THE_DREAM` |
+
+## The lamp box (open, for Felipe)
+
+His answer 4.2 was a box around the lamp that its light cannot leave. The box is built on `overnight/lamp-box`, `docs/design/lamp-box.md`. These are the choices he has not made. The first is the form of level files, so it is his before a release.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The names in level files, on `point_light` and `spot_light` | `in_box`, `box_size`, `box_offset`, `box_turn`, `box_fade` (recommended: plain, they sort together, and `size` and `offset` are the words of the boxes that exist); the same words without `box_`, which would make a lamp look like it has a size; a placed object of its own that lamps name, as in The Bunker | the first | rename in `engine_kinds.rs`, `tickora-level/src/objects.rs`, `tickora-objects/src/lamp.rs` and `changing.rs`, `tickora-editor/src/handles.rs`; no level of ours uses them yet |
+| Which way the box lies | along the level, with a turn of its own (recommended: The Bunker does so, and a ceiling lamp points down); turned with the lamp | along the level | `kept_in` in `tickora-level/src/objects.rs` and `lamp_box` in `tickora-objects/src/lamp.rs` |
+| Its edge | soft, inside the box, 20 cm unless set; hard, as in The Bunker | soft | default of `box_fade` to 0 |
+| A creature's rule for a player who stands in light | a lamp in a box lights nobody beyond it (recommended: else a player in a dark doorway is seen as lit); the box is only picture | the first, in whole numbers. Levels without a box keep their state hash | the first lines of `reaches` in `tickora-objects/src/lamp.rs` |
+| A box that keeps light out of a place, which one level of The Bunker has twice | later, when a level needs it (recommended); now | not built | none needed |
+| When the shaders of boxes are built | while the game loads, when any level it can reach has a box (recommended: about five seconds at the start, no stop later); at the first box in view, which stops the game; behind a loading picture at each exit, which does not exist yet | the first | `lamp_boxes_ahead` in `tickora-level/src/parts.rs` and `preload` in `templates/starter/src/game.rs` |
+
+## Depth in walls (open, for Felipe)
+
+On `overnight/relief`; the page is `docs/design/depth-in-walls.md`. The words are those of `docs/design/bunker-air.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The words in a material file | `height_picture` and `depth`; `relief_picture` and `relief_depth`; HPL's `HeightMap` and `HeightMapScale` | `height_picture`, `depth` in cm (recommended: the picture is called what every texture site calls it, and centimetres can be measured on a wall) | `KNOWN_MEMBERS` and `Slot` in `surface.rs`; no committed file uses them yet, so it is free until the first wall has one |
+| The words in the panel | *Height Picture* and *Depth*; *Relief Picture* and *Relief* | *Height Picture*, *Depth* | `MEMBERS` in `material_members.rs` |
+| The words in the mine's menu | "Depth in walls" / "Profundidad en muros" with off, simple, full; "Relief" / "Relieve" (the line on normal maps already says relief); HPL's "Parallax" | "Depth in walls" | `Field::Relief` in `coal-mine/src/settings.rs`, `relief_name` in `graphics.rs` |
+| What each preset takes | Low off, the rest full; Low off, Medium simple, High and Epic full; all full | the second (HPL2 has a simple level for low quality too) | `Preset::graphics` |
+| White or black is deep | white is high; white is deep, as in HPL3 | white is high: the scans come that way | `sunk` in `renderer/relief.rs` |
+| The switch stands in the menu before a wall of the mine has a height picture, so there it changes nothing today | keep it and lay the trial's pictures next; hide it until then | kept; the mine's makers lay the pictures (recommended: the three trial walls first). **No download with a switch that does nothing** | the line in `GRAPHICS`, `coal-mine/src/menu.rs` |
+| Depths of the trial | brick 1.5 cm, plaster 0.4, coal 2.5, shale 2, floor 2, soot 0.8; half; double | the first, judged by eye on the sheet | `tools/height_pictures/mine_trial.json` |
+
+## One colour grade (open, for Felipe)
+
+On `overnight/grade`; the page is "What is built of the grade" in `docs/design/bunker-air.md`. The Bunker has one lookup for the whole level, laid after the encode, and can mix up to eight.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The numbers of the mine's grade (`work/night-look/grade.jpg`, and five side by side in `grade-five.jpg`) | as fitted to The Bunker's pictures: shade a little purple, flame light more amber; half as strong; half as strong again; the starting numbers of the plan, harder and paler; none | the first (recommended: shade and light then differ in colour as they do there, and black stays black) | `GRADE` in `crates/tickora-mine/src/look/grading.rs`; `mine_shot --grade` with twelve numbers draws another without a build |
+| Where it holds | the whole mine and its yard; under ground only; each place its own | the whole mine and its yard, not the dream (recommended until places have their own, step C4) | `effects` in `look/mod.rs` |
+| The cool shadows and the saturation of a place | keep them under the grade; take them out, as the plan says for later | kept (recommended: the grade cannot take colour out of the shade alone, and they do) | `cool_shadows` and `saturation` in `places.rs` |
+| The switch in the menu | the one called "Colour grade" that was there; one more; none | the one that was there, with a new line of help | `apply` in `coal-mine/src/graphics.rs`, `help` in `settings.rs` |
+| The limit of the pass "grade" in `tests/cost.rs`, 0.12 ms, which 0.129 goes over | a quarter over the new time, as the others; leave it and let the timed test fail | 0.16 | `MOST_MS` |
+| Not built, a file format, his word first: the words of a grade file | those of the plan: `shadows`, `middle`, `lights`, `contrast`, `around`, `saturation`, `picture`; Unreal's `gain`, `gamma`, `offset`; one picture only, as The Bunker | nothing. Recommended: the plan's words, in `grades/NAME.grade.json`, with `picture` added when strips are read (C3) | none needed |
+
+## The light of the lantern and the lamps (open, for Felipe)
+
+On `overnight/lantern-light`; measured in `docs/design/mine-standard.md`, same title.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the combs go | four times the slope bias; a map twice as fine; two maps | the bias: free, and the finer map made the black patches larger. A thing that lies close to a wall loses a little of its shadow at the edge | HPL2 has a bias for each light; The Bunker's lantern has 1024 cells over 60 degrees | `open_shadow_slope` in `LANTERN`, 1.0 |
+| How much the flame's shadow is filled | little (3), middle (5), much (6) | 5: light over shadow 2.0 and 3.8 | 2.1 to 4.1 measured; two round lights of 1 and 4 m around the hand | `open_round_intensity`, 0.75, and `open_intensity`, 75 |
+| The open lantern's beam points lower | 0, 15, 20 degrees | 20, for the floor | not known | `open_dip` |
+| Bounce of the lamps in the roads | true (1); stronger by hand | 14 by hand: true bounce leaves the sides black | light boxes whose brightness the level's maker sets | `bounce` in `ROADS` |
+| Strength of the lamps in the roads | 5, 3.5, 2.5 | 2.5; the corner stays at 5 | dim lamps, about 6 on a scale that is not ours | `power` in `ROADS`, then bake again |
+| Where the kit's bounce is kept | a second file in the repository; inside the kit's folder; one file for both | a second file, 40 KB | baked by the editor, kept with the level | delete `kit.tkp` and its lines in `bounce.rs` |
+
+## Dark wood and the old things near the eye (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-30`. The Bunker's wood is 0.26 to 0.43 as bright as the wall beside it, and its small things near the eye are finished ones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the wood is | the report's 66/58/50 and 88/84/78, which gave 0.98 and 0.99 of the rock; 45/44/43, 59/57/53 and brown 48/38/29 | the second. The Bunker's wood is 0.26 to 0.43 of its wall | tones of `wood_*` in `kit.json` |
+| Soot along the grain | none; in the wood's own picture; more stains | the picture: it costs nothing on the card | `streaks` of `kit_wood` |
+| Pale dust at the foot of the timber | kept; taken out | taken out. The Bunker's wood is darkest at the floor | the rule in `mine.marks.json` before 45335fec |
+| Large damp and soot marks | none; about one on most walls of rock | the second | the two rules "a large ..." in `mine.marks.json` |
+| The old loose things on a tile of the kit | left; left out; the kit's own in the same place | the third | `STAND_INS` in `look/laid.rs` to empty |
+| Old puddles | drawn; left out; the wet road's floor on those six tiles | the third. In roads c and r the floor of another road lies on one tile | `standing` in `floors`, then `lay.py`, and `PUDDLE` in `look/laid.rs` |
+| Coal's gleam | 0.2 rough, like foil; 0.5; 0.7 | 0.7 | `seam_coal` in `kit.json` |
+| The wrecked tub | pale as it was; at 0.3 of its colour, as braces | 0.3 | `SOILED_PIECES` in `look/dressing.rs` |
+| The accepted corner's wood | its own, as accepted; the mine's | the mine's: it shares the materials | materials of its own for road h |
+
+## The rock (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunker's walls carry damp, soot, chipped edges and large shifts of tone in the wall's own picture and in decals over it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the large marks of the rock lie | stains; painted on the corners of the kit's walls; both | both: the soft and large ones painted, which is free on the card, the sharp ones as stains | `Lived` in `rock.py`; the rules after "lime from the joints" in `mine.marks.json` |
+| How strong the colours of the rock are | none; as in the photographs, where grey and red brown are close; three times that, which was drawn and looked like paint | the second | `hues` of `kit_stone` and `kit_lime`, tones of `stone_ochre` and `stone_rust` in `kit.json` |
+| Where water comes out | anywhere by lot; one place on a wall, with its dark run, lime and ochre together | the second | `SEEPS_OF_TEN` in `look/marks.rs` |
+| The dense wall of (10, 7), once left bare by choice | bare; with the marks of the others | with them: it is a wall players stand in front of | `look_dense` in the rules of `mine.marks.json` |
+| The seed of the painted marks | any; one where the lantern views show marks between posts | the second | `LIVED_SEED` in `rock.py` |
+| The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
+| The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
+
+## What people left behind, the trial in roads a, r and f (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-32`. Judged and measured in the older light only; the joined light, the sheet and the quiet measurement are owed. The Bunker sets one large dark thing against a wall, a few small pale ones beside it, and leaves the floor bare after that.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The old stones, split boards and pipe stubs | left; taken from the walls of the groups; from the whole horse road too | the third: the slowest place looks down that road | `cleared_roads` in `kit.json`, then `lay.py` |
+| The manger's length | 120 cm, through the posts; 66 cm, between two posts | the second: the road's sets stand a metre apart | `manger` in `left.py` |
+| The saw in the half cut log | across the way, as one saws; steep in the cut, handle up; leant on the log, flat side to the road | the third: nothing may stand further than 35 cm from the wall, and steep in the cut it read as a board | `saw_place` in `left.py` |
+| Shadows | every group casts; only the own thing of a road | the first, changed in the trial: a bucket without a shadow floated, and five rounds measured no cost for it. The research notes say which of The Bunker's lights cast (43 of 74 spots), not which of its things | `NO_SHADOW` in `look/laid.rs`, and the third level of the small groups in `left.py` |
+| The watering place | (8,4) north, by the pool of light; (8,4) south, beside the manger | the second: the north wall is an old hollow, and the bucket stood in the air before it | `places` in `kit.json`, then `lay.py` |
+| The log stack | six rows of thick logs; seven rows of logs 11.9 cm thick | the second: the thick ones reached past 35 cm | `log_stack` in `left.py` |
+| The trace chain | two loops of large links; one loop and a short end of small links | the second | `driver` in `left.py` |
+| Small groups beyond 18 m | not drawn; drawn as their third level, the shape that casts | the second: it comes with the shadow | `triangles` of `left` in `kit.json` |
+| The groups cost 0.18 to 0.20 ms where 0.05 were left (9.66 to 9.79 against the limit of 9.65, older light) | take the smallest group away, then the middle level of the next, as the plan says; keep all eight and measure again in the joined light, where the place takes 7.2 to 7.6 ms | the second. The cause is not found, and the joined light has 2 ms of room; the quiet measurement there is owed | groups out of `places` in `kit.json` |
+| What the kit may weigh | no page says it. Kit 32 was 59.51 MB and is 58.99; kit 31 is 57.04 | the sheet's pictures saved smaller, four shapes with fewer triangles | `quality` of `sheet` in `kit.json` |
+| The floor's edges | each level its own points on the shared edge, which left a dark line 8 m ahead; every level on the line of the coarsest | the second, for every floor of the mine: the bank is a little more angular at a seam | `met_at_edges` in `rock.py` on `overnight/kit` |
+| The bounce of the lamps | baked with kit 31, as the joined look; with kit 32 | the second: this branch lays the groups | bake again with `TICKORA_MINE_KIT` at kit 31 |
+| Years shown, and tools that cannot be taken | see the plan of the pass | up to 1940; no sign on them, only dust | the groups' names out of `places` in `kit.json` |
+| The axe's and the saw's makers on the credits screen | left out, which fails the test that every maker is named; named, on two more rows | named. The typeface may lack the letter of one name and would then draw its stand-in: not looked at, the typeface was not made again | two rows of `CREDITS` in `coal-mine/src/screens.rs` |
+
+## The joined look of the mine (open, for Felipe)
+
+On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`, "The time".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How long the slowest place may take on the RTX 3060, card, slowest 1% | 9.9 ms as until now, found with the lantern shut and before lamps were made cheaper; 8.5 with the lantern open, and 9.9 never crossed; the most a GTX 1080 allows by the sum, 12.4 | nothing changed yet. Recommended: 8.5, because the program should now take about 8.1, and 9.9 would let 2 ms go unseen. The Bunker's notes here name no limit for a picture | none needed |
+
+## What a stranger found in the renderer (open, for Felipe)
+
+On `overnight/renderer-mends`. "Not found" means the notes on The Bunker and its public forerunners say nothing.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| *Depth in walls* in games made from the starter | a row with off, simple, full; also a row *Quality* with Low, Medium, High, Epic as in the mine | the first: only depth would hang on *Quality* there, so High and Epic would be the same picture | The Bunker has parallax on or off and a quality for it | `Field::Relief` out of `SETTINGS` in `templates/starter/src/screens.rs` |
+| When the shaders of another setting are built | all at the start, for every setting; at the switch, behind the menu; at the first picture that needs them | the second: the start stays short, and no stop comes in play | not found | `Game::shaders` answers 0 |
+| The lantern's shadow bias while the shutter moves | one jump in the middle, as before; steps of one, four values, two more small programs at the start; a value for every picture, which needs a program each | the second. To be judged in pictures | not found | the line `shadow_slope_bias_mul` in `beam`, `look/mod.rs` |
+| A lamp whose box is out of view, in a picture an agent takes without a size | counts, as before; is left out as in the game | the first: the agent's eye may stand elsewhere | not found | `picture: None` in `look::eye` of the starter |
+| A soft edge of a box and the creature (finding 10) | lit anywhere inside the box, as now; lit only inside the box less half its fade | nothing changed. Recommended: the second, because the player stands in the dark there | its boxes have hard edges, so the question does not arise | none needed |
+| A lamp of strength 0 that casts shadows or has haze (finding 6) | still draws its shadow map and starts the haze, as now; left out of both | nothing changed, the sentence in the CHANGELOG was corrected. The mine loads the shadow program of the open flame with such a lamp. Recommended: leave it | not found | none needed |
+| The scene is copied in a picture where a box is out of view (finding 7) | as now; the renderer takes two lists of lamps instead | nothing changed: the starter and the editor now leave such lamps out before, so only scenes made by hand, and boxes hidden by a wall, still pay. Recommended: measure first, `docs/design/mine-speed.md` has the command | not found | none needed |
+
+## The size of the picture (open, for Felipe)
+
+On `overnight/wide-pictures`; the page is `docs/design/picture-size.md`, the sheet `work/night-look/wide.jpg`. His answer 4.1: every pixel of the screen, with a setting to lower it. The Bunker has a slider called Resolution Scale, at 100% unless the player moves it.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The first start on a screen of 3840. By the sum a GTX 1080 reaches about 25 frames a second there (41.2 ms), 37 at 2560x1440 (26.7 ms) and 60 at 1920x1080 (16.5 ms); no GTX 1080 has run it | always 100%, and the player lowers it; the first start chooses 75% on a large screen; a switch that lowers the picture by itself when frames are late, which The Bunker also has, off at first | always 100% (recommended: it is what he said and what The Bunker does, and a stronger card would lose sharpness for nothing. 75% holds 30 there, and 100% holds at 2560). The switch would be the next piece to build, not this one | `resolution_scale` in `Settings::default`, `tickora-app` and `coal-mine`; the first start of the mine leaves it at 100% for every card |
+| How far the slider goes | 25% to 100%; up to 200% as in The Bunker, which draws four times the pixels | 25% to 100% in steps of 5 (recommended: he asked for a setting that lowers) | `LEAST_RESOLUTION` and `WHOLE_RESOLUTION` in `tone.rs` |
+| Its name and place | "Resolution scale", as The Bunker, beside Fullscreen; "Screen percentage", as Unreal; a part of Quality | the first (recommended: Quality then keeps meaning effects only) | the label in both `settings.rs`, `DISPLAY` in `menu.rs` |
+| How a lowered picture is stretched | a Catmull-Rom curve, Unreal's default; plain linear, softer; hard squares | the curve (recommended: sharper, 0.4 ms at 3840 on the RTX 3060). How The Bunker stretches is not known | `STRETCH_SHADER` in `renderer/stretch.rs` |
+| Film grain on a large picture | as large to the eye as at 1080; one pixel always, which nearly vanishes at 2160 | as large to the eye (recommended). The Bunker's grain on 4K is not known | `grain_of` in `post.rs` |
+| The most pixels in one picture | 7680x4320, about 1.7 GB; only what the card allows, 16384x16384, which would not fit in its memory | 7680x4320 (recommended: larger windows are stretched and do not crash) | `MOST_PIXELS` in `tickora-render` |
+| Titles at 2160 | two larger faces in the program, 0.7 MB; smaller titles | the larger faces (recommended). Nothing changes at 1080 | `SIZES` in `bake_font.py` |
+| Screenshots an agent asks for | stay at 2048; as large as the card allows | stay (recommended: larger ones cost an agent more to look at) | `MAX_SIZE` in `tickora-mcp` |
+
+## The first start and the leaving of the mine (open, for Felipe)
+
+On `overnight/mine-ready`. "Amnesia" is the public source of The Dark Descent, its launcher included; The Bunker is what our notes know of it. How The Bunker starts its window and which language it begins in was not found in three searches; the [page on HPL3's start file](https://wiki.frictionalgames.com/page/HPL3/Launch_Configuration) names one fixed first language, `english.lang`.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| The new walls beside the program or inside it | files in `assets/gen/mine_kit`, in the project and in the zip; packed into the program | files (recommended: ADR 0028 says plain files, and a lost one is found by the check) | plain files in the game's folder | `kit` in `crates/coal-mine/Cargo.toml`, `folder` in `look/laid.rs` |
+| What is on screen while the mine loads | the title where the menu will have it, over black, and a line that moves; a drawn picture; the word "Loading" | the title and the line (recommended: it needs no words and goes over into the menu) | the word for loading and pictures with text between levels | `waiting` in `play.rs` |
+| The window at the first start | the whole screen; a window of 1280x720, as before | the whole screen (recommended: a small window on a large screen looks broken) | the launcher takes the size of the screen and has full screen ticked | `stored.fullscreen` in `Config::open` |
+| The language at the first start | ask once, English or Spanish; follow the system; English until changed | ask once (recommended: Amnesia does not follow the system, and to ask Windows would need a new library) | a fixed first language; the launcher offers all before the game starts | `is_new` in `Play::new` |
+| The quality at the first start | by the kind of card: its own card Epic, a card inside the processor Low, unknown Medium; a list of cards by name; ask the player | by the kind (recommended: by estimate a GTX 1080 holds 30 at Epic up to 2560x1440, and we have measured no other card. A weak old card still gets Epic) | both pick it from the name of the card, The Bunker from its memory too; the launcher takes medium for an unknown card. Our graphics library does not tell the memory | `Preset::fitting` in `graphics.rs` |
+| Closing the window in a run | ask once in the menu, a second close ends the game; close at once, as before | ask (recommended: a run is lost by it) | in a run the X saves and goes to the menu, and there a second one ends the game. We cannot save, so we ask | `close` in `play.rs` |
+| Where the player learns that nothing is saved | one line on the title screen; a page before each run; only when he leaves | the line, "A short game. It does not save." (recommended: seen before Start, and no extra step) | does not arise, it saves | `NOT_SAVED` in `screens.rs` |
+| The maker of the stains in the credits before the new walls are in | name him now; only with the new walls | now (recommended: he cannot be forgotten later) | not found | the row "Stains" in `screens.rs` |
+
+## The mine's look on the maker's tools (open, for Felipe)
+
+Two lines of work became one. Neither look was changed; these are the places where both had touched the same lamp of the starter.
+
+| Question | Options | Taken | How to undo |
+| --- | --- | --- | --- |
+| Which light of a lamp in a box stays in the box | a. All of it: the beam under the shade and the faint light around the bulb (recommended, because otherwise light still goes through the wall). b. The beam only | a. No lamp of the starter has a box yet, so nothing looks different | `kept_in` in `from_under_a_shade` and `fill_of`, `templates/starter/src/look.rs` |
+| The bulb of a hanging lamp whose box is out of view | a. It flickers as when its light is drawn, so that nothing jumps at the edge of the view (recommended). b. It shines evenly | a. | `shines` in `light_level`, same file |
+
+## The joined look, drawn for the first time (open, for Felipe)
+
+On `overnight/all-drawn`; `docs/design/mine-standard.md`, "The joined look, drawn". Our notes on The Bunker name no light at the eye; `docs/research/bunker-comparison.md` has its torch pictures at a mean of 14 to 18 of 255 and a median of 7 to 16. A picture of it with no light at all was not found in the notes, and no new search was made.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the mine is with the lantern out. Today a player cannot find the way: 96% of `walk-3` is under 4 of 255 | a. More light at the eye, 0.45, five times today's: the wall beside him, his hand and the road numbers can be told, the road ahead stays black (recommended: the dark should frighten, not stop the player). b. 0.30, the same but fainter. c. 0.15 as before the boarded road, hardly seen. d. As it is, black | none: d stays until he answers | `EYE_INTENSITY` in `look/mod.rs` and `eye` in `specs/mine/look/light.json`; to look first, `mine_shot --eye-light 5`; four of them side by side, `work/drawn/dark4.png` |
+| The highlight of the open lantern's round light | a. None, which takes the bright threads off the sleeve and a little shine off the walls (recommended: it throws no shadow, so its shine is wrong wherever something is in between). b. Half, as before. c. Half, and cloth without shine, which changes the dream too | a. | `open_round_shine` in `look/mod.rs` and `shine` in `light.json`, 0.5 |
+| The slope bias of a hanging lamp's shadow | a. Four, as the open lantern (recommended: at two a part of the stripes stays). b. One, with the stripes | a. | `LAMP_SHADOW_SLOPE` and `bulb_slope_bias` in `light.json` |
+| The bands under a bulb in haze | a. Leave them until the stored pictures are recorded anyway, then lay the steps by angle (recommended: it changes every picture with haze). b. Mend now | a. | nothing was built |
+
+## The things nearest the eye (open, for Felipe)
+
+On `overnight/near-things`; `docs/design/near-things.md`. Not drawn by the game yet. Our notes and pictures of The Bunker show its hands and tools close, and no fuel can carried like this was looked for.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Which fuel can | a. Poly Haven's pressed steel can with three bars to its handle, the middle one made round (recommended: a modeller's work, the size of the old one). b. A can made by script with a single round handle | a. | `can.py` in `tools/near_things` |
+| How the can is held | a. Seen from its broad side, spout to the left where the lantern lights it (recommended: spout, cap and grip are all in view). b. Spout to the right, as before | a. It is tipped to the left when poured | `CAN_YAW` in `hands.rs`, `hand_carry` in `holds.py` |
+| The number pressed in the can, 20L | a. Left, it is part of the pressed steel (recommended). b. Smoothed away | a. | the relief picture in `paint_can.py` |
+| The cage in the dream | a. The old one, so that the dream's picture stays (recommended until he has seen the new one). b. The new one there too | a. | `cage` in `look/dream.rs` |
+| The old can, wagon and cage files | a. Left, as the old hand files were (recommended: the tools and their tests stay as they are). b. Taken out with their specs | a. | delete them from `specs/mine` and build the kit again |
+| Triangles of a frame without the kit | a. Two limits: the place and the arm 42,232, which is the old 43,000 less the old can, and the near things 14,000 plus the can in the hand (recommended: each says by name what has grown). b. One flat, higher limit. The heaviest frame has 53,017 in all. c. A coarser can in the hand | a. | `PLACE_AND_ARM` and `NEAR_THINGS` in `look/mod.rs` |
+| The handle of the crank beside the cage | a. A new one with a ratchet, a forged arm and a turned grip, turning on the same axle with the grip in the same place (recommended: the old one is blocks, and the hand is on it). b. The old handle on the new box | a. The dream keeps the old one. How The Bunker's cranks look was not searched | in `lift` of `look/events.rs`, leave out the line that sets `handle.mesh` |
+| Where the lowered can hangs | a. As low as the old can did and nearer the body (recommended: the new can hangs lower from its handle and reached out of the body when he looks up). b. As before, with a smaller can | a. | `CAN_SET_DOWN` in `hands.rs`, before `[-12, -4, -46]` |
+| How the forearm comes to the can | a. Nearly level, from the lower right, so that the wrist is almost straight (recommended: a judge named the bent wrist, and it cannot be straight over a can with three bars while the arm falls by 40 degrees). b. Falling steeply out of the picture, as before, with a bent wrist | a. Not seen yet. No picture of The Bunker with a can held like this is known to us | `second` and `forearm` of `hand_carry` in `tools/hand/holds.py` |
+| The thumb on the can's handle | a. Beside the first finger, over the bar (recommended: the bar behind leaves little room to go under). b. Round under the bar | a. | `thumb_swings` in `holds.py`, `lay_thumb` in `grip.py` |
+| Size of the sleeve's pictures | a. 2048, as skin and lantern (recommended: a thread of 0.72 mm has only two pixels at 1024 and would shimmer). b. 1024 with no weave at all | a. More picture memory; the frame time is not measured | `--sleeve-size` in `paint.py` |
+| The skin of both hands | a. Lighter, with redder knuckles, pale and sallow places and darker nails (recommended: the judge named one brown). b. Only the right hand, which needs pictures of its own | a. The left hand changes in colour, not in shape | `SKIN`, `WARM`, `SALLOW`, `PALE`, `NAIL` in `paint.py` |
+| How far out the can is held | a. A ninth further out on the same line of sight, the forearm from further right (recommended: the sleeve is cut outside the picture and the wrist stays nearly straight; the can is a tenth smaller in the picture). b. As near as before, the forearm falling steeply, with a bent wrist | a. Not seen yet | `CAN_REST`, `CAN_SET_DOWN`, `CAN_AT_THE_FILLER` in `hands.rs`, before `[54, 17, -16]`, `[-20, -9, -42]`, `[6, 3, 17]`; `forearm` of `hand_carry` in `holds.py` |
+| How far the fingers go round the can's bar | a. All four under it, the two middle ones 0.4 cm past its middle (recommended: the first and the little finger of this hand are too short for more). b. All four past the middle, with a thinner bar | a. | `LONG_FINGERS` in the tests of `hands.rs` |
+| How far the two middle fingers come back behind the bar of the can | a. At least 3 mm behind its middle (the made hand has 7.7 and 3.6; looked at from the eye, from the front and from the thumb, it holds the can). b. At least 4 mm, the first guess of the test, with a hand made once more | a. | the number in `four_fingers_side_by_side_touch_the_bar_and_come_back_under_it` |
+
+## Light that reaches further, and the dark (open, for Felipe)
+
+On `overnight/light-fills`; `docs/design/mine-standard.md`, "The light that stopped dead". Not all of it is drawn yet; that page says what.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| **How dark the mine is with the lantern out.** Takes the place of the row under "The joined look, drawn for the first time" | a. Near walls, the arm and, while the generator is off, the far openings about three times as bright, in dim cold blue, the road between black (recommended: the player finds the way and the dark still frightens). By the numbers it may still be too dark, so it is drawn at one, two and three times this strength. b. A plain stronger light at the eye, 0.45, in the old colour. c. As it was, 0.09, black | a, at one time. **Drawn, and still black:** 1.9 percent of the picture is seen, 9.3 at twice, 17.8 at three times; The Bunker has 8 to 12. Now recommended: three times (`work/night-look/mine-next/dark-choices.jpg`) | by its trailers: dim blue walls at both sides, a faint glow at the end, the hand in blue; the middle black | revert the commit "with the lantern out near walls and the arm, and without the generator far openings, show in dim cold blue"; the strength alone is `NIGHT_INTENSITY` |
+| How far the open lantern reaches | the fifth power at 48; the fifth at 30, near walls as before and less ground; the ninth, as before | the first (recommended: the ground 2 to 4 m ahead rises from 25 to 44 of 255, and the far wall from 3.5 to 13) | ground by torch 64 to 71 | `open_falloff` in `look/mod.rs` and `falloff_pow` in `light.json`, 9 |
+| How bright a shaded bulb is from near | white with a soft glow; dimmed as before, beige | white | white bulb, soft glow, lit shade | `seen` in `ceiling_lamps`, `look/mod.rs` |
+| Light back from the floor in the boarded road | 7, as much as in the other roads; 1, as measured, sides black | 7, drawn: below 4 falls from 46 to 21 percent in `ca_east` | light boxes whose brightness the level's maker sets | `bounce` in `BOARDED`, `places.rs`, 1 |
+
+## The mine's new look in one branch (open, for Felipe)
+
+On `overnight/mine-next`: the new walls and floors, the things nearest the eye, and the light, joined for the first time.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the new makers fit on the credits screen, which holds eighteen rows on the smallest window | a. Two short names on one row, all makers of models together (recommended: no row is added and no letter gets smaller). b. A row for each, twenty rows, smaller letters | a. | our notes do not say, not looked up | `CREDITS` in `coal-mine/src/screens.rs` |
+| On which kit the first pictures are drawn | a. Kit 32, which the roads are laid out and baked for (recommended: one thing changes at a time). b. The newer kit with broken edges, once it is whole | a. | nothing to compare | `KIT_RUN` in `.github/workflows/mine-pictures.yml` names the run to take a kit from |
+| What stands beside the kit with broken edges | a. The pictures already drawn with kit 32, and only the three new views drawn with it (recommended: the same pictures as were looked at, and less to draw). b. Every view drawn again with kit 32 | a. | nothing to compare | `BEFORE_RUN` in `.github/workflows/mine-pictures.yml` |
+
+## The lantern near walls, cuts and pale wood (open, for Felipe)
+
+On `overnight/mine-next`; `docs/design/mine-standard.md`, "The lantern near and far, cuts and pale wood". Not drawn yet.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the open lantern stops burning walls within a metre | a. A soft start, half the light at 100 cm, and a little more light beyond 2 m (recommended: near walls get a third, the ground ahead loses nothing). b. A weaker flame: the ground ahead darkens too. c. The Bunker's even light: roads become bright to their end | a. | The Bunker: c, 2.5 strong with the power 0.5 over 12 m, no soft start | `open_near_soft_cm` 0, `open_falloff` 5, `open_intensity` 48 in `look/mod.rs`, and `light.json` |
+| How strong the axe cuts are | a. Opacity 0.35 to 0.55 and as dark as the old wood (recommended: the judge saw them as stuck on). b. As before, pale and nearly full | a. | our notes do not name axe cuts; its stains sit in the surface and take its light | the rule "axe cuts" in `mine.marks.json` and `CUTS_IN_OLD_WOOD` in `look/marks.rs` |
+| Braces and planks of the mine's own on the kit's roads | a. The kit's brown wood (recommended: the same wood as the boards behind). b. The old picture, only darker, still blurred. c. Left out | a. | not looked up | `BOARDS` in `look/dressing.rs` |
+| How light a set prop is on the kit's roads. It was made lighter so that a player can tell it from old timber | a. 0.4 of that lightness, still lighter than the wood round it (recommended). b. As before, orange beside dark wood. c. Like the old timber, no sign for the player | a. The prop in the hand and on the ground is unchanged | not looked up | `PROP_IN_THE_KIT` in `look/events.rs` |
+
+## The generator and the pit timbers (open, for Felipe)
+
+On `overnight/generator`; `docs/design/near-things.md`, "The generator". Made and drawn by run 52524342823, not yet drawn by the game. The Bunker's generator is a long grey-green casting with soft edges, rust in specks, an aged cream dial and an open copper funnel (`work/bunker-compare/ref/gameplay-demo/096s.jpg`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where the model comes from | a. Made by script, with every part where the old one had it (recommended: no free model has flywheel, dynamo, dial and filler, and the moving parts must not move). b. Poly Haven's `old_military_compressor` cut up for its finned head | a. | `engine.py` in `tools/near_things` |
+| Its colour | a. Dark grey-green enamel with rust and oil, as The Bunker's (recommended). b. Bare dark iron, as before | a. | `ENAMEL` in `sheets.py` |
+| The dial | a. Aged cream with ticks, 0, 1/2 and 1 and a red end, as The Bunker's (recommended: the white one burnt out in the picture). b. White, as before | a. | `CREAM` and `dial` in `sheets.py` |
+| The glass over it | a. The dial itself shines like glass (recommended: a pane needs a see-through material). b. A real pane, once the engine draws one | a. | `dial` in `sheets.py` |
+| The filler | a. An open brass funnel, as The Bunker's (recommended: the spout has something to meet). b. A neck with a cap, as before | a. Same place, tested | `tank` in `engine.py` |
+| How the engine turns the wheel, whose axle is 24 cm higher than the crankshaft | a. A closed chain case between them (recommended: nothing the game uses moves). b. Another engine with its shaft at the wheel's height | a. The old one had a slanting rod | `chain_case` in `engine.py` |
+| Coarser models | a. From 4.2 m and from 9 m (recommended). b. Only one, as the wagon has | a. | `FARTHER_CM` in `look/near.rs` |
+| The pale rack beside it | a. Hewn pit timbers in the wagon's dark wood, three with a broken end, lying as before (recommended). b. Round logs with bark | a. | `logs.py`, `LOGS` in `look/dressing.rs` |
+
+## From where the things nearest the eye are drawn whole (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Distance at which generator, wagon, cage and the like take their coarser form | a. 5.5 m (recommended: 7 m went 744 triangles over the limit of 85,000 at one place; at 4.2 m the dial of the generator had ten corners, and the wagon was seen to change). b. 4.2 m, as first built | a. More triangles in a frame; the time is not measured | HPL2 keeps one form for most things; HPL3's distances are not known to us | `CLOSE_CM` in `look/near.rs` |
+
+## Both hands and the sleeve (open, for Felipe)
+
+On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, made again". Sent to GitHub as run 52532079442, not seen yet. In The Bunker's store pictures fingers close round the thing held and stand apart, and dirt lies in the creases.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the fingers of the right hand come into view | a. Fist and can lean 24 degrees towards the eye, 3 cm nearer and 1 lower (recommended: by reckoning all four fingers are seen, and the hold stays as tested; the can no longer hangs quite straight, but its foot is below the picture). b. The can turned so that its handle runs ahead: the pour and the spout must be made again. c. As before, only the first two fingers seen | a. | `CAN_LEANS` 0 and `CAN_REST` `[60, 19, -18]`, `CAN_SET_DOWN` `[-26, -11, -40]`, `CAN_AT_THE_FILLER` `[6, 2.5, 18]` in `hands.rs` |
+| How the left hand holds the lantern | a. The wire as it is, each finger closed on its own part of the arch (recommended: lantern and light do not move). b. A wooden grip or a flat top on the wire: an easier hold, but another lantern | a. | `hand_lamp` in `tools/hand/holds.py` |
+| Which arms get the new sleeve | a. All four (recommended: they share one picture, whose folds must lie on those of the mesh). b. Only the two always seen | a. | the names after `arm` in `tools/near_things/build.sh` |
+| Scars on the skin | a. Six thin pale ones, on both hands alike (recommended: one picture serves both). b. None | a. | `SCARS` in `tools/hand/paint.py` |
+
+## The wagon in the old mine, and road numbers in chalk (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Where the wagon takes its coarser form when the mine is drawn without the kit. Whole at 4.24 m, across a corner, it put the look at row 2, column 7, south 744 triangles over 85,000 | a. 4.2 m without the kit, 5.5 m with it (recommended: the players' look does not change, and the old look has the smaller limit). b. 4.2 m in both: teeth and spokes were seen to go. c. A middle form, made in Blender | a. | HPL2 keeps one form for most things; HPL3's distances are not known to us | `WAGON_CLOSE_IN_THE_OLD_MINE_CM` in `look/near.rs` |
+| How the road numbers lie on the kit's caps | a. As stains cut to the round cap, each sign at the height of the cap where it stands (recommended). b. Bent meshes in the kit: still miss caps that differ in thickness and turn | a. Without the kit, or without the sheet, the old meshes are drawn | HPL2 cuts each triangle inside a box and lifts the piece (`DecalCreator.cpp`); our stains are a port of it | `road_numbers` in `look/laid.rs` returning nothing |
+| How worn the chalk is | a. Colour 128,125,114, strokes 0.8 cm, broken by the grain and rubbed by a sleeve (recommended, to be judged in a picture). b. 93,91,85, half of the tallies: by reckoning too faint once it is also rubbed thin | a. | Not looked up for The Bunker's own chalk | `number` in `specs/mine/look/stains.json` |
+| Room for the new sheet, 5.6 MB with its smaller copies, where 219.5 of 220 MB were planned | a. The tallies are planned at 1024 instead of 2048, the size already in the game (recommended: nothing changes on the screen). b. Raise the limit | a. | Not known | `sheet` of `chalk` in `stains.json` |
+| How far a number is seen on the kit | a. 18 m, as every stain (recommended). b. 9 m, as the meshes were | a. | Not known | `STAINED_LEVELS` in `look/marks.rs`, for all stains |
+
+## Road numbers on posts (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Where a road number stands in the kit. On a cap its upper half is hidden: sets stand 1 m apart, their undersides at 193 cm, and from an eye at 170 cm the cap before covers what lies over about 201 cm three metres away | a. On a post, digits and arrow one under the other from 166 cm down, each about 12 cm high (recommended: read whole from 1.5 and 3 m, and a post never hides the next). b. On the cap, only where the set before is missing: few such tiles, so most numbers go. c. Smaller on the lowest part of the cap: about 6 cm high, too small | a. | The Bunker teaches the way with signs (`docs/research/bunker-comparison.md`); at what height its own marks stand was not looked up | the commit that brings `on_a_post` in `look/chalk.rs` |
+| Which post | a. The left one for an arrow to the left, else the right one; if a sign is not seen whole there, the other, then the next set of the tile (recommended). b. Always the right one | a. | Not known | `first` in `on_a_post` |
+| How large the arrows to the side are | a. 11 cm long, so that they fit a thin post (recommended). b. 13 cm, as drawn on the sheet: the ends turn away on a post of 14 cm | a. | Not known | `CELL_OF_A_TURN_CM` |
+## What the player holds, after the thirteenth judge (open, for Felipe)
+
+On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds, mended after the thirteenth judge". Not seen yet.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How bright the lantern's own metal is beside its flame | a. 0.16 of the light that stands there for the hand (recommended: dark metal and a small flame, as in `17_open_s_shale`). b. The whole, as before: pale and foggy. c. None: black where no lamp hangs | a. | The Bunker's lantern is dark iron with a thin bright edge and a small flame (`steam-4`) | `METAL_BY_A_BARE_FLAME` in `hands.rs` |
+| How the flame shines | a. By its own light, the same everywhere (recommended). b. As a surface other lights light, as before | a. | `steam-4` shows a small flame without a wide glow; how HPL3 draws it is not known to us | `burning` and `FLAME_LIT` in `hands.rs` |
+| Where the wire leaves the left hand | a. Between first and second finger, the hand 1 cm further right (recommended: the lantern stays). b. Outside all four, as before | a. | Fingers wrap what is held, with the thumb over it (`steam-1`) | `aside`, `beside`, `gather` in `tools/hand/holds.py` |
+| How the fist on the can comes into view | a. Fist and can turn by 22 degrees as well as lean (recommended). b. Only the lean, as before | a. | The hand is seen from the side of thumb and first finger (`steam-1`) | `CAN_TURNS` in `hands.rs`, and in `draw.py` |
+| How the sleeves run past the elbow | a. Straight, the elbow outside the picture (recommended: no groove). b. Bent, with a lower fold | a. | The sleeve leaves the picture without an elbow (`steam-1`, `steam-4`) | `held_arm` in `hands.rs` |
+| Who makes the round shade of the hanging lamp | a. The game lays it over the kit's own, near the eye (recommended: another agent holds the kit's tools). b. The kit makes its shade rounder: fewer triangles, later | a. | Not looked up | `hung.rs`, `ceiling_lamps` in `look/mod.rs` |
+| What the can's cap is | a. A round lid with a bail, without the lever (recommended: reads at once). b. The model's cap whole, which takes triangles from the handle | a. | The Bunker's fuel can has round screw caps (`steam-3`) | `cap.py` |
+
+## Flame and can, after they were seen in the game (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How bright the lantern's flame is | a. 13.0, 6.4, 1.5: a small glow in the glass (recommended). b. 3.6, 2.1, 0.66: no glow, looks cut out of paper. c. As before: glow over the whole lantern | a. | `steam-4` of The Bunker: a small flame, a little light in the glass, dark metal | `FLAME_LIT` in `hands.rs` |
+| How red the can is | a. Its paint times 0.5, 0.6, 0.64, a dirty red (recommended). b. The full red, easier to see from afar | a. | The Bunker's fuel cans are worn and dull, but still stand out | `near_can` in `DULL`, `tools/hand/paint.py`, and `near_can.material.json` |
+
+## Signs and chalk in the mine: open
+
+Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs in every language.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words of the sign at the generator | SECTOR WINCHES, which `docs/research/chiflon-plan.md` does not list among our inventions; SECTOR HUINCHES, the Chilean spelling; SALA DE MAQUINAS | the second: the judge took the first for English | `plaques.json`, then `tools/signs/plaques.py` |
+| Which of the two stays | the one over the timbers; the one beside the machine | the second | `SIGNS` in `dressing.rs` |
+| The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
+| Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |
+| How bright the wagon's boards and all iron near the eye are | a. Their pictures times 0.5, 0.54, 0.58 and 0.4, 0.46, 0.5: old wood, brown rust (recommended). b. As painted, one bright orange a judge named | a. | The Bunker: grey, cold surfaces, colour from the lamp or one important thing | `near_wagon`, `near_iron` in `DULL`, `tools/hand/paint.py`, and their two material files |
+
+## The lantern's colour, after the fourteenth judge (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How orange the open lantern's light is | a. 1.0, 0.68, 0.4: stone stays grey, rust brown, paint yellow (recommended). b. 1.0, 0.52, 0.18 as before: everything near it one orange brown | a. | `steam-0`, `steam-2`, `steam-4`: warm light in which things keep their own colour | `open_colour` in `LANTERN`, `look/mod.rs` |
+| How bright a wall within arm's reach gets | a. Softer near the flame, `open_near_soft_cm` 130, as bright as before from 2 m on (recommended). b. 100 as before | a. | Near light in The Bunker is warm but small; how HPL3 limits it is not known to us | the same place |
+
+## Two closed fists and the sleeve (open, for Felipe)
+
+On `overnight/fists`; `docs/design/near-things.md`, "Two closed fists and a sleeve with folds". Seen in Blender, not yet in the game.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the lantern hangs in the left hand | a. Turned by 50 degrees, the fist seen from the thumb's side (recommended: the wire crosses the palm). b. Turned by 67: the wire in the middle, but a tube before the flame. c. Not turned, as before | a. | The hand closes round what it holds and the thumb presses (`steam-1`, `steam-4`) | `LANTERN_TURNS` in `hands.rs` and `tools/hand/holds.py`, then make the hand again |
+| How the arm pours | a. Forearm from the side, fist and can lean 36 degrees to the eye (recommended: the fingers are seen). b. Forearm from above, as before | a. | Not looked up: no picture of pouring in our references | `CAN_LEANS_POURED`, `CAN_AT_THE_FILLER` in `hands.rs`; `forearm` of `hand_carry` in `holds.py` |
+| How strong the folds of the sleeve are | a. 5 to 9.5 mm (recommended: the outline breaks). b. 4 to 7.5 mm: calmer, hardly seen from the eye | a. | Wrapped cloth with a broken outline (`steam-1`) | `HELD_FOLDS` in `tools/hand/folds.py` |
 
 ## The kit's large forms: open
 

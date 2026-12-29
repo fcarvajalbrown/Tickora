@@ -3,10 +3,15 @@ use std::sync::Arc;
 
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
+use super::chalk::{self, RoadNumber};
+use super::events::KIT_WOOD;
 use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
-use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
+use super::laid::StandIn;
+use super::{
+    Frame, centre, hash, laid, load_texture, material, near, quarter, straight, tunnel_yaw,
+};
 use crate::grid::{
-    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
+    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
 };
 use crate::hands::smooth_normals;
 use crate::shared;
@@ -24,9 +29,7 @@ const PLAQUES: usize = 4;
 const SACK_CM: [f64; 2] = [90.0, 130.0];
 const SACK_TOP_CM: f64 = 192.0;
 const CHALK_SUNK_CM: f64 = 0.6;
-const CHALK_STEP_CM: f64 = 10.5;
-const CHALK_ARROW_CM: f64 = 15.0;
-const ROW_GALLERIES_FROM: i32 = 20;
+const CHALK_PROUD_CM: f64 = 0.4;
 const WRECK_SHIFT_CM: [f64; 2] = [-43.0, -4.0];
 const NEAR_THE_VAULT_ROW: i32 = 18;
 const WRECK_YAW: f64 = 225.0;
@@ -52,8 +55,7 @@ const DRAIN: [(i32, i32, usize, &str); 4] = [
 ];
 const SACKING: [(i32, i32, usize); 4] = [(14, 7, WEST), (5, 16, EAST), (9, 2, EAST), (2, 13, WEST)];
 const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 13, SOUTH), (17, 9, NORTH)];
-const SIGNS: [(i32, i32, usize, Notice); 4] = [
-    (10, 10, NORTH, Notice::Winches),
+const SIGNS: [(i32, i32, usize, Notice); 3] = [
     (11, 10, WEST, Notice::Winches),
     (17, 3, NORTH, Notice::LiftRight),
     (8, 14, EAST, Notice::LiftLeft),
@@ -81,7 +83,7 @@ macro_rules! meshes {
     };
 }
 
-const MESHES: [(&str, &[u8]); 45] = meshes![
+const MESHES: [(&str, &[u8]); 44] = meshes![
     "alcove_a",
     "alcove_b",
     "barricade",
@@ -94,7 +96,6 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "cable_over",
     "cable_source",
     "cable_wall",
-    "cart_wreck",
     "chalk_0",
     "chalk_1",
     "chalk_2",
@@ -129,12 +130,25 @@ const MESHES: [(&str, &[u8]); 45] = meshes![
     "shovel",
 ];
 
+const SOILED_PIECES: [&str; 3] = ["brace_", "planks_", "pipe_stub"];
+const SOILED: [f32; 4] = [0.3, 0.31, 0.35, 1.0];
+const BOARDS: [&str; 2] = ["dress_brace_", "dress_planks_"];
+const BOARDS_TONE: [f32; 4] = [0.41, 0.39, 0.38, 1.0];
+const BRACE: &str = "brace_";
+const WRECK: &str = "cart_wreck";
+const LOGS: &str = "logs";
+const CABLE: &str = "cable_";
+
 struct Piece {
     mesh: Arc<Mesh>,
     location: [f64; 3],
     yaw: f64,
+    side: Option<usize>,
     drawn_within: f64,
     shades: bool,
+    soiled: bool,
+    brace: bool,
+    cable: bool,
 }
 
 pub(super) struct Dressing {
@@ -146,6 +160,7 @@ pub(super) struct Dressing {
 struct Kit {
     meshes: BTreeMap<&'static str, Arc<Mesh>>,
     plaques: [Arc<Mesh>; PLAQUES],
+    in_kit_wood: BTreeMap<String, Arc<Mesh>>,
 }
 
 impl Kit {
@@ -161,13 +176,34 @@ impl Kit {
             let closed = &meshes[name];
             meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE));
         }
+        meshes.insert(WRECK, near::near().wagon.close.clone());
+        meshes.insert(LOGS, near::near().logs.close.clone());
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
-        Kit { meshes, plaques }
+        let boards = meshes
+            .values()
+            .filter(|mesh| BOARDS.iter().any(|start| mesh.name.starts_with(start)))
+            .filter(|_| laid::kit().is_some());
+        let in_kit_wood = boards
+            .map(|mesh| (mesh.name.clone(), of_kit_wood(mesh)))
+            .collect();
+        Kit {
+            meshes,
+            plaques,
+            in_kit_wood,
+        }
     }
 
     fn mesh(&self, name: &str) -> &Arc<Mesh> {
         &self.meshes[name]
     }
+}
+
+fn of_kit_wood(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Mesh::clone(mesh);
+    for primitive in &mut mesh.primitives {
+        primitive.material = KIT_WOOD.to_string();
+    }
+    Arc::new(mesh)
 }
 
 fn sawn(mesh: &Arc<Mesh>) -> Arc<Mesh> {
@@ -215,7 +251,10 @@ fn lettered(blank: &Mesh, row: usize) -> Arc<Mesh> {
 
 impl Dressing {
     pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
-        self.kit.meshes.values().chain(&self.kit.plaques)
+        let kit = &self.kit;
+        (kit.meshes.values())
+            .chain(&kit.plaques)
+            .chain(kit.in_kit_wood.values())
     }
 
     pub(super) fn alcove(&self, tile: Tile, side: usize) -> Option<&Arc<Mesh>> {
@@ -294,11 +333,28 @@ fn salted(tile: Tile, side: usize, salt: u64) -> u64 {
     hash(tile, 100 * salt + side as u64)
 }
 
-fn heading(from: Tile, to: Tile) -> f64 {
+pub(super) fn heading(from: Tile, to: Tile) -> f64 {
     from.neighbours()
         .iter()
         .position(|next| *next == to)
         .map_or(0.0, |side| side as f64 * 90.0)
+}
+
+pub(super) fn dressed_tiles(grid: &Grid) -> Vec<Tile> {
+    grid.tiles()
+        .filter(|&tile| {
+            !grid.blocks_walking(tile)
+                && !grid.on_surface(tile)
+                && !grid.has_mark(tile, WEAK_ROOF)
+                && !grid.has_mark(tile, LIFT)
+        })
+        .collect()
+}
+
+pub(super) fn has_a_hung_sign(tile: Tile) -> bool {
+    HUNG_SIGNS
+        .iter()
+        .any(|sign| (sign.0, sign.1) == (tile.row, tile.column))
 }
 
 impl Plan<'_> {
@@ -307,8 +363,12 @@ impl Plan<'_> {
             mesh: self.kit.mesh(name).clone(),
             location,
             yaw,
+            side: None,
             drawn_within,
             shades: drawn_within > DEBRIS_CM,
+            soiled: SOILED_PIECES.iter().any(|start| name.starts_with(start)),
+            brace: name.starts_with(BRACE),
+            cable: name.starts_with(CABLE),
         };
         self.pieces.entry(tile).or_default().push(piece);
     }
@@ -317,28 +377,18 @@ impl Plan<'_> {
         let away = side as f64 * 90.0;
         let [x, y] = offset(centre(self.grid, tile), away, 150.0, 0.0);
         self.add(tile, name, [x, y, 0.0], away + 180.0, drawn_within);
+        let placed = self.pieces.get_mut(&tile).and_then(|all| all.last_mut());
+        placed.expect("it was just added").side = Some(side);
     }
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
         self.grid.is_rock(tile.neighbours()[side])
     }
 
-    fn dressed_tiles(&self) -> Vec<Tile> {
-        let grid = self.grid;
-        grid.tiles()
-            .filter(|&tile| {
-                !grid.blocks_walking(tile)
-                    && !grid.on_surface(tile)
-                    && !grid.has_mark(tile, WEAK_ROOF)
-                    && !grid.has_mark(tile, LIFT)
-            })
-            .collect()
-    }
-
     fn landmarks(&mut self) {
         let mut on_walls = vec![
             (COAL_FACE, "coal_face", TIMBER_CM),
-            (COAL_FACE, "logs", TIMBER_CM),
+            (COAL_FACE, LOGS, TIMBER_CM),
             (BARRICADE, "barricade", ALWAYS_CM),
         ];
         on_walls
@@ -363,12 +413,12 @@ impl Plan<'_> {
         for tile in self.grid.marked(CART_WRECK) {
             let [x, y] = centre(self.grid, tile);
             let at = [x + WRECK_SHIFT_CM[0], y + WRECK_SHIFT_CM[1], 0.0];
-            self.add(tile, "cart_wreck", at, WRECK_YAW, ALWAYS_CM);
+            self.add(tile, WRECK, at, WRECK_YAW, ALWAYS_CM);
         }
     }
 
     fn walls(&mut self) {
-        for tile in self.dressed_tiles() {
+        for tile in dressed_tiles(self.grid) {
             let timbered = straight(self.grid, tile);
             for side in 0..4 {
                 if !self.walled(tile, side) || self.taken.contains_key(&(tile, side)) {
@@ -413,7 +463,7 @@ impl Plan<'_> {
     }
 
     fn braces(&mut self) {
-        for tile in self.dressed_tiles() {
+        for tile in dressed_tiles(self.grid) {
             if !straight(self.grid, tile) {
                 continue;
             }
@@ -521,99 +571,52 @@ impl Plan<'_> {
             mesh: self.kit.plaques[notice as usize].clone(),
             location: [x, y, height],
             yaw,
+            side: None,
             drawn_within: ALWAYS_CM,
             shades: false,
+            soiled: false,
+            brace: false,
+            cable: false,
         });
     }
 
     fn chalk(&mut self) {
-        let Some(&lift) = self.grid.marked(LIFT).first() else {
-            return;
-        };
-        let safe = ways_to_the_lift(self.grid, |tile| self.grid.has_mark(tile, WEAK_ROOF));
-        let mut chalked = BTreeSet::new();
-        for tile in self.dressed_tiles() {
-            let chance = hash(tile, 72);
-            let noticed = HUNG_SIGNS
-                .iter()
-                .any(|sign| (sign.0, sign.1) == (tile.row, tile.column));
-            if noticed || !straight(self.grid, tile) {
+        let grid = self.grid;
+        let kit = laid::kit();
+        for number in chalk::road_numbers(grid) {
+            if kit.is_some_and(|kit| kit.has_a_laid_number(number.tile)) {
                 continue;
             }
-            let Some(way) = whole_path(&safe, tile, lift) else {
-                continue;
+            let on_the_kit =
+                kit.and_then(|kit| number.on_a_post(grid, &kit.near_the_number(&number)));
+            let (places, out) = match on_the_kit {
+                Some(places) => (places, CHALK_PROUD_CM),
+                None => (self.on_the_old_cap(&number), -CHALK_SUNK_CM),
             };
-            let walking = heading(tile, way[1]);
-            let onward = if walking < 135.0 { 1 } else { -1 };
-            let behind = tile.neighbours()[(walking / 90.0) as usize ^ 2];
-            let after_a_gap = if self.grid.has_mark(tile, CEILING_LAMP) {
-                Some(onward)
-            } else {
-                (!straight(self.grid, behind)).then_some(-onward)
-            };
-            if chance % 4 >= if after_a_gap.is_some() { 3 } else { 1 } {
-                continue;
+            let facing = number.facing();
+            for ((sign, _), [x, y, high]) in number.signs.iter().zip(places) {
+                let [x, y] = offset([x, y], facing, out, 0.0);
+                self.add(number.tile, &sign.mesh(), [x, y, high], facing, DEBRIS_CM);
             }
-            if tile.neighbours().iter().any(|next| chalked.contains(next)) {
-                continue;
-            }
-            chalked.insert(tile);
-            let step = after_a_gap.unwrap_or(0);
-            let Some((at, yaw)) = self.cap_towards(tile, walking, step) else {
-                continue;
-            };
-            let number = if walking.rem_euclid(180.0) == 0.0 {
-                tile.column
-            } else {
-                ROW_GALLERIES_FROM + tile.row
-            };
-            let digits = number.to_string();
-            let arrow = turn_ahead(self.grid, &way);
-            let wide = CHALK_STEP_CM * digits.len() as f64 + CHALK_ARROW_CM;
-            let slip = f64::from(((chance >> 9) % 71) as u32) - 35.0;
-            let mut across = slip + wide / 2.0;
-            for digit in digits.chars() {
-                self.chalk_mark(tile, &format!("chalk_{digit}"), at, yaw, across);
-                across -= CHALK_STEP_CM;
-            }
-            self.chalk_mark(tile, arrow, at, yaw, across - CHALK_ARROW_CM / 3.0);
         }
     }
 
-    fn chalk_mark(&mut self, tile: Tile, name: &str, at: [f64; 2], yaw: f64, across: f64) {
-        let [x, y] = offset(at, yaw, -CHALK_SUNK_CM, across);
-        self.add(tile, name, [x, y, CAP_MIDDLE_CM], yaw, DEBRIS_CM);
+    fn on_the_old_cap(&self, number: &RoadNumber) -> Vec<[f64; 3]> {
+        let Some((at, yaw)) = self.cap_towards(number.tile, number.walking, number.step) else {
+            return Vec::new();
+        };
+        let places = number.signs.iter().map(|(_, across)| {
+            let [x, y] = offset(at, yaw, 0.0, *across);
+            [x, y, CAP_MIDDLE_CM]
+        });
+        places.collect()
     }
 }
 
-fn ways_to_the_lift(grid: &Grid, shut: impl Fn(Tile) -> bool) -> tickora_play::Grid {
-    let mut open = grid.closed_off(b'#', shut).expect("rock is in the legend");
-    for shaft in grid.marked(LIFT) {
-        open.set_cell(shaft, LANDED_CAGE)
-            .expect("the landed cage is in the legend");
-    }
-    open
-}
-
-fn whole_path(grid: &tickora_play::Grid, from: Tile, to: Tile) -> Option<Vec<Tile>> {
+pub(super) fn whole_path(grid: &tickora_play::Grid, from: Tile, to: Tile) -> Option<Vec<Tile>> {
     let mut way = vec![from];
     way.extend(grid.path(from, to)?);
     Some(way)
-}
-
-fn turn_ahead(grid: &Grid, way: &[Tile]) -> &'static str {
-    let walking = heading(way[0], way[1]);
-    for pair in way[1..].windows(2) {
-        if straight(grid, pair[0]) {
-            continue;
-        }
-        return match (heading(pair[0], pair[1]) - walking).rem_euclid(360.0) {
-            90.0 => "chalk_right",
-            270.0 => "chalk_left",
-            _ => "chalk_ahead",
-        };
-    }
-    "chalk_ahead"
 }
 
 fn cap_depth(frame: &Mesh, flipped: bool) -> f64 {
@@ -638,13 +641,33 @@ impl Frame<'_> {
         let above = self
             .grid()
             .on_surface(super::tile_under(self.grid(), eye[0], eye[1]));
+        let kit = laid::kit().and_then(|kit| Some((kit, kit.pieces(tile)?)));
+        let laid = kit.map(|(_, laid)| laid);
+        let in_the_kit = laid.is_some();
+        let bare_rock = laid.is_some_and(|laid| !laid.iter().any(laid::Piece::is_timbered));
         for piece in pieces {
             let wanted = in_view || piece.shades && !above;
-            if !wanted || distance > piece.drawn_within {
+            let left_to_the_kit = piece.brace && bare_rock || piece.cable && in_the_kit;
+            if !wanted || distance > piece.drawn_within || left_to_the_kit {
                 continue;
             }
-            let mut instance = MeshInstance::new(piece.mesh.clone(), piece.location);
+            let instead = kit.map_or(StandIn::Kept, |(kit, _)| {
+                kit.instead_of(&piece.mesh.name, tile, piece.side, kit.level(distance))
+            });
+            let boards = self.assets.dressing.kit.in_kit_wood.get(&piece.mesh.name);
+            let boards = boards.filter(|_| in_the_kit);
+            let (mesh, color) = match instead {
+                StandIn::LeftOut => continue,
+                StandIn::Kit(mesh) => (mesh, None),
+                StandIn::Kept => match (near::near().level_of(&piece.mesh, distance), boards) {
+                    (Some(mesh), _) => (mesh, None),
+                    (None, Some(boards)) => (boards, Some(BOARDS_TONE)),
+                    (None, None) => (&piece.mesh, (piece.soiled && in_the_kit).then_some(SOILED)),
+                },
+            };
+            let mut instance = MeshInstance::new(mesh.clone(), piece.location);
             instance.rotation = Rotator::new(0.0, piece.yaw, 0.0);
+            instance.color = color;
             self.instances.push(instance);
         }
     }
@@ -707,7 +730,7 @@ mod tests {
     fn the_wrecked_cart_lies_inside_its_own_tile() {
         let grid = Grid::mine();
         let wrecks: Vec<(Tile, &Piece)> = pieces()
-            .filter(|(_, piece)| piece.mesh.name == "dress_cart_wreck")
+            .filter(|(_, piece)| piece.mesh.name == "near_wagon_wreck")
             .collect();
         assert_eq!(wrecks.len(), 1);
         let (tile, wreck) = wrecks[0];
@@ -736,6 +759,47 @@ mod tests {
         }
     }
 
+    fn is_in_sight(grid: &Grid, eye: [f64; 2], sign: [f64; 2]) -> bool {
+        let away = (sign[0] - eye[0]).hypot(sign[1] - eye[1]);
+        let steps = (away / 10.0) as usize;
+        (1..steps).all(|step| {
+            let part = step as f64 * 10.0 / away;
+            let at = [0, 1].map(|axis| eye[axis] + (sign[axis] - eye[axis]) * part);
+            !grid.is_rock(super::super::tile_under(grid, at[0], at[1]))
+        })
+    }
+
+    #[test]
+    fn no_sign_hangs_twice_within_one_view() {
+        const WIDEST_VIEW: f64 = 110.0;
+        const FARTHEST_READ_CM: f64 = 1_500.0;
+        let grid = Grid::mine();
+        let signs: Vec<(&str, [f64; 2])> = pieces()
+            .filter(|(_, piece)| piece.mesh.name.starts_with("dress_plaque_"))
+            .map(|(_, piece)| {
+                let out = offset([piece.location[0], piece.location[1]], piece.yaw, 5.0, 0.0);
+                (piece.mesh.name.as_str(), out)
+            })
+            .collect();
+        assert_eq!(signs.len(), SIGNS.len() + HUNG_SIGNS.len());
+        for tile in dressed_tiles(&grid) {
+            let eye = centre(&grid, tile);
+            for (index, (name, at)) in signs.iter().enumerate() {
+                for (_, other) in signs[index + 1..].iter().filter(|(other, _)| other == name) {
+                    let both = [*at, *other];
+                    let near = |[x, y]: [f64; 2]| (x - eye[0]).hypot(y - eye[1]) < FARTHEST_READ_CM;
+                    let read = |sign: &[f64; 2]| near(*sign) && is_in_sight(&grid, eye, *sign);
+                    if !both.iter().all(read) {
+                        continue;
+                    }
+                    let [one, two] = both.map(|[x, y]| (y - eye[1]).atan2(x - eye[0]).to_degrees());
+                    let apart = (one - two + 180.0).rem_euclid(360.0) - 180.0;
+                    assert!(apart.abs() > WIDEST_VIEW, "{name} twice from {tile:?}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn sacking_hangs_where_the_draught_whistles() {
         assert_eq!(SACKING.map(|(row, column, _)| (row, column)), DRAUGHTS);
@@ -753,17 +817,7 @@ mod tests {
     }
 
     #[test]
-    fn chalk_arrows_turn_the_way_the_lift_lies() {
-        let grid = Grid::mine();
-        let lift = grid.marked(LIFT)[0];
-        let open = ways_to_the_lift(&grid, |_| false);
-        let arrow = |row: i32, column: i32| {
-            let way = whole_path(&open, Tile::new(row, column), lift).unwrap();
-            turn_ahead(&grid, &way)
-        };
-        assert_eq!(arrow(20, 3), "chalk_right");
-        assert_eq!(arrow(17, 5), "chalk_left");
-        assert_eq!(arrow(16, 7), "chalk_ahead");
+    fn every_road_number_that_is_not_laid_as_a_stain_ends_in_an_arrow() {
         let marks = pieces()
             .filter(|(_, piece)| {
                 ["ahead", "left", "right"]
@@ -771,7 +825,10 @@ mod tests {
                     .any(|way| piece.mesh.name == format!("dress_chalk_{way}"))
             })
             .count();
-        assert!((15..60).contains(&marks), "{marks} arrows");
+        let laid = |tile| laid::kit().is_some_and(|kit| kit.has_a_laid_number(tile));
+        let numbers = chalk::road_numbers(&Grid::mine());
+        let wanted = numbers.iter().filter(|number| !laid(number.tile)).count();
+        assert_eq!(marks, wanted);
     }
 
     #[test]

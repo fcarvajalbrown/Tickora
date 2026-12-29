@@ -22,7 +22,38 @@ CLAY_VIEWS = [
     ("top", (0, 0, 0), 5.2, 30),
     ("under", (0, 0, 0), 5.2, 30),
 ]
-COLUMNS = 56
+STRAY = 0.020
+CLOSE_VIEWS = {
+    "upper": [
+        ("mouth", "stand", "core", (0, 0, 0), 1.10, 0, 0.0),
+        ("mouth_open", "attack", "core", (0, 0, 0), 1.00, 10, 0.05),
+        ("throat", "attack", "core", (0, 0, 0), 0.60, 5, 0.0),
+        ("belly", "search", "core", (0, 0, 0), 1.80, 20, 0.10),
+        ("back", "stand", "core", (0, 0, 0), 1.80, 190, 0.10),
+        ("spine", "attack", "core", (0, 0, 0), 1.00, 200, 0.10),
+        ("back_from_above", "walk", "core", (0, 0, 0), 1.60, 160, 1.20),
+        ("under", "walk", "core", (0, 0, 0), 1.60, 20, -1.00),
+    ],
+    "lower": [
+        ("claws", "attack", "fl_3", (0, 0, 0), 0.90, 20, 0.05),
+        ("claws_back", "attack", "fl_3", (0, 0, 0), 0.90, 170, 0.10),
+        ("wing", "search", "fl_2", (0, 0, 0), 1.00, 40, 0.0),
+        ("lower_claws", "stand", "bl_3", (0, 0, 0), 0.90, 20, 0.05),
+        ("rim", "stand", "l_3", (0, 0, 0), 0.80, 60, 0.05),
+        ("fold", "shy", "l_2", (0, 0, 0), 1.10, 60, 0.0),
+        ("tail", "walk", "b_2", (0, 0, 0), 1.00, 150, 0.30),
+        ("head_flap", "attack", "f_2", (0, 0, 0), 0.90, 30, 0.0),
+    ],
+}
+PAIR_VIEWS = [
+    ("whole_front", "stand", "core", (0, 0, 0), 4.20, 20, 0.10),
+    ("whole_crawl", "walk", "core", (0, 0, 0), 4.20, 50, 0.60),
+    ("whole_attack", "attack", "core", (0, 0, 0), 4.20, 35, 0.10),
+    ("mouth", "attack", "core", (0, 0, 0), 1.20, 15, 0.05),
+    ("claws", "attack", "fl_3", (0, 0, 0), 1.00, 20, 0.05),
+    ("back", "stand", "core", (0, 0, 0), 2.00, 190, 0.10),
+]
+COLUMNS = 72
 FINE_COLUMNS = 680
 CHAINS = {"f": 0, "fl": 47, "l": 90, "bl": 134, "b": 180, "br": -134, "r": -90, "fr": -47}
 SPLITS = (0.10, 0.40, 0.70, 1.0)
@@ -65,7 +96,7 @@ def even_grid(columns):
     turn[0, :] = even_rim(226, 134, columns)
     turn[:, 0] = even_rim(-134, -47, columns)
     at = np.stack([np.cos(turn), np.sin(turn)], 2) * (radius * reach(turn))[..., None]
-    for _ in range(4000):
+    for _ in range(7000):
         at[1:-1, 1:-1] = (at[:-2, 1:-1] + at[2:, 1:-1] + at[1:-1, :-2] + at[1:-1, 2:]) / 4
     return at
 
@@ -118,12 +149,12 @@ def shape(radius, turn, side, fine):
         tip = reach(np.array(way)) * np.array((np.cos(way), np.sin(way), 0))
         line = to_path(flat, [tip * 0.12, tip * 0.93])
         along = np.clip((flat @ tip) / (tip @ tip), 0, 1)
-        width = 0.030 * (1 - 0.55 * along)
-        joints = 1 + 0.35 * np.cos(along * 6 * np.pi) ** 8
+        width = (0.030 if fine else 0.042) * (1 - 0.55 * along)
+        joints = 1 + 0.35 * np.cos(along * 6 * np.pi) ** 8 if fine else 1.0
         z = z + side * 0.026 * (1 - 0.5 * along) * joints * np.exp(-((line / width) ** 2)) * smoothstep(1.0, 0.94, radius)
     if side > 0:
-        ridge = np.exp(-((y / 0.028) ** 2)) * smoothstep(-0.62, -0.45, x) * (1 - smoothstep(0.62, 0.82, x))
-        z = z + ridge * (0.030 + 0.016 * np.cos(x * 2 * np.pi / 0.075))
+        ridge = np.exp(-((y / (0.028 if fine else 0.040)) ** 2)) * smoothstep(-0.62, -0.45, x) * (1 - smoothstep(0.62, 0.82, x))
+        z = z + ridge * (0.030 + 0.016 * np.cos(x * 2 * np.pi / 0.075) * fine)
     else:
         gap = np.hypot(x - MOUTH[0], y - MOUTH[1])
         around = np.arctan2(y - MOUTH[1], x - MOUTH[0])
@@ -244,7 +275,7 @@ def weigh(points, table, order):
     return table
 
 
-SMOOTH_WEIGHTS = 0
+SMOOTH_WEIGHTS = 3
 
 
 def paint(points, faces):
@@ -319,6 +350,10 @@ def extras():
         bone = int((way / (2 * np.pi) * PETALS)) % PETALS
         out.append({"verts": verts, "faces": faces, "colour": (0.42, 0.33, 0.18), "bones": {f"petal{bone}": 1.0}, "material": "wet"})
     return out
+
+
+def shell_of(centres, normals):
+    return (normals[:, 2] > 0).astype(int)
 
 
 def material_of(centres):

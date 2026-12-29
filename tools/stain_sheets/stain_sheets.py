@@ -105,10 +105,10 @@ def piece(root, spec, name, index, largest):
     shape = (size[1], size[0])
     rng = np.random.default_rng([spec["seed"], zlib.crc32(name.encode()), index])
     options = entry.get("options", {})
-    height = None
+    height = tone = None
     if "draw" in entry:
         made = draw.KINDS[entry["draw"]](shape, rng, **options)
-        alpha, height = made["alpha"], made.get("height")
+        alpha, height, tone = made["alpha"], made.get("height"), made.get("tone")
         colour = np.zeros((*shape, 3))
     elif entry["cut"] == "shape":
         alpha = cut.shape(root / spec["source_root"] / entry["from"], size)
@@ -120,11 +120,14 @@ def piece(root, spec, name, index, largest):
         alpha = np.clip(alpha / max(float(np.quantile(alpha, 0.98)), 0.05), 0.0, 1.0)
     if "draw" not in entry and entry["cut"] != "shape":
         alpha = alpha * edge(shape, rng, entry.get("open"), entry.get("fade", 0.16))
+    alpha = np.clip(alpha * kind.get("gain", 1.0), 0.0, 1.0)
     if "calm" in kind and "color" not in kind:
         colour = calmed(colour, *kind["calm"])
     if "color" in kind:
         wanted = cut.linear(np.asarray(kind["color"]) / 255.0)
         colour = like(colour, alpha, wanted) if entry.get("cut") == "patch" else np.broadcast_to(wanted, (*shape, 3))
+    if tone is not None:
+        colour = np.clip(colour * tone[..., None], 0.0, 1.0)
     if kind.get("bumps_cm") and height is None:
         raised = 1.0 if entry.get("cut") == "paler" else -1.0
         grain = cut.soft(colour @ cut.LUMA, 1.0) - cut.soft(colour @ cut.LUMA, 8.0)
@@ -138,7 +141,7 @@ def key_of(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
     source = (root / spec["source_root"] / entry["from"]).stat().st_size if "from" in entry else 0
-    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
+    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("gain"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
 
 
 def kept_piece(root, spec, name, index, largest):

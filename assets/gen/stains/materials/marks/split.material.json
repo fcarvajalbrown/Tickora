@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/split.png",
+  "paints": "darkens",
+  "opacity": 1.0,
+  "cells": [8, 1]
+}

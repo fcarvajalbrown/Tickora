@@ -1,0 +1,5 @@
+{
+  "format": "tickora-project 0",
+  "name": "Starter Game",
+  "first_level": "levels/cellar.level.json"
+}

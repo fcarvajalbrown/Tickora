@@ -15,7 +15,7 @@ use tickora_render::{
     AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
 };
 
-const SIZES: [(u32, u32); 2] = [(1280, 720), (1920, 1080)];
+const SIZES: [(u32, u32); 3] = [(1280, 720), (1920, 1080), (3840, 2160)];
 const TICK: Duration = Duration::from_micros(16_667);
 const PATIENCE: u32 = 60 * 60 * 10;
 

@@ -1,28 +1,37 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use tickora_app::Place;
+use tickora_app::words::letters_without_a_picture;
 use tickora_assets::Folder;
+use tickora_audio::Score;
 use tickora_collision::ENDING;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{NOTHING_ADDED, Parts, Source};
-use tickora_objects::{Objects, Setup, check};
+use tickora_objects::{Objects, Setup, Words, check, taken_while_playing, words_of_a_note};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use tickora_project::ways::{
+    about_creatures_that_come_along, reached_from, unknown_items, ways_out,
+    without_effect as useless, wrong_way,
+};
 use tickora_project::{
-    Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile, Saving, Value, Warning,
-    WhileReading, kind_file, level_file, level_kinds, level_names, scripts_for,
+    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
+    Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
+    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
+    scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
+use crate::screens;
 use crate::solid::Solids;
 use crate::sounds;
 use crate::tuning::{START_YAW, TILE_CM};
@@ -48,27 +57,73 @@ const QUIET_AMONG_LETTERS: [&str; 12] = [
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
+#[derive(Clone)]
 pub struct Checkpoint {
     pub id: String,
     middle: Location,
     half: [Fx; 3],
 }
 
+#[derive(Clone)]
 pub struct Plan {
     pub grid: Grid,
     pub start: Location,
     pub facing: i32,
     pub lamps: Vec<Location>,
     pub has_letters: bool,
-    pub solids: Option<Solids>,
+    pub solids: Option<Arc<Solids>>,
     pub saving: Saving,
     pub reading: WhileReading,
     pub save_places: Vec<Location>,
     pub checkpoints: Vec<Checkpoint>,
     pub warnings: Vec<Warning>,
+    nowhere: BTreeSet<ObjectId>,
+    pub items: Items,
+    pub meters: Meters,
     project: Project,
     file: AssetPath,
     parts: OnceLock<Parts>,
+}
+
+#[derive(Clone)]
+pub struct Levels {
+    first: Arc<Plan>,
+    others: BTreeMap<String, Arc<Plan>>,
+}
+
+impl Levels {
+    pub fn only(plan: Arc<Plan>) -> Levels {
+        Levels {
+            first: plan,
+            others: BTreeMap::new(),
+        }
+    }
+
+    pub fn are_several(&self) -> bool {
+        !self.others.is_empty()
+    }
+
+    pub fn with_first(&self, first: Arc<Plan>) -> Levels {
+        Levels {
+            first,
+            others: self.others.clone(),
+        }
+    }
+
+    pub fn first(&self) -> &Arc<Plan> {
+        &self.first
+    }
+
+    pub fn all(&self) -> impl Iterator<Item = &Arc<Plan>> {
+        std::iter::once(&self.first).chain(self.others.values())
+    }
+
+    pub fn get(&self, file: &str) -> Option<&Arc<Plan>> {
+        if self.first.file.as_str() == file {
+            return Some(&self.first);
+        }
+        self.others.get(file)
+    }
 }
 
 impl Plan {
@@ -126,7 +181,7 @@ impl Plan {
             Some(solid) => {
                 let (solids, start) =
                     Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
-                (start, Some(solids))
+                (start, Some(Arc::new(solids)))
             }
             None => (Location::new(start.x, start.y, Fx::ZERO), None),
         };
@@ -144,6 +199,9 @@ impl Plan {
             solids,
             saving: Saving::default(),
             reading: WhileReading::default(),
+            nowhere: BTreeSet::new(),
+            items: Items::default(),
+            meters: Meters::default(),
             save_places: of_base(&level, &kinds, "save_place").map(place).collect(),
             checkpoints: if has_letters {
                 checkpoints(&level, &kinds)?
@@ -168,6 +226,19 @@ impl Plan {
         Ok(plan)
     }
 
+    pub fn changed(&self, place: Place) -> Result<Plan, String> {
+        let (file, bytes) = bytes(place)?;
+        let kinds = self.project.kinds().clone();
+        let wanted = Level::read(&kinds, &bytes).map_err(|error| error.to_string())?;
+        let (level, _) = taken_while_playing(self.level(), &wanted, &kinds);
+        let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
+        Ok(Plan {
+            project: project(kinds, self.file.clone(), level, scripts)?,
+            parts: OnceLock::new(),
+            ..self.clone()
+        })
+    }
+
     pub fn level(&self) -> &Level {
         let level = self.project.level(&self.file);
         level.expect("a plan is made with its level")
@@ -181,6 +252,19 @@ impl Plan {
         &self.file
     }
 
+    fn find_the_ways_of_the_creatures(&self) -> Result<(), String> {
+        let solids = self.solids.as_ref().filter(|_| !self.has_letters);
+        let Some(solids) = solids else {
+            return Ok(());
+        };
+        let mut world = World::new();
+        let mut objects = Objects::open(&self.setup(), &mut world)?;
+        if let Err(reason) = objects.place_creatures(&mut world, solids.way(), 0) {
+            eprintln!("{}: no creature moves: {reason}", self.level().name);
+        }
+        Ok(())
+    }
+
     pub fn setup(&self) -> Setup<'_> {
         Setup {
             level: self.level(),
@@ -188,7 +272,28 @@ impl Plan {
             reading: self.reading,
             saving: self.saving,
             sound_ticks: &sounds::ticks_of,
+            animation_ticks: &assets::ticks_of_an_animation,
+            nowhere: &self.nowhere,
+            file: self.file.as_str(),
+            items: &self.items,
         }
+    }
+
+    pub fn music(&self) -> Option<&'static Arc<Score>> {
+        let kind = self.project.kinds().world();
+        match self.level().world().get(kind, "music")? {
+            Value::Text(file) => sounds::music(file),
+            _ => None,
+        }
+    }
+
+    pub fn has_notes(&self) -> bool {
+        let kinds = self.project.kinds();
+        !self.has_letters && of_base(self.level(), kinds, "note").next().is_some()
+    }
+
+    pub fn words_of(&self, note: &str) -> Option<Words> {
+        words_of_a_note(self.level(), self.project.kinds(), note)
     }
 
     pub fn parts(&self) -> &Parts {
@@ -452,6 +557,42 @@ fn about(project: Option<&Path>) -> Result<ProjectFile, String> {
     about.map_err(|error| format!("{PROJECT_FILE}: {error}"))
 }
 
+pub fn name_of_the_game(project: Option<&Path>) -> Option<String> {
+    let about = about(project).ok()?;
+    Some(about.name).filter(|name| !name.is_empty())
+}
+
+pub fn languages(project: Option<&Path>) -> (Vec<tickora_app::Language>, Vec<String>) {
+    let root = folder(project);
+    let Ok(about) = about(project) else {
+        return (Vec::new(), Vec::new());
+    };
+    let (languages, told) = project_languages(&root, &about);
+    if languages.is_empty() {
+        return (Vec::new(), told.iter().map(ToString::to_string).collect());
+    }
+    let mut mistakes: Vec<String> = told.iter().map(ToString::to_string).collect();
+    match ProjectFolder::open(&root, Kinds::engine()) {
+        Ok((_, project)) => {
+            let texts = texts_of_the_game(&about, &project, &project_items(&root).0);
+            mistakes.extend(missing_words(&languages, &texts, &screens::words()));
+        }
+        Err(reason) => mistakes.push(reason),
+    }
+    let languages: Vec<_> = languages.into_iter().map(shown_in_the_settings).collect();
+    let without_a_picture = languages.iter().flat_map(letters_without_a_picture);
+    mistakes.extend(without_a_picture);
+    (languages, mistakes)
+}
+
+fn shown_in_the_settings(language: tickora_project::Language) -> tickora_app::Language {
+    tickora_app::Language {
+        code: language.code,
+        name: language.name,
+        words: language.words,
+    }
+}
+
 fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {
     let path = folder(project).join(inside);
     std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
@@ -479,39 +620,176 @@ fn solid_file(level: &str) -> String {
     format!("{stem}{ENDING}")
 }
 
+fn behind(level: &Level, kinds: &Kinds) -> Vec<AssetPath> {
+    if of_kind(level, "tiles").next().is_some() {
+        return Vec::new();
+    }
+    ways_out(level, kinds)
+        .into_iter()
+        .map(|way| way.into)
+        .collect()
+}
+
 pub fn saved_with(place: Place) -> Option<Vec<u8>> {
-    let (file, mut bytes) = bytes(place).ok()?;
-    let engine = Kinds::engine();
-    let (kinds, _) = level_kinds(&folder(place.project), engine.clone(), &file, &bytes);
-    let level = Level::read(&kinds, &bytes).ok()?;
-    if tickora_collision::has_solids(&level, &kinds) {
-        bytes.extend(read(place.project, &solid_file(&file)).unwrap_or_default());
-    }
-    let used: BTreeSet<&str> = level.objects().map(Object::kind).collect();
-    for kind in used.into_iter().filter(|kind| engine.get(kind).is_none()) {
-        bytes.extend(read(place.project, &kind_file(kind)).unwrap_or_default());
-    }
-    let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file).ok()?);
-    for (file, text) in scripts {
+    let (file, bytes) = bytes(place).ok()?;
+    let first = AssetPath::new(&file).ok()?;
+    let mut whole = BTreeMap::new();
+    let reached = reached_from(&first, |file| {
+        let bytes = if *file == first {
+            bytes.clone()
+        } else {
+            read(place.project, file.as_str()).unwrap_or_default()
+        };
+        let (bytes, behind) =
+            one_saved_with(place.project, file.as_str(), bytes).unwrap_or_default();
+        whole.insert(file.clone(), bytes);
+        Ok::<_, String>(behind)
+    });
+    let mut bytes = whole.remove(&first).filter(|bytes| !bytes.is_empty())?;
+    for file in reached.ok()?.iter().filter(|file| **file != first) {
         bytes.extend(file.as_str().as_bytes());
-        bytes.extend(text.as_bytes());
+        bytes.extend(whole.remove(file).unwrap_or_default());
+    }
+    let root = folder(place.project);
+    for (name, item) in project_items(&root).0.iter() {
+        bytes.extend(item_file(name).as_bytes());
+        bytes.extend(item.write().as_bytes());
+    }
+    for (name, meter) in project_meters(&root).0.iter() {
+        bytes.extend(meter_file(name).as_bytes());
+        bytes.extend(meter.write().as_bytes());
     }
     Some(bytes)
 }
 
-pub fn open(place: Place) -> Result<Plan, String> {
+fn one_saved_with(
+    project: Option<&Path>,
+    file: &str,
+    mut bytes: Vec<u8>,
+) -> Option<(Vec<u8>, Vec<AssetPath>)> {
+    let engine = Kinds::engine();
+    let (kinds, _) = level_kinds(&folder(project), engine.clone(), file, &bytes);
+    let level = Level::read(&kinds, &bytes).ok()?;
+    let behind = behind(&level, &kinds);
+    if tickora_collision::has_solids(&level, &kinds) {
+        bytes.extend(read(project, &solid_file(file)).unwrap_or_default());
+    }
+    let used: BTreeSet<&str> = level.objects().map(Object::kind).collect();
+    for kind in used.into_iter().filter(|kind| engine.get(kind).is_none()) {
+        bytes.extend(read(project, &kind_file(kind)).unwrap_or_default());
+    }
+    let (scripts, _) = scripts_for(&folder(project), &AssetPath::new(file).ok()?);
+    for (file, text) in scripts {
+        bytes.extend(file.as_str().as_bytes());
+        bytes.extend(text.as_bytes());
+    }
+    Some((bytes, behind))
+}
+
+fn know_where_the_exits_lead(
+    plans: &mut BTreeMap<AssetPath, Plan>,
+    torn: &BTreeMap<AssetPath, String>,
+) {
+    let mut told = Vec::new();
+    for (file, plan) in plans.iter().filter(|(_, plan)| !plan.has_letters) {
+        let (level, kinds) = (plan.level(), plan.project.kinds());
+        for way in ways_out(level, kinds) {
+            let there = plans.get(&way.into);
+            let there = there.map(|plan| (plan.level(), plan.project.kinds()));
+            let is_torn = torn.get(&way.into);
+            let is_torn =
+                is_torn.map(|why| format!("leads to a level that cannot be played: {why}"));
+            let wrong = is_torn.or_else(|| wrong_way(file, (level, kinds), &way, there));
+            told.extend(wrong.map(|reason| (file.clone(), way.exit, reason)));
+        }
+    }
+    for (file, exit, reason) in told {
+        let Some(plan) = plans.get_mut(&file) else {
+            continue;
+        };
+        plan.warnings.push(Warning {
+            object: Some(exit.to_string()),
+            reason,
+        });
+        plan.nowhere.insert(exit);
+    }
+    let mut about = Vec::new();
+    for (file, plan) in plans.iter().filter(|(_, plan)| !plan.has_letters) {
+        let others = plans.iter().filter(|(other, _)| *other != file);
+        let others = others.map(|(_, plan)| (plan.level(), plan.project.kinds()));
+        let level = (plan.level(), plan.project.kinds());
+        let mut warnings = useless(level.0, level.1);
+        warnings.extend(about_creatures_that_come_along(file, level, others));
+        about.push((file.clone(), warnings));
+    }
+    for (file, warnings) in about {
+        if let Some(plan) = plans.get_mut(&file) {
+            plan.warnings.extend(warnings);
+        }
+    }
+}
+
+pub fn open_all(place: Place) -> Result<Levels, String> {
     let (file, bytes) = bytes(place)?;
-    let solids = folder(place.project).join(solid_file(&file));
-    let (kinds, told) = level_kinds(&folder(place.project), Kinds::engine(), &file, &bytes);
-    let plan = Plan::kept_in(&bytes, kinds, Some(&solids));
+    let first = AssetPath::new(&file)?;
+    let mut plans = BTreeMap::from([(first.clone(), open_one(place.project, &file, &bytes)?)]);
+    let mut torn = BTreeMap::new();
+    reached_from(&first, |file| {
+        if !plans.contains_key(file) {
+            let Ok(bytes) = read(place.project, file.as_str()) else {
+                return Ok(Vec::new());
+            };
+            match open_one(place.project, file.as_str(), &bytes) {
+                Ok(plan) => plans.insert(file.clone(), plan),
+                Err(why) => {
+                    torn.insert(file.clone(), why);
+                    None
+                }
+            };
+        }
+        let plan = plans.get(file);
+        Ok::<_, String>(
+            plan.map_or_else(Vec::new, |plan| behind(plan.level(), plan.project.kinds())),
+        )
+    })?;
+    know_where_the_exits_lead(&mut plans, &torn);
+    for plan in plans.values() {
+        plan.find_the_ways_of_the_creatures()?;
+    }
+    let first = plans.remove(&first).ok_or("the first level is gone")?;
+    let others = plans.into_iter();
+    Ok(Levels {
+        first: Arc::new(first),
+        others: others
+            .map(|(file, plan)| (file.to_string(), Arc::new(plan)))
+            .collect(),
+    })
+}
+
+pub fn open(place: Place) -> Result<Plan, String> {
+    let first = open_all(place)?.first;
+    Arc::into_inner(first).ok_or_else(|| "the level is open twice".to_string())
+}
+
+fn open_one(project_folder: Option<&Path>, file: &str, bytes: &[u8]) -> Result<Plan, String> {
+    let solids = folder(project_folder).join(solid_file(file));
+    let (kinds, told) = level_kinds(&folder(project_folder), Kinds::engine(), file, bytes);
+    let plan = Plan::kept_in(bytes, kinds, Some(&solids));
     let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
     plan.warnings.extend(told);
-    let about = about(place.project)?;
+    let about = about(project_folder)?;
+    let (items, told) = project_items(&folder(project_folder));
+    plan.warnings.extend(told);
+    let (meters, told) = project_meters(&folder(project_folder));
+    plan.warnings.extend(told);
+    plan.warnings
+        .extend(unknown_items(plan.level(), plan.project.kinds(), &items));
+    (plan.items, plan.meters) = (items, meters);
     plan.saving = about.saving.unwrap_or_default();
     plan.reading = about.reading.unwrap_or_default();
     let (kinds, level) = (plan.project.kinds().clone(), plan.level().clone());
-    plan.file = AssetPath::new(&file)?;
-    let (scripts, told) = scripts_for(&folder(place.project), &plan.file);
+    plan.file = AssetPath::new(file)?;
+    let (scripts, told) = scripts_for(&folder(project_folder), &plan.file);
     plan.warnings.extend(told);
     plan.project = project(kinds, plan.file.clone(), level, scripts)?;
     let found = check(&plan.project, &plan.file, plan.saving).found;

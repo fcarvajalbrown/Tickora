@@ -1,4 +1,5 @@
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
+use crate::lamp_box::LampBox;
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Primitive;
 use crate::scene::ViewMode;
@@ -34,6 +35,12 @@ impl Solid {
     pub(super) fn of(primitive: &Primitive) -> Option<Solid> {
         let points = primitive.positions.iter().map(|p| p.map(f64::from));
         Solid::around(points).filter(|_| !primitive.indices.is_empty())
+    }
+
+    pub(super) fn touches(&self, other: &Solid) -> bool {
+        (0..3).all(|axis| {
+            (self.centre[axis] - other.centre[axis]).abs() <= self.half[axis] + other.half[axis]
+        })
     }
 
     pub(super) fn placed(&self, model: &Mat4) -> Solid {
@@ -102,6 +109,10 @@ impl Sight {
             .iter()
             .any(|plane| farthest_inside(plane, solid) < 0.0)
             && !self.screens.iter().any(|screen| screen.hides(solid))
+    }
+
+    pub(super) fn sees(&self, lamp_box: &LampBox) -> bool {
+        Solid::around(lamp_box.corners()).is_some_and(|solid| self.reaches(&solid))
     }
 
     pub(super) fn meets(&self, corners: &[Vec3]) -> bool {

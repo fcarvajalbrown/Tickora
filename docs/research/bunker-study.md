@@ -2,7 +2,7 @@
 
 Question: what does The Bunker do, in numbers, that our coal mine does not, so that a renderer programmer, a level artist and a gameplay programmer can each start work.
 
-State: steps 1 (public sources) and 2 (the game's text files) are written. Step 3 (the program) has not started; its questions are at the end.
+State: all three steps are written: public sources, the game's text files, and the program.
 
 ## How each finding is marked
 
@@ -166,7 +166,7 @@ The creature is one script of about 21,000 lines: a state machine of some 25 sta
 
 | Our guess | The Bunker |
 | --- | --- |
-| `bunker-air.md`: white point 3.5 is SOMA's | It is The Bunker's too. But the formula has a gain ours lacks; port the formula, not only the number |
+| `bunker-air.md`: white point 3.5 is SOMA's | It is The Bunker's too. But the formula has a gain ours lacks. Worked out since: with key 0.5 it is our own formula with exposure 0.75 and white point 1.137, so two numbers and no port; see "The light, in numbers" in `docs/design/mine-look.md` |
 | Exposure is a power of two | Still not seen; 0 is neutral, and the shader multiplies. The program decides |
 | Where grading sits | After the encode, on display values |
 | How probes join | Weighted mean |
@@ -196,14 +196,26 @@ Ranked by how much of The Bunker each brings for its work, now from the game's o
 
 Left out on purpose: SSAO's time pass (our pictures must not depend on earlier frames), and more triangles (the kit is low in polygons).
 
-## Step 3: what only the program can answer
+## Step 3: the program's answers
 
-1. How the stored exposure (-10 to 10, 0 neutral) becomes the factor the shader multiplies by.
-2. Where occlusion is multiplied in: ambient only, or the lamps too.
-3. Shadow map sizes for low, medium and high, the bias numbers, how many shadowed lights are drawn in a frame and how still ones are kept.
-4. Bloom's threshold, its three weights and blur widths.
-5. How probes are baked.
-6. How a sound's loudness class and its reach are given to a listener, and how a wall counts as hiding a sound.
+Read in the game's main program with Ghidra (BIN). The first analysis ran out of memory and was thrown away; these come from a second one that ended without an error. Each answer was read in decompiled code, none was run.
+
+| # | Question | Answer | How sure |
+| --- | --- | --- | --- |
+| 1 | Stored exposure to factor | `factor = 2 ^ exposure`. Stored 0 is 1, each step is one stop. The engine's own defaults are key 0.5, exposure 0, white cut 3.2, gamma 2.2; levels store 3.5. Scripts and exposure areas add an offset that eases toward its goal. Film grain is tied to it: stronger when exposure is low | Sure |
+| 2 | Where occlusion is multiplied in | Once, over the finished light buffer, after every light: probe boxes, sun, point and spot lights, shadowed spots, then a clamp, then occlusion. It darkens lamp light too, not only ambient | Sure of the order; that the blend is a multiply is read from the blend mode's number |
+| 3 | Shadow maps | Sizes come from one table: 128, 256, 256, 512, 1024, 2048. The player's setting (0 to 3) picks where low starts; medium and high are the next two. Default (2): low 256, medium 512, high 1024. Highest: 512, 1024, 2048. The pool is made once: 16 low, 12 medium, 4 high, so at most 32 shadowed spots at a time. Bias is a polygon offset: a global constant and slope times each light's two multipliers | Sure of sizes and pool. The global bias constants and how a still light keeps its map were not read |
+| 4 | Bloom | Bright pass at half size. Threshold = 0.75 x white cut in light units, so 2.6 where full white is about 1.5: only lamps and flames bloom. Three blur levels at a quarter, an eighth and a sixteenth of the screen. Their weights are `clamp((width - 4) / 4)^2` and the same with 8 and 16; with the default width of 128 all three are 1. Tint white, falloff 0.5 | Sure of the defaults; a level or script could change them and that was not looked for |
+| 5 | Probe baking | Not in the game. It only loads the 27 numbers of each box and can fade a box between named sets. Baking is an action of the level editor, which was not analysed. Levels keep one named set for each area (three in the wing read, thirteen in the hub), and no script switches sets: ambient does not change with the generator | Sure that the game does not bake; how the editor bakes is unknown |
+| 6 | Loudness and walls | From the scripts: a sound for creatures is a place, a reach in metres and a class. Crawl 1.5 m and sneak 2 m (class -1, ignored), walk 3 m (2), run 10 m (3), dry trigger 6 m (1), lantern 15 m (2), flare 25 m (3), wood breaking 15, 35 or 50 m (3, 4, 5), grenade 500 m (5), shot 500 m (6). From the program: a wall hides a sound by rooms, not by a ray. The level has sound areas and connections between them, each tied to a door; a sound in another area is hidden unless a connection between the two is open. The creature drops hidden sounds of class 3 and lower; 4 and above pass | Table sure (step values are the base script's). Room test fairly sure: some jumps were lost in decompiling |
+
+What this changes:
+
+- Exposure in our settings is a power of two, and 0 is neutral: the guess in `bunker-air.md` holds.
+- Occlusion over all light is the opposite of our plan (ambient only). It is why lamp-lit corners in The Bunker look dirty and deep.
+- Shadows for many lamps are cheap there because most are 256 wide. A pool of 16, 12 and 4 is the budget to copy; ours allows 4 to 6.
+- Bloom's threshold is far above white, so walls never glow.
+- Hearing through walls needs no rays: rooms and doors, which the mine's tiles and doors already give.
 
 ## Sources
 

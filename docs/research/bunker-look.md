@@ -53,3 +53,11 @@ Each is a candidate, not an order; Felipe fixes the list and its order.
 - Frictional wiki, HPL3 Light scripting API: https://wiki.frictionalgames.com/page/HPL3/SOMA/Scripting/Scripting_Api/Light
 - Gamepretty, recommended video and control settings: https://gamepretty.com/amnesia-the-bunker-recommended-video-and-control-settings/
 - GamingBolt on SOMA's HPL3 features: https://gamingbolt.com/?p=244793
+
+## Reflections in HPL3
+
+From Frictional's wiki and the public HPL2 source; the quotes and the comparison are in the fifth part of `docs/design/mine-standard.md`.
+
+- Water with `HasReflection` draws the world a second time, mirrored in its plane ("render twice"), up to `ReflectionFadeEnd`, with occlusion culling of its own. Frictional allows one such surface in view at a time.
+- A material that names a cube map uses that instead: a blurred picture made by hand, with a mask and a Fresnel bias and power. Solid and translucent materials have only this.
+- Not found: reflections traced in the screen's picture, or cube maps baked from a level.

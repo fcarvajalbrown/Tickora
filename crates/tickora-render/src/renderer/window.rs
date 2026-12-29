@@ -1,10 +1,12 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
     AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, Surfaced,
-    TonePipeline, VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance,
-    pipeline,
+    TonePipeline, VERTEX_SIZE, air, choose_adapter, cost, new_instance, pipeline,
+    scratch::Slot,
+    shade,
     shelf::Shelf,
     stream::Stream,
     timer::{Effect, Timer},
@@ -13,12 +15,16 @@ use super::{
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
 use crate::scene::{PixelRect, ViewMode};
-use crate::scene3::Scene3;
+use crate::scene3::{MAX_SHADOW_SPOTS, Scene3};
 use crate::texture::Sampling;
 use crate::tone::Display;
-use crate::{MAX_SIZE, MIN_SIZE};
+use crate::{MIN_SIZE, MOST_PIXELS};
 
 const OVERLAY_BYTES: u64 = 256 << 10;
+const LIGHT_PIXEL_BYTES: u32 = 8;
+const HALF_WITHOUT_SIGN: u16 = 0x7FFF;
+const HALF_WITHOUT_END: u16 = 0x7C00;
+const MOST_LIGHT_AS_HALF: u16 = 0x7B53;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presented {
@@ -26,23 +32,33 @@ pub enum Presented {
     Skipped,
 }
 
-pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
+pub fn surface_size(width: u32, height: u32, most: u32) -> Option<(u32, u32)> {
     if width == 0 || height == 0 {
         return None;
     }
     let longest = u64::from(width.max(height));
     let shrink = |side: u32| {
-        let side = if longest > u64::from(MAX_SIZE) {
-            (u64::from(side) * u64::from(MAX_SIZE) / longest) as u32
+        let side = if longest > u64::from(most) {
+            (u64::from(side) * u64::from(most) / longest) as u32
         } else {
             side
         };
-        side.clamp(MIN_SIZE, MAX_SIZE)
+        side.clamp(MIN_SIZE, most)
     };
-    Some((shrink(width), shrink(height)))
+    Some(within_the_pixels(shrink(width), shrink(height)))
 }
 
-type Key = ([usize; 4], bool, Sampling);
+fn within_the_pixels(width: u32, height: u32) -> (u32, u32) {
+    let pixels = u64::from(width) * u64::from(height);
+    if pixels <= MOST_PIXELS {
+        return (width, height);
+    }
+    let part = (MOST_PIXELS as f64 / pixels as f64).sqrt();
+    let shrink = |side: u32| (f64::from(side) * part) as u32;
+    (shrink(width), shrink(height))
+}
+
+type Key = (shade::Places, bool, Sampling);
 
 struct Cached {
     surfaced: Surfaced,
@@ -82,6 +98,7 @@ struct Painter {
     rects: Rects,
     timer: Timer,
     cost: FrameCost,
+    drawn: (u32, u32),
 }
 
 pub struct OffscreenSurface {
@@ -136,6 +153,10 @@ impl OffscreenSurface {
         self.painter.shelf.bytes()
     }
 
+    pub fn holds(&self, picture: &Arc<Image>) -> bool {
+        self.painter.shelf.holds(picture)
+    }
+
     pub fn cost(&self) -> FrameCost {
         self.painter.cost
     }
@@ -161,7 +182,7 @@ impl Renderer {
             instance.clone(),
             adapter.clone(),
         )?);
-        let size = surface_size(width, height);
+        let size = surface_size(width, height, renderer.graphics.largest_side());
         let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
         let capabilities = surface.get_capabilities(&adapter);
         let format = [
@@ -205,7 +226,7 @@ impl Renderer {
 
     pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
         window.acquired = None;
-        window.size = surface_size(width, height);
+        window.size = surface_size(width, height, self.graphics.largest_side());
         if let Some((width, height)) = window.size {
             window.config.width = width;
             window.config.height = height;
@@ -263,7 +284,7 @@ impl Renderer {
         let Some((width, height)) = window.size else {
             return Ok(Presented::Skipped);
         };
-        check_exposure(scene, display)?;
+        scene.check_settings(display)?;
         self.acquire(window)?;
         let Some(Acquired { texture, stale }) = window.acquired.take() else {
             return Ok(Presented::Skipped);
@@ -295,8 +316,83 @@ impl Renderer {
         Ok(Presented::Shown)
     }
 
+    pub fn present_flat(
+        &self,
+        window: &mut WindowSurface,
+        overlay: &[PixelRect],
+    ) -> Result<Presented, String> {
+        let Some(size) = window.size else {
+            return Ok(Presented::Skipped);
+        };
+        self.acquire(window)?;
+        let Some(Acquired { texture, stale }) = window.acquired.take() else {
+            return Ok(Presented::Skipped);
+        };
+        let _frame = self.graphics.lock_frame();
+        let view = texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.paint_flat(&mut window.painter, &view, size, overlay);
+        self.queue.present(texture);
+        if stale {
+            window.surface.configure(&self.device, &window.config);
+        }
+        Ok(Presented::Shown)
+    }
+
+    pub fn draw_flat(
+        &self,
+        target: &mut OffscreenSurface,
+        overlay: &[PixelRect],
+    ) -> Result<(), String> {
+        let _frame = self.graphics.lock_frame();
+        let size = target.size();
+        self.paint_flat(&mut target.painter, &target.view, size, overlay);
+        self.wait_for(target)
+    }
+
+    fn paint_flat(
+        &self,
+        painter: &mut Painter,
+        output: &wgpu::TextureView,
+        size: (u32, u32),
+        rects: &[PixelRect],
+    ) {
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora flat picture"),
+            });
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("tickora black"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: output,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        }));
+        painter.cost = FrameCost::default();
+        self.record_overlay(
+            &mut encoder,
+            output,
+            (&painter.overlay, &mut painter.rects),
+            rects,
+            size,
+            &mut painter.cost,
+        );
+        self.queue.submit([encoder.finish()]);
+    }
+
     pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         let (texture, view) = self.offscreen_target(width, height);
         Ok(OffscreenSurface {
             texture,
@@ -313,7 +409,7 @@ impl Renderer {
         width: u32,
         height: u32,
     ) -> Result<(), String> {
-        check_size(width, height)?;
+        self.check_size((width, height))?;
         if surface.size() != (width, height) {
             (surface.texture, surface.view) = self.offscreen_target(width, height);
             (surface.width, surface.height) = (width, height);
@@ -431,7 +527,7 @@ impl Renderer {
     }
 
     fn paint_offscreen(&self, target: &mut OffscreenSurface, view: View<'_>) -> Result<(), String> {
-        check_exposure(view.scene, view.display)?;
+        view.scene.check_settings(view.display)?;
         let size = target.size();
         self.paint(&mut target.painter, &target.view, size, view)
     }
@@ -444,6 +540,54 @@ impl Renderer {
                 label: Some("tickora offscreen readback"),
             });
         self.read_back(encoder, &target.texture, target.width, target.height)
+    }
+
+    pub fn unusable_light(
+        &self,
+        target: &OffscreenSurface,
+        scene: &Scene3,
+        view_mode: ViewMode,
+    ) -> Result<usize, String> {
+        let _frame = self.graphics.lock_frame();
+        let aired = view_mode == ViewMode::Lit && air::needed(scene);
+        let mut most = self.count_unusable(target, Slot::Light, MOST_LIGHT_AS_HALF)?;
+        if aired {
+            most = most.max(self.count_unusable(target, Slot::Aired, HALF_WITHOUT_END)?);
+        }
+        Ok(most)
+    }
+
+    fn count_unusable(
+        &self,
+        target: &OffscreenSurface,
+        slot: Slot,
+        from: u16,
+    ) -> Result<usize, String> {
+        let light = self
+            .scratch
+            .made(slot, target.painter.drawn)
+            .ok_or("nothing was drawn at this size")?;
+        let encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora light readback"),
+            });
+        let bytes = self.read_bytes(
+            encoder,
+            light.texture(),
+            target.painter.drawn,
+            LIGHT_PIXEL_BYTES,
+        )?;
+        let unusable = |pixel: &&[u8]| {
+            pixel
+                .chunks_exact(2)
+                .take(3)
+                .any(|half| u16::from_le_bytes([half[0], half[1]]) & HALF_WITHOUT_SIGN >= from)
+        };
+        Ok(bytes
+            .chunks_exact(LIGHT_PIXEL_BYTES as usize)
+            .filter(unusable)
+            .count())
     }
 
     fn painter(&self, format: wgpu::TextureFormat) -> Painter {
@@ -462,6 +606,7 @@ impl Renderer {
             },
             timer: Timer::default(),
             cost: FrameCost::default(),
+            drawn: (0, 0),
         }
     }
 
@@ -487,7 +632,9 @@ impl Renderer {
             rects,
             timer,
             cost,
+            drawn,
         } = painter;
+        *drawn = view.display.drawn_size((width, height));
         *cost = FrameCost::default();
         for cached in textures.values_mut() {
             cached.used = false;
@@ -606,7 +753,7 @@ impl Renderer {
         scene: &Scene3,
         display: &Display,
     ) -> Result<(), String> {
-        check_exposure(scene, display)?;
+        scene.check_settings(display)?;
         let _frame = self.graphics.lock_frame();
         let hidden = self.target(
             "tickora preload",
@@ -615,22 +762,40 @@ impl Renderer {
             width,
             height,
         );
-        self.paint(
-            painter,
-            &hidden.create_view(&wgpu::TextureViewDescriptor::default()),
-            (width, height),
-            View {
-                scene,
-                camera: &scene.camera,
-                view_mode: ViewMode::Lit,
-                display,
-                overlay: &[],
-                ground: None,
-            },
-        )?;
+        let without_boxes = scene.has_lamp_boxes().then(|| scene.without_lamp_boxes());
+        for scene in without_boxes.iter().chain([scene]) {
+            self.paint(
+                painter,
+                &hidden.create_view(&wgpu::TextureViewDescriptor::default()),
+                (width, height),
+                View {
+                    scene,
+                    camera: &scene.camera,
+                    view_mode: ViewMode::Lit,
+                    display,
+                    overlay: &[],
+                    ground: None,
+                },
+            )?;
+        }
+        self.build_ahead(scene, display.relief, &mut painter.cost);
         for cached in painter.textures.values_mut() {
             cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
         }
+        let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
+        retained
+            .geometry
+            .settle_now(&self.device, &self.queue, &mut painter.cost);
+        retained
+            .geometry
+            .leave_room(&self.device, &mut painter.cost);
+        let shadows = scene.shadow_layers()?;
+        if shadows.count > 0 {
+            self.scratch
+                .shadow_maps(&self.device, shadows.side, MAX_SHADOW_SPOTS as u32);
+            retained.geometry.reserve_casters(&self.device);
+        }
+        drop(retained);
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("waiting for the preload failed: {e}"))?;
@@ -683,11 +848,31 @@ mod tests {
 
     #[test]
     fn surface_size_keeps_aspect_within_the_device_limit() {
-        assert_eq!(surface_size(1280, 720), Some((1280, 720)));
-        assert_eq!(surface_size(3840, 2160), Some((2048, 1152)));
-        assert_eq!(surface_size(1000, 4000), Some((512, 2048)));
-        assert_eq!(surface_size(8, 8), Some((MIN_SIZE, MIN_SIZE)));
-        assert_eq!(surface_size(0, 720), None);
-        assert_eq!(surface_size(1280, 0), None);
+        assert_eq!(surface_size(1280, 720, 2048), Some((1280, 720)));
+        assert_eq!(surface_size(3840, 2160, 2048), Some((2048, 1152)));
+        assert_eq!(surface_size(1000, 4000, 2048), Some((512, 2048)));
+        assert_eq!(surface_size(8, 8, 2048), Some((MIN_SIZE, MIN_SIZE)));
+        assert_eq!(surface_size(0, 720, 2048), None);
+        assert_eq!(surface_size(1280, 0, 2048), None);
+    }
+
+    #[test]
+    fn a_card_with_wide_textures_draws_every_pixel_of_the_window() {
+        for size in [
+            (1366, 768),
+            (2560, 1440),
+            (3440, 1440),
+            (3840, 2160),
+            (2161, 3839),
+            (7680, 2160),
+            (7680, 4320),
+            (16384, 1080),
+        ] {
+            assert_eq!(surface_size(size.0, size.1, 16384), Some(size));
+        }
+        assert_eq!(surface_size(20000, 100, 16384), Some((16384, 81)));
+        assert_eq!(surface_size(15360, 8640, 16384), Some((7680, 4320)));
+        let (width, height) = surface_size(16384, 16384, 16384).unwrap();
+        assert!(width == height && u64::from(width) * u64::from(height) <= MOST_PIXELS);
     }
 }

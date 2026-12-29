@@ -5,6 +5,7 @@ use crate::canvas::Canvas;
 
 const BAKED: &[u8] = include_bytes!("../assets/type.bin");
 const FALLBACK: char = '?';
+const ROOM_ON_THE_LEFT: i32 = 16;
 
 #[derive(Clone, Copy, Debug)]
 struct Run {
@@ -118,7 +119,7 @@ impl Reader {
                 let advance = u32::from(self.byte());
                 let runs = (0..self.short())
                     .map(|_| Run {
-                        dx: i32::from(self.byte() as i8),
+                        dx: i32::from(self.byte()) - ROOM_ON_THE_LEFT,
                         dy: i32::from(i16::from_le_bytes(self.take())),
                         width: i32::from(self.byte()),
                         height: i32::from(self.byte()),

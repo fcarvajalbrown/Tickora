@@ -23,6 +23,13 @@ pub enum GoboAnim {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SpotShape {
+    #[default]
+    Cone,
+    Square,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShadowResolution {
     Low,
     Medium,
@@ -96,10 +103,54 @@ pub fn distance_falloff(distance: f64, radius: f64, falloff_pow: f64) -> f64 {
     (1.0 - distance / radius).max(0.0).powf(falloff_pow)
 }
 
+pub fn near_share(distance: f64, near_soft: f64) -> f64 {
+    if near_soft <= 0.0 {
+        return 1.0;
+    }
+    let away = distance * distance;
+    away / (away + near_soft * near_soft)
+}
+
 pub fn spot_cone(cos_theta: f64, fov: f64, spot_falloff_pow: f64) -> f64 {
     let cos_half = (fov.to_radians() / 2.0).cos();
     let t = ((1.0 - cos_theta) / (1.0 - cos_half)).clamp(0.0, 1.0);
     (1.0 - t.sqrt()).powf(spot_falloff_pow)
+}
+
+pub fn spot_square(view_projection: &Mat4, point: Vec3, spot_falloff_pow: f64) -> f64 {
+    match square_off_centre(view_projection, point) {
+        Some(from_centre) => (1.0 - from_centre).max(0.0).powf(spot_falloff_pow),
+        None => 0.0,
+    }
+}
+
+pub fn square_off_centre(view_projection: &Mat4, point: Vec3) -> Option<f64> {
+    let clip = view_projection.apply([point[0], point[1], point[2], 1.0]);
+    (clip[3] > 0.0).then(|| (clip[0] / clip[3]).hypot(clip[1] / clip[3]))
+}
+
+pub fn cone_off_centre(cos_theta: f64, fov: f64) -> f64 {
+    let cos_half = (fov.to_radians() / 2.0).cos();
+    ((1.0 - cos_theta) / (1.0 - cos_half))
+        .clamp(0.0, 1.0)
+        .sqrt()
+}
+
+pub fn shade_cut(off_centre: f64, shade: f64) -> f64 {
+    if off_centre >= 1.0 {
+        return 0.0;
+    }
+    let t = ((off_centre - (1.0 - shade)) / shade).clamp(0.0, 1.0);
+    1.0 - t * t * (3.0 - 2.0 * t)
+}
+
+pub fn spot_form(off_centre: f64, spot_falloff_pow: f64, shade: f64, shade_keeps: f64) -> f64 {
+    if shade > 0.0 {
+        let within = (1.0 - off_centre).max(0.0).powf(spot_falloff_pow);
+        shade_cut(off_centre, shade) * (shade_keeps + (1.0 - shade_keeps) * within)
+    } else {
+        (1.0 - off_centre).max(0.0).powf(spot_falloff_pow)
+    }
 }
 
 fn spot_projection(
@@ -133,6 +184,15 @@ pub fn spot_view_projection(
     near_plane: f64,
 ) -> Mat4 {
     spot_projection(location, rotation, fov, aspect, [0.0, 0.0, 0.0, near_plane])
+}
+
+pub const GLASS_FULL_FROM_CM: f64 = 600.0;
+pub const GLASS_LEAST: f64 = 0.04;
+
+pub fn glass_share(away_cm: f64) -> f32 {
+    (away_cm / GLASS_FULL_FROM_CM)
+        .powi(2)
+        .clamp(GLASS_LEAST, 1.0) as f32
 }
 
 pub fn spot_shadow_projection(
@@ -344,6 +404,16 @@ mod tests {
     }
 
     #[test]
+    fn a_soft_light_is_spared_near_and_kept_far_and_a_plain_one_is_whole() {
+        assert_eq!(near_share(0.0, 0.0), 1.0);
+        assert_eq!(near_share(55.0, 0.0), 1.0);
+        assert_eq!(near_share(0.0, 100.0), 0.0);
+        assert!(close(near_share(100.0, 100.0), 0.5));
+        assert!(close(near_share(200.0, 100.0), 0.8));
+        assert!(near_share(900.0, 100.0) > 0.98);
+    }
+
+    #[test]
     fn spot_cone_is_one_on_the_axis_and_zero_from_the_edge() {
         let fov = 60.0;
         let edge = (fov / 2.0_f64).to_radians().cos();
@@ -373,6 +443,61 @@ mod tests {
             assert!(next <= previous, "{tenth}");
             previous = next;
         }
+    }
+
+    #[test]
+    fn a_shade_cuts_within_its_edge_and_the_cone_falls_off_inside_it() {
+        for off_centre in [0.0, 0.4, 0.75] {
+            assert_eq!(shade_cut(off_centre, 0.25), 1.0);
+            assert_eq!(spot_form(off_centre, 0.0, 0.25, 0.0), 1.0);
+            assert!(close(
+                spot_form(off_centre, 3.0, 0.25, 0.0),
+                (1.0 - off_centre).powi(3)
+            ));
+        }
+        assert!(close(shade_cut(0.875, 0.25), 0.5));
+        assert!(shade_cut(0.8, 0.25) > shade_cut(0.95, 0.25));
+        assert_eq!(shade_cut(1.0, 0.25), 0.0);
+        assert_eq!(shade_cut(1.0, 1.0), 0.0);
+        assert_eq!(shade_cut(1.5, 0.25), 0.0);
+        assert!(close(spot_form(0.5, 2.0, 0.0, 0.0), 0.25));
+        assert!(close(spot_form(0.5, 2.0, 0.0, 0.4), 0.25));
+        assert!(close(spot_form(0.5, 2.0, 0.25, 0.2), 0.4));
+        let under_the_line = spot_form(0.74, 3.0, 0.25, 0.1);
+        assert!(
+            under_the_line >= 0.1,
+            "the line shows: light stands under the cut"
+        );
+        assert!(
+            under_the_line < 0.2 * spot_form(0.0, 3.0, 0.25, 0.1),
+            "and no bright rim"
+        );
+        assert_eq!(spot_form(1.0, 3.0, 0.25, 0.1), 0.0);
+        assert!(close(cone_off_centre(1.0, 90.0), 0.0));
+        assert!(close(cone_off_centre(45f64.to_radians().cos(), 90.0), 1.0));
+    }
+
+    #[test]
+    fn the_square_form_falls_in_a_straight_line_across_the_projected_square() {
+        let vp = spot_view_projection(
+            [0.0, 0.0, 0.0],
+            Rotator::new(0.0, 0.0, 0.0),
+            90.0,
+            2.0,
+            10.0,
+        );
+        let [forward, right, up] = Rotator::new(0.0, 0.0, 0.0).axes();
+        let at = |depth: f64, across: f64, high: f64| -> Vec3 {
+            std::array::from_fn(|k| forward[k] * depth + right[k] * across + up[k] * high)
+        };
+        assert_eq!(spot_square(&vp, at(300.0, 0.0, 0.0), 1.0), 1.0);
+        assert!(close(spot_square(&vp, at(300.0, 300.0, 0.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(300.0, 0.0, 150.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(100.0, 0.0, 50.0), 1.0), 0.5));
+        assert!(close(spot_square(&vp, at(300.0, 0.0, 150.0), 3.0), 0.125));
+        assert_eq!(spot_square(&vp, at(300.0, 0.0, 300.0), 1.0), 0.0);
+        assert_eq!(spot_square(&vp, at(300.0, 600.0, 300.0), 1.0), 0.0);
+        assert_eq!(spot_square(&vp, at(-300.0, 0.0, 0.0), 1.0), 0.0);
     }
 
     fn straight_down() -> Mat4 {
@@ -600,6 +725,18 @@ mod tests {
             assert!(depth > previous);
             previous = depth;
         }
+    }
+
+    #[test]
+    fn a_glowing_glass_gives_the_picture_no_more_light_from_near_than_from_afar() {
+        let of_the_picture = |away: f64| f64::from(glass_share(away)) / (away * away);
+        let full = of_the_picture(GLASS_FULL_FROM_CM);
+        for away in [150.0, 200.0, 350.0, 599.0] {
+            let share = of_the_picture(away) / full;
+            assert!((share - 1.0).abs() < 1e-6, "{away} {share}");
+        }
+        assert_eq!(glass_share(2_000.0), 1.0);
+        assert_eq!(glass_share(0.0), GLASS_LEAST as f32);
     }
 
     #[test]

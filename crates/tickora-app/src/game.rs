@@ -3,10 +3,12 @@ use std::time::Duration;
 
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
-use tickora_render::{Display, PixelRect, Scene3, ViewMode};
+use tickora_render::{AdapterInfo, Display, PixelRect, Scene3, ViewMode};
 use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
 
+use crate::canvas::Canvas;
+use crate::loading::{self, Waiting};
 use crate::options::Options;
 use crate::pad::{PadButton, PadInput};
 use crate::sound::Sound;
@@ -98,6 +100,7 @@ pub trait Game: Sized {
 
     const NAME: &'static str;
     const TITLE: &'static str;
+    const FOLDER: &'static str = Self::TITLE;
     const HELP: &'static str = "";
     const HAS_MENU: bool = false;
     const HAS_PROJECT: bool = false;
@@ -121,6 +124,10 @@ pub trait Game: Sized {
     }
 
     fn new(seed: u64, options: &Options) -> Self;
+
+    fn change(&mut self, _place: Place) -> Result<(), String> {
+        Err(format!("{} takes changes when it starts", Self::TITLE))
+    }
 
     fn stage(&self) -> &Stage<Self::Sim>;
 
@@ -152,6 +159,10 @@ pub trait Game: Sized {
     }
 
     fn wheel(&mut self, _turn: MouseScrollDelta) {}
+
+    fn close(&mut self) -> Action {
+        Action::Quit
+    }
 
     fn pad(&mut self, input: PadInput) -> Action {
         match menu_key(input.button, self.running()) {
@@ -193,7 +204,23 @@ pub trait Game: Sized {
         None
     }
 
+    fn is_loading(&self) -> bool {
+        false
+    }
+
+    fn meets(&mut self, _card: &AdapterInfo) {}
+
+    fn read_ahead() {}
+
+    fn waiting(&self, canvas: &mut Canvas, waiting: &Waiting) {
+        loading::title(canvas, Self::TITLE, waiting);
+    }
+
     fn preload(&self, _scene: &mut Scene3) {}
+
+    fn shaders(&self) -> u64 {
+        0
+    }
 
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
         Vec::new()
@@ -223,8 +250,20 @@ pub fn advance<G: Game>(game: &mut G, elapsed: Duration, mut on_tick: impl FnMut
     if !game.running() {
         return;
     }
+    let elapsed = game.stage_mut().played_for(elapsed);
+    if game.is_loading() {
+        if game.stage_mut().has_shown_the_dark(elapsed) {
+            let restarted = game.tick();
+            on_tick(game.stage().sim(), restarted);
+            game.stage_mut().has_loaded();
+        }
+        return;
+    }
     for _ in 0..game.stage_mut().ticks_due(elapsed) {
         let restarted = game.tick();
         on_tick(game.stage().sim(), restarted);
+        if game.is_loading() {
+            break;
+        }
     }
 }

@@ -7,7 +7,7 @@ use crate::fields::Target;
 use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
-use crate::marks::{Marks, shows_senses};
+use crate::marks::Marks;
 use crate::open::OpenProject;
 use crate::picture::{Wanted, picture};
 use crate::settings::SettingsFile;
@@ -37,7 +37,8 @@ The editor of a game opens that game when PROJECT is left out.
   --unlit, --lit   draw the level in that picture without its lights or with them
   --view NAME      how the level is drawn in that picture: lit, unlit, wireframe,
                    lit_wireframe, triangles, light_only, culling or cost
-  --mark NAME      what is outlined in that picture: collision or triggers; once for each
+  --mark NAME      what is outlined in that picture: collision, triggers or senses; once
+                   for each
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
                    scale, 1 when left out
@@ -185,7 +186,7 @@ fn mark(marks: &mut Marks, text: &str) -> Result<(), String> {
     let on = match text {
         "collision" => &mut marks.collision,
         "triggers" => &mut marks.triggers,
-        "senses" if shows_senses() => &mut marks.senses,
+        "senses" => &mut marks.senses,
         _ => {
             return Err(format!(
                 "{text:?} cannot be outlined; --help lists what can"

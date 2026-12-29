@@ -525,7 +525,7 @@ fn a_use_that_was_given_back_can_be_made_again() {
         panic!("one place was used");
     };
     assert_eq!(saves_by_hand(&mut game, 2), 0);
-    assert_eq!(game.objects.used_places(), []);
+    assert!(game.objects.used_places().is_empty());
     game.objects.give_back_a_use(&mut game.world, place);
     assert_eq!(times_used(&game), 0);
     for nothing_happens in [place, place - 1, place + 1] {

@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::fields::Target;
-use tickora_editor::handles::{Grip, Handle};
+use tickora_editor::handles::{Grip, Handle, can_be_sized};
 use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
@@ -255,9 +255,9 @@ fn a_click_selects_what_is_drawn_there_and_a_click_on_nothing_clears_it() {
 }
 
 #[test]
-fn a_click_finds_the_object_in_a_stretched_picture() {
+fn a_click_finds_the_object_in_a_picture_of_a_large_screen() {
     let mut desk = Desk::sized((3840, 2160));
-    assert!(desk.sight().place.width() > desk.sight().lens.width as f32);
+    assert!(desk.sight().place.width() == desk.sight().lens.width as f32);
     desk.click(desk.on_flask());
     assert_eq!(desk.selected(), Some(target(FLASK)));
 }
@@ -382,6 +382,60 @@ fn a_mesh_grows_evenly_and_an_area_on_the_side_that_is_pulled() {
 }
 
 #[test]
+fn a_lamp_with_a_box_has_its_box_resized_and_one_without_has_no_handle() {
+    let mut desk = Desk::with(LIGHT, Tool::Size);
+    let kinds = desk.project().project().kinds().clone();
+    assert!(!can_be_sized(&desk.object(LIGHT), &kinds));
+    let id = ObjectId::new(LIGHT).unwrap();
+    let set = |name: &str, value| {
+        let field = Field::Setting(name.to_string(), Some(value));
+        Edit::Change(id.clone(), field)
+    };
+    let size = hundredths([120.0, 100.0, 80.0]);
+    let edits = vec![
+        set("in_box", Value::Flag(true)),
+        set("box_size", Value::Vector(size)),
+    ];
+    desk.runs(edits);
+    desk.editor.app_mut().tools_mut().place.on = true;
+    desk.idle(1);
+    let (from, out) = desk.grab(LIGHT, 1);
+    desk.drag(from, desk.along(LIGHT, 1, out + 21.0));
+    let taller = Value::Vector(hundredths([120.0, 140.0, 80.0]));
+    let lamp = desk.object(LIGHT);
+    assert_eq!(lamp.get(&kinds, "box_size"), Some(&taller));
+}
+
+#[test]
+fn the_wait_for_the_first_lamp_box_is_told_once() {
+    let mut desk = Desk::with(LIGHT, Tool::Move);
+    let is_told = |desk: &Desk| {
+        let texts = desk.editor.texts();
+        texts.iter().any(|it| it.text.contains("first lamp box"))
+    };
+    let boxes = |desk: &mut Desk, is_in_box| {
+        let field = Field::Setting("in_box".to_string(), Some(Value::Flag(is_in_box)));
+        let edit = Edit::Change(ObjectId::new(LIGHT).unwrap(), field);
+        let project = desk.editor.app_mut().project_mut().unwrap();
+        let command = Command::new(&project.file().clone(), edit);
+        project.run(Author::Person, "Test", vec![command]).unwrap();
+        desk.idle(1);
+    };
+    let pictures = |desk: &Desk| desk.editor.app().view().pictures();
+    let before = pictures(&desk);
+    assert!(!is_told(&desk));
+    boxes(&mut desk, true);
+    assert!(is_told(&desk));
+    assert_eq!(pictures(&desk), before);
+    desk.idle(1);
+    assert!(!is_told(&desk));
+    assert_eq!(pictures(&desk), before + 1);
+    boxes(&mut desk, false);
+    boxes(&mut desk, true);
+    assert!(!is_told(&desk));
+}
+
+#[test]
 fn escape_and_a_closed_view_drop_the_drag() {
     let mut desk = Desk::with(HEAD, Tool::Move);
     let before = desk.text();
@@ -417,7 +471,7 @@ fn dragging_with_alt_leaves_the_object_and_moves_a_copy() {
     let copy = desk.object(id.as_str());
     assert!((copy.at[0].to_f64() + 20.0).abs() < 0.05);
     assert_eq!((copy.turn, copy.settings()), (first.turn, first.settings()));
-    assert_eq!(desk.steps(), ["Copy Head"]);
+    assert_eq!(desk.steps(), ["Copy Head 2"]);
 }
 
 #[test]
@@ -649,15 +703,14 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
 }
 
 #[test]
-fn a_level_too_large_for_one_buffer_is_drawn_and_one_too_large_for_the_card_is_told() {
+fn twenty_thousand_objects_of_one_mesh_are_drawn() {
     let mut desk = Desk::new();
     let small = desk.editor.picture().unwrap();
     let ids = desk.add_crates(4500, 12.0);
     assert_eq!(desk.editor.app().view().problem(), None);
     assert_ne!(desk.editor.picture().unwrap(), small);
     let more = desk.add_crates(16_000, 12.0);
-    let problem = desk.editor.app().view().problem().unwrap();
-    assert!(problem.contains("graphics card"), "{problem}");
+    assert_eq!(desk.editor.app().view().problem(), None);
     desk.editor.picture().unwrap();
     assert_eq!(ids.len() + more.len(), 20_500);
     desk.press(Modifiers::COMMAND, Key::Z);

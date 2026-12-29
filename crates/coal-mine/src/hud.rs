@@ -394,7 +394,13 @@ mod tests {
 
     #[test]
     fn the_work_bar_grows_with_the_work_and_fits_every_frame() {
-        for (width, height) in [(320, 240), (1280, 720), (2048, 1152), (720, 1280)] {
+        for (width, height) in [
+            (320, 240),
+            (1280, 720),
+            (2048, 1152),
+            (3840, 2160),
+            (720, 1280),
+        ] {
             let widest = |done| {
                 let mut hud = Hud::default();
                 hud.work(Some((done, 10)));
@@ -428,7 +434,13 @@ mod tests {
 
     #[test]
     fn the_card_prompt_and_count_fit_every_frame() {
-        for (width, height) in [(320, 240), (1280, 720), (2048, 1152), (720, 1280)] {
+        for (width, height) in [
+            (320, 240),
+            (1280, 720),
+            (2048, 1152),
+            (3840, 2160),
+            (720, 1280),
+        ] {
             for prompt in [
                 "E  PICK UP FUEL",
                 "E  START GENERATOR",

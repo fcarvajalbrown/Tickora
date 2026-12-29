@@ -24,6 +24,7 @@ title = "El Chiflón del Diablo"
 credits = "../../assets/gen/mine/CREDITS.md"
 server = "tickora-mine-mcp"
 host = "mine"
+kit = "../../assets/gen/mine_kit"
 
 [lints]
 workspace = true

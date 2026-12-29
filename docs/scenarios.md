@@ -54,6 +54,7 @@ A screenshot assertion renders the simulation at its tick and compares the frame
 - The folder holds one golden per bucket, `<platform>_<backend>.png` (for example `windows_dx12.png` or `linux_vulkan.png`), and alternatives `<bucket>.alt1.png`, `<bucket>.alt2.png` and so on. The frame passes if it matches any golden of its bucket; a failure reports the closest one.
 - `tolerance` is a preset name or an object. Presets: `"zero"` (the default) is an exact match; `"low"`, `"medium"` and `"high"` are Unreal's presets, allowing 16, 24 and 32 per channel, a share of 0.10 in any 16 by 16 block and 0.02 over the frame, with the neighbour search on. The object: `red`, `green`, `blue` and `alpha` are the largest allowed difference per channel (0 to 255, default 0); `max_local_error` is the largest share of differing pixels in any 16 by 16 block, and `max_global_error` the largest share over the whole frame (0 to 1, default 0); `ignore_aa` (default true) lets a pixel match a golden colour in any of its 8 neighbours; `sees_dark` (default true) compares a second time with both pictures brightened, and both comparisons must pass. The result gives the second one as `brightened`.
 - The frame is the scene alone, without the game's text.
+- A frame that differs is told with the number of pixels, how far they are off, and the mean brightness (0 to 255) of twelve parts of the picture, drawn and stored, so a dark or missing part shows without opening the picture.
 - A missing golden fails the assertion and names the file to record. A machine with no graphics adapter cannot evaluate the assertion, so the run is a scenario error.
 
 ## Audio assertions
@@ -134,11 +135,29 @@ With no arguments the binary serves MCP on stdio with the default host; `--host 
 
 - CLI: `tickora-mcp scenario <file>...`, with `--json` for the full report. Each file runs on a fresh simulation of its `host`. Exit code 0 when every assertion passed, 1 when one failed, 2 when a file is malformed. With no arguments, or `--host <name>`, the binary serves MCP on stdio.
 - Recording goldens: `--record` writes or replaces each screenshot's `<bucket>.png`, and `--record-alternative` adds the next `<bucket>.altN.png`. A recorded screenshot counts as passed and prints `RECORDED <path>`. The two flags cannot be combined, and the MCP tool never records. On Windows 10 record on the graphics card, without `TICKORA_ADAPTER=software`: the software drawing there leaves the bloom out.
+- New hashes: `--new-hashes` writes the state and replay hashes the run ended with over the old ones in the file and prints `WROTE <file>`, but only when every other assertion holds. A changed level or speed needs it; a run that no longer ends as it should needs new inputs.
 - Listening: `--wav <path>` writes the whole run of one scenario file as a 24-bit stereo WAV and prints `WROTE <path>`. The host replays its input log on a fresh simulation to produce the samples, so a run of any length keeps only per-tick summaries in memory.
 - Hearing: `--listen` prints, after the report, the reading of the whole run of one file (listen.py's summary with ticks beside seconds) and the sound list: every voice start with its take, gain, pitch, distance and per-channel level, every end, and every start dropped at the voice cap. `--sheet <path>` writes the spectrogram PNG: log frequency from 20 Hz to 20 kHz, a short-term loudness strip and a centroid strip, cyan transient marks along the top and a dashed line per sound start. With `--json` the sound list, every measure and the reading go into the report as `hearing`. `--wav`, `--listen` and `--sheet` share one replay pass. A run is heard up to 36,000 ticks.
 - MCP: `tickora_run_scenario` with exactly one of `path` (relative to the server's working directory) or `scenario` (the object inline). It runs on a fresh simulation of the scenario's `host` and leaves the live one untouched. A failed assertion is a normal result with `passed: false`; a malformed scenario is a tool error.
 
 Every assertion is evaluated; a run does not stop at the first failure.
+
+## The tests over all scenarios
+
+`tickora_mcp::every` runs a list of scenario files and tells of each one that failed: which checks, at which tick, what was found, and the hashes it ended with. It goes on after a failure, also after a file that cannot be read or a run that panics. Each check has a kind: `state` and `replay` for the hashes, `event` for a field or a count, `sound`, and `picture`.
+
+The play and the pictures are two tests, so a new look never hides a change of the rules:
+
+| Test | Scenarios | Checks |
+| --- | --- | --- |
+| `play_ends_as_it_should_in_every_mine_scenario` | the 19 of the mine | all but the pictures; it draws nothing, and must always pass |
+| `every_picture_of_the_mine_is_like_its_stored_one` | the 4 of the mine with pictures | the 14 pictures alone; it fails from a change of the look until the new one is accepted and recorded |
+| `play_ends_as_it_should_in_every_scenario_in_the_repo` | `arena` and `lighting` | all but the pictures |
+| `every_picture_in_the_repo_is_like_its_stored_one` | `arena` and `lighting` | their pictures |
+
+The first two are in `crates/tickora-mine-mcp/tests/scenario.rs` and were one test before, `every_mine_scenario_has_its_expected_outcome`. The others are in `crates/tickora-mcp/tests/scenario.rs`. A file that ends in `.fail.json` must fail, and is judged whole by the test of the play.
+
+The mine's scenarios hold no `state_hash` and no `replay_hash`: they check places, outcomes and sounds. A change that keeps all of those is not seen here.
 
 ## From a live run
 

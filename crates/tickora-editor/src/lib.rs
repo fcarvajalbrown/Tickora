@@ -5,9 +5,11 @@ pub use egui;
 pub mod acts;
 pub mod apart;
 pub mod app;
+mod backups;
 mod browser;
 pub mod canvas;
 pub mod clip;
+mod coloring;
 pub mod command;
 pub mod content;
 mod deeds;
@@ -15,6 +17,7 @@ pub mod details;
 mod dock;
 pub mod facts;
 pub mod fields;
+mod files;
 pub mod flight;
 pub mod game;
 mod greeting;
@@ -22,23 +25,29 @@ pub mod handles;
 mod icons;
 mod keys;
 pub mod layout;
+mod leads;
 mod legend;
 mod linked;
+mod links;
 pub mod look;
 mod making;
 pub mod marks;
+pub mod material;
 mod menus;
 pub mod moves;
 mod naming;
 pub mod open;
 pub mod orders;
 pub mod outliner;
+mod outside;
 mod overlay;
 pub mod panel;
+mod picking;
 pub mod picture;
 mod placing;
 pub mod play;
 pub mod remembered;
+pub mod samples;
 pub mod selection;
 pub mod settings;
 mod several;
@@ -48,7 +57,9 @@ pub mod small;
 pub mod terminal;
 pub mod tools;
 pub mod view;
+mod when;
 mod windows;
+mod writing;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -71,7 +82,6 @@ use crate::settings::SettingsFile;
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
 const LAYOUT_FILE: &str = "editor-layout.json";
-const SETTINGS_FILE: &str = "editor-settings.json";
 const THEME_FILE: &str = "editor-theme.json";
 pub const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
 const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
@@ -81,7 +91,7 @@ pub fn layout_path() -> PathBuf {
 }
 
 pub fn settings_path() -> PathBuf {
-    tickora_app::data::folder("editor").join(SETTINGS_FILE)
+    tickora_app::data::folder("editor").join(tickora_link::EDITOR_SETTINGS)
 }
 
 pub fn theme_path() -> PathBuf {
@@ -124,6 +134,7 @@ pub(crate) fn open_window(
             app.play_with_sound();
             app.play_with_controllers();
             app.remember_the_levels();
+            app.keep_backups();
             let app = match &theme {
                 Some(theme) => app.with_theme(theme),
                 None => app,
@@ -187,5 +198,12 @@ mod tests {
         .unwrap();
         assert_eq!(&state.device, graphics.device());
         assert_eq!(&state.queue, graphics.queue());
+    }
+
+    #[test]
+    #[cfg(not(debug_assertions))]
+    fn the_server_of_an_agent_reads_the_settings_this_editor_writes() {
+        let read = tickora_link::settings_of_the_person();
+        assert!(read.is_none_or(|read| read == super::settings_path()));
     }
 }

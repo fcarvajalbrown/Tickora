@@ -10,10 +10,12 @@ use crate::browser::Browser;
 use crate::details::Details;
 use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
+use crate::material::MaterialPanel;
 use crate::open::OpenProject;
 use crate::orders::Order;
 use crate::outliner::Outliner;
 use crate::panel::Panel;
+use crate::picking::Picking;
 use crate::play::Play;
 use crate::selection::Selection;
 use crate::terminal::Terminals;
@@ -29,6 +31,7 @@ pub struct Panels<'a> {
     pub view: &'a mut View,
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
+    pub material: &'a mut MaterialPanel,
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
@@ -63,6 +66,7 @@ impl TabViewer for Panels<'_> {
                     project,
                     selection: self.selection,
                     tools: self.tools,
+                    invites: self.details.picking.as_ref().map(Picking::says),
                 },
             ),
             (Panel::Outliner, Some(project)) => self.outliner.show(ui, project, self.selection),
@@ -73,17 +77,19 @@ impl TabViewer for Panels<'_> {
                 }
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
+            (Panel::Material, Some(project)) => self.material.show(ui, project, self.selection),
             (Panel::Terminal, project) => {
                 let folder = project.map(|project| project.folder().root());
                 self.terminals.show(ui, folder);
             }
+            (Panel::Script, Some(project)) => self.details.script.show(ui, project),
             (Panel::Viewport, None) => self.order = greeting::show(ui, self.recent),
             (panel, _) => words(ui, panel.empty_text()),
         }
     }
 
     fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
-        matches!(panel, Panel::Viewport | Panel::Terminal).then(|| {
+        matches!(panel, Panel::Viewport | Panel::Terminal | Panel::Script).then(|| {
             let mut style = style.clone();
             style.tab_body.inner_margin = Margin::ZERO;
             style

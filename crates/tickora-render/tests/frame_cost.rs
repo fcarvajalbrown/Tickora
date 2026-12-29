@@ -26,6 +26,7 @@ fn wall(material: &str, quads: usize) -> Arc<Mesh> {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
             indices: [vec![0, 1, 2, 0, 2, 3], vec![0; 6 * (quads - 1)]].concat(),
+            colors: Vec::new(),
             normal_map: None,
         }],
     })
@@ -51,8 +52,11 @@ fn scene(instances: Vec<MeshInstance>) -> Scene3 {
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     }
 }
 

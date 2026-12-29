@@ -1,0 +1,181 @@
+{
+ "sample_rate": 48000,
+ "sources": {
+  "page": {
+   "path": "work/bigsoundbank/bsb_0164.wav",
+   "sha256": "bb3e704ba55c9b023b67df80013c498875cd55db61a0e16fd43f9fe259cca3ad",
+   "name": "Turned Page",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/turned-page-s0164.html"
+  },
+  "rattle": {
+   "path": "work/bigsoundbank/bsb_0191.wav",
+   "sha256": "3cb87357bddeda17622aca3501a28a85bac94c40cf48d51aaaae394d63a78106",
+   "name": "Lock",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/lock-s0191.html"
+  },
+  "big_key": {
+   "path": "work/bigsoundbank/bsb_0378.wav",
+   "sha256": "dcb34f8ceb05f5f3a37c7d821471b62b876ce42cfe93caf6d6bcef4bbe5b3ea0",
+   "name": "Lock and big key",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/lock-and-big-key-s0378.html"
+  },
+  "keys": {
+   "path": "work/bigsoundbank/bsb_0445.wav",
+   "sha256": "d2d5073681e152e72c7ccd6c7cf041b5c822876a1cde08c63ece19f7deb7a70f",
+   "name": "Keys in a hand",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/keys-in-a-hand-s0445.html"
+  },
+  "match": {
+   "path": "work/bigsoundbank/bsb_1271.wav",
+   "sha256": "f778c6e53449f04fcebcc4f9606291df7b7108841b641ad5707b537067d9af75",
+   "name": "Match #2",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/match-2-s1271.html"
+  },
+  "sheet": {
+   "path": "work/bigsoundbank/bsb_0785.wav",
+   "sha256": "d39ec62e16243b1b9ccb1f0f7f1176449900061cb0a0b48de4957d063cac7599",
+   "name": "Paper",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/paper-s0785.html"
+  }
+ },
+ "sounds": {
+  "door_locked": {
+   "seconds": 0.9,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "rattle",
+     "start": 3.38,
+     "hold": 0.42,
+     "release": 0.12,
+     "lowpass": 5200
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 260,
+     "decay": 0.07,
+     "at": 0.05,
+     "gain_db": -5
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 220,
+     "decay": 0.06,
+     "at": 0.19,
+     "gain_db": -9
+    }
+   ],
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 81
+   }
+  },
+  "lock_turn": {
+   "seconds": 1.0,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "big_key",
+     "start": 0.98,
+     "hold": 0.5,
+     "release": 0.15,
+     "lowpass": 7000
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 420,
+     "decay": 0.05,
+     "at": 0.33,
+     "gain_db": -8
+    }
+   ],
+   "room": {
+    "decay_s": 0.6,
+    "wet_db": -14,
+    "seed": 82
+   }
+  },
+  "key": {
+   "seconds": 0.6,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "keys",
+     "start": 3.7,
+     "pitch": 0.66,
+     "hold": 0.28,
+     "release": 0.2,
+     "lowpass": 5200
+    }
+   ],
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -16,
+    "seed": 83
+   }
+  },
+  "paper": {
+   "seconds": 0.8,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "page",
+     "start": 0.03,
+     "hold": 0.45,
+     "release": 0.08
+    },
+    {
+     "type": "sample",
+     "source": "sheet",
+     "start": 3.58,
+     "hold": 0.34,
+     "release": 0.15,
+     "at": 0.16,
+     "gain_db": 2
+    }
+   ],
+   "room": {
+    "decay_s": 0.4,
+    "wet_db": -20,
+    "seed": 84
+   },
+   "mix_filter": {
+    "highpass": 160
+   }
+  },
+  "save": {
+   "seconds": 2.2,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "match",
+     "start": 3.42,
+     "hold": 1.4,
+     "release": 0.6,
+     "lowpass": 9000
+    }
+   ],
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -18,
+    "seed": 85
+   }
+  }
+ }
+}

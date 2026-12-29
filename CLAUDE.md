@@ -16,7 +16,8 @@ Read `PRD.md` first.
 - Hard rule (Felipe): the target is Amnesia: The Bunker, not Amnesia: The Dark Descent. No download goes out before the mine looks close to The Bunker: real surfaces, varied shapes, stains and clutter, dust, depth in walls, bounced light, colour grading.
 - Hard rule (Felipe): every game is made in the steps of the `game-production-steps` skill, which is mandatory. Read it before any work on the mine or a game. The mine is improved as a whole, one pass after another.
 - A hook (`~/.claude/hooks/game_steps_lock.py`) refuses changes to the game's files, and briefs about the game, until that skill is open; a compaction locks it again. `git config --get-all game.path` lists the files: add the folder of every new game.
-- No text on screen describes a sound or a thing, in brackets or otherwise. Every slider shows its number.
+- No text on screen describes a sound or a thing, in brackets or otherwise, except captions a player has switched on (ADR 0026). Every slider shows its number.
+- Hard rule (Felipe): plots, turns, endings and pages that give them away go only into `story/`, the private submodule (ADR 0022), never into a public file, commit message or branch. After changing it, push there first, then commit the new pointer here.
 
 ## What makes 1.0.0
 
@@ -47,7 +48,7 @@ Read `PRD.md` first.
 ## Subagents and decisions
 
 - Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: always launch subagents and workflows without asking him first, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
-- Hard rule (Felipe), an exception to "Opus 5.6 only": always keep subagents of the strongest model at work on the most important tasks (Mythos where it is offered, otherwise Fable 5.2), prompted after `notes/strongest-model-prompts.md`. When one finishes, audit its work and give the next most important task to a new one.
+- Hard rule (Felipe), an exception to "Opus 5.6 only": the strongest model (Mythos where it is offered, otherwise Fable 5.2) is used once every 8 hours, no more: one agent on the most important task, prompted after `notes/strongest-model-prompts.md`, its start written in `notes/run-state.md`. Everything else, blind judges too, is Opus 5.6. Audit its work when it finishes.
 - Hard rule (Felipe): at least 4 and at most 8 subagents work at all times, and the main session only supervises: it plans, briefs, audits, merges and asks. While he is away they take the recommended option on small choices and log each one as open, so he decides them one by one later.
 - Hard rule (Felipe): every choice he has not made is his, technical ones too. Do not wait for him: build the recommended option, log it in `notes/overnight-decisions.md` as open, with the options, the choice and how to undo it, and ask him about every open one through the UI when he is back. Never report such a choice as decided, and never say there are no questions while one is open.
 - Still only with Felipe: architecture decisions (his answer becomes an ADR), tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.

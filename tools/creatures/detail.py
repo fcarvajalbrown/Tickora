@@ -1,4 +1,5 @@
 import hashlib
+import time
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +31,7 @@ def kept(folder, name, key, make):
     unfinished = folder / f"{name}.part.npz"
     np.savez(unfinished, key=key, **made)
     unfinished.replace(path)
-    print("made", name)
+    print("made", name, "after", round(time.perf_counter()), "s")
     return made
 
 

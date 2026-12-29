@@ -1,5 +1,7 @@
 use super::scratch::{Scratch, Slot};
-use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry};
+use super::{
+    LIGHT_FORMAT, Variant, filled, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry,
+};
 use crate::atmosphere::{HAZE_STEPS, MAX_FOG_AREAS, farthest_first};
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::light::CM_PER_M;
@@ -7,7 +9,7 @@ use crate::scene3::{MAX_SPOTS, Scene3};
 
 const FOG_AREA_FLOATS: usize = 16;
 const UNIFORM_SIZE: u64 =
-    7 * 16 + MAX_SPOTS as u64 * 4 + (MAX_FOG_AREAS * FOG_AREA_FLOATS * 4) as u64;
+    8 * 16 + MAX_SPOTS as u64 * 4 + (MAX_FOG_AREAS * FOG_AREA_FLOATS * 4) as u64;
 
 const AIR_SHADER: &str = "
 struct FogArea {
@@ -25,6 +27,7 @@ struct Air {
     fog_colour_density: vec4<f32>,
     fog_start_end_exp_height_falloff: vec4<f32>,
     fog_base_steps_width_height: vec4<f32>,
+    haze_tint_near: vec4<f32>,
     haze: array<vec4<f32>, 4>,
     areas: array<FogArea, 8>,
 }
@@ -32,6 +35,7 @@ struct Air {
 const FOG_HEIGHT_SAMPLES: i32 = 4;
 const FAR_REACH: f32 = 60000.0;
 const LEAST_SLOPE: f32 = 0.000001;
+const HAZE_SOFT_FROM: f32 = 0.3;
 
 @group(1) @binding(3) var lit_buffer: texture_2d<f32>;
 @group(1) @binding(4) var scene_depth: texture_depth_2d;
@@ -84,7 +88,7 @@ fn haze_shadow(spot: Spot, point: vec3<f32>) -> f32 {
 fn cone_span(spot: Spot, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32>) -> vec2<f32> {
     let axis = spot.forward_cos_half.xyz;
     var cosine = spot.forward_cos_half.w;
-    if spot.falloff_cone_layer_near.z >= 0.0 {
+    if spot.falloff_cone_layer_near.z >= 0.0 || spot.square_fade.x > 0.5 {
         let slope = 1.0 / max(cosine * cosine, 0.0001) - 1.0;
         cosine = 1.0 / sqrt(1.0 + 2.0 * slope);
     }
@@ -122,7 +126,25 @@ fn cone_span(spot: Spot, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32
     return inside;
 }
 
-fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
+fn haze_under_a_shade(spot: Spot, world: vec3<f32>) -> vec3<f32> {
+    let clip = spot.view_projection * vec4<f32>(world, 1.0);
+    if clip.w <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    return vec3<f32>(1.0 - smoothstep(HAZE_SOFT_FROM, 1.0, length(clip.xy / clip.w)));
+}
+
+fn gathered(distance: f32) -> f32 {
+    let near = air.haze_tint_near.w;
+    if near <= 0.0 {
+        return 1.0;
+    }
+    let share = near / max(distance, near);
+    return share * share;
+}
+
+AIR_BOX_FUNCTIONS
+fn scattered(spot: Spot, AIR_BOX_SLOT direction: vec3<f32>, reach: f32) -> vec3<f32> {
     let eye = air.eye_near.xyz;
     let radius = spot.position_radius.w;
     let offset = eye - spot.position_radius.xyz;
@@ -137,11 +159,16 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
     }
     var span = vec2<f32>(max(-b - sqrt(discriminant), 0.0), far);
     span = cone_span(spot, eye, direction, span);
+    AIR_BOX_SPAN
     if min(span.y, reach) <= span.x {
         return vec3<f32>(0.0);
     }
     let steps = i32(air.fog_base_steps_width_height.y);
     let step = (span.y - span.x) / f32(steps);
+    var clear = 1.0;
+    if air.fog_colour_density.w > 0.0 {
+        clear = 1.0 - saturate(fog_amount(direction, 0.5 * (span.x + min(span.y, reach))));
+    }
     var sum = vec3<f32>(0.0);
     for (var index = 0; index < steps; index = index + 1) {
         let begin = span.x + step * f32(index);
@@ -154,21 +181,30 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
         let distance = length(to_light);
         let toward = to_light / max(distance, 0.0001);
         var shape: vec3<f32>;
-        if spot.falloff_cone_layer_near.z < 0.0 {
-            shape = spot_cone(spot, -toward);
-        } else {
+        if spot.falloff_cone_layer_near.z >= 0.0 {
             shape = spot_gobo(spot, point);
+        } else if spot.square_fade.z > 0.0 {
+            shape = haze_under_a_shade(spot, point);
+        } else if spot.square_fade.x > 0.5 {
+            shape = spot_square(spot, point);
+        } else {
+            shape = spot_cone(spot, -toward);
         }
         if all(shape <= vec3<f32>(0.0)) {
             continue;
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
-            shape = shape * haze_shadow(spot, point);
+            let shadow = haze_shadow(spot, point);
+            if spot.square_fade.y < 1.0 {
+                shape = shape * mix(1.0, shadow, spot.square_fade.y);
+            } else {
+                shape = shape * shadow;
+            }
         }
-        let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x);
-        sum = sum + shape * falloff * length_inside;
+        let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x) AIR_BOX_DIMS;
+        sum = sum + shape * falloff * gathered(distance) * length_inside;
     }
-    return sum * spot.color_intensity.rgb * spot.color_intensity.w;
+    return sum * clear * spot.color_intensity.rgb * spot.color_intensity.w * air.haze_tint_near.rgb;
 }
 
 struct Seen {
@@ -199,7 +235,7 @@ fn fs_haze(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
         let strength = air.haze[index / 4u][index % 4u];
         if strength > 0.0 {
-            sum = sum + scattered(frame.spots[index], seen.direction, seen.reach) * strength;
+            sum = sum + scattered(frame.spots[index], AIR_BOX_INDEX seen.direction, seen.reach) * strength;
         }
     }
     return vec4<f32>(sum, seen.reach);
@@ -285,6 +321,42 @@ fn fs_air_areas(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32
 }
 ";
 
+const BOX_SPAN: &str = "
+fn box_span(slot: u32, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32>) -> vec2<f32> {
+    let lamp_box = frame.boxes[slot];
+    let place = vec4<f32>(origin, 1.0);
+    let start = vec3<f32>(dot(lamp_box.row_x, place), dot(lamp_box.row_y, place), dot(lamp_box.row_z, place));
+    let way = vec3<f32>(
+        dot(lamp_box.row_x.xyz, direction),
+        dot(lamp_box.row_y.xyz, direction),
+        dot(lamp_box.row_z.xyz, direction),
+    );
+    let facing = select(vec3<f32>(LEAST_SLOPE), vec3<f32>(-LEAST_SLOPE), way < vec3<f32>(0.0));
+    let slope = select(way, facing, abs(way) < vec3<f32>(LEAST_SLOPE));
+    let one = (-lamp_box.half.xyz - start) / slope;
+    let other = (lamp_box.half.xyz - start) / slope;
+    let low = min(one, other);
+    let high = max(one, other);
+    return vec2<f32>(
+        max(span.x, max(low.x, max(low.y, low.z))),
+        min(span.y, min(high.x, min(high.y, high.z))),
+    );
+}
+";
+
+const WHERE_BOXES_GO: [(&str, &str); 5] = [
+    ("AIR_BOX_FUNCTIONS", BOX_SPAN),
+    ("AIR_BOX_SLOT", "slot: u32,"),
+    (
+        "AIR_BOX_SPAN",
+        "if is_boxed(slot) { span = box_span(slot, eye, direction, span); }",
+    ),
+    ("AIR_BOX_DIMS", "* kept_of(slot, point)"),
+    ("AIR_BOX_INDEX", "SPOT_SLOTS + index,"),
+];
+
+pub(super) const PIPELINES: u32 = 3;
+
 pub(super) struct AirPipeline {
     haze: wgpu::RenderPipeline,
     haze_layout: wgpu::BindGroupLayout,
@@ -305,10 +377,19 @@ pub(super) fn needed(scene: &Scene3) -> bool {
     scene.fog.active() || hazy(scene) || misty(scene)
 }
 
-pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> AirPipeline {
+pub(super) fn pipeline(
+    device: &wgpu::Device,
+    frame_layout: &wgpu::BindGroupLayout,
+    boxed: bool,
+) -> AirPipeline {
+    let variant = Variant {
+        boxed,
+        ..Variant::PLAIN
+    };
+    let air = filled(AIR_SHADER.to_string(), &WHERE_BOXES_GO, boxed);
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora air"),
-        source: wgpu::ShaderSource::Wgsl([mesh_shader(false).as_str(), AIR_SHADER].concat().into()),
+        source: wgpu::ShaderSource::Wgsl([mesh_shader(variant), air].concat().into()),
     });
     let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
         binding,
@@ -389,6 +470,8 @@ pub(super) fn uniforms(
         width as f32,
         height as f32,
     ]);
+    values.extend(scene.post.haze.tint);
+    values.push(scene.post.haze.near_cm);
     values.extend((0..MAX_SPOTS).map(|index| {
         let per_metre = scene.spots.get(index).map_or(0.0, |spot| spot.haze);
         (f64::from(per_metre) / CM_PER_M) as f32

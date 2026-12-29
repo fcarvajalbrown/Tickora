@@ -11,9 +11,15 @@ LABEL_HEIGHT = 18
 BLACK_BELOW = 8
 
 
-def measure(path: Path) -> dict[str, float]:
+def measure(path: Path, box: tuple[float, float, float, float] | None = None) -> dict[str, float]:
     with Image.open(path) as image:
-        colour = image.convert("RGB").resize(SAMPLE_SIZE)
+        colour = image.convert("RGB")
+        if box:
+            wide, tall = colour.size
+            colour = colour.crop(
+                (round(box[0] * wide), round(box[1] * tall), round(box[2] * wide), round(box[3] * tall))
+            )
+        colour = colour.resize(SAMPLE_SIZE)
     grey = colour.convert("L").tobytes()
     ordered = sorted(grey)
     count = len(ordered)
@@ -43,8 +49,15 @@ def measure(path: Path) -> dict[str, float]:
     }
 
 
-def table(paths: list[Path]) -> str:
-    rows = [(f"{path.parent.name}/{path.name}", measure(path)) for path in paths]
+def boxed(text: str) -> tuple[float, float, float, float]:
+    left, top, right, bottom = (float(part) for part in text.split(","))
+    if not (0 <= left < right <= 1 and 0 <= top < bottom <= 1):
+        raise argparse.ArgumentTypeError("a box is left,top,right,bottom as shares of the picture")
+    return left, top, right, bottom
+
+
+def table(paths: list[Path], box: tuple[float, float, float, float] | None = None) -> str:
+    rows = [(f"{path.parent.name}/{path.name}", measure(path, box)) for path in paths]
     names = list(rows[0][1])
     width = max(len(name) for name, _ in rows)
     lines = [" ".join([" " * width, *(name.rjust(10) for name in names)])]
@@ -54,7 +67,7 @@ def table(paths: list[Path]) -> str:
     return "\n".join(lines)
 
 
-def sheet(paths: list[Path], columns: int) -> Image.Image:
+def sheet(paths: list[Path], columns: int, grey: bool = False) -> Image.Image:
     rows = (len(paths) + columns - 1) // columns
     cell_width, cell_height = CELL_SIZE
     out = Image.new("RGB", (columns * cell_width, rows * (cell_height + LABEL_HEIGHT)), (60, 0, 60))
@@ -69,7 +82,7 @@ def sheet(paths: list[Path], columns: int) -> Image.Image:
         )
         draw.text((x + 4, y + 3), label, fill=(255, 255, 255))
         with Image.open(path) as image:
-            cell = image.convert("RGB").resize(CELL_SIZE, Image.Resampling.LANCZOS)
+            cell = image.convert("L" if grey else "RGB").resize(CELL_SIZE, Image.Resampling.LANCZOS)
         out.paste(cell, (x, y + LABEL_HEIGHT))
     return out
 
@@ -94,10 +107,12 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     stats = commands.add_parser("stats", help="print the numbers of each image")
     stats.add_argument("--json", action="store_true")
+    stats.add_argument("--box", type=boxed, help="measure only left,top,right,bottom, as shares")
     stats.add_argument("images", nargs="+", type=Path)
     contact = commands.add_parser("sheet", help="place images side by side with their numbers")
     contact.add_argument("--out", required=True, type=Path)
     contact.add_argument("--columns", type=int, default=2)
+    contact.add_argument("--grey", action="store_true", help="without colour, to judge the light alone")
     contact.add_argument("images", nargs="+", type=Path)
     beside = commands.add_parser("compare", help="set our pictures beside the reference pictures")
     beside.add_argument("--ours", required=True, type=Path)
@@ -111,12 +126,12 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.columns < 1:
             parser.error("--columns must be at least 1")
         arguments.out.parent.mkdir(parents=True, exist_ok=True)
-        sheet(arguments.images, arguments.columns).save(arguments.out)
+        sheet(arguments.images, arguments.columns, arguments.grey).save(arguments.out, quality=90)
         print(arguments.out)
     elif arguments.json:
-        print(json.dumps({path.as_posix(): measure(path) for path in arguments.images}, indent=1))
+        print(json.dumps({path.as_posix(): measure(path, arguments.box) for path in arguments.images}, indent=1))
     else:
-        print(table(arguments.images))
+        print(table(arguments.images, arguments.box))
     return 0
 
 

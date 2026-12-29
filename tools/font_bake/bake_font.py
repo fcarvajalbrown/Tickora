@@ -5,8 +5,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-SIZES = [11, 13, 15, 17, 20, 24, 28, 32, 38, 46, 56, 68, 84, 100]
-CHARACTERS = [chr(code) for code in range(32, 127)] + list("\u00c1\u00c9\u00cd\u00d3\u00da\u00d1\u00dc\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc\u00a1\u00bf\u00d8\u00f8\u00a9")
+SIZES = [11, 13, 15, 17, 20, 24, 28, 32, 38, 46, 56, 68, 84, 100, 150, 200]
+CHARACTERS = [chr(code) for code in range(32, 127)] + list("\u00c1\u00c9\u00cd\u00d3\u00da\u00d1\u00dc\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1\u00fc\u00a1\u00bf\u00d8\u00f8\u00a9\u0141\u0142")
 LEVELS = 6
 MARGIN = 16
 
@@ -60,7 +60,7 @@ def bake(path):
             advance, runs = glyph_runs(font, character, size)
             data += struct.pack("<IBH", ord(character), advance, len(runs))
             for x, y, width, height, alpha in runs:
-                data += struct.pack("<bhBBB", x, y, width, height, alpha)
+                data += struct.pack("<BhBBB", x + MARGIN, y, width, height, alpha)
     return bytes(data)
 
 

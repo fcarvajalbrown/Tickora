@@ -66,10 +66,12 @@ The editor needs no part of `tickora-mcp`. Both use a new crate, `tickora-link`,
 
 | The server asks | The editor answers |
 | --- | --- |
-| `state`, with the number of the copy it has | "the same", or every level and script as text; always the unsaved files, how many steps can be undone and redone, and the number of this copy |
+| `state`, with the number of the copy it has | "the same", or every level, script and graph as text; always the unsaved files, how many steps can be undone and redone, and the number of this copy |
 | `run`: a name and a list of commands | the step that was made, or why nothing was changed |
 | `undo`, `redo` | the step taken back or done again, or why not |
 | `save` | the files written, or why none |
+| `person`: a file to delete, settings to change or a level to play in its own window, and the number of an earlier question | yes, no, or that it waits and under which number |
+| `play`: start, stop or look. A start is answered before the game begins, because that can take longer than a link waits; the server then looks until it runs | whether a game runs, in which level, for how many ticks, and where it is kept |
 
 A level travels as the same text that is saved to disk, and a command as JSON with the same words as a level file (`crates/tickora-project/src/wire.rs`). So the link carries nothing that the level format does not already define.
 
@@ -84,13 +86,13 @@ The editor reads the link on its own thread and makes the change on its main thr
 - **Ids are made by the server** from its copy. If the same id was made on both sides in the same moment, which needs the same four random letters, the command is refused and the agent has to place the object again.
 - **A whole tool call is one step,** as today: if one part is refused, nothing changes.
 - **Saving** is done by the editor, for both. The file on disk then matches what the editor knows, so the editor no longer meets "another program changed" because of its own agent.
-- **A file changed by yet another program** (a text editor, git) is still refused at saving and not overwritten. Turning such a change into a step is step 18 of the editor design and not part of this work.
+- **A file changed by yet another program** (a text editor, git) becomes a step "From outside", and the person is asked when the same setting also has an unsaved change ([editor.md](editor.md#files-from-outside-and-backups)). An agent that saves before the editor has seen such a change is still refused, and nothing is overwritten.
 
 ## Undo across two authors
 
 - One list, as today: `Project` already stores the author of each step.
 - **The person** undoes and redoes whatever is next, whoever made it.
-- **The agent** undoes the last step only if the agent made it, and redoes the next undone step only if it is its own. Otherwise the tool answers with the name of the step in the way and changes nothing. The check moves from the server into `tickora-link`, so the editor decides.
+- **The agent** undoes the last step only if the agent made it, and redoes the next undone step only if it is its own and takes no file away. Otherwise the tool answers with the name of the step in the way and changes nothing. The check moves from the server into `tickora-link`, so the editor decides.
 - If the person has worked since, the agent cannot undo. It can still put things right with a new step (move the object back, delete it), which the person can undo like any other.
 - A new step by either author drops the undone steps of both, as in HPL2 and as today.
 
@@ -103,12 +105,13 @@ The editor reads the link on its own thread and makes the change on its main thr
 | The connection breaks in the middle of a call | The server tells the agent that the step may or may not have been made. When the same editor still answers, it links again at once | Nothing; the agent must look |
 | The person closes the editor and saves | `link.json` is removed. The server finds no editor, opens the project from disk and goes on alone | Nothing |
 | The person closes the editor and chooses not to save | The same. The agent is told that the editor closed and that it now works from the files on disk | What the person chose to drop, the agent's unsaved steps among them. They share one document, and the question at closing counts them |
-| The editor crashes | `link.json` is still there but nobody answers. The server keeps its copy of the levels as its own project: everything either author had done up to the agent's last call is in it, unsaved. The agent can save it, unless a person saved the same file after the agent's last call: then saving is refused and the file stays | The undo list, and what the person did after the agent's last call |
+| The editor crashes | `link.json` is still there but nobody answers. The server keeps its copy of the levels as its own project: everything either author had done up to the agent's last call is in it, unsaved. A file that was deleted or moved in the editor and had not left the disk is in it again, so an agreed deletion is asked anew. The agent can save it, unless a person saved the same file after the agent's last call: then saving is refused and the file stays | The undo list, and what the person did after the agent's last call |
 | An editor opens the project while the server has unsaved changes of its own (from working alone, or kept after a crash) | The server compares its levels with the files on disk and sends the difference as one step, "Changes from before the editor opened". Parts that no longer fit are refused and reported | Nothing |
 | The editor went away and another opened before the agent's next call | The server cannot tell a crash from a closing here. It takes it for a closing, opens the files and links to the new editor | After a crash, the copy of the unsaved levels |
+| Another program, or the agent itself, writes a level, a script or an asset while the editor is open | The editor reads it again. A changed level or script is one step "From outside" in the shared list, so the agent cannot undo its own step before it | Nothing |
 | A second editor opens the same project | It finds a live link, does not listen, and says so in the status bar | Nothing; the agent stays with the first |
 
-A crash of the editor still loses the person's newest work. A journal of steps on disk, written by the editor and read back when it starts, would close that gap for both authors; it is the last build step below.
+A crash of the editor loses at most the last 10 seconds of either author: unsaved work is copied to `work/editor/backups/` and offered when the editor opens again. The list of steps is lost. A journal of steps on disk would keep that too; it is build step 7 below.
 
 ## What the person sees
 
@@ -121,7 +124,17 @@ A crash of the editor still loses the person's newest work. A journal of steps o
 
 ## Questions to the person
 
-Deleting a file and changing `tickora.json` ask the person first (Felipe's answer). No tool of the agent does either yet, so there is nothing to guard today. When such a tool comes, the editor shows the question in a window, and the tool answers yes, no, or "still waiting" with a number to ask again; with no editor open both are refused. This is build step 6.
+Deleting a file and changing `tickora.json` ask the person first (Felipe's answer). The editor shows the question in a window, and the tool answers yes, no, or "still waiting" with a number to ask again; with no editor open both are refused.
+
+- **The editor does it, not the server.** The link carries the question. On a yes the editor makes the change itself, from the project as it is at that moment, so no answer can be made up on the way.
+- **The editor holds the rule.** A list of commands from an agent that deletes or moves a level, or takes away a script, graph, material, item or meter that is there, is refused as a whole, whatever program sent it. The server without an editor refuses the same. Making a level where one is already was refused before. An agent still takes back its own new file with undo. It may also empty a file by editing it, such as a script without text or a level without objects: the file stays, and undo brings the contents back.
+- **A deleted file is a step.** It is the agent's, both can undo it, and saving takes the file from the disk. Saving still refuses to delete a file that nobody agreed to.
+- **A setting is no step.** The list of steps holds levels and texts, not `tickora.json`. The window says that undo does not take it back.
+- **Play in its own window is asked too.** A window on the person's screen is another matter than Play in the 3D view, which starts without a question. After the yes the editor starts the game with `--in-background`: the window is not active, and not full screen at first. An open choice, in `notes/overnight-decisions.md`.
+- **One window at a time,** never during a drag, and never over another question of the editor. The game in the view waits behind it.
+- **A no holds for two minutes,** in which the same is refused without a window. The time is an open choice, in `notes/overnight-decisions.md`.
+- **A new file that is taken back goes with the next save,** as a script did before. It stays when a person saved work into what the agent made, so undo is no way round the question; then `tickora_delete_file` can ask for a file that is only on the disk.
+- **A yes belongs to one question.** Asking for the same file again shows the window again. An agreed deletion that was undone needs a new question: `tickora_redo` refuses it and names `tickora_delete_file`, and saving no longer takes the file away. The person's own redo does the deletion again. Files that another program took away are steps "From outside" and a backup is brought back as a step of the person, so the agent does neither again.
 
 ## Security of the link
 
@@ -130,7 +143,7 @@ Wanted: only this computer, only this user, no way in for a web page.
 - **Only this computer:** the editor binds `127.0.0.1` and nothing else.
 - **No way in for a web page:** the link is not HTTP, and the first line must hold the secret, 32 random bytes from the system. A page can send bytes to a local port, but cannot read `link.json`, and learns nothing: before the secret is right the editor sends nothing back and closes. The first line may be at most 4,096 bytes and must arrive within 2 seconds. The secret is compared without stopping at the first wrong letter. At most 8 links are open at once.
 - **Only this user:** on Linux `link.json` is made readable by its owner alone. On Windows it has the rights of the project's folder, so another account of the same PC that may read the project could read the secret; see the open decisions.
-- **What a link can do at most:** make commands on levels and scripts of the open project, undo its own last step, and ask the editor to save. It cannot run a program, name a file outside `levels/` and `scripts/`, or reach another project. Every command goes through the same checks as a click.
+- **What a link can do at most:** make commands on levels and scripts of the open project, undo its own last step, ask the editor to save, ask the person a question, and press Play and Stop; Play in its own window only after a yes, and deleting more than 50 objects only as the person chose in *Preferences*. It cannot run another program, name a file that is not a level, script, graph, material, item or meter, or reach another project. Every command goes through the same checks as a click.
 - The secret is new each time the editor opens a project, and the file is removed when the editor closes.
 
 ## Limits
@@ -146,7 +159,7 @@ Wanted: only this computer, only this user, no way in for a web page.
 ## What changes in the editor design
 
 - Step 16 said the server "passes its calls on". It passes on commands and keeps its own copy for reading, so the editor does not need `tickora-mcp`.
-- The question to the person is split off as its own step, because nothing needs it yet.
+- The question to the person is a step of its own, build step 6.
 
 ## Challenged once, as a hostile reviewer
 
@@ -187,7 +200,7 @@ All without a window.
 
 ## State of the build
 
-Written and committed, but **not compiled and not run yet**: the main session asked for no cargo, test or render on the shared PC while it was short of memory, and that had not been lifted when this was written. Nothing below may be called working until the checks under "Next step" have passed.
+Steps 1 to 4 are built, and their tests pass on Windows and Linux. Step 6 is built.
 
 | Build step | Code | Tests written |
 | --- | --- | --- |
@@ -195,17 +208,19 @@ Written and committed, but **not compiled and not run yet**: the main session as
 | 2 | `crates/tickora-link` | `tests/link.rs`, eight tests |
 | 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
 | 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, seven tests with the built server and a stand-in editor |
-| 5 | Not started: the built server against the editor's own harness in one test | |
-| 6, 7, 8 | Not started | |
+| 5, in part | The built server of the starter against the editor's own harness: item, meter, placing, Play, deleting. No pictures yet | `templates/starter/tests/agent.rs` |
+| Levels, copies and Play in its own window | `new_level.rs` and `copies.rs` of `tickora-project`, used by the menus of the editor and by `editing.rs` of `tickora-mcp`; `apart.rs` and `linked.rs` of the editor | `crates/tickora-mcp/tests/editing.rs` and `linked.rs`, `crates/tickora-editor/tests/apart.rs`, `templates/starter/tests/agent.rs` |
+| One change to several objects | `several.rs` of `tickora-mcp`; the turning in `turning.rs` of `tickora-level`, shared with the rings of the editor | `crates/tickora-mcp/tests/editing.rs`, `templates/starter/tests/agent.rs` |
+| 6 | `crates/tickora-link/src/questions.rs`, `playing.rs`; `linked.rs` and `open.rs` of the editor; `deletion.rs` and `folder.rs` of `tickora-project`; `projects.rs` of `tickora-mcp` | `crates/tickora-editor/tests/asking.rs`, three of `crates/tickora-mcp/tests/linked.rs`, two of `crates/tickora-project/tests/folder.rs` |
+| 7 | Not started. Unsaved work comes back as one step, not step by step | |
+| 8 | `outside.rs` and `both.rs` in `tickora-project`, `outside.rs` in `tickora-editor` | `tests/outside.rs` in the first, `tests/backups.rs` in the second |
 
-Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy, `work/mcp/tickora-mine-mcp`, which `tools/mcp/install.py` builds and copies; neither has been run.
+Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy through `tools/mcp/start.py`, and `tools/mcp/hold_talk.py` holds a whole talk with it (`docs/mcp.md`).
 
 ### Next step
 
 In `work/trees/live`, with the cargo line of the task (`CARGO_TARGET_DIR=C:/Projects/Tickora/target/live`, through `tools/build/gnu-env.sh`):
 
-1. `cargo test -p tickora-project`, then `-p tickora-link`, and mend what does not compile. Then `cargo fmt` and clippy with `-D warnings` on both.
-2. `cargo test -p tickora-mcp --test linked` and the unit tests of `desk.rs`, then `cargo test -p tickora-editor --test linked`. In the editor's test, the words in the status bar may be hidden by what the 3D view says; look at `message` in `app.rs` if "Agent: Place" is not found. `tests/libraries.rs` of the editor may ask for `getrandom` in `src/libraries.txt`.
-3. Look at `work/live/1-before.png`, `2-agent-placed.png` and `3-undone.png`.
-4. Confirm the cause of `.mcp.json`: run `cargo run -q --release -p tickora-mine-mcp < /dev/null` without the wrapper and read the error. Then `bash tools/build/gnu-env.sh python tools/mcp/install.py`, start `work/mcp/tickora-mine-mcp` from the repository's folder the way a client does, send `initialize`, and see that it answers. Update `docs/mcp.md`, whose step 4 still shows an absolute path.
-5. The wider tests of `tickora-mcp` and `tickora-editor`, then build step 5.
+1. Look at `work/live/1-before.png`, `2-agent-placed.png` and `3-undone.png`.
+2. Confirm the cause of `.mcp.json`: run `cargo run -q --release -p tickora-mine-mcp < /dev/null` without the wrapper and read the error. Then `bash tools/build/gnu-env.sh python tools/mcp/install.py`, start `work/mcp/tickora-mine-mcp` from the repository's folder the way a client does, send `initialize`, and see that it answers. Update `docs/mcp.md`, whose step 4 still shows an absolute path.
+3. Build step 5.

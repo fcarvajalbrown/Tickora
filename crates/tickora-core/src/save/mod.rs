@@ -107,6 +107,13 @@ impl Parts {
         }
     }
 
+    pub fn take_if_there<T: DeserializeOwned>(
+        &mut self,
+        name: &str,
+    ) -> Result<Option<T>, SaveError> {
+        self.position(name).map(|_| self.take(name)).transpose()
+    }
+
     pub fn finish(self) -> Result<(), SaveError> {
         match self.0.into_iter().next() {
             Some((name, _)) => Err(SaveError::Extra(name)),

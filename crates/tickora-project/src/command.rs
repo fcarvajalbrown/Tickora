@@ -21,6 +21,7 @@ pub enum Edit {
     DeleteFile,
     MoveFile(AssetPath),
     Script(Option<String>),
+    Text(Option<String>),
     NameLevel(String),
     World(String, Option<Value>),
     On(Vec<Line>),
@@ -64,7 +65,7 @@ impl Command {
 }
 
 impl Object {
-    fn swap(&mut self, field: Field) -> Field {
+    pub(crate) fn swap(&mut self, field: Field) -> Field {
         match field {
             Field::Name(name) => Field::Name(std::mem::replace(&mut self.name, name)),
             Field::Folder(folder) => Field::Folder(std::mem::replace(&mut self.folder, folder)),
@@ -101,7 +102,11 @@ impl Level {
                 let old = object.swap(field);
                 Edit::Change(id, old)
             }
-            Edit::CreateFile(_) | Edit::DeleteFile | Edit::MoveFile(_) | Edit::Script(_) => {
+            Edit::CreateFile(_)
+            | Edit::DeleteFile
+            | Edit::MoveFile(_)
+            | Edit::Script(_)
+            | Edit::Text(_) => {
                 return Err(LevelError::new("a level cannot change its own file"));
             }
         })

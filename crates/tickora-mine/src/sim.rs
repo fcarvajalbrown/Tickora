@@ -19,8 +19,9 @@ use crate::component::{Belt, FuelCan, Generator, Hide, Lamp, Monster, Outcome, P
 use crate::dream::words::Line;
 use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
-use crate::hands::REACH_TICKS;
+use crate::hands::{Deed, GAIT_TICKS, REACH_TICKS};
 use crate::lantern::{Lantern, SHUTTER_TICKS};
+use crate::passing::Passing;
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
@@ -29,6 +30,7 @@ use crate::{monster, movement, sounds};
 
 mod hide;
 mod lift;
+mod passing;
 mod props;
 mod roof;
 mod soundscape;
@@ -77,11 +79,13 @@ pub struct Mine {
     roofs: Vec<Entity>,
     summons: Entity,
     hide: Entity,
+    passing: Entity,
     lamplight: BTreeSet<Tile>,
     audio_rng: Rng,
     takes: TakeHistory,
     scape: Soundscape,
     dream: Option<Box<Dream>>,
+    deed: Option<Deed>,
 }
 
 impl Mine {
@@ -196,6 +200,7 @@ impl Mine {
         world.register::<Belt>();
         world.register::<Prop>();
         world.register::<Hide>();
+        world.register::<Passing>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -271,6 +276,7 @@ impl Mine {
         tools::lay_out(&mut world, &grid);
         let lamplight = power::lit_tiles(&grid);
         let hide = hide::stand_by(&mut world, &grid, &lamplight, &audio_rng);
+        let passing = passing::stand_by(&mut world, &audio_rng);
         let mut mine = Mine {
             lamplight,
             hunting_ground: grid.hunting_ground(),
@@ -285,10 +291,12 @@ impl Mine {
             roofs,
             summons,
             hide,
+            passing,
             audio_rng,
             takes: TakeHistory::new(),
             scape,
             dream: None,
+            deed: None,
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
@@ -338,6 +346,10 @@ impl Mine {
 
     pub fn door(&self) -> Option<&Door> {
         self.door.map(|door| self.get(door))
+    }
+
+    pub fn last_deed(&self) -> Option<Deed> {
+        self.deed
     }
 
     pub fn has_lamp(&self) -> bool {
@@ -552,6 +564,14 @@ impl Mine {
         let reaches = |action: Action| action.is_offered() && action != Action::Crank;
         if action.is_some_and(reaches) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
+            self.deed = match action {
+                Some(Action::TakeLamp) => Some(Deed::TakeTheLamp),
+                Some(Action::PickUp(_)) => Some(Deed::TakeTheCan),
+                Some(Action::Pour) => Some(Deed::Pour),
+                Some(Action::TakeProp(_)) => Some(Deed::TakeTheProp),
+                Some(Action::SetProp(_)) => Some(Deed::SetTheProp),
+                _ => None,
+            };
         }
         match action {
             Some(Action::TakeLamp) => {
@@ -563,6 +583,7 @@ impl Mine {
             Some(Action::PickUp(can)) => {
                 self.world.despawn(can);
                 self.edit::<Player>(self.player).cans += 1;
+                self.edit::<Hide>(self.hide).the_can_is_taken();
                 self.play(sounds::CAN_PICKUP, here);
                 self.make_noise(here, PICKUP_LOUDNESS);
             }
@@ -651,8 +672,9 @@ impl Mine {
             in_view: self.shows_the_monster(),
             milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
             clear: &shaft,
+            calm: self.calm(),
         };
-        let listened = self.get::<Monster>(self.monster).listens();
+        let was: Monster = *self.get(self.monster);
         let report = monster::step(
             &mut self.world,
             &self.hunting_ground,
@@ -669,9 +691,10 @@ impl Mine {
             self.play(sounds::MONSTER_STEP, at);
         }
         self.monster_voice(report.before, report.after);
-        if !listened {
+        if !was.listens() {
             self.monster_taps();
         }
+        self.monster_wakes(was);
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);
@@ -717,6 +740,12 @@ impl Mine {
         lamp.move_the_shutter();
         let coming = self.brace().is_coming();
         self.edit::<Player>(self.player).settle_the_body(coming);
+        let player: &Player = self.get(self.player);
+        if self.deed == Some(Deed::DropTheProp)
+            && (player.hurry == GAIT_TICKS || !player.sprinting() || player.standing())
+        {
+            self.deed = None;
+        }
     }
 
     fn apply(&mut self, command: Command) {
@@ -842,6 +871,7 @@ impl Sim for Mine {
             self.run_hoist();
             self.turn_the_crank();
             self.startle();
+            self.let_the_mare_pass();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

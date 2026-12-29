@@ -5,10 +5,13 @@ use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Player;
+use tickora_mine::dream::mare::Stage;
 use tickora_mine::dream::place::{DAYLIGHT, GANGWAY, Node};
 use tickora_mine::dream::words::Line;
 use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile, movement, sounds};
 use tickora_play::Grid;
+
+use super::tally::meets;
 
 pub const MOST_TICKS: u64 = 60 * 60 * 10;
 const STREAM: u64 = 0x6561_7273;
@@ -139,6 +142,38 @@ impl Dreamer {
             bells: dream.bells().filter(|bell| bell.rung).count(),
             stranded: self.stranded,
         }
+    }
+
+    pub(super) fn goes_on_to_meet_the_mare(
+        seed: u64,
+        runner: Runner<Mine>,
+        log: InputLog<Command>,
+    ) -> bool {
+        let mut dreamer = Dreamer {
+            runner,
+            log,
+            ..Dreamer::new(seed)
+        };
+        while dreamer.runner.sim().dream().is_none() {
+            dreamer.runner.step(&dreamer.log);
+        }
+        let until = dreamer.runner.tick() + MOST_TICKS;
+        while dreamer.dream().outcome() == Outcome::Playing && dreamer.runner.tick() < until {
+            dreamer.step();
+            if dreamer.meets_the_mare() {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn meets_the_mare(&self) -> bool {
+        let dream = self.dream();
+        let (Some(mare), Some(at)) = (dream.mare(), dream.mare_location()) else {
+            return false;
+        };
+        let player = dream.location(dream.player());
+        mare.stage == Stage::Awake && meets(dream.grid(), mare.hunts(), player, at)
     }
 
     pub fn step(&mut self) {

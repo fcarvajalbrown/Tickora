@@ -239,7 +239,7 @@ fn a_change_of_the_level_is_drawn_once_and_undo_brings_the_picture_back() {
 }
 
 #[test]
-fn a_new_size_is_drawn_once_and_a_huge_panel_is_stretched() {
+fn a_new_size_is_drawn_once_and_a_huge_panel_has_every_pixel() {
     let mut desk = Desk::new();
     desk.editor.resize((900, 500));
     desk.idle(10);
@@ -250,19 +250,7 @@ fn a_new_size_is_drawn_once_and_a_huge_panel_is_stretched() {
     desk.idle(10);
     let place = desk.editor.app().view().place().unwrap();
     assert!(place.width() > 2048.0);
-    let seen = desk.seen(1.0);
-    let height = u64::from(seen.height) * 2048 / u64::from(seen.width);
-    let small = desk.expected((2048, height as u32));
-    for (x, y) in [(500, 300), (1024, 600), (1700, 200)] {
-        let at =
-            |side: u32, of: u32, to: u32| (f64::from(side) / f64::from(of) * f64::from(to)) as u32;
-        let big = seen.pixel(
-            at(x, small.width, seen.width),
-            at(y, small.height, seen.height),
-        );
-        let near = (0..3).all(|part| big[part].abs_diff(small.pixel(x, y)[part]) < 24);
-        assert!(near, "{big:?} at {x},{y} is not {:?}", small.pixel(x, y));
-    }
+    desk.check_pixels(1.0);
 }
 
 #[test]

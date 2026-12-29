@@ -81,7 +81,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_reset",
-            "Restart the simulation at tick 0 with a seed, discarding all state and recorded inputs. Without a seed the current one is reused. A host with several starts takes the name of one in start: the mine has \"surface\", the default, and \"underground\".",
+            "Restart the simulation at tick 0 with a seed, discarding all state and recorded inputs. Without a seed the current one is reused. A host with several starts takes the name of one in start: the mine has \"surface\", the default, and \"underground\", and a game made from the starter has its levels, such as \"small_room\" for levels/small_room.level.json as it is saved.",
             json!({ "seed": seed, "start": { "type": "string" } }),
             &[],
         ),

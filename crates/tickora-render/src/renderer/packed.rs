@@ -1,11 +1,11 @@
 use std::ops::Range;
 
-use crate::math::Mat4;
+use crate::math::{Mat4, Vec3};
 use crate::mesh::Primitive;
 use crate::scene3::{self, Material, MeshInstance};
 
 pub(super) const POSITION_BYTES: u64 = 12;
-pub(super) const SHADING_BYTES: u64 = 20;
+pub(super) const SHADING_BYTES: u64 = 24;
 pub(super) const INDEX_BYTES: u64 = 4;
 pub(super) const PLACED_BYTES: u64 = 144;
 pub(super) const CASTER_BYTES: u64 = 112;
@@ -58,17 +58,25 @@ fn put(bytes: &mut Vec<u8>, values: impl IntoIterator<Item = f32>) {
     }
 }
 
+fn put_whole<const FLOATS: usize>(bytes: &mut Vec<u8>, values: &[[f32; FLOATS]]) {
+    for value in values {
+        bytes.extend_from_slice(value.map(f32::to_le_bytes).as_flattened());
+    }
+}
+
 pub(super) fn mesh_bytes(primitive: &Primitive, lines: bool) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    put(&mut bytes, primitive.positions.iter().flatten().copied());
+    let whole = Shape::of(primitive, lines).parts(0).indices.end;
+    let mut bytes = Vec::with_capacity(whole as usize);
+    put_whole(&mut bytes, &primitive.positions);
     for at in 0..primitive.positions.len() {
-        let (normal, uv) = (primitive.normals[at], primitive.uvs[at]);
-        put(&mut bytes, normal.into_iter().chain(uv));
+        let ([nx, ny, nz], [u, v]) = (primitive.normals[at], primitive.uvs[at]);
+        let mut corner = [[0; 4]; SHADING_BYTES as usize / 4];
+        corner[..5].copy_from_slice(&[nx, ny, nz, u, v].map(f32::to_le_bytes));
+        corner[5] = primitive.color_at(at);
+        bytes.extend_from_slice(corner.as_flattened());
     }
     if let Some(map) = &primitive.normal_map {
-        for at in 0..primitive.positions.len() {
-            put(&mut bytes, map.tangents[at]);
-        }
+        put_whole(&mut bytes, &map.tangents);
     }
     let edges;
     let indices = if lines {
@@ -106,15 +114,21 @@ pub(super) fn placed_bytes(
     put(bytes, model_rows(model));
     put(bytes, instance.color.unwrap_or(primitive.base_color));
     bytes.extend_from_slice(&material.bytes());
-    put(bytes, [bump, hand, 0.0, 0.0]);
+    put(bytes, [bump, hand, material.depth, 0.0]);
 }
 
-pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4) {
-    put(bytes, model_rows(model));
-    put(
-        bytes,
-        light.rows().into_iter().flatten().map(|value| value as f32),
-    );
+pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4, lamp: Vec3) {
+    let mut from_the_lamp = model.rows();
+    for (row, at) in from_the_lamp.iter_mut().zip(lamp) {
+        row[3] -= at;
+    }
+    let [x, y, z] = lamp;
+    let mut rows = light.rows();
+    for (row, at_the_lamp) in rows.iter_mut().zip(light.apply([x, y, z, 1.0])) {
+        row[3] = at_the_lamp;
+    }
+    put(bytes, model_rows(&Mat4::from_rows(from_the_lamp)));
+    put(bytes, rows.into_iter().flatten().map(|value| value as f32));
 }
 
 #[cfg(test)]
@@ -122,8 +136,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::light::shadow_depth;
     use crate::mesh::NormalMap;
-    use crate::{Image, Mesh, Rotator};
+    use crate::{Image, Mesh, Rotator, SpotLight};
 
     fn floats(bytes: &[u8]) -> Vec<f32> {
         bytes
@@ -140,6 +155,7 @@ mod tests {
             normals: vec![[0.0, 0.0, 1.0]; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: Some(NormalMap {
                 image: Arc::new(Image::new(1, 1, vec![128, 128, 255, 255]).unwrap()),
                 scale: 0.5,
@@ -151,8 +167,11 @@ mod tests {
     #[test]
     fn the_parts_of_a_mesh_follow_each_other_and_cover_its_bytes() {
         for lines in [false, true] {
-            for bumped in [false, true] {
+            for (bumped, painted) in [(false, false), (false, true), (true, false), (true, true)] {
                 let mut primitive = leaf();
+                if painted {
+                    primitive.colors = vec![[0; 4], [10, 20, 30, 40], [0; 4], [0; 4]];
+                }
                 if !bumped {
                     primitive.normal_map = None;
                 }
@@ -168,7 +187,9 @@ mod tests {
                 assert_eq!(shape.indices, if lines { 10 } else { 6 });
                 let from = parts.shading.start as usize - 100;
                 let second = &bytes[from + SHADING_BYTES as usize..][..SHADING_BYTES as usize];
-                assert_eq!(floats(second), [0.0, 0.0, 1.0, 1.0, 0.0]);
+                assert_eq!(floats(second)[..5], [0.0, 0.0, 1.0, 1.0, 0.0]);
+                let wanted = if painted { [10, 20, 30, 40] } else { [255; 4] };
+                assert_eq!(second[20..], wanted);
             }
         }
     }
@@ -218,8 +239,32 @@ mod tests {
         assert_eq!(floats(&flat)[12..16], [1.0; 4]);
         assert_eq!(floats(&flat)[32..34], [0.0, 1.0]);
         let mut caster = Vec::new();
-        caster_bytes(&mut caster, &model, &Mat4::IDENTITY);
+        caster_bytes(&mut caster, &model, &Mat4::IDENTITY, [0.0; 3]);
         assert_eq!(caster.len() as u64, CASTER_BYTES);
         assert_eq!(caster[..48], bytes[..48]);
+    }
+
+    #[test]
+    fn a_caster_far_from_the_middle_of_the_level_keeps_the_depth_of_its_lamp() {
+        let mut spot = SpotLight::new([-1_800.0, -250.0, 50.0], Rotator::default());
+        spot.attenuation_radius = 600.0;
+        let model = Mat4::from_rows([
+            [1.0, 0.0, 0.0, -1_500.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ]);
+        let projection = spot.shadow_projection();
+        let mut bytes = Vec::new();
+        caster_bytes(&mut bytes, &model, &projection, spot.location);
+        let values = floats(&bytes);
+        let world = [values[3], values[7], values[11], 1.0];
+        let along = |row: &[f32]| row.iter().zip(world).map(|(a, b)| a * b).sum::<f32>();
+        let depth = along(&values[20..24]) / along(&values[24..28]);
+        let wanted = shadow_depth(300.0, spot.near_plane, spot.attenuation_radius);
+        assert!(
+            (f64::from(depth) - wanted).abs() < 1.2e-7,
+            "{depth} {wanted}"
+        );
     }
 }

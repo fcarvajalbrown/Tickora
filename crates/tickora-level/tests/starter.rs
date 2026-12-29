@@ -22,7 +22,7 @@ fn draw(view: &LevelView) -> Image {
 }
 
 #[test]
-fn both_first_levels_are_written_the_way_the_editor_writes_them() {
+fn every_level_is_written_the_way_the_editor_writes_it() {
     let (folder, project) = ProjectFolder::open(&starter(), Kinds::engine()).unwrap();
     assert!(folder.warnings().is_empty(), "{:?}", folder.warnings());
     let first = folder.first_level(&project).unwrap();
@@ -36,11 +36,20 @@ fn both_first_levels_are_written_the_way_the_editor_writes_them() {
         let text = std::fs::read_to_string(starter().join(file.as_str())).unwrap();
         assert!(level.write() == text, "{file} is not in the usual order");
         assert_eq!(level.warnings(project.kinds()), [], "{file}");
+        assert_eq!(project.way_warnings(file), [], "{file}");
         files.push(file.as_str());
     }
     assert_eq!(
         files,
-        ["levels/cellar.level.json", "levels/empty_room.level.json"]
+        [
+            "levels/cellar.level.json",
+            "levels/empty_room.level.json",
+            "levels/graph_room.level.json",
+            "levels/hanging_room.level.json",
+            "levels/small_room.level.json",
+            "levels/store_room.level.json",
+            "levels/workshop.level.json"
+        ]
     );
 }
 

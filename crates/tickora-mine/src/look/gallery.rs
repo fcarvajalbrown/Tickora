@@ -3,8 +3,9 @@ use std::sync::Arc;
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
 
+use super::hung::{self, Hung};
 use super::{
-    Frame, MAX_LIT_LAMPS, assets, centre, hash, load_texture, material, quarter, straight,
+    Frame, MAX_LIT_LAMPS, assets, centre, hash, laid, load_texture, material, quarter, straight,
     tunnel_yaw,
 };
 use crate::grid::{Grid, LIFT, RUBBLE, Tile, WEAK_ROOF};
@@ -94,6 +95,7 @@ pub(super) struct Gallery {
     pub(super) rail_curve: Arc<Mesh>,
     pub(super) lamp: Arc<Mesh>,
     pub(super) lamp_bulb: Arc<Mesh>,
+    pub(super) hung: Hung,
     pub(super) vault_shell: Arc<Mesh>,
     pub(super) vault_floor: Arc<Mesh>,
     pub(super) vault_fittings: Arc<Mesh>,
@@ -277,6 +279,8 @@ impl Gallery {
             &self.rail_curve,
             &self.lamp,
             &self.lamp_bulb,
+            &self.hung.shade,
+            &self.hung.bulb,
             &self.vault_shell,
             &self.vault_floor,
             &self.vault_fittings,
@@ -299,6 +303,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
             normals.slid($name, mesh_file!($name), $texture_offset)
         };
     }
+    let lamp = piece!("gallery_lamp");
+    let lamp_bulb = piece!("gallery_lamp_bulb");
     Gallery {
         near: Detail {
             walls: [
@@ -350,8 +356,9 @@ pub(super) fn load(normals: &Normals) -> Gallery {
         rail: piece!("gallery_rail"),
         rail_swerve: piece!("gallery_rail_swerve"),
         rail_curve: piece!("gallery_rail_curve"),
-        lamp: piece!("gallery_lamp"),
-        lamp_bulb: piece!("gallery_lamp_bulb"),
+        hung: hung::round(&lamp, &lamp_bulb, normals),
+        lamp,
+        lamp_bulb,
         vault_mouth: [
             sloped(&shell, |_| true),
             sloped(&fittings, |material| material == "iron"),
@@ -456,13 +463,21 @@ fn side_towards(from: Tile, to: (i32, i32)) -> Option<f64> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Rail {
+pub(super) enum Rail {
     Straight(f64),
     Swerve(f64),
     Curve(f64),
 }
 
-fn rail_on(tile: Tile) -> Option<Rail> {
+impl Rail {
+    pub(super) fn yaw(self) -> f64 {
+        match self {
+            Rail::Straight(yaw) | Rail::Swerve(yaw) | Rail::Curve(yaw) => yaw,
+        }
+    }
+}
+
+pub(super) fn rail_on(tile: Tile) -> Option<Rail> {
     let index = HAULAGE
         .iter()
         .position(|&at| at == (tile.row, tile.column))?;
@@ -508,25 +523,48 @@ impl Frame<'_> {
         let straight = straight(self.grid(), tile);
         let flip = if noise & 2 == 0 { 0.0 } else { 180.0 };
         let spin = along.map_or_else(|| quarter(noise >> 3), |yaw| yaw + flip);
-        self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
-        let ceiling = if sags(self.grid(), tile) {
-            &detail.sagging_roof
+        let kit = laid::kit().and_then(|kit| Some((kit, kit.pieces(tile)?)));
+        if let Some((kit, pieces)) = kit {
+            let level = kit.level(distance);
+            for piece in pieces {
+                let side = piece.wall_on;
+                if side.is_some_and(|side| self.assets.dressing.alcove(tile, side).is_some()) {
+                    continue;
+                }
+                let [ahead, right, up] = piece.at;
+                let at = [x + ahead, y + right, up];
+                let casting = piece.casts.then(|| piece.mesh(kit.far()));
+                let seen = self.instances.len();
+                self.place_with_shadow(piece.mesh(level), casting, at, piece.yaw);
+                self.instances[seen].marks = piece.marks(level).cloned();
+            }
         } else {
-            pick(&detail.roofs, noise >> 7)
-        };
-        self.place(ceiling, [x, y, roof], spin);
+            self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
+            let ceiling = if sags(self.grid(), tile) {
+                &detail.sagging_roof
+            } else {
+                pick(&detail.roofs, noise >> 7)
+            };
+            self.place(ceiling, [x, y, roof], spin);
+        }
         for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
             let [nx, ny] = centre(self.grid(), neighbour);
             let edge = [(x + nx) / 2.0, (y + ny) / 2.0];
             let inward = (y - ny).atan2(x - nx).to_degrees();
             if !self.grid().is_rock(neighbour) {
-                if roof > roof_cm(self.grid(), neighbour) {
+                if kit.is_none() && roof > roof_cm(self.grid(), neighbour) {
                     self.place(&gallery.roof_step, [edge[0], edge[1], ROOF_CM], inward);
                 }
                 continue;
             }
             if let Some(alcove) = self.assets.dressing.alcove(tile, side) {
+                let stand_in =
+                    kit.and_then(|(kit, _)| kit.alcove(&alcove.name, kit.level(distance)));
+                let alcove = stand_in.unwrap_or(alcove);
                 self.place(alcove, [edge[0], edge[1], 0.0], inward);
+                continue;
+            }
+            if kit.is_some() {
                 continue;
             }
             let order = (tile.row + 3 * tile.column) as u64 + 2 * side as u64;
@@ -536,13 +574,24 @@ impl Frame<'_> {
                 self.place(bank, [edge[0], edge[1], 0.0], inward);
             }
         }
-        match rail_on(tile) {
-            Some(Rail::Straight(yaw)) => self.place(&gallery.rail, [x, y, 0.0], yaw),
-            Some(Rail::Swerve(yaw)) => self.place(&gallery.rail_swerve, [x, y, 0.0], yaw),
-            Some(Rail::Curve(yaw)) => self.place(&gallery.rail_curve, [x, y, 0.0], yaw),
-            None => {}
+        if let Some(rail) = rail_on(tile) {
+            let yaw = rail.yaw();
+            let sunk = kit.and_then(|(kit, _)| kit.rail(rail, noise >> 9, kit.level(distance)));
+            match sunk {
+                Some((seen, casting, turned)) => {
+                    self.place_with_shadow(seen, Some(casting), [x, y, 0.0], yaw + turned);
+                }
+                None => {
+                    let lying = match rail {
+                        Rail::Straight(_) => &gallery.rail,
+                        Rail::Swerve(_) => &gallery.rail_swerve,
+                        Rail::Curve(_) => &gallery.rail_curve,
+                    };
+                    self.place(lying, [x, y, 0.0], yaw);
+                }
+            }
         }
-        let Some(yaw) = along.filter(|_| straight) else {
+        let Some(yaw) = along.filter(|_| straight && kit.is_none()) else {
             return;
         };
         let broken = self.grid().has_mark(tile, WEAK_ROOF) || self.grid().has_mark(tile, RUBBLE);
@@ -622,12 +671,13 @@ pub fn vault(mouth: [f64; 2], run: &[[f64; 2]], yaw: f64, power: f32, lamps_lit:
         vault.lights.push(PointLight {
             location: [x, y, VAULT_CROWN_CM - VAULT_BULB_DROP_CM],
             color: [1.0, 0.72, 0.4],
-            intensity: 4.5 * power,
+            intensity: 2.0 * power,
             attenuation_radius: 560.0,
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
+            kept_in: None,
         });
     }
     vault

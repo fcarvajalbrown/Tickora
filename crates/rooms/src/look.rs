@@ -1,6 +1,9 @@
 use tickora_core::noise::Location;
-use tickora_render::{PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution, SpotLight};
+use tickora_render::{
+    MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution, SpotLight,
+};
 
+use crate::assets::ASSETS;
 use crate::rooms::Rooms;
 use crate::view::Player;
 
@@ -41,10 +44,28 @@ pub fn scene(rooms: &Rooms, tick: u64, eye: Eye) -> Scene3 {
     scene
         .spots
         .extend(parts.spots.iter().map(|(_, light)| light.clone()));
+    place_the_bodies(&mut scene, rooms);
     if rooms.player::<Player>().lamp {
         carry_lamp(&mut scene);
     }
     scene
+}
+
+fn place_the_bodies(scene: &mut Scene3, rooms: &Rooms) {
+    let Some(climbs) = rooms.climbs() else {
+        return;
+    };
+    for (thing, model) in &climbs.drawn {
+        let Some(body) = rooms.physics().body(*thing) else {
+            continue;
+        };
+        let mesh = ASSETS.mesh_or_placeholder(model.mesh);
+        let mut instance = MeshInstance::new(mesh, place(&body.place.at));
+        let [pitch, yaw, roll] = body.place.turn.to_degrees().map(|part| part.to_f64());
+        instance.rotation = Rotator::new(pitch, yaw, roll);
+        instance.scale = model.scale;
+        scene.instances.push(instance);
+    }
 }
 
 fn carry_lamp(scene: &mut Scene3) {
@@ -73,6 +94,7 @@ fn carry_lamp(scene: &mut Scene3) {
         specular_color: None,
         cast_specular: false,
         affected_by_ssao: false,
+        kept_in: None,
     });
 }
 

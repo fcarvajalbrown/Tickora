@@ -4,8 +4,22 @@ use std::path::{Path, PathBuf};
 const TEMPLATE: &str = "templates/starter";
 const NAME: &str = "starter-game";
 const SKIPPED: [&str; 3] = ["Cargo.lock", "target", "work"];
+const ONLY_FOR_THE_ENGINE: [&str; 4] = [
+    "tests/letters/lose.json",
+    "tests/letters/win.json",
+    "tests/old_and_new.rs",
+    "tests/wider_room.rs",
+];
 const ENGINE_CRATES: &str = "path = \"../../crates/";
+const TITLE_IN_SPANISH: &str = "Juego de Inicio";
 const LONGEST_NAME: usize = 40;
+const BEFORE_THE_FOLDER: [&str; 4] = [
+    "FOLDER: &'static str = \"",
+    "folder = \"",
+    "%LOCALAPPDATA%\\",
+    "~/.local/share/",
+];
+const OWNED_BY_OTHERS: [&str; 5] = ["microsoft", "packages", "programs", "temp", "tickora"];
 const TAKEN: [&str; 60] = [
     "abstract",
     "alloc",
@@ -121,9 +135,9 @@ impl Order {
     }
 }
 
-pub fn engine_folder() -> PathBuf {
-    let built_in = || env!("CARGO_MANIFEST_DIR").into();
-    let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(built_in));
+pub fn engine_folder(built_in: &str) -> PathBuf {
+    let started_by_cargo = std::env::var_os("CARGO_MANIFEST_DIR");
+    let here = started_by_cargo.map_or_else(|| PathBuf::from(built_in), PathBuf::from);
     here.ancestors().nth(2).unwrap_or(&here).to_path_buf()
 }
 
@@ -153,6 +167,14 @@ pub fn check_name(name: &str) -> Result<(), String> {
 pub fn title(name: &str) -> String {
     let capital = |word: &str| word[..1].to_uppercase() + &word[1..];
     name.split('-').map(capital).collect::<Vec<_>>().join(" ")
+}
+
+pub fn players_folder(name: &str) -> String {
+    if OWNED_BY_OTHERS.contains(&name) {
+        title(name) + " Game"
+    } else {
+        title(name)
+    }
 }
 
 pub fn create(engine: &Path, order: &Order) -> Result<PathBuf, String> {
@@ -214,6 +236,12 @@ fn gather(root: &Path, inside: &Path, files: &mut Vec<(PathBuf, Vec<u8>)>) -> Re
         }
         let (path, inside) = (entry.path(), inside.join(&name));
         let kind = entry.file_type().map_err(|e| cannot("read", &path, &e))?;
+        if ONLY_FOR_THE_ENGINE
+            .iter()
+            .any(|only| inside == Path::new(only))
+        {
+            continue;
+        }
         if kind.is_dir() {
             gather(root, &inside, files)?;
         } else {
@@ -246,7 +274,15 @@ fn rewrite(
 }
 
 fn rename(text: &str, name: &str) -> String {
-    text.replace(&title(NAME), &title(name))
+    let with_folder = BEFORE_THE_FOLDER
+        .iter()
+        .fold(text.to_string(), |text, before| {
+            let named = |folder: String| format!("{before}{folder}");
+            text.replace(&named(title(NAME)), &named(players_folder(name)))
+        });
+    with_folder
+        .replace(&title(NAME), &title(name))
+        .replace(TITLE_IN_SPANISH, &title(name))
         .replace(&NAME.replace('-', "_"), &name.replace('-', "_"))
         .replace(NAME, name)
 }

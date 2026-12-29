@@ -1,20 +1,38 @@
 use serde_json::{Map, Number, Value};
 
+use crate::decal::DecalLook;
+
 pub const LEAST_ROUGH: f64 = 0.089;
 pub const MOST_SPREAD: f64 = 0.18;
 pub const MOST_GLOW_STRENGTH: f64 = 100.0;
 pub const MOST_BUMPS: f64 = 4.0;
+pub const MOST_DEPTH_CM: f64 = 4.0;
+pub const DEPTH_CM: f32 = 1.0;
 pub const SURFACE_MARK: &str = "#surface";
 pub const GLOW_MARK: &str = "#glow";
+pub const BUMPS_MARK: &str = "#bumps";
+pub const HEIGHT_MARK: &str = "#height";
+pub const LAYER_MARK: &str = "#layer";
+pub const LAYERS: usize = 3;
+pub const SMOOTHNESS: f32 = 0.25;
+pub const MOST_REPEATS: f64 = 64.0;
+const LEAST_SMOOTHNESS: f32 = 0.01;
+const LEAST_WEIGHT: f64 = 2.0 / 255.0;
 pub const MATERIAL_FILE_ENDING: &str = ".material.json";
 pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 21] = [
+const KNOWN_MEMBERS: [&str; 32] = [
     "format",
     "version",
     "drawn",
+    "layers",
+    "smoothness",
+    "repeats",
+    "pools",
+    "mirror",
+    "paint",
     "color",
     "color_picture",
     "metal",
@@ -24,6 +42,8 @@ const KNOWN_MEMBERS: [&str; 21] = [
     "corners",
     "bumps_picture",
     "bumps",
+    "height_picture",
+    "depth",
     "glow",
     "glow_strength",
     "glow_picture",
@@ -33,6 +53,9 @@ const KNOWN_MEMBERS: [&str; 21] = [
     "bend",
     "reflection",
     "specular",
+    "paints",
+    "opacity",
+    "cells",
 ];
 const OLD_POWER: &str = "specular_power";
 
@@ -48,6 +71,7 @@ pub enum Drawn {
     #[default]
     Solid,
     CutOut,
+    Layers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +87,13 @@ pub struct Material {
     pub corners: f32,
     pub glow: [f32; 3],
     pub cut_at: f32,
+    pub paint: f32,
+    pub bumps: f32,
+    pub depth: f32,
+    pub smoothness: f32,
+    pub repeats: [f32; LAYERS],
+    pub pools: f32,
+    pub mirror: f32,
 }
 
 impl Default for Material {
@@ -84,6 +115,13 @@ impl Material {
         corners: 1.0,
         glow: [0.0; 3],
         cut_at: 0.5,
+        paint: 1.0,
+        bumps: 1.0,
+        depth: DEPTH_CM,
+        smoothness: SMOOTHNESS,
+        repeats: [1.0; LAYERS],
+        pools: 0.0,
+        mirror: 0.0,
     };
 
     pub const fn surface(metal: f32, rough: f32) -> Material {
@@ -109,6 +147,22 @@ impl Material {
             cut_at,
             ..self
         }
+    }
+
+    pub const fn layered(self, smoothness: f32) -> Material {
+        Material {
+            drawn: Drawn::Layers,
+            smoothness,
+            ..self
+        }
+    }
+
+    pub const fn pooled(self, pools: f32) -> Material {
+        Material { pools, ..self }
+    }
+
+    pub const fn mirroring(self, mirror: f32) -> Material {
+        Material { mirror, ..self }
     }
 
     pub fn from_old_shine(specular: [f32; 3], specular_power: f32) -> (Material, Option<String>) {
@@ -146,10 +200,18 @@ impl Material {
             ("shine", self.shine),
             ("corners", self.corners),
             ("cut_at", self.cut_at),
+            ("paint", self.paint),
+            ("smoothness", self.smoothness),
+            ("mirror", self.mirror),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("material {name:?} {setting} must be from 0 to 1"));
             }
+        }
+        if !(0.0..=MOST_POOLS as f32).contains(&self.pools) {
+            return Err(format!(
+                "material {name:?} pools must be from 0 to {MOST_POOLS}"
+            ));
         }
         for (setting, colour) in [("color", self.color), ("glow", self.glow)] {
             if colour.iter().any(|v| !v.is_finite() || *v < 0.0) {
@@ -157,6 +219,25 @@ impl Material {
                     "material {name:?} {setting} must be finite and at least 0"
                 ));
             }
+        }
+        if !(0.0..=MOST_BUMPS as f32).contains(&self.bumps) {
+            return Err(format!(
+                "material {name:?} bumps must be from 0 to {MOST_BUMPS}"
+            ));
+        }
+        if !(0.0..=MOST_DEPTH_CM as f32).contains(&self.depth) {
+            return Err(format!(
+                "material {name:?} depth must be from 0 to {MOST_DEPTH_CM} cm"
+            ));
+        }
+        if !self
+            .repeats
+            .iter()
+            .all(|repeat| is_repeat(f64::from(*repeat)))
+        {
+            return Err(format!(
+                "material {name:?} repeats must be above 0 and at most {MOST_REPEATS}"
+            ));
         }
         Ok(())
     }
@@ -171,20 +252,23 @@ impl Material {
 
     pub fn bytes(&self) -> Vec<u8> {
         let new = self.shading == Shading::New;
-        let old_shine = if new { [0.0; 4] } else { self.old_shine() };
+        let old_shine = if new {
+            [0.0, 0.0, 0.0, self.mirror]
+        } else {
+            self.old_shine()
+        };
         let surface = if new {
-            [
-                self.metal,
-                self.rough.max(LEAST_ROUGH as f32),
-                self.reflectance(),
-                self.corners,
-            ]
+            self.surface_numbers()
         } else {
             [0.0; 4]
         };
         let cut_at = match self.drawn {
-            Drawn::Solid => 0.0,
+            Drawn::Solid | Drawn::Layers => 0.0,
             Drawn::CutOut => self.cut_at.max(f32::MIN_POSITIVE),
+        };
+        let paint = match self.drawn {
+            Drawn::Layers => 0.0,
+            Drawn::Solid | Drawn::CutOut => self.paint,
         };
         let [red, green, blue] = self.glow;
         let [tint_red, tint_green, tint_blue] = self.color;
@@ -192,9 +276,18 @@ impl Material {
             .into_iter()
             .chain(surface)
             .chain([red, green, blue, cut_at])
-            .chain([tint_red, tint_green, tint_blue, 1.0])
+            .chain([tint_red, tint_green, tint_blue, paint])
             .flat_map(f32::to_le_bytes)
             .collect()
+    }
+
+    pub(crate) fn surface_numbers(&self) -> [f32; 4] {
+        [
+            self.metal,
+            self.rough.max(LEAST_ROUGH as f32),
+            self.reflectance(),
+            self.corners,
+        ]
     }
 
     fn old_shine(&self) -> [f32; 4] {
@@ -209,6 +302,82 @@ pub fn surface_picture_name(material: &str) -> String {
 
 pub fn glow_picture_name(material: &str) -> String {
     format!("{material}{GLOW_MARK}")
+}
+
+pub fn bumps_picture_name(material: &str) -> String {
+    format!("{material}{BUMPS_MARK}")
+}
+
+pub fn height_picture_name(material: &str) -> String {
+    format!("{material}{HEIGHT_MARK}")
+}
+
+pub fn layer_name(material: &str, layer: usize) -> String {
+    format!("{material}{LAYER_MARK}{}", layer + 1)
+}
+
+pub fn layer_hardness(smoothness: f32) -> f32 {
+    1.0 - smoothness.clamp(LEAST_SMOOTHNESS, 1.0)
+}
+
+pub const MOST_POOLS: f64 = 4.0;
+pub const POOL_EDGE: f64 = 0.14;
+pub const POOL_ROUGH: f64 = 0.1;
+pub const POOL_REFLECTANCE: f64 = 0.02;
+pub const POOL_TURBID: f64 = 2.0;
+pub const DAMP_DARK: f64 = 0.45;
+pub const DAMP_ROUGH: f64 = 0.45;
+pub const DAMP_FULL_AT: f64 = 0.5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pool {
+    pub damp: f64,
+    pub standing: f64,
+}
+
+pub fn pool(painted: f64, pools: f64, high: f64) -> Pool {
+    let level = painted * pools;
+    let eased = |t: f64| {
+        let t = t.clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    Pool {
+        damp: (level / DAMP_FULL_AT).clamp(0.0, 1.0),
+        standing: eased((level - high + POOL_EDGE) / (2.0 * POOL_EDGE)),
+    }
+}
+
+impl Pool {
+    pub fn colour(&self) -> f64 {
+        (1.0 + (DAMP_DARK - 1.0) * self.damp) * (1.0 + (POOL_TURBID - 1.0) * self.standing)
+    }
+
+    pub fn rough(&self, dry: f64) -> f64 {
+        let damp = dry * (1.0 + (DAMP_ROUGH - 1.0) * self.damp);
+        damp + (POOL_ROUGH - damp) * self.standing.powi(9)
+    }
+}
+
+pub fn layer_weights(paint: [f64; LAYERS], smoothness: f32) -> [f64; LAYERS] {
+    let raw = paint.map(|part| part + LEAST_WEIGHT);
+    let most = raw.into_iter().fold(0.0, f64::max);
+    let kept = raw.map(|part| (part - most * f64::from(layer_hardness(smoothness))).max(0.0));
+    let sum: f64 = kept.iter().sum();
+    kept.map(|part| part / sum)
+}
+
+pub const KEPT_MEMBERS: [&str; 5] = ["two_sided", "clear", "bend", "reflection", "specular"];
+
+pub fn known_members() -> impl Iterator<Item = &'static str> {
+    KNOWN_MEMBERS.into_iter()
+}
+
+pub fn is_known_member(name: &str) -> bool {
+    KNOWN_MEMBERS.contains(&name)
+}
+
+fn is_repeat(value: f64) -> bool {
+    value > 0.0 && value <= MOST_REPEATS
 }
 
 pub fn reflectance(shine: f64) -> f64 {
@@ -315,7 +484,7 @@ pub fn old_shine(specular: f64, specular_power: f64) -> OldShine {
     let alpha_squared = rough.powi(4);
     let wanted = specular * 4.0 * alpha_squared;
     let shine = (wanted / 0.16).sqrt();
-    let lost = (shine > 1.0).then(|| (specular, 0.16 / (4.0 * alpha_squared)));
+    let lost = (shine > 1.0).then_some((specular, 0.16 / (4.0 * alpha_squared)));
     OldShine {
         rough,
         shine: shine.min(1.0),
@@ -328,17 +497,25 @@ pub enum Slot {
     Color,
     Surface,
     Bumps,
+    Height,
     Glow,
 }
 
 impl Slot {
-    pub const ALL: [Slot; 4] = [Slot::Color, Slot::Surface, Slot::Bumps, Slot::Glow];
+    pub const ALL: [Slot; 5] = [
+        Slot::Color,
+        Slot::Surface,
+        Slot::Bumps,
+        Slot::Height,
+        Slot::Glow,
+    ];
 
     pub fn member(self) -> &'static str {
         match self {
             Slot::Color => "color_picture",
             Slot::Surface => "surface_picture",
             Slot::Bumps => "bumps_picture",
+            Slot::Height => "height_picture",
             Slot::Glow => "glow_picture",
         }
     }
@@ -348,7 +525,6 @@ impl Slot {
 pub struct MaterialFile {
     members: Map<String, Value>,
     material: Material,
-    bumps: f32,
     notes: Vec<String>,
 }
 
@@ -369,6 +545,69 @@ fn within(members: &Map<String, Value>, name: &str, most: f64) -> Result<Option<
             _ => Err(format!("{name:?} should be a number from 0 to {most}")),
         },
     }
+}
+
+fn depth_of(members: &Map<String, Value>) -> Result<f32, String> {
+    let deeper = members
+        .get("depth")
+        .and_then(Value::as_f64)
+        .filter(|depth| *depth > MOST_DEPTH_CM);
+    if let Some(depth) = deeper {
+        return Err(format!(
+            "\"depth\" is {depth}, more than {MOST_DEPTH_CM} cm. Make such depth in the model"
+        ));
+    }
+    Ok(within(members, "depth", MOST_DEPTH_CM)?.unwrap_or(DEPTH_CM))
+}
+
+fn why_flat(members: &Map<String, Value>) -> Option<&'static str> {
+    if !members.contains_key(Slot::Height.member()) {
+        return None;
+    }
+    match members.get("drawn").and_then(Value::as_str) {
+        Some("cut_out") => Some("is drawn flat: \"height_picture\" does not work with \"cut_out\""),
+        Some("layers") => Some(
+            "is drawn without its own \"height_picture\": each of its three layers has one of its own",
+        ),
+        Some("decal") => Some("is drawn flat: a stain takes the depth of the wall under it"),
+        _ if !members.contains_key(Slot::Bumps.member()) => Some(
+            "is drawn flat where the model has no bumps: \"height_picture\" needs a \"bumps_picture\"",
+        ),
+        _ => None,
+    }
+}
+
+fn layers_of(members: &Map<String, Value>) -> Result<[String; LAYERS], String> {
+    let wrong = "\"layers\" should name three materials: for red, green and blue corners";
+    let names = members.get("layers").and_then(Value::as_array);
+    let names: Vec<String> = (names.into_iter().flatten())
+        .filter_map(|name| name.as_str().map(str::to_string))
+        .collect();
+    let whole = names.len()
+        == members
+            .get("layers")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+    names
+        .try_into()
+        .ok()
+        .filter(|_| whole)
+        .ok_or_else(|| wrong.to_string())
+}
+
+fn repeats_of(members: &Map<String, Value>) -> Result<[f32; LAYERS], String> {
+    let Some(value) = members.get("repeats") else {
+        return Ok([1.0; LAYERS]);
+    };
+    let numbers: Option<Vec<f32>> = value.as_array().and_then(|parts| {
+        let number = |part: &Value| part.as_f64().filter(|v| is_repeat(*v)).map(|v| v as f32);
+        parts.iter().map(number).collect()
+    });
+    numbers
+        .and_then(|numbers| numbers.try_into().ok())
+        .ok_or_else(|| {
+            format!("\"repeats\" should be three numbers above 0 and at most {MOST_REPEATS}")
+        })
 }
 
 fn colour(members: &Map<String, Value>, name: &str) -> Result<Option<[f32; 3]>, String> {
@@ -401,6 +640,9 @@ impl MaterialFile {
             if material.cut_at != plain.cut_at {
                 members.insert("cut_at".to_string(), number_text(material.cut_at));
             }
+        }
+        if material.paint != plain.paint {
+            members.insert("paint".to_string(), number_text(material.paint));
         }
         if material.color != plain.color {
             members.insert("color".to_string(), colour_value(material.color));
@@ -440,7 +682,6 @@ impl MaterialFile {
         MaterialFile::from_members(members).unwrap_or_else(|_| MaterialFile {
             members: Map::new(),
             material: *material,
-            bumps: 1.0,
             notes: Vec::new(),
         })
     }
@@ -455,7 +696,7 @@ impl MaterialFile {
             return Err(format!("\"format\" should be {MATERIAL_FORMAT:?}"));
         }
         match members.get("version").and_then(Value::as_u64) {
-            Some(version) if version <= MATERIAL_VERSION => {}
+            Some(MATERIAL_VERSION) => {}
             Some(version) => {
                 return Err(format!(
                     "is version {version}; this engine reads up to version {MATERIAL_VERSION}"
@@ -472,12 +713,17 @@ impl MaterialFile {
         match members.get("drawn").map(Value::as_str) {
             None | Some(Some("solid")) => {}
             Some(Some("cut_out")) => material.drawn = Drawn::CutOut,
+            Some(Some("layers")) => {
+                layers_of(&members)?;
+                material.drawn = Drawn::Layers;
+            }
+            Some(Some("decal")) => {}
             Some(Some(later @ ("glass" | "mirror"))) => {
                 notes.push(format!("is drawn solid: {later} is not built yet"))
             }
             Some(_) => {
                 return Err(
-                    "\"drawn\" should be \"solid\", \"cut_out\", \"glass\" or \"mirror\""
+                    "\"drawn\" should be \"solid\", \"cut_out\", \"layers\", \"decal\", \"glass\" or \"mirror\""
                         .to_string(),
                 );
             }
@@ -516,6 +762,34 @@ impl MaterialFile {
         if let Some(corners) = within(&members, "corners", 1.0)? {
             material.corners = corners;
         }
+        if let Some(paint) = within(&members, "paint", 1.0)? {
+            material.paint = paint;
+        }
+        if let Some(smoothness) = within(&members, "smoothness", 1.0)? {
+            material.smoothness = smoothness;
+        }
+        if let Some(pools) = within(&members, "pools", MOST_POOLS)? {
+            material.pools = pools;
+        }
+        if let Some(mirror) = within(&members, "mirror", 1.0)? {
+            material.mirror = mirror;
+            if material.shading != Shading::New && material.drawn != Drawn::Layers {
+                notes.push(
+                    "\"mirror\" is kept but only counts with \"metal\", \"rough\" or \"shine\", or where \"drawn\" is \"layers\""
+                        .to_string(),
+                );
+            }
+        }
+        material.repeats = repeats_of(&members)?;
+        if material.drawn != Drawn::Layers {
+            for only in ["layers", "smoothness", "repeats", "pools"] {
+                if members.contains_key(only) {
+                    notes.push(format!(
+                        "{only:?} is kept but only counts where \"drawn\" is \"layers\""
+                    ));
+                }
+            }
+        }
         if let Some(cut_at) = within(&members, "cut_at", 1.0)? {
             material.cut_at = cut_at;
         }
@@ -534,7 +808,10 @@ impl MaterialFile {
                 }
             }
         }
-        let bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
+        material.bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
+        material.depth = depth_of(&members)?;
+        notes.extend(why_flat(&members).map(str::to_string));
+        DecalLook::read(&members, material.bumps)?;
         for later in ["two_sided", "clear", "bend", "reflection"] {
             if members.contains_key(later) {
                 notes.push(format!("{later:?} is kept but not drawn yet"));
@@ -543,7 +820,6 @@ impl MaterialFile {
         Ok(MaterialFile {
             members,
             material,
-            bumps,
             notes,
         })
     }
@@ -553,7 +829,17 @@ impl MaterialFile {
     }
 
     pub fn bumps(&self) -> f32 {
-        self.bumps
+        self.material.bumps
+    }
+
+    pub fn layers(&self) -> Option<[String; LAYERS]> {
+        (self.material.drawn == Drawn::Layers)
+            .then(|| layers_of(&self.members).ok())
+            .flatten()
+    }
+
+    pub fn decal(&self) -> Result<Option<DecalLook>, String> {
+        DecalLook::read(&self.members, self.material.bumps)
     }
 
     pub fn notes(&self) -> &[String] {
@@ -575,7 +861,32 @@ impl MaterialFile {
 
     pub fn with_bumps(mut self, bumps: f32) -> MaterialFile {
         self.members.insert("bumps".to_string(), number_text(bumps));
-        self.bumps = bumps;
+        self.material.bumps = bumps;
+        self
+    }
+
+    pub fn with_layers(mut self, names: [&str; LAYERS], mixing: &Material) -> MaterialFile {
+        let members = &mut self.members;
+        members.insert("drawn".to_string(), Value::from("layers"));
+        members.insert("layers".to_string(), Value::from(names.to_vec()));
+        members.insert("smoothness".to_string(), number_text(mixing.smoothness));
+        if mixing.repeats != [1.0; LAYERS] {
+            members.insert("repeats".to_string(), colour_value(mixing.repeats));
+        }
+        if mixing.pools > 0.0 {
+            members.insert("pools".to_string(), number_text(mixing.pools));
+        }
+        if mixing.mirror > 0.0 {
+            members.insert("mirror".to_string(), number_text(mixing.mirror));
+        }
+        self.material = Material {
+            drawn: Drawn::Layers,
+            smoothness: mixing.smoothness,
+            repeats: mixing.repeats,
+            pools: mixing.pools,
+            mirror: mixing.mirror,
+            ..self.material
+        };
         self
     }
 
@@ -637,6 +948,46 @@ mod tests {
     use std::f64::consts::PI;
 
     use super::*;
+
+    fn read(members: &str) -> Result<MaterialFile, String> {
+        MaterialFile::parse(&format!(
+            "{{\"format\":\"tickora-material\",\"version\":0,{members}}}"
+        ))
+    }
+
+    #[test]
+    fn a_height_picture_comes_with_a_depth_in_centimetres() {
+        let brick = r#""bumps_picture":"n/b.png","height_picture":"h/b.png""#;
+        let usual = read(brick).unwrap();
+        assert_eq!(usual.material().depth, 1.0);
+        assert_eq!(usual.picture(Slot::Height), Some("h/b.png"));
+        assert!(usual.notes().is_empty(), "{:?}", usual.notes());
+        let deep = read(&format!(r#"{brick},"depth":2.5"#)).unwrap();
+        assert_eq!(deep.material().depth, 2.5);
+        assert_eq!(MaterialFile::parse(&deep.text()).unwrap(), deep);
+        assert!(!read(r#""rough":0.5"#).unwrap().text().contains("depth"));
+        let refused = read(r#""depth":9"#).unwrap_err();
+        assert!(refused.contains("more than 4 cm"), "{refused}");
+        assert!(read(r#""depth":-1"#).is_err());
+    }
+
+    #[test]
+    fn a_height_picture_that_shows_nothing_says_why() {
+        let height = r#""height_picture":"h/b.png""#;
+        for (members, word) in [
+            ("", "bumps_picture"),
+            (r#","drawn":"cut_out","bumps_picture":"n/b.png""#, "cut_out"),
+            (
+                r#","drawn":"layers","layers":["a","b","c"]"#,
+                "three layers",
+            ),
+            (r#","drawn":"decal""#, "stain"),
+        ] {
+            let file = read(&format!("{height}{members}")).unwrap();
+            let told = file.notes().iter().any(|note| note.contains(word));
+            assert!(told, "{members}: {:?}", file.notes());
+        }
+    }
 
     struct Dice(u64);
 
@@ -782,6 +1133,91 @@ mod tests {
         let brass = Material::surface(1.0, 0.0).bytes();
         let rough = f32::from_le_bytes([brass[20], brass[21], brass[22], brass[23]]);
         assert_eq!(rough, LEAST_ROUGH as f32);
+    }
+
+    #[test]
+    fn water_stands_where_the_ground_is_low_and_damp_goes_further() {
+        assert_eq!(
+            pool(0.0, 1.0, 0.5),
+            Pool {
+                damp: 0.0,
+                standing: 0.0
+            }
+        );
+        assert_eq!(pool(1.0, 0.0, 0.5).colour(), 1.0);
+        let low = pool(0.6, 1.0, 0.3);
+        let high = pool(0.6, 1.0, 0.9);
+        assert_eq!((low.standing, high.standing), (1.0, 0.0));
+        assert_eq!((low.damp, high.damp), (1.0, 1.0));
+        assert!((pool(0.6, 1.0, 0.6).standing - 0.5).abs() < 1e-12);
+        assert!((high.colour() - DAMP_DARK).abs() < 1e-12);
+        assert!((low.colour() - DAMP_DARK * POOL_TURBID).abs() < 1e-12);
+        assert!((low.rough(0.8) - POOL_ROUGH).abs() < 1e-12);
+        assert!((high.rough(0.8) - 0.8 * DAMP_ROUGH).abs() < 1e-12);
+        assert!(pool(0.1, 1.0, 0.9).damp < pool(0.2, 1.0, 0.9).damp);
+        let text = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"layers\",\"layers\":[\"a\",\"b\",\"c\"],\"pools\":0.5}";
+        assert_eq!(MaterialFile::parse(text).unwrap().material().pools, 0.5);
+        let mirroring =
+            "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":0.5}";
+        let water = MaterialFile::parse(mirroring).unwrap().material();
+        assert_eq!(water.mirror, 0.5);
+        assert_eq!(water.bytes()[12..16], 0.5f32.to_le_bytes());
+        let over = "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":1.5}";
+        assert!(MaterialFile::parse(over).is_err());
+        assert!(MaterialFile::parse(&text.replace("0.5", "4.5")).is_err());
+    }
+
+    #[test]
+    fn layers_fade_only_where_their_colours_are_near_each_other() {
+        let sums = |weights: [f64; 3]| (weights.iter().sum::<f64>() - 1.0).abs() < 1e-12;
+        for paint in [[1.0, 0.0, 0.0], [0.0; 3], [1.0; 3], [0.2, 0.9, 0.8]] {
+            for smoothness in [0.0, 0.25, 1.0] {
+                let weights = layer_weights(paint, smoothness);
+                assert!(sums(weights), "{paint:?} {smoothness}: {weights:?}");
+            }
+        }
+        assert_eq!(layer_weights([1.0, 0.7, 0.0], 0.25), [1.0, 0.0, 0.0]);
+        let near = layer_weights([1.0, 0.9, 0.0], 0.25);
+        assert!(near[1] > 0.3 && near[1] < 0.5 && near[2] == 0.0, "{near:?}");
+        let even = layer_weights([1.0; 3], 0.25);
+        assert!(even.iter().all(|weight| (weight - 1.0 / 3.0).abs() < 1e-12));
+        assert!(layer_weights([1.0, 0.1, 0.0], 1.0)[1] > 0.05);
+    }
+
+    #[test]
+    fn a_file_of_layers_names_three_materials_and_says_what_is_wrong() {
+        let mixing = Material {
+            repeats: [1.0, 2.0, 0.5],
+            ..Material::default().layered(0.4)
+        };
+        let text = MaterialFile::of(&Material::default())
+            .with_layers(["rock", "broken", "dust"], &mixing)
+            .text();
+        let read = MaterialFile::parse(&text).unwrap();
+        assert_eq!(read.text(), text);
+        assert_eq!(read.layers().unwrap(), ["rock", "broken", "dust"]);
+        let material = read.material();
+        assert_eq!(material.drawn, Drawn::Layers);
+        assert_eq!(material.smoothness, 0.4);
+        assert_eq!(material.repeats, [1.0, 2.0, 0.5]);
+        assert_eq!(material.check("wall"), Ok(()));
+        let head = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"layers\"";
+        let wrong = |rest: &str| MaterialFile::parse(&format!("{head}{rest}}}")).unwrap_err();
+        for rest in [
+            "",
+            ",\"layers\":\"rock\"",
+            ",\"layers\":[\"rock\",\"dust\"]",
+            ",\"layers\":[\"rock\",\"dust\",3]",
+        ] {
+            assert!(wrong(rest).contains("name three materials"), "{rest}");
+        }
+        let three = ",\"layers\":[\"a\",\"b\",\"c\"]";
+        assert!(wrong(&format!("{three},\"repeats\":[1,0,1]")).contains("\"repeats\""));
+        assert!(wrong(&format!("{three},\"smoothness\":2")).contains("\"smoothness\""));
+        let plain = "{\"format\":\"tickora-material\",\"version\":0,\"smoothness\":0.5}";
+        let plain = MaterialFile::parse(plain).unwrap();
+        assert!(plain.layers().is_none());
+        assert!(plain.notes()[0].contains("only counts where"));
     }
 
     fn random_material(dice: &mut Dice) -> Material {

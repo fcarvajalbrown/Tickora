@@ -240,6 +240,12 @@ class NightBuilds(unittest.TestCase):
             self.assertEqual(active(), 0)
         finally:
             running.close()
+            until = time.monotonic() + 10
+            while log.exists() and time.monotonic() < until:
+                try:
+                    log.unlink()
+                except PermissionError:
+                    time.sleep(0.1)
 
     def test_a_step_over_its_time_fails(self):
         self.computer.work["one"] = (HOUR, 0, "")

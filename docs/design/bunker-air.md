@@ -1,6 +1,6 @@
 # What the mine's look still needs from the engine
 
-A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Nothing here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
+A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Stains are begun, see "What is built, and what it costs"; nothing else here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
 
 It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (commit `fee0e05`) and does not repeat it. Where the two disagree, this page is right; the list for that file is under "To correct in other pages".
 
@@ -12,7 +12,7 @@ It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (com
 | 2 | **Bounced light** | Light falls off into warm dark, not into an even grey | Small: the engine has it, the mine does not use it | Use ours, mend three gaps |
 | 3 | **Colour grading** with exposure for each place | Places differ; blacks get black | Small | HPL3's lookup, mixed on the processor |
 | 4 | **Depth in walls** (relief) | Joints, chips and pebbles move as the eye moves | Middle | Port of Bevy's relief loop |
-| 5 | **Dust and drips** | The beam has air in it, a fall leaves coal dust | Middle | HPL3's box round the eye; paths from formulas |
+| 5 | **Dust and drips** | Each pool of light has air in it, a fall leaves coal dust | Middle | The game's dust at each lamp; paths from formulas |
 
 All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it. That sum mixes processor and card and leaves out denser walls and creatures; [frame-time.md](frame-time.md) replaces it.
 
@@ -28,28 +28,58 @@ This is the order of worth. "Build steps" follows it, but says which parts can g
 
 ## What is known about The Bunker, and the numbers to change later
 
-The values of the game itself are not read yet. Each number that will be replaced stands **once**, here, and in code once, in `crates/tickora-render/src/look_numbers.rs` (new). Other sections use the name.
+**The game's own files have been read since** (`docs/research/bunker-study.md`); the rows marked "the game's" below are corrected from them, and "What The Bunker's files change here" says what else moved. Each number that will be replaced stands **once**, here, and in code once, in `crates/tickora-render/src/look_numbers.rs` (new). Other sections use the name.
 
-Sureness: "sure" means read on Frictional's own page or in its source, for the game named. None is The Bunker's own value.
+Sureness: "sure" means read on Frictional's own page, in its source, or in the game's own files.
 
 | Name | Value now | From | Sure? |
 | --- | --- | --- | --- |
 | `GRADE_STRIP` | 16 cells a side, stored as 256 by 16 pixels | [HPL3, colour grading](https://wiki.frictionalgames.com/page/HPL3/Color_Grading) | Sure for the engine |
-| `WHITE_POINT` | 11.2 stays the default. The mine tries **3.5** | SOMA's first level stores white cut 3.5, key 0.5, exposure 0 (`bunker-study.md`) | Sure for SOMA |
-| `EXPOSURE_AT_LOW_WHITE` | 0.66 | Our calculation: with white 3.5, light of 0.05 and 0.2 comes out as bright as today at 0.67 and 0.66 | Sure as arithmetic. HPL3's own scale runs from -10 to 10; that it is a power of two is a guess |
-| `DUST_COUNT` | 3,000 | SOMA's Delta, [environment particles](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Environment_Particles) | Sure for Delta, which is under water |
-| `DUST_BOX` | 400 cm. Delta: 1,000 | Ours: the same count in a smaller box, because air dust is seen only near the eye | Guess |
-| `DUST_SIZE` | 0.15 to 0.4 cm. Delta: 8 cm | Ours; Delta's are flakes in water | Guess |
-| `DUST_FADE` | in from 15 to 40 cm, out from 150 to 200 cm. Delta: in 10 to 100, out 1,000 to 1,600 | Ours, to fit the box | Guess |
-| `DECAL_LIFT` | 0.2 cm. HPL2's editor: 0.5 to 1 | Ours: our depth is finer, and 1 cm shows at an edge | Guess until drawn |
-| `DECAL_TRIANGLES` | 2,000 for one stain. HPL2: 250 in the creator, 300 in the editor | Our scanned wall has a corner every 4.3 cm: a stain of 60 by 60 cm already takes about 400 | Counted from the wall's grid |
-| `RELIEF_STEPS` | 8 to 24, then 4 halvings | HPL2 has a simple and a relief method but its shader is not in the public source. GPU Gems 3 uses [15 and 6](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-18-relaxed-cone-stepping-relief-mapping) for its cone version | Guess |
+| `WHITE_POINT` | **1.137** for the mine; 11.2 stays the engine's default | The one place is "The light, in numbers" in [mine-look.md](mine-look.md): the game's formula with white cut 3.5 is ours with this number | Sure as arithmetic |
+| `EXPOSURE_AT_LOW_WHITE` | **0.75**, same place. The earlier 0.66 with white 3.5 is withdrawn | The game multiplies light by 1.5 and by its key of 0.5 | Sure as arithmetic; that stored exposure 0 is a factor of 1 is a guess |
+| `DUST_COUNT` | **80 specks and 5 soft clouds at each lamp**; no box round the eye | The game's lamp dust; its box round the eye is switched off in the level read | Sure for that level |
+| `DUST_BOX` | **240 cm, at the lamp** | The game's | Sure |
+| `DUST_SIZE` | **2 to 3 cm** for specks, 200 to 250 cm for clouds at a fifth of full strength | The game's. Ours was 0.15 to 0.4 cm, ten times too small | Sure |
+| `DUST_FADE` | A speck lives 4 s, a cloud 10 s, each fading in and out; drift 1 cm a second | The game's | Sure |
+| `DECAL_LIFT` | **1 cm** | The game's. Our 0.2 cm was a guess | Sure; judge at an edge in A1 |
+| `DECAL_TRIANGLES` | **500** for one stain. HPL2: 250 and 300; the game sets no limit in its level | Walls are now 2,000 triangles, a corner about every 9 cm: a stain of 60 by 60 cm takes about 100 | Counted from the wall's grid |
+| `RELIEF_STEPS` | **2 to 14**, more at flat angles (`2 + 12 x (1 - z^2)`), then 3 refinements; height scale 0.05 | The game's | Sure |
 | `RELIEF_FADE` | full to 600 cm, gone at 900 | Ours | Guess |
 | `PROBE_RAYS`, `PROBE_PASSES` | 1,024 and 3 | Our own bake | Ours |
 
 Also from the study, and used below: a lamp is four parts (glowing bulb, billboard, small point light, shadowed spot); light boxes keep light in a room; an indoor level of SOMA stays at about 1.0 million triangles and 400 draw calls, 500 at most.
 
-**Not found:** how HPL3 marches its relief, bakes or joins probes, places its grading in the frame, or limits decals. Earlier work ran 21 searches on the probes; this page added sixteen searches and read thirteen pages. The Bunker ships its shaders as text, so step 2 of the study should answer the first three. Whoever builds a part reads `docs/research/bunker-study.md` first.
+**Since found in the game's files:** how it marches relief, joins probes and places its grading. **Still not found:** how it bakes probes, and bloom's threshold. Before that, not found was: how HPL3 marches its relief, bakes or joins probes, places its grading in the frame, or limits decals. Earlier work ran 21 searches on the probes; this page added sixteen searches and read thirteen pages. The Bunker ships its shaders as text, so step 2 of the study should answer the first three. Whoever builds a part reads `docs/research/bunker-study.md` first.
+
+## What The Bunker's files change here
+
+Read this before the five parts: where a part below still says otherwise, this section is right. The order of work is [bunker-look-order.md](bunker-look-order.md); light and tone numbers stand in [mine-look.md](mine-look.md), "The light, in numbers"; data in `specs/mine/look/light.json`.
+
+**Stains change shine too.** The game blends a stain by its alpha into colour, bumps, shine colour and gloss, so a stain changes how the wall shines. Ours has two ways to paint, and only one can do that:
+
+| Way | Colour | Bumps | Shine | Use |
+| --- | --- | --- | --- | --- |
+| `darkens` | Multiplies the wall's | The wall's | The wall's, unchanged | Only where shine does not differ: a shadow of dirt on dull shale |
+| `covers` | Its own, by opacity | The wall's, or its own | **Its own `rough`, mixed by the same opacity** | Everything else: soot and dust on coal (rough 0.9 on a wall that shines), damp (0.15), oil, lime, rust runs |
+
+So most of the mine's stains cover, where this page planned most to darken. `stains.json` must give every kind a `rough`, or say that it keeps the wall's. The stain's lift is `DECAL_LIFT`. The cost row stays at 1.0 ms and is the first thing A1 measures, since a stain that covers is lit a second time.
+
+**Dust is at the lamps.** The game switches the box round the eye off in the level read and gives each lamp 80 specks of 2 to 3 cm in a box of 240 cm, and 5 soft clouds of 2 m at a fifth of full strength. "Dust in the beam" below keeps its method (a place from a seed and a time, lit in the vertex stage) and changes its box: one fixed box at each lit bulb within 18 m, with no wrap, and one that rides on the lantern's beam 150 cm in front of the hand (that distance is ours, a guess). The level's four `dust` settings become a `dust` setting of the lamp. In sight at once: about 340 specks and 20 clouds, where 3,000 motes were planned.
+
+**Light hangs in a fog box, and dark is placed.** The game has no pass that marches light through air. Under a lamp where light should hang it lays a fog box of the lamp's size, and its hand lantern shows its beam with four flat sprites of brightness 0.01 to 0.1. And it plugs 26 wall openings with black fog boxes of about 1 by 1.3 by 1.4 m, opaque after half a metre.
+
+- Each lit bulb gets a fog box of 1,000 by 300 by 220 cm along its gallery, colour (0.03, 0.02, 0.008), ending at 10 m as the game's. Size and colour are guesses.
+- Black plugs go in every roof gap the Stooper uses and in the deep slot: a box the size of the opening, opaque after 50 to 75 cm.
+- Our marched haze is built and cheap. It stays for the lantern and as a setting for bulbs, off in this set, because the mine shows what the engine does and the player may switch it.
+- Fog boxes are built (`MAX_FOG_AREAS` is 8); see [frame-time.md](frame-time.md) for the count.
+
+**A lamp is a fixture.** For each bulb: the glowing bulb (built), two glow sprites of 20 by 30 and 50 by 50 cm at brightness 0.1, a housing light of 27 cm and brightness 3, the fill light and the shadowed spot of `light.json`, its dust and its fog box. The game also puts two lights of 4 cm and brightness 35 on the glass, which give only a highlight; we have no light that gives only a highlight, so those are left out. Sprites that always face the eye are new and small; `Effects::sprites` below is their place.
+
+**Grading stands where this page put it:** after the encode, on screen values. The game mixes up to eight lookups, each by its own strength; ours are mixed on the processor into one, which gives the same picture. The encode is the exact sRGB curve from step 3 of the order, so "values raised to 1/2.2" below reads "encoded values". `Post::saturation` and the vignette go to 1.0 and 0 for the whole mine: a place's grade does that work, and five looks come first.
+
+**Relief** takes `RELIEF_STEPS`, and one picture holds the three heights of a wall's three layers, so a step is one read.
+
+**Bounced light:** confirmed as built. The game joins probes that overlap as a weighted mean, as ours does, and uses the same probe for a dull reflection scaled by `diffuse / (diffuse + specular)`, so that dark places do not shine. That scale goes into the reflection of `surfaces.md` when it is built.
 
 ## Shared by all five
 
@@ -115,7 +145,7 @@ pub struct Effects {
 - **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
 - **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
 - **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
-- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fifteen, made at full size but not in the game, see "The pictures". A1 makes do with a soft round spot drawn in code.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fourteen. The sheets are in `assets/gen/stains`, see "The pictures". A1 makes do with a soft round spot drawn in code.
 - Cells of a sheet count from 0, left to right, then down, as in HPL3. A placed stain without `cell` takes 0.
 
 ### Files
@@ -187,7 +217,6 @@ A rules file, `marks/crushed_gallery.marks.json`. The mine keeps one for each pl
 | `height` | cm above the box's lower side | the whole box |
 | `each_square_metre` | 0 to 20 | needed, unless `one_for_each` |
 | `near`, `one_for_each` | a kind of object and a distance; one stain on the nearest fitting surface of each | not used |
-| `hangs` | true: the stain begins at that object and runs down, as rust below a nail | its middle lies there |
 | `apart` | least cm between two stains of this rule | half the width |
 | `width`, `ratio`, `turn`, `opacity` | from and to; height divided by width; degrees; 0 to 1 | needed; 1; 0 to 360; 1 |
 | `cell` | a number, or left out | drawn by lot |
@@ -261,17 +290,92 @@ Draw calls: a wall with two stain materials adds two. Of at most 44 tiles in sig
 
 If it is over: stains that cover fade out beyond 10 m; then `covers` drops the wall's bumps.
 
+### What is built, and what it costs
+
+Steps A1 and A2, and of A6 the kind `decal` with its place in the editor's *Add* menu. The code: `crates/tickora-render/src/decal.rs` (the cut), `renderer/stains.rs` (the drawing), `look_numbers.rs`; `crates/tickora-level/src/decals.rs` (from the level file). Steps A3 and A4 are built too, see "Levels of detail and rules" below. Not built: the mine's own files (A5), the kind `stains`, the button that takes stains over and the panel of A6.
+
+Where it differs from this page:
+
+| Point | Built | Why |
+| --- | --- | --- |
+| Depth of the box | A stain also fades over the last tenth of its box, on both sides | A rough wall would cut it off in a hard line |
+| Roughness | The stain's own, mixed with the wall's by opacity before the light is worked out, on top of the mix of the two lights | With 0.15 alone, damp was a white spot with the outline of its sheet. The game mixes gloss too. Only the wall's `rough` is known there, not its picture |
+| Triangles | 2,000 for one stain on one mesh | With 500, 577 triangles of the 459 stains on the corner were left out |
+| `onto` | Names of materials | As `on` in the rules |
+| Pictures of stains | Kept on the card while any stain of the scene uses them, in view or not | Turning round would load them again |
+
+**Measured** on an RTX 3060 at 1920x1080, release build, other builds running, with `cargo run --release -p tickora-level --example stains -- cost`: four tiles of the target corner with real sheets, contact shadows and two shadow maps, each setting drawn in shuffled order, median of 150. What a setting adds:
+
+| Stains in view, 8 lamps | Triangles | Draws at most | Card ms | Processor ms | GTX 1080, sum of both |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 1,293 | 11 | +0.02 | +0.17 | +0.24 |
+| 90 | 17,597 | 83 | +0.07 | +0.33 | +0.51 |
+| 300 | 54,037 | 136 | +0.20 | +0.48 | +0.89 |
+
+The last column is a sum, card x 1.43 and processor x 1.25. No GTX 1080 has run it. Cutting 300 stains took 67 ms on one thread.
+
+What is dear is not the number but a stain that covers, close to the eye. From 130 cm, over the whole picture, with 8 lamps:
+
+| | Card ms | GTX 1080, card only |
+| --- | --- | --- |
+| Dirt that darkens, 1 deep | +0.06 | +0.09 |
+| Dirt that darkens, 3 deep | +0.19 | +0.27 |
+| Damp that covers, 1 deep | +0.89 | +1.27 |
+| Damp that covers, 3 deep | +2.67 | +3.82 |
+
+So the 86 stains a tile of the preview fit the 1.0 ms, if stains that cover stay small or few. Rule for A4 and A5: never lay two large ones that cover (damp, dust, plaster) over each other. If a view still passes the limit, first fade stains that cover beyond 10 m, then let dust darken or leave it to the wall's own layer.
+
+**What the pictures show,** five rounds in the target corner: soot, dirt, rust, cracks and chalk sit in the surface, take its bumps and never glow in the dark. Weak: nothing dark shows on coal; under the lantern alone most stains are faint, under a bulb they are clear; damp at the 0.45 of `stains.json` is darker even in its highlight (105 against 119 of 255 for the dry wall in the test), and brighter from 0.7 on (137), so its number in the list must rise; dirt whose foot is not below the floor shows a straight line; a stain ends hard at a sharp edge of a box, as in HPL2.
+
+#### Levels of detail and rules
+
+`crates/tickora-render/src/marks.rs`: `Rules::parse` reads the file, `lay` places the stains, `stick` cuts them for every level of each mesh. `Detailed::meshes` gives the levels. `without_a_cut` names each mesh that is drawn at a level nobody cut; such a mesh shows no stain.
+
+New members of a rule, beside those of the table above:
+
+| Member | Takes | Left out |
+| --- | --- | --- |
+| `hangs` | true: the stain begins at its point and runs down | false: the point is its middle |
+| `rests` | 0 to 1: this share of the surface stays empty, in patches of about 170 cm. All rules of an area share the same patches, so empty places are empty of all that rest | 0 |
+| `share` | 0 to 1: how many of the things of `one_for_each` get their stain | 1 |
+
+`near` works without `one_for_each` too: then the rule counts by area, but only within that distance. The gallery uses it with points along the middle of the way, kind `way`, so that hands and carts mark the side of a post they can reach.
+
+A stain that falls outside its height, distance or area is dropped and not tried again, so the number for a square metre stays true on large triangles; only `apart` is tried eight times.
+
+**What the tests hold:** one seed gives the same bytes on 1, 2, 5 and 12 threads and in any order of the objects; a crate that comes in moves no other stain; height, face, material, distance, `apart` and size are kept; a stain over the seam of two tiles has one colour on both sides; a stain turns with its door; at every level, from 30 cm to 20 m and from 90 down to 5 degrees, no wall shows through. In that last test the eye stays at least 10 cm from the wall, which is where the picture begins: at 5 degrees the nearest view is 115 cm along the line of sight, not 30.
+
+**The gallery with its rules,** `crates/tickora-level/examples/stains/gallery.marks.json`, 22 rules, 546 stains on four tiles, 60,376 triangles near. RTX 3060, 1920x1080, release build, 8 lamps, other builds running, median of 150. What the rules add:
+
+| View | Card ms | Processor ms | GTX 1080, card | GTX 1080, sum of both |
+| --- | --- | --- | --- | --- |
+| Down the way | +0.34 | +0.54 | +0.49 | +1.16 |
+| Wall at 3 m | +0.48 | +0.38 | +0.69 | +1.16 |
+| Wall at 1 m, damp in the middle | +0.73 | +0.34 | +1.04 | +1.47 |
+| Post at 1 m | +0.34 | +0.24 | +0.49 | +0.79 |
+
+The last two columns are sums, card x 1.43 and processor x 1.25; no GTX 1080 has run it. **The wall at 1 m is over the 1.0 ms of the budget, and the sum of both is over it in three of four views.** First to give way: fewer axe cuts and cracks on the caps (draws), then damp of `opacity` below 0.9 that fades beyond 10 m.
+
+**Loading,** the same four tiles, other builds running: laying takes 21 to 25 ms on one thread and 12 to 17 on twelve, cutting all levels 70 to 94 and 12 to 31; two runs of six were slower on one thread, 187 and 1,186 ms for laying. Reading all 18 sheets takes about 0.14 s. The mine has 166 tiles; as dense as this, by sum, it needs about 1 to 2 s on twelve threads and 4 to 5 on one. A5 asks for under 1 s, so the mine's places must be thinner, or the pieces that repeat share their cuts.
+
+**The sheets** are in `assets/gen/stains`, 18 kinds, at most 1,024 pixels a side, 8 MB. New: `grease`; `scratch` is torn wood now; `damp` has bumps; `rust` covers. Dirt, dust, plaster, oil and drips are the sheets of the GitHub run at half size, because their photographs are not here. The rest is made anew:
+
+```
+python -I tools/stain_sheets/stain_sheets.py --largest 1024 --out assets/gen/stains
+```
+
+**What one sees,** seven rounds: damp runs from under the roof are what the eye keeps, dark from the side and shining from the front; lime, tallies and coal dirt read at 2 to 4 m under lantern and bulb; rust below nails is small and brown. Three tiles in a row show no repeat, once one white run of lime was taken out. Still weak: posts. Grease, cracks and hands are dark on dark wood, so the pale scratches and cuts carry them. The pale bed of rock still runs through every tile as one stripe; stains only break it in places. Torn paper is not in this page's list for the gallery, and none is laid. In the lantern alone everything stays dark; that is the light's part.
+
 ### The pictures
 
-**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests; and the sheets at full size, made and looked at on GitHub's computers by `.github/workflows/art.yml`. They are in no commit: the artifact `stains-made` keeps them for 14 days, and a push to `overnight/art` makes them again in about two minutes. **What does not:** a look at them in the engine, under a moving lantern.
+**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests; and the sheets at 1,024 pixels in `assets/gen/stains`. The mine does not use them yet.
 
-136 variants of seventeen kinds, 62 from photographs and 74 drawn. No colour in this list is measured from The Bunker.
+112 variants of fourteen kinds, 54 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
 
 | Kind | Variants | Width, cm | Paints | By rule | By hand |
 | --- | --- | --- | --- | --- | --- |
 | Soot (`soot`) | 8, drawn | 90 to 130, height times 0.5 | darkens | over each lamp and over the stove, on what faces down or the wall just above | the dome, the burned out lantern at h |
 | Coal dust and dirt at the foot (`dirt`) | 8, photographs | 120 to 180, height times 0.5 | darkens | walls and timber with the middle at most 20 cm above the floor, so that the cut lower side stays below it; on floors in narrow boxes along each wall | corners and heaps, turned so that the lower side meets the wall |
-| Pale dust at the foot (`dust`) | 8, the photographs of dirt | 120 to 180, height times 0.5 | covers | the foot of coal, where a dark stain cannot be seen | under fallen plates, below a broken cap |
 | Damp runs (`damp`) | 8, photographs | 50 to 90, height times 2.0 | covers | walls in wet places, upright within 5 degrees, the upper third of the wall | under each crack that drips and at the caps that drip |
 | Lime and mineral runs (`mineral`) | 4, 2 photographs, 2 drawn | 30 to 70, height times 2.0 | covers, bumps | brick only, upright, seldom | below cracks and joints at j, o and v |
 | Rust runs (`rust`) | 8, photographs | 25 to 60, height times 2.0 | darkens | below straps, pipes, nails and hooks, upright, one for each | the slanting crack at k, below the iron wheels at b |
@@ -280,8 +384,6 @@ If it is over: stains that cover fade out beyond 10 m; then `covers` drops the w
 | Broken plaster (`plaster`) | 8, photographs | 40 to 90, height times 1.0 | covers, bumps | limewash and pale plaster only, any turn | the end of the brick at a and o |
 | Scratches by carts (`scratch`) | 8, drawn | 60 to 110, height times 0.25 | covers, bumps | posts and boards along the rails, 40 to 90 cm up, level within 8 degrees | beside the cart on its side at g and the loaded cart at b |
 | Chalk: tallies, arrows, rings, crosses, numbers (`chalk`) | 16, drawn | 18 to 45, height times 1.0 | covers | tallies on caps and posts at 120 to 180 cm, upright within 10 degrees, few | the wall of counts at a, arrows and rings on the way to the cage, the cage board |
-| Axe cuts (`axe`) | 8, drawn | 12 to 22, height times 1.0 | covers, bumps | posts and caps, any height, across the grain within 25 degrees | beside a notch or a wedge |
-| Drying cracks (`split`) | 8, drawn | 5 to 9, height times 8.0 | darkens | posts and caps, along the grain within 4 degrees | the post that has split, below its opening |
 | Hand prints, two of them too long (`hand`) | 8, drawn | 20 to 28, height times 1.0 | darkens | posts and door edges at 110 to 150 cm, the tips up within 35 degrees | the row on the lime at c and the long prints above the caps at m; never two of the same beside each other |
 | Boot marks, nailed, plain and wrapped (`boot`) | 8, drawn | 14 to 17, height times 2.0 | darkens | nowhere: a print without a next one looks wrong | trails of left and right 60 to 70 cm apart: out of the puddles, to the lamp board, to the bench |
 | Water edges (`water_edge`) | 4, drawn | 100 to 135, height times 1.0 | darkens | nowhere | round each of the six puddles, two or three that overlap where the water is wide, and one at the drain |
@@ -330,13 +432,13 @@ The blood of Texture Ninja lends only its outline to oil and drips; no red is ke
 
 | Largest side | Pictures | Plain RGBA on the card | Packed as BC7 |
 | ---: | ---: | ---: | ---: |
-| 2048 | 21 | 204 MB | 51 MB |
-| 1024 | 21 | 87 MB | 22 MB |
-| 512 | 21 | 22 MB | 5 MB |
+| 2048 | 17 | 204 MB | 51 MB |
+| 1024 | 17 | 70 MB | 17 MB |
+| 512 | 17 | 17 MB | 4 MB |
 
 Counted from the sizes, with all smaller pictures. 204 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
 
-**In the game's download:** 21.0 MB as PNG for the 18 pictures before axe cuts and cracks came in, measured. Dirt takes 7 MB and rust 6 MB of it. The photographs (552 MB) are only for making the sheets.
+**In the game's download:** at most about 33 MB as PNG, scaled up from the trial at an eighth; real grain may pack worse. The run prints the true size of each. The photographs (552 MB) are only for making the sheets.
 
 #### To run later
 
@@ -358,28 +460,13 @@ python -I tools/stain_sheets/stain_sheets.py --look
 python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out assets/gen/mine/CREDITS.md
 ```
 
-#### What the look showed
+#### What only a look can settle
 
-Three rounds, each kind on coal and shale at true scale, plain and as under a lamp, and on wood, brick and lime. The walls are pictures, not lit surfaces: shine and bumps are not judged.
-
-| Kind | What was wrong | What it is now |
-| --- | --- | --- |
-| Rust | Bright orange, one run purple | Brown to red brown, by `calm` in the list. On pale lime it is still the most colourful thing |
-| Dirt | Green and blue in it, straight upright sides | One dark brown grey, sides that fade. Clear on shale, wood and lime, **not to be seen on coal** |
-| Dust | Did not exist | New, for coal: the shapes of dirt in pale grey. **Not to be seen on shale**, where dirt works |
-| Soot | Small round blots in the middle of their cells | Fills its cell and thins out unevenly. Clear on shale, weak on coal |
-| Hands | Beads and a square palm | Palm with a hollow, creases and pressed edges. They hold at arm's length; a photograph would still be better |
-| Boots | Sole and heel far apart, dots like static | A pressed rim, a heel, nails with some missing. Good enough for the dark |
-| Scratches | Ruled sticks | Tapered, broken by the grain |
-| Lime runs, drawn | Claws | Thin runs with a crust. The two photographs are better |
-| Chalk | Even as paint | Broken by the wall. The wiped one is still a row of stripes |
-| Cracks | One had a field of specks | Clean |
-| Plaster, damp, oil, water edges, drips | Nothing that stopped them | As they were. Damp can hardly be seen on coal without its shine; oil and drips are flat shapes that live by their shine |
-
-#### What only the engine can settle
-
-- The strength of each kind (`opacity`), and the rust beside a picture of The Bunker.
+- Whether dirt and soot can be seen at all on coal. On the trial's coal colour they nearly vanish. There, damp by its shine, chalk and rust must carry the picture.
+- The strength of each kind (`opacity`), and whether rust is too orange beside The Bunker's.
+- Hands and boots: near enough to real at an arm's length, or only for the dark.
 - Whether bumps guessed from light and dark help plaster, or make it noisy under a moving lantern.
+- Dirt from walls outdoors is a little green. If it shows, give the kind a fixed `color`.
 
 ## 2. Bounced light
 
@@ -504,7 +591,9 @@ Budget **0.7 ms** (limit 0.49). **Measured:** 96 boxes of the mine's shape add 0
 
 ### How it works
 
-The table stands after the tone curve and `Post::saturation`, on values raised to 1/2.2, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
+**Step C1 is built,** see "What is built of the grade" below.
+
+The table stands after the tone curve and `Post::saturation`, on encoded values, before vignette, grain and the player's gamma. HPL3's place is not documented; its way of making the strip from a finished screenshot only fits this one.
 
 For a colour `x` from 0 to 1, in f64, `crates/tickora-render/src/grade.rs` (new):
 
@@ -532,7 +621,7 @@ pub fn mixed(tables: &[(&GradeTable, f32)]) -> GradeTable;
 
 The grade is not the place to repair exposure. For the mine:
 
-- Try a `WHITE_POINT` of 3.5 with `EXPOSURE_AT_LOW_WHITE` on the ten pictures. Parts lit between 0.05 and 0.2 stay as they are; what shines burns out at light 5.3 instead of 11.2. That is the hard lamp of the store pictures.
+- `WHITE_POINT` and `EXPOSURE_AT_LOW_WHITE` are set with the lamps in one step, step 1 of [bunker-look-order.md](bunker-look-order.md); the reasons and the sums are in "The light, in numbers" of [mine-look.md](mine-look.md). What shines burns out at light 1.5 instead of 11.2.
 - Bloom's threshold follows the white point, as [phase-8-exposure-fog-volumes.md](phase-8-exposure-fog-volumes.md) asks.
 - Each place of `places.json` gets one look; tiles are the boxes. Fades take 1.5 seconds. Start with five looks (brick, coal, lime, machine room, wet) and not nineteen.
 
@@ -551,7 +640,37 @@ Budget **0.2 ms** (limit 0.14); estimate 0.1: one filtered read of a small volum
 | Turned strip | `x.png: its blue grows downwards. Red goes right, green down, blue from tile to tile.` |
 | Missing file | `look_area "Pump room": grades/pump.grade.json is not there. The level's grade is used.` |
 
+### What is built of the grade
+
+Step C1. The code: `crates/tickora-render/src/grade.rs` (the formula, the table, the mix), `renderer/post.rs` (`fs_graded`), `Effects::grade` in `Scene3`, `crates/tickora-mine/src/look/grading.rs` (the mine's numbers).
+
+- **No grade** goes through the shader entry point of before. A grade has its own, `fs_graded`, built when a scene first has one; loading the mine builds it.
+- **Order:** tone curve, saturation and cool shadows, encode at 2.2, table, back to light, vignette and grain, encode at the player's gamma. So the brightness slider moves the graded picture and not the place where the table is read.
+- **The noise** against bands is a quarter of a step to either side, so black stays 0. Grain with smooth edges is laid later, as before.
+- **The table is sent again** only when the scene holds another one. `mixed` divides by the sum of the shares, so they need not sum to 1.
+- **`picture` is left out** of `Grade` until C3 reads strips. `GradeTable` keeps its cells to itself, so no table of a wrong size can be made.
+- **The switch "Colour grade"** of the mine's menu, which was there, now takes the table out too. No new switch.
+
+**How the mine's numbers were found.** In five store pictures of The Bunker and two frames of its gameplay video, the mean colour of all pixels was taken by lightness (Lab), and the twelve numbers were fitted to it on seven views of ours, with these held: black stays 0, the share of black stays, no grey turns green, no colour reaches 255 by the grade. Then they were rounded by hand.
+
+| Lightness L | The Bunker, store pictures, a and b | Ours without, `open_e_poles` | Ours with |
+| --- | --- | --- | --- |
+| 8 to 16 | 2.3 to 2.8, -2.6 to -1.3 | 0.4, -0.5 | 3.3, -1.2 |
+| 16 to 28 | 3.6 to 4.8, 0.9 to 2.3 | 3.2, 7.1 | 7.1, 7.0 |
+| 28 to 45 | 6 to 12, 10 to 17 | 6.6, 18.0 | 11.4, 18.5 |
+| 45 to 70 | 9 to 14, 23 to 39 | 9.0, 26.1 | 14.0, 29.0 |
+
+The Bunker's column is its store pictures 0, 2 and 4: picture 1 is lit by red light and picture 3 is the inventory. A higher a is redder, a lower b is bluer: a little of both is purple. Both columns of ours are rendered, with `work/kit-made-29`.
+
+**Seen** (`work/night-look/grade.jpg`, six views). By the open lantern the spread of hue goes from 8, 9 and 22 degrees to 13, 13 and 27, where The Bunker has 15 to 17 by a flame. Shade and haze lose their blue-grey for a dull purple; walls by the flame turn from beige to amber. Black under 8 of 255 stays within 3 points of what it was. In grey the picture is the same as before: what read still reads, and the pale poles are still the brightest thing beside the flame. The grade does not mend that, nor the hard shadows. In the lamp room above ground, which is warm all over, it only makes the wood redder.
+
+**Checked:** nine views at 1920x1080 without a grade are the same pictures as those of the commit before, pixel for pixel.
+
+**Cost,** RTX 3060, 1920x1080, the boarded road (`mine_walk_cost look 1 8 90 --frames 2500`, with and `--without grade`, four times each, the last half counted): the pass takes 0.130 ms with the grade and 0.090 without, so the grade adds 0.04 ms, where 0.2 was allowed. For a GTX 1080 the sum is 0.06 ms; none has run it. Other builds ran through part of the first two rounds and not through the last two; all four agree to 0.001 ms. The slowest place of the mine was not timed again. Sending the table while two looks fade is not measured: nothing fades before C4.
+
 ## 4. Depth in walls
+
+**Built:** what stands, what it costs and where it differs from this chapter is in [depth-in-walls.md](depth-in-walls.md).
 
 ### Which depth goes where
 
@@ -802,7 +921,7 @@ Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passe
 | B3 | **Gobos and new hollows.** `R/bake.rs`, boxes for the slot | A slotted lamp on a floor; the slot's back | A half covered gobo gives half the bounce within 3%. Old bakes without gobos keep their bytes |
 | B4 | **For levels.** Kind `light_box`, laying, baking in the editor, `near`, the error when packing | Before and after in the editor | An old file is named. With 200 boxes a walk shows no jump above 1 of 255 |
 | **C1** | **One grade for the picture.** `R/grade.rs`, `R/renderer/post.rs`, `Effects` | One view with five grades, side by side | A neutral grade changes no pixel by more than 1, no grade changes none. Every graded pixel is within 1 of the f64 formula, within 3 beside a clamp |
-| C2 | **White point and exposure on the ten pictures** | A sheet: 11.2 and 1.0 against 3.5 and 0.66, with the share of black | Light of 0.05 and of 0.2 stays within 2 of 255. Felipe picks |
+| C2 | **White point and exposure on the ten pictures.** Now a check of step 1 of the order, not a choice between two sets | A sheet: today's set against 1.137 and 0.75 with the new lamps, with the share of black | The wall point of "The light, in numbers" comes out within 3 of 255 of its three sums. At least 15% black with bulbs on |
 | C3 | **Strips.** Reading, writing, finding | A screenshot changed in paint.net, and the game with it | An unpainted strip is neutral within 1. A turned or scaled one is refused |
 | C4 | **Looks for places.** `tickora-core/src/area.rs`, the mine's five looks | A walk from coal to lime, nine frames | Weights sum to 1 at each tick, turning back never jumps. Save and load in the middle of a fade: same hash and picture |
 | C5 | **In levels and the editor.** `grade` of the world, `look_area`, the panel | Wheels moving the picture | A level without `look_area` keeps its hash |
@@ -810,7 +929,7 @@ Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passe
 | D2 | **Stains move with it** | A chalk cross on brick, from two sides | The cross stays on its brick within 1 pixel |
 | D3 | **Height pictures from the scans.** `tools/surface_bake`, `tools/scan_import/walls.py` | Camera 4: shape only, relief only, both | What the wall's grid already has is gone from the height: their correlation is under 0.1 |
 | D4 | **Setting and limit.** Off, simple, full | The three side by side | Under the limit |
-| **E1** | **Dust.** `R/renderer/dust.rs`, bindings visible to vertices | The beam in a black tunnel, without and with | Outside the cone and in shadow byte for byte as without. Moving 10 m shows no jump. Tick 0 equals tick 16384. The same tick gives the same bytes |
+| **E1** | **Dust at a lamp and in the beam.** `R/renderer/dust.rs`, bindings visible to vertices; boxes fixed at lamps, sizes of `DUST_SIZE` | A bulb's pool and the beam in a black tunnel, without and with | Outside the cone and in shadow byte for byte as without. Moving 10 m shows no jump. Tick 0 equals tick 16384. The same tick gives the same bytes |
 | E2 | **Particles as numbers.** `crates/tickora-particles` | A sheet of the cloud at 12 ages | Tick 600 alone equals tick 600 after 599 others |
 | E3 | **Falls in the mine.** `R/renderer/clear.rs` | A roof falling, in nine frames | No hard line at a wall. The mine's hash is unchanged |
 | E4 | **Drops.** `tickora_core::drip`, the kind, the mine's puddles | A drop from hanging to ring | The sound's tick is the tick it lands. A note that stops the world stops it |
@@ -836,6 +955,12 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | Steps 13 to 15 | Dust waits for particles and objects step 12 | Dust, falls and `drip` wait for neither. Only the kind `particles` does |
 | Time budget | Decals 0.6 ms | 1.0 ms |
 | "Particles", why no bouncing | Drips are one of six ready emitters | Drops are a kind of their own, tied to their sound |
+| Materials | Four kinds of drawing | A fifth, `layers`: three layers of colour, surface and bumps mixed by the corner colour, blend smoothness 0.25, for walls, roofs and floors. Open choice, see [bunker-look-order.md](bunker-look-order.md) |
+| "Decals", the matte part | A decal shows the wall's highlight through as far as it is clear | A stain that covers brings its own `rough`, mixed by opacity, as the game blends gloss |
+| Dust | A box round the eye, 2,000 motes | Boxes at lamps, 80 specks and 5 clouds each; no box round the eye |
+| Limits | Decals of 300 triangles, 2,000 by setting | 500 |
+| Reflections from probes | As planned | Scaled by `diffuse / (diffuse + specular)`, as the game does |
+| Encode | A 2.2 power | The exact sRGB curve as a setting of the scene; the player's gamma on top |
 
 `mine-look.md` is corrected. `phase-8-ambient-probes.md`: a mine whose bulbs have gobos cannot be baked before B3.
 
@@ -853,7 +978,7 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | "The drop and its sound disagree" | One function for both; in the mine the puddle is picked earlier |
 | "Relief at arm's length will boil" | `from_eye` in the vertex stage. Still to be seen in D1 |
 | "The budget only works on paper" | Yes. Each step has a limit that fails, and the order of what gives way is written |
-| "Five new effects on code that has never compiled" | B and C do not need that code; A, D and E wait for it |
+| "Five new effects on code that has never compiled" | That code is built since |
 | "Dust in a mine at rest looks like snow" | Possible. `dust` is one slider, the mine starts at 0.3, and Felipe judges E1 before it goes in |
 
 ## Risks

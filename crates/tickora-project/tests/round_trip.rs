@@ -11,7 +11,7 @@ use tickora_project::{
 const SEED: u64 = 20;
 const LEVELS: usize = 10_000;
 const MOST_OBJECTS: u32 = 8;
-const BYTES_ON_EVERY_SYSTEM: u64 = 0xd9e6_9f1e_ded0_9f53;
+const BYTES_ON_EVERY_SYSTEM: u64 = 0x4b6d_b4da_0b7e_9ddf;
 
 fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     for last in (1..items.len()).rev() {
@@ -172,7 +172,7 @@ fn a_thousand_levels_with_lines_come_back_with_the_same_bytes() {
             let id = level.fresh_id(kind.name(), &mut rng);
             let mut object = Object::new(id, kind.name(), support::place(&mut rng));
             support::fill(&kinds, kind, &mut rng, &mut object);
-            if ["door", "trigger"].contains(&kind.name()) {
+            if ["arrival", "door", "trigger"].contains(&kind.name()) {
                 object.turn = Default::default();
             }
             object.set_on(lines::lines(&mut rng, kind)).unwrap();

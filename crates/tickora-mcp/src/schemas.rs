@@ -21,7 +21,22 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_place_object"
         | "tickora_set_object"
         | "tickora_set_level"
+        | "tickora_new_level"
         | "tickora_delete_object" => linkable(level_step()),
+        "tickora_copy_objects" => linkable(copied_objects()),
+        "tickora_set_event" => linkable(event_step()),
+        "tickora_read_script" => linkable(script()),
+        "tickora_write_script" => linkable(script_step()),
+        "tickora_check" => linkable(checked()),
+        "tickora_read_material" => linkable(material()),
+        "tickora_set_material" => linkable(material_step()),
+        "tickora_read_item" => linkable(carried("items")),
+        "tickora_read_meter" => linkable(carried("meters")),
+        "tickora_set_item" | "tickora_set_meter" => linkable(carried_step()),
+        "tickora_new_project" => linkable(new_project()),
+        "tickora_delete_file" | "tickora_set_project" => linkable(asked()),
+        "tickora_play" => linkable(playing()),
+        "tickora_package" => linkable(packing()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
         "tickora_level_picture" => linkable(level_picture()),
@@ -506,7 +521,12 @@ fn opened_project() -> Value {
         json!({
             "path": text(),
             "name": text(),
+            "settings": { "type": "object" },
             "first_level": nullable(text()),
+            "many_deletes": object(
+                json!({ "rule": { "type": "string", "enum": ["allow", "ask", "deny"] }, "above": count() }),
+                &[],
+            ),
             "levels": list(level),
             "warnings": list(text()),
             "unsaved": list(text()),
@@ -583,7 +603,9 @@ fn kinds() -> Value {
 
 fn level_step() -> Value {
     let mut changed = nullable(level_object());
-    changed["description"] = json!("The object as it is now; null after a delete.");
+    changed["description"] = json!("The object as it is now; null after a delete and for several.");
+    let mut objects = list(level_object());
+    objects["description"] = json!("The first 100 of several, as they are now.");
     let mut step = nullable(text());
     step["description"] = json!("The name of the step; null when nothing changed.");
     object(
@@ -591,8 +613,210 @@ fn level_step() -> Value {
             "step": step,
             "level": text(),
             "object": changed,
+            "objects": objects,
+            "total": count(),
+            "truncated": flag(),
+            "answer": answer(),
+            "question": nullable(count()),
+            "mistakes": list(text()),
             "unsaved": list(text()),
         }),
+        &[
+            "objects",
+            "total",
+            "truncated",
+            "answer",
+            "question",
+            "mistakes",
+        ],
+    )
+}
+
+fn copied_objects() -> Value {
+    object(
+        json!({
+            "step": text(),
+            "level": text(),
+            "objects": list(json!({ "type": "object" })),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn event_step() -> Value {
+    let plain = || {
+        json!({
+            "object": text(),
+            "action": text(),
+            "say": text(),
+            "wait": number(),
+            "then": text(),
+            "remember": text(),
+        })
+    };
+    let asked = object(
+        json!({ "object": text(), "reads": text(), "remembered": text(), "has": text(), "least": count(), "not": flag() }),
+        &["object", "reads", "remembered", "has", "least", "not"],
+    );
+    let can_be_left_out = ["object", "action", "say", "wait", "then", "remember"];
+    let inside = object(plain(), &can_be_left_out);
+    let mut step = plain();
+    step["only_if"] = asked;
+    step["otherwise"] = list(inside);
+    let conditions = ["only_if", "otherwise"];
+    let step = object(step, &[&can_be_left_out[..], &conditions].concat());
+    let mut steps = list(step);
+    steps["description"] = json!("Left out for a function that is more than a list of steps.");
+    let event = object(
+        json!({ "when": text(), "once": flag(), "function": text(), "do": steps }),
+        &["do"],
+    );
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "events": list(event),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn script() -> Value {
+    let shown =
+        json!({ "level": text(), "file": text(), "text": nullable(text()), "files": list(text()) });
+    object(shown, &[])
+}
+
+fn script_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "file": text(),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn material() -> Value {
+    let properties = json!({
+        "materials": list(text()),
+        "values": { "type": "object" },
+        "file": text(),
+        "text": text(),
+        "mistakes": list(text()),
+        "notes": list(text()),
+    });
+    let optional = ["materials", "values", "file", "text", "mistakes", "notes"];
+    object(properties, &optional)
+}
+
+fn material_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "file": text(),
+            "text": text(),
+            "mistakes": list(text()),
+            "notes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn carried(names: &str) -> Value {
+    let properties = json!({
+        names: list(text()),
+        "values": { "type": "object" },
+        "file": text(),
+        "text": text(),
+        "warnings": list(text()),
+    });
+    object(properties, &[names, "values", "file", "text", "warnings"])
+}
+
+fn carried_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "file": text(),
+            "text": text(),
+            "warnings": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn new_project() -> Value {
+    let mut schema = opened_project();
+    schema["properties"]["next"] = list(text());
+    schema
+}
+
+fn answer() -> Value {
+    json!({ "type": "string", "enum": ["yes", "no", "waiting"] })
+}
+
+fn asked() -> Value {
+    object(
+        json!({
+            "answer": answer(),
+            "done": nullable(text()),
+            "question": nullable(count()),
+            "settings": { "type": "object" },
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn playing() -> Value {
+    object(
+        json!({
+            "playing": flag(),
+            "in": nullable(text()),
+            "answer": answer(),
+            "question": nullable(count()),
+            "level": nullable(text()),
+            "ticks": count(),
+            "kept": nullable(text()),
+            "broke": nullable(text()),
+        }),
+        &["answer", "question"],
+    )
+}
+
+fn packing() -> Value {
+    object(
+        json!({
+            "state": { "type": "string", "enum": ["building", "done"] },
+            "archive": nullable(text()),
+            "told": nullable(text()),
+        }),
+        &[],
+    )
+}
+
+fn checked() -> Value {
+    let function = object(
+        json!({
+            "name": text(),
+            "file": text(),
+            "line": nullable(count()),
+            "run_by": list(text()),
+        }),
+        &[],
+    );
+    object(
+        json!({ "level": text(), "mistakes": list(text()), "functions": list(function) }),
         &[],
     )
 }
@@ -603,6 +827,9 @@ fn taken_step() -> Value {
             "step": text(),
             "levels": list(text()),
             "scripts": list(text()),
+            "materials": list(text()),
+            "items": list(text()),
+            "meters": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),
@@ -612,7 +839,10 @@ fn taken_step() -> Value {
 }
 
 fn saved_project() -> Value {
-    object(json!({ "path": text(), "written": list(text()) }), &[])
+    object(
+        json!({ "path": text(), "written": list(text()), "warnings": list(text()) }),
+        &[],
+    )
 }
 
 fn level_picture() -> Value {

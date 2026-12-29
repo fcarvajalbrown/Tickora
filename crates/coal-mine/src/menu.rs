@@ -1,5 +1,5 @@
 use tickora_app::menu::{self, Book};
-use tickora_mine::{Outcome, Words};
+use tickora_mine::{Language, Outcome, Words};
 
 use crate::settings::Field;
 
@@ -59,6 +59,7 @@ pub enum Page {
     Settings(Tab),
     Controls,
     Credits,
+    Language,
     Confirm(Ask),
 }
 
@@ -79,6 +80,7 @@ pub enum Item {
     MainMenu,
     Quit,
     Set(Field),
+    Speak(Language),
     Back,
     No,
     Yes,
@@ -96,6 +98,8 @@ impl Item {
             Item::MainMenu => Words::new("MAIN MENU", "MENÚ PRINCIPAL"),
             Item::Quit => Words::new("QUIT", "SALIR"),
             Item::Set(field) => field.label(),
+            Item::Speak(Language::English) => Words::same("ENGLISH"),
+            Item::Speak(Language::Spanish) => Words::same("ESPA\u{d1}OL"),
             Item::Back => Words::new("BACK", "VOLVER"),
             Item::No => Words::same("NO"),
             Item::Yes => Words::new("YES", "SÍ"),
@@ -118,12 +122,13 @@ const PAUSE: [Item; 6] = [
     Item::MainMenu,
     Item::Quit,
 ];
-const GRAPHICS: [Item; 17] = [
+const GRAPHICS: [Item; 18] = [
     Item::Set(Field::Quality),
     Item::Set(Field::Shadows),
     Item::Set(Field::ShadowFilter),
     Item::Set(Field::ContactShadows),
     Item::Set(Field::NormalMaps),
+    Item::Set(Field::Relief),
     Item::Set(Field::Specular),
     Item::Set(Field::RealSurfaces),
     Item::Set(Field::SmoothEdges),
@@ -137,9 +142,11 @@ const GRAPHICS: [Item; 17] = [
     Item::Set(Field::BeamPattern),
     Item::Back,
 ];
-const DISPLAY: [Item; 6] = [
+const DISPLAY: [Item; 8] = [
     Item::Set(Field::Language),
     Item::Set(Field::Fullscreen),
+    Item::Set(Field::ResolutionScale),
+    Item::Set(Field::ViewWidth),
     Item::Set(Field::Brightness),
     Item::Set(Field::VSync),
     Item::Set(Field::FrameLimit),
@@ -154,6 +161,10 @@ const CONTROLS: [Item; 4] = [
 ];
 const ENGINE: [Item; 3] = [Item::Set(Field::View), Item::Set(Field::Stats), Item::Back];
 const BACK: [Item; 1] = [Item::Back];
+const LANGUAGES: [Item; 2] = [
+    Item::Speak(Language::English),
+    Item::Speak(Language::Spanish),
+];
 const CONFIRM: [Item; 2] = [Item::No, Item::Yes];
 const END: [Item; 2] = [Item::Restart, Item::MainMenu];
 
@@ -169,6 +180,7 @@ impl Book for MineBook {
             View::Pause => &PAUSE,
             View::Page(Page::Settings(tab)) => tab.items(),
             View::Page(Page::Controls | Page::Credits) => &BACK,
+            View::Page(Page::Language) => &LANGUAGES,
             View::Page(Page::Confirm(_)) => &CONFIRM,
             View::End(_) => &END,
         }

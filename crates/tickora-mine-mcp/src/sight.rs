@@ -19,6 +19,36 @@ pub struct Sighting {
     pub feet_in_the_picture: bool,
 }
 
+fn changed_rows(renderer: &Renderer, scene: &Scene3) -> Result<Vec<usize>, String> {
+    let mut empty = scene.clone();
+    creature::vanish(&mut empty);
+    let picture = |scene: &Scene3| {
+        let (width, height) = PICTURE;
+        renderer
+            .render3(
+                scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                width,
+                height,
+            )
+            .map(|(image, _)| image.pixels)
+    };
+    let (with, without) = (picture(scene)?, picture(&empty)?);
+    let row_bytes = PICTURE.0 as usize * 4;
+    Ok(with
+        .chunks_exact(row_bytes)
+        .zip(without.chunks_exact(row_bytes))
+        .map(|(with, without)| {
+            with.chunks_exact(4)
+                .zip(without.chunks_exact(4))
+                .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) >= PLAIN_TO_THE_EYE))
+                .count()
+        })
+        .collect())
+}
+
 impl Sighting {
     pub fn places(mine: &Mine) -> Sighting {
         let eye = look::eye(mine);
@@ -39,34 +69,13 @@ impl Sighting {
     }
 
     pub fn drawn(renderer: &Renderer, mine: &Mine, scene: &Scene3) -> Result<Sighting, String> {
-        let mut empty = scene.clone();
-        creature::vanish(&mut empty);
-        let picture = |scene: &Scene3| {
-            let (width, height) = PICTURE;
-            renderer
-                .render3(
-                    scene,
-                    &scene.camera,
-                    ViewMode::Lit,
-                    &Display::default(),
-                    width,
-                    height,
-                )
-                .map(|(image, _)| image.pixels)
-        };
-        let (with, without) = (picture(scene)?, picture(&empty)?);
-        let row_bytes = PICTURE.0 as usize * 4;
-        let rows: Vec<usize> = with
-            .chunks_exact(row_bytes)
-            .zip(without.chunks_exact(row_bytes))
-            .map(|(with, without)| {
-                with.chunks_exact(4)
-                    .zip(without.chunks_exact(4))
-                    .filter(|(a, b)| (0..3).any(|i| a[i].abs_diff(b[i]) >= PLAIN_TO_THE_EYE))
-                    .count()
-            })
-            .collect();
-        let last_rows = &rows[rows.len() - EDGE_ROWS..];
+        let mut without_shadows = scene.clone();
+        for spot in &mut without_shadows.spots {
+            spot.cast_shadows = false;
+        }
+        let rows = changed_rows(renderer, scene)?;
+        let of_the_body = changed_rows(renderer, &without_shadows)?;
+        let last_rows = &of_the_body[of_the_body.len() - EDGE_ROWS..];
         Ok(Sighting {
             share: rows.iter().sum::<usize>() as f64 / f64::from(PICTURE.0 * PICTURE.1),
             feet_in_the_picture: last_rows.iter().all(|shown| *shown < LEAST_PER_ROW),

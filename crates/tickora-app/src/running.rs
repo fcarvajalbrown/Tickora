@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use winit::event::{MouseButton, MouseScrollDelta};
 
 use crate::device::Audio;
-use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, advance};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, Place, advance};
 use crate::input::Held;
 use crate::options::Options;
 use crate::pad::{Device, PadEvent, Pads, Sticks};
@@ -21,6 +21,7 @@ pub struct Running<G: Game> {
     mouse_held: bool,
     buttons: Held<MouseButton>,
     pads: Pads,
+    loaded_for: Vec<u64>,
 }
 
 impl<G: Game> Running<G> {
@@ -37,8 +38,15 @@ impl<G: Game> Running<G> {
             mouse_held: false,
             buttons: Held::default(),
             pads: Pads::default(),
+            loaded_for: Vec::new(),
             game,
         })
+    }
+
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        self.game.change(place)?;
+        self.game.stage_mut().was_changed();
+        Ok(())
     }
 
     pub fn open_sound(&mut self) {
@@ -108,6 +116,11 @@ impl<G: Game> Running<G> {
         self.settle(action)
     }
 
+    pub fn close(&mut self) -> Action {
+        let action = self.game.close();
+        self.settle(action)
+    }
+
     pub fn wheel(&mut self, turn: MouseScrollDelta) {
         if self.game.stage().focused() {
             self.game.wheel(turn);
@@ -161,11 +174,15 @@ impl<G: Game> Running<G> {
 
     pub fn frame(&mut self, elapsed: Duration) -> Action {
         self.game.stage_mut().frame_time(elapsed);
+        let had_a_screen = self.game.running() && !self.game.wants_mouse();
         let audio = &mut self.audio;
         advance(&mut self.game, elapsed, |sim, restarted| {
             audio.tick(sim, restarted);
         });
         self.game.stage_mut().save_if_due(Instant::now());
+        if had_a_screen && self.game.running() && self.game.wants_mouse() {
+            return self.settle(Action::TakeMouse);
+        }
         self.let_go(Action::Stay)
     }
 
@@ -175,9 +192,18 @@ impl<G: Game> Running<G> {
     }
 
     pub fn everything(&mut self, width: u32, height: u32) -> Picture {
+        let shaders = self.game.shaders();
+        if !self.loaded_for.contains(&shaders) {
+            self.loaded_for.push(shaders);
+        }
         let mut picture = self.draw(width, height);
         self.game.preload(&mut picture.scene);
         picture
+    }
+
+    pub fn to_load(&mut self, width: u32, height: u32) -> Option<Picture> {
+        let is_new = !self.loaded_for.contains(&self.game.shaders());
+        is_new.then(|| self.everything(width, height))
     }
 
     fn settle(&mut self, action: Action) -> Action {
@@ -219,6 +245,7 @@ mod tests {
     use super::*;
     use crate::pad::{Axis, Names, PadButton, PadInput};
     use crate::session;
+    use crate::stage::DARK_AFTER;
     use crate::toy::Toy;
 
     const FRAME: Duration = Duration::from_millis(20);
@@ -247,6 +274,23 @@ mod tests {
         running.focus(true);
         running.frame(FRAME);
         assert_eq!(running.game().stage().ticks(), 1);
+    }
+
+    #[test]
+    fn a_long_tick_waits_until_the_dark_picture_was_shown_and_no_tick_is_caught_up() {
+        let mut running = playing();
+        running.game_mut().loads_after = Some(3);
+        let step = |running: &mut Running<Toy>, elapsed: Duration| {
+            running.frame(elapsed);
+            let stage = running.game().stage();
+            (stage.ticks(), stage.darkness())
+        };
+        assert_eq!(step(&mut running, Duration::from_millis(90)), (3, 0.0));
+        assert_eq!(step(&mut running, DARK_AFTER / 2), (3, 0.5));
+        assert_eq!(step(&mut running, DARK_AFTER), (3, 1.0));
+        assert_eq!(step(&mut running, FRAME), (4, 0.0));
+        assert_eq!(step(&mut running, Duration::from_secs(5)), (4, 0.0));
+        assert_eq!(step(&mut running, FRAME).0, 5);
     }
 
     #[test]
@@ -282,6 +326,11 @@ mod tests {
         assert_eq!(running.frame(FRAME), Action::ReleaseMouse);
         assert_eq!(running.frame(FRAME), Action::Stay);
         assert_eq!(running.click(), Action::TakeMouse);
+    }
+
+    #[test]
+    fn closing_the_window_ends_a_game_that_does_not_ask() {
+        assert_eq!(playing().close(), Action::Quit);
     }
 
     #[test]
@@ -367,6 +416,19 @@ mod tests {
         assert_eq!(running.game().stage().size(), (640, 360));
         assert_ne!(running.draw(320, 200).scene.ambient, [1.0; 3]);
         assert_eq!(running.game().stage().size(), (320, 200));
+    }
+
+    #[test]
+    fn a_setting_that_needs_other_shaders_is_loaded_once_when_it_is_switched() {
+        let mut running = playing();
+        assert!(running.to_load(640, 360).is_some());
+        assert!(running.to_load(640, 360).is_none());
+        running.game_mut().shaders = 1;
+        let loaded = running.to_load(640, 360);
+        assert_eq!(loaded.unwrap().scene.ambient, [1.0; 3]);
+        assert!(running.to_load(320, 200).is_none());
+        running.game_mut().shaders = 0;
+        assert!(running.to_load(640, 360).is_none());
     }
 
     #[test]

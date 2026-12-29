@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tickora_assets::{AssetError, AssetPath, AssetSet, Folder, Problem, pack};
 use tickora_audio::Pick;
-use tickora_render::{Image, Material};
+use tickora_render::{Drawn, Image, Material};
 
 type Files = BTreeMap<AssetPath, Vec<u8>>;
 
@@ -524,6 +524,90 @@ fn a_material_file_decides_and_one_with_a_mistake_is_named_and_left_out() {
     );
 }
 
+fn with_layers(names: &str) -> AssetSet {
+    let mut files = whole();
+    let stone = files[&path("textures/stone.png")].clone();
+    files.insert(path("textures/dust.png"), stone.clone());
+    files.insert(path("textures/rough.png"), stone.clone());
+    files.insert(path("normals/broken.png"), stone);
+    for (name, text) in [
+        (
+            "stone",
+            format!(r#""drawn": "layers", "smoothness": 0.5, "layers": {names}"#),
+        ),
+        (
+            "broken",
+            r#""rough": 0.5, "surface_picture": "textures/rough.png""#.to_string(),
+        ),
+        (
+            "again",
+            r#""drawn": "layers", "layers": ["broken", "dust", "broken"]"#.to_string(),
+        ),
+    ] {
+        let text = format!(r#"{{"format": "tickora-material", "version": 0, {text}}}"#);
+        files.insert(
+            path(&format!("materials/{name}.material.json")),
+            text.into(),
+        );
+    }
+    let root = on_disk(&format!("layers-{}", names.len()), &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    set
+}
+
+#[test]
+fn a_material_of_layers_brings_the_pictures_and_numbers_of_its_three_materials() {
+    let set = with_layers(r#"["broken", "dust", "broken"]"#);
+    assert_eq!(set.faults, Vec::new());
+    let mixing = set.material("stone").unwrap();
+    assert_eq!((mixing.drawn, mixing.smoothness), (Drawn::Layers, 0.5));
+    assert_eq!(set.material("stone#layer1").unwrap().rough, 0.5);
+    assert_eq!(set.material("stone#layer3").unwrap().rough, 0.5);
+    let dust = set.texture("dust").unwrap();
+    assert!(Arc::ptr_eq(
+        &set.texture("stone#layer2").unwrap().image,
+        &dust.image
+    ));
+    for picture in [
+        "stone#layer1#surface",
+        "stone#layer1#bumps",
+        "stone#layer3#bumps",
+    ] {
+        assert!(set.texture(picture).is_ok(), "{picture}");
+    }
+    assert!(set.texture("stone#layer2#bumps").is_err());
+    told(
+        &set.dropped,
+        &["cube.glb", "no colour painted", "\"stone\""],
+    );
+    let set = set.with_normal_maps();
+    let cube = set.mesh("cube").unwrap();
+    let stone = cube.primitives.iter().find(|part| part.material == "stone");
+    assert!(stone.unwrap().normal_map.is_some());
+}
+
+#[test]
+fn a_layer_that_is_not_there_is_named_and_another_layer_stands_in() {
+    let set = with_layers(r#"["gone", "again", "broken"]"#);
+    assert_eq!(set.faults.len(), 2, "{:?}", set.faults);
+    told(
+        &set.faults,
+        &[
+            "materials/stone.material.json",
+            "its layer 1 is the material \"gone\", which does not exist",
+            "\"broken\" is shown in its place",
+        ],
+    );
+    told(
+        &set.faults,
+        &["layer 2", "\"again\"", "made of layers itself"],
+    );
+    assert_eq!(set.material("stone#layer1").unwrap().rough, 0.5);
+    let none = with_layers(r#"["gone", "gone", "gone!"]"#);
+    told(&none.faults, &["that part is drawn white"]);
+}
+
 #[test]
 fn files_that_no_list_names_are_found_in_folders_and_packs() {
     let mut files = whole();
@@ -730,4 +814,33 @@ fn a_picture_that_cannot_be_used_is_told_once_and_harms_only_its_users() {
     }
     let stone = &set.texture("stone").unwrap().image;
     assert!(Arc::ptr_eq(stone, &set.texture("e").unwrap().image));
+}
+
+#[test]
+fn a_height_picture_reaches_its_material_and_the_layers_that_use_it() {
+    let mut files = whole();
+    let stone = files[&path("textures/stone.png")].clone();
+    files.insert(path("heights/stone.png"), stone);
+    let even = Image::new(2, 2, vec![90; 16]).unwrap().to_png().unwrap();
+    files.insert(path("heights/even.png"), even);
+    let wasted = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/even.png""#;
+    files.insert(path("materials/wasted.material.json"), material_of(wasted));
+    let raised = r#""rough": 1, "bumps_picture": "textures/stone.png", "height_picture": "heights/stone.png", "depth": 2"#;
+    files.insert(path("materials/raised.material.json"), material_of(raised));
+    let mixed = r#""drawn": "layers", "layers": ["raised", "stone", "raised"]"#;
+    files.insert(path("materials/mixed.material.json"), material_of(mixed));
+    let root = on_disk("heights", &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    for name in ["raised", "mixed#layer1", "mixed#layer3"] {
+        assert!(set.texture(&format!("{name}#height")).is_ok(), "{name}");
+        assert_eq!(set.material(name).unwrap().depth, 2.0, "{name}");
+    }
+    assert!(set.texture("mixed#layer2#height").is_err());
+    let warnings: Vec<String> = set.warnings().map(|one| one.to_string()).collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].contains("one height everywhere"),
+        "{warnings:?}"
+    );
 }

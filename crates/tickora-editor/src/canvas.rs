@@ -23,9 +23,18 @@ pub struct Canvas {
     pixels: (u32, u32),
     inspector: Inspector,
     timed: Option<OffscreenSurface>,
+    built_for: Option<Version>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Version {
+    pub revision: u64,
+    pub previews: u64,
+    pub assets_read: u64,
 }
 
 pub struct Shot<'a> {
+    pub version: Version,
     pub camera: PerspectiveCamera,
     pub seen_from: PerspectiveCamera,
     pub shade: Shade,
@@ -41,14 +50,16 @@ fn filter(drawn: (u32, u32), shown: (u32, u32)) -> wgpu::FilterMode {
     }
 }
 
-fn drawn_size((width, height): (u32, u32)) -> Result<(u32, u32), String> {
-    surface_size(width, height).ok_or_else(|| "the panel has no room for a picture".to_string())
+fn drawn_size(renderer: &Renderer, (width, height): (u32, u32)) -> Result<(u32, u32), String> {
+    let most = renderer.graphics().largest_side();
+    surface_size(width, height, most)
+        .ok_or_else(|| "the panel has no room for a picture".to_string())
 }
 
 impl Canvas {
     pub fn new(graphics: &Graphics, pixels: (u32, u32)) -> Result<Canvas, String> {
         let renderer = Renderer::on_device(&graphics.device);
-        let (width, height) = drawn_size(pixels)?;
+        let (width, height) = drawn_size(&renderer, pixels)?;
         let surface = renderer.offscreen(width, height)?;
         let panels = graphics.panels.clone();
         let texture = panels.renderer.write().register_native_texture(
@@ -64,6 +75,7 @@ impl Canvas {
             pixels,
             inspector: Inspector::new(&graphics.device),
             timed: None,
+            built_for: None,
         })
     }
 
@@ -75,7 +87,7 @@ impl Canvas {
         if pixels == self.pixels {
             return Ok(());
         }
-        let (width, height) = drawn_size(pixels)?;
+        let (width, height) = drawn_size(&self.renderer, pixels)?;
         self.renderer
             .resize_offscreen(&mut self.surface, width, height)?;
         self.panels
@@ -93,6 +105,10 @@ impl Canvas {
 
     pub fn size(&self) -> (u32, u32) {
         self.surface.size()
+    }
+
+    pub fn pictures_sent(&self) -> u32 {
+        self.surface.cost().textures_uploaded
     }
 
     pub fn preload(&mut self, everything: &Picture) -> Result<(), String> {
@@ -147,6 +163,10 @@ impl Canvas {
         let (width, height) = self.surface.size();
         let camera = shot.camera;
         let level = LevelView::new(source, Lens::new(camera, width, height));
+        if self.built_for != Some(shot.version) {
+            self.renderer.build_lamp_boxes_ahead(level.scene());
+            self.built_for = Some(shot.version);
+        }
         if shot.shade == Shade::Cost {
             self.draw_the_cost(&level, &camera)?;
         } else {

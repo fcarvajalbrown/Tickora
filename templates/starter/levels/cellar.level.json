@@ -2,94 +2,4055 @@
   "format": "tickora-level 0",
   "name": "Cellar",
   "world": {
-    "ambient": [0.0022, 0.0026, 0.0032],
-    "bloom_strength": 0.6,
-    "bloom_threshold": 3,
-    "exposure": 1.5,
-    "fog_color": [0.0035, 0.004, 0.0045],
-    "fog_density": 0.9,
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
     "fog_end": 2200,
-    "grain": 0.05,
-    "saturation": 0.85,
-    "vignette": 0.45
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
   },
+  "on": [
+    {
+      "when": "started",
+      "run": "what_to_do"
+    }
+  ],
   "objects": [
     {
       "id": "checkpoint-m3kd",
       "kind": "checkpoint",
       "name": "By the oil",
-      "folder": "Saving",
+      "folder": "Oil room",
       "at": [2000, 2800, 100],
       "set": {
         "size": [400, 400, 300]
       }
     },
     {
+      "id": "creature-b6da",
+      "kind": "creature",
+      "name": "Creature",
+      "folder": "Pillar room",
+      "at": [900, 2500, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "breath_sound": "audio/creature_breath.wav",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "door-sjzp",
+      "kind": "door",
+      "name": "Door to the way out",
+      "folder": "Doorway",
+      "at": [700, 900, 0],
+      "set": {
+        "creature": "stops",
+        "height": 212,
+        "leaves": "both",
+        "model": "meshes/door_leaf.glb",
+        "open_sound": "audio/door_open.wav",
+        "shut_sound": "audio/door_close.wav",
+        "width": 172
+      }
+    },
+    {
+      "id": "exit-gh4j",
+      "kind": "exit",
+      "name": "Climb out here",
+      "folder": "Way out/Hatch",
+      "at": [300, 300, 100]
+    },
+    {
+      "id": "lamp_oil-6s29",
+      "kind": "lamp_oil",
+      "name": "Lamp oil",
+      "folder": "Oil room",
+      "at": [1900, 2900, 0],
+      "turn": [0, 30, 0],
+      "set": {
+        "model": "meshes/flask.glb",
+        "sound": "audio/lamp.wav"
+      }
+    },
+    {
+      "id": "mesh-26e9",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [2300, 1000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-2a2k",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Middle room/Walls",
+      "at": [1500, 1400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-2baf",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2100, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-2gya",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [300, 300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-2p52",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1300, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-2qzw",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2500, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-2sw2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [1900, 2700, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-2up4",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [900, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-2wqy",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Oil room/Walls",
+      "at": [2500, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-2zmc",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1100, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-344q",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "West passage/Walls",
+      "at": [1500, 1200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-36m2",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Oil room/Walls",
+      "at": [2600, 2500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-36tz",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Start room/Walls",
+      "at": [2600, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-3b5e",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Middle room",
+      "at": [900, 1700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-3d5q",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 1900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-3m7v",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2500, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-3p2g",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "Ring passage/Walls",
+      "at": [2500, 1000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-3sfd",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1300, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-3syq",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-3zrr",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1500, 700, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-46kk",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2400, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-4dvg",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2100, 2500, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-4gjj",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Ring passage/Walls",
+      "at": [1900, 1000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-4ndx",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1500, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-4q6z",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Pillar room/Walls",
+      "at": [1200, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-4qjx",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1300, 1300, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-4sut",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [300, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-5288",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2300, 2500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-55z8",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2300, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-57dd",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Middle room/Walls",
+      "at": [1700, 1800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-5atq",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [1900, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-5btk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2100, 2700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-5pax",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1300, 2100, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-5qq5",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1300, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-5v2w",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-5y4u",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1500, 2500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-632n",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "Way out/Walls",
+      "at": [300, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-663n",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1300, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-6eqp",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [2000, 1500, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-6j3y",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [1900, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-6jb6",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Pillar room/Walls",
+      "at": [900, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-6mk5",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [1700, 1200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-6npw",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [1900, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-6qza",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 2100, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-6u6d",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1700, 1700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-6vnj",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2300, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-6x9x",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [900, 900, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-6xxy",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "West passage/Walls",
+      "at": [1600, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-6yr3",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Ring passage/Walls",
+      "at": [2300, 1200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-78wx",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [500, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-793k",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2100, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-7amu",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1300, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-7evh",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Way out/Walls",
+      "at": [600, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-7gsq",
+      "kind": "mesh",
+      "name": "South wall with a buttress",
+      "folder": "Way out/Walls",
+      "at": [200, 500, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-7tp9",
+      "kind": "mesh",
+      "name": "Crates",
+      "folder": "Middle room",
+      "at": [1700, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/crates.glb"
+      }
+    },
+    {
+      "id": "mesh-7u7z",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2300, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-7x54",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2500, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-83ga",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Middle room/Walls",
+      "at": [1700, 1400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-83xz",
+      "kind": "mesh",
+      "name": "South wall with a buttress",
+      "folder": "Ring passage/Walls",
+      "at": [2400, 1300, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-88wa",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [500, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-8cw8",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1300, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-8fnk",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2500, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-8gb5",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2200, 1300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-8hcv",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "West passage/Walls",
+      "at": [1400, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-8kb7",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "West passage/Walls",
+      "at": [1200, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-8qjg",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Start room/Walls",
+      "at": [2100, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-8sy3",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 2800, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-8urw",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Start room/Walls",
+      "at": [2600, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-8wfr",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [300, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-8z3v",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1500, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-9668",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2500, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-98g3",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [900, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-9a6r",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2100, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-9ew3",
+      "kind": "mesh",
+      "name": "Crates",
+      "folder": "Way out",
+      "at": [500, 700, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/crates.glb"
+      }
+    },
+    {
+      "id": "mesh-9jbf",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "West passage/Walls",
+      "at": [1600, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-9tmj",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1500, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-9u4z",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2400, 1900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-9ysq",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2100, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-a4n9",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Start room/Walls",
+      "at": [1900, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-a8q5",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Start room/Walls",
+      "at": [1800, 700, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-a8zn",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-abvf",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [1700, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ap7b",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1500, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-arh5",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "Middle room/Walls",
+      "at": [1100, 1800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-ayhh",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1700, 2800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-azbg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [900, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-azqp",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1100, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-b68t",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Middle room/Walls",
+      "at": [1200, 1900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-b8hd",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1100, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-b9c3",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Middle room/Walls",
+      "at": [1100, 1200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-bcfs",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-bfmb",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1700, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-bgbz",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Middle room/Walls",
+      "at": [1500, 1800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-bgfn",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Way out/Walls",
+      "at": [500, 1000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-bgsm",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Doorway",
+      "at": [700, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-bh5u",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Pillar room/Walls",
+      "at": [1600, 2900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-bhpz",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "Ring passage/Walls",
+      "at": [1900, 1200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-by6m",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "West passage/Walls",
+      "at": [1300, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-c2yj",
+      "kind": "mesh",
+      "name": "Hatch",
+      "folder": "Way out/Hatch",
+      "at": [300, 300, 0],
+      "set": {
+        "mesh": "meshes/hatch.glb"
+      }
+    },
+    {
+      "id": "mesh-c48a",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2300, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cahq",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Doorway/Walls",
+      "at": [700, 1000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-cc8d",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1500, 1100, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cfh8",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2300, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-cftz",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [1700, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-cgez",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [900, 2900, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-chfg",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Middle room/Walls",
+      "at": [1400, 1900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-cm2h",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [900, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-cpeh",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [1700, 2100, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cr4j",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2300, 1100, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cth8",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [900, 500, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cub2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1300, 900, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-cxbn",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Middle room/Walls",
+      "at": [900, 1800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-cydm",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1500, 1500, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-czat",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2100, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-d377",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Middle room",
+      "at": [900, 1300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-d4qw",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "West passage/Walls",
+      "at": [1100, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-d4r5",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Way out/Walls",
+      "at": [200, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-d7sz",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [1900, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-d8ng",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Doorway/Floor",
+      "at": [700, 900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-d8qe",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [900, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-d9p2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1300, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-dc3e",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [500, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-dd9m",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [1900, 2900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-degk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [900, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-dema",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1500, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-djhn",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2500, 2500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-dkhn",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Middle room/Walls",
+      "at": [1800, 1700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-dmdw",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [1900, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-dmfg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [1900, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-dmfj",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Pillar room/Walls",
+      "at": [1200, 2300, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-dp54",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Pillar room/Walls",
+      "at": [800, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-drbq",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Pillar room/Walls",
+      "at": [1700, 2600, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-dvvy",
+      "kind": "mesh",
+      "name": "Door frame",
+      "folder": "Doorway",
+      "at": [700, 900, 0],
+      "set": {
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-dx34",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1500, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-dxyu",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-dzzn",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [500, 900, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-ea3r",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1700, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-eajx",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1100, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-ebjp",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "West passage/Walls",
+      "at": [1100, 1000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-eenu",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "Start room/Walls",
+      "at": [2300, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-efnb",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1500, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-efxa",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [900, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-emb6",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1300, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-er3z",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2500, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-eugv",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [900, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ewfn",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ezqe",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Way out/Walls",
+      "at": [600, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-f4yf",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1500, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-f74b",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2500, 2900, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-f8dn",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ffwr",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 1300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-fk2u",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2300, 300, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-fk4t",
+      "kind": "mesh",
+      "name": "South wall with a buttress",
+      "folder": "Oil room/Walls",
+      "at": [1800, 2900, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-fkek",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "Pillar room/Walls",
+      "at": [900, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-fm2z",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Middle room/Walls",
+      "at": [1400, 1300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-fndk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1300, 1900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-frn2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 1300, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-frwk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [300, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-fzx6",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [900, 1700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-g7te",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Middle room/Walls",
+      "at": [800, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-g9b9",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2300, 700, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-gk6q",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "West passage/Walls",
+      "at": [800, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-gnnw",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Way out/Walls",
+      "at": [200, 300, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-gxcb",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1500, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-h3mt",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2100, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-h874",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Start room/Walls",
+      "at": [1800, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-havt",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1500, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-hb9r",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [1900, 300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-hehz",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Ring passage/Walls",
+      "at": [2100, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-hetu",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Pillar room/Walls",
+      "at": [1000, 2300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-hfkh",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [900, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-hh7u",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [1700, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-hk5f",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2300, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-hmem",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Middle room/Walls",
+      "at": [1800, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-hq84",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1500, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-hr3m",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1500, 2700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-hsjj",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "West passage/Walls",
+      "at": [1100, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-hxrd",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 2600, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-j33e",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2300, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-j5zn",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Oil room/Walls",
+      "at": [2500, 2400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-j635",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-jem3",
+      "kind": "mesh",
+      "name": "Ladder",
+      "folder": "Way out/Hatch",
+      "at": [300, 300, 0],
+      "turn": [0, -135, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/ladder.glb"
+      }
+    },
+    {
+      "id": "mesh-jen6",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [900, 2500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-jr2u",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1100, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-jrxn",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [1700, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-jyr5",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [2300, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-k38u",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "West passage/Walls",
+      "at": [1000, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-k3sr",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "West passage/Walls",
+      "at": [1600, 900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-kaye",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1700, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-kc5f",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2400, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-kg3k",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [900, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-kk5j",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 1100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-kq9h",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1500, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-kse2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2300, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-m94r",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [900, 2300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-majr",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-md6v",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2100, 2900, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-mdne",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [300, 700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-msvq",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Start room",
+      "at": [1900, 300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-mte9",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1100, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-n2mz",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [500, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-n2nd",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "Pillar room/Walls",
+      "at": [1500, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-n3r2",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2500, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-nat5",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2200, 2300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-nb99",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 1100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-nbnt",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1300, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-nc5g",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1100, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-nf8y",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Pillar room/Walls",
+      "at": [800, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-ng5g",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "Oil room/Walls",
+      "at": [2100, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-nhvt",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Start room/Walls",
+      "at": [2600, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-nqkc",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 1300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-nqsk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Oil room/Floor",
+      "at": [2300, 2700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-nrct",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ntmz",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2200, 1500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-nty9",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [500, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-nub7",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2000, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-nw3x",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Oil room/Walls",
+      "at": [2600, 2900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-nze7",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Pillar room/Walls",
+      "at": [800, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-p9mg",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Start room/Walls",
+      "at": [1800, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-pa5a",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1500, 1700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-pbvm",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2100, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-pfz9",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2500, 500, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-phmp",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 2400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-pj66",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1300, 2500, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-pm6q",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1300, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-prwm",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [1900, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ptbw",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [500, 500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-puhp",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2000, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-pvvp",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1700, 2700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-pxhj",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Ring passage/Walls",
+      "at": [1900, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-pyrn",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Way out/Walls",
+      "at": [600, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-q2qc",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Oil room/Walls",
+      "at": [1800, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-q6nq",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "West passage/Walls",
+      "at": [1300, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-q9n8",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "West passage/Walls",
+      "at": [1500, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-qh92",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Ring passage/Walls",
+      "at": [2300, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-qnj4",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Pillar room/Walls",
+      "at": [1400, 2300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-qnq6",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1100, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-qqgk",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1300, 1100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-qs7h",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [900, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-qwey",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1300, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-qx3e",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1500, 900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-qxmr",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [900, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-qyzz",
+      "kind": "mesh",
+      "name": "South wall with a buttress",
+      "folder": "Pillar room/Walls",
+      "at": [800, 2900, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-r3rx",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Pillar room/Walls",
+      "at": [1600, 2500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-r6w6",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "West passage/Walls",
+      "at": [1000, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-r9b4",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1100, 2900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-rgm4",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 1900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-rrd5",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-rt33",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 1700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-s63z",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Oil room/Walls",
+      "at": [2300, 2400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-s7vk",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "West passage/Walls",
+      "at": [1400, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-sfrw",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2500, 500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-skpp",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [900, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-smjd",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "Oil room/Walls",
+      "at": [1900, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-ss8c",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Oil room/Walls",
+      "at": [2300, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-stfr",
+      "kind": "mesh",
+      "name": "West wall with a pipe",
+      "folder": "Oil room/Walls",
+      "at": [1900, 2400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-stkg",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [900, 2100, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-swa3",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [300, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sy8q",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2500, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-t56k",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Oil room",
+      "at": [2300, 2500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-tf8e",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Doorway/Walls",
+      "at": [700, 800, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-tfaz",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-th3s",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Start room/Walls",
+      "at": [2500, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-thmm",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [1300, 2100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-tntz",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 2100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-tpw8",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 2300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-tuax",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2100, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-ty4w",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Ring passage/Walls",
+      "at": [2600, 1700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-tzgd",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1500, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-u3m7",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1100, 1500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-u3zf",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 1900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-u432",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1100, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-u4gj",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1500, 1500, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-u8t3",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [1900, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-uf3b",
+      "kind": "mesh",
+      "name": "North wall with a buttress",
+      "folder": "Oil room/Walls",
+      "at": [2600, 2700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-uper",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Way out/Walls",
+      "at": [200, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-uq7w",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "West passage/Walls",
+      "at": [1600, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-uuj3",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1100, 1300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-uuy4",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Ring passage/Walls",
+      "at": [2100, 1600, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-uxte",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Ring passage/Walls",
+      "at": [1700, 1000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-v2tj",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Ring passage/Walls",
+      "at": [2000, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-v4gx",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Way out/Floor",
+      "at": [500, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-v582",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-v7x4",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1300, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-v9u4",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Pillar room/Walls",
+      "at": [1100, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-vaez",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2100, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-vazh",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1500, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-vb2z",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [1300, 1700, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-vbwm",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Pillar room/Walls",
+      "at": [1500, 3000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-vcwq",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-vgbj",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1100, 2100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-vgsg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [1900, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-vhu3",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 900, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-vm22",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2500, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-vmsh",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [2100, 500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-vtqa",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Middle room/Walls",
+      "at": [800, 1700, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-vyqe",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1100, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-w57u",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Start room/Floor",
+      "at": [1900, 700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-w8m7",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1300, 900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-w8sr",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Way out",
+      "at": [300, 700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-wc4v",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Pillar room",
+      "at": [900, 2900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-wte9",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Pillar room/Walls",
+      "at": [1500, 2400, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-wxf9",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [900, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-x3t3",
+      "kind": "mesh",
+      "name": "North wall with a pipe",
+      "folder": "Ring passage/Walls",
+      "at": [2200, 900, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-x7wc",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1100, 300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-xags",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "Pillar room/Walls",
+      "at": [800, 2700, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-xfj8",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Start room/Walls",
+      "at": [1900, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-xjw6",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Middle room/Walls",
+      "at": [900, 1200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-xjwy",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Middle room/Floor",
+      "at": [900, 1300, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-xpgc",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Way out/Walls",
+      "at": [500, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-xphj",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "West passage/Walls",
+      "at": [900, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-xrvk",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "Middle room/Walls",
+      "at": [800, 1300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-xutw",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Middle room",
+      "at": [1700, 1700, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-xy8k",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "West passage/Walls",
+      "at": [1100, 800, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-y3zb",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [1900, 2100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-y6ke",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [1900, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-y6ue",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1100, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-y98j",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/West passage",
+      "at": [1300, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ybuv",
+      "kind": "mesh",
+      "name": "North wall",
+      "folder": "Pillar room/Walls",
+      "at": [1000, 2700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-ycjw",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1300, 2900, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-ycpp",
+      "kind": "mesh",
+      "name": "West wall with a buttress",
+      "folder": "Start room/Walls",
+      "at": [2300, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "mesh-ym2x",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1700, 1700, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ymas",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Pillar room/Floor",
+      "at": [1300, 2700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-yp4s",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2300, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-yqrf",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Ring passage/Walls",
+      "at": [2500, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-z2d3",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Middle room",
+      "at": [1300, 1900, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-z3fh",
+      "kind": "mesh",
+      "name": "South wall",
+      "folder": "West passage/Walls",
+      "at": [800, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-z3jb",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "West passage/Walls",
+      "at": [1300, 800, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-z955",
+      "kind": "mesh",
+      "name": "South wall with a pipe",
+      "folder": "West passage/Walls",
+      "at": [800, 700, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-zahv",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Start room",
+      "at": [2300, 300, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-zdut",
+      "kind": "mesh",
+      "name": "East wall with a pipe",
+      "folder": "West passage/Walls",
+      "at": [900, 1000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_pipe.glb"
+      }
+    },
+    {
+      "id": "mesh-zed9",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Start room/Walls",
+      "at": [2500, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-zhbb",
+      "kind": "mesh",
+      "name": "West wall",
+      "folder": "Ring passage/Walls",
+      "at": [1700, 2000, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-zm3y",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [1500, 300, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-zmps",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "West passage/Floor",
+      "at": [900, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-zngx",
+      "kind": "mesh",
+      "name": "East wall",
+      "folder": "Way out/Walls",
+      "at": [300, 1000, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/wall.glb"
+      }
+    },
+    {
+      "id": "mesh-zr4t",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [2100, 2100, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-zrnt",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Ring passage/Floor",
+      "at": [1900, 1100, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-zsbw",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceilings/Ring passage",
+      "at": [2500, 1100, 0],
+      "set": {
+        "collision": "box",
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-zvrh",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Oil room",
+      "at": [2500, 2500, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "collision": "box",
+        "collision_profile": "see_through",
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-zypd",
+      "kind": "mesh",
+      "name": "East wall with a buttress",
+      "folder": "Ring passage/Walls",
+      "at": [1900, 2200, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_buttress.glb"
+      }
+    },
+    {
+      "id": "point_light-xpgs",
+      "kind": "point_light",
+      "name": "Sky behind the bars",
+      "folder": "Way out/Hatch",
+      "at": [300, 300, 0],
+      "set": {
+        "color": [0.5, 0.68, 1],
+        "glow": "meshes/hatch_sky.glb",
+        "intensity": 0
+      }
+    },
+    {
       "id": "save_place-h8tw",
       "kind": "save_place",
-      "name": "On the crates",
-      "folder": "Saving",
-      "at": [1900, 300, 0]
+      "name": "Save lantern",
+      "folder": "Start room",
+      "at": [1950, 338, 88],
+      "set": {
+        "model": "meshes/things/save_lantern.glb"
+      }
     },
     {
       "id": "spot_light-7p9q",
       "kind": "spot_light",
-      "name": "Lamp in the hall",
-      "folder": "Lamps",
+      "name": "Lamp in the middle room",
+      "folder": "Middle room",
       "at": [1300, 1900, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 640,
         "cast_shadows": true,
-        "color": [1, 0.72, 0.4],
-        "falloff_pow": 1.6,
-        "fov": 138,
-        "haze": 0.03,
-        "intensity": 4.6,
-        "shadow_resolution": "medium"
+        "color": [1, 0.92, 0.72],
+        "falloff_pow": 0.5,
+        "fov": 135,
+        "intensity": 10,
+        "shadow_resolution": "medium",
+        "spot_falloff_pow": 0.5
       }
     },
     {
       "id": "spot_light-quwx",
       "kind": "spot_light",
       "name": "Lamp by the oil",
-      "folder": "Lamps",
+      "folder": "Oil room",
       "at": [2100, 2700, 198],
       "turn": [-90, 0, 0],
       "set": {
-        "attenuation_radius": 640,
         "cast_shadows": true,
-        "color": [1, 0.72, 0.4],
-        "falloff_pow": 1.6,
-        "fov": 138,
-        "haze": 0.03,
-        "intensity": 4.6,
+        "color": [1, 0.92, 0.72],
+        "falloff_pow": 0.5,
+        "fov": 135,
+        "intensity": 10,
+        "shadow_resolution": "medium",
+        "spot_falloff_pow": 0.5
+      }
+    },
+    {
+      "id": "spot_light-vr5t",
+      "kind": "spot_light",
+      "name": "Daylight",
+      "folder": "Way out/Hatch",
+      "at": [300, 300, 347],
+      "turn": [-88, 40, 0],
+      "set": {
+        "attenuation_radius": 620,
+        "cast_shadows": true,
+        "color": [0.5, 0.68, 1],
+        "falloff_pow": 1.2,
+        "fov": 66,
+        "haze": 0.035,
+        "intensity": 8,
         "shadow_resolution": "medium"
       }
     },
     {
-      "id": "tiles-abqy",
-      "kind": "tiles",
-      "name": "Rooms",
-      "at": [0, 0, 0],
-      "set": {
-        "rows": [
-          "################",
-          "#S..#......#x..#",
-          "#...#.####.#...#",
-          "#.......##.....#",
-          "#x..#.####.#..o#",
-          "#####.#xx#.##.##",
-          "#.....#..#.#...#",
-          "#.##...........#",
-          "#.##.#...#.#.#.#",
-          "#....#x.x#..M..#",
-          "####D###########",
-          "#..x.###########",
-          "#E...###########",
-          "################"
-        ]
-      }
+      "id": "start-qnj7",
+      "kind": "start",
+      "name": "Start",
+      "folder": "Start room",
+      "at": [2500, 300, 0],
+      "turn": [0, 150, 0]
     }
   ]
 }

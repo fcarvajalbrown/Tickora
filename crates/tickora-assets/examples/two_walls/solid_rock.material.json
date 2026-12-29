@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [1.0, 0.95, 0.89],
+  "color_picture": "textures/wall_shale.jpg",
+  "rough": 1.0,
+  "surface_picture": "textures/wall_shale_surface.jpg",
+  "bumps_picture": "normals/wall_shale.jpg"
+}

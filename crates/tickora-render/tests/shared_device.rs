@@ -41,6 +41,7 @@ fn wall() -> Arc<Mesh> {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: None,
         }],
     })
@@ -73,8 +74,11 @@ fn scene(which: usize, frame: u32) -> Scene3 {
         fog_areas: Vec::new(),
         indirect: Default::default(),
         post: Default::default(),
+        effects: Default::default(),
         tick: u64::from(frame),
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+        lamp_boxes_ahead: false,
+        levels_ahead: Vec::new(),
     };
     if which == 1 {
         scene.post.bloom = Bloom {

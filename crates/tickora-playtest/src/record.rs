@@ -14,6 +14,7 @@ pub struct Record {
     pub ticks: u64,
     pub hash: u64,
     pub counts: BTreeMap<String, i64>,
+    pub spans: BTreeMap<String, Vec<u64>>,
 }
 
 impl Record {
@@ -37,6 +38,7 @@ impl Record {
             "ticks": self.ticks,
             "hash": format!("{:016x}", self.hash),
             "counts": self.counts,
+            "spans": self.spans,
         })
         .to_string()
     }
@@ -60,6 +62,38 @@ impl Record {
                 .iter()
                 .map(|(name, count)| Some((name.clone(), count.as_i64()?)))
                 .collect::<Option<_>>()?,
+            spans: match value.get("spans") {
+                None => BTreeMap::new(),
+                Some(spans) => spans
+                    .as_object()?
+                    .iter()
+                    .map(|(name, lengths)| {
+                        let lengths = lengths.as_array()?.iter().map(Value::as_u64);
+                        Some((name.clone(), lengths.collect::<Option<Vec<u64>>>()?))
+                    })
+                    .collect::<Option<_>>()?,
+            },
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_run_is_read_back_as_written_and_an_older_line_has_no_spans() {
+        let run = Record {
+            bot: "coin".to_string(),
+            counts: BTreeMap::from([("tosses".to_string(), 2)]),
+            spans: BTreeMap::from([("in the air".to_string(), vec![30, 45])]),
+            ..Record::default()
+        };
+        assert_eq!(Record::from_line(&run.to_line()), Some(run.clone()));
+        let mut older: Value = serde_json::from_str(&run.to_line()).unwrap();
+        older.as_object_mut().unwrap().remove("spans");
+        let read = Record::from_line(&older.to_string()).unwrap();
+        assert!(read.spans.is_empty());
+        assert_eq!(read.counts, run.counts);
     }
 }

@@ -2,16 +2,21 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::ambient::Indirect;
-use crate::atmosphere::{Fog, FogArea, Post};
+use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
+use crate::decal::Marks;
+use crate::grade::Effects;
 use crate::image::Image;
-use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
+use crate::lamp_box::LampBox;
+use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
+use crate::renderer::Needs;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
+use crate::tone::{self, Display};
 
 pub const VERTEX_SIZE: u64 = 48;
 pub const TANGENT_SIZE: u64 = 16;
@@ -21,9 +26,9 @@ pub const MAX_GOBO_FRAMES: usize = 64;
 pub const MIN_GOBO_SIDE: u32 = 16;
 pub const MAX_GOBO_SIDE: u32 = 256;
 pub const DEFAULT_SPOT_RADIUS: f64 = 10000.0;
-pub const MAX_SHADOW_SPOTS: usize = 4;
+pub const MAX_SHADOW_SPOTS: usize = 6;
 pub const POINT_LIGHT_SIZE: usize = 64;
-pub const SPOT_LIGHT_SIZE: usize = 160;
+pub const SPOT_LIGHT_SIZE: usize = 192;
 pub const LIGHT_BYTES_SIZE: usize =
     48 + MAX_LIGHTS * POINT_LIGHT_SIZE + MAX_SPOTS * SPOT_LIGHT_SIZE;
 
@@ -37,6 +42,11 @@ pub struct PointLight {
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
+    pub kept_in: Option<LampBox>,
+}
+
+fn reach_of(radius: f64, intensity: f32) -> f32 {
+    if intensity > 0.0 { radius as f32 } else { 0.0 }
 }
 
 fn specular_of(color: [f32; 3], specular_color: Option<[f32; 3]>, cast_specular: bool) -> [f32; 3] {
@@ -84,7 +94,8 @@ impl PointLight {
         if self.falloff_pow <= 0.0 {
             return Err("point light falloff_pow must be above 0".to_string());
         }
-        check_specular_color("point light", self.specular_color)
+        check_specular_color("point light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 
     pub fn falloff(&self, distance: f64) -> f64 {
@@ -123,19 +134,25 @@ pub struct SpotLight {
     pub intensity: f32,
     pub attenuation_radius: f64,
     pub falloff_pow: f32,
+    pub near_soft: f32,
     pub fov: f64,
     pub aspect: f64,
     pub near_plane: f64,
     pub spot_falloff_pow: f32,
+    pub shape: SpotShape,
     pub gobo: Option<GoboRef>,
     pub cast_shadows: bool,
     pub shadow_resolution: ShadowResolution,
     pub shadow_bias_mul: f32,
     pub shadow_slope_bias_mul: f32,
+    pub shadow_fade: f32,
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
     pub haze: f32,
+    pub shade: f32,
+    pub shade_keeps: f32,
+    pub kept_in: Option<LampBox>,
 }
 
 impl SpotLight {
@@ -147,19 +164,25 @@ impl SpotLight {
             intensity: 1.0,
             attenuation_radius: DEFAULT_SPOT_RADIUS,
             falloff_pow: light::DEFAULT_FALLOFF_POW as f32,
+            near_soft: 0.0,
             fov: light::DEFAULT_SPOT_FOV,
             aspect: light::DEFAULT_SPOT_ASPECT,
             near_plane: light::DEFAULT_SPOT_NEAR_PLANE,
             spot_falloff_pow: light::DEFAULT_SPOT_FALLOFF_POW as f32,
+            shape: SpotShape::default(),
             gobo: None,
             cast_shadows: false,
             shadow_resolution: ShadowResolution::default(),
             shadow_bias_mul: 1.0,
             shadow_slope_bias_mul: 1.0,
+            shadow_fade: 1.0,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
             haze: 0.0,
+            shade: 0.0,
+            shade_keeps: 0.0,
+            kept_in: None,
         }
     }
 
@@ -242,10 +265,23 @@ impl SpotLight {
                 "a shadow-casting spot light needs near_plane below attenuation_radius".to_string(),
             );
         }
+        if !(self.shadow_fade.is_finite() && (0.0..=1.0).contains(&self.shadow_fade)) {
+            return Err("spot light shadow_fade must be from 0 to 1".to_string());
+        }
+        if !(self.near_soft.is_finite() && self.near_soft >= 0.0) {
+            return Err("spot light near_soft must be finite and at least 0".to_string());
+        }
         if !(self.haze.is_finite() && self.haze >= 0.0) {
             return Err("spot light haze must be finite and at least 0".to_string());
         }
-        check_specular_color("spot light", self.specular_color)
+        if !(self.shade.is_finite() && (0.0..=1.0).contains(&self.shade)) {
+            return Err("spot light shade must be from 0 to 1".to_string());
+        }
+        if !(self.shade_keeps.is_finite() && (0.0..=1.0).contains(&self.shade_keeps)) {
+            return Err("spot light shade_keeps must be from 0 to 1".to_string());
+        }
+        check_specular_color("spot light", self.specular_color)?;
+        self.kept_in.map_or(Ok(()), |lamp_box| lamp_box.check())
     }
 }
 
@@ -271,6 +307,26 @@ pub struct MeshInstance {
     pub scale: f64,
     pub color: Option<[f32; 4]>,
     pub hides: Option<[Vec3; 2]>,
+    pub marks: Option<Arc<Marks>>,
+    pub drawn_in: DrawnIn,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DrawnIn {
+    #[default]
+    Both,
+    Picture,
+    Shadows,
+}
+
+impl DrawnIn {
+    pub fn picture(self) -> bool {
+        self != DrawnIn::Shadows
+    }
+
+    pub fn shadows(self) -> bool {
+        self != DrawnIn::Picture
+    }
 }
 
 impl MeshInstance {
@@ -282,6 +338,8 @@ impl MeshInstance {
             scale: 1.0,
             color: None,
             hides: None,
+            marks: None,
+            drawn_in: Default::default(),
         }
     }
 
@@ -300,7 +358,7 @@ impl MeshInstance {
         ])
     }
 
-    fn corners(&self) -> Vec<[f64; 4]> {
+    pub(crate) fn corners(&self) -> Vec<[f64; 4]> {
         let Some((low, high)) = self.mesh.bounds() else {
             return Vec::new();
         };
@@ -338,8 +396,11 @@ pub struct Scene3 {
     pub indirect: Indirect,
     pub ssao: Ssao,
     pub post: Post,
+    pub effects: Effects,
     pub tick: u64,
     pub camera: PerspectiveCamera,
+    pub lamp_boxes_ahead: bool,
+    pub levels_ahead: Vec<Needs>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -432,8 +493,11 @@ impl Scene3 {
             indirect: Indirect::default(),
             ssao: Default::default(),
             post: Post::default(),
+            effects: Effects::default(),
             tick: 0,
             camera,
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -529,11 +593,24 @@ impl Scene3 {
         Ok(())
     }
 
-    pub fn light_bytes(
-        &self,
-        camera: &PerspectiveCamera,
-        quality: ShadowQuality,
-    ) -> Result<Vec<u8>, String> {
+    pub fn check(&self, display: &Display) -> Result<(), String> {
+        self.check_settings(display)?;
+        self.check_what_is_lit().map(drop)
+    }
+
+    pub(crate) fn check_settings(&self, display: &Display) -> Result<(), String> {
+        tone::check_positive("exposure", f64::from(self.exposure))?;
+        tone::check_positive("white_point", f64::from(self.white_point))?;
+        display.check()?;
+        self.sampling.check()?;
+        self.fog.check()?;
+        check_fog_areas(&self.fog_areas)?;
+        self.indirect.check()?;
+        self.ssao.check()?;
+        self.post.check()
+    }
+
+    pub(crate) fn check_how_many_lights(&self) -> Result<(), String> {
         if self.lights.len() > MAX_LIGHTS {
             return Err(format!(
                 "{} point lights; at most {MAX_LIGHTS} per frame",
@@ -546,6 +623,11 @@ impl Scene3 {
                 self.spots.len()
             ));
         }
+        Ok(())
+    }
+
+    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
+        self.check_how_many_lights()?;
         self.check_lights()?;
         for (name, material) in &self.materials {
             material.check(name)?;
@@ -559,6 +641,15 @@ impl Scene3 {
             });
         }
         self.shadow_layers()?;
+        Ok(layers)
+    }
+
+    pub fn light_bytes(
+        &self,
+        camera: &PerspectiveCamera,
+        quality: ShadowQuality,
+    ) -> Result<Vec<u8>, String> {
+        let layers = self.check_what_is_lit()?;
         let mut bytes = Vec::with_capacity(LIGHT_BYTES_SIZE);
         let eye = camera.location.map(|v| v as f32);
         for value in eye.into_iter().chain([quality.offset_texels() as f32]) {
@@ -589,7 +680,7 @@ impl Scene3 {
                         light.location[0] as f32,
                         light.location[1] as f32,
                         light.location[2] as f32,
-                        light.attenuation_radius as f32,
+                        reach_of(light.attenuation_radius, light.intensity),
                         light.color[0],
                         light.color[1],
                         light.color[2],
@@ -625,7 +716,7 @@ impl Scene3 {
                         spot.location[0] as f32,
                         spot.location[1] as f32,
                         spot.location[2] as f32,
-                        spot.attenuation_radius as f32,
+                        reach_of(spot.attenuation_radius, spot.intensity),
                         spot.color[0],
                         spot.color[1],
                         spot.color[2],
@@ -646,6 +737,14 @@ impl Scene3 {
                         spot.shadow_resolution.side() as f32,
                         spot.shadow_texel_slope() as f32,
                         spot.attenuation_radius as f32,
+                        f32::from(u8::from(spot.shape == SpotShape::Square)),
+                        spot.shadow_fade,
+                        spot.shade,
+                        spot.shade_keeps,
+                        spot.near_soft,
+                        0.0,
+                        0.0,
+                        0.0,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
@@ -806,6 +905,7 @@ mod tests {
                 normals: vec![[-1.0, 0.0, 0.0]; 4],
                 uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
                 indices: vec![0, 1, 2, 0, 2, 3],
+                colors: Vec::new(),
                 normal_map: None,
             }],
         })
@@ -829,8 +929,11 @@ mod tests {
             indirect: Default::default(),
             ssao: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
+            lamp_boxes_ahead: false,
+            levels_ahead: Vec::new(),
         }
     }
 
@@ -932,6 +1035,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         }
     }
 
@@ -980,6 +1084,7 @@ mod tests {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
         let mut lamp = SpotLight::new([5.0, 6.0, 7.0], Rotator::new(-90.0, 0.0, 0.0));
         lamp.color = [0.0, 1.0, 0.5];
@@ -1026,10 +1131,22 @@ mod tests {
         assert_eq!(values[12..16], [1.0, 4.0, -1.0, 10.0]);
         assert_eq!(values[16..20], [0.25, 0.5, 0.75, 0.0]);
         assert_eq!(
-            values[20..],
+            values[20..24],
             [0.0, 256.0, lamp.shadow_texel_slope() as f32, 800.0]
         );
+        assert_eq!(values[24..28], [0.0, 1.0, 0.0, 0.0]);
+        assert_eq!(values[28..], [0.0; 4]);
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
+        scene.spots[0].shape = SpotShape::Square;
+        scene.spots[0].shadow_fade = 0.25;
+        scene.spots[0].shade = 0.125;
+        scene.spots[0].near_soft = 100.0;
+        let bytes = scene
+            .light_bytes(&scene.camera, ShadowQuality::High)
+            .unwrap();
+        let values = floats(&bytes[spots + 64..spots + SPOT_LIGHT_SIZE]);
+        assert_eq!(values[24..28], [1.0, 0.25, 0.125, 0.0]);
+        assert_eq!(values[28..], [100.0, 0.0, 0.0, 0.0]);
     }
 
     #[test]
@@ -1064,7 +1181,7 @@ mod tests {
         let layers = scene.shadow_layers().unwrap();
         assert_eq!(
             (layers.side, layers.sides, layers.count),
-            (1024, [256, 1024, 0, 0], 2)
+            (1024, [256, 1024, 0, 0, 0, 0], 2)
         );
         let bytes = packed(&scene).unwrap();
         let shadow = |index: usize| {
@@ -1172,7 +1289,7 @@ mod tests {
         let mut scene = scene(Vec::new());
         scene.spots = vec![spot(); MAX_SPOTS + 1];
         assert!(packed(&scene).is_err());
-        let bad: [fn(&mut SpotLight); 19] = [
+        let bad: [fn(&mut SpotLight); 21] = [
             |s| {
                 s.cast_shadows = true;
                 s.near_plane = s.attenuation_radius;
@@ -1190,6 +1307,8 @@ mod tests {
             |s| s.near_plane = -1.0,
             |s| s.attenuation_radius = 0.0,
             |s| s.falloff_pow = 0.0,
+            |s| s.near_soft = -1.0,
+            |s| s.near_soft = f32::NAN,
             |s| s.spot_falloff_pow = f32::NAN,
             |s| s.intensity = -1.0,
             |s| s.location[0] = f64::NAN,

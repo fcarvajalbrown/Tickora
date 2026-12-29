@@ -2,7 +2,10 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
+use tickora_link::ManyDeletes;
+use tickora_project::{
+    Author, Backup, COPIED_ASIDE_CM, NewLevel, Object, ObjectId, Value, copied_level, new_level,
+};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -21,7 +24,6 @@ use crate::shades::Shade;
 use crate::tools::Tool;
 use crate::windows::Window;
 
-const COPIED_ASIDE_CM: f64 = 10.0;
 const FRAMES_A_PASTE_MAY_TAKE: u64 = 30;
 const NO_PROJECT: &str = "No project is open";
 pub(crate) const GAME_FILLS_THE_VIEW: &str = "The game fills the view until it stops";
@@ -39,8 +41,10 @@ pub enum Order {
     },
     Mouse(MouseStyle),
     Look(String),
+    AgentDeletes(ManyDeletes),
     Visit(&'static str),
     CopyText(String),
+    BringBack(Backup),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,8 +84,14 @@ impl EditorApp {
                     self.settings.change(|settings| settings.look = Some(name));
                 }
             }
+            Order::AgentDeletes(many) => {
+                self.guard.many = many;
+                self.settings
+                    .change(|settings| settings.agent_deletes = many);
+            }
             Order::Visit(address) => context.open_url(OpenUrl::new_tab(address)),
             Order::CopyText(text) => context.copy_text(text),
+            Order::BringBack(backup) => self.ask_to_bring_back(backup),
         }
         context.request_repaint();
     }
@@ -124,7 +134,7 @@ impl EditorApp {
     pub(crate) fn finish_details(&mut self) -> bool {
         self.details.forget_refusal();
         match &mut self.project {
-            Some(project) => self.details.finish(project),
+            Some(project) => self.details.finish(project) && self.material.finish(project),
             None => true,
         }
     }
@@ -140,6 +150,10 @@ impl EditorApp {
             Act::SaveAs => {
                 let level = self.project.as_ref().and_then(OpenProject::level);
                 self.naming = level.map(|level| Naming::save_as(&level.name));
+            }
+            Act::Backups => {
+                self.list_backups();
+                self.dialog = Some(Window::Backups);
             }
             Act::Exit => context.send_viewport_cmd(ViewportCommand::Close),
             Act::Save => return self.save(),
@@ -167,9 +181,11 @@ impl EditorApp {
             }
             Act::Duplicate => {
                 let objects = self.chosen();
-                let level = self.project.as_ref().and_then(OpenProject::level);
-                if let Some(level) = level {
-                    let (deed, copies) = deeds::copy(&objects, level, self.step_cm());
+                if let Some(project) = &self.project
+                    && let Some(level) = project.level()
+                {
+                    let kinds = project.project().kinds();
+                    let (deed, copies) = deeds::copy(&objects, level, kinds, self.step_cm());
                     return self.does(Ok(deed), Some(copies));
                 }
             }
@@ -254,6 +270,10 @@ impl EditorApp {
 
     pub(crate) fn save(&mut self) -> bool {
         if !self.finish_details() {
+            return false;
+        }
+        self.read_files_again(true);
+        if self.safety.is_asking() {
             return false;
         }
         let Some(project) = &mut self.project else {
@@ -381,34 +401,16 @@ impl EditorApp {
 
     pub(crate) fn name_level(&mut self, naming: &Naming) -> Result<(), String> {
         let project = self.project.as_mut().ok_or(NO_PROJECT)?;
-        let file = naming.file()?;
-        let level = if naming.is_a_copy() {
-            let mut level = project.level().ok_or("No level is open")?.clone();
-            level.name = naming.name().to_string();
-            level
-        } else {
-            Level::new(naming.name())
-        };
-        let does = if naming.is_a_copy() { "Save" } else { "New" };
-        let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
-        if naming.is_a_copy()
-            && let Some(script) = script_of(&file)
-            && project.project().script(&script).is_some()
-        {
-            return Err(format!(
-                "{script} is already there, and this would write over it. Choose another name"
-            ));
-        }
-        let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
-        if naming.is_a_copy()
-            && let Some(from) = script_of(&before)
-            && let Some(to) = script_of(&file)
-            && let Some(text) = project.project().script(&from)
-        {
-            let copy = Edit::Script(Some(text.to_string()));
-            commands.push(Command::new(&to, copy));
-        }
+        let NewLevel {
+            file,
+            step,
+            commands,
+        } = if naming.is_a_copy() {
+            copied_level(project.project(), &before, naming.name())?
+        } else {
+            new_level(project.project(), naming.name())?
+        };
         project
             .run(Author::Person, &step, commands)
             .map_err(|refusal| refusal.to_string())?;
@@ -454,6 +456,10 @@ impl EditorApp {
         let project = self.project.as_ref().ok_or(NO_PROJECT)?;
         match act {
             Act::NewLevel => return fine,
+            Act::Backups if project.backups().is_none() => {
+                return Err("This editor keeps no backups");
+            }
+            Act::Backups => return fine,
             Act::Play | Act::PlayApart if self.is_playing() => return Err("The game is running"),
             Act::Play | Act::PlayApart => return self.cannot_play.as_deref().map_or(fine, Err),
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),

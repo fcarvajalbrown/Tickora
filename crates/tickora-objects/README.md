@@ -24,6 +24,7 @@ What the rest of the game asks after the stages:
 | `hear_later` | While a note stops the world: keeps the noises the player made in the tick in which it opened, for the creatures to hear when it is closed |
 | `is_reading`, `page` | A note is open, and what is on it. The player stands still. The next Use closes it |
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
+| `light_at` | The light that the lit lamps throw on a place, as red, green and blue: each lamp gives its colour times its strength, less with distance and nothing at its reach, outside its cone or behind something solid. A lamp that fades counts by how far it has faded; the flicker is left out, so the answer may decide the game. `Shine::falls_on` is the same rule for a light the game carries itself, and `shine::add` sums them |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
 | `sounds` | The files that begin to sound in this tick, each with its place |
 | `drawn` | Every model to draw with its place and turn: the frame and leaves of a door, what still lies about, a lamp and, while it is lit, its glow with how bright it is |
@@ -42,6 +43,16 @@ What the rest of the game asks after the stages:
 
 ## Many levels
 
-Written, not used by any game yet, and never compiled: see the end of `docs/design/levels.md`.
+An `exit` with `leads_to` leaves a `Crossing` in the objects instead of an ending. The starter's `cellar.rs` shows the whole order; in short, in the tick after:
+
+| Call | What it does |
+| --- | --- |
+| `run_functions`, then `begin_crossing` | The functions on `used` and `left` run while their level is still there. If one of them ends the game, there is no crossing |
+| `Shelf::who_follows`, `Shelf::put_away` | Who comes along is worked out; the level becomes bytes with a print, and the player's components are handed over |
+| `Shelf::take_out` | The other level, just built from its files, gets back what it kept, or the player comes in for the first time. A print that differs is an error |
+| `Objects::arrive`, `Shelf::arrive` | `entered`, the sound of the arrival, a checkpoint once no creature hunts, and nobody within 4 metres of the door |
+| `Shelf::tick`, once a tick after `run_functions` | The steps of a creature on its way, and its arrival |
+
+Hash and save the `Shelf` with the rest. After loading, call `Shelf::tell_who_is_here`. `Shelf::crossed` lists the last 1,000 crossings with their prints, for people and agents. `Journal` holds the notes read, in every level, and `move_meters` moves the `MeterStates` of the player by their files.
 
 `Away::put_away` lifts the player out and turns the rest of a level into bytes with a print, its hash. `Away::take_out` puts it back into a level just built from its files and refuses when the print differs; then `World::put_in` returns the player to his seat. Call `place_solids` after it. `Pack` is what the player carries, `MeterStates` his meters, both components of the player. `following::Beings` knows in which level each creature with a name is, and which are on their way through a door.

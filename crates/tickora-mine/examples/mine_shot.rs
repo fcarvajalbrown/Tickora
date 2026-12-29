@@ -1,18 +1,32 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::grid::TILE_CM;
+use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
-use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
+use tickora_render::{
+    AdapterChoice, Display, Grade, GradeTable, LampBox, PointLight, Relief, Renderer, Scene3,
+    ViewMode,
+};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const BOX_INTO_ROCK_CM: f64 = 60.0;
+const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [--view-width DEGREES] [--lamp-box ROW COLUMN TOP LEFT BOTTOM RIGHT] [--relief off|simple|full] [--aside CM] [--grade off|NUMBERS] [--pick X,Y[;X,Y]] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, open is both with the shutter open, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+--lamp-box keeps the bulb at ROW and COLUMN in a box over the tiles from TOP and LEFT to BOTTOM and RIGHT. \
+SHARE makes the little light at the eye, and with the lantern out the cold lights of the openings, stronger or weaker, 1 as the game has it. \
+DEGREES is the width of the view, 60 to 80 in the game. \
+--relief says how the depth of height pictures is drawn, full as the game starts. --aside moves the eye to its right. \
+--grade leaves the colour grade out, or draws another: twelve numbers with commas between, shadows, middle and lights for red, green and blue, then contrast, the value it turns around and saturation. \
+--pick draws nothing and names what lies behind each pixel of the picture, nearest first: the mesh, its material, its distance and place, and the stains on it. \
 Without a view it renders the standard set. \
+--unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
 --dream [NAME...] renders the dream: the cage, the stable, the chasm from its ledge, four layouts, a gangway, a bell and the gate. \
@@ -92,6 +106,27 @@ fn way_down() -> Vec<View> {
     ]
 }
 
+fn parse_grade(text: &str) -> Result<Option<Arc<GradeTable>>, String> {
+    if text == "off" {
+        return Ok(None);
+    }
+    let numbers: Vec<f32> = text
+        .split(',')
+        .map(|number| number.parse().map_err(|_| USAGE.to_string()))
+        .collect::<Result<_, _>>()?;
+    let numbers: [f32; 12] = numbers.try_into().map_err(|_| USAGE)?;
+    let three = |from: usize| [numbers[from], numbers[from + 1], numbers[from + 2]];
+    let grade = Grade {
+        shadows: three(0),
+        middle: three(3),
+        lights: three(6),
+        contrast: numbers[9],
+        around: numbers[10],
+        saturation: numbers[11],
+    };
+    Ok(Some(Arc::new(grade.table()?)))
+}
+
 fn parse(args: &[String]) -> Result<View, String> {
     let number = |index: usize| -> Result<f64, String> {
         args.get(index)
@@ -110,6 +145,57 @@ fn parse(args: &[String]) -> Result<View, String> {
             _ => None,
         },
     })
+}
+
+struct BoxedLamp {
+    lamp: Tile,
+    from: Tile,
+    to: Tile,
+}
+
+impl BoxedLamp {
+    fn parse(numbers: &[String]) -> Result<BoxedLamp, String> {
+        let numbers: Vec<i32> = numbers
+            .iter()
+            .map(|number| number.parse().map_err(|_| USAGE.to_string()))
+            .collect::<Result<_, _>>()?;
+        let tile = |at: usize| Tile::new(numbers[at], numbers[at + 1]);
+        Ok(BoxedLamp {
+            lamp: tile(0),
+            from: tile(2),
+            to: tile(4),
+        })
+    }
+
+    fn keep_in(&self, scene: &mut Scene3) -> Result<(), String> {
+        let grid = Grid::parse(LAYOUT)?;
+        let half = f64::from(TILE_CM) / 2.0;
+        let middle = |tile: Tile| {
+            let at = grid.centre(tile);
+            [at.x.to_f64(), at.y.to_f64()]
+        };
+        let ([lamp_x, lamp_y], from, to) = (middle(self.lamp), middle(self.from), middle(self.to));
+        let hangs_there =
+            |[x, y, _]: [f64; 3]| (x - lamp_x).abs() < half && (y - lamp_y).abs() < half;
+        let reach = half + BOX_INTO_ROCK_CM;
+        let low = |axis: usize| from[axis].min(to[axis]) - reach;
+        let high = |axis: usize| from[axis].max(to[axis]) + reach;
+        let kept_in = Some(LampBox::between(
+            [low(0), low(1), -100.0],
+            [high(0), high(1), 500.0],
+        ));
+        for spot in &mut scene.spots {
+            if hangs_there(spot.location) && spot.rotation.pitch == -90.0 {
+                spot.kept_in = kept_in;
+            }
+        }
+        for light in &mut scene.lights {
+            if hangs_there(light.location) && !of_the_eye(light) {
+                light.kept_in = kept_in;
+            }
+        }
+        Ok(())
+    }
 }
 
 fn parse_size(text: &str) -> Result<(u32, u32), String> {
@@ -145,7 +231,12 @@ fn scene(view: &View) -> Result<Scene3, String> {
 }
 
 fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
-    let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+    let more_lamps = std::env::var_os(MORE_LAMPS).is_some_and(|set| !set.is_empty());
+    let tools = Tools {
+        more_lamps,
+        ..Tools::ALL
+    };
+    let grid = Grid::parse(&tools.laid_out(&layout_with_monster(view.monster)?))?;
     let new_game = view.light == "new";
     let start = if new_game {
         Start::Surface
@@ -155,11 +246,11 @@ fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
     let mine = staging(Mine::with_grid_from(grid, Rng::from_seed(1), start));
     let eye = look::eye_at(mine.grid(), view.at, view.yaw, view.pitch);
     let generator = Generator {
-        running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
+        running: new_game || matches!(view.light.as_str(), "lit" | "torch" | "open"),
         fuel: 1_000,
     };
-    let mine = mine.with_the_shutter(view.light != "glow");
-    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch");
+    let mine = mine.with_the_shutter(!matches!(view.light.as_str(), "glow" | "open"));
+    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch" | "open");
     Ok(look::staged(&mine, 0, eye, generator, lamp_on))
 }
 
@@ -637,6 +728,7 @@ fn even_light(scene: &mut Scene3, at: [f64; 2]) {
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
+            kept_in: None,
         });
     }
 }
@@ -709,6 +801,8 @@ struct Pose {
     power: bool,
     steps: Vec<(u32, Vec<Command>)>,
     belt: Belt,
+    can_at: Option<(i32, i32)>,
+    charge: Option<u32>,
 }
 
 const CRANK_SHOT_TICKS: [u32; 12] = [6, 14, 24, 40, 64, 76, 88, 100, 112, 124, 136, 148];
@@ -727,6 +821,8 @@ fn poses() -> Vec<Pose> {
         power,
         steps,
         belt: Belt::default(),
+        can_at: None,
+        charge: None,
     };
     let start = (20, 3);
     let by_can = (15, 10);
@@ -852,7 +948,312 @@ fn poses() -> Vec<Pose> {
         false,
         vec![(40, vec![Command::Lamp, Command::Run(true), walk])],
     ));
+    all.extend(lantern_poses());
+    all.extend(laden_poses());
     all
+}
+
+fn go(forward: i8, right: i8) -> Command {
+    Command::Move { forward, right }
+}
+
+fn plain(name: String, start: (i32, i32), yaw: i32, power: bool) -> Pose {
+    Pose {
+        name,
+        start,
+        yaw,
+        pitch: -400,
+        power,
+        steps: Vec::new(),
+        belt: Belt::default(),
+        can_at: None,
+        charge: None,
+    }
+}
+
+fn lantern_poses() -> Vec<Pose> {
+    let start = (20, 3);
+    let look = |pitch: i32| Command::Look { yaw: 0, pitch };
+    let mut all = Vec::new();
+    let mut add = |name: &str, power, steps: Vec<(u32, Vec<Command>)>| {
+        all.push(Pose {
+            steps,
+            ..plain(format!("hands_lantern_{name}"), start, 0, power)
+        });
+    };
+    for (light, power) in [("dark", false), ("power", true)] {
+        let open = vec![Command::Lamp, Command::Shutter];
+        add(&format!("open_{light}"), power, vec![(40, open.clone())]);
+        for ticks in [3, 6, 9] {
+            let half = vec![(40, vec![Command::Lamp]), (ticks, vec![Command::Shutter])];
+            add(&format!("shutter_{ticks}_{light}"), power, half);
+        }
+        for pitch in [-8_000, -4_000, 4_000, 8_000] {
+            let steps = vec![(40, [open.clone(), vec![look(pitch)]].concat())];
+            add(&format!("open_pitch_{pitch}_{light}"), power, steps);
+        }
+        let sideways = vec![(47, [open.clone(), vec![go(0, 1)]].concat())];
+        add(&format!("sideways_{light}"), power, sideways);
+        for ticks in [30, 36, 42, 48] {
+            let run = vec![Command::Run(true), go(1, 0)];
+            let steps = vec![(ticks, [open.clone(), run].concat())];
+            add(&format!("run_{ticks}_{light}"), power, steps);
+        }
+        let wind = vec![(40, open.clone()), (20, vec![Command::Wind(true)])];
+        add(&format!("wind_{light}"), power, wind);
+        for ticks in [5, 10, 14] {
+            let lower = vec![(40, open.clone()), (ticks, vec![Command::Lamp])];
+            add(&format!("lowering_{ticks}_{light}"), power, lower);
+        }
+    }
+    all.push(Pose {
+        steps: vec![(40, vec![Command::Lamp, Command::Shutter])],
+        charge: Some(0),
+        ..plain("hands_lantern_run_down".to_string(), start, 0, false)
+    });
+    all
+}
+
+fn laden_poses() -> Vec<Pose> {
+    let look = |yaw: i32, pitch: i32| Command::Look { yaw, pitch };
+    let open = vec![Command::Lamp, Command::Shutter];
+    let to_the_can = [(60, vec![go(1, 0)]), (1, vec![go(0, 0)])];
+    let taken = [
+        to_the_can[0].clone(),
+        to_the_can[1].clone(),
+        (1, vec![Command::Use]),
+        (40, vec![look(18_000, 0)]),
+    ];
+    let by_can = (15, 10);
+    let mut all = Vec::new();
+    for power in [false, true] {
+        let light = if power { "power" } else { "dark" };
+        let mut add = |name: &str, first: Vec<Command>, more: &[(u32, Vec<Command>)]| {
+            all.push(Pose {
+                steps: [&[(20, first)], &taken[..], more].concat(),
+                ..plain(format!("hands_can_{name}_{light}"), by_can, 27_000, power)
+            });
+        };
+        add("shut", vec![Command::Lamp], &[]);
+        add("open", open.clone(), &[]);
+        add("off", vec![], &[]);
+        for ticks in [40, 49, 58, 67] {
+            add(
+                &format!("walk_{ticks}"),
+                open.clone(),
+                &[(ticks, vec![go(1, 0)])],
+            );
+        }
+        for ticks in [30, 38, 46] {
+            let run = vec![Command::Run(true), go(1, 0)];
+            add(&format!("run_{ticks}"), open.clone(), &[(ticks, run)]);
+        }
+        for pitch in [-8_000, -4_000, 4_000, 8_000] {
+            add(
+                &format!("pitch_{pitch}"),
+                open.clone(),
+                &[(2, vec![look(0, pitch)])],
+            );
+        }
+        let wall = [(90, vec![look(-9_000, 0), go(1, 0)])];
+        add("wall", open.clone(), &wall);
+        for ticks in [1, 8, 15, 22, 29] {
+            all.push(Pose {
+                steps: [
+                    &[(20, open.clone())],
+                    &to_the_can[..],
+                    &[(ticks, vec![Command::Use])],
+                ]
+                .concat(),
+                ..plain(
+                    format!("hands_take_{ticks:02}_{light}"),
+                    by_can,
+                    27_000,
+                    power,
+                )
+            });
+            let back = [
+                to_the_can[0].clone(),
+                (30, vec![go(0, 0), look(9_000, 0)]),
+                (ticks, vec![Command::Use]),
+            ];
+            let steps = [&[(20, open.clone())], &taken[..], &back[..]];
+            all.push(Pose {
+                steps: steps.concat(),
+                can_at: Some((11, 11)),
+                ..plain(
+                    format!("hands_pour_{ticks:02}_{light}"),
+                    (10, 11),
+                    18_000,
+                    power,
+                )
+            });
+            all.push(Pose {
+                steps: vec![(40, open.clone()), (ticks, vec![Command::Use])],
+                ..plain(
+                    format!("hands_switch_{ticks:02}_{light}"),
+                    (10, 11),
+                    27_000,
+                    power,
+                )
+            });
+        }
+    }
+    for ticks in CRANK_SHOT_TICKS {
+        let face = vec![go(0, 0), look(3_800, -2_200)];
+        let hold = vec![Command::Use, Command::Hold(true)];
+        all.push(Pose {
+            steps: [
+                &[(20, open.clone())],
+                &taken[..],
+                &[(190, vec![go(1, 0)]), (1_200, face), (ticks, hold)],
+            ]
+            .concat(),
+            can_at: Some((4, 23)),
+            ..plain(
+                format!("hands_can_crank_{ticks:03}"),
+                (3, 23),
+                18_000,
+                false,
+            )
+        });
+    }
+    let mut belt = Belt::default();
+    belt.prop.take(1, 1);
+    for (name, steps) in [
+        ("still", vec![(40, open.clone())]),
+        (
+            "down",
+            vec![(40, [open.clone(), vec![look(0, -7_600)]].concat())],
+        ),
+        (
+            "up",
+            vec![(40, [open.clone(), vec![look(0, 8_400)]].concat())],
+        ),
+        (
+            "walk_47",
+            vec![(47, [open.clone(), vec![go(-1, 0)]].concat())],
+        ),
+        (
+            "walk_66",
+            vec![(66, [open.clone(), vec![go(-1, 0)]].concat())],
+        ),
+        ("set_08", vec![(20, open.clone()), (8, vec![Command::Use])]),
+        ("set_22", vec![(20, open.clone()), (22, vec![Command::Use])]),
+    ] {
+        all.push(Pose {
+            belt,
+            steps,
+            ..plain(format!("hands_timber_{name}"), (11, 12), 9_000, true)
+        });
+    }
+    for ticks in [1, 8, 15, 22, 29] {
+        all.push(Pose {
+            belt,
+            steps: vec![(20, open.clone()), (ticks, vec![Command::Use])],
+            ..plain(format!("hands_prop_goes_{ticks:02}"), (7, 10), 0, true)
+        });
+        let to_it = [(120, vec![go(1, 0)]), (20, vec![go(0, 0)])];
+        let steps = [
+            &[(20, open.clone())],
+            &to_it[..],
+            &[(ticks, vec![Command::Use])],
+        ];
+        all.push(Pose {
+            steps: steps.concat(),
+            ..plain(
+                format!("hands_prop_comes_{ticks:02}"),
+                (13, 7),
+                27_000,
+                true,
+            )
+        });
+    }
+    for ticks in [2, 5, 8, 11] {
+        let run = vec![Command::Run(true), go(-1, 0)];
+        all.push(Pose {
+            belt,
+            steps: vec![(20, open.clone()), (ticks, run)],
+            ..plain(
+                format!("hands_prop_falls_{ticks:02}"),
+                (11, 12),
+                9_000,
+                true,
+            )
+        });
+    }
+    all
+}
+
+fn dream_hands() -> Vec<(String, Scene3)> {
+    let place = |mine: &Mine| mine.dream().expect("it starts asleep").place().clone();
+    let stable = || Mine::starting(1, Start::Dream).dreaming(Dream::already_in_the_stable);
+    let laid = place(&stable());
+    let bell = &laid.pillars[laid.farthest_bell().expect("there are bells")];
+    let ahead = f64::from(bell.middle.row - bell.bell.row);
+    let aside = f64::from(bell.bell.column - bell.middle.column);
+    let to_the_bell = (aside.atan2(ahead).to_degrees() * 100.0) as i32;
+    let ring = |ticks| vec![(120, vec![]), (ticks, vec![Command::Use])];
+    let wind = |ticks| vec![(120, vec![]), (ticks, vec![Command::Hold(true)])];
+    let stalls = Tile::new(57, 12);
+    let states = [
+        ("shut", stalls, 0, -400, vec![(120, vec![])]),
+        ("open", stalls, 0, -400, vec![(120, vec![Command::Shutter])]),
+        ("off", stalls, 0, -400, vec![(120, vec![Command::Lamp])]),
+        (
+            "walk",
+            stalls,
+            0,
+            -400,
+            vec![(120, vec![]), (47, vec![go(1, 0)])],
+        ),
+        ("bell_08", bell.stand, to_the_bell, -400, ring(8)),
+        ("bell_15", bell.stand, to_the_bell, -400, ring(15)),
+        ("crank_014", laid.crank(), 800, -2_200, wind(14)),
+        ("crank_040", laid.crank(), 800, -2_200, wind(40)),
+        ("crank_070", laid.crank(), 800, -2_200, wind(70)),
+        ("crank_100", laid.crank(), 800, -2_200, wind(100)),
+    ];
+    let racked = [1, 8, 15, 22, 29].into_iter().map(|ticks| {
+        let to_the_rack = Command::Look {
+            yaw: 9_000,
+            pitch: 0,
+        };
+        let steps = [
+            (45, vec![to_the_rack, go(1, 0)]),
+            (15, vec![go(0, 0)]),
+            (ticks, vec![Command::Use]),
+        ];
+        let runner = driven(Mine::starting(1, Start::Surface), &steps);
+        let eye = look::eye(runner.sim());
+        let scene = look::scene3(runner.sim(), runner.tick(), eye);
+        (format!("hands_rack_{ticks:02}"), scene)
+    });
+    states
+        .into_iter()
+        .map(|(name, tile, yaw, pitch, steps)| {
+            let mine = stable().dreaming(|dream| dream.standing_at(tile, yaw, pitch));
+            let runner = driven(mine, &steps);
+            let eye = look::eye(runner.sim());
+            let scene = look::scene3(runner.sim(), runner.tick(), eye);
+            (format!("hands_dream_{name}"), scene)
+        })
+        .chain(racked)
+        .collect()
+}
+
+fn driven(mine: Mine, steps: &[(u32, Vec<Command>)]) -> Runner<Mine> {
+    let mut runner = Runner::new(mine, 1);
+    let mut log = InputLog::new();
+    for (ticks, commands) in steps {
+        for &command in commands {
+            log.push(runner.tick(), command);
+        }
+        for _ in 0..*ticks {
+            runner.step(&log);
+        }
+    }
+    runner
 }
 
 fn posed(pose: &Pose) -> Result<Scene3, String> {
@@ -863,28 +1264,22 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
         }
     }
     rows[pose.start.0 as usize][pose.start.1 as usize] = b'S';
+    if let Some((row, column)) = pose.can_at {
+        rows[row as usize][column as usize] = b'F';
+    }
     let layout: String = rows
         .into_iter()
         .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
         .collect();
-    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1)).with_belt(pose.belt);
-    let mut runner = Runner::new(mine, 1);
-    let mut log = InputLog::new();
-    log.push(
-        0,
-        Command::Look {
-            yaw: pose.yaw,
-            pitch: pose.pitch,
-        },
-    );
-    for (ticks, commands) in &pose.steps {
-        for &command in commands {
-            log.push(runner.tick(), command);
-        }
-        for _ in 0..*ticks {
-            runner.step(&log);
-        }
+    let mut mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1)).with_belt(pose.belt);
+    if let Some(charge) = pose.charge {
+        mine = mine.with_lamp_charge(charge);
     }
+    let face = Command::Look {
+        yaw: pose.yaw,
+        pitch: pose.pitch,
+    };
+    let runner = driven(mine, &[&[(0, vec![face])], &pose.steps[..]].concat());
     let mine = runner.sim();
     let generator = Generator {
         running: pose.power,
@@ -1014,6 +1409,111 @@ fn catches() -> Result<Vec<(String, Scene3)>, String> {
     Ok(scenes)
 }
 
+fn parse_pixels(text: &str) -> Result<Vec<[f64; 2]>, String> {
+    let pixel = |pair: &str| {
+        let (x, y) = pair.split_once(',')?;
+        Some([x.parse().ok()?, y.parse().ok()?])
+    };
+    text.split(';')
+        .map(|pair| pixel(pair).ok_or_else(|| USAGE.to_string()))
+        .collect()
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn minus(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn struck(from: [f64; 3], along: [f64; 3], corners: [[f64; 3]; 3]) -> Option<f64> {
+    let [first, second] = [1, 2].map(|at| minus(corners[at], corners[0]));
+    let across = cross(along, second);
+    let turned = dot(first, across);
+    if turned.abs() < 1e-9 {
+        return None;
+    }
+    let away = minus(from, corners[0]);
+    let one = dot(away, across) / turned;
+    let over = cross(away, first);
+    let two = dot(along, over) / turned;
+    let far = dot(second, over) / turned;
+    (one >= 0.0 && two >= 0.0 && one + two <= 1.0 && far > 0.0).then_some(far)
+}
+
+fn nearest(
+    from: [f64; 3],
+    along: [f64; 3],
+    indices: &[u32],
+    corner: impl Fn(usize) -> [f32; 3],
+) -> Option<f64> {
+    indices
+        .chunks_exact(3)
+        .filter_map(|triangle| {
+            let corners = [0, 1, 2].map(|at| corner(triangle[at] as usize).map(f64::from));
+            struck(from, along, corners)
+        })
+        .min_by(f64::total_cmp)
+}
+
+fn of_the_eye(light: &PointLight) -> bool {
+    [look::EYE_COLOUR, look::NIGHT_COLOUR].contains(&light.color)
+}
+
+fn behind(scene: &Scene3, (width, height): (u32, u32), [x, y]: [f64; 2]) -> Vec<String> {
+    const NAMED: usize = 4;
+    let camera = &scene.camera;
+    let [forward, right, up] = camera.rotation.axes();
+    let half = f64::from(width) / 2.0;
+    let wide = (camera.fov.to_radians() / 2.0).tan() / half;
+    let [aside, above] = [x + 0.5 - half, f64::from(height) / 2.0 - y - 0.5].map(|v| v * wide);
+    let ray = [0, 1, 2].map(|i| forward[i] + right[i] * aside + up[i] * above);
+    let mut found: Vec<(f64, String)> = Vec::new();
+    for instance in &scene.instances {
+        if !instance.drawn_in.picture() {
+            continue;
+        }
+        let axes = instance.rotation.axes();
+        let local = |v: [f64; 3]| axes.map(|axis| dot(v, axis) / instance.scale);
+        let from = local(minus(camera.location, instance.location));
+        let along = local(ray);
+        let stains = instance.marks.as_ref().and_then(|m| m.of(&instance.mesh));
+        for (index, part) in instance.mesh.primitives.iter().enumerate() {
+            let hit = nearest(from, along, &part.indices, |at| part.positions[at]);
+            let Some(far) = hit else {
+                continue;
+            };
+            let place = [0, 1, 2].map(|i| (from[i] + along[i] * far).round());
+            let over: Vec<&str> = (stains.iter())
+                .flat_map(|(_, cuts)| cuts.iter())
+                .filter(|cut| cut.primitive == index)
+                .filter(|cut| {
+                    nearest(from, along, &cut.indices, |at| cut.corners[at].position)
+                        .is_some_and(|at| (at - far).abs() < 1.0)
+                })
+                .map(|cut| &*cut.material)
+                .collect();
+            let told = format!(
+                "{far:.0} cm: {} in {}, colour {:?}, at {place:?} of the mesh, stains {over:?}",
+                instance.mesh.name, part.material, instance.color
+            );
+            found.push((far, told));
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.truncate(NAMED);
+    found.into_iter().map(|(_, told)| told).collect()
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = PathBuf::from("target/mine-shots");
@@ -1030,12 +1530,56 @@ fn main() -> Result<(), String> {
     let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
         args.remove(0);
         ViewMode::Wireframe
+    } else if args.first().is_some_and(|arg| arg == "--unlit") {
+        args.remove(0);
+        ViewMode::Unlit
     } else {
         ViewMode::Lit
     };
     let mut asked = None;
     if args.first().is_some_and(|arg| arg == "--size") {
         asked = Some(parse_size(args.get(1).ok_or(USAGE)?)?);
+        args.drain(..2);
+    }
+    let mut eye_light = 1.0;
+    if args.first().is_some_and(|arg| arg == "--eye-light") {
+        eye_light = args
+            .get(1)
+            .and_then(|share| share.parse::<f32>().ok())
+            .ok_or(USAGE)?;
+        args.drain(..2);
+    }
+    let mut view_width = None;
+    if args.first().is_some_and(|arg| arg == "--view-width") {
+        let degrees = args.get(1).and_then(|width| width.parse::<f64>().ok());
+        view_width = Some(degrees.ok_or(USAGE)?);
+        args.drain(..2);
+    }
+    let mut lamp_box = None;
+    if args.first().is_some_and(|arg| arg == "--lamp-box") {
+        lamp_box = Some(BoxedLamp::parse(args.get(1..7).ok_or(USAGE)?)?);
+        args.drain(..7);
+    }
+    let mut relief = Relief::default();
+    if args.first().is_some_and(|arg| arg == "--relief") {
+        let level = args.get(1).and_then(|level| Relief::parse(level));
+        relief = level.ok_or(USAGE)?;
+        args.drain(..2);
+    }
+    let mut aside = 0.0;
+    if args.first().is_some_and(|arg| arg == "--aside") {
+        let read = args.get(1).and_then(|cm| cm.parse::<f64>().ok());
+        aside = read.ok_or(USAGE)?;
+        args.drain(..2);
+    }
+    let mut grade = None;
+    if args.first().is_some_and(|arg| arg == "--grade") {
+        grade = Some(parse_grade(args.get(1).ok_or(USAGE)?)?);
+        args.drain(..2);
+    }
+    let mut picked = None;
+    if args.first().is_some_and(|arg| arg == "--pick") {
+        picked = Some(parse_pixels(args.get(1).ok_or(USAGE)?)?);
         args.drain(..2);
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
@@ -1084,13 +1628,18 @@ fn main() -> Result<(), String> {
         ((960, 540), idea_views(&args[1..])?)
     } else if hands {
         let wanted = &args[1..];
-        let scenes = poses()
+        let is_wanted =
+            |shown: &str| wanted.is_empty() || wanted.iter().any(|name| shown.starts_with(name));
+        let mut scenes = poses()
             .iter()
-            .filter(|pose| {
-                wanted.is_empty() || wanted.iter().any(|name| pose.name.starts_with(name))
-            })
+            .filter(|pose| is_wanted(&pose.name))
             .map(|pose| Ok((pose.name.clone(), posed(pose)?)))
             .collect::<Result<Vec<_>, String>>()?;
+        scenes.extend(
+            dream_hands()
+                .into_iter()
+                .filter(|(name, _)| is_wanted(name)),
+        );
         ((1_280, 720), scenes)
     } else {
         let views = if args.first().is_some_and(|arg| arg == "--way") {
@@ -1110,22 +1659,49 @@ fn main() -> Result<(), String> {
         ((960, 540), scenes)
     };
     let size = asked.unwrap_or(size);
+    if let Some(pixels) = picked {
+        for (name, scene) in &scenes {
+            for pixel in &pixels {
+                println!("{name} {},{}", pixel[0], pixel[1]);
+                for line in behind(scene, size, *pixel) {
+                    println!("  {line}");
+                }
+            }
+        }
+        return Ok(());
+    }
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     for (name, mut scene) in scenes {
         if bare {
             scene.ssao = Default::default();
         }
+        for light in &mut scene.lights {
+            if of_the_eye(light) {
+                light.intensity *= eye_light;
+            }
+        }
+        if let Some(boxed) = &lamp_box {
+            boxed.keep_in(&mut scene)?;
+        }
         look::real_surfaces(&mut scene.materials);
         scene.post.smooth_edges = true;
-        let (image, _) = renderer.render3(
-            &scene,
-            &scene.camera,
-            view_mode,
-            &Display::default(),
-            size.0,
-            size.1,
-        )?;
+        if let Some(grade) = &grade {
+            scene.effects.grade = grade.clone();
+        }
+        if let Some(degrees) = view_width {
+            scene.camera.fov = degrees;
+        }
+        let [_, right, _] = scene.camera.rotation.axes();
+        for (at, step) in scene.camera.location.iter_mut().zip(right) {
+            *at += step * aside;
+        }
+        let display = Display {
+            relief,
+            ..Display::default()
+        };
+        let (image, _) =
+            renderer.render3(&scene, &scene.camera, view_mode, &display, size.0, size.1)?;
         let triangles: usize = scene
             .instances
             .iter()

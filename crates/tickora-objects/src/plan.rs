@@ -7,14 +7,18 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
-use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
+use tickora_project::{ANIMATED_MESH, Hundredths, Kind, Line, Object, ObjectId, Type, Value};
 use tickora_script::{Kept, Thing};
 
+use crate::animation::{AnimatedPlan, AnimationState};
 use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
+use crate::hung::{HungPlan, HungState};
+use crate::item::{ItemPlan, ItemState};
 use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
+use crate::loose::{LoosePlan, LooseState};
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
 use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
@@ -53,11 +57,15 @@ pub(crate) enum Body {
     Key(KeyPlan),
     Lamp(LampPlan),
     Sound(SoundPlan),
+    Animated(AnimatedPlan),
     Note(NotePlan),
     Oil(OilPlan),
+    Item(ItemPlan),
     Creature(CreaturePlan),
     SavePlace(SavePlacePlan),
     Checkpoint(CheckpointPlan),
+    Loose(LoosePlan),
+    Hung(Box<HungPlan>),
     Other,
 }
 
@@ -77,6 +85,7 @@ pub(crate) struct Row {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
     pub rows: Vec<Row>,
+    named: BTreeMap<String, Vec<usize>>,
     level: Option<(Rc<Kind>, BTreeMap<String, Value>)>,
     level_lines: Vec<Run>,
 }
@@ -116,6 +125,14 @@ fn run(line: &Line, is_of_the_kind: bool) -> Run {
         once: line.once(),
         is_of_the_kind,
     }
+}
+
+fn by_name(rows: &[Row]) -> BTreeMap<String, Vec<usize>> {
+    let mut named: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (index, row) in rows.iter().enumerate() {
+        named.entry(row.name.clone()).or_default().push(index);
+    }
+    named
 }
 
 fn read(settings: &BTreeMap<String, Value>, kind: &Kind, name: &str) -> Result<Kept, String> {
@@ -158,16 +175,25 @@ impl Row {
         };
         row.body = match kind.base() {
             "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
-            "exit" => Body::Exit(ExitPlan::new(object, &row)),
+            "exit" => Body::Exit(ExitPlan::new(
+                object,
+                &row,
+                setup.nowhere.contains(object.id()),
+            )),
             "door" => Body::Door(DoorPlan::new(object, &row)),
             "key" => Body::Key(KeyPlan::new(object, &row)),
             "point_light" | "spot_light" => Body::Lamp(LampPlan::new(object, &row)),
             "sound" => Body::Sound(SoundPlan::new(object, &row, setup.sound_ticks)),
+            ANIMATED_MESH => Body::Animated(AnimatedPlan::new(&row, setup.animation_ticks)),
             "note" => Body::Note(NotePlan::new(object, &row)),
             "lamp_oil" => Body::Oil(OilPlan::new(object, &row)),
+            "item" => Body::Item(ItemPlan::new(object, &row)),
             "creature" => Body::Creature(CreaturePlan::new(object, &row)),
             "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
             "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
+            "loose_thing" => Body::Loose(LoosePlan::new(&row)),
+            "drawer" => Body::Hung(Box::new(HungPlan::drawer(&row))),
+            "lid" => Body::Hung(Box::new(HungPlan::lid(&row))),
             _ => Body::Other,
         };
         row
@@ -183,12 +209,24 @@ impl Row {
         match &self.body {
             Body::Trigger(_) => drop(world.insert(entity, TriggerState::default())?),
             Body::Exit(_) => drop(world.insert(entity, ExitState::new(self.flag("locked")))?),
-            Body::Door(door) => drop(world.insert(entity, door.at_start(self))?),
+            Body::Door(door) => {
+                world.insert(entity, door.at_start(self))?;
+                if let Some(hung) = &door.hung {
+                    world.insert(entity, hung.at_start())?;
+                }
+            }
+            Body::Hung(hung) => drop(world.insert(entity, hung.at_start())?),
+            Body::Loose(loose) => {
+                world.insert(entity, LooseState::default())?;
+                world.insert(entity, loose.pose_at_start())?;
+            }
             Body::Key(_) => drop(world.insert(entity, KeyState::default())?),
             Body::Lamp(lamp) => drop(world.insert(entity, lamp.at_start(self))?),
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
+            Body::Animated(plan) => drop(world.insert(entity, plan.at_start())?),
             Body::Note(_) => drop(world.insert(entity, NoteState::default())?),
             Body::Oil(_) => drop(world.insert(entity, OilState::default())?),
+            Body::Item(item) => drop(world.insert(entity, item.at_start(self))?),
             Body::Creature(it) => drop(world.insert(entity, it.at_start(self))?),
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
@@ -230,6 +268,20 @@ impl Row {
         }
     }
 
+    pub fn real(&self, name: &str) -> f64 {
+        match self.settings.get(name) {
+            Some(Value::Real(number)) => *number,
+            _ => 0.0,
+        }
+    }
+
+    pub fn color(&self, name: &str) -> [f64; 3] {
+        match self.settings.get(name) {
+            Some(Value::Color(parts)) => *parts,
+            _ => [0.0; 3],
+        }
+    }
+
     pub fn is_above_zero(&self, name: &str) -> bool {
         matches!(self.settings.get(name), Some(Value::Real(number)) if *number > 0.0)
     }
@@ -239,7 +291,11 @@ impl Row {
     }
 
     pub fn size(&self) -> [Hundredths; 3] {
-        match self.settings.get("size") {
+        self.vector("size")
+    }
+
+    pub fn vector(&self, name: &str) -> [Hundredths; 3] {
+        match self.settings.get(name) {
             Some(Value::Vector(size)) => *size,
             _ => [Hundredths::ZERO; 3],
         }
@@ -287,6 +343,12 @@ impl Plan {
         if rows.iter().any(|row| matches!(row.body, Body::Creature(_))) {
             world.register::<CreatureState>();
         }
+        if rows.iter().any(|row| matches!(row.body, Body::Animated(_))) {
+            world.register::<AnimationState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Item(_))) {
+            world.register::<ItemState>();
+        }
         if rows
             .iter()
             .any(|row| matches!(row.body, Body::SavePlace(_)))
@@ -298,6 +360,17 @@ impl Plan {
             .any(|row| matches!(row.body, Body::Checkpoint(_)))
         {
             world.register::<CheckpointState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Loose(_))) {
+            world.register::<LooseState>();
+            world.register::<tickora_physics::Body>();
+        }
+        let hangs = |row: &Row| match &row.body {
+            Body::Door(door) => door.hung.is_some(),
+            body => matches!(body, Body::Hung(_)),
+        };
+        if rows.iter().any(hangs) {
+            world.register::<HungState>();
         }
         let working = rows.iter().filter(|row| row.kind.is_working()).count();
         if working > MOST_WORKING_OBJECTS {
@@ -314,10 +387,32 @@ impl Plan {
             Some((it.name.clone(), value.clone()))
         });
         Ok(Plan {
+            named: by_name(&rows),
             rows,
             level: Some((Rc::new(world_kind.clone()), settings.collect())),
             level_lines: level.on().iter().map(|line| run(line, false)).collect(),
         })
+    }
+
+    pub fn changed(&self, setup: &Setup) -> Plan {
+        let new = |row: &Row| {
+            let id = ObjectId::new(&row.id).ok()?;
+            let object = setup.level.object(&id)?;
+            (object.kind() == row.kind.name()).then(|| Row {
+                entity: row.entity,
+                ..Row::new(object, &row.kind, setup)
+            })
+        };
+        let rows = self.rows.iter();
+        let rows: Vec<Row> = rows
+            .map(|row| new(row).unwrap_or_else(|| row.clone()))
+            .collect();
+        Plan {
+            named: by_name(&rows),
+            rows,
+            level: self.level.clone(),
+            level_lines: setup.level.on().iter().map(|it| run(it, false)).collect(),
+        }
     }
 
     pub fn row(&self, id: &str) -> Option<&Row> {
@@ -329,11 +424,10 @@ impl Plan {
         if let Some(row) = self.row(wanted) {
             return Ok(row);
         }
-        let mut named = self.rows.iter().filter(|row| row.name == wanted);
-        match (named.next(), named.next()) {
-            (Some(row), None) => Ok(row),
-            (None, _) => Err(format!("no object is called {wanted:?}")),
-            _ => Err(format!("two objects are called {wanted:?}")),
+        match self.named.get(wanted).map(Vec::as_slice) {
+            Some([only]) => Ok(&self.rows[*only]),
+            None => Err(format!("no object is called {wanted:?}")),
+            Some(_) => Err(format!("two objects are called {wanted:?}")),
         }
     }
 

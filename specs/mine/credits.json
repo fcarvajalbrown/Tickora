@@ -8,6 +8,11 @@
  "sections": [
   {"title": "Tools", "entries": [{"name": "Keel", "lines": ["Felipe Carvajal Brown", "GNU AGPL-3.0"]}]},
   {"title": "Sound", "from": "synth_sources", "path": "specs/mine/synth.json"},
-  {"title": "Textures", "from": "textures", "path": "specs/mine/cc0_textures.json"}
+  {"title": "Textures", "from": "textures", "path": "specs/mine/cc0_textures.json"},
+  {"title": "Textures", "entries": [{"name": "Who made them at Poly Haven", "lines": ["Amal Kumar, Dario Barresi, Dimitrios Savva, Rico Cilliers, Rob Tuytel, colormass"]}]},
+  {"title": "Textures", "from": "textures", "path": "specs/mine/look/stains_cc0.json"},
+  {"title": "Textures", "entries": [{"name": "MakeHuman system assets", "lines": ["skin of the hand, middleage_caucasian_male", "CC0 1.0", "https://static.makehumancommunity.org"]}]},
+  {"title": "Models", "from": "named_sources", "path": "specs/mine/cc0_models.json"},
+  {"title": "Models", "entries": [{"name": "MPFB, with MakeHuman's body", "lines": ["hand and forearm", "CC0 1.0", "https://extensions.blender.org/add-ons/mpfb/"]}]}
  ]
 }

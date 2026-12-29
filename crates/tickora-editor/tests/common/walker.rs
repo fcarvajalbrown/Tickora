@@ -183,6 +183,7 @@ impl Game for Walker {
             KeyCode::KeyP if input.pressed => self.next.push(points_at(self.pointer)),
             KeyCode::KeyN if input.pressed => panic!("no key for {}", 7),
             KeyCode::KeyQ if input.pressed => return Action::Quit,
+            KeyCode::KeyM if input.pressed => return Action::ReleaseMouse,
             _ => {}
         }
         Action::Stay

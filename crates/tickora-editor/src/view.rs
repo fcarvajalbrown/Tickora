@@ -13,17 +13,19 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::{Ground, PerspectiveCamera, Rotator};
 
-use crate::canvas::{Canvas, Graphics, Shot};
+use crate::canvas::{Canvas, Graphics, Shot, Version};
 use crate::deeds::{self, Deed};
 use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::legend;
+use crate::links::{self, Links};
 use crate::look;
 use crate::marks::{Drawings, Marks};
 use crate::moves::{Buttons, Way};
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
+use crate::picking;
 use crate::placing::{Carried, Placing, open_air};
 use crate::selection::Selection;
 use crate::shades::{self, Shade};
@@ -57,6 +59,7 @@ const CLOSEST_TO_A_SHAPE_CM: f64 = 60.0;
 const CLOSEST_TO_A_PLACE_CM: f64 = 200.0;
 const CLOSEST_TO_A_LEVEL_CM: f64 = 300.0;
 const LONGEST_STEP_SECONDS: f32 = 0.1;
+const FIRST_LAMP_BOX: &str = "Getting the first lamp box ready. This takes a few seconds, once.";
 pub(crate) const WHOLE_PICTURE: Rect = Rect {
     min: pos2(0.0, 0.0),
     max: pos2(1.0, 1.0),
@@ -107,6 +110,15 @@ pub(crate) struct Desk<'a> {
     pub project: &'a OpenProject,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
+    pub invites: Option<&'a str>,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum LampBoxes {
+    #[default]
+    Unmet,
+    Announced,
+    Ready,
 }
 
 #[derive(Default)]
@@ -119,12 +131,15 @@ pub struct View {
     strayed: bool,
     asked: Option<Asked>,
     asked_at: Option<Pos2>,
+    surface_of: Option<String>,
     looked: Option<Looked>,
     seen_from: Option<PerspectiveCamera>,
     drawings: Drawings,
     problem: Option<String>,
+    lamp_boxes: LampBoxes,
     level: Option<LevelView>,
     icons: Vec<Icon>,
+    links: Links,
     drag: Option<Drag>,
     placing: Option<Placing>,
     deed: Option<Deed>,
@@ -201,6 +216,10 @@ impl View {
         Some(surface.unwrap_or_else(|| open_air(&sight, pixel)))
     }
 
+    pub(crate) fn take_surface(&mut self) -> Option<String> {
+        self.surface_of.take()
+    }
+
     pub(crate) fn take_question(&mut self) -> Option<Asked> {
         self.asked.take()
     }
@@ -234,6 +253,10 @@ impl View {
 
     pub fn pictures(&self) -> u64 {
         self.pictures
+    }
+
+    pub fn pictures_sent(&self) -> u32 {
+        self.canvas.as_ref().map_or(0, Canvas::pictures_sent)
     }
 
     pub fn place(&self) -> Option<Rect> {
@@ -355,6 +378,12 @@ impl View {
             }
             (None, None) => {}
         }
+        if self.lamp_boxes == LampBoxes::Announced {
+            ui.painter()
+                .rect_filled(place, 0.0, ui.visuals().panel_fill);
+            ui.centered_and_justified(|ui| ui.label(FIRST_LAMP_BOX));
+            ui.ctx().request_repaint();
+        }
     }
 
     fn look(
@@ -378,6 +407,14 @@ impl View {
         };
         if self.looked == Some(wanted) {
             return;
+        }
+        let has_boxes = || project.source().is_some_and(Source::has_lamp_boxes);
+        if self.lamp_boxes == LampBoxes::Unmet && has_boxes() {
+            self.lamp_boxes = LampBoxes::Announced;
+            return;
+        }
+        if self.lamp_boxes == LampBoxes::Announced {
+            self.lamp_boxes = LampBoxes::Ready;
         }
         self.looked = Some(wanted);
         self.seen_from = match (tools.shade, self.seen_from) {
@@ -405,6 +442,11 @@ impl View {
             canvas.resize(wanted.pixels)?;
             let lines = self.drawings.lines(project, wanted.marks);
             let shot = Shot {
+                version: Version {
+                    revision: wanted.revision,
+                    previews: wanted.previews,
+                    assets_read: project.assets_read(),
+                },
                 camera: wanted.camera,
                 seen_from: self.seen_from.unwrap_or(wanted.camera),
                 shade: wanted.shade,
@@ -602,6 +644,7 @@ impl View {
         let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
         let handle = match &self.drag {
             Some(drag) => Some(drag.handle.moved(drag.motion)),
+            None if desk.invites.is_some() => None,
             None => Handle::of(&objects, desk.tools, kinds, look.handles),
         };
         let painter = ui.painter().with_clip_rect(sight.place);
@@ -623,6 +666,9 @@ impl View {
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
+        let labels = self
+            .links
+            .draw(&painter, &sight, project, source, desk.selection);
         let measured = self.canvas.as_ref().and_then(Canvas::measured);
         let mut rows = shades::legend(desk.tools.shade, measured);
         rows.extend(self.drawings.legend(desk.tools.marks));
@@ -633,6 +679,11 @@ impl View {
         overlay::draw_boxes(&painter, &sight, source, placed);
         if let Some(handle) = &handle {
             handle.draw(&sight, &painter, hot, self.drag.is_some());
+        }
+        let covered = handle.map(|handle| handle.covers(&sight));
+        links::write(&painter, &labels, covered, sight.place);
+        if let Some(says) = desk.invites {
+            picking::invite(&painter, says, sight.place);
         }
         self.says = match (&self.drag, objects.last()) {
             (Some(drag), main) => Some(drag.handle.says(drag.motion, main.copied(), kinds)),
@@ -729,6 +780,7 @@ impl View {
         let objects = deeds::chosen(desk.selection, level);
         let borrowed: Vec<&Object> = objects.iter().collect();
         let handle = Handle::of(&borrowed, desk.tools, kinds, look::of(ui.ctx()).handles);
+        let handle = handle.filter(|_| desk.invites.is_none());
         let grip_at = |at: Pos2| {
             let handle = handle.as_ref()?;
             Some((*handle, handle.grip_at(sight, at)?))
@@ -750,7 +802,7 @@ impl View {
             let before = desk.selection.clone();
             let copying = modifiers.alt;
             let objects = if copying {
-                deeds::copies(&objects, level)
+                deeds::copies(&objects, level, kinds)
             } else {
                 objects
             };
@@ -778,6 +830,14 @@ impl View {
             let target = self
                 .shown_at(sight.pixel(at), desk.tools)
                 .map(Target::Object);
+            if let Some(Target::Object(id)) = &target
+                && desk.invites.is_none()
+                && modifiers.is_none()
+                && desk.selection.is_only(id)
+            {
+                let level = self.level.as_ref();
+                self.surface_of = level.and_then(|level| level.material_under(sight.pixel(at), id));
+            }
             match target {
                 Some(target) if modifiers.command => desk.selection.toggle(target),
                 Some(target) if modifiers.shift => desk.selection.add(target),

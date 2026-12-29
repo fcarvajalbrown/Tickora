@@ -219,3 +219,17 @@ def orb(centre, radii, segments=10, rings=6):
     base = 1 + (rings - 2) * segments
     faces += [(len(verts) - 1, base + (s + 1) % segments, base + s) for s in range(segments)]
     return np.array(verts), faces
+
+
+def whole_line(count, faces):
+    tail = count - 1
+    sides = sum(tail in face for face in faces)
+    return [tail, *range(0, count - 2, sides), count - 2]
+
+
+def orb_line(count, segments):
+    return [0, *range(1, count - 1, segments), count - 1]
+
+
+def side_of_a_box(normals):
+    return np.hstack([normals, -normals]).argmax(axis=1)

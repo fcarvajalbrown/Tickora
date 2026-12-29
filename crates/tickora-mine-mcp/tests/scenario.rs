@@ -2,7 +2,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
+use tickora_mcp::every::{self, Part};
 use tickora_mcp::scenario;
+
+const SCENARIOS: usize = 19;
+const WITH_PICTURES: usize = 4;
+const PICTURES: usize = 14;
 
 fn mine_scenarios() -> Vec<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios");
@@ -20,24 +25,20 @@ fn mine_scenarios() -> Vec<PathBuf> {
 }
 
 #[test]
-fn every_mine_scenario_has_its_expected_outcome() {
+fn play_ends_as_it_should_in_every_mine_scenario() {
     let registry = tickora_mine_mcp::registry();
-    let files = mine_scenarios();
-    assert!(files.len() >= 9, "{files:?}");
-    for file in files {
-        let name = file.file_name().unwrap().to_str().unwrap();
-        let parsed = scenario::load(&file).unwrap();
-        let mut host = registry
-            .create_for(parsed.host.as_deref(), parsed.seed)
-            .unwrap();
-        let report = scenario::run(host.as_mut(), &parsed).unwrap();
-        assert_eq!(
-            report.passed,
-            !name.ends_with(".fail.json"),
-            "{name}: {}",
-            report.to_json()
-        );
-    }
+    let seen = every::run(&registry, &mine_scenarios(), Part::Play);
+    assert!(seen.wrong.is_empty(), "{}", seen.wrong.join("\n"));
+    assert!(seen.scenarios >= SCENARIOS, "{seen:?}");
+}
+
+#[test]
+fn every_picture_of_the_mine_is_like_its_stored_one() {
+    let registry = tickora_mine_mcp::registry();
+    let seen = every::run(&registry, &mine_scenarios(), Part::Pictures);
+    assert!(seen.wrong.is_empty(), "{}", seen.wrong.join("\n"));
+    assert!(seen.scenarios >= WITH_PICTURES, "{seen:?}");
+    assert!(seen.checks >= PICTURES, "{seen:?}");
 }
 
 #[test]

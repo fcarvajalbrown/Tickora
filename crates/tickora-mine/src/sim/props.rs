@@ -5,6 +5,7 @@ use tickora_core::noise::Location;
 use super::{Mine, place, put};
 use crate::component::{Belt, Collapse, Player, Prop};
 use crate::grid::{Tile, WEAK_ROOF};
+use crate::hands::Deed;
 use crate::power::Action;
 use crate::sounds;
 use crate::words::Words;
@@ -35,6 +36,7 @@ impl Mine {
     pub(super) fn weak_roofs(&self) -> Vec<Collapse> {
         self.roofs()
             .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF))
+            .filter(|roof| !self.lies_on_the_monster(roof.tile))
             .copied()
             .collect()
     }
@@ -84,6 +86,9 @@ impl Mine {
     pub(super) fn drop_the_prop_to_run(&mut self) {
         let player: &Player = self.get(self.player);
         if player.sprinting() && !player.standing() {
+            if self.has_prop() {
+                self.deed = Some(Deed::DropTheProp);
+            }
             self.drop_the_prop();
         }
     }

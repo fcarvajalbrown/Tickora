@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use tickora_render::{
-    Display, Image, Mesh, MeshInstance, OffscreenSurface, Primitive, Renderer, Rotator, Scene3,
-    SpotLight, ViewMode,
+    Display, Effect, Image, Mesh, MeshInstance, OffscreenSurface, Primitive, Renderer, Rotator,
+    Scene3, SpotLight, ViewMode,
 };
 
 pub fn block(material: &str, low: [i32; 3], high: [i32; 3]) -> MeshInstance {
@@ -16,6 +16,7 @@ pub fn block(material: &str, low: [i32; 3], high: [i32; 3]) -> MeshInstance {
         normals: Vec::new(),
         uvs: Vec::new(),
         indices: Vec::new(),
+        colors: Vec::new(),
         normal_map: None,
     };
     for axis in 0..3 {
@@ -93,6 +94,7 @@ pub fn time_variants(
     variants: &[(&str, Scene3)],
 ) -> Result<(), String> {
     let mut times = vec![Vec::with_capacity(rounds); variants.len()];
+    let mut surfaces = vec![Vec::with_capacity(rounds); variants.len()];
     let mut order: Vec<usize> = (0..variants.len()).collect();
     let mut state = 1;
     let warm_up = 40;
@@ -111,6 +113,9 @@ pub fn time_variants(
             )?;
             if round >= warm_up {
                 times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
+                if let Some(effects) = target.cost().effects {
+                    surfaces[variant].push(effects.milliseconds(Effect::Surfaces));
+                }
             }
         }
     }
@@ -125,6 +130,12 @@ pub fn time_variants(
             at(0.99),
             at(1.0)
         );
+    }
+    for ((name, _), samples) in variants.iter().zip(&mut surfaces) {
+        samples.sort_by(f64::total_cmp);
+        if let Some(median) = samples.get(samples.len() / 2) {
+            println!("{name:<26} surfaces_ms {median:7.3}");
+        }
     }
     Ok(())
 }

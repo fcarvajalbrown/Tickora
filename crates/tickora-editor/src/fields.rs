@@ -1,3 +1,4 @@
+use tickora_core::path::AssetPath;
 use tickora_project::json::Json;
 use tickora_project::settings::Settings;
 use tickora_project::{
@@ -8,16 +9,15 @@ const DRAGGED_DECIMALS: f64 = 10_000.0;
 
 pub const GENERAL: &str = "General";
 
-pub const NOT_PLAYED_YET: [&str; 8] = [
-    "creature", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
-];
-
-const SETTINGS_NOT_PLAYED_YET: [(&str, &[&str]); 4] = [
+const NOT_PLAYED_AMONG_LETTERS: [(&str, &[&str]); 4] = [
     ("point_light", &NEW_ON_LIGHTS),
     ("spot_light", &NEW_ON_LIGHTS),
     ("save_place", &["enabled", "model", "sound", "times"]),
     ("checkpoint", &["enabled", "once"]),
 ];
+const IN_BOX: &str = "in_box";
+const OF_A_LAMP_BOX: [&str; 4] = ["box_fade", "box_offset", "box_size", "box_turn"];
+const LETTERS: &str = "tiles";
 const NEW_ON_LIGHTS: [&str; 9] = [
     "by_hand",
     "enabled",
@@ -30,16 +30,26 @@ const NEW_ON_LIGHTS: [&str; 9] = [
     "out_sound",
 ];
 
-pub fn plays(kind: &str, setting: &str) -> bool {
-    !SETTINGS_NOT_PLAYED_YET
-        .iter()
-        .any(|(name, settings)| *name == kind && settings.contains(&setting))
+pub fn plays(level: &Level, kind: &str, setting: &str) -> bool {
+    let has_letters = level.objects().any(|object| object.kind() == LETTERS);
+    !has_letters
+        || !NOT_PLAYED_AMONG_LETTERS
+            .iter()
+            .any(|(name, settings)| *name == kind && settings.contains(&setting))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     World,
     Object(ObjectId),
+    Material(AssetPath),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Spot {
+    pub event: usize,
+    pub row: usize,
+    pub inside: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -49,6 +59,7 @@ pub enum Slot {
     Location,
     Rotation,
     Setting(String),
+    Step(Spot),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -81,16 +92,13 @@ pub fn title(name: &str) -> String {
 }
 
 pub fn shown_name(object: &Object) -> &str {
-    if object.name.is_empty() {
-        object.id().as_str()
-    } else {
-        &object.name
-    }
+    object.shown_name()
 }
 
 pub fn target_name(level: &Level, target: &Target) -> String {
     match target {
         Target::World => level.name.clone(),
+        Target::Material(file) => file.to_string(),
         Target::Object(id) => level
             .object(id)
             .map_or_else(|| id.to_string(), |object| shown_name(object).to_string()),
@@ -99,19 +107,21 @@ pub fn target_name(level: &Level, target: &Target) -> String {
 
 pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Section>> {
     match target {
+        Target::Material(_) => None,
         Target::World => Some(vec![
             general("The level", vec![name(&level.name)]),
-            settings(Some(kinds.world()), "world", level.world()),
+            settings(level, Some(kinds.world()), "world", level.world()),
         ]),
         Target::Object(id) => {
             let object = level.object(id)?;
+            let kind = kinds.get(object.kind());
             Some(vec![
                 general(
                     "What people and the list of objects call it",
                     vec![name(&object.name), folder(&object.folder)],
                 ),
                 transform(object),
-                settings(kinds.get(object.kind()), object.kind(), object.settings()),
+                settings(level, kind, object.kind(), object.settings()),
             ])
         }
     }
@@ -186,11 +196,15 @@ fn transform(object: &Object) -> Section {
     }
 }
 
-fn settings(kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
+fn settings(level: &Level, kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
     let known = kind.iter().flat_map(|kind| kind.settings());
     let is_written = |name: &str| held.written().any(|(written, _)| written == name);
     let base = kind.map_or(kind_name, Kind::base);
-    let shown = known.filter(|it| plays(base, &it.name) || is_written(&it.name));
+    let is_in_box = kind.and_then(|kind| held.get(kind, IN_BOX)) == Some(&Value::Flag(true));
+    let shown = known.filter(|it| {
+        let is_of_use = is_in_box || !OF_A_LAMP_BOX.contains(&it.name.as_str());
+        is_of_use && plays(level, base, &it.name) || is_written(&it.name)
+    });
     let entries = shown.filter_map(|setting| {
         Some(Entry {
             slot: Slot::Setting(setting.name.clone()),
@@ -249,6 +263,7 @@ pub fn edit(target: &Target, slot: &Slot, value: Option<Value>) -> Result<Edit, 
         (Target::World, Slot::Name) => return Ok(Edit::NameLevel(text(value)?)),
         (Target::World, Slot::Setting(name)) => return Ok(Edit::World(name.clone(), value)),
         (Target::World, _) => return Err("a level has no place".to_string()),
+        (Target::Material(_), _) => return Err("is a value of a material".to_string()),
         (Target::Object(id), _) => id.clone(),
     };
     let field = match slot {
@@ -257,6 +272,7 @@ pub fn edit(target: &Target, slot: &Slot, value: Option<Value>) -> Result<Edit, 
         Slot::Location => Field::At(vector(value)?),
         Slot::Rotation => Field::Turn(vector(value)?),
         Slot::Setting(name) => Field::Setting(name.clone(), value),
+        Slot::Step(..) => return Err("is a step of an event".to_string()),
     };
     Ok(Edit::Change(id, field))
 }
@@ -290,7 +306,8 @@ pub fn bounds(takes: &Type) -> Option<(f64, f64)> {
         | Type::Lines { .. }
         | Type::Choice(_)
         | Type::Asset { .. }
-        | Type::Object { .. } => None,
+        | Type::Object { .. }
+        | Type::Level => None,
     }
 }
 
@@ -326,9 +343,12 @@ pub fn typed(entry: &Entry, part: usize, text: &str) -> Result<Value, String> {
             let lines = text.split('\n').map(str::to_string).collect();
             entry.takes.accept(Value::Lines(lines))
         }
-        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } | Type::Flag => {
-            entry.takes.accept(Value::Text(text.to_string()))
-        }
+        Type::Text
+        | Type::Choice(_)
+        | Type::Asset { .. }
+        | Type::Object { .. }
+        | Type::Level
+        | Type::Flag => entry.takes.accept(Value::Text(text.to_string())),
         _ => {
             let unit = unit_text(entry.unit);
             let bare = text.trim();
@@ -446,6 +466,31 @@ mod tests {
     }
 
     #[test]
+    fn the_numbers_of_a_lamp_box_show_once_the_lamp_is_in_one() {
+        let kinds = Kinds::engine();
+        let shown = |set: &[(&str, Value)]| {
+            let id = ObjectId::new("point_light-aaaa").unwrap();
+            let mut lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
+            for (name, value) in set {
+                lamp.set(&kinds, name, value.clone()).unwrap();
+            }
+            let mut level = Level::new("Room");
+            level.insert(&kinds, lamp).unwrap();
+            let sections = sections(&level, &kinds, &Target::Object(id)).unwrap();
+            let entries = sections.into_iter().flat_map(|section| section.entries);
+            let labels = entries.map(|entry| entry.label);
+            labels
+                .filter(|label| label.starts_with("Box"))
+                .collect::<Vec<String>>()
+        };
+        assert!(shown(&[]).is_empty());
+        let fade = ("box_fade", Value::Fixed(Hundredths::whole(5)));
+        assert_eq!(shown(&[fade]), ["Box Fade"]);
+        let all = ["Box Fade", "Box Offset", "Box Size", "Box Turn"];
+        assert_eq!(shown(&[("in_box", Value::Flag(true))]), all);
+    }
+
+    #[test]
     fn dragging_stops_at_the_limits() {
         let ones = Value::Vector([Hundredths::whole(1); 3]);
         let low = dragged(&lengths(), &ones, 2, -50.0);
@@ -462,20 +507,28 @@ mod tests {
     }
 
     #[test]
-    fn a_setting_that_does_not_play_yet_shows_once_a_level_has_it() {
+    fn a_setting_that_letters_do_not_play_shows_there_only_once_it_is_set() {
         let kinds = Kinds::engine();
         let id = ObjectId::new("point_light-aaaa").unwrap();
         let mut lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
-        let shows = |lamp: &Object| {
+        let shows = |lamp: &Object, with_letters: bool| {
             let mut level = Level::new("Room");
+            if with_letters {
+                let id = ObjectId::new("tiles-aaaa").unwrap();
+                let mut tiles = Object::new(id, "tiles", [Hundredths::ZERO; 3]);
+                let rows = Value::Lines(vec!["#".to_string()]);
+                tiles.set(&kinds, "rows", rows).unwrap();
+                level.insert(&kinds, tiles).unwrap();
+            }
             level.insert(&kinds, lamp.clone()).unwrap();
             let shown = sections(&level, &kinds, &Target::Object(id.clone())).unwrap();
             let own = &shown.last().unwrap().entries;
             own.iter().any(|entry| entry.label == "Lit")
         };
-        assert!(!shows(&lamp));
+        assert!(shows(&lamp, false));
+        assert!(!shows(&lamp, true));
         lamp.set(&kinds, "lit", Value::Flag(false)).unwrap();
-        assert!(shows(&lamp));
+        assert!(shows(&lamp, true));
     }
 
     #[test]
@@ -496,13 +549,18 @@ mod tests {
                     };
                     object.set(&kinds, &needed.name, value).unwrap();
                 }
+                if kind.setting(IN_BOX).is_some() {
+                    object.set(&kinds, IN_BOX, Value::Flag(true)).unwrap();
+                }
                 level.insert(&kinds, object).unwrap();
                 Target::Object(id)
             };
             let shown = sections(&level, &kinds, &target).unwrap();
             let own = shown.last().unwrap();
             assert_eq!(own.title, title(kind.name()));
-            let played = kind.settings().filter(|it| plays(kind.name(), &it.name));
+            let played = kind
+                .settings()
+                .filter(|it| plays(&level, kind.name(), &it.name));
             assert_eq!(own.entries.len(), played.count());
             for entry in shown.iter().flat_map(|section| &section.entries) {
                 let text = match &entry.value {

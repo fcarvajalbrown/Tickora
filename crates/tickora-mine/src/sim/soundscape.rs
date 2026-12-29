@@ -203,6 +203,29 @@ impl Mine {
         }
     }
 
+    pub(super) fn monster_is_pinned(&mut self, from: Mode) {
+        self.monster_voice(from, Mode::Search);
+        self.monster_says(sounds::MONSTER_EXHALE);
+    }
+
+    pub(super) fn monster_wakes(&mut self, was: Monster) {
+        let now: Monster = *self.get(self.monster);
+        if now.stirs() && !was.stirs() {
+            self.monster_says(sounds::MONSTER_GROWL);
+            self.monster_says(sounds::ROOF_GROAN);
+            self.scape.growl_in = GROWL_COOLDOWN_TICKS;
+        }
+        if was.is_pinned() && !now.is_pinned() {
+            self.monster_says(sounds::ROCK_SCRAPE);
+        }
+    }
+
+    fn monster_says(&mut self, sound: &str) {
+        let mut at = self.location(self.monster);
+        at.z = Fx::from_int(150);
+        self.quiet_cue(sound, at);
+    }
+
     pub(super) fn monster_taps(&mut self) {
         let monster: &Monster = self.get(self.monster);
         if self.scape.on && monster.mode == Mode::Search && monster.listens() {

@@ -2,7 +2,7 @@
 
 Felipe's decision: detail goes up as far as speed allows, with at least 30 frames a second at 1920x1080 on a GTX 1080. The target here is 1,000,000 triangles in view.
 
-**State: steps 1 to 4, 7 and 8 are written and have never been compiled.** No build was allowed while Felipe plays. They were read line by line against wgpu 30.0.1. See "To build and measure".
+**State: steps 1 to 4, 7 and 8 are built, and their tests pass on Windows and Linux.** See "To build and measure".
 
 ## What limited detail
 
@@ -50,6 +50,8 @@ HPL2's way, plus instancing from Bevy.
 
 **Why not matrices in uniforms:** WARP drew every batch with the last batch's uniform (`docs/design/phase-8-shadows-specular.md`). The lamp's matrix therefore sits in each caster's instance record of 112 bytes. This also avoids new pipeline layouts, which matter to `docs/research/renderer-heap-corruption.md`; pipelines are still built under the same lock.
 
+**A lamp measures from itself.** Both matrices in a caster's record count from the lamp, worked out in 64 bits. Counted from the middle of the level, a wall 18 m away can lose about 7 steps of depth in 32 bits by arithmetic, more than the bias of 2, and shaded itself: the stored picture `lighting/shadow-gobo` lost its lit wall.
+
 **Pictures:** world positions are now computed in 32 bits on the card, not in 64 on the processor. For meshes unscaled and turned by right angles the result should be equal; elsewhere the last bits can differ. Order inside a material changes when a mesh repeats, which matters only where two surfaces share a depth. The goldens must pass unchanged; this is not yet checked.
 
 ## Limits used
@@ -78,14 +80,14 @@ The time limit on the RTX 3060 that stands for 33 ms on a GTX 1080 is not known:
 
 | Step | Work | Check | State |
 | --- | --- | --- | --- |
-| 1 | `sight.rs`: boxes, frustums, the reach of a lamp | Its four tests | Not compiled |
-| 2 | `packed.rs`: local meshes and records | Its two tests | Not compiled |
-| 3 | `geometry.rs`: one copy, instances, culling, kept shadows | Its five tests; `frame_cost` | Not compiled |
-| 4 | Shaders and passes in `renderer.rs` and `ssao.rs` | All tests of the crate; `drawing` in the mine; every golden unchanged | Not compiled |
+| 1 | `sight.rs`: boxes, frustums, the reach of a lamp | Its four tests | Built |
+| 2 | `packed.rs`: local meshes and records | Its two tests | Built |
+| 3 | `geometry.rs`: one copy, instances, culling, kept shadows | Its five tests; `frame_cost` | Built |
+| 4 | Shaders and passes in `renderer.rs` and `ssao.rs` | All tests of the crate; `drawing` in the mine; every golden unchanged | Built |
 | 5 | Measure | `detail_cost` as in the table above; the mine before and after | Waits |
 | 6 | Replace 25,000 | See above | Waits for 5 |
-| 7 | `Detailed` in `src/detail.rs`: simpler meshes with distance | Its four tests | Not compiled, used by no game yet |
-| 8 | `MeshInstance::hides`: what is behind a wall is left out | Three tests in `sight.rs`, one in `frame_cost`: the picture stays equal | Not compiled, used by no game yet |
+| 7 | `Detailed` in `src/detail.rs`: simpler meshes with distance | Its four tests | Built, used by no game yet |
+| 8 | `MeshInstance::hides`: what is behind a wall is left out | Three tests in `sight.rs`, one in `frame_cost`: the picture stays equal | Built, used by no game yet |
 
 ## Simpler meshes with distance
 

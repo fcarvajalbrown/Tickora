@@ -171,7 +171,7 @@ fn serve(stream: &TcpStream, common: &Arc<Common>, tell: &Sender<Asked>) -> std:
     if !greeted(&mut line, common) {
         return Ok(());
     }
-    stream.set_read_timeout(None)?;
+    line.stream().set_read_timeout(None)?;
     let number = common.met.fetch_add(1, Ordering::SeqCst);
     if let Ok(mut streams) = common.streams.lock() {
         streams.push((number, stream.try_clone()?));

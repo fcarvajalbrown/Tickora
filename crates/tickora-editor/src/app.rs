@@ -7,27 +7,32 @@ use egui::{
     UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
-use tickora_app::PadEvent;
 use tickora_app::pacing::TICK_RATE;
+use tickora_app::{PadEvent, Preview};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
-use tickora_link::{Listener, Made};
-use tickora_project::{Author, Command, ObjectId};
+use tickora_level::add_placed_models;
+use tickora_link::{Guard, Listener, Made, Questions};
+use tickora_objects::IS_NEW;
+use tickora_project::{Author, Command, ObjectId, material_name};
 
 use crate::acts::{self, Act, Typed};
 use crate::apart::{self, Apart, Shown};
+use crate::backups::Safety;
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
 use crate::facts::Facts;
-use crate::fields::Target;
+use crate::fields::{Target, title};
+use crate::files::hear;
 use crate::game::LinkedGame;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look::{self, ThemeFile};
 use crate::making::Making;
+use crate::material::MaterialPanel;
 use crate::menus::OpenMenu;
 use crate::naming::Naming;
 use crate::open::OpenProject;
@@ -81,6 +86,17 @@ pub(crate) enum Said {
     Failed(String),
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Played {
+    pub level: String,
+    pub ticks: u64,
+    pub kept: Option<String>,
+    pub broke: Option<String>,
+}
+
+const ANOTHER_LEVEL_WAITS: &str =
+    "The game began in another level: changes here are in it from the next Play";
+
 pub struct EditorApp {
     pub(crate) context: Context,
     dock: DockState<Panel>,
@@ -93,6 +109,7 @@ pub struct EditorApp {
     pub(crate) outliner: Outliner,
     pub(crate) details: Details,
     pub(crate) browser: Browser,
+    pub(crate) material: MaterialPanel,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
     memory: Memory,
@@ -103,6 +120,9 @@ pub struct EditorApp {
     leaving: Leaving,
     opening: Option<AssetPath>,
     switching: Option<PathBuf>,
+    pub(crate) opens_with: Option<AssetPath>,
+    pub(crate) files_seen_at: f64,
+    pub(crate) safety: Safety,
     title: String,
     pub(crate) settings: SettingsFile,
     pub(crate) facts: Facts,
@@ -118,6 +138,7 @@ pub struct EditorApp {
     game: Option<LinkedGame>,
     pub(crate) cannot_play: Option<String>,
     devices: Devices,
+    preview: Option<Preview>,
     pub(crate) play: Option<Play>,
     apart: Option<Apart>,
     shown_apart: Shown,
@@ -126,6 +147,20 @@ pub struct EditorApp {
     pub(crate) links_wanted: bool,
     pub(crate) link_problem: Option<String>,
     pub(crate) agent: Option<Made>,
+    pub(crate) questions: Questions,
+    pub(crate) guard: Guard,
+    pub(crate) shows_question: Option<u64>,
+    pub(crate) played: Option<Played>,
+    pub(crate) answered_at: f64,
+    pub(crate) starts_play: bool,
+}
+
+pub(crate) fn finished(
+    details: &mut Details,
+    material: &mut MaterialPanel,
+    project: &mut OpenProject,
+) -> bool {
+    details.finish(project) && material.finish(project)
 }
 
 impl EditorApp {
@@ -144,6 +179,7 @@ impl EditorApp {
             outliner: Outliner::default(),
             details: Details::default(),
             browser: Browser::default(),
+            material: MaterialPanel::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
@@ -154,6 +190,9 @@ impl EditorApp {
             leaving: Leaving::No,
             opening: None,
             switching: None,
+            opens_with: None,
+            files_seen_at: 0.0,
+            safety: Safety::default(),
             title: String::new(),
             settings: SettingsFile::default(),
             facts: Facts::default(),
@@ -169,6 +208,7 @@ impl EditorApp {
             game: None,
             cannot_play: None,
             devices: Devices::default(),
+            preview: None,
             play: None,
             apart: None,
             shown_apart: UNSEEN,
@@ -177,6 +217,12 @@ impl EditorApp {
             links_wanted: false,
             link_problem: None,
             agent: None,
+            questions: Questions::default(),
+            guard: Guard::default(),
+            shows_question: None,
+            played: None,
+            answered_at: f64::NEG_INFINITY,
+            starts_play: false,
         }
     }
 
@@ -185,6 +231,7 @@ impl EditorApp {
         let pictures = SmallPictures::with_graphics(graphics.device.clone());
         self.browser = Browser::with_pictures(pictures);
         self.graphics = Some(graphics.clone());
+        self.material = MaterialPanel::with_graphics(graphics.clone());
         self.view = View::with_graphics(graphics);
         self
     }
@@ -267,6 +314,7 @@ impl EditorApp {
 
     pub fn with_settings(mut self, settings: SettingsFile) -> EditorApp {
         self.tools.mouse = settings.get().mouse;
+        self.guard.many = settings.get().agent_deletes;
         let look = settings.get().look.as_deref().map(ThemeFile::named);
         self.settings = settings;
         match look {
@@ -303,7 +351,16 @@ impl EditorApp {
         &mut self.terminals
     }
 
-    fn take_project(&mut self, project: Option<OpenProject>) {
+    fn take_project(&mut self, mut project: Option<OpenProject>) {
+        if let Some(left) = &mut self.project {
+            left.leave_unsaved_work();
+        }
+        if let Some(project) = &mut project
+            && self.safety.is_wanted()
+        {
+            project.keep_backups();
+        }
+        self.safety.for_a_new_project();
         if let Some(project) = &project {
             self.settings.remember(project.folder().root());
         }
@@ -313,10 +370,13 @@ impl EditorApp {
             self.terminals.end_with_the_project();
         }
         self.link = None;
+        self.played = None;
+        self.starts_play = false;
         self.project = project;
         self.listen();
         self.see_what_can_be_played();
         self.browser.forget_project();
+        self.material.forget_project();
         self.view.forget_project();
         self.forget_level();
         let root = self.project.as_ref().map(|it| it.folder().root());
@@ -334,6 +394,7 @@ impl EditorApp {
 
     pub(crate) fn wish_project(&mut self, root: PathBuf) {
         self.switching = Some(root);
+        self.opens_with = None;
     }
 
     pub(crate) fn wish_level(&mut self, file: AssetPath) {
@@ -399,12 +460,17 @@ impl EditorApp {
         if self.is_playing() {
             return Err("The game is running".to_string());
         }
+        self.read_files_again(false);
+        if self.safety.is_asking() {
+            return Err("Another program changed what you changed too".to_string());
+        }
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
-        if !self.details.finish(project) {
+        if !finished(&mut self.details, &mut self.material, project) {
             return Err("A setting is not finished".to_string());
         }
+        project.back_up_before_play();
         Ok((game, project))
     }
 
@@ -419,9 +485,19 @@ impl EditorApp {
     }
 
     pub fn play_apart_from(&mut self, seed: u64) -> Result<(), String> {
+        self.play_level_apart(None, seed, Author::Person)
+    }
+
+    pub(crate) fn play_level_apart(
+        &mut self,
+        level: Option<&AssetPath>,
+        seed: u64,
+        by: Author,
+    ) -> Result<(), String> {
         let shown = self.shown_apart;
         let (game, project) = self.what_to_play()?;
-        self.apart = Some(Apart::begin(game, project, seed, shown)?);
+        let file = level.unwrap_or(project.file());
+        self.apart = Some(Apart::begin(game, project, file, seed, by, shown)?);
         self.said = None;
         Ok(())
     }
@@ -454,7 +530,7 @@ impl EditorApp {
             return;
         };
         let play = play.stop(&self.context);
-        self.tell_the_end(play.ticks(), play.folder(), end);
+        self.tell_the_end(play.file().to_string(), play.ticks(), play.folder(), end);
     }
 
     fn watch_apart(&mut self, context: &Context) {
@@ -466,14 +542,23 @@ impl EditorApp {
             return;
         };
         let (ticks, folder) = (apart.ticks(), apart.folder().to_path_buf());
+        let level = apart.file().to_string();
         self.apart = None;
-        self.tell_the_end(ticks, &folder, end);
+        self.tell_the_end(level, ticks, &folder, end);
     }
 
-    fn tell_the_end(&mut self, ticks: u64, folder: &Path, end: End) {
+    fn tell_the_end(&mut self, level: String, ticks: u64, folder: &Path, end: End) {
         let seconds = ticks as f64 / TICK_RATE as f64;
-        let folder = folder.file_name().unwrap_or_default();
-        let kept = format!("{}/{}", play::KEPT_IN, folder.to_string_lossy());
+        let kept = kept_in(folder);
+        self.played = Some(Played {
+            level,
+            ticks,
+            kept: Some(kept.clone()),
+            broke: match &end {
+                End::Stopped => None,
+                End::Broken(reason) => Some(reason.clone()),
+            },
+        });
         self.said = Some(match end {
             End::Stopped => Said::Done(format!("Played for {seconds:.1} s, kept in {kept}")),
             End::Broken(reason) => Said::Failed(format!(
@@ -496,6 +581,35 @@ impl EditorApp {
             self.stop(end);
         }
         context.request_repaint();
+    }
+
+    pub fn material(&self) -> &MaterialPanel {
+        &self.material
+    }
+
+    pub fn open_material(&mut self, name: &str) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        self.material.show_named(name, project);
+        self.open(Panel::Material);
+        self.bring_forward(Panel::Material);
+    }
+
+    fn follow_materials(&mut self, context: &Context) {
+        let clicked = self.browser.take_material();
+        let clicked = clicked.as_ref().and_then(material_name).map(str::to_string);
+        if let Some(name) = clicked.or_else(|| self.view.take_surface()) {
+            self.open_material(&name);
+            context.request_repaint();
+        }
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        if self.material.settle(context, project) {
+            let step = project.project().done().next_back();
+            self.said = step.map(|step| Said::Done(step.name().to_string()));
+        }
     }
 
     pub fn browser(&self) -> &Browser {
@@ -572,6 +686,7 @@ impl EditorApp {
 
     pub fn show(&mut self, ui: &mut Ui) {
         self.serve_link(ui.ctx());
+        self.watch_files(ui.ctx());
         self.run_game(ui.ctx());
         self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
@@ -602,11 +717,13 @@ impl EditorApp {
         if let Some(play) = &mut self.play {
             play.begin_frame();
         }
+        self.follow_in_the_game();
         let mut panels = Panels {
             view: &mut self.view,
             outliner: &mut self.outliner,
             details: &mut self.details,
             browser: &mut self.browser,
+            material: &mut self.material,
             selection: &mut self.selection,
             tools: &self.tools,
             terminals: &mut self.terminals,
@@ -630,47 +747,126 @@ impl EditorApp {
             self.browser.show_carried(ui.ctx());
         }
         self.settle(ui.ctx());
+        self.follow_materials(ui.ctx());
+        self.show_and_play_files(ui.ctx());
         self.answer_panels(ui.ctx());
         let from_menu = self.show_menu(ui.ctx());
         let from_window = self.show_window(ui.ctx());
         for order in [greeted, from_menu, from_window].into_iter().flatten() {
             self.follow(ui.ctx(), order);
         }
+        self.keep_work_safe(ui.ctx());
         self.ask_for_a_name(ui.ctx());
         self.ask_for_a_project(ui.ctx());
+        self.ask_for_the_agent(ui.ctx());
         self.change_project(ui.ctx());
         self.change_level(ui.ctx());
         self.keep_title(ui.ctx());
         self.leave(ui.ctx());
+        if self.leaving == Leaving::No && self.opening.is_none() && self.switching.is_none() {
+            self.ask_about_files(ui.ctx());
+        }
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
         self.keep_the_view(ui.ctx());
     }
 
-    fn show_what_the_game_adds(&mut self) {
-        if let (Some(game), Some(project), None) =
-            (&self.game, &mut self.project, &self.cannot_play)
-        {
-            project.add(|source| game.adds(source));
-            let is_new = std::mem::take(&mut self.is_new_level);
-            if is_new && project.is_too_dark() {
-                let unlit = Act::Unlit.known().keys_text(&self.context);
-                self.said = Some(Said::Done(format!(
-                    "This level is dark, as in the game. {unlit} shows it without its lights"
-                )));
+    fn follow_in_the_game(&mut self) {
+        self.details.in_game.clear();
+        let (Some(play), Some(project)) = (&mut self.play, &self.project) else {
+            return;
+        };
+        if let Some(reason) = play.follow(project) {
+            self.said = Some(Said::Failed(reason));
+        }
+        if play.file() != project.file() {
+            self.details.in_game.push(ANOTHER_LEVEL_WAITS.to_string());
+            return;
+        }
+        if let Some(reason) = play.refuses() {
+            let words = format!("The game goes on as it was. {reason}");
+            self.details.in_game.push(words);
+        }
+        let waits = self.selection.main().and_then(|main| play.waits(main));
+        if let Some(waits) = waits {
+            let what: Vec<String> = waits.what.iter().map(|it| title(it)).collect();
+            self.details.in_game.push(if waits.what == [IS_NEW] {
+                "New: it is in the game from the next Play".to_string()
+            } else {
+                format!("In the game from the next Play: {}", what.join(", "))
+            });
+        }
+    }
+
+    fn show_and_play_files(&mut self, context: &Context) {
+        let Some(project) = &self.project else {
+            return;
+        };
+        for form in [&mut self.details, self.material.form_mut()] {
+            let wanted = form.files.take_wanted();
+            if !wanted.is_empty() {
+                let pictures = self.browser.see(context, project, &wanted);
+                form.files.receive(pictures);
             }
+        }
+        if let Some(file) = self.details.files.take_heard() {
+            match hear(project, &file, self.devices.sound) {
+                Ok(preview) => {
+                    self.preview = preview;
+                    self.said = Some(Said::Done(format!("Playing {file}")));
+                }
+                Err(reason) => {
+                    let reason = format!("{file} cannot be heard: {reason}");
+                    self.said = Some(Said::Failed(reason));
+                }
+            }
+        }
+        if self.preview.as_ref().is_some_and(|it| !it.is_playing()) {
+            self.preview = None;
+        }
+    }
+
+    fn show_what_the_game_adds(&mut self) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let game = self.game.as_ref().filter(|_| self.cannot_play.is_none());
+        project.add(|source| {
+            let mut added = game.map(|game| game.adds(source)).unwrap_or_default();
+            add_placed_models(source, &mut added);
+            added
+        });
+        if game.is_none() {
+            return;
+        }
+        let is_new = std::mem::take(&mut self.is_new_level);
+        if is_new && project.is_too_dark() {
+            let unlit = Act::Unlit.known().keys_text(&self.context);
+            self.said = Some(Said::Done(format!(
+                "This level is dark, as in the game. {unlit} shows it without its lights"
+            )));
         }
     }
 
     fn settle(&mut self, context: &Context) {
+        if std::mem::take(&mut self.details.opens_script) {
+            self.open(Panel::Script);
+            self.bring_forward(Panel::Script);
+            context.request_repaint();
+        }
         let Some(project) = &mut self.project else {
             return;
         };
         let before = (project.revision(), project.previews());
+        self.details.pick(context, project, &mut self.selection);
         self.details.end(context, project);
         if project.revision() != before.0 {
             let step = project.project().done().next_back();
             self.said = step.map(|step| Said::Done(step.name().to_string()));
+        }
+        if let Some(target) = self.details.goes_to.take() {
+            self.selection = Selection::only(Some(target));
+            context.request_repaint();
         }
         if let Some(deed) = self.view.take_deed() {
             self.said = match run(project, deed) {
@@ -750,8 +946,13 @@ impl EditorApp {
         }
     }
 
-    fn is_asking(&self) -> bool {
-        self.leaving == Leaving::Asking
+    pub(crate) fn is_asking(&self) -> bool {
+        self.shows_question.is_some() || self.is_asking_for_the_person()
+    }
+
+    pub(crate) fn is_asking_for_the_person(&self) -> bool {
+        self.safety.is_asking()
+            || self.leaving == Leaving::Asking
             || self.opening.is_some()
             || self.switching.is_some()
             || self.naming.is_some()
@@ -771,12 +972,15 @@ impl EditorApp {
         let writing = context.text_edit_focused();
         let plays_here = self.play.is_some();
         let in_browser = self.browser.has_keyboard();
+        let is_picking = self.details.picking.is_some();
+        let in_script = self.details.script.has_keyboard(context);
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
         let alone = context.input(|input| input.modifiers.is_none());
         let may_stop = plays_here && escape_is_free && alone && !writing;
         acts::typed(context, |act| {
-            (act != Act::Stop || may_stop)
-                && (!writing || act.works_while_writing())
+            (!is_picking || !matches!(act, Act::Stop | Act::SelectNothing))
+                && (act != Act::Stop || may_stop)
+                && (!writing || act.works_while_writing() || (in_script && act.is_of_history()))
                 && (!in_browser || act.works_in_the_browser())
                 && (act != Act::SelectNothing || (escape_is_free && !plays_here))
         })
@@ -810,7 +1014,10 @@ impl EditorApp {
             return;
         }
         let unsaved = match &mut self.project {
-            Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
+            Some(project) => {
+                !finished(&mut self.details, &mut self.material, project)
+                    || project.has_unsaved_changes()
+            }
             None => false,
         };
         let busy = self.project.is_some() && self.terminals.is_busy();
@@ -837,10 +1044,14 @@ impl EditorApp {
             return;
         }
         self.said = Some(match OpenProject::open(&root) {
-            Ok(project) => {
-                let said = format!("Opened {}", root.display());
+            Ok(mut project) => {
+                let wanted = self.opens_with.take();
+                let shown = wanted.map_or(Ok(()), |file| project.show_level(&file));
                 self.take_project(Some(project));
-                Said::Done(said)
+                match shown {
+                    Ok(()) => Said::Done(format!("Opened {}", root.display())),
+                    Err(reason) => Said::Failed(reason),
+                }
             }
             Err(reason) => Said::Failed(reason),
         });
@@ -899,7 +1110,8 @@ impl EditorApp {
             .is_some_and(OpenProject::has_unsaved_changes);
         if wants_to && self.leaving != Leaving::Yes {
             if let Some(project) = &mut self.project {
-                unsaved = !self.details.finish(project) || project.has_unsaved_changes();
+                unsaved = !finished(&mut self.details, &mut self.material, project)
+                    || project.has_unsaved_changes();
             }
             if !unsaved && !busy {
                 return;
@@ -1080,7 +1292,7 @@ impl EditorApp {
     }
 
     fn window_menu(&mut self, ui: &mut Ui) {
-        for panel in Panel::ALL {
+        for panel in Panel::ALL.into_iter().chain(Panel::ON_REQUEST) {
             let mut open = self.is_open(panel);
             let about = "Show or close this panel";
             if ui
@@ -1120,12 +1332,13 @@ impl EditorApp {
                         self.settings.problem(),
                         self.memory.problem(),
                         self.link_problem(),
+                        self.project.as_ref().and_then(OpenProject::backup_problem),
                     ]
                     .into_iter()
                     .flatten();
                     if let Some(message) = self.message(warn) {
                         ui.label(message);
-                        if self.agent_step().is_some() {
+                        if self.can_show_agent_step() {
                             let undo = Act::Undo.known().keys_text(ui.ctx());
                             let button = ui.small_button("Show");
                             let button = button.on_hover_text(format!(
@@ -1172,7 +1385,11 @@ impl EditorApp {
         if says.is_some() && self.view.is_dragging() {
             return says;
         }
-        if let Some(reason) = self.details.refused() {
+        if let Some(picking) = &self.details.picking {
+            return Some(RichText::new(picking.says()));
+        }
+        let refused = self.details.refused();
+        if let Some(reason) = refused.or_else(|| self.material.refused()) {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
         }
         let in_view = self.play.as_ref().map(playing);
@@ -1277,7 +1494,7 @@ impl EditorApp {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Answer {
+pub(crate) enum Answer {
     Save,
     GoOn,
     Stay,
@@ -1292,7 +1509,12 @@ fn what_is_lost(with_a_program: bool) -> String {
     }
 }
 
-fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {
+pub(crate) fn question(
+    context: &Context,
+    asks: &str,
+    about: &str,
+    answers: [&str; 3],
+) -> Option<Answer> {
     let mut answer = None;
     let asked = modal(context, "question").show(context, |ui| {
         ui.set_width(look::of(ui.ctx()).sizes.question);
@@ -1312,11 +1534,16 @@ fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> O
     answer.or(asked.should_close().then_some(Answer::Stay))
 }
 
+pub(crate) fn kept_in(folder: &Path) -> String {
+    let folder = folder.file_name().unwrap_or_default();
+    format!("{}/{}", play::KEPT_IN, folder.to_string_lossy())
+}
+
 fn playing(play: &Play) -> String {
     let keys = if play.has_the_keyboard() {
         "Shift+F1 gives the mouse back, Esc stops"
     } else {
-        "Click it to play. Changes to the level show at the next Play"
+        "Click it to play. Steps and most settings you change act at once"
     };
     format!("Playing {}. {keys}", play.file())
 }
@@ -1326,8 +1553,12 @@ fn playing_apart(apart: &Apart) -> String {
     if apart.is_ending() {
         return format!("Ending {file}");
     }
+    let who = match apart.by() {
+        Author::Agent => "The agent started ",
+        _ => "Playing ",
+    };
     format!(
-        "Playing {file} in its own window. The Stop button ends it. \
+        "{who}{file} in its own window. The Stop button ends it. \
          Changes to the level show at the next Play"
     )
 }
@@ -1350,6 +1581,13 @@ impl eframe::App for EditorApp {
 
     fn on_exit(&mut self) {
         self.link = None;
+        if let Some(project) = &mut self.project {
+            if self.leaving == Leaving::Yes || !project.has_unsaved_changes() {
+                project.leave_unsaved_work();
+            } else {
+                project.keep_unsaved_work();
+            }
+        }
         self.file.keep(&self.seen);
         self.memory.save();
         self.terminals.end_all();

@@ -1,0 +1,125 @@
+name: near-things
+
+on:
+  push:
+    branches: [check-art/near-things, check-art/generator, check-art/hand]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: near-things-${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+  TICKORA_ADAPTER: software
+  SKINS: https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+  SKIN_PICTURE: middleage_lightskinned_male_diffuse.png
+  SKIN_SHA256: 3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb
+  MPFB: add-on-mpfb-v2.0.18.zip
+  MPFB_SHA256: c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad
+
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - name: Install the libraries
+        run: python -m pip install -q -r tools/requirements.txt
+      - uses: ./.github/actions/blender
+      - name: Bring back the sources
+        id: sources
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/near-in
+            work/miner/cc0
+            work/skin
+          key: near-things-sources-2
+      - name: Fetch the sources
+        if: steps.sources.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          python -I tools/cc0_models/fetch_polyhaven_model.py --resolution 1k --dest work/near-in metal_jerrycan
+          python -I tools/cc0_textures/fetch_polyhaven.py --resolution 1k --dest work/near-in --manifest work/near-in/surfaces.json green_metal_rust rough_wood rust_coarse_01
+          python -I tools/cc0_fetch/fetch_cc0.py "https://extensions.blender.org/download/sha256:$MPFB_SHA256/$MPFB" --name unpacked --page https://extensions.blender.org/add-ons/mpfb/ --licence GPL-3.0-or-later --dest work/mpfb-in --manifest work/mpfb-in/sources.json
+          echo "$MPFB_SHA256  work/mpfb-in/archives/$MPFB" | sha256sum -c -
+          mkdir -p work/miner/cc0/mpfb
+          mv "work/mpfb-in/archives/$MPFB" work/miner/cc0/mpfb/
+          mkdir -p work/skin
+          curl -fsSL --retry 5 -o work/skins.zip "$SKINS"
+          unzip -p work/skins.zip "*/$SKIN_PICTURE" > "work/skin/$SKIN_PICTURE"
+          rm work/skins.zip
+          echo "$SKIN_SHA256  work/skin/$SKIN_PICTURE" | sha256sum -c -
+      - uses: actions/cache/save@v4
+        if: steps.sources.outputs.cache-hit != 'true'
+        with:
+          path: |
+            work/near-in
+            work/miner/cc0
+            work/skin
+          key: near-things-sources-2
+      - name: Make the near things and the hand
+        env:
+          SKIN: ${{ github.ref_name != 'check-art/generator' && format('{0}/work/skin/middleage_lightskinned_male_diffuse.png', github.workspace) || '' }}
+          SOURCES: ${{ github.workspace }}/work/near-in
+        run: |
+          set -eo pipefail
+          mkdir -p work/held work/small
+          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_{lamp,can,carry,reach}.glb work/held/
+          time bash tools/near_things/build.sh 2>&1 | grep -v "^Fra:\|Sample" | tee work/small/build.txt
+      - name: Compare with what the branch holds
+        if: ${{ !cancelled() }}
+        run: |
+          set -eo pipefail
+          mkdir -p work/new
+          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_{lamp,can,carry,reach}.glb work/new/
+          python -I tools/near_things/compare.py work/new work/held | tee work/small/compare.txt
+          git status --short assets | tee -a work/small/compare.txt
+      - name: Draw them
+        if: ${{ !cancelled() }}
+        env:
+          SCENES: ${{ github.ref_name == 'check-art/generator' && 'engine logs far' || github.ref_name == 'check-art/hand' && 'hand pour lamp can' || '' }}
+        run: |
+          time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/near_things/draw.py -- $SCENES --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
+          grep "^drawn\|^no picture" work/draw.log
+          cp work/drawn/*.png work/small/
+          if ls work/near/made/hand_*.png; then cp work/near/made/hand_*.png work/small/; fi
+          cp assets/gen/near/textures/near_engine.jpg assets/gen/hand/textures/hand_{flesh,sleeve}.jpg work/small/
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: near-small
+          path: work/small
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: near-made
+          path: |
+            assets/gen/near
+            assets/gen/hand
+          retention-days: 14
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Try them in the game's own tests
+        run: |
+          cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: objects:: look::near look::hung look::dressing every_tile_and_heading surfaces_filter
+          cargo test --release -p tickora-assets --test games
+      - name: Try the grip on the left hand the branch held before
+        if: ${{ !cancelled() }}
+        run: |
+          if cmp -s work/held/hand_lamp.glb assets/gen/hand/meshes/hand_lamp.glb; then
+            echo "the hand held is the hand made"
+            exit 0
+          fi
+          cp work/held/hand_lamp.glb assets/gen/hand/meshes/
+          ! cargo test --release -p tickora-mine --lib -- the_wire_

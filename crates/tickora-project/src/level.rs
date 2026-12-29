@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 
 use crate::error::LevelError;
@@ -40,6 +41,14 @@ impl Object {
 
     pub fn copied(&self, id: ObjectId) -> Object {
         Object { id, ..self.clone() }
+    }
+
+    pub fn shown_name(&self) -> &str {
+        if self.name.is_empty() {
+            self.id.as_str()
+        } else {
+            &self.name
+        }
     }
 
     pub fn id(&self) -> &ObjectId {
@@ -134,6 +143,14 @@ impl Level {
         Level {
             name: name.to_string(),
             ..Level::default()
+        }
+    }
+
+    pub fn shown_name<'a>(&'a self, file: &'a AssetPath) -> &'a str {
+        if self.name.is_empty() {
+            file.as_str()
+        } else {
+            &self.name
         }
     }
 

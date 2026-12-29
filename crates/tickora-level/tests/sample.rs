@@ -137,7 +137,22 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
     let missing = KINDS.iter().map(|kind| kind.name());
     let missing: Vec<&str> = missing.filter(|kind| !kinds.contains(kind)).collect();
     let not_shown_yet = [
-        "creature", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
+        "animated_mesh",
+        "arrival",
+        "creature",
+        "decal",
+        "door",
+        "drawer",
+        "echo_zone",
+        "exit",
+        "item",
+        "key",
+        "lamp_oil",
+        "lid",
+        "loose_thing",
+        "note",
+        "sound",
+        "trigger",
     ];
     assert_eq!(missing, not_shown_yet);
 }
@@ -188,6 +203,8 @@ fn a_click_in_the_middle_of_each_object_finds_its_id() {
 #[test]
 fn hiding_an_object_changes_only_its_area() {
     let mut level = sample();
+    let bright = Value::Color([0.06; 3]);
+    level.set_world(&KINDS, "ambient", bright).unwrap();
     let lamp = ObjectId::new("spot_light-blb3").unwrap();
     let off = Value::Flag(false);
     let spot = level.object_mut(&lamp).unwrap();

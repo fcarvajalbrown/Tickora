@@ -7,7 +7,7 @@ use tickora_project::{Hundredths, Object};
 const STEP_CM: i32 = 30;
 const STEPS: i32 = 10;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Volume {
     middle: Location,
     axes: Axes,

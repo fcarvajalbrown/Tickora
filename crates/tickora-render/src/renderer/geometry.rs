@@ -5,10 +5,10 @@ use std::sync::{Arc, Weak};
 use super::blocks::{BLOCK_BYTES, Blocks, Place};
 use super::cost::FrameCost;
 use super::packed::{self, Parts, Shape};
-use super::pages::{Kept, Pages};
+use super::pages::{Kept, Pages, ROOM_AFTER_LOADING_BYTES};
 use super::sight::{self, Sight, Solid};
 use super::stream::Stream;
-use crate::math::Mat4;
+use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::scene3::{Group, MAX_SHADOW_SPOTS, Material, Scene3, SpotLight};
 
@@ -52,8 +52,10 @@ pub(super) struct Batch {
 
 pub(super) struct Lamp {
     pub sight: Sight,
+    pub location: Vec3,
     pub projection: Mat4,
     pub shines_into_view: bool,
+    pub lit: Option<Solid>,
     pub map: Map,
 }
 
@@ -75,7 +77,11 @@ impl Lamp {
         let corners = sight::cone_corners(spot.location, &projection, spot.attenuation_radius);
         Lamp {
             sight: Sight::through(&projection).behind(screens),
+            location: spot.location,
             shines_into_view: camera.meets(&corners),
+            lit: spot.kept_in.and_then(|lamp_box| {
+                Solid::around(lamp_box.corners().into_iter().chain([spot.location]))
+            }),
             projection,
             map,
         }
@@ -176,6 +182,12 @@ pub(super) struct Asked<'a> {
 }
 
 impl Geometry {
+    pub(super) fn reserve_casters(&mut self, device: &wgpu::Device) {
+        for caster in &mut self.casters {
+            caster.stream.reserve(device);
+        }
+    }
+
     fn begin(&mut self) {
         self.make_room();
         self.frame += 1;
@@ -250,7 +262,7 @@ impl Geometry {
                     );
                 }
                 let end = self.places.stream.bytes.len() as u64;
-                batches.push(self.batch(device, queue, run, start..end, cost)?);
+                batches.push(self.batch(device, run, start..end, cost)?);
             }
             groups.push(batches);
         }
@@ -321,11 +333,17 @@ impl Geometry {
                 model,
                 instance: chunk.instance,
             };
-            if asked.view.reaches(&solid) {
+            if instance.drawn_in.picture() && asked.view.reaches(&solid) {
                 in_view.push(seen(*orders.entry(key).or_insert(next)));
             }
+            if !instance.drawn_in.shadows() {
+                continue;
+            }
             for (lamp, casting) in asked.lamps.iter().zip(&mut *casting) {
-                if lamp.shines_into_view && lamp.sight.reaches(&solid) {
+                if lamp.shines_into_view
+                    && lamp.lit.is_none_or(|lit| lit.touches(&solid))
+                    && lamp.sight.reaches(&solid)
+                {
                     casting.push(seen(entry.id));
                 }
             }
@@ -349,7 +367,7 @@ impl Geometry {
         }
         let stream = &mut self.casters[layer].stream.bytes;
         for seen in seen {
-            packed::caster_bytes(stream, &seen.model, &lamp.projection);
+            packed::caster_bytes(stream, &seen.model, &lamp.projection, lamp.location);
         }
         let drawn = &mut self.drawn[layer];
         let same = drawn.map == Some(lamp.map)
@@ -367,7 +385,7 @@ impl Geometry {
         let mut start = 0;
         for run in seen.chunk_by(|one, next| one.order == next.order) {
             let end = start + run.len() as u64 * packed::CASTER_BYTES;
-            batches.push(self.batch(device, queue, run, start..end, cost)?);
+            batches.push(self.batch(device, run, start..end, cost)?);
             start = end;
         }
         let drawn = &mut self.drawn[layer];
@@ -383,13 +401,12 @@ impl Geometry {
     fn batch(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         run: &[Seen],
         places: Range<u64>,
         cost: &mut FrameCost,
     ) -> Result<Batch, String> {
         let first = &run[0];
-        let (home, start) = self.home(device, queue, first.key, cost)?;
+        let (home, start) = self.home(device, first.key, cost)?;
         let shape = self.entries[&first.key].shape;
         Ok(Batch {
             home,
@@ -403,7 +420,6 @@ impl Geometry {
     fn home(
         &mut self,
         device: &wgpu::Device,
-        queue: &wgpu::Queue,
         key: Key,
         cost: &mut FrameCost,
     ) -> Result<(Home, u64), String> {
@@ -443,8 +459,27 @@ impl Geometry {
     }
 
     fn settle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, cost: &mut FrameCost) {
+        self.settle_after(SETTLED_FRAMES, device, queue, cost);
+    }
+
+    pub(super) fn settle_now(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        cost: &mut FrameCost,
+    ) {
+        self.settle_after(0, device, queue, cost);
+    }
+
+    fn settle_after(
+        &mut self,
+        frames: u64,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        cost: &mut FrameCost,
+    ) {
         for (key, entry) in &mut self.entries {
-            let waited = entry.last == self.frame && self.frame - entry.since >= SETTLED_FRAMES;
+            let waited = entry.last == self.frame && self.frame - entry.since >= frames;
             if entry.kept.is_some() || !waited {
                 continue;
             }
@@ -459,6 +494,11 @@ impl Geometry {
             }
             entry.bytes = Vec::new();
         }
+    }
+
+    pub(super) fn leave_room(&mut self, device: &wgpu::Device, cost: &mut FrameCost) {
+        self.pages
+            .leave_room(device, ROOM_AFTER_LOADING_BYTES, cost);
     }
 
     pub(super) fn page(&self, page: usize) -> &wgpu::Buffer {
@@ -495,6 +535,7 @@ mod tests {
                 normals: vec![[1.0, 0.0, 0.0]; 3],
                 uvs: vec![[0.0; 2]; 3],
                 indices: vec![0, 1, 2],
+                colors: Vec::new(),
                 normal_map: None,
             }],
         })
@@ -676,6 +717,19 @@ mod tests {
             packed::CASTER_BYTES
         );
         assert!(geometry.drawn.iter().all(|drawn| drawn.map.is_none()));
+    }
+
+    #[test]
+    fn meshes_settled_while_loading_are_not_packed_when_they_are_first_seen() {
+        let renderer = renderer();
+        let mut geometry = Geometry::default();
+        let mut three = scene(&many(3));
+        three.instances[1].location = [-100.0, 0.0, 0.0];
+        assert_eq!(kept(&mut geometry, &renderer, &three), (2, 0));
+        let mut cost = FrameCost::default();
+        geometry.settle_now(&renderer.device, &renderer.queue, &mut cost);
+        three.instances[1].location = [100.0, 0.0, 0.0];
+        assert_eq!(kept(&mut geometry, &renderer, &three), (0, 3));
     }
 
     #[test]

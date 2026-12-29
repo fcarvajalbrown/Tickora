@@ -1,6 +1,5 @@
-use egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
+use egui::{Context, Event, InputState, Key, KeyboardShortcut, Modifiers};
 
-use crate::marks::shows_senses;
 use crate::shades::Shade;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,6 +9,7 @@ pub enum Act {
     NewLevel,
     Save,
     SaveAs,
+    Backups,
     Exit,
     Undo,
     Redo,
@@ -120,7 +120,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 49] = {
+pub const ACTS: [Known; 50] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -166,6 +166,13 @@ pub const ACTS: [Known; 49] = {
             "Save this level under another name",
         )
         .on(SHIFT_COMMAND, Key::S),
+        known(
+            A::Backups,
+            File,
+            Project,
+            "Backups...",
+            "See the copies the editor made and bring one back",
+        ),
         known(A::Exit, File, Nothing, "Exit", "Close the editor"),
         known(A::Undo, Edit, Project, "Undo", "Take the last step back").on(COMMAND, Key::Z),
         known(A::Redo, Edit, Project, "Redo", "Do the step again").on(COMMAND, Key::Y),
@@ -418,7 +425,7 @@ pub const ACTS: [Known; 49] = {
             View,
             Project,
             "Triggers",
-            "Outline areas, triggers, checkpoints and exits",
+            "Outline areas, triggers, checkpoints, echo zones and exits",
         ),
         known(
             A::Senses,
@@ -475,10 +482,7 @@ impl Act {
     }
 
     pub fn is_offered(self) -> bool {
-        match Shade::of(self) {
-            Some(shade) => shade.is_offered(),
-            None => self != Act::Senses || shows_senses(),
-        }
+        Shade::of(self).is_none_or(Shade::is_offered)
     }
 
     pub fn changes_the_view(self) -> bool {
@@ -491,7 +495,11 @@ impl Act {
     }
 
     pub fn works_in_the_browser(self) -> bool {
-        self.works_while_writing() || matches!(self, Act::Undo | Act::Redo | Act::RedoToo)
+        self.works_while_writing() || self.is_of_history()
+    }
+
+    pub fn is_of_history(self) -> bool {
+        matches!(self, Act::Undo | Act::Redo | Act::RedoToo)
     }
 }
 
@@ -506,6 +514,18 @@ fn strength(keys: &KeyboardShortcut) -> usize {
 pub enum Typed {
     Act(Act),
     Paste(String),
+}
+
+fn is_plain_escape(input: &InputState) -> bool {
+    input.events.iter().any(|event| match event {
+        Event::Key {
+            key: Key::Escape,
+            pressed: true,
+            modifiers,
+            ..
+        } => modifiers.is_none(),
+        _ => false,
+    })
 }
 
 pub fn typed(context: &Context, allowed: impl Fn(Act) -> bool) -> Option<Typed> {
@@ -529,7 +549,10 @@ pub fn typed(context: &Context, allowed: impl Fn(Act) -> bool) -> Option<Typed> 
             known
                 .into_iter()
                 .filter(|(act, _)| allowed(*act))
-                .find_map(|(act, keys)| input.consume_shortcut(&keys).then_some(Typed::Act(act)))
+                .find_map(|(act, keys)| {
+                    let is_meant = keys.logical_key != Key::Escape || is_plain_escape(input);
+                    (is_meant && input.consume_shortcut(&keys)).then_some(Typed::Act(act))
+                })
         })
     })
 }

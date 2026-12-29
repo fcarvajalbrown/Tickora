@@ -4,7 +4,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use tickora_render::surface::{glow_picture_name, surface_picture_name};
-use tickora_render::{CollisionKind, Drawn, Image, Imported, MAX_SIZE, Material, Shading, import};
+use tickora_render::{
+    CollisionKind, Drawn, Image, Imported, Layer, MAX_SIZE, Material, Shading, import,
+};
 
 const CORNERS: [[f32; 3]; 4] = [
     [0.0, 0.0, 0.0],
@@ -247,6 +249,7 @@ fn whatever_is_left_out_is_named() {
     model.json["extensionsUsed"] = json!(["KHR_lights_punctual", "KHR_materials_clearcoat"]);
     model.json["extensionsRequired"] = json!(["KHR_materials_clearcoat"]);
     model.attribute("COLOR_0", "VEC3", &[[1.0, 0.0, 0.0]; 4]);
+    model.attribute("COLOR_1", "VEC3", &[[1.0, 0.0, 0.0]; 4]);
     let position = model.primitive()["attributes"]["POSITION"].clone();
     model.primitive()["targets"] = json!([{"POSITION": position}]);
     let found = model.read();
@@ -258,12 +261,75 @@ fn whatever_is_left_out_is_named() {
             "camera",
             "lights",
             "KHR_materials_clearcoat",
-            "colours painted",
+            "more than one set of colours",
             "morph targets",
         ],
     );
     assert_eq!(found.mesh.triangle_count(), 2);
     assert!(found.faults.is_empty());
+}
+
+const PAINT: [[u8; 4]; 4] = [[255, 0, 0, 255], [0, 128, 0, 64], [10, 20, 30, 0], [255; 4]];
+
+fn painted_with(shape: &str, component: u32, normalized: bool, bytes: &[u8]) -> Imported {
+    let mut model = Model::new();
+    let at = model.accessor(shape, component, 4, bytes);
+    if normalized {
+        model.json["accessors"][at]["normalized"] = json!(true);
+    }
+    for limit in ["min", "max"] {
+        let accessor = model.json["accessors"][at].as_object_mut().unwrap();
+        accessor.remove(limit);
+    }
+    model.primitive()["attributes"]["COLOR_0"] = json!(at);
+    model.read()
+}
+
+#[test]
+fn colours_painted_on_corners_come_in_every_form_the_format_has() {
+    let floats = |parts: usize| -> Vec<u8> {
+        PAINT
+            .iter()
+            .flat_map(|paint| paint[..parts].iter())
+            .flat_map(|part| (f32::from(*part) / 255.0).to_le_bytes())
+            .collect()
+    };
+    let shorts: Vec<u8> = PAINT
+        .iter()
+        .flatten()
+        .flat_map(|part| (u16::from(*part) * 257).to_le_bytes())
+        .collect();
+    let opaque = PAINT.map(|[red, green, blue, _]| [red, green, blue, 255]);
+    for (found, wanted) in [
+        (painted_with("VEC4", 5126, false, &floats(4)), PAINT),
+        (painted_with("VEC3", 5126, false, &floats(3)), opaque),
+        (painted_with("VEC4", 5121, true, &PAINT.concat()), PAINT),
+        (painted_with("VEC4", 5123, true, &shorts), PAINT),
+    ] {
+        assert_eq!(found.mesh.primitives[0].colors, wanted);
+        assert!(found.dropped.is_empty() && found.faults.is_empty());
+    }
+    assert!(!Model::new().read().mesh.primitives[0].is_painted());
+}
+
+#[test]
+fn a_painted_mesh_without_normals_keeps_the_colour_of_each_corner() {
+    let mut model = Model::new();
+    let at = model.accessor("VEC4", 5121, 4, &PAINT.concat());
+    model.json["accessors"][at]["normalized"] = json!(true);
+    let attributes = model.primitive()["attributes"].as_object_mut().unwrap();
+    attributes.insert("COLOR_0".to_string(), json!(at));
+    attributes.remove("NORMAL");
+    let found = model.read();
+    let part = &found.mesh.primitives[0];
+    assert_eq!(part.colors.len(), part.positions.len());
+    for (position, color) in part.positions.iter().zip(&part.colors) {
+        let corner = CORNERS.iter().position(|corner| {
+            let [x, y, z] = *corner;
+            [x * 100.0, z * 100.0, y * 100.0] == *position
+        });
+        assert_eq!(*color, PAINT[corner.unwrap()]);
+    }
 }
 
 #[test]
@@ -467,4 +533,65 @@ fn a_collision_shape_without_corners_is_named() {
         error.contains("UBX_wall") || error.contains("POSITION"),
         "{error}"
     );
+}
+
+fn sliding(interpolation: &str, keys: &[[f32; 3]]) -> Imported {
+    let mut model = Model::new();
+    let times: Vec<u8> = [0.0f32, 1.0]
+        .iter()
+        .flat_map(|it| it.to_le_bytes())
+        .collect();
+    let times = model.accessor("SCALAR", 5126, 2, &times);
+    let bytes: Vec<u8> = keys
+        .iter()
+        .flatten()
+        .flat_map(|it| it.to_le_bytes())
+        .collect();
+    let places = model.accessor("VEC3", 5126, keys.len(), &bytes);
+    model.json["animations"] = json!([{
+        "name": "open",
+        "channels": [{"sampler": 0, "target": {"node": 0, "path": "translation"}}],
+        "samplers": [{"input": times, "output": places, "interpolation": interpolation}],
+    }]);
+    model.read()
+}
+
+#[test]
+fn a_model_without_bones_moves_with_its_animation_between_every_kind_of_key() {
+    let still = [0.0; 3];
+    let up = [0.0, 2.0, 0.0];
+    let slope = [9.0; 3];
+    for (interpolation, keys, height) in [
+        ("LINEAR", vec![still, up], 100.0),
+        ("STEP", vec![still, up], 0.0),
+        (
+            "CUBICSPLINE",
+            vec![slope, still, slope, slope, up, slope],
+            100.0,
+        ),
+    ] {
+        let found = sliding(interpolation, &keys);
+        assert_eq!(found.dropped, [""; 0], "{interpolation}");
+        let moving = found.moving.unwrap();
+        assert_eq!(moving.clip_names().collect::<Vec<_>>(), ["open"]);
+        assert_eq!(moving.clip_or_first(""), moving.clip("open"));
+        assert_eq!(moving.clip_or_first("shut"), None);
+        let half = Layer {
+            clip: 0,
+            seconds: 0.5,
+            weight: 1.0,
+        };
+        let (low, high) = moving.posed(&[half]).bounds().unwrap();
+        assert_eq!(low, [0.0, 0.0, height], "{interpolation}");
+        assert_eq!(high, [100.0, 0.0, height + 100.0], "{interpolation}");
+    }
+}
+
+#[test]
+fn animations_that_cannot_be_read_leave_the_model_standing_still() {
+    let found = sliding("LINEAR", &[[0.0; 3]; 3]);
+    assert!(found.moving.is_none());
+    assert_eq!(found.mesh.triangle_count(), 2);
+    let told = found.dropped.iter().any(|it| it.contains("not played"));
+    assert!(told, "{:?}", found.dropped);
 }

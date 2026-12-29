@@ -6,7 +6,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_link::{Client, Failed, Found, LinkFile, Listener, Made, Opened, Shared, What, answer};
+use tickora_link::{
+    Client, Failed, Found, Guard, LinkFile, Listener, Made, Opened, Request, Shared, What, answer,
+};
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, Project,
 };
@@ -137,7 +139,7 @@ fn serving<T: Send>(
             assert!(began.elapsed() < Duration::from_secs(30), "the link hangs");
             match listener.take() {
                 Some(asked) => {
-                    let (reply, did) = answer(desk, &asked.request);
+                    let (reply, did) = answer(desk, &mut Guard::default(), &asked.request);
                     made.extend(did);
                     asked.answer(reply);
                 }
@@ -360,7 +362,7 @@ fn a_change_that_takes_long_is_never_called_unmade() {
             }
         };
         std::thread::sleep(Duration::from_millis(9_300));
-        let (reply, _) = answer(&mut desk, &asked.request);
+        let (reply, _) = answer(&mut desk, &mut Guard::default(), &asked.request);
         asked.answer(reply);
         assert!(asking.join().unwrap().unwrap().0);
     });
@@ -389,4 +391,93 @@ fn each_side_goes_on_when_the_other_goes_away() {
     drop(listener);
     assert!(matches!(client.state(None), Err(Failed::Lost(_))));
     assert!(matches!(Client::find(folder.path()), Found::Nothing));
+}
+
+#[test]
+fn an_agent_does_no_step_again_that_takes_a_file_away() {
+    let script = AssetPath::new("levels/cellar.rhai").unwrap();
+    let mut desk = desk();
+    let write = Command::new(&script, Edit::Script(Some("fn a(me, who) {}".to_string())));
+    desk.run(Author::Person, "Write", vec![write]).unwrap();
+    for (by, why) in [
+        (Author::Agent, "tickora_delete_file"),
+        (Author::Outside, "only a person may"),
+        (Author::Person, "only a person may"),
+    ] {
+        let delete = Command::new(&script, Edit::Script(None));
+        desk.run(by, "Delete", vec![delete]).unwrap();
+        assert!(desk.undo());
+        let (told, made) = answer(&mut desk, &mut Guard::default(), &Request::Redo);
+        assert!(told.compact().contains(why), "{by:?}: {}", told.compact());
+        assert_eq!(made, None);
+        assert!(desk.project.script(&script).is_some());
+        assert!(desk.redo(), "a person still may");
+        assert!(desk.project.script(&script).is_none());
+        assert!(desk.undo());
+    }
+}
+
+#[test]
+fn an_agent_takes_no_file_away_without_the_question_and_writes_over_none() {
+    let path = |text: &str| AssetPath::new(text).unwrap();
+    let (script, graph) = (path("levels/cellar.rhai"), path("levels/cellar.graph.json"));
+    let (item, attic) = (
+        path("items/fuse.item.json"),
+        path("levels/attic.level.json"),
+    );
+    let mut desk = desk();
+    let held = [
+        Command::new(&script, Edit::Script(Some("fn a(me, who) {}".to_string()))),
+        Command::new(&graph, Edit::Script(Some("{}".to_string()))),
+        Command::new(&item, Edit::Text(Some("{}".to_string()))),
+    ];
+    desk.run(Author::Person, "Write", held.to_vec()).unwrap();
+    let before = desk.project.clone();
+    let create = |file: &AssetPath| Command::new(file, Edit::CreateFile(Level::new("Empty")));
+    let delete = Command::new(&file(), Edit::DeleteFile);
+    let asks_first = [
+        vec![delete.clone()],
+        vec![create(&attic), delete.clone()],
+        vec![delete, create(&file())],
+        vec![Command::new(&file(), Edit::MoveFile(attic.clone()))],
+        vec![Command::new(&script, Edit::Script(None))],
+        vec![Command::new(&graph, Edit::Script(None))],
+        vec![Command::new(&item, Edit::Text(None))],
+    ];
+    let taken = [
+        vec![create(&file())],
+        vec![create(&path("levels/Cellar.level.json"))],
+    ];
+    let folder = Folder::new("takes-away");
+    let (listener, _) = listen(&folder);
+    let mut client = link(&folder);
+    serving(&listener, &mut desk, || {
+        for (lists, why) in [
+            (&asks_first[..], "tickora_delete_file"),
+            (&taken[..], "is taken by"),
+        ] {
+            for commands in lists {
+                let Err(Failed::Refused(told)) = client.run("Take away", commands) else {
+                    panic!("{commands:?} went through");
+                };
+                assert!(told.contains(why), "{commands:?}: {told}");
+            }
+        }
+        assert!(client.run("New", &[create(&attic)]).unwrap().0);
+        assert_eq!(client.undo().unwrap().step, "New");
+    });
+    let texts = |project: &Project| {
+        let levels = project
+            .levels()
+            .map(|(file, level)| (file.clone(), level.write()));
+        let scripts = project
+            .scripts()
+            .map(|(file, _)| (file.clone(), String::new()));
+        let texts = project
+            .texts()
+            .map(|(file, _)| (file.clone(), String::new()));
+        levels.chain(scripts).chain(texts).collect::<Vec<_>>()
+    };
+    assert_eq!(texts(&desk.project), texts(&before));
+    assert_eq!(desk.project.done().len(), 1);
 }

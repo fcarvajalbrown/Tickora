@@ -2,21 +2,36 @@ use std::path::Path;
 use std::process::Command;
 
 use serde_json::{Map, Value, json};
-use starter_game::cellar::{Action as Near, Cellar};
+use starter_game::cellar::Cellar;
 use starter_game::game::Window;
 use starter_game::parts::Outcome;
 use tickora_app::session::Summary;
 use tickora_app::{Device, Game, Names, Options, Place};
 use tickora_core::input::InputLog;
+use tickora_mcp::scenario::{self, Check};
 use tickora_mcp::shot::{self, Shot};
 use tickora_mcp::{GameHost, Host};
 use tickora_render::Viewport;
 
-fn passes(scenario: &str) {
+const WITH_PINNED_ENDS: [&str; 10] = [
+    "door_scare",
+    "look",
+    "look_hanging_room",
+    "look_store_room",
+    "look_workshop",
+    "lose",
+    "small_room_lose",
+    "small_room_win",
+    "win",
+    "workshop",
+];
+
+fn passes(scenarios: &[&str]) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let run = Command::new(env!("CARGO_BIN_EXE_starter-game-mcp"))
         .current_dir(folder)
-        .args(["scenario", scenario])
+        .arg("scenario")
+        .args(scenarios)
         .output()
         .expect("the scenario runner starts");
     let report = String::from_utf8_lossy(&run.stdout);
@@ -25,19 +40,45 @@ fn passes(scenario: &str) {
 }
 
 #[test]
+fn all_ten_scenarios_end_in_their_pinned_hashes() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("scenarios");
+    let mut wrong = Vec::new();
+    for name in WITH_PINNED_ENDS {
+        let mut played = scenario::load(&folder.join(format!("{name}.json"))).unwrap();
+        let last = played.run_to;
+        played.expect.retain(|it| {
+            it.at == last && matches!(it.check, Check::StateHash(_) | Check::ReplayHash(_))
+        });
+        let mut host = GameHost::<Cellar>::new(played.seed);
+        let end = scenario::run(&mut host, &played).unwrap();
+        let ends = [
+            Check::StateHash(end.state_hash),
+            Check::ReplayHash(end.replay_hash),
+        ];
+        let is_pinned = |end: &Check| played.expect.iter().any(|it| it.check == *end);
+        if !end.passed || !ends.iter().all(is_pinned) {
+            wrong.push(format!("{name} at {last}: {ends:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
 fn the_player_can_win() {
-    passes("scenarios/win.json");
+    passes(&["scenarios/win.json"]);
 }
 
 #[test]
 fn a_careless_player_loses() {
-    passes("scenarios/lose.json");
+    passes(&["scenarios/lose.json"]);
 }
 
 #[test]
 fn the_small_room_is_won_with_the_key_and_lost_in_the_corner() {
-    passes("scenarios/small_room_win.json");
-    passes("scenarios/small_room_lose.json");
+    passes(&[
+        "scenarios/small_room_win.json",
+        "scenarios/small_room_lose.json",
+    ]);
 }
 
 #[test]
@@ -56,7 +97,9 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
             .collect();
         host.step(&now).unwrap();
         shown.push(host.overlay((640, 360)));
-        if at_the_door.is_none() && host.sim().action() == Some(Near::OpenDoor) {
+        let prompt = host.sim().prompt();
+        let offers_the_door = prompt.is_some_and(|prompt| prompt.text == "open the door");
+        if at_the_door.is_none() && offers_the_door {
             let picture = |overlay| {
                 let shot = Shot {
                     overlay,
@@ -71,12 +114,19 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
     assert_ne!(text, alone);
     assert_eq!(host.sim().outcome(), Outcome::Escaped);
 
-    let mut game = Window::new(seed, &Options::default());
+    let mut game = Window::new(
+        seed,
+        &Options {
+            skip_menu: true,
+            ..Options::default()
+        },
+    );
     let log = InputLog::from_bytes(&host.input_log()).unwrap();
     let summary = Summary {
         seed,
         start: None,
         broke: None,
+        changed: None,
         level: None,
         ticks,
         state_hash: host.state_hash(),

@@ -4,14 +4,14 @@ use tickora_play::collapse::Stage;
 use tickora_play::{Collapse, Tile};
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::{
-    Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Rotator, Scene3,
-    ShadowResolution, SpotLight,
+    Bloom, Encode, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator,
+    Scene3, ShadowResolution, SpotLight,
 };
 
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
-use super::{CONTACT_SHADOWS, Eye, POST, SAMPLING, Sight, assets, share_maps};
+use super::{CONTACT_SHADOWS, Eye, Lantern, SAMPLING, Sight, assets, share_maps};
 use crate::component::Outcome;
-use crate::creature::mare;
+use crate::creature::{Poses, mare};
 use crate::dream::component::{Bell, Gangway};
 use crate::dream::place::{
     GALLERY_ROWS, GATE_LEVEL, LEVEL_CM, Link, Node, Pillar, STALL_ROWS, TILE_CM,
@@ -62,6 +62,45 @@ const FOG: Fog = Fog {
     color: [0.0016, 0.0024, 0.0035],
 };
 const AMBIENT: [f32; 3] = [0.0032, 0.0042, 0.0056];
+const POST: Post = Post {
+    bloom: Bloom {
+        strength: 12.0,
+        threshold: 11.2,
+        width: 1.5,
+        tint: [1.0, 0.95, 0.86],
+    },
+    grain: 0.08,
+    vignette: 0.35,
+    saturation: 0.75,
+    mirrors: tickora_render::Mirrors::SHOWN,
+    haze: tickora_render::Haze::PLAIN,
+    cool_shadows: 0.0,
+    smooth_edges: false,
+    encode: Encode::Power,
+};
+const LANTERN: Lantern = Lantern {
+    shut_colour: [1.0, 0.95, 0.86],
+    shut_intensity: 8.0,
+    shut_radius_cm: 1_300.0,
+    shut_round_intensity: 0.08,
+    shut_round_radius_cm: 420.0,
+    open_colour: [1.0, 0.84, 0.62],
+    open_intensity: 2.6,
+    open_radius_cm: 900.0,
+    open_round_intensity: 1.3,
+    open_round_radius_cm: 800.0,
+    open_round_falloff: 1.0,
+    open_round_shine: 1.0,
+    falloff: 1.0,
+    round_falloff: 1.0,
+    open_falloff: 1.0,
+    open_near_soft_cm: 0.0,
+    open_fov: 124.0,
+    open_dip: 0.0,
+    open_shadow_slope: 1.0,
+    open_at_the_flame: false,
+    occluded: false,
+};
 
 struct Pieces {
     pillars: [Arc<Mesh>; 3],
@@ -762,6 +801,7 @@ fn fill(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> Poi
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
+        kept_in: None,
     }
 }
 
@@ -793,7 +833,7 @@ fn murk() -> FogArea {
     murk
 }
 
-pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
+pub fn scene(dream: &Dream, tick: u64, eye: Eye, poses: Poses) -> Scene3 {
     if let Some(since) = dream.shows_the_last_picture(tick) {
         return super::ending::scene(dream.beast_fell(), since, tick);
     }
@@ -851,18 +891,23 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
         }
     }
     if let Some(body) = her {
-        mare::appear(&mut scene, &body);
+        match poses {
+            Poses::Drawn => mare::appear(&mut scene, &body),
+            Poses::LeftToTheCaller => mare::stand_in(&mut scene, &body),
+        }
     }
     lantern(&mut scene, dream, tick, eye);
     scene
 }
+
+const NEARLY_BLACK: f32 = 1e-8;
 
 fn exposure(dream: &Dream, tick: u64) -> f32 {
     let player = hands::Bearer::body(dream);
     let since = (tick + 1).saturating_sub(player.ended) as f32;
     match player.outcome {
         Outcome::Escaped => 1.0 + since * since * 0.004,
-        _ => (dream.sleep().clock as f32 / 60.0).min(1.0),
+        _ => (dream.sleep().clock as f32 / 60.0).clamp(NEARLY_BLACK, 1.0),
     }
 }
 
@@ -874,10 +919,10 @@ fn lantern(scene: &mut Scene3, dream: &Dream, tick: u64, eye: Eye) {
         .push(fill(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0));
     if on {
         let charge = super::lamp_brightness(lamp.charge);
-        let (beam, glow) = super::beam(dream, tick, eye, charge);
+        let (beam, glow) = super::beam(dream, tick, eye, charge, &LANTERN);
         let mut wet = fill(
             [eye.location[0], eye.location[1], -eye.location[2] * 0.8],
-            super::TORCH_COLOUR,
+            LANTERN.shut_colour,
             0.5 * charge,
             520.0,
         );

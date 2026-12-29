@@ -12,6 +12,7 @@ pub mod monster;
 pub mod movement;
 pub mod objects;
 pub mod occlusion;
+pub mod passing;
 pub mod power;
 mod shared;
 pub mod sim;

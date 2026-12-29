@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/dirt.png",
+  "paints": "darkens",
+  "opacity": 0.9,
+  "cells": [2, 4]
+}

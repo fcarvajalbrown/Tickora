@@ -1,14 +1,17 @@
+mod letters;
+
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use letters::the_old_cellar;
 use starter_game::cellar::{Action as Near, Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::{self, Plan};
-use starter_game::pause::{BY_HAND, CHECKPOINT, Pick};
 use starter_game::tuning::SAVE_REACH_CM;
+use tickora_app::front::{BY_HAND, CHECKPOINT, Pick};
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Place, Saves, advance};
 use tickora_audio::component::audio_rng;
 use tickora_core::input::InputLog;
@@ -185,7 +188,7 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
         let other = Cellar::new(Arc::new(to), audio_rng(1));
         Runner::load(other, &save).err().unwrap().to_string()
     };
-    let cellar = || level::open(Place::default()).unwrap();
+    let cellar = || level::open(the_old_cellar()).unwrap();
     let map = refused(cellar(), hall(false, Saving::Places));
     assert!(map.contains("the map has changed"), "{map}");
     let solids = refused(hall(false, Saving::Places), hall(true, Saving::Places));
@@ -193,8 +196,8 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
 }
 
 #[test]
-fn the_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
-    let plan = level::open(Place::default()).unwrap();
+fn the_old_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
+    let plan = level::open(the_old_cellar()).unwrap();
     assert_eq!(plan.saving, Saving::Places);
     assert_eq!((plan.save_places.len(), plan.checkpoints.len()), (1, 1));
     let free: Vec<Location> = plan
@@ -283,6 +286,7 @@ fn run(game: &mut Window, frames: u32) -> usize {
 fn window(data: &Path) -> Window {
     let options = Options {
         data: Some(data.to_path_buf()),
+        skip_menu: true,
         ..Options::default()
     };
     let mut game = Window::new(3, &options);
@@ -304,7 +308,15 @@ fn the_menu_loads_a_save_and_the_game_goes_on_from_there() {
     assert_eq!(key(&mut game, KeyCode::Escape), Action::ReleaseMouse);
     assert_eq!(
         game.offers(),
-        [Pick::Continue, Pick::Load, Pick::Controls, Pick::Quit]
+        [
+            Pick::Continue,
+            Pick::Load,
+            Pick::Settings,
+            Pick::Controls,
+            Pick::Restart,
+            Pick::MainMenu,
+            Pick::Quit
+        ]
     );
     key(&mut game, KeyCode::ArrowDown);
     key(&mut game, KeyCode::Enter);
@@ -331,11 +343,11 @@ fn a_damaged_save_is_refused_by_name_and_the_game_is_untouched() {
     run(&mut game, 50);
     let before = game.stage().state_hash();
     key(&mut game, KeyCode::Escape);
-    let quiet = game.draw(640, 360).overlay.len();
+    assert_eq!(game.said(), None);
     for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
         assert_eq!(key(&mut game, code), Action::Stay);
     }
-    assert!(game.draw(640, 360).overlay.len() > quiet);
+    assert!(game.said().is_some_and(|said| said.contains("damaged")));
     assert_eq!(game.stage().state_hash(), before);
     assert!(game.stage().paused());
     assert_eq!(std::fs::read(saves.path(BY_HAND)).unwrap(), bytes);
@@ -347,6 +359,9 @@ fn the_menu_quits() {
     run(&mut game, 5);
     key(&mut game, KeyCode::Escape);
     key(&mut game, KeyCode::ArrowUp);
+    assert_eq!(key(&mut game, KeyCode::Enter), Action::Stay);
+    assert_eq!(game.offers(), [Pick::No, Pick::Yes]);
+    key(&mut game, KeyCode::ArrowDown);
     assert_eq!(key(&mut game, KeyCode::Enter), Action::Quit);
 }
 
@@ -370,7 +385,7 @@ fn words_at_the_top(game: &Window) -> usize {
 fn use_the_save_place(game: &mut Window) {
     let facing = Command::Look {
         yaw: 3_000,
-        pitch: 0,
+        pitch: -4_400,
     };
     game.stage_mut().step([facing]);
     let press = |game: &mut Window, code, pressed| {
@@ -384,7 +399,8 @@ fn use_the_save_place(game: &mut Window) {
     press(game, KeyCode::KeyW, true);
     run(game, 130);
     press(game, KeyCode::KeyW, false);
-    assert_eq!(game.stage().sim().action(), Some(Near::Save));
+    let prompt = game.stage().sim().prompt().unwrap();
+    assert_eq!(prompt.text, "save the game");
     assert_eq!(game.said(), None);
     press(game, KeyCode::KeyE, true);
 }
@@ -486,6 +502,7 @@ fn a_use_is_given_back_when_the_disk_refuses_the_save_and_a_replay_agrees() {
     let options = Options {
         data: Some(data.clone()),
         project: Some(project.clone()),
+        skip_menu: true,
         ..Options::default()
     };
     let mut game = Window::new(3, &options);

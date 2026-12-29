@@ -40,6 +40,18 @@ class ShotLuminanceTest(unittest.TestCase):
                 width, height = shot_luminance.CELL_SIZE
                 self.assertEqual(sheet.size, (2 * width, 2 * (height + shot_luminance.LABEL_HEIGHT)))
 
+    def test_a_grey_sheet_has_no_colour(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "orange.png"
+            Image.new("RGB", (64, 36), (200, 100, 50)).save(path)
+            out = Path(folder) / "sheet.png"
+            shot_luminance.main(["sheet", "--grey", "--out", str(out), "--columns", "1", str(path)])
+            with Image.open(out) as sheet:
+                red, green, blue = sheet.getpixel((320, shot_luminance.LABEL_HEIGHT + 180))
+        self.assertEqual(red, green)
+        self.assertEqual(green, blue)
+        self.assertGreater(red, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

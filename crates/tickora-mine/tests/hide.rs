@@ -5,9 +5,10 @@ use tickora_core::noise::{HeardNoise, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::hide::{
-    BURST_TICKS, COMES_AT_MOST, Cue, DROP_TICKS, Felt, HUNTER_AT_LEAST_TILES, REST_TICKS,
-    SHIES_AFTER_TICKS, Stage, draw_places, perch,
+    BURST_TICKS, COMES_AT_MOST, Cue, DROP_TICKS, Felt, HUNTER_AT_LEAST_TILES, SHIES_AFTER_TICKS,
+    Stage, WARNS_TICKS, draw_places, perch,
 };
+use tickora_mine::lantern::{Lantern, Light};
 use tickora_mine::{
     Command, Grid, Hide, Mine, Mode, Monster, Outcome, SCREAM_LOUDNESS, Start, Tile, power, sounds,
 };
@@ -135,7 +136,7 @@ fn a_player_who_walks_under_it_is_startled_left_dark_and_alive() {
     let heard: &HeardNoise = game.mine().world().get(game.mine().monster()).unwrap();
     assert_eq!(heard.loudness, SCREAM_LOUDNESS);
     let monster: &Monster = game.mine().get(game.mine().monster());
-    assert_eq!(monster.mode, Mode::Investigate);
+    assert_eq!(monster.mode, Mode::Patrol);
     game.until(Stage::Flying);
     assert!(!game.mine().lamp_shining());
     game.press(&[Command::Lamp, STOP]);
@@ -232,45 +233,94 @@ fn it_never_comes_during_a_hunt_and_a_hunt_that_begins_turns_it_away() {
         assert_ne!(cue, Some(Cue::Screams), "{waited}");
         assert_eq!(hide.stage, Stage::Flying, "{waited}");
     }
-    let mut waiting = Hide::with_places(vec![place]);
-    let away = Felt {
-        player: grid.centre(lair),
-        ..hunted
-    };
-    for _ in 0..REST_TICKS {
-        waiting.step(&grid, &mut at, away);
+    let mut waiting = Hide::with_places(draw_places(
+        &Grid::mine(),
+        &power::lit_tiles(&grid),
+        &mut Rng::from_seed(3),
+    ));
+    waiting.the_can_is_taken();
+    for _ in 0..5_000 {
+        waiting.step(&grid, &mut at, hunted);
         assert_eq!(waiting.stage, Stage::Away);
+    }
+    while waiting.stage == Stage::Away {
+        waiting.step(&grid, &mut at, calm);
     }
 }
 
-#[test]
-fn it_comes_three_times_at_most_and_rests_between() {
+fn walks_about(mut lantern: impl FnMut(&Hide, Location) -> Option<Lantern>) -> (Hide, Vec<Cue>) {
     let grid = whole_mine();
     let lamplight = power::lit_tiles(&grid);
     let places = draw_places(&Grid::mine(), &lamplight, &mut Rng::from_seed(2));
     let sealed = Location::new(Fx::from_int(-90_000), Fx::ZERO, Fx::ZERO);
-    let open: Vec<Tile> = grid.tiles().filter(|t| !grid.blocks_walking(*t)).collect();
     let mut hide = Hide::with_places(places);
+    hide.the_can_is_taken();
     let mut at = Location::default();
-    let mut screams = Vec::new();
+    let mut cues = Vec::new();
+    let open: Vec<Tile> = grid.tiles().filter(|t| !grid.blocks_walking(*t)).collect();
     for tick in 0..60_000u32 {
         let player = if hide.stage == Stage::Hanging {
             grid.centre(hide.tile)
         } else {
             grid.centre(open[tick as usize / 40 % open.len()])
         };
-        let cue = hide.step(&grid, &mut at, felt(player, sealed));
-        if cue == Some(Cue::Screams) {
-            screams.push(tick);
-        }
+        let now = Felt {
+            lantern: lantern(&hide, player),
+            ..felt(player, sealed)
+        };
+        cues.extend(hide.step(&grid, &mut at, now));
     }
-    assert_eq!(screams.len() as u32, COMES_AT_MOST);
-    assert_eq!(hide.comings, COMES_AT_MOST);
-    assert!(
-        screams
-            .windows(2)
-            .all(|pair| pair[1] - pair[0] > REST_TICKS)
-    );
+    (hide, cues)
+}
+
+fn screams(cues: &[Cue]) -> usize {
+    cues.iter().filter(|cue| **cue == Cue::Screams).count()
+}
+
+#[test]
+fn it_startles_once_and_never_comes_again() {
+    let (hide, cues) = walks_about(|_, _| None);
+    assert_eq!(screams(&cues), 1);
+    assert_eq!((hide.comings, hide.startled), (1, true));
+    assert_eq!(hide.stage, Stage::Away);
+}
+
+#[test]
+fn driven_off_with_the_light_it_tries_three_times_and_gives_up() {
+    let (hide, cues) = walks_about(|_, player| {
+        Some(Lantern {
+            light: Some(Light::Glow),
+            at: player,
+            yaw: 0,
+            pitch: 0,
+        })
+    });
+    assert_eq!(screams(&cues), 0);
+    let shies = cues.iter().filter(|cue| **cue == Cue::Shies).count();
+    assert_eq!((shies as u32, hide.comings), (COMES_AT_MOST, COMES_AT_MOST));
+    assert!(!hide.startled && !hide.is_awaited());
+}
+
+#[test]
+fn nobody_meets_it_before_the_first_can_and_everybody_hears_it_for_two_seconds() {
+    let grid = whole_mine();
+    let (place, lair) = far_apart(&grid);
+    let calm = felt(grid.centre(place), grid.centre(lair));
+    let mut waiting = Hide::with_places(vec![place]);
+    let mut at = Location::default();
+    for _ in 0..5_000 {
+        assert_eq!(waiting.step(&grid, &mut at, calm), None);
+        assert_eq!(waiting.stage, Stage::Away);
+    }
+    let mut hide = Hide::hanging_at(place);
+    let mut at = perch(&grid, place);
+    let mut taps = 0;
+    for _ in 0..WARNS_TICKS {
+        assert_eq!(hide.stage, Stage::Hanging);
+        taps += u32::from(hide.step(&grid, &mut at, calm) == Some(Cue::Taps));
+    }
+    assert!(taps >= 3, "{taps}");
+    assert_eq!(hide.step(&grid, &mut at, calm), Some(Cue::LetsGo));
 }
 
 #[test]
@@ -282,7 +332,7 @@ fn its_places_are_dark_come_from_the_seed_and_change_with_it() {
     for seed in 0..40 {
         let own = places(seed);
         assert_eq!(own, places(seed));
-        assert!(own.len() >= 5, "{seed}: {own:?}");
+        assert!(own.len() >= 20, "{seed}: {own:?}");
         assert!(
             own.iter()
                 .all(|tile| !lamplight.contains(tile) && !grid.blocks_walking(*tile))
@@ -310,7 +360,7 @@ fn the_same_seed_and_keys_give_the_same_hide() {
 }
 
 #[test]
-fn a_restart_gives_it_its_three_comings_back() {
+fn a_restart_lets_it_come_again() {
     let mut game = Game::under_it();
     game.press(&[EAST, AHEAD]);
     game.until(Stage::Flying);

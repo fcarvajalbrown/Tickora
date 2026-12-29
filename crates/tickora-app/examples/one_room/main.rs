@@ -334,6 +334,7 @@ impl Game for OneRoom {
                 specular_color: None,
                 cast_specular: true,
                 affected_by_ssao: false,
+                kept_in: None,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
@@ -342,6 +343,7 @@ impl Game for OneRoom {
             sampling: Default::default(),
             fog: Default::default(),
             post: Default::default(),
+            effects: Default::default(),
             tick: self.stage.ticks(),
             ..Scene3::new(PerspectiveCamera::new(eye, facing, 80.0).expect("the eye is finite"))
         };

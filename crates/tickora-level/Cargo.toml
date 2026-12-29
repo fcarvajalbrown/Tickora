@@ -8,11 +8,13 @@ rust-version.workspace = true
 
 [dependencies]
 tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
+tickora-core = { version = "0.7.0", path = "../tickora-core" }
+tickora-objects = { version = "0.7.0", path = "../tickora-objects" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
 
 [dev-dependencies]
-tickora-core = { version = "0.7.0", path = "../tickora-core" }
+serde_json = "1.0.154"
 
 [lints]
 workspace = true

@@ -7,7 +7,10 @@ use tickora_project::{Command, Json};
 
 use crate::VERSION;
 use crate::file::LinkFile;
-use crate::serve::Request;
+use crate::many::ManyDeletes;
+use crate::playing::{PlayOrder, Playing};
+use crate::questions::{Question, Reply};
+use crate::serve::{MUST_ASK, Request};
 use crate::wire::{LONGEST_LINE, Line, member, number, object, text};
 
 const CONNECTS_WITHIN: Duration = Duration::from_millis(500);
@@ -28,6 +31,7 @@ pub enum Found {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Failed {
     Refused(String),
+    MustAsk(String),
     Busy(String),
     Lost(String),
 }
@@ -36,6 +40,7 @@ pub enum Failed {
 pub struct Content {
     pub levels: Vec<(AssetPath, String)>,
     pub scripts: Vec<(AssetPath, String)>,
+    pub texts: Vec<(AssetPath, String)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,6 +50,7 @@ pub struct State {
     pub unsaved: Vec<AssetPath>,
     pub done: usize,
     pub undone: usize,
+    pub many_deletes: Option<ManyDeletes>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +58,7 @@ pub struct Taken {
     pub step: String,
     pub levels: Vec<String>,
     pub scripts: Vec<String>,
+    pub texts: Vec<String>,
     pub state: State,
 }
 
@@ -90,7 +97,11 @@ fn state_of(json: &Json) -> Result<State, Failed> {
     let count = |name: &str| member(json, name).and_then(number);
     let revision = count("revision").ok_or_else(|| lost("the editor's answer has no revision"))?;
     let content = match (contents(json, "levels"), contents(json, "scripts")) {
-        (Some(levels), Some(scripts)) => Some(Content { levels, scripts }),
+        (Some(levels), Some(scripts)) => Some(Content {
+            levels,
+            scripts,
+            texts: contents(json, "texts").unwrap_or_default(),
+        }),
         _ => None,
     };
     Ok(State {
@@ -99,6 +110,7 @@ fn state_of(json: &Json) -> Result<State, Failed> {
         unsaved: paths(json, "unsaved"),
         done: count("done").unwrap_or(0) as usize,
         undone: count("undone").unwrap_or(0) as usize,
+        many_deletes: member(json, "many_deletes").and_then(ManyDeletes::read),
     })
 }
 
@@ -123,10 +135,10 @@ impl Client {
         let failed = |error: std::io::Error| format!("the editor does not answer: {error}");
         let stream = TcpStream::connect_timeout(&home, CONNECTS_WITHIN).map_err(failed)?;
         stream.set_nodelay(true).map_err(failed)?;
-        stream
+        let mut line = Line::on(&stream).map_err(failed)?;
+        line.stream()
             .set_write_timeout(Some(ANSWERS_WITHIN))
             .map_err(failed)?;
-        let mut line = Line::on(&stream).map_err(failed)?;
         let hello = object(vec![
             ("tickora_link", Json::Number(VERSION.to_string())),
             ("secret", text(&file.secret)),
@@ -140,7 +152,7 @@ impl Client {
             let why = member(&greeting, "why").and_then(Json::text);
             return Err(why.unwrap_or("the editor refused the link").to_string());
         }
-        stream
+        line.stream()
             .set_read_timeout(Some(ANSWERS_WITHIN))
             .map_err(failed)?;
         Ok(Client { stream, line })
@@ -157,6 +169,8 @@ impl Client {
             let why = why.unwrap_or("refused").to_string();
             if member(&answer, "busy") == Some(&Json::Flag(true)) {
                 Err(Failed::Busy(why))
+            } else if member(&answer, MUST_ASK) == Some(&Json::Flag(true)) {
+                Err(Failed::MustAsk(why))
             } else {
                 Err(Failed::Refused(why))
             }
@@ -185,6 +199,7 @@ impl Client {
             step: step.to_string(),
             levels: list(&answer, "levels"),
             scripts: list(&answer, "scripts"),
+            texts: list(&answer, "texts"),
             state: state_of(&answer)?,
         })
     }
@@ -200,6 +215,22 @@ impl Client {
     pub fn save(&mut self) -> Result<(Vec<String>, State), Failed> {
         let answer = self.ask(&Request::Save)?;
         Ok((list(&answer, "written"), state_of(&answer)?))
+    }
+
+    pub fn ask_the_person(
+        &mut self,
+        about: &Question,
+        again: Option<u64>,
+    ) -> Result<Reply, Failed> {
+        let answer = self.ask(&Request::Ask {
+            about: about.clone(),
+            again,
+        })?;
+        Reply::read(&answer).ok_or_else(|| lost("the editor's answer has no answer"))
+    }
+
+    pub fn play(&mut self, order: PlayOrder) -> Result<Playing, Failed> {
+        Ok(Playing::read(&self.ask(&Request::Play(order))?))
     }
 }
 

@@ -122,7 +122,7 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 
 - Every feature on this page passes its tests, and a game made with Tickora is worth at least 5 USD on Steam. A small one counts. El Chiflón del Diablo, grown from the demo, meets this.
 - El Chiflón: about 2 hours, 5 to 8 USD. Perhaps with a procedural endless mine. Felipe reviews the idea first; 32 web searches on it.
-- The lighthouse stays an option, before or after 1.0.0, to be decided later. Idea: only the inside of a small lighthouse that grows like a dream, with new doors, rooms and corridors where they should not be. 32 web searches on it.
+- The lighthouse stays an option, before or after 1.0.0, to be decided later. The idea is kept in `story/`.
 - Until the ROADMAP order is decided: build physics, start the editor, and draft an order for Felipe to correct.
 - Tickora stays first person only, never third person.
 

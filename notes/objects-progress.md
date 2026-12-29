@@ -41,7 +41,7 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - No game draws, plays or fills anything yet: `brightness`, `playing`, `page` and `oil_ticks` are there for steps 17 and 18, `lights_the_player` for step 15.
 - The game has to leave out physics, player and creatures while `Objects::stands_still`, and hold the player still while `is_reading`. The tests drive a small game of their own.
 - `Setup::sound_ticks` has to come from the decoded files, through `ticks_of_samples`. No test reads a real sound file.
-- `NOT_PLAYED_YET` of the editor is unchanged until the starter plays the kinds.
+- The starter plays every kind, so the editor lists them all under *Add*.
 
 ## What steps 14 and 15 leave to others
 
@@ -72,7 +72,7 @@ Built in `crates/tickora-objects/src/saving.rs`, with its tests in `tests/saving
 - A level without letters whose floors have no shape gets walls and ground from its squares once a door, key or other thing is placed in it.
 - Finding the points of the creatures is done again at every restart (R), inside that tick. It was not measured.
 
-Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room name the flask as their model until step 25 makes theirs.
+Left to step 18: nothing of `Objects` is drawn or heard. That is door leaves, lamps going out (`brightness`), the creature, keys, notes (`page`), lines (`said`), the text of an ending, `sounds` and `playing`. The editor's `NOT_PLAYED_YET` stays until then. The key and the note of the small room have models of their own since step 25.
 
 ## Checks of steps 16 and 17
 

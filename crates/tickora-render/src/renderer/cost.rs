@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::timer::EffectCost;
+use crate::scene3::MAX_SHADOW_SPOTS;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameCost {
@@ -18,8 +19,10 @@ pub struct FrameCost {
     pub allocations: u32,
     pub uploaded_kb: u32,
     pub chunks_baked: u32,
+    pub draws: u32,
     pub triangles: u32,
     pub shadow_triangles: u32,
+    pub shadow_triangles_of: [u32; MAX_SHADOW_SPOTS],
     pub effects: Option<EffectCost>,
 }
 
