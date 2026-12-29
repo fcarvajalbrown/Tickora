@@ -14,6 +14,9 @@ concurrency:
 env:
   PYTHONUNBUFFERED: "1"
   TICKORA_ADAPTER: software
+  SKINS: https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+  SKIN_PICTURE: middleage_lightskinned_male_diffuse.png
+  SKIN_SHA256: 3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb
   MPFB: add-on-mpfb-v2.0.18.zip
   MPFB_SHA256: c075b3e9b94b8e5556a5f03f4653602d02ea306de08126e8f55ed6dee28a2dad
 
@@ -38,7 +41,8 @@ jobs:
           path: |
             work/near-in
             work/miner/cc0
-          key: near-things-sources-1
+            work/skin
+          key: near-things-sources-2
       - name: Fetch the sources
         if: steps.sources.outputs.cache-hit != 'true'
         run: |
@@ -49,16 +53,22 @@ jobs:
           echo "$MPFB_SHA256  work/mpfb-in/archives/$MPFB" | sha256sum -c -
           mkdir -p work/miner/cc0/mpfb
           mv "work/mpfb-in/archives/$MPFB" work/miner/cc0/mpfb/
+          mkdir -p work/skin
+          curl -fsSL --retry 5 -o work/skins.zip "$SKINS"
+          unzip -p work/skins.zip "*/$SKIN_PICTURE" > "work/skin/$SKIN_PICTURE"
+          rm work/skins.zip
+          echo "$SKIN_SHA256  work/skin/$SKIN_PICTURE" | sha256sum -c -
       - uses: actions/cache/save@v4
         if: steps.sources.outputs.cache-hit != 'true'
         with:
           path: |
             work/near-in
             work/miner/cc0
-          key: near-things-sources-1
+            work/skin
+          key: near-things-sources-2
       - name: Make the near things and the hand
         env:
-          SKIN: not-read-without-a-bake
+          SKIN: ${{ github.workspace }}/work/skin/middleage_lightskinned_male_diffuse.png
           SOURCES: ${{ github.workspace }}/work/near-in
         run: |
           set -eo pipefail
@@ -79,6 +89,7 @@ jobs:
           time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/near_things/draw.py -- --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
           grep "^drawn\|^no picture" work/draw.log
           cp work/drawn/*.png work/small/
+          cp work/near/made/hand_carry_*.png work/small/
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -91,7 +102,7 @@ jobs:
           name: near-made
           path: |
             assets/gen/near
-            assets/gen/hand/meshes/hand_carry.glb
+            assets/gen/hand
           retention-days: 14
       - uses: ./.github/actions/setup
         with:
@@ -100,3 +111,12 @@ jobs:
         run: |
           cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: look::near look::dressing every_tile_and_heading
           cargo test --release -p tickora-assets --test games
+      - name: Try the grip on the hand the branch held before
+        if: ${{ !cancelled() }}
+        run: |
+          if cmp -s work/held/hand_carry.glb assets/gen/hand/meshes/hand_carry.glb; then
+            echo "the hand held is the hand made"
+            exit 0
+          fi
+          cp work/held/hand_carry.glb assets/gen/hand/meshes/
+          ! cargo test --release -p tickora-mine --lib -- four_fingers the_wrist_over
