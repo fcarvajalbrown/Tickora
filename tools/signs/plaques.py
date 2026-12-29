@@ -13,6 +13,8 @@ import paint
 INK = {"pale": (188, 184, 168), "ochre": (190, 142, 48)}
 PAINT = (22, 23, 25)
 RUST = (84, 50, 32)
+COAL = (20, 19, 19)
+WEATHERED = 0.92
 MARGIN = 0.012
 BORDER = 0.006
 
@@ -56,8 +58,23 @@ def plaque(entry, size, metres, rng):
     fleck = paint.layered(rng, height, width, 28, 60, 2)
     colour = colour * (0.62 + 0.55 * grime)[..., None]
     edge = np.minimum.outer(np.minimum(np.arange(height), np.arange(height)[::-1]), np.minimum(np.arange(width), np.arange(width)[::-1]))
-    chipped = paint.step(fleck + 0.2 * (1.0 - np.clip(edge / 14.0, 0.0, 1.0)), 0.72, 0.78)
-    return paint.mix(colour, np.asarray(RUST) * 0.9, chipped * 0.85)
+    chipped = paint.step(fleck + 0.2 * (1.0 - np.clip(edge / 14.0, 0.0, 1.0)), 0.64, 0.7)
+    colour = paint.mix(colour, np.asarray(RUST) * 0.9, chipped * 0.85)
+    return dirtied(colour, metres, rng)
+
+
+def dirtied(colour, metres, rng):
+    height, width = colour.shape[:2]
+    down = np.linspace(0.0, 1.0, height)[:, None]
+    across = np.linspace(0.0, metres[0], width)[None, :]
+    rust = np.zeros((height, width))
+    for nail in (0.03, metres[0] - 0.03):
+        long = rng.uniform(0.5, 0.95)
+        rust = np.maximum(rust, np.exp(-(((across - nail) / 0.012) ** 2)) * np.clip(1.0 - down / long, 0.0, 1.0))
+    colour = paint.mix(colour, np.asarray(RUST), rust * 0.8)
+    coal = paint.layered(rng, height, width, 3, 7, 4)
+    lying = paint.step(coal + 0.25 * down, 0.45, 0.95)
+    return paint.mix(colour * WEATHERED, np.asarray(COAL), 0.05 + 0.5 * lying)
 
 
 def sheet(spec):

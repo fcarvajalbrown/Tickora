@@ -2260,3 +2260,25 @@ Commit 026c4087 without the can's lid, 1920x1080, no build and no game running, 
 | `walk`, 12,540 pictures through every tile | at most 6.7 ms at a tile | middle 9.5 ms, slowest 1% 14.1 ms, of 33.3 |
 
 The only pictures of the walk over 33.3 ms are the first nine, with the card still asleep at 337 MHz. An earlier run also had five late pictures, up to 37 ms: textures of 1024 sent during the walk. That was the measuring tool, which put the real surfaces on only after loading; the game puts them on before. The tool does now too.
+
+### Signs in Spanish, and chalk on one board
+
+Level pass 8, set dressing, on `overnight/signs`. From `work/night-look/judge13/judgement.md`: two equal signs in one corner of `18_generator`, in English, and a chalk cross in `05_ca_east` like two sticks. **The Rust was not built here;** GitHub compiled the first commit, and its lint found one loop, mended since. The Python tests pass.
+
+| Fault | Now | Where |
+| --- | --- | --- |
+| The same sign twice at the generator | One is left, on the wall beside the machine. A test goes to every tile and fails if one sign is seen twice within 110 degrees | `SIGNS`, `no_sign_hangs_twice_within_one_view` in `look/dressing.rs` |
+| SECTOR WINCHES reads as English | SECTOR HUINCHES. All signs of the mine are Spanish, the kit's PELIGRO, PROHIBIDO FUMAR too, whatever language the player picks | `plaques.json` |
+| Clean signs | Coal dust, chipped paint, rust running from the nails; still read | `dirtied` in `tools/signs/plaques.py` |
+| The cross as two solid lines | Broader, broken by the grain, rubbed thin | crosses of `chalk` in `stains.json`, sheet `marks/chalk.png` |
+| Chalk across a gap | On walls of boards and lagging every chalk mark moves to the middle of one board and shrinks to fit it; under 8 cm of board, none is laid. Marks on posts are as before | `look/boards.rs`, used in `look/marks.rs` |
+
+**What a sign tells, in the player's language:** PELIGRO DERRUMBES is also told under a cracked roof ("CRACKED ROOF, DO NOT RUN", `sim/roof.rs`), and what to do at generator and cage by the words of `power.rs`. **ASCENSOR and its arrow are told by no text;** the arrow, and the chalk arrows on the posts, need no language. SECTOR HUINCHES tells nothing needed.
+
+Nothing hashed changes, no triangle is added. Measuring the boards is work while loading; its time is not measured.
+
+**Next step**
+
+1. **Read run 52580066815 of `ci` on `check/signs`.** Mend the build first. Expected red: the stored pictures, and the baked light if it holds the plaque that is gone.
+2. **A kit made before this has the old `marks/chalk.png`,** and `mine-pictures` copies the project's sheets without writing over: lay the new one into the kit by hand, or make the kit again.
+3. **Look at `05_ca_east` near 1580,715 and at `18_generator`.** Refuted if the cross lies over a gap or still reads as wood, or the sign cannot be read from three metres with the lantern.

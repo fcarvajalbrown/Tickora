@@ -1936,3 +1936,14 @@ On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds,
 | --- | --- | --- | --- | --- |
 | How bright the lantern's flame is | a. 13.0, 6.4, 1.5: a small glow in the glass (recommended). b. 3.6, 2.1, 0.66: no glow, looks cut out of paper. c. As before: glow over the whole lantern | a. | `steam-4` of The Bunker: a small flame, a little light in the glass, dark metal | `FLAME_LIT` in `hands.rs` |
 | How red the can is | a. Its paint times 0.5, 0.6, 0.64, a dirty red (recommended). b. The full red, easier to see from afar | a. | The Bunker's fuel cans are worn and dull, but still stand out | `near_can` in `DULL`, `tools/hand/paint.py`, and `near_can.material.json` |
+
+## Signs and chalk in the mine: open
+
+Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs in every language.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words of the sign at the generator | SECTOR WINCHES, which `docs/research/chiflon-plan.md` does not list among our inventions; SECTOR HUINCHES, the Chilean spelling; SALA DE MAQUINAS | the second: the judge took the first for English | `plaques.json`, then `tools/signs/plaques.py` |
+| Which of the two stays | the one over the timbers; the one beside the machine | the second | `SIGNS` in `dressing.rs` |
+| The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
+| Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |

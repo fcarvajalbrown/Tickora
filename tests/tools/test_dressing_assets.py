@@ -18,6 +18,7 @@ import plaques
 import sacking
 
 SPEC = ROOT / "specs" / "mine" / "dressing"
+SPANISH = {"SECTOR", "HUINCHES", "ASCENSOR", "PELIGRO", "DERRUMBES"}
 ON_WALLS = ("brace", "planks", "rubble", "pipe", "log_pile", "coal_face", "barricade", "sacking", "shovel")
 
 
@@ -47,6 +48,23 @@ class DressingAssetsTest(unittest.TestCase):
         with Image.open(ROOT / spec["out"]) as image:
             self.assertEqual(image.size, (spec["row_size"][0], spec["row_size"][1] * len(spec["plaques"])))
             self.assertTrue(np.array_equal(np.asarray(image.convert("RGB")), np.asarray(painted.convert("RGB"))))
+
+    def test_every_word_on_a_sign_is_spanish_and_no_sign_is_painted_twice(self):
+        spec = json.loads((SPEC / "plaques.json").read_text(encoding="utf-8"))
+        words = {word for entry in spec["plaques"] for line in entry["lines"] for word in line.split()}
+        self.assertLessEqual(words, SPANISH)
+        painted = [(tuple(entry["lines"]), entry.get("arrow")) for entry in spec["plaques"]]
+        self.assertEqual(len(set(painted)), len(painted))
+
+    def test_signs_are_dirty_and_can_still_be_read(self):
+        spec = json.loads((SPEC / "plaques.json").read_text(encoding="utf-8"))
+        high = spec["row_size"][1]
+        with Image.open(ROOT / spec["out"]) as image:
+            light = np.asarray(image.convert("L"), dtype=float)
+        for row, entry in enumerate(spec["plaques"]):
+            letters = light[row * high + 16:(row + 1) * high - 16, 24:-24]
+            self.assertLess(np.quantile(letters, 0.99), 165.0, entry["lines"])
+            self.assertGreater(np.quantile(letters, 0.95) - np.quantile(letters, 0.4), 50.0, entry["lines"])
 
     def test_the_sacking_is_what_the_tool_paints(self):
         spec = json.loads((SPEC / "sacking.json").read_text(encoding="utf-8"))

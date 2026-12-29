@@ -3,8 +3,10 @@ use std::sync::Arc;
 
 use tickora_core::rng::Rng;
 use tickora_render::decal::{DecalBox, DecalLook, Marks, Stain};
-use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
+use tickora_render::marks::{self, Area, Laid, Place, Rules, Surface, Thing};
 use tickora_render::{Mesh, MeshInstance, Rotator};
+
+use super::boards;
 
 const RULES: &str = include_str!("../../../../specs/mine/look/marks/mine.marks.json");
 const FILE: &str = "mine.marks.json";
@@ -154,6 +156,17 @@ fn aged(mut stain: Stain) -> Stain {
     stain
 }
 
+fn whole_on_a_board(laid: Laid, ids: &[String], instances: &[MeshInstance]) -> Option<Stain> {
+    let on = ids.iter().position(|id| *id == laid.on);
+    let boarded = on.filter(|at| boards::is_boarded(&instances[*at].mesh.name));
+    match boarded {
+        Some(at) if &*laid.stain.material == boards::CHALK => {
+            boards::on_one_board(laid.stain, &instances[at])
+        }
+        _ => Some(laid.stain),
+    }
+}
+
 fn things(spot: &Spot<'_>, sides: &[[f64; 2]; 4]) -> Vec<(String, &'static str, [f64; 3])> {
     let [x, y] = spot.middle;
     let mut found = vec![("way/middle".to_string(), "way", [x, y, HIP_CM])];
@@ -250,7 +263,8 @@ pub(super) fn laid(
                 stained.said.push(said);
             }
         }
-        let stains = layout.laid.into_iter().map(|laid| aged(laid.stain));
+        let whole = |laid| whole_on_a_board(laid, &ids, &instances);
+        let stains = layout.laid.into_iter().filter_map(whole).map(aged);
         let stains: Vec<_> = stains.chain(spot.numbers.iter().cloned()).collect();
         stained.stains += stains.len();
         let placed: Vec<(&MeshInstance, Vec<Arc<Mesh>>)> = (instances.iter().zip(&spot.pieces))

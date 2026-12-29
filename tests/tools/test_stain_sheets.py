@@ -261,6 +261,18 @@ class MineListTest(unittest.TestCase):
         self.assertEqual(seen, set(SPEC["kinds"]))
         self.assertEqual(len({json.dumps(lists) for lists in SPEC["places"].values()}), len(places))
 
+    def test_a_cross_in_chalk_is_broad_and_worn_and_no_line_of_it_is_whole(self):
+        crosses = [index for index, entry in enumerate(SPEC["kinds"]["chalk"]["pieces"]) if entry["options"]["mark"] == "cross"]
+        self.assertEqual(crosses, [8, 9])
+        with Image.open(ROOT / "assets/gen/stains/textures/marks/chalk.png") as sheet:
+            alpha = np.asarray(sheet.getchannel("A"), dtype=float) / 255.0
+        side = alpha.shape[0] // 4
+        for index in crosses:
+            cell = alpha[index // 4 * side:(index // 4 + 1) * side, index % 4 * side:(index % 4 + 1) * side]
+            inked = cell[cell > 0.05]
+            self.assertLess(float(np.mean(inked > 0.8)), 0.18, index)
+            self.assertGreater(float(cell.sum()) / side**2, 0.01, index)
+
     def test_chalk_writes_no_words(self):
         for entry in SPEC["kinds"]["chalk"]["pieces"]:
             self.assertRegex(entry["options"].get("digits", "1"), re.compile(r"^[0-9]{1,2}$"))
