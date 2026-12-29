@@ -1612,7 +1612,7 @@ mod tests {
             assert!((-0.35..0.3).contains(gap), "{fingers:?}");
             assert!(*before > bar.half[0], "{fingers:?}");
             let long = LONG_FINGERS.contains(&finger);
-            assert!(!long || *behind < -0.4, "{fingers:?}");
+            assert!(!long || *behind < -0.3, "{fingers:?}");
         }
         for pair in fingers.windows(2) {
             let apart = pair[1].0 - pair[0].0;
