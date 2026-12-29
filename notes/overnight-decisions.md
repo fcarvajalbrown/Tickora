@@ -1836,3 +1836,12 @@ On `overnight/light-fills`; `docs/design/mine-standard.md`, "The light that stop
 | How far the open lantern reaches | the fifth power at 48; the fifth at 30, near walls as before and less ground; the ninth, as before | the first (recommended: the ground 2 to 4 m ahead rises from 25 to 44 of 255, and the far wall from 3.5 to 13) | ground by torch 64 to 71 | `open_falloff` in `look/mod.rs` and `falloff_pow` in `light.json`, 9 |
 | How bright a shaded bulb is from near | white with a soft glow; dimmed as before, beige | white | white bulb, soft glow, lit shade | `seen` in `ceiling_lamps`, `look/mod.rs` |
 | Light back from the floor in the boarded road | 7, as much as in the other roads; 1, as measured, sides black | 7, **not yet seen in a picture** | light boxes whose brightness the level's maker sets | `bounce` in `BOARDED`, `places.rs`, 1 |
+
+## The mine's new look in one branch (open, for Felipe)
+
+On `overnight/mine-next`: the new walls and floors, the things nearest the eye, and the light, joined for the first time.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the new makers fit on the credits screen, which holds eighteen rows on the smallest window | a. Two short names on one row, all makers of models together (recommended: no row is added and no letter gets smaller). b. A row for each, twenty rows, smaller letters | a. | our notes do not say, not looked up | `CREDITS` in `coal-mine/src/screens.rs` |
+| On which kit the first pictures are drawn | a. Kit 32, which the roads are laid out and baked for (recommended: one thing changes at a time). b. The newer kit with broken edges, once it is whole | a. | nothing to compare | `KIT_RUN` in `.github/workflows/mine-pictures.yml` names the run to take a kit from |
