@@ -5,20 +5,18 @@ import numpy as np
 from mathutils import Vector
 
 from miner import direction, palm_normal, spin
+from thumb import FINGER_GIVES_M, FINGERS, Thumb
 
-FINGERS = (2, 3, 4, 5)
 METACARPALS = (1, 2, 3, 4)
 WIDE_STEP = 5
 PALM_GIVES_M = -0.002
 DEEPEST_M, DEPTH_STEP_M = 0.05, 0.00025
 MOST = (80, 110, 76)
-FINGER_GIVES_M = -0.0012
 BEHIND_IS_ENOUGH_M = 0.008
 GAPS_COUNT = 0.3
 OUTER_PART = 0.35
 MOST_TILT = 45
-THUMB_BACK = -60
-THUMB_MOST = (24, 40, 44)
+BAR_REACH_M = 0.06
 UP = Vector((0.0, 0.0, 1.0))
 
 
@@ -152,28 +150,11 @@ def tilted_over(flesh, on_bar, bar, ahead, up, spec):
     return degrees, level, near
 
 
-def lay_thumb(flesh, bones, normal, ahead, bars, bar, spec):
-    side = flesh.side
-    for joint, swing in enumerate(spec["thumb_swings"], 1):
-        spin(bones[f"finger1-{joint}.{side}"], normal, swing)
-    hinge = direction(bones[f"finger1-2.{side}"]).cross((normal + ahead * 0.6).normalized()).normalized()
-    bends = []
-    for joint, most in enumerate(THUMB_MOST, 1):
-        bone = bones[f"finger1-{joint}.{side}"]
-        skin = np.any([flesh.part(f"finger1-{at}", OUTER_PART if at == joint else None) for at in range(joint, 4)], axis=0)
-        clear = lambda: min(gap(flesh.now()[skin], on_bar, bar, spec["bar"]) for on_bar in bars)
-        bend = 0
-        while bend > THUMB_BACK and clear() < FINGER_GIVES_M:
-            spin(bone, hinge, -1)
-            bend -= 1
-        while bend < most and clear() > 0.0:
-            spin(bone, hinge, 1)
-            bend += 1
-        if clear() < FINGER_GIVES_M:
-            spin(bone, hinge, -1)
-            bend -= 1
-        bends.append(bend)
-    return bends
+def fold_thumb(flesh, normal, ahead, bars, bar, radius):
+    along = np.array(bar) * BAR_REACH_M
+    starts = np.array([np.array(on_bar) - along for on_bar in bars])
+    ends = np.array([np.array(on_bar) + along for on_bar in bars])
+    Thumb(flesh, normal, ahead, bar, (starts, ends), radius).fold()
 
 
 def straighten_wrist(rig, side, bar, level, spec):
@@ -212,7 +193,7 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"])
     bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close() for finger in FINGERS}
     tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
-    bends[1] = lay_thumb(flesh, bones, normal, ahead, (on_bar, near), bar, spec)
+    fold_thumb(flesh, normal, ahead, (on_bar, near), bar, spec["bar"])
     held = bones[f"metacarpal2.{side}"].matrix.inverted() @ on_bar
     straighten_wrist(rig, side, bar, level, spec)
     print("grip: bends", bends, "bar below the knuckles", round((knuckles - on_bar).length, 4), "tilt", tilt, "wrist", round(wrist_bend(rig, side), 1))

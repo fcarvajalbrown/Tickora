@@ -1927,7 +1927,7 @@ mod tests {
     }
 
     #[test]
-    fn the_wire_of_the_lantern_lies_in_the_crook_of_four_closed_fingers() {
+    fn the_wire_of_the_lantern_lies_in_the_crook_of_three_closed_fingers() {
         const A_FINGERS_LENGTH_CM: f64 = 8.0;
         const BELOW_THE_WEBS_CM: f64 = 0.8;
         const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
@@ -1954,7 +1954,8 @@ mod tests {
             })
             .collect();
         fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
-        assert_eq!(fingers.len(), 4, "{fingers:?}");
+        fingers.retain(|finger| finger.0 < Wire::HALF_WIDE_CM);
+        assert_eq!(fingers.len(), 3, "{fingers:?}");
         for (finger, (_, gap, behind)) in fingers.iter().enumerate() {
             assert!((-0.35..0.3).contains(gap), "{fingers:?}");
             let furthest = if LONG_FINGERS.contains(&finger) {
@@ -1968,6 +1969,24 @@ mod tests {
             let apart = pair[1].0 - pair[0].0;
             assert!((1.2..2.8).contains(&apart), "{fingers:?}");
         }
+    }
+
+    #[test]
+    fn the_wire_leaves_the_fist_between_the_first_two_fingers() {
+        const LEG_CM: [f64; 2] = [3.2, 4.0];
+        const A_FINGER_CM: f64 = 0.9;
+        let assets = assets();
+        let wire = Wire::of(&assets.lantern);
+        let top = -least(&wire.middle, |at| -at[2]);
+        let skin = surface(flesh_of(&assets.lamp_arm), 4);
+        let level: Vec<[f64; 3]> = (skin.into_iter())
+            .filter(|at| (0.3..2.5).contains(&wire.seen(*at)[1]))
+            .filter(|at| (0.5..2.0).contains(&(top - at[2])))
+            .collect();
+        let outside = -least(&level, |at| -at[1]);
+        assert!(outside > LEG_CM[1] + A_FINGER_CM, "{outside}");
+        let inside = level.iter().filter(|at| at[1] < LEG_CM[0]);
+        assert!(inside.count() > 20);
     }
 
     #[test]

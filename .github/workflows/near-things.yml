@@ -122,4 +122,4 @@ jobs:
             exit 0
           fi
           cp work/held/hand_lamp.glb assets/gen/hand/meshes/
-          ! cargo test --release -p tickora-mine --lib -- the_wire_of_the_lantern
+          ! cargo test --release -p tickora-mine --lib -- the_wire_
