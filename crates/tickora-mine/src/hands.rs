@@ -1125,8 +1125,10 @@ mod tests {
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
     const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-    const ARM_TRIANGLES: usize = 6_500;
+    const ARM_TRIANGLES: usize = 8_000;
     const LANTERN_TRIANGLES: usize = 8_600;
+
+    type Place = fn([f64; 3]) -> [f64; 3];
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
         played_on(YARD, script)
@@ -1567,7 +1569,7 @@ mod tests {
     fn folds_break_the_outline_of_a_held_sleeve_at_wrist_and_elbow() {
         const BESIDE: f64 = 2.5 / 28.8;
         const HILL_TO_HOLLOW_CM: f64 = 0.55;
-        let arms: [(&Arc<Mesh>, fn([f64; 3]) -> [f64; 3]); 2] = [
+        let arms: [(&Arc<Mesh>, Place); 2] = [
             (&assets().lamp_arm, |at| {
                 [0, 1, 2].map(|i| LAMP_REST[i] + at[i])
             }),
