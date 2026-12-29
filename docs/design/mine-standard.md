@@ -2259,6 +2259,8 @@ Commit 026c4087 without the can's lid, 1920x1080, no build and no game running, 
 | `look 7.6 7.0 305 --frames 400 --hunter`, the slowest place with the creature | 7.2 to 7.5 ms, surfaces 5.4 to 5.7 of it | middle 17.2 ms, slowest 1% 18.4 ms, of 33.3 |
 | The same with kit 38, things left in every road and the light baked | 7.3 ms, slowest 1% 7.5 | middle 16.7 ms, slowest 1% 17.8 ms; 225,303 triangles of 250,000 |
 | `walk` with kit 38 | slowest 1% 6.7 ms, slowest 7.6 | middle 9.5 ms, slowest 1% 13.9 ms, no picture of 12,540 over 33.3 |
+| `look 7.6 7.0 305` with kit 39 and the closed fists | 7.7 ms, slowest 1% 7.7 | slowest 1% 19.4 ms; 227,946 triangles, shadows of the heaviest view 238,230 of 240,000 |
+| `walk` with kit 39 | middle 4.4 ms, slowest 1% 6.9 | slowest 1% 14.3 ms; only the first pictures, with the card asleep, are over 33.3 |
 | `walk`, 12,540 pictures through every tile | at most 6.7 ms at a tile | middle 9.5 ms, slowest 1% 14.1 ms, of 33.3 |
 
 The only pictures of the walk over 33.3 ms are the first nine, with the card still asleep at 337 MHz. An earlier run also had five late pictures, up to 37 ms: textures of 1024 sent during the walk. That was the measuring tool, which put the real surfaces on only after loading; the game puts them on before. The tool does now too.
