@@ -237,7 +237,49 @@ Nothing here tells the story. All is within 35 cm of a wall and rests on the gro
 
 `laid.json` **is changed**: 24 pieces more, and other bare sides of floors. It goes into the game only with a kit made from this commit, or those tiles fall back to the old look. The baked light must be made again.
 
+## Covered edges, wood with its grain, mixed groups, kit 39
+
+Level pass 7, breaking repetition. From `work/night-look/judge14/judgement.md` (6 of 10), faults 1, 2 and 5. **The Bunker:** every corner is chipped, and where two things meet there is a post, a skirting or rubble; wood is grey, dark in its cracks and pale at its edges; things lie in mixed groups against walls.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Knife-straight wall end, 03 at 435,300 | Where a road turns off, two walls end in one upright line. `lay.outer_corners` finds all of these on the map; nothing covered them but a post 19 cm away | Laid stones round every such edge with rock on a side, 2 to 7.5 cm proud, five loose ones at the foot. Brick corners keep their post | `outer_joints` in `lay.py`, `courses` in `rock.py` |
+| Bent edge like cloth, 16 at 655,330 and 1200,330 | The cover of a corner was one smooth sheet with a wavy outline | The same laid stones, there and where one rock goes on as another. The sheet is gone | `Rock.joint` |
+| Box corner, 03 at 1495,650; cut sheet, 13 at 1700,560 | Both are alcoves of the game, at 13,9 south and 4,7 east: read from the rule in `dressing.rs` | Two props and a log before the mouth of both alcove pieces | `mouth_timber` in `litter.py` |
+| Straight pale patch, 17 at 380 to 790,405 | A break across the wall: its steep faces take their picture from another side | No wall has such breaks now. Shale, lime and fault stone are smoothed like the coal walls | `calm_cm` in `kit.json` |
+| Stretched marks beside it, 17 at 1500,420 | Not stretched: at most 1.42 in the made mesh. Most likely the strong relief of the picture under grazing light | Relief 1.1 in place of 1.6 on all stone | `bumps` in `kit.json` |
+| Teeth between coal and stone, 03 and 13 | The line wandered up to 8.5 cm, and the row of the mesh that carries it changed from column to column | Level within 2 cm, in pieces of 16 to 46 cm, on one row | `seam_line`, `cut_back` |
+| Stone pale as sandstone | Tones | The planner's darker tones; fault stone, dense rock and the stone under lime follow by the same share | `kit.json` |
+| Pale round patch, 17 at 255,30 | Most likely the stain `marks/broken`, lighter than the stone was | About half as light, thinner | `stains` in `kit.json` |
+| Beams blurred beside posts | Not their size: 17 pixels a centimetre on both. Beams are sooted, and soot was the picture of bark with weak relief, which hid the grain | Soot and damp are the same wood, dark | `wood_black` in `kit.json` |
+| Clean wood of one tone | Tones close together, no worn edges | Greyer; each board its own tone; black damp to 24 cm, gone at 48; pale broken line on the narrow edge faces of boards and squared wood | `toned`, `with_worn_edges` in `wood.py` |
+| Many-sided log ends, 12 | 8 sides | 16 near the eye; faces that look up, unseen from the road, are left out | `packing` |
+| Things in a row | One line of whole things | 03, 11 and 14: tool, broken board, fallen vessel and coal together at one place of the wall. The group of 11 stands at 3,2 now, before the can | `left.used` in `kit.json` |
+| Empty tub, bare floor, 19 | | Up to 130 small coals on the ground north of the tub, under 3 cm. The tub itself is not in the kit | `spilled` in `track.py` |
+| Striped, wavy rails | Rust in spots of 4 to 21 cm on a mesh with a point every 30 cm; the bend began at 40 per cent | Spots over 180 cm; straight to 62 per cent | `RUST_CM`, `TORN_FROM` in `track.py` |
+
+**Groups and hollows.** `look_things_used_h_a` and `look_things_used_l_a` stood where the game digs an alcove. They are at 1,17 north and 7,15 south now. `left.hollows` in `kit.json` lists the 30 walls with an alcove, worked out once from the rule in `dressing.rs`; a test and `lay.py --check` refuse a group there. If that rule or the map changes, the list must be made again.
+
+**Cost, by count.** All pieces laid: near 1,875,435 to 1,907,037 triangles, far (the form that casts the shadow) 262,608 to 263,636. The most any straight look down a road gains is about 3,800 near and middle together, by a rough count that ignores what is hidden. The alcoves are not in that count: each has about 300 more near, 48 more far. Limits raised: packing near 620 to 900, joints middle 130 to 170 and far 40 to 50. **Frame time, the heaviest view and the shadow maps are not measured**; the shadow maps have 3,764 triangles left, so look at that test first.
+
+**Checked here:** 84 tests pass, 11 of the 12 new or changed ones were seen to fail on kit 38, and `mine_kit.py --measure` with the real scans finds no piece over its limit. Shapes were looked at in plain grey without pictures: nobody has seen the stone or the wood with its surface.
+
+`laid.json` **is changed**. It goes into the game only with the kit made from this commit. The baked light must be made again.
+
+**Rust must change, not done here:** the square orange post of 17 at 1740,650 is most likely the game's own brace, in `wood_brown` times `PROP_IN_THE_KIT` (0.85, 0.71, 0.5) in `crates/tickora-mine/src/look/events.rs`. `wood_brown` is darker and greyer now, but that factor still makes it orange: about 0.66, 0.64, 0.6 would not.
+
 ## Next step
+
+**Kit 39 first:** run RUN_NUMBER of `art`, job `kit`, made without drawings. Draw the game with it and look at:
+
+- 03, 13, 16: stones at the corners. Doubt: they may look like a built pier or a zip. Then `STACK_OUT_CM` lower, `STACK_TALL_CM` wider.
+- 03 and 13 right: props before the alcoves, and none of them in a post of a set.
+- 17: no patch, no black marks; the wall may be too plain now.
+- 01, 09, 12: beams as sharp as the posts; wood not too dark with the darker lantern (`tone` of `wood_grey`, `wood_black`).
+- 11, 14, 19: the groups and the spilled coal; a coal in the tub's wheel would be wrong.
+- The tests of the heaviest view and of the shadow maps.
+
+What follows is of kit 38 and before.
 
 **Kit 38 first:** read run **52580797484** of `art`, job `kit`. Kit 37 passed as run 52568265830. Look at `u01` to `u05`: a sack that reads as a stone gets a lower `size`; a thing too clean, `USED_SHADE` and `USED_TIN` in `left.py`. Then in the game 03, 14, 16 and 19, and the test of the heaviest view: if it is over, take parts out of the group named, never raise the limit. What follows is of kit 37.
 

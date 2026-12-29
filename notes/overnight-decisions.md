@@ -1321,3 +1321,16 @@ Built on `overnight/kit` as kit 38. What Amnesia does: The Bunker keeps small gr
 | How many groups | one in each room the judge named; one in reach of every tile; clutter everywhere | the second, 24 groups: nobody walks 9 m without a trace, and three quarters of the tiles stay empty | lines `look_things_used_*` in `kit.json`, then `lay.py` |
 | What lies there | tools and food of miners; also papers, cards, clothes with names | only tools, tins, bottles, sacks: nothing that tells the story | `used` in `kit.json` |
 | What throws a shadow | the seen shape; a stick or a drum; nothing | a stick or a drum, because shadow maps have 3,764 triangles left | `stick`, `drum` in `left.py` |
+
+## The kit's covered edges, wood and stone tones: open
+
+Built on `overnight/kit` as kit 39, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: chipped corners, a post or rubble where two things meet, grey split wood with pale edges, things in mixed groups, middle and dark tones.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How dark the stone is | as before, near 100 of 255; darker, 72 to 80, tried in the game by the planner in 17 and 03; as dark as coal | the second: the stone looked like sandstone. Fault stone, dense rock and the stone under lime follow by the same share | `tone` of `seam_*`, `stone_*`, `look_dense`, `fault_rust` in `kit.json` |
+| What covers an edge where a road turns off | a second post; a heap at the foot; laid stones from floor to roof | laid stones, because the line runs the whole height and a post already stands there | `outer_joints` in `lay.py`, then write `laid.json` again |
+| Mouth of an alcove | stones; two props and a log | props and a log: they hide the side edges and the top edge for few triangles | `mouth_timber` in `litter.py` |
+| Breaks across shale, lime and fault stone | keep; smooth like the coal walls | smooth: the breaks made the straight patch of 17 | take `calm_cm` out of those four kinds in `kit.json` |
+| Soot on wood | the picture of bark; the wood's own picture, dark | the second, so that the grain stays; logs with bark now show wood grain too | `wood_black` in `kit.json` |
+| Where the groups that stood in a hollow go | next to it; the other side of the road; away | 1,17 north and 7,15 south, the nearest whole walls | `left.places` in `kit.json` |
