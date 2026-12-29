@@ -1661,6 +1661,7 @@ mod tests {
             assert_eq!(ahead, scene.materials[name], "{name}");
         }
     }
+
     #[test]
     fn surfaces_filter_and_share_one_normal_map_per_material() {
         let assets = assets();
