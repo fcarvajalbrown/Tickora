@@ -260,9 +260,9 @@ Level pass 7, breaking repetition. From `work/night-look/judge14/judgement.md` (
 
 **Groups and hollows.** `look_things_used_h_a` and `look_things_used_l_a` stood where the game digs an alcove. They are at 1,17 north and 7,15 south now. `left.hollows` in `kit.json` lists the 30 walls with an alcove, worked out once from the rule in `dressing.rs`; a test and `lay.py --check` refuse a group there. If that rule or the map changes, the list must be made again.
 
-**Cost, by count.** All pieces laid: near 1,875,435 to 1,907,037 triangles, far (the form that casts the shadow) 262,608 to 263,636. The most any straight look down a road gains is about 3,800 near and middle together, by a rough count that ignores what is hidden. The alcoves are not in that count: each has about 300 more near, 48 more far. Limits raised: packing near 620 to 900, joints middle 130 to 170 and far 40 to 50. **Frame time, the heaviest view and the shadow maps are not measured**; the shadow maps have 3,764 triangles left, so look at that test first.
+**Cost, by count.** All pieces laid: near 1,875,435 to 1,907,037 triangles, far (the form that casts the shadow) 262,608 to 263,636. The first commit alone fails one test on the tone of limed wood; the second mends it. The most any straight look down a road gains is about 3,800 near and middle together, by a rough count that ignores what is hidden. The alcoves are not in that count: each has about 300 more near, 48 more far. Limits raised: packing near 620 to 900, joints middle 130 to 170 and far 40 to 50. **Frame time, the heaviest view and the shadow maps are not measured**; the shadow maps have 3,764 triangles left, so look at that test first.
 
-**Checked here:** 84 tests pass, 11 of the 12 new or changed ones were seen to fail on kit 38, and `mine_kit.py --measure` with the real scans finds no piece over its limit. Shapes were looked at in plain grey without pictures: nobody has seen the stone or the wood with its surface.
+**Checked here:** 84 tests pass, of 13 new or changed ones 12 fail on kit 38, three of these only because what they ask did not exist there; the one on damp up to the knee passes on kit 38 too, and `mine_kit.py --measure` with the real scans finds no piece over its limit. Shapes were looked at in plain grey without pictures: nobody has seen the stone or the wood with its surface.
 
 `laid.json` **is changed**. It goes into the game only with the kit made from this commit. The baked light must be made again.
 
@@ -270,7 +270,7 @@ Level pass 7, breaking repetition. From `work/night-look/judge14/judgement.md` (
 
 ## Next step
 
-**Kit 39 first:** run RUN_NUMBER of `art`, job `kit`, made without drawings. Draw the game with it and look at:
+**Kit 39 first:** run **52593756309** of `art`, job `kit`, made without drawings. Draw the game with it and look at:
 
 - 03, 13, 16: stones at the corners. Doubt: they may look like a built pier or a zip. Then `STACK_OUT_CM` lower, `STACK_TALL_CM` wider.
 - 03 and 13 right: props before the alcoves, and none of them in a post of a set.
