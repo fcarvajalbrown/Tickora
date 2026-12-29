@@ -1,10 +1,13 @@
 name: blender
-description: Blender for Linux from blender.org, checked against its published checksum
+description: Blender for Linux from blender.org, checked against the checksum its site publishes
 
 inputs:
   version:
     description: Full version, such as 5.0.1
     default: 5.0.1
+  sha256:
+    description: Published checksum of that version for Linux
+    default: 8019580ee1b7262e505f4196a00237ccf743c88d205b38d34201510676e60b09
 
 runs:
   using: composite
@@ -16,6 +19,7 @@ runs:
     - shell: bash
       env:
         VERSION: ${{ inputs.version }}
+        SHA256: ${{ inputs.sha256 }}
       run: |
         set -euo pipefail
         sudo apt-get update -y -qq
@@ -24,10 +28,8 @@ runs:
         cd ~/blender-archive
         site="https://download.blender.org/release/Blender${VERSION%.*}"
         archive="blender-$VERSION-linux-x64.tar.xz"
-        curl -fsSL --retry 5 -o sums "$site/blender-$VERSION.sha256"
         test -f "$archive" || curl -fsSL --retry 5 -o "$archive" "$site/$archive"
-        grep "$archive" sums | sha256sum -c -
-        rm sums
+        echo "$SHA256  $archive" | sha256sum -c -
         tar xf "$archive" -C ~/blender --strip-components=1
         echo "BLENDER=$HOME/blender/blender" >> "$GITHUB_ENV"
         ~/blender/blender --version
