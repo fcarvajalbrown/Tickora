@@ -3,13 +3,28 @@ import math
 import numpy as np
 from mathutils import Vector
 
-from grip import FINGER_GIVES_M, FINGERS, Finger, Flesh, hand_frame, side_by_side, straighten_wrist, wrist_bend
-from miner import spin
+from grip import FINGER_GIVES_M, FINGERS, UP, Finger, Flesh, hand_frame, side_by_side, wrist_bend
+from miner import direction, spin
 from thumb import INTO_COSTS, Thumb
 
 OPENS_BY = 0.01
 PALM_OVER_THE_WIRE_M = 0.007
 BEFORE_THE_WIRE_M = 0.022
+
+
+def hand_in_the_world(spec):
+    bar, tilt = Vector(spec["first"]).normalized(), math.radians(spec["knuckles_up"])
+    level = UP.cross(bar)
+    ahead = level * math.cos(tilt) + UP * math.sin(tilt)
+    back = UP * math.cos(tilt) - level * math.sin(tilt)
+    return ahead, back, bar
+
+
+def turn_the_wrist(rig, side, axes, spec):
+    forearm = Vector(spec["forearm"]).normalized()
+    there = sum((axis * forearm.dot(shown) for axis, shown in zip(axes, hand_in_the_world(spec))), Vector())
+    swing = there.rotation_difference(-direction(rig.pose.bones[f"lowerarm02.{side}"]))
+    spin(rig.pose.bones[f"wrist.{side}"], swing.axis, math.degrees(swing.angle))
 
 
 class Wire:
@@ -19,18 +34,11 @@ class Wire:
 
     @classmethod
     def arched(cls, spec):
-        tilt = math.radians(spec["knuckles_up"])
-        yaw = math.atan2(-spec["first"][0], -spec["first"][1]) + math.radians(spec["arch_turns"])
+        turn = math.radians(spec["arch_turns"])
         half = spec["arch"]
         path = [(-aside, drop) for aside, drop in reversed(half[1:])] + list(half)
-        points = np.array([
-            (
-                aside * math.sin(yaw) * math.cos(tilt) - drop * math.sin(tilt),
-                -aside * math.sin(yaw) * math.sin(tilt) - drop * math.cos(tilt),
-                aside * math.cos(yaw),
-            )
-            for aside, drop in path
-        ])
+        points = np.array([(aside * math.sin(turn), -aside * math.cos(turn), -drop) for aside, drop in path])
+        points = points @ np.array(hand_in_the_world(spec)).T
         return cls(points[:-1], points[1:], spec["wire"])
 
     def beside(self, low, high):
@@ -97,7 +105,6 @@ def close_on_a_wire(rig, signs, side, skin, spec):
         print("wire: finger", finger, "bends", bends, "millimetres from the wire at each bone", gaps, "beside the middle", round(float(closed.sides.mean()) * 1000.0, 1))
     Thumb(flesh, normal, ahead, bar, wire.placed(on_wire, axes), spec["wire"]).fold(spec["thumb_bends"], spec["thumb_over"])
     held = bones[f"metacarpal2.{side}"].matrix.inverted() @ on_wire
-    tilt = math.radians(spec["knuckles_up"])
-    straighten_wrist(rig, side, bar, ahead * math.cos(tilt) - up * math.sin(tilt), spec)
+    turn_the_wrist(rig, side, axes, spec)
     print("wire: below the knuckles", round((knuckles - on_wire).length, 4), "wrist", round(wrist_bend(rig, side), 1))
     return held, None

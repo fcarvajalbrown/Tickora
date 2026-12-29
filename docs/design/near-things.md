@@ -96,6 +96,35 @@ Written on `overnight/near-close`; **not compiled, not formatted, not seen**: Fe
 5. `cargo fmt`, clippy, then join into `overnight/mine-next` and draw `01`, `03`, `06`, `09`, `10`, `11` and `17` again. Most in doubt: whether the metal at 0.16 is too dark in `03`, whether the can turned by 22 degrees shows too much of itself in `09`, the triangles of a frame with the round lamps against its limit, and the frame time, which is not measured.
 6. The sleeve at the crank keeps its groove; it is seen from further off and was not named.
 
+## A fist over the wire, after the sixteenth judge
+
+**The hand was seen in Blender; the tin's hangers, the last change to the thumb, the Rust code and its tests were not seen, compiled or run here**, and the game has drawn none of it. The work stopped half way because the computer was needed. The judge's fault 1: from the thumb's side only the first finger shows, the wire starts below the hand, the tin has no fixing.
+
+Seven poses were drawn from the eye (`work/night-look/fists/round16/`, one file for each; `sheet.jpg` has the last three):
+
+| Pose | What the eye reads |
+| --- | --- |
+| `now` | One finger, dark gaps, one leg of the wire beside the other |
+| `over`, `back` | Four knuckles; the arm hides one leg of the wire |
+| `under`, `under20`, `under40` | The palm towards the eye, four fingers over the wire: the fingers are plain, but the hand is held oddly, the fingers stand apart, and in the first the arm hides the lantern |
+| `over2`, taken | The hand lies over the top of the wire and the wire comes out on both sides of it, so lantern, wire and fist read as one thing at the size on the screen. The fingers themselves go down behind the hand: only the first is seen, with the thumb |
+
+| What | Now |
+| --- | --- |
+| Lantern | Turned by 15 degrees, before 50 (`LANTERN_TURNS` in `hands.rs`, `holds.py`, `seen.py`). The side tubes stand left and right of the flame again, and not beside it. Flame, glow and tin stay |
+| Hand | Back of the hand up by 25 degrees, before 58; the knuckles run across the picture. Two fingers hold the wire. `hand_lamp.glb` is the mesh that was drawn, 7,927 triangles |
+| Thumb | Written, not made: it may press 1.2 mm into the wire, before 6 (`gives` in `thumb.py`) |
+| Tin | Written, not made: two straps rise from its rim, left and right, and end in a loop round each leg of the wire handle (`hangers` in `tin.py`). They belong to the tin, so they slide up the wire with it when it shuts. The tin has 36 steps round, before 40, which pays for them |
+
+`the_wire_of_the_lantern_lies_in_two_closed_fingers` no longer asks for a third finger. `from_the_eye_a_leg_of_the_wire_comes_out_below_the_fist_on_each_side` takes the place of the test of one leg under the middle: each leg hidden for over 2.5 cm, read from the drawing at about 3, one in the left 0.4 of the fist and one in the right 0.4. None of these numbers was reckoned from the mesh.
+
+### Next step
+
+1. The run of `check-art/near-things` on GitHub makes hand and tin and runs the tests. Look at `lamp_eye`, `lamp_held` and `lamp_tin` in `near-small`: does the thumb lie on the wire, do the loops go round it, and are the straps seen from the eye?
+2. When they are right, copy from `near-made`: `hand/meshes/hand_lamp.glb` and `hand_lamp_shutter.glb`.
+3. Draw the lantern shut in the game: the loops then stand just below the fist.
+4. Not begun: the grip on the can while carried, the black side of the can while poured, the generator, the breaks of the wagon, the bars of the gate.
+
 ## Fists with knuckles, after the fifteenth judge
 
 Made and drawn here with Blender, the lantern as the main light; **the Rust code is not compiled, its tests are not run, and the game has not drawn it**. The judge's faults: one finger and a dark hole in the left fist, the wire beside the thumb, backs of hands like a mitten, stubs of fingers on the can and an arm like a pole.

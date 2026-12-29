@@ -126,7 +126,7 @@ def baked(item, size):
 
 
 def shutter():
-    steps = 40
+    steps = tin.STEPS
     low, high = tin.SPAN_M
     middle = (low + high) / 2.0
     lips = ((0.0, 0.0012), (0.003, 0.0024), (0.006, 0.0))
@@ -163,6 +163,11 @@ def shutter():
             quad = (index(0, step, row), index(0, step, row + 1), index(1, step, row + 1), index(1, step, row))
             faces.append(quad[::-1] if flip else quad)
             places.append(((0.5, 0.5),) * 4)
+    for corners, sides, spots in tin.hangers():
+        first = len(vertices)
+        vertices += [tuple(corner) for corner in corners]
+        faces += [tuple(first + corner for corner in side) for side in sides]
+        places += spots
     mesh = bpy.data.meshes.new("shutter")
     mesh.from_pydata(vertices, [], faces)
     layer = mesh.uv_layers.new(name="UVMap")

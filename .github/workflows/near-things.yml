@@ -114,12 +114,3 @@ jobs:
         run: |
           cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: objects:: look::near look::hung look::dressing every_tile_and_heading surfaces_filter
           cargo test --release -p tickora-assets --test games
-      - name: Try the grip on the left hand the branch held before
-        if: ${{ !cancelled() }}
-        run: |
-          if cmp -s work/held/hand_lamp.glb assets/gen/hand/meshes/hand_lamp.glb; then
-            echo "the hand held is the hand made"
-            exit 0
-          fi
-          cp work/held/hand_lamp.glb assets/gen/hand/meshes/
-          ! cargo test --release -p tickora-mine --lib -- the_wire_

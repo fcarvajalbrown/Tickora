@@ -2089,3 +2089,10 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | --- | --- | --- | --- | --- |
 | How bright the lantern makes a wall within two metres | a. A third less at one metre, a fifth less at two, the same at three, a little more beyond (recommended). b. As before, near walls turn cream | a. | Light keeps its colour and falls away quickly | `open_intensity` 54 and `open_near_soft_cm` 210 in `LANTERN` |
 | The green lamp of the generator | a. Half as strong, no haze round it (recommended). b. As before, a green cloud over the panel | a. | Small lamps are points, not clouds | `RUNNING_LAMP` in `objects.rs` |
+
+## The fist on the lantern and the tin's hangers (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the left hand holds the wire | a. The hand lies over the wire, which comes out on both sides (recommended). b. The palm towards the eye with four fingers over the wire: more fingers, but an odd hand. c. As before, from the thumb's side | a, because it is the only one that reads at once at its size on the screen and leaves the lantern free | In The Bunker (`steam-1`) the left hand is seen from its back, with the thing it holds coming out beside the fingers | `hand_lamp` in `holds.py`, `LANTERN_TURNS` in three files, `hand_lamp.glb` |
+| What holds the tin | a. Two straps with loops on the wire handle, which slide with the tin (recommended). b. Rods fixed to the lantern: a new mesh and more code | a, because it needs no new file and is right open and shut; not seen yet | Not looked up | `hangers` in `tin.py` |

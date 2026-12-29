@@ -45,6 +45,7 @@ class Thumb:
         self.starts = np.vstack([[np.array(bone.head) for bone in held], starts])
         self.lines = np.vstack([[np.array(bone.tail) for bone in held], ends]) - self.starts
         self.round = np.array([flesh.thickness(name) for name in names] + [wire_radius] * len(starts))
+        self.gives = np.array([FLESH_GIVES_M] * len(names) + [FINGER_GIVES_M] * len(starts))
         self.target = None
         self.held = {name: (np.array(bone.head), np.array(bone.tail)) for name, bone in zip(names, held)}
         self.flesh = {name: flesh.thickness(name) for name in names}
@@ -81,7 +82,7 @@ class Thumb:
         gaps = self.gaps(turns)
         if self.target is not None:
             pad = self.spots(turns)[-2]
-            into = np.maximum(FLESH_GIVES_M - gaps[len(ALONG_A_BONE):].min(axis=0), 0.0).sum()
+            into = np.maximum(self.gives - gaps[len(ALONG_A_BONE):].min(axis=0), 0.0).sum()
             return float(np.linalg.norm(pad - self.target)) + INTO_COSTS * float(into) + EFFORT_COSTS * sum(abs(turn) for turn in turns)
         tip = gaps[-len(ALONG_A_BONE):]
         away = sum(max(float(tip[:, over].min()), 0.0) for over in self.over)

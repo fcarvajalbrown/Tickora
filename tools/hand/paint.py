@@ -18,7 +18,7 @@ VEIN = np.array((0.74, 0.86, 0.98))
 SKIN = np.array((0.085, 0.053, 0.0385))
 DULL = {
     "near_can": {"color": [0.5, 0.6, 0.64]},
-    "near_wagon": {"color": [0.5, 0.54, 0.58]},
+    "near_wagon": {"color": [0.74, 0.78, 0.82], "shine": 0.12, "bumps": 1.7},
     "near_iron": {"color": [0.4, 0.46, 0.5]},
     "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.115, 0.075, 0.055))
