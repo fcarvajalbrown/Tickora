@@ -1965,3 +1965,14 @@ On `overnight/fists`; `docs/design/near-things.md`, "Two closed fists and a slee
 | How the lantern hangs in the left hand | a. Turned by 50 degrees, the fist seen from the thumb's side (recommended: the wire crosses the palm). b. Turned by 67: the wire in the middle, but a tube before the flame. c. Not turned, as before | a. | The hand closes round what it holds and the thumb presses (`steam-1`, `steam-4`) | `LANTERN_TURNS` in `hands.rs` and `tools/hand/holds.py`, then make the hand again |
 | How the arm pours | a. Forearm from the side, fist and can lean 36 degrees to the eye (recommended: the fingers are seen). b. Forearm from above, as before | a. | Not looked up: no picture of pouring in our references | `CAN_LEANS_POURED`, `CAN_AT_THE_FILLER` in `hands.rs`; `forearm` of `hand_carry` in `holds.py` |
 | How strong the folds of the sleeve are | a. 5 to 9.5 mm (recommended: the outline breaks). b. 4 to 7.5 mm: calmer, hardly seen from the eye | a. | Wrapped cloth with a broken outline (`steam-1`) | `HELD_FOLDS` in `tools/hand/folds.py` |
+
+## Fists with knuckles (open, for Felipe)
+
+On `overnight/fists`; `docs/design/near-things.md`, "Fists with knuckles". Seen in Blender, not yet in the game.
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| Which fingers carry the lantern | a. The last three, the wire down between first and second finger (recommended: it vanishes in the fist). b. All four, the wire outside the first finger, as before | a. | The ring in `steam-1` goes round a finger; no lantern hung from a fist in our references | `aside`, `free` and `gather` of `hand_lamp` in `tools/hand/holds.py`, then make the hand again |
+| How many triangles an arm has | a. 7,928, all the new ones in the hand (recommended: round fingers, knuckles in the outline). b. 6,324 as before, knuckles only in the normal map | a. | Knuckles stand in the outline of the hand (`steam-1`); its triangles are not known to us | `FLESH_TRIANGLES` in `tools/hand/form.py`, `ARM_TRIANGLES` in `hands.rs` |
+| How steep the arm on the can comes in | a. From below, 0.42 down for each step to the right while pouring, steeper too while carrying (recommended: one mesh serves both). b. Nearly level, as before | a. | No picture of pouring in our references | `forearm` and `second` of `hand_carry` in `holds.py` |
+| How strong veins and tendons are | a. Seen at once in side light (recommended: a working man's hand). b. Half as strong, calmer | a. | Tendons and knuckles show in broad light bands (`steam-1`) | `TENDON_M`, `KNUCKLE_M` in `form.py`, `veins` in `paint.py` |
