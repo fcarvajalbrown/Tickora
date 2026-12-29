@@ -10,15 +10,18 @@ import numpy as np
 from mathutils import Matrix
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "miner"))
 sys.path.insert(0, str(HERE.parent / "hand"))
 
+import cap
 from lantern import baked, dress, fewer
 from miner import activate
 
 NAME = "near_can"
 HANDLE_MIDDLE_Y = -0.003
 HANDLE_NARROWS = 0.78
+CAP_SIDES, FAR_CAP_SIDES = 24, 8
 
 
 def smooth(low, high, value):
@@ -81,12 +84,19 @@ def main():
     for name, values in baked(whole, args.size).items():
         np.save(folder / f"can_{name}.npy", values.astype(np.float32))
     facts = {}
-    for name, triangles in (("near_can", args.triangles), ("near_can_far", args.far_triangles)):
+    cap.without_the_old(whole)
+    paint = cap.paint_of_a_flat_side(whole)
+    for name, triangles, sides in (("near_can", args.triangles, CAP_SIDES), ("near_can_far", args.far_triangles, FAR_CAP_SIDES)):
         item = whole.copy()
         item.data = whole.data.copy()
         item.name = item.data.name = name
         bpy.context.collection.objects.link(item)
-        fewer(item, triangles)
+        lid = cap.made(f"{name}_cap", sides, item.data.materials[0], paint)
+        item.data.uv_layers.active.name = lid.data.uv_layers.active.name
+        fewer(item, triangles - len(lid.data.polygons))
+        activate(item, lid)
+        bpy.context.view_layer.objects.active = item
+        bpy.ops.object.join()
         facts[name] = export(item, folder / f"{name}.glb")
         bpy.data.objects.remove(item)
     print(json.dumps(facts))

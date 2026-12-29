@@ -2128,6 +2128,33 @@ mod tests {
     }
 
     #[test]
+    fn the_cap_of_the_can_is_one_round_lid_without_spikes() {
+        const MIDDLE: [f64; 3] = [13.6, -3.6, 41.5];
+        const SECTORS: usize = 24;
+        const MOST_UNEVEN_CM: f64 = 0.5;
+        let up = unit([0.277, 0.0, 0.961]);
+        let ahead = [up[2], 0.0, -up[0]];
+        for mesh in [&near::near().can.close, &near::near().can.far] {
+            let mut highest = [f64::MIN; SECTORS];
+            for at in surface(&mesh.primitives[0], 6) {
+                let off = [0, 1, 2].map(|i| at[i] - MIDDLE[i]);
+                let [x, y, high] = [dot(off, ahead), off[1], dot(off, up)];
+                if (2.0..2.4).contains(&x.hypot(y)) && x.abs() > 0.8 {
+                    let turn = (y.atan2(x) / TAU).rem_euclid(1.0);
+                    let sector = &mut highest[(turn * SECTORS as f64) as usize % SECTORS];
+                    *sector = sector.max(high);
+                }
+            }
+            let seen = highest.iter().filter(|high| **high > f64::MIN);
+            let low = seen.clone().copied().fold(f64::MAX, f64::min);
+            let top = seen.clone().copied().fold(f64::MIN, f64::max);
+            assert!(seen.count() > SECTORS / 2, "{}: {highest:?}", mesh.name);
+            assert!(low > 0.0, "{}: {highest:?}", mesh.name);
+            assert!(top - low < MOST_UNEVEN_CM, "{}: {highest:?}", mesh.name);
+        }
+    }
+
+    #[test]
     fn a_can_comes_from_below_and_is_poured_before_it_goes() {
         let fetch = |ticks| {
             played(&[
