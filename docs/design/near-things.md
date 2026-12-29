@@ -26,9 +26,29 @@ Three sets at 1024, each with colour, surface and relief. `near_can` follows the
 
 ## How the hand closes
 
-A pose with `bar` in `tools/hand/holds.py` gives the radius of what is held. Each joint of each finger bends in steps of two degrees until its bone is as far from the bar's middle as the bar and the finger are thick (`close_on_a_bar` in `arm.py`). `bend` lifts the wrist over the outer bar of the handle.
+A blind judge gave the hand and sleeve 5 of 10: a mitten that does not grip, a wrist bent too far, a weave like netting. The hold is solved again in `tools/hand/grip.py`, from the made can: its middle bar is 2.1 by 1.8 cm thick as it is held, and the next bar lies 5.3 cm behind it (`bar`, `next_bar` in `holds.py`).
 
-Measured in Blender with the can at 0.8 of its size, as it is held: the heel of the hand presses up to 7.3 mm into the near outer bar and the base of the fingers up to 5.2 mm into the middle one, as soft skin would. The eight deepest points are all there, none on a finger's end. A test in `hands.rs` asks that nothing of the hand comes within 3.5 mm of the bar's middle and that the hand is on all four sides of it.
+1. The four fingers are turned side by side, square to the bar.
+2. The bar is moved up into the palm until the skin gives 2 mm.
+3. Each finger bends joint by joint, two degrees at a time, until its own skin touches the bar.
+4. The hand is tilted by the least angle that lifts its heel over the bar behind.
+5. The thumb is laid beside the first finger and bends until it touches either bar.
+6. The wrist turns last, so that the forearm leaves back, a little down and to the right. Before, the forearm fell by 40 degrees and the wrist made up for it.
+
+The program prints the bends, the tilt, the angle of the wrist and how far each bone's skin is from the bar; these lines begin with `grip:` in `build.txt`.
+
+Two tests in `hands.rs` measure the made mesh against the made can. `four_fingers_side_by_side_touch_the_bar_and_come_back_under_it` asks for four separate fingers, 1.2 to 2.8 cm apart, each before and behind the bar and with its nearest skin from 3.5 mm inside it to 3 mm off it. `the_wrist_over_the_can_is_nearly_straight` asks for less than 30 degrees between hand and forearm.
+
+The pour uses the same hold, tipped.
+
+## Skin and sleeve
+
+Written, not yet seen. Both are painted by `tools/hand/paint.py`, and both hands and both sleeves share them.
+
+- **Skin:** baked again from the same MakeHuman picture. Its own light and dark count for more, knuckles are redder, there are sallow and pale places, coal lies in creases, round and under the nails, and the sides of the fingers are no longer black. The nails were nearly white and are darker.
+- **Sleeve:** threads of 0.72 mm where they were 1.5, a quarter as high; pictures of 2048 where they were 1024, so that a thread has four pixels. Creases, faded places, worn ridges and dirt in the folds are stronger. The mesh of the sleeve is as it was.
+
+## The pour
 
 The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moves 3 aside and 13.5 up now, and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
 
@@ -38,11 +58,11 @@ The rules, the hashed state, places and collision are not touched. The dream kee
 
 ## How to build
 
-On GitHub, without this computer: push to the branch `check-art/near-things`. `.github/workflows/near-things.yml` fetches the sources, makes everything with Blender 5.0.1, compares the meshes with those held (`compare.py`), draws 23 views (`draw.py`) and runs the game's tests of the hands, the near things and the wagon with the new files in place. It takes about 15 minutes. `gh run download <run>` brings `near-small` (views, sizes) and `near-made` (the files), which are copied over `assets/gen` by hand.
+On GitHub, without this computer: push to the branch `check-art/near-things`. `.github/workflows/near-things.yml` fetches the sources, makes everything with Blender 5.0.1, compares the meshes with those held (`compare.py`), draws 28 views (`draw.py`) and runs the game's tests of the hands, the near things and the wagon with the new files in place. It takes about 15 minutes. `gh run download <run>` brings `near-small` (views, sizes) and `near-made` (the files), which are copied over `assets/gen` by hand.
 
-Here: `bash tools/near_things/build.sh`, with `metal_jerrycan`, `green_metal_rust`, `rough_wood` and `rust_coarse_01` in `work/near/sources`. `SOURCES`, `TEXTURES`, `RUST`, `NEAR_WORK` and `MINER_WORK` name other folders. The hand is made too when `SKIN` is set; its picture is not read, because the skin is not baked again.
+Here: `bash tools/near_things/build.sh`, with `metal_jerrycan`, `green_metal_rust`, `rough_wood` and `rust_coarse_01` in `work/near/sources`. `SOURCES`, `TEXTURES`, `RUST`, `NEAR_WORK` and `MINER_WORK` name other folders. The hand is made too when `SKIN` is set; when it names the picture of the skin, skin and sleeve are painted again too.
 
-The sources are Poly Haven's at 1k, and MPFB 2.0.18 from extensions.blender.org, checked by its SHA-256.
+The sources are Poly Haven's at 1k, MPFB 2.0.18 from extensions.blender.org and the skin from MakeHuman's system assets, the last two checked by SHA-256.
 
 A mesh whose script did not change came out of GitHub's Blender byte for byte as the one made here. The three pictures of the can differ by a few bytes, so the held ones stay.
 
@@ -61,9 +81,9 @@ Behind the sleeve the same test had a second fault. The new can hangs 3.5 lower 
 
 Every view of both runs, beside `steam-1`. These are drawings by Blender in a plain light, not by the game.
 
-- The fingers close round the middle bar and their tips come out under it. Seen from the player's eye it reads as a hand that carries.
+- The old hand is not described here any more: it is made again, see "Next step".
 - Edges of plates, beams and planks are chamfered. The crank is the best of them.
-- **Still weak:** the hand has one dull brown over skin and nails, where The Bunker's has light, dirt and creases; the wrist is bent sharply; the dust beside the wagon is flat with a hard rim; the large lumps of coal have smooth faces in Blender; the cut ends of planks show stripes; the yellow paint is soft from near.
+- **Still weak:** the dust beside the wagon is flat with a hard rim; the large lumps of coal have smooth faces in Blender; the cut ends of planks show stripes; the yellow paint is soft from near.
 
 ## What GitHub found, and mended
 
