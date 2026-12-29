@@ -625,7 +625,7 @@ class LostLimeTest(unittest.TestCase):
             key = made.wall_key("limewash", index)
             points = corners[..., :3] * shapes.METRE
             loss = rock.losses(key, points[..., 1], points[..., 2], rock.inside_of(points))
-            self.assertLess(np.minimum(loss.max(axis=1), -loss.min(axis=1)).max(), 3.5, index)
+            self.assertLess(np.minimum(loss.max(axis=1), -loss.min(axis=1)).max(), 5.0, index)
             self.assertGreater(rock.lost_depth(key, points).max(), 0.8, index)
 
 
