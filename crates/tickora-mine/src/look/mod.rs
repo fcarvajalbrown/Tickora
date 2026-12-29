@@ -121,6 +121,8 @@ const DEAD_GLASS_GLINT: [f32; 3] = [5.0, 4.2, 3.0];
 const GLINT_REACH_CM: f64 = 3_600.0;
 const SHADED_BULB: f64 = 0.4;
 const SHADED_BULB_DROP_CM: f64 = 12.0;
+const NEAR_BULB: f32 = 0.4;
+const ENAMEL: [f32; 4] = [0.5, 0.46, 0.39, 1.0];
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
 const HOUSING_RADIUS_CM: f64 = 22.0;
@@ -733,7 +735,13 @@ impl Frame<'_> {
                     let at = [x, y, top - SHADED_BULB_DROP_CM];
                     self.place_with_shadow(&hung.bulb, None, at, 0.0);
                     if let Some(glass) = self.instances.last_mut() {
-                        glass.color = Some(bulb);
+                        let [red, green, blue, whole] = bulb;
+                        let [red, green, blue] = [red, green, blue].map(|part| part * NEAR_BULB);
+                        glass.color = Some([red, green, blue, whole]);
+                    }
+                    self.place_with_shadow(&hung.lining, None, [x, y, top], 0.0);
+                    if let Some(enamel) = self.instances.last_mut() {
+                        enamel.color = Some(ENAMEL);
                     }
                     self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
                 } else {
@@ -954,6 +962,7 @@ fn hung_lamp(grid: &Grid, tile: Tile, power: f32) -> (SpotLight, PointLight) {
     glow.intensity = air.glow * power;
     if air.shade > 0.0 {
         glow.location[2] = top - HOUSING_DROP_CM;
+        glow.affected_by_ssao = false;
         glow.intensity = air.housing * power;
         glow.attenuation_radius = air.housing_reach;
         glow.falloff_pow = 1.0;
