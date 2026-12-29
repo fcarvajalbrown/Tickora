@@ -172,9 +172,9 @@ impl Answered {
         match self {
             Answered::Yes(done) => object(vec![ok, answer("yes"), ("done", text(done))]),
             Answered::No => object(vec![ok, answer("no")]),
-            Answered::Failed(why) => refused(&format!(
-                "the person said yes, but this went wrong: {why}"
-            )),
+            Answered::Failed(why) => {
+                refused(&format!("the person said yes, but this went wrong: {why}"))
+            }
         }
     }
 }
