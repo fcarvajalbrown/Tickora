@@ -274,10 +274,11 @@ pub(super) fn keep_the_glass(instances: &mut [MeshInstance], indirect: &Indirect
     if !indirect.active() {
         return;
     }
-    let glass = &assets().gallery.lamp_bulb;
+    let gallery = &assets().gallery;
+    let glass = [&gallery.lamp_bulb, &gallery.hung.bulb];
     for instance in instances
         .iter_mut()
-        .filter(|instance| Arc::ptr_eq(glass, &instance.mesh))
+        .filter(|instance| glass.iter().any(|of| Arc::ptr_eq(of, &instance.mesh)))
     {
         let [x, y, top] = instance.location;
         let came_back = indirect.light_at([x, y, top - GLASS_DROP_CM], [0.0, 0.0, -1.0]);

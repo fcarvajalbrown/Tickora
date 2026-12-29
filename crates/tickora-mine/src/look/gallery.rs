@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
 
+use super::hung::{self, Hung};
 use super::{
     Frame, MAX_LIT_LAMPS, assets, centre, hash, laid, load_texture, material, quarter, straight,
     tunnel_yaw,
@@ -94,6 +95,7 @@ pub(super) struct Gallery {
     pub(super) rail_curve: Arc<Mesh>,
     pub(super) lamp: Arc<Mesh>,
     pub(super) lamp_bulb: Arc<Mesh>,
+    pub(super) hung: Hung,
     pub(super) vault_shell: Arc<Mesh>,
     pub(super) vault_floor: Arc<Mesh>,
     pub(super) vault_fittings: Arc<Mesh>,
@@ -277,6 +279,8 @@ impl Gallery {
             &self.rail_curve,
             &self.lamp,
             &self.lamp_bulb,
+            &self.hung.shade,
+            &self.hung.bulb,
             &self.vault_shell,
             &self.vault_floor,
             &self.vault_fittings,
@@ -299,6 +303,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
             normals.slid($name, mesh_file!($name), $texture_offset)
         };
     }
+    let lamp = piece!("gallery_lamp");
+    let lamp_bulb = piece!("gallery_lamp_bulb");
     Gallery {
         near: Detail {
             walls: [
@@ -350,8 +356,9 @@ pub(super) fn load(normals: &Normals) -> Gallery {
         rail: piece!("gallery_rail"),
         rail_swerve: piece!("gallery_rail_swerve"),
         rail_curve: piece!("gallery_rail_curve"),
-        lamp: piece!("gallery_lamp"),
-        lamp_bulb: piece!("gallery_lamp_bulb"),
+        hung: hung::round(&lamp, &lamp_bulb, normals),
+        lamp,
+        lamp_bulb,
         vault_mouth: [
             sloped(&shell, |_| true),
             sloped(&fittings, |material| material == "iron"),

@@ -6,6 +6,7 @@ mod ending;
 mod events;
 mod gallery;
 pub mod grading;
+mod hung;
 mod laid;
 mod marks;
 pub(crate) mod near;
@@ -117,7 +118,6 @@ const GLASS_IN_A_BEAM: f32 = 10.0;
 const DEAD_GLASS: f32 = 0.25;
 const DEAD_GLASS_GLINT: [f32; 3] = [5.0, 4.2, 3.0];
 const GLINT_REACH_CM: f64 = 3_600.0;
-const SHADED_BULB: f64 = 0.4;
 const SHADED_BULB_DROP_CM: f64 = 12.0;
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
@@ -716,10 +716,16 @@ impl Frame<'_> {
                     let [red, green, blue] = DEAD_GLASS_GLINT.map(|part| DEAD_GLASS + part * glint);
                     [red, green, blue, 1.0]
                 };
-                self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
-                if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
-                    glass.scale = SHADED_BULB;
-                    glass.location[2] -= SHADED_BULB_DROP_CM;
+                let hung = &assets.gallery.hung;
+                if shaded {
+                    let at = [x, y, top - SHADED_BULB_DROP_CM];
+                    self.glowing(&hung.bulb, at, 0.0, bulb);
+                    let away = apart([x, y, top], self.eye.location);
+                    if away < hung::ROUND_WITHIN_CM {
+                        self.place_with_shadow(&hung.shade, None, [x, y, top], 0.0);
+                    }
+                } else {
+                    self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
                 }
             }
             if power <= 0.0 {
