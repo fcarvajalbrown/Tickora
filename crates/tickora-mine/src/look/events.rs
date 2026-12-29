@@ -36,7 +36,7 @@ const SLABS: [([f64; 2], f64, f64); 5] = [
 
 pub(super) const KIT_WOOD: &str = "wood_brown";
 const KIT_TIMBER: &str = "look_timber";
-const PROP_IN_THE_KIT: [f32; 4] = [0.85, 0.71, 0.5, 1.0];
+const PROP_IN_THE_KIT: [f32; 4] = [0.6, 0.54, 0.44, 1.0];
 const OLD_WOOD: &str = "timber";
 const SAWN_END_M: f32 = 0.3;
 const SAWN_END: [u8; 4] = [44, 42, 40, 255];
