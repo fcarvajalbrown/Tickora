@@ -25,6 +25,7 @@ const SCREENS: [(u32, u32); 2] = [(1280, 720), (1920, 1080)];
 const PLAYING: Situation = Situation {
     save_is_offered: true,
     is_playing: true,
+    may_go_back_further: false,
 };
 const NOTICE: &str =
     "This save is from before the level or the game was changed, so it cannot be loaded.";

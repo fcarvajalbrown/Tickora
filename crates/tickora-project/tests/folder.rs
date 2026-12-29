@@ -657,7 +657,6 @@ fn a_new_level_with_the_name_of_a_deleted_one_can_be_taken_back() {
 }
 
 #[test]
-#[test]
 fn a_project_names_the_font_of_its_words() {
     let read = |rest: &str| {
         let text = format!(r#"{{"format": "tickora-project 0", "name": "Mine"{rest}}}"#);
