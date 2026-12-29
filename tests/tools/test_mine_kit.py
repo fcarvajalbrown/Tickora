@@ -479,6 +479,18 @@ class BrokenEdgesTest(unittest.TestCase):
             self.assertGreater(lost.max(), 5.0, name)
             self.assertLess(points[:, [0, -1]][..., [0, 2]].min(axis=-1).max(), -20.0, name)
 
+    def test_every_face_of_a_broken_edge_looks_the_same_way_out(self):
+        for index in range(2):
+            for level in range(3):
+                key = [10, 0, index, rock.JOINT_WAYS.index("out")]
+                points = rock.bitten(key, *rock.edge_grid(key, level))[0]
+                normals = rock.outward_from_the_edge(points)
+                corners = rock.in_quads(np.concatenate([points, normals], axis=-1))[..., :3]
+                sides = {(tuple(face[at]), tuple(face[(at + 1) % 3])) for face in corners for at in range(3)}
+                self.assertEqual(len(sides), corners.shape[0] * 3, (index, level))
+                faces = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+                self.assertGreater(faces[:, [0, 2]].sum(), 0.0, (index, level))
+
     def test_the_mouth_of_an_alcove_stands_behind_two_props_and_a_log(self):
         for name in SPEC["litter"]["alcoves"]:
             for level in range(3):

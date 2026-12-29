@@ -24,6 +24,15 @@ const SHADE_CM: [[f64; 2]; 11] = [
     [16.5, -18.6],
     [16.7, -18.1],
 ];
+const LINING_CM: [[f64; 2]; 7] = [
+    [15.3, -18.7],
+    [13.4, -17.2],
+    [10.2, -14.7],
+    [6.5, -11.6],
+    [4.5, -9.1],
+    [2.3, -6.3],
+    [1.9, -1.6],
+];
 const BULB_CM: [[f64; 2]; 14] = [
     [1.3, -0.9],
     [1.35, -2.0],
@@ -43,6 +52,7 @@ const BULB_CM: [[f64; 2]; 14] = [
 
 pub(super) struct Hung {
     pub(super) shade: Arc<Mesh>,
+    pub(super) lining: Arc<Mesh>,
     pub(super) bulb: Arc<Mesh>,
 }
 
@@ -57,6 +67,7 @@ pub(super) fn round(old_shade: &Mesh, old_bulb: &Mesh, normals: &Normals) -> Hun
     };
     Hung {
         shade: made("hung_shade", old_shade, &SHADE_CM, SHADE_SIDES),
+        lining: made("hung_lining", old_bulb, &LINING_CM, SHADE_SIDES),
         bulb: made("hung_bulb", old_bulb, &BULB_CM, BULB_SIDES),
     }
 }
@@ -125,6 +136,7 @@ mod tests {
 
     const HALF_A_PIXEL_AT_ONE_METRE_CM: f64 = 0.045;
     const KIT_RIM_CM: [f64; 2] = [17.5, -18.8];
+    const KIT_INSIDE_CM: [[f64; 2]; 4] = [[17.0, -18.8], [16.0, -18.0], [7.3, -11.5], [2.9, -6.0]];
 
     fn corner_cm(mesh: &Mesh) -> f64 {
         let widest = mesh.primitives[0].positions.iter();
@@ -157,6 +169,23 @@ mod tests {
         }
         for old in [&gallery.lamp, &gallery.lamp_bulb] {
             assert!(corner_cm(old) > HALF_A_PIXEL_AT_ONE_METRE_CM);
+        }
+    }
+
+    #[test]
+    fn the_enamel_inside_a_shade_lies_before_the_kits_own_and_faces_the_bulb() {
+        for [out, high] in LINING_CM.iter().filter(|at| at[1] < -6.0) {
+            let piece = KIT_INSIDE_CM
+                .windows(2)
+                .find(|pair| (pair[0][1]..=pair[1][1]).contains(high))
+                .unwrap();
+            let part = (high - piece[0][1]) / (piece[1][1] - piece[0][1]);
+            let kit = piece[0][0] + (piece[1][0] - piece[0][0]) * part;
+            assert!(*out < kit - 0.3, "{out} at {high}, the kit's is {kit}");
+        }
+        let lining = &assets().gallery.hung.lining.primitives[0];
+        for (at, normal) in lining.positions.iter().zip(&lining.normals) {
+            assert!(at[0] * normal[0] + at[1] * normal[1] < 0.0);
         }
     }
 

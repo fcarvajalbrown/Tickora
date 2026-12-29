@@ -976,7 +976,7 @@ def bitten(key, across, up):
 def outward_from_the_edge(points):
     down, along = np.gradient(points, axis=0), np.gradient(points, axis=1)
     normals = glb.unit(np.cross(down, along))
-    return normals * np.where(normals[..., :1] + normals[..., 2:] < 0.0, -1.0, 1.0)
+    return normals if normals[..., [0, 2]].sum() > 0.0 else -normals
 
 
 def in_quads(grid):
@@ -985,9 +985,9 @@ def in_quads(grid):
     first = np.where(short[..., None, None], np.stack([a, b, c], axis=-2), np.stack([a, b, d], axis=-2))
     second = np.where(short[..., None, None], np.stack([a, c, d], axis=-2), np.stack([b, c, d], axis=-2))
     corners = np.concatenate([first.reshape(-1, 3, grid.shape[-1]), second.reshape(-1, 3, grid.shape[-1])])
-    turned = (shapes.flat_normals(corners[..., :3]) * corners[..., 3:6].mean(axis=1)).sum(axis=1) < 0.0
-    corners[turned] = corners[turned][:, ::-1]
-    return corners
+    faces = np.cross(corners[:, 1, :3] - corners[:, 0, :3], corners[:, 2, :3] - corners[:, 0, :3])
+    outwards = (faces * corners[..., 3:6].mean(axis=1)).sum() > 0.0
+    return corners if outwards else corners[:, ::-1]
 
 
 def standing_post(way, key, level):

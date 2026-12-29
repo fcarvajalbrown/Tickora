@@ -14,13 +14,14 @@ COAL_MOST = 0.68
 WARM = np.array((1.28, 0.95, 0.88))
 SALLOW = np.array((1.04, 1.02, 0.8))
 PALE = np.array((1.12, 1.16, 1.2))
-SKIN = np.array((0.078, 0.052, 0.04))
+VEIN = np.array((0.74, 0.86, 0.98))
+SKIN = np.array((0.085, 0.053, 0.0385))
 DULL = {
     "near_can": {"color": [0.5, 0.6, 0.64]},
     "near_wagon": {"color": [0.5, 0.54, 0.58]},
     "near_iron": {"color": [0.4, 0.46, 0.5]},
     "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
-NAIL = np.array((0.15, 0.1, 0.078))
+NAIL = np.array((0.115, 0.075, 0.055))
 SCAR = np.array((0.125, 0.1, 0.084))
 SCARS = (
     ("metacarpal2", 0.62, 0.004, 0.021, 38.0),
@@ -30,6 +31,19 @@ SCARS = (
     ("finger3-2", 0.4, -0.002, 0.007, 50.0),
     ("finger1-2", 0.5, 0.002, 0.011, -40.0),
 )
+VEINS = (
+    (0.0016, 1.0, ((0.93, 0.33), (0.74, 0.3), (0.55, 0.2), (0.4, 0.22), (0.3, 0.13))),
+    (0.0014, 0.9, ((0.93, 0.0), (0.78, 0.02), (0.64, 0.1), (0.55, 0.2))),
+    (0.0015, 0.95, ((0.9, -0.3), (0.72, -0.26), (0.5, -0.12), (0.34, -0.17), (0.2, -0.1))),
+    (0.0011, 0.7, ((0.72, -0.26), (0.66, -0.12), (0.64, 0.1))),
+    (0.0015, 0.9, ((0.6, 0.6), (0.42, 0.5), (0.24, 0.42), (0.05, 0.4))),
+)
+THUMB_CREASES = 0.5
+CREASES = {
+    1: ((-0.0035, 0.0005, 0.35), (0.002, 0.0005, 0.4), (0.0065, 0.0005, 0.3)),
+    2: ((-0.0052, 0.00035, 0.55), (-0.0029, 0.0004, 0.8), (-0.0006, 0.00045, 1.0), (0.0016, 0.0004, 0.9), (0.004, 0.00035, 0.6), (0.0062, 0.0003, 0.35)),
+    3: ((-0.0026, 0.0003, 0.6), (-0.0008, 0.0004, 1.0), (0.0012, 0.00035, 0.75), (0.003, 0.0003, 0.4)),
+}
 TIN = np.array((0.085, 0.079, 0.07))
 TIN_BARE = np.array((0.27, 0.255, 0.23))
 TIN_RUSTY = np.array((0.06, 0.03, 0.016))
@@ -165,6 +179,61 @@ def scarred(points, bones, palm, back, wobble):
     return seen
 
 
+def crossed(points, bones, palm):
+    wrist = bones["wrist"][1]
+    heads = [bones[f"finger{finger}-1"][0] for finger in (2, 3, 4, 5)]
+    ahead = (heads[1] + heads[2]) / 2.0 - wrist
+    long = np.linalg.norm(ahead)
+    ahead = ahead / long
+    across = heads[0] - heads[3]
+    across = across - ahead * (across @ ahead) - palm * (across @ palm)
+    wide = np.linalg.norm(across)
+    across = across / wide
+    middle = (heads[0] + heads[3]) / 2.0
+    share = lambda at: np.stack([(at - wrist) @ ahead / long, (at - middle) @ across / wide], axis=-1)
+    return share(points), np.array((long, wide)), share(np.array(heads))
+
+
+def veined(points, bones, palm, back):
+    at, sizes, _ = crossed(points, bones, palm)
+    drift = np.stack([noise(points, (34, 34, 34), 101) - 0.5, noise(points, (34, 34, 34), 103) - 0.5], axis=1)
+    at = at * sizes + 0.0065 * drift
+    seen = np.zeros(len(points))
+    for wide, strength, line in VEINS:
+        stops = np.array(line) * sizes
+        near = np.full(len(points), 9.0)
+        for start, end in zip(stops, stops[1:]):
+            along = end - start
+            part = np.clip((at - start) @ along / (along @ along), 0.0, 1.0)
+            near = np.minimum(near, np.linalg.norm(at - start - part[:, None] * along, axis=1))
+        seen = np.maximum(seen, strength * np.exp(-((near / wide) ** 2)))
+    return seen * smooth(0.55, 0.9, back) * (0.65 + 0.35 * noise(points, (60, 60, 60), 107))
+
+
+def creases(along, wobble, joint, finger):
+    seen = np.zeros(len(along))
+    for at, wide, strength in CREASES[joint]:
+        at = at + 0.0007 * (lattice(np.array((finger, joint, int(at * 1e5))), 5) - 0.5)
+        seen = np.maximum(seen, strength * np.exp(-(((along - at + 0.0022 * (wobble - 0.5)) / wide) ** 2)))
+    return seen
+
+
+def cells(points, size, seed):
+    scaled = points / size
+    base = np.floor(scaled).astype(np.int64)
+    first, second = np.full(len(points), 9.0), np.full(len(points), 9.0)
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                cell = base + np.array((dx, dy, dz))
+                spot = cell + np.stack([lattice(cell, seed + axis) for axis in range(3)], axis=1)
+                away = np.linalg.norm(scaled - spot, axis=1)
+                closer = away < first
+                second = np.where(closer, first, np.minimum(second, away))
+                first = np.where(closer, away, first)
+    return 1.0 - smooth(0.0, 0.16, second - first)
+
+
 def skin(made, out, quality):
     facts = json.loads((made / "arm.json").read_text(encoding="utf-8"))
     place = np.load(made / "skin_position.npy")
@@ -186,6 +255,7 @@ def skin(made, out, quality):
     knuckles = np.zeros(len(points))
     palm = np.array(facts["palm"])
     wobble = cloudy(points, (260, 260, 260), 3, 2)
+    slow = cloudy(points, (140, 140, 140), 109, 2)
     broken = smooth(0.3, 0.62, cloudy(points, (210, 210, 210), 83, 2))
     for finger in range(1, 6):
         for joint in (1, 2, 3):
@@ -199,20 +269,23 @@ def skin(made, out, quality):
                 between = np.maximum(between, here * smooth(0.45, 0.85, np.abs(normals @ side)))
             if finger == 1 and joint == 1:
                 continue
-            wide, pitch, deep = ((0.0075, 0.0026, 0.00018) if joint == 1 else (0.0052, 0.0019, 0.00028) if joint == 2 else (0.0034, 0.0015, 0.0002))
-            near = np.exp(-((along / wide) ** 2)) * (1 - smooth(0.011, 0.017, off))
-            lines = np.exp(-((((along / pitch + 2.6 * (wobble - 0.5)) % 1.0) - 0.5) / 0.2) ** 2)
-            fold = near * lines * (0.35 + 0.65 * back) * broken
+            deep = (0.00009, 0.00034, 0.00026)[joint - 1]
+            fold = creases(along, slow, joint, finger) * (1 - smooth(0.011, 0.017, off)) * (0.25 + 0.75 * back) * (0.45 + 0.55 * broken) * (THUMB_CREASES if finger == 1 else 1.0)
             knuckles = np.maximum(knuckles, np.exp(-((along / 0.0085) ** 2)) * (1 - smooth(0.012, 0.02, off)) * back)
             height -= deep * fold
-            creased = np.maximum(creased, fold)
+            creased = np.maximum(creased, fold * (0.35 if joint == 1 else 1.0))
             if joint == 1:
-                height += 0.0007 * np.exp(-((along / 0.007) ** 2)) * np.exp(-((off / 0.009) ** 2)) * back
-    for index in range(1, 5):
-        head, tail = bones[f"metacarpal{index}"]
-        along, off, length = line_fields(points, head, tail)
-        within = smooth(0.0, 0.02, along) * (1 - smooth(length - 0.004, length + 0.004, along))
-        height += 0.00055 * np.exp(-((off / 0.004) ** 2)) * within * back
+                height += 0.0009 * np.exp(-((along / 0.006) ** 2)) * np.exp(-((off / 0.012) ** 2)) * back
+    at, sizes, tops = crossed(points, bones, palm)
+    for top in tops:
+        line = top[1] * (0.3 + 0.7 * np.clip(at[:, 0], 0.0, 1.0))
+        beside = (at[:, 1] - line) * sizes[1]
+        within = smooth(0.12, 0.45, at[:, 0]) * (1 - smooth(0.93, 1.02, at[:, 0]))
+        height += 0.0011 * np.exp(-((beside / 0.0026) ** 2)) * within * back
+    gaps = np.max([np.exp(-(((at[:, 1] - (one[1] + two[1]) / 2.0) * sizes[1] / 0.0042) ** 2) - (((at[:, 0] - 0.98) * sizes[0] / 0.011) ** 2)) for one, two in zip(tops, tops[1:])], axis=0) * back
+    height -= 0.0012 * gaps
+    veins = veined(points, bones, palm, back)
+    height += 0.00055 * veins
     head, tail = bones["wrist"]
     along, off, _ = line_fields(points, head, tail)
     for at in (-0.004, 0.001, 0.006):
@@ -221,8 +294,8 @@ def skin(made, out, quality):
         creased = np.maximum(creased, 0.3 * fold)
     web = cloudy(points, (700, 700, 700), 11, 3)
     net = np.abs(cloudy(points, (330, 330, 330), 5, 2) - 0.5) * 2.0
-    height -= 0.0005 * between
-    height += 0.00009 * (web - 0.5) - 0.00005 * (1 - smooth(0.0, 0.12, net)) * back
+    plates = cells(points + 0.0006 * (wobble - 0.5)[:, None], 0.0017, 127)
+    height += 0.00008 * (web - 0.5) - 0.00005 * (1 - smooth(0.0, 0.12, net)) * back - 0.00006 * plates * (0.3 + 0.7 * back)
     nails = nail[inside]
     rim = np.clip(nails * (1.0 - nails) * 4.0, 0.0, 1.0)
     height += 0.00022 * smooth(0.4, 0.9, nails) - 0.0004 * rim
@@ -231,10 +304,11 @@ def skin(made, out, quality):
     blotch = cloudy(points, (38, 38, 38), 7)
     fine = cloudy(points, (420, 420, 420), 13, 3)
     pores = smooth(0.62, 0.78, noise(points, (950, 950, 950), 89))
-    smudge = smooth(0.52, 0.6, 0.7 * cloudy(points, (75, 75, 75), 97, 3) + 0.3 * fine)
+    smudge = smooth(0.47, 0.68, 0.7 * cloudy(points, (75, 75, 75), 97, 3) + 0.3 * fine)
     nail_rims = smooth(0.02, 0.3, nails) * (1 - smooth(0.6, 0.95, nails))
     hidden = smooth(0.2, 0.75, 1.0 - shade[inside])
-    coal = 0.12 + 0.36 * smooth(0.42, 0.7, blotch) + 0.3 * smudge + 0.95 * creased + 0.4 * hidden + 0.08 * on_finger + 0.6 * between + 0.9 * np.maximum(rim, nail_rims) + 0.25 * pores + 0.35 * (fine - 0.5)
+    worn = np.clip(knuckles + 0.5 * veins, 0.0, 1.0)
+    coal = 0.13 + 0.5 * smooth(0.36, 0.74, blotch) + 0.42 * smudge + 0.95 * creased + 0.4 * hidden + 0.05 * on_finger + 0.14 * between + 0.6 * gaps + 0.95 * np.maximum(rim, nail_rims) + 0.25 * pores + 0.16 * plates + 0.35 * (fine - 0.5) - 0.12 * worn
     coal = coal * (1 - 0.7 * scars)
     under_the_nail = smooth(0.35, 0.6, cloudy(points, (520, 520, 520), 61, 2)) * smooth(0.3, 0.9, nails)
     coal = np.clip(coal * (1.0 - 0.3 * smooth(0.5, 0.95, nails)) + 0.3 * under_the_nail, 0.0, 1.0)
@@ -244,10 +318,11 @@ def skin(made, out, quality):
     sallow = smooth(0.45, 0.7, cloudy(points, (30, 30, 30), 71, 3))[:, None]
     pale = 0.7 * smooth(0.5, 0.72, cloudy(points, (85, 85, 85), 73, 3))[:, None]
     tone = tone * (1 + (WARM - 1) * red) * (1 + (SALLOW - 1) * sallow) * (1 + (PALE - 1) * pale)
+    tone = tone * (1 + (VEIN - 1) * (0.7 * veins)[:, None])
     tone = tone * (1 - 0.75 * smooth(0.3, 0.9, nails)[:, None]) + NAIL * 0.75 * smooth(0.3, 0.9, nails)[:, None]
     tone = tone * (1 - 0.9 * coal[:, None]) + COAL * 0.9 * coal[:, None]
     tone = tone * (1 - 0.55 * scars[:, None]) + SCAR * 0.55 * scars[:, None]
-    tone = tone * ((0.5 + 0.5 * shade[inside]) * (1 - 0.45 * between))[:, None]
+    tone = tone * ((0.5 + 0.5 * shade[inside]) * (1 - 0.12 * between))[:, None]
     rough = 0.97 - 0.03 * smooth(0.4, 0.7, cloudy(points, (60, 60, 60), 23, 2)) + 0.03 * coal - 0.3 * smooth(0.5, 0.9, nails) * (1 - coal)
     colour = np.zeros((size, size, 3))
     colour[inside] = encoded(tone)

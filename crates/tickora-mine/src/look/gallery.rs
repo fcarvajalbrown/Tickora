@@ -280,6 +280,7 @@ impl Gallery {
             &self.lamp,
             &self.lamp_bulb,
             &self.hung.shade,
+            &self.hung.lining,
             &self.hung.bulb,
             &self.vault_shell,
             &self.vault_floor,

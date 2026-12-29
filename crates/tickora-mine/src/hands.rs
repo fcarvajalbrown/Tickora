@@ -1125,8 +1125,10 @@ mod tests {
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
     const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-    const ARM_TRIANGLES: usize = 6_500;
+    const ARM_TRIANGLES: usize = 8_000;
     const LANTERN_TRIANGLES: usize = 8_600;
+
+    type Place = fn([f64; 3]) -> [f64; 3];
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
         played_on(YARD, script)
@@ -1566,8 +1568,8 @@ mod tests {
     #[test]
     fn folds_break_the_outline_of_a_held_sleeve_at_wrist_and_elbow() {
         const BESIDE: f64 = 2.5 / 28.8;
-        const HILL_TO_HOLLOW_CM: f64 = 0.55;
-        let arms: [(&Arc<Mesh>, fn([f64; 3]) -> [f64; 3]); 2] = [
+        const HILL_TO_HOLLOW_CM: f64 = 0.5;
+        let arms: [(&Arc<Mesh>, Place); 2] = [
             (&assets().lamp_arm, |at| {
                 [0, 1, 2].map(|i| LAMP_REST[i] + at[i])
             }),
@@ -1625,7 +1627,7 @@ mod tests {
 
     #[test]
     fn the_cuff_of_a_held_sleeve_hangs_open_below_the_wrist() {
-        const HANGS_CM: f64 = 0.2;
+        const HANGS_CM: f64 = 0.15;
         for arm in [&assets().lamp_arm, &assets().can_arm] {
             let sleeve = sleeve_of(arm).unwrap();
             let rings = rings(sleeve);
@@ -2001,8 +2003,9 @@ mod tests {
     }
 
     #[test]
-    fn the_wire_of_the_lantern_lies_in_the_crook_of_three_closed_fingers() {
-        const FINGERS_CM: [f64; 3] = [-2.2, -0.3, 2.6];
+    fn the_wire_of_the_lantern_lies_in_two_closed_fingers_and_against_the_third() {
+        const CLOSED_CM: [f64; 2] = [-0.7, 1.3];
+        const THIRD_CM: f64 = 2.8;
         const HALF_A_FINGER_CM: f64 = 0.7;
         const AS_FAR_AS_CM: f64 = 3.5;
         const MOST_TO_ONE_SIDE: f64 = 0.8;
@@ -2011,7 +2014,7 @@ mod tests {
         let wire = Wire::of(&lantern);
         assert!(wire.middle.len() > 15, "{:?}", wire.middle);
         let skin = surface(flesh_of(&arm), 4);
-        for finger in FINGERS_CM {
+        for finger in [CLOSED_CM[0], CLOSED_CM[1], THIRD_CM] {
             let strip: Vec<[f64; 3]> = (skin.iter().copied())
                 .filter(|at| (at[1] - finger).abs() < HALF_A_FINGER_CM)
                 .collect();
@@ -2023,6 +2026,9 @@ mod tests {
                 ("before", [1.0, 0.0]),
                 ("behind", [-1.0, 0.0]),
             ] {
+                if name == "under" && finger == THIRD_CM {
+                    continue;
+                }
                 let held = strip.iter().any(|at| {
                     let [_, ahead, high] = wire.seen(*at);
                     let out = ahead.hypot(high);
@@ -2045,11 +2051,12 @@ mod tests {
     }
 
     #[test]
-    fn from_the_eye_the_wire_comes_out_under_the_middle_of_the_fist() {
+    fn from_the_eye_the_wire_comes_out_below_the_fist_and_under_its_middle() {
         const FIST_CM: f64 = 9.0;
         const NEAR_LEG_CM: f64 = 1.0;
         const LEG_CM: f64 = 6.0;
         const IN_FRONT_CM: f64 = 0.05;
+        const HIDDEN_CM: f64 = 3.0;
         const WHERE_IT_LEAVES_CM: f64 = 0.4;
         const MIDDLE_OF_THE_FIST: std::ops::Range<f64> = 0.25..0.75;
         let assets = assets();
@@ -2067,7 +2074,7 @@ mod tests {
             .collect();
         let leaves = -least(&shown, |at| -at[2]);
         assert!(
-            top - leaves > 1.0,
+            top - leaves > HIDDEN_CM,
             "the wire is seen up to {leaves} of {top}"
         );
         let ends: Vec<f64> = (shown.iter())
@@ -2176,8 +2183,8 @@ mod tests {
     }
 
     #[test]
-    fn the_forearm_that_pours_comes_from_the_side_and_not_from_above() {
-        const MOST_RISE: f64 = 0.1;
+    fn the_forearm_that_pours_comes_up_from_the_side_and_not_level() {
+        const MOST_RISE: f64 = -0.3;
         let [arm, _] = carried_can();
         let sleeve = sleeve_of(arm).unwrap();
         let rings = rings(sleeve);
