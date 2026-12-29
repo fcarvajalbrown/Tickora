@@ -107,6 +107,46 @@ class DrawTest(unittest.TestCase):
             self.assertGreater(first.max(), 0.3, name)
 
 
+class NumberTest(unittest.TestCase):
+    SHAPE = (240, 240)
+
+    def drawn(self, seed=1, **options):
+        return draw.chalk(self.SHAPE, np.random.default_rng(seed), **options)["alpha"]
+
+    def test_every_digit_can_be_written_and_none_looks_like_another(self):
+        solid = {}
+        for digit in "0123456789":
+            made = self.drawn(mark="digits", digits=digit, thicker=1.7)
+            self.assertGreater(made.max(), 0.7, digit)
+            solid[digit] = cut.soft(made, 6.0)
+        for one in solid:
+            for other in solid:
+                if one < other:
+                    self.assertGreater(np.abs(solid[one] - solid[other]).max(), 0.12, one + other)
+
+    def test_an_arrow_has_its_head_on_the_side_it_points_to(self):
+        half = self.SHAPE[0] // 2
+        ink = {way: self.drawn(mark="arrow", way=way, thicker=1.5) for way in ("right", "left", "ahead")}
+        self.assertGreater(ink["right"][:, half:].sum(), 1.3 * ink["right"][:, :half].sum())
+        self.assertGreater(ink["left"][:, :half].sum(), 1.3 * ink["left"][:, half:].sum())
+        self.assertGreater(ink["ahead"][:half].sum(), 1.3 * ink["ahead"][half:].sum())
+
+    def test_worn_chalk_is_rubbed_thin_and_still_there(self):
+        for entry in SPEC["kinds"]["number"]["pieces"]:
+            options = entry["options"]
+            self.assertTrue(options["worn"])
+            fresh = self.drawn(**{**options, "worn": False})
+            worn = self.drawn(**options)
+            self.assertTrue((worn <= fresh + 1e-9).all())
+            self.assertLess(worn.sum(), 0.9 * fresh.sum(), options)
+            self.assertGreater(worn.sum(), 0.35 * fresh.sum(), options)
+
+    def test_the_numbers_are_darker_than_tallies_and_fit_a_sheet_of_1024(self):
+        kind = SPEC["kinds"]["number"]
+        self.assertLess(max(kind["color"]), 0.75 * max(SPEC["kinds"]["chalk"]["color"]))
+        self.assertLessEqual(max(kind["sheet"]), 1024)
+
+
 class SheetTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

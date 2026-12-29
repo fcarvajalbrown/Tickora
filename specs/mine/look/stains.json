@@ -330,7 +330,7 @@
    ]
   },
   "chalk": {
-   "sheet": [2048, 2048],
+   "sheet": [1024, 1024],
    "cells": [4, 4],
    "width_cm": [18, 45],
    "ratio": 1.0,
@@ -357,6 +357,36 @@
     {"draw": "chalk", "options": {"mark": "digits", "digits": "4"}},
     {"draw": "chalk", "options": {"mark": "digits", "digits": "12"}},
     {"draw": "chalk", "options": {"mark": "wiped"}}
+   ]
+  },
+  "number": {
+   "sheet": [1024, 1024],
+   "cells": [4, 4],
+   "width_cm": [18, 18],
+   "ratio": 1.0,
+   "paints": "covers",
+   "opacity": 0.95,
+   "rough": 1.0,
+   "color": [128, 125, 114],
+   "rule": "nowhere: the numbers of the roads are laid by the game, on the caps, with an arrow to the cage",
+   "hand": "ten digits, the arrows ahead, left and right, then other forms of 1, 2 and 3 for a digit written twice",
+   "pieces": [
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "0", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "1", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "2", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "3", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "4", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "5", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "6", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "7", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "8", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "9", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "arrow", "way": "ahead", "thicker": 1.5, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "arrow", "way": "left", "thicker": 1.5, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "arrow", "way": "right", "thicker": 1.5, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "1", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "2", "thicker": 1.7, "worn": true}},
+    {"draw": "chalk", "options": {"mark": "digits", "digits": "3", "thicker": 1.7, "worn": true}}
    ]
   },
   "hand": {
@@ -445,7 +475,7 @@
   "b": {"rule": {"dirt": 0.45, "dust": 0.2, "scratch": 0.12, "soot": "lamp", "chalk": 0.04}, "hand": {"rust": 6, "scratch": 4}},
   "c": {"rule": {"dirt": 0.25, "dust": 0.2, "plaster": 0.12, "crack": 0.1, "soot": "lamp", "damp": 0.06}, "hand": {"hand": 14, "water_edge": 1, "boot": 8}},
   "d": {"rule": {"dirt": 0.3, "dust": 0.2, "hand": 0.08}, "hand": {"chalk": 5}},
-  "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05, "axe": 0.3, "split": 0.6, "grease": 0.3}, "hand": {"crack": 8, "drip": 4, "scratch": 3}},
+  "e": {"rule": {"dirt": 0.45, "dust": 0.2, "soot": "lamp", "hand": 0.05, "axe": 0.3, "split": 0.6, "grease": 0.3}, "hand": {"crack": 8, "number": 2, "drip": 4, "scratch": 3}},
   "f": {"rule": {"dirt": 0.3, "dust": 0.2, "damp": 0.15, "soot": "lamp"}, "hand": {"water_edge": 1, "drip": 7, "scratch": 4, "boot": 6}},
   "g": {"rule": {"dirt": 0.5, "dust": 0.2, "scratch": 0.1, "soot": "lamp"}, "hand": {"scratch": 6, "water_edge": 1}},
   "h": {"rule": {"dirt": 0.3, "dust": 0.2, "rust": 0.1, "soot": "lamp", "damp": 0.03, "nail": 0.6}, "hand": {"scratch": 3, "hand": 3}},

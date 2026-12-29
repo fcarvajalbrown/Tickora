@@ -5,10 +5,11 @@ use std::sync::{Arc, OnceLock};
 
 use serde_json::Value;
 use tickora_assets::{AssetSet, Folder};
-use tickora_render::decal::Marks;
+use tickora_render::decal::{Marks, Stain};
 use tickora_render::surface::bumps_picture_name;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Scene3};
 
+use super::chalk;
 use super::gallery::{Rail, rail_on};
 use super::marks::{self, Spot, Standing};
 use crate::grid::{Grid, Tile};
@@ -65,6 +66,19 @@ impl Piece {
         &self.levels[level.min(self.levels.len() - 1)]
     }
 
+    #[cfg(test)]
+    pub(super) fn set_of(mesh: Arc<Mesh>, yaw: f64) -> Piece {
+        Piece {
+            name: mesh.name.clone(),
+            levels: vec![mesh],
+            marks: None,
+            at: [0.0; 3],
+            yaw,
+            wall_on: None,
+            casts: true,
+        }
+    }
+
     pub(super) fn is_set(&self) -> bool {
         self.name.starts_with(SET)
     }
@@ -100,6 +114,7 @@ struct Table {
     rails: Rails,
     stand_ins: BTreeMap<String, Levels>,
     meshes: Vec<Arc<Mesh>>,
+    numbered: BTreeSet<Place>,
     missing: BTreeSet<String>,
     asked: BTreeSet<String>,
     there: usize,
@@ -244,6 +259,7 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         rails,
         stand_ins,
         meshes,
+        numbered: BTreeSet::new(),
         missing,
         asked,
         there,
@@ -310,6 +326,7 @@ fn stain(table: &mut Table, set: &AssetSet) {
         return;
     }
     let grid = Grid::mine();
+    let numbers = road_numbers(table, set, &grid);
     let spots: Vec<Spot<'_>> = (table.tiles.iter())
         .map(|(&(row, column), pieces)| {
             let tile = Tile::new(row, column);
@@ -332,6 +349,7 @@ fn stain(table: &mut Table, set: &AssetSet) {
                         yaw: piece.yaw,
                     })
                     .collect(),
+                numbers: numbers.get(&(row, column)).cloned().unwrap_or_default(),
             }
         })
         .collect();
@@ -355,11 +373,25 @@ fn stain(table: &mut Table, set: &AssetSet) {
     );
     let found = stained.marks;
     drop(spots);
+    table.numbered = numbers.into_keys().collect();
     for (pieces, marks) in table.tiles.values_mut().zip(found) {
         for (piece, marks) in pieces.iter_mut().zip(marks) {
             piece.marks = marks;
         }
     }
+}
+
+fn road_numbers(table: &Table, set: &AssetSet, grid: &Grid) -> BTreeMap<Place, Vec<Stain>> {
+    let look = set.decals.get(chalk::MATERIAL);
+    let Some(look) = look.filter(|_| set.materials.contains_key(chalk::MATERIAL)) else {
+        return BTreeMap::new();
+    };
+    let laid = chalk::road_numbers(grid).into_iter().filter_map(|number| {
+        let place = (number.tile.row, number.tile.column);
+        let stains = number.stains(grid, table.tiles.get(&place)?, look)?;
+        Some((place, stains))
+    });
+    laid.collect()
 }
 
 fn starts() -> impl Iterator<Item = PathBuf> {
@@ -394,6 +426,10 @@ impl Kit {
     pub(super) fn pieces(&self, tile: Tile) -> Option<&[Piece]> {
         let pieces = self.table.tiles.get(&(tile.row, tile.column))?;
         Some(pieces)
+    }
+
+    pub(super) fn has_a_laid_number(&self, tile: Tile) -> bool {
+        self.table.numbered.contains(&(tile.row, tile.column))
     }
 
     pub(super) fn stand_in(&self, name: &str, level: usize) -> Option<&Arc<Mesh>> {

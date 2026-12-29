@@ -7,12 +7,18 @@ from cut import ramp, soft
 
 FINER = 3
 DIGITS = {
+    "0": [[(0.5, 0.0), (0.1, 0.3), (0.1, 0.75), (0.5, 1.0), (0.9, 0.7), (0.88, 0.25), (0.5, 0.0)]],
     "1": [[(0.35, 0.2), (0.55, 0.0), (0.55, 1.0)]],
     "2": [[(0.1, 0.2), (0.4, 0.0), (0.8, 0.15), (0.75, 0.45), (0.1, 1.0), (0.9, 0.97)]],
     "3": [[(0.1, 0.1), (0.6, 0.0), (0.8, 0.22), (0.4, 0.47), (0.85, 0.7), (0.6, 0.98), (0.08, 0.9)]],
     "4": [[(0.6, 0.0), (0.05, 0.65), (0.95, 0.62)], [(0.66, 0.35), (0.62, 1.0)]],
+    "5": [[(0.85, 0.0), (0.2, 0.04), (0.15, 0.45), (0.6, 0.4), (0.9, 0.65), (0.65, 0.97), (0.08, 0.95)]],
+    "6": [[(0.75, 0.0), (0.25, 0.4), (0.12, 0.75), (0.4, 1.0), (0.85, 0.85), (0.75, 0.55), (0.18, 0.6)]],
     "7": [[(0.08, 0.05), (0.88, 0.0), (0.4, 1.0)], [(0.3, 0.52), (0.8, 0.48)]],
+    "8": [[(0.82, 0.15), (0.45, 0.0), (0.18, 0.25), (0.8, 0.72), (0.5, 1.0), (0.15, 0.78), (0.82, 0.15)]],
+    "9": [[(0.85, 0.25), (0.45, 0.0), (0.12, 0.28), (0.45, 0.5), (0.85, 0.25), (0.7, 1.0)]],
 }
+WAYS = {"right": lambda x, y: (x, y), "left": lambda x, y: (1.0 - x, y), "ahead": lambda x, y: (y, 1.0 - x)}
 
 
 def noise(shape, rng, across, octaves=4):
@@ -235,9 +241,15 @@ def grained(values, shape, rng, worn):
     return values * ramp(worn, worn + 0.35, grain_of(shape, rng))
 
 
-def chalk(shape, rng, mark="tally", count=5, digits="4"):
+def rubbed(values, shape, rng):
+    grain = 0.35 + 0.65 * ramp(0.3, 0.6, fibres(shape, rng))
+    sleeve = 0.5 + 0.5 * ramp(0.25, 0.6, noise(shape, rng, 2, 2))
+    return values * grain * sleeve
+
+
+def chalk(shape, rng, mark="tally", count=5, digits="4", way="right", thicker=1.0, worn=False):
     board = Board(shape)
-    thick = 0.022
+    thick = 0.022 * thicker
     if mark == "tally":
         fives = math.ceil(count / 5)
         rows = 1 if fives <= 2 else math.ceil(fives / 2)
@@ -256,10 +268,11 @@ def chalk(shape, rng, mark="tally", count=5, digits="4"):
         board.stroke(wobbly((0.2, 0.2), (0.8, 0.82), rng, 0.008), thick * 1.3)
         board.stroke(wobbly((0.79, 0.18), (0.22, 0.8), rng, 0.008), thick * 1.3)
     elif mark == "arrow":
-        tip = (0.86, 0.5)
-        board.stroke(wobbly((0.12, 0.52), tip, rng, 0.007), thick * 1.3)
+        turned = WAYS[way]
+        tip = turned(0.86, 0.5)
+        board.stroke(wobbly(turned(0.12, 0.52), tip, rng, 0.007), thick * 1.3)
         for end in ((0.64, 0.3), (0.62, 0.71)):
-            board.stroke(wobbly(tip, end, rng, 0.006), thick * 1.3)
+            board.stroke(wobbly(tip, turned(*end), rng, 0.006), thick * 1.3)
     elif mark == "ring":
         turns = np.linspace(-0.3, 2.0 * math.pi + 0.1, 26)
         board.stroke([(0.5 + 0.33 * math.cos(turn) + rng.normal(0.0, 0.004), 0.5 + 0.35 * math.sin(turn)) for turn in turns], thick * 1.2)
@@ -276,7 +289,8 @@ def chalk(shape, rng, mark="tally", count=5, digits="4"):
         return {"alpha": grained(soft(board.values(), shape[0] / 60.0), shape, rng, 0.35)}
     else:
         raise ValueError(f"no chalk mark is called {mark}")
-    return {"alpha": grained(soft(board.values(), 1.0), shape, rng, 0.38)}
+    drawn = grained(soft(board.values(), 1.0), shape, rng, 0.38)
+    return {"alpha": rubbed(drawn, shape, rng) if worn else drawn}
 
 
 FINGERS = (((0.385, 0.49), 0.29, -0.14), ((0.475, 0.465), 0.325, -0.03), ((0.565, 0.48), 0.30, 0.08), ((0.65, 0.525), 0.235, 0.22))
