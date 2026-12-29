@@ -19,6 +19,7 @@ from miner import activate, direction, human, palm_normal, palm_signs, spin, sti
 from folds import CUFF_AT, SLEEVE_END, SLEEVE_POWER, big_folds
 from grip import close_on_a_bar
 from holds import POSES
+from wire import close_on_a_wire
 
 SIDE = "L"
 SKIN, SLEEVE = "hand_flesh", "hand_sleeve"
@@ -156,7 +157,7 @@ def sleeve_of(rest, rig):
     v = (rows / SLEEVE_ALONG) ** SLEEVE_POWER
     angle = 2.0 * math.pi * u
     reach = radii[:, None] + big_folds(u, v)
-    fray = 0.003 * np.sin(angle * 5.0 + 1.3) * np.sin(angle * 11.0) * (rows == 0)
+    fray = 0.0012 * np.sin(angle * 5.0 + 1.3) * np.sin(angle * 7.0) * (rows == 0)
     rings = centres[:, None, :] + (first[:, None, :] * np.cos(angle)[..., None] + second[:, None, :] * np.sin(angle)[..., None]) * reach[..., None] + lengthwise[:, None, :] * fray[..., None]
     vertices = [tuple(p) for p in rings.reshape(-1, 3)]
     lip = len(vertices)
@@ -336,7 +337,9 @@ def posed(rig, signs, skin, sleeve, name):
     for bone in rig.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
-    if "bar" in spec:
+    if "wire" in spec:
+        held = close_on_a_wire(rig, signs, SIDE, skin, spec)
+    elif "bar" in spec:
         held = close_on_a_bar(rig, signs, SIDE, skin, spec)
     else:
         held = None

@@ -2,7 +2,7 @@ name: near-things
 
 on:
   push:
-    branches: [check-art/near-things, check-art/generator]
+    branches: [check-art/near-things, check-art/generator, check-art/hand]
 
 permissions:
   contents: read
@@ -73,26 +73,26 @@ jobs:
         run: |
           set -eo pipefail
           mkdir -p work/held work/small
-          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_carry.glb work/held/
+          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_{lamp,can,carry,reach}.glb work/held/
           time bash tools/near_things/build.sh 2>&1 | grep -v "^Fra:\|Sample" | tee work/small/build.txt
       - name: Compare with what the branch holds
         if: ${{ !cancelled() }}
         run: |
           set -eo pipefail
           mkdir -p work/new
-          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_carry.glb work/new/
+          cp assets/gen/near/meshes/*.glb assets/gen/hand/meshes/hand_{lamp,can,carry,reach}.glb work/new/
           python -I tools/near_things/compare.py work/new work/held | tee work/small/compare.txt
           git status --short assets | tee -a work/small/compare.txt
       - name: Draw them
         if: ${{ !cancelled() }}
         env:
-          SCENES: ${{ github.ref_name == 'check-art/generator' && 'engine logs far' || '' }}
+          SCENES: ${{ github.ref_name == 'check-art/generator' && 'engine logs far' || github.ref_name == 'check-art/hand' && 'hand pour lamp' || '' }}
         run: |
           time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/near_things/draw.py -- $SCENES --out work/drawn > work/draw.log || { tail -60 work/draw.log; exit 1; }
           grep "^drawn\|^no picture" work/draw.log
           cp work/drawn/*.png work/small/
-          if ls work/near/made/hand_carry_*.png; then cp work/near/made/hand_carry_*.png work/small/; fi
-          cp assets/gen/near/textures/near_engine.jpg work/small/
+          if ls work/near/made/hand_*.png; then cp work/near/made/hand_*.png work/small/; fi
+          cp assets/gen/near/textures/near_engine.jpg assets/gen/hand/textures/hand_{flesh,sleeve}.jpg work/small/
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -114,12 +114,12 @@ jobs:
         run: |
           cargo test --release -p tickora-mine --lib --no-fail-fast -- hands:: objects:: look::near look::dressing every_tile_and_heading surfaces_filter
           cargo test --release -p tickora-assets --test games
-      - name: Try the grip on the hand the branch held before
+      - name: Try the grip on the left hand the branch held before
         if: ${{ !cancelled() }}
         run: |
-          if cmp -s work/held/hand_carry.glb assets/gen/hand/meshes/hand_carry.glb; then
+          if cmp -s work/held/hand_lamp.glb assets/gen/hand/meshes/hand_lamp.glb; then
             echo "the hand held is the hand made"
             exit 0
           fi
-          cp work/held/hand_carry.glb assets/gen/hand/meshes/
-          ! cargo test --release -p tickora-mine --lib -- four_fingers the_wrist_over
+          cp work/held/hand_lamp.glb assets/gen/hand/meshes/
+          ! cargo test --release -p tickora-mine --lib -- the_wire_of_the_lantern

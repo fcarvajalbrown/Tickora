@@ -6,20 +6,30 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from folds import CUFF_AT, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
+from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, big_folds, wrinkles
 
 COAL = np.array((0.012, 0.012, 0.013))
 COAL_MOST = 0.68
-WARM = np.array((1.5, 0.92, 0.86))
+WARM = np.array((1.28, 0.95, 0.88))
 SALLOW = np.array((1.04, 1.02, 0.8))
 PALE = np.array((1.12, 1.16, 1.2))
-SKIN = np.array((0.088, 0.05, 0.036))
+SKIN = np.array((0.078, 0.052, 0.04))
 DULL = {"hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.15, 0.1, 0.078))
+SCAR = np.array((0.125, 0.1, 0.084))
+SCARS = (
+    ("metacarpal2", 0.62, 0.004, 0.021, 38.0),
+    ("metacarpal1", 0.45, -0.006, 0.013, -64.0),
+    ("metacarpal4", 0.7, 0.003, 0.016, 15.0),
+    ("finger2-1", 0.55, 0.001, 0.009, 72.0),
+    ("finger3-2", 0.4, -0.002, 0.007, 50.0),
+    ("finger1-2", 0.5, 0.002, 0.011, -40.0),
+)
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
 THREAD_M = 0.00072
 WEAVE_M = 0.00004
+SOFT_FOLD_M = 0.0006
 
 
 def smooth(low, high, value):
@@ -119,6 +129,24 @@ def line_fields(points, head, tail):
     return along, np.linalg.norm(off, axis=1), length
 
 
+def scarred(points, bones, palm, back, wobble):
+    seen = np.zeros(len(points))
+    for name, share, aside, long, slant in SCARS:
+        head, tail = bones[name]
+        axis = (tail - head) / np.linalg.norm(tail - head)
+        side = np.cross(axis, palm)
+        side /= np.linalg.norm(side)
+        turn = np.radians(slant)
+        run = axis * np.cos(turn) + side * np.sin(turn)
+        over = side * np.cos(turn) - axis * np.sin(turn)
+        off = points - (head + (tail - head) * share + side * aside)
+        along, across = off @ run, off @ over + 0.0012 * (wobble - 0.5)
+        line = np.exp(-((across / 0.00055) ** 2)) * (1 - smooth(0.35 * long, 0.5 * long, np.abs(along)))
+        near = 1 - smooth(0.016, 0.022, np.abs(off @ palm))
+        seen = np.maximum(seen, line * near * smooth(0.3, 0.6, back))
+    return seen
+
+
 def skin(made, out, quality):
     facts = json.loads((made / "arm.json").read_text(encoding="utf-8"))
     place = np.load(made / "skin_position.npy")
@@ -140,6 +168,7 @@ def skin(made, out, quality):
     knuckles = np.zeros(len(points))
     palm = np.array(facts["palm"])
     wobble = cloudy(points, (260, 260, 260), 3, 2)
+    broken = smooth(0.3, 0.62, cloudy(points, (210, 210, 210), 83, 2))
     for finger in range(1, 6):
         for joint in (1, 2, 3):
             head, tail = bones[f"finger{finger}-{joint}"]
@@ -152,10 +181,10 @@ def skin(made, out, quality):
                 between = np.maximum(between, here * smooth(0.45, 0.85, np.abs(normals @ side)))
             if finger == 1 and joint == 1:
                 continue
-            wide, pitch, deep = ((0.0075, 0.0026, 0.00028) if joint == 1 else (0.0052, 0.0019, 0.00042) if joint == 2 else (0.0034, 0.0015, 0.0003))
+            wide, pitch, deep = ((0.0075, 0.0026, 0.00018) if joint == 1 else (0.0052, 0.0019, 0.00028) if joint == 2 else (0.0034, 0.0015, 0.0002))
             near = np.exp(-((along / wide) ** 2)) * (1 - smooth(0.011, 0.017, off))
-            lines = np.exp(-((((along / pitch + 1.3 * (wobble - 0.5)) % 1.0) - 0.5) / 0.2) ** 2)
-            fold = near * lines * (0.35 + 0.65 * back)
+            lines = np.exp(-((((along / pitch + 2.6 * (wobble - 0.5)) % 1.0) - 0.5) / 0.2) ** 2)
+            fold = near * lines * (0.35 + 0.65 * back) * broken
             knuckles = np.maximum(knuckles, np.exp(-((along / 0.0085) ** 2)) * (1 - smooth(0.012, 0.02, off)) * back)
             height -= deep * fold
             creased = np.maximum(creased, fold)
@@ -175,25 +204,32 @@ def skin(made, out, quality):
     web = cloudy(points, (700, 700, 700), 11, 3)
     net = np.abs(cloudy(points, (330, 330, 330), 5, 2) - 0.5) * 2.0
     height -= 0.0005 * between
-    height += 0.00009 * (web - 0.5) - 0.00012 * (1 - smooth(0.0, 0.12, net)) * back
+    height += 0.00009 * (web - 0.5) - 0.00005 * (1 - smooth(0.0, 0.12, net)) * back
     nails = nail[inside]
     rim = np.clip(nails * (1.0 - nails) * 4.0, 0.0, 1.0)
     height += 0.00022 * smooth(0.4, 0.9, nails) - 0.0004 * rim
+    scars = scarred(points, bones, palm, back, wobble)
+    height += 0.0001 * scars
     blotch = cloudy(points, (38, 38, 38), 7)
     fine = cloudy(points, (420, 420, 420), 13, 3)
+    pores = smooth(0.62, 0.78, noise(points, (950, 950, 950), 89))
+    smudge = smooth(0.52, 0.6, 0.7 * cloudy(points, (75, 75, 75), 97, 3) + 0.3 * fine)
+    nail_rims = smooth(0.02, 0.3, nails) * (1 - smooth(0.6, 0.95, nails))
     hidden = smooth(0.2, 0.75, 1.0 - shade[inside])
-    coal = 0.16 + 0.42 * smooth(0.42, 0.7, blotch) + 0.8 * creased + 0.4 * hidden + 0.08 * on_finger + 0.34 * between + 0.9 * rim + 0.35 * (fine - 0.5)
+    coal = 0.12 + 0.36 * smooth(0.42, 0.7, blotch) + 0.3 * smudge + 0.95 * creased + 0.4 * hidden + 0.08 * on_finger + 0.6 * between + 0.9 * np.maximum(rim, nail_rims) + 0.25 * pores + 0.35 * (fine - 0.5)
+    coal = coal * (1 - 0.7 * scars)
     under_the_nail = smooth(0.35, 0.6, cloudy(points, (520, 520, 520), 61, 2)) * smooth(0.3, 0.9, nails)
     coal = np.clip(coal * (1.0 - 0.3 * smooth(0.5, 0.95, nails)) + 0.3 * under_the_nail, 0.0, 1.0)
     tone = photo[inside]
     tone = (tone / tone.mean(axis=0)) ** 1.5 * SKIN
-    red = np.clip(knuckles + 0.4 * smooth(0.5, 0.75, cloudy(points, (55, 55, 55), 67, 3)), 0.0, 1.0)[:, None]
+    red = np.clip(0.7 * knuckles + 0.3 * smooth(0.5, 0.75, cloudy(points, (55, 55, 55), 67, 3)), 0.0, 1.0)[:, None]
     sallow = smooth(0.45, 0.7, cloudy(points, (30, 30, 30), 71, 3))[:, None]
     pale = 0.7 * smooth(0.5, 0.72, cloudy(points, (85, 85, 85), 73, 3))[:, None]
     tone = tone * (1 + (WARM - 1) * red) * (1 + (SALLOW - 1) * sallow) * (1 + (PALE - 1) * pale)
     tone = tone * (1 - 0.75 * smooth(0.3, 0.9, nails)[:, None]) + NAIL * 0.75 * smooth(0.3, 0.9, nails)[:, None]
     tone = tone * (1 - 0.9 * coal[:, None]) + COAL * 0.9 * coal[:, None]
-    tone = tone * (0.5 + 0.5 * shade[inside])[:, None]
+    tone = tone * (1 - 0.55 * scars[:, None]) + SCAR * 0.55 * scars[:, None]
+    tone = tone * ((0.5 + 0.5 * shade[inside]) * (1 - 0.45 * between))[:, None]
     rough = 0.97 - 0.03 * smooth(0.4, 0.7, cloudy(points, (60, 60, 60), 23, 2)) + 0.03 * coal - 0.3 * smooth(0.5, 0.9, nails) * (1 - coal)
     colour = np.zeros((size, size, 3))
     colour[inside] = encoded(tone)
@@ -222,40 +258,47 @@ def sleeve(out, size, quality):
     long_m = (SLEEVE_END - CUFF_AT) * FOREARM_M
     along = long_m * v ** (1.0 / SLEEVE_POWER)
     round_m = u * ROUND_M
+    turn, girth = 2.0 * np.pi * u, ROUND_M / (2.0 * np.pi)
+    tube = np.stack([(girth * np.cos(turn)).ravel(), (girth * np.sin(turn)).ravel(), along.ravel()], axis=1)
     flat = np.stack([round_m.ravel(), along.ravel(), np.zeros(size * size)], axis=1)
-    field = lambda scale, seed, octaves=4: cloudy(flat, scale, seed, octaves).reshape(size, size)
+    field = lambda scale, seed, octaves=4: cloudy(tube, scale, seed, octaves).reshape(size, size)
     warp, weft = np.floor(round_m / THREAD_M), np.floor(along / THREAD_M)
     over = ((warp + weft) % 2.0) * 2.0 - 1.0
     thick_warp = lattice(np.stack([warp, warp * 0, warp * 0], axis=-1).astype(np.int64), 3)
     thick_weft = lattice(np.stack([weft, weft * 0, weft * 0], axis=-1).astype(np.int64), 5)
     weave = WEAVE_M * over * np.sin(np.pi * (round_m / THREAD_M % 1.0)) * np.sin(np.pi * (along / THREAD_M % 1.0))
     weave *= 0.8 + 0.4 * np.where(over > 0, thick_warp, thick_weft)
-    crumple = field((60, 190, 1), 9, 3)
-    creases = 0.0015 * (crumple - 0.5) + 0.0007 * (field((150, 320, 1), 31, 2) - 0.5)
+    round_the_arm = SOFT_FOLD_M * (field((9, 9, 75), 9, 2) - 0.5)
     hem = 0.0006 * (1 - smooth(0.012, 0.014, along)) + 0.0004 * (1 - smooth(0.0, 0.0015, np.abs(along - 0.012)))
     stitch = np.exp(-(((along - 0.0095) / 0.0006) ** 2)) * (((round_m / 0.0032) % 1.0) < 0.62)
     seam_at = np.abs(u - 0.75) * ROUND_M
     seam = 0.0005 * np.exp(-((seam_at / 0.0022) ** 2)) - 0.0003 * np.exp(-(((seam_at - 0.0035) / 0.0006) ** 2)) * (((along / 0.0032) % 1.0) < 0.62)
-    fine = weave + creases + hem - 0.0003 * stitch + seam + wrinkles(u, v)
+    pucker = 0.0002 * np.sin(2.0 * np.pi * along / 0.0085 + 5.0 * field((9, 9, 40), 31, 1)) * np.exp(-((seam_at / 0.009) ** 2))
+    thread_ends = 0.0012 + 0.0055 * lattice(np.stack([np.floor(warp / 2.0), warp * 0, warp * 0], axis=-1).astype(np.int64), 53) ** 2
+    frayed = along < thread_ends
+    loose = frayed & (np.floor(warp / 2.0) % 2.0 == 0.0)
+    fine = weave + round_the_arm + hem - 0.0003 * stitch + seam + pucker + wrinkles(u, v) - 0.0003 * (frayed & ~loose)
     big = big_folds(u, v) + wrinkles(u, v)
     wide = round(30 * (size / 1024) ** 2)
     round_about = blurred(big, wide)
-    valley = np.clip((round_about - big) / 0.003, 0.0, 1.0)
-    ridge = np.clip((big - round_about) / 0.003, 0.0, 1.0)
-    blotch = field((16, 16, 1), 7)
-    smear = field((45, 12, 1), 17, 3)
-    thread = 0.95 + 0.1 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M
-    faded = smooth(0.4, 0.75, field((22, 14, 1), 47, 3))
+    valley = np.clip((round_about - big) / 0.0025, 0.0, 1.0)
+    ridge = np.clip((big - round_about) / 0.0025, 0.0, 1.0)
+    blotch = field((16, 16, 16), 7)
+    smear = field((40, 40, 14), 17, 3)
+    slub = 0.5 * cloudy(flat, (700, 22, 1), 59, 2).reshape(size, size) + 0.5 * cloudy(flat, (22, 700, 1), 61, 2).reshape(size, size)
+    thread = 0.95 + 0.1 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M + 0.7 * (slub - 0.5)
+    faded = smooth(0.4, 0.75, field((20, 20, 14), 47, 3))
     tone = LINEN[None, None, :] * (thread * (0.85 + 0.45 * faded + 0.35 * ridge))[..., None]
-    stain = smooth(0.52, 0.78, field((9, 9, 1), 41))
+    stain = smooth(0.52, 0.78, field((9, 9, 9), 41))
     tone = tone * (1 - 0.6 * stain[..., None]) + SWEAT * 0.6 * stain[..., None]
     cuff = 1 - smooth(0.0, 0.07, along)
-    under = np.exp(-((((u - 0.75 + 0.5) % 1.0 - 0.5) / 0.2) ** 2))
-    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.4 * valley + 0.25 * under + 0.3 * smooth(0.0002, 0.0005, -creases) - 0.25 * ridge
+    rubbed = lambda at: np.exp(-((((u - at + 0.5) % 1.0 - 0.5) / 0.2) ** 2))
+    under = rubbed(0.75)
+    elbow = rubbed(CROOK + 0.5) * np.exp(-(((v - ELBOW) / 0.12) ** 2))
+    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.4 * valley + 0.25 * under + 0.4 * elbow + 0.15 * np.exp(-((seam_at / 0.004) ** 2)) - 0.25 * ridge
     coal = np.clip(coal, 0.0, COAL_MOST)
     tone = tone * (1 - 0.86 * coal[..., None]) + COAL * 0.86 * coal[..., None]
-    frayed = (1 - smooth(0.0, 0.004, along)) * (field((900, 300, 1), 53, 2) > 0.55)
-    tone = tone * (1 - frayed[..., None]) + LINEN * 1.5 * frayed[..., None]
+    tone = np.where(loose[..., None], LINEN * 1.5, np.where(frayed[..., None], COAL * 0.6, tone))
     shade = 1.0 - 0.3 * valley
     tone = tone * (0.6 + 0.4 * shade)[..., None]
     down_m = long_m / SLEEVE_POWER * v ** (1.0 / SLEEVE_POWER - 1.0) / size

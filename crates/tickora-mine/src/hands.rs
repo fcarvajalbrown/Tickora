@@ -31,11 +31,12 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [60.0, 19.0, -18.0];
+const CAN_REST: [f64; 3] = [57.0, 19.0, -19.0];
+const CAN_LEANS: f64 = 24.0;
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
-const CAN_SET_DOWN: [f64; 3] = [-26.0, -11.0, -40.0];
+const CAN_SET_DOWN: [f64; 3] = [-23.0, -11.0, -39.0];
 const CAN_YAW: f64 = -100.0;
-const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 2.5, 18.0];
+const CAN_AT_THE_FILLER: [f64; 3] = [9.0, 2.5, 19.0];
 const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
@@ -99,6 +100,7 @@ pub struct Pose {
     pub lamp: [f64; 3],
     pub carrying: Option<[f64; 3]>,
     pub pouring: f64,
+    pub leaning: f64,
     pub reaching: Option<[f64; 3]>,
     pub propping: Option<[f64; 3]>,
     pub cranking: Option<f64>,
@@ -249,6 +251,8 @@ pub fn pose(mine: &impl Bearer, tick: u64, lamp_on: bool) -> Pose {
         _ => (0.0, CAN_REACH.map(|v| v * reach), 0.0),
     };
     let set_down = grasp.max(can_below);
+    let hangs = (3.0 * set_down).max(pouring / CAN_POURS).max(0.4 * reach);
+    let leaning = CAN_LEANS * (1.0 - hangs).max(0.0);
     let carrying = ((player.cans > 0 || last_poured) && !mine.carries_a_prop()).then(|| {
         [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_ahead[i] + CAN_SET_DOWN[i] * set_down)
     });
@@ -282,6 +286,7 @@ pub fn pose(mine: &impl Bearer, tick: u64, lamp_on: bool) -> Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i] + LAMP_BELOW[i] * lamp_below),
         carrying,
         pouring,
+        leaning,
         propping,
         reaching,
         cranking,
@@ -711,7 +716,7 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     }
     if let Some(offset) = pose.carrying.filter(|_| pose.cranking != Some(1.0)) {
         scene.instances.extend(carried_can().map(|mesh| {
-            let mut instance = held_at(mesh, offset, 0.0);
+            let mut instance = held_at(mesh, offset, pose.leaning);
             instance.rotation.roll = -pose.pouring;
             instance
         }));
@@ -1556,9 +1561,12 @@ mod tests {
         }
     }
 
-    fn pieces_below(flesh: &Primitive, bar: &Bar) -> Vec<Vec<[f64; 3]>> {
+    fn pieces_below(
+        flesh: &Primitive,
+        seen_from: impl Fn([f64; 3]) -> [f64; 3],
+    ) -> Vec<Vec<[f64; 3]>> {
         let key = |vertex: u32| flesh.positions[vertex as usize].map(|v| (v * 1_000.0) as i64);
-        let seen = |vertex: u32| bar.seen(flesh.positions[vertex as usize].map(f64::from));
+        let seen = |vertex: u32| seen_from(flesh.positions[vertex as usize].map(f64::from));
         let mut piece_of: BTreeMap<[i64; 3], usize> = BTreeMap::new();
         let mut pieces: Vec<BTreeMap<[i64; 3], [f64; 3]>> = Vec::new();
         for face in flesh.indices.chunks(3) {
@@ -1594,7 +1602,7 @@ mod tests {
         let bar = Bar::of(can);
         assert!(bar.half.iter().all(|half| (0.7..1.3).contains(half)));
         let under = |at: &[f64; 3]| at[1].abs() < bar.half[0] && at[2] < -bar.half[1];
-        let mut fingers: Vec<(f64, f64, f64, f64)> = pieces_below(flesh_of(arm), &bar)
+        let mut fingers: Vec<(f64, f64, f64, f64)> = pieces_below(flesh_of(arm), |at| bar.seen(at))
             .into_iter()
             .filter(|piece| piece.iter().any(under))
             .map(|piece| {
@@ -1641,6 +1649,7 @@ mod tests {
             let hand = [0, 1, 2].map(|i| CAN_REST[i] + CAN_AT_THE_FILLER[i] * share);
             for at in arm.primitives.iter().flat_map(|part| &part.positions) {
                 let at = rolled(at.map(f64::from), -CAN_POURS * share);
+                let at = pitched(at, -CAN_LEANS * (1.0 - share));
                 let [depth, right, up] = [0, 1, 2].map(|i| (hand[i] + at[i]) * SCALE);
                 let on_screen = (0.0..NEAR_PLANE).contains(&depth)
                     && right.abs() < depth * half_width
@@ -1675,6 +1684,237 @@ mod tests {
         let forearm = unit([0, 1, 2].map(|i| cuff[i] - further[i]));
         let bend = dot(hand, forearm).clamp(-1.0, 1.0).acos().to_degrees();
         assert!(bend < MOST_DEGREES, "the wrist bends {bend} degrees");
+    }
+
+    fn surface(part: &Primitive, steps: u32) -> Vec<[f64; 3]> {
+        let mut points = Vec::new();
+        for face in part.indices.chunks(3) {
+            let corners = [0, 1, 2].map(|i| part.positions[face[i] as usize].map(f64::from));
+            for (first, second) in (0..=steps).flat_map(|a| (0..=steps - a).map(move |b| (a, b))) {
+                let [a, b] = [first, second].map(|part| f64::from(part) / f64::from(steps));
+                let shares = [a, b, 1.0 - a - b];
+                points.push([0, 1, 2].map(|i| (0..3).map(|k| corners[k][i] * shares[k]).sum()));
+            }
+        }
+        points
+    }
+
+    struct Wire {
+        middle: Vec<[f64; 3]>,
+    }
+
+    impl Wire {
+        const HALF_CM: f64 = 0.12;
+        const TOP_PART_CM: f64 = 4.0;
+        const HALF_WIDE_CM: f64 = 3.4;
+        const STEP_CM: f64 = 0.3;
+
+        fn of(lantern: &Mesh) -> Self {
+            let brass = (lantern.primitives.iter())
+                .find(|part| part.material == "hand_lantern")
+                .expect("the lantern has its brass");
+            let points = surface(brass, 8);
+            let top = points.iter().map(|at| at[2]).fold(f64::MIN, f64::max);
+            let mut slices: BTreeMap<i64, ([f64; 3], [f64; 3])> = BTreeMap::new();
+            for at in points {
+                if at[2] < top - Self::TOP_PART_CM || at[1].abs() > Self::HALF_WIDE_CM {
+                    continue;
+                }
+                let slice = (at[1] / Self::STEP_CM).round() as i64;
+                let (low, high) = slices.entry(slice).or_insert((at, at));
+                *low = [0, 1, 2].map(|i| low[i].min(at[i]));
+                *high = [0, 1, 2].map(|i| high[i].max(at[i]));
+            }
+            let middle = (slices.into_values())
+                .map(|(low, high)| [0, 1, 2].map(|i| f64::midpoint(low[i], high[i])))
+                .collect();
+            Self { middle }
+        }
+
+        fn gap(&self, at: [f64; 3]) -> f64 {
+            let away = |ends: &[[f64; 3]]| {
+                let line = [0, 1, 2].map(|i| ends[1][i] - ends[0][i]);
+                let off = [0, 1, 2].map(|i| at[i] - ends[0][i]);
+                let share = (dot(off, line) / dot(line, line)).clamp(0.0, 1.0);
+                let rest = [0, 1, 2].map(|i| off[i] - line[i] * share);
+                dot(rest, rest).sqrt()
+            };
+            self.middle.windows(2).map(away).fold(f64::MAX, f64::min) - Self::HALF_CM
+        }
+
+        fn seen(&self, at: [f64; 3]) -> [f64; 3] {
+            let apart = |middle: &[f64; 3]| (middle[1] - at[1]).abs();
+            let near = (self.middle.iter())
+                .min_by(|a, b| apart(a).total_cmp(&apart(b)))
+                .expect("the wire has a middle");
+            [at[1], at[0] - near[0], at[2] - near[2]]
+        }
+    }
+
+    fn least(points: &[[f64; 3]], of: impl Fn([f64; 3]) -> f64) -> f64 {
+        points.iter().map(|at| of(*at)).fold(f64::MAX, f64::min)
+    }
+
+    #[test]
+    fn the_wire_of_the_lantern_lies_in_the_crook_of_four_closed_fingers() {
+        const A_FINGERS_LENGTH_CM: f64 = 8.0;
+        const BELOW_THE_WEBS_CM: f64 = 0.8;
+        const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
+        let assets = assets();
+        let wire = Wire::of(&assets.lantern);
+        assert!(wire.middle.len() > 15, "{:?}", wire.middle);
+        let flesh = flesh_of(&assets.lamp_arm);
+        let skin = surface(flesh, 4);
+        let below = |at: [f64; 3]| {
+            let [across, ahead, high] = wire.seen(at);
+            [across, ahead, high + BELOW_THE_WEBS_CM]
+        };
+        let mut fingers: Vec<(f64, f64, f64)> = pieces_below(flesh, below)
+            .into_iter()
+            .filter(|piece| piece.iter().any(|at| at[1] > 0.6 && at[2] > -1.5))
+            .filter(|piece| least(piece, |at| at[1]) > -A_FINGERS_LENGTH_CM)
+            .map(|piece| {
+                let across = piece.iter().map(|at| at[0]).sum::<f64>() / piece.len() as f64;
+                let strip = (skin.iter().copied())
+                    .filter(|at| (at[1] - across).abs() < 0.7)
+                    .collect::<Vec<_>>();
+                let behind = least(&piece, |at| at[1]);
+                (across, least(&strip, |at| wire.gap(at)), behind)
+            })
+            .collect();
+        fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(fingers.len(), 4, "{fingers:?}");
+        for (finger, (_, gap, behind)) in fingers.iter().enumerate() {
+            assert!((-0.35..0.3).contains(gap), "{fingers:?}");
+            let furthest = if LONG_FINGERS.contains(&finger) {
+                -0.2
+            } else {
+                0.3
+            };
+            assert!(*behind < furthest, "{fingers:?}");
+        }
+        for pair in fingers.windows(2) {
+            let apart = pair[1].0 - pair[0].0;
+            assert!((1.2..2.8).contains(&apart), "{fingers:?}");
+        }
+    }
+
+    #[test]
+    fn no_finger_and_no_thumb_goes_through_the_wire_of_the_lantern() {
+        let assets = assets();
+        let wire = Wire::of(&assets.lantern);
+        let skin = surface(flesh_of(&assets.lamp_arm), 4);
+        let deepest = least(&skin, |at| wire.gap(at));
+        assert!(deepest > -0.35, "{deepest} cm");
+    }
+
+    #[test]
+    fn the_wrist_under_the_lantern_is_nearly_straight() {
+        const MOST_DEGREES: f64 = 35.0;
+        const BACK_OF_THE_HAND_CM: f64 = 1.5;
+        let assets = assets();
+        let wire = Wire::of(&assets.lantern);
+        let skin = surface(flesh_of(&assets.lamp_arm), 2);
+        let slice = |near: f64, far: f64| {
+            let chosen: Vec<[f64; 3]> = (skin.iter().copied())
+                .filter(|at| (near..far).contains(&-wire.seen(*at)[1]))
+                .collect();
+            let top = -least(&chosen, |at| -at[2]);
+            let back: Vec<[f64; 3]> = (chosen.into_iter())
+                .filter(|at| at[2] > top - BACK_OF_THE_HAND_CM)
+                .collect();
+            [0, 1, 2].map(|i| back.iter().map(|at| at[i]).sum::<f64>() / back.len() as f64)
+        };
+        let [knuckles, heel] = [slice(1.0, 2.0), slice(6.0, 7.0)];
+        let sleeve = sleeve_of(&assets.lamp_arm).unwrap();
+        let rings = rings(sleeve);
+        let [cuff, further] = [0.05, 0.35].map(|part| middle_of(sleeve, &ring_at(&rings, part).1));
+        let hand = unit([0, 1, 2].map(|i| knuckles[i] - heel[i]));
+        let forearm = unit([0, 1, 2].map(|i| cuff[i] - further[i]));
+        let bend = dot(hand, forearm).clamp(-1.0, 1.0).acos().to_degrees();
+        assert!(bend < MOST_DEGREES, "the wrist bends {bend} degrees");
+    }
+
+    #[test]
+    fn the_sleeve_of_the_lamp_hand_is_cut_outside_the_picture() {
+        let half_width = (40.0_f64).to_radians().tan();
+        let half_height = half_width * 9.0 / 16.0;
+        let near = NEAR_PLANE / SCALE;
+        let sleeve = sleeve_of(&assets().lamp_arm).unwrap();
+        for lowered in [0.0, 0.5, 1.0] {
+            let hand = [0, 1, 2].map(|i| LAMP_REST[i] + LAMP_LOWERED[i] * lowered);
+            let placed = |vertex: u32| {
+                let at = sleeve.positions[vertex as usize].map(f64::from);
+                [0, 1, 2].map(|i| hand[i] + at[i])
+            };
+            for face in sleeve.indices.chunks(3) {
+                for (from, to) in [(face[0], face[1]), (face[1], face[2]), (face[2], face[0])] {
+                    let [from, to] = [placed(from), placed(to)];
+                    if (from[0] < near) == (to[0] < near) {
+                        continue;
+                    }
+                    let share = (near - from[0]) / (to[0] - from[0]);
+                    let [right, up] = [1, 2].map(|i| from[i] + (to[i] - from[i]) * share);
+                    let on_screen =
+                        right.abs() < near * half_width && up.abs() < near * half_height;
+                    assert!(!on_screen, "{lowered}: cut at {right} {up}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn at_least_three_fingers_on_the_can_are_seen_from_the_eye() {
+        const POINTS_OF_A_FINGER: usize = 3;
+        const IN_FRONT_CM: f64 = 0.15;
+        let [arm, can] = carried_can();
+        let bar = Bar::of(can);
+        let flesh = flesh_of(arm);
+        let on_the_picture = |at: [f32; 3]| {
+            let at = pitched(at.map(f64::from), -CAN_LEANS);
+            let [depth, right, up] = [0, 1, 2].map(|i| CAN_REST[i] + at[i]);
+            [right / depth, up / depth, 1.0 / depth]
+        };
+        let faces: Vec<[[f64; 3]; 3]> = (std::iter::once(flesh).chain(&can.primitives))
+            .flat_map(|part| {
+                part.indices.chunks(3).map(move |face| {
+                    [0, 1, 2].map(|i| on_the_picture(part.positions[face[i] as usize]))
+                })
+            })
+            .collect();
+        let hidden = |at: [f64; 3]| {
+            faces.iter().any(|[a, b, c]| {
+                let twice = |p: &[f64; 3], q: &[f64; 3], r: &[f64; 3]| {
+                    (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1])
+                };
+                let whole = twice(a, b, c);
+                if whole.abs() < 1e-9 {
+                    return false;
+                }
+                let shares = [twice(&at, b, c), twice(a, &at, c), twice(a, b, &at)];
+                let shares = shares.map(|share| share / whole);
+                let nearness = shares[0] * a[2] + shares[1] * b[2] + shares[2] * c[2];
+                shares.iter().all(|share| *share >= 0.0)
+                    && 1.0 / nearness < 1.0 / at[2] - IN_FRONT_CM
+            })
+        };
+        let under = |at: &[f64; 3]| at[1].abs() < bar.half[0] && at[2] < -bar.half[1];
+        let points: Vec<usize> = pieces_below(flesh, |at| bar.seen(at))
+            .into_iter()
+            .filter(|piece| piece.iter().any(under))
+            .map(|piece| {
+                let across = piece.iter().map(|at| at[0]).sum::<f64>() / piece.len() as f64;
+                (flesh.positions.iter())
+                    .filter(|at| {
+                        let [along, beside, high] = bar.seen(at.map(f64::from));
+                        (along - across).abs() < 1.0 && beside > 0.6 && high > -1.0
+                    })
+                    .filter(|at| !hidden(on_the_picture(**at)))
+                    .count()
+            })
+            .collect();
+        let fingers = points.iter().filter(|seen| **seen >= POINTS_OF_A_FINGER);
+        assert!(fingers.count() >= 3, "{points:?}");
     }
 
     #[test]

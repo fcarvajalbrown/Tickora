@@ -1887,3 +1887,14 @@ On `overnight/generator`; `docs/design/near-things.md`, "The generator". Made an
 | Question | Options | Taken | What Amnesia does | Undo |
 | --- | --- | --- | --- | --- |
 | Distance at which generator, wagon, cage and the like take their coarser form | a. 7 m (recommended: at 4.2 m the dial of the generator had ten corners, and the wagon was seen to change). b. 4.2 m, as first built | a. More triangles in a frame; the time is not measured | HPL2 keeps one form for most things; HPL3's distances are not known to us | `CLOSE_CM` in `look/near.rs` |
+
+## Both hands and the sleeve (open, for Felipe)
+
+On `overnight/hand`; `docs/design/near-things.md`, "Both hands and the sleeve, made again". Sent to GitHub as run 52532079442, not seen yet. In The Bunker's store pictures fingers close round the thing held and stand apart, and dirt lies in the creases.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the fingers of the right hand come into view | a. Fist and can lean 24 degrees towards the eye, 3 cm nearer and 1 lower (recommended: by reckoning all four fingers are seen, and the hold stays as tested; the can no longer hangs quite straight, but its foot is below the picture). b. The can turned so that its handle runs ahead: the pour and the spout must be made again. c. As before, only the first two fingers seen | a. | `CAN_LEANS` 0 and `CAN_REST` `[60, 19, -18]`, `CAN_SET_DOWN` `[-26, -11, -40]`, `CAN_AT_THE_FILLER` `[6, 2.5, 18]` in `hands.rs` |
+| How the left hand holds the lantern | a. The wire as it is, each finger closed on its own part of the arch (recommended: lantern and light do not move). b. A wooden grip or a flat top on the wire: an easier hold, but another lantern | a. | `hand_lamp` in `tools/hand/holds.py` |
+| Which arms get the new sleeve | a. All four (recommended: they share one picture, whose folds must lie on those of the mesh). b. Only the two always seen | a. | the names after `arm` in `tools/near_things/build.sh` |
+| Scars on the skin | a. Six thin pale ones, on both hands alike (recommended: one picture serves both). b. None | a. | `SCARS` in `tools/hand/paint.py` |
