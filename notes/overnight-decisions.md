@@ -1976,3 +1976,10 @@ On `overnight/fists`; `docs/design/near-things.md`, "Fists with knuckles". Seen 
 | How many triangles an arm has | a. 7,928, all the new ones in the hand (recommended: round fingers, knuckles in the outline). b. 6,324 as before, knuckles only in the normal map | a. | Knuckles stand in the outline of the hand (`steam-1`); its triangles are not known to us | `FLESH_TRIANGLES` in `tools/hand/form.py`, `ARM_TRIANGLES` in `hands.rs` |
 | How steep the arm on the can comes in | a. From below, 0.42 down for each step to the right while pouring, steeper too while carrying (recommended: one mesh serves both). b. Nearly level, as before | a. | No picture of pouring in our references | `forearm` and `second` of `hand_carry` in `holds.py` |
 | How strong veins and tendons are | a. Seen at once in side light (recommended: a working man's hand). b. Half as strong, calmer | a. | Tendons and knuckles show in broad light bands (`steam-1`) | `TENDON_M`, `KNUCKLE_M` in `form.py`, `veins` in `paint.py` |
+
+## The hanging lamp, after the fifteenth judge (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| The inside of a lamp's shade | a. White enamel lit by the bulb (recommended). b. Dark metal as before | a. | `steam-0`: the inside of the shade is bright, the bulb hardly brighter | `lining` in `look/hung.rs`, `ENAMEL` in `look/mod.rs` |
+| How strong the bulb's glow is from near | a. 40 of 100 of before, so that the shade is seen (recommended). b. As before, a round smudge over the shade | a. | A small glow, the shade's outline stays | `NEAR_BULB` in `look/mod.rs` |
