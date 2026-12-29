@@ -2,9 +2,9 @@
   "format": "tickora-material",
   "version": 0,
   "color": [
-    1.0,
-    1.0,
-    1.0
+    0.5,
+    0.6,
+    0.64
   ],
   "color_picture": "textures/near_can.jpg",
   "metal": 1.0,

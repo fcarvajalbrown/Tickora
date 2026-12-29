@@ -1929,3 +1929,10 @@ On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds,
 | How the sleeves run past the elbow | a. Straight, the elbow outside the picture (recommended: no groove). b. Bent, with a lower fold | a. | The sleeve leaves the picture without an elbow (`steam-1`, `steam-4`) | `held_arm` in `hands.rs` |
 | Who makes the round shade of the hanging lamp | a. The game lays it over the kit's own, near the eye (recommended: another agent holds the kit's tools). b. The kit makes its shade rounder: fewer triangles, later | a. | Not looked up | `hung.rs`, `ceiling_lamps` in `look/mod.rs` |
 | What the can's cap is | a. A round lid with a bail, without the lever (recommended: reads at once). b. The model's cap whole, which takes triangles from the handle | a. | The Bunker's fuel can has round screw caps (`steam-3`) | `cap.py` |
+
+## Flame and can, after they were seen in the game (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How bright the lantern's flame is | a. 13.0, 6.4, 1.5: a small glow in the glass (recommended). b. 3.6, 2.1, 0.66: no glow, looks cut out of paper. c. As before: glow over the whole lantern | a. | `steam-4` of The Bunker: a small flame, a little light in the glass, dark metal | `FLAME_LIT` in `hands.rs` |
+| How red the can is | a. Its paint times 0.5, 0.6, 0.64, a dirty red (recommended). b. The full red, easier to see from afar | a. | The Bunker's fuel cans are worn and dull, but still stand out | `near_can` in `DULL`, `tools/hand/paint.py`, and `near_can.material.json` |
