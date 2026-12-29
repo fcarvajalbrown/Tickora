@@ -307,6 +307,51 @@ def steps_of(mine, tile, level, levels):
     return found
 
 
+def rock_kind(name):
+    return name.split("_", 2)[2].rsplit("_", 1)[0]
+
+
+def family(spec, name):
+    kind = spec["walls"]["kinds"][rock_kind(name)]
+    return kind["material"], kind.get("coal_top_cm"), name.startswith("look_rock_")
+
+
+def of_loose_rock(spec, name):
+    kind = spec["walls"]["kinds"][rock_kind(name)]
+    return "made" not in kind and kind["paint"] != "brick"
+
+
+def walls_by_side(mine):
+    return {(tile, side): name for tile in mine.tiles for side, name in named_walls(mine, tile)}
+
+
+def named_walls(mine, tile):
+    names = iter(piece[0] for piece in walls_of(mine, tile, 0.0) if piece[0].startswith(("look_wall_", "look_rock_")))
+    return [(side, next(names)) for side, rock in enumerate(mine.rock_sides(tile)) if rock]
+
+
+def joints_of(mine, tile, seen):
+    found = []
+    for side in range(4):
+        here = seen.get((tile, side))
+        if here is None:
+            continue
+        right = (side + 1) % 4
+        way, there = "in", seen.get((tile, right))
+        if there is None:
+            beside = (tile[0] + SIDES[right][0], tile[1] + SIDES[right][1])
+            way, there = "line", seen.get((beside, side))
+            if there is None or family(mine.spec, here) == family(mine.spec, there):
+                continue
+        rocks = [name for name in (here, there) if of_loose_rock(mine.spec, name)]
+        if not rocks:
+            continue
+        row, column = CORNERS[side]
+        pick = (tile[0] + tile[1] + side) % mine.spec["joints"]["variants"]
+        found.append([f"look_joint_{way}_{rock_kind(rocks[0])}_{letter(pick)}", -row * HALF_CM, column * HALF_CM, 0.0, (side * 90.0 + 180.0) % 360.0])
+    return found
+
+
 def plates_of(mine, tile):
     if not mine.place(tile).get("plates") or not mine.straight(tile):
         return []
@@ -386,6 +431,9 @@ def laid(spec, root):
         lamps[key] = levels[tile] if levels[tile] <= hung["roof_up_to_cm"] else float(hung["level_cm"])
         if not any(piece[0] == hung["piece"] for piece in tiles[key]):
             tiles[key].append([hung["piece"], 0.0, 0.0, lamps[key] - hung["level_cm"], cable_yaw(mine, tile)])
+    seen = walls_by_side(mine)
+    for tile in mine.tiles:
+        tiles[f"{tile[0]},{tile[1]}"].extend(joints_of(mine, tile, seen))
     return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps, "cleared": cleared(mine)}
 
 

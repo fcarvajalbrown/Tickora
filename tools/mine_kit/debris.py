@@ -9,17 +9,20 @@ SEED = 971
 HALF = walls.TILE_CM / 2.0
 CORNERS = ((1, 1), (-1, 1), (-1, -1), (1, -1))
 SMALL_CM = 10.0
+LIP_CORNERS = 14
 BLOTS_CM = (5.0, 9.0, 17.0)
 NOTHING = np.zeros((0, 3, 12))
-LIP_CM = (7.0, 30.0)
-LIP_MOST = 30
+LIP_LARGE_CM = (20.0, 27.0)
+LIP_SMALL_CM = (7.0, 11.0)
+LIP_LARGE_EVERY = 3
+LIP_MOST = 9
 LIP_LOWEST_CM = -13.0
 LIP_OUT_CM = (2.0, 8.0)
-LIP_BARE = 0.25
-LIP_BARE_CM = (16.0, 36.0)
+LIP_BARE = 0.7
+LIP_BARE_CM = (18.0, 48.0)
 LIP_SEEN_FAR_CM = 13.0
-LIP_TONE = (0.15, 0.62, 0.2)
-LIP_SHADE = (0.24, 0.42)
+LIP_TONE = (0.5, 0.45, 0.05)
+LIP_SHADE = (0.16, 0.26)
 REACH_CM = 33.0
 FIRST_CM = (13.0, 22.0)
 CRUMB_CM = (4.0, 15.0)
@@ -43,7 +46,7 @@ def painted(rng, corners, tone, shade):
 
 
 def corners_of(long_cm, level):
-    return 10 if level == 0 and long_cm >= SMALL_CM else 7
+    return 10 if level == 0 and long_cm >= SMALL_CM else SMALL_CORNERS
 
 
 def together(made):
@@ -53,15 +56,15 @@ def together(made):
 def lip(seed, level):
     rng = np.random.default_rng([SEED, 1, *seed])
     along, made = -HALF + rng.uniform(0.0, 12.0), []
-    for _ in range(LIP_MOST):
-        long = LIP_CM[0] + (LIP_CM[1] - LIP_CM[0]) * rng.uniform() ** 1.8
-        size = (long * rng.uniform(0.5, 0.9), long * rng.uniform(0.5, 0.85), long)
-        lean, twist = rng.uniform(-25.0, 25.0, 2)
-        out, up, shade = rng.uniform(*LIP_OUT_CM), rng.uniform(-5.0, 0.0), rng.uniform(*LIP_SHADE)
+    for order in range(LIP_MOST):
+        long = rng.uniform(*(LIP_SMALL_CM if order % LIP_LARGE_EVERY else LIP_LARGE_CM))
+        size = (long * rng.uniform(0.85, 1.1), long * rng.uniform(0.6, 0.85), long)
+        lean, twist = rng.uniform(-12.0, 12.0, 2)
+        out, up, shade = rng.uniform(*LIP_OUT_CM), rng.uniform(-2.0, 1.0), rng.uniform(*LIP_SHADE)
         own = np.random.default_rng(rng.integers(2**32))
         middle = min(along + long / 2.0, HALF - long / 2.0)
         if level == 0 or level == 1 and long >= LIP_SEEN_FAR_CM:
-            stone = shapes.moved(forms.lump(own, size, corners_of(long, level)), shapes.turn("x", lean) @ shapes.turn("y", twist), np.array([out, up, middle]) / shapes.METRE)
+            stone = shapes.moved(forms.lump(own, size, LIP_CORNERS if level == 0 else SMALL_CORNERS), shapes.turn("x", lean) @ shapes.turn("y", twist), np.array([out, up, middle]) / shapes.METRE)
             stone[..., 1] += max(0.0, LIP_LOWEST_CM / shapes.METRE - float(stone[..., 1].min()))
             made.append(painted(own, stone, LIP_TONE, shade))
         bare = rng.uniform(*LIP_BARE_CM) * (rng.uniform() < LIP_BARE)

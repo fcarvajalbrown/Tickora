@@ -35,6 +35,10 @@ LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 FLAKE_SEED = 733
 STREAK_SEED = 739
 WEATHER_SEED = 743
+BEND_SEED = 751
+SPLIT_SEED = 757
+VEIN_WIDE = 0.012
+SPLIT_WANDER = 0.006
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
 
 
@@ -92,6 +96,8 @@ class Kit:
             return made.wall(kind, index, level)
         if parts[0] == "rock":
             return made.dense("_".join(parts[1:-1]), lay.LETTERS.index(parts[-1]), level)
+        if parts[0] == "joint":
+            return made.joint(parts[1], "_".join(parts[2:-1]), lay.LETTERS.index(parts[-1]), level)
         if parts[0] == "floor":
             return rock.floor(made, parts[1], f"{parts[2]}_{parts[3]}", lay.LETTERS.index(parts[4]), level, bare=lay.kept_bare(self.laid(), name))
         if parts[0] == "roof" and parts[1] == "step":
@@ -132,6 +138,8 @@ def budget(spec, name):
         return spec["walls"]["triangles"][by]
     if parts[0] == "rock":
         return spec["walls"]["triangles"]["dense"]
+    if parts[0] == "joint":
+        return spec["joints"]["triangles"]
     if parts[0] == "floor":
         return spec["floors"]["triangles"]
     if parts[0] == "roof" and parts[1] == "step":
@@ -287,6 +295,64 @@ def weathered(color, told, size):
     return np.clip(color * sharp[..., None] * (cold * (1.0 - warm) + ochre * warm), 0.0, 1.0)
 
 
+def bend(told, size):
+    rng = np.random.default_rng([BEND_SEED, size])
+    return [told["by"] * size * np.clip(waves(rng, size, size * told["waves"][1], size * told["waves"][0]), -2.0, 2.0) for _ in range(2)]
+
+
+def bent(picture, shifts):
+    size = len(picture)
+    down, across = np.meshgrid(np.arange(size), np.arange(size), indexing="ij")
+    row, column = down + shifts[0], across + shifts[1]
+    top, left = np.floor(row).astype(int), np.floor(column).astype(int)
+    low, right = (row - top)[..., None], (column - left)[..., None]
+    at = lambda one, two: picture[(top + one) % size, (left + two) % size]
+    return (at(0, 0) * (1.0 - right) + at(0, 1) * right) * (1.0 - low) + (at(1, 0) * (1.0 - right) + at(1, 1) * right) * low
+
+
+def without_veins(color, told, size):
+    fine = np.log(np.maximum(color @ LUMA, 1e-3))
+    proud = np.clip(fine - blurred(fine, size * VEIN_WIDE), 0.0, 1.0)
+    return color * np.exp(-told["veins"] * proud)[..., None]
+
+
+def read_picture(path):
+    with Image.open(path) as opened:
+        return np.asarray(opened.convert("RGB"), dtype=np.float64) / 255.0
+
+
+def bend_pictures(told, out, name, size):
+    shifts = bend(told, size)
+    for folder, ending, quality in (("textures", "", surface_bake.COLOUR_QUALITY), ("textures", "_surface", surface_bake.COLOUR_QUALITY), ("normals", "", surface_bake.BUMP_QUALITY)):
+        path = out / folder / f"{name}{ending}.jpg"
+        made = bent(read_picture(path), shifts)
+        if (folder, ending) == ("textures", ""):
+            made = without_veins(made, told, size)
+        surface_bake.saved(made, path, quality)
+
+
+def splits(told, size):
+    rng = np.random.default_rng([SPLIT_SEED, size])
+    down, across = np.meshgrid(np.arange(size) / size, np.arange(size) / size, indexing="ij")
+    depth = np.zeros((size, size))
+    for _ in range(told["count"]):
+        middle, start, long, wide = rng.uniform(), rng.uniform(), rng.uniform(*told["long"]), rng.uniform(*told["wide"])
+        turns = rng.uniform(0.0, 2.0 * np.pi, 2)
+        part = np.clip(((down - start) % 1.0) / long, 0.0, 1.0)
+        line = middle + SPLIT_WANDER * (np.sin(5.0 * part + turns[0]) + 0.4 * np.sin(17.0 * part + turns[1]))
+        away = np.abs((across - line + 0.5) % 1.0 - 0.5)
+        half = wide * np.sqrt(np.clip(4.0 * part * (1.0 - part), 0.0, 1.0))
+        depth = np.maximum(depth, np.clip(1.0 - away / np.maximum(half, 1e-9), 0.0, 1.0) * (half > 0.0))
+    return depth
+
+
+def split_bumps(bumps, depth, deep):
+    lie = bumps * 2.0 - 1.0
+    lie[..., 0] += deep * (np.roll(depth, -1, axis=1) - np.roll(depth, 1, axis=1)) / 2.0
+    lie[..., 1] -= deep * (np.roll(depth, -1, axis=0) - np.roll(depth, 1, axis=0)) / 2.0
+    return lie / np.maximum(np.linalg.norm(lie, axis=-1, keepdims=True), 1e-6) * 0.5 + 0.5
+
+
 def flaked(told, out, size):
     def read(folder, name):
         with Image.open(out / folder / f"{name}.jpg") as opened:
@@ -323,6 +389,8 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         if again or not (out / "textures" / f"{name}.jpg").exists():
             given = {"rock": spec["sources"][entry["rock"]], "rock_like": entry["like"], "grid": [[spec["floors"]["cells"][0]]]}
             scan_import.put_rock(given, root, sources, out, "rock", size, name)
+            if "bent" in entry:
+                bend_pictures(entry["bent"], out, name, size)
             if "weather" in entry:
                 path = out / "textures" / f"{name}.jpg"
                 with Image.open(path) as opened:
@@ -342,12 +410,16 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = grey + (color - grey) * entry.get("saturation", 1.0)
         if "weather" in entry:
             color = weathered(color, entry["weather"], size)
+        bumps = surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size)
+        if "splits" in entry:
+            depth = splits(entry["splits"], size)
+            color, bumps = color * (1.0 - entry["splits"]["dark"] * depth)[..., None], split_bumps(bumps, depth, entry["splits"]["deep"])
         surface_bake.saved(color, out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
         least = entry.get("rough_least", 0.0)
         rough = surface_bake.picture(folder, "Roughness", "L", size)
         rough = least * (255.0 if rough.max() > 1.0 else 1.0) + (1.0 - least) * rough
         surface_bake.saved(surface_bake.surface(rough), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
-        surface_bake.saved(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
+        surface_bake.saved(bumps, out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
         print(f"{name}: {size} pixels", flush=True)
     size = whole
     for name, entry in told.get("flaked", {}).items():

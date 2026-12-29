@@ -134,6 +134,47 @@ From the judgement of kit 33 (`work/night-look/judge11/judgement.md`, 5.5 of 10)
 
 **Limits raised:** floors 2,000 to 2,800 triangles near and 800 to 900 in the middle; roof steps 420 to 840 and 180 to 380. Far limits are as they were. The kit may pass 59 MB by 1 to 3 MB; this is an estimate.
 
+## Corners, heap, rails and wood, kit 35
+
+From the judgement of the mine with kit 34 (`work/night-look/judge12/judgement.md`, places 6 of 10), faults 2, 4 and 5. Written without running anything here. Kit 34 passed as run 52518332013: 53 tests, no piece over its triangles, 61.4 MB.
+
+### What the pictures showed, and the cause
+
+Pictures are those of `work/night-look/mine-next/all1/now/`.
+
+| Fault, and where | Cause |
+| --- | --- |
+| Ruled upright line, 16 at 690,340 to 545 | Two walls of the kit in one plane: brick of tile 12,10 beside coal of tile 13,10. Every wall ends flat, and nothing covered the line. The map has 15 such places |
+| Ruled corners, 03 at 1240,140 | Two flat ends meet at a right angle. Only corners that stand out had a post |
+| Level lines across the same wall, 16 at y 345 and 440 | Most likely the scan itself: `wall_coal` holds six nearly straight level lines and pale raised veins. Read from the picture file, not proved |
+| Seam, 17 at 370 to 500,405 | Most likely the place where the picture changes to one laid from the side, at the third break of the wall. A stain with a straight edge is the other candidate; `--pick` would tell |
+| Lumps like torn paper, 03 at 700 to 1110,60 to 105 | `lip` in `debris.py`: up to 30 thin hulls of 7 to 10 points in pale shale, below a pale face, in a road of coal |
+| Slabs hovering on a cone, 19 | The kit's own heap, `look_heap_b` at tile 3,8, not the old mesh. `heap` in `rock.py` set plates with flat tops and upright sides on the surface, turned without regard to its slope |
+| Flat black rails, 13 and 14 | The kit's own `look_rail_wreck` at tile 3,8, neither the old mesh nor the wagon. Black most likely because the material `iron` is metal, and metal shows only what it mirrors. The ruled line: only the far end of the piece was faded into the ground |
+| Printed grain, 02, 09, 17 | The picture was drawn out: 1 m of height against 0.4 to 0.5 m around a post. Soot streaks took up to 78 per cent of its light, and the brown layer was far more orange than the grey |
+
+### What was written
+
+| Form | Now | Where |
+| --- | --- | --- |
+| Corners and lines between walls | A new piece, `look_joint_in_*` and `look_joint_line_*`: a broken, rounded edge from floor to roof, in blocks, wider at its foot. It ends behind both walls, is painted like the end of the wall it belongs to, and is dark along its edges. In a corner of two walls of rock; in a line where the rock or its layers change. Brick beside brick and boards beside boards stay as they are | `joint` in `rock.py`, `joints_of` in `lay.py`, `joints` in `kit.json` |
+| Where a picture changes side | Darkened like a crack, on walls, roofs, faces and heaps | `cracked` in `forms.py` |
+| The scans of coal and shale | Their straight lines are bent, their pale veins darkened, and the relief of the coal is lower | `bend_pictures` in `mine_kit.py`, `bent` in `kit.json` |
+| Edge between two roofs | At most nine lumps, as thick as they hang. They and the face are darker and half coal, half shale, because one face serves every roof | `lip`, `step` |
+| Heap | Three low mounds, at most 75 cm high; five lumps of rock lying along the slope and sunk in it; about 30 separate stones. The great fall has the same slabs and stones | `mounds`, `sunk_slabs`, `strewn` |
+| Rails, everywhere | Dirt banked to about half their height. Material `rail_iron`, which is no metal, with rust on the sides and a worn top broken by rust | `banked`, `rail_colours` in `track.py` |
+| The torn track | Both ends go under the ground, rails and first sleeper too | `ground`, `sagging` |
+| Wood | The same scale along and around a post, within a third. Streaks take at most 34 per cent of the light, the brown is greyer, cracks run along the grain in colour and relief, and dirt lies across it | `ALONG_M`, `island_tone` in `wood.py`, `splits` in `mine_kit.py` |
+
+No limit on triangles was raised; the joints are new pieces with their own limit of 400, 130 and 40. They should add 1 to 1.5 MB, and the thinned lumps give part of it back. This is an estimate, and the kit was already 2 MB over the 59 wished for. Each joint is one draw call more, two or three in most views: **the time of a frame was not measured.**
+
+### Not in the kit: what others must change
+
+- **The table and the meshes go together.** `laid.json` names the new pieces. If the game takes it without the new `kit-made`, every tile with a joint is drawn in the old look. If it takes only the meshes, no joint is seen.
+- **The baked light** of `overnight/mine-next` was baked with kit 34. The heap, the corners and the rails have moved a little: bake again after joining.
+- **Painted strokes and the X**, 01 at 1565,240 and 05 at 1580,720, are stains, in `specs/mine/look/marks/mine.marks.json`: darker, and broken by the grain.
+- **Many-sided log ends**, 12 at 550,80, are not mended.
+
 ## Next step
 
 Run 52518332013 of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52518332013`. Nothing of kit 34 was run before it.

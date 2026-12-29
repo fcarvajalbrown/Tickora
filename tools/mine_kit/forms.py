@@ -11,6 +11,8 @@ STEEP = 0.8
 STEEPEST = 0.7
 LEAST_FACES = 6
 KNEE = 0.5
+SEAM_SHADE = 0.6
+SHADE_AT = 11
 ASLANT = math.sqrt(0.5)
 TURNED = {(0, 1): (1, 1.0), (0, 2): (0, -1.0), (1, 0): (0, -1.0), (1, 2): (1, -1.0)}
 WAYS = glb.unit(np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, -1, 0], [1, 0, 1], [1, 0, -1], [0, 1, 1], [0, 1, -1]], dtype=float))
@@ -50,6 +52,18 @@ def aside(corners, towards):
     return turned
 
 
+def cracked(corners, axis):
+    if corners.shape[-1] <= SHADE_AT:
+        return corners
+    _, at = np.unique(np.round(corners[..., :3].reshape(-1, 3), shapes.SAME_POINT), axis=0, return_inverse=True)
+    at, of = at.reshape(-1), np.repeat(axis, 3)
+    least, most = np.full(int(at.max()) + 1, 3), np.full(int(at.max()) + 1, -1)
+    np.minimum.at(least, at, of)
+    np.maximum.at(most, at, of)
+    corners[..., SHADE_AT] *= np.where((least != most)[at].reshape(-1, 3), SEAM_SHADE, 1.0)
+    return corners
+
+
 def relaid(corners, plain, tile_cm):
     flat = shapes.flat_normals(corners[..., :3])
     others = np.abs(flat)
@@ -68,7 +82,7 @@ def relaid(corners, plain, tile_cm):
         turn = way * own[at] * np.where(flat[at, lost] >= 0.0, 1.0, -1.0)
         side = turn[:, None] * corners[at, :, plain] * shapes.METRE / tile_cm
         made[at, :, 6 + column] = np.where(aslant[at][:, None], ASLANT * (corners[at, :, 6 + column] + side), side)
-    return made
+    return cracked(made, axis)
 
 
 def stretch(corners, tile_cm):

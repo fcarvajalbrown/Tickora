@@ -18,8 +18,8 @@ import walls
 SEED = 401
 TIMBER = "look_timber"
 TIMBER_LIMED = "look_timber_limed"
-AROUND_M = 0.5
-ALONG_M = 1.0
+AROUND_M = 0.6
+ALONG_M = 0.7
 SAWN_M = 0.6
 FLAT = 2.2
 STYLES = {
@@ -57,6 +57,10 @@ HANDLED_FADE_CM = 22.0
 HANDLED_BROWN = 0.55
 HANDLED_SHADE = 0.22
 END_BLACK = 0.8
+SMEAR_WAY = np.array([0.3, 1.0, 0.3])
+SMEARS_CM = (17.0, 29.0, 43.0)
+SMEAR_BLACK = 0.5
+SMEAR_SHADE = 0.25
 SOOT_FROM_CM = (150.0, 215.0)
 SOOT = 0.45
 OWN_THICK = ("sound", "leaning", "bent_cap", "split_post", "new", "cribbed", "boarded")
@@ -133,6 +137,10 @@ def island_tone(rng, style, points, normals, upright):
         black = np.maximum(black, 0.7 * run)
         patch = patch * (1.0 - 0.6 * walls.eased(three - 0.3 * one, 0.1, 0.9))
         shade = shade * (1.0 - (1.0 - CAP_UNDER_SHADE) * walls.eased(up, *CAP_SOOT_FROM_CM) * walls.eased(-normals[..., 1], -0.2, 0.7))
+    if upright:
+        crossing = np.random.default_rng([SEED, 101, *rng.integers(0, 2**31, 2).tolist()])
+        smear = walls.eased(grime.blotches(crossing, points * SMEAR_WAY, SMEARS_CM), 0.3, 1.2)
+        black, shade = np.maximum(black, SMEAR_BLACK * smear), shade * (1.0 - SMEAR_SHADE * smear)
     return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, shade], axis=-1), 0.03, 1.0)
 
 

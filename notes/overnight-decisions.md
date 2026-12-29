@@ -1284,3 +1284,16 @@ Built on `overnight/kit` as kit 34, not yet run or seen when this was written. W
 | How far a picture may be drawn out | 2.0, as before; 1.48, with more seams where the picture changes side; three pictures mixed in the shader, which costs time on every pixel | 1.48 | `STEEP`, `STEEPEST` in `forms.py` |
 | Black holes in lit walls | the kit's far wall set behind the near one; the renderer casts with the mesh that is seen, about five times the triangles in the shadow of near walls | the first is built. The second is recommended as well, once its time is measured | `behind_nearer` in `rock.py` |
 | Triangles | floors 2,000 and roof steps 420 near, as before; 2,800 and 840 | the second, near the eye only | `kit.json` |
+
+## The kit's corners, heap, rails and wood: open
+
+Built on `overnight/kit` as kit 35, not yet seen when this was written. What Amnesia does, from the judge's reading of The Bunker's pictures: corners are chipped, seams sit behind timber and skirting, rubble lies in low uneven piles, wood is grey-brown with splits.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What covers a corner or a line between two walls | a post at each; a heap at the foot only; a broken edge of the same rock from floor to roof, one draw call more each | the broken edge, because the ruled line runs the whole height and posts already stand every metre | `joints_of` in `lay.py`, then write `laid.json` again |
+| Corners of brick | covered with rock; left | left, because a built wall has straight corners | `of_loose_rock` in `lay.py` |
+| Rock of the face between two roofs | a face for each kind of roof, up to 10 meshes more; one dark face, half coal and half shale | one dark face, for the size of the kit | `STEP_TONE`, `STEP_SHADE` in `rock.py`, `LIP_TONE` in `debris.py` |
+| Rails | the metal material, as before, black without mirrored light; a plain one with painted rust and worn top | the plain one | `IRON` in `track.py` |
+| How deep rails lie | on the dirt; half in it | half | `bank_cm` under `rail` in `kit.json` |
+| Straight lines in the scans of rock | keep; bend them in the picture, no cost in the game; another scan | bend them | `bent` in `kit.json` |

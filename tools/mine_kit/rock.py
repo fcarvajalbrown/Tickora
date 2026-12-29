@@ -12,7 +12,6 @@ import debris
 import forms
 import glb
 import grime
-import shale
 import shapes
 import walls
 
@@ -37,13 +36,42 @@ SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
-STEP_HANGS_CM = 7.0
+STEP_HANGS_CM = 9.0
+STEP_SHADE = 0.22
+STEP_TONE = (0.5, 0.45)
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
 STEP_BEHIND_CM = (-8.0, 12.0)
 EDGE_SWELL_CM = 3.0
-HEAP_CM = (54.0, 92.0, 230.0)
+HEAP_CM = (62.0, 64.0, 230.0)
+MOUNDS = 3
+MOUND_FROM_WALL_CM = (0.62, 1.0)
+MOUND_WIDE_CM = (80.0, 130.0)
+MOUND_TALL = (0.55, 1.0)
+HEAP_REACH_CM = 67.0
+SLABS = ((5, 3, 0), (6, 4, 0))
+SLABS_CM = (((26.0, 42.0), (8.0, 13.0), (18.0, 30.0)), ((44.0, 76.0), (11.0, 18.0), (28.0, 46.0)))
+SLAB_CORNERS = (22, 12, 8)
+SLAB_SUNK = 0.08
+SLAB_UNEVEN = 0.14
+SLAB_TONE = (0.3, 0.6, 0.1)
+SLAB_SHADE = (0.34, 0.52)
+STONE_GROUPS = (6, 8)
+STONES_IN_A_GROUP = 5
+STONES_SPREAD_CM = 16.0
+STONE_TONE = (0.0, 0.85, 0.1)
+STONE_SHADE = (0.45, 0.75)
+JOINT_GRID = ((8, 22), (5, 11), (3, 5))
+JOINT_UP_CM = (-4.0, 252.0)
+JOINT_BLOCKS_CM = (26.0, 60.0)
+JOINT_STEP_CM = 3.0
+JOINT_IN_CM = 20.0
+JOINT_OUT_CM = 6.0
+JOINT_FOOT_CM = 6.0
+JOINT_BEHIND_CM = 3.0
+JOINT_TURN_DEG = 53.0
+JOINT_EDGE = 0.45
 FALL_CM = 140.0
 SIDE_NAMES = ("north", "east", "south", "west")
 BREAKS_CM = (52.0, 112.0, 172.0)
@@ -416,6 +444,23 @@ class Rock:
         made = self.skinned(kind, key, shown, painted_as, lines, inside, level, 1.0 - ALCOVE_DARK * walls.eased(deep, 8.0, 80.0))
         return {material: creased(corners, CREASE_DEG[level]) for material, corners in made.items()}
 
+    def joint(self, way, kind_name, index, level):
+        kind, _, lines, _ = self.wall_surface(kind_name, index, level)
+        key = [10, list(self.spec["walls"]["kinds"]).index(kind_name), index, int(way == "in")]
+        points, across = joint_points(key, way == "in", *JOINT_GRID[level], JOINT_BEHIND_CM * self.is_farthest(level))
+        normals = normals_of(points)
+        flush = np.stack([np.zeros_like(across), np.clip(points[..., 1], 0.0, walls.WALL_CM), 10.0 * across], axis=-1)
+        paint = WALL_PAINT[kind["paint"]](kind, key, flush, normals, np.asarray(lines)[:, :1], np.zeros_like(across))
+        if kind["paint"] in BED_PAINTS:
+            paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
+        blots = noise([*key, 63], points / shapes.METRE, RAGGED_SIZES_CM)
+        paint[..., 3] = np.clip(paint[..., 3] * (1.0 + 0.2 * blots) * (1.0 - JOINT_EDGE * walls.eased(np.abs(across), 0.6, 1.0)), 0.0, 1.0)
+        steps = np.linalg.norm(np.diff(points[..., [0, 2]], axis=1), axis=-1)
+        along = np.concatenate([np.zeros((len(steps), 1)), np.cumsum(steps, axis=1)], axis=1)
+        along = along - along[:, -1:] / 2.0
+        uv = np.stack([along / TILE, 1.0 - points[..., 1] / TILE], axis=-1)
+        return {kind["material"]: creased(woven(points, normals, uv, paint, True), CREASE_DEG[level])}
+
     def top_points(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
         upper = self.spec["walls"]["upper"]
@@ -754,7 +799,7 @@ def step(rock, height, index, level):
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
     wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
-    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.2 * jag, -1.3, 1.3)
+    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
     up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
@@ -763,10 +808,64 @@ def step(rock, height, index, level):
     points = np.stack([depth, tall, along], axis=-1)
     normals = normals_of(points)
     kind = entry["kinds"]["shale"]
-    shade = 0.3 * (1.0 + 0.3 * wave)
-    paint = weights(0.3 * walls.eased(wave, 0.5, 1.2), np.full_like(along, 0.62), 0.5 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
+    shade = STEP_SHADE * (1.0 + 0.3 * wave)
+    coal, shale_part = STEP_TONE
+    paint = weights(coal + 0.1 * wave, shale_part - 0.1 * wave, 0.1 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
     return {kind["material"]: np.concatenate([creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), debris.lip(seed, level)])}
+
+
+def mounds(rng, x, z, out, wide):
+    shape = np.zeros_like(x)
+    middles = np.linspace(-wide / 2.0, wide / 2.0, 2 * MOUNDS + 1)[1::2] + rng.uniform(-16.0, 16.0, MOUNDS)
+    for order, middle in enumerate(middles):
+        reach, half = out * rng.uniform(*MOUND_FROM_WALL_CM), rng.uniform(*MOUND_WIDE_CM) / 2.0 + wide / (4.0 * MOUNDS)
+        tall = 1.0 if order == int(len(middles) // 2) else rng.uniform(*MOUND_TALL)
+        shape = np.maximum(shape, tall * np.clip(1.0 - x / reach, 0.0, 1.0) * np.clip(1.0 - ((z - middle) / half) ** 2, 0.0, 1.0) ** 1.5)
+    return shape
+
+
+def lying_on(normal, turned_deg):
+    up = glb.unit(normal)
+    ahead = glb.unit(np.cross(up, np.array([math.cos(math.radians(turned_deg)), 0.0, math.sin(math.radians(turned_deg))])))
+    return np.stack([ahead, up, np.cross(ahead, up)], axis=-1)
+
+
+def sunk_slabs(seed, level, whole, points, normals):
+    rng = np.random.default_rng([SEED, 36, *seed])
+    rows, columns = points.shape[:2]
+    made = []
+    for _ in range(SLABS[whole][level]):
+        size = np.array([rng.uniform(*span) for span in SLABS_CM[whole]])
+        part, along, turned = rng.uniform(0.3, 0.7), rng.uniform(0.2, 0.8), rng.uniform(0.0, 360.0)
+        lean = rng.normal(size=3) * SLAB_UNEVEN
+        own = np.random.default_rng(rng.integers(2**32))
+        spot = (int(part * (rows - 1)), int(along * (columns - 1)))
+        up = glb.unit(normals[spot] + lean)
+        middle = points[spot] - SLAB_SUNK * size[1] * up
+        one = shapes.moved(forms.lump(own, size, SLAB_CORNERS[level]), lying_on(up, turned), middle / shapes.METRE)
+        if not whole:
+            one[..., 0] -= max(0.0, float(one[..., 0].max()) - HEAP_REACH_CM / shapes.METRE)
+        made.append(debris.painted(own, one, SLAB_TONE, rng.uniform(*SLAB_SHADE)))
+    return made
+
+
+def strewn(seed, level, whole, points):
+    rng = np.random.default_rng([SEED, 37, *seed])
+    ground = points.reshape(-1, 3)
+    made = []
+    for _ in range(STONE_GROUPS[whole]):
+        far = rng.uniform(24.0, FALL_CM - 12.0) * rng.choice((-1.0, 1.0)) if whole else rng.uniform(16.0, 58.0)
+        middle = rng.uniform(-105.0, 105.0)
+
+        def on_the_heap(rng, long):
+            out, along = far + 0.6 * STONES_SPREAD_CM * rng.normal(), float(np.clip(middle + STONES_SPREAD_CM * rng.normal(), -132.0, 132.0))
+            out = float(np.clip(out, -FALL_CM, FALL_CM) if whole else np.clip(out, 12.0, HEAP_REACH_CM - 0.5 * long))
+            near = np.hypot(ground[:, 0] - out, ground[:, 2] - along).argmin()
+            return out, max(0.0, float(ground[near, 1])), along
+
+        made += debris.heaped(rng, level, STONES_IN_A_GROUP, on_the_heap, STONE_TONE, STONE_SHADE)
+    return made
 
 
 def heap(rock, index, level, whole=False):
@@ -782,9 +881,8 @@ def heap(rock, index, level, whole=False):
     else:
         out, tall, wide = HEAP_CM
         x, z = np.meshgrid(np.linspace(-4.0, out, cells + 1), np.linspace(-wide / 2.0, wide / 2.0, cells + 1), indexing="ij")
-        middle = rng.uniform(-30.0, 30.0)
-        shape = np.clip(1.0 - x / out, 0.0, 1.0) ** 1.3 * np.clip(1.0 - ((z - middle) / (wide / 2.0)) ** 2, 0.0, 1.0)
-        tall = tall * rng.uniform(0.7, 1.0)
+        shape = mounds(rng, x, z, out, wide)
+        tall = tall * rng.uniform(0.8, 1.0)
     at = np.stack([x, x * 0.0, z], axis=-1) / shapes.METRE
     lumps = noise(seed, at, (11.0, 17.0, 26.0, 39.0)) * np.clip(shape * 4.0, 0.0, 1.0)
     height = tall * shape + 7.0 * lumps * np.sqrt(np.clip(shape, 0.0, 1.0)) - 1.5
@@ -792,22 +890,32 @@ def heap(rock, index, level, whole=False):
     normals = glb.unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
     shade = 0.6 * (1.0 + 0.3 * lumps) * (1.0 - 0.3 * walls.eased(height, 150.0, 230.0))
     paint = weights(0.3 * (1.0 - walls.eased(shape, 0.0, 0.15)), np.full_like(x, 0.8), 0.25 * walls.eased(lumps, 0.6, 1.3), shade)
-    made = {entry["material"]: forms.relaid(woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False), 1, TILE)}
-    count = (5, 3, 0)[level] if whole else (4, 2, 0)[level]
-    grid = rock.spec["special"].get("plate_grid", [[6, 2], [4, 1], [2, 1]])[level]
-    slabs = []
-    for _ in range(count):
-        size = (rng.uniform(40.0, 78.0), rng.uniform(26.0, 44.0), rng.uniform(5.0, 9.0))
-        tilt = shapes.turn("z", rng.uniform(-38.0, 38.0)) @ shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("x", rng.uniform(-25.0, 25.0))
-        one = shapes.moved(shapes.plate(rng, size, shale.field(rock.heights["shale"]), 1.6, *grid), tilt)
-        spot = (rng.integers(2, cells - 1 if whole else cells // 3), rng.integers(2, cells - 1))
-        one = shapes.moved(one, None, np.array([x[spot], height[spot] + 2.0, z[spot]]) / shapes.METRE)
-        tone = np.broadcast_to(np.array([0.2, 0.62, 0.3, 0.5]), (*one.shape[:2], 4))
-        one[..., 6:8] = forms.wrapped(one[..., :3], TILE / shapes.METRE)
-        slabs.append(np.concatenate([one, tone], axis=-1))
+    ground = forms.relaid(woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False), 1, TILE)
+    made = {entry["material"]: np.concatenate([ground, *strewn(seed, level, whole, points)])}
+    slabs = sunk_slabs(seed, level, whole, points, normals)
     if slabs:
         made["look_seam"] = np.concatenate(slabs)
     return made
+
+
+def joint_points(key, inner, columns, rows, slimmer):
+    rng = np.random.default_rng([SEED, 35, *key])
+    up, t = np.meshgrid(np.linspace(*JOINT_UP_CM, rows + 1), np.linspace(-1.0, 1.0, columns + 1), indexing="ij")
+    tops = np.cumsum(rng.uniform(*JOINT_BLOCKS_CM, 10))
+    sizes = rng.uniform(-JOINT_STEP_CM, JOINT_STEP_CM, len(tops) + 1)
+    lean = rng.uniform(-9.0, 9.0)
+    at = np.stack([20.0 * t, up, np.zeros_like(up)], axis=-1) / shapes.METRE
+    ragged, rough = noise([*key, 61], at, RAGGED_SIZES_CM), noise([*key, 62], at, RAGGED_SIZES_CM)
+    size = sizes[np.searchsorted(tops, up + lean * t + 3.0 * ragged)]
+    foot = JOINT_FOOT_CM * (1.0 - walls.eased(up, 0.0, 45.0))
+    beside = np.abs(t)
+    if inner:
+        turn = np.radians(45.0 + JOINT_TURN_DEG * t)
+        reach = (JOINT_IN_CM + size + foot + 1.8 * ragged - slimmer) * (0.68 + 0.32 * beside**1.5)
+        return np.stack([reach * np.cos(turn), up, reach * np.sin(turn)], axis=-1), t
+    wide = JOINT_IN_CM + size + foot + 2.5 * ragged
+    out = (JOINT_OUT_CM + 0.6 * size + 0.3 * foot + 1.3 * rough - slimmer) * (1.0 - beside**2.5) - JOINT_BEHIND_CM * beside**4
+    return np.stack([out, up, t * wide], axis=-1), t
 
 
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
