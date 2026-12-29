@@ -218,7 +218,7 @@
  "line": {
   "what": "the lamps' cable along one wall of the roads that are kept up, on iron pins with porcelain knobs, at the height of a raised hand",
   "variants": 4,
-  "triangles": [640, 380, 40],
+  "triangles": [640, 420, 40],
   "high_cm": 178.0,
   "sag_cm": [5.0, 11.0],
   "thick_cm": 0.9,

@@ -139,6 +139,7 @@ LOSS_DIRTY = 0.35
 LOSS_UNDER_CM = 7.0
 LOSS_UNDER = 0.35
 LOSS_THICK_CM = 1.3
+LOSS_SHADOW_BEHIND_CM = 0.3
 LOSS_FINER_CM = 4.0
 LOSS_LIP = (0.6, 0.3, 0.3, 0.4)
 LEAST_FACE_M2 = 1e-9
@@ -624,7 +625,7 @@ class Rock:
         if kind["paint"] == "lime" and not self.is_farthest(level):
             return {kind["material"]: self.flaked(kind, key, points, level)}
         if kind["paint"] == "lime":
-            shown = shown - LOSS_THICK_CM * inside[..., None] * np.array([1.0, 0.0, 0.0])
+            shown = shown - (LOSS_THICK_CM + LOSS_SHADOW_BEHIND_CM) * inside[..., None] * np.array([1.0, 0.0, 0.0])
         return self.skinned(kind, key, shown, points, lines, inside, level)
 
     def flaked(self, kind, key, points, level):
