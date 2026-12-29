@@ -109,7 +109,7 @@ def plain(name, folder, members, layer):
     if layer is not None:
         paint = nodes.new("ShaderNodeVertexColor", layer_name=layer)
         color = nodes.vector("MULTIPLY", color, paint.outputs["Color"])
-        link(nodes.math("MULTIPLY", paint.outputs["Alpha"], PLAIN_SPECULAR), shader.inputs["Specular IOR Level"])
+        link(nodes.math("MULTIPLY", paint.outputs["Alpha"], members.get("shine", PLAIN_SPECULAR)), shader.inputs["Specular IOR Level"])
     link(color, shader.inputs["Base Color"])
     shader.inputs["Roughness"].default_value = members.get("rough", 1.0)
     shader.inputs["Metallic"].default_value = members.get("metal", 0.0)
@@ -140,7 +140,7 @@ def layered(name, folders, members, layer):
     total = nodes.math("ADD", nodes.math("ADD", kept[0], kept[1]), kept[2])
     parts = [nodes.math("DIVIDE", one, total) for one in kept]
     place = nodes.new("ShaderNodeUVMap")
-    color = rough = normal = None
+    color = rough = shine = normal = None
     for at, (layer_name, repeat) in enumerate(zip(members["layers"], members.get("repeats", (1.0, 1.0, 1.0)))):
         folder, one = told(folders, layer_name)
         if one is None:
@@ -153,6 +153,8 @@ def layered(name, folders, members, layer):
         link(nodes.picture(folder / one["surface_picture"], "Non-Color", uv), grain.inputs[0])
         own = nodes.math("MULTIPLY", nodes.math("MULTIPLY", grain.outputs[1], one.get("rough", 1.0)), parts[at])
         rough = own if rough is None else nodes.math("ADD", rough, own)
+        gloss = nodes.math("MULTIPLY", parts[at], one.get("shine", PLAIN_SPECULAR))
+        shine = gloss if shine is None else nodes.math("ADD", shine, gloss)
         bumps = nodes.new("ShaderNodeNormalMap")
         bumps.inputs["Strength"].default_value = one.get("bumps", 1.0)
         link(nodes.picture(folder / one["bumps_picture"], "Non-Color", uv), bumps.inputs["Color"])
@@ -160,6 +162,7 @@ def layered(name, folders, members, layer):
         normal = way if normal is None else nodes.vector("ADD", normal, way)
     link(nodes.scaled(color, paint.outputs["Alpha"]), shader.inputs["Base Color"])
     link(rough, shader.inputs["Roughness"])
+    link(shine, shader.inputs["Specular IOR Level"])
     link(nodes.vector("NORMALIZE", normal), shader.inputs["Normal"])
     return material
 

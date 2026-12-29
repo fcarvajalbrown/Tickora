@@ -77,24 +77,31 @@ STONES_SPREAD_CM = 16.0
 STONE_TONE = (0.0, 0.85, 0.1)
 STONE_SHADE = (0.45, 0.75)
 FALL_CM = 140.0
-STACK_WAYS = ("line", "in", "out")
-STACK_FROM_TO_CM = (-6.0, 250.0)
-STACK_TALL_CM = (15.0, 29.0)
-STACK_TALLER = (1.0, 1.0, 8.0)
-STACK_OVER_CM = 3.0
-STACK_BULGES = (5, 0, 0)
-STACK_BEHIND_CM = 3.0
-STACK_TURN_DEG = (2.0, 6.0, 2.0)
-STACK_SHADES = (0.72, 1.12)
-STACK_CREVICE = 0.5
-STACK_LONG_CM = (30.0, 42.0)
-STACK_SHORT_CM = (15.0, 23.0)
-STACK_WIDE_CM = (30.0, 50.0)
-STACK_IN_CM = (11.0, 21.0)
-STACK_OUT_CM = (2.0, 7.5)
-STACK_ROOT_CM = 8.0
-STACK_LOOSE = 5
-STACK_LOOSE_CM = (3.0, 27.0)
+JOINT_WAYS = ("line", "in", "out")
+JOINT_STONES = (6, 2, 0)
+JOINT_STONES_CM = (3.0, 27.0)
+JOINT_POST_CM = (15.0, 21.0)
+JOINT_POST_TALL_CM = 246.0
+JOINT_POST_LEAN_DEG = 1.6
+JOINT_POST_SIDES = (9, 6, 4)
+JOINT_POST_ROWS = (3, 1, 1)
+EDGE_FROM_TO_CM = (-6.0, 250.0)
+EDGE_ACROSS_CM = ((-25.0, -14.0, -6.5, -2.0, 2.0, 6.5, 14.0, 25.0), (-25.0, -8.0, 0.0, 8.0, 25.0), (-25.0, 0.0, 25.0))
+EDGE_ROWS = (18, 7, 2)
+EDGE_BEHIND_CM = (0.0, 0.0, 3.0)
+EDGE_UNEVEN_CM = 5.0
+EDGE_PROUD_CM = 8.5
+EDGE_SUNK_CM = -10.0
+EDGE_FLAT_CM = 6.0
+EDGE_ROUGH_CM = 2.4
+EDGE_BITES = 26
+EDGE_BITE_CM = (3.0, 34.0)
+EDGE_BITE_DEEP = (0.3, 0.8)
+EDGE_BITE_TURN = 0.75
+EDGE_BITE_STEEP = (0.7, 2.4)
+EDGE_DEEPEST_CM = 9.5
+EDGE_CREASE_DEG = 24.0
+EDGE_HOLLOW = 0.42
 SIDE_NAMES = ("north", "east", "south", "west")
 SEAM_OPEN_CM = 5.0
 SEAM_PIECES_CM = (16.0, 46.0)
@@ -110,6 +117,12 @@ COAL_ON_LEDGES = 0.55
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
+LIME_LOW = 1.3
+LIME_LOW_CM = (30.0, 95.0)
+LIME_BARE_FROM = (0.95, 1.15)
+PLASTER_LOW = 1.7
+PLASTER_LOW_CM = (30.0, 125.0)
+PLASTER_LOST_FROM = (1.4, 1.7)
 SOOT_EDGE = (0.8, 1.0)
 WET_RUNS_CM = (11.0, 19.0, 37.0)
 WET_FROM = (0.7, 1.15)
@@ -303,10 +316,11 @@ def lime_paint(kind, key, points, normals, lines, inside):
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
     top = kind["lime_to_cm"]
-    lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 2.0, 5.0)) * (1.0 - 0.85 * walls.eased(three, 0.45, 0.95))
+    lime = walls.eased(up + 15.0 * one, 25.0, 60.0) * (1.0 - walls.eased(up + 12.0 * two, top - 25.0, top)) * (1.0 - 0.9 * walls.eased(-depth, 4.5, 7.5))
     ledge = walls.eased(normals[..., 1], 0.12, 0.45)
     lived = Lived(key, points, inside)
-    lime = lime * (1.0 - 0.85 * lived.fresh)
+    bare = walls.eased(0.6 * two + LIME_LOW * (1.0 - walls.eased(up, *LIME_LOW_CM)), *LIME_BARE_FROM)
+    lime = lime * (1.0 - bare)
     foot = 1.0 - walls.eased(up + 14.0 * one, 14.0, 44.0)
     smoke = walls.eased(up + 16.0 * three, *LIME_SOOT_FROM_CM)
     shade = (0.56 + 0.3 * lime) * (1.0 - 0.6 * smoke) * (1.0 + 0.1 * two) * lived.shade
@@ -331,7 +345,8 @@ def brick_paint(kind, key, points, normals, lines, inside):
     up, depth = points[..., 1], points[..., 0]
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
-    lost = np.maximum(walls.eased(-depth, 0.6, 2.2), np.maximum((1.0 - walls.eased(up + 20.0 * one, 20.0, 85.0)) * walls.eased(two, -0.4, 0.5), walls.eased(one - 0.4 * three, 0.3, 0.95)))
+    low = 1.0 - walls.eased(up + 20.0 * one, *PLASTER_LOW_CM)
+    lost = np.maximum(low * walls.eased(-depth, 0.6, 2.2), walls.eased(two + 0.4 * one + PLASTER_LOW * low, *PLASTER_LOST_FROM))
     high, rested = walls.eased(up + 22.0 * three, *PLASTER_SOOT_FROM_CM), three + 0.5 * two
     if "soot" in kind:
         soot = kind["soot"] * np.maximum(high, walls.eased(rested, *SOOT_EDGE))
@@ -445,30 +460,28 @@ class Rock:
 
     def joint(self, way, kind_name, index, level):
         kind = self.spec["walls"]["kinds"][kind_name]
-        key = [10, list(self.spec["walls"]["kinds"]).index(kind_name), index, STACK_WAYS.index(way)]
-        lines = level_lines(kind, [kind["coal_top_cm"]])
-        made = []
-        for order, (low, high) in enumerate(courses(way, key, level)):
-            own = np.random.default_rng([SEED, 41, *key, order])
-            size, middle = high - low + np.array([0.0, STACK_OVER_CM * STACK_TALLER[level], 0.0]), (low + high) / 2.0
-            leans, turned, tips = own.uniform(-1.0, 1.0, 3) * STACK_TURN_DEG
-            turn = shapes.turn("y", turned) @ shapes.turn("x", leans) @ shapes.turn("z", tips)
-            tone = own.uniform(*STACK_SHADES)
-            stone = shapes.moved(forms.block(own, size, STACK_BULGES[level]), turn, middle / shapes.METRE)
-            stone = stone[~in_the_rock(way, stone[..., :3] * shapes.METRE)]
-            made.append(self.stacked(kind, key, stone, middle[1], size[1], tone, lines))
-        made += debris.heaped(np.random.default_rng([SEED, 42, *key]), level, STACK_LOOSE, lambda rng, long: beside_the_stack(way, rng, long), debris.MOUTH_TONE, debris.MOUTH_SHADE)
-        return {kind["material"]: np.concatenate(made)}
+        key = [10, list(self.spec["walls"]["kinds"]).index(kind_name), index, JOINT_WAYS.index(way)]
+        made = {kind["material"]: self.broken_edge(kind, key, level)} if way == "out" else {}
+        stones = debris.heaped(np.random.default_rng([SEED, 42, *key]), level, JOINT_STONES[level], lambda rng, long: beside_the_joint(way, rng, long), debris.MOUTH_TONE, debris.MOUTH_SHADE)
+        if stones:
+            made[kind["material"]] = np.concatenate([*made.values(), *stones])
+        if way == "line" or way == "in" and index == 0:
+            made |= standing_post(way, key, level)
+        return made or {kind["material"]: self.broken_edge(kind, key, level, EDGE_DEEPEST_CM)}
 
-    def stacked(self, kind, key, stone, middle_cm, tall_cm, tone, lines):
-        points = stone[..., :3]
-        none = np.zeros(points.shape[:2])
-        flush = np.stack([none, np.full_like(none, np.clip(middle_cm, 0.0, walls.WALL_CM)), none], axis=-1)
-        paint = WALL_PAINT[kind["paint"]](kind, key, flush, stone[..., 3:6], lines, none)
-        part = (points[..., 1] * shapes.METRE - middle_cm) / tall_cm + 0.5
-        paint[..., 3] = np.clip(paint[..., 3] * tone * (1.0 - STACK_CREVICE * (1.0 - walls.eased(part, 0.0, 0.35))), 0.0, 1.0)
-        uv = forms.wrapped(points, TILE / shapes.METRE)
-        return np.concatenate([points, stone[..., 3:6], uv, paint], axis=-1)
+    def broken_edge(self, kind, key, level, sunk_cm=0.0):
+        across, up = edge_grid(key, level)
+        low, high = EDGE_FROM_TO_CM
+        up = np.where(np.abs(up - kind["coal_top_cm"]) == np.abs(up - kind["coal_top_cm"]).min(axis=0), kind["coal_top_cm"], up) if level == 0 and low < kind["coal_top_cm"] < high else up
+        points, lost = bitten(key, across, up)
+        points[..., [0, 2]] -= EDGE_BEHIND_CM[level] + sunk_cm
+        flush = np.stack([np.zeros_like(up), np.clip(up, 0.0, walls.WALL_CM), np.zeros_like(up)], axis=-1)
+        normals = outward_from_the_edge(points)
+        paint = WALL_PAINT[kind["paint"]](kind, key, flush, normals, level_lines(kind, [kind["coal_top_cm"]]), np.zeros_like(up))
+        paint[..., 3] = np.clip(paint[..., 3] * (1.0 - EDGE_HOLLOW * walls.eased(lost, 1.0, EDGE_DEEPEST_CM)), 0.0, 1.0)
+        corners = in_quads(np.concatenate([points / shapes.METRE, normals, np.zeros((*up.shape, 2)), paint], axis=-1))
+        corners[..., 6:8] = forms.wrapped(corners[..., :3], TILE / shapes.METRE)
+        return creased(corners, EDGE_CREASE_DEG)
 
     def top_points(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_surface(kind_name, index + 5, level)
@@ -924,39 +937,72 @@ def heap(rock, index, level, whole=False):
     return made
 
 
-def courses(way, key, level):
+def edge_grid(key, level):
     rng = np.random.default_rng([SEED, 35, *key])
-    behind = STACK_BEHIND_CM * (STACK_TALLER[level] > 1.0)
-    up, top = STACK_FROM_TO_CM
-    found = []
-    while up < top - 5.0:
-        tall = min(rng.uniform(*STACK_TALL_CM) * STACK_TALLER[level], top - up)
-        near, far = STACK_IN_CM if way == "in" else STACK_OUT_CM
-        proud = np.array([len(found) % 2, (len(found) + 1) % 2])
-        out = near + (far - near) * (0.6 * proud + rng.uniform(0.0, 0.4, 2)) - behind
-        low, high = np.full(2, -STACK_ROOT_CM), out
-        if way == "line":
-            aside, half = rng.uniform(-5.0, 5.0), rng.uniform(*STACK_WIDE_CM) / 2.0
-            low, high = (-STACK_ROOT_CM, aside - half), (out[0], aside + half)
-        elif way == "out":
-            long, short = rng.uniform(*STACK_LONG_CM), rng.uniform(*STACK_SHORT_CM)
-            low = (-long, -short) if len(found) % 2 else (-short, -long)
-        found.append((np.array([low[0], up, low[1]]), np.array([high[0], up + tall, high[1]])))
-        up += tall
-    return found
+    low, high = EDGE_FROM_TO_CM
+    rows, columns = EDGE_ROWS[level], np.asarray(EDGE_ACROSS_CM[level])
+    steps = np.exp(rng.uniform(-0.8, 0.8, rows))
+    up = low + (high - low) * np.concatenate([[0.0], np.cumsum(steps) / steps.sum()])
+    least = np.minimum(np.diff(up, prepend=low - 9.0), np.diff(up, append=high + 9.0))
+    slip = np.clip(EDGE_UNEVEN_CM * rng.normal(size=(rows + 1, len(columns))), -0.42 * least[:, None], 0.42 * least[:, None])
+    slip[[0, -1]] = 0.0
+    inner = np.pad(rng.uniform(-0.3, 0.3, (rows + 1, len(columns) - 2)), ((0, 0), (1, 1)))
+    gaps = np.minimum(np.diff(columns, prepend=columns[0]), np.diff(columns, append=columns[-1]))
+    return columns + inner * gaps, up[:, None] + slip
 
 
-def in_the_rock(way, points_cm):
-    behind = [points_cm[..., axis] < -0.5 for axis in (0, 2)]
-    if way == "line":
-        return behind[0].all(axis=1)
-    if way == "in":
-        return behind[0].all(axis=1) | behind[1].all(axis=1)
-    return (behind[0] & behind[1]).all(axis=1)
+def bitten(key, across, up):
+    rng = np.random.default_rng([SEED, 36, *key])
+    away = np.abs(across)
+    rise = EDGE_PROUD_CM + (EDGE_SUNK_CM - EDGE_PROUD_CM) * np.clip((away - EDGE_FLAT_CM) / (EDGE_ACROSS_CM[0][-1] - EDGE_FLAT_CM), 0.0, 1.0)
+    rise = rise + EDGE_ROUGH_CM * rng.normal(size=across.shape) * (away < 20.0)
+    points = np.stack([np.where(across > 0.0, -across, rise), up, np.where(across > 0.0, rise, across)], axis=-1)
+    whole = points.copy()
+    least, most = EDGE_BITE_CM
+    for _ in range(EDGE_BITES):
+        half = least * (most / least) ** rng.uniform()
+        middle, turned = rng.uniform(*EDGE_FROM_TO_CM), math.pi / 4.0 + EDGE_BITE_TURN * rng.uniform(-1.0, 1.0)
+        way = np.array([math.sin(turned), rng.uniform(-0.5, 0.5), math.cos(turned)])
+        way /= np.linalg.norm(way)
+        deep = min(half * rng.uniform(*EDGE_BITE_DEEP), EDGE_DEEPEST_CM)
+        reach = EDGE_PROUD_CM * (way[0] + way[2]) - deep + rng.uniform(*EDGE_BITE_STEEP) * np.maximum(np.abs(points[..., 1] - middle) - half, 0.0)
+        out = points - np.array([0.0, middle, 0.0])
+        points[..., [0, 2]] -= np.maximum(out @ way - reach, 0.0)[..., None] * way[[0, 2]]
+    lost = np.linalg.norm(points - whole, axis=-1)
+    kept = np.minimum(EDGE_DEEPEST_CM / np.maximum(lost, 1e-6), 1.0)
+    return whole + (points - whole) * kept[..., None], np.minimum(lost, EDGE_DEEPEST_CM)
 
 
-def beside_the_stack(way, rng, long):
-    out, along = rng.uniform(*STACK_LOOSE_CM, 2)
+def outward_from_the_edge(points):
+    down, along = np.gradient(points, axis=0), np.gradient(points, axis=1)
+    normals = glb.unit(np.cross(down, along))
+    return normals * np.where(normals[..., :1] + normals[..., 2:] < 0.0, -1.0, 1.0)
+
+
+def in_quads(grid):
+    a, b, c, d = grid[:-1, :-1], grid[:-1, 1:], grid[1:, 1:], grid[1:, :-1]
+    short = np.linalg.norm(a[..., :3] - c[..., :3], axis=-1) < np.linalg.norm(b[..., :3] - d[..., :3], axis=-1)
+    first = np.where(short[..., None, None], np.stack([a, b, c], axis=-2), np.stack([a, b, d], axis=-2))
+    second = np.where(short[..., None, None], np.stack([a, c, d], axis=-2), np.stack([b, c, d], axis=-2))
+    corners = np.concatenate([first.reshape(-1, 3, grid.shape[-1]), second.reshape(-1, 3, grid.shape[-1])])
+    turned = (shapes.flat_normals(corners[..., :3]) * corners[..., 3:6].mean(axis=1)).sum(axis=1) < 0.0
+    corners[turned] = corners[turned][:, ::-1]
+    return corners
+
+
+def standing_post(way, key, level):
+    import wood
+    rng = np.random.default_rng([SEED, 37, *key])
+    girth = rng.uniform(*JOINT_POST_CM)
+    out = girth / 2.0 + 2.0
+    leans = rng.uniform(-1.0, 1.0, 2) * JOINT_POST_LEAN_DEG
+    post = wood.log(rng, JOINT_POST_TALL_CM, girth, JOINT_POST_SIDES[level], JOINT_POST_ROWS[level])
+    post = shapes.moved(post, shapes.turn("x", leans[0]) @ shapes.turn("z", leans[1]) @ shapes.turn("y", rng.uniform(0.0, 360.0)), np.array([out, -4.0, out if way == "in" else 0.0]) / shapes.METRE)
+    return {wood.TIMBER: wood.toned(post, key, "old")}
+
+
+def beside_the_joint(way, rng, long):
+    out, along = rng.uniform(*JOINT_STONES_CM, 2)
     if way == "line":
         along *= rng.choice((-1.0, 1.0))
     elif way == "out":

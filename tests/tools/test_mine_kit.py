@@ -62,6 +62,14 @@ def without_scanned_poles(name):
     return parts[1] not in ("set", "quoin", "shale", "rock") or "_".join(parts[2:-1]) in OWN_WOOD
 
 
+WOODS = ("wood_grey", "wood_limed", "wood_brown", "wood_black")
+GLOSS_OF_ROUGH_WOOD = 0.03
+
+
+def light_of(entry):
+    return float(np.mean((np.array(entry["tone"]) / 255.0) ** 2.2))
+
+
 class LaidTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -130,7 +138,7 @@ class LaidTest(unittest.TestCase):
             fit, level = lay.roof_level(self.mine, tile)
             self.assertGreaterEqual(level + fits[fit]["lowest_cm"], RULES["free_height_cm"], tile)
 
-    def test_every_edge_where_a_road_turns_off_is_covered_with_stones_or_is_brick(self):
+    def test_every_edge_where_a_road_turns_off_is_broken_or_is_brick(self):
         seen = lay.walls_by_side(self.mine)
         corners = lay.outer_corners(self.mine, seen)
         self.assertGreater(len(corners), 60)
@@ -153,7 +161,7 @@ class LaidTest(unittest.TestCase):
             self.assertTrue(self.mine.rock_sides((row, column))[side], (row, column, side))
             self.assertTrue(self.mine.straight((row, column)), (row, column, side))
 
-    def test_a_broken_edge_covers_every_corner_of_rock_and_every_line_where_one_rock_goes_on_as_another(self):
+    def test_something_stands_in_every_corner_of_rock_and_on_every_line_where_one_rock_goes_on_as_another(self):
         seen = lay.walls_by_side(self.mine)
         ways = {"in": 0, "line": 0}
         for (tile, side), here in seen.items():
@@ -446,20 +454,30 @@ class BrokenEdgesTest(unittest.TestCase):
                 self.assertGreater((np.diff(lines[0]) == 0.0).mean(), 0.2, (name, index))
                 self.assertLess(np.abs(points[..., 1] - lines[0]).max(axis=1).min(), 1e-6, (name, index))
 
-    def test_stones_over_a_joint_are_laid_up_unevenly_and_keep_out_of_the_way(self):
+    def test_what_stands_where_two_walls_meet_keeps_out_of_the_way(self):
         for name in (name for name in self.names if name.startswith("look_joint")):
             way, kind, index = name.split("_")[2], "_".join(name.split("_")[3:-1]), rock.LETTERS.index(name[-1])
             for level in range(3):
-                corners = next(iter(self.rock.joint(way, kind, index, level).values()))
-                self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
-                points = corners[..., :3].reshape(-1, 3) * shapes.METRE
-                self.assertLess(points[points[:, 1] > 30.0][:, [0, 2]].max(), 34.0, (name, level))
-                self.assertLess(points[:, 1].min(), 0.0, (name, level))
-                self.assertGreater(points[:, 1].max(), 235.0, (name, level))
-            key = [10, list(SPEC["walls"]["kinds"]).index(kind), index, rock.STACK_WAYS.index(way)]
-            outline = np.array([(edge, high[0]) for low, high in rock.courses(way, key, 0) for edge in (low[1], high[1])])
-            self.assertLess(forms.straight_run(outline, 1.0), 60.0, name)
-            self.assertGreater(len(scan_import.islands(self.rock.joint(way, kind, index, 0)[SPEC["walls"]["kinds"][kind]["material"]])), 12, name)
+                made = self.rock.joint(way, kind, index, level)
+                self.assertEqual(wood.TIMBER in made, way == "line" or way == "in" and index == 0, (name, level))
+                points = np.concatenate([corners[..., :3].reshape(-1, 3) for corners in made.values()]) * shapes.METRE
+                self.assertLess(points[points[:, 1] > 30.0][:, [0, 2]].max(initial=0.0), 34.0, (name, level))
+                for material, corners in made.items():
+                    if material != wood.TIMBER:
+                        self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
+
+    def test_the_edge_of_a_block_of_rock_is_broken_in_chips_of_every_size_with_no_level_joint(self):
+        for name in (name for name in self.names if name.startswith("look_joint_out")):
+            kind, index = "_".join(name.split("_")[3:-1]), rock.LETTERS.index(name[-1])
+            key = [10, list(SPEC["walls"]["kinds"]).index(kind), index, rock.JOINT_WAYS.index("out")]
+            points, lost = rock.bitten(key, *rock.edge_grid(key, 0))
+            outline = points[:, [3, 4]].mean(axis=1)[:, [0, 1]]
+            self.assertLess(forms.straight_run(outline, 1.0), 85.0, name)
+            self.assertGreater(np.ptp(points[..., 1], axis=1)[1:-1].min(), 1.0, name)
+            tall = np.diff(points[:, 0, 1])
+            self.assertGreater(tall.max() / tall.min(), 2.5, name)
+            self.assertGreater(lost.max(), 5.0, name)
+            self.assertLess(points[:, [0, -1]][..., [0, 2]].min(axis=-1).max(), -20.0, name)
 
     def test_the_mouth_of_an_alcove_stands_behind_two_props_and_a_log(self):
         for name in SPEC["litter"]["alcoves"]:
@@ -637,7 +655,7 @@ class WornWoodTest(unittest.TestCase):
         one = SPEC["materials"]["one"]
         layers = SPEC["materials"]["layers"][wood.TIMBER]["layers"]
         self.assertEqual({one[name]["picture"] for name in layers}, {"kit_wood"})
-        self.assertEqual({one[name]["bumps"] for name in layers}, {1.3})
+        self.assertEqual({one[name]["bumps"] for name in layers}, {1.9})
 
     def test_a_post_is_black_with_damp_up_to_the_knee_in_every_style(self):
         for style in wood.STYLES:
@@ -731,9 +749,23 @@ class WoodAndLitterTest(unittest.TestCase):
 
     def test_no_wood_gives_back_as_much_light_as_the_palest_rock(self):
         one = SPEC["materials"]["one"]
-        rock_tone = min(np.mean(one[name]["tone"]) for name in ("stone_shale", "stone_fault"))
-        for name in ("wood_grey", "wood_limed", "wood_brown", "wood_black"):
-            self.assertLess(np.mean(one[name]["tone"]), 0.8 * rock_tone, name)
+        rock_light = min(light_of(one[name]) for name in ("stone_shale", "stone_fault"))
+        shade = np.mean([wood.toned(pole(1), [91, seed], "old")[..., 11].mean() for seed in range(12)])
+        for name in WOODS:
+            self.assertLess(shade * light_of(one[name]), 0.75 * rock_light, name)
+
+    def test_the_grain_of_wood_is_not_drowned_by_its_gloss(self):
+        shade = np.mean([wood.toned(pole(1), [91, seed], "old")[..., 11].mean() for seed in range(12)])
+        for name in WOODS[:3]:
+            entry = SPEC["materials"]["one"][name]
+            self.assertLess(GLOSS_OF_ROUGH_WOOD * entry["shine"], 0.5 * shade * light_of(entry), name)
+
+    def test_a_sawn_end_carries_its_picture_undistorted(self):
+        for corners in (wood.log(np.random.default_rng(3), 200.0, 18.0, 9), wood.prism(200.0, 16.0, 16.0)):
+            made = wood.toned(corners, [91, 2], "old")
+            lids = np.abs(shapes.flat_normals(made[..., :3])[:, 1]) > 0.93
+            self.assertGreater(int(lids.sum()), 3)
+            self.assertLess(forms.stretch(made[lids], 100.0 * wood.SAWN_M).max(), 1.2)
 
     def test_no_slab_lies_in_a_post(self):
         rng = np.random.default_rng(5)

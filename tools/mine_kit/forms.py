@@ -29,14 +29,6 @@ def lump(rng, size_cm, count):
     return hull(glb.unit(rng.normal(size=(count, 3))) * rng.uniform(0.75, 1.0, (count, 1)) * np.asarray(size_cm) / 2.0 / shapes.METRE)
 
 
-def block(rng, size_cm, bulges):
-    signs = np.array([[x, y, z] for x in (-1.0, 1.0) for y in (-1.0, 1.0) for z in (-1.0, 1.0)])
-    corners = signs * rng.uniform(0.84, 1.0, signs.shape)
-    faces = rng.uniform(-0.6, 0.6, (bulges, 3))
-    faces[np.arange(bulges), rng.integers(0, 3, bulges)] = rng.choice((-1.0, 1.0), bulges) * rng.uniform(0.95, 1.08, bulges)
-    return hull(np.concatenate([corners, faces]) * np.asarray(size_cm) / 2.0 / shapes.METRE)
-
-
 def hull(points):
     corners_of = points[ConvexHull(points).simplices]
     normals = np.cross(corners_of[:, 1] - corners_of[:, 0], corners_of[:, 2] - corners_of[:, 0])

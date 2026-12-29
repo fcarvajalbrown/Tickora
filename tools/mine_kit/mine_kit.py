@@ -38,7 +38,7 @@ WEATHER_SEED = 743
 SPLIT_SEED = 757
 VEIN_WIDE = 0.012
 SPLIT_WANDER = 0.006
-ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "surface_picture", "bumps_picture", "bumps")
+ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "shine", "surface_picture", "bumps_picture", "bumps")
 
 
 class Kit:
@@ -405,7 +405,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         picture = entry["picture"]
         color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
         members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{entry.get('surface', picture)}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
-        put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
+        put_material(out, name, members | {member: entry[member] for member in ("shine", "bumps") if member in entry})
     for at, (name, entry) in enumerate(spec["scans"].items()):
         path = out / "materials" / f"{road.SCAN + name}.material.json"
         if again or not material_there(out, road.SCAN + name):

@@ -29,6 +29,14 @@
   {"name": "u02_wreck", "row": 3.0, "column": 6.4, "yaw": 90, "pitch": -14, "light": "glow"},
   {"name": "u03_c_bucket", "row": 13.0, "column": 2.0, "yaw": 0, "pitch": -12, "light": "glow"},
   {"name": "u04_m_spade", "row": 8.2, "column": 11.5, "yaw": 60, "pitch": -14, "light": "glow"},
-  {"name": "u05_n_rags", "row": 10.9, "column": 11.0, "yaw": 120, "pitch": -18, "light": "glow"}
+  {"name": "u05_n_rags", "row": 10.9, "column": 11.0, "yaw": 120, "pitch": -18, "light": "glow"},
+  {"name": "j01_cc_wall", "row": 1.0, "column": 8.9, "yaw": 60, "pitch": -8, "light": "glow"},
+  {"name": "j02_c_old_lime", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": -6, "light": "glow"},
+  {"name": "j03_o_drain", "row": 13.0, "column": 8.4, "yaw": 90, "pitch": -14, "light": "glow"},
+  {"name": "j12_cage", "row": 2.2, "column": 23.0, "yaw": 0, "pitch": -4, "light": "glow"},
+  {"name": "j13_wreck", "row": 3.0, "column": 6.7, "yaw": 90, "pitch": -30, "light": "glow"},
+  {"name": "j20_edge", "row": 13.1, "column": 10.35, "yaw": 304, "pitch": -4, "light": "glow"},
+  {"name": "j21_edge", "row": 13.1, "column": 9.05, "yaw": 38, "pitch": -4, "light": "glow"},
+  {"name": "j17_s_shale", "row": 6.0, "column": 20.1, "yaw": 300, "pitch": -6, "light": "glow"}
  ]
 }

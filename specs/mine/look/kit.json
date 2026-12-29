@@ -15,7 +15,7 @@
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png", "veins": 1.2}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png", "weather": {"sharpen": 0.9, "sharpen_pixels": 1.6}}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
   "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01", "weather": {"hues": [[0.97, 1.0, 1.04], [1.05, 0.99, 0.86]], "patches": [0.15, 0.5], "cracks": [0.05, 0.2], "sharpen": 1.6, "sharpen_pixels": 2.0, "what": "old lime, yellowed in patches, its grain lifted"}}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4, "weather": {"hues": [[0.93, 1.0, 1.1], [1.11, 0.985, 0.78]], "patches": [0.12, 0.5], "cracks": [0.12, 0.4], "sharpen": 0.9, "sharpen_pixels": 1.6, "what": "cold grey rock with warm patches, rust where water came through some of the cracks, and the finest detail lifted"}}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "rough_least": 0.84, "grain": 1.45, "splits": {"count": 14, "long": [0.12, 0.5], "wide": [0.0015, 0.005], "dark": 0.8, "deep": 0.9, "what": "cracks that opened along the grain as the wood dried"}, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.38, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_mud": {"folder": "brown_mud_03", "saturation": 0.35, "rough_least": 0.8}},
-  "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [10.0, 50.0], "ragged": 0.14, "ragged_cm": [1.5, 6.0], "gone": 0.4, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [66, 64, 61], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
+  "flaked": {"kit_lime_flaked": {"over": "kit_lime", "under": "kit_stone", "across_cm": 100.0, "patches_cm": [24.0, 60.0], "ragged": 0.09, "ragged_cm": [1.5, 6.0], "gone": 0.2, "edge": 0.05, "over_color": [1.0, 1.12, 1.7], "under_tone": [66, 64, 61], "thick_cm": 0.6, "rim": 0.7, "lip": 0.12, "step": 1.5, "what": "lime that has come off in flakes: holes with a ragged edge that show the stone under it, a dark rim below each edge of lime and a step in the relief"}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
  },
@@ -79,17 +79,17 @@
    "spoil_brick": {"picture": "kit_spoil", "tone": [60, 42, 36], "rough": 1.0, "bumps": 1.6},
    "rail_iron": {"picture": "kit_mud", "tone": [125, 122, 115], "rough": 0.7, "bumps": 0.3, "what": "iron without the metal number, which turned black where nothing is mirrored: its corners carry rust, dirt and the worn top"},
    "pipe_rust": {"picture": "kit_mud", "tone": [44, 34, 28], "rough": 1.0, "bumps": 0.8},
-   "wood_limed": {"picture": "kit_wood", "tone": [54, 54, 52], "rough": 1.0, "bumps": 1.3},
-   "wood_grey": {"picture": "kit_wood", "tone": [43, 45, 47], "rough": 1.0, "bumps": 1.3},
-   "wood_brown": {"picture": "kit_wood", "tone": [36, 35, 33], "rough": 1.0, "bumps": 1.3},
-   "wood_black": {"picture": "kit_wood", "tone": [20, 19, 18], "rough": 1.0, "bumps": 1.3}
+   "wood_limed": {"picture": "kit_wood", "tone": [100, 97, 91], "rough": 1.0, "shine": 0.1, "bumps": 1.9},
+   "wood_grey": {"picture": "kit_wood", "tone": [86, 87, 88], "rough": 1.0, "shine": 0.1, "bumps": 1.9},
+   "wood_brown": {"picture": "kit_wood", "tone": [73, 65, 55], "rough": 1.0, "shine": 0.1, "bumps": 1.9},
+   "wood_black": {"picture": "kit_wood", "tone": [41, 38, 35], "rough": 1.0, "shine": 0.1, "bumps": 1.9}
   }
  },
  "walls": {
   "seed": 41,
   "pieces": 8,
   "order": {"row": 1, "column": 5, "side": 3},
-  "grid": {"layers": [[38, 26], [20, 20], [14, 14]], "dense": [[70, 58], [34, 29], [16, 13]]},
+  "grid": {"layers": [[38, 26], [20, 20], [13, 13]], "dense": [[70, 58], [34, 29], [16, 13]]},
   "triangles": {"layers": [2000, 800, 400], "dense": [8200, 2000, 420]},
   "kinds": {
    "coal_two_sides": {"material": "look_seam", "paint": "seam", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the chest, the pale band, shale above"},
@@ -193,7 +193,7 @@
  "joints": {
   "variants": 2,
   "triangles": [400, 170, 50],
-  "what": "stones laid up over the line where two walls meet: in a corner, round the edge of a block of rock where a road turns off, and where a wall of one rock goes on as another, with a few loose ones at the foot. They are painted like the end of the wall they belong to"
+  "what": "what stands where two walls meet, each with rubble at its foot: in a corner a post or nothing else, round the edge of a block of rock where a road turns off the rock itself, broken in chips of every size, and a post where a wall of one rock goes on as another"
  },
  "rail": {
   "triangles": [2600, 640, 170], "straight": 3, "sleepers_cm": [56, 110, 13, 7], "gauge_cm": 60, "top_cm": 3.4, "sunk_cm": [-1.2, 0.2], "rail_cm": 6.0, "bank_cm": 4.0, "bank_wide_cm": 9.0, "most_high_cm": 9.4,
