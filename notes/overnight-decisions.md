@@ -1929,3 +1929,14 @@ On `overnight/near-close`; `docs/design/near-things.md`, "What the player holds,
 | How the sleeves run past the elbow | a. Straight, the elbow outside the picture (recommended: no groove). b. Bent, with a lower fold | a. | The sleeve leaves the picture without an elbow (`steam-1`, `steam-4`) | `held_arm` in `hands.rs` |
 | Who makes the round shade of the hanging lamp | a. The game lays it over the kit's own, near the eye (recommended: another agent holds the kit's tools). b. The kit makes its shade rounder: fewer triangles, later | a. | Not looked up | `hung.rs`, `ceiling_lamps` in `look/mod.rs` |
 | What the can's cap is | a. A round lid with a bail, without the lever (recommended: reads at once). b. The model's cap whole, which takes triangles from the handle | a. | The Bunker's fuel can has round screw caps (`steam-3`) | `cap.py` |
+
+## Signs and chalk in the mine: open
+
+Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs in every language.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words of the sign at the generator | SECTOR WINCHES, which `docs/research/chiflon-plan.md` does not list among our inventions; SECTOR HUINCHES, the Chilean spelling; SALA DE MAQUINAS | the second: the judge took the first for English | `plaques.json`, then `tools/signs/plaques.py` |
+| Which of the two stays | the one over the timbers; the one beside the machine | the second | `SIGNS` in `dressing.rs` |
+| The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
+| Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |

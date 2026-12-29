@@ -2249,3 +2249,25 @@ Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a bui
 1. **Read run 52567740746 of `ci` on `check/marks`,** commit 795da68e. No compiler has seen this code: mend the build first. A blank line in `look/mod.rs` was missing in that commit, so `cargo fmt --check` is red there; the branch has it. New tests: four on road numbers in `look/chalk.rs`, one on loading ahead in `look/mod.rs`. Expected red besides: the stored pictures that show a number.
 2. **Read run 52567749601 of `mine-pictures`,** same commit, job `limits`: "0 pictures sent after loading", or the names of those sent late; then the step that reads every road number on the posts of the kit, which names each tile and sign seen on fewer than 8 of 9 points.
 3. **Look at `01_cc_wall`:** the number should stand on a post, digits over arrow, whole. Refuted if a sign is cut, lies across a gap, is mirrored, or hides behind something that is not of the kit.
+
+### Signs in Spanish, and chalk on one board
+
+Level pass 8, set dressing, on `overnight/signs`. From `work/night-look/judge13/judgement.md`: two equal signs in one corner of `18_generator`, in English, and a chalk cross in `05_ca_east` like two sticks. **The Rust was not built here: no compiler has seen it.** The Python tests pass.
+
+| Fault | Now | Where |
+| --- | --- | --- |
+| The same sign twice at the generator | One is left, on the wall beside the machine. A test goes to every tile and fails if one sign is seen twice within 110 degrees | `SIGNS`, `no_sign_hangs_twice_within_one_view` in `look/dressing.rs` |
+| SECTOR WINCHES reads as English | SECTOR HUINCHES. All signs of the mine are Spanish, the kit's PELIGRO, PROHIBIDO FUMAR too, whatever language the player picks | `plaques.json` |
+| Clean signs | Coal dust, chipped paint, rust running from the nails; still read | `dirtied` in `tools/signs/plaques.py` |
+| The cross as two solid lines | Broader, broken by the grain, rubbed thin | crosses of `chalk` in `stains.json`, sheet `marks/chalk.png` |
+| Chalk across a gap | On walls of boards and lagging every chalk mark moves to the middle of one board and shrinks to fit it; under 8 cm of board, none is laid. Marks on posts are as before | `look/boards.rs`, used in `look/marks.rs` |
+
+**What a sign tells, in the player's language:** PELIGRO DERRUMBES is also told under a cracked roof ("CRACKED ROOF, DO NOT RUN", `sim/roof.rs`), and what to do at generator and cage by the words of `power.rs`. **ASCENSOR and its arrow are told by no text;** the arrow, and the chalk arrows on the posts, need no language. SECTOR HUINCHES tells nothing needed.
+
+Nothing hashed changes, no triangle is added. Measuring the boards is work while loading; its time is not measured.
+
+**Next step**
+
+1. **Read run 52578733585 of `ci` on `check/signs`.** Mend the build first. Expected red: the stored pictures, and the baked light if it holds the plaque that is gone.
+2. **A kit made before this has the old `marks/chalk.png`,** and `mine-pictures` copies the project's sheets without writing over: lay the new one into the kit by hand, or make the kit again.
+3. **Look at `05_ca_east` near 1580,715 and at `18_generator`.** Refuted if the cross lies over a gap or still reads as wood, or the sign cannot be read from three metres with the lantern.
