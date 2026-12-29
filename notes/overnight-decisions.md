@@ -1825,6 +1825,8 @@ On `overnight/near-things`; `docs/design/near-things.md`. Not drawn by the game 
 | The cage in the dream | a. The old one, so that the dream's picture stays (recommended until he has seen the new one). b. The new one there too | a. | `cage` in `look/dream.rs` |
 | The old can, wagon and cage files | a. Left, as the old hand files were (recommended: the tools and their tests stay as they are). b. Taken out with their specs | a. | delete them from `specs/mine` and build the kit again |
 | Triangles of a frame without the kit | a. Two limits: the place and the arm 42,232, which is the old 43,000 less the old can, and the near things 14,000 plus the can in the hand (recommended: each says by name what has grown). b. One flat, higher limit. The heaviest frame has 53,017 in all. c. A coarser can in the hand | a. | `PLACE_AND_ARM` and `NEAR_THINGS` in `look/mod.rs` |
+| The handle of the crank beside the cage | a. A new one with a ratchet, a forged arm and a turned grip, turning on the same axle with the grip in the same place (recommended: the old one is blocks, and the hand is on it). b. The old handle on the new box | a. The dream keeps the old one. How The Bunker's cranks look was not searched | in `lift` of `look/events.rs`, leave out the line that sets `handle.mesh` |
+| Where the lowered can hangs | a. As low as the old can did and nearer the body (recommended: the new can hangs lower from its handle and reached out of the body when he looks up). b. As before, with a smaller can | a. | `CAN_SET_DOWN` in `hands.rs`, before `[-12, -4, -46]` |
 
 ## Light that reaches further, and the dark (open, for Felipe)
 
