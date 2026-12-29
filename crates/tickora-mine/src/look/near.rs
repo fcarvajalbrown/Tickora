@@ -7,7 +7,7 @@ use tickora_render::{Image, Material, Mesh};
 use super::gallery::Normals;
 use crate::shared;
 
-const CLOSE_CM: f64 = 700.0;
+const CLOSE_CM: f64 = 550.0;
 const FARTHER_CM: f64 = 900.0;
 
 macro_rules! embedded {

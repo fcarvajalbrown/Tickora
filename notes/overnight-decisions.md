@@ -1886,7 +1886,7 @@ On `overnight/generator`; `docs/design/near-things.md`, "The generator". Made an
 
 | Question | Options | Taken | What Amnesia does | Undo |
 | --- | --- | --- | --- | --- |
-| Distance at which generator, wagon, cage and the like take their coarser form | a. 7 m (recommended: at 4.2 m the dial of the generator had ten corners, and the wagon was seen to change). b. 4.2 m, as first built | a. More triangles in a frame; the time is not measured | HPL2 keeps one form for most things; HPL3's distances are not known to us | `CLOSE_CM` in `look/near.rs` |
+| Distance at which generator, wagon, cage and the like take their coarser form | a. 5.5 m (recommended: 7 m went 744 triangles over the limit of 85,000 at one place; at 4.2 m the dial of the generator had ten corners, and the wagon was seen to change). b. 4.2 m, as first built | a. More triangles in a frame; the time is not measured | HPL2 keeps one form for most things; HPL3's distances are not known to us | `CLOSE_CM` in `look/near.rs` |
 
 ## Both hands and the sleeve (open, for Felipe)
 
