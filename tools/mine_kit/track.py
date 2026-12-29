@@ -31,6 +31,9 @@ CLEAR_OF_A_RAIL_CM = 16.0
 WRECK_BRIGHT = 0.7
 BURIED_PART = 0.3
 BURIED_CM = 14.0
+TORN_ENDS = ((0.14, 0.45), (0.66, 0.92))
+TORN_LUMPS = (42, 14, 0)
+TORN_EDGE_CM = 4.5
 BURIED_SLEEPER_CM = 3.0
 BARE_IRON = (0.3, 0.65)
 UP = np.array([0.0, 1.0, 0.0])
@@ -152,7 +155,8 @@ def ground(way, told, seed, rows, columns, sleepers, fades, low):
     one, two, three = (np.clip(grime.blotches(np.random.default_rng([SEED, *seed, index]), at, sizes), -1.6, 1.6) for index, sizes in enumerate(((9.0, 17.0, 31.0), (5.0, 8.0, 13.0), (40.0, 70.0, 110.0))))
     ends = eased(np.minimum(s, 1.0 - s) * way.long, 0.0, told["meet_cm"]) if not fades else eased(s * way.long - 14.0 * one, 24.0, 82.0) * (1.0 - eased(s * way.long + 14.0 * one, way.long - 70.0, way.long - 12.0))
     reach = told["half_cm"]
-    inside = 1.0 - eased(np.abs(w) + 3.0 * two * ends, reach - told["fade_cm"], reach)
+    ragged = TORN_EDGE_CM * (two + 1.6) if fades else 3.0 * two * ends
+    inside = 1.0 - eased(np.abs(w) + ragged, reach - told["fade_cm"], reach)
     high = told["high_cm"] + ends * (told["rough_cm"] * one + 0.5 * told["rough_cm"] * two)
     for at_part, state, _ in sleepers:
         if state == "gone":
@@ -193,6 +197,14 @@ def ground(way, told, seed, rows, columns, sleepers, fades, low):
     return made, level
 
 
+def loose(rng, way, part, across, size, sunk, level_at):
+    middle = way.at(part, across, max(0.0, level_at(part, across)) + sunk * size)
+    points, normals = lump(rng, middle, size)
+    uv = np.stack([points[..., 0] / 40.0, points[..., 2] / 40.0], axis=-1)
+    paint = np.broadcast_to(np.array([0.04, 0.92, 0.0, rng.uniform(0.4, 0.62)]), (*points.shape[:2], 4))
+    return painted(points, normals, uv, paint)
+
+
 def lumps(rng, way, told, count, level_at):
     found = []
     for _ in range(count):
@@ -200,11 +212,21 @@ def lumps(rng, way, told, count, level_at):
         if abs(abs(across) - told["gauge_cm"] / 2.0) < CLEAR_OF_A_RAIL_CM:
             continue
         size = rng.uniform(1.1, 2.6) * (1.6 if rng.uniform() < 0.15 else 1.0)
-        middle = way.at(part, across, level_at(part, across) + 0.25 * size)
-        points, normals = lump(rng, middle, size)
-        uv = np.stack([points[..., 0] / 40.0, points[..., 2] / 40.0], axis=-1)
-        paint = np.broadcast_to(np.array([0.04, 0.92, 0.0, rng.uniform(0.4, 0.62)]), (*points.shape[:2], 4))
-        found.append(painted(points, normals, uv, paint))
+        found.append(loose(rng, way, part, across, size, 0.25, level_at))
+    return found
+
+
+def scattered(way, told, count, level_at):
+    rng, half = np.random.default_rng([SEED, 21]), told["gauge_cm"] / 2.0
+    found = []
+    for order in range(count):
+        if order % 3 == 2:
+            part, across = rng.uniform(0.3, 0.8), rng.choice((-1.0, 1.0)) * rng.uniform(half + CLEAR_OF_A_RAIL_CM, 62.0)
+        else:
+            part, across = rng.uniform(*TORN_ENDS[order % 3]), rng.uniform(-60.0, 60.0)
+        if abs(abs(across) - half) < CLEAR_OF_A_RAIL_CM:
+            across = math.copysign(half + CLEAR_OF_A_RAIL_CM + rng.uniform(0.0, 14.0), across)
+        found.append(loose(rng, way, part, across, rng.uniform(1.3, 4.0), 0.15, level_at))
     return found
 
 
@@ -367,6 +389,8 @@ def piece(spec, name, level):
     columns = told["columns_cm"][level]
     earth, level_at = ground(way, told, key, rows, columns, laid, wreck, level == LEVELS - 1)
     made = {told["material"]: [earth, *lumps(rng, way, told, round(told["lumps"][level] * way.long / TILE), level_at)]}
+    if wreck:
+        made[told["material"]] += scattered(way, told, TORN_LUMPS[level], level_at)
     timber = sleepers(way, told, key, laid, level)
     foot = told["top_cm"] - 0.2
     stations = max(2, round(way.long / told["rail_step_cm"][level] * (1.0 if kind != "straight" else 0.5)) + 1)

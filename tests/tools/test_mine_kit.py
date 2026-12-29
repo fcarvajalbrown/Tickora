@@ -564,6 +564,48 @@ class LivedInRockTest(unittest.TestCase):
         self.assertEqual(made.shape[-1], 12)
 
 
+class OldMaterialsTest(unittest.TestCase):
+    def test_old_wood_is_more_grey_than_brown_and_darkest_at_its_foot(self):
+        grey, brown, foot, chest = [], [], [], []
+        for seed in range(12):
+            painted = wood.toned(pole(1), [91, seed], "old")
+            up = painted[..., 1] * shapes.METRE
+            high, low = (up > 138.0) & (up < 160.0), up < 14.0
+            grey.append(painted[..., 8][high].mean())
+            brown.append(painted[..., 9][high].mean())
+            foot.append(painted[..., 11][low].mean())
+            chest.append(painted[..., 11][high].mean())
+        self.assertGreater(np.mean(grey), 2.0 * np.mean(brown))
+        self.assertLess(np.mean(foot), 0.55 * np.mean(chest))
+        tone = SPEC["materials"]["one"]["wood_grey"]["tone"]
+        self.assertGreater(tone[2], tone[0])
+
+    def test_rust_of_a_pipe_is_dark_and_its_joints_are_worn_to_bare_iron(self):
+        self.assertLess(max(SPEC["materials"]["one"]["pipe_rust"]["tone"]), 50)
+        plain = litter.rusty(pole(1), [1])
+        worn = litter.rusty(pole(1), [1], litter.BARE_PART)
+        self.assertGreater((worn[..., 10] / worn[..., 8]).max(), 1.3)
+        self.assertLess((plain[..., 10] / plain[..., 8]).max(), 1.05)
+
+    def test_the_foot_of_a_heap_is_ragged_and_its_sides_run_out_under_the_floor(self):
+        made = kit().rock()
+        for index in range(SPEC["falls"]["heap"]["variants"]):
+            corners = rock.heap(made, index, 0)[SPEC["floors"]["material"]]
+            labels = scan_import.labelled(corners)
+            ground = corners[labels == np.bincount(labels).argmax()][..., :3].reshape(-1, 3) * shapes.METRE
+            side = ground[np.abs(ground[:, 2]) > rock.HEAP_CM[2] / 2.0 - 0.1]
+            self.assertLess(side[:, 1].max(), 0.0, index)
+            out = [ground[(np.abs(ground[:, 2] - along) < 0.1) & (ground[:, 1] > 1.0)][:, 0].max() for along in np.unique(ground[:, 2].round(2)) if abs(along) < 60.0]
+            self.assertGreater(np.ptp(out), 6.0, index)
+
+    def test_loose_stones_lie_over_the_ends_of_the_torn_track(self):
+        corners = track.piece(SPEC, "look_rail_wreck", 0)[SPEC["rail"]["material"]]
+        middles = [island[..., 0].mean() * shapes.METRE for island in scan_import.islands(corners)]
+        near = sum(along < -75.0 for along in middles)
+        self.assertGreater(len(middles), 40)
+        self.assertGreater(near, 12)
+
+
 class WoodAndLitterTest(unittest.TestCase):
     def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
         post = pole(1)

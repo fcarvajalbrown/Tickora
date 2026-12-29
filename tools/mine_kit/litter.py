@@ -24,6 +24,9 @@ PIPE_TILE_CM = 60.0
 PIPE_BLOTS_CM = (7.0, 13.0, 26.0, 60.0)
 PIPE_AT_CM = (23.5, 29.0)
 FLANGE_CM = 10.4
+BARE_IRON = np.array([0.55, 0.95, 1.0])
+BARE_FROM = (-0.2, 0.6)
+BARE_PART = 0.8
 COAL_TONE = (0.9, 0.06, 0.04)
 SHALE_TONE = (0.12, 0.8, 0.12)
 WEAK_CORNERS = (30, 16, 8)
@@ -136,13 +139,15 @@ def alcove(spec, rock, told, level):
     return {**made, material: np.concatenate([made[material], fallen])}
 
 
-def rusty(corners, key):
+def rusty(corners, key, bare=0.0):
     points = corners[..., :3]
     blots = np.clip(grime.blotches(np.random.default_rng([SEED, 7, *key]), points, PIPE_BLOTS_CM), -1.5, 1.5)
     dust = walls.eased(corners[..., 4], 0.2, 0.95)
     light = np.clip(0.62 + 0.24 * blots, 0.2, 1.0) * (1.0 - 0.55 * dust)
     warm = np.array([1.0, 0.92, 0.86]) + np.array([0.0, 0.08, 0.14]) * dust[..., None]
-    return np.concatenate([corners[..., :6], corners[..., 6:8] * 30.0 / PIPE_TILE_CM, light[..., None] * warm, np.full((*points.shape[:2], 1), 0.6)], axis=-1)
+    color = light[..., None] * warm
+    color = color + (BARE_IRON - color) * (bare * walls.eased(blots, *BARE_FROM) * (1.0 - dust))[..., None]
+    return np.concatenate([corners[..., :6], corners[..., 6:8] * 30.0 / PIPE_TILE_CM, color, np.full((*points.shape[:2], 1), 0.6)], axis=-1)
 
 
 def run(path_cm, thick_cm, sides):
@@ -167,13 +172,14 @@ def pipe(told, name, level):
     part = np.linspace(0.0, 1.0, rows)
     sunk = entry.get("fall_cm", 0.0) * part**1.5 + 0.8 * np.sin(np.pi * 2.0 * part) * (level == 0)
     path = np.stack([np.full(rows, out), up - sunk, start + (end - start) * part], axis=-1)
-    made = [run(path, 6.2, sides)]
+    made, joints = [run(path, 6.2, sides)], []
     for along in entry["joints_cm"]:
         high = float(np.interp(along, path[:, 2], path[:, 1]))
-        made += flange((out, high, along), sides, (6, 0, 0)[level])
+        joints += flange((out, high, along), sides, (6, 0, 0)[level])
     if entry.get("broken"):
         made.append(run([(out - 1.0, 16.5, end + 5.0), (out + 1.5, 14.0, end + 23.0)], 6.2, sides))
-    return {PIPE: rusty(np.concatenate(made), [list(told).index(name)])}
+    key = [list(told).index(name)]
+    return {PIPE: np.concatenate([rusty(np.concatenate(made), key), rusty(np.concatenate(joints), [*key, 1], BARE_PART)])}
 
 
 def piece(spec, rock, root, name, level):

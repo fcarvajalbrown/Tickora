@@ -78,10 +78,10 @@
    "spoil_bark": {"picture": "kit_bark", "tone": [50, 43, 37], "rough": 1.0, "bumps": 1.2},
    "spoil_brick": {"picture": "kit_spoil", "tone": [60, 42, 36], "rough": 1.0, "bumps": 1.6},
    "rail_iron": {"picture": "kit_mud", "tone": [125, 122, 115], "rough": 0.7, "bumps": 0.3, "what": "iron without the metal number, which turned black where nothing is mirrored: its corners carry rust, dirt and the worn top"},
-   "pipe_rust": {"picture": "kit_mud", "tone": [62, 43, 31], "rough": 1.0, "bumps": 0.8},
+   "pipe_rust": {"picture": "kit_mud", "tone": [44, 34, 28], "rough": 1.0, "bumps": 0.8},
    "wood_limed": {"picture": "kit_wood", "tone": [59, 57, 53], "rough": 1.0, "bumps": 1.3},
-   "wood_grey": {"picture": "kit_wood", "tone": [45, 44, 43], "rough": 1.0, "bumps": 1.3},
-   "wood_brown": {"picture": "kit_wood", "tone": [46, 40, 34], "rough": 1.0, "bumps": 1.3},
+   "wood_grey": {"picture": "kit_wood", "tone": [46, 48, 50], "rough": 1.0, "bumps": 1.3},
+   "wood_brown": {"picture": "kit_wood", "tone": [43, 39, 35], "rough": 1.0, "bumps": 1.3},
    "wood_black": {"picture": "kit_bark", "tone": [28, 25, 23], "rough": 1.0, "bumps": 0.6}
   }
  },

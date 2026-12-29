@@ -60,6 +60,9 @@ MOUNDS = 3
 MOUND_FROM_WALL_CM = (0.62, 1.0)
 MOUND_WIDE_CM = (80.0, 130.0)
 MOUND_TALL = (0.55, 1.0)
+MOUND_SIDE_CM = 40.0
+MOUND_RAGGED = 0.14
+HEAP_FOOT_CM = (48.0, 60.0)
 HEAP_REACH_CM = 67.0
 SLABS = ((5, 3, 0), (6, 4, 0))
 SLABS_CM = (((26.0, 42.0), (8.0, 13.0), (18.0, 30.0)), ((44.0, 76.0), (11.0, 18.0), (28.0, 46.0)))
@@ -860,14 +863,14 @@ def step(rock, height, index, level):
     return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), **bearer(seed, level)}
 
 
-def mounds(rng, x, z, out, wide):
+def mounds(rng, x, z, out, wide, ragged):
     shape = np.zeros_like(x)
     middles = np.linspace(-wide / 2.0, wide / 2.0, 2 * MOUNDS + 1)[1::2] + rng.uniform(-16.0, 16.0, MOUNDS)
     for order, middle in enumerate(middles):
-        reach, half = out * rng.uniform(*MOUND_FROM_WALL_CM), rng.uniform(*MOUND_WIDE_CM) / 2.0 + wide / (4.0 * MOUNDS)
+        reach, half = out * rng.uniform(*MOUND_FROM_WALL_CM) * (1.0 - MOUND_RAGGED * (1.0 - ragged)), rng.uniform(*MOUND_WIDE_CM) / 2.0 + wide / (4.0 * MOUNDS)
         tall = 1.0 if order == int(len(middles) // 2) else rng.uniform(*MOUND_TALL)
         shape = np.maximum(shape, tall * np.clip(1.0 - x / reach, 0.0, 1.0) * np.clip(1.0 - ((z - middle) / half) ** 2, 0.0, 1.0) ** 1.5)
-    return shape
+    return shape * walls.eased(wide / 2.0 - np.abs(z) - 6.0 * (1.0 + ragged), 0.0, MOUND_SIDE_CM)
 
 
 def lying_on(normal, turned_deg):
@@ -899,8 +902,8 @@ def strewn(seed, level, whole, points):
     rng = np.random.default_rng([SEED, 37, *seed])
     ground = points.reshape(-1, 3)
     made = []
-    for _ in range(STONE_GROUPS[whole]):
-        far = rng.uniform(24.0, FALL_CM - 12.0) * rng.choice((-1.0, 1.0)) if whole else rng.uniform(16.0, 58.0)
+    for order in range(STONE_GROUPS[whole]):
+        far = rng.uniform(24.0, FALL_CM - 12.0) * rng.choice((-1.0, 1.0)) if whole else rng.uniform(*(HEAP_FOOT_CM if order % 2 else (16.0, 48.0)))
         middle = rng.uniform(-105.0, 105.0)
 
         def on_the_heap(rng, long):
@@ -926,7 +929,8 @@ def heap(rock, index, level, whole=False):
     else:
         out, tall, wide = HEAP_CM
         x, z = np.meshgrid(np.linspace(-4.0, out, cells + 1), np.linspace(-wide / 2.0, wide / 2.0, cells + 1), indexing="ij")
-        shape = mounds(rng, x, z, out, wide)
+        ragged = np.clip(noise([*seed, 64], np.stack([x * 0.0, x * 0.0, z], axis=-1) / shapes.METRE, RAGGED_SIZES_CM), -1.0, 1.0)
+        shape = mounds(rng, x, z, out, wide, ragged)
         tall = tall * rng.uniform(0.8, 1.0)
     at = np.stack([x, x * 0.0, z], axis=-1) / shapes.METRE
     lumps = noise(seed, at, (11.0, 17.0, 26.0, 39.0)) * np.clip(shape * 4.0, 0.0, 1.0)
