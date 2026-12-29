@@ -8,8 +8,8 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 GEN = ROOT / "assets" / "gen"
-CAN_REST = Vector((0.54, -0.17, -0.16))
-CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.06, -0.03, 0.17)), -58.0
+CAN_REST = Vector((0.60, -0.19, -0.18))
+CAN_POURS_AT, CAN_POURS = CAN_REST + Vector((0.06, -0.025, 0.18)), -58.0
 LAMP_REST, LAMP_ROLL, LAMP_PITCH = Vector((0.44, 0.215, -0.12)), 12.0, 8.0
 CAN_HANDLE = Vector((-0.016, -0.003, 0.442))
 CAN_TURN, CAN_SCALE = 100.0, 0.8
@@ -20,7 +20,6 @@ EYE_ANGLE = 80.0
 SCENES = {
     "hand": (
         ("eye", (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), EYE_ANGLE),
-        ("eye_looks_down", (0.0, 0.0, 0.0), (0.8, -0.2, -0.45), EYE_ANGLE),
         ("beside", CAN_REST + Vector((-0.1, 0.4, 0.15)), CAN_REST, 40.0),
         ("fingers", CAN_REST + Vector((0.38, 0.12, 0.08)), CAN_REST, 40.0),
         ("above", CAN_REST + Vector((-0.05, -0.02, 0.45)), CAN_REST, 40.0),

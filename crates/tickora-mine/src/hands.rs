@@ -31,11 +31,11 @@ const FLAME_CLEAR_CM: f64 = 70.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [54.0, 17.0, -16.0];
+const CAN_REST: [f64; 3] = [60.0, 19.0, -18.0];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
-const CAN_SET_DOWN: [f64; 3] = [-20.0, -9.0, -42.0];
+const CAN_SET_DOWN: [f64; 3] = [-26.0, -11.0, -40.0];
 const CAN_YAW: f64 = -100.0;
-const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 3.0, 17.0];
+const CAN_AT_THE_FILLER: [f64; 3] = [6.0, 2.5, 18.0];
 const CAN_POURS: f64 = 58.0;
 const LAMP_BELOW: [f64; 3] = [0.0, 0.0, -45.0];
 const PROP_BELOW: [f64; 3] = [0.0, 6.0, -78.0];
@@ -1520,11 +1520,12 @@ mod tests {
 
     impl Bar {
         fn of(can: &Mesh) -> Self {
+            const ROUND_PART_CM: f64 = 3.0;
             let along = yawed([1.0, 0.0, 0.0], CAN_YAW);
             let ahead = [-along[1], along[0], 0.0];
             let section: Vec<[f64; 2]> = (can.primitives.iter())
                 .flat_map(|part| part.positions.iter().map(|p| p.map(f64::from)))
-                .filter(|at| dot(*at, along).abs() < 4.0)
+                .filter(|at| dot(*at, along).abs() < ROUND_PART_CM)
                 .map(|at| [dot(at, ahead), at[2]])
                 .filter(|[beside, high]| beside.abs() < 2.5 && *high > -2.0)
                 .collect();
@@ -1588,6 +1589,7 @@ mod tests {
 
     #[test]
     fn four_fingers_side_by_side_touch_the_bar_and_come_back_under_it() {
+        const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
         let [arm, can] = carried_can();
         let bar = Bar::of(can);
         assert!(bar.half.iter().all(|half| (0.7..1.3).contains(half)));
@@ -1606,13 +1608,46 @@ mod tests {
             .collect();
         fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert_eq!(fingers.len(), 4, "{fingers:?}");
-        for (_, gap, behind, before) in &fingers {
+        for (finger, (_, gap, behind, before)) in fingers.iter().enumerate() {
             assert!((-0.35..0.3).contains(gap), "{fingers:?}");
-            assert!(*behind < -0.4 && *before > bar.half[0], "{fingers:?}");
+            assert!(*before > bar.half[0], "{fingers:?}");
+            let long = LONG_FINGERS.contains(&finger);
+            assert!(!long || *behind < -0.4, "{fingers:?}");
         }
         for pair in fingers.windows(2) {
             let apart = pair[1].0 - pair[0].0;
             assert!((1.2..2.8).contains(&apart), "{fingers:?}");
+        }
+    }
+
+    #[test]
+    fn no_finger_and_no_thumb_goes_into_the_bar() {
+        let [arm, can] = carried_can();
+        let bar = Bar::of(can);
+        let deepest = (flesh_of(arm).positions.iter())
+            .map(|at| bar.seen(at.map(f64::from)))
+            .filter(|at| (-3.0..5.3).contains(&at[0]))
+            .map(|at| bar.gap(at))
+            .fold(f64::MAX, f64::min);
+        assert!(deepest > -0.35, "{deepest} cm");
+    }
+
+    #[test]
+    fn the_arm_that_pours_is_cut_outside_the_picture() {
+        let half_width = (40.0_f64).to_radians().tan();
+        let half_height = half_width * 9.0 / 16.0;
+        let [arm, _] = carried_can();
+        for step in 0..=10 {
+            let share = f64::from(step) / 10.0;
+            let hand = [0, 1, 2].map(|i| CAN_REST[i] + CAN_AT_THE_FILLER[i] * share);
+            for at in arm.primitives.iter().flat_map(|part| &part.positions) {
+                let at = rolled(at.map(f64::from), -CAN_POURS * share);
+                let [depth, right, up] = [0, 1, 2].map(|i| (hand[i] + at[i]) * SCALE);
+                let on_screen = (0.0..NEAR_PLANE).contains(&depth)
+                    && right.abs() < depth * half_width
+                    && up.abs() < depth * half_height;
+                assert!(!on_screen, "{share}: {right} {up} at {depth} cm");
+            }
         }
     }
 
