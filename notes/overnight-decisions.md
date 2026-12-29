@@ -2082,3 +2082,10 @@ Built on `overnight/kit` as kit 40, seen in Blender and not in the game. What Am
 | Question | Options | Taken | What Amnesia does | Undo |
 | --- | --- | --- | --- | --- |
 | Wagon, stack of logs and the prop under a weak roof, smooth beside the new timber | a. Less gloss and more relief for the wagon and the logs; the prop takes the kit's old wood, so it no longer stands out as fresh (recommended). b. The prop stays fresh and orange, so that a player sees at once that it was set | a. The player sets the prop, and sees and hears it done | Wood dark with sharp grain; things to use stand out by light and place | `near_wagon.material.json`, `prop_aged` in `look/events.rs` |
+
+## The fist on the lantern and the tin's hangers (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How the left hand holds the wire | a. The hand lies over the wire, which comes out on both sides (recommended). b. The palm towards the eye with four fingers over the wire: more fingers, but an odd hand. c. As before, from the thumb's side | a, because it is the only one that reads at once at its size on the screen and leaves the lantern free | In The Bunker (`steam-1`) the left hand is seen from its back, with the thing it holds coming out beside the fingers | `hand_lamp` in `holds.py`, `LANTERN_TURNS` in three files, `hand_lamp.glb` |
+| What holds the tin | a. Two straps with loops on the wire handle, which slide with the tin (recommended). b. Rods fixed to the lantern: a new mesh and more code | a, because it needs no new file and is right open and shut; not seen yet | Not looked up | `hangers` in `tin.py` |
