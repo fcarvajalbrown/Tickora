@@ -253,7 +253,10 @@ mod tests {
             (30.0..39.5).contains(&away) && (at[1] - WHEEL_CM[1]).abs() < 4.8
         });
         assert_eq!(rim.count(), 0);
-        assert!(within(WHEEL_CM, 5.0) < WHEEL_CM[1], "the shaft reaches the hub");
+        assert!(
+            within(WHEEL_CM, 5.0) < WHEEL_CM[1],
+            "the shaft reaches the hub"
+        );
     }
 
     #[test]
