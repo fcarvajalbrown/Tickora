@@ -136,7 +136,7 @@ From the judgement of kit 33 (`work/night-look/judge11/judgement.md`, 5.5 of 10)
 
 ## Next step
 
-Run RUN_NUMBER of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view RUN_NUMBER`. Nothing of kit 34 was run before it.
+Run 52518332013 of the workflow `art`, job `kit`, on `overnight/art-wood`: `gh run view 52518332013`. Nothing of kit 34 was run before it.
 
 - **If the tests fail:** all new ones are in `BrokenEdgesTest` of `tests/tools/test_mine_kit.py`. Mend the form, not the limit. Likely first: a straight stretch of the edge between roofs (raise `STEP_HANGS_CM` or lower `LIP_BARE_CM`), triangles (`STONES`, `LIP_MOST` in `debris.py`), too few bare places at a wall (`SPREAD_CM`).
 - **If the kit is too large** (`sizes.txt` in the artifact `kit-small`; `look_floor` was 4.3 MB, `look_roof` 5.6, `look_wall` 9.9): fewer `STONES` first, then `LIP_MOST`.
