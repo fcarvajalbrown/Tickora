@@ -35,20 +35,25 @@ EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
-STEP_GRID = ((44, 6), (12, 3), (6, 2))
-STEP_HANGS_CM = 8.0
-CHIP_CM = ((0.0, 1.0), (2.4, 4.4))
-CHIP_RUNS = (1, 3)
+STEP_GRID = ((30, 6), (12, 3), (3, 2))
 HANGING_CM = (2.0, 9.0)
 HANGING_FROM_EDGE_CM = (35.0, 90.0)
 HANGING_DARK = 0.6
 STEP_SHADE = 0.22
 STEP_TONE = (0.5, 0.45)
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
-STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
 STEP_BEHIND_CM = (2.0, 12.0)
 STEP_UNDER_CM = (-28.0, 4.0, -3.0)
+STEP_LOW_CM = (-3.0, 1.0)
+BEARER_CM = (18.0, 22.0)
+BEARER_LONG_CM = 320.0
+BEARER_OUT_CM = 13.0
+BEARER_UP_CM = 1.5
+BEARER_YAW_DEG = 0.8
+BEARER_SIDES = (10, 6, 4)
+BEARER_ROWS = (6, 2, 1)
+CAP_HIGH_CM = 205.0
 EDGE_SWELL_CM = 3.0
 HEAP_CM = (62.0, 64.0, 230.0)
 MOUNDS = 3
@@ -830,13 +835,14 @@ def wooden(corners, seed, style, grain):
     return wood.toned(corners, seed, style, grain)
 
 
-def chips(seed, count):
-    rng = np.random.default_rng([SEED, 38, *seed])
-    found, deep = [], int(rng.integers(2))
-    while len(found) < count:
-        found += rng.uniform(*CHIP_CM[deep], int(rng.integers(*CHIP_RUNS))).tolist()
-        deep = 1 - deep
-    return np.array(found[:count])
+def bearer(seed, level):
+    import wood
+    rng = np.random.default_rng([SEED, 40, *seed])
+    round_log = wood.log(rng, BEARER_LONG_CM, rng.uniform(*BEARER_CM), BEARER_SIDES[level], BEARER_ROWS[level])
+    lying = wood.lying(round_log, "z", (BEARER_OUT_CM, BEARER_UP_CM + CAP_HIGH_CM, 0.0), rng.uniform(-BEARER_YAW_DEG, BEARER_YAW_DEG), BEARER_LONG_CM)
+    made = wood.toned(lying, [40, *seed], "old")
+    made[..., 1] -= CAP_HIGH_CM / shapes.METRE
+    return {wood.TIMBER: made}
 
 
 def step(rock, height, index, level):
@@ -847,14 +853,13 @@ def step(rock, height, index, level):
     row, along = np.meshgrid(np.arange(rows + 2, dtype=float), np.linspace(-HALF - 8.0, HALF + 8.0, columns + 1), indexing="ij")
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
-    wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
-    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
-    if level == 0:
-        low = low - chips(seed, columns + 1)
+    wave = noise(seed, line, STEP_WAVES_CM)
+    lowest, highest = STEP_LOW_CM
+    low = lowest + (highest - lowest) * walls.eased(wave, -1.3, 1.3)
     up = np.clip((row - 2.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
-    depth = 5.0 + 2.0 * noise([*seed, 1], at) + 2.5 * noise([*seed, 3], at, STEP_FORMS_CM) + 3.0 * (1.0 - up)
+    depth = 5.0 + noise([*seed, 1], at) + 1.8 * noise([*seed, 3], at, STEP_FORMS_CM) + 3.0 * (1.0 - up)
     under, uneven, hangs = STEP_UNDER_CM
     tall[1], depth[1] = hangs + 0.4 * (low[1] - hangs), under + uneven * wave[1]
     tall[0], depth[0] = STEP_BEHIND_CM[1], depth[1] - STEP_BEHIND_CM[0]
@@ -865,7 +870,7 @@ def step(rock, height, index, level):
     coal, shale_part = STEP_TONE
     paint = weights(coal + 0.1 * wave, shale_part - 0.1 * wave, 0.1 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
-    return {kind["material"]: np.concatenate([creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), debris.lip(seed, level)])}
+    return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), **bearer(seed, level)}
 
 
 def mounds(rng, x, z, out, wide):

@@ -9,7 +9,6 @@ from scipy.ndimage import gaussian_filter
 ROOT = Path(__file__).resolve().parents[2]
 for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
-import debris
 import forms
 import glb
 import lay
@@ -275,7 +274,7 @@ class BrokenEdgesTest(unittest.TestCase):
                 continue
             for level in range(3):
                 made = rock.step(self.rock, float(parts[3]), "ab".index(parts[4]), level) if parts[2] == "step" else rock.roof(self.rock, *parts[2:6], level)
-                for corners in made.values():
+                for corners in ([made[road.SEAM]] if parts[2] == "step" else made.values()):
                     self.assertLess(forms.stretch(corners, rock.TILE).max(), self.MOST_STRETCH, (name, level))
 
     def test_no_large_part_of_a_roof_lies_on_one_level(self):
@@ -289,26 +288,18 @@ class BrokenEdgesTest(unittest.TestCase):
             level = np.ptp(points[..., 1], axis=1) < 0.05
             self.assertLess(size[level].sum() / size.sum(), 0.04, name)
 
-    def test_the_lower_edge_between_two_roofs_is_broken_and_has_a_side_behind_it(self):
-        for height in (45, 80, 150):
+    def test_the_lower_edge_between_two_roofs_is_hidden_behind_a_log_from_wall_to_wall(self):
+        for height in SPEC["roofs"]["steps_cm"]:
             for index in range(2):
-                corners = rock.step(self.rock, float(height), index, 0)[road.SEAM]
-                points = corners[..., :3].reshape(-1, 3) * shapes.METRE
-                self.assertLess(points[:, 0].min(), -7.0, height)
-                edge = np.unique(np.round(points[(points[:, 1] < 0.0) & (points[:, 0] > 0.0)][:, [2, 1]], 3), axis=0)
-                self.assertGreater(np.ptp(edge[:, 1]), 3.0, height)
-                self.assertLess(forms.straight_run(edge, 0.7), 45.0, height)
-
-    def test_the_lower_edge_between_two_roofs_is_chipped_every_few_centimetres(self):
-        for height in (80, 150):
-            for index in range(2):
-                corners = rock.step(self.rock, float(height), index, 0)[road.SEAM]
-                labels = scan_import.labelled(corners)
-                points = corners[labels == np.bincount(labels).argmax()][..., :3].reshape(-1, 3) * shapes.METRE
-                edge = np.unique(np.round(points[(points[:, 1] < 0.0) & (points[:, 0] > 0.0)][:, [2, 1]], 3), axis=0)
-                self.assertLess(np.diff(edge[:, 0]).max(), 15.0, height)
-                before, after = np.diff(edge[:, 1])[:-1], np.diff(edge[:, 1])[1:]
-                self.assertGreater(((before * after < 0.0) & (np.minimum(np.abs(before), np.abs(after)) > 1.0)).sum(), 6, (height, index))
+                for level in range(3):
+                    made = rock.step(self.rock, float(height), index, level)
+                    edge, log = (made[name][..., :3].reshape(-1, 3) * shapes.METRE for name in (road.SEAM, wood.TIMBER))
+                    front = edge[(edge[:, 0] > 0.0) & (edge[:, 1] < 3.0)]
+                    self.assertGreater(len(front), 0, (height, index, level))
+                    self.assertGreater(front[:, 1].min(), log[:, 1].min() + 2.0, (height, index, level))
+                    self.assertLess(front[:, 0].max(), log[:, 0].max() - 3.0, (height, index, level))
+                    self.assertGreater(np.ptp(log[:, 2]), 290.0, (height, index, level))
+                    self.assertGreater(log[:, 1].min(), -14.0, (height, index, level))
 
     def test_what_hangs_from_a_roof_beside_its_open_edge_is_in_the_shade(self):
         found = []
@@ -367,22 +358,6 @@ class BrokenEdgesTest(unittest.TestCase):
         self.assertGreater(forms.stretch(corners, rock.TILE).min(), 1.4)
         many = np.repeat(corners, forms.LEAST_FACES, axis=0)
         self.assertLess(forms.stretch(forms.relaid(many, 0, rock.TILE), rock.TILE).max(), 1.01)
-
-    def test_few_thick_lumps_of_many_sizes_hang_along_the_edge_between_two_roofs_with_gaps(self):
-        gaps = []
-        for height in SPEC["roofs"]["steps_cm"]:
-            for index in range(2):
-                lumps = self.lumps(rock.step(self.rock, float(height), index, 0)[road.SEAM])
-                self.assertTrue(4 <= len(lumps) <= 9, (height, index, len(lumps)))
-                for lump in lumps:
-                    self.assertGreater(np.ptp(lump[:, 0]), -0.9 * lump[:, 1].min(), (height, index))
-                long = [float(np.ptp(lump[:, 2])) for lump in lumps]
-                self.assertGreater(max(long), 1.8 * min(long), (height, index))
-                self.assertGreater(np.ptp([lump[:, 1].min() for lump in lumps]), 3.0, (height, index))
-                self.assertGreaterEqual(min(lump[:, 1].min() for lump in lumps), debris.LIP_LOWEST_CM - 0.01, (height, index))
-                spans = sorted((lump[:, 2].min(), lump[:, 2].max()) for lump in lumps)
-                gaps += [after[0] - before[1] for before, after in zip(spans, spans[1:])]
-        self.assertGreater(max(gaps), 10.0)
 
     def test_loose_rock_lies_at_the_foot_of_walls_uneven_and_never_in_the_way(self):
         table = lay.laid(SPEC, ROOT)
