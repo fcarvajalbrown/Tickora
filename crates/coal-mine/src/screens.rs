@@ -1047,7 +1047,7 @@ mod tests {
             .chain(Field::ALL.map(Field::label))
             .chain(Field::ALL.map(Field::help))
             .chain(CONTROLS.into_iter().flat_map(|(key, does)| [key, does]))
-            .chain(CREDITS.map(|(what, who)| if who.is_empty() { PAUSED } else { what }))
+            .chain((CREDITS.into_iter()).flat_map(|(what, who)| [what, Words::same(who)]))
             .chain(RULES)
             .chain(MARKS)
             .chain(hud::GOAL)
