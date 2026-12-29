@@ -248,7 +248,7 @@ def boards_wall(spec, index, level):
         gap = rng.uniform(0.3, 3.4)
         roll, style = rng.uniform(), pick(rng, BOARD_STYLES)
         inside = -125.0 < along < 112.0 and level != timber.FAR_LEVEL
-        if wide > 2.0 and not (inside and roll < LOST):
+        if wide - gap > 1.0 and not (inside and roll < LOST):
             foot, long = 0.0, 252.0 - (rng.uniform(0.0, 26.0) if rng.uniform() < 0.3 else 0.0)
             if inside and roll < LOST + BROKEN:
                 long = rng.uniform(70.0, 185.0)
