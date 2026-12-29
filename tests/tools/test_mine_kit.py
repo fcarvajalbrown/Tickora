@@ -130,6 +130,29 @@ class LaidTest(unittest.TestCase):
             fit, level = lay.roof_level(self.mine, tile)
             self.assertGreaterEqual(level + fits[fit]["lowest_cm"], RULES["free_height_cm"], tile)
 
+    def test_every_edge_where_a_road_turns_off_is_covered_with_stones_or_is_brick(self):
+        seen = lay.walls_by_side(self.mine)
+        corners = lay.outer_corners(self.mine, seen)
+        self.assertGreater(len(corners), 60)
+        placed = {}
+        for tile, pieces in self.table["tiles"].items():
+            row, column = map(int, tile.split(","))
+            for name, north, east, _, yaw in pieces:
+                if name.startswith("look_joint_out"):
+                    placed[round(north - 300.0 * row), round(east + 300.0 * column), yaw] = name
+        for ((row, column), corner), faces in corners.items():
+            down, right = lay.CORNERS[corner]
+            at = (round(-300.0 * row - 150.0 * down), round(300.0 * column + 150.0 * right), (corner * 90.0 + 180.0) % 360.0)
+            rocky = any(lay.of_loose_rock(SPEC, name) for _, name in faces)
+            self.assertEqual(at in placed, rocky, (row, column, corner))
+            self.assertEqual(self.mine.grid[row + down][column + right], lay.ROCK)
+
+    def test_no_group_of_things_stands_in_a_hollow_of_the_game(self):
+        self.assertEqual(lay.in_hollows(self.mine), [])
+        for row, column, side in SPEC["left"]["hollows"]["walls"]:
+            self.assertTrue(self.mine.rock_sides((row, column))[side], (row, column, side))
+            self.assertTrue(self.mine.straight((row, column)), (row, column, side))
+
     def test_a_broken_edge_covers_every_corner_of_rock_and_every_line_where_one_rock_goes_on_as_another(self):
         seen = lay.walls_by_side(self.mine)
         ways = {"in": 0, "line": 0}
@@ -777,6 +800,26 @@ class TrackTest(unittest.TestCase):
             self.assertTrue(1.5 < contrast < 5.5, (name, contrast))
             head = points[(points[..., 1] > 8.0) & (points[..., 2] > 0.0)]
             self.assertTrue(5.5 < np.ptp(head[:, 2]) < 6.5, name)
+
+    def test_the_rust_of_a_rail_has_no_stripes_across_it(self):
+        for name in lay.rails(SPEC)[:SPEC["rail"]["straight"]]:
+            iron = track.piece(SPEC, name, 0)[track.IRON]
+            points = iron[..., :3] * shapes.METRE
+            side = (np.abs(iron[..., 4]) < 0.3).all(axis=1) & (np.ptp(points[..., 0], axis=1) > 10.0)
+            light = iron[side][..., 8:11].mean(axis=-1)
+            across = np.abs(points[side][:, :, None, 1] - points[side][:, None, :, 1]) < 0.2
+            unlike = np.abs(np.log(light[:, :, None] / light[:, None, :]))[across]
+            self.assertLess(np.quantile(unlike, 0.95), 0.2, name)
+
+    def test_the_torn_rails_are_straight_up_to_where_they_are_torn_and_coal_lies_by_the_tub(self):
+        made = track.piece(SPEC, "look_rail_wreck", 0)
+        points = made[track.IRON][..., :3].reshape(-1, 3) * shapes.METRE
+        held = points[(points[:, 0] > -100.0) & (points[:, 0] < -50.0) & (points[:, 2] > 0.0) & (points[:, 1] > 6.5)]
+        self.assertLess(np.abs(held[:, 2].max() - SPEC["rail"]["gauge_cm"] / 2.0 - 3.0), 1.0)
+        ground = made[SPEC["rail"]["material"]]
+        coal = [island for island in scan_import.islands(ground) if island[..., 9].min() > 0.94 and len(island) < 12]
+        self.assertGreater(len(coal), 90)
+        self.assertLess(max(island[..., 1].max() for island in coal) * shapes.METRE, 7.5)
 
     def test_two_straight_pieces_are_not_alike_and_some_sleeper_is_not_whole(self):
         counts = {name: len(track.piece(SPEC, name, 0)[wood.TIMBER]) for name in lay.rails(SPEC)[:SPEC["rail"]["straight"]]}

@@ -423,6 +423,11 @@ def left_on(spec, tile):
     return found
 
 
+def in_hollows(mine):
+    told = mine.spec["left"]
+    return [name for name, place in told["places"].items() if place in told["hollows"]["walls"]]
+
+
 def cleared(mine):
     told = mine.spec.get("left", {})
     found = {}
@@ -620,6 +625,7 @@ def main(argv=None):
     for line, start, near in alike:
         print(f"{line[0]} {line[1]}: within {len(near)} sets from the {start + 1}th two are alike: {near}")
     wrong = incomplete(spec, args.root, table)
+    wrong += [f"{name} stands in a hollow of the game" for name in in_hollows(Mine(spec, args.root))]
     if args.check and args.made:
         wrong += not_made(spec, table, args.made, args.marks)
     for line in wrong:

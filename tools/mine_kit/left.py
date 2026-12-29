@@ -1037,7 +1037,7 @@ def used_box(kit, site, rng, level, told, found, key):
 
 def used_log(kit, site, rng, level, told, found, key):
     long, thick, along, out = told["log"], told.get("thick", 11.0), told["along"], told.get("out", 19.0)
-    sides = (12, 7, 4)[level]
+    sides = (16, 7, 4)[level]
     up = max(site.ground(out, along + part * long) for part in (-0.45, 0.0, 0.45)) + thick / 2.0 - 1.2 + told.get("up", 0.0)
     put_log(found, rng, key, long, thick, [out, up, along], turned(y=told.get("yaw", 2.0)) @ turned(x=90.0), sides, 1, None if level == FAR else told.get("style", "bark"), "sawn_bark", 0.9)
 
@@ -1057,7 +1057,10 @@ def used_plank(kit, site, rng, level, told, found, key):
         made = wood.board(rng, long, wide, thick, 2, (4.0, 9.0))
     else:
         made = wood.prism(long, wide, thick)
-    made = on_the_floor(site, moved(made[..., :8], [0.0, 0.0, 0.0], turned(x=90.0)), told["along"], told.get("out", 31.0), told.get("yaw", 4.0))
+    if "tilt" in told:
+        made = against_the_wall(site, moved(made[..., :8], [0.0, 0.0, 0.0], turned(y=90.0)), told["along"], told.get("out", 28.0), told["tilt"])
+    else:
+        made = on_the_floor(site, moved(made[..., :8], [0.0, 0.0, 0.0], turned(x=90.0)), told["along"], told.get("out", 31.0), told.get("yaw", 4.0))
     if level < FAR:
         put(found, TIMBER, timber(made, key, "old", 1.1))
 

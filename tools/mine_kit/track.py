@@ -25,7 +25,13 @@ LINE_CM = 0.8
 RUST = np.array([0.13, 0.075, 0.05])
 RUST_DEEP = np.array([0.085, 0.05, 0.036])
 WORN = np.array([0.3, 0.28, 0.25])
-DIRT_OVER_CM = (43.0, 71.0, 97.0)
+DIRT_OVER_CM = (120.0, 190.0, 260.0)
+RUST_CM = (180.0, 300.0, 480.0)
+TORN_FROM = 0.62
+SPILL_AT_CM = (6.0, -12.0)
+SPILL_WIDE_CM = (26.0, 21.0)
+SPILL_LUMPS = (130, 34, 0)
+SPILL_CM = (1.2, 2.6)
 DUSTY = np.array([0.064, 0.063, 0.066])
 CLEAR_OF_A_RAIL_CM = 16.0
 WRECK_BRIGHT = 0.7
@@ -37,6 +43,7 @@ TORN_EDGE_CM = 4.5
 BURIED_SLEEPER_CM = 3.0
 BARE_IRON = (0.3, 0.65)
 UP = np.array([0.0, 1.0, 0.0])
+SPILL_PAINT = np.array([0.03, 0.95, 0.0, 0.36])
 STATES = ("whole", "broken", "short", "gone")
 
 
@@ -230,6 +237,19 @@ def scattered(way, told, count, level_at):
     return found
 
 
+def spilled(way, count, level_at):
+    rng = np.random.default_rng([SEED, 23])
+    found = []
+    for _ in range(count):
+        along, across = np.array(SPILL_AT_CM) + np.clip(rng.normal(size=2), -2.0, 2.0) * np.array(SPILL_WIDE_CM)
+        on_track = min(along, way.long - HALF - 5.0)
+        one = loose(rng, way, (on_track + HALF) / way.long, across, rng.uniform(*SPILL_CM), 0.1, level_at)
+        one[..., 0] += (along - on_track) / shapes.METRE
+        one[..., 8:12] = SPILL_PAINT * np.array([1.0, 1.0, 1.0, rng.uniform(0.6, 1.0)])
+        found.append(one)
+    return found
+
+
 def laid_out(rng, way, told, wreck):
     count = max(2, round(way.long / told["sleepers_cm"][0]))
     shares = told["wreck"]["states"] if wreck else told["states"]
@@ -284,14 +304,13 @@ def rail_colours(points, normals, foot_cm, key, line, tall_cm=7.0):
     def spread(part, sizes):
         return np.clip(grime.blotches(np.random.default_rng([SEED, part, *key]), points / shapes.METRE, sizes), -1.6, 1.6)
 
-    blots, fine = spread(11, (4.0, 9.0, 21.0)), spread(12, (1.5, 2.5, 4.0))
+    blots = spread(11, RUST_CM)
     dirt = eased(spread(13, DIRT_OVER_CM), 0.9, 1.5) * eased(normals[..., 1], 0.75, 0.97)[:, None]
     worn_part = np.asarray(line, dtype=float)[:, None] * (1.0 - dirt)
     up = (points[..., 1] - foot_cm) * 7.0 / tall_cm
-    low = np.maximum(1.0 - eased(up + 0.8 * blots, 0.6, 3.6), dirt)
-    rust = RUST + (RUST_DEEP - RUST) * eased(blots + 0.5 * fine, -0.6, 0.9)[..., None]
-    side = rust * (1.0 + 0.08 * fine)[..., None]
-    side = side + (DUSTY - side) * (0.85 * low)[..., None]
+    low = np.maximum(1.0 - eased(up + 0.3 * blots, 0.6, 3.6), dirt)
+    rust = RUST + (RUST_DEEP - RUST) * eased(blots, -0.9, 0.9)[..., None]
+    side = rust + (DUSTY - rust) * (0.85 * low)[..., None]
     color = side + (WORN - side) * worn_part[..., None]
     return np.concatenate([np.clip(color, 0.03, 1.0), 0.1 + 0.6 * worn_part[..., None]], axis=-1)
 
@@ -335,14 +354,14 @@ class Bent:
 
     def frame(self, part):
         middle, ahead, over = self.way.frame(part)
-        return middle + over * (self.across_cm + self.aside_cm * max(0.0, float(part) - 0.4) ** 2), ahead, over
+        return middle + over * (self.across_cm + self.aside_cm * max(0.0, float(part) - TORN_FROM) ** 2), ahead, over
 
 
 def sagging(told, sway, wreck):
     def sag(part):
         wave = told["sag_cm"] * (0.5 + 0.5 * math.sin(2.0 * math.pi * part + sway))
         if wreck:
-            return wave * min(1.0, 8.0 * part) + BURIED_CM * max(0.0, 1.0 - part / BURIED_PART) ** 2 + told["wreck"]["drop_cm"] * max(0.0, part - 0.45) ** 2 * 3.3
+            return wave * min(1.0, 8.0 * part) + BURIED_CM * max(0.0, 1.0 - part / BURIED_PART) ** 2 + told["wreck"]["drop_cm"] * max(0.0, part - TORN_FROM) ** 2 * 6.9
         return wave * min(1.0, 8.0 * min(part, 1.0 - part))
 
     return sag
@@ -390,7 +409,7 @@ def piece(spec, name, level):
     earth, level_at = ground(way, told, key, rows, columns, laid, wreck, level == LEVELS - 1)
     made = {told["material"]: [earth, *lumps(rng, way, told, round(told["lumps"][level] * way.long / TILE), level_at)]}
     if wreck:
-        made[told["material"]] += scattered(way, told, TORN_LUMPS[level], level_at)
+        made[told["material"]] += scattered(way, told, TORN_LUMPS[level], level_at) + spilled(way, SPILL_LUMPS[level], level_at)
     timber = sleepers(way, told, key, laid, level)
     foot = told["top_cm"] - 0.2
     stations = max(2, round(way.long / told["rail_step_cm"][level] * (1.0 if kind != "straight" else 0.5)) + 1)
