@@ -187,6 +187,24 @@ jobs:
           path: target/pictures/now
           retention-days: 14
 
+  limits:
+    needs: kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: kit-used
+          path: work/kit
+      - name: Hold the frame to its limits with the kit
+        run: |
+          export TICKORA_MINE_KIT="$PWD/work/kit"
+          cargo test --release -p tickora-mine --test cost -- --nocapture
+
   sheets:
     needs: [before, now]
     if: ${{ !cancelled() && needs.now.result == 'success' }}
