@@ -629,11 +629,7 @@ fn a_soft_spot_spares_the_wall_by_the_distance_to_it() {
     let soft = render_lit(&wall(vec![spot.clone()], Vec::new()));
     for (ndc_x, ndc_y) in [(0.0, 0.05), (0.35, 0.05), (0.5, -0.2)] {
         let pixel = pixel_of(ndc_x, ndc_y);
-        expect_pixel(
-            &soft,
-            pixel,
-            spot_light(&spot, wall_point(pixel), [1.0; 3]),
-        );
+        expect_pixel(&soft, pixel, spot_light(&spot, wall_point(pixel), [1.0; 3]));
     }
     let (x, y) = pixel_of(0.0, 0.05);
     assert!(luma(soft.pixel(x, y)) < luma(plain.pixel(x, y)));
