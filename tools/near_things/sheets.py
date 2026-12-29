@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "hand"))
 
@@ -17,6 +17,17 @@ STEEL = np.array((0.105, 0.096, 0.088))
 BRONZE = np.array((0.125, 0.082, 0.038))
 VERDIGRIS = np.array((0.07, 0.105, 0.08))
 MUD = np.array((0.05, 0.036, 0.024))
+ENAMEL = np.array((0.046, 0.058, 0.044))
+OIL = np.array((0.011, 0.009, 0.007))
+LEATHER = np.array((0.052, 0.031, 0.018))
+COPPER = np.array((0.15, 0.07, 0.036))
+CREAM = np.array((0.27, 0.215, 0.125))
+DIAL_INK = np.array((0.012, 0.011, 0.01))
+DIAL_RED = np.array((0.17, 0.022, 0.014))
+DIAL_ENDS = (-60.0, 60.0)
+DIAL_LOW = -26.7
+FACE = 256
+FINER = 4
 
 
 class Photo:
@@ -175,7 +186,141 @@ def tread(photos, rows, seed):
     return mixed(colour, bared(rows, seed + 43) * 1.2, 0.7 * bright), rough - 0.35 * bright, 0.85 * bright, high * 0.5
 
 
-KINDS = {"bar": bar, "plate": plate, "painted": painted, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread}
+def cast(photos, rows, seed):
+    under, rough_under, _, high = rusted(photos, rows, seed)
+    grey = photos["paint"].cut("colour", seed * 131, rows).mean(axis=2)
+    blotch, fine, grain = field(rows, (7, 7), seed + 1), field(rows, (42, 42), seed + 2), field(rows, (210, 210), seed + 3, 2)
+    runs, soaked, dusty = field(rows, (34, 4), seed + 5, 3), field(rows, (6, 5), seed + 6), field(rows, (11, 11), seed + 7)
+    wear = 0.75 * (blotch - 0.5) + 0.7 * (fine - 0.5) + 0.35 * (grain - 0.5) + 0.2
+    gone = smooth(0.42, 0.46, wear)
+    rim = smooth(0.34, 0.42, wear) * (1 - gone)
+    tone = ENAMEL * (0.55 + 0.45 * grey / grey.mean())[..., None] * (0.7 + 0.6 * blotch)[..., None]
+    tone = mixed(tone, RUST * 0.8, 0.4 * smooth(0.56, 0.74, runs))
+    tone = mixed(tone, RUST_DARK * 1.4, 0.6 * rim)
+    colour = mixed(tone, under, gone)
+    colour = mixed(colour, COAL * 1.6, 0.5 * smooth(0.42, 0.7, dusty))
+    oil = smooth(0.54, 0.7, 0.75 * soaked + 0.25 * runs)
+    colour = mixed(colour, OIL, 0.72 * oil)
+    rough = (0.56 + 0.3 * (fine - 0.5)) * (1 - gone) + rough_under * gone
+    return colour, rough * (1 - oil) + 0.3 * oil, np.zeros((rows, SIDE)), high * gone + 0.0010 * (1 - gone) + 0.0003 * grain
+
+
+def worn_edge(photos, rows, seed):
+    colour, rough, metal, high = cast(photos, rows, seed)
+    rubbed = smooth(0.44, 0.58, 0.6 * field(rows, (14, 30), seed + 21) + 0.4 * field(rows, (80, 80), seed + 22))
+    return mixed(colour, bared(rows, seed + 44) * 0.85, 0.8 * rubbed), rough * (1 - rubbed) + 0.4 * rubbed, 0.8 * rubbed, high * (1 - 0.6 * rubbed)
+
+
+def oily(photos, rows, seed):
+    fine, soaked = field(rows, (60, 60), seed), field(rows, (8, 12), seed + 1)
+    rust = smooth(0.52, 0.68, field(rows, (18, 18), seed + 2))
+    oil = smooth(0.4, 0.65, soaked)
+    colour = mixed(bared(rows, seed + 45) * 0.6, RUST * 0.8, 0.7 * rust)
+    colour = mixed(colour, OIL, 0.65 * oil)
+    return colour, np.clip(0.55 + 0.25 * (fine - 0.5) + 0.2 * rust - 0.2 * oil, 0, 1), np.clip(0.7 - 0.6 * rust - 0.3 * oil, 0, 1), 0.0004 * fine
+
+
+def bright(photos, rows, seed):
+    fine = field(rows, (30, 200), seed)
+    rust = smooth(0.56, 0.7, field(rows, (20, 40), seed + 1))
+    colour = mixed(bared(rows, seed + 46) * 1.7, RUST, 0.7 * rust)
+    return colour, np.clip(0.34 + 0.2 * (fine - 0.5) + 0.35 * rust, 0, 1), np.clip(0.9 - 0.8 * rust, 0, 1), 0.0002 * fine
+
+
+def leather(photos, rows, seed):
+    fine, crossed, blotch = field(rows, (90, 90), seed), field(rows, (150, 8), seed + 1, 3), field(rows, (6, 10), seed + 2)
+    cracks = smooth(0.62, 0.72, crossed)
+    colour = LEATHER * (0.6 + 0.8 * blotch)[..., None] * (0.8 + 0.4 * fine)[..., None]
+    colour = mixed(colour, COAL, np.clip(0.55 * cracks + 0.4 * edges_of(rows, 6), 0, 0.9))
+    return colour, np.clip(0.62 + 0.2 * (fine - 0.5), 0, 1), np.zeros((rows, SIDE)), 0.0004 * fine - 0.0007 * cracks
+
+
+def copper(photos, rows, seed):
+    fine, blotch = field(rows, (50, 50), seed), field(rows, (12, 9), seed + 1)
+    green = smooth(0.56, 0.72, blotch)
+    colour = mixed(COPPER * (0.35 + 0.7 * fine)[..., None], VERDIGRIS * 0.7, 0.5 * green)
+    return colour, np.clip(0.46 + 0.35 * green, 0, 1), np.clip(0.8 - 0.7 * green, 0, 1), 0.0002 * fine
+
+
+def dial_marks():
+    size = FACE * FINER
+    half = size / 2
+    ink, red = Image.new("L", (size, size), 0), Image.new("L", (size, size), 0)
+    pen, brush = ImageDraw.Draw(ink), ImageDraw.Draw(red)
+
+    def at(degrees, reach):
+        turn = np.radians(degrees)
+        return half + half * reach * np.sin(turn), half - half * reach * np.cos(turn)
+
+    for step in range(25):
+        degrees = DIAL_ENDS[0] + (DIAL_ENDS[1] - DIAL_ENDS[0]) * step / 24
+        inner, wide = (0.62, 15) if step % 12 == 0 else (0.67, 10) if step % 4 == 0 else (0.75, 5)
+        pen.line([at(degrees, inner), at(degrees, 0.83)], fill=255, width=wide)
+    ring = [half * (1 - 0.86), half * (1 - 0.86), half * (1 + 0.86), half * (1 + 0.86)]
+    pen.arc(ring, DIAL_ENDS[0] - 90, DIAL_ENDS[1] - 90, fill=255, width=8)
+    brush.arc(ring, DIAL_ENDS[0] - 90, DIAL_LOW - 90, fill=255, width=34)
+    letters = ImageFont.load_default(size=92)
+    for degrees, text in ((DIAL_ENDS[0], "0"), (0.0, "1/2"), (DIAL_ENDS[1], "1")):
+        pen.text(at(degrees, 0.46), text, font=letters, fill=255, anchor="mm")
+    return [np.asarray(mark.resize((FACE, FACE), Image.Resampling.LANCZOS), np.float64) / 255.0 for mark in (ink, red)]
+
+
+def dial(away, down, fine, blotch):
+    ink, red = dial_marks()
+    aged = np.clip(0.75 * smooth(0.55, 1.0, away) + 0.6 * smooth(0.5, 0.75, blotch), 0, 0.85)
+    colour = mixed(CREAM * (0.8 + 0.35 * fine)[..., None], CREAM * np.array((0.42, 0.33, 0.22)), aged)
+    colour = mixed(colour, DIAL_RED, 0.85 * red)
+    colour = mixed(colour, DIAL_INK, 0.92 * ink)
+    dust = smooth(0.35, 0.9, down) * smooth(0.35, 0.6, fine)
+    colour = mixed(colour, COAL * 2, 0.4 * dust)
+    return colour, 0.13 + 0.45 * dust, np.zeros_like(away), np.zeros_like(away)
+
+
+def dynamo_end(away, around, colour, rough, high):
+    part = np.abs((around * 8) % 1.0 - 0.5)
+    slot = (1 - smooth(0.24, 0.28, part)) * smooth(0.42, 0.46, away) * (1 - smooth(0.8, 0.84, away))
+    lip = (1 - smooth(0.31, 0.35, part)) * smooth(0.37, 0.41, away) * (1 - smooth(0.85, 0.89, away)) * (1 - slot)
+    colour = mixed(mixed(colour, STEEL * 0.6, 0.45 * lip), COAL * 0.3, 0.97 * slot)
+    return colour, np.clip(rough + 0.4 * slot, 0, 1), np.zeros_like(away), high + 0.0012 * lip - 0.003 * slot
+
+
+def plate_face(across, down, fine, seed):
+    colour = BRONZE * (0.45 + 0.6 * fine)[..., None]
+    border = (np.abs(np.abs(across) - 0.93) < 0.018) & (np.abs(down) < 0.55) | (np.abs(np.abs(down) - 0.53) < 0.018) & (np.abs(across) < 0.95)
+    worn = smooth(0.42, 0.55, field(FACE, (260, 40), seed + 31, 2)[:, :FACE])
+    rows = sum(((np.abs(down - row) < tall) & (np.abs(across) < wide)).astype(float) for row, tall, wide in ((-0.32, 0.075, 0.7), (-0.06, 0.035, 0.78), (0.1, 0.035, 0.78), (0.28, 0.05, 0.5)))
+    raised = np.clip(border + rows * worn, 0, 1)
+    colour = mixed(mixed(colour, OIL, 0.6 * (1 - raised)), BRONZE * 1.3, 0.6 * raised)
+    return colour, 0.5 - 0.1 * raised, np.full_like(across, 0.7), 0.0006 * raised
+
+
+def pulley_face(away, fine, blotch, seed):
+    rings = 0.5 + 0.5 * np.sin(away * 95)
+    rust = smooth(0.48, 0.66, blotch)
+    hub = 1 - smooth(0.32, 0.35, away)
+    colour = mixed(STEEL * (0.45 + 0.35 * rings + 0.4 * fine)[..., None], RUST * 0.8, 0.7 * rust)
+    colour = mixed(colour, OIL, 0.6 * hub + 0.35 * smooth(0.85, 1.0, away))
+    return colour, 0.45 + 0.3 * rust - 0.1 * hub, 0.75 - 0.6 * rust, 0.0002 * rings + 0.002 * hub
+
+
+def faces(photos, rows, seed):
+    colour, rough, metal, high = cast(photos, rows, seed)
+    down, across = np.meshgrid((np.arange(FACE) + 0.5) / FACE * 2 - 1, (np.arange(FACE) + 0.5) / FACE * 2 - 1, indexing="ij")
+    away, around = np.hypot(down, across), np.arctan2(across, -down) / (2 * np.pi)
+    fine, blotch = field(rows, (90, 90), seed + 11), field(rows, (14, 14), seed + 12)
+    cells = [slice(FACE * cell, FACE * (cell + 1)) for cell in range(4)]
+    parts = (
+        dial(away, down, fine[:, cells[0]], blotch[:, cells[0]]),
+        dynamo_end(away, around, colour[:, cells[1]], rough[:, cells[1]], high[:, cells[1]]),
+        plate_face(across, down, fine[:, cells[2]], seed),
+        pulley_face(away, fine[:, cells[3]], blotch[:, cells[3]], seed),
+    )
+    for cell, part in zip(cells, parts):
+        colour[:, cell], rough[:, cell], metal[:, cell], high[:, cell] = part
+    return colour, rough, metal, high
+
+
+KINDS = {"bar": bar, "plate": plate, "painted": painted, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread, "cast": cast, "worn_edge": worn_edge, "oily": oily, "bright": bright, "leather": leather, "copper": copper, "faces": faces}
 
 
 def sheet(name, photos, out, quality):
@@ -200,7 +345,7 @@ def sheet(name, photos, out, quality):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Paint the two sheets of strips that the cage, the bell and the wagon are dressed with: each row one kind of iron, bronze, rope or wood, worn at its edges.")
+    parser = argparse.ArgumentParser(description="Paint the sheets of strips that the cage, the bell, the wagon and the generator are dressed with: each row one kind of iron, bronze, rope, wood, enamel or leather, worn at its edges, and one row with the dial, the end of the dynamo, a plate and a pulley.")
     parser.add_argument("out")
     parser.add_argument("--textures", required=True)
     parser.add_argument("--rust", required=True)

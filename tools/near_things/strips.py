@@ -23,6 +23,15 @@ SHEETS = {
         ("wheel", "wheel_face", 256),
         ("tread", "tread", 56),
     ),
+    "near_engine": (
+        ("cast", "cast", 512),
+        ("edge", "worn_edge", 40),
+        ("iron", "oily", 88),
+        ("steel", "bright", 40),
+        ("belt", "leather", 48),
+        ("copper", "copper", 40),
+        ("faces", "faces", 256),
+    ),
 }
 
 
