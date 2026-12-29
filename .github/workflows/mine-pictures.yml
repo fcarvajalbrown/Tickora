@@ -1,0 +1,220 @@
+name: mine-pictures
+
+on:
+  push:
+    branches: [check-art/mine-next]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mine-pictures
+  cancel-in-progress: true
+
+env:
+  PYTHONUNBUFFERED: "1"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  TICKORA_ADAPTER: software
+  KIT_RUN: ""
+  KIT_COMMIT: 11f63ae550dede90940004fa3d0340364d97543c
+  BEFORE: 5bec4ba1
+  SIZE: 1920x1080
+
+jobs:
+  kit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Take the kit of the named run
+        if: ${{ env.KIT_RUN != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$KIT_RUN" --repo "$GITHUB_REPOSITORY" --name kit-made --dir work/kit-out
+          echo "kit of run $KIT_RUN" | tee work/kit-out/which.txt
+      - uses: actions/checkout@v4
+        if: ${{ env.KIT_RUN == '' }}
+        with:
+          ref: ${{ env.KIT_COMMIT }}
+      - name: Bring back the kit of this commit
+        id: made
+        if: ${{ env.KIT_RUN == '' }}
+        uses: actions/cache@v4
+        with:
+          path: work/kit-out
+          key: mine-next-kit-${{ env.KIT_COMMIT }}-1
+      - uses: actions/setup-python@v5
+        if: ${{ env.KIT_RUN == '' && steps.made.outputs.cache-hit != 'true' }}
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - name: Install the libraries
+        if: ${{ env.KIT_RUN == '' && steps.made.outputs.cache-hit != 'true' }}
+        run: |
+          python -m pip install -q -r tools/requirements.txt pymeshlab==2025.7.post1
+          sudo apt-get update -y -qq
+          sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libice6 libxkbcommon0 libgl1 libegl1 libopengl0 libglu1-mesa
+      - name: Fetch the sources
+        if: ${{ env.KIT_RUN == '' && steps.made.outputs.cache-hit != 'true' }}
+        run: |
+          set -e
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 2k --dest work/models-in --manifest work/models-in/surfaces.json dark_rock dark_rock_02 rocky_trail
+          python -I tools/cc0_models/fetch_polyhaven_model.py --resolution 2k --dest work/models-in modular_wooden_pier
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/cc0-2k --manifest work/cc0-2k/sources.json rough_wood rusty_metal_02
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/cc0 --manifest work/cc0/kit_sources.json castle_brick_07 white_plaster_rough_01 rough_wood bark_brown_02
+          python -I tools/cc0_models/fetch_polyhaven_model.py --dest work/things-in rusted_spade_01 picke_dirty_01 sledgehammer_01 wooden_bucket_01 can_rusted Lantern_01 wooden_axe_02 handsaw_wood
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/more-cc0 --manifest work/more-cc0/sources.json rock_face_03 rocks_ground_02 brown_mud_03 leather_white rusty_metal_02
+          python -I tools/cc0_textures/fetch_polyhaven.py --resolution 1k --dest work/more-cc0 --manifest work/more-cc0/sources.json rough_linen
+          python -I tools/cc0_textures/fetch_ambientcg.py --dest work/more-cc0 --manifest work/more-cc0/ambientcg.json TreeEnd003 TreeEnd005
+          cp -rn work/things-in/. work/models-in/
+          cp -rn work/more-cc0/. work/cc0/
+          git fetch -q --depth 1 origin overnight/roads-floor
+          git archive FETCH_HEAD assets/gen/stains | tar x
+      - name: Make the kit
+        if: ${{ env.KIT_RUN == '' && steps.made.outputs.cache-hit != 'true' }}
+        run: |
+          set -e
+          python -I tools/scan_import/corner_kit.py
+          python -I tools/scan_import/scan_import.py --spec specs/mine/scans.json --out work/corner-out --largest 1024 --only walls scan_post_a
+          python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json --out work/corner-out --largest 1024 --only cutwood iron steel
+          python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+          for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/ || true; done
+          echo "kit 32, made from $KIT_COMMIT" | tee work/kit-out/which.txt
+      - name: Say what is in it
+        run: |
+          cat work/kit-out/which.txt
+          du -sm work/kit-out
+          (cd work/kit-out && find . -type f -printf '%p %s\n' | sort > ../kit-files.txt)
+          wc -l work/kit-files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-used
+          path: work/kit-out
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-files
+          path: work/kit-files.txt
+          retention-days: 14
+
+  before:
+    needs: kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Keep the pictures of before
+        id: before
+        uses: actions/cache@v4
+        with:
+          path: target/pictures/before
+          key: mine-next-before-${{ env.BEFORE }}-${{ env.KIT_RUN || env.KIT_COMMIT }}-${{ env.SIZE }}-${{ hashFiles('tools/mine_pictures/views.txt', 'tools/mine_pictures/walk.json') }}
+      - uses: ./.github/actions/setup
+        if: steps.before.outputs.cache-hit != 'true'
+        with:
+          cache: release
+      - uses: actions/download-artifact@v4
+        if: steps.before.outputs.cache-hit != 'true'
+        with:
+          name: kit-used
+          path: work/kit
+      - name: Draw the mine as the real card drew it
+        if: steps.before.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          git worktree add -q work/before "$BEFORE"
+          (cd work/before && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p tickora-mine --example mine_shot && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p tickora-mine-mcp)
+          export TICKORA_MINE_KIT="$PWD/work/kit"
+          bash tools/mine_pictures/draw.sh target/release both target/pictures/before "$SIZE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures-before
+          path: target/pictures/before
+          retention-days: 14
+
+  now:
+    needs: kit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: kit-used
+          path: work/kit
+      - name: Bake the light that comes back, without the kit and with it
+        run: |
+          set -e
+          cargo build --release -p tickora-mine --example bake_light
+          bake=target/release/examples/bake_light
+          "$bake" --check || "$bake"
+          export TICKORA_MINE_KIT="$PWD/work/kit"
+          "$bake" --check || "$bake"
+          mkdir -p work/baked
+          cp assets/gen/mine/light/*.tkp work/baked/
+          cp work/kit/which.txt work/baked/
+          sha256sum work/baked/*
+          git status --short assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: baked
+          path: work/baked
+          retention-days: 14
+      - name: Draw the mine as it is
+        run: |
+          set -e
+          cargo build --release -p tickora-mine --example mine_shot
+          cargo build --release -p tickora-mine-mcp
+          export TICKORA_MINE_KIT="$PWD/work/kit"
+          bash tools/mine_pictures/draw.sh target/release now target/pictures/now "$SIZE"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: pictures-now
+          path: target/pictures/now
+          retention-days: 14
+
+  sheets:
+    needs: [before, now]
+    if: ${{ !cancelled() && needs.now.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -q numpy==2.5.4 pillow==12.3.0
+      - run: python -I -m unittest discover -s tests/tools -p test_mine_pictures.py
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pictures-*
+          path: work/pictures
+      - name: Measure them and lay them side by side
+        run: |
+          set -e
+          mv work/pictures/pictures-now work/pictures/now
+          mv work/pictures/pictures-before work/pictures/before || mkdir -p work/pictures/before
+          mkdir -p work/pairs work/dark work/small
+          python -I tools/mine_pictures/measure.py work/pictures/before work/pictures/now --jpg work/small | tee work/small/numbers.txt
+          for path in work/pictures/before/*.png; do
+            name=$(basename "$path" .png)
+            cp "$path" "work/pairs/${name}_1_before.png"
+            cp "work/pictures/now/$name.png" "work/pairs/${name}_2_now.png"
+          done
+          cp work/pictures/now/*_x[123].png work/dark/
+          python -I tools/contact_sheet/contact_sheet.py work/pairs --out work/small/mine-next.jpg --columns 4 --width 720
+          python -I tools/contact_sheet/contact_sheet.py work/dark --out work/small/dark-choices.jpg --columns 3 --width 960
+          du -sh work/small
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mine-pictures-small
+          path: work/small
+          retention-days: 14
