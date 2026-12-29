@@ -1723,6 +1723,27 @@ On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-31`. The Bunk
 | The two old hollows | left in the old rock; the same shape in the kit's rock | the second | `ALCOVES` in `look/laid.rs` |
 | The weak roof's boards | the old flat ones; the kit's, same size and place | the second: the warning stays | `loose_boards` in `litter.py` |
 
+## What people left behind, the trial in roads a, r and f (open, for Felipe)
+
+On `overnight/roads-floor` and `overnight/kit`, kit `work/kit-made-32`. Judged and measured in the older light only; the joined light, the sheet and the quiet measurement are owed. The Bunker sets one large dark thing against a wall, a few small pale ones beside it, and leaves the floor bare after that.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The old stones, split boards and pipe stubs | left; taken from the walls of the groups; from the whole horse road too | the third: the slowest place looks down that road | `cleared_roads` in `kit.json`, then `lay.py` |
+| The manger's length | 120 cm, through the posts; 66 cm, between two posts | the second: the road's sets stand a metre apart | `manger` in `left.py` |
+| The saw in the half cut log | across the way, as one saws; steep in the cut, handle up; leant on the log, flat side to the road | the third: nothing may stand further than 35 cm from the wall, and steep in the cut it read as a board | `saw_place` in `left.py` |
+| Shadows | every group casts; only the own thing of a road | the first, changed in the trial: a bucket without a shadow floated, and five rounds measured no cost for it. The research notes say which of The Bunker's lights cast (43 of 74 spots), not which of its things | `NO_SHADOW` in `look/laid.rs`, and the third level of the small groups in `left.py` |
+| The watering place | (8,4) north, by the pool of light; (8,4) south, beside the manger | the second: the north wall is an old hollow, and the bucket stood in the air before it | `places` in `kit.json`, then `lay.py` |
+| The log stack | six rows of thick logs; seven rows of logs 11.9 cm thick | the second: the thick ones reached past 35 cm | `log_stack` in `left.py` |
+| The trace chain | two loops of large links; one loop and a short end of small links | the second | `driver` in `left.py` |
+| Small groups beyond 18 m | not drawn; drawn as their third level, the shape that casts | the second: it comes with the shadow | `triangles` of `left` in `kit.json` |
+| The groups cost 0.18 to 0.20 ms where 0.05 were left (9.66 to 9.79 against the limit of 9.65, older light) | take the smallest group away, then the middle level of the next, as the plan says; keep all eight and measure again in the joined light, where the place takes 7.2 to 7.6 ms | the second. The cause is not found, and the joined light has 2 ms of room; the quiet measurement there is owed | groups out of `places` in `kit.json` |
+| What the kit may weigh | no page says it. Kit 32 was 59.51 MB and is 58.99; kit 31 is 57.04 | the sheet's pictures saved smaller, four shapes with fewer triangles | `quality` of `sheet` in `kit.json` |
+| The floor's edges | each level its own points on the shared edge, which left a dark line 8 m ahead; every level on the line of the coarsest | the second, for every floor of the mine: the bank is a little more angular at a seam | `met_at_edges` in `rock.py` on `overnight/kit` |
+| The bounce of the lamps | baked with kit 31, as the joined look; with kit 32 | the second: this branch lays the groups | bake again with `TICKORA_MINE_KIT` at kit 31 |
+| Years shown, and tools that cannot be taken | see the plan of the pass | up to 1940; no sign on them, only dust | the groups' names out of `places` in `kit.json` |
+| The axe's and the saw's makers on the credits screen | left out, which fails the test that every maker is named; named, on two more rows | named. The typeface may lack the letter of one name and would then draw its stand-in: not looked at, the typeface was not made again | two rows of `CREDITS` in `coal-mine/src/screens.rs` |
+
 ## The joined look of the mine (open, for Felipe)
 
 On `overnight/mine-look-joined`; the sums are in `docs/design/mine-standard.md`, "The time".

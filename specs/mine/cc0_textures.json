@@ -1,5 +1,39 @@
 [
  {
+  "asset": "TreeEnd003",
+  "attribute": "1K-JPG",
+  "url": "https://ambientcg.com/get?file=TreeEnd003_1K-JPG.zip",
+  "page": "https://ambientcg.com/view?id=TreeEnd003",
+  "licence": "CC0 1.0",
+  "sha256": "f45e2cc09f33ed8663c640b4f57af2a6f4471dd9c69e935c56d80b978131784b",
+  "files": [
+   "TreeEnd003.png",
+   "TreeEnd003_1K-JPG_AmbientOcclusion.jpg",
+   "TreeEnd003_1K-JPG_Color.jpg",
+   "TreeEnd003_1K-JPG_Displacement.jpg",
+   "TreeEnd003_1K-JPG_NormalDX.jpg",
+   "TreeEnd003_1K-JPG_NormalGL.jpg",
+   "TreeEnd003_1K-JPG_Opacity.jpg",
+   "TreeEnd003_1K-JPG_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "TreeEnd005",
+  "attribute": "1K-JPG",
+  "url": "https://ambientcg.com/get?file=TreeEnd005_1K-JPG.zip",
+  "page": "https://ambientcg.com/view?id=TreeEnd005",
+  "licence": "CC0 1.0",
+  "sha256": "bacab55afcaf2c08367ead03412364bc76c83c0fa88cdb42288249912fe303c4",
+  "files": [
+   "TreeEnd005.png",
+   "TreeEnd005_1K-JPG_Color.jpg",
+   "TreeEnd005_1K-JPG_NormalDX.jpg",
+   "TreeEnd005_1K-JPG_NormalGL.jpg",
+   "TreeEnd005_1K-JPG_Opacity.jpg",
+   "TreeEnd005_1K-JPG_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "bark_brown_02",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",

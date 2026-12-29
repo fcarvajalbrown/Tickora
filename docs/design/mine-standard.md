@@ -90,6 +90,137 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The twenty-first part: what people left behind, the trial in three roads
+
+Pass 8 of the level, set dressing, tried in roads a, r and f so that it can be the rule for the other sixteen. **Not finished: the groups were judged and measured in the older light, and stopped when the computer was needed, before they could be drawn in the joined one. The sheet `things.jpg` is not made.** Forty views in `work/night-look/roads9/before` and `after`, 1920x1080, in the light this branch had before `overnight/all-drawn` was merged into it: the roads from the same places, and each group at two metres and near, with the lantern open and shut. Kit folder `work/kit-made-32`, kit branch `overnight/kit`. No renderer code, no lamp, no rule of play, no hash and no collision was touched: a group is drawn and nothing else, and none reaches into the way.
+
+### What stands where
+
+| Road | Its own thing | Beside it | Alone | Bare |
+| --- | --- | --- | --- | --- |
+| a, foot of the stair | A stretcher stood against the boards, (20,6) north | Timbermen, (20,7) east, the next tile: a saw on a nail, an axe leant on the rock, sawn ends, splinters | A sack on a nail, (18,3) west, eleven metres on | every other wall |
+| r, timber store | Seven rows of thin logs between two stakes, (15,19) east | The saw place, (14,19) west, across the way and one tile on: a log on two blocks, cut half through, the saw leant on it, sawdust, bark | none | every other wall |
+| f, horse road | A collar and a bridle on the set's boards over a manger with straw, (8,3) south | Watering, (8,4) south, the next tile: a wooden bucket, a tin scoop on the ground, straw | A trace chain and a horseshoe on a board, a bottle on its side, (8,6) north, six metres on | every other wall, and the whole road is cleared of the old mine's stones, split boards and pipe stubs |
+
+Eight groups, three of them the thing its road is remembered by.
+
+### The recipe
+
+For a maker who dresses one of the other sixteen roads. The rules that a program can hold are held by `measure` of `mine_kit.py` and by tests; the rest is looked at.
+
+**What.**
+
+1. One **own thing** to a road: large, dark, of a shape no other road has, and it says what was done there. It is the one thing a player should be able to name after leaving.
+2. Beside it, on the next tile, one **small group** of two to six things that belong to the same work, with one pale thing among them: a sawn end, tin, straw, cloth.
+3. At most one more group, **alone**, of one to three things, at least two tiles from the others.
+4. So a road has two or three groups, never more, whatever its length. A short road has two.
+5. Every thing has a cause a stranger can say in one sentence, and lies on the side where its user stood. One thing in a group is not in order: fallen, tipped, left in the cut.
+6. Only what a coal mine of that coast had up to about 1940; the plan of the pass, `work/night-look/things-plan.md`, has a source for each thing. Nothing red, no can, no whole lantern: those mean "take me".
+
+**How far apart, and what stays empty.**
+
+1. Own thing and its small group: next to each other or across the way, 3 m apart, so that one look holds both.
+2. The group alone: 6 to 12 m from them.
+3. Everything else in the road is bare: in the three roads eight walls carry a group and all others carry none. Where a group stands, the old mine's stones, split boards and pipe stubs give way at that wall (`places`), and in a road where they would crowd it, in the whole road (`cleared_roads`).
+4. Never two groups at one wall, and never a group at the wall of a landmark, a fuel can, a loose prop, a weak roof, the generator, the cage or the wreck.
+
+**Where at the wall.**
+
+1. Within 35 cm of the wall line. Beyond it nothing is over 3 cm high: straw, sawdust and splinters may lie further out, a handle may not. A saw cannot stand in its log across the way; it leans along the wall.
+2. Every part rests on the ground, hangs on the wall or on a board of the set, or touches a part that does, within 3 cm. A nail is drawn for whatever hangs.
+3. **Look what the wall is before laying anything at it.** Three things were found only in pictures:
+   - an old hollow of the first mine (`Cover::Alcove` in `dressing.rs`) takes the wall away: (8,4) north is one, and the watering place stood in the air before it. `mine_shot --pick` names what lies behind a pixel; the engine's test now refuses a group at such a wall;
+   - a boarded set has boards before the rock: what hangs, hangs on a board, or it is hidden behind them. A horseshoe was;
+   - posts stand at 100 cm either side of the tile's middle and in it: no part may be more than half inside one. Straw and a manger's end were.
+4. Not on the brightest spot of a pool, but at its edge, so that the light rakes across. This is the plan's rule and was not measured in the trial.
+
+**How it is built.**
+
+1. One group is one mesh in three levels, made at its own wall by `tools/mine_kit/left.py`, so that it fits the ground and the wall it stands at. An own thing has at most 3,100, 900 and 300 triangles, a small group 1,800, 500 and 200.
+2. At most four materials near and two far. All surfaces of left things are cells of one picture, `things_sheet`, 2048 x 1024: cloth, leather, the axe, the saw, metal, straw, dust, two sawn ends.
+3. The third level casts the shadow. It is a slim dark copy of the large shapes only, and it is drawn beyond 18 m as well.
+4. Dull and dirty: leather at 0.05 of the light, cloth at 0.2, the saw's steel at half of what its scan had; coal dust painted on upper faces and a dark foot where a thing meets the ground. A scan from outside is darkened to its place: the saw and the axe were far too bright as they came.
+5. A scan is cut to 420 to 460 triangles near, 170 in the middle and 60 far; the axe would not go below 46.
+
+**How it is judged.** Each group is drawn near and from two metres, with the lantern open and shut, and looked at in full size or as a crop, never as a small picture: shadows and dirt vanish when a picture is made smaller. It must be named at once, stand on its ground, throw a shadow and be no brighter than the wall behind it.
+
+### What the trial changed in the groups
+
+Found with the new checks and in the pictures, and mended:
+
+- straw of the manger at 38.5 to 39.9 cm, the stakes of the stack at 37.3, the saw's handle at 42.7, the bottle at 35.9, an offcut at 37.3, a peel of bark at 35.3: all within 35 now;
+- the log stack is seven rows of logs 11.9 cm thick where it was six of thicker ones, which reached too far;
+- the saw is leant on its log with its flat side to the road. Steep in the cut with the handle up it read as a board;
+- the watering place moved from (8,4) north, a hollow, to (8,4) south beside the manger; the water in the bucket is dark and low, the scoop lies on the ground;
+- the chain is one loop and a short end of small links;
+- every small group now casts a shadow too. Before, only the own things did, and a bucket without a shadow floated.
+
+### Does it read: judged in the older light
+
+Each picture was looked at in full size or as a crop of it, by its maker, not by a stranger.
+
+| Group | Near, lantern open | Two metres | Lantern shut |
+| --- | --- | --- | --- |
+| Stretcher, a | Two poles and sagging canvas with a strap, on the boards | Read at once | The canvas is the palest thing of the wall and is found |
+| Timbermen, a | The best of road a: the saw on its nail, the axe leant, round sawn ends, each with a shadow on rock and floor | Read at once | The sawn ends are found, the tools are not |
+| Sack, a | A sack on a nail. Paler and cleaner than the boards behind it | Read | A grey patch |
+| Log stack, r | Thin logs between two stakes. At the wall, the lantern in the hand hides half of it | Read as a stack from the way in | Not looked at alone |
+| Saw place, r | A log on two blocks with a cut, sawdust under it. The saw is brown on brown and is found only by its handle's hole | The log reads, the saw does not | The log's sawn end is found |
+| Manger, f | The best of all: collar, bridle with eye guards, straw in the manger | Read at once | Road f has lamps: found |
+| Watering, f | Bucket with hoops, scoop on the ground, straw | Read. The scoop is small | Found by the lamp |
+| Chain, f | Chain and horseshoe on a board, a bottle on its side | The horseshoe reads first | The horseshoe is found |
+
+**Not checked:** whether a group floats or sinks was held by `measure` to 3 cm and seen in the near pictures, not measured in a picture. None of it was seen in the joined light, where the shade is darker and the lantern warmer.
+
+### Where a lamp reaches them
+
+Read from `specs/mine/layout.txt`, not drawn. With the generator running every group has a ceiling lamp within two tiles: the stretcher and the timbermen one tile from the lamp of (19,7), the sack one from (17,4), the saw place one from (13,19) and the log stack two, the manger one from (8,4), the watering place under it, the chain two from it. With the generator stopped and the lantern shut all eight are in the dark, as the roads are; whether that dark stays is Felipe's question in the log, and nothing was brightened for it.
+
+### What looks unreal and is not the groups
+
+1. **The shadows of rock ledges are black shapes with hard edges** on the lit wall behind the timbermen and the bucket (`near_a_end`, `near_f_watering`): they read as holes. It is the lantern's shadow on the coarse far mesh of the wall, or its bias; the joined branch mends bias and was not looked at for this.
+2. **Lit rock is one clean tan with ruled beds** behind every group in the open lantern, so a dirty thing stands before a clean wall.
+3. **The collar, the bridle and the sack are of one tone each.** The sheet's cells have grain but no wear at edges; that lies in the groups and is the next mend there.
+
+### The floor's dark line
+
+Seen in the joined pictures at `floor_k`, `floor_b`, `floor_c` and `floor_q`, 8 m ahead. `mine_shot --pick` named it: the seam between a floor piece at its near level and its neighbour at the middle level. Each level laid its own points on the shared edge, so the trodden middle stood 0.8 mm higher in the coarser one, over 30 cm. Now every level's open edge lies on the line of the coarsest level's points (`met_at_edges` in `rock.py`). Widest gap on the 264 open edges of the kit's floors: under a thousandth of a millimetre. `floor_k` drawn again: the line is gone. The edge is a little more angular where the bank meets the seam; no picture was made of that.
+
+### What the fuel can and the lamp by the cage need
+
+Looked at in `work/night-look/roads10/play/walk-1.png` and `walk-4.png`, not touched.
+
+- **Fuel can.** A box of a few flat faces with stepped ridges on top, a picture so coarse that its dark marks are blurred bars, and a clear red brighter than anything else in the mine. It needs rounded edges and pressed ribs, a cap and a spout one can name, about 1,500 triangles near; a picture of 1024 with chipped paint, rust at the edges and dust on top; and its red brought down to the tone of the lit floor, so that it is still the one red thing.
+- **Lamp by the cage.** A shade of four flat faces on a square post, with a soft grey picture. It needs a round dished shade with a rim, a bulb or glass that is seen, a bracket and a cable, and the tin of the road lamps.
+
+### Cost
+
+**In the older light, with no build running:** `mine_walk_cost look 7.6 7.0 305 --frames 400 --hunter`, 1920x1080, RTX 3060, the states in turn, five rounds (`work/things/cost-1.txt`, `cost-2.txt`).
+
+| State | Card, middle, ms | Slowest 1% | Slowest | Triangles | Draws | Pictures on the card |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before, kit 31 | 9.50 to 9.61 | 9.74 to 9.90 | 9.77 to 10.02 | 216,501 | 503 | 561 MB |
+| Kit 32, the groups' meshes empty | 9.49 to 9.60 | 9.74 to 9.86 | 9.74 to 10.06 | 216,005 | 502 | 561 MB |
+| Kit 32, the groups | 9.66 to 9.79 | 9.89 to 10.02 | 9.91 to 10.46 | 217,142 | 504 | 585 MB |
+| The same with no small group casting (two rounds), with none casting (three) | 9.66 to 9.79 | 9.88 to 10.03 | 9.94 to 10.44 | 217,142 | 504 | 585 MB |
+
+- **The groups cost 0.18 to 0.20 ms in four rounds and 0.05 in one. The limit of 9.65 ms at that place is not held:** 9.66 to 9.79.
+- Shadows of the groups cost nothing that can be measured.
+- **The cause is not found.** Only 1,137 triangles and two draws are added at that place. Leaving out the groups of one road at a time took away 0.04 to 0.13 ms each, in runs that differed by 0.06 among themselves (`vary-1.txt`). The one sheet of 2048 x 1024 adds 24 MB on the card. A run with the sheet at 512 x 256 gave 9.50, but a build ran beside it, so it proves nothing.
+- A single picture was over 9.9 in every round with the groups, and in three of five without them.
+
+**In the joined light, one round, and not quiet:** it began with no build running and ended beside six and a game starting (`cost-new.txt`). Lantern shut: 7.17 ms without the groups, 7.40 with them. Lantern open: 7.59 and 8.08, the last disturbed. **The quiet measurement in the joined light is owed.**
+
+Kit 32 is 58.99 MB (bytes by a million); kit 31 is 57.04. The sheet's three pictures were saved smaller (quality 78, 72 and 52) and four shapes lost triangles to get there from 59.51 MB. No page was found that says what the kit may weigh.
+
+### Tests
+
+Before the merge of `overnight/all-drawn`: the kit's `test_mine_kit.py`, 38 pass, six of them new; `lay.py --check --made --marks` passes for kit 32; `kit.sh measure` for the groups and the floors, 66 pieces, none over its limit; `cargo test --release -p tickora-mine --lib`, 113 pass; `cargo fmt --check`; `cargo clippy -p tickora-mine --all-targets -D warnings`.
+
+New tests: no group reaches further than 35 cm from its wall at any level; every part rests, hangs or touches a part that does; a part lifted and a part pulled out are named; every group casts from few triangles and has at most four materials near and two far; one own thing a road and no two groups at one wall; a floor meets its neighbour at every level; and in the engine, every group stands at a whole wall, not at an old hollow, casts a shadow and has three levels.
+
+**After the merge nothing was run here** but the two builds of `bake_light`, `mine_shot` and `mine_walk_cost`: no library test, no `bounce`, no `cost`. GitHub ran the merged code on `check/roads-floor` (run 52393944462, at ff85ed3e): both lint jobs and nine others pass, three fail and each only in `every_picture_of_the_mine_is_like_its_stored_one`, the stored pictures of the old look; one Windows release job had not ended when this was written. The run before it also failed the test that every maker is named on the credits screen, for the axe and the saw; they are named now.
+
 ## The joined look, drawn
 
 Pass 9 looked at and pass 11 measured, for the first time with everything in one program (`overnight/all-drawn`, kit 31, bounce baked with it). The twenty-three views of `roads8` again, the corner's eight, and the places of the scenarios with the lantern, the creature and the first fright, all at 1920x1080 and each looked at whole: `work/night-look/roads10`, before beside now on `work/night-look/roads10.jpg`. The times are in [mine-speed.md](mine-speed.md), "The joined look, measured". The game is at step 4: whether this is the target picture is Felipe's to say.
@@ -1689,6 +1820,18 @@ Tried and taken out: standing water (a flat black shape, since nothing is mirror
 **To bring the whole mine there, an estimate:** points 1, 2, 4 and 7 are engine work, about four sessions; points 3 and 5 about three; then things, shades and cables for the eighteen other places at two or three places a session, about eight; stored pictures and a clean walk, one. **About sixteen agent sessions, and the corner must first stand.**
 
 ## Next step
+
+**What people left behind (the twenty-first part) was stopped a second time for the computer.** Kit branch `overnight/kit`, this branch, kit folder `work/kit-made-32`. `overnight/all-drawn` is merged in, the bounce is baked with kit 32, and `mine_shot` and `mine_walk_cost` in `work/things/bin` are built from exactly this. When `work/quiet-computer.txt` is gone, in this order:
+
+1. **Draw the forty views in the joined light:** `cd C:/Projects/Tickora/work/things; bash shots.sh C:/Projects/Tickora/work/night-look/roads9/after`. Then the same roads without the groups, into `before`: `bash cost2.sh` makes `kit-nothings`, kit 32 with the groups' meshes empty, as its first step; then `KIT=C:/Projects/Tickora/work/things/kit-nothings bash shots.sh C:/Projects/Tickora/work/night-look/roads9/before`. The pictures that lie in both folders now are of the older light, and `before/near_a_bag` is from another place than `after`.
+2. **Judge every group again,** near and at two metres, lantern open and shut, in full size. Expected to fail in the darker shade: the saw on its log, the sack, the tools of the timbermen with the lantern shut. Move or tone a group so that a lamp or the open lantern reaches it; brighten nothing else.
+3. **The sheet:** `python final.py` writes `work/night-look/things.jpg` from those two folders and The Bunker's picture.
+4. **Measure with no build running:** `ROUNDS=3 bash cost2.sh`, lantern shut and open, with and without the groups, into `cost-new.txt`. If the groups still cost about 0.2 ms: draw the sheet at half its size once (`things_sheet`, 1024 x 512) and measure again, since that was the one trace of a cause.
+5. **Tests of the merged code:** `bash build.sh test --release -p tickora-mine --lib`, then `--test bounce` without `TICKORA_MINE_KIT` and `--test cost` with it at kit 32, `cargo fmt --check`, clippy. Read GitHub's run on `check/roads-floor` first: it may have done most of it.
+6. **Then the other sixteen roads,** by the recipe of the twenty-first part and the table of `work/night-look/things-plan.md`, two or three roads a session, each judged and measured before the next.
+
+Scratch files: `work/things`. `kit.sh NAMES`, `kit.sh measure NAMES` and `kit.sh pictures` make and check parts of kit 32; `examples.sh` builds the two programs; `views.txt` holds the forty views; `crop.py` cuts a picture for judging; `vary.sh NAMES` measures with groups left out.
+
 
 **The joined look is drawn and measured, see "The joined look, drawn".** Next: Felipe looks at `work/night-look/roads10.jpg` and answers the open rows in the log; then the gap in the floor, the fuel can and the bands under a bulb. The commands below did it and serve again after a change.
 

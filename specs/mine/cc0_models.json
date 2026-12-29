@@ -76,5 +76,31 @@
    "wooden_bucket_01.bin": "7dbce867270cbb1efe7b0970ebeb9b0d40dd53bcb62f57bfa541c04726ed4b7e",
    "wooden_bucket_01.gltf": "f5338d760391b1f6183f09cbb3dfcb0d6b5d954d9a1d388e7debabce46fd999d"
   }
+ },
+ {
+  "name": "wooden_axe_02",
+  "author": "Ulan Cabanilla",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/wooden_axe_02",
+  "files": {
+   "textures/wooden_axe_02_arm_1k.jpg": "135ba6e4d3fa8e0672f78ccea8f740a59e2eee4a6418296bd066dab3d11fce92",
+   "textures/wooden_axe_02_diff_1k.jpg": "3e31ee8bd5deb7c059ada8c2943c84af44a03dbf470ec0b02e317d04d6bced40",
+   "textures/wooden_axe_02_nor_gl_1k.jpg": "dcdffc034434dd640b620b5ef7a9e44992e62b46fd94beb476d32e1b27016ce2",
+   "wooden_axe_02.bin": "8af8b62e3e36b986cdb510b6e7b3fbcfffe3b030c408d89261351041ab69565f",
+   "wooden_axe_02.gltf": "c89b229b673b10e3e6af575f20478f0071a2a5e0b72d0f75ebac5a7d1f552ebd"
+  }
+ },
+ {
+  "name": "handsaw_wood",
+  "author": "Konrad Szałankiewicz",
+  "licence": "CC0 1.0",
+  "page": "https://polyhaven.com/a/handsaw_wood",
+  "files": {
+   "handsaw_wood.bin": "15563872e8c8e55bf24b00f1aafb9722d38d06f8c395bc7441914543761fc58b",
+   "handsaw_wood.gltf": "b2815ea7de69c2cec56f16cbdf65822aa0380673c76039edac1f92b9a6c4da79",
+   "textures/handsaw_wood_arm_1k.jpg": "548e7436ec0cd42d8a4ad254187b76eb25947dabc5f4de56daeca89fb446372f",
+   "textures/handsaw_wood_diff_1k.jpg": "bf210b9862fc8d13e7ad6d2066c10d4aa577f50467ac75a25a1117f2b5935ed4",
+   "textures/handsaw_wood_nor_gl_1k.jpg": "e6500ee722af2de1bce76d341c3a334588f83a426bc3bb3a1792b461c7016327"
+  }
  }
 ]

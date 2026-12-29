@@ -28,6 +28,7 @@ const STAND_INS: [(&str, &str); 3] = [
     ("dress_pipe", "look_litter_pipe"),
 ];
 const PUDDLE: &str = "dress_puddle_";
+const CLEARED: [&str; 3] = ["dress_rubble_", "dress_planks_", "dress_pipe_stub"];
 const LAGGING: &str = "look_lagging_";
 const BOARDS: &str = "look_wall_boards_";
 const ALCOVES: [&str; 2] = ["look_litter_alcove_a", "look_litter_alcove_b"];
@@ -94,6 +95,7 @@ struct Rails {
 struct Table {
     tiles: BTreeMap<Place, Vec<Piece>>,
     lamps_cm: BTreeMap<Place, f64>,
+    cleared: BTreeSet<(Place, usize)>,
     levels_cm: Vec<f64>,
     rails: Rails,
     stand_ins: BTreeMap<String, Levels>,
@@ -206,6 +208,16 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
         .filter_map(|(key, high)| Some((place_of(key)?, high.as_f64()?)))
         .filter(|(place, _)| tiles.contains_key(place))
         .collect();
+    let mut cleared = BTreeSet::new();
+    for (key, sides) in told["cleared"].as_object().into_iter().flatten() {
+        let place = place_of(key).ok_or_else(|| format!("clears the tile {key:?}"))?;
+        let sides = sides.as_array().ok_or_else(|| format!("{key}: no sides"))?;
+        for side in sides {
+            let side = side.as_u64().map(|side| side as usize);
+            let side = side.filter(|side| *side < SIDES.len());
+            cleared.insert((place, side.ok_or_else(|| format!("{key}: no such side"))?));
+        }
+    }
     let straight = LETTERS
         .chars()
         .map_while(|letter| shelf.levels(&format!("{RAILS}{letter}")))
@@ -227,6 +239,7 @@ fn read(text: &str, mesh: impl Fn(&str) -> Option<Arc<Mesh>>) -> Result<Table, S
     Ok(Table {
         tiles,
         lamps_cm,
+        cleared,
         levels_cm,
         rails,
         stand_ins,
@@ -397,10 +410,11 @@ impl Kit {
     pub(super) fn instead_of(
         &self,
         name: &str,
+        tile: Tile,
         side: Option<usize>,
-        pieces: &[Piece],
         level: usize,
     ) -> StandIn<'_> {
+        let pieces = self.pieces(tile).unwrap_or_default();
         let covered = |start: &str| {
             let there = |side| {
                 let mut of = pieces.iter().filter(|piece| piece.name.starts_with(start));
@@ -408,7 +422,10 @@ impl Kit {
             };
             side.is_some_and(there)
         };
-        if name.starts_with(PUDDLE) {
+        let place = (tile.row, tile.column);
+        let is_cleared = side.is_some_and(|side| self.table.cleared.contains(&(place, side)));
+        let gives_way = is_cleared && CLEARED.iter().any(|start| name.starts_with(start));
+        if gives_way || name.starts_with(PUDDLE) {
             return StandIn::LeftOut;
         }
         let Some((old, new)) = STAND_INS.iter().find(|(old, _)| name.starts_with(old)) else {
@@ -502,6 +519,8 @@ mod tests {
 
     use super::*;
     use crate::grid::Grid;
+
+    const LEFT: &str = "look_things_";
 
     fn stub(name: &str) -> Option<Arc<Mesh>> {
         Some(Arc::new(Mesh {
@@ -599,20 +618,21 @@ mod tests {
             materials: BTreeMap::new(),
         };
         let wall = |start: &str| {
-            let tiles = kit.table.tiles.values();
-            let found = tiles.map(|pieces| {
+            let tiles = kit.table.tiles.iter();
+            let found = tiles.map(|(&(row, column), pieces)| {
                 let side = (0..4).find(|side| {
                     let mut of = pieces.iter().filter(|piece| piece.name.starts_with(start));
-                    of.any(|piece| piece.is_at_the_wall(*side))
+                    let cleared = kit.table.cleared.contains(&((row, column), *side));
+                    !cleared && of.any(|piece| piece.is_at_the_wall(*side))
                 });
-                side.map(|side| (pieces.as_slice(), side))
+                side.map(|side| (Tile::new(row, column), side))
             });
             found.flatten().next().unwrap()
         };
-        let named = |name: &str, (pieces, side): (&[Piece], usize)| match kit.instead_of(
+        let named = |name: &str, (tile, side): (Tile, usize)| match kit.instead_of(
             name,
+            tile,
             Some(side),
-            pieces,
             0,
         ) {
             StandIn::Kept => "kept".to_string(),
@@ -628,9 +648,55 @@ mod tests {
         assert_eq!(named("dress_shovel", lime), "kept");
         assert_eq!(named("dress_planks_a", wall(LAGGING)), "left out");
         assert_eq!(named("dress_planks_a", wall(BOARDS)), "kept");
+        let &((row, column), side) = kit.table.cleared.first().unwrap();
+        let cleared = (Tile::new(row, column), side);
+        for old in ["dress_rubble_b", "dress_planks_c", "dress_pipe_stub"] {
+            assert_eq!(named(old, cleared), "left out");
+        }
+        assert_eq!(named("dress_pipe_into", cleared), "look_litter_pipe_into");
+        assert_eq!(named("dress_shovel", cleared), "kept");
         assert_eq!(kit.table.stand_ins.len(), stand_in_names().count());
         assert!(kit.stand_in(LOOSE_STONES, 7).is_some());
         assert_eq!(kit.alcove("dress_alcove_b", 0).unwrap().name, ALCOVES[1]);
+    }
+
+    #[test]
+    fn only_walls_of_rock_are_cleared_and_what_people_left_stands_at_a_cleared_wall() {
+        let grid = Grid::mine();
+        let table = read(TABLE, stub).unwrap();
+        for &((row, column), side) in &table.cleared {
+            let beside = Tile::new(row, column).neighbours()[side];
+            assert!(grid.is_rock(beside), "{row},{column} {side}");
+        }
+        for (place, pieces) in &table.tiles {
+            for piece in pieces.iter().filter(|piece| piece.name.starts_with(LEFT)) {
+                let side = (0..4).find(|side| piece.is_at_the_wall(*side));
+                let side = side.unwrap_or_else(|| panic!("{place:?} {} is at no wall", piece.name));
+                assert!(table.cleared.contains(&(*place, side)), "{place:?} {side}");
+            }
+        }
+        let wrong = "{\"format\":\"tickora-mine-laid\",\"version\":0,\"levels\":[\"\"],\
+                     \"levels_cm\":[1],\"tiles\":{},\"cleared\":{\"8,3\":[4]}}";
+        assert!(read(wrong, stub).is_err());
+    }
+
+    #[test]
+    fn every_group_of_things_left_stands_at_a_whole_wall_and_casts_a_shadow() {
+        let table = read(TABLE, stub).unwrap();
+        let dressing = &crate::look::assets().dressing;
+        let mut groups = 0;
+        for (&(row, column), pieces) in &table.tiles {
+            for piece in pieces.iter().filter(|piece| piece.name.starts_with(LEFT)) {
+                let side = (0..4).find(|side| piece.is_at_the_wall(*side));
+                let side = side.unwrap_or_else(|| panic!("{} is at no wall", piece.name));
+                let hollow = dressing.alcove(Tile::new(row, column), side);
+                assert!(hollow.is_none(), "{} stands in a hollow", piece.name);
+                assert!(piece.casts, "{} casts no shadow", piece.name);
+                assert_eq!(piece.levels.len(), table.levels_cm.len(), "{}", piece.name);
+                groups += 1;
+            }
+        }
+        assert!(groups >= 8, "{groups}");
     }
 
     #[test]
