@@ -2252,7 +2252,7 @@ Pass 7, marks, and pass 11, speed, on `overnight/marks`. **Written without a bui
 
 ### Signs in Spanish, and chalk on one board
 
-Level pass 8, set dressing, on `overnight/signs`. From `work/night-look/judge13/judgement.md`: two equal signs in one corner of `18_generator`, in English, and a chalk cross in `05_ca_east` like two sticks. **The Rust was not built here: no compiler has seen it.** The Python tests pass.
+Level pass 8, set dressing, on `overnight/signs`. From `work/night-look/judge13/judgement.md`: two equal signs in one corner of `18_generator`, in English, and a chalk cross in `05_ca_east` like two sticks. **The Rust was not built here;** GitHub compiled the first commit, and its lint found one loop, mended since. The Python tests pass.
 
 | Fault | Now | Where |
 | --- | --- | --- |
@@ -2268,6 +2268,6 @@ Nothing hashed changes, no triangle is added. Measuring the boards is work while
 
 **Next step**
 
-1. **Read run 52578733585 of `ci` on `check/signs`.** Mend the build first. Expected red: the stored pictures, and the baked light if it holds the plaque that is gone.
+1. **Read run 52580066815 of `ci` on `check/signs`.** Mend the build first. Expected red: the stored pictures, and the baked light if it holds the plaque that is gone.
 2. **A kit made before this has the old `marks/chalk.png`,** and `mine-pictures` copies the project's sheets without writing over: lay the new one into the kit by hand, or make the kit again.
 3. **Look at `05_ca_east` near 1580,715 and at `18_generator`.** Refuted if the cross lies over a gap or still reads as wood, or the sign cannot be read from three metres with the lantern.
