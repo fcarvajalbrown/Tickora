@@ -37,7 +37,7 @@ LAMP_RELIEF = 0.4
 BOARD_CM = 18.5
 STEP_GRID = ((30, 6), (12, 3), (6, 2))
 STEP_HANGS_CM = 9.0
-STEP_WAVES_CM = (43.0, 71.0, 113.0)
+STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
 STEP_BEHIND_CM = (-8.0, 12.0)
@@ -673,7 +673,7 @@ def step(rock, height, index, level):
     along[1:, 1:-1] += rng.uniform(-JITTER, JITTER, along[1:, 1:-1].shape) * (TILE + 16.0) / columns
     line = np.stack([along, np.zeros_like(along), np.zeros_like(along)], axis=-1) / shapes.METRE
     wave, jag = noise(seed, line, STEP_WAVES_CM), noise([*seed, 2], line, STEP_JAG_CM)
-    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.3 * jag, -1.3, 1.3)
+    low = -3.0 - STEP_HANGS_CM * min(1.0, height / 24.0) * walls.eased(wave + 0.4 * jag, -1.3, 1.3)
     up = np.clip((row - 1.0) / (rows - 1.0), 0.0, 1.0)
     tall = low + (height + 10.0 - low) * up
     at = np.stack([along, tall, np.zeros_like(along)], axis=-1) / shapes.METRE
