@@ -40,7 +40,8 @@ STEP_HANGS_CM = 9.0
 STEP_WAVES_CM = (43.0, 71.0, 113.0)
 STEP_JAG_CM = (27.0, 35.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
-STEP_BEHIND_CM = (-8.0, 4.0)
+STEP_BEHIND_CM = (-8.0, 12.0)
+EDGE_SWELL_CM = 3.0
 HEAP_CM = (54.0, 92.0, 230.0)
 FALL_CM = 140.0
 SIDE_NAMES = ("north", "east", "south", "west")
@@ -430,7 +431,12 @@ def own_part(edges, fade):
     return part
 
 
-def with_borders(rock, entry, level, relief, edges, fade):
+def swell(across):
+    away = np.abs(across)
+    return EDGE_SWELL_CM * (1.0 + 0.6 * np.sin(away / 31.0 + 1.0) + 0.4 * np.sin(away / 14.3 + 2.2))
+
+
+def with_borders(rock, entry, level, relief, edges, fade, raised=None):
     if not edges:
         return relief
     parts = [walls.eased(away, 0.0, fade) for away, _ in edges]
@@ -439,7 +445,8 @@ def with_borders(rock, entry, level, relief, edges, fade):
     for at, (_, across) in enumerate(edges):
         others = np.prod([part for index, part in enumerate(parts) if index != at], axis=0) if len(parts) > 1 else 1.0
         weight = (1.0 - parts[at]) * (others + 1e-6)
-        total, mixed = total + weight, mixed + rock.shared(entry, level, across) * weight
+        own = rock.shared(entry, level, across) - (raised(across) if raised else 0.0)
+        total, mixed = total + weight, mixed + own * weight
     return mixed / total
 
 
@@ -607,7 +614,7 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
     border = own_part(edges, low + (high - low) * 0.5) if edges else 1.0
     field = rock.ground_field({**entry, "cells": entry["cells"]}, level)
     own = walls.sampled(field, *walls.posed(walls.pose(index + 4, 0.0, TILE), x, z + HALF)) + entry["form_cm"] * walls.form(entry["seed"] + index, x, z + HALF)
-    relief = with_borders(rock, entry, level, own, edges, high)
+    relief = with_borders(rock, entry, level, own, edges, high, swell)
     levels, crack = plates(entry, kind, seed, x, z, border)
     height = -levels - relief
     if "arch_cm" in kind:
