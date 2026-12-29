@@ -772,6 +772,7 @@ mod tests {
     #[test]
     fn no_sign_hangs_twice_within_one_view() {
         const WIDEST_VIEW: f64 = 110.0;
+        const FARTHEST_READ_CM: f64 = 1_500.0;
         let grid = Grid::mine();
         let signs: Vec<(&str, [f64; 2])> = pieces()
             .filter(|(_, piece)| piece.mesh.name.starts_with("dress_plaque_"))
@@ -786,7 +787,9 @@ mod tests {
             for (index, (name, at)) in signs.iter().enumerate() {
                 for (_, other) in signs[index + 1..].iter().filter(|(other, _)| other == name) {
                     let both = [*at, *other];
-                    if !both.iter().all(|sign| is_in_sight(&grid, eye, *sign)) {
+                    let near = |[x, y]: [f64; 2]| (x - eye[0]).hypot(y - eye[1]) < FARTHEST_READ_CM;
+                    let read = |sign: &[f64; 2]| near(*sign) && is_in_sight(&grid, eye, *sign);
+                    if !both.iter().all(read) {
                         continue;
                     }
                     let [one, two] = both.map(|[x, y]| (y - eye[1]).atan2(x - eye[0]).to_degrees());

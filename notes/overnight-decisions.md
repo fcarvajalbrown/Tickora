@@ -1948,3 +1948,10 @@ Built on `overnight/signs`. What Amnesia does: The Bunker keeps its French signs
 | The way to the lift for who reads no Spanish | arrows alone; also a line of text | arrows alone, as before | none needed |
 | Chalk on boards | redraw only the cross; keep every mark on one board | the second: a tally over a gap has the same fault | `whole_on_a_board` in `look/marks.rs` |
 | How bright the wagon's boards and all iron near the eye are | a. Their pictures times 0.5, 0.54, 0.58 and 0.4, 0.46, 0.5: old wood, brown rust (recommended). b. As painted, one bright orange a judge named | a. | The Bunker: grey, cold surfaces, colour from the lamp or one important thing | `near_wagon`, `near_iron` in `DULL`, `tools/hand/paint.py`, and their two material files |
+
+## The lantern's colour, after the fourteenth judge (open, for Felipe)
+
+| Question | Options | Taken | What Amnesia does | Undo |
+| --- | --- | --- | --- | --- |
+| How orange the open lantern's light is | a. 1.0, 0.68, 0.4: stone stays grey, rust brown, paint yellow (recommended). b. 1.0, 0.52, 0.18 as before: everything near it one orange brown | a. | `steam-0`, `steam-2`, `steam-4`: warm light in which things keep their own colour | `open_colour` in `LANTERN`, `look/mod.rs` |
+| How bright a wall within arm's reach gets | a. Softer near the flame, `open_near_soft_cm` 130, as bright as before from 2 m on (recommended). b. 100 as before | a. | Near light in The Bunker is warm but small; how HPL3 limits it is not known to us | the same place |

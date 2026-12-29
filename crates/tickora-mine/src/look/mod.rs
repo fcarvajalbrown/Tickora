@@ -151,8 +151,8 @@ const LANTERN: Lantern = Lantern {
     shut_radius_cm: 1_300.0,
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
-    open_colour: [1.0, 0.52, 0.18],
-    open_intensity: 47.0,
+    open_colour: [1.0, 0.68, 0.4],
+    open_intensity: 44.0,
     open_radius_cm: 900.0,
     open_round_intensity: 5.0,
     open_round_radius_cm: 450.0,
@@ -161,7 +161,7 @@ const LANTERN: Lantern = Lantern {
     falloff: 0.5,
     round_falloff: 2.0,
     open_falloff: 4.0,
-    open_near_soft_cm: 100.0,
+    open_near_soft_cm: 130.0,
     open_fov: 150.0,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
@@ -1735,7 +1735,9 @@ mod tests {
         assert_eq!(round.location, flame.location);
         assert!(flame.intensity < 12.0 * round.intensity);
         let lit = |spot: &SpotLight, away: f64| {
+            let [red, green, blue] = spot.color.map(f64::from);
             f64::from(spot.intensity)
+                * (0.2126 * red + 0.7152 * green + 0.0722 * blue)
                 * tickora_render::light::distance_falloff(
                     away,
                     spot.attenuation_radius,
@@ -1743,9 +1745,9 @@ mod tests {
                 )
                 * near_share(away, f64::from(spot.near_soft))
         };
-        assert!(lit(&flame, 55.0) < 10.0);
-        assert!(lit(&flame, 110.0) > 3.0 * lit(&flame, 400.0));
-        for (away, before) in [(200.0, 13.6), (300.0, 6.3), (400.0, 2.5)] {
+        assert!(lit(&flame, 55.0) < 6.0);
+        assert!(lit(&flame, 110.0) > 2.5 * lit(&flame, 400.0));
+        for (away, before) in [(200.0, 8.1), (300.0, 3.8), (400.0, 1.5)] {
             assert!(lit(&flame, away) > before, "{away}");
         }
         assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));
