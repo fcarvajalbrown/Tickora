@@ -38,6 +38,7 @@ pub(super) struct Air {
     pub shade_keeps: f32,
     pub fog_height_falloff: f32,
     pub bounce: f32,
+    pub carried: f64,
     pub haze_by_distance: [(f64, f32); 4],
     pub glint: f32,
 }
@@ -66,6 +67,7 @@ const MINE_WIDE: Air = Air {
     shade_keeps: 0.0,
     fog_height_falloff: FOG.height_falloff,
     bounce: 1.0,
+    carried: 1.0,
     haze_by_distance: [(0.0, 1.0); 4],
     glint: 0.0,
 };
@@ -73,13 +75,13 @@ const BOARDED: Air = Air {
     haze: 0.0009,
     fill: 0.2,
     glow: 0.0,
-    shade: 0.14,
+    shade: 0.3,
     fov: 150.0,
     reach: 500.0,
     power: 5.0,
     saturation: 0.85,
-    fog_density: 0.94,
-    fog_end: 700.0,
+    fog_density: 0.9,
+    fog_end: 1_500.0,
     lamp: [1.0, 0.7, 0.38],
     dark: [0.005, 0.006, 0.0085],
     cone_falloff: 2.4,
@@ -93,6 +95,7 @@ const BOARDED: Air = Air {
     shade_keeps: 0.035,
     fog_height_falloff: 0.0,
     bounce: 7.0,
+    carried: 4.0,
     haze_by_distance: [(0.0, 1.0); 4],
     glint: 0.0,
 };
@@ -100,6 +103,7 @@ const ROADS: Air = Air {
     haze: 0.0004,
     power: 2.5,
     bounce: 14.0,
+    carried: 4.0,
     glint: 1.0,
     haze_by_distance: [(60.0, 0.0), (220.0, 1.0), (450.0, 1.0), (1_000.0, 0.0)],
     fog_density: MINE_WIDE.fog_density,
@@ -149,6 +153,7 @@ pub(super) fn air(tile: Tile) -> Air {
         air.falloff = MINE_WIDE.falloff;
         air.shade_keeps = MINE_WIDE.shade_keeps;
         air.bounce = MINE_WIDE.bounce;
+        air.carried = MINE_WIDE.carried;
         air.bulb = MINE_WIDE.bulb;
     }
     air

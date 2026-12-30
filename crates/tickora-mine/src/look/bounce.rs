@@ -5,7 +5,9 @@ use tickora_render::ambient::MAX_PROBES;
 use tickora_render::bake::{Bake, LightSet};
 use tickora_render::{Indirect, MeshInstance, PointLight, ProbeBox, ProbeField, Scene3, SpotLight};
 
-use super::{Eye, Frame, Sight, assets, centre, gallery, hung_lamp, laid, places, tile_under};
+use super::{
+    Eye, Frame, Sight, TILE, apart, assets, centre, gallery, hung_lamp, laid, places, tile_under,
+};
 use crate::grid::{Grid, Tile, VAULT};
 use crate::sim::Mine;
 
@@ -19,6 +21,10 @@ pub const BOX_HALF_CM: [f32; 3] = [187.5, 187.5, 275.0];
 pub const BOX_BEVEL_CM: f32 = 75.0;
 pub const BOX_MIDDLE_CM: f64 = 125.0;
 pub const BRIGHTNESS: f32 = 0.5;
+const CARRIED_CM: f64 = 1_200.0;
+const CARRIED_ENDS_OVER_CM: f64 = 450.0;
+const CARRIED_FROM_CM: f64 = 500.0;
+const CARRIED_WHOLE_CM: f64 = 1_100.0;
 const GLASS_FILL: f64 = 0.1;
 const GLASS_DROP_CM: f64 = 30.0;
 
@@ -29,6 +35,14 @@ const FAR_EYE: Eye = Eye {
     yaw: 0.0,
     pitch: 0.0,
 };
+
+fn carried(by_a_tile: f64, from_the_lamp: f64, from_the_eye: f64) -> f32 {
+    let near = (from_the_eye - CARRIED_FROM_CM) / (CARRIED_WHOLE_CM - CARRIED_FROM_CM);
+    let left = (CARRIED_CM - from_the_lamp) / CARRIED_ENDS_OVER_CM;
+    let share = near.clamp(0.0, 1.0) * left.clamp(0.0, 1.0);
+    let whole = by_a_tile.powf(from_the_lamp / TILE);
+    (1.0 + (whole - 1.0) * share) as f32
+}
 
 struct Bulb {
     name: String,
@@ -247,6 +261,28 @@ impl Bounce {
         levels
     }
 
+    fn carried_to(
+        &self,
+        grid: &Grid,
+        probe: usize,
+        eye: Eye,
+        levels: &[(usize, f32)],
+    ) -> Vec<(usize, f32)> {
+        let level = |from: [f64; 3]| [from[0], from[1], 0.0];
+        let middle = level(self.field.boxes()[probe].centre.map(f64::from));
+        let from_the_eye = apart(level(eye.location), middle);
+        let to_the_probe = |&(set, strength): &(usize, f32)| {
+            let place = self.bulbs[set].0;
+            let by_a_tile = places::air(tile_under(grid, place[0], place[1])).carried;
+            let from_the_lamp = apart(level(place), middle);
+            (
+                set,
+                strength * carried(by_a_tile, from_the_lamp, from_the_eye),
+            )
+        };
+        levels.iter().map(to_the_probe).collect()
+    }
+
     pub(super) fn indirect(
         &self,
         grid: &Grid,
@@ -263,7 +299,10 @@ impl Bounce {
         Indirect {
             probes: near
                 .into_iter()
-                .map(|probe| self.field.lit(probe, &levels))
+                .map(|probe| {
+                    self.field
+                        .lit(probe, &self.carried_to(grid, probe, eye, &levels))
+                })
                 .collect(),
             ..Indirect::default()
         }
@@ -340,5 +379,39 @@ impl Supply {
     pub fn part(self) -> f32 {
         let part = self.level as f32 / SUPPLY_TICKS as f32;
         part * part * (3.0 - 2.0 * part)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const BY_A_TILE: f64 = 6.0;
+    const STEP_CM: usize = 20;
+    const MOST_A_STEP: f32 = 0.15;
+
+    #[test]
+    fn light_is_carried_along_far_roads_only_and_ends_softly() {
+        let far = CARRIED_WHOLE_CM;
+        assert_eq!(carried(BY_A_TILE, 2.0 * TILE, CARRIED_FROM_CM), 1.0);
+        assert_eq!(carried(1.0, 2.0 * TILE, far), 1.0);
+        assert_eq!(carried(BY_A_TILE, CARRIED_CM, far), 1.0);
+        assert_eq!(carried(BY_A_TILE, 0.0, far), 1.0);
+        assert!((carried(BY_A_TILE, 2.0 * TILE, far) - 36.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn walking_towards_a_far_lamp_changes_the_carried_light_by_small_steps() {
+        for tiles in 0..4 {
+            let from_the_lamp = f64::from(tiles) * TILE;
+            let whole = carried(BY_A_TILE, from_the_lamp, CARRIED_WHOLE_CM);
+            let walked = (0..3_000)
+                .step_by(STEP_CM)
+                .map(|away| carried(BY_A_TILE, from_the_lamp, away as f64));
+            let walked: Vec<f32> = walked.collect();
+            for pair in walked.windows(2) {
+                assert!((pair[1] - pair[0]).abs() <= MOST_A_STEP * whole);
+            }
+        }
     }
 }
