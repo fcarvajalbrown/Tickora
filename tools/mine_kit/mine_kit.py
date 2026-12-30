@@ -360,7 +360,7 @@ def grit(told, size):
     longest, shortest = told["grain_pixels"]
     grain = waves(rng, size, longest, shortest)
     worn = walls.eased(waves(rng, size, size * 0.5, size * 0.08), -1.2, 0.8)
-    pits = walls.eased(waves(rng, size, 3.0 * longest, longest), *told["pits_from"])
+    pits = walls.eased(waves(rng, size, *told.get("pit_pixels", (3.0 * longest, longest))), *told["pits_from"])
     lines = np.abs(waves(rng, size, size * 0.4, size * 0.03))
     crack = (1.0 - walls.eased(lines, 0.0, told["crack_wide"])) * walls.eased(waves(rng, size, size * 0.6, size * 0.15), *told["cracks_from"])
     return grain * (0.4 + 0.6 * worn), pits, crack

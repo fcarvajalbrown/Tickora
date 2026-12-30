@@ -255,6 +255,23 @@ class PiecesTest(unittest.TestCase):
                     self.assertLess((lost & other).sum() / (lost | other).sum(), 0.75, (kind, index))
                 found.append(lost)
 
+    def test_rubble_and_fallen_bricks_lie_in_the_joint_of_a_brick_wall_and_the_floor(self):
+        for name in ("look_wall_brick_a", "look_wall_brick_wet_e", "look_wall_brick_oiled_b"):
+            far = self.made[name, 2]
+            self.assertNotIn("look_floor_brick", far, name)
+            foot = self.made[name, 0]["look_floor_brick"]
+            points = foot[..., :3].reshape(-1, 3) * shapes.METRE
+            self.assertLess(points[:, 0].max(), RULES["solid_reach_from_wall_cm"], name)
+            self.assertLess(points[points[:, 0] > RULES["wall_reach_cm"], 1].max(), mine_kit.RUBBLE_BELOW_CM, name)
+            self.assertGreater(len(scan_import.islands(foot)), 20, name)
+            in_the_joint = points[(points[:, 0] < 1.0) & (np.abs(points[:, 2]) < 120.0)]
+            self.assertGreater(in_the_joint[:, 1].min(), 9.0, name)
+
+    def test_the_handle_of_a_pick_is_of_the_grey_wood_of_the_kit(self):
+        handle = road.handle_of_wood(wood.log(np.random.default_rng(3), 80.0, 4.0, 8), [1])
+        self.assertLess(handle[..., 11].max(), 0.55)
+        self.assertGreater((handle[..., 8] / handle[..., 9]).min(), 3.0)
+
     def test_crumbs_of_plaster_lie_on_the_ground_below_and_out_of_the_way(self):
         for index in range(SPEC["walls"]["pieces"]):
             for level in range(2):
@@ -404,14 +421,11 @@ class BrokenEdgesTest(unittest.TestCase):
                     self.assertGreater(np.ptp(log[:, 2]), 290.0, (height, index, level))
                     self.assertGreater(log[:, 1].min(), -14.0, (height, index, level))
 
-    def test_what_hangs_from_a_roof_beside_its_open_edge_is_in_the_shade(self):
-        found = []
+    def test_no_slab_hangs_from_a_roof_beside_its_open_edge_like_a_loose_sheet(self):
         for name in (name for name in self.names if name.startswith("look_roof_shale_open_0101")):
             corners = next(iter(rock.roof(self.rock, *name.split("_")[2:6], 0).values()))
-            hanging = (corners[..., 1] * shapes.METRE < -7.0) & (np.abs(corners[..., 0]) * shapes.METRE > rock.HALF - 50.0)
-            found += corners[..., 11][hanging].tolist()
-        self.assertGreater(len(found), 20)
-        self.assertLess(np.mean(found), 0.36)
+            beside = np.abs(corners[..., 0]) * shapes.METRE > rock.HALF - 35.0
+            self.assertGreater(corners[..., 1][beside].min() * shapes.METRE, -7.0, name)
 
     def test_a_dark_broken_under_face_reaches_back_below_the_lower_roof(self):
         for height in (80, 150):

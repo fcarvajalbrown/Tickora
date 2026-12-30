@@ -162,8 +162,28 @@ def sawn(told, surfaces):
     at = np.clip(np.round([middle[1] + far * np.sin(angle), middle[0] + far * np.cos(angle)]), 0, 1023).astype(int)
     light = to_mean(color[at[0], at[1]], told["mean"], told["saturation"])
     rng = np.random.default_rng([SEED, 5, len(told["folder"]), ord(told["folder"][-1])])
-    grime = walls.eased(noise(rng, (CELL, CELL), (6, 6)) + 0.35 * out, 0.45, 1.1)
-    return light * (1.0 - 0.6 * grime)[..., None], rough[at[0], at[1]], lie[at[0], at[1]]
+    height = year_rings(told, rng, out, angle)
+    light = light * (1.0 + height)[..., None]
+    return light * told["mean"] / max(float((light[out < 1.0] @ LUMA).mean()), 1e-6), np.maximum(rough[at[0], at[1]], 0.85), blend(lie[at[0], at[1]], slopes(height, told["rings"]["steep"]))
+
+
+def year_rings(told, rng, out, angle):
+    rings = told["rings"]
+    aside = 0.07 * np.cos(angle - rng.uniform(0.0, 2.0 * np.pi)) + 0.03 * np.sin(3.0 * angle + rng.uniform(0.0, 2.0 * np.pi)) + 0.05 * (noise(rng, out.shape, (9, 9)) - 0.5) + 0.02 * (noise(rng, out.shape, (40, 40)) - 0.5)
+    place = (out + aside * out) ** rings["closer_outside"] * rings["count"]
+    late = np.mod(place, 1.0) ** 1.6
+    depth = -rings["dark"] * late * (0.6 + 0.4 * np.sin(1.7 * np.floor(place) + 1.0))
+    crack = np.zeros_like(out)
+    for order in range(rings["cracks"]):
+        turn = 2.0 * np.pi * (order + rng.uniform(-0.3, 0.3)) / rings["cracks"]
+        from_middle, broad = (0.0 if order < 2 else rng.uniform(0.25, 0.7)), rng.uniform(0.02, 0.055)
+        jagged = np.cumsum(rng.normal(0.0, 1.0, 40)) * 0.022
+        bent = angle - turn - np.interp(out, np.linspace(0.0, 1.0, 40), jagged)
+        away = np.abs((bent + np.pi) % (2.0 * np.pi) - np.pi) * np.maximum(out, 0.05)
+        wide = broad * walls.eased(out, from_middle - 0.02, 1.0) + 0.004
+        crack = np.maximum(crack, (1.0 - walls.eased(away, 0.5 * wide, wide)) * walls.eased(out, from_middle, from_middle + 0.08))
+    rim = 0.6 * walls.eased(out, 0.84, 1.0)
+    return (1.0 + depth) * (1.0 - 0.88 * crack) * (1.0 - rim) - 1.0
 
 
 def without_mark(values, told):

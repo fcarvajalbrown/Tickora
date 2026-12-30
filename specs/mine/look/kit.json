@@ -14,7 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png", "veins": 1.2}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png", "weather": {"sharpen": 0.9, "sharpen_pixels": 1.6}}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01", "grit": {"grain_pixels": [7.0, 2.0], "grain": 0.13, "pits_from": [1.5, 2.3], "crack_wide": 0.035, "cracks_from": [0.5, 1.1], "dark": 0.5, "deep": 0.7, "what": "sand in the plaster, small pits and hairline cracks, for the scan is soft from near"}, "weather": {"hues": [[0.97, 1.0, 1.04], [1.05, 0.99, 0.86]], "patches": [0.15, 0.5], "cracks": [0.05, 0.2], "sharpen": 1.6, "sharpen_pixels": 2.0, "what": "old lime, yellowed in patches, its grain lifted"}}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4, "weather": {"hues": [[0.93, 1.0, 1.1], [1.11, 0.985, 0.78]], "patches": [0.12, 0.5], "cracks": [0.12, 0.4], "sharpen": 0.9, "sharpen_pixels": 1.6, "what": "cold grey rock with warm patches, rust where water came through some of the cracks, and the finest detail lifted"}}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "healed": [[0.375, 0.372, 0.075, 0.035, 0.13], [0.16, 0.52, 0.07, 0.03, -0.12], [0.44, 0.922, 0.08, 0.03, 0.14], [0.745, 0.06, 0.09, 0.045, 0.16]], "rough_least": 0.84, "grain": 1.45, "splits": {"count": 14, "long": [0.12, 0.5], "wide": [0.0015, 0.005], "dark": 0.8, "deep": 0.9, "what": "cracks that opened along the grain as the wood dried"}, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.12, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}, "calm": {"pixels": 40, "share": 0.65, "what": "takes that share of every light and dark patch wider than so many pixels out of the scan, so that what is left is grain"}, "weather": {"sharpen": 0.55, "sharpen_pixels": 5.0}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_iron": {"folder": "rusty_metal_02", "size": 512, "saturation": 0.4, "even": 0.55, "rough_least": 0.6}, "kit_mud": {"folder": "brown_mud_03", "grit": {"grain_pixels": [8.0, 2.0], "grain": 0.15, "pits_from": [1.7, 2.4], "crack_wide": 0.02, "cracks_from": [1.4, 2.0], "dark": 0.45, "deep": 0.7, "what": "grit and crumbs in trodden dirt"}, "weather": {"sharpen": 1.2, "sharpen_pixels": 1.6}, "saturation": 0.35, "rough_least": 0.8}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.25}, "kit_lime": {"folder": "white_plaster_rough_01", "saturation": 0.4, "calm": {"pixels": 20, "share": 0.8}, "grit": {"grain_pixels": [18.0, 2.0], "grain": 0.17, "pit_pixels": [16.0, 6.0], "pits_from": [1.9, 2.7], "crack_wide": 0.035, "cracks_from": [0.5, 1.1], "dark": 0.5, "deep": 0.7, "what": "sand in the plaster, small pits and hairline cracks, for the scan is soft from near"}, "weather": {"hues": [[0.995, 1.0, 1.01], [1.01, 1.0, 0.975]], "patches": [0.15, 0.5], "cracks": [0.05, 0.2], "sharpen": 1.6, "sharpen_pixels": 2.0, "what": "old lime, hardly yellowed, its grain lifted: patches of colour looked like clouds from three metres"}}, "kit_stone": {"folder": "rock_face_03", "saturation": 0.4, "weather": {"hues": [[0.93, 1.0, 1.1], [1.11, 0.985, 0.78]], "patches": [0.12, 0.5], "cracks": [0.12, 0.4], "sharpen": 0.9, "sharpen_pixels": 1.6, "what": "cold grey rock with warm patches, rust where water came through some of the cracks, and the finest detail lifted"}}, "kit_spoil": {"folder": "rocks_ground_02", "saturation": 0.3, "size": 768}, "kit_wood": {"folder": "rough_wood", "healed": [[0.375, 0.372, 0.075, 0.035, 0.13], [0.16, 0.52, 0.07, 0.03, -0.12], [0.44, 0.922, 0.08, 0.03, 0.14], [0.745, 0.06, 0.09, 0.045, 0.16]], "rough_least": 0.84, "grain": 1.45, "splits": {"count": 14, "long": [0.12, 0.5], "wide": [0.0015, 0.005], "dark": 0.8, "deep": 0.9, "what": "cracks that opened along the grain as the wood dried"}, "streaks": {"waves": [[0.09, 0.9, 1.0], [0.03, 0.35, 0.8], [0.012, 0.16, 0.5]], "from_to": [-0.7, 1.5], "dark": 0.12, "what": "soot and damp drawn along the grain; each wave is its width across and its length along, as shares of the picture"}, "calm": {"pixels": 40, "share": 0.65, "what": "takes that share of every light and dark patch wider than so many pixels out of the scan, so that what is left is grain"}, "weather": {"sharpen": 0.55, "sharpen_pixels": 5.0}}, "kit_bark": {"folder": "bark_brown_02"}, "kit_iron": {"folder": "rusty_metal_02", "size": 512, "saturation": 0.4, "even": 0.55, "rough_least": 0.6}, "kit_mud": {"folder": "brown_mud_03", "grit": {"grain_pixels": [8.0, 2.0], "grain": 0.15, "pits_from": [1.7, 2.4], "crack_wide": 0.02, "cracks_from": [1.4, 2.0], "dark": 0.45, "deep": 0.7, "what": "grit and crumbs in trodden dirt"}, "weather": {"sharpen": 1.2, "sharpen_pixels": 1.6}, "saturation": 0.35, "rough_least": 0.8}},
   "shared": ["cutwood", "iron", "steel"],
   "stains": "assets/gen/stains"
  },
@@ -52,13 +52,13 @@
    "stone_rust": {"picture": "kit_stone", "tone": [70, 50, 38], "rough": 1.0, "bumps": 1.1},
    "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.1},
    "look_dense": {"picture": "kit_stone", "tone": [63, 64, 67], "rough": 1.0, "bumps": 1.1},
-   "lime_flaked": {"picture": "kit_lime", "color": [0.28, 0.315, 0.475], "rough": 1.0, "shine": 0.1, "bumps": 1.6},
+   "lime_flaked": {"picture": "kit_lime", "color": [0.316, 0.31, 0.316], "rough": 1.0, "shine": 0.1, "bumps": 1.6},
    "fault_rust": {"picture": "wall_coal", "color": [2.0, 1.0, 0.57], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.9, 0.86, 0.82], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.44, 0.4, 0.38], "rough": 1.0, "bumps": 2.0},
    "brick_soot": {"picture": "floor_rock", "color": [0.3, 0.33, 0.42], "rough": 1.0, "bumps": 0.5},
-   "plaster_pale": {"picture": "kit_lime", "color": [0.8, 0.9, 1.3], "rough": 1.0, "shine": 0.1, "bumps": 1.4},
-   "plaster_damp": {"picture": "kit_lime", "color": [0.8, 0.9, 1.35], "rough": 0.6, "shine": 0.2, "bumps": 1.4},
+   "plaster_pale": {"picture": "kit_lime", "color": [0.902, 0.886, 0.864], "rough": 1.0, "shine": 0.1, "bumps": 1.4},
+   "plaster_damp": {"picture": "kit_lime", "color": [0.902, 0.886, 0.897], "rough": 0.6, "shine": 0.2, "bumps": 1.4},
    "brick_red": {"picture": "kit_brick", "color": [1.15, 0.78, 0.66], "rough": 1.0, "bumps": 2.0},
    "brick_red_wet": {"picture": "kit_brick", "color": [0.75, 0.5, 0.43], "rough": 0.25, "bumps": 2.0},
    "brick_yellow": {"picture": "kit_brick", "color": [1.25, 1.3, 1.2], "rough": 1.0, "bumps": 1.4},
@@ -98,9 +98,9 @@
    "shale_held": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 2.5, "in_cm": 3.0, "form_cm": 1.0, "most_cm": 10.0, "back_cm": 7.0, "calm_cm": 14.0, "what": "the same shale cut back a hand behind pole lagging, so that the poles lie before it and not in it"},
    "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "calm_cm": 14.0, "triangles": [6000, 1800, 400], "what": "rock under old white lime, broad and calm, lost in one or two large pieces that rise from the floor where posts stand"},
    "fault_stone": {"material": "look_fault", "paint": "fault", "coal_top_cm": 30, "pale_cm": 60, "ochre_cm": 30, "out_cm": 9.0, "in_cm": 7.0, "form_cm": 4.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "pale stone with rust red streaks, no coal"},
-   "brick": {"triangles": [6200, 1700, 400], "material": "look_brick", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "what": "old brick that bulges, soot high up, lost faces low down"},
-   "brick_wet": {"triangles": [6200, 1700, 400], "material": "look_brick_damp", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "wet": 0.7, "what": "the same brick where water runs down it"},
-   "brick_oiled": {"material": "look_brick_oiled", "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.0, "most_cm": 5.0, "wet": 0.4, "what": "the same brick black with oil to the shoulder"},
+   "brick": {"triangles": [6200, 1700, 400], "material": "look_brick", "foot": {"material": "look_floor_brick", "tone": [0.85, 0.3, 0.0], "shade": 0.36}, "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "what": "old brick that bulges, soot high up, lost faces low down"},
+   "brick_wet": {"triangles": [6200, 1700, 400], "material": "look_brick_damp", "foot": {"material": "look_floor_brick", "tone": [0.85, 0.3, 0.0], "shade": 0.3}, "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.5, "most_cm": 5.0, "soot": 0.45, "damp_shade": 0.25, "wet": 0.7, "what": "the same brick where water runs down it"},
+   "brick_oiled": {"triangles": [2700, 900, 400], "material": "look_brick_oiled", "foot": {"material": "look_floor_brick", "tone": [0.3, 0.7, 0.0], "shade": 0.55}, "paint": "brick", "coal_top_cm": 60, "pale_cm": 40, "ochre_cm": 40, "out_cm": 2.0, "in_cm": 3.5, "form_cm": 2.0, "most_cm": 5.0, "wet": 0.4, "what": "the same brick black with oil to the shoulder"},
    "boards": {"material": "look_timber", "made": "boards", "what": "upright split boards behind the posts, gaps that are black, the lowest rotten"}
   },
   "upper": {"from_cm": 240, "tall_cm": 150, "above_roof_cm": 244, "what": "the upper half of the same wall, set on top where the roof is higher than the wall"}
@@ -152,7 +152,7 @@
    "open": {"lowest_cm": -12, "highest_cm": 18, "what": "no caps under it: crossings, bends, and roofs high above the timber"}
   },
   "kinds": {
-   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "plates": [3, 3], "what": "stepped like broken slate"},
+   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "small_cm": 2.6, "plates": [3, 3], "what": "stepped like broken slate"},
    "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-7, -4, 0, 3, 6, 9, 13], "plates": [5, 4], "what": "coal left in the roof, broken small"},
    "brick": {"material": "look_brick", "paint": "brick", "steps_cm": [-1, 0, 0, 1, 0, 2, 0], "plates": [3, 3], "arch_cm": 26, "what": "a low arch of brick, sooted"},
    "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "triangles": [3600, 900, 320], "what": "boards laid over the caps, sagging between them, each board a shape of its own"}
@@ -219,7 +219,7 @@
  "line": {
   "what": "the lamps' cable along one wall of the roads that are kept up, on iron pins with porcelain knobs, at the height of a raised hand",
   "variants": 4,
-  "triangles": [1350, 480, 40],
+  "triangles": [1420, 480, 40],
   "high_cm": 178.0,
   "sag_cm": [5.0, 11.0],
   "thick_cm": 0.7,
@@ -362,8 +362,8 @@
    "metal": {"folder": "rusty_metal_02", "mean": 0.09, "saturation": 0.7},
    "straw": {"mean": 0.15},
    "dust": {"mean": 0.16},
-   "sawn": {"folder": "TreeEnd005", "mean": 0.17, "saturation": 0.75},
-   "sawn_bark": {"folder": "TreeEnd003", "mean": 0.13, "saturation": 0.75},
+   "sawn": {"folder": "TreeEnd005", "mean": 0.17, "saturation": 0.75, "rings": {"count": 6, "closer_outside": 0.85, "dark": 0.75, "cracks": 7, "steep": 3.0, "what": "few broad year rings and cracks drawn over the scan, whose own are too fine to be seen from two metres"}},
+   "sawn_bark": {"folder": "TreeEnd003", "mean": 0.13, "saturation": 0.75, "rings": {"count": 6, "closer_outside": 0.85, "dark": 0.6, "cracks": 6, "steep": 3.0}},
    "axe": {"folder": "wooden_axe_02", "mean": 0.07, "saturation": 0.75, "most": 0.3, "mark": [0.63, 0.8, 0.75, 0.99, 0.13]},
    "saw": {"folder": "handsaw_wood", "mean": 0.08, "saturation": 0.7, "most": 0.22}
   }
