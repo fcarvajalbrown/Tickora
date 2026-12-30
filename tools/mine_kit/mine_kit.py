@@ -30,6 +30,7 @@ import wood
 
 ALWAYS = ("look_jack",)
 HEAP_REACH_CM = 70.0
+RUBBLE_BELOW_CM = 18.0
 SOIL_SEED = 613
 SOIL_BLOTS_CM = (9.0, 17.0, 31.0)
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
@@ -187,7 +188,7 @@ def in_the_way(spec, name, made):
     points = np.concatenate([corners[..., :3].reshape(-1, 3) for corners in made.values()]) * 100.0
     kind = name.split("_")[1]
     if kind in ("wall", "rock"):
-        reach = float(points[:, 0].max())
+        reach = float(points[points[:, 1] > RUBBLE_BELOW_CM, 0].max())
         return f"comes {reach:.1f} cm out of the wall" if reach > rules["wall_reach_cm"] + 0.05 else ""
     if kind == "set":
         over = points[np.abs(points[:, 2]) < rules["clear_half_width_cm"]]
@@ -304,6 +305,12 @@ def weathered(color, told, size):
     return np.clip(color * sharp[..., None] * (cold * (1.0 - warm) + ochre * warm), 0.0, 1.0)
 
 
+def calmed(color, told):
+    fine = np.log(np.maximum(color @ LUMA, 1e-3))
+    broad = blurred(fine, told["pixels"])
+    return color * np.exp(told["share"] * (broad.mean() - broad))[..., None]
+
+
 def without_veins(color, darker, size):
     fine = np.log(np.maximum(color @ LUMA, 1e-3))
     proud = np.clip(fine - blurred(fine, size * VEIN_WIDE), 0.0, 1.0)
@@ -396,6 +403,8 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = color * grained(color, entry.get("grain", 0.0))[..., None]
         if "even" in entry:
             color = color + (color.mean(axis=(0, 1)) - color) * entry["even"]
+        if "calm" in entry:
+            color = calmed(color, entry["calm"])
         if "streaks" in entry:
             color = color * streaks(entry["streaks"], size).astype(np.float32)[..., None]
         grey = (color @ LUMA)[..., None]

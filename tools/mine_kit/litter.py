@@ -14,7 +14,6 @@ STONE = "look_shale"
 PIPE = "pipe_rust"
 WEAK = "assets/gen/mine/meshes/weak_roof.glb"
 LOOSE = ("coal", "rock", "slate")
-LOOSE_WOOD = "timber"
 ALCOVE_MOUTH_CM = 85.0
 WOOD_ROWS = (7, 1, 1)
 MOUTH_HIGH_CM = 91.0
@@ -38,16 +37,41 @@ BARE_PART = 0.8
 COAL_TONE = (0.9, 0.06, 0.04)
 SHALE_TONE = (0.12, 0.8, 0.12)
 WEAK_CORNERS = (30, 16, 8)
-WEAK_FACE_CM = 26.0
+WEAK_FACE_CM = 17.0
+WEAK_CREASE_DEG = 38.0
 WEAK_BITE = 0.2
 WEAK_BITES_CM = (9.0, 16.0, 29.0)
 WEAK_BITE_FROM = (-0.4, 1.1)
+FAILING_SET = (
+    ((-1.0, 208.0, -142.0), (2.0, 203.0, -20.0), 19.0, 17.0, (0.0, 9.0), (1.0, 208.0, 142.0)),
+    ((3.0, 203.0, -32.0), (1.0, 208.0, 142.0), 19.0, 17.0, (9.0, 0.0), None),
+    ((0.0, -12.0, 129.0), (0.5, 200.0, 128.0), 17.0, 16.0, (0.0, 0.0), (0.5, 200.0, 128.0)),
+    ((3.0, -12.0, -130.0), (4.0, 101.0, -128.0), 17.0, 16.0, (0.0, 11.0), (4.0, 101.0, -128.0)),
+    ((-6.0, 88.0, -124.0), (0.0, 200.0, -129.0), 16.0, 15.0, (11.0, 0.0), (0.0, 200.0, -129.0)),
+    ((47.0, -8.0, -121.0), (4.0, 198.0, -108.0), 15.0, 9.0, (0.0, 0.0), (4.0, 198.0, -108.0)),
+)
+FAILING_WEDGES = ((12.0, 197.0, 128.0, 180.0), (-9.0, 196.5, -108.0, 0.0))
+FAILING_BLOCKS_CM = (-78.0, 66.0)
+ROOF_BLOCKS_CM = (216.0, 262.0, 11.5)
+SLABS_CM = (
+    (-66.0, -52.0, 216.0, 74.0, 58.0),
+    (58.0, 44.0, 210.0, 66.0, 70.0),
+    (-48.0, 72.0, 222.0, 52.0, 44.0),
+    (62.0, -66.0, 224.0, 58.0, 46.0),
+    (-92.0, 14.0, 226.0, 40.0, 52.0),
+    (24.0, -14.0, 228.0, 44.0, 38.0),
+)
+SLABS_FAR = 3
+SLAB_TOP_CM = 264.0
+SLAB_LEAN = 0.12
+SLAB_CORNERS = (9, 8, 3)
+FALLEN_BELOW_CM = 100.0
 STONE_CORNERS = (22, 12, 8)
 CHIP_CORNERS = (14, 8, 0)
 
 
-def toned(rng, corners, shade):
-    tone = np.array(COAL_TONE if rng.uniform() < 0.4 else SHALE_TONE)
+def toned(rng, corners, shade, tone=None):
+    tone = np.array(tone or (COAL_TONE if rng.uniform() < 0.4 else SHALE_TONE))
     points = corners[..., :3]
     blots = np.clip(grime.blotches(rng, points, (5.0, 9.0, 17.0)), -1.0, 1.0)
     dusty = 0.75 + 0.25 * walls.eased(corners[..., 4], -0.3, 0.8)
@@ -102,30 +126,32 @@ def old_islands(root, names):
     return found
 
 
-def loose_boards(root, level):
+def strut(rng, start_cm, end_cm, wide_cm, thick_cm, level, split_cm=(0.0, 0.0)):
+    start, way = np.array(start_cm), np.array(end_cm) - np.array(start_cm)
+    long = float(np.linalg.norm(way))
+    up = way / long
+    deep = glb.unit(np.cross(np.eye(3)[int(np.abs(up).argmin())], up))
+    one = wood.board(rng, long, wide_cm, thick_cm, WOOD_ROWS[level], split_cm if level == 0 else (0.0, 0.0))
+    return shapes.moved(one, np.stack([np.cross(up, deep), up, deep], axis=1), start / shapes.METRE)
+
+
+def failing_set(level):
     made = []
-    for order, island in enumerate(old_islands(root, (LOOSE_WOOD,))):
-        rng = np.random.default_rng([SEED, 11, order])
-        points = np.unique(island[..., :3].reshape(-1, 3).round(4), axis=0)
-        long, wide = longest_way(points)
-        axes = np.stack([wide, long, np.cross(wide, long)])
-        local = points @ axes.T
-        low, high = local.min(axis=0), local.max(axis=0)
-        size = (high - low) * shapes.METRE
-        one = wood.board(rng, size[1], size[0] / 1.05, max(size[2], 2.6), WOOD_ROWS[level])
-        one[..., 1] -= size[1] / 2.0 / shapes.METRE
-        made.append(shapes.moved(one, axes.T, axes.T @ ((low + high) / 2.0)))
+    for order, (start, end, wide, thick, split, far) in enumerate(FAILING_SET):
+        if level < 2 or far is not None:
+            made.append(strut(np.random.default_rng([SEED, 11, order]), start, far or end, wide, thick, level, split))
+    if level < 2:
+        for order, (across, up, along, yaw) in enumerate(FAILING_WEDGES):
+            size = np.random.default_rng([SEED, 12, order]).uniform((14.0, 4.0, 9.0), (18.0, 5.5, 12.0))
+            made.append(shapes.moved(shapes.wedge(size), shapes.turn("y", yaw), np.array([across, up, along]) / shapes.METRE))
+        rng = np.random.default_rng([SEED, 13])
+        for along in FAILING_BLOCKS_CM:
+            for layer, up in enumerate(np.arange(ROOF_BLOCKS_CM[0], ROOF_BLOCKS_CM[1], ROOF_BLOCKS_CM[2])):
+                long, wide = rng.uniform(34.0, 52.0), rng.uniform(13.0, 18.0)
+                one = shapes.moved(wood.prism(long, wide, ROOF_BLOCKS_CM[2] + 0.8), None, (0.0, -long / 2.0 / shapes.METRE, 0.0))
+                turn = shapes.turn("y", rng.uniform(-9.0, 9.0) + 90.0 * (layer % 2)) @ shapes.turn("x", 90.0)
+                made.append(shapes.moved(one, turn, np.array([rng.uniform(-3.0, 3.0), up + ROOF_BLOCKS_CM[2] / 2.0, along]) / shapes.METRE))
     return wood.toned(np.concatenate(made), [89], "old")
-
-
-def longest_way(points):
-    middle = points.mean(axis=0)
-    long = np.linalg.svd(points - middle, full_matrices=False)[2][0]
-    apart = points[:, None] - points[None]
-    flat = apart - (apart @ long)[..., None] * long
-    edges = glb.unit(flat[np.linalg.norm(flat, axis=-1) > 1e-3])
-    spans = [np.ptp(points @ edge) * np.ptp(points @ np.cross(edge, long)) for edge in edges]
-    return long, edges[int(np.argmin(spans))]
 
 
 def finer(points, most_cm):
@@ -146,28 +172,41 @@ def finer(points, most_cm):
 
 
 def chipped(rng, corners):
-    points = finer(corners[..., :3], WEAK_FACE_CM)
+    points = finer(finer(corners[..., :3], WEAK_FACE_CM), WEAK_FACE_CM)
     middle = corners[..., :3].reshape(-1, 3).mean(axis=0)
     bite = WEAK_BITE * walls.eased(grime.blotches(rng, points, WEAK_BITES_CM), *WEAK_BITE_FROM)
     points = middle + (points - middle) * (1.0 - bite)[..., None]
-    return np.concatenate([points, np.broadcast_to(shapes.flat_normals(points)[:, None], points.shape), np.zeros((*points.shape[:2], 2))], axis=-1)
+    return np.concatenate([points, shapes.smooth_normals(points, WEAK_CREASE_DEG), np.zeros((*points.shape[:2], 2))], axis=-1)
+
+
+def hanging_slab(rng, low_cm, wide_cm, corners):
+    turns = (np.arange(corners) + rng.uniform(-0.35, 0.35, corners)) / corners * 2.0 * np.pi
+    ring = np.stack([np.cos(turns), np.sin(turns)], axis=1) * rng.uniform(0.75, 1.0, (corners, 1)) * np.array(wide_cm) / 2.0
+    leans = rng.uniform(-SLAB_LEAN, SLAB_LEAN, 2)
+    lower = np.stack([ring[:, 0], low_cm + ring @ leans + rng.uniform(0.0, 5.0, corners), ring[:, 1]], axis=1)
+    upper = np.stack([ring[:, 0] * 1.12, np.full(corners, SLAB_TOP_CM), ring[:, 1] * 1.12], axis=1)
+    return forms.hull(np.concatenate([lower, upper]) / shapes.METRE)
 
 
 def loose(root, level):
-    found = old_islands(root, LOOSE)
     made = []
-    for order, island in enumerate(found):
+    for order, (across, along, low, *wide) in enumerate(SLABS_CM[: SLABS_FAR if level == 2 else None]):
+        rng = np.random.default_rng([SEED, 6, order])
+        one = shapes.moved(hanging_slab(rng, low, wide, SLAB_CORNERS[level]), shapes.turn("y", rng.uniform(-30.0, 30.0)), np.array([across, 0.0, along]) / shapes.METRE)
+        made.append(toned(rng, chipped(rng, one) if level == 0 else one, rng.uniform(0.42, 0.6), SHALE_TONE))
+    for order, island in enumerate(old_islands(root, LOOSE)):
         rng = np.random.default_rng([SEED, 5, order])
         points = island[..., :3].reshape(-1, 3)
         low, high = points.min(axis=0), points.max(axis=0)
+        if low[1] * shapes.METRE > FALLEN_BELOW_CM:
+            continue
         middle, size = (low + high) / 2.0, (high - low) * shapes.METRE
         thin = int(size.argmin())
         long, wide = (size[at] for at in range(3) if at != thin)
         turn = {0: shapes.turn("z", 90.0), 1: np.eye(3), 2: shapes.turn("x", 90.0)}[thin]
         one = shapes.moved(forms.lump(rng, (long * 1.1, max(size[thin], 6.0), wide * 1.1), WEAK_CORNERS[level]), turn, middle)
-        one = chipped(np.random.default_rng([SEED, 6, order]), one) if level == 0 else one
         made.append(toned(rng, one, rng.uniform(0.36, 0.6)))
-    return {STONE: np.concatenate(made), wood.TIMBER: loose_boards(root, level)}
+    return {STONE: np.concatenate(made), wood.TIMBER: failing_set(level)}
 
 
 def alcove(spec, rock, told, level):
