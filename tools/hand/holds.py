@@ -75,3 +75,9 @@ POSES = {
         "toward": (0.05, 0.0, 0.0),
     },
 }
+
+def tried(name, without=(), **changed):
+    return {key: value for key, value in {**POSES[name], **changed}.items() if key not in without}
+
+
+TRIES = {}

@@ -1,11 +1,14 @@
 import argparse
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
-import trimesh
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "tools" / "near_things"))
+import preview
+
 GEN = ROOT / "assets" / "gen"
 LAMP_REST = np.array([44.0, -21.5, -12.0])
 LANTERN_TURNS = 15.0
@@ -43,14 +46,7 @@ def tipped(points, degrees):
 
 
 def triangles(path):
-    scene = trimesh.load(path, process=False)
-    found = {}
-    for node in scene.graph.nodes_geometry:
-        place, name = scene.graph[node]
-        part = scene.geometry[name].copy()
-        part.apply_transform(place)
-        found[part.visual.material.name] = np.array(part.vertices)[part.faces][..., [0, 2, 1]] * 100.0
-    return found
+    return {name: corners[..., [0, 2, 1]] * 100.0 for name, corners in preview.corners_of(path)}
 
 
 def filled(corners, steps):
