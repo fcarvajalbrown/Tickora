@@ -5,8 +5,9 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::tone;
 use tickora_render::{
-    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, MAX_SIZE, MIN_SIZE, OrthoCamera,
-    PerspectiveCamera, PixelRect, Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
+    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, MAX_SIZE, MIN_SIZE, OffscreenSurface,
+    OrthoCamera, PerspectiveCamera, PixelRect, Renderer, Rotator, Scene3, ShadowQuality, ViewMode,
+    Viewport,
 };
 
 use crate::host::Host;
@@ -122,14 +123,44 @@ impl Capture {
     }
 }
 
+#[derive(Default)]
+pub struct Easel {
+    target: Option<OffscreenSurface>,
+}
+
+impl Easel {
+    fn target(
+        &mut self,
+        renderer: &Renderer,
+        (width, height): (u32, u32),
+    ) -> Result<&mut OffscreenSurface, String> {
+        let target = match self.target.take() {
+            Some(mut target) => {
+                renderer.resize_offscreen(&mut target, width, height)?;
+                target
+            }
+            None => renderer.offscreen(width, height)?,
+        };
+        Ok(self.target.insert(target))
+    }
+}
+
 pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
+    capture_on(&mut Easel::default(), host, shot)
+}
+
+pub fn capture_on<H: Host + ?Sized>(
+    easel: &mut Easel,
+    host: &H,
+    shot: &Shot,
+) -> Result<Capture, String> {
     let View::Top(camera) = &shot.view else {
         let overlay = if shot.overlay {
             host.overlay((shot.width, shot.height))
         } else {
             Vec::new()
         };
-        return capture_covered(&host.scene3(), &overlay, shot);
+        return capture_covered(easel, &host.scene3(), &overlay, shot);
     };
     let renderer = renderer()?;
     let mut scene = host.scene(shot.view_mode);
@@ -147,26 +178,32 @@ pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, Strin
 }
 
 pub fn capture_scene(scene: &Scene3, shot: &Shot) -> Result<Capture, String> {
-    capture_covered(scene, &[], shot)
+    capture_covered(&mut Easel::default(), scene, &[], shot)
 }
 
 fn covered(
+    easel: &mut Easel,
     renderer: &Renderer,
     scene: &Scene3,
     camera: &PerspectiveCamera,
     overlay: &[PixelRect],
     shot: &Shot,
 ) -> Result<Image, String> {
-    let mut target = renderer.offscreen(shot.width, shot.height)?;
+    let target = easel.target(renderer, (shot.width, shot.height))?;
     let (view, display) = (shot.view_mode, &shot.display);
-    renderer.draw3(&mut target, scene, camera, view, display, overlay)?;
-    renderer.read_offscreen(&target)
+    renderer.draw3(target, scene, camera, view, display, overlay)?;
+    renderer.read_offscreen(target)
 }
 
-fn capture_covered(scene: &Scene3, overlay: &[PixelRect], shot: &Shot) -> Result<Capture, String> {
+fn capture_covered(
+    easel: &mut Easel,
+    scene: &Scene3,
+    overlay: &[PixelRect],
+    shot: &Shot,
+) -> Result<Capture, String> {
     let renderer = renderer()?;
     let camera = shot.view.perspective(&scene.camera)?;
-    let (image, off_screen) = if overlay.is_empty() {
+    let (image, off_screen) = if overlay.is_empty() && !shot.overlay {
         renderer.render3(
             scene,
             &camera,
@@ -177,7 +214,7 @@ fn capture_covered(scene: &Scene3, overlay: &[PixelRect], shot: &Shot) -> Result
         )?
     } else {
         (
-            covered(renderer, scene, &camera, overlay, shot)?,
+            covered(easel, renderer, scene, &camera, overlay, shot)?,
             scene.off_screen(&camera, shot.width, shot.height),
         )
     };

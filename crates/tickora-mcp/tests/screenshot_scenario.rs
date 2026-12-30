@@ -141,6 +141,8 @@ fn malformed_screenshot_assertions_are_rejected() {
         json!({ "viewport": "perspective", "gamma": "2.2" }),
         json!({ "viewport": "perspective", "shadow_quality": "ultra" }),
         json!({ "viewport": "perspective", "shadow_quality": 1 }),
+        json!({ "viewport": "perspective", "overlay": 1 }),
+        json!({ "viewport": "top", "overlay": true }),
     ] {
         assert!(
             scenario::from_json(&base(extra.clone())).is_err(),
@@ -157,6 +159,7 @@ fn malformed_screenshot_assertions_are_rejected() {
         json!({ "view_mode": "lit" }),
         json!({ "gamma": 2.2 }),
         json!({ "shadow_quality": "low" }),
+        json!({ "overlay": true }),
     ] {
         let parsed = scenario::from_json(&base(extra.clone())).unwrap();
         let error = scenario::run(&mut ArenaHost::new(0), &parsed).unwrap_err();
@@ -192,6 +195,43 @@ fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() 
             .unwrap()
             .contains("no golden for bucket")
     );
+}
+
+#[test]
+fn many_pictures_of_one_run_are_each_the_same_as_a_picture_drawn_alone() {
+    let dir = workspace("many");
+    let sizes = [(0, 64, 48), (2, 64, 48), (4, 96, 54), (6, 64, 48)];
+    let expect: Vec<Value> = sizes
+        .iter()
+        .map(|(at, width, height)| {
+            json!({
+                "at": at, "screenshot": format!("drawn/{at}"), "overlay": true,
+                "width": width, "height": height,
+            })
+        })
+        .collect();
+    let mut parsed =
+        scenario::from_json(&json!({ "seed": 3, "run_to": 6, "expect": expect })).unwrap();
+    parsed.base_dir.clone_from(&dir);
+    let mut host = LightingHost::new(3);
+    let report = scenario::run_recording(&mut host, &parsed, scenario::Record::Replace).unwrap();
+    assert!(report.passed);
+    let mut alone = LightingHost::new(3);
+    for (at, width, height) in sizes {
+        while alone.tick() < at {
+            alone.step(&[]).unwrap();
+        }
+        let args = json!({ "width": width, "height": height });
+        let mut one = shot::from_args(args.as_object().unwrap(), alone.default_viewport()).unwrap();
+        one.overlay = true;
+        let drawn = shot::capture(&alone, &one).unwrap().image.pixel_hash();
+        assert_eq!(
+            report.outcomes[(at / 2) as usize].actual["pixel_hash"],
+            drawn.to_string(),
+            "tick {at}"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

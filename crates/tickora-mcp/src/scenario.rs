@@ -10,7 +10,7 @@ use tickora_render::{Image, Tolerance, Viewport};
 
 use crate::hearing::{self, Hearing};
 use crate::host::Host;
-use crate::shot::{self, Shot};
+use crate::shot::{self, Easel, Shot};
 
 pub const MAX_RUN_TICKS: u64 = 1_000_000;
 
@@ -339,7 +339,7 @@ fn parse_assertion(value: &Value, path: &str) -> Result<Assertion, String> {
             }
         }
         "screenshot" => {
-            let mut allowed = vec!["at", "screenshot", "tolerance"];
+            let mut allowed = vec!["at", "screenshot", "tolerance", "overlay"];
             allowed.extend(shot::SHOT_KEYS);
             only(entry, path, &allowed)?;
             let golden = string(get("screenshot")?, &at_path("screenshot"))?;
@@ -428,9 +428,22 @@ fn parse_assertion(value: &Value, path: &str) -> Result<Assertion, String> {
 }
 
 fn shot_args(entry: &Map<String, Value>) -> Result<Map<String, Value>, String> {
-    shot::from_args(entry, Viewport::Top)
-        .or_else(|error| shot::from_args(entry, Viewport::Perspective).map_err(|_| error))?;
+    scenario_shot(entry, Viewport::Top)
+        .or_else(|error| scenario_shot(entry, Viewport::Perspective).map_err(|_| error))?;
     Ok(entry.clone())
+}
+
+fn scenario_shot(entry: &Map<String, Value>, default: Viewport) -> Result<Shot, String> {
+    let mut shot = shot::from_args(entry, default)?;
+    shot.overlay = match entry.get("overlay") {
+        None => false,
+        Some(Value::Bool(overlay)) => *overlay,
+        Some(_) => return Err("argument \"overlay\" must be a boolean".to_string()),
+    };
+    if shot.overlay && shot.view.viewport() == Viewport::Top {
+        return Err("argument \"overlay\" is only for the perspective viewport".to_string());
+    }
+    Ok(shot)
 }
 
 fn tolerance(value: &Value, path: &str) -> Result<Tolerance, String> {
@@ -764,7 +777,7 @@ pub fn run_recording<H: Host + ?Sized>(
         .iter()
         .enumerate()
         .map(|(index, assertion)| match &assertion.check {
-            Check::Screenshot { shot, .. } => shot::from_args(shot, host.default_viewport())
+            Check::Screenshot { shot, .. } => scenario_shot(shot, host.default_viewport())
                 .map(Some)
                 .map_err(|e| format!("expect[{index}]: {e}")),
             _ => Ok(None),
@@ -776,6 +789,7 @@ pub fn run_recording<H: Host + ?Sized>(
     let mut batches = scenario.inputs.iter().peekable();
     let mut outcomes = Vec::with_capacity(scenario.expect.len());
     let mut heard = BTreeMap::new();
+    let mut easel = Easel::default();
     loop {
         let tick = host.tick();
         while let Some(index) = pending.next_if(|&index| scenario.expect[index].at == tick) {
@@ -787,6 +801,7 @@ pub fn run_recording<H: Host + ?Sized>(
                     },
                     Some(shot),
                 ) => screenshot(
+                    &mut easel,
                     host,
                     &scenario.base_dir.join(golden),
                     shot,
@@ -898,13 +913,14 @@ fn evaluate<H: Host + ?Sized>(
 }
 
 fn screenshot<H: Host + ?Sized>(
+    easel: &mut Easel,
     host: &H,
     dir: &Path,
     shot: &Shot,
     tolerance: &Tolerance,
     record: Record,
 ) -> Result<(bool, Value, Option<String>), String> {
-    let capture = shot::capture(host, shot)?;
+    let capture = shot::capture_on(easel, host, shot)?;
     let pixel_hash = capture.image.pixel_hash().to_string();
     let recorded = match record {
         Record::Off => None,
