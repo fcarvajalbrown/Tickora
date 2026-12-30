@@ -137,6 +137,21 @@ Written, and made only by the run of `check-art/near-things`. Here only the shap
 | Coal is balls and boxes | A round ball cut a little, each corner moved by up to 14% | `broken` in `forge.py`: two faces along a seam, four or five across it, a step or two; corners hardly moved; the picture of the coal at 0.55 m and not 1.5 |
 | The bars of the gate are alike | One loop | Each has its own height, lean, thickness and iron; four are bent, one is flat, one is snapped, one lost its collar |
 
+### What run 52668527128 showed, and the second round
+
+Seen in its pictures: the fingers and the thumb close round the bar of the can; the generator is dark, oily and dusty; splinters, coal and bars read as such. Red: the fingers went 4.5 mm into the bar, where the test allows 3.5.
+
+Written since, not made and not seen:
+
+| What | Now |
+| --- | --- |
+| Fingers in the bar of the can | The flesh gives nothing in the reckoning, before 2.2 mm, and the thumb keeps 1.8 mm off. The tests are as they were |
+| The lantern hand | A turned wooden handle with an iron ring at each end (`tools/hand/handle.py`, material `hand_grip`), 9.9 cm long, round the top of the wire. It is part of `hand_lamp.glb`; the lantern is not touched. The wire goes into the wood from below near both ends. The fist closes round it as round the can; `wire.py` is gone. Knuckles a quarter higher and narrower, deeper creases, nails with a sharper rim |
+| Its tests | Four fingers round the handle, none into it, its end seen beside the first finger, a leg of the wire at each end. They take the place of the tests that asked for two fingers on the bare wire. The wire must be hidden for 2 cm at its top, before 2.5: the wood is only that thick |
+| Generator | Two hoses 4.6 cm thick in place of two thin cables, for the same triangles; the slant of the rim is 2 cm wide and bare metal; bare metal is less of a mirror, which made it dark |
+
+Not from `tools/near_things`: the pale stripe of the rails is `WORN` within `LINE_CM` in `tools/mine_kit/track.py`, and the small black triangles round the wagon are its `lump`, eight faces each (`SPILL_LUMPS`, `TORN_LUMPS`), whose far sides get no light.
+
 Triangles: wagon 12,738, before 12,898; its far mesh 2,471 as before; gate 2,394, before 2,740; far gate 158, before 146; generator as before.
 
 ### Next step
