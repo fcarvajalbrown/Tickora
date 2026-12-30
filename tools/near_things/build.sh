@@ -14,6 +14,8 @@ mkdir -p "$made" "$out/meshes"
 python "$here/paint_can.py" "$made" "$out" --model "$jerrycan"
 python "$here/sheets.py" "$out" --textures "${TEXTURES:-$sources}" --rust "${RUST:-$sources}"
 cp "$made"/near_*.glb "$out/meshes/"
+python "$here/shade.py" "$out"
+python "$here/belongings.py" "$out/meshes"
 if [ -n "${SKIN:-}" ]; then
     bake=(--no-bake)
     if [ -f "$SKIN" ]; then
