@@ -414,6 +414,17 @@ jobs:
           kinds() { find "$1" -type f -printf "%s %f\n" | sed "s/_[a-z]_*\(mid\|far\)*[.]glb$//" | awk "{split(\$2, part, \"_\"); kind = part[1] \"_\" part[2]; sum[kind] += \$1; all += \$1} END {for (kind in sum) print sum[kind], kind; print all, \"all\"}" | sort -n; }
           kinds work/kit-out | tail -28 | tee work/small/sizes.txt
           for kind in materials textures normals; do cp -n work/corner-out/$kind/* work/kit-out/$kind/ || true; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-made
+          path: work/kit-out
+          retention-days: 14
+      - name: Count the triangles against their limits
+        run: |
+          python -I tools/mine_kit/mine_kit.py --sources work/models-in --measure > work/measure.txt || failed=1
+          grep "TOO MANY\|WRONG" work/measure.txt || true
+          tail -1 work/measure.txt
+          exit ${failed:-0}
       - name: Make the meshes of the kit before, to draw beside
         if: ${{ !contains(github.event.head_commit.message, 'without-drawing') }}
         run: |
@@ -450,14 +461,3 @@ jobs:
           name: kit-small
           path: work/small
           retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: kit-made
-          path: work/kit-out
-          retention-days: 14
-      - name: Count the triangles against their limits
-        run: |
-          python -I tools/mine_kit/mine_kit.py --sources work/models-in --measure > work/measure.txt || failed=1
-          grep "TOO MANY\|WRONG" work/measure.txt || true
-          tail -1 work/measure.txt
-          exit ${failed:-0}
