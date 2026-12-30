@@ -19,6 +19,7 @@ VERDIGRIS = np.array((0.07, 0.105, 0.08))
 MUD = np.array((0.05, 0.036, 0.024))
 ENAMEL = np.array((0.021, 0.026, 0.02))
 ASH = np.array((0.04, 0.034, 0.027))
+RUBBER = np.array((0.013, 0.012, 0.0115))
 SOOT = np.array((0.006, 0.0055, 0.005))
 SCALE = np.array((0.022, 0.019, 0.018))
 RAW_WOOD = np.array((0.15, 0.105, 0.062))
@@ -239,7 +240,7 @@ def cast(photos, rows, seed):
 def worn_edge(photos, rows, seed):
     colour, rough, metal, high = cast(photos, rows, seed)
     rubbed = smooth(0.44, 0.58, 0.6 * field(rows, (14, 30), seed + 21) + 0.4 * field(rows, (80, 80), seed + 22))
-    return mixed(colour, bared(rows, seed + 44) * 0.55, 0.75 * rubbed), rough * (1 - rubbed) + 0.4 * rubbed, 0.8 * rubbed, high * (1 - 0.6 * rubbed)
+    return mixed(colour, bared(rows, seed + 44) * 0.55, 0.75 * rubbed), rough * (1 - rubbed) + 0.4 * rubbed, 0.4 * rubbed, high * (1 - 0.6 * rubbed)
 
 
 def oily(photos, rows, seed):
@@ -255,7 +256,16 @@ def bright(photos, rows, seed):
     fine = field(rows, (30, 200), seed)
     rust = smooth(0.56, 0.7, field(rows, (20, 40), seed + 1))
     colour = mixed(bared(rows, seed + 46) * 1.7, RUST, 0.7 * rust)
-    return colour, np.clip(0.34 + 0.2 * (fine - 0.5) + 0.35 * rust, 0, 1), np.clip(0.9 - 0.8 * rust, 0, 1), 0.0002 * fine
+    return colour, np.clip(0.34 + 0.2 * (fine - 0.5) + 0.35 * rust, 0, 1), np.clip(0.4 - 0.4 * rust, 0, 1), 0.0002 * fine
+
+
+def rubber(photos, rows, seed):
+    down, across = np.meshgrid(np.arange(rows) / rows, np.arange(SIDE) / SIDE, indexing="ij")
+    fine, blotch = field(rows, (80, 80), seed), field(rows, (12, 12), seed + 1)
+    wound = 0.5 + 0.5 * np.cos(2 * np.pi * (across * 90 + down * 2))
+    dust = np.clip((1 - np.abs(2 * down - 1)) * smooth(0.35, 0.65, 0.6 * blotch + 0.4 * fine), 0, 1)
+    colour = mixed(RUBBER * (0.5 + 0.6 * wound + 0.5 * fine)[..., None], ASH, 0.55 * dust)
+    return colour, np.clip(0.7 - 0.15 * wound + 0.2 * dust, 0, 1), np.zeros((rows, SIDE)), 0.0012 * wound
 
 
 def leather(photos, rows, seed):
@@ -351,7 +361,7 @@ def faces(photos, rows, seed):
     return colour, rough, metal, high
 
 
-KINDS = {"bar": bar, "black_bar": black_bar, "raw_wood": raw_wood, "plate": plate, "painted": painted, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread, "cast": cast, "worn_edge": worn_edge, "oily": oily, "bright": bright, "leather": leather, "copper": copper, "faces": faces}
+KINDS = {"bar": bar, "black_bar": black_bar, "raw_wood": raw_wood, "plate": plate, "painted": painted, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread, "cast": cast, "worn_edge": worn_edge, "oily": oily, "bright": bright, "leather": leather, "rubber": rubber, "copper": copper, "faces": faces}
 
 
 def sheet(name, photos, out, quality):

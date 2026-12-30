@@ -25,7 +25,8 @@ SHEETS = {
         ("tread", "tread", 56),
     ),
     "near_engine": (
-        ("cast", "cast", 512),
+        ("cast", "cast", 464),
+        ("hose", "rubber", 48),
         ("edge", "worn_edge", 40),
         ("iron", "oily", 88),
         ("steel", "bright", 40),

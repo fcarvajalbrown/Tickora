@@ -18,6 +18,7 @@ BELT_Y, BELT_HALF = 0.245, 0.028
 DRIVE, DRIVEN = (WHEEL[0], WHEEL[2], 0.115), (*DYNAMO, 0.10)
 DIAL_HALF = 0.134
 CELL = 0.125
+HOSE_M = 0.023
 FAR_ENOUGH, NEARER, NEAREST = 0, 1, 2
 DUST_LIES_ON, OIL_COMES_DOWN_TO_M = 0.35, 0.34
 DUSTY, OILY = 1.0, 0.0
@@ -314,7 +315,7 @@ def dynamo(cast, level):
     turned(cast, (x, 0.140, z), Y, ((0.0, 0.020), (0.075, 0.020)), sides(10, level), ("steel",))
     block(cast, (x, -0.03, 0.440), (0.13, 0.12), 0.062, 0.010, level)
     bolts(cast, [(x + side * 0.045, -0.03, 0.501) for side in (-1, 1)], Z, 0.009, level)
-    cast.tube("belt", fewer([(-0.45, 0.255, 0.84), (-0.45, 0.245, 0.72), (-0.43, 0.18, 0.62), (-0.375, 0.06, 0.555), (-0.335, -0.02, 0.50)], level), 0.014, 6, ends=False)
+    cast.tube("hose", fewer([(-0.43, 0.225, 0.85), (-0.445, 0.262, 0.72), (-0.44, 0.235, 0.61), (-0.385, 0.09, 0.565), (-0.335, -0.02, 0.50)], level), HOSE_M, 6, ends=False)
 
 
 def drum(cast, iron, level):
@@ -334,7 +335,7 @@ def drum(cast, iron, level):
         return
     turned(cast, (x, 0.182, z), Y, ((0.0, 0.060), (0.018, 0.056), (0.026, 0.030)), 12, ("cast", "edge"), (None, "iron"))
     turned(cast, (x, -0.21, z), Y, ((0.0, 0.020), (0.46, 0.020)), 10, ("steel",), ("iron", "iron"))
-    cast.tube("belt", [(-0.37, -0.03, 0.47), (-0.46, -0.10, 0.50), (-0.58, -0.17, 0.56), (-0.70, -0.13, 0.60), (-0.79, -0.05, 0.56), (-0.82, 0.0, 0.48)], 0.014, 6, ends=False)
+    cast.tube("hose", [(-0.21, -0.12, 0.96), (-0.115, -0.07, 0.90), (-0.08, 0.02, 0.74), (-0.115, 0.10, 0.59), (-0.075, 0.12, 0.49), (0.0, 0.10, 0.45)], HOSE_M, 6, ends=False)
 
 
 def tank(cast, iron, level):
@@ -403,8 +404,8 @@ def flywheel(level=NEAREST):
     cast, iron = Work("near_engine"), Work("near_iron")
     out = WHEEL_RADIUS
     if level == NEAREST:
-        rim = ((-0.040, out), (-0.048, out - 0.008), (-0.048, 0.316), (-0.036, 0.304), (0.036, 0.304), (0.048, 0.316), (0.048, out - 0.008), (0.040, out), (-0.040, out))
-        names = ("edge", "cast", "edge", "cast", "edge", "cast", "edge", "steel")
+        rim = ((-0.036, out), (-0.048, out - 0.020), (-0.048, 0.316), (-0.036, 0.304), (0.036, 0.304), (0.048, 0.316), (0.048, out - 0.020), (0.036, out), (-0.036, out))
+        names = ("steel", "cast", "edge", "cast", "edge", "cast", "steel", "steel")
     else:
         rim = ((-0.048, out), (-0.048, 0.306), (0.048, 0.306), (0.048, out), (-0.048, out))
         names = ("cast", "cast", "cast", "steel")
