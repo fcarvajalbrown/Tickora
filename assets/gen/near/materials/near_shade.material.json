@@ -1,0 +1,15 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "color_picture": "textures/near_shade.jpg",
+  "metal": 1.0,
+  "rough": 1.0,
+  "surface_picture": "textures/near_shade_surface.jpg",
+  "bumps_picture": "normals/near_shade.jpg",
+  "shine": 0.15
+}
