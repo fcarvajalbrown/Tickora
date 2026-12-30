@@ -135,8 +135,8 @@ class Kit:
         raise ValueError(f"no piece is called {name}")
 
 
-def with_feet(spec, triangles):
-    return [own + feet for own, feet in zip(triangles, spec["timber"]["feet"]["triangles"])]
+def with_feet(spec, triangles, frames=1):
+    return [own + frames * feet for own, feet in zip(triangles, spec["timber"]["feet"]["triangles"])]
 
 
 def budget(spec, name):
@@ -155,7 +155,8 @@ def budget(spec, name):
     if parts[0] == "roof":
         return spec["roofs"]["kinds"][parts[1]].get("triangles", spec["roofs"]["triangles"])
     if parts[0] == "set":
-        return with_feet(spec, spec["timber"]["kinds"]["_".join(parts[1:-1])]["triangles"])
+        kind = spec["timber"]["kinds"]["_".join(parts[1:-1])]
+        return with_feet(spec, kind["triangles"], kind.get("frames", 1))
     if parts[0] == "quoin":
         return with_feet(spec, spec["timber"]["quoin"]["triangles"])
     if parts[0] == "packing":

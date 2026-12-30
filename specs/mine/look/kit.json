@@ -175,7 +175,7 @@
    "leaning": {"variants": 3, "lean_deg": [5.0, 7.5, -6.0], "triangles": [1400, 500, 100], "what": "both posts lean along the gallery"},
    "bent_cap": {"variants": 2, "bow_cm": [9.0, 6.5], "triangles": [2200, 700, 140], "what": "cap bowed down, a thin prop at each post"},
    "split_post": {"variants": 2, "split_from_cm": [105, 80], "triangles": [2000, 700, 140], "what": "one post split from the top and wired"},
-   "doubled": {"variants": 3, "apart_cm": [34, 30, 38], "triangles": [2600, 900, 200], "what": "a second set close beside the first, of other wood"},
+   "doubled": {"variants": 3, "frames": 2, "apart_cm": [34, 30, 38], "triangles": [2600, 900, 200], "what": "a second set close beside the first, of other wood"},
    "cribbed": {"variants": 3, "triangles": [2600, 900, 180], "what": "the cap lies on two stacks of crossed short logs"},
    "boarded": {"variants": 3, "triangles": [2400, 800, 160], "what": "split boards behind the posts and over the cap, reaching to the next set"},
    "squared": {"variants": 5, "triangles": [900, 300, 80], "what": "sawn posts and cap, an iron strap at each joint"},
