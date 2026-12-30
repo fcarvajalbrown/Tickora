@@ -155,7 +155,7 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.68, 0.4],
-    open_intensity: 54.0,
+    open_intensity: 28.0,
     open_radius_cm: 900.0,
     open_round_intensity: 5.0,
     open_round_radius_cm: 450.0,
@@ -163,8 +163,8 @@ const LANTERN: Lantern = Lantern {
     open_round_shine: 0.0,
     falloff: 0.5,
     round_falloff: 2.0,
-    open_falloff: 4.0,
-    open_near_soft_cm: 210.0,
+    open_falloff: 5.0,
+    open_near_soft_cm: 90.0,
     open_fov: 150.0,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
@@ -1755,9 +1755,9 @@ mod tests {
                 )
                 * near_share(away, f64::from(spot.near_soft))
         };
-        assert!(lit(&flame, 55.0) < 6.0);
-        assert!(lit(&flame, 110.0) > 1.5 * lit(&flame, 400.0));
-        for (away, before) in [(200.0, 6.5), (300.0, 4.9), (400.0, 2.7)] {
+        assert!(lit(&flame, 55.0) < 0.7 * lit(&flame, 110.0));
+        assert!(lit(&flame, 110.0) > 5.0 * lit(&flame, 400.0));
+        for (away, before) in [(200.0, 4.5), (300.0, 2.2), (400.0, 0.9)] {
             assert!(lit(&flame, away) > before, "{away}");
         }
         assert!(lit(&flame, 600.0) > 0.005 * lit(&flame, 110.0));

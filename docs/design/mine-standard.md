@@ -2261,6 +2261,8 @@ Commit 026c4087 without the can's lid, 1920x1080, no build and no game running, 
 | `walk` with kit 38 | slowest 1% 6.7 ms, slowest 7.6 | middle 9.5 ms, slowest 1% 13.9 ms, no picture of 12,540 over 33.3 |
 | `look 7.6 7.0 305` with kit 39 and the closed fists | 7.7 ms, slowest 1% 7.7 | slowest 1% 19.4 ms; 227,946 triangles, shadows of the heaviest view 238,230 of 240,000 |
 | `walk` with kit 39 | middle 4.4 ms, slowest 1% 6.9 | slowest 1% 14.3 ms; only the first pictures, with the card asleep, are over 33.3 |
+| `look 7.6 7.0 305` with kit 42, light baked | card 7.1 to 8.1 ms | middle 16.9 ms, slowest 1% 20.6 ms; 211,995 triangles, shadows of the heaviest view 236,360 of 240,000 |
+| `walk` with kit 42 | at most 7.2 ms at a tile | at most 14.7 ms at a tile |
 | `walk`, 12,540 pictures through every tile | at most 6.7 ms at a tile | middle 9.5 ms, slowest 1% 14.1 ms, of 33.3 |
 
 The only pictures of the walk over 33.3 ms are the first nine, with the card still asleep at 337 MHz. An earlier run also had five late pictures, up to 37 ms: textures of 1024 sent during the walk. That was the measuring tool, which put the real surfaces on only after loading; the game puts them on before. The tool does now too.
