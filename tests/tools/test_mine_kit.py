@@ -213,7 +213,7 @@ class PiecesTest(unittest.TestCase):
     def test_the_logs_on_a_cap_are_shut_on_every_side(self):
         for (name, level), made in self.made.items():
             if name.startswith("look_packing"):
-                self.assertEqual(shapes.open_edges(made[wood.TIMBER]), 0, (name, level))
+                self.assertEqual(shapes.open_edges(np.concatenate(list(made.values()))), 0, (name, level))
 
     def test_a_cable_ends_in_a_box_at_both_ends_of_its_wall(self):
         for name in (name for name in self.names if name.startswith("look_line")):
@@ -766,6 +766,33 @@ class WornWoodTest(unittest.TestCase):
                 above.append(painted[..., 11][(up > 138.0) & (up < 160.0)].mean())
             self.assertLess(np.mean(low), 0.4 * np.mean(above), style)
 
+    def test_no_cloud_of_light_or_dark_lies_across_wood_between_its_joints(self):
+        lying = shapes.moved(pole(1), shapes.turn("x", 90.0), (0.0, 2.05, -1.8))
+        for style in wood.STYLES:
+            for seed in range(6):
+                beam, post = wood.toned(lying, [94, seed], style), wood.toned(pole(2), [94, seed], style)
+                side = (np.abs(beam[..., 4]) < 0.3) & (np.abs(beam[..., 2]) < 1.2)
+                self.assertLess(np.log(beam[..., 11][side]).std(), 0.16, (style, seed))
+                up = post[..., 1] * shapes.METRE
+                self.assertLess(np.log(post[..., 11][(up > 138.0) & (up < 160.0)]).std(), 0.16, (style, seed))
+
+    def test_a_beam_is_dark_at_its_joints_and_below_and_pale_between(self):
+        lying = shapes.moved(pole(1), shapes.turn("x", 90.0), (0.0, 2.05, -1.8))
+        for seed in range(6):
+            beam = wood.toned(lying, [94, seed], "old")
+            body = np.abs(shapes.flat_normals(beam[..., :3])[:, 2]) < 0.5
+            along, facing, shade = np.abs(beam[body][..., 2]), beam[body][..., 4], beam[body][..., 11]
+            self.assertLess(shade[along > 1.66].mean(), 0.75 * shade[along < 1.2].mean(), seed)
+            self.assertLess(shade[(along < 1.2) & (facing < -0.7)].mean(), 0.75 * shade[(along < 1.2) & (np.abs(facing) < 0.4)].mean(), seed)
+
+    def test_the_picture_of_wood_keeps_its_grain_and_loses_its_clouds(self):
+        size = 256
+        down, across = np.mgrid[0:size, 0:size] / size
+        cloud, grain = 0.3 * np.sin(2.0 * np.pi * down), 0.1 * np.sin(64.0 * np.pi * across)
+        made = np.log(mine_kit.calmed(np.exp(cloud + grain - 1.0)[..., None].repeat(3, axis=2), {"pixels": 12.0, "share": 0.65})[..., 0])
+        self.assertLess(np.ptp(made.mean(axis=1)), 0.5 * np.ptp(cloud))
+        self.assertGreater(np.ptp(made.mean(axis=0)), 0.95 * np.ptp(grain))
+
     def test_no_two_boards_have_one_tone_and_their_edges_are_pale_in_places(self):
         tones, edges = [], []
         for index in range(4):
@@ -785,7 +812,7 @@ class WornWoodTest(unittest.TestCase):
 
     def test_the_ends_of_the_logs_on_a_cap_are_round_near_the_eye(self):
         for height in SPEC["timber"]["packing"]["heights_cm"]:
-            corners = wood.packing(SPEC, float(height), 0, 0)[wood.TIMBER]
+            corners = np.concatenate(list(wood.packing(SPEC, float(height), 0, 0).values()))
             ends = corners[np.abs(shapes.flat_normals(corners[..., :3])[:, 0]) > 0.45]
             around = [len(np.unique(island[..., :3].reshape(-1, 3).round(4), axis=0)) for island in scan_import.islands(ends) if len(island) > 3]
             self.assertGreater(len(around), 10, height)

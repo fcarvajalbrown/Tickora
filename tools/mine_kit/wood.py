@@ -14,6 +14,7 @@ import jack
 import rock
 import scan_import
 import shapes
+import things_sheet
 import timber
 import walls
 
@@ -48,6 +49,10 @@ END_FACES = 0.8
 FOOT_DIRT_CM = (7.0, 18.0)
 FOOT_DIRT = 0.86
 END_SHADE = 0.45
+END_TONE = np.array([0.34, 0.31, 0.27])
+END_TONES = (0.55, 1.0)
+END_SOILED = 0.4
+END_SHINE = 0.1
 FRESH_SHADE = 0.42
 FRESH_BLOTS = 0.35
 END_BLOTS_CM = (3.0, 5.0, 9.0)
@@ -60,23 +65,27 @@ HANDLED_FADE_CM = 22.0
 HANDLED_BROWN = 0.3
 HANDLED_SHADE = 0.22
 END_BLACK = 0.8
-SMEAR_WAY = np.array([0.3, 1.0, 0.3])
-SMEARS_CM = (17.0, 29.0, 43.0)
-SMEAR_BLACK = 0.5
-SMEAR_SHADE = 0.08
-SOOT_FROM_CM = (150.0, 215.0)
-SOOT = 0.45
 OWN_THICK = ("sound", "leaning", "bent_cap", "split_post", "new", "cribbed", "boarded")
 THIN_POST_CM = (14.0, 21.5)
 POST_SPREAD_CM = 4.5
 CAP_THICK_CM = (16.0, 21.0)
 EDGE_WEAR = (0.17, 0.42)
 CAP_SOOT_FROM_CM = (176.0, 192.0)
-CAP_SOOT = (0.7, 1.0)
-CAP_UNDER_SHADE = 0.45
-CAP_UNEVEN = 0.3
-CAP_WET = 0.55
-CAP_WET_FROM = (0.35, 0.95)
+CAP_SOOT = (0.65, 0.9)
+CAP_SOOT_UNDER = 0.4
+CAP_SOOT_SHADE = 0.62
+CAP_UNDER_SHADE = 0.55
+JOINT_CM = (18.0, 46.0)
+JOINT_FROM_CM = 100.0
+JOINT_SHADE = 0.45
+JOINT_BLACK = 0.7
+HEAD_SOOT_FROM_CM = (166.0, 184.0)
+HEAD_SOOT_TO_CM = 212.0
+HEAD_SOOT_SHADE = 0.55
+BARK_EVEN = 0.45
+CALM_CM = (61.0, 97.0, 149.0, 211.0)
+CALM = 0.07
+STANDING_SHADE = 0.88
 TEETH = 4
 CHOP_LEAN = (0.08, 0.3)
 CHOP_RAGGED = 0.04
@@ -93,10 +102,12 @@ FOOT_DAMP_SHADE = 0.72
 OWN_TONE = 0.5
 OWN_ROUND_TONE = 0.25
 EDGE_WIDE_CM = 1.4
+EDGE_WIDE = 0.2
 EDGE_LONG_CM = 6.0
 EDGE_PALE_FROM = (-1.0, 0.0)
 EDGE_PALE_CM = (13.0, 29.0, 53.0)
 EDGE_PALE = 0.45
+EDGE_LIGHTER = 0.9
 STANDS_AT_LEAST_CM = 60.0
 POST_HALF_MOST_CM = 20.0
 HEAD_FROM_CM = 150.0
@@ -152,46 +163,36 @@ def grain_of_its_own(uv, seed, place):
     return np.stack([ways[0] * across, ways[1] * along], axis=-1) + own.uniform(0.0, 1.0, 2)
 
 
-def island_tone(rng, style, points, normals, upright):
+def island_tone(rng, style, points, normals, along_cm):
     told = STYLES[style]
     grey = rng.uniform(*told["grey"])
     base = rng.uniform(*told["shade"])
-    one, two, three = (np.clip(grime.blotches(rng, points), -1.6, 1.6) for _ in range(3))
+    one, two, three = (np.clip(grime.blotches(rng, points, CALM_CM), -1.6, 1.6) for _ in range(3))
     up = points[..., 1] * shapes.METRE
-    start, deep = rng.uniform(60.0, 130.0), rng.uniform(*told["smoke"]) if told["smoke"][1] else 0.0
-    if upright:
-        smoke = deep * walls.eased(up + 13.0 * two, start, 215.0)
-        damp = told["damp"] * (1.0 - walls.eased(up + 6.0 * three, *FOOT_DAMP_CM))
-    else:
-        smoke = deep * (0.55 + 0.45 * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9)) * walls.eased(up, 120.0, 200.0)
-        damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 4.0, 30.0))
-        over = walls.eased(up + 5.0 * two, *CAP_SOOT_FROM_CM)
-        smoke = np.maximum(smoke, over * rng.uniform(*CAP_SOOT) * (0.75 + 0.25 * walls.eased(one, -1.0, 1.0)))
+    under = walls.eased(-normals[..., 1], -0.3, 0.8)
+    deep = rng.uniform(*told["smoke"]) if told["smoke"][1] else 0.0
     dust = 0.25 * walls.eased(normals[..., 1], 0.3, 0.9)
-    dirt = np.zeros_like(up)
-    touched = np.zeros_like(up)
-    if upright:
+    black, light, patch = np.zeros_like(up), 1.0 + CALM * one, walls.eased(2.0 * (grey - 0.5) + CALM * two, -0.6, 0.6)
+    if along_cm is None:
         own = np.random.default_rng([SEED, 83, *rng.integers(0, 2**31, 2).tolist()])
-        dirt = 1.0 - walls.eased(up + 15.0 * three + 9.0 * one, own.uniform(*DIRT_FROM_CM), own.uniform(*DIRT_TO_CM))
-        middle = own.uniform(*HANDLED_CM)
-        touched = (1.0 - walls.eased(np.abs(up + 7.0 * two - middle), 0.3 * HANDLED_FADE_CM, HANDLED_FADE_CM)) * walls.eased(three, -0.9, 0.7)
-    smoke = np.maximum(smoke, SOOT * walls.eased(up + 16.0 * one, *SOOT_FROM_CM) * (1.0 if told["smoke"][1] > 0.3 else 0.3))
-    patch = walls.eased(0.22 * one + 2.0 * (grey - 0.5), -0.6, 0.6)
-    bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
-    patch = patch * (1.0 - HANDLED_BROWN * touched)
-    black = np.maximum(np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark), DIRT_BLACK * dirt)
-    shade = base * (1.0 + 0.18 * one) * (1.0 - 0.55 * smoke) * (1.0 - np.maximum(FOOT_DAMP_SHADE * damp, DIRT_SHADE * dirt)) * (1.0 - HANDLED_SHADE * touched) + dust * 0.4
-    if not upright:
-        run = walls.eased(two + 0.6 * three, *CAP_WET_FROM)
-        shade = shade * (1.0 + CAP_UNEVEN * one) * (1.0 - CAP_WET * run)
-        black = np.maximum(black, 0.7 * run)
-        patch = patch * (1.0 - 0.6 * walls.eased(three - 0.3 * one, 0.1, 0.9))
-        shade = shade * (1.0 - (1.0 - CAP_UNDER_SHADE) * walls.eased(up, *CAP_SOOT_FROM_CM) * walls.eased(-normals[..., 1], -0.2, 0.7))
-    if upright:
-        crossing = np.random.default_rng([SEED, 101, *rng.integers(0, 2**31, 2).tolist()])
-        smear = walls.eased(grime.blotches(crossing, points * SMEAR_WAY, SMEARS_CM), 0.3, 1.2)
-        black, shade = np.maximum(black, SMEAR_BLACK * smear), shade * (1.0 - SMEAR_SHADE * smear)
-    return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, shade], axis=-1), 0.03, 1.0)
+        damp = told["damp"] * (1.0 - walls.eased(up + 4.0 * three, *FOOT_DAMP_CM))
+        dirt = 1.0 - walls.eased(up + 6.0 * three, own.uniform(*DIRT_FROM_CM), own.uniform(*DIRT_TO_CM))
+        head = deep * walls.eased(up + 4.0 * two, own.uniform(*HEAD_SOOT_FROM_CM), HEAD_SOOT_TO_CM)
+        handled = 1.0 - walls.eased(np.abs(up + 5.0 * two - own.uniform(*HANDLED_CM)), 0.3 * HANDLED_FADE_CM, HANDLED_FADE_CM)
+        patch = patch * (1.0 - HANDLED_BROWN * handled)
+        light = STANDING_SHADE * light * (1.0 - np.maximum(FOOT_DAMP_SHADE * damp, DIRT_SHADE * dirt)) * (1.0 - HEAD_SOOT_SHADE * head) * (1.0 - HANDLED_SHADE * handled)
+        black = np.maximum(np.maximum(0.85 * damp, DIRT_BLACK * dirt), 0.9 * head)
+    else:
+        damp = told["damp"] * (1.0 - walls.eased(up + 4.0 * three, 4.0, 30.0))
+        roof = walls.eased(up, *CAP_SOOT_FROM_CM)
+        smoke = np.maximum(deep * walls.eased(up, 120.0, 200.0), roof * rng.uniform(*CAP_SOOT)) * (1.0 - CAP_SOOT_UNDER + CAP_SOOT_UNDER * under)
+        half = float(np.abs(along_cm).max())
+        joint = (1.0 - walls.eased(half - np.abs(along_cm) + 3.0 * two, *JOINT_CM)) * (half > JOINT_FROM_CM)
+        light = light * (1.0 - CAP_SOOT_SHADE * smoke) * (1.0 - FOOT_DAMP_SHADE * damp) * (1.0 - (1.0 - CAP_UNDER_SHADE) * roof * under) * (1.0 - JOINT_SHADE * joint)
+        black = np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), JOINT_BLACK * joint)
+    if told["bark"]:
+        black = np.maximum(black, told["bark"] * BARK_EVEN)
+    return np.clip(np.stack([0.75 * patch, 0.75 * (1.0 - patch), black, base * light + dust * 0.4], axis=-1), 0.03, 1.0)
 
 
 def toned(corners, seed, style="old", grain=None):
@@ -213,7 +214,7 @@ def toned(corners, seed, style="old", grain=None):
         else:
             made[at, :, 6:8] = round_uv(points, middle, axes)
         made[at, :, 6:8] = grain_of_its_own(made[at, :, 6:8], seed, place)
-        made[at, :, 8:] = island_tone(rng, style, points, normals, abs(axes[0][1]) > 0.7)
+        made[at, :, 8:] = island_tone(rng, style, points, normals, None if abs(axes[0][1]) > 0.7 else (points - middle) @ axes[0] * shapes.METRE)
         ends = np.abs(normals @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > END_FACES
         lids = np.abs(shapes.flat_normals(points) @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > shapes.END_GRAIN
         made[at[lids], :, 6:8] = shapes.grain_uv(points[lids], axes[0] if grain is None else grain, SAWN_M)
@@ -223,18 +224,18 @@ def toned(corners, seed, style="old", grain=None):
         reach = OWN_TONE if flat else OWN_ROUND_TONE
         made[at, :, 11] = np.clip(made[at, :, 11] * math.exp(own.uniform(-reach, reach)), 0.03, 1.0)
         if flat:
-            made[at] = with_worn_edges(own, made[at])
+            made[at] = with_worn_edges(own, made[at], 2.0 * sizes[2] * shapes.METRE)
     return made
 
 
-def with_worn_edges(rng, corners):
+def with_worn_edges(rng, corners, thick_cm):
     points = corners[..., :3] * shapes.METRE
     long = np.linalg.norm(points - np.roll(points, 1, axis=1), axis=-1).max(axis=1)
     wide = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1) / np.maximum(long, 1e-6)
-    edge = (wide < EDGE_WIDE_CM) & (long > EDGE_LONG_CM)
+    edge = (wide < max(EDGE_WIDE_CM, EDGE_WIDE * thick_cm)) & (long > EDGE_LONG_CM)
     pale = walls.eased(grime.blotches(rng, corners[..., :3], EDGE_PALE_CM), *EDGE_PALE_FROM) * edge[:, None]
     corners[..., 10] *= 1.0 - 0.8 * pale
-    corners[..., 11] = np.maximum(corners[..., 11], EDGE_PALE * pale)
+    corners[..., 11] = np.clip(np.maximum(corners[..., 11] * (1.0 + EDGE_LIGHTER * pale), EDGE_PALE * pale), 0.03, 1.0)
     return corners
 
 
@@ -767,6 +768,20 @@ def timber_set(spec, store, kind, index, level):
     return with_collars(made, posts, key, level)
 
 
+def ringed(rng, fan):
+    made = fan.copy()
+    away = fan[..., :3] - fan[..., :3].reshape(-1, 3).mean(axis=0)
+    _, _, axes = np.linalg.svd(away.reshape(-1, 3), full_matrices=False)
+    one, two = away @ axes[0], away @ axes[1]
+    turn, out = np.arctan2(two, one) + rng.uniform(0.0, 2.0 * math.pi), np.hypot(one, two)
+    rim = np.where(out > 0.3 * out.max(), 1.0, 0.0)
+    made[..., 6:8] = things_sheet.disc(rim * np.cos(turn), rim * np.sin(turn), 1.0, "sawn")
+    soiled = 1.0 - END_SOILED * walls.eased(np.sin(turn + 2.0), -0.5, 1.0) * rim
+    made[..., 8:11] = END_TONE * rng.uniform(*END_TONES) * soiled[..., None]
+    made[..., 11] = END_SHINE
+    return made
+
+
 def packing(spec, height, index, level):
     rng = np.random.default_rng([SEED, 11, int(height), index])
     sides, worn_cm = (9, 4, 3)[level], (LOG_WORN_CM, 0.0, 0.0)[level]
@@ -785,7 +800,12 @@ def packing(spec, height, index, level):
                 round_cm = tall * rng.uniform(0.82, 1.05)
                 made.append(lying(log(rng, long, round_cm, sides, 1, worn_cm), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
-    return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
+    wood = toned(np.concatenate(made), [11, int(height), index], "old")
+    if level:
+        return {TIMBER: wood}
+    lid = np.arange(len(wood)) % len(made[0]) >= len(made[0]) - 2 * sides
+    fans = wood[lid].reshape(-1, sides, 3, wood.shape[-1])
+    return {TIMBER: wood[~lid], things_sheet.NAME: np.concatenate([ringed(rng, fan) for fan in fans])}
 
 
 def quoin(spec, store, index, level):

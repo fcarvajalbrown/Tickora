@@ -304,6 +304,12 @@ def weathered(color, told, size):
     return np.clip(color * sharp[..., None] * (cold * (1.0 - warm) + ochre * warm), 0.0, 1.0)
 
 
+def calmed(color, told):
+    fine = np.log(np.maximum(color @ LUMA, 1e-3))
+    broad = blurred(fine, told["pixels"])
+    return color * np.exp(told["share"] * (broad.mean() - broad))[..., None]
+
+
 def without_veins(color, darker, size):
     fine = np.log(np.maximum(color @ LUMA, 1e-3))
     proud = np.clip(fine - blurred(fine, size * VEIN_WIDE), 0.0, 1.0)
@@ -396,6 +402,8 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = color * grained(color, entry.get("grain", 0.0))[..., None]
         if "even" in entry:
             color = color + (color.mean(axis=(0, 1)) - color) * entry["even"]
+        if "calm" in entry:
+            color = calmed(color, entry["calm"])
         if "streaks" in entry:
             color = color * streaks(entry["streaks"], size).astype(np.float32)[..., None]
         grey = (color @ LUMA)[..., None]
