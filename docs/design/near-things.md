@@ -264,7 +264,7 @@ In `look/hung.rs` and `look/mod.rs`: draw `near_shade` for `hung.shade` and `nea
 
 ### Next step
 
-1. In `build.txt` read the second line `thumb: laid`, of the can: under 10 mm from where it should lie. Look at `hand_thumb`, `hand_beside`, `pour_held`, then `wagon_corner`, `wagon_head`, `wagon_open_side`.
+1. Run 52694199038 on `check-art/near-things` makes and draws them. In its `build.txt` read the second line `thumb: laid`, of the can: under 10 mm from where it should lie. Look at `hand_thumb`, `hand_beside`, `pour_held`, then `wagon_corner`, `wagon_head`, `wagon_open_side`.
 2. When they are right, copy from `near-made`: `hand/meshes/hand_carry.glb`, `near/meshes/near_wagon_wreck.glb` and `_far`, and the three pictures of `near_wagon`. The wagon is part of the baked light: bake again after the join. Its coal lies a little differently, because the boards draw other random numbers.
 3. In the game: is the lining too bright or too dark? Its light was never measured.
 
