@@ -77,7 +77,7 @@ def main():
             "near_crank_handle": lambda: [work.item(name) for work, name in zip(cage.crank_handle(fine), ("iron", "grip"))],
             "near_landing": lambda: [cage.bell(fine).item("bell")],
             "near_logs": lambda: [logs.stack(fine).item("logs", 50.0)],
-            "near_wagon_wreck": lambda: [work.item(name, sharp) for work, name, sharp in zip(wagon.wreck(fine), ("iron", "wood", "coal", "dust"), (38.0, 50.0, 24.0, 60.0))],
+            "near_wagon_wreck": lambda: [work.item(name, sharp) for work, name, sharp in zip(wagon.wreck(fine), ("iron", "wood", "coal", "dust"), (38.0, 50.0, 13.0, 60.0))],
         }
         for name, make in makers.items():
             items = make()

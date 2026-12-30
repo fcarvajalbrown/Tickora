@@ -13,6 +13,7 @@ TILT = (math.radians(-7), math.radians(-13))
 DROP = np.array((0.0, 0.0, -0.03))
 GREATEST = (0, 1, 3)
 NARROW = 0.08
+THIN_TIP_M = 0.005
 
 
 def leaning(points):
@@ -22,21 +23,42 @@ def leaning(points):
     return np.asarray(points, float) @ (about_x @ about_y).T + DROP
 
 
+def torn(rng, lanes, high):
+    deep, lean = rng.uniform(0.03, 0.07), rng.uniform(-1.0, 1.0)
+    long = {rng.randint(0, lanes) for _ in range(3)}
+    ends, slants = [], []
+    for lane in range(lanes + 1):
+        across = lane / lanes - 0.5
+        end = deep + 0.6 * high * lean * across + rng.uniform(-0.022, 0.022)
+        if lane in long:
+            end -= rng.uniform(0.05, 0.12)
+        elif rng.random() < 0.3:
+            end += rng.uniform(0.02, 0.07)
+        ends.append(max(end, 0.0))
+        slants.append(rng.uniform(0.004, 0.034) * (1 if rng.random() < 0.7 else -1))
+    return ends, slants
+
+
+def worn_away(rng, lanes, fine):
+    ends = [rng.uniform(0.0, 0.007 if fine else 0.004) for _ in range(lanes + 1)]
+    if fine and lanes > 2:
+        ends[0] += rng.uniform(0.004, 0.022)
+        ends[-1] += rng.uniform(0.004, 0.022)
+        if rng.random() < 0.6:
+            ends[rng.randint(1, lanes - 1)] += rng.uniform(0.02, 0.055)
+    return ends, [rng.uniform(-0.004, 0.004) if fine else 0.0 for _ in range(lanes + 1)]
+
+
 def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False, False), fine=True):
     start, end = np.asarray(start, float), np.asarray(end, float)
     along = unit(end - start)
     up = unit(np.asarray(up, float) - along * (np.asarray(up, float) @ along))
     out = np.cross(along, up)
     length = np.linalg.norm(end - start)
-    lanes = 5 if fine and high > NARROW else 2
-    stations = 5 if fine else 1
+    lanes = (9 if any(broken) else 5) if fine and high > NARROW else 2
+    stations = (3 if any(broken) else 4) if fine else 1
     bow = rng.uniform(-0.006, 0.006)
-    ends = []
-    for is_broken in broken:
-        if is_broken:
-            ends.append([rng.uniform(0.0, 0.05) + 0.16 * max(0.0, math.sin(lane * 2.1 + rng.uniform(0, 2))) for lane in range(lanes + 1)])
-        else:
-            ends.append([rng.uniform(0.0, 0.004) for _ in range(lanes + 1)])
+    cuts = [torn(rng, lanes, high) if is_broken else worn_away(rng, lanes, fine) for is_broken in broken]
     top, low = strip(SHEET, face)
     side_top, side_low = strip(SHEET, "edge")
     base = work.shift()
@@ -45,16 +67,18 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
     for step in range(stations + 1):
         share = step / stations
         for lane in range(lanes + 1):
-            begin, finish = ends[0][lane], length - ends[1][lane]
+            begin, finish = cuts[0][0][lane], length - cuts[1][0][lane]
             at = begin + (finish - begin) * share
+            behind = at + (cuts[0][1][lane] if step == 0 else -cuts[1][1][lane] if step == stations else 0.0)
             across = (lane / lanes - 0.5) * high
             edge = lane in (0, lanes)
+            thin = THIN_TIP_M if fine and broken[0 if step == 0 else 1] and step in (0, stations) else 0.0
             wave = bow * math.sin(math.pi * at / length) + (rng.uniform(-0.0015, 0.0015) if fine else 0.0)
             inset = chip if edge else 0.0
             wane = rng.uniform(0.0, 0.004) * (1 if lane == 0 else -1) if edge and fine else 0.0
             point = start + along * at + up * (across + wane)
-            front.append((point + out * (thick / 2 + wave - inset), at, lane))
-            back.append((point + out * (-thick / 2 + wave + inset), at, lane))
+            front.append((point + out * (thick / 2 + wave - inset - thin), at, lane))
+            back.append((point + along * (behind - at) + out * (-thick / 2 + wave + inset + thin), behind, lane))
     index = lambda step, lane: step * (lanes + 1) + lane
     count = len(front)
     points = [point for point, _, _ in front + back]
@@ -71,13 +95,14 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
             quad = (index(step, lane), index(step + 1, lane), index(step + 1, lane) + count, index(step, lane) + count)
             faces.append(quad)
             places.append(((base + front[quad[0]][1], side_top), (base + front[quad[1]][1], side_top), (base + front[quad[1]][1], side_low), (base + front[quad[0]][1], side_low)))
-    end_top, end_low = strip(SHEET, "end")
-    for step in (0, stations):
+    for step, is_broken in zip((0, stations), broken):
+        end_top, end_low = strip(SHEET, "raw" if is_broken else "end")
+        end_low = max(end_low, end_top - thick)
         for lane in range(lanes):
             quad = (index(step, lane), index(step, lane + 1), index(step, lane + 1) + count, index(step, lane) + count)
             faces.append(quad)
             left, right = lane / lanes * high + base, (lane + 1) / lanes * high + base
-            places.append(((left, end_top), (right, end_top), (right, end_top - thick), (left, end_top - thick)))
+            places.append(((left, end_top), (right, end_top), (right, end_low), (left, end_low)))
     work.add(points, faces, places)
 
 

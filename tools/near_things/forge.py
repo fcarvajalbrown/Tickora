@@ -21,6 +21,26 @@ def across(along):
     return side, np.cross(along, side)
 
 
+def broken(rng, points, finer):
+    seam = unit([rng.gauss(0, 0.45), rng.gauss(0, 0.45), 1.0])
+    cuts = [(seam, rng.uniform(0.42, 0.7)), (-seam, rng.uniform(0.42, 0.7))]
+    turn = rng.uniform(0, 2 * math.pi)
+    first, second = across(seam)
+    for _ in range(rng.randint(4, 5)):
+        turn += rng.uniform(0.8, 1.7)
+        cuts.append((unit(first * math.cos(turn) + second * math.sin(turn) + seam * rng.uniform(-0.45, 0.45)), rng.uniform(0.48, 0.78)))
+    for _ in range(3 * (finer - 1)):
+        cuts.append((unit([rng.gauss(0, 1) for _ in range(3)]), rng.uniform(0.62, 0.86)))
+    for facing, away in cuts:
+        points = points - np.maximum(points @ facing - away, 0.0)[:, None] * facing
+    if finer > 1:
+        for _ in range(finer - 1):
+            layer, side = rng.uniform(-0.2, 0.3), unit(first * rng.gauss(0, 1) + second * rng.gauss(0, 1))
+            above = points @ seam > layer
+            points = points - (above * np.maximum(points @ side - rng.uniform(0.15, 0.45), 0.0))[:, None] * side
+    return points
+
+
 class Work:
     def __init__(self, sheet):
         self.sheet = sheet
@@ -138,20 +158,16 @@ class Work:
         us = self.shift() + 2 * math.pi * radius * np.arange(sides + 1) / sides
         self.grid(rings, us, top + (low - top) * np.arange(round_sides + 1) / round_sides, True)
 
-    def lump(self, rng, middle, size, finer=1, tile=1.5):
-        shape = np.array((1.0, rng.uniform(0.65, 0.95), rng.uniform(0.5, 0.75))) * size / 2
+    def lump(self, rng, middle, size, finer=1, tile=0.55):
+        shape = np.array((1.0, rng.uniform(0.62, 0.95), rng.uniform(0.55, 0.85))) * size / 2
         ball = bmesh.new()
         bmesh.ops.create_icosphere(ball, subdivisions=finer, radius=1.0)
         ball.verts.index_update()
         points = np.array([vertex.co for vertex in ball.verts])
         faces = [tuple(vertex.index for vertex in face.verts) for face in ball.faces]
         ball.free()
-        for _ in range(4 + 4 * finer):
-            facing = unit([rng.gauss(0, 1) for _ in range(3)])
-            beyond = np.maximum(points @ facing - rng.uniform(0.5, 0.9), 0.0)
-            points -= beyond[:, None] * facing * rng.uniform(0.75, 1.0)
-        chipped = np.array([rng.uniform(0.86, 1.06) for _ in points])
-        points *= chipped[:, None] * shape
+        points = broken(rng, points, finer)
+        points *= np.array([rng.uniform(*CHIPS[finer > 1]) for _ in points])[:, None] * shape
         turn = rng.uniform(0, 2 * math.pi)
         points = points @ np.array(((math.cos(turn), math.sin(turn), 0), (-math.sin(turn), math.cos(turn), 0), (0, 0, 1))) + np.asarray(middle, float)
         shift = np.array((rng.uniform(0, 1), rng.uniform(0, 1)))

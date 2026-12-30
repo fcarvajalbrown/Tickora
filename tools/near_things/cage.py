@@ -1,4 +1,5 @@
 import math
+import random
 
 import numpy as np
 
@@ -9,6 +10,8 @@ FRONT, BACK, SIDE = 1.20, -1.28, 1.31
 MIDDLE = (FRONT + BACK) / 2
 HALF = 0.045
 SHEET = "near_iron"
+GATE_BENT = {1: 0.012, 4: -0.034, 7: 0.022, 9: -0.01}
+SNAPPED, FLAT_ONE, COLLAR_LOST = 8, 2, (6, 1.12)
 BENT = {("side", 1, 5): 0.02, ("side", -1, 2): -0.016, ("back", 0, 4): 0.018, ("back", 0, 7): -0.012}
 
 
@@ -130,6 +133,29 @@ def crown(work, fine):
             work.ring("bar_a", (0.0, 0.0, z), (0, 0, 1), 0.036, 0.007, 12, 5)
 
 
+def gate_bars(work, x, side, fine):
+    rng = random.Random(11)
+    for index in range(11):
+        y = -side + 0.05 + (2 * side - 0.1) * index / 10
+        name = ("bar_b", "bar_a", "bar_b", "bar_b", "bar_a")[index % 5]
+        foot, top = 0.06 + rng.uniform(0.0, 0.025), 1.26 - rng.uniform(0.0, 0.05)
+        leans, round_m = rng.uniform(-0.012, 0.012), 0.013 * rng.uniform(0.86, 1.12)
+        low, high = np.array((x + 0.04, y - leans, foot)), np.array((x + 0.04, y + leans, top))
+        if index == SNAPPED:
+            stub, hangs = low + (high - low) * 0.36 + (0.012, -0.03, 0.0), low + (high - low) * 0.62 + (0.02, 0.022, 0.0)
+            bar(work, low, stub, round_m, fine, 0.01, (0.0, -1.0, 0.0), name, ends=fine)
+            bar(work, high, hangs, round_m, fine, 0.008, (0.0, 1.0, 0.0), name, ends=fine)
+        elif index == FLAT_ONE:
+            work.beam("plate_a", low, high, flat(0.034, 0.009), (0.0, 1.0, 0.0))
+        else:
+            bar(work, low, high, round_m, fine, GATE_BENT.get(index, 0.0), (0.0, 1.0, 0.0), name, ends=fine)
+        if fine:
+            for z in (0.16, 1.12):
+                work.rivets("plate_a", [(x - 0.026, y, z)], (-1, 0, 0), 0.011, sides=5)
+                if (index, z) != COLLAR_LOST:
+                    work.ring("plate_a", (x + 0.04, y, z), (0, 0, 1), 0.015, 0.005, 7, 3)
+
+
 def shutters(work, fine):
     for index in range(5):
         x = FRONT + 0.085 + 0.032 * index
@@ -149,13 +175,7 @@ def gate(fine=True):
     cut = 0.004 if fine else 0.0
     for z, name in ((0.16, "painted_a"), (1.12, "painted_b")):
         work.beam(name, (x, -side, z), (x, side, z), flat(0.09, 0.05, cut), (0.0, 0.0, 1.0))
-    for index in range(11):
-        y = -side + 0.05 + (2 * side - 0.1) * index / 10
-        bar(work, (x + 0.04, y, 0.06), (x + 0.04, y, 1.26), 0.013, fine, 0.02 if index == 7 else 0.0, (0.0, 1.0, 0.0), "bar_a" if index % 2 else "bar_b", ends=fine)
-        if fine:
-            for z in (0.16, 1.12):
-                work.rivets("plate_a", [(x - 0.026, y, z)], (-1, 0, 0), 0.011)
-                work.ring("plate_a", (x + 0.04, y, z), (0, 0, 1), 0.015, 0.005, 8, 4)
+    gate_bars(work, x, side, fine)
     work.beam("plate_a", (x, 0.1 - side, 0.22), (x, side - 0.1, 1.06), flat(0.045, 0.01, 0.002 if fine else 0.0), (0.0, 0.0, 1.0))
     return work
 
