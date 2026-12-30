@@ -155,7 +155,7 @@ def fold_thumb(flesh, normal, ahead, bars, bar, spec):
     along = np.array(bar) * BAR_REACH_M
     starts = np.array([np.array(on_bar) - along for on_bar in bars])
     ends = np.array([np.array(on_bar) + along for on_bar in bars])
-    Thumb(flesh, normal, ahead, bar, (starts, ends), spec["bar"]).fold(spec["thumb_bends"], spec["thumb_over"])
+    Thumb(flesh, normal, ahead, bar, (starts, ends), spec["bar"], spec["thumb_gives"]).fold(spec["thumb_bends"], spec["thumb_over"])
 
 
 def straighten_wrist(rig, side, bar, level, spec):

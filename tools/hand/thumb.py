@@ -28,7 +28,7 @@ def about(axis, degrees):
 
 
 class Thumb:
-    def __init__(self, flesh, normal, ahead, bar, wire_ends, wire_radius):
+    def __init__(self, flesh, normal, ahead, bar, wire_ends, wire_radius, wire_gives=FINGER_GIVES_M):
         bones = flesh.rig.pose.bones
         self.bones = [bones[f"finger1-{joint}.{flesh.side}"] for joint in (1, 2, 3)]
         self.joints = [np.array(bone.head) for bone in self.bones] + [np.array(self.bones[2].tail)]
@@ -45,7 +45,7 @@ class Thumb:
         self.starts = np.vstack([[np.array(bone.head) for bone in held], starts])
         self.lines = np.vstack([[np.array(bone.tail) for bone in held], ends]) - self.starts
         self.round = np.array([flesh.thickness(name) for name in names] + [wire_radius] * len(starts))
-        self.gives = np.array([FLESH_GIVES_M] * len(names) + [FINGER_GIVES_M] * len(starts))
+        self.gives = np.array([FLESH_GIVES_M] * len(names) + [wire_gives] * len(starts))
         self.target = None
         self.held = {name: (np.array(bone.head), np.array(bone.tail)) for name, bone in zip(names, held)}
         self.flesh = {name: flesh.thickness(name) for name in names}
