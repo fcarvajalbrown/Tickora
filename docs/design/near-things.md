@@ -123,7 +123,27 @@ Seven poses were drawn from the eye (`work/night-look/fists/round16/`, one file 
 1. The run of `check-art/near-things` on GitHub makes hand and tin and runs the tests. Look at `lamp_eye`, `lamp_held` and `lamp_tin` in `near-small`: does the thumb lie on the wire, do the loops go round it, and are the straps seen from the eye?
 2. When they are right, copy from `near-made`: `hand/meshes/hand_lamp.glb` and `hand_lamp_shutter.glb`.
 3. Draw the lantern shut in the game: the loops then stand just below the fist.
-4. Not begun: the grip on the can while carried, the black side of the can while poured, the generator, the breaks of the wagon, the bars of the gate.
+
+## Near things made real, after the sixteenth judge
+
+Written, and made only by the run of `check-art/near-things`. Here only the shapes of the wagon, the coal and the gate were drawn, in plain grey light, and the triangles counted. The strips were painted here over made-up photographs.
+
+| Fault | Cause | Now |
+| --- | --- | --- |
+| The hand on the can looks laid on | The bar lay 30 mm below the knuckles and the knuckles could bend 40 degrees at most, so the fingers reached over the bar and hung down; the thumb hung free, 35 mm from the fingers | The bar lies 27 mm below and 5 behind the knuckles, which bend up to 64; the flesh may give 2.2 mm; the thumb comes under the bar and lies over the first finger (`hand_carry` in `holds.py`) |
+| The side of the poured can is black | Not the normals: they stand off the faces by under 11 degrees on average and one tiny face of 5,999 is turned. The side faces away from both places of the flame (cosine 0.02 and -0.38), no lamp of the room reaches it, and the picture holds 3 of 255 | A small light without gloss or shadow beside the can, only while he pours with the lantern lit (`back_from_the_walls` in `hands.rs`): one more point light, 24 cm of reach. The can's gloss is 0.15 |
+| The generator is clean | One even paint | Enamel half as bright. The strip of the castings has dust at its top, soot in the middle and oil at its foot, and `zone_of` in `engine.py` lays each band of a casting on the part that suits it: dust where it faces up, oil below 34 cm and underneath. Gloss 0.16. No triangle more |
+| Breaks of the wagon are flat zigzags | Five lanes and a sine | Nine lanes, long and short splinters, tips 1 cm thinner than the board, each break slanting through its thickness, raw wood on it (`raw` in `strips.py`). Whole boards have worn corners and some a split |
+| Coal is balls and boxes | A round ball cut a little, each corner moved by up to 14% | `broken` in `forge.py`: two faces along a seam, four or five across it, a step or two; corners hardly moved; the picture of the coal at 0.55 m and not 1.5 |
+| The bars of the gate are alike | One loop | Each has its own height, lean, thickness and iron; four are bent, one is flat, one is snapped, one lost its collar |
+
+Triangles: wagon 12,738, before 12,898; its far mesh 2,471 as before; gate 2,394, before 2,740; far gate 158, before 146; generator as before.
+
+### Next step
+
+1. In `build.txt` read `grip:` and `thumb:`: the tips of fingers 3 and 4 were -7.9 and -6.8 mm and should be further back; the wrist was 26 degrees, and its test allows 30.
+2. Look at `hand_eye`, `hand_held`, `hand_beside`, `hand_thumb`, `pour_held`; `engine_*`; `wagon_*`; `gate_*`. Blender has its own light, so the lit side of the can is judged only in the game (`hands_pour_15_power`).
+3. When they are right, copy `near-made` over `assets/gen`. The wagon is part of the baked light: bake again after the join.
 
 ## Fists with knuckles, after the fifteenth judge
 
