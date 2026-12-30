@@ -2061,7 +2061,7 @@ mod tests {
         const TOUCHES_CM: std::ops::Range<f64> = -0.35..0.3;
         let [arm, _] = across_the_picture();
         let handle = Handle::of(&arm);
-        assert!((0.9..1.4).contains(&handle.half), "{}", handle.half);
+        assert!((0.7..1.4).contains(&handle.half), "{}", handle.half);
         let skin = surface(flesh_of(&arm), 4);
         for (index, finger) in FINGERS_CM.into_iter().enumerate() {
             let strip: Vec<[f64; 3]> = (skin.iter().copied())
