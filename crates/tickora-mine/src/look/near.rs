@@ -8,7 +8,9 @@ use super::gallery::Normals;
 use super::{kit_wood, laid};
 use crate::shared;
 
-pub(super) const LEFT: [&str; 6] = [
+pub(super) const LEFT: [&str; 8] = [
+    "near_bag",
+    "near_bag_far",
     "near_coat",
     "near_coat_far",
     "near_cap",
@@ -38,6 +40,8 @@ const NEAR: Embedded = Embedded {
         "materials/near_iron.material.json",
         "materials/near_shade.material.json",
         "materials/near_wagon.material.json",
+        "meshes/near_bag.glb",
+        "meshes/near_bag_far.glb",
         "meshes/near_cage.glb",
         "meshes/near_cage_far.glb",
         "meshes/near_can.glb",

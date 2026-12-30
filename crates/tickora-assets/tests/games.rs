@@ -24,7 +24,9 @@ const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const SLEEVE_END_TRIANGLES: usize = 24;
 const AT_THE_CRANK: &str = "hand_can";
-const LAID_WITH_THE_KIT: [&str; 8] = [
+const LAID_WITH_THE_KIT: [&str; 10] = [
+    "near_bag",
+    "near_bag_far",
     "near_cap",
     "near_cap_far",
     "near_coat",

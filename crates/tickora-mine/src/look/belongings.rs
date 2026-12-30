@@ -74,15 +74,10 @@ const CHAIN_AND_SHOE: Thing = Thing::Cut(Cut {
     along: [40.0, 85.0],
     high: [70.0, 160.0],
 });
-const SHOULDER_BAG: Thing = Thing::Cut(Cut {
-    group: "look_things_small_a_b",
-    material: Some("things_sheet"),
-    along: [-75.0, -30.0],
-    high: [70.0, 160.0],
-});
+const SHOULDER_BAG: Thing = Thing::Made("near_bag");
 const CANVAS_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [1.3, 1.16, 0.88]);
 const DIRTY_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [0.62, 0.66, 0.5]);
-const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.95, 0.8, 0.75]);
+const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.6, 0.7, 0.95]);
 const CAP: Thing = Thing::Made("near_cap");
 const DINNER: Thing = Thing::Made("near_dinner");
 
