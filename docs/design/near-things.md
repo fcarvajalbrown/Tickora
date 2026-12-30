@@ -152,6 +152,8 @@ Written since, not made and not seen:
 
 Not from `tools/near_things`: the pale stripe of the rails is `WORN` within `LINE_CM` in `tools/mine_kit/track.py`, and the small black triangles round the wagon are its `lump`, eight faces each (`SPILL_LUMPS`, `TORN_LUMPS`), whose far sides get no light.
 
+Run 52672513081 made it: the handle is seen in the fist and the generator is right. Two tests were red, both for a true fault. The wrist over the can bent 35 degrees, measured again on the mesh; with the forearm nearly level it is reckoned at 27, limit 30, and the arm that pours still comes from below. The little finger did not go under the handle of the lantern: its lowest point was 1 cm below the middle of a wood 1.2 cm in half width. The wood is now 0.85, less than the bar of the can, where the same finger does go under. No test was changed.
+
 Triangles: wagon 12,738, before 12,898; its far mesh 2,471 as before; gate 2,394, before 2,740; far gate 158, before 146; generator as before.
 
 ### Next step

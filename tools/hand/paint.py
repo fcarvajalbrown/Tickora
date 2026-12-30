@@ -506,7 +506,7 @@ def glass(out, size):
 def grip(out, size, quality):
     down, across = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
     far, turn = (1.0 - down) * handle.LONG_M, 2.0 * np.pi * across
-    points = np.stack([0.012 * np.cos(turn), 0.012 * np.sin(turn), far], axis=-1).reshape(-1, 3)
+    points = np.stack([handle.ROUND_M * np.cos(turn), handle.ROUND_M * np.sin(turn), far], axis=-1).reshape(-1, 3)
     field = lambda scale, seed, octaves=4: cloudy(points, scale, seed, octaves).reshape(size, size)
     grain, fine = field((900, 900, 45), 3), field((700, 700, 700), 5, 3)
     blotch, nicks = field((90, 90, 70), 7), field((260, 260, 1500), 9, 2)
@@ -525,7 +525,7 @@ def grip(out, size, quality):
     surface = np.stack([np.ones_like(rough), np.clip(rough, 0.05, 1.0), 0.6 * iron * (1 - rusty[..., 0])], axis=-1)
     write(out / "textures" / "hand_grip.jpg", encoded(colour), quality)
     write(out / "textures" / "hand_grip_surface.jpg", surface, quality)
-    write(out / "normals" / "hand_grip.jpg", relief(height, 2.0 * np.pi * 0.012 / size, handle.LONG_M / size), quality)
+    write(out / "normals" / "hand_grip.jpg", relief(height, 2.0 * np.pi * handle.ROUND_M / size, handle.LONG_M / size), quality)
     material(out / "materials" / "hand_grip.material.json", handle.MATERIAL)
     print("grip: colour", np.round(colour.mean(axis=(0, 1)), 3))
 
