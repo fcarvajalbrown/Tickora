@@ -19,7 +19,8 @@ SKIN = np.array((0.085, 0.053, 0.0385))
 DULL = {
     "near_can": {"color": [0.5, 0.6, 0.64], "shine": 0.15},
     "near_wagon": {"color": [0.74, 0.78, 0.82], "shine": 0.12, "bumps": 1.7},
-    "near_iron": {"color": [0.4, 0.46, 0.5]},
+    "near_iron": {"color": [0.4, 0.46, 0.5], "shine": 0.14},
+    "near_engine": {"color": [1.0, 1.0, 1.0], "shine": 0.16},
     "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
 NAIL = np.array((0.115, 0.075, 0.055))
 SCAR = np.array((0.125, 0.1, 0.084))

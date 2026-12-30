@@ -19,6 +19,8 @@ DRIVE, DRIVEN = (WHEEL[0], WHEEL[2], 0.115), (*DYNAMO, 0.10)
 DIAL_HALF = 0.134
 CELL = 0.125
 FAR_ENOUGH, NEARER, NEAREST = 0, 1, 2
+DUST_LIES_ON, OIL_COMES_DOWN_TO_M = 0.35, 0.34
+DUSTY, OILY = 1.0, 0.0
 X, Y, Z = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 
 
@@ -37,9 +39,28 @@ def fewer(points, level):
     return [points[0], *points[1:-1:2], points[-1]]
 
 
-def lid(work, spec, ring):
+def facing_up(quads, middle):
+    first, second = quads[:, 2] - quads[:, 0], quads[:, 3] - quads[:, 1]
+    normals = np.cross(first, second)
+    out = np.sign(((quads.mean(axis=1) - middle) * normals).sum(axis=1))
+    return float((normals[:, 2] * out).sum() / max(np.linalg.norm(normals, axis=1).sum(), 1e-12))
+
+
+def zone_of(up, high, spread):
+    if up > DUST_LIES_ON:
+        return DUSTY - 0.08 * spread
+    if up < -DUST_LIES_ON or high < OIL_COMES_DOWN_TO_M:
+        return OILY + 0.12 * spread
+    return 0.35 + 0.35 * spread
+
+
+def lid(work, spec, ring, middle):
     if isinstance(spec, str):
-        work.cap(spec, ring)
+        points = np.asarray(ring, float)
+        across_it = np.cross(points[len(points) // 3] - points[0], points[2 * len(points) // 3] - points[0])
+        across_it *= np.sign((points.mean(axis=0) - middle) @ across_it) / max(np.linalg.norm(across_it), 1e-12)
+        zone = zone_of(across_it[2], points[:, 2].mean(), work.shift()) if spec == "cast" else 0.5
+        work.cap(spec, ring, work.shift() if spec == "cast" else 0.0, zone)
         return
     cell, half = spec
     ring = np.asarray(ring, float)
@@ -57,12 +78,17 @@ def solid(work, rings, names, lids=(None, None), worn=()):
     round_it = np.concatenate(([0.0], np.cumsum(gaps[np.argmax(gaps.sum(axis=1))]))) / METRES_ROUND
     steps = np.linalg.norm(np.diff(rings, axis=0), axis=2).mean(axis=1) / METRES_ROUND
     base = work.shift()
+    whole = rings.reshape(-1, 3).mean(axis=0)
     faces, places = [], []
     for row in range(rows - 1):
         name = names[row % len(names)]
         top, low = strip(work.sheet, name)
         used = top - low if name == "edge" else min(steps[row], top - low)
-        start = low + (top - low - used) * ((base * 7 + row * 0.381966) % 1.0)
+        spread = (base * 7 + row * 0.381966) % 1.0
+        if name == "cast":
+            around = np.stack([rings[row], np.roll(rings[row], -1, axis=0), np.roll(rings[row + 1], -1, axis=0), rings[row + 1]], axis=1)
+            spread = zone_of(facing_up(around, whole), around[..., 2].mean(), spread)
+        start = low + (top - low - used) * spread
         for column in range(columns):
             after = (column + 1) % columns
             faces.append((row * columns + column, row * columns + after, (row + 1) * columns + after, (row + 1) * columns + column))
@@ -75,7 +101,7 @@ def solid(work, rings, names, lids=(None, None), worn=()):
     work.add(rings.reshape(-1, 3), faces, places)
     for spec, ring in ((lids[0], rings[0][::-1]), (lids[1], rings[-1])):
         if spec is not None:
-            lid(work, spec, ring)
+            lid(work, spec, ring, whole)
 
 
 def turned(work, base, axis, profile, count, names, lids=(None, None)):

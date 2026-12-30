@@ -10,5 +10,6 @@
   "metal": 1.0,
   "rough": 1.0,
   "surface_picture": "textures/near_engine_surface.jpg",
-  "bumps_picture": "normals/near_engine.jpg"
+  "bumps_picture": "normals/near_engine.jpg",
+  "shine": 0.16
 }

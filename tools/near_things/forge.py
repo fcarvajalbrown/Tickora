@@ -7,6 +7,7 @@ import numpy as np
 from strips import METRES_ROUND, strip
 
 UP = np.array((0.0, 0.0, 1.0))
+CHIPS = ((0.9, 1.05), (0.975, 1.015))
 
 
 def unit(vector):
@@ -71,7 +72,7 @@ class Work:
             self.cap(name, rings[0][::-1], us[0])
             self.cap(name, rings[-1], us[-1])
 
-    def cap(self, name, ring, at=0.0):
+    def cap(self, name, ring, at=0.0, zone=0.5):
         ring = np.asarray(ring, float)
         top, low = strip(self.sheet, name)
         middle = ring.mean(axis=0)
@@ -80,7 +81,8 @@ class Work:
         flat = np.stack([(ring - middle) @ side, (ring - middle) @ other], axis=1)
         reach = max(np.abs(flat[:, 1]).max(), 1e-6)
         room = min(reach / METRES_ROUND, (top - low) / 2) / reach
-        place = [(at + x / METRES_ROUND, (top + low) / 2 + y * room) for x, y in flat]
+        centre = low + reach * room + (top - low - 2 * reach * room) * zone
+        place = [(at + x / METRES_ROUND, centre + y * room) for x, y in flat]
         self.add(ring, [tuple(range(len(ring)))], [tuple(place)])
 
     def beam(self, name, start, end, profile, side, closed=True, ends=True, cuts=None, end_name=None):
