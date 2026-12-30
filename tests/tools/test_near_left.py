@@ -6,8 +6,13 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "near_things"))
+other_paint = sys.modules.pop("paint", None)
 import belongings
 import shade
+
+sys.modules.pop("paint", None)
+if other_paint is not None:
+    sys.modules["paint"] = other_paint
 
 HELD = ROOT / "assets" / "gen" / "near" / "meshes"
 KIT_RIM_CM = (17.5, -18.8)
