@@ -35,7 +35,7 @@ def pictures(name, folders):
     return np.full((2, 2, 3), 0.3), np.broadcast_to(np.array([0.0, 0.0, 1.0]), (2, 2, 3))
 
 
-def drawn(parts, folders, eye, at, angle, light, size, power=1.0):
+def drawn(parts, folders, eye, at, angle, light, size, power=1.0, changed=None):
     ahead = glb.unit(np.array(at, float) - np.array(eye, float))
     right = glb.unit(np.cross(ahead, [0.0, 1.0, 0.0]))
     frame = np.stack([right, np.cross(right, ahead), ahead])
@@ -43,6 +43,8 @@ def drawn(parts, folders, eye, at, angle, light, size, power=1.0):
     image, depth = np.zeros((size, size, 3)) + (GROUND / 255.0) ** 2.2, np.full((size, size), np.inf)
     for name, corners in parts:
         colour, bumps = pictures(name, folders)
+        if changed is not None:
+            colour, bumps, corners = changed(name, colour, bumps, corners)
         high, wide = colour.shape[:2]
         for face in corners:
             seen = (face[:, :3] - eye) @ frame.T
