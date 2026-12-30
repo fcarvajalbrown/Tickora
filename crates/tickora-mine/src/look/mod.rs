@@ -1,3 +1,4 @@
+mod belongings;
 mod boards;
 pub mod bounce;
 mod chalk;
@@ -324,6 +325,9 @@ fn staged_with(
             frame.tunnel(tile);
             frame.dressing(tile, in_view);
         }
+        if in_view {
+            frame.belongings(tile);
+        }
     }
     frame.surface(&shown);
     frame.roofs(&seen, &shown);
@@ -526,6 +530,7 @@ pub fn stock(scene: &mut Scene3) {
         .meshes()
         .chain(assets.surface.meshes())
         .chain(assets.dressing.meshes())
+        .chain(assets.belongings.meshes())
         .chain(assets.events.meshes());
     let meshes = mine.chain([
         &objects.status_lamp,
@@ -1323,6 +1328,7 @@ fn clear(grid: &Grid, from: [f64; 2], to: [f64; 2]) -> bool {
 }
 
 struct Assets {
+    belongings: belongings::Belongings,
     gallery: gallery::Gallery,
     dressing: dressing::Dressing,
     surface: surface::Surface,
@@ -1398,6 +1404,7 @@ fn load_assets() -> Assets {
     let normals = gallery::Normals::load();
     let gallery = gallery::load(&normals);
     let mut assets = Assets {
+        belongings: belongings::load(),
         dressing: dressing::load(&normals, &gallery),
         gallery,
         surface: surface::load(&normals),

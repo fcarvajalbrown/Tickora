@@ -9,6 +9,7 @@ use tickora_render::decal::{Marks, Stain};
 use tickora_render::surface::bumps_picture_name;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Scene3};
 
+use super::belongings;
 use super::chalk::{self, RoadNumber};
 use super::gallery::{Rail, rail_on};
 use super::marks::{self, Spot, Standing};
@@ -77,6 +78,10 @@ impl Piece {
             wall_on: None,
             casts: true,
         }
+    }
+
+    pub(super) fn is_called(&self, start: &str) -> bool {
+        self.name.starts_with(start)
     }
 
     pub(super) fn is_set(&self) -> bool {
@@ -327,6 +332,7 @@ fn stain(table: &mut Table, set: &AssetSet) {
     }
     let grid = Grid::mine();
     let numbers = road_numbers(table, set, &grid);
+    let dragged = belongings::dragged(&grid, &set.decals);
     let spots: Vec<Spot<'_>> = (table.tiles.iter())
         .map(|(&(row, column), pieces)| {
             let tile = Tile::new(row, column);
@@ -349,7 +355,12 @@ fn stain(table: &mut Table, set: &AssetSet) {
                         yaw: piece.yaw,
                     })
                     .collect(),
-                numbers: numbers.get(&(row, column)).cloned().unwrap_or_default(),
+                by_hand: [&numbers, &dragged]
+                    .into_iter()
+                    .filter_map(|stains| stains.get(&(row, column)))
+                    .flatten()
+                    .cloned()
+                    .collect(),
             }
         })
         .collect();
@@ -442,6 +453,10 @@ impl Kit {
     pub(super) fn pieces(&self, tile: Tile) -> Option<&[Piece]> {
         let pieces = self.table.tiles.get(&(tile.row, tile.column))?;
         Some(pieces)
+    }
+
+    pub(super) fn mesh(&self, name: &str) -> Option<&Arc<Mesh>> {
+        self.table.meshes.iter().find(|mesh| mesh.name == name)
     }
 
     pub(super) fn near_the_number(&self, number: &RoadNumber) -> Vec<(Tile, &[Piece])> {

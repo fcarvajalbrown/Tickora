@@ -8,6 +8,14 @@ use super::gallery::Normals;
 use super::laid;
 use crate::shared;
 
+const LEFT: [&str; 6] = [
+    "near_coat",
+    "near_coat_far",
+    "near_cap",
+    "near_cap_far",
+    "near_dinner",
+    "near_dinner_far",
+];
 const CLOSE_CM: f64 = 550.0;
 const FARTHER_CM: f64 = 900.0;
 const WAGON_CLOSE_IN_THE_OLD_MINE_CM: f64 = 420.0;
@@ -33,10 +41,16 @@ const NEAR: Embedded = Embedded {
         "meshes/near_cage_far.glb",
         "meshes/near_can.glb",
         "meshes/near_can_far.glb",
+        "meshes/near_cap.glb",
+        "meshes/near_cap_far.glb",
+        "meshes/near_coat.glb",
+        "meshes/near_coat_far.glb",
         "meshes/near_crank.glb",
         "meshes/near_crank_far.glb",
         "meshes/near_crank_handle.glb",
         "meshes/near_crank_handle_far.glb",
+        "meshes/near_dinner.glb",
+        "meshes/near_dinner_far.glb",
         "meshes/near_gate.glb",
         "meshes/near_gate_far.glb",
         "meshes/near_generator.glb",
@@ -106,6 +120,7 @@ pub(crate) struct Near {
     pub shade: Arc<Mesh>,
     pub shade_lining: Arc<Mesh>,
     pub wagon: Thing,
+    pub left: BTreeMap<String, Arc<Mesh>>,
     pub textures: BTreeMap<String, Arc<Image>>,
     pub materials: BTreeMap<String, Material>,
 }
@@ -136,6 +151,7 @@ impl Near {
         (self.things().into_iter())
             .flat_map(Thing::meshes)
             .chain([&self.generator_needle, &self.shade, &self.shade_lining])
+            .chain(self.left.values())
     }
 }
 
@@ -192,6 +208,9 @@ fn load() -> Near {
             close_cm: wagon_close_cm(laid::kit().is_some()),
             ..thing("near_wagon_wreck")
         },
+        left: (LEFT.into_iter())
+            .map(|name| (name.to_string(), mesh(name.to_string())))
+            .collect(),
         textures: (set.textures.iter())
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect(),
