@@ -9,7 +9,7 @@ const BY_NAME: [(&str, Material); 33] = [
     ("brick", Material::surface(0.0, 0.8).shining(0.45)),
     ("cable", Material::surface(0.0, 0.5)),
     ("chalk", Material::surface(0.0, 0.95).shining(0.3)),
-    ("coal", Material::surface(0.0, 0.38).shining(0.6)),
+    ("coal", Material::surface(0.0, 0.46).shining(0.22)),
     ("culm", Material::surface(0.0, 0.75).shining(0.45)),
     (
         "cutwood",
