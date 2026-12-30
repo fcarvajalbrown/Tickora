@@ -84,6 +84,7 @@ const CAN_HANDLE: [f64; 3] = [-1.6, 0.3, 44.2];
 const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
+const METAL_WHEN_CLOSED: f32 = 0.28;
 const SLEEVE: &str = "hand_sleeve";
 const SLEEVE_ELBOW: f64 = 0.75;
 const SLEEVE_BEYOND_CM: f64 = 72.0;
@@ -730,8 +731,11 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         place(&assets.flame, pose.lamp, None);
         let open = SHUTTER_SLIDES_CM * (1.0 - smooth(shut));
         let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
-        let tin = behind_its_own_flame(SHUTTER_METAL, bare);
+        let tin = behind_its_own_flame(tin_in_the_hand(shut), bare);
         place(&assets.shutter, at, Some(tin));
+        if shut > 0.0 {
+            place(&assets.lower_tin, pose.lamp, Some(tin));
+        }
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -778,10 +782,18 @@ fn bare_part(eye: Eye, lamp: [f64; 3], spots: &[SpotLight], shut: f64) -> f32 {
     open * (1.0 - overhead / LAMP_OUTSHINES_THE_FLAME).clamp(0.0, 1.0)
 }
 
+fn tin_in_the_hand(shut: f64) -> [f32; 4] {
+    let kept = 1.0 + (METAL_WHEN_CLOSED - 1.0) * smooth(shut) as f32;
+    darker(SHUTTER_METAL, kept)
+}
+
+fn darker([red, green, blue, cover]: [f32; 4], kept: f32) -> [f32; 4] {
+    [red * kept, green * kept, blue * kept, cover]
+}
+
 fn behind_its_own_flame(color: [f32; 4], bare: f32) -> [f32; 4] {
     let kept = 1.0 + (METAL_BY_A_BARE_FLAME - 1.0) * bare;
-    let [red, green, blue, cover] = color;
-    [red * kept, green * kept, blue * kept, cover]
+    darker(color, kept)
 }
 
 fn burning(glow: [f32; 3]) -> Material {
@@ -843,6 +855,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.lantern,
         &assets.flame,
         &assets.shutter,
+        &assets.lower_tin,
         &assets.can_arm,
         &assets.can,
         &assets.reach_arm,
@@ -917,6 +930,7 @@ struct Assets {
     lantern: Arc<Mesh>,
     flame: Arc<Mesh>,
     shutter: Arc<Mesh>,
+    lower_tin: Arc<Mesh>,
     can_arm: Arc<Mesh>,
     can: Arc<Mesh>,
     reach_arm: Arc<Mesh>,
@@ -959,6 +973,7 @@ const HANDS: Embedded = Embedded {
         "meshes/hand_carry.glb",
         "meshes/hand_lamp.glb",
         "meshes/hand_lamp_flame.glb",
+        "meshes/hand_lamp_lower_tin.glb",
         "meshes/hand_lamp_shutter.glb",
         "meshes/hand_lantern.glb",
         "meshes/hand_reach.glb",
@@ -1123,6 +1138,7 @@ fn assets() -> &'static Assets {
             lantern: held(&set, "hand_lantern", across_the_palm),
             flame: all_of(&held(&set, "hand_lamp_flame", upright), FLAME),
             shutter: held(&set, "hand_lamp_shutter", upright),
+            lower_tin: held(&set, "hand_lamp_lower_tin", upright),
             can_arm: held_arm(&set, "hand_carry"),
             can: turned_whole(&near::near().can.close, hanging_can),
             reach_arm: arm(&set, "hand_reach", open_palm),
@@ -2460,6 +2476,32 @@ mod tests {
     }
 
     #[test]
+    fn the_closed_tins_hide_the_foot_of_the_lantern_and_overlap_and_the_open_one_stands_alone() {
+        let heights = |mesh: &Mesh| {
+            let all = mesh.primitives.iter().flat_map(|part| &part.positions);
+            let heights = all.map(|at| f64::from(at[2]));
+            heights.fold([f64::INFINITY, f64::NEG_INFINITY], |[low, high], z| {
+                [low.min(z), high.max(z)]
+            })
+        };
+        let assets = assets();
+        let [foot, _] = heights(&assets.lantern);
+        let [low, high] = heights(&assets.lower_tin);
+        let [rim, _] = heights(&assets.shutter);
+        assert!(low < foot && high > rim + 1.0, "{low} {foot} {high} {rim}");
+        assert!(low > rim - SHUTTER_SLIDES_CM - 0.2);
+        for (shut, shown) in [(true, true), (false, false)] {
+            let mine = Mine::starting(7, crate::Start::Underground).with_the_shutter(shut);
+            let scene = look::scene3(&mine, 0, look::eye(&mine));
+            let drawn = |mesh: &Arc<Mesh>| {
+                (scene.instances.iter()).any(|instance| Arc::ptr_eq(&instance.mesh, mesh))
+            };
+            assert!(drawn(&assets.shutter));
+            assert_eq!(drawn(&assets.lower_tin), shown);
+        }
+    }
+
+    #[test]
     fn each_arm_keeps_to_its_triangle_budget() {
         let assets = assets();
         for mesh in [&assets.lamp_arm, &assets.can_arm, &assets.reach_arm] {
@@ -2471,11 +2513,16 @@ mod tests {
                 .sum();
             assert!(arm > 1_000 && arm <= ARM_TRIANGLES, "{}: {arm}", mesh.name);
         }
-        let lantern: usize = [&assets.lantern, &assets.shutter, &assets.flame]
-            .iter()
-            .flat_map(|mesh| mesh.primitives.iter())
-            .map(|p| p.indices.len() / 3)
-            .sum();
+        let lantern: usize = [
+            &assets.lantern,
+            &assets.shutter,
+            &assets.lower_tin,
+            &assets.flame,
+        ]
+        .iter()
+        .flat_map(|mesh| mesh.primitives.iter())
+        .map(|p| p.indices.len() / 3)
+        .sum();
         assert!(lantern <= LANTERN_TRIANGLES, "{lantern}");
     }
 
