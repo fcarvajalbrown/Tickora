@@ -64,8 +64,8 @@ TIN_SCRATCHES = (
 )
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
-THREAD_M = 0.001
-WEAVE_M = 0.00006
+THREAD_M = 0.0007
+WEAVE_M = 0.000021
 SOFT_FOLD_M = 0.0011
 WORN = np.array((0.075, 0.066, 0.052))
 
@@ -372,7 +372,8 @@ def sleeve(out, size, quality):
     thick_warp = lattice(np.stack([warp, warp * 0, warp * 0], axis=-1).astype(np.int64), 3)
     thick_weft = lattice(np.stack([weft, weft * 0, weft * 0], axis=-1).astype(np.int64), 5)
     weave = WEAVE_M * over * np.sin(np.pi * (round_m / THREAD_M % 1.0)) * np.sin(np.pi * (along / THREAD_M % 1.0))
-    weave *= 0.7 + 0.6 * np.where(over > 0, thick_warp, thick_weft)
+    uneven = lattice(np.stack([warp, weft, warp * 0], axis=-1).astype(np.int64), 29)
+    weave *= (0.7 + 0.6 * np.where(over > 0, thick_warp, thick_weft)) * 2.0 * uneven
     rumpled = SOFT_FOLD_M * (field((38, 38, 55), 9, 3) - 0.5) * smooth(cloth.BAND_M, cloth.BAND_M + 0.01, along)
     band_seam = np.exp(-(((along - cloth.BAND_M + 0.0025) / 0.0007) ** 2))
     hem_seam = np.exp(-(((along - cloth.HEM_M - 0.0012) / 0.0006) ** 2))
@@ -388,7 +389,8 @@ def sleeve(out, size, quality):
     slub = 0.5 * cloudy(flat, (500, 14, 1), 59, 2).reshape(size, size) + 0.5 * cloudy(flat, (14, 500, 1), 61, 2).reshape(size, size)
     thread = 0.92 + 0.16 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M + 0.8 * (slub - 0.5)
     faded = smooth(0.4, 0.75, field((20, 20, 14), 47, 3))
-    threadbare = np.clip(0.75 * ridge + 0.5 * smooth(0.45, 0.7, field((30, 30, 30), 71, 3)) * smooth(0.5, 0.62, along / cloth.LONG_M), 0.0, 1.0)
+    worn_edge = (1 - smooth(0.0, 0.006, along)) * smooth(0.4, 0.6, field((70, 70, 40), 89, 3))
+    threadbare = np.clip(0.9 * worn_edge + 0.75 * ridge + 0.5 * smooth(0.45, 0.7, field((30, 30, 30), 71, 3)) * smooth(0.5, 0.62, along / cloth.LONG_M), 0.0, 1.0)
     tone = LINEN[None, None, :] * (thread * (0.85 + 0.45 * faded))[..., None]
     tone = tone * (1 - 0.55 * threadbare[..., None]) + WORN * (thread * 0.55 * threadbare)[..., None]
     stain = smooth(0.52, 0.78, field((9, 9, 9), 41))
@@ -396,11 +398,11 @@ def sleeve(out, size, quality):
     band = 1 - smooth(cloth.BAND_M - 0.004, cloth.BAND_M + 0.03, along)
     edge = 1 - smooth(0.0, 0.009, along)
     grimed = smooth(0.35, 0.7, field((55, 55, 30), 83, 3))
-    coal = 0.12 + band * (0.42 + 0.3 * grimed) + 0.3 * edge + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.55 * crease + 0.3 * valley + 0.25 * (band_seam + hem_seam) - 0.3 * ridge
+    coal = 0.12 + band * (0.44 + 0.42 * grimed) + 0.3 * edge * (1 - worn_edge) + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.24 * crease + 0.16 * valley + 0.25 * (band_seam + hem_seam) - 0.3 * ridge
     coal = np.clip(coal, 0.0, COAL_MOST + 0.12)
     tone = tone * (1 - 0.86 * coal[..., None]) + COAL * 0.86 * coal[..., None]
     tone = np.where(loose[..., None], tone * 1.6, np.where(frayed[..., None], COAL * 0.6, tone))
-    shade = 1.0 - 0.45 * crease - 0.2 * valley * (1.0 - crease)
+    shade = 1.0 - 0.2 * crease - 0.1 * valley * (1.0 - crease)
     tone = tone * (0.55 + 0.45 * shade)[..., None]
     surface = np.stack([shade, np.clip(0.92 - 0.1 * coal, 0.0, 1.0), np.zeros_like(shade)], axis=-1)
     print("sleeve: colour mean", np.round(tone.mean(axis=(0, 1)), 4), "coal mean", round(float(coal.mean()), 3), "steepest relief", round(float(np.abs(np.gradient(fine, cloth.LONG_M / size, axis=0)).max()), 2))
