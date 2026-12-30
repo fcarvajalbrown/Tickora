@@ -31,6 +31,7 @@ DIAL_INK = np.array((0.012, 0.011, 0.01))
 DIAL_RED = np.array((0.17, 0.022, 0.014))
 DIAL_ENDS = (-60.0, 60.0)
 DIAL_LOW = -26.7
+JOINTS_A_METRE = 5
 FACE = 256
 FINER = 4
 
@@ -125,6 +126,25 @@ def painted(photos, rows, seed):
     return colour, (0.58 + 0.25 * (fine - 0.5)) * (1 - gone) + rough_under * gone, metal_under * gone, high * gone + 0.0011 * (1 - gone) + 0.00015 * fine
 
 
+def jointed(photos, rows, seed):
+    colour, rough, metal, high = painted(photos, rows, seed)
+    under, rough_under, metal_under, high_under = plate(photos, rows, seed + 2)
+    down, across = np.meshgrid((np.arange(rows) + 0.5) / rows - 0.5, (np.arange(SIDE) + 0.5) / SIDE, indexing="ij")
+    aside = (across * JOINTS_A_METRE + 0.5) % 1.0 - 0.5
+    joint = np.floor(across * JOINTS_A_METRE + 0.5) % JOINTS_A_METRE
+    strong = 0.72 + 0.28 * np.sin(2.4 * joint + 0.7)
+    fine, grain, runs = field(rows, (45, 45), seed + 31), field(rows, (190, 190), seed + 32, 2), field(rows, (44, 3), seed + 33, 3)
+    ragged = 0.7 * (fine - 0.5) + 0.35 * (grain - 0.5)
+    away = np.hypot(aside / 0.2, down / 0.5) / strong + 1.3 * ragged
+    bare = 1 - smooth(0.68, 0.78, away)
+    stained = 1 - smooth(0.75, 1.75, away)
+    below = smooth(-0.05, 0.3, down) * (1 - smooth(0.12, 0.3, np.abs(aside))) * smooth(0.36, 0.58, runs)
+    colour = mixed(colour, COAL * 1.4, 0.5 * smooth(0.36, 0.7, 0.6 * field(rows, (9, 9), seed + 34) + 0.4 * fine))
+    colour = mixed(colour, RUST * 0.8, np.clip(0.62 * stained + 0.55 * below * strong, 0, 0.85))
+    colour = mixed(colour, under * (0.65 + 0.5 * grain)[..., None], bare)
+    return colour, rough * (1 - bare) + np.maximum(rough_under, 0.6) * bare, metal * (1 - bare) + 0.5 * metal_under * bare, high * (1 - bare) + high_under * bare
+
+
 def bronze(photos, rows, seed):
     blotch, fine = field(rows, (7, 10), seed), field(rows, (60, 60), seed + 1)
     high = 0.0004 * fine
@@ -156,8 +176,11 @@ def wood(photos, rows, seed):
     blotch, fine = field(rows, (6, 12), seed), field(rows, (30, 90), seed + 1)
     coal = np.clip(0.35 + 0.8 * (blotch - 0.4) + 0.5 * edges_of(rows, 16) * smooth(0.3, 0.6, fine), 0, 0.85)
     colour = mixed(tone, COAL * 1.3, coal)
-    broken = edges_of(rows, 6) * smooth(0.45, 0.6, field(rows, (24, 24), seed + 5))
-    colour = mixed(colour, tone * 1.25, 0.6 * broken)
+    settled = edges_of(rows, 0.3 * rows) * smooth(0.34, 0.62, 0.55 * field(rows, (5, 16), seed + 6) + 0.45 * fine)
+    rubbed_in = smooth(0.52, 0.74, 0.6 * field(rows, (4, 9), seed + 7) + 0.4 * field(rows, (26, 110), seed + 8))
+    colour = mixed(colour, COAL, np.clip(0.95 * settled + 0.75 * rubbed_in, 0, 0.9))
+    broken = edges_of(rows, 9) * smooth(0.5, 0.58, 0.7 * field(rows, (18, 24), seed + 5) + 0.3 * fine)
+    colour = mixed(colour, tone * 1.7, 0.8 * broken)
     return colour, np.clip(photo.cut("rough", top, rows) * 0.25 + 0.7, 0, 1), np.zeros((rows, SIDE)), 0.004 * photo.cut("high", top, rows) - 0.002 * edges_of(rows, 5)
 
 
@@ -363,7 +386,7 @@ def faces(photos, rows, seed):
     return colour, rough, metal, high
 
 
-KINDS = {"bar": bar, "black_bar": black_bar, "raw_wood": raw_wood, "plate": plate, "painted": painted, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread, "cast": cast, "worn_edge": worn_edge, "oily": oily, "bright": bright, "leather": leather, "rubber": rubber, "copper": copper, "faces": faces}
+KINDS = {"bar": bar, "black_bar": black_bar, "raw_wood": raw_wood, "plate": plate, "painted": painted, "jointed": jointed, "bronze": bronze, "rope": rope, "wood": wood, "banded_wood": banded_wood, "end_grain": end_grain, "wheel_face": wheel_face, "tread": tread, "cast": cast, "worn_edge": worn_edge, "oily": oily, "bright": bright, "leather": leather, "rubber": rubber, "copper": copper, "faces": faces}
 
 
 def sheet(name, photos, out, quality):

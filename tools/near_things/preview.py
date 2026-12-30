@@ -100,9 +100,12 @@ def main():
     parser.add_argument("--at", type=float, nargs=3, help="look at this place, in metres with y up, and not at the middle")
     parser.add_argument("--angle", type=float, help="how wide the eye sees, in degrees")
     parser.add_argument("--together", action="store_true", help="draw all files as one thing")
+    parser.add_argument("--dye", type=float, nargs=3, default=[1.0, 1.0, 1.0], help="the colour the game lays over the whole thing")
     parser.add_argument("--light-inside", type=float, nargs=3)
     args = parser.parse_args()
     things = [corners_of(path) for path in args.files]
+    for _, corners in (part for parts in things for part in parts):
+        corners[..., 8:11] *= args.dye
     if args.together:
         things = [[part for parts in things for part in parts]]
     sheet = Image.new("RGB", (args.size * len(args.turns), args.size * len(things)))

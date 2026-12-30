@@ -252,17 +252,17 @@ def wreck(fine=True):
                 work.rivets("band", [leaning((LONG - at, e + out * 0.005, z)) for at in (0.14, 0.27)], level * out, 0.0105, 0.008)
         if fine:
             work.rivets("band", [leaning((LONG - 0.0145, y, z)) for y in (-0.3, -0.1, 0.1, 0.3)], ahead, 0.0105, 0.008)
-    work.ring("band", leaning((LONG + 0.03, 0.0, LOW - 0.03)), level, 0.042, 0.010, 16 if fine else 8, 8 if fine else 4)
+    work.ring("band", leaning((LONG + 0.03, 0.0, LOW - 0.03)), level, 0.042, 0.010, 24 if fine else 8, 6 if fine else 4)
     work.tube("band", lean((LONG - 0.12, 0.0, LOW - 0.03), (LONG - 0.02, 0.0, LOW - 0.03)), 0.014, 8 if fine else 5)
     axle = lean((0.4, -0.365, 0.215), (0.4, 0.365, 0.215))
-    work.tube("band", axle, 0.022, 12 if fine else 6)
+    work.tube("band", axle, 0.022, 8 if fine else 6)
     for e in (-0.2, 0.2):
         work.beam("band", *lean((0.33, e, 0.225), (0.47, e, 0.225)), flat(0.06, 0.05, 0.01 if fine else 0.0), upright)
     for e in (-0.3, 0.3):
         wheel(work, leaning((0.4, e, 0.215)), level * np.sign(e), fine)
     wheel(work, (-1.0, 0.5, 0.118), (0.25, 1.0, 0.45), fine)
     wheel(work, (-0.55, -0.72, 0.045), (0.1, 0.12, 1.0), fine)
-    work.tube("band", [(-0.98, 0.48, 0.1), (-0.62, 0.78, 0.04)], 0.022, 12 if fine else 6)
+    work.tube("band", [(-0.98, 0.48, 0.1), (-0.62, 0.78, 0.04)], 0.022, 8 if fine else 6)
     plank(boards, rng, (-0.7, 0.62, 0.045), (0.45, 0.98, 0.03), 0.168, 0.035, (-0.3, 0.95, 0.03), "plank_c", (True, True), fine)
     plank(boards, rng, (-0.95, -0.1, 0.035), (-1.19, 0.86, 0.06), 0.16, 0.035, (0.95, 0.3, 0.1), "plank_a", (True, False), fine)
     if fine:

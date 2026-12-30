@@ -1,17 +1,19 @@
 import math
-import random
 
 import numpy as np
 
 from forge import Work, channel, corner, flat
-from strips import strip
+from strips import METRES_ROUND, strip
 
 FRONT, BACK, SIDE = 1.20, -1.28, 1.31
 MIDDLE = (FRONT + BACK) / 2
 HALF = 0.045
 SHEET = "near_iron"
-GATE_BENT = {1: 0.012, 4: -0.034, 7: 0.022, 9: -0.01}
-SNAPPED, FLAT_ONE, COLLAR_LOST = 8, 2, (6, 1.12)
+GATE_SIDE, GATE_STEP, GATE_FRONT, GATE_BARS, GATE_BACK = 1.18, 0.2, 1.378, 1.3595, 1.341
+GATE_FOOT, GATE_MIDDLE, GATE_TOP = 0.135, 0.66, 1.185
+GATE_BENT = {6: -0.028, 7: 0.036}
+FLAT_ONE, PUSHED_AT = 3, 0.26
+GATE_BENDS = (-GATE_SIDE, -0.42, -0.14, 0.08, 0.26, 0.44, 0.66, 0.94, GATE_SIDE)
 BENT = {("side", 1, 5): 0.02, ("side", -1, 2): -0.016, ("back", 0, 4): 0.018, ("back", 0, 7): -0.012}
 
 
@@ -133,29 +135,6 @@ def crown(work, fine):
             work.ring("bar_a", (0.0, 0.0, z), (0, 0, 1), 0.036, 0.007, 12, 5)
 
 
-def gate_bars(work, x, side, fine):
-    rng = random.Random(11)
-    for index in range(11):
-        y = -side + 0.05 + (2 * side - 0.1) * index / 10
-        name = ("bar_b", "bar_a", "bar_b", "bar_b", "bar_a")[index % 5]
-        foot, top = 0.06 + rng.uniform(0.0, 0.025), 1.26 - rng.uniform(0.0, 0.05)
-        leans, round_m = rng.uniform(-0.012, 0.012), 0.013 * rng.uniform(0.86, 1.12)
-        low, high = np.array((x + 0.04, y - leans, foot)), np.array((x + 0.04, y + leans, top))
-        if index == SNAPPED:
-            stub, hangs = low + (high - low) * 0.36 + (0.012, -0.03, 0.0), low + (high - low) * 0.62 + (0.02, 0.022, 0.0)
-            bar(work, low, stub, round_m, fine, 0.01, (0.0, -1.0, 0.0), name, ends=fine)
-            bar(work, high, hangs, round_m, fine, 0.008, (0.0, 1.0, 0.0), name, ends=fine)
-        elif index == FLAT_ONE:
-            work.beam("plate_a", low, high, flat(0.034, 0.009), (0.0, 1.0, 0.0))
-        else:
-            bar(work, low, high, round_m, fine, GATE_BENT.get(index, 0.0), (0.0, 1.0, 0.0), name, ends=fine)
-        if fine:
-            for z in (0.16, 1.12):
-                work.rivets("plate_a", [(x - 0.026, y, z)], (-1, 0, 0), 0.011, sides=5)
-                if (index, z) != COLLAR_LOST:
-                    work.ring("plate_a", (x + 0.04, y, z), (0, 0, 1), 0.015, 0.005, 7, 3)
-
-
 def shutters(work, fine):
     for index in range(5):
         x = FRONT + 0.085 + 0.032 * index
@@ -169,14 +148,99 @@ def shutters(work, fine):
                 work.rivets("bar_a", [start + (end - start) * share + (0, 0.004, 0) for share in (0.04, 0.5, 0.96)], (0, 1, 0), 0.009)
 
 
+def bent_flat(work, name, path, wide, thick, along_the_sheet, cut=0.0, up=(0.0, 0.0, 1.0)):
+    path, up = np.asarray(path, float), np.asarray(up, float)
+    ahead = np.gradient(path, axis=0)
+    ahead /= np.linalg.norm(ahead, axis=1, keepdims=True)
+    out = np.cross(ahead, up)
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    lift = np.cross(out, ahead)
+    profile = flat(wide, thick, cut)
+    sides = np.array(profile["points"])
+    rings = path[:, None] + sides[None, :, :1] * lift[:, None] + sides[None, :, 1:] * out[:, None]
+    top, low = strip(SHEET, name)
+    us = np.asarray(along_the_sheet, float) / METRES_ROUND
+    for first, last, _ in profile["faces"]:
+        picked = [at % len(sides) for at in range(first, last + 1)]
+        steps = np.concatenate(([0.0], np.cumsum(np.linalg.norm(np.diff(sides[picked], axis=0), axis=1))))
+        work.grid(rings[:, picked], us, low + (top - low) * steps / steps[-1], False)
+    work.cap(name, rings[0][::-1], us[0])
+    work.cap(name, rings[-1], us[-1])
+
+
+def pushed_in(y):
+    return -0.030 * math.exp(-(((y - PUSHED_AT) / 0.30) ** 2))
+
+
+def dropped(y):
+    return -0.008 * math.exp(-(((y - PUSHED_AT) / 0.36) ** 2))
+
+
+def cross_piece(work, name, x, z, wide, share, fine):
+    ys = GATE_BENDS if fine and share else (-GATE_SIDE, GATE_SIDE)
+    path = [(x + share * pushed_in(y), y, z + share * dropped(y)) for y in ys]
+    bent_flat(work, name, path, wide, 0.010, ys, 0.002 if fine else 0.0)
+
+
+def heads(work, name, places, radius, high, sides=5):
+    for place in places:
+        work.lathe(name, place, (1.0, 0.0, 0.0), ((-0.001, radius), (high * 0.7, radius * 0.72), (high, 0.0005)), sides)
+
+
+def gate_bars(work, fine):
+    for index in range(11):
+        y = GATE_STEP * (index - 5)
+        path = [(GATE_BARS + share * pushed_in(y), y + aside, z) for z, share, aside in ((0.062, 0.0, 0.0), (GATE_MIDDLE, 1.0, GATE_BENT.get(index, 0.0)), (1.238, 0.0, 0.0))]
+        if index not in GATE_BENT:
+            path = [path[0], path[2]] if abs(pushed_in(y)) < 0.004 or not fine else path
+        elif fine:
+            x, bent, _ = path[1]
+            path = [path[0], (x * 0.6 + GATE_BARS * 0.4, y + (bent - y) * 0.6, 0.36), path[1], (x * 0.5 + GATE_BARS * 0.5, y + (bent - y) * 0.5, 1.0), path[2]]
+        if index == FLAT_ONE:
+            work.beam("plate_a", path[0], path[-1], flat(0.038, 0.010), (0.0, 1.0, 0.0))
+        else:
+            work.tube("bar_b", path, 0.0135, 7 if fine else 3, ends=False)
+
+
+def hinge(work, z):
+    front = GATE_FRONT + 0.0135
+    work.beam("plate_a", (front - 0.001, -1.168, z), (front - 0.001, -0.80, z), flat(0.046, 0.009, 0.002), (0.0, 0.0, 1.0))
+    work.tube("bar_b", [(front - 0.003, -1.166, z - 0.045), (front - 0.003, -1.166, z + 0.045)], 0.014, 10)
+    heads(work, "bar_b", [(front + 0.003, y, z) for y in (-1.10, -0.96, -0.83)], 0.012, 0.008)
+
+
+def latch(work):
+    front, z = GATE_FRONT + 0.0135, GATE_MIDDLE + 0.10
+    work.beam("plate_b", (front - 0.003, 1.02, z), (front - 0.003, 1.172, z), flat(0.15, 0.008, 0.002), (0.0, 0.0, 1.0))
+    work.tube("bar_a", [(front + 0.008, 0.90, z), (front + 0.008, 1.179, z)], 0.0095, 8)
+    for y in (0.93, 1.05, 1.145):
+        work.beam("plate_a", (front + 0.007, y - 0.013, z), (front + 0.007, y + 0.013, z), flat(0.040, 0.024, 0.006), (0.0, 0.0, 1.0))
+    work.tube("bar_a", [(front + 0.010, 0.985, z), (front + 0.012, 0.985, z - 0.05), (front + 0.012, 0.995, z - 0.09)], (0.008, 0.007, 0.009), 6)
+    heads(work, "bar_b", [(front + 0.001, y, z + up) for y in (1.04, 1.155) for up in (-0.056, 0.056)], 0.010, 0.007)
+
+
 def gate(fine=True):
     work = Work(SHEET)
-    x, side = 1.34, 1.18
-    cut = 0.004 if fine else 0.0
-    for z, name in ((0.16, "painted_a"), (1.12, "painted_b")):
-        work.beam(name, (x, -side, z), (x, side, z), flat(0.09, 0.05, cut), (0.0, 0.0, 1.0))
-    gate_bars(work, x, side, fine)
-    work.beam("plate_a", (x, 0.1 - side, 0.22), (x, side - 0.1, 1.06), flat(0.045, 0.01, 0.002 if fine else 0.0), (0.0, 0.0, 1.0))
+    front, cut = GATE_FRONT, 0.002 if fine else 0.0
+    for z, wide, share in ((GATE_TOP, 0.075, 0.25), (GATE_MIDDLE, 0.060, 1.0), (GATE_FOOT, 0.075, 0.0)):
+        cross_piece(work, "painted_b", front, z, wide, share, fine)
+        if fine:
+            work.beam("painted_a", (GATE_BACK, -GATE_SIDE, z), (GATE_BACK, GATE_SIDE, z), flat(wide * 0.8, 0.010), (0.0, 0.0, 1.0))
+            rivets = [(front + share * pushed_in(y) + 0.005, y, z + share * dropped(y)) for y in GATE_STEP * (np.arange(11) - 5)]
+            heads(work, "bar_b", rivets, 0.0135, 0.009, 5 if z == GATE_FOOT else 6)
+    for y in (-GATE_SIDE + 0.0325, GATE_SIDE - 0.0325):
+        work.beam("painted_b", (front + 0.0075, y, 0.064), (front + 0.0075, y, 1.252), flat(0.065, 0.011, cut), (0.0, 1.0, 0.0))
+        if fine:
+            heads(work, "bar_b", [(front + 0.013, y + aside, z) for z in (GATE_FOOT, GATE_TOP) for aside in (-0.016, 0.016)], 0.011, 0.008)
+    if fine:
+        work.beam("painted_b", (GATE_BARS + 0.004, -GATE_SIDE, 1.247), (GATE_BARS + 0.004, GATE_SIDE, 1.247), flat(0.058, 0.010, cut), (1.0, 0.0, 0.0))
+        for y in GATE_STEP * (np.arange(11) - 5):
+            work.lathe("bar_a", (GATE_BARS, y, 1.252), (0.0, 0.0, 1.0), ((-0.001, 0.017), (0.004, 0.013), (0.0075, 0.0005)), 5)
+        latch(work)
+        for z in (GATE_FOOT + 0.10, GATE_TOP - 0.115):
+            hinge(work, z)
+    gate_bars(work, fine)
+    work.beam("painted_b", (GATE_BACK - 0.012, 0.06 - GATE_SIDE, GATE_FOOT), (GATE_BACK - 0.012, GATE_SIDE - 0.06, GATE_TOP), flat(0.05, 0.010, cut), (0.0, 0.0, 1.0))
     return work
 
 

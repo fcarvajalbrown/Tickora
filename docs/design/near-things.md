@@ -11,7 +11,7 @@ Level pass 7 of `game-production-steps`, hero objects. An outside judge named fo
 | Fuel can, in the hand and on the ground | Poly Haven `metal_jerrycan`, Sean Buckley, CC0. The middle bar of its handle is made round and narrower; its red is faded and painted again with worn edges, rust, mud at the foot and grime at the handle | 6,000 and 899 | 768 |
 | The hand on it | The player's own arm, a new pose `hand_carry` | 6,324, as before | 6,324 |
 | Cage | Made by script: angle iron posts with foot plates and gussets, channel beams, round bars, some bent, rivets, a cable with clamps. The floor is the old one | 7,572 and 954 | under 1,300 |
-| Gate of the shaft | Made by script | 2,740 and 146 | not counted |
+| Gate of the shaft | Made by script | 2,348 and 156 | not counted |
 | Bell beside the cage, its bracket and cord, and the guide rails behind | Made by script. What the judge took for a lamp of six flat faces is the signal bell | 2,994 and 430, the old timber included | not counted |
 | Wagon | Made by script: planks with thickness and split ends, iron bands with bolts, wheels with flange and five spokes, coal in lumps | 12,898 and 2,471 | 528 |
 | Crank box and its handle | Made by script | 2,068 and 324 | 446 |
@@ -23,6 +23,35 @@ The far mesh is drawn from 4.2 m on (`CLOSE_CM` in `look/near.rs`).
 ## Pictures
 
 Three sets at 1024, each with colour, surface and relief. `near_can` follows the model's own layout. `near_iron` and `near_wagon` are sheets of strips, each strip one metre long and repeating: painted iron, bars, plates, bronze, cable; planks, edges, cut ends, bands, wheel faces, treads. They are painted from Poly Haven's `rust_coarse_01`, `green_metal_rust` and `rough_wood`.
+
+## Gate, coat, bag and ring made again, after the twentieth judge
+
+His fault 3 (`work/night-look/judge20/judgement.md`): things up close are simpler than the rooms. Before and after: `work/near-22/before_after.jpg`, drawn by `preview.py`. Neither Blender nor the game has drawn them yet.
+
+| Thing | Before | Now | Triangles, near and far |
+| --- | --- | --- | --- |
+| `near_gate` | Two beams with thin bars leaning on them, one snapped | A flat frame: two uprights, three cross pieces in front and three behind, eleven bars riveted between them, a flat top the bars pass through, two strap hinges on the left, a bolt with its plate on the right, a brace. The middle is pushed in 3 cm, two bars are bent, one is a flat iron put in later | 2,348 and 156, were 2,394 and 158 |
+| `near_iron`, strip `painted_b` | Even yellow paint | Rust spreads from a joint every 20 cm, where the bars of the gate are, and runs down; coal over the paint. The cage's beams wear the same strip; its mesh is unchanged | |
+| `near_coat` | A closed tube with waves | Hangs from the nail by its collar, shoulders fall away, two fronts stand open on a lining, edge and hem are 1 cm thick, collar with lapels, pocket flaps, turned cuffs, creased elbows worn pale, coal at the hem | 839 and 160, were 870 and 172 |
+| `near_bag`, new | Cut in Rust from a kit group | Sagging canvas with a bottle and a tin inside, a flap with a curled corner, leather strap and buckle, seams, a strap 5.6 mm thick that turns over the nail, a dark stain | 772 and 126 |
+| Ring of the wagon | 16 sides | 24 sides, paid for by two round bars under the wagon. It is the coupling ring in `wagon.py` | wagon 12,948 and 2,471, as before |
+| Wood of `near_wagon` | One brown | Coal settled along the edges and rubbed into the grain, pale worn spots at the edge. `near_logs` wears it too where the kit's own wood does not dress it | |
+
+The game draws gate and wagon into the shadow maps with the mesh that is seen, so both had to stay within their old counts. The cage was left alone for the same reason: the judge named only the gate.
+
+`tools/near_things/sketch.py` writes gate, cage and wagon without Blender, for `preview.py`. Its counts for the old gate and wagon were those of the held files. `preview.py --dye` lays the game's colour over a thing.
+
+### What the game's side needs
+
+- `look/near.rs`: `near_bag` and `near_bag_far` in `LEFT` (8 names) and in the embedded files.
+- `tests/games.rs` of `tickora-assets`: both names in `LAID_WITH_THE_KIT` (10 names). **Until then that test fails with "near_bag never appears"**, on GitHub too.
+- `look/belongings.rs`: `SHOULDER_BAG` becomes `Thing::Made("near_bag")`; the two dyes stay. Origin at the nail in the plane of the wall. It fills 2.1 cm behind to 13.2 before the wall, 66.0 below to 1.6 above the nail, 16.1 to one side and 17.3 to the other. `Rests::Nail` takes the top of the strap, as for the coat. `out` counts from the nail's point, 2.1 cm inside the wall; the old cut had no such point, so look at both places.
+
+### Next step
+
+1. When the run on `check-art/near-things` is done, look at `gate_shut`, `gate_close`, `cage_front`, `wagon_corner` and `logs_eye` in `near-small`.
+2. Copy from `near-made`: `near_gate`, `near_gate_far`, `near_wagon_wreck`, `near_wagon_wreck_far`, and the colour, surface and relief of `near_iron` and `near_wagon`, together: the gate's rust fits only the new picture. Coat and bag are in the folder already.
+3. Join the bag in Rust, then draw 02, 03, 12, 16, 17 and 19 again.
 
 ## Why the arm came back half right five times, after the nineteenth judge
 
