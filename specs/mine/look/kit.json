@@ -23,7 +23,7 @@
   "layers": {
    "look_seam": {"layers": ["seam_coal", "seam_shale", "seam_pale"], "repeats": [2.0, 3.0, 3.0]},
    "look_shale": {"layers": ["seam_coal", "stone_shale", "stone_ochre"], "repeats": [2.0, 3.0, 3.0]},
-   "look_lime": {"layers": ["lime_flaked", "stone_shale", "floor_dirt"], "repeats": [3.0, 3.0, 3.0]},
+   "look_lime": {"layers": ["lime_flaked", "stone_shale", "floor_dirt"], "repeats": [4.0, 3.0, 3.0]},
    "look_fault": {"layers": ["stone_fault", "stone_rust", "stone_dusty"], "repeats": [3.0, 3.0, 3.0]},
    "look_brick": {"layers": ["plaster_pale", "brick_red", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
    "look_brick_damp": {"layers": ["plaster_damp", "brick_red_wet", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
@@ -52,7 +52,7 @@
    "stone_rust": {"picture": "kit_stone", "tone": [70, 50, 38], "rough": 1.0, "bumps": 1.1},
    "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.1},
    "look_dense": {"picture": "kit_stone", "tone": [63, 64, 67], "rough": 1.0, "bumps": 1.1},
-   "lime_flaked": {"picture": "kit_lime", "color": [0.55, 0.62, 0.94], "rough": 1.0, "bumps": 1.2},
+   "lime_flaked": {"picture": "kit_lime", "color": [0.28, 0.315, 0.475], "rough": 1.0, "shine": 0.1, "bumps": 1.6},
    "fault_rust": {"picture": "wall_coal", "color": [2.0, 1.0, 0.57], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.9, 0.86, 0.82], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.44, 0.4, 0.38], "rough": 1.0, "bumps": 2.0},
