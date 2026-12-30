@@ -23,7 +23,7 @@ DULL = {
     "near_iron": {"color": [0.4, 0.46, 0.5], "shine": 0.14},
     "near_engine": {"color": [1.0, 1.0, 1.0], "shine": 0.16},
     "near_shade": {"shine": 0.15},
-    "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}, "hand_grip": {"shine": 0.2}}
+    "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.05}, "hand_grip": {"shine": 0.2}}
 GRIP_WOOD = np.array((0.15, 0.082, 0.04))
 GRIP_GREASE = np.array((0.03, 0.02, 0.013))
 NAIL = np.array((0.115, 0.075, 0.055))

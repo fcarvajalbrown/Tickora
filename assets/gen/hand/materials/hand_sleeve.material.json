@@ -11,5 +11,5 @@
   "rough": 1.0,
   "surface_picture": "textures/hand_sleeve_surface.jpg",
   "bumps_picture": "normals/hand_sleeve.jpg",
-  "shine": 0.15
+  "shine": 0.05
 }
