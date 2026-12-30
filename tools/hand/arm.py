@@ -19,8 +19,8 @@ from miner import activate, direction, human, palm_normal, palm_signs, spin, sti
 from folds import CUFF_AT, FOREARM_M, SLEEVE_END, SLEEVE_POWER, big_folds, held_folds
 from form import formed
 from grip import close_on_a_bar
+import handle
 from holds import POSES
-from wire import close_on_a_wire
 
 SIDE = "L"
 SKIN, SLEEVE = "hand_flesh", "hand_sleeve"
@@ -371,14 +371,33 @@ def aim_wrist(rig, spec):
         spin(bone, swing.axis, math.degrees(angle))
 
 
+def held_handle(at, turned):
+    points, faces, places = handle.shape(at, turned)
+    mesh = bpy.data.meshes.new(handle.MATERIAL)
+    mesh.from_pydata([tuple(point) for point in points], [], faces)
+    layer = mesh.uv_layers.new(name="atlas")
+    layer.data.foreach_set("uv", np.array([spot for face in places for spot in face], np.float32).ravel())
+    mesh.materials.append(bpy.data.materials.get(handle.MATERIAL) or bpy.data.materials.new(handle.MATERIAL))
+    item = bpy.data.objects.new(handle.MATERIAL, mesh)
+    bpy.context.collection.objects.link(item)
+    activate(item)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.delete_loose()
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
+    mesh.set_sharp_from_angle(angle=math.radians(50.0))
+    return item
+
+
 def posed(rig, signs, skin, sleeve, name):
     spec = POSES[name]
     for bone in rig.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
-    if "wire" in spec:
-        held, lies = close_on_a_wire(rig, signs, SIDE, skin, spec)
-    elif "bar" in spec:
+    if "bar" in spec:
         held, lies = close_on_a_bar(rig, signs, SIDE, skin, spec)
     else:
         held = lies = None
@@ -387,6 +406,8 @@ def posed(rig, signs, skin, sleeve, name):
             aim_wrist(rig, spec)
     place = placed(rig, spec, held, lies)
     made = []
+    bar = held_handle(*spec["handle"]) if "handle" in spec else None
+    spent = sum(len(polygon.vertices) - 2 for polygon in bar.data.polygons) if bar else 0
     for item, material in ((skin, SKIN), (sleeve, SLEEVE)):
         modifier = item.modifiers.new("rig", "ARMATURE")
         modifier.object = rig
@@ -394,7 +415,7 @@ def posed(rig, signs, skin, sleeve, name):
         copy = still(item, f"{name}_{material}")
         item.modifiers.remove(modifier)
         if material == SKIN:
-            formed(copy, rig, SIDE, signs[SIDE])
+            formed(copy, rig, SIDE, signs[SIDE], spent)
         copy.data.transform(place)
         if spec.get("mirror"):
             copy.data.transform(Matrix.Scale(-1.0, 4, (0.0, 1.0, 0.0)))
@@ -409,6 +430,8 @@ def posed(rig, signs, skin, sleeve, name):
         copy.data.materials.clear()
         copy.data.materials.append(bpy.data.materials.get(material) or bpy.data.materials.new(material))
         made.append(copy)
+    if bar:
+        made.append(bar)
     elbow = place @ rig.pose.bones[f"lowerarm01.{SIDE}"].head
     wrist = place @ rig.pose.bones[f"wrist.{SIDE}"].head
     print(name, "wrist", [round(v, 3) for v in wrist], "elbow", [round(v, 3) for v in elbow])

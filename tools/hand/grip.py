@@ -192,11 +192,16 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     askew = Matrix.Rotation(math.radians(spec["askew"]), 3, up)
     bar, ahead = askew @ bar, askew @ ahead
     side_by_side(bones, side, bar, ahead, up, spec["gather"])
-    knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"]
+    knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"] + bar * spec.get("aside", 0.0)
     on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"], spec["under_the_knuckles"])
     bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger], spec["flesh_gives"]) for finger in FINGERS}
-    tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
-    fold_thumb(flesh, normal, ahead, (on_bar, near), bar, spec)
+    if "next_bar" in spec:
+        tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
+        bars = (on_bar, near)
+    else:
+        tilt, bars = -spec["knuckles_up"], (on_bar,)
+        level = ahead * math.cos(math.radians(tilt)) + up * math.sin(math.radians(tilt))
+    fold_thumb(flesh, normal, ahead, bars, bar, spec)
     hand = bones[f"metacarpal2.{side}"].matrix.copy()
     held, lies = hand.inverted() @ on_bar, hand.to_3x3().inverted() @ bar
     straighten_wrist(rig, side, bar, level, spec)

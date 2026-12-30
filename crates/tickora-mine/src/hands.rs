@@ -950,6 +950,7 @@ const HANDS: Embedded = Embedded {
     label: "the player's hands",
     files: embedded![
         "materials/hand_glass.material.json",
+        "materials/hand_grip.material.json",
         "materials/hand_lantern.material.json",
         "materials/hand_shutter.material.json",
         "materials/hand_flesh.material.json",
@@ -961,11 +962,14 @@ const HANDS: Embedded = Embedded {
         "meshes/hand_lamp_shutter.glb",
         "meshes/hand_lantern.glb",
         "meshes/hand_reach.glb",
+        "normals/hand_grip.jpg",
         "normals/hand_lantern.jpg",
         "normals/hand_shutter.jpg",
         "normals/hand_flesh.jpg",
         "normals/hand_sleeve.jpg",
         "textures/hand_glass.png",
+        "textures/hand_grip.jpg",
+        "textures/hand_grip_surface.jpg",
         "textures/hand_lantern.jpg",
         "textures/hand_lantern_surface.jpg",
         "textures/hand_shutter.jpg",
@@ -1974,7 +1978,6 @@ mod tests {
     }
 
     impl Wire {
-        const HALF_CM: f64 = 0.12;
         const TOP_PART_CM: f64 = 4.0;
         const HALF_WIDE_CM: f64 = 3.4;
         const STEP_CM: f64 = 0.3;
@@ -2004,17 +2007,6 @@ mod tests {
             Self { middle }
         }
 
-        fn gap(&self, at: [f64; 3]) -> f64 {
-            let away = |ends: &[[f64; 3]]| {
-                let line = [0, 1, 2].map(|i| ends[1][i] - ends[0][i]);
-                let off = [0, 1, 2].map(|i| at[i] - ends[0][i]);
-                let share = (dot(off, line) / dot(line, line)).clamp(0.0, 1.0);
-                let rest = [0, 1, 2].map(|i| off[i] - line[i] * share);
-                dot(rest, rest).sqrt()
-            };
-            self.middle.windows(2).map(away).fold(f64::MAX, f64::min) - Self::HALF_CM
-        }
-
         fn seen(&self, at: [f64; 3]) -> [f64; 3] {
             let apart = |middle: &[f64; 3]| (middle[1] - at[1]).abs();
             let near = (self.middle.iter())
@@ -2028,36 +2020,71 @@ mod tests {
         points.iter().map(|at| of(*at)).fold(f64::MAX, f64::min)
     }
 
+    struct Handle {
+        middle: [f64; 2],
+        half: f64,
+    }
+
+    impl Handle {
+        fn part(arm: &Mesh) -> &Primitive {
+            (arm.primitives.iter())
+                .find(|part| part.material == "hand_grip")
+                .expect("the hand holds the handle of the lantern")
+        }
+
+        fn of(arm: &Mesh) -> Self {
+            let points = surface(Self::part(arm), 2);
+            let ends = [0, 2].map(|i| (least(&points, |at| at[i]), -least(&points, |at| -at[i])));
+            Self {
+                middle: ends.map(|(low, high)| f64::midpoint(low, high)),
+                half: ends.map(|(low, high)| (high - low) / 2.0)[1],
+            }
+        }
+
+        fn off(&self, at: [f64; 3]) -> [f64; 2] {
+            [at[0] - self.middle[0], at[2] - self.middle[1]]
+        }
+
+        fn gap(&self, at: [f64; 3]) -> f64 {
+            let [ahead, high] = self.off(at);
+            ahead.hypot(high) - self.half
+        }
+    }
+
     #[test]
-    fn the_wire_of_the_lantern_lies_in_two_closed_fingers() {
-        const CLOSED_CM: [f64; 2] = [-0.9, 1.0];
+    fn four_fingers_close_round_the_handle_of_the_lantern() {
+        const FINGERS_CM: [f64; 4] = [-2.6, -0.9, 1.0, 2.6];
+        const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
         const HALF_A_FINGER_CM: f64 = 0.7;
         const AS_FAR_AS_CM: f64 = 3.5;
         const MOST_TO_ONE_SIDE: f64 = 0.8;
         const TOUCHES_CM: std::ops::Range<f64> = -0.35..0.3;
-        let [arm, lantern] = across_the_picture();
-        let wire = Wire::of(&lantern);
-        assert!(wire.middle.len() > 15, "{:?}", wire.middle);
+        let [arm, _] = across_the_picture();
+        let handle = Handle::of(&arm);
+        assert!((0.9..1.4).contains(&handle.half), "{}", handle.half);
         let skin = surface(flesh_of(&arm), 4);
-        for finger in CLOSED_CM {
+        for (index, finger) in FINGERS_CM.into_iter().enumerate() {
             let strip: Vec<[f64; 3]> = (skin.iter().copied())
                 .filter(|at| (at[1] - finger).abs() < HALF_A_FINGER_CM)
                 .collect();
-            let gap = least(&strip, |at| wire.gap(at));
+            let gap = least(&strip, |at| handle.gap(at));
             assert!(TOUCHES_CM.contains(&gap), "{finger}: {gap}");
             for (name, side) in [
                 ("over", [0.0, 1.0]),
-                ("under", [0.0, -1.0]),
                 ("before", [1.0, 0.0]),
+                ("under", [0.0, -1.0]),
                 ("behind", [-1.0, 0.0]),
             ] {
+                if name == "behind" && !LONG_FINGERS.contains(&index) {
+                    continue;
+                }
                 let held = strip.iter().any(|at| {
-                    let [_, ahead, high] = wire.seen(*at);
+                    let [ahead, high] = handle.off(*at);
                     let out = ahead.hypot(high);
                     let towards = ahead * side[0] + high * side[1];
                     out < AS_FAR_AS_CM && towards > MOST_TO_ONE_SIDE * out
                 });
-                assert!(held, "nothing of the finger at {finger} is {name} the wire");
+                assert!(held, "nothing at {finger} is {name} the handle");
             }
         }
     }
@@ -2073,24 +2100,22 @@ mod tests {
     }
 
     #[test]
-    fn from_the_eye_a_leg_of_the_wire_comes_out_below_the_fist_on_each_side() {
-        const FIST_CM: f64 = 9.0;
+    fn from_the_eye_a_leg_of_the_wire_comes_out_of_each_end_of_the_handle() {
         const NEAR_LEG_CM: f64 = 1.0;
         const LEG_CM: f64 = 6.0;
         const IN_FRONT_CM: f64 = 0.05;
-        const HIDDEN_CM: f64 = 2.5;
+        const HIDDEN_CM: f64 = 2.0;
         const WHERE_IT_LEAVES_CM: f64 = 0.4;
         const LEGS: [(f64, std::ops::Range<f64>); 2] = [(-1.0, 0.0..0.4), (1.0, 0.6..1.0)];
         let assets = assets();
         let placed = |at: [f64; 3]| [0, 1, 2].map(|i| LAMP_REST[i] + at[i]);
-        let skin = surface(flesh_of(&assets.lamp_arm), 4);
-        let right = -least(&skin, |at| -before_the_eye(placed(at))[0]);
-        let away = LAMP_REST[0] + LANTERN_MIDDLE[0];
-        let left = right - FIST_CM / away;
+        let handle = surface(Handle::part(&assets.lamp_arm), 2);
+        let right = -least(&handle, |at| -before_the_eye(placed(at))[0]);
+        let left = least(&handle, |at| before_the_eye(placed(at))[0]);
         let wire = surface(Wire::brass(&assets.lantern), 8);
         let top = -least(&wire, |at| -at[2]);
-        let seen = Seen::of(std::iter::once(flesh_of(&assets.lamp_arm)), placed);
-        for (side, part_of_the_fist) in LEGS {
+        let seen = Seen::of(assets.lamp_arm.primitives.iter(), placed);
+        for (side, part_of_the_handle) in LEGS {
             let shown: Vec<[f64; 3]> = (wire.iter().copied())
                 .filter(|at| at[2] > top - LEG_CM && turned_back(*at)[1] * side > NEAR_LEG_CM)
                 .filter(|at| !seen.hides(before_the_eye(placed(*at)), IN_FRONT_CM))
@@ -2106,17 +2131,35 @@ mod tests {
                 .collect();
             let at = ends.iter().sum::<f64>() / ends.len() as f64;
             let share = (at - left) / (right - left);
-            assert!(part_of_the_fist.contains(&share), "{side}: {share}");
+            assert!(part_of_the_handle.contains(&share), "{side}: {share}");
         }
     }
 
     #[test]
-    fn no_finger_and_no_thumb_goes_through_the_wire_of_the_lantern() {
-        let [arm, lantern] = across_the_picture();
-        let wire = Wire::of(&lantern);
-        let skin = surface(flesh_of(&arm), 4);
-        let deepest = least(&skin, |at| wire.gap(at));
+    fn no_finger_and_no_thumb_goes_into_the_handle_of_the_lantern() {
+        const HALF_LONG_CM: f64 = 4.6;
+        let [arm, _] = across_the_picture();
+        let handle = Handle::of(&arm);
+        let skin: Vec<[f64; 3]> = (surface(flesh_of(&arm), 4).into_iter())
+            .filter(|at| at[1].abs() < HALF_LONG_CM)
+            .collect();
+        let deepest = least(&skin, |at| handle.gap(at));
         assert!(deepest > -0.35, "{deepest} cm");
+    }
+
+    #[test]
+    fn from_the_eye_the_handle_comes_out_beside_the_first_finger() {
+        const BESIDE_CM: f64 = 3.5;
+        const POINTS: usize = 12;
+        const IN_FRONT_CM: f64 = 0.05;
+        let assets = assets();
+        let placed = |at: [f64; 3]| [0, 1, 2].map(|i| LAMP_REST[i] + at[i]);
+        let seen = Seen::of(std::iter::once(flesh_of(&assets.lamp_arm)), placed);
+        let shown = (surface(Handle::part(&assets.lamp_arm), 2).into_iter())
+            .filter(|at| turned_back(*at)[1] > BESIDE_CM)
+            .filter(|at| !seen.hides(before_the_eye(placed(*at)), IN_FRONT_CM))
+            .count();
+        assert!(shown > POINTS, "{shown}");
     }
 
     #[test]

@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import handle
 import tin
 from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, held_folds, wrinkles
 
@@ -21,7 +22,9 @@ DULL = {
     "near_wagon": {"color": [0.74, 0.78, 0.82], "shine": 0.12, "bumps": 1.7},
     "near_iron": {"color": [0.4, 0.46, 0.5], "shine": 0.14},
     "near_engine": {"color": [1.0, 1.0, 1.0], "shine": 0.16},
-    "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}}
+    "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}, "hand_grip": {"shine": 0.2}}
+GRIP_WOOD = np.array((0.15, 0.082, 0.04))
+GRIP_GREASE = np.array((0.03, 0.02, 0.013))
 NAIL = np.array((0.115, 0.075, 0.055))
 SCAR = np.array((0.125, 0.1, 0.084))
 SCARS = (
@@ -270,7 +273,7 @@ def skin(made, out, quality):
                 between = np.maximum(between, here * smooth(0.45, 0.85, np.abs(normals @ side)))
             if finger == 1 and joint == 1:
                 continue
-            deep = (0.00009, 0.00034, 0.00026)[joint - 1]
+            deep = (0.00012, 0.0005, 0.00038)[joint - 1]
             fold = creases(along, slow, joint, finger) * (1 - smooth(0.011, 0.017, off)) * (0.25 + 0.75 * back) * (0.45 + 0.55 * broken) * (THUMB_CREASES if finger == 1 else 1.0)
             knuckles = np.maximum(knuckles, np.exp(-((along / 0.0085) ** 2)) * (1 - smooth(0.012, 0.02, off)) * back)
             height -= deep * fold
@@ -299,7 +302,7 @@ def skin(made, out, quality):
     height += 0.00008 * (web - 0.5) - 0.00005 * (1 - smooth(0.0, 0.12, net)) * back - 0.00006 * plates * (0.3 + 0.7 * back)
     nails = nail[inside]
     rim = np.clip(nails * (1.0 - nails) * 4.0, 0.0, 1.0)
-    height += 0.00022 * smooth(0.4, 0.9, nails) - 0.0004 * rim
+    height += 0.00034 * smooth(0.4, 0.9, nails) - 0.0006 * rim
     scars = scarred(points, bones, palm, back, wobble)
     height += 0.0001 * scars
     blotch = cloudy(points, (38, 38, 38), 7)
@@ -500,6 +503,33 @@ def glass(out, size):
     print("glass: shown share", round(float(there.mean()), 3))
 
 
+def grip(out, size, quality):
+    down, across = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size, indexing="ij")
+    far, turn = (1.0 - down) * handle.LONG_M, 2.0 * np.pi * across
+    points = np.stack([0.012 * np.cos(turn), 0.012 * np.sin(turn), far], axis=-1).reshape(-1, 3)
+    field = lambda scale, seed, octaves=4: cloudy(points, scale, seed, octaves).reshape(size, size)
+    grain, fine = field((900, 900, 45), 3), field((700, 700, 700), 5, 3)
+    blotch, nicks = field((90, 90, 70), 7), field((260, 260, 1500), 9, 2)
+    cracks = smooth(0.66, 0.72, field((520, 520, 22), 11, 2))
+    along = far + handle.PROFILE_M[0][0]
+    iron = np.maximum(1 - smooth(-0.0003, 0.0003, along - handle.IRON_BEYOND_M[0]), smooth(-0.0003, 0.0003, along - handle.IRON_BEYOND_M[1]))
+    held = 1 - smooth(0.018, 0.036, np.abs(along - 0.002))
+    colour = GRIP_WOOD * (0.45 + 1.0 * grain)[..., None]
+    dark = np.clip(0.55 * smooth(0.4, 0.7, blotch) + 0.35 * held + 0.8 * cracks + 0.5 * smooth(0.66, 0.74, nicks), 0.0, 0.92)[..., None]
+    colour = colour * (1 - dark) + GRIP_GREASE * dark
+    rusty = smooth(0.4, 0.62, 0.6 * blotch + 0.4 * fine)[..., None]
+    metal = TIN * 0.6 * (0.6 + 0.8 * fine)[..., None] * (1 - rusty) + TIN_RUSTY * rusty
+    colour = colour * (1 - iron[..., None]) + metal * iron[..., None]
+    rough = (0.78 - 0.26 * held + 0.15 * (fine - 0.5)) * (1 - iron) + (0.5 + 0.35 * rusty[..., 0]) * iron
+    height = 0.0003 * grain - 0.0006 * cracks - 0.0003 * smooth(0.66, 0.74, nicks) * (1 - iron) + 0.0002 * fine * iron
+    surface = np.stack([np.ones_like(rough), np.clip(rough, 0.05, 1.0), 0.6 * iron * (1 - rusty[..., 0])], axis=-1)
+    write(out / "textures" / "hand_grip.jpg", encoded(colour), quality)
+    write(out / "textures" / "hand_grip_surface.jpg", surface, quality)
+    write(out / "normals" / "hand_grip.jpg", relief(height, 2.0 * np.pi * 0.012 / size, handle.LONG_M / size), quality)
+    material(out / "materials" / "hand_grip.material.json", handle.MATERIAL)
+    print("grip: colour", np.round(colour.mean(axis=(0, 1)), 3))
+
+
 def copy_meshes(made, out):
     (out / "meshes").mkdir(parents=True, exist_ok=True)
     for name in ("hand_lamp", "hand_can", "hand_reach", "hand_lantern", "hand_lamp_shutter", "hand_lamp_flame"):
@@ -510,7 +540,7 @@ def main():
     parser = argparse.ArgumentParser(description="Paint the pictures of the player's skin and sleeve: colour, relief and surface, from what arm.py baked in the rest pose.")
     parser.add_argument("made")
     parser.add_argument("out")
-    parser.add_argument("--only", choices=("skin", "sleeve", "lantern", "tin"))
+    parser.add_argument("--only", choices=("skin", "sleeve", "lantern", "tin", "grip"))
     parser.add_argument("--model", default="C:/Projects/Tickora/work/hand/models/Lantern_01")
     parser.add_argument("--textures", default="C:/Projects/Tickora/work/cc0")
     parser.add_argument("--sleeve-size", type=int, default=2048)
@@ -526,6 +556,8 @@ def main():
         glass(out, 512)
     if args.only in (None, "tin"):
         shutter(out, args.textures, 512, args.quality)
+    if args.only in (None, "grip"):
+        grip(out, 256, args.quality)
     if args.only is None:
         copy_meshes(made, out)
 

@@ -7,12 +7,12 @@ FINER = 2
 FLESH_TRIANGLES = 5000
 FINGERS = (2, 3, 4, 5)
 SKIN_OVER_THE_KNUCKLE_M = {2: 0.0115, 3: 0.0115, 4: 0.0105, 5: 0.0095}
-KNUCKLE_M = {2: 0.0034, 3: 0.004, 4: 0.0034, 5: 0.003}
-KNUCKLE_WIDE_M, KNUCKLE_LONG_M = 0.0062, 0.0085
+KNUCKLE_M = {2: 0.0043, 3: 0.005, 4: 0.0043, 5: 0.0038}
+KNUCKLE_WIDE_M, KNUCKLE_LONG_M = 0.0056, 0.0074
 VALLEY_M, VALLEY_WIDE_M, VALLEY_LONG_M = 0.0046, 0.0034, 0.013
 TENDON_M, TENDON_WIDE_M, TENDON_FROM, TENDON_TO = 0.0023, 0.0021, 0.06, 0.8
-JOINT_M = {2: 0.0013, 3: 0.0006}
-JOINT_WIDE_M = {2: 0.006, 3: 0.0045}
+JOINT_M = {2: 0.0021, 3: 0.0012}
+JOINT_WIDE_M = {2: 0.0054, 3: 0.0042}
 WAIST_M = 0.0006
 FULL_FLEX = 1.1
 
@@ -105,7 +105,7 @@ def pushed(item, rig, side, normal):
     item.data.update()
 
 
-def formed(item, rig, side, sign):
+def formed(item, rig, side, sign, spent=0):
     subdivided(item)
     pushed(item, rig, side, palm_normal(rig, side, sign))
-    thinned(item, FLESH_TRIANGLES)
+    thinned(item, FLESH_TRIANGLES - spent)
