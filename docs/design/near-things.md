@@ -87,10 +87,24 @@ Both hands keep the poses the nineteenth judge saw. `tools/hand/checks.py` now m
 
 ### Next step
 
-1. The can hand is still a hand laid over the bar. A hook needs the bar itself under the first bones of the fingers with the palm clear of it, so `laid_in_the_palm` in `grip.py` must lay the bar against the fingers and not the palm, and the hand must hang from the bar with the wrist above it. Check each try with `python tools/hand/checks.py --hand <folder>` before it is drawn.
+1. The can hand is mended, see below; look at `09` and `10` of the game.
 2. Draw `01`, `03`, `09` and `10` in the game. Most in doubt: whether the far sides of the cuff folds go black, since the mine has no light from everywhere; if so, lower the depths of the first five `FOLDS`, not the limit.
 3. A deeper elbow needs `STEEPEST` in `hands.rs` raised; the relief already carries it.
 4. The wagon's light is baked from before the far boards were shortened.
+
+### The hand that grips the can, made without Blender
+
+`tools/hand/regrip.py` closes the hand on the finished mesh, in seconds, and `build.sh` calls it before the sleeve is laid. Pushing the flesh of tries c, d and h out of the bar could not serve: cut across the bar (`tools/hand/slices.py`), the inside of each finger had folded into itself where the bar should be, so there was no room to give back.
+
+What it does instead: the open hand `hand_reach` wears the same skin picture, so every corner of the held hand is found on it. Its fingers have no pinched skin. They are bent about their own joints (`finger_joints.json`, worked out from the eleven poses that were made) until each bone lies on the bar. The palm leans 9 degrees so that the knuckles stand up, the arm moves 1.8 cm, the thumb closes on the near side of the bar, and what is still inside is pressed out, 0.02 cm at most. The little finger is made a fifth longer and the ring finger 6 percent, because the little one of the model is too short to come under this bar.
+
+| Measured by `checks.py` | Before | Now |
+| --- | --- | --- |
+| Deepest flesh in the bar | 0.19 cm | none, 0.02 cm clear |
+| Bend of the wrist, of 30 allowed | 20.3 degrees | 5.5 degrees |
+| Triangles of the hand | 5,000 | 5,000 |
+
+All nine tests pass. `tests/tools/test_hand_grip.py` holds them for the committed file. Falls short: the tips of the first and the little finger go down in front of the bar and are under its front half only.
 
 ## How the hand closes
 

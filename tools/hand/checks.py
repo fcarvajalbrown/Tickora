@@ -10,9 +10,15 @@ import outline
 import seen
 
 GEN = seen.GEN
+NEAR_CAN = GEN / "near" / "meshes" / "near_can.glb"
 LANTERN_MIDDLE = np.array([25.0, 0.0, 0.0])
 FLESH, SLEEVE, GRIP, BRASS = "hand_flesh", "hand_sleeve", "hand_grip", "hand_lantern"
 CHUNK = 400
+
+
+def can_in_the_hand(path=NEAR_CAN):
+    can = np.concatenate(list(seen.triangles(path).values()))
+    return seen.yawed((can - seen.CAN_HANDLE) * seen.CAN_SCALE, seen.CAN_YAW)
 
 
 def before_the_eye(points):
@@ -196,11 +202,9 @@ def main():
     parser = argparse.ArgumentParser(description="Measure the two held arms as the game's own tests in hands.rs measure them, without building the game: the hand on the bar of the can, and the legs of the lantern's wire seen from the eye. Each line names the test it follows. The sleeve's measures are in outline.py.")
     parser.add_argument("--hand", type=Path, default=GEN / "hand" / "meshes", help="folder of hand_lamp.glb and hand_carry.glb")
     parser.add_argument("--lantern", type=Path, default=GEN / "hand" / "meshes" / "hand_lantern.glb")
-    parser.add_argument("--can", type=Path, default=GEN / "near" / "meshes" / "near_can.glb")
+    parser.add_argument("--can", type=Path, default=NEAR_CAN)
     args = parser.parse_args()
-    can = np.concatenate(list(seen.triangles(args.can).values()))
-    can = seen.yawed((can - seen.CAN_HANDLE) * seen.CAN_SCALE, seen.CAN_YAW)
-    told = can_hand(read_arm(args.hand / "hand_carry.glb"), can) + lamp_hand(read_arm(args.hand / "hand_lamp.glb"), seen.triangles(args.lantern))
+    told = can_hand(read_arm(args.hand / "hand_carry.glb"), can_in_the_hand(args.can)) + lamp_hand(read_arm(args.hand / "hand_lamp.glb"), seen.triangles(args.lantern))
     for name, passes, what in told:
         print("checks:", "passes" if passes else "FAILS ", name, "|", what)
     return 0 if all(passes for _, passes, _ in told) else 1
