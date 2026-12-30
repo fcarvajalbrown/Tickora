@@ -64,6 +64,7 @@ MOUND_WIDE_CM = (80.0, 130.0)
 MOUND_TALL = (0.55, 1.0)
 MOUND_SIDE_CM = 40.0
 MOUND_RAGGED = 0.14
+HEAP_BLUNT = 0.6
 HEAP_FOOT_CM = (48.0, 60.0)
 HEAP_REACH_CM = 67.0
 SLABS = ((5, 3, 0), (6, 4, 0))
@@ -160,7 +161,20 @@ CRACK_WITHIN_CM = 138.0
 CRACK_BELOW_THE_TOP_CM = 35.0
 PLASTER_LOW = 1.7
 PLASTER_LOW_CM = (30.0, 125.0)
-PLASTER_LOST_FROM = (1.4, 1.7)
+PLASTER_LOST_FROM = 1.62
+PLASTER_LOSS_CM = 24.0
+PLASTER_BLOTS_CM = (70.0, 110.0, 160.0)
+PLASTER_RAGGED_CM = 6.0
+PLASTER_RAGGED_SIZE_CM = 26.0
+PLASTER_LOST_WITHIN_CM = 3.0
+PLASTER_DIRTY_CM = 6.0
+PLASTER_DIRTY = 0.35
+PLASTER_UNDER_CM = 3.5
+PLASTER_UNDER = 0.45
+PLASTER_THICK_CM = 1.9
+PLASTER_SHADOW_BEHIND_CM = 1.4
+PLASTER_LIP = (0.75, 0.05, 0.3, 0.42)
+PLASTERED = ("look_brick", "look_brick_damp")
 SOOT_EDGE = (0.8, 1.0)
 WET_RUNS_CM = (11.0, 19.0, 37.0)
 WET_FROM = (0.7, 1.15)
@@ -427,23 +441,49 @@ def inside_of(points_cm):
     return walls.eased(HALF - np.abs(points_cm[..., 2]), 0.0, 40.0)
 
 
-def lost_depth(key, points_cm):
+def is_plastered(kind):
+    return kind["material"] in PLASTERED
+
+
+def is_cut(kind):
+    return kind["paint"] == "lime" or is_plastered(kind)
+
+
+def plaster_losses(key, points_cm, inside):
+    at, up, along = points_cm / shapes.METRE * np.array([0.0, 1.0, 1.0]), points_cm[..., 1], points_cm[..., 2]
+    one, two = (noise([*key, part], at, PLASTER_BLOTS_CM) * inside for part in range(2))
+    low = 1.0 - walls.eased(up + 20.0 * one, *PLASTER_LOW_CM)
+    return PLASTER_LOSS_CM * (two + 0.4 * one + PLASTER_LOW * low - PLASTER_LOST_FROM) + PLASTER_RAGGED_CM * clouds([*key, 211], along, up, PLASTER_RAGGED_SIZE_CM, 4) * inside
+
+
+def losses_on(kind, key, points_cm):
+    inside = inside_of(points_cm)
+    if is_plastered(kind):
+        return plaster_losses(key, points_cm, inside)
+    return losses(key, points_cm[..., 1], points_cm[..., 2], inside)
+
+
+def lost_depth(kind, key, points_cm):
+    if is_plastered(kind):
+        return PLASTER_THICK_CM * inside_of(points_cm)
     return LOSS_THICK_CM * sharpness(key, points_cm[..., 1], points_cm[..., 2], inside_of(points_cm))
 
 
 def limed(kind, key, corners, bare):
     points, normals = corners[..., :3] * shapes.METRE, glb.unit(corners[..., 3:6])
-    paint = break_paint(lime_paint(kind, key, points, normals, None, inside_of(points), bare), normals, BED_DUST_LAYER["lime"])
+    paint = WALL_PAINT[kind["paint"]](kind, key, points, normals, None, inside_of(points), bare)
+    if kind["paint"] in BED_PAINTS:
+        paint = break_paint(paint, normals, BED_DUST_LAYER[kind["paint"]])
     paint[..., 3] *= corners[..., 11]
     if bare:
-        points[..., 0] -= lost_depth(key, points)
+        points[..., 0] -= lost_depth(kind, key, points)
     return np.concatenate([points / shapes.METRE, normals, corners[..., 6:8], paint], axis=-1)
 
 
-def lip(key, first, second, towards):
+def lip(kind, key, first, second, towards):
     a, b = first[:, :3] * shapes.METRE, second[:, :3] * shapes.METRE
     long = np.linalg.norm(b - a, axis=1)
-    deep = np.stack([lost_depth(key, a), lost_depth(key, b)], axis=1)
+    deep = np.stack([lost_depth(kind, key, a), lost_depth(kind, key, b)], axis=1)
     kept = (long > 0.05) & (deep.min(axis=1) > 0.1)
     a, b, long, deep, towards, start = a[kept], b[kept], long[kept], deep[kept], towards[kept] * shapes.METRE, first[kept][:, 6:8]
     back = np.array([1.0, 0.0, 0.0])
@@ -452,7 +492,7 @@ def lip(key, first, second, towards):
     ring = np.stack([a, b, b - deep[:, 1:] * back, a - deep[:, :1] * back], axis=1)
     wide, none = np.linalg.norm((b - a)[:, 1:], axis=1), np.zeros_like(long)
     uv = start[:, None] + np.stack([np.stack([none, wide, wide, none], axis=1), ring[:, :1, 0] - ring[..., 0]], axis=-1) / TILE
-    whole = np.concatenate([ring / shapes.METRE, np.broadcast_to(normals[:, None], ring.shape), uv, np.broadcast_to(LOSS_LIP, (*ring.shape[:2], 4))], axis=-1)
+    whole = np.concatenate([ring / shapes.METRE, np.broadcast_to(normals[:, None], ring.shape), uv, np.broadcast_to(PLASTER_LIP if is_plastered(kind) else LOSS_LIP, (*ring.shape[:2], 4))], axis=-1)
     return facing_as_lit(np.concatenate([whole[:, [0, 1, 2]], whole[:, [0, 2, 3]]]))
 
 
@@ -535,12 +575,13 @@ def fault_paint(kind, key, points, normals, lines, inside):
     return weights(0.62 * (1.0 - rust), 0.9 * rust, 0.7 * foot + 0.8 * ledge, shade)
 
 
-def brick_paint(kind, key, points, normals, lines, inside):
-    up, depth = points[..., 1], points[..., 0]
+def brick_paint(kind, key, points, normals, lines, inside, bare=None):
+    up = points[..., 1]
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
-    low = 1.0 - walls.eased(up + 20.0 * one, *PLASTER_LOW_CM)
-    lost = np.maximum(low * walls.eased(-depth, 0.6, 2.2), walls.eased(two + 0.4 * one + PLASTER_LOW * low, *PLASTER_LOST_FROM))
+    loss = plaster_losses(key, points, inside)
+    lost = walls.eased(loss, -PLASTER_LOST_WITHIN_CM, PLASTER_LOST_WITHIN_CM) if bare is None else np.full_like(up, float(bare))
+    dirty = PLASTER_DIRTY * np.exp(-((loss / PLASTER_DIRTY_CM) ** 2)) * (1.0 - lost) + PLASTER_UNDER * np.exp(-((loss / PLASTER_UNDER_CM) ** 2)) * lost
     high, rested = walls.eased(up + 22.0 * three, *PLASTER_SOOT_FROM_CM), three + 0.5 * two
     if "soot" in kind:
         soot = kind["soot"] * np.maximum(high, walls.eased(rested, *SOOT_EDGE))
@@ -549,7 +590,7 @@ def brick_paint(kind, key, points, normals, lines, inside):
     wet = kind.get("wet", 0.0)
     runs = noise([*key, 7], at * np.array([1.0, 0.1, 1.0]), (11.0, 19.0, 37.0)) * inside
     damp = wet * walls.eased(runs + 0.4 * one, -0.2, 0.8)
-    shade = 0.82 * (1.0 - 0.45 * soot) * (1.0 - kind.get("damp_shade", 0.5) * damp) * (1.0 - 0.3 * (1.0 - walls.eased(up, 0.0, 40.0))) * (1.0 + 0.2 * one)
+    shade = 0.82 * (1.0 - 0.45 * soot) * (1.0 - kind.get("damp_shade", 0.5) * damp) * (1.0 - 0.3 * (1.0 - walls.eased(up, 0.0, 40.0))) * (1.0 + 0.2 * one) * (1.0 - dirty)
     return weights(0.62 * (1.0 - lost), 0.9 * lost, 0.9 * soot + 0.5 * walls.eased(normals[..., 1], 0.12, 0.45), shade)
 
 
@@ -629,10 +670,11 @@ class Rock:
     def wall(self, kind_name, index, level):
         kind, points, lines, inside = self.wall_points(kind_name, index, level)
         key, shown = self.wall_key(kind_name, index), self.shown_wall(kind_name, index, level, points)
-        if kind["paint"] == "lime" and not self.is_farthest(level):
+        if is_cut(kind) and not self.is_farthest(level):
             return {kind["material"]: self.flaked(kind, key, points, level)}
-        if kind["paint"] == "lime":
-            shown = shown - (LOSS_THICK_CM + LOSS_SHADOW_BEHIND_CM) * inside[..., None] * np.array([1.0, 0.0, 0.0])
+        if is_cut(kind):
+            behind_cm = PLASTER_THICK_CM + PLASTER_SHADOW_BEHIND_CM if is_plastered(kind) else LOSS_THICK_CM + LOSS_SHADOW_BEHIND_CM
+            shown = shown - behind_cm * inside[..., None] * np.array([1.0, 0.0, 0.0])
         return self.skinned(kind, key, shown, points, lines, inside, level)
 
     def flaked(self, kind, key, points, level):
@@ -640,17 +682,16 @@ class Rock:
         made = forms.relaid(woven(points, outward(normals_of(points)), uv, np.ones((*points.shape[:2], 4)), True), 0, TILE)
 
         def loss_at(corners):
-            at = corners[..., :3] * shapes.METRE
-            return losses(key, at[..., 1], at[..., 2], inside_of(at))
+            return losses_on(kind, key, corners[..., :3] * shapes.METRE)
 
         if level == 0:
             loss = loss_at(made)
-            near = (np.abs(loss).min(axis=1) < LOSS_FINER_CM) | ((loss.min(axis=1) <= 0.0) & (loss.max(axis=1) > 0.0))
+            near = (np.abs(loss).min(axis=1) < (0.0 if is_plastered(kind) else LOSS_FINER_CM)) | ((loss.min(axis=1) <= 0.0) & (loss.max(axis=1) > 0.0))
             made = np.concatenate([made[~near], quartered(made[near])])
         lime, stone, first, second, towards = parted(made, loss_at(made))
         faces = np.concatenate([limed(kind, key, lime, False), limed(kind, key, stone, True)])
-        parts = [broken_flat(faces, WALL_CREASE_DEG[level]), lip(key, first, second, towards)]
-        return np.concatenate([*parts, cracks(kind, key, lime)] if level == 0 else parts)
+        parts = [broken_flat(faces, WALL_CREASE_DEG[level]) if kind["paint"] in BED_PAINTS else faces, lip(kind, key, first, second, towards)]
+        return np.concatenate([*parts, cracks(kind, key, lime)] if level == 0 and kind["paint"] == "lime" else parts)
 
     def skinned(self, kind, key, points, painted_as, lines, inside, level, darker=1.0):
         beds = kind["paint"] in BED_PAINTS
@@ -879,7 +920,8 @@ def floor(rock, kind_name, key, index, level, heights_alone=False, bare=()):
     if "patches" in kind:
         told = kind["patches"]
         lying = walls.eased(noise([*seed, 13], flat, told["sizes_cm"]) + 0.5 * wobble, *told["from"]) * part * (1.0 - walls.eased(path, told["to_cm"], told["to_cm"] + 30.0))
-        hollow, around = np.maximum(hollow, lying), np.maximum(around, walls.eased(lying, 0.0, 0.5))
+        nearly = walls.eased(noise([*seed, 13], flat, told["sizes_cm"]) + 0.5 * wobble, told["from"][0] - told.get("halo", 0.0), told["from"][1]) * part * (1.0 - walls.eased(path, told["to_cm"], told["to_cm"] + 30.0))
+        hollow, around = np.maximum(hollow, lying), np.maximum(around, nearly if "halo" in told else walls.eased(lying, 0.0, 0.5))
     if "drain" in kind and key.startswith(STRAIGHT):
         told = kind["drain"]
         beside_wall = z - told["at_cm"] - told["wander_cm"] * walls.form(entry["seed"] + 90 + index, x, z + HALF) * part
@@ -890,7 +932,7 @@ def floor(rock, kind_name, key, index, level, heights_alone=False, bare=()):
         out = np.hypot((x - along) / long, (z - across) / wide) + MIDDLE_WOBBLE * wobble
         hollow = np.maximum(hollow, (1.0 - walls.eased(out, 0.4, 1.0)) * part)
         around = np.maximum(around, (1.0 - walls.eased(out, 0.8, 0.8 + 0.5 * ruts["shore_wide"])) * part)
-    height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow - ditch
+    height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - kind.get("hollow_cm", ruts["hollow_cm"]) * hollow - ditch
     hollow = np.maximum(hollow, channel)
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     if heights_alone:
@@ -906,13 +948,13 @@ def floor(rock, kind_name, key, index, level, heights_alone=False, bare=()):
     mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
     soaked = min(1.0, ruts["soak"] * wet)
     stands = ruts["water"] * kind.get("stands", 1.0) * soaked * np.maximum(walls.eased(hollow, 0.25, 0.9), kind.get("line", ruts["line"]) * rut_water * walls.eased(rut, 0.2, 0.6))
-    shore = soaked * ruts["shore"] * np.maximum(around, rut_water * walls.eased(rut, 0.0, 0.3))
+    shore = soaked * kind.get("shore", ruts["shore"]) * np.maximum(around, rut_water * walls.eased(rut, 0.0, 0.3))
     film = soaked * ruts["film"] * (1.0 - walls.eased(path, low * 0.5, high)) * walls.eased(one, -0.7, 0.5)
     mud = np.maximum(np.maximum(np.maximum(ruts["damp"] * mud, film), stands), shore)
     ragged = path + 26.0 * one + 14.0 * two
     trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut) * kind.get("trodden", 1.0)
     rubble = np.maximum(np.maximum(walls.eased(ragged, low * 0.5, high + 40.0), heaped), kind.get("strewn", 0.0) * walls.eased(one - two, 0.2, 0.9))
-    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - kind.get("wet_shade", ruts["wet_shade"]) * mud) * (1.0 + 0.25 * two) * kind.get("shade", 1.0) * (1.0 - kind.get("bank_shade", 0.0) * heaped)
+    shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - kind.get("wet_shade", ruts["wet_shade"]) * mud) * (1.0 + 0.25 * two) * kind.get("shade", 1.0) * (1.0 - kind.get("bank_shade", 0.0) * heaped) * (1.0 - kind.get("wet_edge", 0.0) * around)
     paint = weights(0.7 * trodden, 0.8 * rubble, 0.95 * mud, shade)
     made = woven(points, normals, np.stack([x / TILE, z / TILE], axis=-1), paint, False)
 
@@ -1141,6 +1183,7 @@ def heap(rock, index, level, whole=False):
         ragged = np.clip(noise([*seed, 64], np.stack([x * 0.0, x * 0.0, z], axis=-1) / shapes.METRE, RAGGED_SIZES_CM), -1.0, 1.0)
         shape = mounds(rng, x, z, out, wide, ragged)
         tall = tall * rng.uniform(0.8, 1.0)
+        shape = HEAP_BLUNT * np.tanh(shape / HEAP_BLUNT)
     at = np.stack([x, x * 0.0, z], axis=-1) / shapes.METRE
     lumps = noise(seed, at, (11.0, 17.0, 26.0, 39.0)) * np.clip(shape * 4.0, 0.0, 1.0)
     height = tall * shape + 7.0 * lumps * np.sqrt(np.clip(shape, 0.0, 1.0)) - 1.5

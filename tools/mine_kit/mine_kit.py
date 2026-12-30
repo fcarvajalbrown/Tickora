@@ -38,6 +38,7 @@ WEATHER_SEED = 743
 SPLIT_SEED = 757
 VEIN_WIDE = 0.012
 SPLIT_WANDER = 0.006
+GRIT_SEED = 761
 ORDER = ("drawn", "layers", "smoothness", "repeats", "pools", "mirror", "color", "color_picture", "metal", "rough", "shine", "surface_picture", "bumps_picture", "bumps")
 
 
@@ -336,6 +337,38 @@ def split_bumps(bumps, depth, deep):
     return lie / np.maximum(np.linalg.norm(lie, axis=-1, keepdims=True), 1e-6) * 0.5 + 0.5
 
 
+def healed(field, spots):
+    field = np.asarray(field, dtype=np.float64)
+    down, across = (part / size for part, size in zip(np.indices(field.shape[:2]), field.shape[:2]))
+    for middle_x, middle_y, wide, high, moved in spots:
+        away = np.maximum(np.abs((across - middle_x + 0.5) % 1.0 - 0.5) / wide, np.abs((down - middle_y + 0.5) % 1.0 - 0.5) / high)
+        share = 1.0 - walls.eased(away, 0.6, 1.0)
+        share = share.reshape(*share.shape, *(1,) * (field.ndim - 2))
+        field = field + (np.roll(field, round(moved * field.shape[0]), axis=0) - field) * share
+    return field
+
+
+def grit(told, size):
+    rng = np.random.default_rng([GRIT_SEED, size])
+    longest, shortest = told["grain_pixels"]
+    grain = waves(rng, size, longest, shortest)
+    worn = walls.eased(waves(rng, size, size * 0.5, size * 0.08), -1.2, 0.8)
+    pits = walls.eased(waves(rng, size, 3.0 * longest, longest), *told["pits_from"])
+    lines = np.abs(waves(rng, size, size * 0.4, size * 0.03))
+    crack = (1.0 - walls.eased(lines, 0.0, told["crack_wide"])) * walls.eased(waves(rng, size, size * 0.6, size * 0.15), *told["cracks_from"])
+    return grain * (0.4 + 0.6 * worn), pits, crack
+
+
+def gritted(color, bumps, told, size):
+    grain, pits, crack = grit(told, size)
+    light = np.exp(told["grain"] * np.clip(grain, -2.0, 2.0)) * (1.0 - told["dark"] * np.maximum(pits, crack))
+    high = told["grain"] * grain - pits - crack
+    lie = np.asarray(bumps, dtype=np.float64) * 2.0 - 1.0
+    lie[..., 0] -= told["deep"] * (np.roll(high, -1, axis=1) - np.roll(high, 1, axis=1)) / 2.0
+    lie[..., 1] += told["deep"] * (np.roll(high, -1, axis=0) - np.roll(high, 1, axis=0)) / 2.0
+    return np.clip(color * light[..., None], 0.0, 1.0), lie / np.maximum(np.linalg.norm(lie, axis=-1, keepdims=True), 1e-6) * 0.5 + 0.5
+
+
 def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
     told = spec["pictures"]
     whole = told["size"]
@@ -359,6 +392,7 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         folder = surfaces / entry["folder"]
         size = entry.get("size", whole)
         color = np.asarray(surface_bake.picture(folder, "Color", "RGB", size), dtype=np.float32)
+        color = healed(color, entry.get("healed", []))
         color = color * grained(color, entry.get("grain", 0.0))[..., None]
         if "even" in entry:
             color = color + (color.mean(axis=(0, 1)) - color) * entry["even"]
@@ -368,7 +402,9 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = grey + (color - grey) * entry.get("saturation", 1.0)
         if "weather" in entry:
             color = weathered(color, entry["weather"], size)
-        bumps = surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size)
+        bumps = healed(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), entry.get("healed", []))
+        if "grit" in entry:
+            color, bumps = gritted(color, bumps, entry["grit"], size)
         if "splits" in entry:
             depth = splits(entry["splits"], size)
             color, bumps = color * (1.0 - entry["splits"]["dark"] * depth)[..., None], split_bumps(bumps, depth, entry["splits"]["deep"])
