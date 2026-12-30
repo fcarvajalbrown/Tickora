@@ -24,6 +24,60 @@ The far mesh is drawn from 4.2 m on (`CLOSE_CM` in `look/near.rs`).
 
 Three sets at 1024, each with colour, surface and relief. `near_can` follows the model's own layout. `near_iron` and `near_wagon` are sheets of strips, each strip one metre long and repeating: painted iron, bars, plates, bronze, cable; planks, edges, cut ends, bands, wheel faces, treads. They are painted from Poly Haven's `rust_coarse_01`, `green_metal_rust` and `rough_wood`.
 
+## Why the arm came back half right five times, after the nineteenth judge
+
+The judge gave what the player holds 5.5 of 10 (`work/night-look/judge19/judgement.md`, fault 1): a smooth tube with blurred stripes, a hand that lies on the can. Pictures of before and after are in `work/near-21/`.
+
+### The cause of the stripes, shown by one changed picture
+
+`work/near-21/cause.jpg` draws the old arm four times from the player's eye: as made, with a plain colour picture, with a flat relief picture, and with the corners of the mesh turned to face straight out of the arm. Only the last takes the stripes away. They were the folds themselves, not the pictures:
+
+- A fold was a round hill 2 to 4 cm wide in a mesh of 24 by 60, whose quads are 15 by 5 mm. The corners smooth it, so no side of a fold could be sharper than a quad, and a slanted fold on that grid came out as a soft band with steps.
+- The relief picture held no fold at all, only wrinkles 1 mm deep and a weave 0.04 mm high with threads of 0.72 mm, less than two pixels of the screen. At the distance of the arm the card averages both away. The game's picture looks like the drawing with the relief flat.
+- Two tests of `hands.rs` pull against each other. `folds_break_the_outline_of_a_held_sleeve_at_wrist_and_elbow` asks for 0.5 cm from hill to hollow, and `no_groove_runs_across_a_held_sleeve_at_the_elbow`, written against the black band of the thirteenth judge, allows a step of 0.4 from ring to ring. A fold 9 mm high then has to be 7 cm long. Wide soft hills are the only mesh that passes both, so every remake ended there.
+
+### Why each remake fell short
+
+Read from the sections below, the same four things each time:
+
+1. **Nobody saw it as the player does.** Rounds 13, 16 and 18 say "not compiled, not seen"; rounds 14 and 15 were drawn in Blender with a light of its own, from beside the hand. The game drew it only for the next judge.
+2. **The tools to measure could not run here.** `seen.py` needed `trimesh`, which is not installed on this computer, and a pose needs Blender, which runs on GitHub. So one change cost one run, and each round had one try.
+3. **A judge's sentence was turned into a number, and the number into a test.** The test then passed while the picture did not: three fingers "seen" by counted corners, a wire hidden for 3.8 cm, an outline of 0.52 cm.
+4. **Each round undid the last.** The thumb went over the fingers, under the bar, over, and under again; the lantern turned by 50 degrees and back to 15; the sides of the fingers were made black and then pale. Each judge was new and named the same fault in other words.
+
+### What is different now
+
+| What | Before | Now |
+| --- | --- | --- |
+| Seeing | Blender's own light, or the next judge | `tools/hand/eye.py` draws the arm with the lantern, the fist, the can carried and the can poured from the player's eye, by the light the game gives the hand, in seconds, without Blender and without the game. It reads the pictures averaged as the card draws them at that distance |
+| Measuring | On GitHub only | `tools/hand/outline.py` reckons the two limits of `hands.rs` here; `seen.py` reads the files with the project's own reader; `tests/tools/test_hand_sleeve.py` holds both limits, the triangles and the rings the game reads |
+| One height of the cloth | Folds in the mesh, wrinkles in the picture, dirt painted after a third list | `tools/hand/sleeve.py` holds one height of the cloth. The mesh takes what its rows can carry inside the game's limit; the relief picture takes the rest (`fine_field`), so a crease is sharp at any distance, and the dirt lies in the same creases |
+| The sleeve | Eleven round hills | A cuff band of 3 cm with a hem and a frayed edge, nine gathers behind it, five folds at the cuff with a steep side and a crease at its foot, three slanted ones on the forearm, seven at the elbow, 70 small creases; threads of 1 mm; coal on the band, in the creases and at the edge, cloth worn pale on the ridges and at the elbow |
+| Rows of the mesh | Even | 3.8 mm at the cuff and 4.2 at the elbow, 7.5 between, where nothing folds |
+| Laying it | Blender only | `tools/hand/resleeve.py` lays the same sleeve on a made arm without Blender, from `sleeve_frames.json`; `arm.py` calls the same code |
+| A pose of the hand | One try a run | `TRIES` in `holds.py`: seven tries of the two fists are made in the same run and laid in `near-small`, to be drawn from the eye here and chosen by a picture |
+
+**Triangles:** 2,928 a sleeve, as before; no arm grew. The arms are drawn into the shadow maps too (`DrawnIn::Both`), and the heaviest view has 1,986 shadow triangles left, so the 6,000 that were allowed could not be spent without a change in `crates/`.
+
+**Measured** on the made files: steepest step beyond the elbow 0.378 of 0.4; hill to hollow 0.62 to 0.79 cm at the lantern and 0.57 to 0.80 cm at the can, of 0.5 asked; the relief picture leans by more than 0.5 on between 2 and 30 percent of its area. The frame time was not measured: the meshes and the sizes of the pictures are the same.
+
+**The pictures of the cloth** suit the two held sleeves, whose rings lie evenly along the arm. The reaching hand and the arm at the crank keep their old mesh (`big_folds`), on which the new picture is stretched near the cuff.
+
+### Smaller things
+
+| Thing | Now |
+| --- | --- |
+| The jacket in `02` | Hangs 1 to 2 cm deeper, folds half again as deep, an uneven hem, a collar 6 cm wide, horn buttons, sleeves that stand off the body, a weave a third as large so that it reads as wool and not as checks. 870 triangles as before. Seen here without its picture, which is the kit's |
+| Splinters of the wagon in `19` | Written, not seen: teeth of uneven width that no longer fill the board, stubs between spears, fibres thinner and up to 1.7 times as long (`splintered` in `wagon.py`). The same triangles |
+| Timbers in `18`, the frame of the landing in `12` | Not mended. Both wear pictures that only `near.rs` knows: the timbers the wagon's strips, the frame the old `timber` of 128 pixels. The wood of the mine's posts is the kit's `look_timber`, and a near thing may wear it only if `near.rs` draws it so, as `belongings.rs` does for the jacket |
+| Rope cross and ring in `13` | Not ours: `tools/mine_kit/left.py` and `road.py` |
+
+### Next step
+
+1. The run of `check-art/near-things` makes arm, tries, wagon and jacket and runs the game's tests of the hands. Draw each try from `near-small` with `python tools/hand/eye.py <out> --arms <folder> --scenes fist carried poured`, choose by the picture, and write the chosen numbers into `POSES`.
+2. Draw `01`, `03`, `09` and `10` in the game. Most in doubt: whether the far sides of the cuff folds go black, since the mine has no light from everywhere; if so, lower the depths of the first five `FOLDS`, not the limit.
+3. A deeper elbow needs `STEEPEST` in `hands.rs` raised; the relief already carries it.
+
 ## How the hand closes
 
 A blind judge gave the hand and sleeve 5 of 10: a mitten that does not grip, a wrist bent too far, a weave like netting. The hold is solved again in `tools/hand/grip.py`, from the made can: its middle bar is 2.1 by 1.8 cm thick as it is held, and the next bar lies 5.3 cm behind it (`bar`, `next_bar` in `holds.py`).
