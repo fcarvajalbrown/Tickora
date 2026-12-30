@@ -8,7 +8,7 @@ from PIL import Image
 
 import handle
 import tin
-from folds import CROOK, CUFF_AT, ELBOW, FOREARM_M, ROUND_M, SLEEVE_END, SLEEVE_POWER, held_folds, wrinkles
+import sleeve as cloth
 
 COAL = np.array((0.012, 0.012, 0.013))
 COAL_MOST = 0.68
@@ -64,9 +64,10 @@ TIN_SCRATCHES = (
 )
 LINEN = np.array((0.03, 0.027, 0.023))
 SWEAT = np.array((0.09, 0.07, 0.04))
-THREAD_M = 0.00072
-WEAVE_M = 0.00004
-SOFT_FOLD_M = 0.0006
+THREAD_M = 0.001
+WEAVE_M = 0.00006
+SOFT_FOLD_M = 0.0011
+WORN = np.array((0.075, 0.066, 0.052))
 
 
 def smooth(low, high, value):
@@ -352,59 +353,60 @@ def skin(made, out, quality):
 def sleeve(out, size, quality):
     rows, columns = np.meshgrid(np.arange(size), np.arange(size), indexing="ij")
     u = (columns + 0.5) / size
-    v = 1.0 - (rows + 0.5) / size
-    long_m = (SLEEVE_END - CUFF_AT) * FOREARM_M
-    along = long_m * v ** (1.0 / SLEEVE_POWER)
-    round_m = u * ROUND_M
-    turn, girth = 2.0 * np.pi * u, ROUND_M / (2.0 * np.pi)
+    along = cloth.LONG_M * (rows + 0.5) / size
+    round_m = u * cloth.ROUND_M
+    turn, girth = 2.0 * np.pi * u, cloth.ROUND_M / (2.0 * np.pi)
     tube = np.stack([(girth * np.cos(turn)).ravel(), (girth * np.sin(turn)).ravel(), along.ravel()], axis=1)
     flat = np.stack([round_m.ravel(), along.ravel(), np.zeros(size * size)], axis=1)
     field = lambda scale, seed, octaves=4: cloudy(tube, scale, seed, octaves).reshape(size, size)
+    whole = cloth.cloth(u, along)
+    _, modelled = cloth.fine_field()
+    at_row = (rows[:, 0] + 0.5) / size * cloth.FINE_ALONG
+    at_column = (columns[0] + 0.5) / size * cloth.FINE_ROUND
+    low_row, low_column = np.clip(at_row.astype(int), 0, cloth.FINE_ALONG - 1), at_column.astype(int) % cloth.FINE_ROUND
+    part_row, part_column = (at_row - low_row)[:, None], (at_column - at_column.astype(int))[None, :]
+    next_column = (low_column + 1) % cloth.FINE_ROUND
+    in_the_mesh = (modelled[low_row][:, low_column] * (1 - part_column) + modelled[low_row][:, next_column] * part_column) * (1 - part_row) + (modelled[low_row + 1][:, low_column] * (1 - part_column) + modelled[low_row + 1][:, next_column] * part_column) * part_row
     warp, weft = np.floor(round_m / THREAD_M), np.floor(along / THREAD_M)
     over = ((warp + weft) % 2.0) * 2.0 - 1.0
     thick_warp = lattice(np.stack([warp, warp * 0, warp * 0], axis=-1).astype(np.int64), 3)
     thick_weft = lattice(np.stack([weft, weft * 0, weft * 0], axis=-1).astype(np.int64), 5)
     weave = WEAVE_M * over * np.sin(np.pi * (round_m / THREAD_M % 1.0)) * np.sin(np.pi * (along / THREAD_M % 1.0))
-    weave *= 0.8 + 0.4 * np.where(over > 0, thick_warp, thick_weft)
-    round_the_arm = SOFT_FOLD_M * (field((9, 9, 75), 9, 2) - 0.5)
-    hem = 0.0006 * (1 - smooth(0.012, 0.014, along)) + 0.0004 * (1 - smooth(0.0, 0.0015, np.abs(along - 0.012)))
-    hem_line = np.exp(-(((along - 0.0095) / 0.0011) ** 2))
-    seam_at = np.abs(u - 0.75) * ROUND_M
-    seam = 0.00035 * np.exp(-((seam_at / 0.0026) ** 2)) - 0.00007 * np.exp(-(((seam_at - 0.0045) / 0.0012) ** 2))
-    pucker = 0.0002 * np.sin(2.0 * np.pi * along / 0.0085 + 5.0 * field((9, 9, 40), 31, 1)) * np.exp(-((seam_at / 0.009) ** 2))
-    thread_ends = 0.0012 + 0.0055 * lattice(np.stack([np.floor(warp / 2.0), warp * 0, warp * 0], axis=-1).astype(np.int64), 53) ** 2
+    weave *= 0.7 + 0.6 * np.where(over > 0, thick_warp, thick_weft)
+    rumpled = SOFT_FOLD_M * (field((38, 38, 55), 9, 3) - 0.5) * smooth(cloth.BAND_M, cloth.BAND_M + 0.01, along)
+    band_seam = np.exp(-(((along - cloth.BAND_M + 0.0025) / 0.0007) ** 2))
+    hem_seam = np.exp(-(((along - cloth.HEM_M - 0.0012) / 0.0006) ** 2))
+    thread_ends = 0.0006 + 0.003 * lattice(np.stack([np.floor(warp / 2.0), warp * 0, warp * 0], axis=-1).astype(np.int64), 53) ** 2
     frayed = along < thread_ends
     loose = frayed & (np.floor(warp / 2.0) % 2.0 == 0.0)
-    fine = weave + round_the_arm + hem - 0.00008 * hem_line + seam + pucker + wrinkles(u, v) - 0.0003 * (frayed & ~loose)
-    big = held_folds(u, v) + wrinkles(u, v)
-    wide = round(30 * (size / 1024) ** 2)
-    round_about = blurred(big, wide)
-    valley = np.clip((round_about - big) / 0.0025, 0.0, 1.0)
-    ridge = np.clip((big - round_about) / 0.0025, 0.0, 1.0)
+    fine = whole - in_the_mesh + weave + rumpled - 0.00025 * (band_seam + hem_seam) - 0.0004 * (frayed & ~loose)
+    crease = np.clip((cloth.blurred(whole, 0.0016, 0.0016) - whole) / 0.0007, 0.0, 1.0)
+    valley = np.clip((cloth.blurred(whole, 0.008, 0.008) - whole) / 0.0035, 0.0, 1.0)
+    ridge = np.clip((whole - cloth.blurred(whole, 0.006, 0.006)) / 0.0025, 0.0, 1.0)
     blotch = field((16, 16, 16), 7)
     smear = field((40, 40, 14), 17, 3)
-    slub = 0.5 * cloudy(flat, (700, 22, 1), 59, 2).reshape(size, size) + 0.5 * cloudy(flat, (22, 700, 1), 61, 2).reshape(size, size)
-    thread = 0.95 + 0.1 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M + 0.7 * (slub - 0.5)
+    slub = 0.5 * cloudy(flat, (500, 14, 1), 59, 2).reshape(size, size) + 0.5 * cloudy(flat, (14, 500, 1), 61, 2).reshape(size, size)
+    thread = 0.92 + 0.16 * np.where(over > 0, thick_warp, thick_weft) + 0.05 * weave / WEAVE_M + 0.8 * (slub - 0.5)
     faded = smooth(0.4, 0.75, field((20, 20, 14), 47, 3))
-    tone = LINEN[None, None, :] * (thread * (0.85 + 0.45 * faded + 0.35 * ridge))[..., None]
+    threadbare = np.clip(0.75 * ridge + 0.5 * smooth(0.45, 0.7, field((30, 30, 30), 71, 3)) * smooth(0.5, 0.62, along / cloth.LONG_M), 0.0, 1.0)
+    tone = LINEN[None, None, :] * (thread * (0.85 + 0.45 * faded))[..., None]
+    tone = tone * (1 - 0.55 * threadbare[..., None]) + WORN * (thread * 0.55 * threadbare)[..., None]
     stain = smooth(0.52, 0.78, field((9, 9, 9), 41))
     tone = tone * (1 - 0.6 * stain[..., None]) + SWEAT * 0.6 * stain[..., None]
-    cuff = 1 - smooth(0.0, 0.07, along)
-    rubbed = lambda at: np.exp(-((((u - at + 0.5) % 1.0 - 0.5) / 0.2) ** 2))
-    under = rubbed(0.75)
-    elbow = rubbed(CROOK + 0.5) * np.exp(-(((v - ELBOW) / 0.12) ** 2))
-    coal = 0.2 + 0.75 * cuff + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.4 * valley + 0.25 * under + 0.4 * elbow + 0.15 * np.exp(-((seam_at / 0.004) ** 2)) - 0.25 * ridge
-    coal = np.clip(coal, 0.0, COAL_MOST)
+    band = 1 - smooth(cloth.BAND_M - 0.004, cloth.BAND_M + 0.03, along)
+    edge = 1 - smooth(0.0, 0.009, along)
+    grimed = smooth(0.35, 0.7, field((55, 55, 30), 83, 3))
+    coal = 0.12 + band * (0.42 + 0.3 * grimed) + 0.3 * edge + 0.3 * smooth(0.4, 0.75, blotch) + 0.45 * smooth(0.5, 0.8, smear) + 0.55 * crease + 0.3 * valley + 0.25 * (band_seam + hem_seam) - 0.3 * ridge
+    coal = np.clip(coal, 0.0, COAL_MOST + 0.12)
     tone = tone * (1 - 0.86 * coal[..., None]) + COAL * 0.86 * coal[..., None]
-    tone = np.where(loose[..., None], LINEN * 1.5, np.where(frayed[..., None], COAL * 0.6, tone))
-    shade = 1.0 - 0.3 * valley
-    tone = tone * (0.6 + 0.4 * shade)[..., None]
-    down_m = long_m / SLEEVE_POWER * v ** (1.0 / SLEEVE_POWER - 1.0) / size
-    surface = np.stack([shade, np.clip(0.9 - 0.1 * coal, 0.0, 1.0), np.zeros_like(shade)], axis=-1)
-    print("sleeve: colour mean", np.round(tone.mean(axis=(0, 1)), 4), "coal mean", round(float(coal.mean()), 3))
-    write(out / "textures" / "hand_sleeve.jpg", encoded(tone), quality)
-    write(out / "textures" / "hand_sleeve_surface.jpg", surface, quality)
-    write(out / "normals" / "hand_sleeve.jpg", relief(fine, ROUND_M / size, down_m), quality)
+    tone = np.where(loose[..., None], tone * 1.6, np.where(frayed[..., None], COAL * 0.6, tone))
+    shade = 1.0 - 0.45 * crease - 0.2 * valley * (1.0 - crease)
+    tone = tone * (0.55 + 0.45 * shade)[..., None]
+    surface = np.stack([shade, np.clip(0.92 - 0.1 * coal, 0.0, 1.0), np.zeros_like(shade)], axis=-1)
+    print("sleeve: colour mean", np.round(tone.mean(axis=(0, 1)), 4), "coal mean", round(float(coal.mean()), 3), "steepest relief", round(float(np.abs(np.gradient(fine, cloth.LONG_M / size, axis=0)).max()), 2))
+    write(out / "textures" / "hand_sleeve.jpg", encoded(tone)[::-1], quality)
+    write(out / "textures" / "hand_sleeve_surface.jpg", surface[::-1], quality)
+    write(out / "normals" / "hand_sleeve.jpg", relief(fine[::-1], cloth.ROUND_M / size, cloth.LONG_M / size), quality)
     material(out / "materials" / "hand_sleeve.material.json", "hand_sleeve")
 
 
