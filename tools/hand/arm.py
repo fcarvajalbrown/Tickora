@@ -30,6 +30,7 @@ SLEEVE_ROUND, SLEEVE_ALONG = 24, 60
 EVEN_PASSES = 24
 FINGERS = (2, 3, 4, 5)
 STEADY_ROW = 12
+FRAMES = {}
 
 
 def bone_line(rig, name):
@@ -264,14 +265,15 @@ def laid_straight(sleeve, along, name):
     rings = points[: (SLEEVE_ALONG + 1) * SLEEVE_ROUND].reshape(SLEEVE_ALONG + 1, SLEEVE_ROUND, 3)
     frame = cloth.frame_of(rings, points[(SLEEVE_ALONG + 1) * SLEEVE_ROUND :], along, STEADY_ROW)
     print("sleeve: frame", name, json.dumps(frame))
+    FRAMES[name] = frame
     corners = cloth.laid(frame).reshape(-1, 8)
+    spots, corner_of = np.unique(np.round(corners[:, :3], 7), axis=0, return_inverse=True)
     mesh = bpy.data.meshes.new(f"{name}_sleeve")
-    mesh.from_pydata([tuple(corner[:3]) for corner in corners], [], [(at, at + 1, at + 2) for at in range(0, len(corners), 3)])
+    mesh.from_pydata([tuple(spot) for spot in spots], [], [tuple(int(at) for at in face) for face in corner_of.reshape(-1, 3)])
     layer = mesh.uv_layers.new(name="atlas")
     layer.data.foreach_set("uv", np.stack([corners[:, 6], 1.0 - corners[:, 7]], axis=1).astype(np.float32).ravel())
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), bool))
     mesh.update()
-    mesh.normals_split_custom_set([tuple(corner[3:6]) for corner in corners])
     laid = bpy.data.objects.new(mesh.name, mesh)
     bpy.context.collection.objects.link(laid)
     bpy.data.objects.remove(sleeve)
@@ -501,6 +503,7 @@ def main():
             look(made, folder / f"{name}_{view}.png", centre + Vector((x, y * side, z)), centre)
         _, counts = export(made, folder / f"{name}.glb")
         facts["triangles"][name] = counts
+    (folder / "sleeve_frames.json").write_text(json.dumps(FRAMES, indent=1) + "\n", encoding="utf-8")
     (folder / "arm.json").write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(facts["triangles"]))
 

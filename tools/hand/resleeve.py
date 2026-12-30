@@ -65,13 +65,14 @@ def main():
     parser.add_argument("--meshes", type=Path, default=MESHES)
     parser.add_argument("--out", type=Path, default=MESHES)
     parser.add_argument("--measure", action="store_true")
+    parser.add_argument("--frames", type=Path, default=FRAMES, help="where each sleeve starts and leads; arm.py writes one beside the arms it makes")
     args = parser.parse_args()
     if args.measure:
         frames = {name: frame_in(args.meshes / f"{name}.glb") for name in HELD}
         FRAMES.write_text(json.dumps(frames, indent=1) + "\n", encoding="utf-8", newline="\n")
-    frames = json.loads(FRAMES.read_text(encoding="utf-8"))
+    frames = json.loads(args.frames.read_text(encoding="utf-8"))
     args.out.mkdir(parents=True, exist_ok=True)
-    for name in HELD:
+    for name in (HELD if args.frames == FRAMES else frames):
         parts = resleeved(args.meshes / f"{name}.glb", frames[name])
         (args.out / f"{name}.glb").write_bytes(glb.written(name, parts))
         print("resleeve:", name, {part: len(corners) for part, corners in parts.items()})
