@@ -5,7 +5,7 @@ MARGIN = 2
 SHEETS = {
     "near_iron": (
         ("painted_a", "painted", 144),
-        ("painted_b", "painted", 144),
+        ("painted_b", "jointed", 144),
         ("bar_a", "bar", 104),
         ("bar_b", "black_bar", 104),
         ("plate_a", "plate", 88),
