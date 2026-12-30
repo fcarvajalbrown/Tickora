@@ -702,9 +702,26 @@ class LivedInRockTest(unittest.TestCase):
             self.assertGreaterEqual(lived.run[up > 200.0].sum(), lived.run[(up > 20.0) & (up < 58.0)].sum() - 1e-6, index)
 
     def test_the_boards_of_a_weak_roof_are_the_kits(self):
-        made = litter.loose_boards(ROOT, 0)
+        made = litter.failing_set(0)
         self.assertGreater(len(made), 5 * 60)
         self.assertEqual(made.shape[-1], 12)
+
+    def test_every_prop_of_a_failing_set_holds_its_beam_and_every_loose_slab_hangs_in_the_roof(self):
+        for level in range(3):
+            made = litter.loose(ROOT, level)
+            parts = [island[..., :3].reshape(-1, 3) * shapes.METRE for island in scan_import.islands(made[wood.TIMBER])]
+            beams = np.concatenate([part for part in parts if np.ptp(part[:, 2]) > 100.0])
+            for part in parts:
+                if np.ptp(part[:, 1]) < 80.0 or np.ptp(part[:, 2]) > 100.0:
+                    continue
+                if part[:, 1].max() < 130.0:
+                    self.assertTrue(any(other[:, 1].min() < part[:, 1].max() - 3.0 and np.linalg.norm(other[other[:, 1] < 104.0][:, [0, 2]].mean(axis=0) - part[part[:, 1] > 85.0][:, [0, 2]].mean(axis=0)) < 14.0 for other in parts if other[:, 1].min() > 60.0 and other[:, 1].min() < 100.0), level)
+                    continue
+                head = part[part[:, 1] > part[:, 1].max() - 4.0].mean(axis=0)
+                self.assertGreater(part[:, 1].max(), beams[:, 1].min(), level)
+                self.assertTrue(beams[:, 0].min() < head[0] < beams[:, 0].max(), level)
+            for part in (island[..., :3].reshape(-1, 3) * shapes.METRE for island in scan_import.islands(made[litter.STONE])):
+                self.assertTrue(part[:, 1].min() < 30.0 or part[:, 1].max() > 245.0, level)
 
 
 class OldMaterialsTest(unittest.TestCase):
