@@ -120,17 +120,11 @@ class Finger:
         behind = max(float(points[self.parts[2], 0].min()), -BEHIND_IS_ENOUGH_M)
         return behind + GAPS_COUNT * sum(max(gap, 0.0) for gap in gaps)
 
-    def close(self, at_the_knuckle=MOST[0], gives=FINGER_GIVES_M, least=0):
+    def close(self, at_the_knuckle=MOST[0], gives=FINGER_GIVES_M):
         limits = (at_the_knuckle, *MOST[1:])
         self.deepest = min(gives, self.gaps(self.bent((0, 0, 0)))[0])
-        firm = [range(least, limits[0] + 1, WIDE_STEP), *(range(0, most + 1, WIDE_STEP) for most in limits[1:])]
-        best = min(product(*firm), key=self.looseness)
-        if math.isinf(self.looseness(best)):
-            print("grip: no hold with the knuckle bent by", least, "or more; closed without that")
-            least = 0
-            best = min(product(*(range(0, most + 1, WIDE_STEP) for most in limits)), key=self.looseness)
-        lows = (least, 0, 0)
-        near = [range(max(bend - WIDE_STEP, low), min(bend + WIDE_STEP, most) + 1) for bend, most, low in zip(best, limits, lows)]
+        best = min(product(*(range(0, most + 1, WIDE_STEP) for most in limits)), key=self.looseness)
+        near = [range(max(bend - WIDE_STEP, 0), min(bend + WIDE_STEP, most) + 1) for bend, most in zip(best, limits)]
         best = min(product(*near), key=self.looseness)
         for bone, bend in zip(self.bones, best):
             spin(bone, self.bar, -bend)
@@ -200,7 +194,7 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     side_by_side(bones, side, bar, ahead, up, spec["gather"])
     knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"] + bar * spec.get("aside", 0.0)
     on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"], spec["under_the_knuckles"])
-    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger], spec["flesh_gives"], spec.get("least_at_the_knuckle", 0)) for finger in FINGERS}
+    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger], spec["flesh_gives"]) for finger in FINGERS}
     if "next_bar" in spec:
         tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
         bars = (on_bar, near)
