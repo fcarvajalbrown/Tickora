@@ -79,11 +79,22 @@ HOOK_IRON = (0.06, 0.05, 0.045)
 LINE_OUT_CM = 6.5
 LINE_BOX_CM = (8.0, 5.6)
 LINE_BOX_BEYOND_CM = 3.0
-LINE_BOX_OUT_CM = 3.2
-LINE_BOX_DARK = 0.4
+LINE_BOX_BACK_CM = -0.8
+LINE_BOX_LIP_CM = 0.6
+LINE_LID_CM = 1.0
+LINE_PANEL_CM = (1.3, 0.45)
+LINE_SCREW_CM = (0.55, 0.45, 1.1)
+LINE_GLAND_CM = ((1.35, 0.0), (1.35, 1.1), (0.95, 1.5), (0.9, 2.8), (0.5, 3.1))
+LINE_IN_THE_BOX_CM = 4.2
+BOX_PAINT = (0.075, 0.08, 0.072)
+BOX_LID_PAINT = (0.095, 0.1, 0.09)
+SCREW_PAINT = (0.05, 0.043, 0.038)
+RUSTY = "rail_iron"
+RUSTY_TILE_M = 0.4
 LINE_ENDS_CM = HALF - 4.0
 LINE_BEFORE_A_JOINT_CM = 122.0
 LAGGING_OVER_CM = 9.0
+LEAST_BOARD_CM = 0.8
 SMALL_FROM_LEVEL = 2
 SECTIONS = (12, 8, 5)
 ENAMEL_RED = (0.14, 0.01, 0.008)
@@ -308,7 +319,7 @@ def lagging(spec, seed, level, top_cm=0.0):
     spans = ((-150.0, -96.0), (-104.0, 4.0), (-4.0, 104.0), (96.0, 150.0))
     while across < HALF:
         wide = min(width(rng), HALF - across)
-        gap = rng.uniform(0.4, 4.2)
+        gap = min(rng.uniform(0.4, 4.2), wide - LEAST_BOARD_CM)
         style = pick(rng, LAGGING_STYLES)
         round_one = rng.uniform() < 0.28
         runs = spans if rng.uniform() < 0.5 else ((-150.0, 4.0), (-4.0, 150.0))
@@ -317,7 +328,7 @@ def lagging(spec, seed, level, top_cm=0.0):
                 continue
             long = end - start
             if round_one:
-                one = wood.log(rng, long, min(wide - gap, 11.0), (7, 5, 4)[level])
+                one = wood.log(rng, long, min(wide - gap, 11.0), (12, 5, 4)[level], 1, (wood.LOG_WORN_CM, 0.0, 0.0)[level])
             else:
                 one = wood.board(rng, long, wide - gap, rng.uniform(2.4, 5.2), (2, 1, 1)[level])
             sag = rng.uniform(0.0, 4.5) if long > 60.0 else 0.0
@@ -609,6 +620,42 @@ def things(spec, index, level, scans):
     return joined(found)
 
 
+def rusty(corners, color, rng, rust, shine=0.12):
+    made = tinted(corners, color, shine, rng, rust, 0.5)
+    made[..., 6:8] = shapes.box_uv(made[..., :3], RUSTY_TILE_M)
+    return made
+
+
+def block(low, high):
+    low, high = np.asarray(low, dtype=float), np.asarray(high, dtype=float)
+    size = high - low
+    return at(wood.prism(size[1], size[0], size[2]), [(low[0] + high[0]) / 2.0, low[1], (low[2] + high[2]) / 2.0])
+
+
+def cable_box(rng, middle, inward, lines, level):
+    wide, deep = LINE_BOX_CM
+    foot, top = min(lines) - LINE_BOX_BEYOND_CM, max(lines) + LINE_BOX_BEYOND_CM
+    face, near, far = LINE_BOX_BACK_CM + wide, middle + inward * deep / 2.0, middle - inward * deep / 2.0
+    wall = near - inward * LINE_BOX_LIP_CM
+    body = block([LINE_BOX_BACK_CM, foot + LINE_BOX_LIP_CM, min(wall, far)], [face, top - LINE_BOX_LIP_CM, max(wall, far)])
+    lid = block([face, foot, min(near, far)], [face + LINE_LID_CM, top, max(near, far)])
+    made = [rusty(body, BOX_PAINT, rng, 0.62), rusty(lid, BOX_LID_PAINT, rng, 0.5)]
+    if level:
+        return made
+    rim, proud = LINE_PANEL_CM
+    front, inner = face + LINE_LID_CM, near - inward * rim
+    made.append(rusty(block([front, foot + rim, min(inner, far)], [front + proud, top - rim, max(inner, far)]), BOX_LID_PAINT, rng, 0.42))
+    out, high, in_from_edge = LINE_SCREW_CM
+    lying = shapes.turn("z", -90.0)
+    for up in (foot + in_from_edge, top - in_from_edge):
+        screw = spun([(out, 0.0), (0.8 * out, high)], 6)
+        made.append(rusty(at(screw, [front, up, near - inward * in_from_edge], lying), SCREW_PAINT, rng, 0.7))
+    for up in lines:
+        gland = spun(LINE_GLAND_CM, 7)
+        made.append(rusty(at(gland, [LINE_IN_THE_BOX_CM, up, wall], shapes.turn("x", 90.0 * inward)), SCREW_PAINT, rng, 0.55))
+    return made
+
+
 def wall_line(spec, index, level, ends=""):
     told = spec["line"]
     rng = np.random.default_rng([SEED, 79, index])
@@ -622,25 +669,27 @@ def wall_line(spec, index, level, ends=""):
         for part in np.linspace(0.0, 1.0, (6, 4, 2)[level])[:-1]:
             path.append([LINE_OUT_CM, high - sag * math.sin(math.pi * part), near + (far - near) * part])
     path.append([LINE_OUT_CM, high, stop])
+    path[0][0] = path[-1][0] = LINE_IN_THE_BOX_CM
     found = {}
-    join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.16, rng, 0.0, 0.2))
-    if index % 3 == 1 and level < SMALL_FROM_LEVEL:
-        second = [[LINE_OUT_CM - 1.0, up - told["second_cm"] - 2.0 * math.sin(along / 31.0), along] for _, up, along in path]
-        join(found, GLOSS, tinted(rod(second, told["thick_cm"] * 0.6, 3), CABLE, 0.14, rng, 0.0, 0.2))
+    join(found, RUSTY, rusty(rod(path, told["thick_cm"], (7, 4, 3)[level]), CABLE, rng, 0.0))
+    two = index % 3 == 1
+    if two and level < SMALL_FROM_LEVEL:
+        second = [[out - 1.0 * (out == LINE_OUT_CM), up - told["second_cm"] - 2.0 * math.sin(along / 31.0) * (out == LINE_OUT_CM), along] for out, up, along in path]
+        join(found, RUSTY, rusty(rod(second, told["thick_cm"] * 0.6, (5, 3)[level]), CABLE, rng, 0.0))
     if level < SMALL_FROM_LEVEL:
         for along in stops[1:-1]:
             pin = rod([[-2.0, high + 1.0, along], [LINE_OUT_CM - 1.5, high + 1.0, along]], 0.5, 4)
             knob = at(spun([(0.0, 0.0), (1.9, 0.3), (2.3, 1.6), (1.4, 2.4), (2.1, 3.3), (1.6, 4.4), (0.0, 4.6)], (6, 4)[level]), [LINE_OUT_CM, high - 1.6, along])
-            join(found, GLOSS, tinted(pin, HOOK_IRON, 0.2, rng, 0.5, 0.2))
+            join(found, RUSTY, rusty(pin, HOOK_IRON, rng, 0.5))
             join(found, GLOSS, tinted(knob, PORCELAIN, 0.9, rng, 0.0, 0.45))
-        wide, deep = LINE_BOX_CM
-        for middle in (deep / 2.0 - HALF if start == LINE_ENDS_CM else -start, HALF - deep / 2.0 if stop == LINE_ENDS_CM else stop):
-            box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, middle])
-            join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.08, rng, 0.0, 0.6))
+        deep = LINE_BOX_CM[1]
+        for inward, middle in ((1.0, deep / 2.0 - HALF if start == LINE_ENDS_CM else -start), (-1.0, HALF - deep / 2.0 if stop == LINE_ENDS_CM else stop)):
+            for part in cable_box(rng, middle, inward, (high, high - told["second_cm"]), level):
+                join(found, RUSTY, part)
     if index % 4 == 2 and level == 0:
         drop = rng.uniform(-60.0, 60.0)
         loose = [[LINE_OUT_CM - 8.0 * part**3, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
-        join(found, GLOSS, tinted(rod(loose, told["thick_cm"] * 0.7, 3), CABLE, 0.14, rng, 0.0, 0.2))
+        join(found, RUSTY, rusty(rod(loose, told["thick_cm"] * 0.7, 5), CABLE, rng, 0.0))
     made = joined(found)
     for corners in made.values():
         corners[..., 0] = np.minimum(corners[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
