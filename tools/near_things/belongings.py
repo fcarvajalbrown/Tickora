@@ -28,6 +28,8 @@ DINNER_TIN = (0.5, 0.48, 0.44)
 CHECKED = (0.5, 0.45, 0.4)
 CRUST = (1.0, 0.68, 0.38)
 DULL = 0.15
+WOOL_FINER = 3.0
+HORN = (0.42, 0.36, 0.28)
 
 
 def grown(parts, at):
@@ -61,8 +63,8 @@ def shaded(corners, color, shade_of):
 def jacket_ring(down, sides, drop):
     turns = np.arange(sides) / sides * 2.0 * math.pi
     wide = grown(((0.0, 2.4), (0.05, 6.5), (0.12, 12.5), (0.22, 17.0), (0.45, 18.0), (1.0, 21.5)), down)
-    deep = grown(((0.0, 1.6), (0.08, 3.4), (0.25, 4.4), (0.6, 4.4), (1.0, 5.6)), down)
-    folded = grown(((0.0, 0.1), (0.15, 0.3), (0.5, 0.34), (1.0, 0.46)), down)
+    deep = grown(((0.0, 1.6), (0.08, 4.0), (0.25, 5.6), (0.6, 5.2), (1.0, 6.8)), down)
+    folded = grown(((0.0, 0.1), (0.15, 0.36), (0.5, 0.52), (1.0, 0.74)), down)
     fold = np.sin(4.0 * turns + 0.9 + 1.5 * down) + 0.75 * np.sin(7.0 * turns + 2.3 - 2.2 * down)
     out = np.sin(turns)
     front = np.clip(out, 0.0, 1.0)
@@ -70,7 +72,7 @@ def jacket_ring(down, sides, drop):
     lap = 0.9 * walls.eased(turns, 1.3, 1.42) * (1.0 - walls.eased(turns, 1.75, 2.6)) * walls.eased(np.full(sides, down), 0.05, 0.2)
     x = 1.0 + deep + deep * out * reach + lap
     z = wide * np.cos(turns) * (1.0 + 0.3 * folded * fold * (1.0 - front)) + 1.8 * down
-    y = -drop + 1.6 * np.sin(turns * 2.0 + 0.6) * down * down
+    y = -drop + 3.2 * np.sin(turns * 2.0 + 0.6) * down * down
     return np.stack([np.maximum(x, 0.4), y, z], axis=-1), fold
 
 
@@ -79,7 +81,7 @@ def sleeve(side, sides, rows):
     for row in range(rows):
         part = row / (rows - 1)
         turns = np.arange(sides) / sides * 2.0 * math.pi
-        middle = np.array([5.0 + 3.0 * math.sin(2.2 * part) + (1.4 if side > 0 else 0.0) * part, -6.5 - SLEEVE_LONG_CM * part, side * (5.5 + 13.9 * math.sin(min(part * 2.6, 1.0) * math.pi / 2.0) - 1.5 * part) + 1.8 * part])
+        middle = np.array([6.4 + 3.6 * math.sin(2.2 * part) + (1.8 if side > 0 else 0.0) * part, -6.5 - SLEEVE_LONG_CM * part, side * (5.5 + 15.6 * math.sin(min(part * 2.6, 1.0) * math.pi / 2.0) - 1.5 * part) + 1.8 * part])
         thick = grown(((0.0, 1.6), (0.14, 4.4), (0.3, 5.6), (0.6, 5.0), (0.9, 4.2), (1.0, 4.7)), part)
         crumple = 1.0 + 0.2 * np.sin(3.0 * turns + 9.0 * part + side) + 0.1 * math.sin(17.0 * part + side)
         rings.append(middle + np.stack([thick * 0.72 * np.sin(turns) * crumple, 1.6 * np.cos(turns) * side * (1.0 - part), thick * np.cos(turns) * crumple], axis=-1))
@@ -95,9 +97,9 @@ def coat(rng, level):
     body = smooth_tube(rings, 65.0, (True, False))
 
     def folds(points):
-        return np.clip(0.18 + 0.105 * (points[..., 0] - 1.0), 0.22, 1.15)
+        return np.clip(0.04 + 0.125 * (points[..., 0] - 1.0), 0.14, 1.25)
 
-    parts = [left.skin(rng, body, "cloth", shaded(body, JACKET, folds), DULL, 0.5, 0.5)]
+    parts = [left.skin(rng, body, "cloth", shaded(body, JACKET, folds), DULL, 0.5, 0.5, None, fine_grain(body, "cloth", WOOL_FINER))]
     low = rings[-1] + np.array([0.0, 1.2, 0.0])
     hollow = shapes.fan(low / shapes.METRE, low.mean(axis=0) / shapes.METRE)
     hollow = shapes.skinned(hollow, shapes.box_uv(hollow, 1.0), 30.0)
@@ -105,15 +107,15 @@ def coat(rng, level):
     parts.append(left.skin(rng, hollow, "cloth", JACKET_LINING, 0.05, 0.3, 0.0))
     for side in (-1.0, 1.0):
         arm = sleeve(side, *((8, 8), (4, 4))[level])
-        parts.append(left.skin(rng, arm, "cloth", shaded(arm, JACKET, lambda points: np.clip(0.3 + 0.09 * points[..., 0], 0.28, 1.1)), DULL, 0.55, 0.5))
+        parts.append(left.skin(rng, arm, "cloth", shaded(arm, JACKET, lambda points: np.clip(0.1 + 0.11 * points[..., 0], 0.2, 1.2)), DULL, 0.55, 0.5, None, fine_grain(arm, "cloth", WOOL_FINER)))
     if level == NEAR:
         collar = [[2.0 + 1.0 * abs(z) ** 0.5 + 0.35 * (5.5 - abs(z)), -2.2 - 0.12 * z * z, z] for z in np.linspace(-6.5, 6.5, 8)]
-        parts.append(left.skin(rng, left.strap(collar, 4.4, 0.9, (0.55, 0.83, 0.0)), "cloth", np.array(JACKET) * 0.8, DULL, 0.6, 0.4))
+        parts.append(left.skin(rng, left.strap(collar, 6.2, 1.2, (0.55, 0.83, 0.0)), "cloth", np.array(JACKET) * 1.15, DULL, 0.6, 0.4))
         for down in (0.3, 0.47, 0.64):
             ring, _ = jacket_ring(down, 60, 1.5 + down * JACKET_LONG_CM)
             spot = ring[15] + np.array([0.15, 0.0, 0.0])
-            button = left.tube([spot, spot + np.array([0.4, 0.0, 0.0])], 0.85, 5)
-            parts.append(left.skin(rng, button, "metal", left.OLD_IRON, 0.3, 0.4, 0.1))
+            button = left.tube([spot, spot + np.array([0.5, 0.0, 0.0])], 1.15, 5)
+            parts.append(left.skin(rng, button, "metal", HORN, 0.15, 0.3, 0.1))
         pocket = [jacket_ring(down, 60, 1.5 + down * JACKET_LONG_CM)[0][5:11] + np.array([0.9, 0.0, 0.0]) for down in (0.63, 0.7, 0.8)]
         flat = np.concatenate([np.stack([a[:-1], a[1:], b[1:]], axis=1) for a, b in zip(pocket, pocket[1:])] + [np.stack([a[:-1], b[1:], b[:-1]], axis=1) for a, b in zip(pocket, pocket[1:])]) / shapes.METRE
         flat = flat if shapes.flat_normals(flat)[:, 0].mean() > 0.0 else flat[:, ::-1]
