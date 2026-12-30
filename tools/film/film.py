@@ -22,7 +22,7 @@ def parse_args(argv=None):
     parser.add_argument("--every", type=int, default=2, help="ticks from one picture to the next; 2 gives 30 pictures a second")
     parser.add_argument("--size", default="960x540")
     parser.add_argument("--part", type=int, default=300, help="pictures drawn before they are joined and deleted")
-    parser.add_argument("--quality", type=int, default=16, help="x264 constant rate factor, lower is better")
+    parser.add_argument("--quality", type=int, default=20, help="x264 constant rate factor, lower is better")
     parser.add_argument("--keep-free", type=float, default=10.0, metavar="GB", help="stop when the disk has less free space than this")
     parser.add_argument("--stop-if-file", type=Path, help="stop before the next part when this file is there")
     parser.add_argument("--stop-if-running", action="append", default=[], metavar="NAME", help="stop before the next part when a program of this name runs")
@@ -101,14 +101,14 @@ def join_part(args, work, ticks, part):
     for index, tick in enumerate(ticks):
         picture_of(work, tick).rename(folder / f"{index:05d}.png")
     making = part.with_suffix(".making.mp4")
-    run_ffmpeg("-framerate", rate, "-i", folder / "%05d.png", "-c:v", "libx264", "-preset", "slow", "-crf", args.quality, "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709", making)
+    run_ffmpeg("-framerate", rate, "-i", folder / "%05d.png", "-c:v", "libx264", "-preset", "slow", "-crf", args.quality, "-aq-mode", "3", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-vf", "scale=out_color_matrix=bt709", making)
     making.replace(part)
     shutil.rmtree(folder)
     shutil.rmtree(work / "frames")
 
 
 def render_sound(args, scenario, work):
-    sound = work / "sound.wav"
+    sound = work / "sound.m4a"
     if sound.exists() and (work / "hearing.json").exists():
         return
     file = work / "sound.json"
@@ -116,10 +116,13 @@ def render_sound(args, scenario, work):
     code, said = play(args.program, file, "--wav", str(work / "making.wav"), "--listen", "--json")
     if code:
         raise SystemExit(f"the sound could not be rendered, {code}:\n{said[-2000:]}")
-    (work / "making.wav").replace(sound)
+    print(f"sound: {wav_seconds(work / 'making.wav'):.2f} s", flush=True)
     report = said[said.index('[{"file"'):]
     heard = json.JSONDecoder().raw_decode(report)[0][0]["hearing"]
     (work / "hearing.json").write_text(json.dumps(heard, indent=1), encoding="utf-8")
+    run_ffmpeg("-i", work / "making.wav", "-c:a", "aac", "-b:a", "192k", work / "making.m4a")
+    (work / "making.m4a").replace(sound)
+    (work / "making.wav").unlink()
 
 
 def wav_seconds(path):
@@ -131,12 +134,12 @@ def join_film(args, work, parts):
     listed = work / "parts.txt"
     listed.write_text("".join(f"file '{part.name}'\n" for part in parts), encoding="utf-8")
     making = args.out.with_suffix(".making.mp4")
-    run_ffmpeg("-f", "concat", "-safe", "0", "-i", listed, "-i", work / "sound.wav", "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", making)
+    run_ffmpeg("-f", "concat", "-safe", "0", "-i", listed, "-i", work / "sound.m4a", "-map", "0:v", "-map", "1:a", "-c", "copy", "-movflags", "+faststart", making)
     making.replace(args.out)
 
 
 def clear(work):
-    for made in [*work.glob("part_*.mp4"), work / "sound.wav", work / "parts.txt", work / "part.json", work / "sound.json"]:
+    for made in [*work.glob("part_*.mp4"), work / "sound.m4a", work / "parts.txt", work / "part.json", work / "sound.json"]:
         made.unlink(missing_ok=True)
 
 
@@ -172,7 +175,6 @@ def main(argv=None):
         return make_sheets(args)
     (work / "film.txt").unlink(missing_ok=True)
     render_sound(args, scenario, work)
-    print(f"sound: {wav_seconds(work / 'sound.wav'):.2f} s", flush=True)
     ticks = list(range(0, scenario["run_to"], args.every))
     state = {"overlay": True}
     parts = []
