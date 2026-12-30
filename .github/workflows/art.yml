@@ -397,8 +397,6 @@ jobs:
           set -e
           cp -rn work/things-in/. work/models-in/
           cp -rn work/more-cc0/. work/cc0/
-          git fetch -q --depth 1 origin overnight/roads-floor
-          git archive FETCH_HEAD assets/gen/stains | tar x
       - name: Make the old pieces the kit shares
         run: |
           set -e
