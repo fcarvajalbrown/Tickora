@@ -18,6 +18,7 @@ LOOSE_WOOD = "timber"
 ALCOVE_MOUTH_CM = 85.0
 WOOD_ROWS = (7, 1, 1)
 MOUTH_HIGH_CM = 91.0
+MOUTH_SUNK_CM = 12.0
 MOUTH_PROP_CM = (13.0, 16.5)
 MOUTH_OUT_CM = 4.0
 MOUTH_AT_CM = (104.0, 109.0)
@@ -181,8 +182,8 @@ def mouth_timber(index, level):
     sides, rows = MOUTH_SIDES[level], MOUTH_ROWS[level]
     made = []
     for side in (-1.0, 1.0):
-        prop = wood.log(rng.spawn(1)[0], MOUTH_HIGH_CM + 6.0, rng.uniform(*MOUTH_PROP_CM), sides, rows)
-        made.append(shapes.moved(prop, shapes.turn("x", side * rng.uniform(0.5, 3.5)), np.array([MOUTH_OUT_CM, -6.0, side * rng.uniform(*MOUTH_AT_CM)]) / shapes.METRE))
+        prop = wood.log(rng.spawn(1)[0], MOUTH_HIGH_CM + MOUTH_SUNK_CM, rng.uniform(*MOUTH_PROP_CM), sides, rows)
+        made.append(shapes.moved(prop, shapes.turn("x", side * rng.uniform(0.5, 3.5)), np.array([MOUTH_OUT_CM, -MOUTH_SUNK_CM, side * rng.uniform(*MOUTH_AT_CM)]) / shapes.METRE))
     long = rng.uniform(*MOUTH_LINTEL_CM)
     lintel = wood.log(rng.spawn(1)[0], long, rng.uniform(*MOUTH_PROP_CM) + 2.0, sides, rows)
     lintel = wood.lying(lintel, "z", (0.0, 0.0, 0.0), 0.0, long)

@@ -11,6 +11,7 @@ from scipy.spatial import cKDTree
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
     sys.path.insert(0, str(TOOLS / tool))
+import debris
 import forms
 import glb
 import grime
@@ -53,7 +54,7 @@ AXE_HELVE = (0.62, 0.56, 0.5)
 FOOT_CM = 9.0
 WELD_CM = 0.05
 WALING_POST_AT = 0.4
-WALING_POST_SUNK_CM = 3.0
+WALING_POST_SUNK_CM = 8.0
 WALING_POST_LET_IN_CM = 2.0
 SAMPLE_CM = 2.0
 STALKS_REACH_CM = 34.5
@@ -218,7 +219,8 @@ class Site:
         self.near = NearestNDInterpolator(points[:, [0, 2]], points[:, 1])
         self.floor = LinearNDInterpolator(points[:, [0, 2]], points[:, 1])
         faces = [self.beside(piece_of(piece[0], 0), piece, at, yaw) for piece in pieces if piece[0].startswith(("look_wall_", "look_lagging_")) and "_top_" not in piece[0] and np.hypot(piece[1] - at[0], piece[2] - at[1]) < 1.0]
-        sets = [self.beside(piece_of(piece[0], 0), piece, at, yaw) for piece in pieces if piece[0].startswith(POSTS)]
+        wooden = lambda made: {name: corners for name, corners in made.items() if name != debris.COLLAR}
+        sets = [self.beside(wooden(piece_of(piece[0], 0)), piece, at, yaw) for piece in pieces if piece[0].startswith(POSTS)]
         posts = self.strewn(np.concatenate(sets)) if sets else np.zeros((0, 3))
         posts = posts[(posts[:, 0] < POSTS_WITHIN_CM) & (posts[:, 1] < POSTS_UP_TO_CM)]
         self.faces = np.concatenate([self.strewn(np.concatenate(faces)), posts])
@@ -541,8 +543,8 @@ def log_stack(kit, site, rng, level):
         up += thick * 0.885
     for order, along in enumerate((38.0, 121.0)):
         tall = (96.0, 88.0)[order]
-        stake = wood.log(rng, tall, 5.2, (8, 5, 4)[level], (3, 1, 1)[level])
-        stake = moved(stake, [31.2, site.ground(31.2, along) - 5.0, along], turned(z=(0.5, 0.2)[order], x=(1.5, -2.5)[order]))
+        stake = wood.log(rng, tall + 4.0, 5.2, (8, 5, 4)[level], (3, 1, 1)[level])
+        stake = moved(stake, [31.2, site.ground(31.2, along) - 9.0, along], turned(z=(0.5, 0.2)[order], x=(1.5, -2.5)[order]))
         put(found, TIMBER, timber(stake, [*site.key, 40, order], "bark", 1.1))
     if level == 0:
         chips(found, site, rng, [*site.key, 50], (29.0, 80.0), (4.0, 34.0), 12)

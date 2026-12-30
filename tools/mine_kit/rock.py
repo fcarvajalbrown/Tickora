@@ -41,6 +41,8 @@ HANGING_FROM_EDGE_CM = (35.0, 90.0)
 HANGING_DARK = 0.6
 STEP_SHADE = 0.22
 STEP_TONE = (0.5, 0.45)
+STEP_AS_ROOF = np.array([0.15, 0.62, 0.0, 0.42])
+STEP_AS_ROOF_CM = (-26.0, 6.0)
 STEP_WAVES_CM = (31.0, 53.0, 89.0)
 STEP_FORMS_CM = (37.0, 61.0, 97.0)
 STEP_BEHIND_CM = (2.0, 12.0)
@@ -81,7 +83,8 @@ JOINT_WAYS = ("line", "in", "out")
 JOINT_STONES = (6, 2, 0)
 JOINT_STONES_CM = (3.0, 27.0)
 JOINT_POST_CM = (15.0, 21.0)
-JOINT_POST_TALL_CM = 246.0
+JOINT_POST_TALL_CM = 254.0
+JOINT_POST_SUNK_CM = 12.0
 JOINT_POST_LEAN_DEG = 1.6
 JOINT_POST_SIDES = (9, 6, 4)
 JOINT_POST_ROWS = (3, 1, 1)
@@ -114,6 +117,8 @@ BED_DUST = 0.55
 BED_SHADOW = 0.5
 BED_DUST_LAYER = {"seam": 0, "lime": 2, "fault": 2}
 COAL_ON_LEDGES = 0.55
+FOOT_DUST_CM = (8.0, 52.0)
+FOOT_DUST_ROUGH_CM = 9.0
 LIME_SOOT_FROM_CM = (118.0, 196.0)
 LIME_SOOT = 0.72
 PLASTER_SOOT_FROM_CM = (118.0, 205.0)
@@ -164,7 +169,8 @@ BANK_ALONG_CM = (35.0, 60.0, 110.0)
 BANK_LUMPS_CM = (18.0, 27.0, 40.0)
 UNLIKE_CM = (70.0, 115.0)
 ALCOVE_HALF_CM = 108.0
-ALCOVE_TOP_CM = 97.0
+ALCOVE_TOP_CM = 87.0
+ALCOVE_TOP_ROUGH_CM = 3.5
 ALCOVE_DEEP_CM = 100.0
 ALCOVE_RISES_CM = 26.0
 ALCOVE_DARK = 0.5
@@ -280,7 +286,7 @@ def hollowed(key, points):
     at = np.stack([np.zeros_like(up), up, along], axis=-1) / shapes.METRE
     side, top, rough = (noise([*key, part], at, RAGGED_SIZES_CM) for part in range(41, 44))
     wide = walls.eased(ALCOVE_HALF_CM + 7.0 * side - np.abs(along), 0.0, 14.0)
-    under = walls.eased(ALCOVE_TOP_CM + 6.0 * top - up, 0.0, 12.0)
+    under = walls.eased(ALCOVE_TOP_CM + ALCOVE_TOP_ROUGH_CM * top - up, 0.0, 12.0)
     ground = np.clip(up / ALCOVE_RISES_CM, 0.0, 1.0)
     return ALCOVE_DEEP_CM * wide * under * ground * (1.0 + 0.07 * rough)
 
@@ -340,6 +346,7 @@ def seam_paint(kind, key, points, normals, lines, inside):
     wet = walls.eased(runs + 0.4 * one, *WET_FROM) * (1.0 - walls.eased(up, 150.0, 205.0))
     shade = shade * (1.0 - WET_SHADE * wet)
     ochre = lived.ochre * (1.0 - 0.75 * coal)
+    shade = shade * (1.0 - kind.get("foot_dust", 0.0) * (1.0 - walls.eased(up + FOOT_DUST_ROUGH_CM * (one + 0.5 * three), *FOOT_DUST_CM)))
     dusted = COAL_ON_LEDGES * ledge * (1.0 - coal)
     return weights(0.62 * coal + dusted, 0.62 * shale_part * (1.0 - 0.8 * ochre), band * (0.6 + 0.3 * walls.eased(one + 0.6 * three, -0.9, 0.5)) + 0.75 * ochre, shade)
 
@@ -1058,6 +1065,9 @@ def step(rock, height, index, level):
     shade = STEP_SHADE * (1.0 + 0.3 * wave)
     coal, shale_part = STEP_TONE
     paint = weights(coal + 0.1 * wave, shale_part - 0.1 * wave, 0.1 * walls.eased(-normals[..., 1], 0.3, 0.8), shade)
+    below, above = STEP_AS_ROOF_CM
+    like_the_roof = walls.eased(tall + 7.0 * wave, max(height + below, 2.0), height + above)[..., None]
+    paint = paint + (STEP_AS_ROOF - paint) * like_the_roof
     made = woven(points, normals, np.stack([along / TILE, 1.0 - tall / TILE], axis=-1), paint, True)
     return {kind["material"]: creased(forms.relaid(made, 0, TILE), CREASE_DEG[level]), **bearer(seed, level)}
 
@@ -1206,7 +1216,7 @@ def standing_post(way, key, level):
     out = girth / 2.0 + 2.0
     leans = rng.uniform(-1.0, 1.0, 2) * JOINT_POST_LEAN_DEG
     post = wood.log(rng, JOINT_POST_TALL_CM, girth, JOINT_POST_SIDES[level], JOINT_POST_ROWS[level])
-    post = shapes.moved(post, shapes.turn("x", leans[0]) @ shapes.turn("z", leans[1]) @ shapes.turn("y", rng.uniform(0.0, 360.0)), np.array([out, -4.0, out if way == "in" else 0.0]) / shapes.METRE)
+    post = shapes.moved(post, shapes.turn("x", leans[0]) @ shapes.turn("z", leans[1]) @ shapes.turn("y", rng.uniform(0.0, 360.0)), np.array([out, -JOINT_POST_SUNK_CM, out if way == "in" else 0.0]) / shapes.METRE)
     return {wood.TIMBER: wood.toned(post, key, "old")}
 
 

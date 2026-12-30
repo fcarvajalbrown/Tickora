@@ -23,14 +23,14 @@
   "layers": {
    "look_seam": {"layers": ["seam_coal", "seam_shale", "seam_pale"], "repeats": [2.0, 3.0, 3.0]},
    "look_shale": {"layers": ["seam_coal", "stone_shale", "stone_ochre"], "repeats": [2.0, 3.0, 3.0]},
-   "look_lime": {"layers": ["lime_flaked", "stone_shale", "floor_dirt"], "repeats": [3.0, 3.0, 3.0]},
+   "look_lime": {"layers": ["lime_flaked", "stone_shale", "floor_dirt"], "repeats": [4.0, 3.0, 3.0]},
    "look_fault": {"layers": ["stone_fault", "stone_rust", "stone_dusty"], "repeats": [3.0, 3.0, 3.0]},
-   "look_brick": {"layers": ["plaster_pale", "brick_red", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
-   "look_brick_damp": {"layers": ["plaster_damp", "brick_red_wet", "brick_soot"], "repeats": [1.0, 1.5, 2.0]},
+   "look_brick": {"layers": ["plaster_pale", "brick_red", "brick_soot"], "repeats": [3.0, 1.5, 2.0]},
+   "look_brick_damp": {"layers": ["plaster_damp", "brick_red_wet", "brick_soot"], "repeats": [3.0, 1.5, 2.0]},
    "look_brick_oiled": {"layers": ["brick_yellow", "brick_oiled", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
    "look_floor": {"layers": ["floor_trodden", "floor_rubble", "floor_mud"], "repeats": [2.0, 1.5, 1.0], "pools": 1.1, "mirror": 1.0},
    "look_floor_coal": {"layers": ["trodden_coal", "spoil_coal", "floor_damp"], "repeats": [2.0, 3.0, 1.0], "pools": 1.1},
-   "look_floor_lime": {"layers": ["floor_trodden", "spoil_lime", "floor_damp"], "repeats": [2.0, 3.0, 1.0], "pools": 1.1},
+   "look_floor_lime": {"layers": ["floor_trodden", "spoil_lime", "floor_damp"], "repeats": [2.0, 3.0, 1.0], "pools": 1.1, "mirror": 1.0},
    "look_floor_stone": {"layers": ["floor_trodden", "spoil_stone", "floor_damp"], "repeats": [2.0, 3.0, 1.0], "pools": 1.1},
    "look_floor_bark": {"layers": ["floor_trodden", "spoil_bark", "floor_damp"], "repeats": [2.0, 2.0, 1.0], "pools": 1.1},
    "look_floor_brick": {"layers": ["floor_trodden", "spoil_brick", "floor_damp"], "repeats": [2.0, 3.0, 1.0], "pools": 1.1},
@@ -52,7 +52,7 @@
    "stone_rust": {"picture": "kit_stone", "tone": [70, 50, 38], "rough": 1.0, "bumps": 1.1},
    "stone_dusty": {"picture": "kit_stone", "tone": [40, 39, 40], "rough": 1.0, "bumps": 1.1},
    "look_dense": {"picture": "kit_stone", "tone": [63, 64, 67], "rough": 1.0, "bumps": 1.1},
-   "lime_flaked": {"picture": "kit_lime", "color": [0.55, 0.62, 0.94], "rough": 1.0, "bumps": 1.2},
+   "lime_flaked": {"picture": "kit_lime", "color": [0.28, 0.315, 0.475], "rough": 1.0, "shine": 0.1, "bumps": 1.6},
    "fault_rust": {"picture": "wall_coal", "color": [2.0, 1.0, 0.57], "rough": 1.0},
    "brick_whole": {"picture": "kit_brick", "color": [0.9, 0.86, 0.82], "rough": 1.0, "bumps": 1.4},
    "brick_lost": {"picture": "kit_brick", "color": [0.44, 0.4, 0.38], "rough": 1.0, "bumps": 2.0},
@@ -91,9 +91,9 @@
   "grid": {"layers": [[38, 26], [20, 20], [13, 13]], "dense": [[70, 58], [34, 29], [16, 13]]},
   "triangles": {"layers": [2000, 800, 400], "dense": [8200, 2000, 420]},
   "kinds": {
-   "coal_two_sides": {"material": "look_seam", "paint": "seam", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the chest, the pale band, shale above"},
-   "coal_under_shale": {"material": "look_seam", "paint": "seam", "coal_top_cm": 88, "pale_cm": 20, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the hip, thick shale"},
-   "coal_glitter": {"material": "look_seam", "paint": "seam", "coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7, "out_cm": 9.0, "in_cm": 8.0, "form_cm": 3.0, "most_cm": 10.0, "calm_cm": 14.0, "shine": 1.0, "what": "the face of the seam: coal to above the head, broken in cubes"},
+   "coal_two_sides": {"material": "look_seam", "paint": "seam", "foot_dust": 0.65, "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the chest, the pale band, shale above"},
+   "coal_under_shale": {"material": "look_seam", "paint": "seam", "foot_dust": 0.65, "coal_top_cm": 88, "pale_cm": 20, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "calm_cm": 14.0, "what": "coal to the hip, thick shale"},
+   "coal_glitter": {"material": "look_seam", "paint": "seam", "foot_dust": 0.65, "coal_top_cm": 148, "pale_cm": 20, "ochre_cm": 7, "out_cm": 9.0, "in_cm": 8.0, "form_cm": 3.0, "most_cm": 10.0, "calm_cm": 14.0, "shine": 1.0, "what": "the face of the seam: coal to above the head, broken in cubes"},
    "shale_low": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "most_cm": 10.0, "lean_cm": 5.0, "calm_cm": 14.0, "what": "shale that presses in at the top, a foot of coal"},
    "shale_held": {"material": "look_shale", "paint": "seam", "coal_top_cm": 40, "pale_cm": 14, "ochre_cm": 7, "out_cm": 2.5, "in_cm": 3.0, "form_cm": 1.0, "most_cm": 10.0, "back_cm": 7.0, "calm_cm": 14.0, "what": "the same shale cut back a hand behind pole lagging, so that the poles lie before it and not in it"},
    "limewash": {"material": "look_lime", "paint": "lime", "coal_top_cm": 70, "pale_cm": 18, "ochre_cm": 7, "out_cm": 6.0, "in_cm": 5.0, "form_cm": 2.5, "most_cm": 9.0, "lime_to_cm": 205, "calm_cm": 14.0, "triangles": [6000, 1800, 400], "what": "rock under old white lime, broad and calm, lost in one or two large pieces that rise from the floor where posts stand"},
@@ -182,6 +182,7 @@
    "new": {"variants": 5, "triangles": [1400, 500, 100], "what": "pale peeled logs with clean saw cuts"},
    "round_logs": {"variants": 5, "triangles": [1800, 600, 120], "what": "thick logs with their bark, leaning a little"}
   },
+  "feet": {"triangles": [420, 150, 0], "what": "beside the triangles of the wood itself: a low collar of dirt and stones round the foot of each post and a wedge or two under the cap; none in the third form, which casts the shadow"},
   "packing": {"heights_cm": [12, 25, 40], "triangles": [1100, 200, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
   "quoin": {"variants": 3, "triangles": [700, 260, 60], "what": "a post and a heap at a corner of rock, where two walls meet"}
  },
@@ -200,7 +201,7 @@
   "material": "look_floor_coal", "half_cm": 66.0, "fade_cm": 20.0, "high_cm": 2.9, "rough_cm": 0.7, "most_cm": 3.8, "far_cm": 0.6, "hollow_cm": 1.3, "skirt_cm": 2.5, "meet_cm": 22.0, "damp": 0.0, "coal": 0.75, "shade": 0.56,
   "cell_cm": [8.0, 25.0, 100.0], "columns_cm": [[-66, -56, -46, -36, -27, -14, 0, 14, 27, 36, 46, 56, 66], [-66, -50, -30, 0, 30, 50, 66], [-66, -44, 0, 44, 66]], "lumps": [24, 7, 0],
   "swerve_aside_cm": -190.0, "east": 1.0,
-  "wreck": {"long_cm": 165.0, "states": [25, 35, 15, 25], "aside_cm": 40.0, "drop_cm": 9.0, "at": [3, 8, 90.0]},
+  "wreck": {"long_cm": 165.0, "sunk_cm": [-2.6, -1.0], "tilt_deg": [1.2, 3.2], "states": [25, 35, 15, 25], "aside_cm": 40.0, "drop_cm": 9.0, "at": [3, 8, 90.0]},
   "what": "a track the dirt has taken: sleepers sunk to their tops in dust and small coal, some broken, short or gone; rails rusty on their sides and worn bright on top only, joined by plates; the same at the bend and where the track begins; a torn end of it under the wrecked tub"
  },
  "lagging": {
