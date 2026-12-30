@@ -2309,7 +2309,7 @@ So the lamp's own cone is all the light there is. It is dark within about 2.5 m 
 
 **What was done**
 
-- **Carried light.** The baked bounce falls to a fifth or less with each tile, so two tiles from a lamp it was black. `carried` in `look/bounce.rs` multiplies it by 4 for each tile from the lamp, in roads with the kit's lamps, ends at 12 m from the lamp, and does so only for places 5 to 11 m and more from the eye. What is near the player is as dark as before. It has the form and the walls of the baked light, so it leaks through no rock, and it adds no lamp, no shadow and no step on the card.
+- **Carried light.** The baked bounce falls to a fifth or less with each tile, so two tiles from a lamp it was black. `carried` in `look/bounce.rs` multiplies it for each tile from the lamp, by 5.5 in the roads and by 4 in the boarded road, where the kit hangs a lamp; it ends at 12 m from the lamp, and does so only for places 5 to 11 m and more from the eye. What is near the player is as dark as before. It has the form and the walls of the baked light, so it leaks through no rock, and it adds no lamp, no shadow and no step on the card.
 - **The rim of the cone** is 0.3 wide where it was 0.14: `shade` in `look/places.rs`. The baked light was worked out again.
 - **The fog of the boarded road** ends at 15 m with 0.9, where it was 7 m with 0.94.
 
@@ -2335,5 +2335,7 @@ So the lamp's own cone is all the light there is. It is dark within about 2.5 m 
 | The boarded road's fog | ends at 7 m, 0.94; at 15 m, 0.9 | the second, so that the road can be seen to its next lamp | `fog_end`, `fog_density` in `places.rs` |
 | The dragged streak | none; dark and dry; wet or red | dark and dry: it says nothing about whose it is | `STREAKS` in `belongings.rs` |
 | Where the things stand | the four places above | those: the rows of `LEFT` | `LEFT` in `belongings.rs` |
+
+**Seen and left.** In `15_floor_c_lime` the end wall, black before, is now a faint grey field behind the posts. In `04` the end wall still has the corners of the road as its sides.
 
 **Still to be seen:** the walk towards a far lamp in motion. A test holds that the carried light changes in small steps, but nobody has watched it.
