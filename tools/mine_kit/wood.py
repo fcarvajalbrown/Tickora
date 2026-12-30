@@ -7,6 +7,7 @@ import numpy as np
 TOOLS = Path(__file__).resolve().parents[1]
 for tool in ("surface_bake", "scan_import", "mine_kit"):
     sys.path.insert(0, str(TOOLS / tool))
+import debris
 import glb
 import grime
 import jack
@@ -36,6 +37,7 @@ FREE_CM = timber.FREE_CM
 REACH_CM = timber.REACH_CM
 BOARD_THICK_CM = 2.6
 LAG_STAKE_CM = 7.0
+LAG_STAKE_SUNK_CM = 12.0
 POLE_STAKES_CM = (-146.0, -100.0, 0.0, 100.0, 146.0)
 POLE_PAST_CM = (5.0, 9.0)
 POLE_PAST_EDGE_CM = (2.5, 4.4)
@@ -94,6 +96,24 @@ EDGE_LONG_CM = 6.0
 EDGE_PALE_FROM = (-1.0, 0.0)
 EDGE_PALE_CM = (13.0, 29.0, 53.0)
 EDGE_PALE = 0.45
+STANDS_AT_LEAST_CM = 60.0
+POST_HALF_MOST_CM = 20.0
+HEAD_FROM_CM = 150.0
+HEAD_FITTED_CM = 13.0
+HEAD_HORN_CM = 3.0
+HEAD_HORN_FROM = 0.55
+HEAD_SLOPE = 1.1
+HEAD_LOWEST_CM = -9.0
+HEAD_HEWN_CM = 0.9
+HEAD_DRAWN_IN = 0.35
+SAWN_HEAD_CM = 3.5
+FOOT_FROM_CM = 10.0
+FOOT_SUNK_CM = 10.0
+FOOT_STRETCHED_CM = 24.0
+WEDGE_CM = ((15.0, 19.0), (3.6, 5.2), (8.0, 11.0))
+WEDGE_OUT_CM = (3.0, 6.0)
+WEDGE_BOTH = 0.45
+WEDGES_FROM_LEVEL = 2
 
 
 def frame_of(points):
@@ -513,6 +533,125 @@ def hewn(made, wooden, key):
     return found
 
 
+class Post:
+    def __init__(self, at, points):
+        self.at = at
+        self.foot, self.top = float(points[..., 1].min()), float(points[..., 1].max())
+        self.headed = self.top > HEAD_FROM_CM
+        self.stands = self.foot < FOOT_FROM_CM
+        self.head = self.section(points, points[..., 1] > self.top - HEAD_FITTED_CM)
+        self.base = self.section(points, points[..., 1] < self.foot + FOOT_STRETCHED_CM)
+
+    @staticmethod
+    def section(points, chosen):
+        flat = points[chosen][:, [0, 2]]
+        low, high = flat.min(axis=0), flat.max(axis=0)
+        return (low + high) / 2.0, float((high - low).mean()) / 2.0
+
+
+class Beam:
+    def __init__(self, points):
+        self.points = points.reshape(-1, 3)
+        self.line = np.polyfit(self.points[:, 2], self.points[:, 0], 1)
+        self.half = float(np.quantile(np.abs(self.away(self.points[:, 0], self.points[:, 2])), 0.9))
+        self.ends = {side: float((side * self.points[:, 2]).max()) - 3.0 for side in (-1.0, 1.0)}
+
+    def away(self, across, along):
+        return across - np.polyval(self.line, along)
+
+    def underside(self, along):
+        near = np.abs(self.points[:, 2] - along) < 20.0
+        return float(self.points[near if near.any() else slice(None), 1].min())
+
+
+def posts_and_beams(corners):
+    points, labels = corners[..., :3] * shapes.METRE, scan_import.labelled(corners)
+    posts, beams = [], []
+    for label in np.unique(labels):
+        at = np.flatnonzero(labels == label)
+        middle, axes, _ = frame_of(points[at])
+        long = float(np.ptp((points[at] - middle) @ axes[0]))
+        if abs(axes[0][1]) > HEWN_LYING and long > STANDS_AT_LEAST_CM:
+            post = Post(at, points[at])
+            posts += [post] if post.base[1] < POST_HALF_MOST_CM else []
+        elif abs(axes[0][1]) <= HEWN_LYING and long > HEWN_FROM_CM:
+            beams.append(Beam(points[at]))
+    return posts, beams
+
+
+def beam_over(post, beams):
+    across, along = post.head[0]
+    return min(beams, key=lambda beam: abs(beam.away(across, along))) if beams and post.headed else None
+
+
+def sunk_and_notched(points, post, beam, sawn, turn):
+    made = points.copy()
+    across, up, along = np.moveaxis(points, -1, 0)
+    if post.stands:
+        made[..., 1] -= FOOT_SUNK_CM * (1.0 - walls.eased(up, post.foot + 1.0, post.foot + FOOT_STRETCHED_CM))
+    if beam is None:
+        return made
+    side = 1.0 if post.head[0][1] > 0.0 else -1.0
+    away = beam.away(across, along)
+    beyond = np.maximum(np.abs(away) - beam.half, 0.0)
+    past_the_end = np.maximum(side * along - beam.ends[side], 0.0)
+    horn = SAWN_HEAD_CM if sawn else HEAD_HORN_CM * walls.eased(np.abs(away) / beam.half, HEAD_HORN_FROM, 1.0)
+    uneven = HEAD_HEWN_CM * np.sin(0.9 * across + 0.6 * along + turn)
+    lift = np.maximum(horn + uneven - HEAD_SLOPE * (beyond + past_the_end), HEAD_LOWEST_CM)
+    share = walls.eased(up, post.top - HEAD_FITTED_CM, post.top - 0.5)
+    made[..., 1] += share * lift
+    made[..., 0] -= share * HEAD_DRAWN_IN * np.sign(away) * beyond
+    return made
+
+
+def wedges_under(rng, post, beam):
+    along = post.head[0][1]
+    first = rng.choice((-1.0, 1.0))
+    made = []
+    for way in (first, -first) if rng.uniform() < WEDGE_BOTH else (first,):
+        long, high, wide = (rng.uniform(*span) for span in WEDGE_CM)
+        out = max(post.head[1], beam.half) + rng.uniform(*WEDGE_OUT_CM) - long / 2.0
+        one = shapes.moved(shapes.wedge((long, high, wide)), shapes.turn("y", (0.0 if way > 0.0 else 180.0) + rng.uniform(-7.0, 7.0)))
+        at = (np.polyval(beam.line, along) + way * out, beam.underside(along) - 0.35 * high, along + rng.uniform(-2.5, 2.5))
+        made.append(shapes.moved(one, None, np.array(at) / shapes.METRE))
+    return made
+
+
+def corners_known(corners):
+    return {tuple(point) for point in np.round(corners[..., :3].reshape(-1, 3), shapes.SAME_POINT)}
+
+
+def fitted(made, picture, key, level, sawn=False):
+    whole = made[picture].copy()
+    lids = made[timber.FRESH].copy() if timber.FRESH in made else np.zeros((0, 3, 8))
+    of_lid = scan_import.labelled(lids) if len(lids) else np.zeros(0, dtype=int)
+    lid_corners = {label: corners_known(lids[of_lid == label]) for label in np.unique(of_lid)}
+    posts, beams = posts_and_beams(whole)
+    rng = np.random.default_rng([SEED, 131, *key])
+    added = []
+    for post in posts:
+        own = np.random.default_rng(rng.integers(2**32))
+        beam, turn = beam_over(post, beams), own.uniform(0.0, 2.0 * math.pi)
+        known = corners_known(whole[post.at])
+        whole[post.at, :, :3] = sunk_and_notched(whole[post.at, :, :3] * shapes.METRE, post, beam, sawn, turn) / shapes.METRE
+        for label, corners in lid_corners.items():
+            if corners & known:
+                at = of_lid == label
+                lids[at, :, :3] = sunk_and_notched(lids[at, :, :3] * shapes.METRE, post, beam, sawn, turn) / shapes.METRE
+                lids[at, :, 3:6] = shapes.flat_normals(lids[at, :, :3])[:, None]
+        if beam is not None and level < WEDGES_FROM_LEVEL:
+            added += wedges_under(own, post, beam)
+    found = {**made, picture: np.concatenate([whole, *added])}
+    if len(lids):
+        found[timber.FRESH] = lids
+    return found, posts
+
+
+def with_collars(made, posts, key, level):
+    collars = debris.collars([97, *key], level, [post.base for post in posts if post.stands])
+    return {**made, debris.COLLAR: collars} if len(collars) else made
+
+
 def timber_set(spec, store, kind, index, level):
     piece = piece_of(spec, kind, index)
     key = [spec["timber"]["seed"], list(timber.KINDS).index(kind), index]
@@ -530,13 +669,14 @@ def timber_set(spec, store, kind, index, level):
         made = timber.joined(made, timber.nails(made[store.picture], key))
     if kind != "squared":
         made = hewn(made, (store.picture, timber.FRESH), key)
+    made, posts = fitted(made, store.picture, key, level, kind == "squared")
     made = painted(made, key, style_of(spec, kind, index), store.picture, kind == "bent_cap")
     if timber.FRESH in made:
         ends = made[timber.FRESH]
         in_dirt = 1.0 - walls.eased(ends[..., 1] * shapes.METRE, *FOOT_DIRT_CM)
         blots = np.clip(grime.blotches(np.random.default_rng([SEED, 89, *key]), ends[..., :3], END_BLOTS_CM), -1.0, 1.0)
         ends[..., 8:11] *= (FRESH_SHADE * (1.0 + FRESH_BLOTS * blots) * (1.0 - FOOT_DIRT * in_dirt))[..., None]
-    return made
+    return with_collars(made, posts, key, level)
 
 
 def packing(spec, height, index, level):
@@ -564,6 +704,7 @@ def quoin(spec, store, index, level):
     rng = np.random.default_rng([SEED, 13, index])
     key = [13, index]
     post = timber.standing(store, rng, 40 + index, 0.0, 236.0, rng.uniform(17.0, 22.0), (360, 150, 0)[level], level, lean_cm=rng.uniform(-7.0, 7.0), out_cm=0.0, head_out_cm=rng.uniform(-6.0, 6.0))
+    post, posts = fitted(post, store.picture, key, level)
     made = [toned(post[store.picture], key, "old")]
     if level != timber.FAR_LEVEL:
         plank = board(rng, rng.uniform(120.0, 170.0), rng.uniform(14.0, 20.0), BOARD_THICK_CM, 1)
@@ -572,7 +713,7 @@ def quoin(spec, store, index, level):
     found = {TIMBER: np.concatenate(made)}
     if timber.FRESH in post:
         found |= {name: corners for name, corners in grime.painted({timber.FRESH: post[timber.FRESH]}, scan_import.labelled, [1, 0, index], timber.FRESH, timber.IRON).items()}
-    return found
+    return with_collars(found, posts, key, level)
 
 
 def boards_wall(spec, index, level):
@@ -633,8 +774,8 @@ def pole_lagging(spec, style, index, level):
             pole = lying(log(shape, end - start, thick, (8, 4, 3)[level]), "z", (0.0, 0.0, 0.0), yaw, end - start)
             made.append(shapes.moved(pole, shapes.turn("x", slip), np.array([out, up + tall / 2.0, (start + end) / 2.0]) / shapes.METRE))
     for along, tall, girth, lean in stakes:
-        stake = log(shape, tall, girth, (8, 3, 3)[level])
-        made.append(shapes.moved(stake, shapes.turn("x", lean), np.array([reach - LAG_STAKE_CM * 0.56, -2.0, along]) / shapes.METRE))
+        stake = log(shape, tall + LAG_STAKE_SUNK_CM - 2.0, girth, (8, 3, 3)[level])
+        made.append(shapes.moved(stake, shapes.turn("x", lean), np.array([reach - LAG_STAKE_CM * 0.56, -LAG_STAKE_SUNK_CM, along]) / shapes.METRE))
     return made, told
 
 
@@ -667,8 +808,8 @@ def lagging_wall(spec, style, index, level):
     stakes = sorted(rng.choice(3, 3 if far else rng.choice((2, 3)), replace=False))
     for place in stakes:
         tall = min(top + rng.uniform(6.0, 30.0), 214.0)
-        stake = log(rng, tall, LAG_STAKE_CM * rng.uniform(0.85, 1.1), (6, 4, 3)[level])
-        made.append(shapes.moved(stake, shapes.turn("x", rng.uniform(-3.0, 3.0)), np.array([reach - LAG_STAKE_CM * 0.56, -2.0, (place - 1) * 100.0 + rng.uniform(-9.0, 9.0)]) / shapes.METRE))
+        stake = log(rng, tall + LAG_STAKE_SUNK_CM - 2.0, LAG_STAKE_CM * rng.uniform(0.85, 1.1), (6, 4, 3)[level])
+        made.append(shapes.moved(stake, shapes.turn("x", rng.uniform(-3.0, 3.0)), np.array([reach - LAG_STAKE_CM * 0.56, -LAG_STAKE_SUNK_CM, (place - 1) * 100.0 + rng.uniform(-9.0, 9.0)]) / shapes.METRE))
     return soiled_lagging(spec, made, told, index)
 
 
@@ -679,7 +820,7 @@ def soiled_lagging(spec, made, told, index):
     boards[..., 10] = np.clip(np.maximum(boards[..., 10], coal), 0.03, 1.0)
     boards[..., 11] = np.clip(boards[..., 11] * told["shade"] * (1.0 - 0.7 * coal), 0.03, 1.0)
     boards[..., 0] = np.minimum(boards[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
-    boards[..., 1] = np.maximum(boards[..., 1], 0.0)
+    boards[..., 1] = np.maximum(boards[..., 1], -LAG_STAKE_SUNK_CM / shapes.METRE)
     return {TIMBER: boards}
 
 

@@ -81,7 +81,8 @@ JOINT_WAYS = ("line", "in", "out")
 JOINT_STONES = (6, 2, 0)
 JOINT_STONES_CM = (3.0, 27.0)
 JOINT_POST_CM = (15.0, 21.0)
-JOINT_POST_TALL_CM = 246.0
+JOINT_POST_TALL_CM = 254.0
+JOINT_POST_SUNK_CM = 12.0
 JOINT_POST_LEAN_DEG = 1.6
 JOINT_POST_SIDES = (9, 6, 4)
 JOINT_POST_ROWS = (3, 1, 1)
@@ -1206,7 +1207,7 @@ def standing_post(way, key, level):
     out = girth / 2.0 + 2.0
     leans = rng.uniform(-1.0, 1.0, 2) * JOINT_POST_LEAN_DEG
     post = wood.log(rng, JOINT_POST_TALL_CM, girth, JOINT_POST_SIDES[level], JOINT_POST_ROWS[level])
-    post = shapes.moved(post, shapes.turn("x", leans[0]) @ shapes.turn("z", leans[1]) @ shapes.turn("y", rng.uniform(0.0, 360.0)), np.array([out, -4.0, out if way == "in" else 0.0]) / shapes.METRE)
+    post = shapes.moved(post, shapes.turn("x", leans[0]) @ shapes.turn("z", leans[1]) @ shapes.turn("y", rng.uniform(0.0, 360.0)), np.array([out, -JOINT_POST_SUNK_CM, out if way == "in" else 0.0]) / shapes.METRE)
     return {wood.TIMBER: wood.toned(post, key, "old")}
 
 

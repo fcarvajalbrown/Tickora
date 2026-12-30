@@ -9,6 +9,7 @@ from scipy.ndimage import gaussian_filter, label
 ROOT = Path(__file__).resolve().parents[2]
 for tool in ("scan_import", "mine_kit"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
+import debris
 import forms
 import glb
 import lay
@@ -777,6 +778,56 @@ class WoodAndLitterTest(unittest.TestCase):
                 up = painted[..., 1] * shapes.METRE
                 foot, chest = up < 14.0, (up > 138.0) & (up < 160.0)
                 self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
+class JoinedTimberTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.poles = kit().poles()
+        names = [name for name in mine_kit.wanted(SPEC, ROOT) if name.startswith("look_set_") and "broken" not in name]
+        cls.sets = {(name, level): wood.timber_set(SPEC, cls.poles, "_".join(name.split("_")[2:-1]), rock.LETTERS.index(name[-1]), level) for name in names for level in range(3)}
+
+    @staticmethod
+    def wooden(made):
+        return np.concatenate([corners for name, corners in made.items() if name in (wood.TIMBER, wood.TIMBER_LIMED)])
+
+    def test_every_post_goes_deep_into_the_ground_at_every_distance(self):
+        for (name, level), made in self.sets.items():
+            posts = [post for post in wood.posts_and_beams(self.wooden(made))[0] if post.foot < 10.0]
+            self.assertTrue(posts or "cribbed" in name, name)
+            for post in posts:
+                self.assertLess(post.foot, -8.0, (name, level))
+
+    def test_a_collar_of_dirt_lies_round_every_post_keeps_out_of_the_way_and_throws_no_shadow(self):
+        for (name, level), made in self.sets.items():
+            posts = [post for post in wood.posts_and_beams(self.wooden(made))[0] if post.foot < 10.0]
+            self.assertEqual(debris.COLLAR in made, bool(posts) and level < 2, (name, level))
+            if debris.COLLAR not in made:
+                continue
+            points = made[debris.COLLAR][..., :3].reshape(-1, 3) * shapes.METRE
+            self.assertGreater(np.abs(points[:, 2]).min(), RULES["clear_half_width_cm"], (name, level))
+            self.assertLess(points[:, 1].max(), 24.0, (name, level))
+            for post in posts:
+                near = np.linalg.norm(points[:, [0, 2]] - post.base[0], axis=1) < post.base[1] + 20.0
+                self.assertGreater(near.sum(), 30, (name, level))
+            self.assertLessEqual(len(made[debris.COLLAR]) + 24 * len(posts), SPEC["timber"]["feet"]["triangles"][level], (name, level))
+
+    def test_the_head_of_a_post_falls_away_from_its_beam_and_is_not_cut_level(self):
+        for (name, level), made in self.sets.items():
+            if level:
+                continue
+            posts, beams = wood.posts_and_beams(self.wooden(made))
+            for post in posts:
+                beam = wood.beam_over(post, beams)
+                if beam is None:
+                    continue
+                points = self.wooden(made)[post.at][..., :3].reshape(-1, 3) * shapes.METRE
+                beside = np.abs(beam.away(points[:, 0], points[:, 2])) > beam.half + 2.0
+                self.assertLess(points[beside, 1].max(initial=0.0), post.top - 1.0, (name, level))
+
+    def test_nothing_new_hangs_over_the_way(self):
+        for (name, level), made in self.sets.items():
+            self.assertEqual(mine_kit.in_the_way(SPEC, name, made), "", (name, level))
+
+
                 self.assertLess(painted[..., 11][foot].mean(), 0.6 * painted[..., 11][chest].mean(), (seed, style))
 
     def test_a_split_board_is_shut_and_has_no_straight_edge_across_its_end(self):

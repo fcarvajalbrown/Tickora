@@ -182,6 +182,7 @@
    "new": {"variants": 5, "triangles": [1400, 500, 100], "what": "pale peeled logs with clean saw cuts"},
    "round_logs": {"variants": 5, "triangles": [1800, 600, 120], "what": "thick logs with their bark, leaning a little"}
   },
+  "feet": {"triangles": [420, 150, 0], "what": "beside the triangles of the wood itself: a low collar of dirt and stones round the foot of each post and a wedge or two under the cap; none in the third form, which casts the shadow"},
   "packing": {"heights_cm": [12, 25, 40], "triangles": [1100, 200, 100], "what": "short logs and blocks on a cap, up to a roof that is higher"},
   "quoin": {"variants": 3, "triangles": [700, 260, 60], "what": "a post and a heap at a corner of rock, where two walls meet"}
  },
