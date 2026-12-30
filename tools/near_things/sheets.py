@@ -22,7 +22,7 @@ ASH = np.array((0.04, 0.034, 0.027))
 RUBBER = np.array((0.013, 0.012, 0.0115))
 SOOT = np.array((0.006, 0.0055, 0.005))
 SCALE = np.array((0.022, 0.019, 0.018))
-RAW_WOOD = np.array((0.15, 0.105, 0.062))
+RAW_WOOD = np.array((0.125, 0.09, 0.056))
 OIL = np.array((0.011, 0.009, 0.007))
 LEATHER = np.array((0.052, 0.031, 0.018))
 COPPER = np.array((0.15, 0.07, 0.036))
@@ -177,11 +177,13 @@ def end_grain(photos, rows, seed):
     down, across = np.meshgrid(np.arange(rows) / rows - 0.4, (np.arange(SIDE) % 256) / 256 - 0.5, indexing="ij")
     away = np.hypot(down * rows / 256, across)
     fine = field(rows, (90, 90), seed)
-    rings = 0.5 + 0.5 * np.sin(away * 150 + 26 * field(rows, (9, 9), seed + 1))
-    colour = np.array((0.075, 0.055, 0.038)) * (0.55 + 0.2 * rings + 0.55 * fine)[..., None]
-    split = smooth(0.62, 0.7, field(rows, (12, 80), seed + 3))
-    colour = mixed(colour, COAL, np.clip(0.45 + 0.5 * split, 0, 0.95))
-    return colour, np.full((rows, SIDE), 0.93), np.zeros((rows, SIDE)), 0.0008 * rings - 0.003 * split
+    rings = 0.5 + 0.5 * np.sin(away * 210 + 34 * field(rows, (9, 9), seed + 1))
+    sawn = field(rows, (260, 20), seed + 5, 2)
+    around = np.arctan2(down * rows / 256, across)
+    split = smooth(0.8, 0.95, np.sin(around * 7 + 9 * field(rows, (7, 7), seed + 3))) * smooth(0.05, 0.16, away)
+    colour = np.array((0.052, 0.041, 0.031)) * (0.5 + 0.12 * rings + 0.4 * fine + 0.4 * sawn)[..., None]
+    colour = mixed(colour, COAL, np.clip(0.4 + 0.35 * smooth(0.4, 0.65, field(rows, (16, 16), seed + 7)) + 0.55 * split, 0, 0.95))
+    return colour, np.full((rows, SIDE), 0.94), np.zeros((rows, SIDE)), 0.0003 * rings + 0.0008 * sawn - 0.003 * split
 
 
 def raw_wood(photos, rows, seed):
