@@ -71,8 +71,6 @@ jobs:
           python -I tools/cc0_textures/fetch_ambientcg.py --dest work/more-cc0 --manifest work/more-cc0/ambientcg.json TreeEnd003 TreeEnd005
           cp -rn work/things-in/. work/models-in/
           cp -rn work/more-cc0/. work/cc0/
-          git fetch -q --depth 1 origin overnight/roads-floor
-          git archive FETCH_HEAD assets/gen/stains | tar x
       - name: Make the kit
         if: ${{ env.KIT_RUN == '' && steps.made.outputs.cache-hit != 'true' }}
         run: |

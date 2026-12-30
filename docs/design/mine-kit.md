@@ -392,7 +392,38 @@ Even wood, plaster that breaks, props that hold. Level passes 6 and 7. From `wor
 
 **Look first at:** `k01` to `k13` in `kit_views.json`. `draw_mine.py` lays the weak roofs now, which it never did. Doubts: beams too light; wood too clean now without clouds; slabs that hang low under the roofs at 242 to 260 cm, seen from below; crumbs that float where the ground is lower than reckoned. The baked light must be made again.
 
+## Kit 47
+
+Where surfaces meet, plaster without clouds, year rings. Level pass 7. From `work/night-look/judge20/judgement.md` (6.3 of 10), fault 4 and the kit's part of fault 3. **The Bunker** (`steam-0`): plaster is plain with an even grain, breaks with a thick crumbling edge, and rubble and dirt hide the joint of wall and floor.
+
+**State: the kit's tests pass here. Every changed piece was made here and drawn at the judge's places by `place_sheet.py`, a new tool: the laid mine from any view, with the kit's pictures, relief and paint and one lantern, on the processor. It draws no shadows, stains, haze or baked light. Nobody has seen kit 47 in the game.**
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Brick ends in a wavy cut edge, 18; plaster, 12 | The floor rises 2 to 15 cm at the wall and nothing lay on the joint: the wave is the floor | A bank of dirt from 15 cm up the wall to 33 cm out, with small stones, half of them in the joint, and fallen bricks; the lowest 13 to 46 cm of the wall are dirty. All of it below 18 cm | `foot_of_wall` in `debris.py`, `foot` in `kit.json`, `WALL_FOOT_*` in `rock.py` |
+| Foot of the post a pancake, 13 | The collar had 9 sides, a pale tone and a step of 8 cm | 13 uneven sides, four flat rows, half as light, dark at the post, six stones of 3 to 8 cm | `collar` in `debris.py` |
+| Cloudy plaster, 02 and 12 | **The picture**: the kit itself laid warm and cold patches on it, over the scan's own brown and green ones. From three metres the grain is averaged away and only the clouds are left | Both taken out, coarser grain, smaller pits. The light it gives back is the same | `kit_lime` in `kit.json` |
+| Holes like stickers, 12 | Plaster 2.6 cm thick, its broken side as dark as the dirt | 4 cm thick, a pale broken side, lit where it looks up and dark where it looks down; the bricks below the upper edge lie in its shadow | `lip`, `under_the_rim` in `rock.py` |
+| Log ends are smooth blobs, 12 | The rings of the scan are too fine to be seen from two metres; what was seen were clouds of dirt the kit drew over them | Six broad rings and seven cracks drawn over the scan, no clouds, 40 per cent darker | `year_rings` in `things_sheet.py`, `END_TONE` in `wood.py` |
+| Damp with a comb-like border, 04 | **A stain, not the wall**: `marks/damp`, cut out of photographs at a threshold and then made 1.6 times stronger, so grains of the wall became holes and its sides straight | The mark wanders aside, its border is soft, parts of it have dried | `wandered` in `stain_sheets.py`, `wander` in `stains.json` |
+| Rope cross that floats, 13 | **It is chalk**: the cross of `marks/chalk`. The wear lay in bands across the strokes, which looked like a twisted rope | Thinner, and left only on the ridges of upright grain | `rubbed_off_wood` in `draw.py` |
+| Wires end at a plate, 02 | The box had the tone of the wall | 14 by 15 cm, dark body, paler raised plate, worn bright rim | `cable_box` in `road.py` |
+| Loose sheet in the roof, 09 | `look_roof_shale_press_0101_c`, found with `--pick`: a slab hung 8 cm below the edge of its own roof, and roughness faded out there | Nothing hangs more than 7 cm within 35 cm of an open edge; broken small there | `drawn_up`, `broken_small` in `rock.py` |
+| Stick like plastic, 01 | The handle of the **pick** in `look_road_things_b`; kit 45 took it for the hammer | The handles of pick and hammer on the road carry the kit's grey wood | `handle_of_wood` in `road.py` |
+
+**Not done, 06:** the beam edges are not doubled in the kit. Drawn from the same place they are single (`work/kit-47/06-beams-no-double-edge.jpg`). In the game a grey band of even width follows both sides of every beam on the rock behind it. By reading, that is the contact shadow of the renderer, which is not the kit's.
+
+**The stain sheets came from an old branch:** both workflows fetched `assets/gen/stains` from `overnight/roads-floor` over those of the project. They now use the project's own.
+
+**Cost, counted with `place_sheet.py --count`** on every laid piece within 18 m, in all directions, nothing hidden: at most 8,854 triangles and 19 parts more than kit 46 at any tile; the third form, which casts the shadows, gains none. So the heaviest view is at most 225,512 of 250,000, the shadow maps stay at 238,014 of 240,000, and there are at most about 673 draws of 900, if each part is drawn twice. **This is a reckoning, not the game's test.** No picture or material is new. Limits raised: `look_wall_brick_oiled` to 2,700 and 900, `look_line` near to 1,420.
+
+**Look first at:** `q01` to `q12` in `kit_views.json`, then the game at 01, 02, 04, 09, 12, 13 and 18. Doubts: plaster and limewash now too plain and cold; the cross too faint; rubble of brick red at the cage. The baked light must be made again.
+
 ## Next step
+
+**Kit 47 first:** the newest run of `art` on `overnight/art-wood`, job `kit`. Then bake the light and draw the places above.
+
+What follows is of kit 45 and before.
 
 **Kit 45 first:** the newest run of `art` on `overnight/art-wood`, job `kit`; the views `k01` to `k13`. Then bake the light and draw 01, 02, 05, 09, 12, 15 and 17.
 

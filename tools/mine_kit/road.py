@@ -77,22 +77,25 @@ BACK_PICTURE_CM = 150.0
 PORCELAIN = (0.3, 0.29, 0.26)
 HOOK_IRON = (0.06, 0.05, 0.045)
 LINE_OUT_CM = 6.5
-LINE_BOX_CM = (8.0, 5.6)
-LINE_BOX_BEYOND_CM = 3.0
+LINE_BOX_CM = (7.6, 7.2)
+LINE_BOX_BEYOND_CM = 4.2
 LINE_BOX_BACK_CM = -0.8
-LINE_BOX_LIP_CM = 0.6
+LINE_BOX_LIP_CM = 1.1
 LINE_LID_CM = 1.0
-LINE_PANEL_CM = (1.3, 0.45)
+LINE_PANEL_CM = (1.5, 0.7)
 LINE_SCREW_CM = (0.55, 0.45, 1.1)
 LINE_GLAND_CM = ((1.35, 0.0), (1.35, 1.1), (0.95, 1.5), (0.9, 2.8), (0.5, 3.1))
 LINE_IN_THE_BOX_CM = 4.2
-BOX_PAINT = (0.075, 0.08, 0.072)
-BOX_LID_PAINT = (0.095, 0.1, 0.09)
+BOX_PAINT = (0.028, 0.03, 0.028)
+BOX_LID_PAINT = (0.05, 0.055, 0.05)
+BOX_PANEL_PAINT = (0.11, 0.118, 0.105)
+BOX_WORN_PAINT = (0.24, 0.23, 0.2)
+BOX_WORN_CM = 0.35
 SCREW_PAINT = (0.05, 0.043, 0.038)
 RUSTY = "rail_iron"
 RUSTY_TILE_M = 0.4
 LINE_ENDS_CM = HALF - 4.0
-LINE_BEFORE_A_JOINT_CM = 122.0
+LINE_BEFORE_A_JOINT_CM = 121.0
 LAGGING_OVER_CM = 9.0
 LEAST_BOARD_CM = 0.8
 SMALL_FROM_LEVEL = 2
@@ -113,6 +116,9 @@ GROUND_HIGH_CM = (10.0, 5.0, 0.6, 0.0)
 SPLINTER_STYLES = ("old", "sawn", "old", "tarred", "new")
 RAIL_SHADE = 0.85
 HANDLED_SHADE = 0.75
+HANDLE_GREY = (0.7, 0.12)
+HANDLE_SHADE = 0.32
+WOODEN_BELOW_M = {"sledge": 0.14, "pick": 0.6}
 HANDLED_COAL = (0.25, 0.8)
 HANDLED_COAL_SHADE = 0.5
 HANDLED_BLOTS_CM = (14.0, 27.0, 46.0)
@@ -396,7 +402,20 @@ def leaned(scans, found, name, level, along, side, lean=0.0, yaw=0.0, upside_dow
     reach = BOARD_FACE_CM if out_cm is None else out_cm
     made[..., 2] += side * reach / shapes.METRE - (made[..., 2].max() if side > 0 else made[..., 2].min())
     made[..., 0] += along / shapes.METRE - (made[..., 0].max() + made[..., 0].min()) / 2.0
+    if name in WOODEN_BELOW_M:
+        handle = (whole[..., 1] < WOODEN_BELOW_M[name]).all(axis=1)
+        join(found, TIMBER, handle_of_wood(made[handle], [73, int(along) + 1000]))
+        made = made[~handle]
     join(found, SCAN + name, made)
+
+
+def handle_of_wood(corners, key):
+    toned = wood.toned(corners, key, "old")
+    blots = grime.blotches(np.random.default_rng([SEED, 74, *key]), toned[..., :3], HANDLED_BLOTS_CM)
+    toned[..., 8:10] = HANDLE_GREY
+    toned[..., 10] = 0.1 + 0.3 * walls.eased(blots, -0.8, 1.0)
+    toned[..., 11] = HANDLE_SHADE * (1.0 - 0.35 * walls.eased(blots, -0.8, 1.0))
+    return toned
 
 
 def bottle(rng, found, place, yaw, level):
@@ -644,7 +663,11 @@ def cable_box(rng, middle, inward, lines, level):
         return made
     rim, proud = LINE_PANEL_CM
     front, inner = face + LINE_LID_CM, near - inward * rim
-    made.append(rusty(block([front, foot + rim, min(inner, far)], [front + proud, top - rim, max(inner, far)]), BOX_LID_PAINT, rng, 0.42))
+    made.append(rusty(block([front, foot + rim, min(inner, far)], [front + proud, top - rim, max(inner, far)]), BOX_PANEL_PAINT, rng, 0.42))
+    edge = front + 0.08
+    for low, high_up in ((foot, foot + BOX_WORN_CM), (top - BOX_WORN_CM, top)):
+        made.append(rusty(block([edge - 0.3, low, min(near, far)], [edge, high_up, max(near, far)]), BOX_WORN_PAINT, rng, 0.5))
+    made.append(rusty(block([edge - 0.3, foot, min(near, near - inward * BOX_WORN_CM)], [edge, top, max(near, near - inward * BOX_WORN_CM)]), BOX_WORN_PAINT, rng, 0.5))
     out, high, in_from_edge = LINE_SCREW_CM
     lying = shapes.turn("z", -90.0)
     for up in (foot + in_from_edge, top - in_from_edge):

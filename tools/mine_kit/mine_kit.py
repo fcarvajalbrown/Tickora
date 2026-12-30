@@ -135,8 +135,8 @@ class Kit:
         raise ValueError(f"no piece is called {name}")
 
 
-def with_feet(spec, triangles):
-    return [own + feet for own, feet in zip(triangles, spec["timber"]["feet"]["triangles"])]
+def with_feet(spec, triangles, frames=1):
+    return [own + frames * feet for own, feet in zip(triangles, spec["timber"]["feet"]["triangles"])]
 
 
 def budget(spec, name):
@@ -155,7 +155,8 @@ def budget(spec, name):
     if parts[0] == "roof":
         return spec["roofs"]["kinds"][parts[1]].get("triangles", spec["roofs"]["triangles"])
     if parts[0] == "set":
-        return with_feet(spec, spec["timber"]["kinds"]["_".join(parts[1:-1])]["triangles"])
+        kind = spec["timber"]["kinds"]["_".join(parts[1:-1])]
+        return with_feet(spec, kind["triangles"], kind.get("frames", 1))
     if parts[0] == "quoin":
         return with_feet(spec, spec["timber"]["quoin"]["triangles"])
     if parts[0] == "packing":
@@ -360,7 +361,7 @@ def grit(told, size):
     longest, shortest = told["grain_pixels"]
     grain = waves(rng, size, longest, shortest)
     worn = walls.eased(waves(rng, size, size * 0.5, size * 0.08), -1.2, 0.8)
-    pits = walls.eased(waves(rng, size, 3.0 * longest, longest), *told["pits_from"])
+    pits = walls.eased(waves(rng, size, *told.get("pit_pixels", (3.0 * longest, longest))), *told["pits_from"])
     lines = np.abs(waves(rng, size, size * 0.4, size * 0.03))
     crack = (1.0 - walls.eased(lines, 0.0, told["crack_wide"])) * walls.eased(waves(rng, size, size * 0.6, size * 0.15), *told["cracks_from"])
     return grain * (0.4 + 0.6 * worn), pits, crack

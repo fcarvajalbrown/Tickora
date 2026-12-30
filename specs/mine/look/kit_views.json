@@ -71,6 +71,18 @@
   {"name": "k10_failing_set_stone", "row": 6.0, "column": 20.1, "yaw": 300, "pitch": -6, "light": "glow"},
   {"name": "k11_roof_slabs", "row": 13.0, "column": 2.0, "yaw": 0, "pitch": 12, "light": "glow"},
   {"name": "k12_hammer", "row": 1.0, "column": 8.9, "yaw": 60, "pitch": -30, "light": "glow"},
-  {"name": "k13_puddles", "row": 1.0, "column": 8.0, "yaw": 90, "pitch": -20, "light": "glow"}
+  {"name": "k13_puddles", "row": 1.0, "column": 8.0, "yaw": 90, "pitch": -20, "light": "glow"},
+  {"name": "q01_foot_oiled", "row": 10.0, "column": 11.0, "yaw": 60, "pitch": -30, "light": "glow"},
+  {"name": "q02_foot_oiled_corner", "row": 10.3, "column": 10.7, "yaw": 20, "pitch": -30, "light": "glow"},
+  {"name": "q03_post_foot", "row": 3.0, "column": 6.7, "yaw": 90, "pitch": -30, "light": "glow"},
+  {"name": "q04_cage", "row": 2.2, "column": 23.0, "yaw": 0, "pitch": -4, "light": "glow"},
+  {"name": "q05_cage_wall", "row": 1.45, "column": 23.1, "yaw": 0, "pitch": -6, "light": "glow"},
+  {"name": "q06_cage_foot", "row": 1.4, "column": 23.0, "yaw": 0, "pitch": -38, "light": "glow"},
+  {"name": "q07_log_ends", "row": 2.2, "column": 23.0, "yaw": 0, "pitch": 24, "light": "glow"},
+  {"name": "q08_damp", "row": 8.0, "column": 3.4, "yaw": 90, "pitch": -14, "light": "glow"},
+  {"name": "q09_cable_box", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": -2, "light": "glow"},
+  {"name": "q10_roof_edge", "row": 12.75, "column": 7.0, "yaw": 0, "pitch": 14, "light": "glow"},
+  {"name": "q11_beams", "row": 1.0, "column": 8.7, "yaw": 90, "pitch": 35, "light": "glow"},
+  {"name": "q12_hammer", "row": 1.0, "column": 8.9, "yaw": 60, "pitch": -30, "light": "glow"}
  ]
 }
