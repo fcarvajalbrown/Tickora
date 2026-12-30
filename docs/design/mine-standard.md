@@ -2290,3 +2290,50 @@ Nothing hashed changes, no triangle is added. Measuring the boards is work while
 1. **Read run 52580066815 of `ci` on `check/signs`.** Mend the build first. Expected red: the stored pictures, and the baked light if it holds the plaque that is gone.
 2. **A kit made before this has the old `marks/chalk.png`,** and `mine-pictures` copies the project's sheets without writing over: lay the new one into the kit by hand, or make the kit again.
 3. **Look at `05_ca_east` near 1580,715 and at `18_generator`.** Refuted if the cross lies over a gap or still reads as wood, or the sign cannot be read from three metres with the lantern.
+
+### Far light, people and the shade, after the eighteenth judge
+
+Pass 8, set dressing, and pass 9, light, with kit 43. Mended are his faults 2 and 3. Before and after: `work/night-look/mine-next/two-faults`; the trials are in `find` there.
+
+**Why far light looked cut out.** One thing was changed at a time in `04_floor_f_drain` and `05_ca_east`:
+
+| Changed | What the edge did |
+| --- | --- |
+| Shadows off | The same, to the eye |
+| Fog off | Brighter, every edge in the same place |
+| The fill of a far lamp on | The same |
+| Cone falloff and shade off | The upper edge on the wall became harder: it is the rim of the cone of 150 degrees |
+| The baked bounce carried further along the road | The patch joined the floor and posts round it |
+
+So the lamp's own cone is all the light there is. It is dark within about 2.5 m of the lamp, and from 18 m off a metre of floor is only a few pixels high, so a soft end looks like a line. The sides are the corners of the wall, behind posts that turn their dark side to the eye. In the boarded road the fog also took 94 parts of 100 from 7 m on.
+
+**What was done**
+
+- **Carried light.** The baked bounce falls to a fifth or less with each tile, so two tiles from a lamp it was black. `carried` in `look/bounce.rs` multiplies it by 4 for each tile from the lamp, in roads with the kit's lamps, ends at 12 m from the lamp, and does so only for places 5 to 11 m and more from the eye. What is near the player is as dark as before. It has the form and the walls of the baked light, so it leaks through no rock, and it adds no lamp, no shadow and no step on the card.
+- **The rim of the cone** is 0.3 wide where it was 0.14: `shade` in `look/places.rs`. The baked light was worked out again.
+- **The fog of the boarded road** ends at 15 m with 0.9, where it was 7 m with 0.94.
+
+**The shade.** `near_shade` and `near_shade_lining` are drawn for the shade that Rust turned. The lining was flat because one colour lay under a light far over the white point. Its painted corners now take it from bright beside the bulb to dim at the rim, with the instance white.
+
+**Who was here.** `look/belongings.rs`. Things of the kit are cut out of its groups by material and place, so no new model was needed; they stand on the kit's own floor. They are drawn only, cast no shadow, and are not in the baked light. Without the kit nothing is drawn.
+
+| Place | Things |
+| --- | --- |
+| (3, 8) south wall, and the floor of (3, 7): picture 14 | A trace chain with a horseshoe on nails, a coil, a flask; a dark streak where something was dragged to the wagon |
+| (13, 10) east wall: pictures 03 and 16 | A shoulder bag on the rail, an upturned box with a cup on it, a sack |
+| (11, 2) west wall: picture 02 | A jacket on a nail, a cap with its lamp under it, a flask, a pick |
+| (11, 2) east wall, beside the bucket: picture 15 | An open box with a dinner tin on it, a bottle |
+
+**Cost, by `--test cost`:** 209,628 triangles of 250,000 in the heaviest view, 237,222 in the shadow maps of 240,000, 631 draws of 900, 9 lamps of 10, 242 pieces with stains of 330, 0 pictures sent late. The frame time was not measured again: other programs drew on the card.
+
+**Open choices**
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How light reaches the floor between lamps | one more weak light at each lamp; the baked light carried further where the eye is far; as it was | the second. It costs no light, but it is not what a lamp really does, and the glow sinks as the player comes near | `carried` in `places.rs` to 1.0 |
+| The rim of the cone | 0.14, a drawn edge; 0.3; 0.5 | 0.3: soft, and the pool keeps its strength | `shade` in `places.rs`, then bake |
+| The boarded road's fog | ends at 7 m, 0.94; at 15 m, 0.9 | the second, so that the road can be seen to its next lamp | `fog_end`, `fog_density` in `places.rs` |
+| The dragged streak | none; dark and dry; wet or red | dark and dry: it says nothing about whose it is | `STREAKS` in `belongings.rs` |
+| Where the things stand | the four places above | those: the rows of `LEFT` | `LEFT` in `belongings.rs` |
+
+**Still to be seen:** the walk towards a far lamp in motion. A test holds that the carried light changes in small steps, but nobody has watched it.
