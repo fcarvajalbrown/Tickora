@@ -367,7 +367,36 @@ Flat seats, wood that does not repeat, real small parts, one sharpness. Level pa
 
 **Not the kit's:** the dark panel in 18 is `dress_coal_face`, in the old picture `coal`, and the timbers before it are `near_logs`; the splinters in 19 are `near_wagon_wreck`; the lamp shade was not looked into, it is another agent's.
 
+## Kit 45
+
+Even wood, plaster that breaks, props that hold. Level passes 6 and 7. From `work/night-look/judge19/judgement.md` (6 of 10), faults 2, 3 and 4. **The Bunker:** beams have fine sharp grain, paler worn edges and dirt at their joints (`steam-4`); plaster cracks, lifts and crumbles round a break (`steam-0`).
+
+**State: the kit's 113 tests pass here. The pieces were made here and drawn face on by `wood_sheet.py`, with their real pictures and one light. Nobody has seen them in the game or in Blender.**
+
+**Why timber looked smeared. Not the scale:** beams, posts and boards all have 13 to 19 pixels of wood picture a centimetre, along and across (`wood_sheet.py` prints it for every piece). Drawn with one plain paint the same beam is sharp from end to end. The clouds were **painted on the corners of the mesh**: brown, grey, soot and wet in waves of 13 to 70 cm, on corners 11 to 20 cm apart on beams and up to 68 cm on sawn posts, so each patch faded across whole triangles. A smaller part came from soft streaks which the kit drew into the picture of wood. Beams showed it most because soot had made them about four times darker than posts.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Cloudy, soft wood, 01, 09, 12 | See above | Slow, weak changes only (7 per cent, 61 cm and more); dirt at the foot, under the beam, at the head of a post and where a beam lies on it. Beams give back about 1.6 times the light they did, posts 1.06 | `island_tone` in `wood.py` |
+| Soft picture | Streaks, and broad light and dark patches of the scan | Streaks a third as strong, 65 per cent of the broad patches taken out, grain sharpened | `kit_wood` in `kit.json`, `calmed` in `mine_kit.py` |
+| No worn edges on squared timber | Only edges under 1.4 cm wide were pale, those of a post are wider | Width follows the thickness of the timber | `with_worn_edges` |
+| Black ends on the logs over a cap, 12 | Wood picture, blackened | Year rings from the sheet of small things, near the eye only | `ringed` in `wood.py` |
+| Holes like stickers, 12 | One noise cut at one height gave the same slanted form again and again | Each wall has two or three pieces of unlike kind: one that rises from the floor, a narrow strip, a small chip. Plaster 2.6 cm thick with a slanting broken side, lifted up to 1.1 cm at the rim, cracks from the rim, crumbs on the ground. No holes in the upper walls | `plaster_*` in `rock.py` |
+| Props in the air and black slab, 02; crossed boards, 17; flat roof slabs, 15 | **All one piece of this kit, `look_litter_weak`**, laid where a roof can fall. It copied the old mesh: a prop beside the beam, half a post in the air, one hull of stone over two metres wide, a slab that ended 20 cm under the roof | A cracked beam in two halves, blocks from it to the roof, one sound post, one broken post whose halves meet, a raking prop under the beam, wedges. Six separate slabs that go into the roof | `failing_set`, `hanging_slab` in `litter.py` |
+| Mirrored puddles, 01 and 05 | **Also this kit, `look_floor_damp`**: both ruts filled where one noise was low | Each side has its own, as in the other roads | `unlike` in `kit.json` |
+| Pale stick, 01 | By reading: the handle of the hammer in `look_road_things_a` | A third darker, more coal | `sledge` in `kit.json` |
+
+**Not the kit's:** the blurred post behind the bell in 12 is the part `timber` of `near_landing`, which `tools/near_things/build.py` takes over from the old `lift_landing`. It is a box with 12 triangles in the old wood. The timber in 18 is `near_logs`.
+
+**Cost, counted on every laid piece:** near 2,193,174 to 2,179,176 triangles, middle 776,759 to 770,937, far 245,508 as before; the far form of the weak roof 240 to 230. Seen from the worst tile in all directions with nothing hidden the laid pieces gain 1,019, and a weak roof 1,516 near. So the heaviest view is at most about 219,600 of 250,000, and the shadow maps do not grow. At most 14 more draws, for the ends of logs. **This is a reckoning, not the game's test.** No picture is new.
+
+**Look first at:** `k01` to `k13` in `kit_views.json`. `draw_mine.py` lays the weak roofs now, which it never did. Doubts: beams too light; wood too clean now without clouds; slabs that hang low under the roofs at 242 to 260 cm, seen from below; crumbs that float where the ground is lower than reckoned. The baked light must be made again.
+
 ## Next step
+
+**Kit 45 first:** the newest run of `art` on `overnight/art-wood`, job `kit`; the views `k01` to `k13`. Then bake the light and draw 01, 02, 05, 09, 12, 15 and 17.
+
+What follows is of kit 44 and before.
 
 **Kit 44 first:** the newest run of `art` on `overnight/art-wood`, job `kit`; the views `n01` to `n14`. Then bake the light again and draw all nineteen places: the wood, plaster and mud give back other light than before. Look at walls of brick from the side, and at mud from afar for a pattern that comes back each metre.
 

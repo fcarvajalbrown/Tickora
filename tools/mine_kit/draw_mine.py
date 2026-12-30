@@ -15,6 +15,7 @@ REACH_TILES = 11
 SMOOTHNESS = 0.25
 PLAIN_SPECULAR = 0.5
 RAILS = {"straight": "look_rail_a", "swerve": "look_rail_swerve", "curve": "look_rail_curve"}
+WEAK_ROOF = "look_litter_weak"
 LIGHTS = {"lit": ("bulbs", "open"), "glow": ("open",), "lamp": ("open",), "torch": ("shut", "spill"), "new": ("open",)}
 SPILL = 45.0
 SIDES = ((-1, 0), (0, 1), (1, 0), (0, -1))
@@ -262,6 +263,8 @@ def build(table, shelf, eye, way):
         ending = level_of(table, away)
         for name, dx, dy, z, yaw in pieces:
             shelf.put(name + ending, placed(x + dx, y + dy, z, yaw))
+        if key in table["fallen"]:
+            shelf.put(WEAK_ROOF + ending, placed(x, y, 0.0, table["fallen"][key][0][4]))
         if tile in way:
             found = rail_on(way, way.index(tile))
             if found:
