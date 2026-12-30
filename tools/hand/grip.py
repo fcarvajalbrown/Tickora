@@ -12,7 +12,7 @@ WIDE_STEP = 5
 PALM_GIVES_M = -0.002
 DEEPEST_M, DEPTH_STEP_M = 0.05, 0.00025
 MOST = (80, 110, 76)
-BEHIND_IS_ENOUGH_M = 0.008
+BEHIND_IS_ENOUGH_M = 0.014
 GAPS_COUNT = 0.3
 OUTER_PART = 0.35
 MOST_TILT = 45
@@ -120,9 +120,9 @@ class Finger:
         behind = max(float(points[self.parts[2], 0].min()), -BEHIND_IS_ENOUGH_M)
         return behind + GAPS_COUNT * sum(max(gap, 0.0) for gap in gaps)
 
-    def close(self, at_the_knuckle=MOST[0]):
+    def close(self, at_the_knuckle=MOST[0], gives=FINGER_GIVES_M):
         limits = (at_the_knuckle, *MOST[1:])
-        self.deepest = min(FINGER_GIVES_M, self.gaps(self.bent((0, 0, 0)))[0])
+        self.deepest = min(gives, self.gaps(self.bent((0, 0, 0)))[0])
         best = min(product(*(range(0, most + 1, WIDE_STEP) for most in limits)), key=self.looseness)
         near = [range(max(bend - WIDE_STEP, 0), min(bend + WIDE_STEP, most) + 1) for bend, most in zip(best, limits)]
         best = min(product(*near), key=self.looseness)
@@ -151,11 +151,11 @@ def tilted_over(flesh, on_bar, bar, ahead, up, spec):
     return degrees, level, near
 
 
-def fold_thumb(flesh, normal, ahead, bars, bar, radius):
+def fold_thumb(flesh, normal, ahead, bars, bar, spec):
     along = np.array(bar) * BAR_REACH_M
     starts = np.array([np.array(on_bar) - along for on_bar in bars])
     ends = np.array([np.array(on_bar) + along for on_bar in bars])
-    Thumb(flesh, normal, ahead, bar, (starts, ends), radius).fold()
+    Thumb(flesh, normal, ahead, bar, (starts, ends), spec["bar"]).fold(spec["thumb_bends"], spec["thumb_over"])
 
 
 def straighten_wrist(rig, side, bar, level, spec):
@@ -194,9 +194,9 @@ def close_on_a_bar(rig, signs, side, skin, spec):
     side_by_side(bones, side, bar, ahead, up, spec["gather"])
     knuckles = sum(heads, Vector()) / len(heads) + ahead * spec["past_the_knuckles"]
     on_bar = laid_in_the_palm(flesh, knuckles, bar, up, spec["bar"], spec["under_the_knuckles"])
-    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger]) for finger in FINGERS}
+    bends = {finger: Finger(flesh, finger, on_bar, bar, ahead, up, spec["bar"]).close(spec["at_the_knuckle"][finger], spec["flesh_gives"]) for finger in FINGERS}
     tilt, level, near = tilted_over(flesh, on_bar, bar, ahead, up, spec)
-    fold_thumb(flesh, normal, ahead, (on_bar, near), bar, spec["bar"])
+    fold_thumb(flesh, normal, ahead, (on_bar, near), bar, spec)
     hand = bones[f"metacarpal2.{side}"].matrix.copy()
     held, lies = hand.inverted() @ on_bar, hand.to_3x3().inverted() @ bar
     straighten_wrist(rig, side, bar, level, spec)

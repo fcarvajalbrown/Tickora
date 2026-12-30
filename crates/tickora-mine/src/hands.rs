@@ -1838,6 +1838,7 @@ mod tests {
     #[test]
     fn four_fingers_side_by_side_touch_the_bar_and_come_back_under_it() {
         const LONG_FINGERS: std::ops::RangeInclusive<usize> = 1..=2;
+        const THUMB_COMES_FROM_BEHIND_CM: f64 = -2.6;
         let [arm, can] = carried_can();
         let bar = Bar::of(can);
         assert!(bar.half.iter().all(|half| (0.7..1.3).contains(half)));
@@ -1852,6 +1853,7 @@ mod tests {
                 let gap = least(&|at| bar.gap(*at));
                 (across, gap, least(&|at| at[1]), -least(&|at| -at[1]))
             })
+            .filter(|(_, _, behind, _)| *behind > THUMB_COMES_FROM_BEHIND_CM)
             .collect();
         fingers.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert_eq!(fingers.len(), 4, "{fingers:?}");
