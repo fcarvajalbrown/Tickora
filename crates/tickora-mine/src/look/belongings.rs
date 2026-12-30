@@ -80,8 +80,8 @@ const SHOULDER_BAG: Thing = Thing::Cut(Cut {
     along: [-75.0, -30.0],
     high: [70.0, 160.0],
 });
-const RED_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [1.35, 0.52, 0.38]);
-const DARK_RED_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [0.62, 0.2, 0.15]);
+const CANVAS_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [1.3, 1.16, 0.88]);
+const DIRTY_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [0.62, 0.66, 0.5]);
 const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.75, 1.25, 2.3]);
 const CAP: Thing = Thing::Made("near_cap");
 const DINNER: Thing = Thing::Made("near_dinner");
@@ -106,12 +106,12 @@ const LEFT: &[Left] = left![
         COIL -62.0 5.0 Rests::Ground, 24.0;
         FLASK -28.0 9.0 Rests::Ground, -35.0;
     13, 10, EASTERN_WALL:
-        RED_BAG 52.0 18.0 Rests::Nail(134.0), 0.0;
+        CANVAS_BAG 52.0 18.0 Rests::Nail(134.0), 0.0;
         UPTURNED_BOX 84.0 4.0 Rests::Ground, 6.0;
         CUP 88.0 10.0 Rests::Above(21.0), 40.0;
         SACK 26.0 6.0 Rests::Ground, -10.0;
     6, 20, WESTERN_WALL:
-        DARK_RED_BAG -140.0 2.0 Rests::Nail(152.0), 0.0;
+        DIRTY_BAG -140.0 2.0 Rests::Nail(152.0), 0.0;
         FLASK -122.0 8.0 Rests::Ground, 20.0;
         COIL -132.0 22.0 Rests::Ground, -15.0;
     11, 2, WESTERN_WALL:

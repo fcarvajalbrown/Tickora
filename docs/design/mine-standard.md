@@ -2373,8 +2373,8 @@ On the rock beside the lantern: brightness 138 to 126, relief 0.114 to 0.132; to
 | --- | --- |
 | 02 | The coat, bluer, with a light |
 | 14 | The broken wagon, with a light on the side the player sees |
-| 16, seen in 03 too | The shoulder bag, dyed red, with a light |
-| 17 | The same bag in dark red on the west wall of (6, 20), with a flask and a coil. No light: the lantern does it |
+| 16, seen in 03 too | The shoulder bag in pale canvas, with a light |
+| 17 | The same bag, dirtier, on the west wall of (6, 20), with a flask and a coil. No light: the lantern does it |
 
 **Water.** The stain of `15` had a hard edge because the paint of the floor falls within one step of the mesh. `soften` spreads it over its neighbours, on limewash and damp floors only, and the pools of limewash are 0.8 as deep. The rim of a floor's tile is not touched, so tiles still meet. `POOL_EDGE` is as it was. The mirrored puddles of `01` and `05` are the kit's paint and are mended in kit 45; there `soften` comes on top, so look whether they are still deep enough.
 
@@ -2390,5 +2390,5 @@ On the rock beside the lantern: brightness 138 to 126, relief 0.114 to 0.132; to
 | --- | --- | --- | --- |
 | How a near wall gets relief | a weaker lantern alone; stronger relief alone; both, a little | both: a weaker lantern alone darkened `03` and `11` | `RAISED`; the three numbers in `LANTERN` and `light.json` |
 | Lights without a lamp at the goals | none; three small ones; a real lamp | three small ones: a new lamp would change what the rules call lit | empty `GOALS` |
-| Red for the bag | undyed; red; another colour | red, though the fuel can is red too, and a player may take the bag for something to pick up | `RED_BAG`, `DARK_RED_BAG` |
+| Colour of the bag | red; pale canvas; another colour | pale canvas, for only the fuel can is red: a red bag looks like something to pick up | `CANVAS_BAG`, `DIRTY_BAG` |
 | The stain of `15` | hard; soft and shallow; gone | soft and shallow | `SOFT_FLOORS`, `SHALLOW_FLOOR` |
