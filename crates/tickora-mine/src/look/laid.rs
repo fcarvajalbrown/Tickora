@@ -13,6 +13,7 @@ use super::belongings;
 use super::chalk::{self, RoadNumber};
 use super::gallery::{Rail, rail_on};
 use super::marks::{self, Spot, Standing};
+use super::mended;
 use crate::grid::{Grid, Tile};
 
 pub const SWITCH: &str = "TICKORA_MINE_KIT";
@@ -29,7 +30,7 @@ const STAND_INS: [(&str, &str); 3] = [
     ("dress_planks_", "look_lagging_patch_"),
     ("dress_pipe", "look_litter_pipe"),
 ];
-const PUDDLE: &str = "dress_puddle_";
+const GIVES_WAY: [&str; 2] = ["dress_puddle_", "dress_coal_face"];
 const CLEARED: [&str; 3] = ["dress_rubble_", "dress_planks_", "dress_pipe_stub"];
 const LAGGING: &str = "look_lagging_";
 const BOARDS: &str = "look_wall_boards_";
@@ -295,7 +296,10 @@ fn load(folder: &Path) -> Result<Kit, String> {
     for warning in set.warnings() {
         eprintln!("{SWITCH}: {warning}");
     }
-    let mut table = read(TABLE, |name| set.meshes.get(name).cloned())?;
+    let mut table = read(TABLE, |name| {
+        let mesh = set.meshes.get(name)?.clone();
+        Some(mended::mesh(name, mesh))
+    })?;
     stain(&mut table, &set);
     if table.tiles.is_empty() {
         return Err(format!("{} holds no tile of the kit", folder.display()));
@@ -319,10 +323,12 @@ fn load(folder: &Path) -> Result<Kit, String> {
             textures.insert(bumps_picture_name(name), image.clone());
         }
     }
+    let mut materials = set.materials;
+    mended::materials(&mut materials);
     Ok(Kit {
         table,
         textures,
-        materials: set.materials,
+        materials,
     })
 }
 
@@ -496,7 +502,7 @@ impl Kit {
         let place = (tile.row, tile.column);
         let is_cleared = side.is_some_and(|side| self.table.cleared.contains(&(place, side)));
         let gives_way = is_cleared && CLEARED.iter().any(|start| name.starts_with(start));
-        if gives_way || name.starts_with(PUDDLE) {
+        if gives_way || GIVES_WAY.iter().any(|start| name.starts_with(start)) {
             return StandIn::LeftOut;
         }
         let Some((old, new)) = STAND_INS.iter().find(|(old, _)| name.starts_with(old)) else {

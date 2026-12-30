@@ -11,6 +11,7 @@ pub mod grading;
 mod hung;
 mod laid;
 mod marks;
+mod mended;
 pub(crate) mod near;
 mod places;
 mod real;
