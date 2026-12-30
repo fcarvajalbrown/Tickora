@@ -16,6 +16,7 @@ HALF_CM = 150.0
 POST_OUT_CM = 131.0
 CAP_TOP_CM = 215.0
 LAMP_CM = 220.0
+UNLIKE_ROUND_A_TILE = (0, 1, 2, 1)
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
 
@@ -276,12 +277,12 @@ def all_sets(mine, levels):
 def quoins_of(mine, tile):
     found = []
     count = mine.spec["timber"]["quoin"]["variants"]
+    first = chance(tile[0], tile[1], 17)
     for index, rock in enumerate(mine.rock_corners(tile)):
         if not rock:
             continue
         row, column = CORNERS[index]
-        pick = chance(tile[0], tile[1], index, 17)
-        found.append([f"look_quoin_{letter(pick % count)}", -row * POST_OUT_CM, column * POST_OUT_CM, 0.0, (45.0 + 90.0 * index + 180.0) % 360.0])
+        found.append([f"look_quoin_{letter((first + UNLIKE_ROUND_A_TILE[index]) % count)}", -row * POST_OUT_CM, column * POST_OUT_CM, 0.0, (45.0 + 90.0 * index + 180.0) % 360.0])
     return found
 
 

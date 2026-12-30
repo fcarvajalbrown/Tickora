@@ -44,6 +44,20 @@
   {"name": "j19_wagon", "row": 3.1, "column": 7.55, "yaw": 90, "pitch": -40, "light": "glow"},
   {"name": "h01_heads", "row": 1.0, "column": 8.9, "yaw": 60, "pitch": 18, "light": "glow"},
   {"name": "h02_heads", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": 18, "light": "glow"},
-  {"name": "h03_feet", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": -32, "light": "glow"}
+  {"name": "h03_feet", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": -32, "light": "glow"},
+  {"name": "n01_post_top", "row": 7.6, "column": 7.0, "yaw": 305, "pitch": 0, "light": "glow"},
+  {"name": "n02_post_tops_far", "row": 7.6, "column": 7.0, "yaw": 280, "pitch": 8, "light": "glow"},
+  {"name": "n03_prop", "row": 6.0, "column": 20.1, "yaw": 300, "pitch": -6, "light": "glow"},
+  {"name": "n04_corner_post", "row": 3.0, "column": 6.7, "yaw": 110, "pitch": -34, "light": "glow"},
+  {"name": "n05_roof_poles", "row": 1.0, "column": 8.7, "yaw": 90, "pitch": 35, "light": "glow"},
+  {"name": "n06_cable_box", "row": 12.0, "column": 2.1, "yaw": 300, "pitch": -2, "light": "glow"},
+  {"name": "n07_cable_box_in_rock", "row": 13.0, "column": 8.4, "yaw": 60, "pitch": -6, "light": "glow"},
+  {"name": "n08_torn_track", "row": 3.0, "column": 6.9, "yaw": 90, "pitch": -34, "light": "glow"},
+  {"name": "n09_limewash", "row": 12.0, "column": 2.1, "yaw": 290, "pitch": -10, "light": "glow"},
+  {"name": "n10_lost_plaster", "row": 2.2, "column": 23.0, "yaw": 0, "pitch": -4, "light": "glow"},
+  {"name": "n11_old_plaster", "row": 13.0, "column": 9.3, "yaw": 70, "pitch": -6, "light": "glow"},
+  {"name": "n12_mud", "row": 10.0, "column": 11.4, "yaw": 270, "pitch": -26, "light": "glow"},
+  {"name": "n13_puddles", "row": 13.0, "column": 2.0, "yaw": 0, "pitch": -20, "light": "glow"},
+  {"name": "n14_heap", "row": 3.1, "column": 7.55, "yaw": 90, "pitch": -30, "light": "glow"}
  ]
 }

@@ -338,7 +338,40 @@ Level passes 6 and 7. From `work/night-look/judge17/judgement.md` (places 6.5 of
 
 **Triangles, counted:** the third form of every set and corner post gains none, so the shadow maps stay as they were. Near and middle, all sets within 18 m in every direction gain at most 8,812 (from 13,6). One more surface is drawn for each near set, for its collar.
 
+## Kit 44
+
+Flat seats, wood that does not repeat, real small parts, one sharpness. Level passes 6 and 7. From `work/night-look/judge18/judgement.md` (6 of 10), faults 1, 4 and 5. **The Bunker:** beams meet cleanly with worn edges (`steam-4`); plaster is plain, but its grain stays even and broken plaster has depth (`steam-0`).
+
+**State: the kit was made on this computer and drawn with the game's own `mine_shot`, built for kit 43; the tests of the kit pass.** The baked light in those pictures is that of kit 43. What each fault was made of was found with `mine_shot --pick`.
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Jagged post tops, 09 | A round beam was pushed into a post, and the two curves cut each other | The beam has a flat seat, 2.6 cm deep, from the post to its end; the post ends in it, with an uneven rim and one chip | `Seat`, `seated`, `sunk_and_notched` in `wood.py` |
+| Same knots on every post | The picture of wood began at the same place on every pole and came back every 70 cm with four dark cuts | Each piece has the picture at a place, a turn, a scale and a slant of its own; the four cuts are healed out of the picture | `grain_of_its_own` in `wood.py`, `healed` in `mine_kit.py` |
+| Neighbouring corner posts alike | Drawn by chance from three | Two that share a side of a tile always differ | `quoins_of` in `lay.py` |
+| Blunt pole ends, 06 | The poles of the boarded roof, 7 sides and a flat cut | 12 sides and a worn rim; also the logs on a cap | `log` in `wood.py`, `lagging` in `road.py` |
+| Post that ends in a point, 13 | Not a post: the loose plank before the corner post, cut off at the floor | The plank is gone; the corner post has a collar of dirt. Its collar used to lie 115 cm away from it | `quoin`, `collar` |
+| Two pieces pushed together, 17 | The thin prop of a bent cap touched its post | Its foot stands 28 cm from the post in place of 19 | `PROP_FOOT_CM` in `wood.py` |
+| Plain cable box, ribbon wires, 02, 03, 09 | A block of one colour, a wire of 4 sides, both under an even gloss | A body, a lid with a raised plate, screws, a gland for each wire, rust; wires of 7 sides, thinner | `cable_box` in `road.py` |
+| Flat rails, pancakes, 13 | The head was 6 cm wide and hid the web, there was no foot, and the torn track lay on a patch of ground of its own | Head 3.7, web 1.2, foot 6.4 cm, with chairs and spikes; the patch is gone and the track lies on the floor | `HEAD`, `small_iron`, `WRECK_*` in `track.py` |
+| Blurred plaster, limewash and mud, 02, 12, 16, 18 | The scans are soft, and mud was laid once in 150 cm | Sand, pits and hairline cracks in both pictures and their relief; mud once a metre, plaster once in 75 cm, gloss 0.1 to 0.2 | `grit` in `kit.json`, `gritted` in `mine_kit.py` |
+| Brick holes printed on, 12 | Two pictures faded into each other | Plaster is cut through in fewer, larger pieces, 1.9 cm deep, with a side, a dirty rim and a shadow | `plaster_losses`, `limed`, `lip` in `rock.py` |
+| Puddles like stickers, 15 | Water and dry ground met within 10 cm on one level | A dark damp edge round them; 2.2 cm deep | `halo`, `wet_edge`, `hollow_cm` in `kit.json` |
+| Sharp heap, 19 | Heaps rose in a straight line to the wall | Blunt on top | `HEAP_BLUNT` in `rock.py` |
+
+**Cost, by the game's own test of the heaviest view:** 216,543 triangles of 250,000 (kit 43: 215,253), shadow maps 237,174 of 240,000 (237,222), 630 draws of 900 (631), 242 pieces with stains of 330 (239). No picture is new. The time of a frame is not measured.
+
+**Limits of single pieces raised**, for the forms above: feet of a set near 420 to 850 and middle 150 to 480, cable near 640 to 1,350 and middle 420 to 480, logs on a cap 1,100 to 1,250, boarded roof 2,600 to 3,600, rail 2,600 to 2,900, brick walls 2,000 to 6,200 and middle 800 to 1,700.
+
+**Still wrong:** the edge of a puddle is still crisp, for the renderer sets it within a narrow band of the picture's height (`POOL_EDGE`); the roof slabs in 15 and the dark block in 02 at 180,70 are `look_litter_weak`, not touched; the box in 03 sits half in bulging rock.
+
+**Not the kit's:** the dark panel in 18 is `dress_coal_face`, in the old picture `coal`, and the timbers before it are `near_logs`; the splinters in 19 are `near_wagon_wreck`; the lamp shade was not looked into, it is another agent's.
+
 ## Next step
+
+**Kit 44 first:** the newest run of `art` on `overnight/art-wood`, job `kit`; the views `n01` to `n14`. Then bake the light again and draw all nineteen places: the wood, plaster and mud give back other light than before. Look at walls of brick from the side, and at mud from afar for a pattern that comes back each metre.
+
+What follows is of kit 42 and before.
 
 **Kit 42 first:** the newest run of `art` on `overnight/art-wood`, job `kit`. Its tests were written and not run: read them before the pictures. Most likely to fail: the number of triangles of a near limed wall, the stretch of the picture on it, and the share of the largest loss. Then draw the game at 02, 03, 12, 13, 15, 16 and look for: thin cracks of light along the cut edge of the lime, crack lines that hang before the wall, boxes that look like a pair every three metres, a log that goes through the leaning plank in 16.
 

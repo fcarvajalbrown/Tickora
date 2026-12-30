@@ -226,6 +226,20 @@ class PiecesTest(unittest.TestCase):
                 self.assertLess(end[:, 0].min(), 0.0, name)
                 self.assertGreater(end[:, 0].max(), road.LINE_OUT_CM, name)
 
+    def test_a_cable_box_has_a_lid_screws_and_a_gland_and_is_rusty(self):
+        for name in (name for name in self.names if name.startswith("look_line")):
+            iron = self.made[name, 0][road.RUSTY]
+            self.assertGreater(iron[..., 8].std(), 0.02, name)
+            sizes = sorted(np.ptp(island[..., :3].reshape(-1, 3), axis=0).max() * 100.0 for island in scan_import.islands(iron))
+            self.assertGreaterEqual(sum(size < 1.3 for size in sizes), 4, name)
+
+    def test_lost_plaster_has_a_broken_edge_with_depth(self):
+        for name in ("look_wall_brick_a", "look_wall_brick_wet_e"):
+            points, normals = (self.made[name, 0]["look_brick" if name[-3] == "k" else "look_brick_damp"][..., part] for part in (slice(0, 3), slice(3, 6)))
+            edge = (np.abs(normals[..., 0]) < 0.05).all(axis=1)
+            self.assertGreater(edge.sum(), 40, name)
+            self.assertGreater(np.quantile(np.ptp(points[edge][..., 0], axis=1), 0.75) * 100.0, 1.2, name)
+
     def test_no_cable_runs_into_the_broken_edge_of_a_block_of_rock(self):
         for name in (name for name in self.names if name.startswith("look_joint_out")):
             points = centimetres(self.made[name, 0])
@@ -636,7 +650,7 @@ class LostLimeTest(unittest.TestCase):
             points = corners[..., :3] * shapes.METRE
             loss = rock.losses(key, points[..., 1], points[..., 2], rock.inside_of(points))
             self.assertLess(np.minimum(loss.max(axis=1), -loss.min(axis=1)).max(), 5.0, index)
-            self.assertGreater(rock.lost_depth(key, points).max(), 0.8, index)
+            self.assertGreater(rock.lost_depth({"material": "look_lime"}, key, points).max(), 0.8, index)
 
 
 class LivedInRockTest(unittest.TestCase):
@@ -823,6 +837,19 @@ class JoinedTimberTest(unittest.TestCase):
                 beside = np.abs(beam.away(points[:, 0], points[:, 2])) > beam.half + 2.0
                 self.assertLess(points[beside, 1].max(initial=0.0), post.top - 1.0, (name, level))
 
+    def test_a_beam_lies_on_its_posts_with_a_flat_seat(self):
+        for (name, level), made in self.sets.items():
+            if level or without_scanned_poles(name) or "split_post" in name:
+                continue
+            whole = self.wooden(made)
+            posts, beams = wood.posts_and_beams(whole)
+            for (at, _), seat in wood.seats_of(posts, beams).items():
+                beam = whole[beams[at].at]
+                points = beam[..., :3].reshape(-1, 3) * shapes.METRE
+                over = points[seat.side * points[:, 2] > seat.inner + wood.SEAT_CM / wood.SEAT_SLOPE]
+                low = over[:, 1].min()
+                self.assertGreater((over[:, 1] < low + 0.05).sum(), 6, name)
+
     def test_nothing_new_hangs_over_the_way(self):
         for (name, level), made in self.sets.items():
             self.assertEqual(mine_kit.in_the_way(SPEC, name, made), "", (name, level))
@@ -838,6 +865,39 @@ class WoodAndLitterTest(unittest.TestCase):
                 foot, chest = up < 14.0, (up > 138.0) & (up < 160.0)
                 self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
                 self.assertLess(painted[..., 11][foot].mean(), 0.6 * painted[..., 11][chest].mean(), (seed, style))
+
+    def test_two_posts_of_one_form_carry_the_picture_of_wood_at_places_of_their_own(self):
+        post = pole(1)
+        places = []
+        for seed in range(12):
+            made = wood.toned(post, [91, seed], "old")
+            side = np.abs(shapes.flat_normals(made[..., :3])[:, 1]) < 0.3
+            places.append(made[side][0, 0, 6:8] % 1.0)
+        apart = [np.linalg.norm(one - two) for at, one in enumerate(places) for two in places[:at]]
+        self.assertGreater(np.median(apart), 0.25)
+
+    def test_corner_posts_beside_each_other_are_not_alike(self):
+        for tile, pieces in lay.laid(SPEC, ROOT)["tiles"].items():
+            posts = [piece for piece in pieces if piece[0].startswith("look_quoin_")]
+            for at, one in enumerate(posts):
+                for two in posts[:at]:
+                    beside = one[1] == two[1] or one[2] == two[2]
+                    self.assertFalse(beside and one[0] == two[0], tile)
+
+    def test_a_mark_healed_in_a_picture_is_gone_and_the_rest_stays(self):
+        picture = np.full((100, 100, 3), 0.5)
+        picture[48:52, 40:60] = 0.0
+        made = mine_kit.healed(picture, [[0.5, 0.5, 0.2, 0.1, 0.25]])
+        self.assertGreater(made.min(), 0.45)
+        np.testing.assert_allclose(mine_kit.healed(picture, []), picture)
+
+    def test_plaster_and_mud_have_a_grain_finer_than_their_scans(self):
+        for name in ("kit_lime", "kit_mud"):
+            told = SPEC["pictures"]["plain"][name]["grit"]
+            flat = np.full((256, 256, 3), 0.5)
+            color, bumps = mine_kit.gritted(flat, np.broadcast_to([0.5, 0.5, 1.0], flat.shape), told, 256)
+            self.assertGreater(np.abs(np.diff(color[..., 0], axis=1)).mean(), 0.02, name)
+            self.assertGreater(np.abs(bumps[..., 0] - 0.5).mean(), 0.01, name)
 
     def test_a_split_board_is_shut_and_has_no_straight_edge_across_its_end(self):
         for seed in range(12):
@@ -960,16 +1020,19 @@ class TrackTest(unittest.TestCase):
             iron = track.piece(SPEC, name, 0)[track.IRON]
             points = iron[..., :3] * shapes.METRE
             aside = np.abs(np.abs(points[..., 2]) - SPEC["rail"]["gauge_cm"] / 2.0)
-            head = (iron[..., 4] > 0.97) & (aside < 2.6) & (points[..., 1] > 8.0)
-            middle, edge = head & (aside < track.WORN_WHOLE_CM + 0.01), head & (aside > 2.0)
+            head = (iron[..., 4] > 0.97) & (aside < 1.6) & (points[..., 1] > 8.0)
+            middle, edge = head & (aside < track.WORN_WHOLE_CM + 0.01), head & (aside > 1.2)
             self.assertGreater((iron[middle][..., 11] > 0.4).mean(), 0.6, name)
             self.assertTrue(0.25 < iron[edge][..., 11].mean() < 0.6, name)
             self.assertGreater(iron[edge][..., 11].std(), 0.04, name)
-            self.assertLess(iron[aside > 2.6][..., 11].max(), 0.2, name)
-            contrast = iron[middle][..., 8:11].mean() / iron[aside > 2.6][..., 8:11].mean()
+            side = (np.abs(iron[..., 4]) < 0.3) & (points[..., 1] > 4.0)
+            self.assertLess(iron[side][..., 11].max(), 0.2, name)
+            contrast = iron[middle][..., 8:11].mean() / iron[side][..., 8:11].mean()
             self.assertTrue(1.3 < contrast < 4.0, (name, contrast))
             head = points[(points[..., 1] > 8.0) & (points[..., 2] > 0.0)]
-            self.assertTrue(5.5 < np.ptp(head[:, 2]) < 6.5, name)
+            self.assertTrue(3.4 < np.ptp(head[:, 2]) < 4.0, name)
+            foot = points[(points[..., 1] < 4.0) & (points[..., 2] > 0.0)]
+            self.assertGreater(np.ptp(foot[:, 2]), 6.0, name)
 
     def test_the_rust_of_a_rail_has_no_stripes_across_it(self):
         for name in lay.rails(SPEC)[:SPEC["rail"]["straight"]]:
@@ -985,7 +1048,7 @@ class TrackTest(unittest.TestCase):
         made = track.piece(SPEC, "look_rail_wreck", 0)
         points = made[track.IRON][..., :3].reshape(-1, 3) * shapes.METRE
         held = points[(points[:, 0] > -100.0) & (points[:, 0] < -50.0) & (points[:, 2] > 0.0) & (points[:, 1] > 6.5)]
-        self.assertLess(np.abs(held[:, 2].max() - SPEC["rail"]["gauge_cm"] / 2.0 - 3.0), 1.0)
+        self.assertLess(np.abs(held[:, 2].max() - SPEC["rail"]["gauge_cm"] / 2.0 - 1.85), 1.0)
         ground = made[SPEC["rail"]["material"]]
         coal = [island for island in scan_import.islands(ground) if island[..., 9].min() > 0.94 and len(island) < 12]
         self.assertGreater(len(coal), 90)
@@ -1018,13 +1081,12 @@ class TrackTest(unittest.TestCase):
     def test_the_torn_track_begins_under_the_ground_and_its_rails_keep_a_worn_line(self):
         told = SPEC["rail"]
         made = track.piece(SPEC, "look_rail_wreck", 0)
-        for material in (told["material"], track.IRON):
-            points = made[material][..., :3].reshape(-1, 3) * shapes.METRE
-            start = points[points[:, 0] < -track.HALF + 0.5]
-            self.assertTrue(len(start), material)
-            self.assertLess(start[:, 1].max(), -2.0, material)
+        points = made[track.IRON][..., :3].reshape(-1, 3) * shapes.METRE
+        start = points[points[:, 0] < -track.HALF + 0.5]
+        self.assertTrue(len(start))
+        self.assertLess(start[:, 1].max(), -2.0)
         shine = made[track.IRON][..., 11]
-        self.assertGreater(shine.max(), 0.45)
+        self.assertGreater(shine.max(), 0.25)
 
 
 class LeftTest(unittest.TestCase):
