@@ -315,6 +315,29 @@ Level pass 7. From `work/night-look/judge16/judgement.md` (places 6.5 of 10), fa
 
 **Triangles, reckoned:** far forms the same number, so the shadow maps stay at 236,360. Near, a limed wall may grow from about 2,000 to 4,500 (limit 6,000), a high packing to 1,088, a weak roof to at most 3,800. `laid.json` is the same.
 
+## Joined timber, buried feet, a worn track, kit 43
+
+Level passes 6 and 7. From `work/night-look/judge17/judgement.md` (places 6.5 of 10), faults 2 and 5, and the track. **State: the kit's tests pass here; no picture of it is seen yet.**
+
+| Fault | Cause | Now | Where |
+| --- | --- | --- | --- |
+| Post tops cut square, 01 and 09 | A post ended level 6 cm inside its beam, wider than the beam and longer than its hewn end, so a flat shelf stood out | The head rises a little beside the beam and falls away from it at 1.1 to 1 where there is no beam over it; one or two wedges under each beam | `fitted`, `sunk_and_notched`, `wedges_under` in `wood.py` |
+| Post feet, 02 and 13 | The foot went 3 cm down, less than the floor's lowest places, and met it in a clean line. The thin stake in 02 is `look_lagging_patch_*`, cut off at the height of the floor | 10 cm deeper, stakes to 12 cm under; a collar of dirt with three stones round every post of a set | `collar` in `debris.py`, `feet` in `kit.json` |
+| Rails with a painted stripe, 13 and 19 | Only the middle 1.6 cm of the head was worn, with a hard edge, and pale | Worn over the whole head, less and unevenly towards its edges, darker | `rail_run`, `rail_colours` in `track.py` |
+| Track like a ladder, 13 | Sleepers of the torn track lay with their tops above the dirt | 1.4 cm deeper and tilted, so one end goes under; the bare patch is less trodden towards its edge | `wreck` under `rail` in `kit.json` |
+| Black triangles, 19 at 905,995 | **Checked by projection:** at a view of 80 degrees a lump of `spilled` falls at 907,996. Flat sides turned from the lantern | Normals leaned upwards, a lighter coal | `lump`, `SPILL_PAINT` in `track.py` |
+| Lime, 02 | | Half the light it gave back, reckoned as about a quarter darker on the screen; its picture every 75 cm in place of 100, more relief, less gloss | `lime_flaked`, `look_lime` |
+| Plaster coarser than brick, 12 | The kit's own `look_brick_damp`: plaster laid once in 3 m, brick once in 2 m | Plaster once a metre, in both brick materials | `repeats` in `kit.json` |
+| Roof edge like a cut wave, 09 | By reading: the face between two roofs, `look_roof_step`, much darker than the roof it meets | Its upper part takes the roof's own tone | `step` in `rock.py` |
+| Coal bank with a hard edge, 11 | Black dirt against a clean wall | The foot of coal walls is dark with dust to about 50 cm | `foot_dust` |
+| Dark triangles, 04 | The hollow of the alcove rose above the log before it | The hollow ends behind the log | `ALCOVE_TOP_CM` |
+| Cable ends in the air, 03 | The broken edge of a block of rock stands up to 14 cm out and swallowed the box | Where such an edge stands, the cable ends in its box 122 cm from the middle. New pieces `look_line_start_*`, `stop`, `startstop` | `before_the_joints` in `lay.py`, `wall_line` |
+| Puddles black, 15 | The limed road's floor did not mirror; only the wet roads did | `mirror` 1.0 there. The pass was measured at 0.2 ms on an RTX 3060 in the test tunnel; not measured in this road | `look_floor_lime` |
+
+**Not the kit's:** the pale patch in 14 is, by reading, lantern light through a gap between posts. The puddles in 04 already mirror: what is black there is renderer work or the light.
+
+**Triangles, counted:** the third form of every set and corner post gains none, so the shadow maps stay as they were. Near and middle, all sets within 18 m in every direction gain at most 8,812 (from 13,6). One more surface is drawn for each near set, for its collar.
+
 ## Next step
 
 **Kit 42 first:** the newest run of `art` on `overnight/art-wood`, job `kit`. Its tests were written and not run: read them before the pictures. Most likely to fail: the number of triangles of a near limed wall, the stretch of the picture on it, and the share of the largest loss. Then draw the game at 02, 03, 12, 13, 15, 16 and look for: thin cracks of light along the cut edge of the lime, crack lines that hang before the wall, boxes that look like a pair every three metres, a log that goes through the leaning plank in 16.
