@@ -59,7 +59,7 @@ Read from the sections below, the same four things each time:
 
 **Triangles:** 2,928 a sleeve, as before; no arm grew. The arms are drawn into the shadow maps too (`DrawnIn::Both`), and the heaviest view has 1,986 shadow triangles left, so the 6,000 that were allowed could not be spent without a change in `crates/`.
 
-**Measured** on the made files: steepest step beyond the elbow 0.378 of 0.4; hill to hollow 0.62 to 0.79 cm at the lantern and 0.57 to 0.80 cm at the can, of 0.5 asked; the relief picture leans by more than 0.5 on between 2 and 30 percent of its area. The frame time was not measured: the meshes and the sizes of the pictures are the same.
+**Measured** on the made files: steepest step beyond the elbow 0.378 of 0.4; hill to hollow 0.61 to 0.85 cm at the lantern and 0.62 to 0.80 cm at the can, of 0.5 asked; the relief picture leans by more than 0.5 on between 2 and 30 percent of its area. The frame time was not measured: the meshes and the sizes of the pictures are the same.
 
 **The pictures of the cloth** suit the two held sleeves, whose rings lie evenly along the arm. The reaching hand and the arm at the crank keep their old mesh (`big_folds`), on which the new picture is stretched near the cuff.
 
@@ -72,11 +72,25 @@ Read from the sections below, the same four things each time:
 | Timbers in `18`, the frame of the landing in `12` | Not mended. Both wear pictures that only `near.rs` knows: the timbers the wagon's strips, the frame the old `timber` of 128 pixels. The wood of the mine's posts is the kit's `look_timber`, and a near thing may wear it only if `near.rs` draws it so, as `belongings.rs` does for the jacket |
 | Rope cross and ring in `13` | Not ours: `tools/mine_kit/left.py` and `road.py` |
 
+### What the runs showed
+
+**Run 52714669289** made everything and three of the game's tests were red. Blender wrote the sleeve with every corner apart, so rings held 144 and 72 points where the file made here holds 25, and the middle of the cuff moved with them; `build.sh` now lays the sleeve of an arm from Blender with `resleeve.py`, the script used here, from the frame `arm.py` writes into `sleeve_frames.json`. The cuff hangs 9.5 mm, which measures 0.24 cm at the lantern and 0.45 cm at the can, of 0.15 asked. The far wagon's broken boards ended 3.3 cm beyond the near one's splinters and now end at 0.6 of the tear (`FAR_TORN`), 1.7 cm apart.
+
+**Seventeen tried poses, none taken.** Seven in the first run and ten in run 52718172779, drawn from the eye with `eye.py` (`work/near-21/tries_can.jpg`, `tries2_can_1.jpg`, `tries2_can_2.jpg`, `tries_lamp.jpg`):
+
+- The first seven changed the thumb, the stagger of the fingers and the heel. From the eye the can hand stayed a flat hand laid over the bar: its knuckles bend 15 to 26 degrees and the fingers close at the middle joint.
+- A rule that the knuckle bends by at least 45 or 60 degrees found no hold, because the bar lies 3 cm under the knuckles.
+- With the bar moved towards the roots of the fingers (`past_the_knuckles` 0.008 to 0.02, `under_the_knuckles` 0.018 to 0.022) the picture shows four hooked fingers, and it is false: the fingers pass 0.9 to 1.1 cm into the bar, which is 1.15 by 0.97 cm at its half. Three of the game's tests fail on each.
+- The lantern hand with its knuckles raised 40 degrees shows more of them and hides the wire's left leg altogether; at 25 both legs are seen.
+
+Both hands keep the poses the nineteenth judge saw. `tools/hand/checks.py` now measures a made arm as nine of the game's tests in `hands.rs` do, without building the game; it agrees with both runs, and it is what showed the hooked fingers to be through the bar.
+
 ### Next step
 
-1. The run of `check-art/near-things` makes arm, tries, wagon and jacket and runs the game's tests of the hands. Draw each try from `near-small` with `python tools/hand/eye.py <out> --arms <folder> --scenes fist carried poured`, choose by the picture, and write the chosen numbers into `POSES`.
+1. The can hand is still a hand laid over the bar. A hook needs the bar itself under the first bones of the fingers with the palm clear of it, so `laid_in_the_palm` in `grip.py` must lay the bar against the fingers and not the palm, and the hand must hang from the bar with the wrist above it. Check each try with `python tools/hand/checks.py --hand <folder>` before it is drawn.
 2. Draw `01`, `03`, `09` and `10` in the game. Most in doubt: whether the far sides of the cuff folds go black, since the mine has no light from everywhere; if so, lower the depths of the first five `FOLDS`, not the limit.
 3. A deeper elbow needs `STEEPEST` in `hands.rs` raised; the relief already carries it.
+4. The wagon's light is baked from before the far boards were shortened.
 
 ## How the hand closes
 
