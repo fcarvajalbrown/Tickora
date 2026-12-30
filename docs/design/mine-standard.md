@@ -2394,3 +2394,27 @@ On the rock beside the lantern: brightness 138 to 126, relief 0.114 to 0.132; to
 | Lights without a lamp at the goals | none; three small ones; a real lamp | three small ones: a new lamp would change what the rules call lit | empty `GOALS` |
 | Colour of the bag | red; pale canvas; another colour | pale canvas, for only the fuel can is red: a red bag looks like something to pick up | `CANVAS_BAG`, `DIRTY_BAG` |
 | The stain of `15` | hard; soft and shallow; gone | soft and shallow | `SOFT_FLOORS`, `SHALLOW_FLOOR` |
+
+### A pool of light with an end, warm wood round a bulb, faint shapes in the black
+
+Pass 9, light, with kit 46, after the twentieth judge's fault 5. Before and after: `work/night-look/mine-next/judge20`.
+
+| View | Fault | Now | Where |
+| --- | --- | --- | --- |
+| 17, and every view with the open lantern | A near wall was bright from edge to edge | The beam falls off from its middle with power 2.4 where it was 1; its strength is 52 where it was 31, so the middle keeps its light; the round light is 1.9 where it was 2.7 | `LANTERN` in `look/mod.rs`, `light.json` |
+| 06 | The bulb warmed nothing round it | Within 2.5 m of the eye the small light in the shade reaches 170 cm with strength 8, where it was 22 cm with 3. It is back to the old values at 4.2 m, so `04`, `05` and `15` are as they were | `warm_what_hangs_near` |
+| 16 | Dead black at the sides | One cold light of the strength of the night, without lamp, shadow or shine, at (13, 9), while the generator runs | `FAINT_TILE` in `look/belongings.rs` |
+| 02 | The coat was flat grey | Its light is 20 where it was 7, and its dye lets warm light through | `GOALS`, `COAT` |
+
+The light round a bulb has no shadow and comes through the shade from the inside, which a real shade would stop; it stands for the light the floor throws back.
+
+**Cost, by `--test cost`:** 216,758 triangles of 250,000, shadows 238,014 of 240,000, 635 draws of 900, 9 lamps of 10, 243 pieces with stains of 330, 0 pictures sent late. `look 7.6 7.0 305 --hunter`: card 6.9 ms; middle 16.8 ms and slowest 1% 17.4 ms by sum for a GTX 1080, of 33.3; it was 16.8 and 17.1, within what one run differs from the next. View 16 with its new light: slowest 1% 10.3 ms. The baked light is unchanged and current, with the kit and without.
+
+**The doubled beam edge of `06`** near 1120,600 is not mended. It stays without contact shadows, without the shadows of the bulbs and without the light the shade keeps. Both sides of the strip are one mesh of the kit, `look_roof_boards_press_0101_lamp` in `look_seam`, without a stain. So it is most likely in that mesh's own shade, or in the baked light; neither is proved.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the pool gets its end | weaker light close by; a narrower beam; a steeper fall from the middle | the third: the way ahead stays lit | `open_cone_falloff` to 1.0, `open_intensity` 31, `open_round_intensity` 2.7 |
+| Warm wood at a bulb | for every bulb; only near the eye; none | only near the eye: the praised far bulbs stay | `WARM_ROUND_A_DISH` |
+| The black of 16 | haze; a faint cold light; none | the light: haze would also cover the lit wall | `FAINT_TILE` |
+| The coat | dark blue; brown grey that takes warm light | the second. It undoes the dark blue of the round before | `COAT` |

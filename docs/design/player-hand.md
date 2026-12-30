@@ -111,6 +111,41 @@ Release, on this computer: `cargo fmt --check` and `cargo clippy --all-targets -
 - With kit 22 the six judged views have 77,830 to 159,238 triangles (a 131,164, c 122,498, d 121,566, e 77,830, g 114,832, h 159,238). No test limits a frame with the kit.
 - Stored pictures that change and were not recorded again: every one that shows the player's arm, lantern or other hand, and every one with a shaded hanging lamp's bulb.
 
+## The sleeve and the closed can, after the twentieth judge
+
+Pictures before and after: `work/night-look/mine-next/judge20`; the trials are in `find` there.
+
+**The stripes on the sleeve** in `17_open_s_shale` came from the relief of the weave, not from a shadow. One thing was changed at a time:
+
+| Changed | The stripes |
+| --- | --- |
+| The arm and lantern throw no shadow | The same |
+| Shadow slope bias of the bulbs 8 where it is 4 | The same |
+| The lantern's beam throws no shadow | The same |
+| The relief picture without the weave, all else equal | Gone: `find/cause-weave.png` |
+
+A plain weave is a checker. Its diagonals are rows, the arm lies at about 40 degrees in the picture, so those rows lay level on the screen, four pixels apart. Where light only grazes the cloth, each row was lit or dark as a whole.
+
+| What | Before | Now |
+| --- | --- | --- |
+| Thread | 1 mm | 0.7 mm |
+| Height of the weave | 0.06 mm | 0.021 mm, half as steep |
+| Crossings | all alike | each has its own height, so no row forms |
+| Folds, painted coal and shade | 0.55 and 0.45 | 0.24 and 0.2 |
+| Light on the arm with the lantern open | 0.2 of the bulb's share, 0.15 without a bulb | 0.5, and 0.8 without a bulb |
+| Cuff | coal | more grime in patches, a worn pale edge |
+
+The mesh and the shape of the folds are as they were.
+
+**The closed can.** The shutter is a tin that slides up 9 cm, and the lamp's foot, 6.5 cm high, came out under it. A second, narrower tin now stays where the shutter was and covers the foot; the shutter slides up out of it on two steel rods held by clamps. Closed they overlap by 2 cm. `tools/hand/lower_tin.py` makes it without Blender, 100 triangles, in the shutter's own pictures. With the lantern quite open it lies hidden and is not drawn, so the open lantern is as it was. The tin darkens to 0.28 of its colour as it closes (`METAL_WHEN_CLOSED`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the closed can hides the foot | a longer shutter, which would hang lower when open; the lamp higher; two tins that slide in each other | two tins: the open lantern stays as it is, and the parts explain the movement | the `lower_tin` line in `hands.rs` |
+| What shows the sliding | rods; a catch; nothing | two rods with clamps | `RODS_AT` in `lower_tin.py` |
+
+**Still short:** in `16` the closed tin is flat in light, because only the small arm light reaches it.
+
 ## Open choices
 
 Each was taken as the recommended option and is still Felipe's to make.
