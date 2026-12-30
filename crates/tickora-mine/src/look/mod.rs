@@ -128,6 +128,10 @@ const NEAR_BULB: f32 = 0.4;
 const HOUSING_DROP_CM: f64 = 19.0;
 const HOUSING_INTENSITY: f32 = 3.0;
 const HOUSING_FALLOFF: f32 = 2.6;
+const WARM_ROUND_A_DISH: f32 = 8.0;
+const WARM_ROUND_A_DISH_CM: f64 = 170.0;
+const WARM_WITHIN_CM: f64 = 250.0;
+const WARM_ENDS_CM: f64 = 420.0;
 const HOUSING_RADIUS_CM: f64 = 22.0;
 const FILL_OVER_FLOOR_CM: f64 = 110.0;
 const FILL_INTENSITY: f32 = 0.8;
@@ -157,9 +161,9 @@ const LANTERN: Lantern = Lantern {
     shut_round_intensity: 0.6,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.68, 0.4],
-    open_intensity: 31.0,
+    open_intensity: 52.0,
     open_radius_cm: 900.0,
-    open_round_intensity: 2.7,
+    open_round_intensity: 1.9,
     open_round_radius_cm: 450.0,
     open_round_falloff: 1.0,
     open_round_shine: 0.0,
@@ -168,6 +172,7 @@ const LANTERN: Lantern = Lantern {
     open_falloff: 5.0,
     open_near_soft_cm: 105.0,
     open_fov: 150.0,
+    open_cone_falloff: 2.4,
     open_dip: 20.0,
     open_shadow_slope: 4.0,
     open_at_the_flame: true,
@@ -175,9 +180,10 @@ const LANTERN: Lantern = Lantern {
 };
 const ARM_FROM_EYE_CM: [f64; 3] = [13.0, -6.0, -8.0];
 const ARM_LIGHT: f32 = 4.5;
-const ARM_LIGHT_OPEN: f32 = 0.2;
+const ARM_LIGHT_OPEN: f32 = 0.5;
 const ARM_LIGHT_MOST: f32 = 0.6;
 const ARM_LEAK: f32 = 0.15;
+const ARM_LEAK_OPEN: f32 = 0.8;
 const ARM_LIGHT_AWAY_CM: [f64; 3] = [6.0, 6.0, 6.0];
 const ARM_LIGHT_RADIUS_CM: f64 = 30.0;
 const ARM_LIGHT_REACH_CM: f64 = 700.0;
@@ -205,6 +211,7 @@ struct Lantern {
     open_falloff: f32,
     open_near_soft_cm: f64,
     open_fov: f64,
+    open_cone_falloff: f64,
     open_dip: f64,
     open_shadow_slope: f32,
     open_at_the_flame: bool,
@@ -452,7 +459,7 @@ fn arm_light(eye: Eye, spots: &[SpotLight], lamp_on: bool, shut: f32) -> Option<
                 arm[i] + right[i] * ARM_LIGHT_AWAY_CM[1] + up[i] * ARM_LIGHT_AWAY_CM[2]
             }),
             LANTERN.shut_colour,
-            ARM_LEAK,
+            ARM_LEAK_OPEN + (ARM_LEAK - ARM_LEAK_OPEN) * shut,
         ),
         None => return None,
     };
@@ -760,7 +767,10 @@ impl Frame<'_> {
             if power <= 0.0 {
                 continue;
             }
-            let (mut spot, glow) = hung_lamp(self.grid(), tile, power);
+            let (mut spot, mut glow) = hung_lamp(self.grid(), tile, power);
+            if shaded {
+                warm_what_hangs_near(&mut glow, power, apart([x, y, top], self.eye.location));
+            }
             let near = lamp_shadow(self.grid(), self.eye, tile);
             spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
@@ -945,6 +955,12 @@ fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
     (spot, glow)
 }
 
+fn warm_what_hangs_near(glow: &mut PointLight, power: f32, away: f64) {
+    let near = ((WARM_ENDS_CM - away) / (WARM_ENDS_CM - WARM_WITHIN_CM)).clamp(0.0, 1.0);
+    glow.attenuation_radius += (WARM_ROUND_A_DISH_CM - glow.attenuation_radius) * near;
+    glow.intensity += (WARM_ROUND_A_DISH * power - glow.intensity) * near as f32;
+}
+
 fn lamp_top(grid: &Grid, tile: Tile) -> f64 {
     laid::lamp_cm(tile).unwrap_or_else(|| roof_cm(grid, tile))
 }
@@ -1011,6 +1027,7 @@ fn beam(
     beam.falloff_pow = between(f64::from(lantern.open_falloff), f64::from(lantern.falloff)) as f32;
     beam.near_soft = between(lantern.open_near_soft_cm, 0.0) as f32;
     beam.fov = between(lantern.open_fov, TORCH_FOV);
+    beam.spot_falloff_pow = between(lantern.open_cone_falloff, 1.0) as f32;
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
     beam.affected_by_ssao = lantern.occluded;
@@ -1749,7 +1766,13 @@ mod tests {
         let ahead = apart(flame.location, view.location);
         assert!((60.0..90.0).contains(&ahead), "{ahead}");
         assert_eq!(round.location, flame.location);
-        assert!(flame.intensity < 12.0 * round.intensity);
+        let aside = spot_cone(
+            60_f64.to_radians().cos(),
+            flame.fov,
+            f64::from(flame.spot_falloff_pow),
+        ) as f32;
+        assert!(aside * flame.intensity < round.intensity);
+        assert!(flame.spot_falloff_pow > torch.spot_falloff_pow);
         let lit = |spot: &SpotLight, away: f64| {
             let [red, green, blue] = spot.color.map(f64::from);
             f64::from(spot.intensity)

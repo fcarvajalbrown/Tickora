@@ -95,6 +95,7 @@ const LANTERN: Lantern = Lantern {
     round_falloff: 1.0,
     open_falloff: 1.0,
     open_near_soft_cm: 0.0,
+    open_cone_falloff: 1.0,
     open_fov: 124.0,
     open_dip: 0.0,
     open_shadow_slope: 1.0,

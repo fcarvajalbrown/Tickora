@@ -55,13 +55,13 @@ def lantern_rows(light: dict, shutter: str) -> list[tuple[str, float]]:
     fill_power = fill.get("falloff_pow", lantern["round"]["falloff_pow"])
     rows = []
     for distance in DISTANCES_CM:
-        ahead = beam(spot, distance, 0.0, 1.0) + round_light(fill, fill_power, distance, 1.0)
+        ahead = beam(spot, distance, 0.0, 1.0, spot.get("spot_falloff_pow", 1.0)) + round_light(fill, fill_power, distance, 1.0)
         rows.append((f"lantern {shutter}, wall straight ahead at {distance / 100:.1f} m", ahead))
     for along in DISTANCES_CM:
         distance = math.hypot(along, HALF_GALLERY_CM)
         angle = math.degrees(math.atan2(HALF_GALLERY_CM, along))
         facing = HALF_GALLERY_CM / distance
-        beside = beam(spot, distance, angle, facing) + round_light(fill, fill_power, distance, facing)
+        beside = beam(spot, distance, angle, facing, spot.get("spot_falloff_pow", 1.0)) + round_light(fill, fill_power, distance, facing)
         rows.append((f"lantern {shutter}, wall beside the way {along / 100:.1f} m ahead", beside))
     return rows
 

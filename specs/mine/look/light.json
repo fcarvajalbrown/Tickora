@@ -22,8 +22,8 @@
  },
  "lantern": {
   "shut": {"intensity": 2.5, "radius": 1300, "falloff_pow": 0.5, "fov": 53, "shadow": "high", "color": [1.0, 0.73, 0.43]},
-  "open": {"intensity": 31.0, "radius": 900, "falloff_pow": 5.0, "near_soft": 105, "fov": 150, "dip": 20, "shadow": "medium", "shadow_slope_bias": 4.0, "color": [1.0, 0.68, 0.4]},
-  "round": {"shut": {"intensity": 0.6, "radius": 400}, "open": {"intensity": 2.7, "radius": 450, "falloff_pow": 1.0, "shine": 0.0}, "falloff_pow": 2.0},
+  "open": {"intensity": 52.0, "radius": 900, "falloff_pow": 5.0, "near_soft": 105, "fov": 150, "spot_falloff_pow": 2.4, "dip": 20, "shadow": "medium", "shadow_slope_bias": 4.0, "color": [1.0, 0.68, 0.4]},
+  "round": {"shut": {"intensity": 0.6, "radius": 400}, "open": {"intensity": 1.9, "radius": 450, "falloff_pow": 1.0, "shine": 0.0}, "falloff_pow": 2.0},
   "kind": "shut and its round light are the game's hand lantern, the round light at the lantern and not at the eye; open, the round light stands at the flame and fills its shadow; shut it is 0.6 where the game has 0.75, because a cap hangs 35 cm over the eye; open is ours: warm, held back on what is within a metre (near_soft: at that distance from the flame half is left), brightest near 1.2 m, a fifth of that at 4 m, nearly nothing at 6 m, from where the flame is seen. docs/design/mine-standard.md"
  },
  "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulb_slope_bias": 4.0, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},

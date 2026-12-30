@@ -103,6 +103,7 @@ class MineLightTest(unittest.TestCase):
         opened = lantern["open"]
         filling = lantern["round"]["open"]
         self.assertEqual(self.field("LANTERN", "open_dip"), opened["dip"])
+        self.assertEqual(self.field("LANTERN", "open_cone_falloff"), opened["spot_falloff_pow"])
         self.assertEqual(self.field("LANTERN", "open_near_soft_cm"), opened["near_soft"])
         self.assertEqual(self.field("LANTERN", "open_shadow_slope"), opened["shadow_slope_bias"])
         self.assertEqual(self.field("LANTERN", "open_round_falloff"), filling["falloff_pow"])

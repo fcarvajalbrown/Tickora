@@ -82,7 +82,7 @@ const SHOULDER_BAG: Thing = Thing::Cut(Cut {
 });
 const CANVAS_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [1.3, 1.16, 0.88]);
 const DIRTY_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [0.62, 0.66, 0.5]);
-const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.42, 0.6, 1.0]);
+const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.95, 0.8, 0.75]);
 const CAP: Thing = Thing::Made("near_cap");
 const DINNER: Thing = Thing::Made("near_dinner");
 
@@ -143,7 +143,7 @@ const GOALS: [Goal; 3] = [
         out: 75.0,
         high: 165.0,
         reach: 150.0,
-        light: 7.0,
+        light: 20.0,
     },
     Goal {
         tile: (3, 8),
@@ -165,6 +165,11 @@ const GOALS: [Goal; 3] = [
     },
 ];
 const GOAL_FALLOFF: f32 = 1.5;
+
+const FAINT_TILE: (i32, i32) = (13, 9);
+const FAINT_ASIDE_CM: f64 = 100.0;
+const FAINT_HIGH_CM: f64 = 150.0;
+const FAINT_REACH_CM: f64 = 300.0;
 
 const DRAGGED: &str = "marks/damp";
 const DRAGGED_ONTO: &str = "look_floor_coal";
@@ -443,6 +448,13 @@ impl Frame<'_> {
     pub(super) fn goals(&mut self, seen: &[Tile]) {
         if laid::kit().is_none() || self.supply <= 0.0 {
             return;
+        }
+        let faint = Tile::new(FAINT_TILE.0, FAINT_TILE.1);
+        if seen.contains(&faint) {
+            let [x, y] = centre(self.grid(), faint);
+            let at = [x, y + FAINT_ASIDE_CM, FAINT_HIGH_CM];
+            self.lights
+                .push(super::cold_light(at, self.supply, FAINT_REACH_CM));
         }
         for goal in &GOALS {
             let tile = Tile::new(goal.tile.0, goal.tile.1);
