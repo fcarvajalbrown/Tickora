@@ -101,7 +101,7 @@ What it does instead: the open hand `hand_reach` wears the same skin picture, so
 | Measured by `checks.py` | Before | Now |
 | --- | --- | --- |
 | Deepest flesh in the bar | 0.19 cm | none, 0.02 cm clear |
-| Bend of the wrist | under 30 degrees | 5.5 degrees |
+| Bend of the wrist, of 30 allowed | 20.3 degrees | 5.5 degrees |
 | Triangles of the hand | 5,000 | 5,000 |
 
 All nine tests pass. `tests/tools/test_hand_grip.py` holds them for the committed file. Falls short: the tips of the first and the little finger go down in front of the bar and are under its front half only.
