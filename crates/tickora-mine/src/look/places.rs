@@ -103,7 +103,7 @@ const ROADS: Air = Air {
     haze: 0.0004,
     power: 2.5,
     bounce: 14.0,
-    carried: 4.0,
+    carried: 5.5,
     glint: 1.0,
     haze_by_distance: [(60.0, 0.0), (220.0, 1.0), (450.0, 1.0), (1_000.0, 0.0)],
     fog_density: MINE_WIDE.fog_density,
