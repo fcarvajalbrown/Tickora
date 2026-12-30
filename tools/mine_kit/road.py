@@ -620,24 +620,24 @@ def wall_line(spec, index, level):
             path.append([LINE_OUT_CM, high - sag * math.sin(math.pi * part), near + (far - near) * part])
     path.append([LINE_OUT_CM, high, LINE_ENDS_CM])
     found = {}
-    join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.55, rng, 0.0, 0.2))
+    join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.16, rng, 0.0, 0.2))
     if index % 3 == 1 and level < SMALL_FROM_LEVEL:
         second = [[LINE_OUT_CM - 1.0, up - told["second_cm"] - 2.0 * math.sin(along / 31.0), along] for _, up, along in path]
-        join(found, GLOSS, tinted(rod(second, told["thick_cm"] * 0.6, 3), CABLE, 0.45, rng, 0.0, 0.2))
+        join(found, GLOSS, tinted(rod(second, told["thick_cm"] * 0.6, 3), CABLE, 0.14, rng, 0.0, 0.2))
     if level < SMALL_FROM_LEVEL:
         for along in stops[1:-1]:
             pin = rod([[-2.0, high + 1.0, along], [LINE_OUT_CM - 1.5, high + 1.0, along]], 0.5, 4)
             knob = at(spun([(0.0, 0.0), (1.9, 0.3), (2.3, 1.6), (1.4, 2.4), (2.1, 3.3), (1.6, 4.4), (0.0, 4.6)], (6, 4)[level]), [LINE_OUT_CM, high - 1.6, along])
-            join(found, GLOSS, tinted(pin, HOOK_IRON, 0.7, rng, 0.5, 0.2))
+            join(found, GLOSS, tinted(pin, HOOK_IRON, 0.2, rng, 0.5, 0.2))
             join(found, GLOSS, tinted(knob, PORCELAIN, 0.9, rng, 0.0, 0.45))
         wide, deep = LINE_BOX_CM
         for end in (-1.0, 1.0):
             box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, end * (HALF - deep / 2.0)])
-            join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.35, rng, 0.12, 0.6))
+            join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.08, rng, 0.0, 0.6))
     if index % 4 == 2 and level == 0:
         drop = rng.uniform(-60.0, 60.0)
         loose = [[LINE_OUT_CM - 8.0 * part**3, high - 3.0 - part * rng.uniform(40.0, 90.0) + 6.0 * math.sin(3.0 * part), drop + 9.0 * part * part] for part in np.linspace(0.0, 1.0, 7)]
-        join(found, GLOSS, tinted(rod(loose, told["thick_cm"] * 0.7, 3), CABLE, 0.45, rng, 0.0, 0.2))
+        join(found, GLOSS, tinted(rod(loose, told["thick_cm"] * 0.7, 3), CABLE, 0.14, rng, 0.0, 0.2))
     made = joined(found)
     for corners in made.values():
         corners[..., 0] = np.minimum(corners[..., 0], spec["rules"]["wall_reach_cm"] / shapes.METRE)
