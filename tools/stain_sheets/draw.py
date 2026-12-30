@@ -247,6 +247,13 @@ def rubbed(values, shape, rng):
     return values * grain * sleeve
 
 
+def rubbed_off_wood(values, shape, rng):
+    high, wide = shape
+    ridges = np.asarray(Image.fromarray(rng.random((max(2, high // 26), wide // 2)).astype(np.float32)).resize((wide, high), Image.Resampling.BICUBIC), dtype=np.float64)
+    sleeve = 0.35 + 0.65 * ramp(0.3, 0.65, noise(shape, rng, 3, 2))
+    return values * ramp(0.3, 0.62, ridges) * sleeve
+
+
 def chalk(shape, rng, mark="tally", count=5, digits="4", way="right", thicker=1.0, worn=False):
     board = Board(shape)
     thick = 0.022 * thicker
@@ -290,6 +297,8 @@ def chalk(shape, rng, mark="tally", count=5, digits="4", way="right", thicker=1.
     else:
         raise ValueError(f"no chalk mark is called {mark}")
     drawn = grained(soft(board.values(), 1.0), shape, rng, 0.38)
+    if worn == "wood":
+        return {"alpha": rubbed_off_wood(drawn, shape, rng)}
     return {"alpha": rubbed(drawn, shape, rng) if worn else drawn}
 
 

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 HERE = Path(__file__).resolve().parent
 for folder in (HERE, HERE.parent / "cc0_textures"):
@@ -74,6 +75,17 @@ def edge(shape, rng, open_side=None, fade=0.16):
     return kept
 
 
+def wandered(alpha, rng, told):
+    high, wide = alpha.shape
+    down, across = np.mgrid[0:high, 0:wide].astype(np.float64)
+    across += (draw.noise(alpha.shape, rng, 2, 3) - 0.5) * 2.0 * told["aside"] * wide
+    moved = ndimage.map_coordinates(alpha, [down, across], order=1, mode="nearest")
+    broad = cut.soft(moved, told["soft"] * wide)
+    held = broad * (told["crisp"] * moved + 1.0 - told["crisp"])
+    faded = 1.0 - told["gone"] * cut.ramp(0.35, 0.75, draw.noise(alpha.shape, rng, 3, 3))
+    return np.clip(held * faded * edge(alpha.shape, rng, None, 0.1), 0.0, 1.0)
+
+
 def filled(colour, alpha):
     weight = np.where(alpha > 0.02, alpha, 0.0)
     if weight.sum() <= 0.0:
@@ -121,6 +133,8 @@ def piece(root, spec, name, index, largest):
     if "draw" not in entry and entry["cut"] != "shape":
         alpha = alpha * edge(shape, rng, entry.get("open"), entry.get("fade", 0.16))
     alpha = np.clip(alpha * kind.get("gain", 1.0), 0.0, 1.0)
+    if "wander" in entry:
+        alpha = wandered(alpha, rng, entry["wander"])
     if "calm" in kind and "color" not in kind:
         colour = calmed(colour, *kind["calm"])
     if "color" in kind:

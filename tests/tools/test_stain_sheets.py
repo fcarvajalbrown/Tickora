@@ -273,6 +273,12 @@ class MineListTest(unittest.TestCase):
             self.assertLess(float(np.mean(inked > 0.8)), 0.18, index)
             self.assertGreater(float(cell.sum()) / side**2, 0.01, index)
 
+    def test_damp_fades_at_its_sides_and_wanders(self):
+        with Image.open(ROOT / "assets/gen/stains/textures/marks/damp.png") as sheet:
+            alpha = np.asarray(sheet.getchannel("A"), dtype=float) / 255.0
+        step = np.abs(np.diff(alpha, axis=1))
+        self.assertLess(float((step > 0.3).mean()), 0.002)
+
     def test_chalk_writes_no_words(self):
         for entry in SPEC["kinds"]["chalk"]["pieces"]:
             self.assertRegex(entry["options"].get("digits", "1"), re.compile(r"^[0-9]{1,2}$"))
