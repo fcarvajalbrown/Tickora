@@ -24,7 +24,7 @@ def leaning(points):
 
 def torn(rng, lanes, high, fine):
     deep = rng.uniform(0.11, 0.17) if high > NARROW else rng.uniform(0.035, 0.06)
-    deep *= 1.0 if fine else 0.2
+    deep *= 1.0 if fine else FAR_TORN
     return [deep] * (lanes + 1), [0.0] * (lanes + 1)
 
 
@@ -60,6 +60,7 @@ def tapering(work, rings, reach, ends_flat, place_of, base):
 
 UNEVEN = 2.4
 STUB_OR_SPEAR = (0.22, 0.3, 0.45, 1.0, 1.3)
+FAR_TORN = 0.6
 
 
 def splintered(work, rng, root, along, up, out, high, thick, deep, place_of):
