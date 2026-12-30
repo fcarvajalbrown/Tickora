@@ -73,8 +73,23 @@ def picture(path):
         return np.asarray(opened.convert("RGB"), dtype=np.float32) / 255.0
 
 
+def smaller(held):
+    found = [held]
+    while found[-1].shape[0] > 4 and found[-1].shape[1] > 4:
+        found.append(found[-1].reshape(found[-1].shape[0] // 2, 2, found[-1].shape[1] // 2, 2, -1).mean(axis=(1, 3)))
+    return found
+
+
+def sampled_small(found, uv, blur):
+    level = np.clip(np.floor(blur + 0.5), 0, len(found) - 1).astype(int)
+    seen = np.zeros((len(uv), found[0].shape[-1]))
+    for one in np.unique(level):
+        seen[level == one] = sampled(found[one], uv[level == one])
+    return seen
+
+
 def sampled(held, uv):
-    size = held.shape[0]
+    size = np.array([held.shape[1], held.shape[0]])
     at = (uv % 1.0) * size - 0.5
     low = np.floor(at).astype(int)
     part = (at - low)[..., None]
@@ -82,7 +97,7 @@ def sampled(held, uv):
     for right in (0, 1):
         for down in (0, 1):
             share = (part[:, 0] if right else 1.0 - part[:, 0]) * (part[:, 1] if down else 1.0 - part[:, 1])
-            found = found + held[(low[:, 1] + down) % size, (low[:, 0] + right) % size] * share
+            found = found + held[(low[:, 1] + down) % size[1], (low[:, 0] + right) % size[0]] * share
     return found
 
 
@@ -97,15 +112,24 @@ class Wood:
             for member in ("color_picture", "bumps_picture"):
                 if member in layer:
                     self.held.setdefault(layer[member], picture(folder / layer[member]))
+        self.small = {}
 
-    def at(self, uv, paint):
+    def seen(self, name, uv, repeat, blur):
+        if blur is None:
+            return sampled(self.held[name], uv * repeat)
+        found = self.small.setdefault(name, None) or smaller(self.held[name])
+        self.small[name] = found
+        return sampled_small(found, uv * repeat, blur + np.log2(repeat * found[0].shape[0]))
+
+    def at(self, uv, paint, blur=None):
         raw = paint[:, :len(self.layers)] + LEAST_WEIGHT
         kept = np.maximum(raw - raw.max(axis=1, keepdims=True) * HARDNESS, 0.0)
         kept /= kept.sum(axis=1, keepdims=True)
         color, bent = 0.0, 0.0
         for share, layer, repeat in zip(kept.T, self.layers, self.repeats):
-            color = color + share[:, None] * np.array(layer.get("color", [1.0] * 3)) * sampled(self.held[layer["color_picture"]], uv * repeat) ** DECODE
-            lie = sampled(self.held[layer["bumps_picture"]], uv * repeat) * 2.0 - 1.0 if "bumps_picture" in layer else np.array([[0.0, 0.0, 1.0]])
+            seen = self.seen(layer["color_picture"], uv, repeat, blur) ** DECODE if "color_picture" in layer else 1.0
+            color = color + share[:, None] * np.array(layer.get("color", [1.0] * 3)) * seen
+            lie = self.seen(layer["bumps_picture"], uv, repeat, blur) * 2.0 - 1.0 if "bumps_picture" in layer else np.array([[0.0, 0.0, 1.0]])
             bent = bent + share[:, None] * lie * np.array([layer.get("bumps", 1.0)] * 2 + [1.0])
         return color, bent
 
