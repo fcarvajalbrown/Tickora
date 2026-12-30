@@ -2341,3 +2341,54 @@ So the lamp's own cone is all the light there is. It is dark within about 2.5 m 
 **Seen and left.** In `15_floor_c_lime` the end wall, black before, is now a faint grey field behind the posts. In `04` the end wall still has the corners of the road as its sides.
 
 **Still to be seen:** the walk towards a far lamp in motion. A test holds that the carried light changes in small steps, but nobody has watched it.
+
+### The lantern near a wall, a second thing to look at, soft water, one wood
+
+Pass 8, set dressing, and pass 9, light, with kit 44, after the nineteenth judge's faults 3, 4 and 5. Before and after: `work/night-look/mine-next/judge19`, sheets `before-after-1.jpg` and `before-after-2.jpg`; the trials are in `find` there.
+
+**Why a near wall looked flat.** One thing was changed at a time in `17_open_s_shale`. Relief is the spread of brightness against its own blurred copy, on the rock beside the lantern:
+
+| Changed | Brightness, of 255 | Relief |
+| --- | --- | --- |
+| Nothing | 138 | 0.114 |
+| Beam at 8 with no softness near the source | 115 | 0.121 |
+| The round light off | 119 | 0.113 |
+| The beam off, round light alone | 90 | 0.132 |
+| Exposure at two thirds | 103 | 0.123 |
+| The same rock further along the wall, where the light grazes it, nothing changed | 57 | 0.223 |
+
+So the angle is the main cause: the flame stands before the wall, and rock lit from the front throws no shade. Strength is the second: beam and round light together are nearly the same from 50 to 200 cm (9.4, 12.5, 11.6, 9.4 in light), high on the curve of the film, where differences shrink. Less light alone gained little and darkened `03` and `11`, so the relief itself was raised.
+
+| What | Before | Now | Where |
+| --- | --- | --- | --- |
+| Relief of the shale and limewash walls | as the kit has it | 1.6 and 1.5 times | `RAISED` in `look/mended.rs` |
+| Beam of the open lantern | 28, half held back at 90 cm | 31, half held back at 105 cm | `LANTERN` in `look/mod.rs` |
+| Round light of the open lantern | 5 | 2.7: it fills less, so the pool sinks sooner to its sides | the same |
+
+On the rock beside the lantern: brightness 138 to 126, relief 0.114 to 0.132; to its left 111 to 95 and 0.129 to 0.147. By the sum of both lights, a wall at 1 m gets 18% less, at 3 m 10% less, at 4 m 7% less, and at 5 m no less. **The mend is modest.** Rock lit straight from the front will always be flatter than rock lit from the side.
+
+**A second thing to look at.** `GOALS` in `look/belongings.rs` are small plain lights without shadow or shine, on only while the generator runs, each in front of something that was left there. They have no lamp of their own that a player could find.
+
+| View | What |
+| --- | --- |
+| 02 | The coat, bluer, with a light |
+| 14 | The broken wagon, with a light on the side the player sees |
+| 16, seen in 03 too | The shoulder bag, dyed red, with a light |
+| 17 | The same bag in dark red on the west wall of (6, 20), with a flask and a coil. No light: the lantern does it |
+
+**Water.** The stain of `15` had a hard edge because the paint of the floor falls within one step of the mesh. `soften` spreads it over its neighbours, on limewash and damp floors only, and the pools of limewash are 0.8 as deep. The rim of a floor's tile is not touched, so tiles still meet. `POOL_EDGE` is as it was. The mirrored puddles of `01` and `05` are the kit's paint and are mended in kit 45; there `soften` comes on top, so look whether they are still deep enough.
+
+**The black panel of 18** was `dress_coal_face`, an old piece before a brick wall. With the kit it is left out.
+
+**One wood.** `near_logs` and the timber of `near_landing` wear `look_timber` when the kit is laid (`look/kit_wood.rs`). Their own UVs did not serve, so new ones are made while loading: along the grain, 16 pixels a centimetre. No new picture.
+
+**Cost, by `--test cost`:** 216,728 triangles of 250,000, shadows 238,014 of 240,000, 635 draws of 900, 9 lamps of 10, 245 pieces with stains of 330, 0 pictures sent late. `look 7.6 7.0 305`: middle 16.9 ms and slowest 1% 17.6 ms by sum for a GTX 1080, of 33.3; it was 16.9 and 17.3, within what one run differs from the next.
+
+**Open choices**
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How a near wall gets relief | a weaker lantern alone; stronger relief alone; both, a little | both: a weaker lantern alone darkened `03` and `11` | `RAISED`; the three numbers in `LANTERN` and `light.json` |
+| Lights without a lamp at the goals | none; three small ones; a real lamp | three small ones: a new lamp would change what the rules call lit | empty `GOALS` |
+| Red for the bag | undyed; red; another colour | red, though the fuel can is red too, and a player may take the bag for something to pick up | `RED_BAG`, `DARK_RED_BAG` |
+| The stain of `15` | hard; soft and shallow; gone | soft and shallow | `SOFT_FLOORS`, `SHALLOW_FLOOR` |
