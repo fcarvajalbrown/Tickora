@@ -22,6 +22,7 @@ if [ -n "${SKIN:-}" ]; then
         bake=()
     fi
     HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm hand_lamp hand_can hand_carry hand_reach "${bake[@]}" --skin "$SKIN"
+    python "$here/../hand/regrip.py" --meshes "$made" --out "$made" --frames "$made/sleeve_frames.json"
     python "$here/../hand/resleeve.py" --meshes "$made" --out "$made" --frames "$made/sleeve_frames.json"
     cp "$made/sleeve_frames.json" "$here/../hand/sleeve_frames.json"
     if [ -d "$root/work/small" ]; then cp "$made/sleeve_frames.json" "$root/work/small/"; fi
