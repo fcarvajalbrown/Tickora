@@ -50,7 +50,7 @@ POSES = {
         "askew": -6.0,
         "at_the_knuckle": {2: 62, 3: 64, 4: 64, 5: 62},
         "thumb_bends": (10, 20),
-        "thumb_over": (0.7, 0.1),
+        "thumb_under": (0.55, 0.35),
         "gather": (-2.0, -1.0, 1.0, 2.0),
         "mirror": True,
         "at": (0.0, 0.0, 0.0014),

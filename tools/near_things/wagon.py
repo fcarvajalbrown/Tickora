@@ -13,7 +13,6 @@ TILT = (math.radians(-7), math.radians(-13))
 DROP = np.array((0.0, 0.0, -0.03))
 GREATEST = (0, 1, 3)
 NARROW = 0.08
-THIN_TIP_M = 0.005
 
 
 def leaning(points):
@@ -23,30 +22,70 @@ def leaning(points):
     return np.asarray(points, float) @ (about_x @ about_y).T + DROP
 
 
-def torn(rng, lanes, high):
-    deep, lean = rng.uniform(0.03, 0.07), rng.uniform(-1.0, 1.0)
-    long = {rng.randint(0, lanes) for _ in range(3)}
-    ends, slants = [], []
-    for lane in range(lanes + 1):
-        across = lane / lanes - 0.5
-        end = deep + 0.6 * high * lean * across + rng.uniform(-0.022, 0.022)
-        if lane in long:
-            end -= rng.uniform(0.05, 0.12)
-        elif rng.random() < 0.3:
-            end += rng.uniform(0.02, 0.07)
-        ends.append(max(end, 0.0))
-        slants.append(rng.uniform(0.004, 0.034) * (1 if rng.random() < 0.7 else -1))
-    return ends, slants
+def torn(rng, lanes, high, fine):
+    deep = rng.uniform(0.11, 0.17) if high > NARROW else rng.uniform(0.035, 0.06)
+    deep *= 1.0 if fine else 0.2
+    return [deep] * (lanes + 1), [0.0] * (lanes + 1)
 
 
 def worn_away(rng, lanes, fine):
-    ends = [rng.uniform(0.0, 0.007 if fine else 0.004) for _ in range(lanes + 1)]
+    ends = [rng.uniform(0.0, 0.003) for _ in range(lanes + 1)]
     if fine and lanes > 2:
-        ends[0] += rng.uniform(0.004, 0.022)
-        ends[-1] += rng.uniform(0.004, 0.022)
-        if rng.random() < 0.6:
-            ends[rng.randint(1, lanes - 1)] += rng.uniform(0.02, 0.055)
-    return ends, [rng.uniform(-0.004, 0.004) if fine else 0.0 for _ in range(lanes + 1)]
+        ends[0] += rng.uniform(0.002, 0.011)
+        ends[-1] += rng.uniform(0.002, 0.011)
+    return ends, [rng.uniform(-0.002, 0.002) if fine else 0.0 for _ in range(lanes + 1)]
+
+
+def tapering(work, rings, reach, ends_flat, place_of, base):
+    sides = len(rings[0])
+    raw_top, raw_low = strip(SHEET, "raw")
+    points = np.concatenate(rings)
+    faces, places = [], []
+    for row, (near, far) in enumerate(zip(reach, reach[1:])):
+        for side in range(sides):
+            after = (side + 1) % sides
+            quad = (row * sides + side, row * sides + after, (row + 1) * sides + after, (row + 1) * sides + side)
+            faces.append(quad)
+            if place_of and side in (0, 2):
+                places.append(tuple(place_of(points[at], side == 2) for at in quad))
+            else:
+                left = base + 0.045 * side
+                down = [raw_top + (raw_low - raw_top) * at / reach[-1] for at in (near, far)]
+                places.append(((left, down[0]), (left + 0.045, down[0]), (left + 0.045, down[1]), (left, down[1])))
+    if ends_flat:
+        faces.append(tuple(range(len(points) - sides, len(points))))
+        places.append(tuple((base + 0.02 * (corner in (1, 2)), raw_top if corner < 2 else raw_low) for corner in range(sides)))
+    work.add(points, faces, places)
+
+
+def splintered(work, rng, root, along, up, out, high, thick, deep, place_of):
+    teeth = 5 if high > NARROW else 2
+    cuts = np.cumsum([0.0] + [rng.uniform(0.5, 1.6) for _ in range(teeth)])
+    cuts = (cuts / cuts[-1] - 0.5) * high
+    longest = rng.randrange(teeth)
+    for tooth, (low, top) in enumerate(zip(cuts, cuts[1:])):
+        long = deep * (rng.uniform(0.85, 1.0) if tooth == longest else rng.uniform(0.16, 0.7))
+        wide, middle = (top - low) * 0.98, (low + top) / 2
+        aside, lean = rng.uniform(-0.3, 0.3) * wide, rng.uniform(-0.28, 0.28) * thick
+        slim, flat_tip = rng.uniform(0.04, 0.16), rng.uniform(0.05, 0.2)
+        shares = (0.0, rng.uniform(0.45, 0.65), 1.0) if tooth == longest else (0.0, 1.0)
+        rings = []
+        for share in shares:
+            half_wide = wide / 2 * (1.0 - (1.0 - slim) * share**0.85)
+            half_thick = 0.96 * thick / 2 * (1.0 - (1.0 - flat_tip) * share)
+            centre = root + along * long * share + up * (middle + aside * share) + out * lean * share
+            rings.append(np.array([centre + up * a * half_wide + out * b * half_thick for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))]))
+        tapering(work, rings, [long * share for share in shares], True, place_of, work.shift())
+    for _ in range(4 if high > NARROW else 1):
+        long, round_m = deep * rng.uniform(0.4, 0.95), rng.uniform(0.0022, 0.0055)
+        start = root + up * rng.uniform(-0.45, 0.45) * high + out * rng.uniform(-0.4, 0.4) * thick
+        bent = up * rng.uniform(-0.12, 0.12) * long + out * rng.uniform(-0.16, 0.16) * long
+        turn = rng.uniform(0.0, 2.0 * math.pi)
+        rings = []
+        for share, size in ((0.0, 1.0), (0.55, 0.75), (1.0, 0.12)):
+            centre = start + along * long * share + bent * share**2
+            rings.append(np.array([centre + round_m * size * (math.cos(turn + t) * up + math.sin(turn + t) * out) for t in (0.0, 2.1, 4.2)]))
+        tapering(work, rings, [0.0, long * 0.55, long], False, None, work.shift())
 
 
 def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False, False), fine=True):
@@ -55,10 +94,10 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
     up = unit(np.asarray(up, float) - along * (np.asarray(up, float) @ along))
     out = np.cross(along, up)
     length = np.linalg.norm(end - start)
-    lanes = (9 if any(broken) else 5) if fine and high > NARROW else 2
-    stations = (3 if any(broken) else 4) if fine else 1
+    lanes = (3 if any(broken) else 5) if fine and high > NARROW else 2
+    stations = 3 if fine else 1
     bow = rng.uniform(-0.006, 0.006)
-    cuts = [torn(rng, lanes, high) if is_broken else worn_away(rng, lanes, fine) for is_broken in broken]
+    cuts = [torn(rng, lanes, high, fine) if is_broken else worn_away(rng, lanes, fine) for is_broken in broken]
     top, low = strip(SHEET, face)
     side_top, side_low = strip(SHEET, "edge")
     base = work.shift()
@@ -72,13 +111,12 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
             behind = at + (cuts[0][1][lane] if step == 0 else -cuts[1][1][lane] if step == stations else 0.0)
             across = (lane / lanes - 0.5) * high
             edge = lane in (0, lanes)
-            thin = THIN_TIP_M if fine and broken[0 if step == 0 else 1] and step in (0, stations) else 0.0
             wave = bow * math.sin(math.pi * at / length) + (rng.uniform(-0.0015, 0.0015) if fine else 0.0)
             inset = chip if edge else 0.0
             wane = rng.uniform(0.0, 0.004) * (1 if lane == 0 else -1) if edge and fine else 0.0
             point = start + along * at + up * (across + wane)
-            front.append((point + out * (thick / 2 + wave - inset - thin), at, lane))
-            back.append((point + along * (behind - at) + out * (-thick / 2 + wave + inset + thin), behind, lane))
+            front.append((point + out * (thick / 2 + wave - inset), at, lane))
+            back.append((point + along * (behind - at) + out * (-thick / 2 + wave + inset), behind, lane))
     index = lambda step, lane: step * (lanes + 1) + lane
     count = len(front)
     points = [point for point, _, _ in front + back]
@@ -104,6 +142,18 @@ def plank(work, rng, start, end, high, thick, up, face="plank_a", broken=(False,
             left, right = lane / lanes * high + base, (lane + 1) / lanes * high + base
             places.append(((left, end_top), (right, end_top), (right, end_low), (left, end_low)))
     work.add(points, faces, places)
+    if not fine:
+        return
+    for at_end, (deep, is_broken) in enumerate(zip((cuts[0][0][0], cuts[1][0][0]), broken)):
+        if is_broken:
+            way = along if at_end else -along
+            root = (end if at_end else start) - way * deep
+
+            def place_of(point, behind):
+                at, across = (point - start) @ along, (point - start) @ up / high + 0.5
+                return base + at + (0.37 if behind else 0.0), low + (top - low) * across
+
+            splintered(work, rng, root, way, up, out, high, thick, deep, place_of)
 
 
 def wheel(work, middle, axis, fine=True):

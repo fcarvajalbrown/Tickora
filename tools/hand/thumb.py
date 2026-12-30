@@ -78,6 +78,15 @@ class Thumb:
         middle = spots[0] + (spots[1] - spots[0]) * shares[1]
         return middle + outward * (self.flesh["finger2-2"] + self.thick[-1])
 
+    def pressed_under(self, shares):
+        ends = [self.held[f"finger{finger}-3"] for finger in OVER]
+        spots = [start + (end - start) * shares[0] for start, end in ends]
+        middle = spots[0] + (spots[1] - spots[0]) * shares[1]
+        bar_start, bar_line = self.starts[len(self.names)], self.lines[len(self.names)]
+        off = middle - bar_start
+        away = off - bar_line * (off @ bar_line) / (bar_line @ bar_line)
+        return middle + away / np.linalg.norm(away) * (self.flesh["finger2-3"] + self.thick[-1])
+
     def looseness(self, turns):
         gaps = self.gaps(turns)
         if self.target is not None:
@@ -95,11 +104,14 @@ class Thumb:
             best = min(product(*near), key=self.looseness)
         return best
 
-    def fold(self, least_bends=(0, 0), over=None):
-        if over is not None:
+    def fold(self, least_bends=(0, 0), over=None, under=None):
+        if under is not None:
+            self.across = self.sideways
+            self.target = self.pressed_under(under)
+        elif over is not None:
             self.across = self.sideways
             self.target = self.laid_over(over)
-        reach = THUMB_LIMITS if over is None else LAID_LIMITS
+        reach = THUMB_LIMITS if self.target is None else LAID_LIMITS
         limits = (*reach[:2], *((least, most) for least, (_, most) in zip(least_bends, reach[2:])))
         allowed = [[turn for turn in turns if low <= turn <= high] for turns, (low, high) in zip(THUMB_TURNS, limits)]
         starts = sorted(product(*allowed), key=self.looseness)[:THUMB_TRIES]

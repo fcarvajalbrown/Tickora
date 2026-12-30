@@ -22,6 +22,7 @@ DULL = {
     "near_wagon": {"color": [0.74, 0.78, 0.82], "shine": 0.12, "bumps": 1.7},
     "near_iron": {"color": [0.4, 0.46, 0.5], "shine": 0.14},
     "near_engine": {"color": [1.0, 1.0, 1.0], "shine": 0.16},
+    "near_shade": {"shine": 0.15},
     "hand_flesh": {"shine": 0.06}, "hand_sleeve": {"shine": 0.15}, "hand_grip": {"shine": 0.2}}
 GRIP_WOOD = np.array((0.15, 0.082, 0.04))
 GRIP_GREASE = np.array((0.03, 0.02, 0.013))
@@ -153,7 +154,7 @@ def material(path, name, told=None):
     told = told or {"color": [1.0, 1.0, 1.0], "color_picture": f"textures/{name}.jpg", "metal": 1.0, "rough": 1.0, "surface_picture": f"textures/{name}_surface.jpg", "bumps_picture": f"normals/{name}.jpg"}
     told = {"format": "tickora-material", "version": 0, **told, **DULL.get(name, {})}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(told, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(told, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def line_fields(points, head, tail):
@@ -367,14 +368,14 @@ def sleeve(out, size, quality):
     weave *= 0.8 + 0.4 * np.where(over > 0, thick_warp, thick_weft)
     round_the_arm = SOFT_FOLD_M * (field((9, 9, 75), 9, 2) - 0.5)
     hem = 0.0006 * (1 - smooth(0.012, 0.014, along)) + 0.0004 * (1 - smooth(0.0, 0.0015, np.abs(along - 0.012)))
-    stitch = np.exp(-(((along - 0.0095) / 0.0006) ** 2)) * (((round_m / 0.0032) % 1.0) < 0.62)
+    hem_line = np.exp(-(((along - 0.0095) / 0.0011) ** 2))
     seam_at = np.abs(u - 0.75) * ROUND_M
-    seam = 0.0005 * np.exp(-((seam_at / 0.0022) ** 2)) - 0.0003 * np.exp(-(((seam_at - 0.0035) / 0.0006) ** 2)) * (((along / 0.0032) % 1.0) < 0.62)
+    seam = 0.00035 * np.exp(-((seam_at / 0.0026) ** 2)) - 0.00007 * np.exp(-(((seam_at - 0.0045) / 0.0012) ** 2))
     pucker = 0.0002 * np.sin(2.0 * np.pi * along / 0.0085 + 5.0 * field((9, 9, 40), 31, 1)) * np.exp(-((seam_at / 0.009) ** 2))
     thread_ends = 0.0012 + 0.0055 * lattice(np.stack([np.floor(warp / 2.0), warp * 0, warp * 0], axis=-1).astype(np.int64), 53) ** 2
     frayed = along < thread_ends
     loose = frayed & (np.floor(warp / 2.0) % 2.0 == 0.0)
-    fine = weave + round_the_arm + hem - 0.0003 * stitch + seam + pucker + wrinkles(u, v) - 0.0003 * (frayed & ~loose)
+    fine = weave + round_the_arm + hem - 0.00008 * hem_line + seam + pucker + wrinkles(u, v) - 0.0003 * (frayed & ~loose)
     big = held_folds(u, v) + wrinkles(u, v)
     wide = round(30 * (size / 1024) ** 2)
     round_about = blurred(big, wide)

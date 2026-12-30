@@ -233,6 +233,41 @@ The first is the narrowest: a fist seen from the thumb's side has more hand behi
 4. In `10` the can is seen more from above than before.
 5. The folds in the flame's light: no black band at the elbow. The steepest is 0.35, the limit of the old test 0.4.
 
+## Lamp shade, splinters, seam, thumb and what the miners left, after the eighteenth judge
+
+The page of that judge (`work/night-look/judge18/judgement.md`) holds only a broken piece of a script, so his faults are taken from the planner's list. Shade, things left and sleeve are made here; shade and things were looked at in `tools/near_things/preview.py`, which draws without Blender and without the game. The wagon was looked at there without its coal. The thumb was not seen. The game has drawn none of it.
+
+| Fault | Cause | Now |
+| --- | --- | --- |
+| The inside of the lamp shade is one flat colour, the outside clean | `look/hung.rs` turns the shade in Rust from a profile. The lining wears the material of the glass with one colour, `ENAMEL` in `look/mod.rs`; no picture, no gradient | `tools/near_things/shade.py` makes `near_shade.glb` (outside, rolled rim and lip, 1,056 triangles) and `near_shade_lining.glb` (576), and one picture of 1024 by 512, `near_shade`: chips down to rusty steel, runs, dust above, soot at neck and lip. The light of the bulb is painted into the corners of the lining: 1 beside the bulb, 0.4 at the rim, 0.3 in the neck. Before: 960 and 576 |
+| Splinters like cut paper | A broken end was one zigzag line through a board. The pale zigzags at the corner were not splinters but the ends of whole boards, whose edge wandered up to 5.5 cm | A broken board ends straight and carries five wedges with four sides and four thin fibres, up to 17 cm long (`splintered` in `wagon.py`), raw wood along their sides. Whole boards are sawn within 3 mm, with worn corners. The picture of the end grain is darker, with saw marks and cracks and weaker rings |
+| Stitching of the sleeve in square dots | Two rows of stitches 0.3 mm deep and a few texels wide in the bumps | No stitches: a soft felled seam and a shallow line at the hem. Only `hand_sleeve` in `normals` changed |
+| The right hand rests on the can's handle | The thumb was asked to lie on the front of the first finger and stopped 58 mm away, stretched out beside the bar | It is asked to press under the tips of the first and second finger, so it closes the ring round the bar (`thumb_under` in `holds.py`, `pressed_under` in `thumb.py`). The four fingers and the left hand keep their numbers |
+
+### What the miners left
+
+`tools/near_things/belongings.py`, material `things_sheet` of the mine kit with painted corners, no new picture.
+
+| Thing | Triangles, near and far | Source |
+| --- | --- | --- |
+| `near_coat`, a cloth work jacket on a nail | 870, 172 | Lillo has linen blouses, "blusa de lienzo". The buttoned cut is chosen, not sourced |
+| `near_cap`, a leather cap with an oil lamp on its peak | 664, 127 | Lillo: lamps "sujetas a las viseras de las gorras de cuero" |
+| `near_dinner`, a tin with its lid, bread on a cloth | 760, 134 | Not sourced as a tin: Lillo has baskets, "cestas de la merienda", with a bottle of coffee |
+
+The source is Baldomero Lillo, Sub Terra, 1904, read at [Wikisource](https://es.wikisource.org/wiki/La_compuerta_n%C3%BAmero_12). The shape of the lamp, a small can with a spout, has no source of the mine behind it. Boots were left out: the same book has bare feet and ojotas, and nailed shoes for the overseer.
+
+### What the game's side needs
+
+In `look/near.rs`: the four files of `near_shade` (material, normals, two textures) and the eight new meshes in the list of embedded files; five materials in the test that counts four.
+
+In `look/hung.rs` and `look/mod.rs`: draw `near_shade` for `hung.shade` and `near_shade_lining` for `hung.lining`, at the same place `[x, y, top]`, without turn. The bulb stays. The lining's instance colour goes from `ENAMEL` to white; scale it with the power of the lamp if the shade should go dark with it, which today it does not. `SHADE_CM` and `LINING_CM` then go. The tests of the hidden rim and the lining stand again in `tests/tools/test_near_left.py`.
+
+### Next step
+
+1. Run 52694199038 on `check-art/near-things` makes and draws them. In its `build.txt` read the second line `thumb: laid`, of the can: under 10 mm from where it should lie. Look at `hand_thumb`, `hand_beside`, `pour_held`, then `wagon_corner`, `wagon_head`, `wagon_open_side`.
+2. When they are right, copy from `near-made`: `hand/meshes/hand_carry.glb`, `near/meshes/near_wagon_wreck.glb` and `_far`, and the three pictures of `near_wagon`. The wagon is part of the baked light: bake again after the join. Its coal lies a little differently, because the boards draw other random numbers.
+3. In the game: is the lining too bright or too dark? Its light was never measured.
+
 ## The pour
 
 The spout points to the left, towards the lantern, so the can is tipped to the left when it is poured. Worked out from the poses, not drawn: a player at the generator stands 185 to 200 cm from its middle, so the filler lies 0.26 to 0.28 to the right for each step ahead. The spout was at 0.43, beside it, because the hand still moved as for a spout on the right. The hand moved 3 aside and 13.5 up then (now `CAN_AT_THE_FILLER`), and the spout ends at 0.27, just over the filler. A test in `hands.rs` holds it. It counts for a player who stands straight before the generator and looks level.
