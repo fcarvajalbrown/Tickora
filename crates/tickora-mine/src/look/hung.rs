@@ -7,32 +7,9 @@ use tickora_render::mesh::Primitive;
 use super::gallery::Normals;
 
 pub(super) const ROUND_WITHIN_CM: f64 = 700.0;
-const SHADE_SIDES: u32 = 48;
 const BULB_SIDES: u32 = 24;
 const PICTURES_ROUND: f64 = 2.0;
 const PICTURE_CM: f64 = 55.0;
-const SHADE_CM: [[f64; 2]; 11] = [
-    [2.6, -0.8],
-    [3.4, -6.0],
-    [7.9, -11.2],
-    [16.9, -17.7],
-    [17.6, -18.0],
-    [18.0, -18.6],
-    [17.8, -19.1],
-    [17.3, -19.3],
-    [16.8, -19.1],
-    [16.5, -18.6],
-    [16.7, -18.1],
-];
-const LINING_CM: [[f64; 2]; 7] = [
-    [15.3, -18.7],
-    [13.4, -17.2],
-    [10.2, -14.7],
-    [6.5, -11.6],
-    [4.5, -9.1],
-    [2.3, -6.3],
-    [1.9, -1.6],
-];
 const BULB_CM: [[f64; 2]; 14] = [
     [1.3, -0.9],
     [1.35, -2.0],
@@ -51,24 +28,17 @@ const BULB_CM: [[f64; 2]; 14] = [
 ];
 
 pub(super) struct Hung {
-    pub(super) shade: Arc<Mesh>,
-    pub(super) lining: Arc<Mesh>,
     pub(super) bulb: Arc<Mesh>,
 }
 
-pub(super) fn round(old_shade: &Mesh, old_bulb: &Mesh, normals: &Normals) -> Hung {
-    let made = |name: &str, old: &Mesh, profile: &[[f64; 2]], sides: u32| {
-        let mut mesh = Mesh {
-            name: name.to_string(),
-            primitives: vec![turned(&old.primitives[0], profile, sides)],
-        };
-        normals.dress(&mut mesh);
-        Arc::new(mesh)
+pub(super) fn round(old_bulb: &Mesh, normals: &Normals) -> Hung {
+    let mut bulb = Mesh {
+        name: "hung_bulb".to_string(),
+        primitives: vec![turned(&old_bulb.primitives[0], &BULB_CM, BULB_SIDES)],
     };
+    normals.dress(&mut bulb);
     Hung {
-        shade: made("hung_shade", old_shade, &SHADE_CM, SHADE_SIDES),
-        lining: made("hung_lining", old_bulb, &LINING_CM, SHADE_SIDES),
-        bulb: made("hung_bulb", old_bulb, &BULB_CM, BULB_SIDES),
+        bulb: Arc::new(bulb),
     }
 }
 
@@ -131,12 +101,10 @@ fn winds_outwards(part: &Primitive) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::super::assets;
+    use super::super::{assets, near};
     use super::*;
 
     const HALF_A_PIXEL_AT_ONE_METRE_CM: f64 = 0.045;
-    const KIT_RIM_CM: [f64; 2] = [17.5, -18.8];
-    const KIT_INSIDE_CM: [[f64; 2]; 4] = [[17.0, -18.8], [16.0, -18.0], [7.3, -11.5], [2.9, -6.0]];
 
     fn corner_cm(mesh: &Mesh) -> f64 {
         let widest = mesh.primitives[0].positions.iter();
@@ -163,7 +131,7 @@ mod tests {
     #[test]
     fn a_hanging_lamp_shows_no_corner_at_one_metre() {
         let gallery = &assets().gallery;
-        for mesh in [&gallery.hung.shade, &gallery.hung.bulb] {
+        for mesh in [&near::near().shade, &gallery.hung.bulb] {
             let corner = corner_cm(mesh);
             assert!(corner < HALF_A_PIXEL_AT_ONE_METRE_CM, "{corner}");
         }
@@ -173,39 +141,36 @@ mod tests {
     }
 
     #[test]
-    fn the_enamel_inside_a_shade_lies_before_the_kits_own_and_faces_the_bulb() {
-        for [out, high] in LINING_CM.iter().filter(|at| at[1] < -6.0) {
-            let piece = KIT_INSIDE_CM
-                .windows(2)
-                .find(|pair| (pair[0][1]..=pair[1][1]).contains(high))
-                .unwrap();
-            let part = (high - piece[0][1]) / (piece[1][1] - piece[0][1]);
-            let kit = piece[0][0] + (piece[1][0] - piece[0][0]) * part;
-            assert!(*out < kit - 0.3, "{out} at {high}, the kit's is {kit}");
-        }
-        let lining = &assets().gallery.hung.lining.primitives[0];
+    fn the_enamel_faces_the_bulb_and_is_darker_at_the_rim() {
+        let lining = &near::near().shade_lining.primitives[0];
         for (at, normal) in lining.positions.iter().zip(&lining.normals) {
             assert!(at[0] * normal[0] + at[1] * normal[1] < 0.0);
         }
+        let tone_at = |lowest: bool| {
+            let ends = lining.positions.iter().map(|at| at[2]);
+            let end = if lowest {
+                ends.fold(f32::MAX, f32::min)
+            } else {
+                -10.0
+            };
+            let corners = lining.positions.iter().zip(&lining.colors);
+            let near = corners.min_by(|one, other| {
+                let away = |at: &[f32; 3]| (at[2] - end).abs();
+                away(one.0).total_cmp(&away(other.0))
+            });
+            near.unwrap().1[0]
+        };
+        assert!(tone_at(false) > tone_at(true));
     }
 
     #[test]
-    fn the_round_shade_hides_the_rim_of_the_kits_own_and_faces_out() {
+    fn the_round_bulb_faces_out_and_is_cheap() {
         let gallery = &assets().gallery;
-        let [out, high] = KIT_RIM_CM;
-        let bead = &SHADE_CM[4..];
-        let end = |axis: usize, start: f64, of: fn(f64, f64) -> f64| {
-            bead.iter().map(|at| at[axis]).fold(start, of)
-        };
-        assert!(end(0, 0.0, f64::max) > out);
-        assert!(end(1, 0.0, f64::min) < high);
-        for mesh in [&gallery.hung.shade, &gallery.hung.bulb] {
-            let part = &mesh.primitives[0];
-            assert_eq!(
-                winds_outwards(part),
-                winds_outwards(&gallery.lamp.primitives[0])
-            );
-            assert!(mesh.triangle_count() < 1_100, "{}", mesh.triangle_count());
-        }
+        let bulb = &gallery.hung.bulb;
+        assert_eq!(
+            winds_outwards(&bulb.primitives[0]),
+            winds_outwards(&gallery.lamp.primitives[0])
+        );
+        assert!(bulb.triangle_count() < 1_100, "{}", bulb.triangle_count());
     }
 }

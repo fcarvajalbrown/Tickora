@@ -280,8 +280,6 @@ impl Gallery {
             &self.rail_curve,
             &self.lamp,
             &self.lamp_bulb,
-            &self.hung.shade,
-            &self.hung.lining,
             &self.hung.bulb,
             &self.vault_shell,
             &self.vault_floor,
@@ -358,7 +356,7 @@ pub(super) fn load(normals: &Normals) -> Gallery {
         rail: piece!("gallery_rail"),
         rail_swerve: piece!("gallery_rail_swerve"),
         rail_curve: piece!("gallery_rail_curve"),
-        hung: hung::round(&lamp, &lamp_bulb, normals),
+        hung: hung::round(&lamp_bulb, normals),
         lamp,
         lamp_bulb,
         vault_mouth: [

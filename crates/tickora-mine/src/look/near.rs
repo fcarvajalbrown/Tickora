@@ -27,6 +27,7 @@ const NEAR: Embedded = Embedded {
         "materials/near_can.material.json",
         "materials/near_engine.material.json",
         "materials/near_iron.material.json",
+        "materials/near_shade.material.json",
         "materials/near_wagon.material.json",
         "meshes/near_cage.glb",
         "meshes/near_cage_far.glb",
@@ -48,11 +49,14 @@ const NEAR: Embedded = Embedded {
         "meshes/near_landing_far.glb",
         "meshes/near_logs.glb",
         "meshes/near_logs_far.glb",
+        "meshes/near_shade.glb",
+        "meshes/near_shade_lining.glb",
         "meshes/near_wagon_wreck.glb",
         "meshes/near_wagon_wreck_far.glb",
         "normals/near_can.jpg",
         "normals/near_engine.jpg",
         "normals/near_iron.jpg",
+        "normals/near_shade.jpg",
         "normals/near_wagon.jpg",
         "textures/near_can.jpg",
         "textures/near_can_surface.jpg",
@@ -60,6 +64,8 @@ const NEAR: Embedded = Embedded {
         "textures/near_engine_surface.jpg",
         "textures/near_iron.jpg",
         "textures/near_iron_surface.jpg",
+        "textures/near_shade.jpg",
+        "textures/near_shade_surface.jpg",
         "textures/near_wagon.jpg",
         "textures/near_wagon_surface.jpg",
     ],
@@ -97,6 +103,8 @@ pub(crate) struct Near {
     pub generator_wheel: Thing,
     pub landing: Thing,
     pub logs: Thing,
+    pub shade: Arc<Mesh>,
+    pub shade_lining: Arc<Mesh>,
     pub wagon: Thing,
     pub textures: BTreeMap<String, Arc<Image>>,
     pub materials: BTreeMap<String, Material>,
@@ -127,7 +135,7 @@ impl Near {
     pub fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         (self.things().into_iter())
             .flat_map(Thing::meshes)
-            .chain([&self.generator_needle])
+            .chain([&self.generator_needle, &self.shade, &self.shade_lining])
     }
 }
 
@@ -178,6 +186,8 @@ fn load() -> Near {
         generator_wheel: thing("near_generator_wheel"),
         landing: thing("near_landing"),
         logs: thing("near_logs"),
+        shade: mesh("near_shade".to_string()),
+        shade_lining: mesh("near_shade_lining".to_string()),
         wagon: Thing {
             close_cm: wagon_close_cm(laid::kit().is_some()),
             ..thing("near_wagon_wreck")
@@ -295,7 +305,7 @@ mod tests {
 
     #[test]
     fn every_near_material_has_its_own_pictures_and_no_borrowed_surface() {
-        assert_eq!(near().materials.len(), 4);
+        assert_eq!(near().materials.len(), 5);
         for name in near().materials.keys() {
             assert!(near().textures.contains_key(name), "{name}");
             assert_eq!(real_surface(name), None, "{name}");
