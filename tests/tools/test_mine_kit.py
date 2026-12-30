@@ -236,9 +236,33 @@ class PiecesTest(unittest.TestCase):
     def test_lost_plaster_has_a_broken_edge_with_depth(self):
         for name in ("look_wall_brick_a", "look_wall_brick_wet_e"):
             points, normals = (self.made[name, 0]["look_brick" if name[-3] == "k" else "look_brick_damp"][..., part] for part in (slice(0, 3), slice(3, 6)))
-            edge = (np.abs(normals[..., 0]) < 0.05).all(axis=1)
+            edge = (np.abs(shapes.flat_normals(points)[:, 0]) < 0.97) & (points[..., 1].min(axis=1) > 0.25) & (np.ptp(points[..., 0], axis=1) > 0.01)
             self.assertGreater(edge.sum(), 40, name)
             self.assertGreater(np.quantile(np.ptp(points[edge][..., 0], axis=1), 0.75) * 100.0, 1.2, name)
+
+    def test_plaster_is_lost_in_two_or_three_pieces_that_no_two_walls_share(self):
+        up, along = np.mgrid[1.5:239.0:3.0, -148.5:150.0:3.0]
+        points = np.stack([np.zeros_like(up), up, along], axis=-1)
+        for kind in ("brick", "brick_wet"):
+            found = []
+            for index in range(SPEC["walls"]["pieces"]):
+                key = self.kit.rock().wall_key(kind, index)
+                self.assertIn(len(rock.plaster_spots(key)), (2, 3), (kind, index))
+                lost = rock.plaster_losses(key, points, rock.inside_of(points)) > 0.0
+                self.assertTrue(0.03 < lost.mean() < 0.3, (kind, index, lost.mean()))
+                self.assertFalse(lost[:, [0, -1]].any() or lost[-8:].any(), (kind, index))
+                for other in found:
+                    self.assertLess((lost & other).sum() / (lost | other).sum(), 0.75, (kind, index))
+                found.append(lost)
+
+    def test_crumbs_of_plaster_lie_on_the_ground_below_and_out_of_the_way(self):
+        for index in range(SPEC["walls"]["pieces"]):
+            for level in range(2):
+                made = rock.plaster_crumbs(SPEC["walls"]["kinds"]["brick"], self.kit.rock().wall_key("brick", index), level)
+                points = made[..., :3].reshape(-1, 3) * shapes.METRE
+                self.assertGreater(len(scan_import.islands(made)), (9, 2)[level], index)
+                self.assertLess(points[:, 0].max(), RULES["solid_reach_from_wall_cm"], index)
+                self.assertLess(points[:, 1].max(), mine_kit.RUBBLE_BELOW_CM, index)
 
     def test_no_cable_runs_into_the_broken_edge_of_a_block_of_rock(self):
         for name in (name for name in self.names if name.startswith("look_joint_out")):

@@ -159,21 +159,36 @@ CRACK_LIFT_CM = 0.2
 CRACK_PAINT = (0.0, 0.45, 0.5, 0.1)
 CRACK_WITHIN_CM = 138.0
 CRACK_BELOW_THE_TOP_CM = 35.0
-PLASTER_LOW = 1.7
-PLASTER_LOW_CM = (30.0, 125.0)
-PLASTER_LOST_FROM = 1.62
-PLASTER_LOSS_CM = 24.0
-PLASTER_BLOTS_CM = (70.0, 110.0, 160.0)
-PLASTER_RAGGED_CM = 6.0
+PLASTER_FOOT = {"aside": (28.0, 88.0), "up": (0.0, 6.0), "half": (36.0, 60.0), "tall": (66.0, 122.0), "turn": (-0.35, 0.35)}
+PLASTER_STRIP = {"aside": (18.0, 84.0), "up": (112.0, 146.0), "half": (11.0, 17.0), "tall": (34.0, 52.0), "turn": (-0.7, 0.7)}
+PLASTER_CHIP = {"aside": (0.0, 40.0), "up": (92.0, 168.0), "half": (18.0, 27.0), "tall": (10.0, 15.0), "turn": (-0.5, 0.5)}
+PLASTER_KEPT_CM = 60.0
+PLASTER_WHOLE_ABOVE_CM = (188.0, 222.0)
+PLASTER_BEVEL = (0.25, 1.1)
+PLASTER_BEVEL_CM = 9.0
+PLASTER_LIFT_CM = 1.1
+PLASTER_LIFT_WITHIN_CM = 4.5
+PLASTER_LIFT_FROM = (-0.4, 0.8)
+PLASTER_LIFT_LONG_CM = 34.0
+PLASTER_FINER_CM = 3.0
+STEEP_FROM = 0.75
+PLASTER_CRACKS = (2, 4)
+PLASTER_CRUMBS = ((9, 4), (3, 0), (0, 0))
+PLASTER_CRUMB_CM = ((5.0, 14.0), (2.5, 6.0), (4.0, 10.0))
+PLASTER_CRUMB_OUT_CM = (7.0, 27.0)
+PLASTER_CRUMB_CORNERS = (9, 6, 0)
+PLASTER_CRUMB_TONES = ((0.85, 0.05, 0.05, 0.6), (0.85, 0.05, 0.2, 0.45), (0.05, 0.85, 0.1, 0.55))
+FLOOR_AT_WALL_CM = ((0.0, 20.0, 45.0), (10.0, 5.0, 0.5))
+PLASTER_RAGGED_CM = 7.0
 PLASTER_RAGGED_SIZE_CM = 26.0
 PLASTER_LOST_WITHIN_CM = 3.0
 PLASTER_DIRTY_CM = 6.0
 PLASTER_DIRTY = 0.35
 PLASTER_UNDER_CM = 3.5
 PLASTER_UNDER = 0.45
-PLASTER_THICK_CM = 1.9
+PLASTER_THICK_CM = 2.6
 PLASTER_SHADOW_BEHIND_CM = 1.4
-PLASTER_LIP = (0.75, 0.05, 0.3, 0.42)
+PLASTER_LIP = (0.9, 0.03, 0.1, 0.62)
 PLASTERED = ("look_brick", "look_brick_damp")
 SOOT_EDGE = (0.8, 1.0)
 WET_RUNS_CM = (11.0, 19.0, 37.0)
@@ -449,11 +464,65 @@ def is_cut(kind):
     return kind["paint"] == "lime" or is_plastered(kind)
 
 
+def plaster_spots(key):
+    rng = np.random.default_rng([SEED, LOSS_SEED, 11, *key])
+    side = rng.choice((-1.0, 1.0))
+    others = [(-side, PLASTER_STRIP), (rng.choice((-1.0, 1.0)), PLASTER_CHIP)]
+    kept = others if key[-1] % 3 == 0 else others[key[-1] % 2 :][:1]
+    return [(way * rng.uniform(*form["aside"]), *(rng.uniform(*form[part]) for part in ("up", "half", "tall", "turn"))) for way, form in [(side, PLASTER_FOOT), *kept]]
+
+
 def plaster_losses(key, points_cm, inside):
-    at, up, along = points_cm / shapes.METRE * np.array([0.0, 1.0, 1.0]), points_cm[..., 1], points_cm[..., 2]
-    one, two = (noise([*key, part], at, PLASTER_BLOTS_CM) * inside for part in range(2))
-    low = 1.0 - walls.eased(up + 20.0 * one, *PLASTER_LOW_CM)
-    return PLASTER_LOSS_CM * (two + 0.4 * one + PLASTER_LOW * low - PLASTER_LOST_FROM) + PLASTER_RAGGED_CM * clouds([*key, 211], along, up, PLASTER_RAGGED_SIZE_CM, 4) * inside
+    up, along = points_cm[..., 1], points_cm[..., 2]
+    found = np.full_like(up, -PLASTER_KEPT_CM)
+    for middle, high, half, tall, turn in plaster_spots(key):
+        aside, rise = along - middle, up - high
+        across, over = aside * math.cos(turn) + rise * math.sin(turn), rise * math.cos(turn) - aside * math.sin(turn)
+        found = np.maximum(found, (1.0 - np.hypot(across / half, over / tall)) * min(half, tall))
+    ragged = PLASTER_RAGGED_CM * clouds([*key, 211], along, up, PLASTER_RAGGED_SIZE_CM, 4) * inside
+    return np.maximum(found, -PLASTER_KEPT_CM) + ragged - PLASTER_KEPT_CM * (1.0 - inside + walls.eased(up, *PLASTER_WHOLE_ABOVE_CM))
+
+
+def plaster_lift(key, points_cm):
+    inside = inside_of(points_cm)
+    near = np.exp(-((plaster_losses(key, points_cm, inside) / PLASTER_LIFT_WITHIN_CM) ** 2))
+    return PLASTER_LIFT_CM * near * walls.eased(clouds([*key, 217], points_cm[..., 2], points_cm[..., 1], PLASTER_LIFT_LONG_CM, 2), *PLASTER_LIFT_FROM) * inside
+
+
+def plaster_cracks(key):
+    rng = np.random.default_rng([SEED, LOSS_SEED, 13, *key])
+    found = []
+    for middle, high, half, tall, _ in plaster_spots(key):
+        first = rng.uniform(0.35, 1.3)
+        for order in range(int(rng.integers(*PLASTER_CRACKS))):
+            turned = first + order * rng.uniform(0.9, 1.7)
+            reach = np.arange(0.0, 1.8 * max(half, tall), 1.5)
+            ray = np.stack([middle + reach * math.cos(turned), high + reach * math.sin(turned)], axis=1)
+            points = np.stack([np.zeros(len(ray)), ray[:, 1], ray[:, 0]], axis=1)
+            lost = plaster_losses(key, points, inside_of(points)) > 0.0
+            start = ray[int(np.flatnonzero(lost).max(initial=0))]
+            line, headings = crack_line(rng, start, turned, int(rng.integers(*CRACK_STEPS)))
+            found.append(line)
+            if order == 0:
+                fork = len(headings) // 2
+                found.append(crack_line(rng, line[fork], headings[fork] + rng.choice((-1.0, 1.0)) * CRACK_FORK, max(3, fork))[0])
+    return found
+
+
+def plaster_crumbs(kind, key, level):
+    rng = np.random.default_rng([SEED, LOSS_SEED, 17, *key])
+    made = [np.zeros((0, 3, 12))]
+    for order, (middle, _, half, _, _) in enumerate(plaster_spots(key)):
+        for _ in range(PLASTER_CRUMBS[level][min(order, 1)]):
+            size = np.array([rng.uniform(*span) for span in PLASTER_CRUMB_CM])
+            out, along = rng.uniform(*PLASTER_CRUMB_OUT_CM), float(np.clip(middle + rng.normal() * 0.6 * half, -132.0, 132.0))
+            turn = shapes.turn("y", rng.uniform(0.0, 360.0)) @ shapes.turn("x", rng.uniform(-22.0, 22.0))
+            at = np.array([out, np.interp(out, *FLOOR_AT_WALL_CM) + 0.3 * size[1], along])
+            one = shapes.moved(forms.lump(rng, size, PLASTER_CRUMB_CORNERS[level]), turn, at / shapes.METRE)
+            uv = forms.wrapped(one[..., :3], TILE / shapes.METRE) + rng.uniform(0.0, 1.0, 2)
+            tone = np.array(PLASTER_CRUMB_TONES[int(rng.integers(len(PLASTER_CRUMB_TONES)))]) * np.array([1.0, 1.0, 1.0, rng.uniform(0.75, 1.1)])
+            made.append(np.concatenate([one[..., :6], uv, np.broadcast_to(tone, (*uv.shape[:2], 4))], axis=-1))
+    return np.concatenate(made)
 
 
 def losses_on(kind, key, points_cm):
@@ -477,7 +546,13 @@ def limed(kind, key, corners, bare):
     paint[..., 3] *= corners[..., 11]
     if bare:
         points[..., 0] -= lost_depth(kind, key, points)
-    return np.concatenate([points / shapes.METRE, normals, corners[..., 6:8], paint], axis=-1)
+    elif is_plastered(kind):
+        points[..., 0] += plaster_lift(key, points)
+    uv = corners[..., 6:8]
+    if is_plastered(kind):
+        before, after = (np.abs(shapes.flat_normals(at)[:, 0]) > STEEP_FROM for at in (corners[..., :3], points / shapes.METRE))
+        uv = np.where((before & ~after)[:, None, None], forms.wrapped(points / shapes.METRE, TILE / shapes.METRE), uv)
+    return np.concatenate([points / shapes.METRE, normals, uv, paint], axis=-1)
 
 
 def lip(kind, key, first, second, towards):
@@ -489,11 +564,20 @@ def lip(kind, key, first, second, towards):
     back = np.array([1.0, 0.0, 0.0])
     normals = glb.unit(np.cross(b - a, back))
     normals = np.where(((towards - (a + b) / 2.0) * normals).sum(axis=1, keepdims=True) < 0.0, -normals, normals)
-    ring = np.stack([a, b, b - deep[:, 1:] * back, a - deep[:, :1] * back], axis=1)
+    under = [at - deep[:, side:side + 1] * back for side, at in enumerate((a, b))]
+    if is_plastered(kind):
+        bevels = [PLASTER_BEVEL[0] + (PLASTER_BEVEL[1] - PLASTER_BEVEL[0]) * walls.eased(clouds([*key, 219], at[:, 2], at[:, 1], PLASTER_BEVEL_CM, 2), -1.0, 1.0) for at in (a, b)]
+        under = [low + (bevel * deep[:, side])[:, None] * normals for side, (low, bevel) in enumerate(zip(under, bevels))]
+        a, b = (at + plaster_lift(key, at)[:, None] * back for at in (a, b))
+    ring = np.stack([a, b, under[1], under[0]], axis=1)
+    normals = glb.unit(np.cross(ring[:, 1] - ring[:, 0], ring[:, 3] - ring[:, 0])) * np.where((np.cross(ring[:, 1] - ring[:, 0], ring[:, 3] - ring[:, 0]) * normals).sum(axis=1, keepdims=True) < 0.0, -1.0, 1.0)
     wide, none = np.linalg.norm((b - a)[:, 1:], axis=1), np.zeros_like(long)
     uv = start[:, None] + np.stack([np.stack([none, wide, wide, none], axis=1), ring[:, :1, 0] - ring[..., 0]], axis=-1) / TILE
     whole = np.concatenate([ring / shapes.METRE, np.broadcast_to(normals[:, None], ring.shape), uv, np.broadcast_to(PLASTER_LIP if is_plastered(kind) else LOSS_LIP, (*ring.shape[:2], 4))], axis=-1)
-    return facing_as_lit(np.concatenate([whole[:, [0, 1, 2]], whole[:, [0, 2, 3]]]))
+    made = np.concatenate([whole[:, [0, 1, 2]], whole[:, [0, 2, 3]]])
+    if is_plastered(kind):
+        made[..., 6:8] = forms.wrapped(made[..., :3], TILE / shapes.METRE)
+    return facing_as_lit(made)
 
 
 def facing_as_lit(corners):
@@ -542,10 +626,10 @@ def crack_lines(key):
 
 def cracks(kind, key, lime):
     made = [np.zeros((0, 3, 12))]
-    for line in crack_lines(key):
+    for line in plaster_cracks(key) if is_plastered(kind) else crack_lines(key):
         at = np.stack([np.zeros(len(line)), line[:, 1], line[:, 0]], axis=-1)
         depth = depth_at(lime, line)
-        kept = np.isfinite(depth) & (np.abs(line[:, 0]) < CRACK_WITHIN_CM) & (line[:, 1] < kind["lime_to_cm"] - CRACK_BELOW_THE_TOP_CM)
+        kept = np.isfinite(depth) & (np.abs(line[:, 0]) < CRACK_WITHIN_CM) & (line[:, 1] < kind.get("lime_to_cm", walls.WALL_CM) - CRACK_BELOW_THE_TOP_CM)
         ahead = glb.unit(np.gradient(line, axis=0))
         aside = np.stack([np.zeros(len(line)), ahead[:, 0], -ahead[:, 1]], axis=-1) * np.linspace(*CRACK_HALF_CM, len(line))[:, None]
         at[:, 0] = np.where(kept, depth, 0.0) + CRACK_LIFT_CM
@@ -686,12 +770,14 @@ class Rock:
 
         if level == 0:
             loss = loss_at(made)
-            near = (np.abs(loss).min(axis=1) < (0.0 if is_plastered(kind) else LOSS_FINER_CM)) | ((loss.min(axis=1) <= 0.0) & (loss.max(axis=1) > 0.0))
+            near = (np.abs(loss).min(axis=1) < (PLASTER_FINER_CM if is_plastered(kind) else LOSS_FINER_CM)) | ((loss.min(axis=1) <= 0.0) & (loss.max(axis=1) > 0.0))
             made = np.concatenate([made[~near], quartered(made[near])])
         lime, stone, first, second, towards = parted(made, loss_at(made))
         faces = np.concatenate([limed(kind, key, lime, False), limed(kind, key, stone, True)])
         parts = [broken_flat(faces, WALL_CREASE_DEG[level]) if kind["paint"] in BED_PAINTS else faces, lip(kind, key, first, second, towards)]
-        return np.concatenate([*parts, cracks(kind, key, lime)] if level == 0 and kind["paint"] == "lime" else parts)
+        if is_plastered(kind):
+            parts.append(plaster_crumbs(kind, key, level))
+        return np.concatenate([*parts, cracks(kind, key, lime)] if level == 0 else parts)
 
     def skinned(self, kind, key, points, painted_as, lines, inside, level, darker=1.0):
         beds = kind["paint"] in BED_PAINTS

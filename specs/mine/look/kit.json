@@ -125,7 +125,7 @@
   "variants": {"0101": 4, "other": 2},
   "kinds": {
    "dry": {"wet": 0.0, "what": "trodden coal dirt in the middle, broken rock to the walls"},
-   "damp": {"wet": 0.35, "what": "the same with dark wet patches in the low places"},
+   "damp": {"wet": 0.35, "unlike": [-0.3, 0.4], "what": "the same with dark wet patches in the low places"},
    "wet": {"wet": 0.8, "what": "mud that shines, for the tiles where water stands or runs"},
    "coal": {"wet": 0.12, "material": "look_floor_coal", "stands": 0.5, "line": 0.0, "bank_shade": 0.35, "bank": {"tall": [0.5, 1.7], "wide": [0.55, 1.0], "lumps_cm": 1.6}, "unlike": [-0.3, 0.4], "patches": {"sizes_cm": [70.0, 120.0, 190.0], "from": [1.15, 1.65], "to_cm": 95.0}, "middle": false, "wet_shade": 0.5, "shade": 0.9, "what": "a road in the seam: black fines and small coal banked under both walls, grey dust trodden hard in the middle, a damp patch here and there"},
    "drain": {"wet": 0.7, "material": "look_floor_drain", "stands": 1.0, "line": 0.6, "bank_shade": 0.35, "bank": {"tall": [0.4, 1.4], "wide": [0.5, 0.9], "lumps_cm": 1.2}, "unlike": [-0.2, 0.5], "patches": {"sizes_cm": [60.0, 100.0, 170.0], "from": [0.8, 1.3], "to_cm": 100.0}, "drain": {"at_cm": 96.0, "wide_cm": 8.0, "deep_cm": 3.0, "wander_cm": 3.0}, "middle": false, "wet_shade": 0.25, "shade": 0.9, "what": "a wet road: water runs in a cut along the foot of one wall and stands in the low places beside it"},
@@ -271,7 +271,7 @@
  "scans": {
   "spade": {"color": [0.42, 0.42, 0.42], "soil": {"grain": 1.4, "coal": 0.5}, "file": "rusted_spade_01/rusted_spade_01.gltf", "parts": ["rusted_spade_01"], "material": "rusted_spade_01", "size": 512, "triangles": [520, 200]},
   "pick": {"color": [0.2, 0.19, 0.18], "soil": {"grain": 1.6, "coal": 0.55}, "file": "picke_dirty_01/picke_dirty_01.gltf", "parts": ["picke_dirty_01"], "material": "picke_dirty_01", "size": 512, "triangles": [520, 200]},
-  "sledge": {"color": [0.36, 0.35, 0.34], "soil": {"grain": 1.6, "coal": 0.55}, "file": "sledgehammer_01/sledgehammer_01.gltf", "parts": ["sledgehammer_01"], "material": "sledgehammer_01", "size": 512, "triangles": [380, 160]},
+  "sledge": {"color": [0.24, 0.225, 0.21], "soil": {"grain": 1.6, "coal": 0.75}, "file": "sledgehammer_01/sledgehammer_01.gltf", "parts": ["sledgehammer_01"], "material": "sledgehammer_01", "size": 512, "triangles": [380, 160]},
   "bucket": {"color": [0.55, 0.55, 0.55], "file": "wooden_bucket_01/wooden_bucket_01.gltf", "parts": ["wooden_bucket_01", "wooden_bucket_01_handle"], "material": "wooden_bucket_01", "size": 512, "triangles": [640, 260]},
   "can": {"color": [0.5, 0.5, 0.5], "file": "can_rusted/can_rusted.gltf", "parts": ["can_rusted"], "material": "can_rusted", "size": 256, "triangles": [220]},
   "lantern": {"color": [0.7, 0.7, 0.7], "file": "Lantern_01/Lantern_01.gltf", "parts": ["Lantern_01"], "material": "Lantern_01_brass", "size": 512, "triangles": [1000]}
