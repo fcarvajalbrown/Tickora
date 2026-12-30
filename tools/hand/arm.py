@@ -21,7 +21,7 @@ from form import formed
 from grip import close_on_a_bar
 import handle
 import sleeve as cloth
-from holds import POSES
+from holds import POSES, TRIES
 
 SIDE = "L"
 SKIN, SLEEVE = "hand_flesh", "hand_sleeve"
@@ -378,7 +378,7 @@ def held_handle(at, turned):
 
 
 def posed(rig, signs, skin, sleeve, name):
-    spec = POSES[name]
+    spec = {**POSES, **TRIES}[name]
     for bone in rig.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
@@ -493,10 +493,11 @@ def main():
     facts["triangles"] = {}
     for name in args.poses or list(POSES):
         made = posed(rig, signs, skin, sleeve, name)
-        look(made, folder / f"{name}_grey.png", POSES[name]["eye"], POSES[name]["toward"])
-        side = -1.0 if POSES[name].get("mirror") else 1.0
+        spec = {**POSES, **TRIES}[name]
+        look(made, folder / f"{name}_grey.png", spec["eye"], spec["toward"])
+        side = -1.0 if spec.get("mirror") else 1.0
         for view, (x, y, z) in (("back", (-0.12, 0.05, 0.3)), ("thumb", (0.0, -0.3, 0.1)), ("palm", (0.1, 0.1, -0.3))):
-            centre = Vector(POSES[name]["at"])
+            centre = Vector(spec["at"])
             look(made, folder / f"{name}_{view}.png", centre + Vector((x, y * side, z)), centre)
         _, counts = export(made, folder / f"{name}.glb")
         facts["triangles"][name] = counts

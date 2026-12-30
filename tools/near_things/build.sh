@@ -23,6 +23,11 @@ if [ -n "${SKIN:-}" ]; then
     fi
     HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm hand_lamp hand_can hand_carry hand_reach "${bake[@]}" --skin "$SKIN"
     cp "$made"/hand_{lamp,can,carry,reach}.glb "$root/assets/gen/hand/meshes/"
+    TRIES="${TRIES-$(python -c "import sys; sys.path.insert(0, sys.argv[1]); import holds; print(*holds.TRIES)" "$here/../hand")}"
+    if [ -n "$TRIES" ] && [ -d "$root/work/small" ]; then
+        HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" arm $TRIES --no-bake --skin "$SKIN"
+        for try in $TRIES; do cp "$made/$try.glb" "$root/work/small/"; done
+    fi
     HAND_WORK="${NEAR_WORK:-$root/work/near}" bash "$here/../hand/build.sh" lantern
     cp "$made/hand_lamp_shutter.glb" "$root/assets/gen/hand/meshes/"
     python "$here/../hand/paint.py" "$made" "$root/assets/gen/hand" --only tin --textures "${RUST:-$sources}"

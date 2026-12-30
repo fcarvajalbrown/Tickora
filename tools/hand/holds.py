@@ -75,3 +75,21 @@ POSES = {
         "toward": (0.05, 0.0, 0.0),
     },
 }
+
+STAGGERED = {2: 54, 3: 62, 4: 68, 5: 72}
+APART = (1.5, 0.5, -0.5, -1.5)
+
+
+def tried(name, without=(), **changed):
+    return {key: value for key, value in {**POSES[name], **changed}.items() if key not in without}
+
+
+TRIES = {
+    "hand_carry_try_a": tried("hand_carry", ("thumb_under",), thumb_over=(0.6, 0.1)),
+    "hand_carry_try_b": tried("hand_carry", ("thumb_under",), thumb_over=(0.6, 0.1), at_the_knuckle=STAGGERED, gather=APART),
+    "hand_carry_try_c": tried("hand_carry", ("thumb_under",), thumb_over=(0.45, 0.3), at_the_knuckle=STAGGERED, gather=APART, under_the_knuckles=0.03, heel_up=10),
+    "hand_carry_try_d": tried("hand_carry", at_the_knuckle=STAGGERED, gather=APART),
+    "hand_lamp_try_a": tried("hand_lamp", knuckles_up=40.0),
+    "hand_lamp_try_b": tried("hand_lamp", knuckles_up=40.0, at_the_knuckle=STAGGERED, gather=APART),
+    "hand_lamp_try_c": tried("hand_lamp", at_the_knuckle=STAGGERED, gather=APART),
+}
