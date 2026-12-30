@@ -218,11 +218,20 @@ class PiecesTest(unittest.TestCase):
     def test_a_cable_ends_in_a_box_at_both_ends_of_its_wall(self):
         for name in (name for name in self.names if name.startswith("look_line")):
             points = centimetres(self.made[name, 0])
-            for way in (-1.0, 1.0):
-                end = points[way * points[:, 2] > rock.HALF - 0.01]
+            for way, named in ((-1.0, "start"), (1.0, "stop")):
+                before_a_joint = named in name.split("_")[2]
+                self.assertLess(abs((way * points[:, 2]).max() - (road.LINE_BEFORE_A_JOINT_CM + road.LINE_BOX_CM[1] / 2.0 if before_a_joint else rock.HALF)), 0.1, name)
+                end = points[way * points[:, 2] > (way * points[:, 2]).max() - 0.01]
                 self.assertGreater(np.ptp(end[:, 1]), 10.0, name)
                 self.assertLess(end[:, 0].min(), 0.0, name)
                 self.assertGreater(end[:, 0].max(), road.LINE_OUT_CM, name)
+
+    def test_no_cable_runs_into_the_broken_edge_of_a_block_of_rock(self):
+        for name in (name for name in self.names if name.startswith("look_joint_out")):
+            points = centimetres(self.made[name, 0])
+            high = SPEC["line"]["high_cm"]
+            beside = points[np.abs(points[:, 1] - high) < 30.0]
+            self.assertGreater(beside[:, [0, 2]].min(), road.LINE_BEFORE_A_JOINT_CM + road.LINE_BOX_CM[1] / 2.0 - rock.HALF - 0.5, name)
 
     def test_every_pole_of_the_lagging_ends_behind_a_stake_at_every_distance(self):
         stakes = len(wood.POLE_STAKES_CM)
@@ -769,15 +778,6 @@ class WornWoodTest(unittest.TestCase):
             self.assertGreaterEqual(np.median(around), 16, height)
 
 
-class WoodAndLitterTest(unittest.TestCase):
-    def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
-        post = pole(1)
-        for seed in range(6):
-            for style in ("old", "new", "limed", "sawn"):
-                painted = wood.toned(post, [91, seed], style)
-                up = painted[..., 1] * shapes.METRE
-                foot, chest = up < 14.0, (up > 138.0) & (up < 160.0)
-                self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
 class JoinedTimberTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -828,6 +828,15 @@ class JoinedTimberTest(unittest.TestCase):
             self.assertEqual(mine_kit.in_the_way(SPEC, name, made), "", (name, level))
 
 
+class WoodAndLitterTest(unittest.TestCase):
+    def test_a_post_is_dark_with_coal_at_its_foot_and_bare_wood_above_the_hip(self):
+        post = pole(1)
+        for seed in range(6):
+            for style in ("old", "new", "limed", "sawn"):
+                painted = wood.toned(post, [91, seed], style)
+                up = painted[..., 1] * shapes.METRE
+                foot, chest = up < 14.0, (up > 138.0) & (up < 160.0)
+                self.assertGreater(painted[..., 10][foot].mean(), 0.75, (seed, style))
                 self.assertLess(painted[..., 11][foot].mean(), 0.6 * painted[..., 11][chest].mean(), (seed, style))
 
     def test_a_split_board_is_shut_and_has_no_straight_edge_across_its_end(self):

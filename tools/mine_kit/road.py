@@ -82,6 +82,7 @@ LINE_BOX_BEYOND_CM = 3.0
 LINE_BOX_OUT_CM = 3.2
 LINE_BOX_DARK = 0.4
 LINE_ENDS_CM = HALF - 4.0
+LINE_BEFORE_A_JOINT_CM = 122.0
 LAGGING_OVER_CM = 9.0
 SMALL_FROM_LEVEL = 2
 SECTIONS = (12, 8, 5)
@@ -608,17 +609,19 @@ def things(spec, index, level, scans):
     return joined(found)
 
 
-def wall_line(spec, index, level):
+def wall_line(spec, index, level, ends=""):
     told = spec["line"]
     rng = np.random.default_rng([SEED, 79, index])
     high = told["high_cm"]
-    stops = [-LINE_ENDS_CM, -100.0 + rng.uniform(-12.0, 12.0), rng.uniform(-14.0, 14.0), 100.0 + rng.uniform(-12.0, 12.0), LINE_ENDS_CM]
+    start, stop = (LINE_BEFORE_A_JOINT_CM if named in ends else LINE_ENDS_CM for named in ("start", "stop"))
+    inside = lambda along: float(np.clip(along, 9.0 - start, stop - 9.0))
+    stops = [-start, inside(-100.0 + rng.uniform(-12.0, 12.0)), rng.uniform(-14.0, 14.0), inside(100.0 + rng.uniform(-12.0, 12.0)), stop]
     path = []
     for near, far in zip(stops, stops[1:]):
         sag = rng.uniform(*told["sag_cm"]) * (far - near) / 100.0
         for part in np.linspace(0.0, 1.0, (6, 4, 2)[level])[:-1]:
             path.append([LINE_OUT_CM, high - sag * math.sin(math.pi * part), near + (far - near) * part])
-    path.append([LINE_OUT_CM, high, LINE_ENDS_CM])
+    path.append([LINE_OUT_CM, high, stop])
     found = {}
     join(found, GLOSS, tinted(rod(path, told["thick_cm"], (4, 3, 3)[level]), CABLE, 0.16, rng, 0.0, 0.2))
     if index % 3 == 1 and level < SMALL_FROM_LEVEL:
@@ -631,8 +634,8 @@ def wall_line(spec, index, level):
             join(found, GLOSS, tinted(pin, HOOK_IRON, 0.2, rng, 0.5, 0.2))
             join(found, GLOSS, tinted(knob, PORCELAIN, 0.9, rng, 0.0, 0.45))
         wide, deep = LINE_BOX_CM
-        for end in (-1.0, 1.0):
-            box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, end * (HALF - deep / 2.0)])
+        for middle in (deep / 2.0 - HALF if start == LINE_ENDS_CM else -start, HALF - deep / 2.0 if stop == LINE_ENDS_CM else stop):
+            box = at(wood.prism(told["second_cm"] + 2.0 * LINE_BOX_BEYOND_CM, wide, deep), [LINE_BOX_OUT_CM, high - told["second_cm"] - LINE_BOX_BEYOND_CM, middle])
             join(found, GLOSS, tinted(box, [part * LINE_BOX_DARK for part in HOOK_IRON], 0.08, rng, 0.0, 0.6))
     if index % 4 == 2 and level == 0:
         drop = rng.uniform(-60.0, 60.0)
@@ -648,7 +651,7 @@ def piece(spec, name, level, scans):
     parts = name.split("_")[1:]
     index = ord(parts[-1]) - ord("a")
     if parts[0] == "line":
-        return wall_line(spec, index, level)
+        return wall_line(spec, index, level, "".join(parts[1:-1]))
     if parts[:2] == ["road", "things"]:
         return things(spec, index, level, scans)
     if parts[:2] == ["hung", "lamp"]:

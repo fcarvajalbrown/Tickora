@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import struct
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ SIDES = ((-1, 0), (0, 1), (1, 0), (0, -1))
 CORNERS = ((-1, 1), (1, 1), (1, -1), (-1, -1))
 ROCK = "#"
 LAMP = "o"
+LINE = "look_line_"
 WEAK = "wP"
 GOLDEN = 0.6180339887
 HALF_CM = 150.0
@@ -341,6 +343,27 @@ def outer_corners(mine, seen):
     return found
 
 
+def before_the_joints(tiles):
+    places = {(key, tuple(piece[1:3])) for key, pieces in tiles.items() for piece in pieces if piece[0].startswith("look_joint_out_")}
+    corners = set()
+    for key, (ahead, right) in places:
+        row, column = map(int, key.split(","))
+        corners.add((round(ahead - row * 2.0 * HALF_CM), round(right + column * 2.0 * HALF_CM)))
+    for key, pieces in tiles.items():
+        row, column = map(int, key.split(","))
+        for piece in pieces:
+            if not piece[0].startswith(LINE):
+                continue
+            yaw = math.radians(piece[4])
+            ends = ""
+            for way, named in ((-1.0, "start"), (1.0, "stop")):
+                ahead = piece[1] - way * HALF_CM * math.sin(yaw) - row * 2.0 * HALF_CM
+                right = piece[2] + way * HALF_CM * math.cos(yaw) + column * 2.0 * HALF_CM
+                ends += named if (round(ahead), round(right)) in corners else ""
+            if ends:
+                piece[0] = f"{LINE}{ends}_{piece[0].removeprefix(LINE)}"
+
+
 def outer_joints(mine, seen):
     found = {}
     for (past, corner), faces in sorted(outer_corners(mine, seen).items()):
@@ -485,6 +508,7 @@ def laid(spec, root):
     outer = outer_joints(mine, seen)
     for tile in mine.tiles:
         tiles[f"{tile[0]},{tile[1]}"].extend(joints_of(mine, tile, seen) + outer.get(tile, []))
+    before_the_joints(tiles)
     return {"format": "tickora-mine-laid", "version": 0, "frame": "x north, y east, z up, centimetres from the middle of the tile's floor; yaw in degrees from north to east", "levels": spec["levels"], "levels_cm": spec["levels_cm"], "tiles": tiles, "fallen": fallen, "lamps_cm": lamps, "cleared": cleared(mine)}
 
 
