@@ -33,6 +33,7 @@ COLLAR_STONES = (3, 0)
 COLLAR_STONE_CM = (4.0, 9.0)
 COLLAR_BED_CM = ((0.0, 20.0, 45.0), (8.5, 4.2, 0.0))
 KEPT_CLEAR_CM = 115.5
+COLLAR_IN_THE_OPEN_CM = 2.0
 
 
 def painted(rng, corners, tone, shade):
@@ -60,16 +61,18 @@ def bed(along):
     return np.interp(HALF - np.abs(along), *COLLAR_BED_CM)
 
 
-def collar(rng, level, middle, reach):
+def collar(rng, level, middle, reach, in_the_open=False):
     sides = COLLAR_SIDES[level]
     side = 1.0 if middle[1] > 0.0 else -1.0
+    clear = (lambda along, half_cm=0.0: along) if in_the_open else (lambda along, half_cm=0.0: out_of_the_way(along, side, half_cm))
+    ground = (lambda along: np.full_like(along, COLLAR_IN_THE_OPEN_CM)) if in_the_open else bed
     turn = (np.arange(sides) + rng.uniform(-0.25, 0.25, sides)) / sides * 2.0 * np.pi
     wide = rng.uniform(0.75, 1.3, sides)
     rings = []
     for share, out, high in COLLAR_ROWS[level]:
         away = share * reach + out * wide
-        along = out_of_the_way(middle[1] + away * np.sin(turn), side)
-        up = bed(along) + high + COLLAR_UNEVEN_CM * rng.uniform(-1.0, 1.0, sides)
+        along = clear(middle[1] + away * np.sin(turn))
+        up = ground(along) + high + COLLAR_UNEVEN_CM * rng.uniform(-1.0, 1.0, sides)
         rings.append(np.stack([middle[0] + away * np.cos(turn), up, along], axis=-1) / shapes.METRE)
     points = np.concatenate([shapes.quads(inner, outer) for inner, outer in zip(rings, rings[1:])])
     down = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])[:, 1] < 0.0
@@ -78,19 +81,17 @@ def collar(rng, level, middle, reach):
     for _ in range(COLLAR_STONES[level]):
         long, angle = rng.uniform(*COLLAR_STONE_CM), rng.uniform(0.0, 2.0 * np.pi)
         size, away = (long, long * rng.uniform(0.5, 0.8), long * rng.uniform(0.6, 0.95)), reach + 0.4 * long
-        along = float(out_of_the_way(middle[1] + away * np.sin(angle), side, long / 2.0))
-        at = np.array([middle[0] + away * np.cos(angle), bed(along) + 3.0 + 0.1 * long, along])
+        along = float(clear(middle[1] + away * np.sin(angle), long / 2.0))
+        at = np.array([middle[0] + away * np.cos(angle), float(ground(np.asarray(along))) + 3.0 + 0.1 * long, along])
         made.append(painted(rng, shapes.moved(forms.lump(rng, size, SMALL_CORNERS), None, at / shapes.METRE), FLOOR_TONE, rng.uniform(*COLLAR_SHADE)))
     return np.concatenate(made)
 
 
-def collars(key, level, feet):
+def collars(key, level, feet, in_the_open=False):
     if level >= len(COLLAR_SIDES):
         return NOTHING
     rng = np.random.default_rng([SEED, 5, *key])
-    return together([collar(np.random.default_rng(rng.integers(2**32)), level, middle, reach) for middle, reach in feet])
-
-
+    return together([collar(np.random.default_rng(rng.integers(2**32)), level, middle, reach, in_the_open) for middle, reach in feet])
 
 
 def heaped(rng, level, count, place, tone, shades):

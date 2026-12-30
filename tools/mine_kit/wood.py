@@ -11,6 +11,7 @@ import debris
 import glb
 import grime
 import jack
+import rock
 import scan_import
 import shapes
 import timber
@@ -83,7 +84,7 @@ HEWN_FROM_CM = 120.0
 HEWN_REACH_CM = 9.0
 HEWN_LEAN = (0.05, 0.16)
 HEWN_RAGGED = 0.06
-HEWN_TAPER = 0.14
+HEWN_TAPER = 0.06
 HEWN_LYING = 0.7
 SPLIT_CM = (2.5, 6.0)
 SAWN_SPLIT_CM = (1.5, 3.0)
@@ -100,12 +101,24 @@ STANDS_AT_LEAST_CM = 60.0
 POST_HALF_MOST_CM = 20.0
 HEAD_FROM_CM = 150.0
 HEAD_FITTED_CM = 13.0
-HEAD_HORN_CM = 3.0
-HEAD_HORN_FROM = 0.55
-HEAD_SLOPE = 1.1
-HEAD_LOWEST_CM = -9.0
-HEAD_HEWN_CM = 0.9
-HEAD_DRAWN_IN = 0.35
+HEAD_SLOPE = 0.7
+HEAD_FLAT = 0.7
+HEAD_DROP_CM = 2.5
+HEAD_LOWEST_CM = -8.0
+HEAD_HEWN_CM = 0.5
+HEAD_IN_THE_SEAT_CM = 0.5
+HEAD_CHIP_CM = 2.0
+HEAD_CHIP_WIDE = 0.5
+SEAT_CM = 2.6
+SEAT_PAST_THE_POST_CM = 1.5
+SEAT_SLOPE = 0.5
+SEATS_FROM_LEVEL = 2
+PROP_FOOT_CM = 28.0
+GRAIN_TURN = 0.07
+GRAIN_SCALE = (0.86, 1.12)
+LOG_WORN_CM = 2.2
+LOG_WORN = 0.8
+HEAD_DRAWN_IN = 0.12
 SAWN_HEAD_CM = 3.5
 FOOT_FROM_CM = 10.0
 FOOT_SUNK_CM = 10.0
@@ -129,6 +142,14 @@ def round_uv(points, middle, axes):
     out = float(np.hypot(local[..., 1], local[..., 2]).mean())
     turns = max(1, round(2.0 * math.pi * out / AROUND_M))
     return np.stack([angle * turns, local[..., 0] / ALONG_M], axis=-1)
+
+
+def grain_of_its_own(uv, seed, place):
+    own = np.random.default_rng([SEED, 109, *seed, *place])
+    across, along = uv[..., 0], uv[..., 1] * own.uniform(*GRAIN_SCALE)
+    across = across + own.uniform(-GRAIN_TURN, GRAIN_TURN) * along
+    ways = own.choice((-1.0, 1.0), 2)
+    return np.stack([ways[0] * across, ways[1] * along], axis=-1) + own.uniform(0.0, 1.0, 2)
 
 
 def island_tone(rng, style, points, normals, upright):
@@ -191,6 +212,7 @@ def toned(corners, seed, style="old", grain=None):
             made[at, :, 6:8] = shapes.grain_uv(points, axes[0] if grain is None else grain, SAWN_M)
         else:
             made[at, :, 6:8] = round_uv(points, middle, axes)
+        made[at, :, 6:8] = grain_of_its_own(made[at, :, 6:8], seed, place)
         made[at, :, 8:] = island_tone(rng, style, points, normals, abs(axes[0][1]) > 0.7)
         ends = np.abs(normals @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > END_FACES
         lids = np.abs(shapes.flat_normals(points) @ glb.unit(np.asarray(axes[0] if grain is None else grain, dtype=float))) > shapes.END_GRAIN
@@ -246,7 +268,7 @@ def chopped(made, rng, long_cm, thick_cm):
     return made
 
 
-def log(rng, long_cm, thick_cm, sides, rows=1):
+def log(rng, long_cm, thick_cm, sides, rows=1, worn_cm=0.0):
     bumps = rng.uniform(0.9, 1.1, (rows + 1, sides))
     bend = rng.uniform(-0.012, 0.012, 2)
 
@@ -254,7 +276,12 @@ def log(rng, long_cm, thick_cm, sides, rows=1):
         row = int(round(up / (long_cm / shapes.METRE) * rows))
         return out * bumps[row]
 
-    made = shapes.lathe([(thick_cm / 2.0 / shapes.METRE, long_cm / shapes.METRE * row / rows) for row in range(rows + 1)], sides, 1.0, 70.0, radius)
+    out, long = thick_cm / 2.0 / shapes.METRE, long_cm / shapes.METRE
+    profile = [(out, long * row / rows) for row in range(rows + 1)]
+    if worn_cm:
+        worn = worn_cm / shapes.METRE
+        profile = [(LOG_WORN * out, 0.0), (out, worn), *profile[1:-1], (out, long - worn), (LOG_WORN * out, long)]
+    made = shapes.lathe(profile, sides, 1.0, 70.0, radius)
     made = chopped(made, rng, long_cm, thick_cm)
     part = made[..., 1] / (long_cm / shapes.METRE)
     made[..., 0] += bend[0] * np.sin(math.pi * part)
@@ -367,13 +394,14 @@ def board(rng, long_cm, wide_cm, thick_cm, rows=1, split_cm=(0.0, 0.0)):
 def thick(posts, cap_cm):
     class Thick:
         def __enter__(self):
-            self.kept = (timber.POST_THICK_CM, timber.cap)
+            self.kept = (timber.POST_THICK_CM, timber.cap, timber.PROP_FOOT_CM)
+            timber.PROP_FOOT_CM = PROP_FOOT_CM
             old = timber.cap
             timber.POST_THICK_CM = posts
             timber.cap = lambda *given, **named: old(*given, **{**named, "thick": cap_cm})
 
         def __exit__(self, *problem):
-            timber.POST_THICK_CM, timber.cap = self.kept
+            timber.POST_THICK_CM, timber.cap, timber.PROP_FOOT_CM = self.kept
 
     return Thick()
 
@@ -550,7 +578,8 @@ class Post:
 
 
 class Beam:
-    def __init__(self, points):
+    def __init__(self, at, points):
+        self.at = at
         self.points = points.reshape(-1, 3)
         self.line = np.polyfit(self.points[:, 2], self.points[:, 0], 1)
         self.half = float(np.quantile(np.abs(self.away(self.points[:, 0], self.points[:, 2])), 0.9))
@@ -575,7 +604,7 @@ def posts_and_beams(corners):
             post = Post(at, points[at])
             posts += [post] if post.base[1] < POST_HALF_MOST_CM else []
         elif abs(axes[0][1]) <= HEWN_LYING and long > HEWN_FROM_CM:
-            beams.append(Beam(points[at]))
+            beams.append(Beam(at, points[at]))
     return posts, beams
 
 
@@ -584,7 +613,39 @@ def beam_over(post, beams):
     return min(beams, key=lambda beam: abs(beam.away(across, along))) if beams and post.headed else None
 
 
-def sunk_and_notched(points, post, beam, sawn, turn):
+class Seat:
+    def __init__(self, beam, posts):
+        self.beam = beam
+        self.side = 1.0 if posts[0].head[0][1] > 0.0 else -1.0
+        self.high = min(beam.underside(post.head[0][1]) for post in posts) + SEAT_CM
+        self.inner = min(self.side * post.head[0][1] - post.head[1] for post in posts) - SEAT_PAST_THE_POST_CM
+        self.outer = self.inner - 2.0 * SEAT_CM / SEAT_SLOPE
+
+    def over(self, points):
+        return points[..., 1] - self.high + SEAT_SLOPE * np.maximum(self.inner - self.side * points[..., 2], 0.0)
+
+    def cut(self, corners):
+        for away in (self.inner, self.outer):
+            below, above, *_ = rock.parted(corners, self.side * corners[..., 2] * shapes.METRE - away)
+            corners = np.concatenate([below, above])
+        kept, hewn, *_ = rock.parted(corners, -self.over(corners[..., :3] * shapes.METRE))
+        hewn = hewn.copy()
+        hewn[..., 1] -= np.minimum(self.over(hewn[..., :3] * shapes.METRE), 0.0) / shapes.METRE
+        hewn = rock.with_area(hewn)
+        hewn[..., 3:6] = shapes.flat_normals(hewn[..., :3])[:, None]
+        return np.concatenate([kept, hewn])
+
+
+def seats_of(posts, beams):
+    groups = {}
+    for post in posts:
+        beam = beam_over(post, beams)
+        if beam is not None:
+            groups.setdefault((beams.index(beam), post.head[0][1] > 0.0), []).append(post)
+    return {(at, side): Seat(beams[at], under) for (at, side), under in groups.items()}
+
+
+def sunk_and_notched(points, post, beam, seat, turn):
     made = points.copy()
     across, up, along = np.moveaxis(points, -1, 0)
     if post.stands:
@@ -593,11 +654,16 @@ def sunk_and_notched(points, post, beam, sawn, turn):
         return made
     side = 1.0 if post.head[0][1] > 0.0 else -1.0
     away = beam.away(across, along)
-    beyond = np.maximum(np.abs(away) - beam.half, 0.0)
+    beyond = np.maximum(np.abs(away) - (beam.half if seat is None else HEAD_FLAT * beam.half), 0.0)
     past_the_end = np.maximum(side * along - beam.ends[side], 0.0)
-    horn = SAWN_HEAD_CM if sawn else HEAD_HORN_CM * walls.eased(np.abs(away) / beam.half, HEAD_HORN_FROM, 1.0)
     uneven = HEAD_HEWN_CM * np.sin(0.9 * across + 0.6 * along + turn)
-    lift = np.maximum(horn + uneven - HEAD_SLOPE * (beyond + past_the_end), HEAD_LOWEST_CM)
+    if seat is None:
+        rise = SAWN_HEAD_CM
+    else:
+        around = np.arctan2(across - post.head[0][0], along - post.head[0][1])
+        off = np.abs((around - turn + math.pi) % (2.0 * math.pi) - math.pi)
+        rise = seat.high + HEAD_IN_THE_SEAT_CM - post.top - HEAD_CHIP_CM * np.exp(-((off / HEAD_CHIP_WIDE) ** 2))
+    lift = np.maximum(rise + uneven - np.minimum(HEAD_SLOPE * (beyond + past_the_end), HEAD_DROP_CM), HEAD_LOWEST_CM)
     share = walls.eased(up, post.top - HEAD_FITTED_CM, post.top - 0.5)
     made[..., 1] += share * lift
     made[..., 0] -= share * HEAD_DRAWN_IN * np.sign(away) * beyond
@@ -627,28 +693,50 @@ def fitted(made, picture, key, level, sawn=False):
     of_lid = scan_import.labelled(lids) if len(lids) else np.zeros(0, dtype=int)
     lid_corners = {label: corners_known(lids[of_lid == label]) for label in np.unique(of_lid)}
     posts, beams = posts_and_beams(whole)
+    seats = {} if sawn else seats_of(posts, beams)
     rng = np.random.default_rng([SEED, 131, *key])
     added = []
     for post in posts:
         own = np.random.default_rng(rng.integers(2**32))
         beam, turn = beam_over(post, beams), own.uniform(0.0, 2.0 * math.pi)
+        seat = None if beam is None else seats.get((beams.index(beam), post.head[0][1] > 0.0))
         known = corners_known(whole[post.at])
-        whole[post.at, :, :3] = sunk_and_notched(whole[post.at, :, :3] * shapes.METRE, post, beam, sawn, turn) / shapes.METRE
+        whole[post.at, :, :3] = sunk_and_notched(whole[post.at, :, :3] * shapes.METRE, post, beam, seat, turn) / shapes.METRE
         for label, corners in lid_corners.items():
             if corners & known:
                 at = of_lid == label
-                lids[at, :, :3] = sunk_and_notched(lids[at, :, :3] * shapes.METRE, post, beam, sawn, turn) / shapes.METRE
+                lids[at, :, :3] = sunk_and_notched(lids[at, :, :3] * shapes.METRE, post, beam, seat, turn) / shapes.METRE
                 lids[at, :, 3:6] = shapes.flat_normals(lids[at, :, :3])[:, None]
         if beam is not None and level < WEDGES_FROM_LEVEL:
             added += wedges_under(own, post, beam)
+    if level < SEATS_FROM_LEVEL:
+        whole, lids = seated(whole, lids, of_lid, lid_corners, beams, seats)
     found = {**made, picture: np.concatenate([whole, *added])}
     if len(lids):
         found[timber.FRESH] = lids
     return found, posts
 
 
-def with_collars(made, posts, key, level):
-    collars = debris.collars([97, *key], level, [post.base for post in posts if post.stands])
+def seated(whole, lids, of_lid, lid_corners, beams, seats):
+    left, left_lids, cut, cut_lids = np.ones(len(whole), dtype=bool), np.ones(len(lids), dtype=bool), [], []
+    for order, beam in enumerate(beams):
+        own = [seat for (at, _), seat in seats.items() if at == order]
+        if not own:
+            continue
+        known = corners_known(whole[beam.at])
+        ends = np.isin(of_lid, [label for label, corners in lid_corners.items() if corners & known])
+        wood_of_it, ends_of_it = whole[beam.at], lids[ends]
+        for seat in own:
+            wood_of_it, ends_of_it = seat.cut(wood_of_it), seat.cut(ends_of_it)
+        cut.append(wood_of_it)
+        cut_lids.append(ends_of_it)
+        left[beam.at] = False
+        left_lids[ends] = False
+    return np.concatenate([whole[left], *cut]), np.concatenate([lids[left_lids], *cut_lids])
+
+
+def with_collars(made, posts, key, level, in_the_open=False):
+    collars = debris.collars([97, *key], level, [post.base for post in posts if post.stands], in_the_open)
     return {**made, debris.COLLAR: collars} if len(collars) else made
 
 
@@ -681,7 +769,7 @@ def timber_set(spec, store, kind, index, level):
 
 def packing(spec, height, index, level):
     rng = np.random.default_rng([SEED, 11, int(height), index])
-    sides = (16, 4, 3)[level]
+    sides, worn_cm = (9, 4, 3)[level], (LOG_WORN_CM, 0.0, 0.0)[level]
     made, up, across = [], -1.5, False
     layers = max(1, round(height / 12.5))
     tall = height / layers
@@ -690,12 +778,12 @@ def packing(spec, height, index, level):
         for place in range(count):
             if across:
                 long = rng.uniform(232.0, 262.0)
-                made.append(lying(log(rng, long, tall, sides), "z", ((place - (count - 1) / 2.0) * rng.uniform(9.0, 13.0), up + tall / 2.0, rng.uniform(-12.0, 12.0)), rng.uniform(-3.0, 3.0), long))
+                made.append(lying(log(rng, long, tall, sides, 1, worn_cm), "z", ((place - (count - 1) / 2.0) * rng.uniform(9.0, 13.0), up + tall / 2.0, rng.uniform(-12.0, 12.0)), rng.uniform(-3.0, 3.0), long))
             else:
                 out = (place + 0.5 + rng.uniform(-0.25, 0.25)) / count * 220.0 - 110.0
                 long = rng.uniform(34.0, 52.0)
                 round_cm = tall * rng.uniform(0.82, 1.05)
-                made.append(lying(log(rng, long, round_cm, sides), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
+                made.append(lying(log(rng, long, round_cm, sides, 1, worn_cm), "x", (rng.uniform(-5.0, 5.0), up + round_cm / 2.0, out), rng.uniform(-24.0, 24.0), long))
         up, across = up + tall * 0.95, not across
     return {TIMBER: toned(np.concatenate(made), [11, int(height), index], "old")}
 
@@ -705,15 +793,10 @@ def quoin(spec, store, index, level):
     key = [13, index]
     post = timber.standing(store, rng, 40 + index, 0.0, 236.0, rng.uniform(17.0, 22.0), (360, 150, 0)[level], level, lean_cm=rng.uniform(-7.0, 7.0), out_cm=0.0, head_out_cm=rng.uniform(-6.0, 6.0))
     post, posts = fitted(post, store.picture, key, level)
-    made = [toned(post[store.picture], key, "old")]
-    if level != timber.FAR_LEVEL:
-        plank = board(rng, rng.uniform(120.0, 170.0), rng.uniform(14.0, 20.0), BOARD_THICK_CM, 1)
-        plank = shapes.moved(plank, shapes.turn("y", rng.uniform(-25.0, 25.0)) @ shapes.turn("z", rng.uniform(8.0, 15.0)), np.array([rng.uniform(8.0, 14.0), -1.0, rng.uniform(-6.0, 6.0)]) / shapes.METRE)
-        made.append(toned(plank, [*key, 1], "sawn"))
-    found = {TIMBER: np.concatenate(made)}
+    found = {TIMBER: toned(post[store.picture], key, "old")}
     if timber.FRESH in post:
         found |= {name: corners for name, corners in grime.painted({timber.FRESH: post[timber.FRESH]}, scan_import.labelled, [1, 0, index], timber.FRESH, timber.IRON).items()}
-    return with_collars(found, posts, key, level)
+    return with_collars(found, posts, key, level, True)
 
 
 def boards_wall(spec, index, level):
