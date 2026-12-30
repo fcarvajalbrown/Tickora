@@ -7,7 +7,7 @@ POSES = {
         "straight": True,
         "handle": (WIRE_TOP, LANTERN_TURNS),
         "bar": 0.0085,
-        "knuckles_up": 25.0,
+        "knuckles_up": 40.0,
         "aside": 0.003,
         "past_the_knuckles": -0.005,
         "under_the_knuckles": 0.0255,
@@ -76,20 +76,21 @@ POSES = {
     },
 }
 
-STAGGERED = {2: 54, 3: 62, 4: 68, 5: 72}
-APART = (1.5, 0.5, -0.5, -1.5)
-
-
 def tried(name, without=(), **changed):
     return {key: value for key, value in {**POSES[name], **changed}.items() if key not in without}
 
 
+FIRM = {2: 70, 3: 74, 4: 76, 5: 78}
+OVER = {"thumb_over": (0.6, 0.1), "at_the_knuckle": FIRM}
 TRIES = {
-    "hand_carry_try_a": tried("hand_carry", ("thumb_under",), thumb_over=(0.6, 0.1)),
-    "hand_carry_try_b": tried("hand_carry", ("thumb_under",), thumb_over=(0.6, 0.1), at_the_knuckle=STAGGERED, gather=APART),
-    "hand_carry_try_c": tried("hand_carry", ("thumb_under",), thumb_over=(0.45, 0.3), at_the_knuckle=STAGGERED, gather=APART, under_the_knuckles=0.03, heel_up=10),
-    "hand_carry_try_d": tried("hand_carry", at_the_knuckle=STAGGERED, gather=APART),
-    "hand_lamp_try_a": tried("hand_lamp", knuckles_up=40.0),
-    "hand_lamp_try_b": tried("hand_lamp", knuckles_up=40.0, at_the_knuckle=STAGGERED, gather=APART),
-    "hand_lamp_try_c": tried("hand_lamp", at_the_knuckle=STAGGERED, gather=APART),
+    "hand_carry_try_a": tried("hand_carry", ("thumb_under",), **OVER, least_at_the_knuckle=45),
+    "hand_carry_try_b": tried("hand_carry", ("thumb_under",), **OVER, least_at_the_knuckle=60),
+    "hand_carry_try_c": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.008, under_the_knuckles=0.022),
+    "hand_carry_try_d": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.014, under_the_knuckles=0.02),
+    "hand_carry_try_e": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.008, under_the_knuckles=0.022, least_at_the_knuckle=40),
+    "hand_carry_try_f": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.014, under_the_knuckles=0.02, least_at_the_knuckle=50),
+    "hand_carry_try_g": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.02, under_the_knuckles=0.018),
+    "hand_carry_try_h": tried("hand_carry", ("thumb_under",), **OVER, past_the_knuckles=0.008, under_the_knuckles=0.022, heel_up=14),
+    "hand_lamp_try_a": tried("hand_lamp", at_the_knuckle=FIRM, least_at_the_knuckle=45),
+    "hand_lamp_try_b": tried("hand_lamp", knuckles_up=50.0),
 }
