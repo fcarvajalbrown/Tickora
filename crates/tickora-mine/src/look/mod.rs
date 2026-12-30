@@ -335,6 +335,7 @@ fn staged_with(
     frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&lamps, generator, tick);
     frame.vault(&seen, &lamps, generator, tick);
+    frame.goals(&seen);
     frame.generator(&seen, machine);
     frame.lift(&seen);
     frame.cans(&seen);

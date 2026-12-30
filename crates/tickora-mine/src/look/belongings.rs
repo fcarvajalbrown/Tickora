@@ -4,7 +4,7 @@ use std::sync::Arc;
 use tickora_render::decal::{DecalBox, DecalLook, Paints, Stain, cell_of};
 use tickora_render::marks::off_surface;
 use tickora_render::mesh::Primitive;
-use tickora_render::{DrawnIn, Mesh, MeshInstance, Rotator};
+use tickora_render::{DrawnIn, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::gallery::offset;
 use super::{Frame, TILE, centre, laid, near};
@@ -23,6 +23,7 @@ const WESTERN_WALL: usize = 3;
 enum Thing {
     Cut(Cut),
     Made(&'static str),
+    Dyed(&'static Thing, [f32; 3]),
 }
 
 #[derive(Clone, Copy)]
@@ -79,7 +80,9 @@ const SHOULDER_BAG: Thing = Thing::Cut(Cut {
     along: [-75.0, -30.0],
     high: [70.0, 160.0],
 });
-const COAT: Thing = Thing::Made("near_coat");
+const RED_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [1.35, 0.52, 0.38]);
+const DARK_RED_BAG: Thing = Thing::Dyed(&SHOULDER_BAG, [0.62, 0.2, 0.15]);
+const COAT: Thing = Thing::Dyed(&Thing::Made("near_coat"), [0.75, 1.25, 2.3]);
 const CAP: Thing = Thing::Made("near_cap");
 const DINNER: Thing = Thing::Made("near_dinner");
 
@@ -103,10 +106,14 @@ const LEFT: &[Left] = left![
         COIL -62.0 5.0 Rests::Ground, 24.0;
         FLASK -28.0 9.0 Rests::Ground, -35.0;
     13, 10, EASTERN_WALL:
-        SHOULDER_BAG 52.0 18.0 Rests::Nail(134.0), 0.0;
+        RED_BAG 52.0 18.0 Rests::Nail(134.0), 0.0;
         UPTURNED_BOX 84.0 4.0 Rests::Ground, 6.0;
         CUP 88.0 10.0 Rests::Above(21.0), 40.0;
         SACK 26.0 6.0 Rests::Ground, -10.0;
+    6, 20, WESTERN_WALL:
+        DARK_RED_BAG -140.0 2.0 Rests::Nail(152.0), 0.0;
+        FLASK -122.0 8.0 Rests::Ground, 20.0;
+        COIL -132.0 22.0 Rests::Ground, -15.0;
     11, 2, WESTERN_WALL:
         COAT 36.0 0.0 Rests::Nail(170.0), 0.0;
         CAP 30.0 3.0 Rests::Ground, 24.0;
@@ -117,6 +124,47 @@ const LEFT: &[Left] = left![
         DINNER 4.0 6.0 Rests::Above(21.0), 0.0;
         BOTTLE -22.0 14.0 Rests::Ground, 40.0;
 ];
+
+struct Goal {
+    tile: (i32, i32),
+    wall: usize,
+    along: f64,
+    out: f64,
+    high: f64,
+    reach: f64,
+    light: f32,
+}
+
+const GOALS: [Goal; 3] = [
+    Goal {
+        tile: (11, 2),
+        wall: WESTERN_WALL,
+        along: 36.0,
+        out: 75.0,
+        high: 165.0,
+        reach: 150.0,
+        light: 7.0,
+    },
+    Goal {
+        tile: (3, 8),
+        wall: SOUTHERN_WALL,
+        along: -115.0,
+        out: 105.0,
+        high: 130.0,
+        reach: 240.0,
+        light: 9.0,
+    },
+    Goal {
+        tile: (13, 10),
+        wall: EASTERN_WALL,
+        along: 52.0,
+        out: 80.0,
+        high: 150.0,
+        reach: 140.0,
+        light: 5.0,
+    },
+];
+const GOAL_FALLOFF: f32 = 1.5;
 
 const DRAGGED: &str = "marks/damp";
 const DRAGGED_ONTO: &str = "look_floor_coal";
@@ -188,6 +236,7 @@ struct Placed {
     levels: Vec<Arc<Mesh>>,
     at: [f64; 3],
     yaw: f64,
+    dye: Option<[f32; 4]>,
 }
 
 pub(super) struct Belongings {
@@ -223,11 +272,21 @@ impl Thing {
                 .filter_map(|level| kit.mesh(&format!("{}{level}", cut.group)))
                 .filter_map(|group| cut.of(group))
                 .collect(),
+            Thing::Dyed(thing, _) => thing.levels(kit),
             Thing::Made(name) => ["", "_far"]
                 .into_iter()
                 .filter_map(|level| near::near().left.get(&format!("{name}{level}")))
                 .cloned()
                 .collect(),
+        }
+    }
+}
+
+impl Thing {
+    fn dye(self) -> Option<[f32; 4]> {
+        match self {
+            Thing::Dyed(_, [red, green, blue]) => Some([red, green, blue, 1.0]),
+            Thing::Cut(_) | Thing::Made(_) => None,
         }
     }
 }
@@ -355,11 +414,45 @@ impl Left {
                 .collect(),
             at: [x + from_middle[0], y + from_middle[1], up],
             yaw: facing + self.turned,
+            dye: self.thing.dye(),
         })
     }
 }
 
+impl Goal {
+    fn light(&self, grid: &Grid, tile: Tile, part: f32) -> PointLight {
+        let away = self.wall as f64 * 90.0;
+        let wall = offset([0.0; 2], away, TILE / 2.0, 0.0);
+        let [x, y] = centre(grid, tile);
+        let [north, east] = offset(wall, away + 180.0, self.out, self.along);
+        PointLight {
+            location: [x + north, y + east, self.high],
+            color: super::places::air(tile).lamp,
+            intensity: self.light * part,
+            attenuation_radius: self.reach,
+            falloff_pow: GOAL_FALLOFF,
+            specular_color: None,
+            cast_specular: false,
+            affected_by_ssao: true,
+            kept_in: None,
+        }
+    }
+}
+
 impl Frame<'_> {
+    pub(super) fn goals(&mut self, seen: &[Tile]) {
+        if laid::kit().is_none() || self.supply <= 0.0 {
+            return;
+        }
+        for goal in &GOALS {
+            let tile = Tile::new(goal.tile.0, goal.tile.1);
+            if seen.contains(&tile) {
+                let light = goal.light(self.grid(), tile, self.supply);
+                self.lights.push(light);
+            }
+        }
+    }
+
     pub(super) fn belongings(&mut self, tile: Tile) {
         let (Some(kit), Some(placed)) = (laid::kit(), self.assets.belongings.placed.get(&tile))
         else {
@@ -374,6 +467,7 @@ impl Frame<'_> {
             let mut instance = MeshInstance::new(left.levels[level].clone(), left.at);
             instance.rotation = Rotator::new(0.0, left.yaw, 0.0);
             instance.drawn_in = DrawnIn::Picture;
+            instance.color = left.dye;
             self.instances.push(instance);
         }
     }
@@ -403,6 +497,16 @@ mod tests {
             colors: Vec::new(),
             indices: vec![0, 1, 2],
             normal_map: None,
+        }
+    }
+
+    impl Thing {
+        fn made(self) -> Option<&'static str> {
+            match self {
+                Thing::Made(name) => Some(name),
+                Thing::Dyed(thing, _) => thing.made(),
+                Thing::Cut(_) => None,
+            }
         }
     }
 
@@ -462,12 +566,26 @@ mod tests {
     }
 
     #[test]
+    fn every_goal_lights_a_wall_where_something_was_left_and_reaches_no_further_than_a_tile() {
+        let grid = Grid::mine();
+        for goal in &GOALS {
+            let tile = Tile::new(goal.tile.0, goal.tile.1);
+            let left = LEFT
+                .iter()
+                .any(|left| (left.tile, left.wall) == (goal.tile, goal.wall));
+            assert!(left, "{tile:?}");
+            assert!(goal.reach <= TILE, "{tile:?}");
+            let [x, y, _] = goal.light(&grid, tile, 1.0).location;
+            assert_eq!(super::super::tile_under(&grid, x, y), tile);
+        }
+    }
+
+    #[test]
     fn every_mesh_made_to_be_left_behind_is_left_somewhere() {
         let named = |name: &str| {
-            LEFT.iter().any(|left| match left.thing {
-                Thing::Made(made) => name.strip_suffix("_far").unwrap_or(name) == made,
-                Thing::Cut(_) => false,
-            })
+            LEFT.iter()
+                .filter_map(|left| left.thing.made())
+                .any(|made| name.strip_suffix("_far").unwrap_or(name) == made)
         };
         for name in near::LEFT {
             assert!(named(name), "{name}");
