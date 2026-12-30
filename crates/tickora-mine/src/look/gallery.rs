@@ -169,6 +169,7 @@ impl Normals {
     pub(super) fn dress(&self, mesh: &mut Mesh) {
         for primitive in &mut mesh.primitives {
             if primitive.normal_map.is_some() {
+                shared::normal_map(primitive);
                 continue;
             }
             primitive.normal_map = self.of(&primitive.material).map(|image| NormalMap {
