@@ -9,6 +9,7 @@ mod events;
 mod gallery;
 pub mod grading;
 mod hung;
+mod kit_wood;
 mod laid;
 mod marks;
 mod mended;

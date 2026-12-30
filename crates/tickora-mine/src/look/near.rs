@@ -5,7 +5,7 @@ use tickora_assets::{AssetSet, Embedded};
 use tickora_render::{Image, Material, Mesh};
 
 use super::gallery::Normals;
-use super::laid;
+use super::{kit_wood, laid};
 use crate::shared;
 
 pub(super) const LEFT: [&str; 6] = [
@@ -18,6 +18,7 @@ pub(super) const LEFT: [&str; 6] = [
 ];
 const CLOSE_CM: f64 = 550.0;
 const FARTHER_CM: f64 = 900.0;
+const OF_KIT_WOOD: [(&str, &str); 2] = [("near_logs", "near_wagon"), ("near_landing", "timber")];
 const WAGON_CLOSE_IN_THE_OLD_MINE_CM: f64 = 420.0;
 
 macro_rules! embedded {
@@ -179,6 +180,13 @@ fn load() -> Near {
         normals.dress(&mut mesh);
         for primitive in &mut mesh.primitives {
             shared::normal_map(primitive);
+        }
+        let wooden = OF_KIT_WOOD
+            .iter()
+            .find(|(thing, _)| name.starts_with(thing))
+            .filter(|_| laid::kit().is_some_and(|kit| kit.has_material(kit_wood::MATERIAL)));
+        if let Some((_, old)) = wooden {
+            kit_wood::worn_by(&mut mesh, old);
         }
         Arc::new(mesh)
     };

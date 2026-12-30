@@ -461,6 +461,10 @@ impl Kit {
         Some(pieces)
     }
 
+    pub(super) fn has_material(&self, name: &str) -> bool {
+        self.materials.contains_key(name)
+    }
+
     pub(super) fn mesh(&self, name: &str) -> Option<&Arc<Mesh>> {
         self.table.meshes.iter().find(|mesh| mesh.name == name)
     }
