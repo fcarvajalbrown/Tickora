@@ -946,16 +946,19 @@ class TrackTest(unittest.TestCase):
                 self.assertLessEqual(track.highest_cm(made), SPEC["rail"]["most_high_cm"] + 0.05, (name, level))
                 self.assertLessEqual(mine_kit.count(made), SPEC["rail"]["triangles"][level], (name, level))
 
-    def test_a_rail_is_dark_rust_with_one_thin_dull_line_along_its_head(self):
+    def test_a_rail_is_dark_rust_and_worn_bare_over_its_whole_head_with_an_uneven_edge(self):
         for name in lay.rails(SPEC)[:SPEC["rail"]["straight"]]:
             iron = track.piece(SPEC, name, 0)[track.IRON]
             points = iron[..., :3] * shapes.METRE
             aside = np.abs(np.abs(points[..., 2]) - SPEC["rail"]["gauge_cm"] / 2.0)
-            line = (iron[..., 4] > 0.97).all(axis=1) & (aside < track.LINE_CM + 0.01).all(axis=1)
-            self.assertGreater((iron[line][..., 11] > 0.4).mean(), 0.6, name)
-            self.assertLess(iron[~line][..., 11].max(), 0.2, name)
-            contrast = iron[line][..., 8:11].mean() / iron[~line][..., 8:11].mean()
-            self.assertTrue(1.5 < contrast < 5.5, (name, contrast))
+            head = (iron[..., 4] > 0.97) & (aside < 2.6) & (points[..., 1] > 8.0)
+            middle, edge = head & (aside < track.WORN_WHOLE_CM + 0.01), head & (aside > 2.0)
+            self.assertGreater((iron[middle][..., 11] > 0.4).mean(), 0.6, name)
+            self.assertTrue(0.25 < iron[edge][..., 11].mean() < 0.6, name)
+            self.assertGreater(iron[edge][..., 11].std(), 0.04, name)
+            self.assertLess(iron[aside > 2.6][..., 11].max(), 0.2, name)
+            contrast = iron[middle][..., 8:11].mean() / iron[aside > 2.6][..., 8:11].mean()
+            self.assertTrue(1.3 < contrast < 4.0, (name, contrast))
             head = points[(points[..., 1] > 8.0) & (points[..., 2] > 0.0)]
             self.assertTrue(5.5 < np.ptp(head[:, 2]) < 6.5, name)
 

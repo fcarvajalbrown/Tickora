@@ -201,7 +201,7 @@
   "material": "look_floor_coal", "half_cm": 66.0, "fade_cm": 20.0, "high_cm": 2.9, "rough_cm": 0.7, "most_cm": 3.8, "far_cm": 0.6, "hollow_cm": 1.3, "skirt_cm": 2.5, "meet_cm": 22.0, "damp": 0.0, "coal": 0.75, "shade": 0.56,
   "cell_cm": [8.0, 25.0, 100.0], "columns_cm": [[-66, -56, -46, -36, -27, -14, 0, 14, 27, 36, 46, 56, 66], [-66, -50, -30, 0, 30, 50, 66], [-66, -44, 0, 44, 66]], "lumps": [24, 7, 0],
   "swerve_aside_cm": -190.0, "east": 1.0,
-  "wreck": {"long_cm": 165.0, "states": [25, 35, 15, 25], "aside_cm": 40.0, "drop_cm": 9.0, "at": [3, 8, 90.0]},
+  "wreck": {"long_cm": 165.0, "sunk_cm": [-2.6, -1.0], "tilt_deg": [1.2, 3.2], "states": [25, 35, 15, 25], "aside_cm": 40.0, "drop_cm": 9.0, "at": [3, 8, 90.0]},
   "what": "a track the dirt has taken: sleepers sunk to their tops in dust and small coal, some broken, short or gone; rails rusty on their sides and worn bright on top only, joined by plates; the same at the bend and where the track begins; a torn end of it under the wrecked tub"
  },
  "lagging": {

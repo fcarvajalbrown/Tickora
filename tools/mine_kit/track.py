@@ -21,11 +21,15 @@ KINDS = ("curve", "swerve", "wreck")
 LEVELS = 3
 HEAD = ((-1.2, 0.0), (-1.2, 4.4), (-3.0, 4.9), (-3.0, 6.4), (-2.5, 7.0), (-0.8, 7.0), (0.8, 7.0), (2.5, 7.0), (3.0, 6.4), (3.0, 4.9), (1.2, 4.4), (1.2, 0.0))
 BLOCK = ((-1.5, 0.0), (-3.0, 7.0), (-0.8, 7.0), (0.8, 7.0), (3.0, 7.0), (1.5, 0.0))
-LINE_CM = 0.8
+WORN_WHOLE_CM = 0.8
+WORN_EDGE = 0.6
+WORN_UNEVEN = 0.45
+WORN_BLOTS_CM = (37.0, 61.0, 97.0)
+WORN_FACE_UP = 0.3
 IRON_TILE_M = 0.8
 RUST = np.array([0.13, 0.075, 0.05])
 RUST_DEEP = np.array([0.085, 0.05, 0.036])
-WORN = np.array([0.3, 0.28, 0.25])
+WORN = np.array([0.2, 0.182, 0.158])
 DIRT_OVER_CM = (120.0, 190.0, 260.0)
 RUST_CM = (180.0, 300.0, 480.0)
 TORN_FROM = 0.62
@@ -44,7 +48,9 @@ TORN_EDGE_CM = 4.5
 BURIED_SLEEPER_CM = 3.0
 BARE_IRON = (0.3, 0.65)
 UP = np.array([0.0, 1.0, 0.0])
-SPILL_PAINT = np.array([0.03, 0.95, 0.0, 0.36])
+SPILL_PAINT = np.array([0.03, 0.95, 0.0, 0.52])
+LUMP_LIT_FROM_ABOVE = 0.85
+TORN_EDGE_TRODDEN = 0.35
 STATES = ("whole", "broken", "short", "gone")
 
 
@@ -143,7 +149,7 @@ def lump(rng, middle, size):
                 found.append([tips[x], tips[y], tips[z]])
     found = np.array(found)
     points, normals = facing(found, found.mean(axis=1))
-    return points + np.asarray(middle, dtype=float), normals
+    return points + np.asarray(middle, dtype=float), glb.unit(normals + LUMP_LIT_FROM_ABOVE * UP)
 
 
 def painted(points, normals, uv, paint):
@@ -180,6 +186,8 @@ def ground(way, told, seed, rows, columns, sleepers, fades, low):
     points[..., 1] = height
     between = 1.0 - eased(np.abs(w), 12.0, 27.0)
     trodden = np.clip(0.5 + 0.4 * between * eased(three + 0.5 * one, -0.8, 0.6) + 0.15 * one, 0.0, 1.0)
+    if fades:
+        trodden = trodden * (TORN_EDGE_TRODDEN + (1.0 - TORN_EDGE_TRODDEN) * eased(inside, 0.3, 1.0))
     coal = np.clip(told["coal"] * eased(two + 0.6 * three, -0.4, 0.9) * (1.0 - 0.5 * trodden), 0.0, 1.0)
     damp = told["damp"] * eased(three - 0.4 * two, 0.5, 1.3)
     shade = told["shade"] * (1.0 + 0.2 * one) * (1.0 - 0.35 * damp) * (0.8 + 0.2 * inside)
@@ -283,12 +291,15 @@ def sleepers(way, told, key, laid, level):
             lengths = [(whole, -whole / 2.0, 0.0, 0.0)]
         rows = (3, 1, 1)[level]
         for long, start, slew, sunk in lengths:
-            top = told["top_cm"] + rng.uniform(*told["sunk_cm"]) + sunk - BURIED_SLEEPER_CM * (way.kind == "wreck" and part < BURIED_PART)
+            torn = way.kind == "wreck"
+            top = told["top_cm"] + rng.uniform(*(told["wreck"] if torn else told)["sunk_cm"]) + sunk - BURIED_SLEEPER_CM * (torn and part < BURIED_PART)
             deep, turned, shift = thick * rng.uniform(0.9, 1.15), rng.uniform(-4.0, 4.0) + slew, rng.uniform(-3.0, 3.0, 2)
             one = wood.board(np.random.default_rng([SEED, 9, int(rng.integers(1 << 30))]), long, deep, high, rows)
             pivot = np.array([0.0, 0.0, start + long / 2.0]) / shapes.METRE
             one = shapes.moved(one, shapes.turn("x", 90.0), np.array([0.0, top - high / 2.0, start]) / shapes.METRE)
             one[..., :3] -= pivot
+            if torn:
+                one = shapes.moved(one, shapes.turn("x", rng.choice((-1.0, 1.0)) * rng.uniform(*told["wreck"]["tilt_deg"])))
             one = shapes.moved(one, shapes.turn("y", turned), pivot + np.array([shift[0], 0.0, shift[1]]) / shapes.METRE)
             wood_made.append(way.placed(one, part))
     if not wood_made:
@@ -307,7 +318,8 @@ def rail_colours(points, normals, foot_cm, key, line, tall_cm=7.0):
 
     blots = spread(11, RUST_CM)
     dirt = eased(spread(13, DIRT_OVER_CM), 0.9, 1.5) * eased(normals[..., 1], 0.75, 0.97)[:, None]
-    worn_part = np.asarray(line, dtype=float)[:, None] * (1.0 - dirt)
+    uneven = np.where(line < 1.0, 1.0 + WORN_UNEVEN * spread(17, WORN_BLOTS_CM), 1.0)
+    worn_part = np.clip(line * uneven, 0.0, 1.0) * (1.0 - dirt)
     up = (points[..., 1] - foot_cm) * 7.0 / tall_cm
     low = np.maximum(1.0 - eased(up + 0.3 * blots, 0.6, 3.6), dirt)
     rust = RUST + (RUST_DEEP - RUST) * eased(blots, -0.9, 0.9)[..., None]
@@ -329,7 +341,8 @@ def rail_run(way, parts, profile, foot_cm, sag, closed):
     if ((profile[:, 0] * outward[:, 0] + (profile[:, 1] - 3.5) * outward[:, 1]).sum()) < 0.0:
         outward = -outward
     points, normals, line = [], [], []
-    on_line = [abs(profile[edge, 0]) <= LINE_CM and abs(profile[edge + 1, 0]) <= LINE_CM for edge in range(len(profile) - 1)]
+    top = profile[:, 1].max()
+    worn = np.where(profile[:, 1] < top - 0.01, 0.0, np.where(np.abs(profile[:, 0]) <= WORN_WHOLE_CM, 1.0, WORN_EDGE))
     for at in range(len(parts) - 1):
         _, _, across = way.frame((parts[at] + parts[at + 1]) / 2.0)
         for edge in range(len(profile) - 1):
@@ -337,7 +350,10 @@ def rail_run(way, parts, profile, foot_cm, sag, closed):
             found = quads(rings[at, edge][None], rings[at + 1, edge][None], rings[at + 1, edge + 1][None], rings[at, edge + 1][None], wanted[None])
             points.append(found[0])
             normals.append(found[1])
-            line += [on_line[edge]] * len(found[0])
+            lies_up = outward[edge, 1] / np.linalg.norm(outward[edge]) > WORN_FACE_UP
+            corners = np.stack([rings[at, edge], rings[at + 1, edge], rings[at + 1, edge + 1], rings[at, edge + 1]])
+            nearest = np.linalg.norm(found[0][:, :, None] - corners, axis=-1).argmin(axis=-1)
+            line.append(lies_up * worn[[edge, edge, edge + 1, edge + 1]][nearest])
     for at, sign in ((0, -1.0), (len(parts) - 1, 1.0)) if closed else ():
         _, ahead, _ = way.frame(parts[at])
         wanted = sign * np.array([ahead[0], 0.0, ahead[1]])
@@ -345,8 +361,8 @@ def rail_run(way, parts, profile, foot_cm, sag, closed):
         found = facing(fan, np.broadcast_to(wanted, (len(fan), 3)))
         points.append(found[0])
         normals.append(found[1])
-        line += [False] * len(fan)
-    return np.concatenate(points), np.concatenate(normals), np.array(line)
+        line.append(np.zeros((len(fan), 3)))
+    return np.concatenate(points), np.concatenate(normals), np.concatenate(line)
 
 
 class Bent:
@@ -447,7 +463,7 @@ def piece(spec, name, level):
         extra = np.concatenate(extra)
         cm = extra[..., :3] * shapes.METRE
         flat = extra[:, 0, 3:6]
-        iron = np.concatenate([iron, np.concatenate([extra, shapes.box_uv(extra[..., :3], IRON_TILE_M), rail_colours(cm, flat, foot - 2.0, [*key, 3], np.zeros(len(cm)))], axis=-1)])
+        iron = np.concatenate([iron, np.concatenate([extra, shapes.box_uv(extra[..., :3], IRON_TILE_M), rail_colours(cm, flat, foot - 2.0, [*key, 3], np.zeros(cm.shape[:2]))], axis=-1)])
     made[told["material"]] = np.concatenate(made[told["material"]])
     made[IRON] = iron
     if len(timber):
