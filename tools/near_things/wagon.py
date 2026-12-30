@@ -58,16 +58,22 @@ def tapering(work, rings, reach, ends_flat, place_of, base):
     work.add(points, faces, places)
 
 
+UNEVEN = 2.4
+STUB_OR_SPEAR = (0.22, 0.3, 0.45, 1.0, 1.3)
+
+
 def splintered(work, rng, root, along, up, out, high, thick, deep, place_of):
     teeth = 5 if high > NARROW else 2
-    cuts = np.cumsum([0.0] + [rng.uniform(0.5, 1.6) for _ in range(teeth)])
+    own = random.Random(round(float(np.abs(root) @ (1e5, 1e3, 1e1))))
+    cuts = np.cumsum([0.0] + [rng.uniform(0.5, 1.6) ** UNEVEN for _ in range(teeth)])
     cuts = (cuts / cuts[-1] - 0.5) * high
     longest = rng.randrange(teeth)
     for tooth, (low, top) in enumerate(zip(cuts, cuts[1:])):
-        long = deep * (rng.uniform(0.85, 1.0) if tooth == longest else rng.uniform(0.16, 0.7))
-        wide, middle = (top - low) * 0.98, (low + top) / 2
-        aside, lean = rng.uniform(-0.3, 0.3) * wide, rng.uniform(-0.28, 0.28) * thick
-        slim, flat_tip = rng.uniform(0.04, 0.16), rng.uniform(0.05, 0.2)
+        long = deep * (rng.uniform(0.85, 1.0) if tooth == longest else min(rng.uniform(0.16, 0.7) * own.choice(STUB_OR_SPEAR), 0.92))
+        kept = 0.98 if tooth == longest else own.uniform(0.45, 0.98)
+        wide, middle = (top - low) * kept, (low + top) / 2 + (top - low) * (1.0 - kept) * own.uniform(-0.5, 0.5)
+        aside, lean = rng.uniform(-0.3, 0.3) * wide * own.uniform(1.0, 2.2), rng.uniform(-0.28, 0.28) * thick * own.uniform(1.0, 2.6)
+        slim, flat_tip = rng.uniform(0.04, 0.16) * own.uniform(0.3, 1.0), rng.uniform(0.05, 0.2)
         shares = (0.0, rng.uniform(0.45, 0.65), 1.0) if tooth == longest else (0.0, 1.0)
         rings = []
         for share in shares:
@@ -77,7 +83,7 @@ def splintered(work, rng, root, along, up, out, high, thick, deep, place_of):
             rings.append(np.array([centre + up * a * half_wide + out * b * half_thick for a, b in ((-1, 1), (1, 1), (1, -1), (-1, -1))]))
         tapering(work, rings, [long * share for share in shares], True, place_of, work.shift())
     for _ in range(4 if high > NARROW else 1):
-        long, round_m = deep * rng.uniform(0.4, 0.95), rng.uniform(0.0022, 0.0055)
+        long, round_m = deep * rng.uniform(0.4, 0.95) * own.uniform(0.9, 1.7), rng.uniform(0.0022, 0.0055) * own.uniform(0.45, 0.9)
         start = root + up * rng.uniform(-0.45, 0.45) * high + out * rng.uniform(-0.4, 0.4) * thick
         bent = up * rng.uniform(-0.12, 0.12) * long + out * rng.uniform(-0.16, 0.16) * long
         turn = rng.uniform(0.0, 2.0 * math.pi)
