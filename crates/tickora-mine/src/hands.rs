@@ -68,6 +68,9 @@ const BARE_FLAME_INTENSITY: f32 = 36.0;
 const BARE_FLAME_RADIUS_CM: f64 = 16.0;
 const LAMP_OUTSHINES_THE_FLAME: f32 = 4.0;
 const METAL_BY_A_BARE_FLAME: f32 = 0.16;
+const BESIDE_THE_POURED_CAN: [f64; 3] = [51.0, 50.0, -31.0];
+const POURED_CAN_INTENSITY: f32 = 0.55;
+const POURED_CAN_RADIUS_CM: f64 = 24.0;
 const FLAME: &str = "hand_flame";
 const FLAME_LIT: [f32; 3] = [13.0, 6.4, 1.5];
 const FLAME_OUT: [f32; 3] = [0.004, 0.003, 0.002];
@@ -739,6 +742,13 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     if shining {
         let player = mine.body();
         let fading = 1.0 - fallen(player, tick) as f32;
+        if pose.carrying.is_some() && pose.pouring > 0.0 {
+            scene.lights.truncate(MAX_LIGHTS - 3);
+            let tipped = (pose.pouring / CAN_POURS) as f32;
+            scene
+                .lights
+                .push(back_from_the_walls(eye, tipped * brightness * fading));
+        }
         scene.lights.truncate(MAX_LIGHTS - 1);
         scene.lights.push(flame_on_the_hand(
             eye,
@@ -799,6 +809,20 @@ fn flame_on_the_hand(
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
+        kept_in: None,
+    }
+}
+
+fn back_from_the_walls(eye: Eye, share: f32) -> PointLight {
+    PointLight {
+        location: world(eye, BESIDE_THE_POURED_CAN.map(|v| v * SCALE)),
+        color: [1.0, 0.78, 0.58],
+        intensity: POURED_CAN_INTENSITY * share,
+        attenuation_radius: POURED_CAN_RADIUS_CM,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: false,
         affected_by_ssao: false,
         kept_in: None,
     }
@@ -2216,6 +2240,45 @@ mod tests {
         let level = |v: [f64; 3]| unit([v[0], v[1], 0.0]);
         let along = dot(level(bar), level(sight));
         assert!(along < -ALONG, "{along}");
+    }
+
+    #[test]
+    fn the_side_of_the_poured_can_that_the_eye_sees_is_lit() {
+        const LEAST: f64 = 0.15;
+        let eye = Eye {
+            location: [0.0; 3],
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let light = back_from_the_walls(eye, 1.0);
+        let [_, can] = carried_can();
+        let ahead = yawed([0.0, 1.0, 0.0], CAN_YAW);
+        let turned = |at: [f64; 3]| {
+            let at = poured_at_the_filler(at);
+            let hand = poured_at_the_filler([0.0; 3]);
+            [0, 1, 2].map(|i| at[i] - hand[i])
+        };
+        let mut lit = Vec::new();
+        for part in &can.primitives {
+            for (at, normal) in part.positions.iter().zip(&part.normals) {
+                let normal = normal.map(f64::from);
+                if dot(normal, ahead).abs() < 0.97 {
+                    continue;
+                }
+                let at = poured_at_the_filler(at.map(f64::from));
+                let normal = turned(normal);
+                if dot(normal, at) > 0.0 {
+                    continue;
+                }
+                let to_light = [0, 1, 2].map(|i| light.location[i] - at[i] * SCALE);
+                let away = dot(to_light, to_light).sqrt();
+                let falloff = (1.0 - away / light.attenuation_radius).max(0.0);
+                lit.push(dot(normal, to_light).max(0.0) / away * falloff);
+            }
+        }
+        assert!(lit.len() > 20, "{}", lit.len());
+        let mean = lit.iter().sum::<f64>() / lit.len() as f64;
+        assert!(mean > LEAST, "{mean}");
     }
 
     #[test]

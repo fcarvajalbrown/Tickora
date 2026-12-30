@@ -10,5 +10,6 @@
   "metal": 1.0,
   "rough": 1.0,
   "surface_picture": "textures/near_can_surface.jpg",
-  "bumps_picture": "normals/near_can.jpg"
+  "bumps_picture": "normals/near_can.jpg",
+  "shine": 0.15
 }
