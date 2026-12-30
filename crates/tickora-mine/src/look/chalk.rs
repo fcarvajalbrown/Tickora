@@ -19,6 +19,7 @@ const MOST_BEFORE_THE_SET_CM: f64 = 45.0;
 const LOWEST_CM: f64 = 125.0;
 const TOP_SIGN_CM: f64 = 166.0;
 const BELOW_CM: f64 = 13.0;
+const CHALK_LIES_WITHIN_CM: [f64; 2] = [0.0, 1.5];
 const READ_FROM_CM: [f64; 2] = [150.0, 300.0];
 const CLEAR_CM: f64 = 2.0;
 const ROUND_CM: f64 = 5.0;
@@ -271,8 +272,10 @@ impl RoadNumber {
             let depth = points.iter().map(|point| point[0]).reduce(f64::max)?;
             let reads = |point: &&[f64; 3]| {
                 let is_clear = |away: &f64| {
-                    let eye = [post.middle + away, 0.0, EYE_HEIGHT_CM];
-                    !is_hidden(faces, eye, **point)
+                    CHALK_LIES_WITHIN_CM.iter().all(|before| {
+                        let chalk = [point[0] + before, point[1], point[2]];
+                        !is_hidden(faces, [chalk[0] + away, 0.0, EYE_HEIGHT_CM], chalk)
+                    })
                 };
                 point[0] > depth - ROUND_CM && READ_FROM_CM.iter().all(is_clear)
             };
