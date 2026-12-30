@@ -8,7 +8,7 @@ use super::gallery::Normals;
 use super::laid;
 use crate::shared;
 
-const LEFT: [&str; 6] = [
+pub(super) const LEFT: [&str; 6] = [
     "near_coat",
     "near_coat_far",
     "near_cap",

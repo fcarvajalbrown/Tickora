@@ -462,6 +462,24 @@ mod tests {
     }
 
     #[test]
+    fn every_mesh_made_to_be_left_behind_is_left_somewhere() {
+        let named = |name: &str| {
+            LEFT.iter().any(|left| match left.thing {
+                Thing::Made(made) => name.strip_suffix("_far").unwrap_or(name) == made,
+                Thing::Cut(_) => false,
+            })
+        };
+        for name in near::LEFT {
+            assert!(named(name), "{name}");
+            assert!(near::near().left.contains_key(name), "{name}");
+        }
+        if laid::kit().is_some() {
+            let placed = assets().belongings.placed.values().flatten();
+            assert_eq!(placed.count(), LEFT.len());
+        }
+    }
+
+    #[test]
     fn nothing_left_behind_stands_where_the_player_can() {
         let grid = Grid::mine();
         for left in assets().belongings.placed.values().flatten() {

@@ -24,6 +24,16 @@ const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const SLEEVE_END_TRIANGLES: usize = 24;
 const AT_THE_CRANK: &str = "hand_can";
+const LAID_WITH_THE_KIT: [&str; 8] = [
+    "near_cap",
+    "near_cap_far",
+    "near_coat",
+    "near_coat_far",
+    "near_dinner",
+    "near_dinner_far",
+    "near_shade",
+    "near_shade_lining",
+];
 const REMADE: [&str; 11] = [
     "dress_cart_wreck",
     "dress_logs",
@@ -414,7 +424,14 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     for name in surface.meshes.keys() {
         assert!(seen_above.contains(name.as_str()), "{name} never appears");
     }
-    for name in near.meshes.keys() {
+    for name in LAID_WITH_THE_KIT {
+        assert!(
+            near.meshes.contains_key(name),
+            "{name} is not in the folder"
+        );
+    }
+    let laid_later = |name: &&String| LAID_WITH_THE_KIT.contains(&name.as_str());
+    for name in near.meshes.keys().filter(|name| !laid_later(name)) {
         assert!(seen_near.contains(name.as_str()), "{name} never appears");
     }
     for name in hand.meshes.keys().filter(|name| *name != AT_THE_CRANK) {
