@@ -1,6 +1,8 @@
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
+use crate::glass::{cross, less};
 use crate::math::{Mat4, Vec3};
-use crate::mesh::Primitive;
+use crate::mesh::{Mesh, Primitive};
+use crate::mirror::Seen;
 use crate::scene::ViewMode;
 use crate::scene3::{MeshInstance, Scene3};
 use crate::surface::Drawn;
@@ -9,6 +11,9 @@ const WIDER: f64 = 1.05;
 const MOST_SCREENS: usize = 32;
 const SLACK_CM: f64 = 0.01;
 const SLACK_SHARE: f64 = 1e-6;
+const BOX_CORNERS_CM: f64 = 1e-3;
+const TRIANGLES_OF_A_BOX: usize = 12;
+const ALWAYS_BEFORE: usize = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Solid {
@@ -91,6 +96,26 @@ impl Sight {
             camera.location,
             near_corner(&projection, NEAR_PLANE),
         ))
+    }
+
+    pub(super) fn in_a_mirror(
+        scene: &Scene3,
+        camera: &PerspectiveCamera,
+        (width, height): (u32, u32),
+        seen: &Seen,
+    ) -> Sight {
+        let whole = camera.view_projection(width, height);
+        let mut view = Sight::through(&seen.part.mirrored().narrowed(&whole));
+        let plane = seen.plane.cut();
+        view.planes[ALWAYS_BEFORE] = plane;
+        let clear = near_corner(&whole, NEAR_PLANE);
+        view.behind(screens_among(scene, camera.location, clear, |instance| {
+            instance
+                .hides
+                .and_then(Solid::around)
+                .map(|sides| sides.placed(&instance.model()))
+                .is_some_and(|sides| least_inside(&plane, &sides) >= 0.0)
+        }))
     }
 
     pub(super) fn behind(self, screens: Vec<Screen>) -> Sight {
@@ -219,14 +244,53 @@ fn is_seen_through(scene: &Scene3, instance: &MeshInstance) -> bool {
 }
 
 pub(super) fn screens(scene: &Scene3, eye: Vec3, clear: f64) -> Vec<Screen> {
+    screens_among(scene, eye, clear, |_| true)
+}
+
+fn screens_among(
+    scene: &Scene3,
+    eye: Vec3,
+    clear: f64,
+    counts: impl Fn(&MeshInstance) -> bool,
+) -> Vec<Screen> {
     let hiding = scene.instances.iter().filter(|it| it.hides.is_some());
     let mut screens: Vec<Screen> = hiding
         .filter(|instance| !is_seen_through(scene, instance))
+        .filter(|instance| counts(instance))
         .filter_map(|instance| Screen::of(instance, eye, clear))
         .collect();
     screens.sort_by(|one, other| other.size.total_cmp(&one.size));
     screens.truncate(MOST_SCREENS);
     screens
+}
+
+pub(super) fn is_a_box(mesh: &Mesh) -> Option<[Vec3; 2]> {
+    let [part] = &mesh.primitives[..] else {
+        return None;
+    };
+    if part.indices.len() != 3 * TRIANGLES_OF_A_BOX {
+        return None;
+    }
+    let Solid { centre, half } = Solid::of(part)?;
+    let is_corner = |point: &[f32; 3]| {
+        (0..3).all(|axis| {
+            let away = (f64::from(point[axis]) - centre[axis]).abs();
+            (away - half[axis]).abs() < BOX_CORNERS_CM
+        })
+    };
+    let skin: f64 = part
+        .indices
+        .chunks_exact(3)
+        .map(|corners| {
+            let [a, b, c] = [0, 1, 2].map(|at| part.positions[corners[at] as usize].map(f64::from));
+            let wound = cross(less(b, a), less(c, a));
+            wound.iter().map(|side| side * side).sum::<f64>().sqrt() / 2.0
+        })
+        .sum();
+    let [x, y, z] = half;
+    let wanted = 8.0 * (x * y + y * z + z * x);
+    let is_whole = part.positions.iter().all(is_corner) && (skin - wanted).abs() < wanted * 1e-3;
+    is_whole.then(|| [-1.0, 1.0].map(|side| [0, 1, 2].map(|at| centre[at] + side * half[at])))
 }
 
 pub(super) fn near_corner(projection: &Mat4, near: f64) -> f64 {

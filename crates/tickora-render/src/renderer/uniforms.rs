@@ -9,6 +9,7 @@ pub(super) enum Uniform {
     Tone,
     Air,
     Ssao,
+    Mirror,
     Grade,
     Ground,
     SmoothEdges,

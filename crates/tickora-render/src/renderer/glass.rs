@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use super::cost::{self, FrameCost};
 use super::geometry::Batch;
+use super::mirrors::Area;
 use super::scratch::{Scratch, Slot};
 use super::{
     DEPTH_FORMAT, Draw, LIGHT_FORMAT, MeshBuffers, MeshPipelines, air, device, mesh_buffers,
@@ -121,6 +122,9 @@ struct Look {
 }
 
 fn looked_at(input: Glass) -> Look {
+    if is_cut(input.world) {
+        discard;
+    }
     let texel = textureSample(albedo, albedo_sampler, input.uv);
     let bump = textureSample(normal_map, albedo_sampler, input.uv).xyz * 2.0 - 1.0;
     let base = pow(texel.rgb, vec3<f32>(CONTENT_GAMMA));
@@ -407,9 +411,13 @@ pub(super) struct GlassPass<'a> {
     pub depth: &'a wgpu::TextureView,
     pub output: &'a wgpu::TextureView,
     pub is_lit: bool,
+    pub area: Option<Area>,
 }
 
-fn sampled(binding: u32, sample_type: wgpu::TextureSampleType) -> wgpu::BindGroupLayoutEntry {
+pub(super) fn sampled(
+    binding: u32,
+    sample_type: wgpu::TextureSampleType,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -422,17 +430,21 @@ fn sampled(binding: u32, sample_type: wgpu::TextureSampleType) -> wgpu::BindGrou
     }
 }
 
-fn shader() -> String {
+pub(super) fn shader_over(surfaces: String) -> String {
     let numbers = format!(
         "\nconst MOST_BEND_CM: f32 = {MOST_BEND_CM:?};\nconst MOST_SHIFT: f32 = {MOST_SHIFT:?};\n"
     );
     [
-        mesh_shader(false).replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES),
+        surfaces,
         air::AIR_SHADER.replace("@group(1)", "@group(2)"),
         numbers,
         GLASS_SHADER.to_string(),
     ]
     .concat()
+}
+
+fn shader() -> String {
+    shader_over(mesh_shader(false).replace(ONE_SIDED_LIGHT, LIGHT_FROM_BOTH_SIDES))
 }
 
 fn build(device: &wgpu::Device, mesh: &MeshPipelines) -> Built {
@@ -752,6 +764,7 @@ impl Glass {
             });
             pass.set_bind_group(0, asked.frame_group, &[]);
             pass.set_bind_group(2, &group, &[]);
+            Area::keep_to(asked.area, &mut pass);
             for (stroke, pipelines) in strokes[start..end].iter().zip(&ready[start..end]) {
                 let piece = &asked.pieces[stroke.piece];
                 let batch = piece.batch;

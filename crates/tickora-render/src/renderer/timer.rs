@@ -5,6 +5,7 @@ const FRAMES_IN_FLIGHT: usize = 1;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     Shadows,
+    Mirror,
     ContactShadows,
     Surfaces,
     Fog,
@@ -17,8 +18,9 @@ pub enum Effect {
 }
 
 impl Effect {
-    pub const ALL: [Effect; 10] = [
+    pub const ALL: [Effect; 11] = [
         Effect::Shadows,
+        Effect::Mirror,
         Effect::ContactShadows,
         Effect::Surfaces,
         Effect::Fog,
@@ -33,6 +35,7 @@ impl Effect {
     pub fn name(self) -> &'static str {
         match self {
             Effect::Shadows => "shadows",
+            Effect::Mirror => "mirror",
             Effect::ContactShadows => "contact_shadows",
             Effect::Surfaces => "surfaces",
             Effect::Fog => "fog",

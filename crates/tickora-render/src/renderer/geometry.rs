@@ -178,6 +178,24 @@ pub(super) struct Asked<'a> {
     pub lines: bool,
     pub view: Sight,
     pub lamps: &'a [Lamp],
+    pub turn: Turn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Turn {
+    Only,
+    BeforeTheMain,
+    AfterAMirror,
+}
+
+impl Turn {
+    fn settled(self) -> u64 {
+        match self {
+            Turn::Only => SETTLED_FRAMES,
+            Turn::BeforeTheMain => u64::MAX,
+            Turn::AfterAMirror => 2 * SETTLED_FRAMES,
+        }
+    }
 }
 
 impl Geometry {
@@ -273,7 +291,7 @@ impl Geometry {
             seen.sort_by_key(|seen| seen.order);
             shadows.push(self.shadow(device, queue, asked, layer, &seen, cost)?);
         }
-        self.settle(device, queue, cost);
+        self.settle_after(asked.turn.settled(), device, queue, cost);
         Ok(Gathered {
             groups,
             places: self.places.upload(device, queue, cost),
@@ -456,10 +474,6 @@ impl Geometry {
         Ok(home)
     }
 
-    fn settle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, cost: &mut FrameCost) {
-        self.settle_after(SETTLED_FRAMES, device, queue, cost);
-    }
-
     pub(super) fn settle_now(
         &mut self,
         device: &wgpu::Device,
@@ -572,6 +586,7 @@ mod tests {
             lines: false,
             view: camera,
             lamps: &lamps,
+            turn: Turn::Only,
         };
         geometry
             .gather(&renderer.device, &renderer.queue, &asked, &mut cost)

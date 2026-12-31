@@ -575,6 +575,7 @@ impl Renderer {
                 ground: view.ground,
                 timer,
                 cost,
+                mirrored: None,
             },
             &mut |pictures| {
                 if pictures.is_empty() {

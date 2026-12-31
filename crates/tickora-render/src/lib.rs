@@ -17,6 +17,7 @@ pub mod marks;
 pub mod material_members;
 pub mod math;
 pub mod mesh;
+mod mirror;
 pub mod occlusion;
 pub mod particles;
 mod portable;

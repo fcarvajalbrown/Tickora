@@ -13,6 +13,7 @@ pub struct Display {
     pub shadow_quality: ShadowQuality,
     pub colour_blind: ColourBlind,
     pub particles: ParticleCount,
+    pub mirrors: bool,
 }
 
 impl Default for Display {
@@ -22,6 +23,7 @@ impl Default for Display {
             shadow_quality: ShadowQuality::default(),
             colour_blind: ColourBlind::default(),
             particles: ParticleCount::default(),
+            mirrors: true,
         }
     }
 }

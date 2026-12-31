@@ -3,6 +3,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use super::cost::{self, FrameCost};
+use super::mirrors::Area;
 use super::stream::Stream;
 use super::{DEPTH_FORMAT, LIGHT_FORMAT, air, device, mesh_shader, uniform_entry};
 use crate::particles::{ParticleLook, Sprite};
@@ -173,6 +174,7 @@ pub(super) struct ParticlePass<'a> {
     pub air: &'a wgpu::Buffer,
     pub depth: &'a wgpu::TextureView,
     pub output: &'a wgpu::TextureView,
+    pub area: Option<Area>,
 }
 
 pub(super) struct Listed<'a> {
@@ -381,6 +383,7 @@ impl Listed<'_> {
         pass.set_pipeline(&self.built.pipeline);
         pass.set_bind_group(0, asked.frame_group, &[]);
         pass.set_bind_group(1, &self.group, &[]);
+        Area::keep_to(asked.area, &mut pass);
         pass.set_vertex_buffer(0, self.buffer.slice(..));
         pass.draw(0..4, shown);
     }

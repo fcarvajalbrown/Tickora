@@ -6,9 +6,10 @@ use crate::surface::{
 pub const LEAST_REPEATS: f64 = 0.01;
 pub const MOST_CELLS: u32 = 64;
 const MOST_POOLS: f64 = 4.0;
-const NUMBERS: [&str; 4] = ["solid", "cut_out", "decal", GLASS];
-const SURFACES: [&str; 3] = ["solid", "cut_out", GLASS];
+const NUMBERS: [&str; 5] = ["solid", "cut_out", "decal", GLASS, MIRROR];
+const SURFACES: [&str; 4] = ["solid", "cut_out", GLASS, MIRROR];
 const GLASS: &str = "glass";
+const MIRROR: &str = "mirror";
 const LAYERED: [&str; 1] = ["layers"];
 const STAIN: [&str; 1] = ["decal"];
 
@@ -114,10 +115,10 @@ const fn cells(part: usize, label: &'static str) -> Member {
 
 const MEMBERS: [Member; 32] = [
     Member {
-        takes: Takes::Choice(&["solid", "cut_out", "layers", "decal", GLASS]),
+        takes: Takes::Choice(&["solid", "cut_out", "layers", "decal", GLASS, MIRROR]),
         usual: Usual::Word("solid"),
         drawn: &[],
-        help: "Solid; cut out, with holes where the colour picture is clear; three layers mixed by the colours painted on the mesh; a stain laid on other surfaces; or glass that shows what is behind it",
+        help: "Solid; cut out, with holes where the colour picture is clear; three layers mixed by the colours painted on the mesh; a stain laid on other surfaces; glass that shows what is behind it; or a mirror, on a flat side",
         ..number("drawn", "Drawn As", 1.0, 0.0)
     },
     Member {
@@ -191,8 +192,8 @@ const MEMBERS: [Member; 32] = [
     },
     Member {
         group: AS_GLASS,
-        drawn: &[GLASS],
-        help: "How much is seen through each side of it; 0 hides what is behind. Where the colour picture is clear, the glass is clean",
+        drawn: &[GLASS, MIRROR],
+        help: "How much is seen through each side of it, or in it when it is a mirror; 0 shows only its dirt. Where the colour picture is clear, the glass is clean",
         ..number("clear", "Clear", 1.0, GLASS_CLEAR)
     },
     Member {
@@ -284,7 +285,7 @@ impl Member {
 
     pub fn usual_in(&self, drawn: &str) -> Usual {
         match (self.name, drawn) {
-            ("rough", GLASS) => Usual::Number(GLASS_ROUGH),
+            ("rough", GLASS | MIRROR) => Usual::Number(GLASS_ROUGH),
             _ => self.usual,
         }
     }
@@ -335,7 +336,7 @@ mod tests {
     #[test]
     fn what_is_usual_is_what_the_reader_takes_when_nothing_is_said() {
         let rough = Member::of_key("rough").unwrap();
-        for drawn in ["solid", GLASS] {
+        for drawn in ["solid", GLASS, MIRROR] {
             let read = MaterialFile::parse(&file(&format!("\"drawn\":\"{drawn}\",\"shine\":0.5")));
             let read = f64::from(read.unwrap().material().rough);
             let Usual::Number(usual) = rough.usual_in(drawn) else {

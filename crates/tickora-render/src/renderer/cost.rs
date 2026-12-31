@@ -10,6 +10,7 @@ pub struct FrameCost {
     pub textures_ms: f64,
     pub pipelines_ms: f64,
     pub record_ms: f64,
+    pub mirror_ms: f64,
     pub submit_ms: f64,
     pub gpu_wait_ms: f64,
     pub acquire_ms: f64,
@@ -23,6 +24,8 @@ pub struct FrameCost {
     pub shadow_triangles: u32,
     pub particles: u32,
     pub panes: u32,
+    pub mirrors: u32,
+    pub mirror_triangles: u32,
     pub shadow_triangles_of: [u32; MAX_SHADOW_SPOTS],
     pub effects: Option<EffectCost>,
 }
