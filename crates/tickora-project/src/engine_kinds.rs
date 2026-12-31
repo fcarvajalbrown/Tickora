@@ -7,6 +7,7 @@ use crate::kind::{
 use crate::light_kind::light_box;
 use crate::machine_kinds::{ladder, ledge, lever, lift, wheel};
 use crate::number::Hundredths;
+use crate::particle_kinds::{particles, presets};
 use crate::text_file::MATERIAL_ENDING;
 use tickora_core::limits::{
     LONGEST_MOVING_SIDE_CM, THINNEST_LOOSE_PART_CM, THINNEST_LOOSE_WALL_CM,
@@ -1581,6 +1582,9 @@ pub(crate) fn all() -> Result<Kinds, String> {
             "The group, as a path inside the prefabs folder",
         )?,
     ] {
+        kinds.add(kind)?;
+    }
+    for kind in [particles()?].into_iter().chain(presets()?) {
         kinds.add(kind)?;
     }
     Ok(kinds)

@@ -33,6 +33,7 @@ mod new_level;
 pub mod number;
 mod origin;
 pub mod outside;
+mod particle_kinds;
 pub mod project;
 mod read;
 pub mod script;
@@ -89,6 +90,7 @@ pub use naming::Named;
 pub use new_level::{NewLevel, copied_level, level_file_named, new_level};
 pub use number::Hundredths;
 pub use outside::{Copied, Outside, Plan};
+pub use particle_kinds::{PARTICLE_LOOKS, PARTICLE_PRESETS, PARTICLES};
 pub use project::{Author, Change, Project, Step};
 pub use script::{
     SCRIPT_ENDING, SCRIPT_FOLDER, graph_of, is_graph, is_shared, level_of, script_of,

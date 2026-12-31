@@ -75,6 +75,11 @@ fn default_told(text: &str, setting: &Setting) -> Option<Value> {
         ("no", _) => Value::Flag(false),
         ("none" | "empty" | "the object's name", _) => Value::Text(String::new()),
         (_, Value::Whole(_)) => Value::Whole(bare.parse().ok()?),
+        (_, Value::Real(_)) => Value::Real(bare.parse().ok()?),
+        (_, Value::Color(_)) => {
+            let parts: Option<Vec<f64>> = bare.split(", ").map(|it| it.parse().ok()).collect();
+            Value::Color(parts?.try_into().ok()?)
+        }
         (_, Value::Fixed(_)) => Value::Fixed(number(bare)?),
         (_, Value::Vector(_)) => {
             let parts: Option<Vec<Hundredths>> = bare.split(", ").map(number).collect();
@@ -99,6 +104,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ("### Hiding spot\n", vec!["hiding_spot"]),
         ("### No-go area\n", vec!["no_go_area"]),
         ("### Path node\n", vec!["path_node"]),
+        ("### Particles\n", vec!["particles"]),
         (
             "### Lights with a state\n",
             vec!["point_light", "spot_light"],

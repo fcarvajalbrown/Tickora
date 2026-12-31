@@ -423,6 +423,54 @@ A box in which sounds with a place echo while the player's ears are in it. `docs
 | Creature | Hears nothing of it |
 | Editor | Outline with the triggers, an icon with waves |
 
+### Particles
+
+Small things in the air that are only seen. `docs/design/particles.md` says how they are drawn and what they cost. `dust`, `smoke`, `steam`, `sparks`, `drips` and `embers` are the same kind with other defaults.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `enabled` | yes or no | yes | Whether it gives them off at the start. When it is switched off, those in the air live on |
+| `size` | width, depth, height in cm | 100, 100, 100 | The box they are born in; it may be turned |
+| `amount` | 0 to 512 | 50 | How many are in the air at once. 0 leaves only the bursts |
+| `burst` | 0 to 512 | 20 | How many the action `burst` throws at once |
+| `life` | seconds, 0.1 to 60 | 4 | How long one is in the air |
+| `pause` | seconds, 0 to 600 | 0 | How long until another takes its place |
+| `uneven` | percent, 0 to 100 | 30 | How much they differ in life, speed and width |
+| `seed` | whole number | 0 | Another number gives another cloud |
+| `direction` | ahead, right, up | 0, 0, 1 | Where they fly, turned with the object |
+| `speed` | cm a second, 0 to 5,000 | 10 | How fast they start |
+| `spread` | degrees, 0 to 180 | 20 | Farthest angle to the direction. 180 is every way |
+| `gravity` | percent, -200 to 200 | 0 | 100 falls as a stone, below 0 rises |
+| `drag` | 0 to 50 | 0 | How much the air slows them |
+| `wind` | cm a second along x, y, z | 0, 0, 0 | Carries all of them, not turned with the object |
+| `sway` | cm, 0 to 1,000 | 0 | How far they wander to and fro |
+| `spin` | degrees a second, 0 to 3,600 | 0 | How fast they turn, one way or the other |
+| `look` | `speck` or `puff` | speck | Round, or with holes as smoke |
+| `width` | cm, 0.01 to 1,000 | 1 | Width at birth |
+| `width_at_end` | cm, 0.01 to 1,000 | 1 | Width at the end |
+| `stretch` | seconds, 0 to 1 | 0 | A streak as long as its way in this time |
+| `color` | colour | 1, 1, 1 | Colour at birth |
+| `color_at_end` | colour | 1, 1, 1 | Colour at the end |
+| `catches_light` | yes or no | yes | Lit by lamps and lantern, with their shadows |
+| `glow` | 0 to 1,000 | 0 | Own light at birth |
+| `glow_at_end` | 0 to 1,000 | 0 | Own light at the end |
+| `opacity` | percent, 0 to 100 | 100 | How much of it is seen |
+| `hides` | percent, 0 to 100 | 0 | How much it covers what is behind. 0 only adds light |
+| `fades_in` | percent, 0 to 100 | 10 | Share of its life in which it comes into sight |
+| `fades_out` | percent, 0 to 100 | 30 | Share of its life in which it goes |
+| `soft` | cm, 0 to 500 | 5 | How near to a surface it fades |
+| `seen_to` | cm, 50 to 20,000 | 3000 | Beyond this none is drawn |
+
+| | |
+| --- | --- |
+| Each tick | One clock for the air of the level. No single particle is moved |
+| Events | none |
+| Actions | common, and `burst`, which also works while it is off |
+| Readings | common |
+| State | on or off. When it was switched and when it burst is saved, never hashed |
+| Creature | Sees and hears nothing of it |
+| Editor | Outline with the triggers. The picture shows the air at one moment; it moves in Play |
+
 ### Hiding spot
 
 A place to hide in. `docs/design/hiding.md` says what a creature knows of a player who hides, and where each number comes from.
@@ -917,6 +965,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `echo_zone` | none | none | none |
 | `hiding_spot` | `entered`, `left`, `looked_into`, `pulled_out` | `let_out` | `is_occupied` |
 | `no_go_area`, `path_node` | none | none | none |
+| `particles`, `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers` | none | `burst` | none |
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
