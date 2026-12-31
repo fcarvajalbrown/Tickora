@@ -115,7 +115,9 @@ fn a_solid_thing_at_any_end_of_its_allowed_size_plays() {
             });
             let played = catch_unwind(AssertUnwindSafe(|| {
                 let (_, _, opened) = room.opened_with(thing, size);
-                opened.map(|cellar| Runner::new(cellar, 1).run(&InputLog::<Command>::new(), TICKS))
+                opened.map(|cellar| {
+                    Runner::new(cellar, 1).run(&InputLog::<Command>::new(), TICKS);
+                })
             }));
             match played {
                 Ok(Ok(())) => {}
