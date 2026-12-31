@@ -283,6 +283,7 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_save_game",
             "tickora_load_game",
             "tickora_export_scenario",
+            "tickora_creatures",
             "tickora_open_project",
             "tickora_list_objects",
             "tickora_describe_kind",

@@ -5,8 +5,8 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::tone;
 use tickora_render::{
-    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, OrthoCamera, PerspectiveCamera, PixelRect,
-    Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
+    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, Inspector, Lines, OrthoCamera,
+    PerspectiveCamera, PixelRect, Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
 };
 
 use crate::host::Host;
@@ -144,6 +144,26 @@ pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, Strin
         layout.off_screen,
         None,
     ))
+}
+
+pub fn capture_with_lines<H: Host + ?Sized>(
+    host: &H,
+    shot: &Shot,
+    lines: &[Lines],
+) -> Result<Capture, String> {
+    let (renderer, scene) = (renderer()?, host.scene3());
+    let camera = shot.view.perspective(&scene.camera)?;
+    let overlay = if shot.overlay {
+        host.overlay((shot.width, shot.height))
+    } else {
+        Vec::new()
+    };
+    let mut target = renderer.offscreen(shot.width, shot.height)?;
+    let (view, display) = (shot.view_mode, &shot.display);
+    renderer.draw3(&mut target, &scene, &camera, view, display, &overlay)?;
+    Inspector::new(renderer.graphics()).lines(&target, &scene, &camera, lines);
+    let image = renderer.read_offscreen(&target)?;
+    captured_scene(renderer, image, &scene, camera, shot)
 }
 
 pub fn capture_scene(scene: &Scene3, shot: &Shot) -> Result<Capture, String> {

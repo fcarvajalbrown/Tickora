@@ -11,7 +11,7 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, editing, hearing, paths, saved, scenario, schemas, shot};
+use crate::{base64, creatures, editing, hearing, paths, saved, scenario, schemas, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
@@ -128,6 +128,7 @@ fn described(session: &Session) -> Value {
                 "gamma": { "type": "number", "exclusiveMinimum": 0, "default": 2.2, "description": "Display gamma for the final encode, perspective only." },
                 "shadow_quality": { "enum": ["low", "medium", "high"], "default": "medium", "description": "Spot light shadow filter, perspective only: 1, 16 or 32 taps." },
                 "overlay": { "type": "boolean", "default": true, "description": "Draw the game's text over the picture, perspective only." },
+                "minds": { "type": "string", "description": "Lines over the picture, perspective only, of what creatures sense and plan: where each goes and by which way, where it last saw or heard the player, how far it sees, what it heard, and noises with how far they carry. \"all\", or the id or the name of one creature. legend tells the colours, and tickora_creatures says it in words." },
                 "path": { "type": "string" },
             }),
             &[],
@@ -187,6 +188,7 @@ fn described(session: &Session) -> Value {
             &["path"],
         ),
     ];
+    tools.push(creatures::definition());
     tools.extend(editing::definitions());
     Value::Array(tools)
 }
@@ -214,6 +216,7 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(session))),
         "tickora_query" => query(session.host(), args).map(plain),
         "tickora_get_entity" => get_entity(session.host(), args).map(plain),
+        "tickora_creatures" => creatures::read(session.host(), args).map(plain),
         "tickora_reset" => reset(session, args).map(plain),
         "tickora_run_scenario" => run_scenario(session.registry(), args).map(plain),
         "tickora_screenshot" => screenshot(session.host(), args),
@@ -404,7 +407,7 @@ fn run_scenario(registry: &Registry, args: &Args) -> Result<Value, String> {
 
 fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     let mut allowed = shot::SHOT_KEYS.to_vec();
-    allowed.extend(["overlay", "path"]);
+    allowed.extend(["overlay", "path", creatures::MINDS]);
     only(args, &allowed)?;
     let (path, target) = output_file(args, "path", "png")?;
     let mut shot = shot::from_args(args, host.default_viewport())?;
@@ -414,7 +417,15 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
         return Err("argument \"overlay\" is only for the perspective viewport".to_string());
     }
     shot.overlay = perspective && overlay.unwrap_or(true);
-    let capture = shot::capture(host, &shot)?;
+    let whose: Option<String> = typed(args, creatures::MINDS)?;
+    if whose.is_some() && !perspective {
+        return Err("argument \"minds\" is only for the perspective viewport".to_string());
+    }
+    let minds = whose.map(|whose| creatures::drawn(host, &whose)).transpose()?;
+    let capture = match &minds {
+        Some(lines) => shot::capture_with_lines(host, &shot, lines)?,
+        None => shot::capture(host, &shot)?,
+    };
     let png = capture.image.to_png()?;
     if let Some(target) = &target {
         saved::write(target, &png)?;
@@ -425,6 +436,9 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
     structured["show_grid"] = json!(shot.show_grid);
     if perspective {
         structured["overlay"] = json!(shot.overlay);
+    }
+    if let Some(lines) = &minds {
+        structured["legend"] = creatures::legend(lines);
     }
     if let Some(path) = path {
         structured["path"] = json!(path);

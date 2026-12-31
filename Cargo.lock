@@ -4165,6 +4165,7 @@ dependencies = [
  "tickora-level",
  "tickora-link",
  "tickora-new",
+ "tickora-play",
  "tickora-project",
  "tickora-render",
  "tickora-script",

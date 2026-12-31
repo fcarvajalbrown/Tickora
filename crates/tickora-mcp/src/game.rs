@@ -5,6 +5,7 @@ use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
 use tickora_core::sim::{Loaded, Origin, Runner, Sim};
+use tickora_play::minds::{CreatureMind, Glance, Watcher};
 use tickora_render::{PixelRect, Scene3, Viewport};
 
 use crate::host::{self, Host};
@@ -190,6 +191,14 @@ pub trait Playable: Sim<Input: InputCodec + Words> + Sized + 'static {
 
     fn picture(&self, tick: u64) -> Scene3;
 
+    fn glance(&self) -> Option<Glance> {
+        None
+    }
+
+    fn minds(&self) -> Option<Vec<CreatureMind>> {
+        None
+    }
+
     fn overlay(
         &self,
         _tick: u64,
@@ -216,6 +225,7 @@ pub struct GameHost<P: Playable> {
     mixer: Mixer,
     capture: Capture,
     loaded: Option<Save>,
+    watcher: Watcher,
 }
 
 impl<P: Playable> GameHost<P> {
@@ -232,6 +242,7 @@ impl<P: Playable> GameHost<P> {
             mixer: P::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
             loaded: None,
+            watcher: Watcher::default(),
         }
     }
 
@@ -275,6 +286,9 @@ impl<P: Playable> Host for GameHost<P> {
             self.log.push(self.runner.tick(), input);
         }
         self.runner.step(&self.log);
+        if let Some(glance) = self.runner.sim().glance() {
+            self.watcher.look(glance);
+        }
         let block = P::sound(&mut self.mixer, self.runner.sim());
         self.capture.push(block.summary);
         Ok(())
@@ -307,6 +321,7 @@ impl<P: Playable> Host for GameHost<P> {
         self.mixer = P::mixer();
         self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
         self.loaded = Some(save.clone());
+        self.watcher = Watcher::default();
         Ok(opened.loaded)
     }
 
@@ -340,6 +355,13 @@ impl<P: Playable> Host for GameHost<P> {
 
     fn scene3(&self) -> Scene3 {
         self.runner.sim().picture(self.runner.tick())
+    }
+
+    fn watched(&self) -> Option<Watcher> {
+        let minds = self.runner.sim().minds()?;
+        let mut watcher = self.watcher.clone();
+        watcher.minds = Some(minds);
+        Some(watcher)
     }
 
     fn overlay(&self, size: (u32, u32)) -> Vec<PixelRect> {

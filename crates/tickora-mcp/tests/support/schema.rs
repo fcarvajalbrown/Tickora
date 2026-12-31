@@ -190,6 +190,7 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
         ("tickora_query", json!({ "components": [] })),
         ("tickora_query", json!({ "components": [], "limit": 0 })),
         ("tickora_get_entity", json!({ "index": 0, "generation": 0 })),
+        ("tickora_creatures", json!({})),
         ("tickora_screenshot", json!({ "viewport": "top" })),
         (
             "tickora_screenshot",

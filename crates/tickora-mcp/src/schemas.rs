@@ -9,6 +9,7 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_get_entity" => entity_components(),
         "tickora_run_scenario" => scenario_report(),
         "tickora_screenshot" => screenshot(),
+        "tickora_creatures" => creatures(),
         "tickora_listen" => listen(),
         "tickora_save_log" => saved_log(),
         "tickora_load_session" => loaded_session(),
@@ -214,6 +215,68 @@ fn scenario_report() -> Value {
     )
 }
 
+fn creatures() -> Value {
+    let place = || list(json!({ "type": "integer" }));
+    let noise = || {
+        object(
+            json!({
+                "at": place(),
+                "by": text(),
+                "loudness_percent": count(),
+                "carries_cm": count(),
+                "ticks_ago": count(),
+            }),
+            &[],
+        )
+    };
+    let sight = object(
+        json!({
+            "sees_the_player": flag(),
+            "why_not": nullable(text()),
+            "noticed_percent": count(),
+            "away_cm": count(),
+            "reach_cm": count(),
+            "player_is_lit": flag(),
+            "lit_by": list(text()),
+        }),
+        &[],
+    );
+    let known = object(
+        json!({ "at": place(), "how": text(), "ticks_ago": count() }),
+        &[],
+    );
+    let creature = object(
+        json!({
+            "id": text(),
+            "name": text(),
+            "at": place(),
+            "asleep": flag(),
+            "does": text(),
+            "why": text(),
+            "goes_to": nullable(place()),
+            "way": list(place()),
+            "way_cm": count(),
+            "is_cut_off": flag(),
+            "sight": sight,
+            "heard_last": nullable(noise()),
+            "player_last_known": nullable(known),
+            "leaves_alone": list(text()),
+            "text": text(),
+        }),
+        &[],
+    );
+    object(
+        json!({
+            "tick": count(),
+            "state_hash": decimal(),
+            "tells": flag(),
+            "creatures": list(creature),
+            "noises": list(noise()),
+        }),
+        &[],
+    )
+}
+
 fn screenshot() -> Value {
     let adapter = object(
         json!({ "name": text(), "backend": text(), "device_type": text() }),
@@ -242,10 +305,12 @@ fn screenshot() -> Value {
             "fog_areas": count(),
             "shadow_quality": { "type": "string", "enum": ["low", "medium", "high"] },
             "shadow_spots": count(),
+            "legend": list(object(json!({ "color": list(count()), "means": text() }), &[])),
             "path": text(),
         }),
         &[
             "overlay",
+            "legend",
             "exposure",
             "white_point",
             "gamma",

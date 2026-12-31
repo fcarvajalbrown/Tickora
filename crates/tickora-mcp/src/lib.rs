@@ -4,6 +4,7 @@ pub mod base64;
 mod broken_start;
 pub mod carried;
 pub mod cli;
+mod creatures;
 pub mod demo;
 pub mod desk;
 pub mod doctor;

@@ -6,6 +6,7 @@ use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
 use tickora_core::sim::{Loaded, Opened, Origin, Runner, Sim};
+use tickora_play::minds::Watcher;
 use tickora_render::{PixelRect, Scene, Scene3, ViewMode, Viewport};
 
 use crate::demo::BACKGROUND;
@@ -69,6 +70,10 @@ pub trait Host {
     }
 
     fn scene3(&self) -> Scene3;
+
+    fn watched(&self) -> Option<Watcher> {
+        None
+    }
 
     fn overlay(&self, _size: (u32, u32)) -> Vec<PixelRect> {
         Vec::new()
