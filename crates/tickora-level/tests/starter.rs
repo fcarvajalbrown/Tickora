@@ -46,6 +46,7 @@ fn every_level_is_written_the_way_the_editor_writes_it() {
             "levels/drop_room.level.json",
             "levels/dust_room.level.json",
             "levels/empty_room.level.json",
+            "levels/glass_room.level.json",
             "levels/graph_room.level.json",
             "levels/hanging_room.level.json",
             "levels/hiding_room.level.json",

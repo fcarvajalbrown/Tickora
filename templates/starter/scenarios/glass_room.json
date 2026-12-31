@@ -1,0 +1,18 @@
+{
+  "name": "walk into a wall of glass, then round it and out",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "glass_room",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 200, "inputs": [{"type": "move", "forward": 0, "right": 1}]},
+    {"at": 320, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 470, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 480, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 490,
+  "expect": [
+    {"at": 200, "entity": {"index": 0, "generation": 0}, "field": "location.x", "value": {"approx": 419, "tol": 4}},
+    {"at": 490, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}}
+  ]
+}

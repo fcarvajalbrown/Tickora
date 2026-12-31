@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "glass",
+  "color": [0.42, 0.68, 0.34],
+  "rough": 0.12,
+  "clear": 0.9,
+  "bend": 0.12
+}

@@ -1,0 +1,308 @@
+{
+  "format": "tickora-level 0",
+  "name": "Glass room",
+  "world": {
+    "bloom_strength": 2,
+    "bloom_threshold": 1.95,
+    "bloom_tint": [1, 0.95, 0.86],
+    "bloom_width": 1.5,
+    "exposure": 0.75,
+    "fog_density": 0.85,
+    "fog_end": 2200,
+    "fog_start": 250,
+    "grain": 0.08,
+    "saturation": 0.8,
+    "vignette": 0.35,
+    "white_point": 1.137
+  },
+  "objects": [
+    {
+      "id": "box_shape-gr01",
+      "kind": "box_shape",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [450, 250, -20],
+      "set": {
+        "material": "materials/slate.material.json",
+        "size": [900, 500, 20]
+      }
+    },
+    {
+      "id": "box_shape-gr02",
+      "kind": "box_shape",
+      "name": "Ceiling",
+      "folder": "Room",
+      "at": [450, 250, 320],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 540, 20]
+      }
+    },
+    {
+      "id": "box_shape-gr03",
+      "kind": "box_shape",
+      "name": "Left wall",
+      "folder": "Room",
+      "at": [450, -10, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 20, 320]
+      }
+    },
+    {
+      "id": "box_shape-gr04",
+      "kind": "box_shape",
+      "name": "Right wall",
+      "folder": "Room",
+      "at": [450, 510, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [940, 20, 320]
+      }
+    },
+    {
+      "id": "box_shape-gr05",
+      "kind": "box_shape",
+      "name": "Wall behind the start",
+      "folder": "Room",
+      "at": [-10, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 500, 320]
+      }
+    },
+    {
+      "id": "box_shape-gr06",
+      "kind": "box_shape",
+      "name": "Wall behind the exit",
+      "folder": "Room",
+      "at": [910, 250, 0],
+      "set": {
+        "material": "materials/rock.material.json",
+        "size": [20, 500, 320]
+      }
+    },
+    {
+      "id": "box_shape-gr07",
+      "kind": "box_shape",
+      "name": "Glass wall",
+      "folder": "Glass",
+      "at": [450, 192, 8],
+      "set": {
+        "collision_profile": "see_through",
+        "material": "materials/glass.material.json",
+        "size": [2, 384, 304]
+      }
+    },
+    {
+      "id": "box_shape-gr08",
+      "kind": "box_shape",
+      "name": "Post beside the way",
+      "folder": "Glass",
+      "at": [450, 392, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [14, 16, 320]
+      }
+    },
+    {
+      "id": "box_shape-gr09",
+      "kind": "box_shape",
+      "name": "Post in the glass",
+      "folder": "Glass",
+      "at": [450, 130, 8],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [8, 6, 304]
+      }
+    },
+    {
+      "id": "box_shape-gr10",
+      "kind": "box_shape",
+      "name": "Beam under the glass",
+      "folder": "Glass",
+      "at": [450, 192, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [14, 384, 8]
+      }
+    },
+    {
+      "id": "box_shape-gr11",
+      "kind": "box_shape",
+      "name": "Beam over the glass",
+      "folder": "Glass",
+      "at": [450, 192, 312],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [14, 384, 8]
+      }
+    },
+    {
+      "id": "box_shape-gr12",
+      "kind": "box_shape",
+      "name": "Table",
+      "folder": "Things",
+      "at": [620, 230, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [90, 180, 82]
+      }
+    },
+    {
+      "id": "box_shape-gr19",
+      "kind": "box_shape",
+      "name": "Dirty pane against the wall",
+      "folder": "Glass",
+      "at": [800, 120, 0],
+      "set": {
+        "collision_profile": "see_through",
+        "material": "materials/dirty_glass.material.json",
+        "size": [2, 130, 190]
+      }
+    },
+    {
+      "id": "box_shape-gr20",
+      "kind": "box_shape",
+      "name": "Crate behind the dirty pane",
+      "folder": "Things",
+      "at": [850, 120, 0],
+      "set": {
+        "material": "materials/timber.material.json",
+        "size": [50, 50, 50]
+      }
+    },
+    {
+      "id": "cylinder_shape-gr13",
+      "kind": "cylinder_shape",
+      "name": "Bottle",
+      "folder": "Glass",
+      "at": [600, 190, 82],
+      "set": {
+        "material": "materials/bottle_glass.material.json",
+        "size": [9, 9, 21]
+      }
+    },
+    {
+      "id": "cylinder_shape-gr14",
+      "kind": "cylinder_shape",
+      "name": "Neck of the bottle",
+      "folder": "Glass",
+      "at": [600, 190, 103],
+      "set": {
+        "material": "materials/bottle_glass.material.json",
+        "size": [3, 3, 9]
+      }
+    },
+    {
+      "id": "cylinder_shape-gr16",
+      "kind": "cylinder_shape",
+      "name": "Foot of the lamp",
+      "folder": "Things",
+      "at": [612, 262, 82],
+      "set": {
+        "material": "materials/iron.material.json",
+        "size": [12, 12, 5]
+      }
+    },
+    {
+      "id": "cylinder_shape-gr17",
+      "kind": "cylinder_shape",
+      "name": "Glass of the lamp",
+      "folder": "Glass",
+      "at": [612, 262, 87],
+      "set": {
+        "material": "materials/glass.material.json",
+        "size": [10, 10, 18]
+      }
+    },
+    {
+      "id": "cylinder_shape-gr18",
+      "kind": "cylinder_shape",
+      "name": "Cap of the lamp",
+      "folder": "Things",
+      "at": [612, 262, 105],
+      "set": {
+        "material": "materials/iron.material.json",
+        "size": [12, 12, 4]
+      }
+    },
+    {
+      "id": "dust-gr21",
+      "kind": "dust",
+      "name": "Dust behind the glass",
+      "folder": "Particles",
+      "at": [620, 230, 160],
+      "set": {
+        "size": [260, 260, 300]
+      }
+    },
+    {
+      "id": "exit-gr22",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [895, 440, 105],
+      "set": {
+        "size": [40, 110, 210]
+      }
+    },
+    {
+      "id": "mesh-gr15",
+      "kind": "mesh",
+      "name": "Flask of glass",
+      "folder": "Glass",
+      "at": [606, 218, 82],
+      "set": {
+        "collision": "none",
+        "material": "materials/glass.material.json",
+        "mesh": "meshes/flask.glb"
+      }
+    },
+    {
+      "id": "point_light-gr23",
+      "kind": "point_light",
+      "name": "Flame of the lamp",
+      "folder": "Lights",
+      "at": [612, 262, 96],
+      "set": {
+        "attenuation_radius": 420,
+        "color": [1, 0.72, 0.42],
+        "intensity": 1.6
+      }
+    },
+    {
+      "id": "point_light-gr24",
+      "kind": "point_light",
+      "name": "Light at the start",
+      "folder": "Lights",
+      "at": [180, 250, 260],
+      "set": {
+        "attenuation_radius": 520,
+        "color": [0.62, 0.72, 1],
+        "intensity": 0.7
+      }
+    },
+    {
+      "id": "spot_light-gr25",
+      "kind": "spot_light",
+      "name": "Lamp over the table",
+      "folder": "Lights",
+      "at": [640, 230, 316],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 700,
+        "cast_shadows": true,
+        "color": [1, 0.86, 0.68],
+        "fov": 70,
+        "haze": 0.0003,
+        "intensity": 4
+      }
+    },
+    {
+      "id": "start-gr26",
+      "kind": "start",
+      "name": "Start",
+      "at": [60, 250, 0]
+    }
+  ]
+}
