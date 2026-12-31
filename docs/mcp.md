@@ -227,6 +227,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | *Hide*, *Show All* | `hide` of `tickora_level_picture`, for one picture |
 | *Lit* to *Graphics Cost*, eight views | `view_mode` of `tickora_level_picture` |
 | *Collision*, *Triggers*, *Creature Senses* | `outlines` of `tickora_level_picture` |
+| *Creature Minds*, *Only the Chosen Creature* and their panel | `minds` of `tickora_screenshot`, and `tickora_creatures`, for the game the agent plays itself. It does not look into the game that a person plays |
 | *Icons* | `marks` in the answer: the pixel of each object without a model |
 | *Play*, *Stop* | `tickora_play` |
 | *Play in Window* | `tickora_play` with `"in": "window"`. The person is asked |

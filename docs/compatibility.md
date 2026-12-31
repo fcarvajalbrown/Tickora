@@ -19,7 +19,7 @@ These twelve names stay, with their arguments and the meaning of the keys they r
 
 `tickora_step`, `tickora_state_hash`, `tickora_list_components`, `tickora_query`, `tickora_get_entity`, `tickora_reset`, `tickora_run_scenario`, `tickora_screenshot`, `tickora_listen`, `tickora_save_log`, `tickora_load_session`, `tickora_export_scenario`
 
-`tickora_save_game` and `tickora_load_game` are newer and not on this list yet.
+`tickora_save_game`, `tickora_load_game` and `tickora_creatures` are newer and not on this list yet.
 
 The tools that edit levels (`tickora_open_project`, `tickora_level_picture` and the nine beside them) are not on this list yet, because the level file is still format 0.
 

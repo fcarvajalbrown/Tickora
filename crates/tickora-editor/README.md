@@ -104,6 +104,8 @@ A level opens as the game draws it, dark when the game is dark; Alt+3 shows it w
 
 *Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints, echo zones and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* shows how far each creature sees and hears from its start, as if there were no walls.
 
+*Creature Minds* works while the game plays in the 3D view, paused or not. Over each creature stands what it does; lines show where it goes and its way (magenta), where it last saw or heard the player (red), how far it sees him in the light he stands in, a line to him while it has him in sight, what it heard last, and each noise of the last second with how far it is heard. *Only the Chosen Creature* leaves the others out. The panel *Window > Creature Minds* tells the same of one creature in words, with the reason; choose it there or select it. While a game plays, both are switched in the *View* menu. They are off at first, and the game itself has no way to switch them on.
+
 How each level was left is kept in `work/editor/levels/views.json` in the project, which git ignores: the view, what is outlined, grid, icons, step sizes and the camera. The file can be deleted at any time.
 
 Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.

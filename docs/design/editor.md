@@ -321,6 +321,7 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 - Culling asks the renderer's own test. `skipped` in `renderer/skipped.rs` and `record3` both use `Sight::of` and `Solid::of`, walls that hide included. The camera is held from the moment the view is chosen, and is not remembered.
 - Collision reads the same parts as the game's collision file (`tickora_collision::parts`), so it shows the solid shapes and not the models. It is made again after a step, not during a drag.
 - Creature Senses draws `sees_lit_to`, `sees_dark_to`, `sees_wide`, `hears_to` and `catches_at` where the creature starts, as if there were no walls.
+- Creature Minds draws over the playing game, see [creature-minds.md](creature-minds.md).
 
 **Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
 

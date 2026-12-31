@@ -1744,3 +1744,20 @@ Branch `overnight/graph-snarl`. The library is his decision (ADR 0020). The rest
 | How a box is copied or deleted without keys | a. A menu on the right click of the box (recommended: it can be found without reading a page). b. Keys only | a | Both | `show_node_menu` in `graph_view.rs` |
 | Which object a box means | a. A list with a search field, as in Details (recommended). b. Also *point at it* in the view, as in Details | a, b is not built | A picker and a list | `object` in `graph_fields.rs` |
 | What a new function is called when no name is typed | a. `function_1`, and so on (recommended: nothing stops who only wants to try). b. Refuse | a | Gives a name by itself | `free_name` in `graph.rs` |
+
+## What a creature senses and plans, while the game plays (open, for Felipe)
+
+On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the public source of HPL2: `LuxEnemy.cpp`, `LuxEnemyPathfinder.cpp`, `LuxEnemy_Grunt.cpp`.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Where the view is switched | a. In the editor's *View* menu, and by an agent (recommended: a finished game holds no switch). b. A key in the game too, for builds of a maker | a | A debug menu in the game, for developers | Nothing to undo |
+| Colours and sizes | a. Amnesia's: magenta for the goal and the way, red for the last known place (recommended). b. Those of *Creature Senses* only | a, and those of *Creature Senses* for sight and hearing | As a | The constants of `minds.rs` in `tickora-level` |
+| The points of the way | a. A line, with a ball only at the goal (recommended: our points lie 40 cm apart, so balls would hide the floor). b. A ball at each point | a | A ball at each node | `way` in the same file |
+| How far a noise is drawn | a. As far as the best ears in the level hear it, or those of the chosen creature (recommended: a noise carries by who hears it). b. One ring for each creature | a | Only a message with the loudness | `noises` in the same file |
+| How long a noise stays | a. One second (recommended: a step sounds for one tick and nobody would see it). b. Three seconds | a | Not drawn | `NOISES_LAST_TICKS` |
+| Words over each creature in the 3D view | a. Its name and what it does (recommended). b. Only lines, all words in the panel | a | Words in a list at the edge of the screen | `draw_words` in `minds.rs` of `tickora-editor` |
+| *Only the Chosen Creature* | a. A switch of its own in the *View* menu, remembered with the level (recommended). b. A tick in the panel, forgotten when the editor closes | a | All of them | `one_mind` in `marks.rs` |
+| The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
+| May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
+| The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
