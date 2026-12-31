@@ -203,8 +203,8 @@ impl Desk {
     }
 
     fn field(&self, label: &str) -> Pos2 {
-        let all = self.window.query_all_by_label(label);
-        let place = all.map(|node| node.rect()).last();
+        let mut all = self.window.query_all_by_label(label);
+        let place = all.next_back().map(|node| node.rect());
         let place = place.unwrap_or_else(|| panic!("no {label:?}"));
         self.panel().on_screen(place).center()
     }
