@@ -14,6 +14,58 @@
    "piece": "barrels",
    "triangles": 528
   },
+  "board": {
+   "collision": "none",
+   "files": [
+    "meshes/board.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "board",
+   "piece": "board",
+   "triangles": 12
+  },
+  "bottle": {
+   "collision": "none",
+   "files": [
+    "meshes/bottle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "bottle",
+   "piece": "bottle",
+   "triangles": 92
+  },
+  "bottle_neck": {
+   "collision": "none",
+   "files": [
+    "meshes/bottle_neck.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "bottle_neck",
+   "piece": "bottle_neck",
+   "triangles": 42
+  },
+  "bottle_shard": {
+   "collision": "none",
+   "files": [
+    "meshes/bottle_shard.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "bottle_shard",
+   "piece": "bottle_shard",
+   "triangles": 8
+  },
   "cabinet": {
    "collision": "none",
    "files": [
@@ -328,6 +380,19 @@
    "piece": "offcut",
    "triangles": 36
   },
+  "splinter": {
+   "collision": "none",
+   "files": [
+    "meshes/splinter.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "splinter",
+   "piece": "splinter",
+   "triangles": 24
+  },
   "stone": {
    "collision": "none",
    "files": [
@@ -479,6 +544,18 @@
   "barrels": [
    "barrels"
   ],
+  "board": [
+   "board"
+  ],
+  "bottle": [
+   "bottle"
+  ],
+  "bottle_neck": [
+   "bottle_neck"
+  ],
+  "bottle_shard": [
+   "bottle_shard"
+  ],
   "cabinet": [
    "cabinet"
   ],
@@ -545,6 +622,9 @@
   ],
   "offcut": [
    "offcut"
+  ],
+  "splinter": [
+   "splinter"
   ],
   "stone": [
    "stone"
