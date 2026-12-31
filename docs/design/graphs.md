@@ -1,6 +1,6 @@
 # Graphs: functions drawn with boxes and wires
 
-Plan for 0.17.0. The file, the checks, the runner and waits are built; the panel is not. "What is built, and what is not" says how far it is and where the build left this plan. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.17.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
+Plan for 0.17.0. The file, the checks, the runner, waits and the panel are built; and the box that ran lights up; part of the tools for agents is not. "What is built, and what is not" and "The panel, as built" say how far it is and where the build left this plan. It rests on ADR 0009 (a graph is a text file that is the graph itself), ADR 0015 (scripts and graphs side by side) and `objects.md`, whose section "Graphs, 0.17.0" and steps 29 to 33 it works out. Where it departs from that section, "Changes to `objects.md`" says so. Choices that are Felipe's are in the last section but one; the plan assumes the recommended answer to each.
 
 ## Short answer
 
@@ -39,9 +39,70 @@ Steps G1 to G6 are in the code, with the parts of G2 that need no editor and the
 
 **Tested only by reading:** nothing in `crates/tickora-script/tests` runs a graph without `tickora-objects`; a graph in a project folder that is saved, undone and changed from outside has no test of its own; nobody has heard the sample.
 
-**Not built:** the parts of G2 in the editor and in `tickora-mcp` (Save As copies no graph yet, undo by an agent lists a graph under its old heading, `export_scenario` does not refuse a graph), the fingerprint of a recording, the table of pairs and the cost of G7, and G8 to G15. The cost of a graph beside the same script was not measured: nothing was run on this computer.
+**Not built:** parts of G2 in `tickora-mcp` (undo by an agent lists a graph under its old heading, `export_scenario` does not refuse a graph), the fingerprint of a recording, the table of pairs and the cost of G7. G8 to G15 are in "The panel, as built", with what is left of them. The cost of a graph beside the same script was not measured: nothing was run on this computer.
 
-**Next step:** G8, the panel, in `crates/tickora-editor`. It reads a graph with `tickora_project::graph::GraphFile::read`, changes it through the public members `functions` and `places`, writes it with `write`, and sends the text with `Edit::Script`. New ids come from `ObjectId::fresh` with the kind of the box. Beside it: G7's table of pairs and `examples/graph_cost.rs`.
+## The panel, as built
+
+Steps G8 to G12 and the editor's half of G13 are in `crates/tickora-editor`. `egui-snarl` 0.14.0 draws the boxes, pins and wires, as ADR 0020 says. The first panel drew them with code of its own, against that record, and was thrown away.
+
+| File | What it does |
+| --- | --- |
+| `graph.rs` | The panel: list of functions, what is chosen, keys, the list of boxes, and what becomes a step of undo |
+| `graph_view.rs` | What the library is given: the look of a box, its pins, its place. Turns the library's wires back into changes of our file |
+| `graph_fields.rs` | The fields of a box, with the lists and number fields of the Details panel |
+| `graph_edits.rs`, `graph_menu.rs` | The new file from an act, and the list of boxes. They know no window |
+
+What a run on GitHub has shown stands in "What the tests show" below, and nowhere else is a thing here called tested.
+
+| What a person does | How | The test in `tests/graph.rs` |
+| --- | --- | --- |
+| Starts a graph from an event | Details, *When Something Happens*, **+ Add an event**, **New function**, **Graph**. The name may be left empty | `the_door_scare_is_built_with_the_mouse_alone` |
+| Starts one in the panel | **Create** above the list of functions; without a name it is `function_1` | `a_new_function_makes_the_file_and_one_undo_takes_both_away` |
+| Adds a box | Drags from a pin and lets go on empty ground, or right-clicks the ground: a list with a search field. The box is wired already | both door scare tests |
+| Wires | Drags from an exit onto a box or its entry, or from an entry onto a box. Ctrl and a drag moves a wire | `a_wire_a_cut_...`, `a_wire_is_moved_to_another_box_with_ctrl_held` |
+| Cuts | Right click on a pin or on a wire | the first; a click on the wire itself has no test |
+| Chooses and moves several | A click chooses, Ctrl or Shift adds, a drag on empty ground draws a rectangle, Ctrl+A takes all. Places snap to 20 | `a_wire_a_cut_a_move_of_three_and_a_delete_are_each_one_step_of_undo` |
+| Copies, cuts, pastes, doubles, deletes | Right click on a box, or Ctrl+C, X, V, D and Delete. The copy is text in the form of the file | `the_menu_of_a_box_...`, `boxes_are_copied_...` |
+| Changes a field | Object, action, question, function and comparison from lists; seconds by dragging or typing; words by typing. A *cancel* box has *this object* or *all objects* | `a_box_is_told_another_object_...`, `a_cancel_box_is_told_whose_waits_stop` |
+| Looks around | The wheel zooms at the pointer, from 0.1 to 2; a drag with the right or middle button moves the ground; Home fits all | `boxes_are_copied_...` |
+| Sees a mistake | A red edge and the words of the check below the box; the function is red in the list | `a_box_whose_object_is_gone_says_so_and_undo_clears_it` |
+| Goes to the object of a box | Double click, or *Show the Object* in its menu | none |
+
+- **Every act is one step of undo, in the list of the level.** One exception: Ctrl and a drag of a wire's start onto empty ground, with a box then picked, is two.
+- **While the game plays** a changed graph goes to it as a changed script does (`graph_texts` in `play.rs`); moving a box does not, because places are left out of what is compared.
+- **The box that ran lights up (G14).** The runner tells the room each box it takes (`Hands::ran`); the room keeps function and box, each pair once, at most 1,000, outside the hash and the save, until `Objects::take_boxes_run` empties the list. A game hands them out through `Game::boxes_run` together with the waits and their ticks left. The panel puts a bright glow around such a box for half a second and "1.2 s left" above a wait. The three joined in one running editor have no test, and a game played in a window of its own lights nothing.
+- **For agents** the script tools read and write a graph through their `file` argument.
+- **Below half size** the fields are left out, below 4 points the letters. A box off the screen keeps its frame and pins, which the library lays out in any case.
+
+**What `egui-snarl` 0.14.0 does not give, checked in its source, and what we do:**
+
+| Missing, and where | What we do |
+| --- | --- |
+| A click chooses only with Shift held (`src/ui.rs`, `draw_node`), and `SnarlState`, which holds the chosen boxes, is not public | Our own list of chosen boxes, drawn through the `node_frame` hook. Clicks and drags are read from the box's own response, found by the id the library makes, `("snarl-node", node)` then `"frame"`. A new version may change that id; the tests of choosing and moving then fail |
+| The rectangle needs Shift (`show_snarl`) | Our own rectangle, painted on the library's layer |
+| No keys | Our own, in `graph.rs` |
+| Zoom with the wheel needs Ctrl, and any button pans | The hook `current_transform` lets us give the view; the library's own is not used |
+| It moves only the box under the pointer when its own list is empty | Places are set by us each frame, for all chosen boxes |
+| A wire let go on a box beside its pin is dropped | We look for the box under the pointer and wire it |
+| Ctrl and a drag takes wires away without asking the viewer (`draw_inputs`, `draw_outputs`) | After each release our file is compared with the library's wires |
+| Every box is laid out each frame | Off the screen and at small sizes our part of a box is only its size |
+| Letters above normal size are stretched, not drawn again (`crisp_magnified_text` scales the style, not the places) | Nothing. Above zoom 1 letters are less sharp |
+| Fields inside a moved layer tell a screen reader places in the graph, not on the screen; that is egui, not the library | Boxes and pins are named a second time at their true place. Fields are not |
+
+**Where the panel left the plan, and why:**
+
+| The plan | Built | Why |
+| --- | --- | --- |
+| The panel opens beside the Viewport | Below it, above the Content Browser | A graph grows sideways, and the game stays in view above it while it plays |
+| A click on the name of an object selects it | A double click on the box | A single click chooses the box |
+| A box lands where the wire was let go | Its entry lands there, snapped to 20 | A graph drawn by hand stays in rows |
+| Keys in `keys.rs` | In the panel; the editor's own keys rest while the panel has the keyboard, but for undo, redo, save and play | Delete, copy and paste mean boxes there, and objects everywhere else |
+
+### What the tests show
+
+Nothing yet: the panel was written while nothing could be built on this computer, and its first run on GitHub is not read. The time of 300 boxes on the library is not known; the test fails a release build above 4 ms.
+
+**Not built:** from G15 the boxes in `tickora_describe_kind`, the box in `tickora_object_events`, and the count of ten repairs by an agent. A function is removed by a button, and renamed only in the file. The *point at it* button of the Details panel is not beside the object of a box.
 
 ## Choices taken while Felipe was away
 
@@ -58,6 +119,19 @@ All open. Each was built as recommended so that the work could go on.
 | Smaller | A box is 10 operations. `2` and `2.0` are two sorts of number. One wire out of each exit. An unreached box is only told | See "Smaller choices, open" | | `limits::OPERATIONS_OF_A_BOX`; `Number` in `graph.rs` |
 | New | A graph is changed by `Edit::Script`, not by a command of its own | `Edit::Graph` | | Add the command and a second list; the file form stays |
 | New | The sample is a level of its own, `graph_room`, a copy of the small room without key and crossing | Change the small room | | Delete the three `graph_room` files, the scenario and the test |
+| New | The list of boxes that ran is always kept by the room, up to 1,000 pairs, and every game may hand it out | Kept only while the panel is open, as the plan had it | Its debugger is apart from the game | `Hands::ran` in `words.rs` and its call in `Tour::walk`; `Game::boxes_run` has an empty default |
+| Panel | The wires of an exit moved with Ctrl and a drag, as in Unreal | Only a new wire | | `picked_up` in `graph.rs` |
+| Panel | A right click on a box opens a menu with copy, cut, double and delete, as in Unreal | Keys only | | `show_node_menu` in `graph_view.rs` |
+| Panel | The list of boxes begins with what the chosen object can do, then the plain boxes, then the other objects | By kind, in groups that open, as in Unreal | | `offers` in `graph_menu.rs` |
+| Panel | A wire let go on empty ground, then Escape: nothing changed | The wire is gone | | `offer` in `graph.rs` |
+| Panel | The panel opens below the Viewport | Beside it; a tab with it | | `Panel::Graph` in `Layout::with`, `layout.rs` |
+| Panel | Places snap to 20 | No snapping; Unreal snaps to 16 | | `GRID` in `graph.rs` |
+| Panel | The wheel alone zooms, as in Unreal; the right or middle button moves the ground | Ctrl and the wheel | | `look_closer` in `graph.rs` |
+| Panel | A drag on empty ground draws the rectangle that chooses, as in Unreal | It moves the ground | | `ground` in `graph.rs` |
+| Panel | A right click on an entry takes all wires into it; on an exit, its wire | A menu first | | The two `secondary_clicked` in `graph.rs` |
+| Panel | **New function** in *When* shows for an event whose list of steps is empty, takes a name, and the name of the event's steps if none is typed | A choice of Script or Graph each time an event is added | The maker types the name of a function into the level editor | `offer_a_graph` and `draw` in `when.rs` |
+| Panel | Words for comparing: *is*, *is not*, *is less than*, *is at most*, *is more than*, *is at least*; a kept value typed as *yes* or *no* is yes or no, a number is a number, anything else a text | Signs; a list for the sort of value | | `WAYS` and `value` in `graph_edits.rs` |
+| Panel | Deleting a box takes its wires and joins nothing | The wire in goes on to the box behind, as some editors do | | `Act::Delete` in `graph_edits.rs` |
 
 ## What the maker sees
 

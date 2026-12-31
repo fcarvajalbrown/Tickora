@@ -1733,3 +1733,14 @@ Branches `overnight/next-1-fonts` to `overnight/next-5-baked-light`, each on top
 | What counts as a voice | a. A placed sound with *speech* on and words in *subtitle* (recommended: *speech* is on by default, so it alone would count the creature's whisper). b. A new setting of its own on the sound. c. No Voices slider until a game has a voice | a | One slider for all sound, in The Dark Descent | `goes_on_sounding` in the starter's `things.rs` |
 | A game that has no music or no voice | a. All sliders always shown (recommended: the starter brings neither, and a maker adds them). b. A slider is shown only when the project has such a sound | a | One slider | `SETTINGS` in the starter's `screens.rs` |
 | The coal mine | a. Keeps its one Volume (recommended for now: it has its own settings code). b. Gets the sliders in a later pass | a | One slider | Not built |
+
+## The graph panel on egui-snarl (open, for Felipe)
+
+Branch `overnight/graph-snarl`. The library is his decision (ADR 0020). The rest of the panel's choices, with how to undo each, are the rows *Panel* and *New* in "Choices taken while Felipe was away" of `docs/design/graphs.md`. No graphs of functions exist in Amnesia, so Unreal's Blueprint editor is the model.
+
+| Question | Options | Taken, and why | Unreal | Undo |
+| --- | --- | --- | --- | --- |
+| What the mouse does on empty ground | a. A drag chooses with a rectangle, the right or middle button moves the view, the wheel alone zooms (recommended). b. As the library does by itself: any drag moves the view, Shift chooses, Ctrl and the wheel zooms | a | The same as a | `touch_ground` and `look_closer` in `graph.rs` |
+| How a box is copied or deleted without keys | a. A menu on the right click of the box (recommended: it can be found without reading a page). b. Keys only | a | Both | `show_node_menu` in `graph_view.rs` |
+| Which object a box means | a. A list with a search field, as in Details (recommended). b. Also *point at it* in the view, as in Details | a, b is not built | A picker and a list | `object` in `graph_fields.rs` |
+| What a new function is called when no name is typed | a. `function_1`, and so on (recommended: nothing stops who only wants to try). b. Refuse | a | Gives a name by itself | `free_name` in `graph.rs` |

@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **The Graph panel** in the editor: what happens in a level drawn as boxes and wires, with a list of boxes to search, lists for objects and actions, undo in the editor's one history, mistakes on the box they belong to, and the box that ran lit up during Play (`docs/design/graphs.md`). `egui-snarl` draws it.
 - **Bake Light** (`docs/design/bake-light.md`): a `light_box` laid around a room, a click in the editor, and the light that floor and walls throw back is in the picture, coloured by them and by each lamp. The World says when it is older than the level. `bake_light` does the same without the editor, the starter draws it, and packing stops when it is old.
 - A placed creature can have the mind of the mine's hunter: set `mind` to `hunter`, and it notices by degrees, combs the places where it lost the player and moves on. Its numbers are settings, its behaviour tree is a text file to copy and change (`assets/trees/hunter.tree` in the starter), and `model` gives it a model that moves (`docs/design/placed-hunter.md`).
 - **Backups** in the editor: when a project is opened, before each Play, before saving, and 10 seconds after a change that is not saved. After a crash the editor offers the unsaved work, and *File > Backups...* brings back an older copy. Both ask first and can be undone (`docs/design/editor.md`).
