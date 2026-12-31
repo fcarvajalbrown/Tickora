@@ -59,6 +59,6 @@
     {"at": 2271, "audio": [0, 2271], "sound": "door_open, once, 2400 cm", "starts": {"eq": 1}},
     {"at": 2271, "audio": [0, 2271], "sound": "step_walk", "starts": {"min": 20}},
     {"at": 2271, "state_hash": "11662912933722128414"},
-    {"at": 2271, "replay_hash": "8478950739083776591"}
+    {"at": 2271, "replay_hash": "12511726513314442424"}
   ]
 }

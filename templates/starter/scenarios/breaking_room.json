@@ -1,0 +1,21 @@
+{
+  "name": "throw a bottle at the wall: it breaks, is heard and puts the lamp out",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "breaking_room",
+  "inputs": [
+    {"at": 10, "inputs": [{"type": "look", "yaw": 0, "pitch": -5460}]},
+    {"at": 11, "inputs": [{"type": "use"}]},
+    {"at": 12, "inputs": [{"type": "look", "yaw": 0, "pitch": 5460}]},
+    {"at": 45, "inputs": [{"type": "look", "yaw": 1900, "pitch": 0}]},
+    {"at": 80, "inputs": [{"type": "throw"}]}
+  ],
+  "run_to": 240,
+  "expect": [
+    {"at": 79, "component": "loose_thing", "count": {"eq": 8}},
+    {"at": 79, "entity": {"index": 14, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": true}},
+    {"at": 160, "component": "loose_thing", "count": {"eq": 7}},
+    {"at": 160, "entity": {"index": 14, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": false}},
+    {"at": 240, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}}
+  ]
+}

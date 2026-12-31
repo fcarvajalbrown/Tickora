@@ -55,6 +55,14 @@ pub(crate) fn hash_into(dropped: &[Dropped], hasher: &mut StateHasher) {
     }
 }
 
+pub(crate) fn floor_under(physics: &PhysicsWorld, above: Location) -> Option<Location> {
+    let lowest = physics.lowest_solid()?;
+    let under = lowest.min(above.z) - Fx::from_int(UNDER_THE_LOWEST_CM);
+    let below = Location::new(above.x, above.y, under);
+    let floor = physics.line_trace(above, below, &QueryParams::on(Channel::Characters))?;
+    Some(Location::new(above.x, above.y, floor.at.z))
+}
+
 pub fn place_to_drop(physics: &PhysicsWorld, feet: Location, forward: Location) -> Location {
     let solid = QueryParams::on(Channel::Characters);
     let hand = Location::new(feet.x, feet.y, feet.z + Fx::from_int(HAND_CM));
@@ -64,12 +72,7 @@ pub fn place_to_drop(physics: &PhysicsWorld, feet: Location, forward: Location) 
     };
     let is_free = physics.line_trace(hand, ahead(ROOM_CM), &solid).is_none();
     let above = if is_free { ahead(AWAY_CM) } else { hand };
-    let floor = physics.lowest_solid().and_then(|lowest| {
-        let under = lowest.min(above.z) - Fx::from_int(UNDER_THE_LOWEST_CM);
-        let below = Location::new(above.x, above.y, under);
-        physics.line_trace(above, below, &solid)
-    });
-    floor.map_or(feet, |hit| Location::new(above.x, above.y, hit.at.z))
+    floor_under(physics, above).unwrap_or(feet)
 }
 
 impl Objects {

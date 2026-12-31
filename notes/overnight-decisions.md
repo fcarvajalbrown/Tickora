@@ -1777,3 +1777,11 @@ On `overnight/particles`, `docs/design/particles.md`. "Amnesia" is the public so
 | Caps | a. 512 for one emitter, 4,096 in a picture (recommended until a card is measured). b. Other numbers | a | Set for each emitter | Constants in `particles.rs` |
 | Names of the six kinds | a. `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers` (recommended). b. With `_particles` behind each, so that a game's own kind `smoke` need not be renamed | a | Not applicable | `PARTICLE_PRESETS` |
 | The air in the editor | a. Stands still until Play (recommended for now: a picture is drawn only when something changes). b. Moves always, and the editor draws all the time | a | Its editor moves it | Not built |
+
+## How a sound is known in a recorded game (open, for Felipe)
+
+A sound has a number: its place in the alphabetical list of the game's recordings. Each sound that plays goes into the hash of its tick by that number. So a new recording moves the numbers of those after it, and every recorded game of a maker reports another hash, though the game goes and ends the same. Found when `glass_break` and `wood_break` came: five recorded games of the starter were pinned anew, their last state was the same. A stored save opens as before.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| What a sound counts as in the hash | a. Its name, so a new recording changes nothing (recommended: every maker adds sounds). All hashes change once. b. Its number, as today. c. Nothing: a sound is only heard, never part of the game's state | b for now, because hashed state is his decision | No hashes | Nothing to undo |

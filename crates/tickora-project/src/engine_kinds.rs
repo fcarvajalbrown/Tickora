@@ -1,4 +1,5 @@
 use crate::animated_kind::animated_mesh;
+use crate::breaking_kind::breakable;
 use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::hiding_kinds::{hiding_spot, no_go_area, path_node, with_a_path};
 use crate::kind::{
@@ -665,11 +666,12 @@ fn loose_thing() -> Result<Kind, String> {
         "Played in its place for a hard blow; none uses the same",
     )?;
     let thing = held(thing)?.event("hit_hard", "It struck something hard")?;
-    loudness(
+    let thing = loudness(
         thing,
         100.0,
         "How loud its blows are to the creature, beside what weight, speed and material give",
-    )
+    )?;
+    breakable(thing)
 }
 
 fn moving_part(kind: Kind, weight: f64, open: &str) -> Result<Kind, String> {

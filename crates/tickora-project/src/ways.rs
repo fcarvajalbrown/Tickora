@@ -16,7 +16,11 @@ const ARRIVAL: &str = "arrival";
 const CREATURE: &str = "creature";
 const LEADS_TO: &str = "leads_to";
 const ARRIVES_AT: &str = "arrives_at";
-pub const NAMES_AN_ITEM: [(&str, &str); 2] = [("item", "item"), ("door", "opens_with")];
+pub const NAMES_AN_ITEM: [(&str, &str); 3] = [
+    ("item", "item"),
+    ("door", "opens_with"),
+    ("loose_thing", "contains"),
+];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Way {

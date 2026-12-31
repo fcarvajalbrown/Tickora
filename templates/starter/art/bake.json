@@ -25,6 +25,8 @@
   "thud_soft": {"source": {"synth": "art/synth_hits.json", "id": "thud_soft"}, "trim_db": -8},
   "thud_hard": {"source": {"synth": "art/synth_hits.json", "id": "thud_hard"}, "trim_db": -3},
   "thud_stone": {"source": {"synth": "art/synth_hits.json", "id": "thud_stone"}, "trim_db": -5},
+  "glass_break": {"source": {"synth": "art/synth_hits.json", "id": "glass_break"}, "trim_db": -3},
+  "wood_break": {"source": {"synth": "art/synth_hits.json", "id": "wood_break"}, "trim_db": -2},
   "wood_slide": {"source": {"synth": "art/synth_hits.json", "id": "wood_slide"}, "trim_db": -10},
   "door_locked": {"source": {"synth": "art/synth_things.json", "id": "door_locked"}, "trim_db": -7},
   "lock_turn": {"source": {"synth": "art/synth_things.json", "id": "lock_turn"}, "trim_db": -9},

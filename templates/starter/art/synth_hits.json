@@ -214,6 +214,507 @@
      "gain_db": -7
     }
    ]
+  },
+  "glass_break": {
+   "seconds": 0.9,
+   "seed": 75,
+   "mix_filter": {
+    "highpass": 90
+   },
+   "room": {
+    "decay_s": 0.6,
+    "wet_db": -14,
+    "seed": 75
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 2500,
+     "lowpass": 16000,
+     "decay": 0.035,
+     "at": 0.0,
+     "gain_db": 0
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 120,
+     "lowpass": 900,
+     "decay": 0.03,
+     "at": 0.0,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      2350,
+      2314.75
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.06,
+     "at": 0.0,
+     "gain_db": -5
+    },
+    {
+     "type": "tone",
+     "freq": [
+      3420,
+      3368.7
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.045,
+     "at": 0.012,
+     "gain_db": -8
+    },
+    {
+     "type": "tone",
+     "freq": [
+      4100,
+      4038.5
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.06,
+     "gain_db": -9
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.06,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      2900,
+      2856.5
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.09,
+     "gain_db": -10
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.09,
+     "gain_db": -11
+    },
+    {
+     "type": "tone",
+     "freq": [
+      5200,
+      5122.0
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.13,
+     "gain_db": -11
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.13,
+     "gain_db": -12
+    },
+    {
+     "type": "tone",
+     "freq": [
+      3650,
+      3595.25
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.17,
+     "gain_db": -12
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.17,
+     "gain_db": -13
+    },
+    {
+     "type": "tone",
+     "freq": [
+      4700,
+      4629.5
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.22,
+     "gain_db": -13
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.22,
+     "gain_db": -14
+    },
+    {
+     "type": "tone",
+     "freq": [
+      3100,
+      3053.5
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.29,
+     "gain_db": -14
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.29,
+     "gain_db": -15
+    },
+    {
+     "type": "tone",
+     "freq": [
+      5600,
+      5516.0
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.36,
+     "gain_db": -15
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.36,
+     "gain_db": -16
+    },
+    {
+     "type": "tone",
+     "freq": [
+      4300,
+      4235.5
+     ],
+     "harmonics": [
+      [
+       1.47,
+       0.6
+      ],
+      [
+       2.31,
+       0.35
+      ]
+     ],
+     "decay": 0.035,
+     "at": 0.47,
+     "gain_db": -16
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 4000,
+     "lowpass": 16000,
+     "decay": 0.012,
+     "at": 0.47,
+     "gain_db": -17
+    }
+   ]
+  },
+  "wood_break": {
+   "seconds": 0.8,
+   "seed": 76,
+   "mix_filter": {
+    "highpass": 45
+   },
+   "room": {
+    "decay_s": 0.6,
+    "wet_db": -13,
+    "seed": 76
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      410,
+      403.85
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.0,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.0,
+     "gain_db": 0
+    },
+    {
+     "type": "tone",
+     "freq": [
+      290,
+      285.65
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.018,
+     "gain_db": -5
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.018,
+     "gain_db": -2
+    },
+    {
+     "type": "tone",
+     "freq": [
+      520,
+      512.2
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.045,
+     "gain_db": -8
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.045,
+     "gain_db": -5
+    },
+    {
+     "type": "tone",
+     "freq": [
+      240,
+      236.4
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.08,
+     "gain_db": -7
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.08,
+     "gain_db": -4
+    },
+    {
+     "type": "tone",
+     "freq": [
+      610,
+      600.85
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.13,
+     "gain_db": -12
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.13,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      350,
+      344.75
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.25
+      ]
+     ],
+     "decay": 0.03,
+     "at": 0.2,
+     "gain_db": -15
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 6500,
+     "decay": 0.014,
+     "at": 0.2,
+     "gain_db": -12
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 60,
+     "lowpass": 700,
+     "decay": 0.1,
+     "at": 0.0,
+     "gain_db": -4
+    }
+   ]
   }
  }
 }
