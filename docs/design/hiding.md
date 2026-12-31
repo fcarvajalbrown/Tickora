@@ -25,7 +25,7 @@ HPL2 has neither hiding spots nor no-go areas. Unreal was not needed.
 
 - Works like a shut door on the points a creature walks on: those inside and within 40 cm are closed. A step that would still end inside is not taken.
 - `lets_in` names one creature that may enter. Switching on and off is the one of every working kind.
-- A player inside is not reached. A creature at the edge still catches him within its reach, so make the box larger than that.
+- A player inside is not reached, and more than 2 m from where a creature may stand it takes no notice of him, as behind a locked door. A creature at the edge still catches him within its reach, so make the box larger than that.
 - A creature inside when it is switched on walks out and does nothing else meanwhile.
 - **Warnings:** a creature that cannot leave; one left with nowhere to walk; a box that cuts off every way from a creature to the player's start, unless the start is inside it. The game tells the editor, which lists them.
 
