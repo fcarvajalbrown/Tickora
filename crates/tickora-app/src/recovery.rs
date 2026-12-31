@@ -175,7 +175,7 @@ mod tests {
     fn the_waits_grow_up_to_a_longest_one_and_go_on() {
         let mut bench = Bench::new();
         bench.pull_out();
-        bench.run(Duration::from_secs(40));
+        bench.run(Duration::from_secs(35));
         assert_eq!(bench.waits(), [1000, 2000, 4000, 8000, 8000, 8000]);
         assert_eq!((bench.lost, bench.returned), (1, 0));
         bench.is_there = true;
