@@ -4,8 +4,7 @@ use serde_json::{Value, json};
 use support::{Client, Era, Folder};
 
 fn call(client: &mut Client, tool: &str, arguments: Value) -> Value {
-    let reply = client.call(Era::Modern, tool, arguments);
-    reply["result"].clone()
+    client.call(Era::Modern, tool, arguments)
 }
 
 #[test]
