@@ -14,6 +14,7 @@ use crate::plan::Row;
 use crate::volume::Volume;
 
 const FALLEN_OUT_CM: i32 = 3_000;
+const FALLING: Fx = Fx::from_int(500);
 const SLOW: Fx = Fx::from_int(300);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -135,16 +136,25 @@ impl LoosePlan {
         }
     }
 
+    fn is_out_of_the_world(&self, pose: &Pose, physics: &PhysicsWorld) -> bool {
+        let margin = Fx::from_int(FALLEN_OUT_CM);
+        let height = pose.place.at.z;
+        pose.velocity.z < -FALLING
+            && height < self.place.at.z - margin
+            && physics
+                .lowest_solid()
+                .is_none_or(|lowest| height < lowest - margin)
+    }
+
     pub fn follow(
         &self,
         world: &mut World,
         entity: Entity,
         physics: &mut PhysicsWorld,
     ) -> Result<(), PhysicsError> {
-        let lowest = self.place.at.z - Fx::from_int(FALLEN_OUT_CM);
         if physics
             .body(entity)
-            .is_some_and(|it| it.place.at.z < lowest)
+            .is_some_and(|it| self.is_out_of_the_world(&it, physics))
         {
             physics.remove_body(entity);
             self.put_down(entity, physics)?;
