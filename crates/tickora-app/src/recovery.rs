@@ -109,6 +109,14 @@ mod tests {
             }
         }
 
+        fn run_until(&mut self, is_reached: impl Fn(&Lifeline<Toy>) -> bool) {
+            let limit = self.passed + LONGEST_WAIT * 2;
+            while !is_reached(&self.line) {
+                assert!(self.passed < limit, "still waiting after {:?}", self.passed);
+                self.run(FRAME);
+            }
+        }
+
         fn pull_out(&mut self) {
             self.line.link_mut().expect("a link").broke = Some("gone".to_string());
         }
@@ -159,12 +167,8 @@ mod tests {
         bench.is_there = true;
         for _ in 0..6 {
             bench.pull_out();
-            while bench.line.link().is_some_and(|toy| toy.broke.is_some()) {
-                bench.run(FRAME);
-            }
-            while bench.line.link().is_none() {
-                bench.run(FRAME);
-            }
+            bench.run_until(|line| line.link().is_none());
+            bench.run_until(|line| line.link().is_some());
         }
         assert_eq!(bench.waits(), [1020, 2020, 4020, 8020, 8020]);
     }
