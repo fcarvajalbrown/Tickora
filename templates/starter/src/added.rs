@@ -36,7 +36,10 @@ fn hanging_lamps(source: Source) -> BTreeMap<ObjectId, Vec<MeshInstance>> {
 pub fn to_the_level(source: Source) -> Added {
     let plan = Plan::of(source.level.clone(), source.kinds.clone(), None);
     let warnings = match plan {
-        Ok(plan) => plan.warnings,
+        Ok(plan) => {
+            let ways = plan.about_the_ways_of_the_creatures();
+            plan.warnings.into_iter().chain(ways).collect()
+        }
         Err(reason) => vec![Warning {
             object: None,
             reason: format!("the game cannot play this level: {reason}"),

@@ -22,10 +22,10 @@ use tickora_project::ways::{
     without_effect as useless, wrong_way,
 };
 use tickora_project::{
-    Hundredths, Items, Kinds, Level, Meters, Object, ObjectId, Project, ProjectFile, ProjectFolder,
-    Saving, Value, Warning, WhileReading, item_file, kind_file, level_file, level_kinds,
-    level_names, meter_file, missing_words, project_items, project_languages, project_meters,
-    scripts_for, texts_of_the_game,
+    Hundredths, Items, Kinds, Level, Meters, NO_GO_AREA, Object, ObjectId, PATH_NODE, Project,
+    ProjectFile, ProjectFolder, Saving, Value, Warning, WhileReading, item_file, kind_file,
+    level_file, level_kinds, level_names, meter_file, missing_words, project_items,
+    project_languages, project_meters, scripts_for, texts_of_the_game,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -240,6 +240,20 @@ impl Plan {
             eprintln!("{}: no creature moves: {reason}", self.level().name);
         }
         Ok(())
+    }
+
+    pub fn about_the_ways_of_the_creatures(&self) -> Vec<Warning> {
+        let kinds = self.project.kinds();
+        let has = |kind: &str| of_base(self.level(), kinds, kind).next().is_some();
+        if !has(NO_GO_AREA) && !has(PATH_NODE) {
+            return Vec::new();
+        }
+        let mut world = World::new();
+        let Ok(mut objects) = Objects::open(&self.setup(), &mut world) else {
+            return Vec::new();
+        };
+        let placed = objects.place_creatures(&mut world, &self.solids, 0);
+        placed.unwrap_or_default()
     }
 
     pub fn setup(&self) -> Setup<'_> {

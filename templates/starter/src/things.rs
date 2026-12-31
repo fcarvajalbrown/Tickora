@@ -438,9 +438,10 @@ impl Things {
         his_lamp_shines: bool,
     ) {
         let is_lit = his_lamp_shines
-            || player.sees(physics, &[], |seen| {
-                self.objects.lights_the_player(world, seen)
-            });
+            || !self.objects.is_out_of_sight()
+                && player.sees(physics, &[], |seen| {
+                    self.objects.lights_the_player(world, seen)
+                });
         let noises = noises_in(world);
         let prey = Prey {
             feet: player.feet,

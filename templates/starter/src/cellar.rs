@@ -129,7 +129,8 @@ impl Cellar {
     }
 
     pub fn eye(&self) -> Location {
-        self.player::<CharacterMovement>().eye(*self.player())
+        let standing = self.player::<CharacterMovement>().eye(*self.player());
+        self.things.objects().eye_of_the_player(standing)
     }
 
     pub fn at(seed: u64, place: Place) -> Result<Cellar, String> {
@@ -577,6 +578,7 @@ impl Cellar {
     fn walk_among_solids(&mut self, mover: &mut Mover) -> Stride {
         let objects = self.things.objects();
         objects.turn_to_what_he_climbs(&tuning::WALKER, mover);
+        objects.turn_to_where_he_looks_out(&tuning::WALKER, mover);
         let mut movement: CharacterMovement = *self.player();
         let mut feet: Location = *self.player();
         let body = self.body();
