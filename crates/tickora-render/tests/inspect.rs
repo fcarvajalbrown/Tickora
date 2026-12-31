@@ -166,3 +166,30 @@ fn what_is_said_to_be_skipped_is_what_the_renderer_does_not_draw() {
     check([false, false, false, true, true]);
     check([false, true, false, true, true]);
 }
+
+#[test]
+fn lines_over_things_that_move_and_stop_are_hidden_as_by_a_new_inspector() {
+    let line = [Lines {
+        ends: vec![[300.0, -400.0, 50.0], [300.0, 400.0, 50.0]],
+        color: WHITE,
+    }];
+    let mut table = Table::new(vec![cube(200.0, -90.0), cube(200.0, 90.0)]);
+    for (index, y) in [(0, -90.0), (0, -60.0), (0, -30.0), (1, 60.0), (0, -30.0)] {
+        table.scene.instances[index].location[1] = y;
+        let camera = table.scene.camera;
+        table.draw();
+        table
+            .inspector
+            .lines(&table.surface, &table.scene, &camera, &line);
+        let kept = table.picture();
+        table.draw();
+        Inspector::new(table.renderer.graphics()).lines(
+            &table.surface,
+            &table.scene,
+            &camera,
+            &line,
+        );
+        assert!(kept.pixels == table.picture().pixels, "{index} {y}");
+        assert!(bright(&kept) > 0);
+    }
+}

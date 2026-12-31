@@ -53,8 +53,17 @@ struct Points {
 
 struct Kept {
     instances: Vec<MeshInstance>,
+    moves: Vec<bool>,
     triangles: Vec<Points>,
+    moving: Vec<Points>,
     edges: Option<Vec<Points>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wanted {
+    Surfaces,
+    Whole,
+    Edges,
 }
 
 struct Depth {
@@ -77,14 +86,58 @@ fn shares(color: [u8; 4]) -> [f32; 4] {
     color.map(|part| f32::from(part) / 255.0)
 }
 
+fn same_place(one: &MeshInstance, other: &MeshInstance) -> bool {
+    Arc::ptr_eq(&one.mesh, &other.mesh)
+        && one.location == other.location
+        && one.rotation == other.rotation
+        && one.scale == other.scale
+}
+
 fn same_places(one: &[MeshInstance], other: &[MeshInstance]) -> bool {
-    one.len() == other.len()
-        && one.iter().zip(other).all(|(one, other)| {
-            Arc::ptr_eq(&one.mesh, &other.mesh)
-                && one.location == other.location
-                && one.rotation == other.rotation
-                && one.scale == other.scale
-        })
+    let mut both = one.iter().zip(other);
+    one.len() == other.len() && both.all(|(one, other)| same_place(one, other))
+}
+
+fn part(scene: &Scene3, moves: &[bool], wanted: bool) -> Vec<u8> {
+    let mut part = scene.clone();
+    let mut moves = moves.iter();
+    part.instances.retain(|_| moves.next() == Some(&wanted));
+    positions(&part.triangles())
+}
+
+impl Kept {
+    fn whole(device: &wgpu::Device, scene: &Scene3) -> Kept {
+        Kept {
+            instances: scene.instances.clone(),
+            moves: vec![false; scene.instances.len()],
+            triangles: blocks(device, &positions(&scene.triangles())),
+            moving: Vec::new(),
+            edges: None,
+        }
+    }
+
+    fn in_two_parts(before: Option<Kept>, device: &wgpu::Device, scene: &Scene3) -> Kept {
+        let same_length = |kept: &Kept| kept.instances.len() == scene.instances.len();
+        let Some(before) = before.filter(same_length) else {
+            return Kept::whole(device, scene);
+        };
+        let both = before.instances.iter().zip(&scene.instances);
+        let moved = both.map(|(one, other)| !same_place(one, other));
+        let known = before.moves.iter();
+        let moves: Vec<bool> = moved.zip(known).map(|(now, known)| now || *known).collect();
+        let triangles = if moves == before.moves {
+            before.triangles
+        } else {
+            blocks(device, &part(scene, &moves, false))
+        };
+        Kept {
+            instances: scene.instances.clone(),
+            moving: blocks(device, &part(scene, &moves, true)),
+            triangles,
+            moves,
+            edges: None,
+        }
+    }
 }
 
 fn positions(batches: &[Batch]) -> Vec<u8> {
@@ -248,7 +301,7 @@ impl Inspector {
         camera: &PerspectiveCamera,
         color: [u8; 4],
     ) {
-        self.prepare(target, scene, true);
+        self.prepare(target, scene, Wanted::Edges);
         let (Some(built), Some(kept)) = (&self.built, &self.kept) else {
             return;
         };
@@ -273,7 +326,7 @@ impl Inspector {
         scene: &Scene3,
         camera: &PerspectiveCamera,
     ) {
-        self.prepare(target, scene, false);
+        self.prepare(target, scene, Wanted::Whole);
         let (Some(built), Some(kept)) = (&self.built, &self.kept) else {
             return;
         };
@@ -301,7 +354,7 @@ impl Inspector {
         if sets.iter().all(|set| set.ends.is_empty()) {
             return;
         }
-        self.prepare(target, scene, false);
+        self.prepare(target, scene, Wanted::Surfaces);
         let (Some(built), Some(kept)) = (&self.built, &self.kept) else {
             return;
         };
@@ -314,11 +367,14 @@ impl Inspector {
                 (blocks(self.graphics.device(), &bytes), shares(set.color))
             })
             .collect();
-        let mut steps = vec![Step {
-            pipeline: &built.surfaces,
-            points: &kept.triangles,
-            color: [0.0; 4],
-        }];
+        let mut steps: Vec<Step> = [&kept.triangles, &kept.moving]
+            .into_iter()
+            .map(|points| Step {
+                pipeline: &built.surfaces,
+                points,
+                color: [0.0; 4],
+            })
+            .collect();
         for (points, [red, green, blue, alpha]) in &uploaded {
             steps.push(Step {
                 pipeline: &built.behind,
@@ -334,23 +390,22 @@ impl Inspector {
         self.run(target, camera, wgpu::LoadOp::Load, &steps);
     }
 
-    fn prepare(&mut self, target: &OffscreenSurface, scene: &Scene3, with_edges: bool) {
+    fn prepare(&mut self, target: &OffscreenSurface, scene: &Scene3, wanted: Wanted) {
         let _frame = self.graphics.lock_frame();
         let device = self.graphics.device();
         if self.built.is_none() {
             self.built = Some(self.graphics.build(build));
         }
-        let is_known = |kept: &Kept| same_places(&kept.instances, &scene.instances);
+        let is_known = |kept: &Kept| {
+            let is_enough = wanted == Wanted::Surfaces || kept.moving.is_empty();
+            is_enough && same_places(&kept.instances, &scene.instances)
+        };
         if !self.kept.as_ref().is_some_and(is_known) {
-            self.kept = None;
-            self.kept = Some(Kept {
-                instances: scene.instances.clone(),
-                triangles: blocks(device, &positions(&scene.triangles())),
-                edges: None,
-            });
+            let before = self.kept.take().filter(|_| wanted == Wanted::Surfaces);
+            self.kept = Some(Kept::in_two_parts(before, device, scene));
         }
         if let Some(kept) = &mut self.kept
-            && with_edges
+            && wanted == Wanted::Edges
             && kept.edges.is_none()
         {
             kept.edges = Some(blocks(device, &positions(&scene.lines())));
