@@ -10,6 +10,7 @@ pub mod hunter;
 pub mod interact;
 pub mod light;
 pub mod load;
+pub mod minds;
 pub mod mover;
 pub mod nav;
 pub mod occlusion;
