@@ -64,7 +64,11 @@ fn a_game_that_cannot_start_answers_each_call_with_the_reason_and_starts_once_me
         ("tickora_reset", json!({})),
         (
             "tickora_run_scenario",
-            json!({ "scenario": { "run_to": 1, "expect": [] } }),
+            json!({ "scenario": {
+                "seed": 1,
+                "run_to": 1,
+                "expect": [{ "at": 1, "entities": { "eq": 0 } }],
+            } }),
         ),
     ];
     for (name, arguments) in calls {
