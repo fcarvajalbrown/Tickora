@@ -4,9 +4,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
-use egui::{
-    Align2, Context, DroppedFile as _, Event, FontId, Id, LayerId, Order, Pos2, StrokeKind,
-};
+use egui::{Align2, Context, Event, FontId, Id, LayerId, Order, Pos2, StrokeKind};
 use tickora_assets::made_by_blender;
 use tickora_core::path::AssetPath;
 use tickora_level::LevelView;
