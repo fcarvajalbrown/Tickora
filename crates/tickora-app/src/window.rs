@@ -211,7 +211,9 @@ impl<G: Game> App<G> {
     fn come_back(&mut self, graphics: Graphics) {
         let away = self.comeback.returned(Instant::now()).as_secs_f64();
         let tick = self.running.game().stage().ticks();
-        tell(format!("the graphics are back after {away:.1} seconds, in tick {tick}"));
+        tell(format!(
+            "the graphics are back after {away:.1} seconds, in tick {tick}"
+        ));
         if let Some((width, height)) = graphics.surface.size() {
             self.running.game_mut().stage_mut().resize(width, height);
         }

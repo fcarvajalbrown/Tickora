@@ -545,7 +545,7 @@ mod tests {
         };
         running.frame(FRAME);
         let hash = running.game().stage().state_hash();
-        let mut drawn = |running: &mut Running<Toy>| {
+        let drawn = |running: &mut Running<Toy>| {
             let renderer = Renderer::new(choice).unwrap();
             let mut target = renderer.offscreen(64, 48).unwrap();
             let picture = running.everything(64, 48);

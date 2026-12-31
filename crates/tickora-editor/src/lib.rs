@@ -143,7 +143,9 @@ pub(crate) fn open_window(
         let app = app.with_project(project).with_shells().with_link();
         Ok(Box::new(app))
     });
-    let ran = catch_unwind(AssertUnwindSafe(|| eframe::run_native(TITLE, options, create)));
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        eframe::run_native(TITLE, options, create)
+    }));
     if let Some(loss) = graphics.loss() {
         report::failed(TITLE, &without_graphics(&loss.reason), None);
         return Err("the editor closed because its graphics stopped".to_string());
