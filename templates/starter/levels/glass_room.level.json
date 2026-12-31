@@ -288,7 +288,7 @@
       "name": "Lamp over the table",
       "folder": "Lights",
       "at": [640, 230, 316],
-      "turn": [-90, 0, 0],
+      "turn": [-80, 0, 0],
       "set": {
         "attenuation_radius": 700,
         "cast_shadows": true,

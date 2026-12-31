@@ -315,7 +315,7 @@ fn a_lamp_glints_on_glass_in_the_dark_and_the_rim_of_a_ball_shines() {
     let middle = pixel(&image, MIDDLE)[0];
     let row = (0..SIDE).map(|x| pixel(&image, (x, SIDE / 2))[0]);
     let rim = row.max().unwrap();
-    assert!(rim > middle + 60, "{rim} {middle}");
+    assert!(rim > middle + 40, "{rim} {middle}");
 }
 
 #[test]

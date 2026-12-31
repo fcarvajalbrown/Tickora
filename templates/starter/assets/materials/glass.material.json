@@ -4,5 +4,6 @@
   "drawn": "glass",
   "color": [0.9, 0.96, 0.92],
   "rough": 0.1,
-  "clear": 0.94
+  "shine": 0.25,
+  "clear": 0.985
 }

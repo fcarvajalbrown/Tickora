@@ -53,6 +53,13 @@ fn apart(one: &Image, other: &Image) -> f64 {
 }
 
 #[test]
+fn everything_in_the_room_is_shown_without_a_warning() {
+    let game = room();
+    let warnings = &game.sim().plan().parts().warnings;
+    assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
 fn the_room_behind_the_glass_wall_is_seen_through_it() {
     let scene = from([170.0, 230.0, 165.0], 0.0, -8.0);
     let through = draw(&scene);

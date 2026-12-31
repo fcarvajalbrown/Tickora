@@ -191,7 +191,7 @@ fn room(eye: [f64; 3], turn: Rotator) -> Result<Scene3, String> {
         scene.textures.insert(name.to_string(), image.clone());
     }
     let wood = Material::surface(0.0, 0.7);
-    let clean = Material::glass(0.96);
+    let clean = Material::glass(0.985);
     let window = Material {
         rough: 0.3,
         ..Material::glass(0.0)
@@ -199,7 +199,7 @@ fn room(eye: [f64; 3], turn: Rotator) -> Result<Scene3, String> {
     for (name, material) in [
         ("boards", wood),
         ("table", wood),
-        ("bottle", green(0.92).bending(0.15)),
+        ("bottle", green(0.97).bending(0.15)),
         ("bent", clean.bending(0.5)),
         ("chimney", clean),
         ("dirty", window),

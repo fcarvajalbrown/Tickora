@@ -20,7 +20,7 @@ pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 pub const GLASS_ROUGH: f64 = 0.1;
-pub const GLASS_CLEAR: f64 = 0.7;
+pub const GLASS_CLEAR: f64 = 0.95;
 
 const KNOWN_MEMBERS: [&str; 28] = [
     "format",
