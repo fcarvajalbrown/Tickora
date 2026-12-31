@@ -154,10 +154,7 @@ impl Cellar {
     }
 
     pub fn boxes_run(&mut self) -> tickora_app::BoxesRun {
-        let Some(things) = self.things.as_mut() else {
-            return tickora_app::BoxesRun::default();
-        };
-        let objects = things.objects_mut();
+        let objects = self.things.objects_mut();
         let ran = objects.take_boxes_run();
         let waits = objects.waiting().iter();
         let waits = waits.filter_map(|call| {
