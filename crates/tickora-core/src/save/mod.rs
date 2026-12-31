@@ -14,6 +14,7 @@ const HEADER_LEN: usize = MAGIC.len() + 4;
 
 pub const FORMAT: u32 = 1;
 pub const ENDING: &str = "tksave";
+pub const PROGRESS: &str = "progress";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SaveError {
@@ -114,6 +115,14 @@ impl Parts {
         self.position(name).map(|_| self.take(name)).transpose()
     }
 
+    pub fn has(&self, name: &str) -> bool {
+        self.position(name).is_some()
+    }
+
+    pub fn forget(&mut self, name: &str) {
+        self.0.retain(|(known, _)| known != name);
+    }
+
     pub fn finish(self) -> Result<(), SaveError> {
         match self.0.into_iter().next() {
             Some((name, _)) => Err(SaveError::Extra(name)),
@@ -156,6 +165,10 @@ fn check(bytes: &[u8]) -> [u8; CHECK_LEN] {
 }
 
 impl Save {
+    pub fn has_progress(&self) -> bool {
+        self.parts.has(PROGRESS)
+    }
+
     pub fn to_bytes(&self) -> Result<Vec<u8>, SaveError> {
         let numbers = [self.seed, self.tick, self.state_hash, self.replay_hash];
         let whole = (
