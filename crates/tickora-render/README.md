@@ -46,6 +46,7 @@ fn main() -> Result<(), String> {
         sampling: Default::default(),
         fog: Default::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),
@@ -112,6 +113,10 @@ fn main() -> Result<(), String> {
 }
 ```
 
+## Particles
+
+`Scene3::emitters` holds what gives off dust, smoke or sparks. An `Emitter` with its `Timing` is worked out for one moment by itself, so the same moment and seed draw the same picture. `Display::particles` is the choice of the player, all or half. `docs/design/particles.md` tells the rest, and `examples/particle_cost.rs` measures it.
+
 ## Fog areas
 
 A `FogArea` is fog inside an axis aligned box, after HPL3's fog areas: it grows with the distance a view ray travels inside the box, from `start` to `end`, up to `density`. `show_backside_inside` and `show_backside_outside` say whether what lies beyond the box stays clear, seen from inside and from outside. A scene holds up to `MAX_FOG_AREAS` active ones, and an empty `Scene3::fog_areas` switches the effect off with no cost.
@@ -168,6 +173,7 @@ fn main() -> Result<(), String> {
         sampling: Default::default(),
         fog: Default::default(),
         fog_areas: Vec::new(),
+        emitters: Vec::new(),
         indirect: Default::default(),
         ssao: Default::default(),
         post: Default::default(),

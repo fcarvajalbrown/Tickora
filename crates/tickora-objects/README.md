@@ -30,6 +30,7 @@ What the rest of the game asks after the stages:
 | `sounds` | The files that begin to sound in this tick, each with its place |
 | `drawn` | Every model to draw with its place and turn: the frame and leaves of a door, what still lies about, a lamp and, while it is lit, its glow with how bright it is |
 | `playing` | The placed sounds that play, with place, volume and reach |
+| `emitting` | Every emitter of particles with the clock of the air, when it was on, and its last bursts, in seconds. Only for drawing, never hashed; `Parts::emitters` of `tickora-level` turns it into what the renderer takes |
 | `wanted_saves` | The saves to write once this tick is over: `ByHand` at a save place, `Checkpoint` by itself. The crate writes no file. Ask after `look_around`, also while `stands_still` |
 | `used_places`, `give_back_a_use` | The save places used in this tick, by number. When the file cannot be written the game gives the use back, through a recorded input of its own, so that a replay never asks the disk |
 | `oil_ticks` | Light poured into the player's lamp in this tick; the game fills its `Charge` with it right after Use, in stage 1, because a note that opens in the same tick would make it leave out its lamp |
