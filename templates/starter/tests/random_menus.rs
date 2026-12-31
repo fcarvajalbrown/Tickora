@@ -187,7 +187,6 @@ impl Presser {
         }
         let count = u32::try_from(names.len()).unwrap();
         let name = names.swap_remove(self.rng.below(count) as usize);
-        let save = self.saves.read(&name)?;
         self.chooses(&Pick::Open(name.clone()));
         let game = self.running.game();
         let stage = game.stage();
@@ -195,6 +194,7 @@ impl Presser {
             let said = game.said();
             return Err(format!("{name} was not loaded, the menu says {said:?}"));
         }
+        let save = self.saves.read(&name)?;
         if (stage.ticks(), stage.state_hash()) != (save.tick, save.state_hash) {
             return Err(format!(
                 "{name} of tick {} loaded as another state",
