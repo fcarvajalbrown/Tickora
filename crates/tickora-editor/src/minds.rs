@@ -109,6 +109,13 @@ pub(crate) fn legend(watcher: &Watcher) -> Vec<Row> {
     rows.collect()
 }
 
+fn above_the_others(mut wanted: Rect, taken: &[Rect]) -> Rect {
+    while let Some(under) = taken.iter().find(|it| it.intersects(wanted)) {
+        wanted = wanted.translate(vec2(0.0, under.top() - AROUND - wanted.bottom()));
+    }
+    wanted
+}
+
 pub(crate) fn draw_words(
     ui: &Ui,
     place: Rect,
@@ -122,6 +129,7 @@ pub(crate) fn draw_words(
     };
     let painter: Painter = ui.painter().with_clip_rect(place);
     let font = TextStyle::Body.resolve(ui.style());
+    let mut taken: Vec<Rect> = Vec::new();
     for mind in of(Some(watcher)) {
         if only.is_some_and(|only| only != mind.id) {
             continue;
@@ -132,9 +140,32 @@ pub(crate) fn draw_words(
         };
         let words = format!("{}: {}", mind.title(), mind.does);
         let text = painter.layout_no_wrap(words, font.clone(), Color32::WHITE);
-        let back = Align2::CENTER_BOTTOM.anchor_size(at, text.size() + vec2(AROUND, AROUND) * 2.0);
+        let size = text.size() + vec2(AROUND, AROUND) * 2.0;
+        let back = above_the_others(Align2::CENTER_BOTTOM.anchor_size(at, size), &taken);
+        taken.push(back);
         painter.rect_filled(back, AROUND, BACK);
         painter.galley(back.min + vec2(AROUND, AROUND), text, Color32::WHITE);
     }
     legend::draw(ui, &painter, place, &legend(watcher));
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::pos2;
+
+    use super::*;
+
+    #[test]
+    fn the_words_over_creatures_side_by_side_never_cover_each_other() {
+        let mut taken: Vec<Rect> = Vec::new();
+        for left in [0.0, 30.0, 10.0, 60.0, 200.0] {
+            let wanted = Rect::from_min_size(pos2(left, 100.0), vec2(90.0, 20.0));
+            let placed = above_the_others(wanted, &taken);
+            assert_eq!((placed.left(), placed.size()), (left, wanted.size()));
+            assert!(taken.iter().all(|it| !it.intersects(placed)), "{taken:?}");
+            taken.push(placed);
+        }
+        assert_eq!(taken[0].top(), 100.0);
+        assert_eq!(taken[4].top(), 100.0);
+    }
 }
