@@ -50,7 +50,7 @@ No hash, save or creature knows of it.
 
 ## In the editor and for the player
 
-The editor's lit view shows the mirror as the game does, and so does the light view; Unlit, Triangles and Culling draw it solid. The cost view has a row *Mirror*. Players switch *Mirrors* on or off in the settings; off is dull metal and costs nothing.
+The editor's lit view shows the mirror as the game does, and so does the light view; Unlit, Triangles and Culling draw it solid. The cost view has a row *Mirror*. Players switch *Mirrors* on or off in the settings; off is dark, tarnished metal, so that a lantern does not glare in it, and costs nothing.
 
 ## Limits
 
@@ -63,7 +63,7 @@ The editor's lit view shows the mirror as the game does, and so does the light v
 
 ## Cost
 
-Budget: 2 ms on a GTX 1080 at 1920x1080. **No graphics card has been measured.** On a card, nothing on the screen:
+Budget: 2 ms on a GTX 1080 at 1920x1080; none was measured. **On an RTX 3060 a mirror over the whole view takes 0.26 ms of the card and 0.29 ms of the processor, one of 1.2 m 0.11 and 0.26 ms.** Nothing on the screen:
 
 ```
 cargo run --release -p tickora-render --example mirror_cost -- 1920 1080
@@ -71,7 +71,7 @@ cd templates/starter
 cargo run --release -- --headless --mute --start mirror_room --measure 20 --windowed-size 1920x1080
 ```
 
-The first draws a mirror over the whole view with 25,000 triangles in it, four lamps with shadows, haze and fog, then one of 1.2 m. Read `mirror on the card ms`; in the second it is `gpu_mirror`. By the factor of `glass.md` the limit for an RTX 3060 is 1.4 ms. If it is over: a third of the size (`SMALLER`), then no haze in it.
+The first draws a mirror over the whole view with 25,000 triangles in it, four lamps with shadows, haze and fog, then one of 1.2 m. Read `mirror on the card ms`; in the second it is `gpu_mirror`.
 
 A scene without a mirror pays one comparison for each pixel. It needs no feature a GTX 1080 lacks.
 

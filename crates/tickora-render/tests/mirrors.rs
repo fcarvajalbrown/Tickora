@@ -307,7 +307,7 @@ fn two_mirrors_facing_each_other_end_after_one() {
     let (image, cost) = shown(&scene, &Display::default());
     assert_eq!(cost.mirrors, 1);
     let [red, ..] = pixel(&image, MIDDLE);
-    assert!(red > 40, "{red}");
+    assert!(red > 12, "{red}");
 }
 
 #[test]

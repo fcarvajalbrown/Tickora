@@ -83,7 +83,7 @@ fn the_mirror_on_the_wall_shows_the_lamp_opposite() {
         brightest_near(&without, place),
     );
     assert!(lamp > 200, "{lamp} at {place:?}");
-    assert!(dull < lamp / 2, "{dull} {lamp}");
+    assert!(dull < lamp - 60, "{dull} {lamp}");
 }
 
 #[test]

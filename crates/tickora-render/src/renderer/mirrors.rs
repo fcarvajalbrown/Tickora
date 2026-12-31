@@ -30,6 +30,8 @@ const MIRROR_SHADER: &str = "
 const LEAST_LEFT: f32 = 0.001;
 const CLEAR_UP_TO_ROUGH: f32 = 0.1;
 const DULL_FROM_ROUGH: f32 = 0.8;
+const ROUGH_WHEN_IT_SHOWS_NOTHING: f32 = 0.6;
+const TARNISHED: f32 = 0.06;
 
 struct Mirrored {
     plane: vec4<f32>,
@@ -71,7 +73,8 @@ fn fs_mirror(input: Glass) -> @location(0) vec4<f32> {
     let is_shown = is_on_the_mirror(input, look);
     let glowing = textureSample(glow_map, albedo_sampler, input.uv).rgb;
     let dirt = input.color.rgb * look.base * look.hidden;
-    let polished = vec4<f32>(1.0 - look.hidden, input.surface.yzw);
+    let brushed = max(input.surface.y, ROUGH_WHEN_IT_SHOWS_NOTHING);
+    let dull_metal = vec4<f32>(1.0 - look.hidden, brushed, input.surface.zw);
     let plain = Out(
         input.position,
         input.world,
@@ -79,10 +82,10 @@ fn fs_mirror(input: Glass) -> @location(0) vec4<f32> {
         input.uv,
         vec4<f32>(1.0),
         vec4<f32>(0.0),
-        select(polished, vec4<f32>(0.0), is_shown),
+        select(dull_metal, vec4<f32>(0.0), is_shown),
         vec4<f32>(input.glow.rgb, 0.0),
     );
-    let base = select(look.passes + dirt, dirt, is_shown);
+    let base = select(look.passes * TARNISHED + dirt, dirt, is_shown);
     let skin = Skin(base, 1.0, vec4<f32>(look.data.rg, 1.0, 1.0), glowing);
     let start = starting_light(input.world, look.normal);
     let own = lit_skin(plain, skin, look.normal, look.geometric, start, mirrored_start(plain, look.normal)).rgb;
