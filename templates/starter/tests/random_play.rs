@@ -191,7 +191,7 @@ impl RandomPlayer {
             if let Some(fallen) = self.who_fell_out() {
                 return Err(fallen);
             }
-            if self.runner.tick() % TICKS_BETWEEN_SAVES != 0 {
+            if !self.runner.tick().is_multiple_of(TICKS_BETWEEN_SAVES) {
                 continue;
             }
             let at = self.runner.tick();

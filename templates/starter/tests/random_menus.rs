@@ -246,10 +246,10 @@ impl Presser {
             if self.running.game().stage().ticks() != before {
                 self.waits_for_what_the_game_wrote()?;
             }
-            if frame % 40 == 0 {
+            if frame.is_multiple_of(40) {
                 let _ = self.running.draw(SIZE.0, SIZE.1);
             }
-            if frame % FRAMES_BETWEEN_HASHES == 0 {
+            if frame.is_multiple_of(FRAMES_BETWEEN_HASHES) {
                 let stage = self.running.game().stage();
                 self.hashes.insert(stage.ticks(), stage.state_hash());
             }
