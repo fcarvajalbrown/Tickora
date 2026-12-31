@@ -452,6 +452,7 @@ fn a_bot_goes_through_every_screen_and_finds_its_setting_after_a_restart() {
     bot.picture("title");
     bot.presses(&[ArrowDown, ArrowDown, Enter, ArrowLeft]);
     bot.presses(&[ArrowDown, ArrowDown, ArrowDown, ArrowDown, ArrowRight]);
+    bot.presses(&[ArrowDown, ArrowRight]);
     bot.picture("settings");
     bot.presses(&[Escape, ArrowDown, Enter]);
     bot.picture("controls");
@@ -532,6 +533,7 @@ fn a_bot_goes_through_every_screen_and_finds_its_setting_after_a_restart() {
     let mut bot = Bot::new(&options);
     let front = bot.game().front();
     assert_eq!(front.settings.shown(Field::Volume), "9");
+    assert_eq!(front.settings.shown(Field::Headphones), "On");
     assert_eq!(front.settings.shown(Field::Brightness), "+1");
     assert_eq!(bot.game().offers()[0], Pick::Continue);
     bot.picture("title_with_a_save");

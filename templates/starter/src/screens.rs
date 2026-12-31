@@ -14,6 +14,7 @@ pub const SETTINGS: &[Field] = &[
     Field::MusicVolume,
     Field::EffectsVolume,
     Field::VoiceVolume,
+    Field::Headphones,
     Field::Brightness,
     Field::ViewWidth,
     Field::Fullscreen,

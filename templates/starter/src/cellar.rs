@@ -326,6 +326,7 @@ impl Cellar {
         Surroundings {
             occluder: Some(occluder),
             echo: objects.echo_at(&self.world, self.eye()),
+            head_pitch: Fx::from_ratio(self.player::<Mover>().pitch.into(), 100),
             music: score.map(|score| MusicCue {
                 score,
                 mood: self.mood(),

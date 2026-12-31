@@ -48,6 +48,7 @@ pub const SHOWN: &[&str] = &[
     "Fullscreen",
     "Go back further",
     "Head movement",
+    "Headphones",
     "Hold to crouch",
     "Invert Y",
     "JOURNAL",
