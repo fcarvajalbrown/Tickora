@@ -23,6 +23,7 @@ Read `PRD.md` first.
 
 - Hard rule (Felipe): 1.0.0 is approved when every feature in `docs/research/engine-1.0-answers.md` passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. The El Chiflón del Diablo demo, grown into a full small game, meets this; see `docs/research/five-dollar-game.md`.
 - Tickora is first person only, for good.
+- Hard rule (Felipe): until the engine is 1.0, 70% of the work goes to the engine and 30% to the game; after 1.0 it is half and half. Art, sound and looks of the mine count as game. The next agent goes to the side that is behind.
 
 ## HPL3 first, Unreal as a would-like
 
