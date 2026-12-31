@@ -28,6 +28,7 @@ mod lamp;
 mod lift;
 mod loose;
 mod meter;
+mod minds;
 mod no_go;
 mod note;
 mod oil;
@@ -87,6 +88,9 @@ pub use sound::{Playing, SoundState, ticks_of_samples};
 pub use stages::{Arriving, Ending, Functions, Heard, Objects, Room, Seen, Setup};
 pub use table::{LONGEST_TEXT, MOST_ENTRIES};
 pub use tickora_play::Prompt;
+pub use tickora_play::minds::{
+    CreatureMind, Glance, Hidden, How, LastKnown, Maker, NoiseMade, Sensed, Sight, Watcher,
+};
 pub use tickora_project::Warning;
 pub use tickora_script::{Hands, Kept, Thing, check};
 pub use trace::{Entry, MOST_KEPT};

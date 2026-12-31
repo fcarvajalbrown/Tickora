@@ -534,6 +534,15 @@ impl CreaturePlan {
         self.hunter.as_ref()?.mistake.as_deref()
     }
 
+    pub fn has_its_own_tree(&self) -> bool {
+        let hunter = self.hunter.as_ref();
+        hunter.is_some_and(|hunter| hunter.tree.is_some())
+    }
+
+    pub fn notices_after(&self) -> Option<u32> {
+        self.hunter.as_ref().map(|hunter| hunter.notice_full)
+    }
+
     pub fn at_start(&self, row: &Row) -> CreatureState {
         CreatureState {
             at: self.at,

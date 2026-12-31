@@ -290,6 +290,14 @@ impl Objects {
         &mut self.points
     }
 
+    pub(crate) fn points_now(&self) -> &Points {
+        &self.points
+    }
+
+    pub(crate) fn tick_now(&self) -> u64 {
+        self.tick
+    }
+
     pub(crate) fn items(&self) -> Rc<Items> {
         Rc::clone(&self.items)
     }
