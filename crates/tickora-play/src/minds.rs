@@ -286,7 +286,14 @@ impl Watcher {
         );
         let known = self.last_known(&mind.id).map_or_else(
             || nothing("never"),
-            |known| format!("{} at {}, {}", known.how.name(), place(known.at), ago(known.tick)),
+            |known| {
+                format!(
+                    "{} at {}, {}",
+                    known.how.name(),
+                    place(known.at),
+                    ago(known.tick)
+                )
+            },
         );
         let mut rows = vec![
             ("Does", mind.does.clone()),

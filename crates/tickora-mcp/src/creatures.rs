@@ -59,7 +59,9 @@ fn corners(mind: &CreatureMind) -> Vec<Location> {
 fn told(watcher: &Watcher, mind: &CreatureMind) -> Value {
     let sight = &mind.sight;
     let rows = watcher.tells(mind).into_iter();
-    let rows: Vec<String> = rows.map(|(what, words)| format!("{what}: {words}")).collect();
+    let rows: Vec<String> = rows
+        .map(|(what, words)| format!("{what}: {words}"))
+        .collect();
     let heard = watcher.last_heard(&mind.id);
     let known = watcher.last_known(&mind.id);
     json!({
@@ -142,8 +144,8 @@ pub(crate) fn legend(drawn: &[Lines]) -> Value {
     let used = LEGEND
         .into_iter()
         .filter(|(color, _)| drawn.iter().any(|set| set.color == *color));
-    let rows = used.map(|([red, green, blue, _], means)| {
-        json!({ "color": [red, green, blue], "means": means })
-    });
+    let rows = used.map(
+        |([red, green, blue, _], means)| json!({ "color": [red, green, blue], "means": means }),
+    );
     rows.collect()
 }

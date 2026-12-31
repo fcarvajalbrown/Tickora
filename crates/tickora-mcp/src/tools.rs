@@ -421,7 +421,9 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
     if whose.is_some() && !perspective {
         return Err("argument \"minds\" is only for the perspective viewport".to_string());
     }
-    let minds = whose.map(|whose| creatures::drawn(host, &whose)).transpose()?;
+    let minds = whose
+        .map(|whose| creatures::drawn(host, &whose))
+        .transpose()?;
     let capture = match &minds {
         Some(lines) => shot::capture_with_lines(host, &shot, lines)?,
         None => shot::capture(host, &shot)?,

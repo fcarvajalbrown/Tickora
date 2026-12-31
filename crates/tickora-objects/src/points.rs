@@ -374,7 +374,9 @@ impl Points {
     pub fn nodes_now(&self, plan: &Plan, world: &World, creature: &str) -> Option<Arc<Nodes>> {
         let gates = &self.region(creature)?.gates;
         let passages = doors(plan).map(|(row, door)| door::passage(world, row, door));
-        let closed = passages.enumerate().filter(|(_, it)| *it == Passage::Closed);
+        let closed = passages
+            .enumerate()
+            .filter(|(_, it)| *it == Passage::Closed);
         let closed = closed.flat_map(|(door, _)| gates.closes(door)).copied();
         Some(gates.all().with_closed(&closed.collect()))
     }

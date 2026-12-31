@@ -162,7 +162,13 @@ fn the_editor_draws_where_the_hunter_goes_while_the_game_plays_and_changes_nothi
     let hunter = watcher.mind("Hunter").unwrap();
     assert_eq!(hunter.does, "hunts the player");
     assert_eq!(hunter.sight.hidden, None);
-    assert!(hunter.sight.lights.iter().any(|light| light == "his own lamp"));
+    assert!(
+        hunter
+            .sight
+            .lights
+            .iter()
+            .any(|light| light == "his own lamp")
+    );
     let goes_to = hunter.goes_to.unwrap();
     assert!(distance(goes_to, hunter.sight.player) < Fx::from_int(60));
     assert_eq!(hunter.way.last(), Some(&goes_to));
@@ -184,7 +190,12 @@ fn it_is_switched_while_the_game_plays_for_one_creature_and_read_in_the_panel_wh
     editor.app_mut().open(Panel::Minds);
     editor.app_mut().play_from(SEED).unwrap();
     frames(&mut editor, FRAMES);
-    for words in ["Player last known", "seen at", "hunts the player", "it sees him"] {
+    for words in [
+        "Player last known",
+        "seen at",
+        "hunts the player",
+        "it sees him",
+    ] {
         assert!(shows(&editor, words), "{words}");
     }
     assert!(!shows(&editor, WAY));
@@ -224,9 +235,15 @@ fn an_agent_reads_and_sees_the_same_and_changes_nothing() {
     assert_eq!(hunter["player_last_known"]["how"], "seen");
     assert_eq!(hunter["sight"]["sees_the_player"], true);
     let text = hunter["text"].as_str().unwrap();
-    assert!(text.contains("Goes to: ") && text.contains("Why: it sees him"), "{text}");
+    assert!(
+        text.contains("Goes to: ") && text.contains("Why: it sees him"),
+        "{text}"
+    );
     let noises = read["noises"].as_array().unwrap();
-    assert!(noises.iter().any(|noise| noise["by"] == "the player"), "{read}");
+    assert!(
+        noises.iter().any(|noise| noise["by"] == "the player"),
+        "{read}"
+    );
     let shot = |minds: &str, path: &str| {
         json!({ "minds": minds, "path": path, "width": 640, "height": 360,
             "location": [-250, 300, 500], "rotation": [-30, 0, 0] })

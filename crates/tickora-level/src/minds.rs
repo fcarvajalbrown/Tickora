@@ -46,7 +46,9 @@ fn ball(middle: Vec3, radius: f64) -> Vec<[f32; 3]> {
         |[x, y, z]| [x, z, y],
         |[x, y, z]| [z, x, y],
     ];
-    let circles = turned.into_iter().map(|turn| flat.iter().copied().map(turn));
+    let circles = turned
+        .into_iter()
+        .map(|turn| flat.iter().copied().map(turn));
     circles.flatten().map(moved).collect()
 }
 

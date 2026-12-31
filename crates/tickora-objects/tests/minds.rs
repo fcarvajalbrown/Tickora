@@ -49,7 +49,10 @@ fn a_hunter_tells_whom_it_hunts_where_it_goes_and_by_which_way() {
     let player = at(250, 0, 0);
     game.stay(player, 40);
     let it = mind(&game, &prey(player, true, &[]));
-    assert_eq!((it.does.as_str(), it.why.as_str()), ("hunts the player", "it sees him"));
+    assert_eq!(
+        (it.does.as_str(), it.why.as_str()),
+        ("hunts the player", "it sees him")
+    );
     assert_eq!(it.sight.hidden, None);
     assert_eq!(it.sight.notices_percent, 100);
     assert_eq!(it.sight.lights, ["a torch"]);
@@ -86,7 +89,10 @@ fn it_says_why_it_does_not_see_him() {
     let asleep = self::game(r#", "asleep": true"#);
     let it = mind(&asleep, &prey(at(250, 0, 0), true, &[]));
     assert_eq!(it.sight.hidden, Some(Hidden::Asleep));
-    assert_eq!((it.does.as_str(), it.goes_to, it.way.len()), ("sleeps", None, 0));
+    assert_eq!(
+        (it.does.as_str(), it.goes_to, it.way.len()),
+        ("sleeps", None, 0)
+    );
 }
 
 #[test]
