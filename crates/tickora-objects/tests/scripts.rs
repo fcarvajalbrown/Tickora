@@ -398,3 +398,27 @@ fn a_name_that_two_objects_share_is_refused_and_an_id_still_finds_each() {
     );
     assert_eq!(mistakes("spot_light-c4d5"), "");
 }
+
+#[test]
+fn a_script_tells_the_code_of_the_game_and_the_code_starts_a_function() {
+    let mut game = started("tell_game(\"weather\", 3); tell_game(\"weather\", \"rain\");");
+    game.step(away(), None);
+    let told = |what: Kept| ("weather".to_string(), what);
+    let expected = [told(Kept::Whole(3)), told(Kept::Text("rain".to_string()))];
+    assert_eq!(game.objects.told_to_the_game(), expected);
+    game.step(away(), None);
+    assert!(game.objects.told_to_the_game().is_empty());
+    game.objects.run_next_tick("f");
+    game.step(away(), None);
+    assert_eq!(game.objects.told_to_the_game().len(), 2);
+}
+
+#[test]
+fn a_script_gets_what_the_code_of_the_game_set() {
+    let mut game = started("tell_game(\"heard\", get(\"hook\", 0));");
+    let kept = game.objects.set_in_the_table("hook", Kept::Whole(48));
+    assert_eq!(kept, Ok(()));
+    game.step(away(), None);
+    let heard = ("heard".to_string(), Kept::Whole(48));
+    assert_eq!(game.objects.told_to_the_game(), [heard]);
+}

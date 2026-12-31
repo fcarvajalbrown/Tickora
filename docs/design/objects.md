@@ -953,6 +953,7 @@ A script file holds functions and nothing else. A function that an object runs t
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
+| `tell_game("weather", 3)` | Tells the game's own Rust code something: a name, and a number, a yes or no, a text or an object. The code reads it in the same tick with `Objects::told_to_the_game`. The other way, `Objects::set_in_the_table` keeps a value for `get`, and `Objects::run_next_tick` starts a function |
 | `has("fuse")`, `count_of("fuse")` | Whether, and how many, the player carries |
 | `give("fuse", 1)`, `take_away("fuse", 1)` | Answers how many it could. A name that is no item is a mistake, told when the function runs |
 | `dice(6)` | 1 to 6, from the game's seed |
