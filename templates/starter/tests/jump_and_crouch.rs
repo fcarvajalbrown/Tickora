@@ -400,8 +400,8 @@ fn what_he_holds_goes_down_with_him() {
 }
 
 #[test]
-fn no_creature_sees_him_over_what_he_crouches_behind() {
-    let wall = shape("low", [1_000, 370, 0], [1_600, 20, 130]);
+fn a_creature_sees_him_over_a_wall_he_crouches_behind_only_if_it_can_look_down_on_him() {
+    let wall = |height| shape("low", [1_000, 370, 0], [1_600, 20, height]);
     let sees = |crouches: bool, more: &[String]| {
         let mut play = Play::on(&hall(more));
         if crouches {
@@ -413,8 +413,9 @@ fn no_creature_sees_him_over_what_he_crouches_behind() {
             play.sees_him()
         })
     };
-    assert!(sees(false, std::slice::from_ref(&wall)));
-    assert!(!sees(true, &[wall]));
+    assert!(sees(false, &[wall(150)]));
+    assert!(!sees(true, &[wall(150)]));
+    assert!(sees(true, &[wall(110)]));
     assert!(sees(true, &[]));
 }
 

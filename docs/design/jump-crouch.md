@@ -30,6 +30,7 @@ Whether The Bunker offers to hold the key was not found in four searches. Its pa
 - Taking hold of a ladder ends crouching. A jump on a ladder lets go of it.
 - A landing is heard from 17% of a running step after a jump on the flat to 120% after a fall of 3 m. Before, every fall of more than 11 cm was as loud as a running step.
 - A creature looks at the eyes and the chest where they really are. Before, it looked at 165 and 100 cm above his feet, and so would have seen a crouched player over a crate.
+- Its own eyes are 165 cm up, so from near it looks down over a low wall. Crouched eyes are at 95 cm: with a player 60 cm behind a wall and the creature as near on the other side as it can stand, he is covered from about 135 cm of wall on.
 - A creature still walks only where it can stand upright, so it does not follow into a low passage.
 
 ## For Felipe to choose
