@@ -4,7 +4,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **71 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 32 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **73 work for a maker without Rust, none only in the mine or only from Rust, 7 work partly, 29 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
 - The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
@@ -32,7 +32,7 @@ Test names are shortened where they are long; the file is always given. Paths un
 | 3 | Play in a window of its own | Works | `starter/tests/editor.rs`: `both_levels_play_in_a_process_of_their_own_with_the_same_hash` |
 | 4 | The agent's changes appear live | Works | `tickora-editor/tests/linked.rs`: `what_the_agent_places_shows_at_once_and_the_person_takes_it_back` |
 | 5 | One undo list; the agent undoes only its own last step | Works | same file: `the_agent_reads_what_the_person_moved_and_undoes_only_its_own_last_step` |
-| 6 | SketchUp through an export step to glTF | Partly | glTF loads. No step, tool, guide or sample file for SketchUp anywhere in `crates`, `tools` or `docs` |
+| 6 | SketchUp through an export step to glTF | Partly | `docs/sketchup.md` tells the export step, and a wrong size or way up is corrected in the editor: `tickora-editor/tests/dropped.rs`: `the_way_up_that_was_chosen_is_kept_in_the_project`. No file from SketchUp was tried |
 | 7 | New Project offers the horror starter and an empty room | Works | `tickora-editor/tests/menus.rs`: `a_new_project_starts_with_the_horror_game_or_an_empty_room` |
 | 8 | One file for each level | Works | `tickora-project/tests/round_trip.rs`: `ten_thousand_levels_come_back_with_the_same_bytes...` |
 | 9 | Terminal panel beside the 3D view | Works | `tickora-editor/tests/terminal.rs`: `the_panel_opens_a_shell_in_the_folder_of_the_project` |
@@ -168,18 +168,18 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 97 | The real editor for players | None | Follows from 96 |
 | 98 | A mods folder and custom stories | None | |
 | 99 | glTF and GLB models | Works | `tickora-render/tests/import.rs`: `a_gltf_finds_its_data_and_pictures_beside_it_and_in_data_addresses` |
-| 100 | `.blend` through the installed Blender | None | Refused by name |
-| 101 | OBJ | None | Refused by name |
+| 100 | `.blend` through the installed Blender | Partly | `tickora-editor/tests/dropped.rs`: `a_blender_file_becomes_a_model_and_again_when_it_changes`, with a small program in the place of Blender. The real Blender was never run |
+| 101 | OBJ | Works | `tickora-editor/tests/dropped.rs`: `models_dropped_on_the_view_are_placed_and_can_be_taken_back`; `tickora-render/tests/obj.rs` |
 | 102 | PNG and JPG | Works | `tickora-render/tests/import.rs`: `a_picture_inside_the_file_comes_with_the_mesh` |
 | 103 | WAV, OGG, MP3 and FLAC | Works | `tickora-audio/tests/import.rs`: `ogg_mp3_and_flac_become_48_khz_stereo_with_each_tone_on_its_side` |
 | 104 | TTF and OTF | Works | See 80 |
-| 105 | CSV tables | None | The one CSV reader is for a layout of pieces (`tickora-assets/src/layout.rs`) |
+| 105 | CSV tables | Works | `starter/tests/table_room.rs`: `a_script_reads_the_table_and_the_numbers_decide`; `starter/tests/live_files.rs`: `a_table_changed_by_another_program_reaches_the_running_game` |
 | 106 | A website with a written guide | Partly | The guide is `docs/making-a-game.md`. The repository has no site |
 | 107 | A sample room per feature that is also a test | Partly | Eight levels in the starter with tests (`cellar`, `small_room`, `store_room`, `workshop`, `hanging_room`, `machine_room`, `graph_room`, `empty_room`), the sample `samples/fear` and the game `rooms`. Not one for each feature |
 | 108 | A timeline window for cutscenes | None | `tickora-play/src/timeline.rs` is a list of cues for Rust, not a window |
 | 109 | Simple shapes for building rooms, with holes cut in them | Works | `tickora-editor/tests/shapes.rs`, `tickora-shapes/tests/cutting.rs`, and the starter's `a_room_of_simple_shapes_is_walked_through_its_doorway_and_up_its_stairs` |
 
-Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Dropping a file onto the editor's window does nothing: no code reads dropped files.
+Files are found when another program puts them into the project's folder (`tickora-editor/tests/content.rs`: `a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can`). Files dropped onto the window are copied, listed and placed (`tickora-editor/tests/dropped.rs`); a real drop by hand on Windows was never tried.
 
 Not counted, because the answers page does not list it: people from a small text file, which Felipe added later ([people-maker.md](people-maker.md)). No code on `main`.
 
@@ -223,7 +223,7 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | 20 | Very basic mirrors and reflections (71) | R | 19 | 3 | A mirror on a wall shows the lamp opposite |
 | 22 | Pack files inside packages, then encryption (91, 92) | S | packages | 2 | A packaged starter has no loose asset folder and still plays; with a key, the pack cannot be read without it |
 | 27 | Everything reloads while the game runs, also in its own window (18) | T, E | 1 | 3 | A material changed while a game plays in its window is seen without a restart |
-| 28 | OBJ, `.blend`, CSV tables, dropping files onto the window, the SketchUp step (6, 100, 101, 105) | I | none | 3 | Each kind dropped into the folder is listed and can be placed |
+| 28 | What is left of more kinds of files: a real Blender, a file from SketchUp, a drop by hand on Windows (6, 100) | I | none | 1 | A `.blend` and a model from SketchUp are dropped on the 3D view and stand there in the right size |
 | 29 | FBX (60) | I | 28 | 3 | A rigged FBX loads with its clips |
 | 31 | Ropes and chains, carts and trolleys (46, 52) | P | 30 | 3 | A cart rolls on rails and a hanging chain swings and comes to rest |
 | 32 | Water and swimming (44, 45) | P, R | 20, 31 | 4 | The player swims across a flooded room and a meter for air falls under water |
