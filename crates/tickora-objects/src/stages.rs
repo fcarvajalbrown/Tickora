@@ -12,6 +12,7 @@ use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Items, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
+use crate::airborne::{AIRBORNE, Airborne, BURST};
 use crate::animation::AnimationState;
 use crate::carry::OnScreen;
 use crate::climb::Climbed;
@@ -149,6 +150,7 @@ struct State {
     climbed: Option<Climbed>,
     hidden: Option<Hidden>,
     sounds_going_on: Vec<u32>,
+    airborne: Airborne,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -269,6 +271,7 @@ impl Objects {
             | Body::Checkpoint(_)
             | Body::NoGo(_)
             | Body::Node(_)
+            | Body::Particles
             | Body::Other => {
                 self.note(row, None, "cannot be used");
             }
@@ -343,6 +346,7 @@ impl Objects {
         if self.stands_still() {
             return Ok(());
         }
+        self.let_the_air_move();
         let plan = Rc::clone(&self.plan);
         let mut standing = standing.to_vec();
         if let Some(person) = &self.points.person {
@@ -680,6 +684,9 @@ impl Objects {
         if !state.sounds_going_on.is_empty() {
             parts.put(SOUNDS_GOING_ON, &state.sounds_going_on)?;
         }
+        if !state.airborne.is_unused() {
+            parts.put(AIRBORNE, &state.airborne)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -707,6 +714,7 @@ impl Objects {
             climbed: parts.take_if_there(CLIMBS)?,
             hidden: parts.take_if_there(HIDES)?,
             sounds_going_on: parts.take_if_there(SOUNDS_GOING_ON)?.unwrap_or_default(),
+            airborne: parts.take_if_there(AIRBORNE)?.unwrap_or_default(),
         };
         for one in &self.state.dropped {
             self.known_item(&one.item)
@@ -850,6 +858,14 @@ impl Objects {
 
     pub(crate) fn hand_mut(&mut self) -> &mut [i32; 2] {
         &mut self.told.hand
+    }
+
+    pub(crate) fn airborne(&self) -> &Airborne {
+        &self.state.airborne
+    }
+
+    pub(crate) fn airborne_mut(&mut self) -> &mut Airborne {
+        &mut self.state.airborne
     }
 
     pub(crate) fn sounds_going_on(&mut self) -> &mut Vec<u32> {
@@ -1064,7 +1080,15 @@ impl Objects {
         if let (Some(on), Some(entity)) = (wanted, row.entity) {
             let switched = world.get_mut::<Switched>(entity);
             let changed = switched.is_some_and(|it| std::mem::replace(&mut it.on, on) != on);
+            if changed && matches!(row.body, Body::Particles) {
+                self.state.airborne.switched(&row.id, on);
+            }
             self.note_action(row, action, changed);
+            return Ok(());
+        }
+        if matches!(row.body, Body::Particles) && action == BURST {
+            self.state.airborne.burst(&row.id, row.is_on(world));
+            self.note_action(row, action, true);
             return Ok(());
         }
         if !row.is_on(world) {
@@ -1173,6 +1197,7 @@ impl Objects {
             | Body::Climb(_)
             | Body::NoGo(_)
             | Body::Node(_)
+            | Body::Particles
             | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",

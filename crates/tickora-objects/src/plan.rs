@@ -11,8 +11,8 @@ use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
 use tickora_physics::PhysicsWorld;
 use tickora_project::{
-    ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PATH_NODE,
-    Type, Value,
+    ANIMATED_MESH, HIDING_SPOT, Hundredths, Kind, Line, NO_GO_AREA, Object, ObjectId, PARTICLES,
+    PATH_NODE, Type, Value,
 };
 use tickora_script::{Kept, Thing};
 
@@ -86,6 +86,7 @@ pub(crate) enum Body {
     Spot(Box<SpotPlan>),
     NoGo(NoGoPlan),
     Node(NodePlan),
+    Particles,
     Other,
 }
 
@@ -223,6 +224,7 @@ impl Row {
             HIDING_SPOT => Body::Spot(Box::new(SpotPlan::new(object, &row))),
             NO_GO_AREA => Body::NoGo(NoGoPlan::new(object, &row)),
             PATH_NODE => Body::Node(NodePlan::new(&row)),
+            PARTICLES => Body::Particles,
             _ => Body::Other,
         };
         row
@@ -270,7 +272,12 @@ impl Row {
             }
             Body::SavePlace(_) => drop(world.insert(entity, SavePlaceState::default())?),
             Body::Checkpoint(_) => drop(world.insert(entity, CheckpointState::default())?),
-            Body::Climb(_) | Body::Spot(_) | Body::NoGo(_) | Body::Node(_) | Body::Other => {}
+            Body::Climb(_)
+            | Body::Spot(_)
+            | Body::NoGo(_)
+            | Body::Node(_)
+            | Body::Particles
+            | Body::Other => {}
         }
         self.entity = Some(entity);
         Ok(())

@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use tickora_project::{ANIMATED_MESH, Kinds, Level, Object, ObjectId, Value};
+use tickora_project::{ANIMATED_MESH, Kinds, Level, Object, ObjectId, PARTICLES, Value};
 
 use crate::plan::Plan;
 use crate::stages::{Objects, Setup};
@@ -31,6 +31,38 @@ const OF_EVERY_ANIMATED_MESH: [&str; 14] = [
     "speed",
     "speed_2",
     "speed_3",
+];
+const OF_EVERY_EMITTER: [&str; 30] = [
+    "amount",
+    "burst",
+    "catches_light",
+    "color",
+    "color_at_end",
+    "direction",
+    "drag",
+    "fades_in",
+    "fades_out",
+    "glow",
+    "glow_at_end",
+    "gravity",
+    "hides",
+    "life",
+    "look",
+    "opacity",
+    "pause",
+    "seed",
+    "seen_to",
+    "size",
+    "soft",
+    "speed",
+    "spin",
+    "spread",
+    "stretch",
+    "sway",
+    "uneven",
+    "width",
+    "width_at_end",
+    "wind",
 ];
 const OPENS_BY: &str = "opens_by";
 const DRAG: &str = "drag";
@@ -85,6 +117,7 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         "loose_thing" => &["can_be_held", "loudness"],
         "note" => &["stays", "text", "title"],
         ANIMATED_MESH => &OF_EVERY_ANIMATED_MESH,
+        PARTICLES => &OF_EVERY_EMITTER,
         "sound" => &["loop", "loudness", "reach", "speech", "subtitle", "volume"],
         "trigger" => &[
             "look_distance",
@@ -132,6 +165,7 @@ pub(crate) fn moves_at_once(kind: &str) -> bool {
             | "hiding_spot"
             | "ladder"
             | "ledge"
+            | PARTICLES
             | "path_node"
             | "sound"
             | "trigger"

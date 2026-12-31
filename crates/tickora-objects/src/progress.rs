@@ -207,6 +207,7 @@ fn done_with(world: &World, row: &Row) -> Option<ObjectProgress> {
         | Body::Spot(_)
         | Body::NoGo(_)
         | Body::Node(_)
+        | Body::Particles
         | Body::Other => {}
     }
     (done != ObjectProgress::default()).then(|| ObjectProgress {
@@ -242,6 +243,7 @@ fn lay_one(world: &mut World, physics: &mut PhysicsWorld, row: &Row, done: &Obje
         | Body::Spot(_)
         | Body::NoGo(_)
         | Body::Node(_)
+        | Body::Particles
         | Body::Other => {}
     }
 }

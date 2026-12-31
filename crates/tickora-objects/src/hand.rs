@@ -44,6 +44,7 @@ fn offer(objects: &Objects, world: &World, plan: &Plan, row: &Row) -> Option<Off
         | Body::Checkpoint(_)
         | Body::NoGo(_)
         | Body::Node(_)
+        | Body::Particles
         | Body::Other => None,
     }
 }

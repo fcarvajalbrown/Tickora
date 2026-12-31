@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod airborne;
 mod animation;
 mod away;
 mod carry;
@@ -50,6 +51,7 @@ mod volume;
 pub mod waiting;
 pub mod way;
 
+pub use airborne::Emitting;
 pub use animation::{AnimationLayer, AnimationState, ticks_of_seconds};
 pub use away::{Away, put_in_for_the_first_time};
 pub use carry::{OnScreen, Words, words_of_a_note};
