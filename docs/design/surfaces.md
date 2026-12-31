@@ -15,7 +15,7 @@ Fixed by Felipe and not reopened here: materials with metal and roughness, made 
 
 ## What is built, and where it left the plan
 
-Built: the light formula, the material file, the pictures of metal, roughness, corners and glow from models, cut-out in the lit pass, and smoothed edges. Glass, decals, particles, dust and mirrors are not started. The numbers measured so far are under "Measured so far" at the end.
+Built: the light formula, the material file, the pictures of metal, roughness, corners and glow from models, cut-out in the lit pass, and smoothed edges, and glass ([glass.md](glass.md)). The numbers measured so far are under "Measured so far" at the end.
 
 Changes to the plan below, each with its reason. Where the two disagree, this list is right.
 
@@ -235,7 +235,9 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | Member | Takes | When left out | Meaning |
 | --- | --- | --- | --- |
 | `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
-| `drawn` | `"solid"`, `"cut_out"`, `"layers"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported. `"layers"` is under "Layers and corner colours" |
+| `drawn` | `"solid"`, `"cut_out"`, `"layers"`, `"glass"` | `"solid"` | `"mirror"` is read, drawn solid, and reported. `"layers"` is under "Layers and corner colours", glass in [glass.md](glass.md) |
+| `clear` | 0 to 1 | 0.7 | `glass`: how much is seen through each side of it |
+| `bend` | 0 to 1 | 0 | `glass`: how far its bumps and curves shift what is behind |
 | `layers` | names of three materials | the file is refused | `layers`: what red, green and blue corners show |
 | `smoothness` | 0 to 1 | 0.25 | `layers`: how wide the layers fade into each other. 0 is a hard edge |
 | `repeats` | three numbers above 0, to 64 | 1, 1, 1 | `layers`: how often the pictures of each layer repeat on the mesh's UVs |
@@ -243,7 +245,7 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | `color` | three numbers from 0 | white | Multiplies the colour picture |
 | `color_picture` | path in the assets folder | the picture in `textures/` with the material's name, or the model's own | Colour, with alpha for `cut_out` |
 | `metal` | 0 to 1 | 0 | 1 is bare metal |
-| `rough` | 0 to 1 | 0.8 | 0 is polished, 1 is chalk. Never drawn below 0.089 |
+| `rough` | 0 to 1 | 0.8, on glass 0.1 | 0 is polished, 1 is chalk. Never drawn below 0.089 |
 | `shine` | 0 to 1 | 0.5 | Highlight of what is not metal; 0.5 is the usual 4 percent |
 | `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
 | `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |

@@ -272,7 +272,7 @@ The importer is `crates/tickora-render/src/import.rs`. It was read against these
 | The mine's loader refuses a model that has its own colour picture, or anything that is not drawn | `Mesh::from_glb`, `mesh.rs` | Every scan is refused as it comes. `tools/scan_import` writes plain meshes with pictures beside them |
 | The mine reads only PNG pictures | `shared.rs`, `load_texture` in `look/mod.rs` | A 2k PNG is several times larger than its JPEG. The renderer can already read JPEG |
 | Roughness and metal pictures are left out | `look_for_what_is_not_drawn` | Wet coal and dry shale shine alike. Planned as 0.17.0, [ADR 0011](../adr/0011-metal-and-roughness-materials.md) |
-| Glass is drawn solid | the same | The lantern comes without its glass until 0.17.0 |
+| Glass was drawn solid until [glass.md](glass.md) | the same | The lantern still comes without its glass |
 | All parts of a file become one mesh | `Reader::scene` | The pier and the pipes are kits. `tools/scan_import` takes one part by name |
 | No levels of detail | the mine swaps two sets by hand at 8 m | Three levels per piece need a common way to choose |
 | No compressed pictures on the card | `renderer.rs` uploads plain RGBA with its levels | 1.25 GB instead of 312 MB |

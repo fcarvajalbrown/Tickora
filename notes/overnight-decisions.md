@@ -1777,3 +1777,18 @@ On `overnight/particles`, `docs/design/particles.md`. "Amnesia" is the public so
 | Caps | a. 512 for one emitter, 4,096 in a picture (recommended until a card is measured). b. Other numbers | a | Set for each emitter | Constants in `particles.rs` |
 | Names of the six kinds | a. `dust`, `smoke`, `steam`, `sparks`, `drips`, `embers` (recommended). b. With `_particles` behind each, so that a game's own kind `smoke` need not be renamed | a | Not applicable | `PARTICLE_PRESETS` |
 | The air in the editor | a. Stands still until Play (recommended for now: a picture is drawn only when something changes). b. Moves always, and the editor draws all the time | a | Its editor moves it | Not built |
+
+## Glass (open, for Felipe)
+
+On `overnight/glass`, `docs/design/glass.md`. "Amnesia" is the public source of HPL2 (`MaterialType_BasicTranslucent.cpp`) and the notes on The Bunker.
+
+| Question | Options | Taken, and why | Amnesia | Undo |
+| --- | --- | --- | --- | --- |
+| Do creatures see through a pane | a. The object says it, as today: `collision_profile` `see_through` (recommended for now: it exists, and sight stays in the level's data). b. A thing made only of glass is `see_through` by itself: less to remember, but a change of look would change the game and its hash. c. As a, and the editor says so when a pane still stops sight | a | Not looked up | Nothing to undo |
+| `see_through` also lets sound through, so nobody can be hidden from hearing behind a window | a. Leave it (recommended until a game needs it). b. A fourth profile that stops sound and not sight | a | Not looked up | Nothing to undo |
+| Shadow of glass | a. None (recommended: light goes through, and a solid thing beside it can throw one). b. A member such as `shadow` in the material file, for frosted or painted glass. It is new in the file, so it waits for you | a | Not looked up | `is_glass` in `geometry.rs` |
+| `clear` counts for each side | a. Yes, so a box of 0.7 leaves 0.49 (recommended: thick and bottle glass get darker by themselves). b. Once for the whole thing, whatever its shape | a | Not looked up | `glass_numbers` in `surface.rs` |
+| `rough` when it is left out | a. 0.1 on glass, 0.8 elsewhere (recommended: glass without a word about it should shine). b. 0.8 everywhere, as the table said | a | Not applicable | `GLASS_ROUGH` |
+| What glass mirrors | a. The soft light of the room (recommended until row 68, mirrors, is built). b. A cube picture named in `reflection`, which the file already keeps | a | b | `mirrored_start` |
+| The player's switch for bending, planned in `surfaces.md` | a. Not yet (recommended until a card is measured). b. On and off in the settings | a | On and off | Not built |
+| Glass in the debug views | a. Solid in Triangles and Culling, clear in the light view (recommended: a colour that means something must not mix). b. Clear in all | a | Not applicable | `shading.rs` |

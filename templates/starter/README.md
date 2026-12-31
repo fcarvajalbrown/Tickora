@@ -25,7 +25,7 @@ The menu's "Controls" page changes every key and button, except Esc and the cont
 
 You save at the lantern on the barrels of the first room, and the game saves by itself the first time you come to the key and the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
-Eleven levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other nine are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, and `dust_room` with dust under a lamp, smoke, steam, sparks, drips and embers. `--start` opens one of them:
+Twelve levels come with it. `cellar` is the game. `empty_room` is for building something of your own, and nothing hunts you there. The other ten are small examples: `small_room`, won with a key, and `store_room` behind it, `workshop` with things to grab and throw, `hanging_room` with a model that moves, `machine_room` with a ladder, a lift, a lever and a wheel, `graph_room`, whose trigger runs a graph, `hiding_room`, where a creature walks its round and you hide with E, or slip into a passage it never enters, `drop_room` with a gap to jump over, a drop and a low passage, `dust_room` with dust under a lamp, smoke, steam, sparks, drips and embers, and `glass_room` with a wall of glass, bottles and a dirty pane. `--start` opens one of them:
 
 ```
 cargo run --release -- --start empty_room
@@ -149,7 +149,7 @@ The functions are in a file beside the level with the same name, such as `levels
 
 The game is drawn with the light of the engine's coal mine: mostly dark, and what is lit is worth looking at. A new level starts without it. Copy the `world` of `levels/cellar.level.json` into it: exposure, fog, bloom, grain, darker corners and weaker colours.
 
-What is the same in every level is in `src/look.rs`: smooth pictures, contact shadows, smooth edges, the beam of the lamp and the faint light at the eye. The pattern of the beam is `assets/gobos/lamp.png`; without that file the beam is plain. How metallic, rough and shiny a surface is stands in `assets/materials/`, one file each.
+What is the same in every level is in `src/look.rs`: smooth pictures, contact shadows, smooth edges, the beam of the lamp and the faint light at the eye. The pattern of the beam is `assets/gobos/lamp.png`; without that file the beam is plain. How metallic, rough and shiny a surface is stands in `assets/materials/`, one file each; `glass.material.json` there is clear glass, for a pane whose `collision_profile` is `see_through`.
 
 ## Small things to place
 

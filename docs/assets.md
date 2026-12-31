@@ -158,7 +158,7 @@ python -I tools/cc0_textures/fetch_ambientcg.py Paper003 --dest work/things --ma
 python -I tools/small_things/small_things.py --spec templates/starter/art/things.json --sources work/things --out templates/starter/assets
 ```
 
-Clear glass is not drawn yet, so the bulb is milky glass, white-hot when it is lit, and the chimney of the lantern is painted.
+The mine was made before clear glass was drawn: its bulb is milky glass, white-hot when it is lit, and the chimney of the lantern is painted.
 
 ## Sounds
 

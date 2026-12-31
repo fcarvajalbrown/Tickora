@@ -60,5 +60,5 @@ Unreal's material instance adds what is used here beyond that: the level changes
 - *Play in Window* keeps the materials it began with, and shows none that is not saved. Play in the 3D view follows both ([editor-events.md](editor-events.md#files-of-assets-while-it-plays)).
 - Pictures cannot be dragged onto a field, nor a material onto an object.
 - Deleting or renaming a material in the editor.
-- Glass, and the values that are only kept: `two_sided`, `clear`, `bend`, `reflection`.
+- The values that are only kept: `two_sided`, `reflection`.
 - A click on a stain does not open its material; the Content Browser does.
