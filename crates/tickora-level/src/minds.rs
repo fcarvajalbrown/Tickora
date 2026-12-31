@@ -1,4 +1,4 @@
-use tickora        lines.extend(of_one(watcher, mind));core::noise::Location;
+use tickora_core::noise::Location;
 use tickora_objects::{CreatureMind, Watcher};
 use tickora_render::Lines;
 use tickora_render::math::Vec3;
@@ -17,8 +17,7 @@ const NOISE_CM: f64 = 10.0;
 const WHOLE_TURN: f64 = 360.0;
 
 pub const LEGEND: [(Color, &str); 7] = [
-    (GOES_TO, "Where         let of_nobody = lines(&watcher, Some("nobody"));
-        assert!(of_nobody.iter().all(|set| set.color == NOISE)); goes, and its way"),
+    (GOES_TO, "Where it goes, and its way"),
     (LAST_KNOWN, "Where it last saw or heard the player"),
     (SEES_HIM, "It has the player in sight"),
     (SEES_LIT, "How far it sees him in the light he stands in"),
@@ -136,9 +135,7 @@ pub fn lines(watcher: &Watcher, only: Option<&str>) -> Vec<Lines> {
     let minds = minds.filter(|mind| only.is_none() || chosen.is_some_and(|it| it.id == mind.id));
     let mut lines = vec![noises(watcher, chosen)];
     for mind in minds {
-        let is_seen = mind.sight.hidden.is_none();
-        let player = Some(mind.sight.player).filter(|_| is_seen);
-        lines.extend(of_one(watcher, mind, player));
+        lines.extend(of_one(watcher, mind));
     }
     lines.retain(|set| !set.ends.is_empty());
     lines
@@ -226,7 +223,8 @@ mod tests {
         let corners = [[0.0, 0.0], [300.0, 0.0], [300.0, 0.0], [300.0, 400.0]];
         assert!(way.iter().zip(corners).all(|(end, at)| end[..2] == at));
         assert!(farthest(&ends[..ends.len() - 4], [300.0, 400.0]) < 20.1);
-        assert!(lines(&watcher, Some("nobody")).iter().all(|it| it.color == NOISE));
+        let of_nobody = lines(&watcher, Some("nobody"));
+        assert!(of_nobody.iter().all(|set| set.color == NOISE));
     }
 
     #[test]
