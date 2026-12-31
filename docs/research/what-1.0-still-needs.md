@@ -197,7 +197,7 @@ One more came up while reading and Felipe has answered it: the rules of a level 
 
 A proposal. What others stand on comes first, then what a stranger making a small horror game would miss soonest; size breaks ties. Sizes are rough guesses in agent sessions of about 80 turns, made without building anything.
 
-**Built since this list was made, and taken out of the table:** items 2 to 12, 14, 15, 16, 18, 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
+**Built since this list was made, and taken out of the table:** items 2 to 18, 21, 23 to 26, 30 and 33. **Being built now, not in the list:** the look of the mine.
 
 Lanes say who may work at the same time. Two items in the same lane touch the same files and go one after the other; items in different lanes can be built together.
 
