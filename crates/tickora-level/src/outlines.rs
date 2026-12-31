@@ -4,7 +4,7 @@ use tickora_render::Lines;
 use crate::shape::corners;
 use crate::view::Source;
 
-type Color = [u8; 4];
+pub(crate) type Color = [u8; 4];
 
 pub const TRIGGER: Color = [255, 165, 60, 255];
 pub const SEES_LIT: Color = [255, 230, 90, 255];
@@ -25,10 +25,10 @@ const VOLUMES: [&str; 10] = [
     "trigger",
 ];
 const CREATURE: &str = "creature";
-const ABOVE_THE_FLOOR_CM: f64 = 10.0;
+pub(crate) const ABOVE_THE_FLOOR_CM: f64 = 10.0;
 const DEGREES_A_SIDE: f64 = 5.0;
 
-fn small(at: [f64; 3]) -> [f32; 3] {
+pub(crate) fn small(at: [f64; 3]) -> [f32; 3] {
     at.map(|part| part as f32)
 }
 
@@ -65,7 +65,7 @@ pub fn volumes(source: Source) -> Lines {
     }
 }
 
-fn arc(middle: [f64; 3], radius: f64, from: f64, to: f64) -> Vec<[f32; 3]> {
+pub(crate) fn arc(middle: [f64; 3], radius: f64, from: f64, to: f64) -> Vec<[f32; 3]> {
     let sides = ((to - from) / DEGREES_A_SIDE).ceil().max(1.0) as usize;
     let at = |side: usize| {
         let turn = (from + (to - from) * side as f64 / sides as f64).to_radians();

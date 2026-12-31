@@ -7,6 +7,7 @@ mod decals;
 pub mod lens;
 mod lights;
 pub mod materials;
+pub mod minds;
 mod models;
 mod objects;
 pub mod outlines;
