@@ -30,6 +30,8 @@ pub mod paint;
 pub mod pictures;
 pub mod readout;
 mod recorder;
+#[cfg(any(test, windows, all(target_os = "linux", feature = "alsa")))]
+mod recovery;
 mod refusals;
 pub mod report;
 mod run;
