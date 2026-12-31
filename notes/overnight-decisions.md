@@ -1761,3 +1761,17 @@ On `overnight/creature-views`, `docs/design/creature-minds.md`. "Amnesia" is the
 | The agent's server looks at every tick it steps | a. Always, so the first reading knows the past (recommended: the cost is measured by `starter/tests/minds.rs`). b. Only after the first reading | a | No agents | `step` in `game.rs` of `tickora-mcp` |
 | May an agent look into the game a person plays in the open editor | a. Not yet: it plays its own (recommended for now: it needs a new message between them). b. A reading through `tickora_play` | a | No agents | Nothing to undo |
 | The mine | a. It does not tell yet (recommended: its creatures are its own code, and the game waits at its step 5). b. The same two functions for its three creatures | a | Not applicable | Nothing to undo |
+
+## More kinds of files (open, for Felipe)
+
+On `overnight/more-files`, `docs/design/more-files.md`.
+
+| Question | Options | Taken, and why | Unreal or HPL3 | Undo |
+| --- | --- | --- | --- | --- |
+| Where a corrected unit and way up are kept | a. One small table, `assets/meshes/readings.json` (recommended: as `textures/materials.json`, and there only when needed). b. In `manifest.json`: it would make every built collision file old. c. A file beside each model | a | Unreal keeps it in the asset | `reading.rs` in `tickora-assets` |
+| Where the model made by Blender goes | a. Beside the source as `x.blend.glb` (recommended: a game and other makers need no Blender). b. In a hidden cache, made again on each computer | a | Unreal keeps its own copy | `made_by_blender` in `set.rs` |
+| Where tables live | a. `tables/`, beside `items/` and `meters/` (recommended). b. In `assets/` | a | Among the assets | `TABLE_FOLDER` |
+| How a column gets its type | a. Each cell shows it (recommended: nothing to set up). b. A second file says it, as Unreal's struct | a | b | `Cell::read` |
+| The way back from a drop | a. An entry in the File menu for the last drop (recommended: a copied file is no step of a level). b. Part of Undo | a | No undo of an import | `take_back_dropped_files` |
+| A box in graphs that reads a table | a. Later; a graph runs a script function (taken, it is not built). b. Now, as a step of its own (recommended next) | a | A box, *Get Data Table Row* | Nothing to undo |
+| Reading OBJ | a. Our own reader (taken: a crate needs his answer). b. The crate `tobj`, not compared yet | a | Not applicable | `import/obj.rs` |

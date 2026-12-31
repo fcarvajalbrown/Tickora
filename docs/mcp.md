@@ -205,7 +205,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | *Select All of This Kind*, *with This Mesh*, search in the *Outliner* | `tickora_list_objects` with `kind` or `folder`; every tool then takes the ids |
 | Settings of the world and the name of a level | `tickora_set_level` |
 
-### Events, scripts, materials, items and meters
+### Events, scripts, materials, items, meters and tables
 
 | In the editor | Tool |
 | --- | --- |
@@ -214,6 +214,7 @@ Every action of the editor, by where it is, beside the tool that does the same. 
 | Warnings at the bottom | `tickora_check` |
 | *Material*: change, *New*, *Copy*, *Make Its Material*, *Take Off* | `tickora_set_material`, and the setting `material` of an object |
 | *Item*, *Meter*: change, *New*, rows of a list | `tickora_set_item`, `tickora_set_meter` |
+| A table, shown by a double-click | `tickora_read_table`, `tickora_write_table` |
 | *Item*, *Meter*: *Rename* | `tickora_rename` |
 | *Item*, *Meter*: *Delete* | `tickora_delete_file`. The person is asked |
 | Lists of the models, pictures and sounds a setting can hold | `tickora_describe_kind` tells the endings; the agent lists the folder `assets/` with its own file tools |

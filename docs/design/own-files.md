@@ -11,6 +11,8 @@ What the engine does with models, pictures and sounds that its own tools did not
 - Metal, roughness, shaded corners, glow and holes are read from the model, as numbers and pictures. A text file in `assets/materials` can say something else ([surfaces.md](surfaces.md), "Material file").
 - Compressed models (Draco, meshopt) are refused, with the way to save them so that they load.
 
+- OBJ, Blender files, a corrected unit and way up, and dropping files on the window: [more-files.md](more-files.md).
+
 ## Sounds
 
 - WAV, OGG Vorbis, MP3 and FLAC, 8 to 32 bits, any usual rate, up to 30 minutes. `crates/tickora-audio/src/import.rs` turns each into 24-bit samples at 48 kHz when the game starts. The files on disk are not changed.

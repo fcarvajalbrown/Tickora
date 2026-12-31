@@ -887,6 +887,7 @@ A script file holds functions and nothing else. A function that an object runs t
 | `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
 | `has("fuse")`, `count_of("fuse")` | Whether, and how many, the player carries |
 | `give("fuse", 1)`, `take_away("fuse", 1)` | Answers how many it could. A name that is no item is a mistake, told when the function runs |
+| `cell("prices", "lamp", "cost")`, `has_row`, `count_rows`, `row_at` | Read a table of the project ([more-files.md](more-files.md#tables)) |
 | `dice(6)` | 1 to 6, from the game's seed |
 | `round(x)`, `floor(x)`, `min`, `max`, `abs` | |
 
