@@ -28,6 +28,10 @@ name = "live_files"
 required-features = ["editor"]
 
 [[test]]
+name = "minds"
+required-features = ["editor"]
+
+[[test]]
 name = "wiring"
 required-features = ["editor"]
 

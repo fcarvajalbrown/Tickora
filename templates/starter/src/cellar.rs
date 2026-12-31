@@ -22,8 +22,8 @@ use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
 use tickora_objects::way::Muffling;
 use tickora_objects::{
-    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, PageRead, Placed,
-    Progress, Shelf, Standpoint, Walk, Who, Words, place_to_drop,
+    Arrival, Arriving, CreatureMind, Crossing, Glance, Journal, MeterStates, OnScreen, Pack, Page,
+    PageRead, Placed, Progress, Shelf, Standpoint, Walk, Who, Words, place_to_drop,
 };
 use tickora_physics::{
     Axes, CharacterInput, CharacterMovement, CharacterTuning, Eye, Passenger, PhysicsWorld, Struck,
@@ -252,6 +252,16 @@ impl Cellar {
 
     pub fn things(&self) -> &Things {
         &self.things
+    }
+
+    pub fn glance(&self) -> Glance {
+        self.things.glance(&self.world, *self.player())
+    }
+
+    pub fn minds(&self) -> Vec<CreatureMind> {
+        let (player, lamp_shines) = (self.looks(), self.lamp_shines());
+        self.things
+            .minds(&self.world, &self.physics, &player, lamp_shines)
     }
 
     pub fn prompt(&self) -> Option<Prompt> {
@@ -1014,6 +1024,14 @@ impl Playable for Cellar {
 
     fn world(&self) -> &World {
         &self.world
+    }
+
+    fn glance(&self) -> Option<Glance> {
+        Some(Cellar::glance(self))
+    }
+
+    fn minds(&self) -> Option<Vec<CreatureMind>> {
+        Some(Cellar::minds(self))
     }
 
     fn picture(&self, tick: u64) -> Scene3 {

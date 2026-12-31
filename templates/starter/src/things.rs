@@ -9,8 +9,8 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_objects::{
-    Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, LevelProgress, Objects, OnScreen,
-    OpenLevel, Prey, Prompt, Scripts, Seen, Shelf, Standing, Wanted,
+    Arrival, Arriving, Away, CreatureMind, Crossing, Doing, Ending, Entry, Glance, LevelProgress,
+    Objects, OnScreen, OpenLevel, Prey, Prompt, Scripts, Seen, Shelf, Standing, Wanted,
 };
 use tickora_physics::{
     Channel, CharacterMovement, CharacterTuning, Eye, PhysicsWorld, QueryParams,
@@ -26,6 +26,7 @@ const MOST_MISTAKES_TOLD: usize = 100;
 pub const MESSAGE_TICKS: u64 = 4 * tuning::TICKS_PER_SECOND as u64;
 const THINGS_ARE_HEARD_TO_CM: i32 = 2_400;
 const BREATH_IS_HEARD_TO_CM: i32 = 1_400;
+const HIS_LAMP: &str = "his own lamp";
 
 pub struct Things {
     objects: Objects,
@@ -451,6 +452,37 @@ impl Things {
             noises: &noises,
         };
         self.objects.move_creatures(world, physics, &prey);
+    }
+
+    pub fn glance(&self, world: &World, feet: Location) -> Glance {
+        let noises = noises_in(world);
+        let prey = Prey {
+            feet,
+            is_lit: false,
+            noises: &noises,
+        };
+        self.objects.glance(world, &prey)
+    }
+
+    pub fn minds(
+        &self,
+        world: &World,
+        physics: &PhysicsWorld,
+        player: &Player,
+        his_lamp_shines: bool,
+    ) -> Vec<CreatureMind> {
+        let lamps = player.sees(physics, &[], |seen| {
+            self.objects.lamps_on_the_player(world, seen)
+        });
+        let his_own = his_lamp_shines.then(|| HIS_LAMP.to_string());
+        let lights: Vec<String> = his_own.into_iter().chain(lamps).collect();
+        let noises = noises_in(world);
+        let prey = Prey {
+            feet: player.feet,
+            is_lit: !lights.is_empty(),
+            noises: &noises,
+        };
+        self.objects.minds(world, physics, &prey, &lights)
     }
 
     pub fn move_meters(

@@ -28,7 +28,7 @@ use tickora_app::{
 use tickora_assets::AssetSet;
 use tickora_core::sim::Loaded;
 use tickora_mcp::Playable;
-use tickora_objects::OnScreen;
+use tickora_objects::{CreatureMind, Glance, OnScreen};
 use tickora_play::Mover;
 use tickora_project::Saving;
 
@@ -343,6 +343,14 @@ impl Game for Window {
 
     fn boxes_run(&mut self) -> tickora_app::BoxesRun {
         self.stage.sim_mut().boxes_run()
+    }
+
+    fn glance(cellar: &Cellar) -> Option<Glance> {
+        Some(cellar.glance())
+    }
+
+    fn minds(cellar: &Cellar) -> Option<Vec<CreatureMind>> {
+        Some(cellar.minds())
     }
 
     fn stage(&self) -> &Stage<Cellar> {
