@@ -1044,6 +1044,13 @@ fn creature() -> Result<Kind, String> {
         "How near it has to be to catch the player",
     )?
     .has(
+        "catch_ends",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(true),
+        "Whether the game is lost when it catches the player; if not, only \"caught\" happens",
+    )?
+    .has(
         "ending",
         Type::Text,
         Unit::None,

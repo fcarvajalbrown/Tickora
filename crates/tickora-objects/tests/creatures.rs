@@ -628,3 +628,13 @@ fn a_model_is_drawn_where_the_creature_is_with_the_animation_of_what_it_does() {
         assert_eq!(seen, BTreeSet::from(all), "{mind}");
     }
 }
+
+#[test]
+fn a_catch_that_does_not_end_the_game_is_only_told() {
+    let set = r#", "catch_ends": false, "caught_sound": "caught.wav""#;
+    let mut game = open(&[creature("creature-a", [-300, 20], set)]);
+    game.is_lit = true;
+    live(&mut game, far(0), 600, 100);
+    assert!(!game.objects.has_ended());
+    assert!(events(&game, "creature-a").iter().any(|it| it == "caught"));
+}

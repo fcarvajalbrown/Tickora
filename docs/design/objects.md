@@ -593,6 +593,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `comes_along` | text | empty | A name. Creatures of one name in different levels are one creature, which follows the player through the door while it hunts him |
 | `comes_after` | seconds, 0.5 to 60 | 3 | The least time between his arrival and its own |
 | `catches_at` | cm, 20 to 500 | 95 | |
+| `catch_ends` | yes or no | yes | Whether the game is lost when it catches the player. If not, only the event `caught` happens, and a function says what follows |
 | `ending` | text | It found you. | |
 | `alert_sound`, `breath_sound`, `caught_sound` | sound file | none | |
 | `step_sound`, `step_sound_2`, `step_sound_3` | sound file | none | One at random each step |

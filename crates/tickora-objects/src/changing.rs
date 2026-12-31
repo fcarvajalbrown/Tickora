@@ -144,6 +144,7 @@ pub(crate) fn acts_at_once(kind: &str, setting: &str) -> bool {
         ],
         "point_light" | "spot_light" => &OF_EVERY_LIGHT,
         "creature" => &[
+            "catch_ends",
             "catches_at",
             "ending",
             "gives_up_after",
