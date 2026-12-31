@@ -479,7 +479,7 @@ fn chosen(
         let away = distance(creature.at, spot.front());
         let is_near = away <= spot.looked_into_within;
         let is_near = is_near && is_reached(around.tile_of(spot.front()));
-        is_near.then(|| (away, row.id.as_str(), spot.looked_into))
+        is_near.then_some((away, row.id.as_str(), spot.looked_into))
     });
     let mut near: Vec<(Fx, &str, u32)> = near.collect();
     near.sort_unstable();

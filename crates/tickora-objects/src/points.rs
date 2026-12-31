@@ -345,7 +345,11 @@ impl Points {
 
     pub fn is_no_go(&self, region: &Region, tile: Tile) -> bool {
         let first = self.passages.len();
-        let mut shut = self.no_go.iter().enumerate().filter(|(_, is_shut)| **is_shut);
+        let mut shut = self
+            .no_go
+            .iter()
+            .enumerate()
+            .filter(|(_, is_shut)| **is_shut);
         shut.any(|(area, _)| region.gates.closes(first + area).contains(&tile))
     }
 

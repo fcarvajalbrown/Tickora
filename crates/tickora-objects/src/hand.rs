@@ -6,7 +6,8 @@ use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 use crate::{
-    climb, crank, door, exit, hiding, hung, item, key, lamp, lift, loose, note, oil, saving, trigger,
+    climb, crank, door, exit, hiding, hung, item, key, lamp, lift, loose, note, oil, saving,
+    trigger,
 };
 
 pub(crate) struct Offer {

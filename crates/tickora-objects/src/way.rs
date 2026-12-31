@@ -294,7 +294,12 @@ impl Around<'_> {
         })
     }
 
-    pub(crate) fn runs_over(&self, from: Location, to: Location, tiles: impl Fn(Tile) -> bool) -> bool {
+    pub(crate) fn runs_over(
+        &self,
+        from: Location,
+        to: Location,
+        tiles: impl Fn(Tile) -> bool,
+    ) -> bool {
         let parts = (distance(from, to) / Fx::from_int(self.person.node_cm / 4)).floor_to_int() + 1;
         (1..=parts).any(|part| {
             let share = Fx::from_ratio(part, parts);

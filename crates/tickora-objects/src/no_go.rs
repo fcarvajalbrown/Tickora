@@ -65,9 +65,7 @@ pub(crate) fn holds_a_place(
 }
 
 fn cuts_off(nodes: &Nodes, closed: &BTreeSet<Tile>, from: Tile, to: Tile) -> bool {
-    !closed.contains(&to)
-        && nodes.joined(from)(to)
-        && !nodes.with_closed(closed).joined(from)(to)
+    !closed.contains(&to) && nodes.joined(from)(to) && !nodes.with_closed(closed).joined(from)(to)
 }
 
 fn about_one(
