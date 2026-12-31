@@ -29,6 +29,7 @@ fn mind(game: &Game<Closures>, prey: &Prey) -> CreatureMind {
 fn prey(feet: Location, is_lit: bool, noises: &[Noise]) -> Prey<'_> {
     Prey {
         feet,
+        eyes_cm: 165,
         is_lit,
         noises,
     }

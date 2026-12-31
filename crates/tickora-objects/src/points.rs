@@ -377,8 +377,12 @@ impl Points {
         let closed = passages
             .enumerate()
             .filter(|(_, it)| *it == Passage::Closed);
-        let closed = closed.flat_map(|(door, _)| gates.closes(door)).copied();
-        Some(gates.all().with_closed(&closed.collect()))
+        let closed = closed.flat_map(|(door, _)| gates.closes(door));
+        let first = doors(plan).count();
+        let areas = no_go::areas(plan).enumerate();
+        let shut = areas.filter(|(_, (row, area))| row.is_on(world) && area.keeps_out(creature));
+        let shut = shut.flat_map(|(area, _)| gates.closes(first + area));
+        Some(gates.all().with_closed(&closed.chain(shut).copied().collect()))
     }
 }
 

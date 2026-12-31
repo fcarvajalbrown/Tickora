@@ -3,7 +3,9 @@ mod support;
 use support::{Closures, Game, at, four_rooms, read};
 use tickora_core::fx::Fx;
 use tickora_core::noise::{Location, Noise};
-use tickora_objects::{CreatureState, RoundState, SeekerState, Switched};
+use tickora_objects::{
+    CreatureMind, CreatureState, Hidden, Prey, RoundState, SeekerState, Switched,
+};
 use tickora_physics::{CharacterInput, CharacterMovement, CharacterTuning};
 
 const CLOSET: &str = "hiding_spot-a";
@@ -298,5 +300,49 @@ fn a_creature_walks_its_nodes_in_their_order_and_passes_over_one_that_is_off() {
         for (goal, wanted) in goals.iter().zip(wanted.iter().cycle()) {
             assert_eq!(goal, wanted, "{goals:?}");
         }
+    }
+}
+
+fn mind(game: &Game<Closures>, feet: Location) -> CreatureMind {
+    let prey = Prey {
+        feet,
+        eyes_cm: 165,
+        is_lit: game.is_lit,
+        noises: &[],
+    };
+    let mut minds = game.objects.minds(&game.world, &game.physics, &prey, &[]);
+    minds.remove(0)
+}
+
+#[test]
+fn a_creature_that_did_not_see_him_hide_is_told_not_to_see_him() {
+    let level = [
+        creature([250, 0], ""),
+        closet(r#""breath": 0, "looked_into": 0, "seen_within": 0"#),
+    ];
+    let mut game = open(&level).among(four_rooms());
+    let mut man = Man::at(at(250, 200, 0));
+    game.world.query_mut::<CreatureState>()[0].1.asleep = true;
+    man.lives(&mut game, Some(CLOSET));
+    for _ in 0..30 {
+        man.lives(&mut game, None);
+    }
+    assert!(game.objects.is_out_of_sight());
+    game.world.query_mut::<CreatureState>()[0].1.asleep = false;
+    let it = mind(&game, man.feet);
+    assert_eq!(it.sight.hidden, Some(Hidden::InAHidingSpot));
+    assert_ne!(it.why, "it knows where he hides");
+}
+
+#[test]
+fn the_way_that_is_told_goes_around_a_no_go_area() {
+    let mut game = open(&[creature([-200, 0], ""), no_go("")]).among(four_rooms());
+    game.is_lit = true;
+    for tick in 0..600 {
+        let edge = at(70, tick % 240 - 120, 0);
+        calls(&mut game, edge);
+        let it = mind(&game, edge);
+        let inside = it.way.iter().find(|point| is_inside(**point));
+        assert_eq!(inside, None, "tick {tick}");
     }
 }

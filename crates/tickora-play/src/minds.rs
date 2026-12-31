@@ -46,6 +46,7 @@ pub enum Hidden {
     TooFar,
     BehindSomething,
     NotAhead,
+    InAHidingSpot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,6 +128,7 @@ impl Hidden {
             Hidden::TooFar => "too far for the light he stands in",
             Hidden::BehindSomething => "something is between",
             Hidden::NotAhead => "not where it looks",
+            Hidden::InAHidingSpot => "he hides, and no light gives him away",
         }
     }
 }

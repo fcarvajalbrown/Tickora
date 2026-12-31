@@ -319,6 +319,29 @@ impl Objects {
         true
     }
 
+    fn let_out(&self, spot: &SpotPlan, noises: &[Noise]) -> Vec<Noise> {
+        let front = spot.front();
+        let muffled = noises.iter().map(|noise| Noise {
+            location: front,
+            loudness: noise.loudness * spot.lets_out,
+            ..*noise
+        });
+        let breath = self.breathes().then(|| Noise::new(front, spot.breath));
+        muffled.chain(breath).collect()
+    }
+
+    pub(crate) fn noises_of_the_player<'a>(
+        &self,
+        plan: &Plan,
+        noises: &'a [Noise],
+    ) -> Cow<'a, [Noise]> {
+        let hides_in = self.hides_in().filter(|_| self.is_out_of_sight());
+        match hides_in.and_then(|id| spot(plan, id)) {
+            Some((_, spot)) => Cow::Owned(self.let_out(spot, noises)),
+            None => Cow::Borrowed(noises),
+        }
+    }
+
     fn breathes(&self) -> bool {
         self.hidden()
             .is_some_and(|hidden| hidden.ticks.is_multiple_of(TICKS_OF_A_BREATH))
@@ -353,14 +376,12 @@ impl<'a> Sought<'a> {
             sought.tuning.sight_lit_cm = NOTHING_CM;
             sought.tuning.sight_dark_cm = NOTHING_CM;
         }
-        let muffled = noises.iter().map(|noise| Noise {
-            location: front,
-            loudness: noise.loudness * spot.lets_out,
-            ..*noise
-        });
-        let breath = objects.breathes().then(|| Noise::new(front, spot.breath));
-        sought.noises = Cow::Owned(muffled.chain(breath).collect());
+        sought.noises = Cow::Owned(objects.let_out(spot, noises));
         sought
+    }
+
+    pub fn is_hidden(&self) -> bool {
+        self.hides_in.is_some()
     }
 
     fn goal(&self, seeker: &SeekerState) -> Option<(&'a Row, &'a SpotPlan)> {

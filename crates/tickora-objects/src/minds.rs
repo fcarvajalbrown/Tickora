@@ -11,6 +11,7 @@ use tickora_play::stalker::{Mode, Quarry, sees};
 use tickora_play::{Act, Nodes, Place, Tile};
 
 use crate::creature::{CreaturePlan, CreatureState, HunterState, Prey};
+use crate::hiding::{SeekerState, Sought};
 use crate::lamp;
 use crate::plan::{Body, Plan, Row};
 use crate::points::index_of_the_door;
@@ -102,8 +103,9 @@ impl Objects {
         creatures.collect()
     }
 
-    fn noises_made(&self, prey: &Prey) -> Vec<(Noise, Maker)> {
-        let of_the_player = prey.noises.iter().map(|noise| (*noise, Maker::Player));
+    fn noises_made(&self, plan: &Plan, prey: &Prey) -> Vec<(Noise, Maker)> {
+        let of_the_player = self.noises_of_the_player(plan, prey.noises);
+        let of_the_player = of_the_player.iter().map(|noise| (*noise, Maker::Player));
         let of_things = self.noises().iter().map(|noise| {
             let by = match noise.instigator {
                 Some(_) => Maker::Creature,
@@ -117,7 +119,7 @@ impl Objects {
     pub fn glance(&self, world: &World, prey: &Prey) -> Glance {
         let plan = self.plan();
         let creatures = self.creatures_here(world, &plan);
-        let made = self.noises_made(prey);
+        let made = self.noises_made(&plan, prey);
         let carried = |(noise, by): &(Noise, Maker), hears_to: Fx| NoiseMade {
             at: noise.location,
             loudness: noise.loudness,
@@ -162,15 +164,32 @@ impl Objects {
             let points = self.points_now();
             let nodes = points.nodes_now(&plan, world, &row.id)?;
             let left = without_what_it_left_alone(&nodes, self, (&plan, row), state);
+            let person = points.person?;
+            let entity = row.entity?;
+            let quarry = Quarry {
+                at: prey.feet,
+                lit: prey.is_lit,
+            };
+            let seeker = world.get::<SeekerState>(entity);
+            let sought = Sought::new(self, &plan, seeker, creature.tuning, quarry, prey.noises);
             let around = Around {
                 physics,
                 nodes: left.as_deref().unwrap_or(&nodes),
                 creature: state.at,
-                player: prey.feet,
-                person: points.person?,
+                player: sought.quarry.at,
+                player_eyes_cm: if sought.is_hidden() {
+                    person.eyes_cm
+                } else {
+                    prey.eyes_cm
+                },
+                person,
             };
-            let hunter = world.get::<HunterState>(row.entity?);
-            Some(mind(row, creature, (state, hunter), &around, prey, lights))
+            let hunter = world.get::<HunterState>(entity);
+            let mut mind = mind(row, creature, (state, hunter), &around, &sought, lights);
+            if sought.is_hidden() && seeker.is_some_and(|it| it.knows_where_he_hides) {
+                mind.why = "it knows where he hides".to_string();
+            }
+            Some(mind)
         });
         minds.collect()
     }
@@ -190,11 +209,11 @@ fn mind(
     creature: &CreaturePlan,
     (state, hunter): (&CreatureState, Option<&HunterState>),
     around: &Around,
-    prey: &Prey,
+    sought: &Sought,
     lights: &[String],
 ) -> CreatureMind {
     let stalker = &state.stalker;
-    let sight = sight(creature, state, hunter, around, prey, lights);
+    let sight = sight(creature, state, hunter, around, sought, lights);
     let act = act_of(state, hunter);
     let stares = hunter.is_some()
         && sight.hidden.is_none()
@@ -238,27 +257,26 @@ fn sight(
     state: &CreatureState,
     hunter: Option<&HunterState>,
     around: &Around,
-    prey: &Prey,
+    sought: &Sought,
     lights: &[String],
 ) -> Sight {
-    let (tuning, facing) = (&creature.tuning, state.stalker.facing);
-    let quarry = Quarry {
-        at: prey.feet,
-        lit: prey.is_lit,
-    };
-    let reach_cm = if prey.is_lit {
+    let (tuning, facing) = (&sought.tuning, state.stalker.facing);
+    let quarry = sought.quarry;
+    let reach_cm = if quarry.lit {
         tuning.sight_lit_cm
     } else {
         tuning.sight_dark_cm
     };
-    let away_cm = distance(state.at, prey.feet);
+    let away_cm = distance(state.at, quarry.at);
     let hidden = if state.asleep {
         Some(Hidden::Asleep)
     } else if sees(around, tuning, facing, state.at, quarry) {
         None
+    } else if sought.is_hidden() && !quarry.lit {
+        Some(Hidden::InAHidingSpot)
     } else if away_cm > Fx::from_int(reach_cm) {
         Some(Hidden::TooFar)
-    } else if !around.clear(&state.at, &prey.feet) {
+    } else if !around.clear(&state.at, &quarry.at) {
         Some(Hidden::BehindSomething)
     } else {
         Some(Hidden::NotAhead)
@@ -273,9 +291,9 @@ fn sight(
         ahead: [here.row - facing.row, facing.column - here.column],
         cosine_squared: tuning.sight_cosine_squared,
         reach_cm,
-        is_lit: prey.is_lit,
+        is_lit: quarry.lit,
         lights: lights.to_vec(),
-        player: prey.feet,
+        player: quarry.at,
         away_cm,
         hidden,
         notices_percent,

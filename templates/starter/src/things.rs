@@ -458,6 +458,7 @@ impl Things {
         let noises = noises_in(world);
         let prey = Prey {
             feet,
+            eyes_cm: tuning::EYES_CM,
             is_lit: false,
             noises: &noises,
         };
@@ -471,14 +472,19 @@ impl Things {
         player: &Player,
         his_lamp_shines: bool,
     ) -> Vec<CreatureMind> {
-        let lamps = player.sees(physics, &[], |seen| {
-            self.objects.lamps_on_the_player(world, seen)
-        });
+        let lamps = if self.objects.is_out_of_sight() {
+            Vec::new()
+        } else {
+            player.sees(physics, &[], |seen| {
+                self.objects.lamps_on_the_player(world, seen)
+            })
+        };
         let his_own = his_lamp_shines.then(|| HIS_LAMP.to_string());
         let lights: Vec<String> = his_own.into_iter().chain(lamps).collect();
         let noises = noises_in(world);
         let prey = Prey {
             feet: player.feet,
+            eyes_cm: player.eyes_cm,
             is_lit: !lights.is_empty(),
             noises: &noises,
         };
