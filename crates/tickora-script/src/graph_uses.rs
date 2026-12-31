@@ -5,6 +5,7 @@ use tickora_project::{Answers, Kinds, Level, Object, ObjectId, is_shared, listed
 
 use crate::check::{BoxOf, Found};
 use crate::graph::SHARED;
+use crate::machine::{NOT_IN_A_MACHINE, ONLY_IN_A_MACHINE, is_of_a_machine, readings_of_a_machine};
 use crate::uses::{Function, Thing, Use, What};
 use crate::words::{IS_CREATURE, IS_PLAYER};
 
@@ -17,6 +18,7 @@ struct Looked<'a> {
     file: &'a str,
     name: &'a str,
     drawn: &'a Drawn,
+    is_a_machine: bool,
     level: Option<(&'a Level, &'a Kinds)>,
     uses: Vec<Use>,
     found: Vec<Found>,
@@ -121,6 +123,9 @@ impl Looked<'_> {
         if [IS_PLAYER, IS_CREATURE].contains(&reading) {
             return Some(Answers::YesOrNo);
         }
+        if let Some(own) = readings_of_a_machine().iter().find(|it| it.name == reading) {
+            return Some(own.answers);
+        }
         let (level, kinds) = self.level?;
         let object = level.object(&ObjectId::new(wanted).ok()?)?;
         let mut readings = kinds.get(object.kind())?.readings().iter();
@@ -179,6 +184,10 @@ impl Looked<'_> {
                 if let Some((is, to)) = compared {
                     self.check_the_order(id, *is, to);
                 }
+                if is_of_a_machine(reading) {
+                    self.check_a_reading_of_a_machine(id, object, reading);
+                    return;
+                }
                 if let Some(of) = self.thing(id, object) {
                     let (word, given) = (reading.clone(), None);
                     self.uses(id, What::Member { of, word, given });
@@ -192,7 +201,42 @@ impl Looked<'_> {
                 id,
                 "is of a kind this version does not know; running it is a mistake".to_string(),
             ),
-            Step::Set { .. } | Step::Add { .. } | Step::Wait(_) | Step::Say(_) => {}
+            Step::Set { .. }
+            | Step::Add { .. }
+            | Step::Wait(_)
+            | Step::Say(_)
+            | Step::Play { .. }
+            | Step::Blend(_) => {}
+        }
+    }
+
+    fn check_a_reading_of_a_machine(&mut self, id: &str, object: &str, reading: &str) {
+        if !self.is_a_machine {
+            self.tell(id, format!("{reading:?} {ONLY_IN_A_MACHINE}"));
+        } else if object != "me" {
+            let reason = format!("{reading:?} is known only of the object itself; write \"me\"");
+            self.tell(id, reason);
+        }
+    }
+
+    fn check_its_place(&mut self, id: &str, step: &Step) {
+        let is_known = match step {
+            Step::Play { .. } | Step::Blend(_) => {
+                if !self.is_a_machine {
+                    self.tell(id, format!("this box {ONLY_IN_A_MACHINE}"));
+                }
+                return;
+            }
+            Step::Ask { object, .. } => object != "who",
+            Step::Check { .. } | Step::Unknown => true,
+            _ => false,
+        };
+        if self.is_a_machine && !is_known {
+            let reason = match step {
+                Step::Ask { .. } => "nobody runs a state machine, so there is no \"who\"",
+                _ => NOT_IN_A_MACHINE,
+            };
+            self.tell(id, reason.to_string());
         }
     }
 
@@ -309,12 +353,14 @@ pub(crate) fn functions(
             file,
             name,
             drawn,
+            is_a_machine: drawn.is_a_state_machine(),
             level,
             uses: Vec::new(),
             found: Vec::new(),
         };
         for (id, one) in &drawn.boxes {
             looked.look_at(id, &one.step);
+            looked.check_its_place(id, &one.step);
         }
         looked.check_the_wires();
         looked.check_what_is_reached();
@@ -326,6 +372,7 @@ pub(crate) fn functions(
             name: name.clone(),
             takes: vec!["me".to_string(), "who".to_string()],
             uses: looked.uses,
+            is_a_machine: looked.is_a_machine,
         });
     }
     Ok(read)

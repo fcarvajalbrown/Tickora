@@ -15,12 +15,18 @@ pub const MOST_FUNCTIONS: usize = 500;
 pub const LONGEST_SAID: usize = 4_000;
 pub const LONGEST_NAME: usize = 200;
 pub const FARTHEST_PLACE: i64 = 100_000;
+pub const LONGEST_BLEND: Hundredths = Hundredths::whole(60);
+pub const USUAL_BLEND: Number = Number::Hundredths(Hundredths::parts(30));
+pub const FULL_SPEED: Number = Number::Whole(100);
+pub const FASTEST: Hundredths = Hundredths::whole(1_000);
 
 const OF_ME: &str = "me";
 const OF_ALL: &str = "all";
 const PER_WHOLE: i64 = 100;
 const MOST_WHOLE_DIGITS: usize = 9;
-const KINDS_OF_BOX: [&str; 8] = ["do", "ask", "check", "set", "wait", "say", "run", "cancel"];
+const KINDS_OF_BOX: [&str; 10] = [
+    "do", "ask", "check", "set", "wait", "say", "run", "cancel", "play", "blend",
+];
 const WAYS_TO_COMPARE: [(&str, Is); 6] = [
     ("equal", Is::Equal),
     ("not_equal", Is::NotEqual),
@@ -83,6 +89,13 @@ pub enum Step {
     Run(String),
     Cancel(String),
     CancelAll(String),
+    Play {
+        animation: String,
+        is_loop: bool,
+        speed: Number,
+        by_steps: bool,
+    },
+    Blend(Number),
     Unknown,
 }
 
@@ -214,6 +227,8 @@ impl Step {
             Step::Say(_) => "say",
             Step::Run(_) => "run",
             Step::Cancel(_) | Step::CancelAll(_) => "cancel",
+            Step::Play { .. } => "play",
+            Step::Blend(_) => "blend",
             Step::Unknown => "unknown",
         }
     }
@@ -256,6 +271,18 @@ impl Step {
             Step::CancelAll(function) => {
                 vec![("cancel", text(function)), ("of", text(OF_ALL))]
             }
+            Step::Play {
+                animation,
+                is_loop,
+                speed,
+                by_steps,
+            } => vec![
+                ("play", text(animation)),
+                ("loop", Json::Flag(*is_loop)),
+                ("speed", Json::Number(speed.to_string())),
+                ("by_steps", Json::Flag(*by_steps)),
+            ],
+            Step::Blend(seconds) => vec![("blend", Json::Number(seconds.to_string()))],
             Step::Unknown => Vec::new(),
         };
         let members = members.into_iter();
@@ -275,6 +302,11 @@ impl From<Step> for GraphBox {
 }
 
 impl Function {
+    pub fn is_a_state_machine(&self) -> bool {
+        let mut boxes = self.boxes.values();
+        boxes.any(|one| matches!(one.step, Step::Play { .. }))
+    }
+
     pub fn next(&self, from: &str, exit: Option<&str>) -> Option<&str> {
         let wire = match exit {
             Some(exit) => self.wires.get(&format!("{from}.{exit}")),
@@ -325,6 +357,14 @@ fn text(members: &mut Vec<(String, Json)>, name: &str) -> Result<String, String>
         Json::Text(text) if !text.is_empty() => Ok(text),
         Json::Text(_) => Err(format!("{name:?} is empty")),
         other => Err(format!("{name:?} is {}, not a text", other.what())),
+    }
+}
+
+fn flag(members: &mut Vec<(String, Json)>, name: &str, missing: bool) -> Result<bool, String> {
+    match take(members, name) {
+        None => Ok(missing),
+        Some(Json::Flag(flag)) => Ok(flag),
+        Some(other) => Err(format!("{name:?} is {}, not true or false", other.what())),
     }
 }
 
@@ -413,7 +453,45 @@ fn read_step(kind: &str, members: &mut Vec<(String, Json)>) -> Result<Step, Stri
             other => return Err(format!("\"say\" is {}, not a text", other.what())),
         },
         "run" => Step::Run(text(members, "run")?),
+        "play" => read_play(members)?,
+        "blend" => match need(members, "blend")? {
+            Json::Number(seconds) => {
+                let seconds = number(&seconds)?;
+                if !(Hundredths::ZERO..=LONGEST_BLEND).contains(&seconds.hundredths()) {
+                    return Err(format!(
+                        "a blend lasts from 0 to {LONGEST_BLEND} seconds, not {seconds}"
+                    ));
+                }
+                Step::Blend(seconds)
+            }
+            other => {
+                return Err(format!(
+                    "\"blend\" is {}, not a number of seconds",
+                    other.what()
+                ));
+            }
+        },
         _ => read_cancel(members)?,
+    })
+}
+
+fn read_play(members: &mut Vec<(String, Json)>) -> Result<Step, String> {
+    let animation = short(text(members, "play")?)?;
+    let speed = match take(members, "speed") {
+        None => FULL_SPEED,
+        Some(Json::Number(speed)) => number(&speed)?,
+        Some(other) => return Err(format!("\"speed\" is {}, not a number", other.what())),
+    };
+    if !(Hundredths::whole(1)..=FASTEST).contains(&speed.hundredths()) {
+        return Err(format!(
+            "the speed of an animation is from 1 to {FASTEST} percent, not {speed}"
+        ));
+    }
+    Ok(Step::Play {
+        animation,
+        is_loop: flag(members, "loop", true)?,
+        speed,
+        by_steps: flag(members, "by_steps", false)?,
     })
 }
 
@@ -724,7 +802,7 @@ mod tests {
         let name = pick(rng, &["levers", "seen", "a b"]).to_string();
         let function = pick(rng, &["rattle", "door_scare", "f2"]).to_string();
         let seconds = i64::from(rng.below(1_000));
-        match rng.below(10) {
+        match rng.below(12) {
             0 => Step::Do {
                 object,
                 action: pick(rng, &["shut", "open", "play"]).to_string(),
@@ -752,6 +830,13 @@ mod tests {
             6 => Step::Wait(Number::Whole(i64::from(rng.below(10)))),
             7 => Step::Say(pick(rng, &["", "It is locked.", "\u{1}\\"]).to_string()),
             8 => Step::Run(function),
+            9 => Step::Play {
+                animation: pick(rng, &["walk", "run fast"]).to_string(),
+                is_loop: rng.chance(1, 2),
+                speed: Number::Whole(i64::from(rng.below(1_000)) + 1),
+                by_steps: rng.chance(1, 2),
+            },
+            10 => Step::Blend(Number::Hundredths(Hundredths::new(seconds).unwrap())),
             _ => Step::Cancel(function),
         }
     }
@@ -883,6 +968,24 @@ mod tests {
     }
 
     #[test]
+    fn a_state_that_says_only_its_animation_goes_round_at_full_speed() {
+        let text = OF_THE_DESIGN.replace("\"wait\": 1.5", "\"play\": \"run\"");
+        let (graph, warnings) = GraphFile::read(&text).unwrap();
+        assert_eq!(warnings, Vec::<String>::new());
+        let machine = &graph.functions["door_scare"];
+        assert!(machine.is_a_state_machine());
+        let run = Step::Play {
+            animation: "run".to_string(),
+            is_loop: true,
+            speed: FULL_SPEED,
+            by_steps: false,
+        };
+        assert_eq!(machine.boxes["wait-h6xs"].step, run);
+        let (plain, _) = GraphFile::read(OF_THE_DESIGN).unwrap();
+        assert!(!plain.functions["door_scare"].is_a_state_machine());
+    }
+
+    #[test]
     fn a_wire_or_a_box_written_twice_is_refused_with_its_name() {
         let wire = OF_THE_DESIGN.replace(
             "\"start\": \"do-k3f9\",",
@@ -935,6 +1038,18 @@ mod tests {
             ("\"wait\": 1.5", "\"wait\": -1", "no length of time"),
             ("\"wait\": 1.5", "\"wait\": 1.234", "at most two decimals"),
             ("\"wait\": 1.5", "\"wait\": 1, \"say\": \"\"", "at once"),
+            ("\"wait\": 1.5", "\"blend\": 61", "from 0 to 60 seconds"),
+            ("\"wait\": 1.5", "\"play\": \"\"", "\"play\" is empty"),
+            (
+                "\"wait\": 1.5",
+                "\"play\": \"run\", \"speed\": 0",
+                "from 1 to 1000 percent",
+            ),
+            (
+                "\"wait\": 1.5",
+                "\"play\": \"run\", \"loop\": 1",
+                "not true or false",
+            ),
             ("\"wait-h6xs\": {", "\"start\": {", "no id for a box"),
             (
                 "\"do\": \"shut\"",

@@ -44,7 +44,7 @@ pub mod ways;
 mod wire;
 mod write;
 
-pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords};
+pub use animated_kind::{ANIMATED_MESH, ANIMATIONS, AnimationWords, STATE_MACHINE};
 pub use backup::{BACKUP_FOLDER, Backup, Backups, By, Why};
 pub use both::{Clash, Keep};
 pub use command::{Command, Edit, Field, Refusal};

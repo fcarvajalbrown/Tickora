@@ -3,10 +3,11 @@ use std::fmt;
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Saving, Type, Value, a, graph_of,
-    is_graph, is_shared, kind_file, listed, script_of,
+    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, STATE_MACHINE, Saving, Type,
+    Value, a, graph_of, is_graph, is_shared, kind_file, listed, script_of,
 };
 
+use crate::machine::ONLY_IN_A_MACHINE;
 use crate::uses::{self, Function, Thing, Use, What};
 use crate::words::{CANCELS, IS_CREATURE, IS_PLAYER, SETTING, WORDS};
 use crate::{Language, graph_uses};
@@ -314,6 +315,10 @@ impl<'a> Check<'a> {
             }
             let owner = object.map_or("the level".to_string(), full_name);
             match self.find(line.run()) {
+                Ok(at) if self.functions[at].is_a_machine => {
+                    let reason = format!("runs {:?}, which {ONLY_IN_A_MACHINE}", line.run());
+                    self.tell_owner(Some(owner), reason);
+                }
                 Ok(at) => {
                     let caller = object.map_or(Caller::Level, |it| Caller::Object(it.id().clone()));
                     self.runs[at].add_caller(caller);
@@ -321,6 +326,35 @@ impl<'a> Check<'a> {
                 Err(Some(reason)) => self.tell_owner(Some(owner), reason),
                 Err(None) => {}
             }
+        }
+    }
+
+    fn check_the_machines(&mut self) {
+        let (level, kinds) = (self.level, self.kinds);
+        for object in level.objects() {
+            let Some(Value::Text(name)) = object.get(kinds, STATE_MACHINE) else {
+                continue;
+            };
+            if name.is_empty() {
+                continue;
+            }
+            let mut machines = self.functions.iter().enumerate();
+            let machine = machines.find(|(_, it)| it.name == *name && it.is_a_machine);
+            if let Some((at, _)) = machine {
+                self.runs[at].by.insert(Caller::Object(object.id().clone()));
+                continue;
+            }
+            let is_a_function = self.functions.iter().any(|it| it.name == *name);
+            let reason = if is_a_function {
+                format!(
+                    "has the state machine {name:?}, which plays no animation; it needs a \"play\" box"
+                )
+            } else {
+                let machines = self.functions.iter().filter(|it| it.is_a_machine);
+                let meant = did_you_mean(name, machines.map(|it| it.name.as_str()));
+                format!("has the state machine {name:?}, which is in no graph{meant}")
+            };
+            self.tell_owner(Some(full_name(object)), reason);
         }
     }
 
@@ -692,7 +726,15 @@ impl<'a> Check<'a> {
                         }
                     }
                     What::Named { word, function } => {
-                        if let Err(Some(reason)) = self.find(function) {
+                        let found = self.find(function);
+                        if let Ok(to) = found
+                            && self.functions[to].is_a_machine
+                            && !CANCELS.contains(&word.as_str())
+                        {
+                            let reason = format!("{function:?} {ONLY_IN_A_MACHINE}");
+                            self.tell(&file, one.line, reason);
+                        }
+                        if let Err(Some(reason)) = found {
                             let name = &self.functions[at].name;
                             let reason = if CANCELS.contains(&word.as_str()) {
                                 reason.replacen("runs", "cancels", 1)
@@ -848,6 +890,7 @@ pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
     check.runs = vec![Runs::default(); check.functions.len()];
     check.check_names();
     check.check_lines();
+    check.check_the_machines();
     check.spread_runs();
     if !check.is_broken {
         check.check_the_way_out();

@@ -31,6 +31,10 @@ impl Hundredths {
         Hundredths(value as i64 * PER_WHOLE)
     }
 
+    pub const fn parts(count: i16) -> Hundredths {
+        Hundredths(count as i64)
+    }
+
     pub const fn count(self) -> i64 {
         self.0
     }

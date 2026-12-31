@@ -108,6 +108,74 @@ fn the_two_examples_of_the_design_have_no_mistake() {
     );
 }
 
+fn of_a_machine(boxes: &str, wires: &str, named: &str, trigger: &str) -> Vec<String> {
+    let beast = format!(
+        r#", {{"id": "creature-b", "kind": "creature", "name": "Beast", "at": [0, 0, 0], "set": {{"model": "a.glb", "state_machine": "{named}"}}}}"#
+    );
+    let graph = format!(
+        r#"{{"format": "tickora-graph 0", "functions": {{"legs": {{"boxes": {{{boxes}}}, "wires": {{{wires}}}}}}}}}"#
+    );
+    messages(
+        &cellar(trigger, "", &beast),
+        &[("levels/cellar.graph.json", &graph)],
+    )
+}
+
+#[test]
+fn a_state_machine_is_checked_before_play() {
+    let walk = r#""play-a": {"play": "walk"}"#;
+    let fast = r#""ask-b": {"ask": "speed", "object": "me", "is": "more", "to": 300}, "play-c": {"play": "run"}"#;
+    let wires = r#""start": "play-a", "play-a": "ask-b", "ask-b.yes": "play-c""#;
+    let right = format!("{walk}, {fast}");
+    assert_eq!(
+        of_a_machine(&right, wires, "legs", ""),
+        Vec::<String>::new()
+    );
+    let start = r#""start": "play-a""#;
+    assert_eq!(
+        of_a_machine(walk, start, "leg", ""),
+        [
+            "\"Beast\" (creature-b) has the state machine \"leg\", which is in no graph; did you mean \"legs\"?"
+        ]
+    );
+    let entered = r#"{"when": "entered", "run": "legs"}"#;
+    let run = of_a_machine(walk, start, "legs", entered);
+    assert_eq!(run.len(), 1, "{run:?}");
+    assert!(run[0].contains("\"Half way\"") && run[0].contains("belongs in a state machine"));
+    for (more, wanted) in [
+        (r#"{"say": "Hello."}"#, "has no place in a state machine"),
+        (r#"{"wait": 1}"#, "has no place in a state machine"),
+        (
+            r#"{"ask": "is_awake", "object": "who"}"#,
+            "there is no \"who\"",
+        ),
+        (
+            r#"{"ask": "speed", "object": "door-n7qe", "is": "more", "to": 1}"#,
+            "known only of the object itself",
+        ),
+        (r#"{"ask": "speed", "object": "me"}"#, "say what to compare"),
+        (
+            r#"{"ask": "is_open", "object": "me"}"#,
+            "has no reading \"is_open\"",
+        ),
+    ] {
+        let boxes = format!(r#"{walk}, "one-b": {more}"#);
+        let wires = r#""start": "play-a", "play-a": "one-b""#;
+        let told = of_a_machine(&boxes, wires, "legs", "");
+        assert!(
+            told.iter()
+                .any(|it| it.contains("box one-b") && it.contains(wanted)),
+            "{more}: {told:?}"
+        );
+    }
+    let no_state =
+        r#""blend-a": {"blend": 1}, "ask-b": {"ask": "animation_ended", "object": "me"}"#;
+    let wires = r#""start": "blend-a", "blend-a": "ask-b""#;
+    let told = of_a_machine(no_state, wires, "legs", "");
+    assert_eq!(told.len(), 3, "{told:?}");
+    assert!(told.iter().any(|it| it.contains("plays no animation")));
+}
+
 #[test]
 fn a_line_that_cannot_run_is_told_with_its_object() {
     let entered = |run: &str| cellar(&format!(r#"{{"when": "entered", "run": "{run}"}}"#), "", "");

@@ -1,4 +1,4 @@
-use crate::animated_kind::animated_mesh;
+use crate::animated_kind::{STATE_MACHINE, animated_mesh};
 use crate::echo_kind::{MUSIC_FILES, echo_zone};
 use crate::hiding_kinds::{hiding_spot, no_go_area, path_node, with_a_path};
 use crate::kind::{
@@ -1203,6 +1203,13 @@ fn creature() -> Result<Kind, String> {
         Unit::None,
         nothing(),
         "Name of the animation in the model while it hunts; empty is none",
+    )?
+    .has(
+        STATE_MACHINE,
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Name of a state machine drawn in the Graph panel, which chooses the animations in place of the four above; empty is none",
     )?;
     with_a_path(creature)?
         .event("noticed", "It began to hunt")?
@@ -1216,6 +1223,11 @@ fn creature() -> Result<Kind, String> {
             "is_hunting",
             Answers::YesOrNo,
             "Whether it hunts the player",
+        )?
+        .reading(
+            "is_searching",
+            Answers::YesOrNo,
+            "Whether it goes to look at a noise or searches",
         )
         .map(|kind| kind.at_most(MOST_CREATURES))
 }

@@ -10,6 +10,7 @@ use tickora_project::graph::{EXITS, Function, Given, GraphFile, Is, Number, STAR
 use tickora_project::{Hundredths, is_shared};
 
 use crate::language::{Failed, Owner, Running, call_script, limits};
+use crate::machine::ONLY_IN_A_MACHINE;
 use crate::words::{Hands, IS_CREATURE, IS_PLAYER, Kept, NOBODY, Thing};
 
 pub(crate) const LEVELS_OF_A_RUN: usize = 2;
@@ -20,16 +21,18 @@ const PER_WHOLE: i64 = 100;
 
 type Outcome = Result<(), Box<EvalAltResult>>;
 
-struct Stop {
-    id: String,
-    step: Step,
-    next: [Option<usize>; 2],
+#[derive(Clone, Debug)]
+pub(crate) struct Stop {
+    pub id: String,
+    pub step: Step,
+    pub next: [Option<usize>; 2],
 }
 
-struct Walk {
-    start: Option<usize>,
-    places: BTreeMap<String, usize>,
-    stops: Vec<Stop>,
+#[derive(Clone, Debug)]
+pub(crate) struct Walk {
+    pub start: Option<usize>,
+    pub places: BTreeMap<String, usize>,
+    pub stops: Vec<Stop>,
 }
 
 pub(crate) struct Graph {
@@ -47,7 +50,7 @@ struct Tour<'a> {
 }
 
 impl Walk {
-    fn of(function: &Function) -> Walk {
+    pub fn of(function: &Function) -> Walk {
         let places: BTreeMap<String, usize> = function.boxes.keys().cloned().zip(0..).collect();
         let to = |from: &str, exit: Option<&str>| {
             let next = function.next(from, exit);
@@ -263,6 +266,9 @@ impl Tour<'_> {
                 stop.next[0]
             }
             Step::Run(_) => stop.next[0],
+            Step::Play { .. } | Step::Blend(_) => {
+                return Err(format!("this box {ONLY_IN_A_MACHINE}"));
+            }
             Step::Unknown => {
                 return Err("this version does not know this kind of box".to_string());
             }

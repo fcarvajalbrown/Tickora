@@ -59,6 +59,7 @@ pub(crate) struct Function {
     pub name: String,
     pub takes: Vec<String>,
     pub uses: Vec<Use>,
+    pub is_a_machine: bool,
 }
 
 #[derive(Default)]
@@ -339,6 +340,7 @@ pub(crate) fn functions(
             name: known.name.to_string(),
             uses: uses(&tree, known.name, &takes),
             takes,
+            is_a_machine: false,
         });
     }
     functions.sort_by(|a, b| (a.line, &a.name).cmp(&(b.line, &b.name)));

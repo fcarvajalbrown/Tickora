@@ -3,6 +3,7 @@ use crate::kind::{Answers, Kind, Type, Unit, Value};
 use crate::number::Hundredths;
 
 pub const ANIMATED_MESH: &str = "animated_mesh";
+pub const STATE_MACHINE: &str = "state_machine";
 
 pub struct AnimationWords {
     pub animation: &'static str,
@@ -145,6 +146,13 @@ pub(crate) fn animated_mesh() -> Result<Kind, String> {
         Unit::Seconds,
         amount(0.3),
         "Time in which one animation goes over into the next",
+    )?
+    .has(
+        STATE_MACHINE,
+        Type::Text,
+        Unit::None,
+        Value::Text(String::new()),
+        "Name of a state machine drawn in the Graph panel, which chooses what is seen; the three animations below go on for events and scripts, and the machine can ask for them; empty is none",
     )?;
     for (place, words) in ANIMATIONS.iter().enumerate() {
         kind = with_its_own_settings(kind, words, place == 0)?;
