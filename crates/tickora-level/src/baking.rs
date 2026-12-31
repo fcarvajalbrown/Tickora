@@ -197,7 +197,7 @@ impl Baking {
                     set.spots.push(scene.spots.len());
                     scene.spots.push(light);
                 }
-                Ok(Part::Decal(_) | Part::Nothing) | Err(_) => continue,
+                Ok(Part::Decal(_) | Part::Particles(_) | Part::Nothing) | Err(_) => continue,
             }
             sets.push(set);
         }
