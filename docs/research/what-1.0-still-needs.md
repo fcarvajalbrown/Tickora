@@ -4,10 +4,10 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without the eig
 
 ## Summary
 
-- **109 features** once every line of the answers page is split. **71 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 32 are not there.** Features differ much in size, so this is no measure of the work left.
+- **109 features** once every line of the answers page is split. **72 work for a maker without Rust, none only in the mine or only from Rust, 6 work partly, 31 are not there.** Features differ much in size, so this is no measure of the work left.
 - **How it was counted:** the third column of the 109 numbered rows below, one row for one feature.
 - The strong part is the one a maker touches first: the editor, placed objects with events and scripts, doors, drawers, notes, the pack and journal, several levels that remember, saving, grabbing and throwing, an agent working in the open editor.
-- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), 3D sound for headphones (row 76), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
+- The weak parts are whole areas with nothing in them: graphs (5 of 6 missing), text and accessibility (1 of 9 missing), water, ropes, carts, particles, glass and mirrors.
 - **No test was run on this computer for this page.** The states are read from the code and from the name and body of a test. On GitHub every job passed on `main` with fonts, machines, meters, the placed hunter and baked light (run 52749115433 on 791c2689), on Windows and Linux.
 - The rules that make a level playable are still in the template, not in the engine: `templates/starter/src/cellar.rs`, `level.rs` and `things.rs`, about 2,000 lines that every new game copies. So "without Rust" means today "without writing Rust": a maker still installs Rust and builds. The editor as a zip, mods and custom stories all wait for that to change.
 - Beside the engine, 1.0.0 needs a game worth 5 USD and a frame time measured on a real GTX 1080. Neither exists.
@@ -134,7 +134,7 @@ Climbing is row 23, levers and wheels rows 31 and 32, breakables row 36.
 | 73 | Echo zones | Works | The kind `echo_zone`: `starter/tests/things.rs`: `steps_ring_inside_an_echo_zone_and_the_state_of_the_game_does_not_know`; the ring is measured in `tickora-audio/tests/echo.rs`: `an_echo_falls_by_sixty_decibels_in_the_time_the_zone_asks_for`. No level of the starter has one, and nobody has listened yet |
 | 74 | Music that reacts | Works | A text file of layers that the level names: `tickora-assets/tests/music.rs`: `a_text_file_sets_the_layers_the_tempo_and_the_times`; `tickora-audio/tests/music.rs`: `a_hunt_brings_its_layer_in_on_the_very_sample_of_the_next_beat`; `tickora-objects/tests/echoing.rs`: `the_mood_follows_the_creature_and_the_level_names_its_music`. The starter plays it and brings none, no test plays a whole game with one, and long pieces are held in memory |
 | 75 | Mixer with sliders | Works | A player of a new game has Volume, Music, Effects and Voices (`starter/src/screens.rs`): `starter/tests/mix.rs`: `the_sliders_change_their_own_sounds_and_no_others`; music and its own slider in `tickora-audio/tests/levels.rs`; an agent hears a mix with `tickora_listen` (`tickora-mcp/tests/mixer.rs`). The starter brings no music and no voice |
-| 76 | 3D sound for headphones | None | Left, right, distance and muffling only (`tickora-audio/src/mixer.rs`, `pan_gains`) |
+| 76 | 3D sound for headphones | Works | A setting of the player, off at first. `tickora-audio/tests/headphones.rs`: `a_sound_behind_differs_from_the_same_sound_in_front_only_with_headphones_on`, and above against below; the starter: `starter/tests/mix.rs`: `with_headphones_on_a_sound_overhead_changes_as_the_player_looks_up`. One model of a head for everybody, and nobody has listened yet (`docs/design/headphones.md`) |
 | 77 | Sounds put together in a settings panel | Partly | A placed sound has loop, loudness, reach and volume in Details. Variations and the choice among takes exist only in Rust (`tickora-audio/src/bank.rs`) |
 
 ## Text, accessibility and controls
@@ -217,7 +217,6 @@ Lanes say who may work at the same time. Two items in the same lane touch the sa
 | --- | --- | --- | --- | --- | --- |
 | 1 | The rules of a level move from the template into the engine, and one program plays any project folder (54, 96) | O | none | 4 | A folder with only `tickora.json`, levels and assets is played by a ready-built program, and the hashes of the starter's scenarios do not change |
 | 13 | Breakables (36) | O, P | none | 2 | A thrown bottle breaks, is heard, and stays broken after a load |
-| 17 | 3D sound for headphones (76) | A | none | 3 | A sound behind the listener differs from the same sound in front |
 | 18 | Particles (65) | R | mine lamps | 3 | Dust in a lamp's beam in a starter level, with its frame time |
 | 19 | Glass (67) | R | 18 | 2 | A material with `"drawn": "glass"` shows what is behind it |
 | 20 | Very basic mirrors and reflections (71) | R | 19 | 3 | A mirror on a wall shows the lamp opposite |

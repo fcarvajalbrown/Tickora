@@ -51,7 +51,7 @@ That is about 0.02 ms for each voice. A game at 30 frames a second computes two 
 | MIT KEMAR, measured | 200 KB in its compact form, free to use when the authors are named | A data file; 128 taps for each ear and sample; a dummy head is not the player either |
 | CIPIC | Many real people | 1.8 MB a person as SOFA, and nobody knows which one fits a player |
 | SADIE II | 48 kHz already, people and dummy heads | 8 to 35 MB each |
-| OpenAL Soft's HRTF | The best known; its set is made from KEMAR, 382 KB | A whole sound engine in floating point beside the mixer |
+| OpenAL Soft's HRTF | Its set is made from KEMAR, 382 KB | A whole sound engine in floating point beside the mixer |
 | Steam Audio (`audionimbus` in Rust) | Built-in ears, reads SOFA | C library, floating point; scenarios and `tickora_listen` would not hear it |
 | The `hrtf` crate | Small, Rust | Floating point with `rustfft`, and needs a file of ears |
 | FFmpeg's `sofalizer` | Good for checking a recording | For finished recordings, up to 9 fixed channels |
